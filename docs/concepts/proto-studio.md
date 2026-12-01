@@ -665,10 +665,17 @@ opens the component in Proto.
 | Penpot | Penpot's export (ZIP with JSON and assets) of an open-source product: shapes, flex and grid layout, components, tokens. Written from the format's published structure, no Penpot code copied (Penpot is MPL-2.0; reading a format is not using code) | T8 |
 | HTML / CSS | 10.4 | T8 |
 | DTCG tokens (Tokens Studio, Style Dictionary, Penpot, Figma variable exports) | `tokens.js` | T5 |
-| Figma `.fig` | **Not supported** | — |
+| Figma `.fig` | Read only, best effort, behind Labs (ADR 0034 amendment A, 2026-11-26): `import/fig.js` with `kiwi.js` and `zstd.js` | 1.3.x (after T8) |
 | Figma via REST API | Optional later importer: the user pastes a file URL and their own personal access token; we call the documented `GET /v1/files/:key` and `/images` endpoints and map the JSON node tree | After 1.3.x, after a review of Figma's developer terms |
 
-**Why no `.fig`.** Legal: the clean-room policy (rule 4) admits proprietary formats only with an official public
+**Amendment (2026-11-26).** The owner decided to read `.fig` files after all, read only, best effort and behind
+Labs, for interoperability; the reader is written from public, openly licensed descriptions only (Kiwi, MIT;
+Sketch's fig2sketch, MIT; Grida's notes; RFC 8878 for Zstandard) and OpenFini never writes `.fig`. See ADR 0034,
+amendment A, and [clean-room.md](../clean-room.md#figma-fig-files-a-read-only-exception). The original reasoning
+below is kept for the record; its technical point (the format changes without notice) is why the import stays best
+effort and reports everything it does not map.
+
+**Why no `.fig` (original ruling).** Legal: the clean-room policy (rule 4) admits proprietary formats only with an official public
 specification; `.fig` has none, and existing community parsers are built by reverse engineering. Implementing one
 would contradict our own policy and invite a takedown. Technical: the container (a Kiwi-encoded schema embedded in the
 file) changes without notice, so a reader would break silently. The REST API is the supported, documented route and
@@ -1201,6 +1208,18 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     limit.
   * Not done: the Figma REST importer (as planned, after 1.3.x); HTML from a URL (the web access tools can fetch it
     and pass it to `proto_write_html`); converting repeated structures into components automatically.
+  * Follow-up (ADR 0034 amendment A, 2026-11-26): `import/fig.js` reads Figma `.fig` files read only and best effort
+    behind the Labs switch `labsFigImport` (`importInto(…, { allowFig })`; the CLI needs `--from fig`). The container
+    (ZIP with `canvas.fig` and `images/<sha1>`, or a bare "fig-kiwi" canvas) is unpacked within the T8 limits; chunks
+    are raw DEFLATE (fflate, with an output bound) or Zstandard (`zstd.js`, a pure RFC 8878 decoder with an output
+    bound, verified against Node's zstd); `kiwi.js` decodes the file's own schema and message (value, depth and length
+    limits; field names that would touch prototypes are renamed). The mapper reads fields by name (`READ` in fig.js)
+    and lists every other non-empty field in the report with its layer count, so the report shows what was not
+    mapped. Transforms are taken as relative to the direct parent (groups included) and converted to Proto's unrotated
+    box and rotation around the center; mirroring is reported. Instances keep their component's layers (layers stored
+    inside instances are ignored); override paths are the guid paths mapped to Proto ids (`overrideKey` too). Fixtures
+    are synthetic (`tests/proto/import/fig-fixture.js`: a hand-written Kiwi schema, an encoder for tests only, and
+    the container); tests also flip random bits in files and require an import or an ImportError.
 
 **T9 · Prototyping and the player** — L — deps: T4, T5
 * Scope: interaction ops, Prototype mode and panel, Connect tool, expression evaluator, player runtime (navigation

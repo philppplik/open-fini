@@ -22,7 +22,8 @@ No proprietary code was used.
 | Affinity `.af` `.afdesign` `.afphoto` `.afpub` | no | no | proprietary, no public specification; detected by extension, the app explains how to export PSD / PDF / SVG and can open a plain PNG / JPEG preview if one is stored as an ordinary image stream |
 | PDF, Illustrator AI (PDF compatible), EPS with PDF | yes (editable Layout document) | export only | through pdf.js in `core/import-pdf.js`, see [pdf-import.md](pdf-import.md) |
 | Sketch `.sketch` | best effort | no | documented ZIP + JSON, `engine/formats/sketch.js`, verified with synthetic files |
-| Figma `.fig`, Adobe XD `.xd` | no | no | proprietary; the app shows how to export PDF / SVG instead |
+| Figma `.fig` | Proto import (Labs, best effort) | no (never) | proprietary; read only into the Proto Studio behind *Settings ▸ Labs ▸ Figma File Import* ([ADR 0034, amendment A](adr/0034-proto-studio.md#amendment-a-2026-11-26-read-only-fig-import)); elsewhere the app shows how to export PDF / SVG |
+| Adobe XD `.xd` | no | no | proprietary; the app shows how to export PDF / SVG instead |
 | Word DOCX, OpenDocument ODT, RTF | yes (Office Studio) | yes | `engine/office/`, clean-room from ECMA-376, ISO/IEC 26300 and the RTF 1.9 specification; see [office-studio.md](office-studio.md) for the fidelity matrix |
 | HTML, Markdown, plain text as documents | yes (in the Office Studio) | yes | outside the Office Studio these still open in the Code studio |
 | Word 97-2003 `.doc`, Apple `.pages`, Google Docs `.gdoc` | no | no | detected; the app explains how to save or download a `.docx` (Google Docs: button opens the document in the browser) |

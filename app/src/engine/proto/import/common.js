@@ -263,9 +263,9 @@ export function createBuilder(model, { random = Math.random, maxNodes = IMPORT_L
       mediaOps.push({ op: "media.put", id, media: { mime, name: String(name).slice(0, 200), ...(size && size.w > 0 && size.w <= 100000 && size.h <= 100000 ? { w: size.w, h: size.h } : {}), bytes } });
       return id;
     },
-    page(name) {
+    page(name, { bg = null } = {}) {
       const id = b.id("p");
-      pageOps.push({ op: "page.create", id, name: String(name || "Page").slice(0, 256) });
+      pageOps.push({ op: "page.create", id, name: String(name || "Page").slice(0, 256), ...(bg ? { bg } : {}) });
       return id;
     },
     /** A node.create operation for a layer tree (see spec()). */
