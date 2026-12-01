@@ -20,8 +20,9 @@ import { Doc } from "../../app/src/core/doc.js";
 import { createNode } from "../../app/src/core/nodes.js";
 
 const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+const SLACK = process.env.CI ? 4 : 1; // shared CI runners are slower and noisier
 async function until(fn, ms = 3000) {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * SLACK;
   while (Date.now() < end) {
     if (fn()) return true;
     await tick(10);
@@ -31,12 +32,13 @@ async function until(fn, ms = 3000) {
 
 function get(port, path, { method = "GET", headers = {}, tls = null } = {}) {
   return new Promise((resolve, reject) => {
-    const req = (tls ? httpsRequest : request)({ host: "127.0.0.1", port, path, method, headers, ...(tls ? { ca: tls, servername: undefined } : {}) }, (res) => {
+    const req = (tls ? httpsRequest : request)({ host: "127.0.0.1", port, path, method, headers: { connection: "close", ...headers }, agent: false, timeout: 10000 * SLACK, ...(tls ? { ca: tls, servername: undefined } : {}) }, (res) => {
       const chunks = [];
       res.on("data", (c) => chunks.push(c));
       res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
     });
     req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error(`request to :${port}${path} timed out`)));
     req.end();
   });
 }
