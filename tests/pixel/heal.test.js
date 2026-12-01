@@ -118,6 +118,16 @@ test("extendEdges fills only outside the source, clamping its edge pixels", () =
   assert.ok(px(out, 5, 10)[3] > 0 && px(out, 5, 10)[3] < 255, "one pixel overlap at the seam");
 });
 
+// The job runs the same detector, but the line is a chain of float operations (tan, cos, rounding to 2 decimals): compare the
+// numbers with a tolerance of one rounding step instead of bit for bit, so a different JIT tier or libm cannot flip a last digit.
+function assertSameHit(actual, expected, msg) {
+  if (expected === null || actual === null) return assert.equal(actual, expected, msg);
+  assert.equal(actual.kind, expected.kind, msg);
+  assert.ok(Math.abs(actual.angle - expected.angle) <= 0.011, `${msg}: angle ${actual.angle} vs ${expected.angle}`);
+  assert.ok(Math.abs(actual.strength - expected.strength) <= 0.011, `${msg}: strength ${actual.strength} vs ${expected.strength}`);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) assert.ok(Math.abs(actual.line[i][j] - expected.line[i][j]) <= 0.5, `${msg}: line ${JSON.stringify(actual.line)} vs ${JSON.stringify(expected.line)}`);
+}
+
 test("worker jobs: inpaint, patch, horizon and extend", async () => {
   for (const n of ["pixel.inpaint", "pixel.patch", "pixel.horizon", "pixel.extend"]) assert.ok(JOB_NAMES.includes(n), n);
   const img = createImage(30, 30);
@@ -132,11 +142,11 @@ test("worker jobs: inpaint, patch, horizon and extend", async () => {
   const direct = detectHorizon(hImg);
   const h = await runJob("pixel.horizon", { img: hImg });
   assert.ok(h.r && Math.abs(h.r.angle - 3) < 0.4, JSON.stringify(h.r));
-  assert.deepEqual(h.r, direct, "the job is the same pure function");
+  assertSameHit(h.r, direct, "the job is the same pure function");
   // other byte views of the same pixels give the same answer (asImage reads bytes, not elements)
   const u16 = new Uint16Array(hImg.data.buffer.slice(0));
-  assert.deepEqual((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: u16 } })).r, direct);
-  assert.deepEqual((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: Array.from(hImg.data) } })).r, direct);
+  assertSameHit((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: u16 } })).r, direct, "Uint16Array view");
+  assertSameHit((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: Array.from(hImg.data) } })).r, direct, "plain array");
   await assert.rejects(runJob("pixel.horizon", { img: { width: 200, height: 120, data: new Uint8Array(10) } }), /too short/);
   const e = await runJob("pixel.extend", { img, inv: [1, 0, 0, 1, -2, -2], width: 34, height: 34 });
   assert.equal(e.r.width, 34);
