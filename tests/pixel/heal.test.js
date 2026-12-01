@@ -144,7 +144,7 @@ test("worker jobs: inpaint, patch, horizon and extend", async () => {
   assert.ok(h.r && Math.abs(h.r.angle - 3) < 0.4, JSON.stringify(h.r));
   assertSameHit(h.r, direct, "the job is the same pure function");
   // other byte views of the same pixels give the same answer (asImage reads bytes, not elements)
-  const u16 = new Uint16Array(hImg.data.buffer.slice(0));
+  const u16 = new Uint16Array(hImg.data.slice().buffer);
   assertSameHit((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: u16 } })).r, direct, "Uint16Array view");
   assertSameHit((await runJob("pixel.horizon", { img: { width: 200, height: 120, data: Array.from(hImg.data) } })).r, direct, "plain array");
   await assert.rejects(runJob("pixel.horizon", { img: { width: 200, height: 120, data: new Uint8Array(10) } }), /too short/);
