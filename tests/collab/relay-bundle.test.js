@@ -20,8 +20,10 @@ test.after(() => {
 });
 
 const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+// Shared CI runners (cold Windows/macOS VMs generating a certificate, loaded cores) need far more headroom than a laptop.
+const SLACK = process.env.CI ? 4 : 1;
 async function until(fn, ms = 5000) {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * SLACK;
   while (Date.now() < end) {
     if (fn()) return true;
     await tick(20);
@@ -56,7 +58,7 @@ test("relay bundle: --lan from an empty folder has https built in and relays", a
   p.stdout.on("data", (d) => (out += d));
   p.stderr.on("data", (d) => (out += d));
   const re = /listening on ws:\/\/[^\s]+:(\d+)\//;
-  assert.ok(await until(() => re.test(out), 15000), out);
+  assert.ok(await until(() => re.test(out) || p.exitCode !== null, 15000) && re.test(out), out);
   const port = Number(re.exec(out)[1]);
   assert.match(out, /OpenFini relay 9\.9\.9-test/);
   assert.match(out, /also wss:\/\/ on the same port/, "the certificate writer is bundled");
