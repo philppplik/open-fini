@@ -12,7 +12,7 @@ import { N_ } from "../../i18n/index.js";
 export const TEMPLATES = Object.freeze([
   { id: "marketing", label: N_("Marketing website"), description: N_("Landing page, pricing and blog with a shared header and footer"), icon: "window", size: "desktop" },
   { id: "mobile", label: N_("Mobile app"), description: N_("Onboarding, home, detail and settings screens in light and dark mode"), icon: "phone", size: "phone" },
-  { id: "dashboard", label: N_("SaaS dashboard"), description: N_("Sidebar navigation, metric cards, charts and data tables"), icon: "speedometer2", size: "desktop" },
+  { id: "dashboard", label: N_("SaaS dashboard"), description: N_("Sidebar navigation, metric cards, charts and data tables"), icon: "bar-chart", size: "desktop" },
   { id: "design-system", label: N_("Design system starter"), description: N_("Documented color, spacing and type tokens with buttons, inputs and cards"), icon: "palette", size: "desktop" },
   { id: "portfolio", label: N_("Portfolio"), description: N_("A personal site with a work grid, a case study and an about page"), icon: "person-badge", size: "desktop" },
 ]);

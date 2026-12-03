@@ -317,3 +317,4 @@
 .of-proto-start.is-dialog { position: static; padding: 0; background: none; }
 .of-proto-start.is-dialog h3:first-child { margin-top: 0; }
 .of-proto-start.is-dialog .of-proto-start__grid { max-width: none; }
+.of-proto-start.is-dialog .of-proto-start__card { border-color: var(--of-border); background: var(--of-bg-raised, transparent); }

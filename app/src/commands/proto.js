@@ -111,7 +111,7 @@ export function registerProtoCommands(app) {
   // rulers, guides and layout grids (proto/rulers.js; which aids show is view state, guides and grids are in the model)
   const aid = (kind) => (a) => on(a) && !!a.protoUI.rulers?.shown(kind);
   def("proto.toggleRulers", "Rulers", () => ws().rulers.toggle("rulers"), { icon: "rulers", shortcut: "Shift+R", checked: aid("rulers") });
-  def("proto.toggleGuides", "Guides", () => ws().rulers.toggle("guides"), { icon: "border-center", checked: aid("guides") });
+  def("proto.toggleGuides", "Guides", () => ws().rulers.toggle("guides"), { icon: "distribute-horizontal", checked: aid("guides") });
   def("proto.toggleLayoutGrids", "Layout Grids", () => ws().rulers.toggle("grids"), { icon: "layout-three-columns", shortcut: "Mod+Shift+4", checked: aid("grids") });
   def("proto.clearGuides", "Clear Guides", () => ws().rulers.clearGuides(), { icon: "x-lg", enabled: (a) => editable(a) && hasGuides(a) });
   def("proto.addLayoutGrid", "Add Layout Grid", () => addLayoutGrid(), { icon: "grid-3x3", enabled: (a) => single(a) && ["frame", "component"].includes(node(a)?.type) });
