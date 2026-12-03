@@ -63,6 +63,14 @@ export const FILL_RULES = Object.freeze(["nonzero", "evenodd"]);
 export const PROP_TYPES = Object.freeze(["variant", "text", "bool", "swap", "number", "slot"]);
 export const VAR_TYPES = Object.freeze(["color", "number", "string", "bool"]);
 export const VAR_UNITS = Object.freeze(["px", "%", "ms", ""]);
+/** Ruler guides (editor aids, no CSS meaning, never exported): `{ axis: "x" | "y", at }` on pages (world units) and
+ * on frames (relative to the frame's top-left). `x` guides are vertical lines at x = at. */
+export const GUIDE_AXES = Object.freeze(["x", "y"]);
+/** Layout grids of frames (editor aids like guides): columns, rows or a square grid (engine/proto/guides.js). */
+export const LAYOUT_GRID_TYPES = Object.freeze(["columns", "rows", "grid"]);
+export const LAYOUT_GRID_ALIGN = Object.freeze(["stretch", "start", "center", "end"]);
+/** Types that may carry guides and layout grids. */
+export const GUIDE_TYPES = Object.freeze(["frame", "component"]);
 export const STYLE_KINDS = Object.freeze(["text", "effect", "fill", "grid"]);
 /** Node `style` references: slot → style kind. */
 export const STYLE_SLOTS = Object.freeze({ fill: "fill", stroke: "fill", effect: "effect", text: "text", grid: "grid" });
@@ -77,7 +85,7 @@ export const NODE_FIELDS = Object.freeze([
   "visible", "locked", "opacity", "blend",
   "x", "y", "rot", "w", "h", "pos", "cx", "cy", "cell", "sticky",
   "tag", "a11y", "modes",
-  "layout", "clip", "scroll",
+  "layout", "clip", "scroll", "guides", "grids",
   "fills", "strokes", "radius", "effects", "style",
   "text", "d", "rule", "alt",
   "props", "variant", "bind", "of", "over", "code",
@@ -88,8 +96,8 @@ export const STRUCTURE_FIELDS = Object.freeze(["id", "type", "page", "parent", "
 /** Fields `node.update` may change (the allow-list of the operation layer). */
 export const UPDATABLE_FIELDS = Object.freeze(NODE_FIELDS.filter((f) => !STRUCTURE_FIELDS.includes(f)));
 /** Page fields `page.update` may change. */
-export const PAGE_UPDATABLE = Object.freeze(["name", "bg", "flows", "modes"]);
-export const PAGE_FIELDS = Object.freeze(["id", "name", "ord", "bg", "modes", "flows"]);
+export const PAGE_UPDATABLE = Object.freeze(["name", "bg", "flows", "modes", "guides"]);
+export const PAGE_FIELDS = Object.freeze(["id", "name", "ord", "bg", "modes", "flows", "guides"]);
 export const TOP_FIELDS = Object.freeze(["schema", "meta", "pages", "nodes", "vars", "styles", "breakpoints", "code", "media"]);
 
 /** Values of omitted fields. */
@@ -114,6 +122,8 @@ export const FIELD_DEFAULTS = Object.freeze({
   layout: Object.freeze({ type: "none" }),
   clip: false,
   scroll: "none",
+  guides: Object.freeze([]),
+  grids: Object.freeze([]),
   fills: Object.freeze([]),
   strokes: Object.freeze([]),
   radius: 0,

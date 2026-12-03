@@ -163,6 +163,28 @@ function layout(C, path, v) {
   if (v.type === "grid" && !isObj(v.grid)) C.r.err(`${path}.grid`, "grid", "A grid layout needs a grid definition.");
 }
 
+/** Ruler guides: [{ axis: "x" | "y", at }] (editor aids). */
+function guides(C, path, v) {
+  if (!list(C, path, v, 256)) return;
+  v.forEach((g, i) => {
+    if (!obj(C, `${path}[${i}]`, g)) return;
+    oneOf(C, `${path}[${i}].axis`, g.axis, S.GUIDE_AXES);
+    num(C, `${path}[${i}].at`, g.at, { min: -1e7, max: 1e7, binding: false });
+  });
+}
+
+/** A layout grid of a frame: { type, count?, size?, gutter?, margin?, align?, color?, visible? }. */
+function layoutGrid(C, path, g) {
+  if (!obj(C, path, g)) return;
+  oneOf(C, `${path}.type`, g.type, S.LAYOUT_GRID_TYPES);
+  if (g.count !== undefined) num(C, `${path}.count`, g.count, { min: 1, max: 128, int: true, binding: false });
+  for (const k of ["size", "gutter", "margin"]) if (g[k] !== undefined && g[k] !== null) num(C, `${path}.${k}`, g[k], { min: 0, max: 1e5, binding: false });
+  if (g.type === "grid" && g.size !== undefined && g.size !== null && !(g.size >= 1)) C.r.err(`${path}.size`, "range", "A square grid needs a size of at least 1.");
+  if (g.align !== undefined) oneOf(C, `${path}.align`, g.align, S.LAYOUT_GRID_ALIGN);
+  if (g.color !== undefined && !isColor(g.color)) C.r.err(`${path}.color`, "color", "Expected a hex color (#rrggbb or #rrggbbaa).");
+  if (g.visible !== undefined) bool(C, `${path}.visible`, g.visible);
+}
+
 function cell(C, path, v) {
   if (v === null) return;
   if (!obj(C, path, v)) return;
@@ -476,6 +498,11 @@ function checkNode(C, n, path) {
     else layout(C, `${path}.layout`, n.layout);
   }
   if (n.clip !== undefined) bool(C, `${path}.clip`, n.clip);
+  if (n.guides !== undefined || n.grids !== undefined) {
+    if (!S.GUIDE_TYPES.includes(n.type)) C.r.err(`${path}.guides`, "guides", `A ${n.type} has no guides or layout grids.`);
+    if (n.guides !== undefined) guides(C, `${path}.guides`, n.guides);
+    if (n.grids !== undefined && list(C, `${path}.grids`, n.grids, 16)) n.grids.forEach((g, i) => layoutGrid(C, `${path}.grids[${i}]`, g));
+  }
   if (n.scroll !== undefined) oneOf(C, `${path}.scroll`, n.scroll, S.SCROLL);
   if (n.fills !== undefined && list(C, `${path}.fills`, n.fills)) n.fills.forEach((f, i) => fill(C, `${path}.fills[${i}]`, f));
   if (n.strokes !== undefined && list(C, `${path}.strokes`, n.strokes)) n.strokes.forEach((s, i) => stroke(C, `${path}.strokes[${i}]`, s));
@@ -517,6 +544,7 @@ function checkPage(C, p, path) {
   if (!isKey(p.ord)) C.r.err(`${path}.ord`, "ord", "Expected a fractional order key.");
   if (p.bg !== undefined && p.bg !== null) color(C, `${path}.bg`, p.bg);
   if (p.modes !== undefined) modesMap(C, `${path}.modes`, p.modes);
+  if (p.guides !== undefined) guides(C, `${path}.guides`, p.guides);
   if (p.flows !== undefined && list(C, `${path}.flows`, p.flows, 256)) {
     const ids = new Set();
     p.flows.forEach((f, i) => {

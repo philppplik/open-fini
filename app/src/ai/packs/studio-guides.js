@@ -20,6 +20,7 @@ export const STUDIO_GUIDES = [
 2. describe_page (compact scene: one line per layer with id, type, name, x,y wxh, fill) instead of list_layers. Pass since=<revision> on later calls.
 
 ## Tool order
+- Whole apps: design system first (proto_design_system: color variables with light and dark modes, spacing and radius tokens, text and effect styles, base components with variants), then proto_app (all screens, links and a flow in one step, built from instances and $var bindings). proto_template list and create start from a complete example.
 - Build: run_plan for several known steps (refer to earlier ids with {"$ref":"step.id"}); run_script when the work needs loops, conditions or computed values (dryRun first for large changes; find_tools prints signatures); import_svg for anything complex (icons, logos, illustrations); add_shape/add_text/add_path for single items.
 - Change: query_layers to find ids, then apply_to_many (one undo step) or set_style/transform_layers.
 - Arrange: grid_layout, distribute_layers, align_layers, group_layers; make_component for repeated parts with overrides by child NAME.
@@ -225,12 +226,12 @@ board_describe: every connector has from/to, nothing overlaps, every item has te
 ## Verify
 scene_describe after each batch (duration, clips, no gaps you did not intend); scene_render_frame at the moments that matter (several times give one contact sheet): titles, transitions, captions, framing after a reframe. scene_export only when the user asks; it needs approval.`,
 
-  `${fm("proto", "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames.", "proto_describe, proto_get_node, proto_search, proto_screenshot, proto_new, proto_create, proto_write_html, proto_update, proto_move, proto_delete, proto_duplicate, proto_component, proto_variables, proto_styles, proto_tokens, proto_to_code, proto_lint, proto_fix, proto_responsive, proto_content, proto_rename, proto_from_screenshot, proto_interaction", "proto, ui design, app screen, prototype, wireframe, mockup, component, design system, tokens, screen from screenshot")}
+  `${fm("proto", "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames.", "proto_describe, proto_get_node, proto_search, proto_screenshot, proto_new, proto_create, proto_write_html, proto_update, proto_move, proto_delete, proto_duplicate, proto_component, proto_variables, proto_styles, proto_tokens, proto_to_code, proto_lint, proto_fix, proto_responsive, proto_content, proto_rename, proto_from_screenshot, proto_interaction, proto_design_system, proto_app, proto_restyle, proto_responsive_variant, proto_extract_components, proto_a11y, proto_copy, proto_critique, proto_template", "proto, ui design, app screen, prototype, wireframe, mockup, component, design system, tokens, screen from screenshot")}
 # Proto Studio guide
 
 ## Start
 1. proto_describe: pages, one line per layer (id, type, name, w×h as px/hug/fill, flex or grid with gap and pad, fills, text), components, variables with their modes, styles. proto_new if no design is open (Labs switch Settings > Labs > Proto Studio).
-2. Load the proto skill that fits: proto-screen-from-brief, proto-screen-from-screenshot, proto-component-variants, proto-tokens-dark-mode, proto-handoff, proto-design-audit, proto-prototype-flow.
+2. Load the proto skill that fits: proto-app-from-brief (several screens), proto-screen-from-brief, proto-screen-from-screenshot, proto-component-variants, proto-tokens-dark-mode, proto-rebrand, proto-responsive-variants, proto-extract-components, proto-accessibility, proto-copywriting, proto-critique, proto-handoff, proto-design-audit, proto-prototype-flow.
 
 ## Model
 - The canvas is real HTML and CSS: frames are boxes with auto layout (flex rows and columns, grids), sizes fixed px, hug (fit content) or fill (share the free space). Children of a flex or grid frame flow; x, y only matter for absolute layers and top-level frames.
@@ -238,11 +239,13 @@ scene_describe after each batch (duration, clips, no gaps you did not intend); s
 - Components: a component (or a set of variants) and its instances; properties (text, bool, swap, slot, variant) drive what an instance shows; overrides change one layer inside an instance by source-id path.
 
 ## Tool order
+- Whole apps: design system first (proto_design_system: color variables with light and dark modes, spacing and radius tokens, text and effect styles, base components with variants), then proto_app (all screens, links and a flow in one step, built from instances and $var bindings). proto_template list and create start from a complete example.
 - Build: proto_create with one nested spec per screen or component (one call, one undo step). Prefer layout, gap, pad, w "fill" over absolute positions; name every frame.
 - Or write HTML and CSS: proto_write_html turns a self-contained snippet (flexbox, grid, a <style> block, :root custom properties) into editable layers with auto layout in one step; check the result with proto_describe and proto_screenshot.
 - Change: proto_update (shorthands and dotted paths, bind to variables), proto_move (reorder, reparent, wrap in auto layout), proto_duplicate, proto_delete.
 - System: proto_variables (collection with modes, then create items), proto_styles, proto_component, proto_tokens for DTCG import and export.
-- Polish: proto_content for realistic text, proto_rename for semantic names and tags.
+- Polish: proto_copy (list texts with roles and placeholders, set many at once), proto_content for realistic data, proto_rename for semantic names and tags, proto_extract_components for repeated structures.
+- Restyle and adapt: proto_restyle (brand, neutrals, fonts, radius, brand collections, modes), proto_responsive_variant (tablet and phone copies with the same name).
 - Prototype: proto_interaction (connect a layer to a frame with a transition, overlays, variant states, variables, flows); the user plays it with Prototype > Preview.
 - Code: proto_to_code (html, react, react-tailwind, tailwind, swiftui) for the selection or a page; components become components with props.
 
@@ -252,7 +255,7 @@ scene_describe after each batch (duration, clips, no gaps you did not intend); s
 - Guessing ids: take them from tool results and proto_describe.
 
 ## Verify
-proto_describe after each batch, proto_screenshot of the frame to look at it (approximate render), proto_responsive for widths, proto_lint before you call it done and proto_fix for the mechanical fixes.`,
+proto_describe after each batch, proto_screenshot of the frame to look at it (approximate render), proto_responsive for widths, proto_lint before you call it done and proto_fix for the mechanical fixes, proto_a11y for accessibility (fix true applies the fixes), proto_critique for a review with pictures, facts and a rubric.`,
 
   `${fm("vibe", "How Vibe itself works: skills, sub-agents, plan_work orchestration, blackboard, approvals and verification.", "use_skill, update_plan, plan_work, work_task, blackboard, spawn_agent, wait_agent, ask_user, search_knowledge", "multi studio, orchestrate, several files, website with logo, plan, agents, how vibe works")}
 # Vibe guide

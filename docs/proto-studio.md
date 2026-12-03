@@ -327,12 +327,22 @@ a tool call either applies completely or not at all.
 | `proto_responsive` | The frame at several widths: what overflows and which text is cut off |
 | `proto_content`, `proto_rename` | Realistic text (names, prices, dates or values you give); semantic names and HTML tags |
 | `proto_to_code` | The selection, layers or a page as code: HTML + CSS, React (CSS Modules or Tailwind), HTML + Tailwind or SwiftUI, with notes on what the format cannot express |
-| `proto_from_screenshot` | An attached screenshot as a locked reference layer next to an empty frame, with its colors and recognized text (a local text recognition engine where installed), to rebuild it as editable layers |
+| `proto_from_screenshot` | An attached screenshot as a locked reference layer next to a frame, with its colors and recognized text (a local text recognition engine where installed); in the app also a suggested auto layout skeleton (one row per horizontal band, blocks as text, buttons and images), which `build` creates in the frame right away |
+| `proto_design_system` | A design system first: color variables with light and dark modes from one brand color, spacing and radius tokens, text and effect styles, and base components with variants (button, input, badge, checkbox, switch, tab, navigation item, avatar, card, list item, stat) on a *Components* page; what exists by name is reused |
+| `proto_app` | A whole app or site from a brief in one step: the design system when there is none, the screens left to right on a *Screens* page (desktop, tablet, phone or any size), click connections between them and a flow |
+| `proto_restyle` | Rebranding through tokens: a new brand color or neutrals (light and dark values recomputed), fonts of every text style, the radius scale, a brand collection that extends the colors, light or dark mode per frame |
+| `proto_responsive_variant` | Tablet and phone copies of a desktop screen with the same name (code export merges them into one responsive page): wide fixed widths fill, grids lose columns, rows that overflow wrap or stack, large text and spacing step down; reports what still overflows |
+| `proto_extract_components` | Repeated structures (cards, list rows, tags) become a component and instances in place, texts as text properties, other differences as overrides; a dry run lists the candidates |
+| `proto_a11y` | Accessibility audit with fixes: contrast (preferring a passing color variable), touch targets (44 or 24 px), alternative text, names of icon-only buttons, heading tags and outline, text under 12 px |
+| `proto_copy` | Every text and text property with its role (heading, button, label, body, caption) and a placeholder flag; many texts changed in one step |
+| `proto_critique` | A critique package: pictures of the frames plus measured facts (type scale, colors, literal values, spacing off the scale, near-miss alignment, contrast, repeats, hierarchy, density) and a rubric |
+| `proto_template` | The starter templates (marketing, mobile, dashboard, design system, portfolio) and a new design from one; `proto_new` takes a template id too |
 
 The pictures of `proto_screenshot` come from the layout solver (concept §4.4) painted with the app's fonts, not from
 the canvas itself, so they can differ slightly from what you see (text widths, blur effects). Skills for common jobs
-(*design a screen from a brief*, *screenshot to editable design*, *component with variants*, *tokens and dark mode*,
-*prepare for handoff*, *design system audit*) and the studio guide load on demand.
+(*app from a brief*, *design a screen from a brief*, *screenshot to editable design*, *component with variants*,
+*tokens and dark mode*, *rebrand*, *responsive variants*, *extract components*, *accessibility*, *copywriting*,
+*critique*, *prototype a flow*, *prepare for handoff*, *design system audit*) and the studio guide load on demand.
 
 ## For developers
 

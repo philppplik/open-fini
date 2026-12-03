@@ -76,7 +76,7 @@ function designWith(frame, kids) {
 
 test("ofini new proto creates designs from the starters that validate cleanly", async () => {
   const list = json(await run("new", "--list", "--json"));
-  assert.deepEqual(list.proto.map((t) => t.id), ["blank", "desktop", "phone"]);
+  assert.deepEqual(list.proto.map((t) => t.id), ["blank", "desktop", "phone", "marketing", "mobile", "dashboard", "design-system", "portfolio"]);
   for (const [template, frames] of [["blank", 0], ["desktop", 1], ["phone", 1]]) {
     const r = await run("new", "proto", `new-${template}.ofini`, "--template", template, "--title", "Starter");
     assert.equal(r.code, 0, r.err);
@@ -92,6 +92,17 @@ test("ofini new proto creates designs from the starters that validate cleanly", 
   assert.equal(json(await run("proto", "info", "sized.ofini", "--json")).pages[0].frames[0].size, "390×844");
   assert.equal((await run("new", "proto", "x.ofini", "--template", "tablet")).code, 2);
   assert.equal(json(await run("info", "new-desktop.ofini", "--json")).info.kind, "proto");
+});
+
+test("ofini new proto builds the starter templates (pages, components, flows)", async () => {
+  const r = await run("new", "proto", "site.ofini", "--template", "marketing");
+  assert.equal(r.code, 0, r.err);
+  assert.equal((await run("validate", "site.ofini")).code, 0);
+  const i = json(await run("proto", "info", "site.ofini", "--json"));
+  assert.equal(i.title, "site");
+  assert.equal(i.errors, 0);
+  assert.deepEqual(i.pages.map((pg) => pg.name), ["Website", "Components"]);
+  assert.ok(i.pages[0].frames.some((f) => f.name === "Pricing"));
 });
 
 test("proto info and tree describe the design; --json shapes", async () => {
