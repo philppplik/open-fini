@@ -183,7 +183,7 @@ export function detectHorizon(img, opts = {}) {
       const sy = g + 2 * hh + ii - a - 2 * b - c;
       gx[i] = sx;
       gy[i] = sy;
-      mag[i] = Math.hypot(sx, sy);
+      mag[i] = Math.sqrt(sx * sx + sy * sy); // sqrt is correctly rounded in every JIT tier; Math.hypot may differ by an ulp between them and flip tied edge thresholds
     }
   }
   // threshold: the strongest 12 % of the edges, at least a clear step
