@@ -126,7 +126,7 @@ export function registerProtoCommands(app) {
   def("proto.syncCode", "Sync with Code Project", () => ctl().then((c) => c.syncNow({ interactive: true })).catch(toast), { icon: "arrow-repeat", enabled: linked });
   def("proto.resolveCode", "Resolve Code Link Conflicts…", () => ctl().then((c) => c.resolve()).catch(toast), { enabled: linked });
   def("proto.openInCode", "Open in Code", () => ctl().then((c) => c.openInCode(sel()[0])).catch(toast), { icon: "code-slash", enabled: (a) => linked(a) && a.protoUI.selection.length === 1 });
-  def("proto.refreshFromCode", "Update Layer from Code", () => ctl().then((c) => c.refreshFromCode(sel()[0])).catch(toast), { icon: "arrow-down-circle", enabled: (a) => linked(a) && !a.protoUI.readOnly && a.protoUI.selection.length === 1 && !!a.protoUI.model().code?.links?.[a.protoUI.selection[0]] });
+  def("proto.refreshFromCode", "Update Layer from Code", () => ctl().then((c) => c.refreshFromCode(sel()[0])).catch(toast), { icon: "box-arrow-in-down", enabled: (a) => linked(a) && !a.protoUI.readOnly && a.protoUI.selection.length === 1 && !!a.protoUI.model().code?.links?.[a.protoUI.selection[0]] });
   def("proto.linkSelection", "Link Selection to Code", () => ctl().then((c) => c.setLinked(sel(), true)).catch(toast), { enabled: (a) => linked(a) && hasSel(a) && a.protoUI.selection.some((id) => !a.protoUI.model().code?.links?.[id]) });
   def("proto.unlinkSelection", "Unlink Selection from Code", () => ctl().then((c) => c.setLinked(sel(), false)).catch(toast), { enabled: (a) => linked(a) && hasSel(a) && a.protoUI.selection.some((id) => !!a.protoUI.model().code?.links?.[id]) });
 

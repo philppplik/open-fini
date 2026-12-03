@@ -1429,7 +1429,7 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     missing; images when missing or different. The markers' end carries the id (`end <id>`); the parser also accepts the
     concept's bare `end`. *Keep my edits* rewrites the marker hash to the design's text, so the region only conflicts
     again when the design changes again.
-  * Code studio side: the vendored CodeMirror has no custom gutters, so the "gutter badge" is a widget at the end of the
+  * Code studio side: the vendored CodeMirror has no custom gutters, so the "gutter badge" is a widget at the start of the
     begin marker line (layer name, *edited*); marker lines are tinted. Writes use `WebProject#setText(…, "proto")`: an
     open editor applies them as one undo step of that file; the live preview patches them (PR #163).
   * Code → design (*Update Layer from Code*, HTML + CSS only): the region's HTML and the generated CSS go through T8's

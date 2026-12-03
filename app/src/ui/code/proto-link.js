@@ -35,7 +35,7 @@ function registerCommands(app) {
   if (commands) return;
   commands = true;
   const live = (a) => a.studio === "code" && !!a.codeUI?.protoLink?.designs().length;
-  app.registerCommand("code.openInProto", { label: N_("Open in Proto"), icon: "bezier", studios: ["code"], enabled: live, run: (a) => a.codeUI.protoLink.openHere() });
+  app.registerCommand("code.openInProto", { label: N_("Open in Proto"), icon: "bezier2", studios: ["code"], enabled: live, run: (a) => a.codeUI.protoLink.openHere() });
   app.registerCommand("code.protoSync", { label: N_("Sync with Linked Proto Designs"), icon: "arrow-repeat", studios: ["code"], enabled: live, run: (a) => a.codeUI.protoLink.syncAll() });
   app.emit("commands");
 }
@@ -71,7 +71,7 @@ export function createProtoLink(ws) {
     }
     toDOM() {
       const name = layerName(this.id);
-      const b = h("button.of-protomark", { type: "button", title: t("Open in Proto"), "data-edited": this.edited ? "true" : undefined }, h("sl-icon", { name: "bezier" }), name ? `Proto · ${name}` : "Proto", this.edited ? h("span.of-protomark__edited", t("edited")) : null);
+      const b = h("button.of-protomark", { type: "button", title: t("Open in Proto"), "data-edited": this.edited ? "true" : undefined }, h("sl-icon", { name: "bezier2" }), name ? `Proto · ${name}` : "Proto", this.edited ? h("span.of-protomark__edited", t("edited")) : null);
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -96,11 +96,11 @@ export function createProtoLink(ws) {
       const edited = endAt >= bodyStart ? hashText(text.slice(bodyStart, endAt)) !== m[2] : false;
       const line = state.doc.lineAt(m.index);
       items.push([line.from, lineDeco]);
-      items.push([line.to, CM.Decoration.widget({ widget: new Badge(m[1], edited), side: 1 })]);
+      items.push([line.from, CM.Decoration.widget({ widget: new Badge(m[1], edited), side: -1 })]); // at the start: visible without scrolling
     }
     END_RE.lastIndex = 0;
     for (let m; (m = END_RE.exec(text)); ) items.push([state.doc.lineAt(m.index).from, lineDeco]);
-    items.sort((a, b) => a[0] - b[0] || (a[1] === lineDeco ? -1 : 1));
+    items.sort((a, b) => a[0] - b[0] || (a[1] === lineDeco ? -1 : b[1] === lineDeco ? 1 : 0));
     const b = new CM.RangeSetBuilder();
     let last = -1;
     for (const [pos, deco] of items) {
@@ -142,6 +142,7 @@ export function createProtoLink(ws) {
   }
   function collect(ctl) {
     if (ctl.project() !== ws.doc) return;
+    registerCommands(app);
     const st = ctl.status;
     for (const [p, s] of [...states]) if (s && !st.files.some((f) => f.path === p) && p !== st.tokens?.css?.path) states.delete(p);
     for (const f of st.files) states.set(f.path, f.status);

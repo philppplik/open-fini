@@ -340,7 +340,12 @@ class LinkController extends Emitter {
         ),
       ),
       ...regions.map((r) => {
-        const diff = lineDiff(r.mine, r.design).slice(0, 400);
+        const all = lineDiff(r.mine, r.design);
+        // the changed lines with three lines of context, "…" between hunks
+        const near = all.map((d, i) => all.slice(Math.max(0, i - 3), i + 4).some((x) => x.op !== " "));
+        const diff = [];
+        all.forEach((d, i) => (near[i] ? diff.push(d) : near[i - 1] && diff.push({ op: " ", text: "…" })));
+        diff.length = Math.min(diff.length, 400);
         const pre = h("pre.of-proto-link__diff", ...diff.map((d) => h(`span.of-proto-link__d${d.op === "+" ? "add" : d.op === "-" ? "del" : "eq"}`, `${d.op} ${d.text}\n`)));
         return h(
           "div.of-proto-link__conflict",
@@ -423,8 +428,15 @@ class LinkController extends Emitter {
     } finally {
       this.syncing--;
     }
-    // the region now matches what the design generates again
+    // the design now holds the code's version: its regenerated text replaces the hand-edited region
     await this.exportFiles({ write: true });
+    for (const f of this.status.files)
+      for (const r of f.results || [])
+        if (r.status === "conflict" && r.id === id) {
+          const cur = this.#read(f.path);
+          if (typeof cur === "string") this.#write(f.path, resolveRegion(cur, f.path, id, "design", r.design));
+        }
+    await this.exportFiles({ write: false });
     return report;
   }
 }
