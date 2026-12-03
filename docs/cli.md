@@ -43,6 +43,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
+| `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini version` | Version, document format, Node.js and platform |
 | `ofini help [command]` | Help, options and examples of a command |
 | `ofini completion <shell>` | Completion script for bash, zsh, fish or PowerShell |
@@ -158,7 +159,6 @@ SARIF 2.1.0 for code-scanning annotations in CI.
 kerning, no real fonts), so text positions can differ by a pixel or two from the canvas. The SVG render also draws conic
 gradients with their first color and leaves out inner shadows and background blur (reported as warnings). PNG needs the
 app's renderer: `--format png` exits with code 4. Code export runs the same exporter as the app and is not approximate.
-Imports and `ofini mcp` follow with later Proto tasks.
 
 ```sh
 ofini new proto app.ofini --template phone
@@ -171,6 +171,23 @@ ofini proto export app.ofini -t react -o web/
 ofini proto tokens import app.ofini brand.tokens.json --in-place
 echo '{"op":"node.update","id":"n2","set":{"name":"Title"}}' | ofini proto apply app.ofini - --in-place
 ofini proto diff main.ofini feature.ofini --json
+```
+
+## MCP server
+
+`ofini mcp` is the Proto Studio's [MCP server](mcp-server.md) over stdio, for agents that start servers as programs
+(Claude Code, Cursor, VS Code, Codex). Standard output carries only JSON-RPC messages (one per line); notes go to
+standard error.
+
+| Form | What it does |
+| --- | --- |
+| `ofini mcp` | Relays to the running desktop app (its server must be on in *Settings ▸ Artificial intelligence ▸ MCP server*); address and token come from the app's endpoint file (`--endpoint <file>` or `OFINI_MCP_ENDPOINT` to point elsewhere). Without a running server it explains this on standard error and exits with code 4 |
+| `ofini mcp --file <design>` | Serves one design headless, read-only (an `.ofini` file, a `document.json` or a bare model) |
+| `ofini mcp --file <design> --write` | … and lets the client change it: each successful write call is validated and written back atomically |
+
+```sh
+claude mcp add openfini -- ofini mcp                                   # the app's open designs
+claude mcp add openfini-app -- ofini mcp --file app.ofini --write      # one file, no app needed
 ```
 
 ## Examples

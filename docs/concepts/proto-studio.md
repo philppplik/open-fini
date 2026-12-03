@@ -1386,6 +1386,37 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
 * Acceptance: handler conformance in Node (initialize, tools/list, tools/call errors, resources, subscribe); a stdio
   session against the headless file host; Rust tests for the Host, Origin and token checks and the size limits;
   manual connection from Claude Code and Cursor described in the PR.
+* As built (deviations and decisions the later tasks build on):
+  * Modules: `engine/proto/mcp/server.js` (the transport-neutral handler: lifecycle with version negotiation
+    2025-11-25 / 2025-06-18 / 2025-03-26, `tools/*`, `resources/*` with subscribe and templates, `prompts/*`, the tool
+    catalog `CATALOG`, limits) and `engine/proto/mcp/data.js` (the tools without an assistant counterpart:
+    geometry from the solver, variables, components, SVG import). The document host interface is in the header of
+    `server.js`; its two implementations are `proto/mcp-host.js` (the app: open designs, approval prompt, AI log,
+    status bar indicator, the Tauri bridge) and `cli/lib/mcp.mjs` (one file, plus the stdio transport and the relay).
+    The concept's `ui/vibe/settings-mcp-server.js` is a new tab *MCP server* of *Settings ▸ Artificial intelligence*.
+  * Reuse: MCP tools are the T11 tool objects of `vibe/tools/proto.js`, bound per design and client. `protoTools(app,
+    { labelPrefix })` and `protoTarget(app, { labelPrefix })` gained the label prefix, so a write is one undo step
+    "MCP · <client>: …"; the app host binds them to any open design through a prototype of `app` whose `doc` is that
+    design. MCP names follow §8.2 (`proto_get_tree` = `proto_describe`, `proto_generate_code` = `proto_to_code`,
+    `proto_get_tokens` / `proto_set_tokens` = the two halves of `proto_tokens`); descriptions are reused with the names
+    rewritten. Added beyond §8.2: `proto_get_variables`, `proto_write_svg`, `proto_apply_ops` (raw operations, one
+    batch), `proto_duplicate`, `proto_content`, `proto_rename`, `proto_responsive`. Not done: `proto_get_comments`,
+    `proto_reply_comment`, per-document approval (an allowed client sees every open design).
+  * Approval: asked on `initialize` (no blocking of the handshake); `tools/list` and calls wait up to 20 s for the
+    answer; write tools are listed only with write access, and `notifications/tools/list_changed` follows a change.
+    Decisions are stored per client name in the Vibe settings (`mcpServer.clients`, with the port); the token is a secret of the Vibe key store (`mcp-server-token`, sealed with the API keys when they have a passphrase); the
+    preference `mcpServer` starts the server at launch (`boot.js`, one dynamic import when it is on).
+  * Transport: `src-tauri/src/mcp_server.rs` (std only, like `preview_server.rs`) forwards each POST as the event
+    `openfini://mcp` to the main window and waits up to 30 s for `mcp_server_reply`; sessions are created by the
+    page's answer to `initialize` and checked natively; GET opens a server-sent event stream fed by
+    `mcp_server_notify`; DELETE ends a session. The token comes from the page (`crypto.getRandomValues`, 256 bits)
+    because std Rust has no CSPRNG. IPv4 only (`127.0.0.1`); `[::1]` is accepted in the Host header but not bound.
+  * Headless writes are saved after every successful write call (not on an explicit `save`), validated first, through
+    an exclusively created temporary file renamed over the original. Screenshots are SVG renders of `proto-svg.mjs`.
+  * Tests: `tests/proto/mcp.test.js` (handler conformance against the file host, a spawned `ofini mcp --file` stdio
+    session, the relay against an in-process endpoint, the endpoint file) and the Rust unit tests of `mcp_server.rs`
+    (Host, Origin, token, method, size, protocol version and session header checks). Manual connections from Claude
+    Code and Cursor to the desktop app are still open.
 
 **T13 · CLI `ofini proto`** — M — deps: T5
 * Scope: `cli/lib/proto.mjs` with `info`, `tree`, `validate`, `lint` (schema checks; design rules once T11 is

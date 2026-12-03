@@ -73,9 +73,9 @@ async function measurer() {
 }
 
 /** Runs `fn(model, target, ai)` → { ops, result, label? } on the active design and commits the ops as one step. */
-async function edit(app, label, fn) {
+async function editWith(app, label, fn, ctx = {}) {
   const [R, A] = await Promise.all([rt(), ops()]);
-  const target = R.protoTarget(app);
+  const target = R.protoTarget(app, ctx);
   const out = await fn(target.model(), target, A);
   if (!out.ops?.length) return { ok: true, changed: false, ...(out.result || {}) };
   const res = target.run(out.ops, out.label || label);
@@ -83,6 +83,8 @@ async function edit(app, label, fn) {
 }
 
 export function protoTools(app, ctx = {}) {
+  // ctx.labelPrefix: the undo label prefix ("Vibe" by default; "MCP · <client>" for the MCP server, engine/proto/mcp/)
+  const edit = (a, label, fn) => editWith(a, label, fn, ctx);
   return [
     tool("proto_describe", "Outline of the active Proto design (Proto Studio): pages, one line per layer (id, type, name, size w×h as px/hug/fill/%, @x,y for absolute layers, flex/grid with gap, pad, align, justify, fill, stroke, radius, text with size/weight/color, instance values, style references, modes, $variable bindings), components with variants and properties, variable collections with their modes and values, styles. Call it first and after edits; pass root for a subtree.", {
       page: S.str("Page id (default: the page on screen)"),
@@ -91,7 +93,7 @@ export function protoTools(app, ctx = {}) {
       maxLines: S.num("Most layer lines (default 400)", { minimum: 10, maximum: 4000 }),
     }, [], async (a) => {
       const [R, A] = await Promise.all([rt(), ops()]);
-      const t = R.protoTarget(app);
+      const t = R.protoTarget(app, ctx);
       return { ...A.describe(t.model(), { page: a.page || t.page, root: a.root, depth: a.depth, maxLines: a.maxLines }), selection: t.selection, readOnly: t.info.readOnly || undefined };
     }, { readOnly: true }),
 
@@ -99,7 +101,7 @@ export function protoTools(app, ctx = {}) {
       ids: IDS(), resolved: S.bool("Resolved instead of stored JSON"),
     }, ["ids"], async (a) => {
       const [R, A] = await Promise.all([rt(), ops()]);
-      return { nodes: A.getNodes(R.protoTarget(app).model(), a.ids.slice(0, 50), { resolved: !!a.resolved }) };
+      return { nodes: A.getNodes(R.protoTarget(app, ctx).model(), a.ids.slice(0, 50), { resolved: !!a.resolved }) };
     }, { readOnly: true }),
 
     tool("proto_search", "Finds layers by name or text (query), type, instances of a component, layers bound to a variable, or layers with literal (unbound) colors or spacing. Returns one describe line per match.", {
@@ -109,7 +111,7 @@ export function protoTools(app, ctx = {}) {
       limit: S.num("Most matches (default 100)", { minimum: 1, maximum: 1000 }),
     }, [], async (a) => {
       const [R, A] = await Promise.all([rt(), ops()]);
-      return A.search(R.protoTarget(app).model(), a);
+      return A.search(R.protoTarget(app, ctx).model(), a);
     }, { readOnly: true }),
 
     tool("proto_screenshot", "Renders a frame or layer to a PNG so you can SEE the design (approximate: the pure layout solver painted with the app's fonts). Default: the selection, else the first frame of the page. compare: an image layer id or media id (the reference from proto_from_screenshot) puts the reference next to the render and reports the mean pixel difference.", {
@@ -117,7 +119,7 @@ export function protoTools(app, ctx = {}) {
       maxSize: S.num("Longest side in px (default 1200)", { minimum: 100, maximum: 2400 }), compare: S.str("Image layer id or media id to compare with"),
     }, [], async (a) => {
       const R = await rt();
-      const t = R.protoTarget(app);
+      const t = R.protoTarget(app, ctx);
       const m = t.model();
       const id = a.id || t.selection[0] || Object.values(m.nodes).find((n) => n.parent == null && n.page === t.page)?.id;
       if (!id || !m.nodes[id]) throw new Error(a.id ? `There is no layer “${a.id}”. Call proto_describe for the ids.` : "The page is empty; create a frame with proto_create first.");
@@ -162,7 +164,7 @@ export function protoTools(app, ctx = {}) {
       select: S.bool("Select the created layers (default true)"),
     }, ["html"], async (a) => {
       const [R, I] = await Promise.all([rt(), import("../../engine/proto/import/index.js")]);
-      const target = R.protoTarget(app);
+      const target = R.protoTarget(app, ctx);
       const m = target.model();
       if (a.parent && !m.nodes[a.parent]) throw new Error(`There is no layer “${a.parent}”. Call proto_describe for the ids.`);
       const parentNode = a.parent ? m.nodes[a.parent] : null;
@@ -213,7 +215,7 @@ export function protoTools(app, ctx = {}) {
       ids: IDS(), offset: ARR("[dx, dy] for absolute layers (default [16, 16]; flowing layers just follow)", { type: "number" }), count: S.num("Copies (default 1)", { minimum: 1, maximum: 50 }),
     }, ["ids"], async (a) => {
       const R = await rt();
-      const t = R.protoTarget(app);
+      const t = R.protoTarget(app, ctx);
       for (const id of a.ids) if (!t.model().nodes[id]) throw new Error(`There is no layer “${id}”. Call proto_describe for the ids.`);
       const n = a.count || 1;
       const copies = Array.from({ length: n }, () => ({ op: "node.duplicate", ids: a.ids, ...(a.offset ? { offset: a.offset } : {}) }));
@@ -378,7 +380,7 @@ export function protoTools(app, ctx = {}) {
     }, ["action"], async (a) => {
       if (a.action === "export") {
         const [R, T] = await Promise.all([rt(), import("../../engine/proto/tokens.js")]);
-        const m = R.protoTarget(app).model();
+        const m = R.protoTarget(app, ctx).model();
         const f = a.format || "dtcg";
         const out = f === "css" ? T.tokensCss(m) : f === "tailwind" ? T.tokensTailwind(m) : f === "swift" ? T.tokensSwift(m) : T.exportTokens(m);
         return { format: f, tokens: out };
@@ -401,7 +403,7 @@ export function protoTools(app, ctx = {}) {
       maxChars: S.num("Most characters of code returned (default 40000)", { minimum: 1000, maximum: 400000 }),
     }, [], async (a) => {
       const [R, C] = await Promise.all([rt(), import("../../engine/proto/codegen/index.js")]);
-      const t = R.protoTarget(app);
+      const t = R.protoTarget(app, ctx);
       const m = t.model();
       const ids = a.ids?.length ? a.ids : a.page ? null : t.selection.length ? t.selection : null;
       const missing = (ids || []).filter((id) => !m.nodes[id]);
@@ -430,7 +432,7 @@ export function protoTools(app, ctx = {}) {
       severity: S.str("Lowest severity to list (default info)", { enum: ["error", "warning", "info"] }), limit: S.num("Most issues listed (default 100)", { minimum: 1, maximum: 2000 }),
     }, [], async (a) => {
       const [R, L] = await Promise.all([rt(), lintMod()]);
-      const m = R.protoTarget(app).model();
+      const m = R.protoTarget(app, ctx).model();
       const r = L.lint(m, { ids: a.ids, page: a.page, rules: a.rules, measurer: await measurer() });
       const rank = { error: 0, warning: 1, info: 2 };
       const list = r.issues.filter((i) => rank[i.severity] <= rank[a.severity || "info"]).sort((x, y) => rank[x.severity] - rank[y.severity]);
@@ -457,7 +459,7 @@ export function protoTools(app, ctx = {}) {
       id: ID("Frame id"), widths: ARR("Widths in px", { type: "number" }),
     }, ["id"], async (a) => {
       const [R, A] = await Promise.all([rt(), ops()]);
-      return { approximate: true, widths: A.responsive(R.protoTarget(app).model(), a.id, { widths: a.widths, measurer: await measurer() }) };
+      return { approximate: true, widths: A.responsive(R.protoTarget(app, ctx).model(), a.id, { widths: a.widths, measurer: await measurer() }) };
     }, { readOnly: true }),
 
     tool("proto_content", "Fills text layers with realistic content as one undo step: the given text layers and the text inside given frames, with values (in order, for example a sheet range read with sheet_read_range) or generated data of a kind (auto guesses per layer: name, email, price, date, time, city, company, title, sentence, number, percent, phone, url, username).", {
@@ -645,7 +647,7 @@ export function protoTools(app, ctx = {}) {
       start: S.str("Start frame (addFlow, updateFlow)"), name: S.str("Flow name"), flow: S.str("Flow id or name (updateFlow, deleteFlow)"), page: S.str("Page id (default: the page on screen)"),
     }, ["action"], async (a) => {
       const [R, I] = await Promise.all([rt(), import("../../engine/proto/interactions.js")]);
-      const tg = R.protoTarget(app);
+      const tg = R.protoTarget(app, ctx);
       const m0 = tg.model();
       const page = a.page || tg.page;
       const layer = (m, k, { top = false } = {}) => {

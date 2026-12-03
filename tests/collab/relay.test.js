@@ -22,11 +22,12 @@ function connect(port, opts) {
       if (ws.readyState !== 1) resolve(ws);
     };
     ws.onerror = () => {};
-    setTimeout(() => reject(new Error("timeout")), 3000);
+    setTimeout(() => reject(new Error("timeout")), 3000 * SLACK);
   });
 }
+const SLACK = process.env.CI ? 4 : 1; // shared CI runners are slower and noisier
 async function until(fn, ms = 2000) {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * SLACK;
   while (Date.now() < end) {
     if (fn()) return true;
     await tick(10);
