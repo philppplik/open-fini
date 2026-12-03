@@ -42,6 +42,8 @@ export async function boot(app) {
   if (studio === "export") app.run("file.export"); // legacy launcher shortcut: Export is a popup now
 
   // optional update check (off by default, at most once a day)
+  // the Proto Studio's MCP server (desktop app, off by default; proto/mcp-host.js)
+  if (app.prefs.mcpServer && window.__TAURI__) setTimeout(() => import("./proto/mcp-host.js").then((m) => m.autoStartMcp(app)).catch(() => {}), 1500);
   setTimeout(() => import("./ui/update-check.js").then((m) => m.maybeAutoCheck(app)).catch(() => {}), 4000);
 
   // returning from "Sign in with OpenRouter"

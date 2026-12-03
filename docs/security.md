@@ -226,6 +226,22 @@ active session with the control scope could send input without asking; it could 
 scope, outlast its time limit, or act while paused. Not supported on Linux. Real control of a desktop has not been
 verified end to end yet ([known-limits.md](known-limits.md)).
 
+## MCP server for coding agents
+
+Off by default and desktop only for the HTTP server (*Settings ▸ Artificial intelligence ▸ MCP server*;
+[mcp-server.md](mcp-server.md)). It lets agents such as Claude Code read and, if you allow it, change open Proto
+designs. `src-tauri/src/mcp_server.rs` binds `127.0.0.1` only and checks every request before the page sees it: the
+`Host` header must name this computer and port (DNS rebinding), a request with an `Origin` header other than the app's
+own is refused (web pages, CSRF), the body must be `application/json` with a `Content-Length` of at most 4 MiB, and
+`Authorization: Bearer` must carry the 256-bit token (constant-time comparison). Only the main window may start, stop
+or answer the server. Each client (by its name) is approved once in a dialog (deny, read, read and change) and can be
+revoked; write tools exist only after you allow changes, and every change is one undo step named after the client and
+an AI log entry. The server reaches open Proto designs only: no files, no other documents, no settings, no network.
+The token is also in the endpoint file for `ofini mcp`, which is created with user-only permissions and removed when
+the server stops. `ofini mcp --file` serves only the file named on the command line, read-only unless `--write`, and
+writes through an exclusively created temporary file renamed over the original. Design text is untrusted for the
+agent too; OpenFini cannot stop an agent from obeying text it reads, so review its changes.
+
 ## ZIP files
 
 Every ZIP OpenFini unpacks is read with limits, because the ZIP library allocates what each entry header declares:
