@@ -158,7 +158,7 @@ export function rulerTicks(from, to, zoom, minPx = 56) {
   const step = rulerStep(zoom, minPx);
   const minor = step * zoom >= 100 ? step / 10 : step / 5;
   const ticks = [];
-  const first = Math.ceil(from / step) * step;
+  const first = Math.ceil(from / step) * step || 0; // never -0
   for (let v = first; v <= to && ticks.length < 1000; v += step) ticks.push(v);
   return { step, minor: minor * zoom >= 4 ? minor : null, ticks };
 }

@@ -311,3 +311,9 @@
 .of-proto-code .tok-function, .of-proto-code .tok-typeName { color: var(--of-syn-function, #1f5fbf); }
 .of-proto-code .tok-propertyName { color: var(--of-syn-prop, #a33b6b); }
 .of-proto-code .tok-variable { color: var(--of-syn-attr, #8a6d00); }
+/* templates on the start screen and in File ▸ New (proto/host.js) */
+.of-proto-start h3 { margin: 28px 0 8px; font-size: var(--of-fs-lg, 15px); }
+.of-proto-start__grid.is-templates { max-width: 1040px; }
+.of-proto-start.is-dialog { position: static; padding: 0; background: none; }
+.of-proto-start.is-dialog h3:first-child { margin-top: 0; }
+.of-proto-start.is-dialog .of-proto-start__grid { max-width: none; }

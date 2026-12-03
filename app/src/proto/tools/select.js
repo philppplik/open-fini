@@ -20,6 +20,11 @@ const SNAP_PX = 5;
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export function createMoveTool(ws) {
+  /** Siblings and parent, plus ruler guides and layout grid lines (proto/rulers.js). */
+  const withAids = (targets, rect) => {
+    const g = ws.rulers?.snapTargets(rect);
+    return g ? { xs: [...targets.xs, ...g.xs], ys: [...targets.ys, ...g.ys] } : targets;
+  };
   let st = null; // the running gesture
   let hot = null; // the handle under the pointer while idle
   let last = { t: 0, x: 0, y: 0 };
@@ -249,8 +254,8 @@ export function createMoveTool(ws) {
     dx = Math.round(u.x + dx) - u.x;
     dy = Math.round(u.y + dy) - u.y;
     const parent = st.parent === undefined ? null : st.parent;
-    const targets = snapTargets(snapBoxes(ws, parent, st.set));
     const moved = { x: u.x + dx, y: u.y + dy, w: u.w, h: u.h };
+    const targets = withAids(snapTargets(snapBoxes(ws, parent, st.set)), moved);
     const s = e.ctrlKey || e.metaKey ? { dx: 0, dy: 0, guides: [] } : snapRect(moved, targets, SNAP_PX / zoom(), e.shiftKey ? { x: dx ? ["start", "center", "end"] : [], y: dy ? ["start", "center", "end"] : [] } : undefined);
     dx += s.dx;
     dy += s.dy;
@@ -312,7 +317,7 @@ export function createMoveTool(ws) {
     const first = st.ids[0];
     const parent = m.nodes[first]?.parent ?? null;
     const edges = edgesFor(st.handle);
-    const s = e.ctrlKey || e.metaKey || e.shiftKey ? { dx: 0, dy: 0, guides: [] } : snapRect(r, snapTargets(snapBoxes(ws, parent, new Set(st.ids))), SNAP_PX / zoom(), edges);
+    const s = e.ctrlKey || e.metaKey || e.shiftKey ? { dx: 0, dy: 0, guides: [] } : snapRect(r, withAids(snapTargets(snapBoxes(ws, parent, new Set(st.ids))), r), SNAP_PX / zoom(), edges);
     if (edges.x[0] === "start") (r.x += s.dx), (r.w -= s.dx);
     else if (edges.x[0] === "end") r.w += s.dx;
     if (edges.y[0] === "start") (r.y += s.dy), (r.h -= s.dy);
