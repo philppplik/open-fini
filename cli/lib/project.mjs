@@ -208,7 +208,10 @@ export async function templatesFor(kind) {
     return [...TEMPLATES.map((t) => ({ id: t.id, label: t.name })), ...STARTERS.filter((s) => !TEMPLATES.some((t) => t.id === s.id)).map((s) => ({ id: s.id, label: s.name }))];
   }
   if (kind === "scene") return (await import("../../app/src/scene/model.js")).TEMPLATES.map((t) => ({ id: t.id, label: t.label }));
-  if (kind === "proto") return [{ id: "blank", label: "Blank page" }, ...Object.entries(PROTO_FRAMES).map(([id, f]) => ({ id, label: `${f.name} frame (${f.w} × ${f.h})` }))];
+  if (kind === "proto") {
+    const { TEMPLATES } = await import("../../app/src/proto/templates/index.js");
+    return [{ id: "blank", label: "Blank page" }, ...Object.entries(PROTO_FRAMES).map(([id, f]) => ({ id, label: `${f.name} frame (${f.w} × ${f.h})` })), ...TEMPLATES.map((t) => ({ id: t.id, label: t.label }))];
+  }
   const m = officeApp(kind);
   if (!m) throw new CliError(`Unknown kind “${kind}”. Kinds: ${NEW_KINDS.join(", ")}.`, EXIT.USAGE);
   return (m.templates || []).map((t) => ({ id: t.id, label: t.label }));
@@ -246,8 +249,14 @@ export async function createProject(kind, { template = "blank", title = "", size
   if (kind === "proto") {
     const { protoStarter } = await import("./proto-model.mjs");
     const name = title || "Untitled design";
-    const frame = size ? { name: "Frame", ...(({ width, height }) => ({ w: width, h: height }))(parseSize(size, "proto")) } : PROTO_FRAMES[template] || null;
     const doc = new Doc({ name, studio: "proto", width: 1440, height: 1024, pages: 1 });
+    if (template !== "blank" && !PROTO_FRAMES[template]) {
+      // a starter design (proto/templates/): pages, variables, components and prototype flows
+      const { buildTemplate } = await import("../../app/src/proto/templates/index.js");
+      doc.office = new OfficeProject(await buildTemplate(template, { title: name }), "proto");
+      return doc;
+    }
+    const frame = size ? { name: "Frame", ...(({ width, height }) => ({ w: width, h: height }))(parseSize(size, "proto")) } : PROTO_FRAMES[template] || null;
     doc.office = new OfficeProject(protoStarter({ title: name, frame }), "proto");
     return doc;
   }

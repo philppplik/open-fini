@@ -269,3 +269,86 @@ test("proto_interaction connects screens by name, edits interactions and flows, 
   assert.deepEqual(model().pages[Object.keys(model().pages)[0]].flows, []);
   assert.deepEqual(validate(model()).errors, []);
 });
+
+test("design-level tools: system, app, restyle, variants, components, a11y, copy and critique, one undo step per write", async () => {
+  const { doc, run, model } = protoApp({ starter: "blank" });
+  await run("proto_describe");
+  const before = model();
+  const n0 = steps(doc);
+  const ds = await run("proto_design_system", { brand: "#0f766e", components: ["Button", "Card"] });
+  assert.equal(steps(doc) - n0, 1);
+  assert.match(doc.history.entries.at(-1).label, /^Vibe: Design system$/);
+  assert.deepEqual(Object.keys(ds.components).sort(), ["Button", "Card"]);
+  const card = (t) => ({ type: "column", name: "Feature", w: 280, pad: 16, gap: 8, fill: "#ffffff", children: [{ type: "text", name: "Title", text: t, size: 20, weight: 600 }, { type: "text", name: "Body", text: "Lorem ipsum dolor sit amet", size: 14 }] });
+  const app = await run("proto_app", {
+    screens: [
+      { name: "Home", device: "desktop", spec: { pad: 80, gap: 40, children: [{ type: "text", text: "Plan your week", size: 56, weight: 700 }, { type: "row", name: "Features", gap: 24, children: [card("Fast"), card("Private"), card("Offline"), card("Shared")] }, { type: "instance", ref: "cta", of: "Button", props: { label: "Get started" } }] } },
+      { name: "Sign up", device: "phone", spec: { pad: 24, gap: 16, children: [{ type: "text", text: "Create your account", size: 28 }] } },
+    ],
+    links: [{ from: "Home", ref: "cta", to: "Sign up", transition: "push" }],
+  });
+  assert.equal(steps(doc) - n0, 2);
+  assert.equal(app.system, null, "the design system exists already");
+  const [home, signup] = app.screens;
+  assert.equal(model().nodes[home.refs.cta].proto[0].do[0].to, signup.id);
+  await run("proto_restyle", { brand: "#9333ea", font: "Manrope", modes: [{ id: signup.id, mode: "Dark" }] });
+  assert.equal(steps(doc) - n0, 3);
+  const rv = await run("proto_responsive_variant", { id: home.id, targets: ["phone"] });
+  assert.equal(steps(doc) - n0, 4);
+  assert.equal(rv.variants[0].width, 390);
+  assert.equal(model().nodes[rv.variants[0].id].name, "Home");
+  const dry = await run("proto_extract_components", { ids: [home.id], dryRun: true });
+  assert.equal(steps(doc) - n0, 4, "a dry run changes nothing");
+  assert.equal(dry.candidates[0].count, 4);
+  const ex = await run("proto_extract_components", { ids: [home.id] });
+  assert.equal(steps(doc) - n0, 5);
+  assert.equal(ex.extracted[0].instances.length, 3);
+  const audit = await run("proto_a11y", { ids: [home.id] });
+  assert.equal(steps(doc) - n0, 5);
+  assert.ok(audit.issues.some((i) => i.id.startsWith("heading:")), JSON.stringify(audit.issues));
+  const fixed = await run("proto_a11y", { ids: [home.id], fix: true, rules: ["heading"] });
+  assert.equal(steps(doc) - n0, 6);
+  assert.ok(fixed.fixed.length >= 1);
+  await assert.rejects(run("proto_a11y", { ids: [home.id], fix: true, issues: ["heading:nope"] }), /Run proto_a11y again/);
+  const copy = await run("proto_copy", { action: "list", ids: [home.id], placeholdersOnly: true });
+  assert.equal(steps(doc) - n0, 6);
+  assert.ok(copy.texts.length >= 1 && copy.texts.every((x) => x.placeholder));
+  await run("proto_copy", { action: "set", texts: Object.fromEntries(copy.texts.map((x, i) => [x.id, `Real copy ${i + 1}`])) });
+  assert.equal(steps(doc) - n0, 7);
+  const crit = await run("proto_critique", { ids: [home.id] });
+  assert.equal(steps(doc) - n0, 7, "read-only");
+  assert.equal(crit.frames[0].id, home.id);
+  assert.match(crit.screenshotNote, /app window/, "no pictures in Node");
+  assert.ok(crit.rubric.length);
+  assert.deepEqual(validate(model()).errors, []);
+  for (let i = 0; i < 7; i++) doc.undo();
+  assert.equal(model(), before, "seven steps undo back to the start");
+});
+
+test("proto_template lists and opens templates; proto_new takes a template id", async () => {
+  const { app, run } = protoApp({ starter: "blank" });
+  const list = await run("proto_template", { action: "list" });
+  assert.deepEqual(list.templates.map((x) => x.id), ["marketing", "mobile", "dashboard", "design-system", "portfolio"]);
+  const r = await run("proto_template", { action: "create", template: "mobile", title: "My app" });
+  assert.equal(r.template, "mobile");
+  assert.equal(app.doc.name, "My app");
+  assert.equal(app.docs.length, 2);
+  assert.deepEqual(validate(app.doc.office.model).errors, []);
+  assert.ok(r.variables.length >= 1);
+  const n = await run("proto_new", { starter: "dashboard" });
+  assert.equal(n.template, "dashboard");
+  assert.equal(app.docs.length, 3);
+  app.prefs.labsProto = false;
+  await assert.rejects(run("proto_template", { action: "create", template: "mobile" }), /Labs preview/);
+});
+
+test("from_screenshot reports that the skeleton needs the app window", async () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 3, 8, 6, 0, 0, 0]);
+  const file = { name: "shot.png", type: "image/png", size: png.length, file: { arrayBuffer: async () => png.buffer } };
+  const { doc, run } = protoApp({ starter: "blank", attachments: [file] });
+  const n0 = steps(doc);
+  const r = await run("proto_from_screenshot", { width: 390, build: true });
+  assert.equal(steps(doc) - n0, 1);
+  assert.match(r.skeletonNote, /app window/);
+  assert.ok(r.frame);
+});

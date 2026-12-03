@@ -6,11 +6,56 @@
 // Names match the MCP tools of the concept (§8) where they overlap. proto_write_html (T8) runs the HTML importer
 // (engine/proto/import/html.js; in the app the HTML renders in a sandboxed frame first, proto/html-probe.js);
 // proto_interaction (T9) edits prototype interactions and flows; proto_to_code (T7) exports code (engine/proto/codegen/).
+// The design-level tools of the 1.3.x follow-up (design system, app from a brief, restyle, responsive variants,
+// component extraction, accessibility, copy, critique, screenshot skeletons, templates) keep their logic in
+// proto/ai-design.js (pure, unit-tested) and proto/templates/.
 import { tool, S } from "./helpers.js";
 
 const ops = () => import("../../proto/ai-ops.js");
 const rt = () => import("../../proto/ai-runtime.js");
 const lintMod = () => import("../../engine/proto/lint.js");
+const design = () => import("../../proto/ai-design.js");
+const templates = () => import("../../proto/templates/index.js");
+
+// the starter templates of proto/templates/index.js (static here: the definitions load nothing)
+const TEMPLATE_IDS = ["marketing", "mobile", "dashboard", "design-system", "portfolio"];
+const COMPONENTS = ["Button", "Input", "Card", "Badge", "Avatar", "Checkbox", "Switch", "Tab", "Nav item", "List item", "Stat"];
+const SYSTEM_PROPS = {
+  brand: S.str("Brand color #hex (default #4f46e5); the palette (light and dark) is derived from it"),
+  neutral: S.str("Neutral grays: slate, zinc, stone, gray, neutral or a #hex tint (default slate)"),
+  font: S.str("Font family of body and label text (default Inter)"), headingFont: S.str("Font family of headings (default: font)"),
+  radius: S.num("Base corner radius in px (radius/md; sm, lg, xl and full follow; default 8)", { minimum: 0, maximum: 64 }),
+  components: { type: "array", items: { type: "string", enum: COMPONENTS }, description: "Only these base components (default all)" },
+};
+
+/** Opens a stored Proto model as a new design (like proto/host.js ▸ newProto). */
+async function openDesign(app, model, title) {
+  const [{ Doc }, { OfficeProject }, { KIND }] = await Promise.all([import("../../core/doc.js"), import("../../core/office.js"), import("../../engine/proto/schema.js")]);
+  const doc = new Doc({ name: title, studio: "proto", width: 1440, height: 1024, pages: 1 });
+  doc.office = new OfficeProject(model, KIND);
+  doc.history.clear();
+  doc.saved = false;
+  app.setStudio("proto");
+  app.openDoc(doc);
+  return doc;
+}
+
+/** RGBA pixels of a picture, at most `max` px on the long side (app window only), or null. */
+async function readPixels(bytes, mime, max = 480) {
+  if (typeof createImageBitmap === "undefined" || (typeof OffscreenCanvas === "undefined" && typeof document === "undefined")) return null;
+  try {
+    const bmp = await createImageBitmap(new Blob([bytes], { type: mime || "image/png" }));
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k));
+    const h = Math.max(1, Math.round(bmp.height * k));
+    const cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
+    const g = cv.getContext("2d");
+    g.drawImage(bmp, 0, 0, w, h);
+    return { data: g.getImageData(0, 0, w, h).data, w, h };
+  } catch {
+    return null;
+  }
+}
 
 const OBJ = (d, extra = {}) => ({ type: "object", description: d, ...extra });
 const ARR = (d, items = {}) => ({ type: "array", description: d, items });
@@ -79,10 +124,16 @@ export function protoTools(app, ctx = {}) {
       return R.renderImage(t, id, { scale: a.scale || 1, maxSize: a.maxSize || 1200, compare: a.compare || null });
     }, { readOnly: true, exclusive: true }),
 
-    tool("proto_new", "Creates a new Proto design and opens it in the Proto Studio: an empty page, or one desktop (1440 × 1024) or phone (390 × 844) frame. Needs the Labs switch Settings ▸ Labs ▸ Proto Studio.", {
-      starter: S.str("blank (default), desktop or phone", { enum: ["blank", "desktop", "phone"] }), title: S.str("Design name"),
+    tool("proto_new", "Creates a new Proto design and opens it in the Proto Studio: an empty page, one desktop (1440 × 1024) or phone (390 × 844) frame, or a starter template (marketing, mobile, dashboard, design-system, portfolio: see proto_template). Needs the Labs switch Settings ▸ Labs ▸ Proto Studio.", {
+      starter: S.str("blank (default), desktop, phone or a template id", { enum: ["blank", "desktop", "phone", ...TEMPLATE_IDS] }), title: S.str("Design name"),
     }, [], async (a) => {
       if (!app.prefs?.labsProto) throw new Error("Proto Studio is a Labs preview. Ask the user to turn it on under Settings ▸ Labs ▸ Proto Studio.");
+      if (TEMPLATE_IDS.includes(a.starter)) {
+        const T = await templates();
+        const title = a.title || T.TEMPLATES.find((x) => x.id === a.starter)?.label || "Untitled design";
+        const doc = await openDesign(app, await T.buildTemplate(a.starter, { title }), title);
+        return { ok: true, name: doc.name, template: a.starter, ...(await ops()).describe(doc.office.model, {}) };
+      }
       const { newProto } = await import("../../proto/host.js");
       const doc = newProto(app, { starter: a.starter || "blank", title: a.title || "" });
       const A = await ops();
@@ -424,10 +475,12 @@ export function protoTools(app, ctx = {}) {
       return { ops: r.ops, result: { changes: r.changes.slice(0, 200) } };
     })),
 
-    tool("proto_from_screenshot", "Starts rebuilding a screenshot or picture attached in this chat as an editable design: places it as a locked, half-transparent reference layer, adds an empty frame of the same size next to it to build into, and returns its dominant colors and recognized text (local text recognition engine where installed) as hints. Then build the structure with proto_create (auto layout, real text) inside that frame and compare with proto_screenshot compare=<reference id>. One undo step.", {
+    tool("proto_from_screenshot", "Starts rebuilding a screenshot or picture attached in this chat as an editable design: places it as a locked, half-transparent reference layer, adds a frame of the same size next to it to build into, and returns its dominant colors and recognized text (local text recognition engine where installed) as hints. In the app it also segments the picture into horizontal bands and blocks (text, boxes and buttons, images) and returns a suggested auto layout skeleton (a proto_create spec: one row per band, rough sizes, colors and placeholder texts) to refine; build: true creates that skeleton inside the frame right away. Then refine with proto_create / proto_update and compare with proto_screenshot compare=<reference id>. One undo step.", {
       attachment: S.str("Name of an attached image (default: the only one)"), index: S.num("Number of the attachment (1 = first)", { minimum: 1 }),
       width: S.num("Design width of the frame in px (for example 390 for a 3x phone screenshot); default: the image width", { minimum: 16, maximum: 10000 }),
-      frame: S.bool("Also create the empty frame to build into (default true)"),
+      frame: S.bool("Also create the frame to build into (default true)"),
+      skeleton: S.bool("Return the suggested auto layout skeleton (default true; needs the app window)"),
+      build: S.bool("Create the skeleton inside the frame (default false)"),
     }, [], async (a) => {
       const list = ctx.attachments?.() || [];
       const imgs = list.filter((f) => /^image\/(png|jpeg|gif|webp|avif)/.test(f.type || "") || /\.(png|jpe?g|gif|webp|avif)$/i.test(f.name || ""));
@@ -441,16 +494,147 @@ export function protoTools(app, ctx = {}) {
       const W = Math.round(img.w * k);
       const H = Math.round(img.h * k);
       const hints = await R.imageHints(img.bytes, img.mime);
+      let sk = null;
+      let skNote = null;
+      if (a.skeleton !== false || a.build) {
+        const px = await readPixels(img.bytes, img.mime);
+        if (px) {
+          const D = await design();
+          sk = D.skeleton(D.segment(px.data, px.w, px.h), { width: W, ocrLines: typeof hints.text === "string" ? hints.text.split(/\n+/) : null });
+        } else skNote = "The skeleton needs the app window (pixels are read there); build the structure from the image yourself.";
+      }
+      const build = !!a.build && !!sk && a.frame !== false;
       const r = await edit(app, "Reference from screenshot", async (m, t, A) => {
         const { newId } = await import("../../engine/proto/ids.js");
         const mediaId = newId("m", m.media || {});
         const page = t.page;
         const specs = [{ type: "image", name: `Reference: ${img.name}`.slice(0, 120), w: W, h: H, locked: true, opacity: 0.5, alt: "Reference screenshot", fills: [{ type: "image", media: mediaId, fit: "fill" }] }];
-        if (a.frame !== false) specs.push({ type: "frame", name: "Rebuilt screen", w: W, h: H, layout: { type: "flex", dir: "column" }, fill: hints.palette?.[0]?.color || "#ffffff" });
+        if (build) specs.push({ ...sk.spec, w: W, h: H });
+        else if (a.frame !== false) specs.push({ type: "frame", name: "Rebuilt screen", w: W, h: H, layout: { type: "flex", dir: "column" }, fill: hints.palette?.[0]?.color || "#ffffff" });
         const c = A.createOps(m, specs, { page });
-        return { ops: [{ op: "media.put", id: mediaId, media: { mime: img.mime, name: img.name, w: img.w, h: img.h, bytes: img.bytes } }, ...c.ops], result: { reference: c.ids[0], frame: a.frame !== false ? c.ids[1] : null, media: mediaId, size: `${W} × ${H}` } };
+        return { ops: [{ op: "media.put", id: mediaId, media: { mime: img.mime, name: img.name, w: img.w, h: img.h, bytes: img.bytes } }, ...c.ops], result: { reference: c.ids[0], frame: a.frame !== false ? c.ops.find((o) => o.parent == null && o.id !== c.ids[0])?.id ?? null : null, media: mediaId, size: `${W} × ${H}`, ...(build ? { built: c.ids.length - 1 } : {}) } };
       });
-      return { ...r, ...hints, next: "Look at the attached image, build the screen inside the frame with proto_create (auto layout, real text, these colors), then proto_screenshot with compare set to the reference id, and correct. Delete the reference layer when done." };
+      const skel = sk && !build && a.skeleton !== false ? { skeleton: sk.spec, skeletonNote: `Suggested structure from the picture (${sk.texts} text blocks${sk.fromOcr ? ", texts from text recognition" : ", placeholder texts"}): pass its children to proto_create with parent = the frame id, then correct names, texts, sizes and components.` } : {};
+      return { ...r, ...hints, ...skel, ...(build ? { skeletonNote: `The skeleton is built in the frame (${sk.texts} text blocks${sk.fromOcr ? " with recognized text" : " with placeholder texts"}); refine it with proto_update and proto_copy.` } : {}), ...(skNote ? { skeletonNote: skNote } : {}), next: "Look at the attached image, build or refine the screen inside the frame (auto layout, real text, these colors), then proto_screenshot with compare set to the reference id, and correct. Delete the reference layer when done." };
+    }),
+
+    tool("proto_design_system", "Creates a design system first, as one undo step: color variables with Light and Dark modes derived from a brand color (color/bg, surface, border, text, text-muted, brand, on-brand, success, warning, danger…), spacing (space/1 … space/24) and radius tokens, text styles (Display, Heading/H1–H4, Body, Label, Caption, Overline), effect styles (Elevation/1–3) and base components with variants and text properties on a Components page: Button (variant primary|secondary|ghost|danger × size md|sm × state), Input, Badge, Checkbox, Switch, Tab, Nav item, Avatar, Card, List item, Stat. Variables, styles and pages that exist by name are reused (their values stay; change them with proto_restyle) and components that exist are kept. Build screens with instances ({ type: \"instance\", of: \"Button\", variant: { variant: \"primary\" }, props: { label: \"Save\" } }) and bindings ({ \"$var\": \"color/brand\" }).", {
+      ...SYSTEM_PROPS, page: S.str("Page for the components (default Components)"),
+    }, [], (a) => edit(app, "Design system", async (m) => {
+      const D = await design();
+      return D.designSystemOps(m, a);
+    })),
+
+    tool("proto_app", "Generates a whole multi-screen app or site from a brief as ONE undo step: the design system first when the design has no color variables yet (options in system, see proto_design_system), then the screens left to right on a \"Screens\" page (device desktop 1440 × 1024, tablet 834 × 1194, phone 390 × 844, or width and height; spec = the screen frame's fields and its children as proto_create layer specs, with instances of the system's components and $var bindings), then click connections between screens (from = screen name, ref = the ref or name of a layer in it, to = screen name, transition such as \"smart\", \"push\" or { type, dir, dur }) and a flow starting at the first screen. Returns each screen's id and refs. Check with proto_screenshot, then proto_lint, proto_a11y and proto_critique.", {
+      screens: ARR("Screens in order", OBJ("{ name, device?, width?, height?, mode?, spec: { layout?, pad?, gap?, fill?, …, children: [layer specs] } }", { properties: { name: S.str("Screen name (unique)"), device: S.str("Device size", { enum: ["desktop", "tablet", "phone"] }), width: S.num("Width in px"), height: { description: "Height in px or \"hug\"" }, mode: S.str("Color mode of the screen, e.g. Dark"), spec: OBJ("The screen frame's fields (layout, pad, gap, fill…) and children (layer specs, see proto_create)") }, required: ["name"] })),
+      links: ARR("Click connections", OBJ("{ from: screen, ref: layer ref or name, to: screen, transition?, trigger? }", { properties: { from: S.str("Screen name (or \"Screen/ref\")"), ref: S.str("Ref or name of the layer to click"), to: S.str("Target screen name"), transition: { description: "smart, dissolve, push, slide, moveIn… or { type, dir, dur, ease }" }, trigger: S.str("click (default), hover, press…") }, required: ["from", "to"] })),
+      flow: S.str("Flow name (default \"Main flow\" when there are links)"), flowStart: S.str("Screen the flow starts at (default the first)"),
+      system: OBJ("Design system options when one is created", { properties: SYSTEM_PROPS }), page: S.str("Page id for the screens (default: a page named Screens, created when missing)"),
+    }, ["screens"], async (a) => {
+      const r = await edit(app, "Generate app", async (m) => (await design()).appOps(m, a));
+      if (r.screens?.length) app.protoUI?.select?.(r.screens.map((s) => s.id));
+      return r;
+    }),
+
+    tool("proto_restyle", "Rebrands or restyles the design through its tokens as one undo step: brand (a new brand color: color/brand, brand-hover, brand-subtle, brand-text, on-brand and focus are recomputed in light and dark), neutral (recomputes the grays: bg, surface, border, text), font and headingFont (every text style and text layers without a style), radius (radius/sm … xl). brandName instead creates (or updates) a brand collection that extends the color collection and overrides those values, and apply puts it on frames ([\"all\"] = every screen). modes sets the color mode (Light, Dark) of frames or pages. Layers bound to the variables follow; literal colors do not (proto_lint unbound-color, proto_fix).", {
+      brand: S.str("New brand color #hex"), neutral: S.str("Neutral grays: slate, zinc, stone, gray, neutral or #hex"), font: S.str("Body font family"), headingFont: S.str("Heading font family"),
+      radius: S.num("Base radius in px (radius/md)", { minimum: 0, maximum: 64 }), brandName: S.str("Name of a brand collection to create or update instead of changing the base values"),
+      apply: ARR("Frame or page ids that use the brand collection, or [\"all\"]", { type: "string" }), mode: S.str("Mode of the brand on those frames (default Light)"),
+      modes: ARR("Color mode per frame or page", OBJ("{ id, mode, collection? }", { properties: { id: S.str("Frame or page id"), mode: S.str("Mode name, e.g. Dark"), collection: S.str("Collection (default the color collection)") }, required: ["id", "mode"] })),
+      collection: S.str("Color collection name (default Color)"), texts: S.bool("Also change fonts of text layers without a text style (default true)"),
+    }, [], (a) => edit(app, "Restyle", async (m) => (await design()).restyleOps(m, { ...a, apply: a.apply?.includes("all") ? "all" : a.apply }))),
+
+    tool("proto_responsive_variant", "Creates tablet and phone variants of a desktop screen as one undo step: copies with the same name to the right (code export merges same-named screens into one responsive page with media queries), adapted by rules: fixed widths wider than the target become fill, grids lose columns, rows that overflow wrap (similar items) or become columns, large text steps down (to a smaller text style when it uses one), padding and gaps shrink (bound spacing steps down its scale). Returns per variant what changed and what still overflows; fix that with proto_update.", {
+      id: ID("Top-level frame id (the desktop screen)"), targets: ARR("Devices (default [\"tablet\", \"phone\"])", { type: "string", enum: ["tablet", "phone"] }), widths: ARR("Widths in px instead of devices", { type: "number" }),
+    }, ["id"], async (a) => {
+      const mm = await measurer();
+      const r = await edit(app, "Responsive variants", async (m) => (await design()).responsiveVariantOps(m, a.id, { targets: a.widths?.length ? a.widths : a.targets?.length ? a.targets : undefined, measurer: mm }));
+      return { approximate: true, ...r };
+    }),
+
+    tool("proto_extract_components", "Finds repeated structures (frames with the same layers, layout and child structure, two or more times, e.g. cards in a grid or rows of a list) in frames or a page and turns them into components: the first becomes the component in place (its texts become text properties), the others are replaced by instances at the same position with their texts as property values and other differences (fills, images, icons) as overrides. One undo step. dryRun lists the candidates only.", {
+      ids: IDS("Frames to look in (default: the page on screen)"), page: S.str("Page id"), dryRun: S.bool("Only list the candidates"),
+      candidates: ARR("Candidate numbers to extract (default all)", { type: "number" }), name: S.str("Component name (one candidate)"),
+    }, [], async (a) => {
+      const D = await design();
+      if (a.dryRun) {
+        const R = await rt();
+        const t = R.protoTarget(app);
+        return { candidates: D.findRepeats(t.model(), { ids: a.ids, page: a.ids?.length ? null : a.page || t.page }) };
+      }
+      return edit(app, "Extract components", async (m, t) => D.extractOps(m, { ids: a.ids, page: a.ids?.length ? null : a.page || t.page, candidates: a.candidates, name: a.name }));
+    }),
+
+    tool("proto_a11y", "Accessibility audit of frames or a page, with fixes: text contrast (fix: the passing color variable nearest to the current color, else the same hue darker or lighter), touch targets (minimum 44 px, or 24 px for WCAG 2.2 AA), images without alternative text, icon-only buttons without an accessible name (a11y label from the layer or icon name), heading tags from text styles and the heading outline (one h1, no skipped levels), text under 12 px. Audit only by default; fix: true applies the fixes (all, or the named issues) as one undo step and reports what remains.", {
+      ids: IDS("Layers to check (default: the page on screen)"), page: S.str("Page id"), rules: ARR("Only these rules", { type: "string", enum: ["contrast", "touch-target", "alt-text", "icon-button-name", "heading", "small-text"] }),
+      minTarget: S.num("Minimum touch target in px: 44 (default) or 24", { enum: [24, 44] }), fix: S.bool("Apply the fixes"), issues: ARR("Fix only these issue ids", { type: "string" }),
+    }, [], async (a) => {
+      const [R, D] = await Promise.all([rt(), design()]);
+      const mm = await measurer();
+      const t = R.protoTarget(app);
+      const opts = { ids: a.ids, page: a.ids?.length ? null : a.page || t.page, rules: a.rules, minTarget: a.minTarget || 44, measurer: mm };
+      const audit = D.a11yAudit(t.model(), opts);
+      const list = (r) => r.issues.slice(0, 150).map((i) => ({ id: i.id, severity: i.severity, layer: i.layer, message: i.message, ...(i.fix ? { fix: i.fix.label } : {}) }));
+      if (!a.fix) return { approximate: true, counts: audit.counts, issues: list(audit) };
+      const known = new Set(audit.issues.map((i) => i.id));
+      const missing = (a.issues || []).filter((x) => !known.has(x));
+      if (missing.length) throw new Error(`Unknown or already fixed issue ids: ${missing.slice(0, 10).join(", ")}. Run proto_a11y again.`);
+      const r = await edit(app, "Fix accessibility", async () => {
+        const f = D.a11yFixOps(audit.issues, { ids: a.issues?.length ? a.issues : null });
+        return { ops: f.ops, result: { fixed: f.fixed } };
+      });
+      const after = D.a11yAudit(t.model(), opts);
+      return { ...r, counts: after.counts, remaining: list(after) };
+    }),
+
+    tool("proto_copy", "Copywriting in the design. action list: every text layer of frames or a page and every text property of instances, with id, path (layer names), role (heading, button, label, input, body, caption), current text and a placeholder flag (lorem ipsum, Text, Button, Title, default values). action set: changes many texts at once as one undo step: texts maps an id from the list (a text layer id, \"<instance id>#<property>\", \"<instance id>/<source id>\" for a text inside an instance, or a name path such as \"Login/Title\") to the new text; the style of the first text run stays.", {
+      action: S.str("list or set", { enum: ["list", "set"] }), ids: IDS("Frames or layers (default: the page on screen)"), page: S.str("Page id"),
+      texts: OBJ("set: { id or name path: new text }"), placeholdersOnly: S.bool("list: only placeholders"), limit: S.num("list: most entries (default 400)", { minimum: 1, maximum: 2000 }),
+    }, ["action"], async (a) => {
+      const D = await design();
+      if (a.action === "list") {
+        const R = await rt();
+        const t = R.protoTarget(app);
+        const list = D.copyList(t.model(), { ids: a.ids, page: a.ids?.length ? null : a.page || t.page, limit: a.limit || 400 });
+        return { texts: a.placeholdersOnly ? list.filter((x) => x.placeholder) : list, placeholders: list.filter((x) => x.placeholder).length };
+      }
+      return edit(app, "Write copy", async (m) => D.copyOps(m, a.texts));
+    }),
+
+    tool("proto_critique", "A design critique package for frames: pictures of them (in the app) and heuristic facts: font sizes, weights and families, distinct colors, literal versus bound colors and spacing, spacing off the scale, near-miss alignments (edges 1–3 px apart), contrast and touch target problems, repeated structures that are not components, hierarchy (largest text vs body size) and density, plus a rubric. Write the critique from the pictures, the facts and the rubric: strengths, the most important problems with layer ids, and the fix for each.", {
+      ids: IDS("Top-level frames (default: the selection, else the frames of the page on screen)"), page: S.str("Page id"), screenshots: S.bool("Include pictures (default true)"),
+      maxSize: S.num("Longest side of each picture in px (default 1000)", { minimum: 100, maximum: 2400 }),
+    }, [], async (a) => {
+      const [R, D] = await Promise.all([rt(), design()]);
+      const t = R.protoTarget(app);
+      const m = t.model();
+      const sel = t.selection.filter((x) => m.nodes[x]?.parent == null);
+      const ids = a.ids?.length ? a.ids : sel.length ? sel : null;
+      const report = { approximate: true, ...D.critiqueReport(m, { ids, page: ids ? null : a.page || t.page, measurer: await measurer() }) };
+      if (!report.frames.length) throw new Error("No frames to critique; pass ids of top-level frames.");
+      if (a.screenshots === false) return report;
+      const pics = [];
+      for (const f of report.frames.slice(0, 4)) {
+        try {
+          pics.push(...(await R.renderImage(t, f.id, { scale: 1, maxSize: a.maxSize || 1000 })));
+        } catch (e) {
+          return { ...report, screenshotNote: `${e.message} Critique from the facts, or call proto_screenshot in the app.` };
+        }
+      }
+      return [{ type: "text", text: JSON.stringify(report) }, ...pics];
+    }, { readOnly: true, exclusive: true }),
+
+    tool("proto_template", "Starter templates. action list: the templates (id, label, description): marketing (landing page), mobile (app screens), dashboard, design-system (tokens and components only) and portfolio, each a complete design with variables (light and dark), styles, components and screens. action create: a new design from a template, opened in the Proto Studio (like proto_new). Needs the Labs switch Settings ▸ Labs ▸ Proto Studio.", {
+      action: S.str("list or create", { enum: ["list", "create"] }), template: S.str("Template id (create)", { enum: TEMPLATE_IDS }), title: S.str("Design name"), seed: S.num("Different seed, different sample content", { minimum: 0 }),
+    }, ["action"], async (a) => {
+      const T = await templates();
+      if (a.action === "list") return { templates: T.TEMPLATES.map((x) => ({ id: x.id, label: x.label, description: x.description })) };
+      if (!app.prefs?.labsProto) throw new Error("Proto Studio is a Labs preview. Ask the user to turn it on under Settings ▸ Labs ▸ Proto Studio.");
+      const meta = T.TEMPLATES.find((x) => x.id === a.template);
+      if (!meta) throw new Error(`Unknown template “${a.template}”; templates: ${T.TEMPLATES.map((x) => x.id).join(", ")}.`);
+      const title = a.title || meta.label;
+      const doc = await openDesign(app, await T.buildTemplate(a.template, { title, ...(a.seed != null ? { seed: a.seed } : {}) }), title);
+      return { ok: true, name: doc.name, template: a.template, ...(await ops()).describe(doc.office.model, {}) };
     }),
 
     tool("proto_interaction", "Prototype interactions and flows (one undo step per call). actions: list (interactions of a layer, or of every layer on the page, with the page's flows and the screens each flow reaches), add (id, interaction), set (id, index, interaction), delete (id, index), connect (from = layer, to = top-level frame or empty to remove: a click that navigates; trigger and transition optional), addFlow (start = top-level frame, name), updateFlow (flow, name?, start?), deleteFlow (flow). An interaction is { on: { type: click|doubleClick|press|hover|mouseEnter|mouseLeave|drag|key (key, mods)|afterDelay (ms)|variableChange (var) }, do: [actions] }; actions: { act: navigate|openOverlay|swapOverlay, to: frame, tr? } (openOverlay also pos center|top|bottom|…, dim \"#00000066\" or null, closeOutside), { act: back|closeOverlay }, { act: scrollTo, to: layer }, { act: variant, set: { axis: option }, target?: instance }, { act: set, var, value: expr }, { act: if, cond: expr, then: [], else: [] }, { act: openUrl, url }. Transitions tr: { type: instant|dissolve|moveIn|moveOut|push|slide|smart, dir: left|right|up|down, dur: ms, ease: ease-out|linear|… or { spring: [mass, stiffness, damping] } }. Expressions: literals, { var }, { var, op: \"==\", value }, { op: not|and|or|+|-|==|<…, args: [] }. Frames, layers and variables may be given by name. The user plays it with Prototype ▸ Preview (Ctrl+Alt+Enter).", {
