@@ -5059,9 +5059,9 @@
   "Open a Proto design to see its code.": "Öffnen Sie ein Proto-Design, um seinen Code zu sehen.",
   "Show code": "Code anzeigen",
   "The clipboard is not available here.": "Die Zwischenablage ist hier nicht verfügbar.",
-  "“{name}” is a Figma file. Importing .fig files is a Labs preview: turn on Settings ▸ Labs ▸ Figma File Import.": "„{name}“ ist eine Figma-Datei. Der Import von .fig-Dateien ist eine Labs-Vorschau: Schalten Sie Einstellungen ▸ Labs ▸ Figma-Dateiimport ein.",
+  "“{name}” is a Figma file. Importing .fig files is a Labs preview: turn on Settings ▸ Labs ▸ Figma File Import.": "„{name}“ ist eine Figma-Datei. Der Import von .fig-Dateien ist eine Labs-Vorschau: Schalte Einstellungen ▸ Labs ▸ Figma-Dateiimport ein.",
   "Figma File Import": "Figma-Dateiimport",
   "Import Figma .fig files into the Proto Studio (File ▸ Import into Proto, or drop them on the canvas). Read only and best effort: the format has no public specification, so some parts may be missing or differ. OpenFini never saves .fig files.": "Figma-.fig-Dateien in das Proto Studio importieren (Datei ▸ In Proto importieren, oder auf die Arbeitsfläche ziehen). Nur lesend und nach bestem Bemühen: Das Format hat keine öffentliche Spezifikation, daher können Teile fehlen oder abweichen. OpenFini speichert nie .fig-Dateien.",
-  "Imported from Figma (Labs, best effort): check the result against the original. .fig files are read only; save this design as .ofini.": "Aus Figma importiert (Labs, nach bestem Bemühen): Vergleichen Sie das Ergebnis mit dem Original. .fig-Dateien werden nur gelesen; speichern Sie dieses Design als .ofini.",
+  "Imported from Figma (Labs, best effort): check the result against the original. .fig files are read only; save this design as .ofini.": "Aus Figma importiert (Labs, nach bestem Bemühen): Vergleiche das Ergebnis mit dem Original. .fig-Dateien werden nur gelesen; speichere dieses Design als .ofini.",
   "Imports": "Importe"
 }
