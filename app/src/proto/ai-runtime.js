@@ -3,10 +3,10 @@
 // as ONE undo step, paint images, decode attached pictures, sample their colors and read their text (OCR engine of
 // the engine registry, local engines only). Loaded on the first Proto tool call.
 //
-//   protoTarget(app) → { doc, ws, info, model(), page, selection, run(ops, label) → result | null }
+//   protoTarget(app, { labelPrefix }?) → { doc, ws, info, model(), page, selection, run(ops, label) → result | null }
 //       run applies the operations as one batch through the open workspace (app.protoUI ▸ run, the same path as the
 //       editor's tools) or, while the design is not mounted, through the same undo step recipe on the document
-//       history; the label is "Vibe: <label>". Throws the engine's OpError (nothing changes) on invalid input.
+//       history; the label is "Vibe: <label>" ("MCP · <client>: <label>" for the MCP server, engine/proto/mcp/). Throws the engine's OpError (nothing changes) on invalid input.
 //   renderImage(target, id, { scale, maxSize, compare? }) → tool content (text + PNG), with a pixel difference to a
 //       reference image when `compare` names an image layer or media id
 //   readImage(file) → { bytes, mime, w, h }
@@ -18,7 +18,7 @@ import { paintList, paintCanvas } from "./ai-render.js";
 import { pageList } from "../engine/proto/tree.js";
 
 /** The active design and its commit (see the header). */
-export function protoTarget(app) {
+export function protoTarget(app, opts = {}) {
   const doc = app.doc;
   if (!isProto(doc)) throw new Error("The active document is not a Proto design. Create one with proto_new, or switch to a design. (Proto Studio is a Labs preview: Settings ▸ Labs ▸ Proto Studio.)");
   const prj = doc.office;
@@ -45,7 +45,7 @@ export function protoTarget(app) {
       const list = (Array.isArray(ops) ? ops : [ops]).filter(Boolean);
       if (!list.length) return null;
       const op = list.length === 1 ? list[0] : { op: "batch", ops: list };
-      const name = `Vibe: ${label}`;
+      const name = `${opts.labelPrefix || "Vibe"}: ${label}`;
       if (ws) return ws.run(op, name);
       // the design is not mounted: the same undo step as the workspace's controller (proto/workspace.js ▸ commit)
       const step = opStep(prj.model, op);

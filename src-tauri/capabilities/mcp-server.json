@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mcp-server",
+  "description": "The Proto Studio's MCP server (src/mcp_server.rs, docs/mcp-server.md): only the main window may start and stop it, answer forwarded requests, send notifications and end sessions. The native side checks the calling window's label again.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-mcp-server-start",
+    "allow-mcp-server-stop",
+    "allow-mcp-server-status",
+    "allow-mcp-server-reply",
+    "allow-mcp-server-notify",
+    "allow-mcp-server-close-session"
+  ]
+}

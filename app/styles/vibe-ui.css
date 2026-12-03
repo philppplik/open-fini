@@ -223,3 +223,6 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-vlist__row.sub > span:first-child::before { content: "↳ "; color: var(--of-text-faint); }
 .of-vthreadbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--of-fs-sm); color: var(--of-text-dim); border-bottom: 1px solid var(--of-border-soft); }
 .of-vthreadbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings ▸ Artificial intelligence ▸ MCP server (ui/vibe/settings-mcp-server.js) */
+.of-mcp__code { margin: 0; padding: 8px; border-radius: 6px; background: var(--of-bg-input, var(--of-bg)); font: 12px/1.4 var(--of-font-mono, monospace); white-space: pre-wrap; word-break: break-all; user-select: text; }
+.of-mcp__token { font: 12px var(--of-font-mono, monospace); }

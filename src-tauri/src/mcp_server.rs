@@ -1,0 +1,900 @@
+//! MCP server of the Proto Studio: the Streamable HTTP transport (MCP 2025-11-25) on 127.0.0.1.
+//!
+//! Off by default; the page starts it from *Settings ▸ Artificial intelligence ▸ MCP server* with a 256-bit token it
+//! generated (`crypto.getRandomValues`). This side only terminates HTTP and enforces the transport rules; every
+//! JSON-RPC message is forwarded to the main window (event `openfini://mcp`) and answered through `mcp_server_reply`,
+//! so the protocol logic exists once, in `app/src/engine/proto/mcp/server.js`. Rules (docs/mcp-server.md):
+//!
+//! * binds 127.0.0.1 only, one path (`/mcp`);
+//! * DNS rebinding: the `Host` header must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>`;
+//! * browsers: a request with an `Origin` header is refused unless the origin is the app itself;
+//! * every request needs `Authorization: Bearer <token>` (compared in constant time); the token never appears in
+//!   a response or a log;
+//! * sessions: `Mcp-Session-Id` from the page's answer to `initialize`; unknown sessions get 404;
+//! * limits: 16 KiB of headers, 4 MiB bodies (Content-Length required), 64 connections, 30 s per answer;
+//! * the endpoint file (`<app data>/mcp-endpoint.json`: URL, token, process id) for `ofini mcp` is written with
+//!   user-only permissions (0600 on Unix; the per-user profile folder on Windows) and removed on stop and exit;
+//! * the commands answer the main window only (capabilities/mcp-server.json and a label check).
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+
+const MAIN_WINDOW: &str = "main";
+const EVENT: &str = "openfini://mcp";
+const PATH: &str = "/mcp";
+const MAX_HEAD: usize = 16 * 1024;
+pub const MAX_BODY: usize = 4 * 1024 * 1024;
+const MAX_CONNECTIONS: usize = 64;
+const MAX_STREAMS: usize = 4;
+const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
+pub const PROTOCOLS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const ENDPOINT_FILE: &str = "mcp-endpoint.json";
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// ------------------------------------------------------------------ pure checks (unit tested)
+
+/// A parsed request head.
+#[derive(Debug, Default)]
+pub struct Head {
+    pub method: String,
+    pub path: String,
+    pub headers: Vec<(String, String)>,
+}
+
+impl Head {
+    /// The first header of that name (case-insensitive), trimmed.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+    fn count(&self, name: &str) -> usize {
+        self.headers
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+            .count()
+    }
+}
+
+/// Parses the request line and headers (`buf` ends with the blank line). None for malformed input.
+pub fn parse_head(buf: &[u8]) -> Option<Head> {
+    let text = std::str::from_utf8(buf).ok()?;
+    let mut lines = text.split("\r\n");
+    let mut first = lines.next()?.split(' ');
+    let method = first.next()?.to_string();
+    let target = first.next()?.to_string();
+    if !first.next()?.starts_with("HTTP/1.") {
+        return None;
+    }
+    let mut headers = Vec::new();
+    for l in lines {
+        if l.is_empty() {
+            continue;
+        }
+        let (k, v) = l.split_once(':')?;
+        if k.is_empty() || k.contains(' ') {
+            return None;
+        }
+        headers.push((k.to_string(), v.trim().to_string()));
+    }
+    let path = target.split(['?', '#']).next().unwrap_or("").to_string();
+    Some(Head {
+        method,
+        path,
+        headers,
+    })
+}
+
+/// DNS-rebinding protection: the Host header must name this computer and this port.
+pub fn host_ok(host: Option<&str>, port: u16) -> bool {
+    let Some(host) = host else { return false };
+    let host = host.to_ascii_lowercase();
+    [
+        format!("127.0.0.1:{port}"),
+        format!("localhost:{port}"),
+        format!("[::1]:{port}"),
+    ]
+    .contains(&host)
+}
+
+/// Requests from web pages carry an Origin; only the app's own origins may call (MCP security best practice).
+pub fn origin_ok(origin: Option<&str>) -> bool {
+    match origin {
+        None => true,
+        Some(o) => matches!(
+            o.to_ascii_lowercase().as_str(),
+            "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost"
+        ),
+    }
+}
+
+/// Constant-time comparison (the length is not secret: tokens have a fixed length).
+pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// `Authorization: Bearer <token>` with exactly the server's token.
+pub fn token_ok(auth: Option<&str>, token: &str) -> bool {
+    let Some(auth) = auth else { return false };
+    let Some((scheme, value)) = auth.split_once(' ') else {
+        return false;
+    };
+    scheme.eq_ignore_ascii_case("bearer")
+        && !token.is_empty()
+        && ct_eq(value.trim().as_bytes(), token.as_bytes())
+}
+
+/// Tokens the page may set: 32 to 128 characters of base64url or hex.
+pub fn valid_token(token: &str) -> bool {
+    (32..=128).contains(&token.len())
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Session ids: visible ASCII only (MCP spec), at most 128 characters.
+pub fn valid_session(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+/// The transport checks of one request, in order: path, Host, Origin, token, method, headers, size.
+/// Ok(content length) or Err((status, reason)).
+pub fn check(head: &Head, port: u16, token: &str) -> Result<usize, (u16, &'static str)> {
+    if head.path != PATH {
+        return Err((404, "Not found"));
+    }
+    if head.count("host") != 1 || !host_ok(head.get("host"), port) {
+        return Err((403, "Forbidden host"));
+    }
+    if head.count("origin") > 1 || !origin_ok(head.get("origin")) {
+        return Err((403, "Forbidden origin"));
+    }
+    if !token_ok(head.get("authorization"), token) {
+        return Err((401, "Unauthorized"));
+    }
+    if !matches!(head.method.as_str(), "POST" | "GET" | "DELETE") {
+        return Err((405, "Method not allowed"));
+    }
+    if let Some(v) = head.get("mcp-protocol-version") {
+        if !PROTOCOLS.contains(&v) {
+            return Err((400, "Unsupported MCP-Protocol-Version"));
+        }
+    }
+    if let Some(s) = head.get("mcp-session-id") {
+        if !valid_session(s) {
+            return Err((400, "Bad Mcp-Session-Id"));
+        }
+    }
+    if head.get("transfer-encoding").is_some() {
+        return Err((411, "Content-Length required"));
+    }
+    if head.method == "POST" {
+        let ct = head.get("content-type").unwrap_or("").to_ascii_lowercase();
+        if !ct.starts_with("application/json") {
+            return Err((415, "Content-Type must be application/json"));
+        }
+        if head.count("content-length") != 1 {
+            return Err((411, "Content-Length required"));
+        }
+        let len: usize = head
+            .get("content-length")
+            .and_then(|v| v.parse().ok())
+            .ok_or((400, "Bad Content-Length"))?;
+        if len > MAX_BODY {
+            return Err((413, "Request larger than 4 MiB"));
+        }
+        if len == 0 {
+            return Err((400, "Empty body"));
+        }
+        return Ok(len);
+    }
+    if head.method == "GET"
+        && !head
+            .get("accept")
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .contains("text/event-stream")
+    {
+        return Err((405, "GET needs Accept: text/event-stream"));
+    }
+    Ok(0)
+}
+
+/// One server-sent event carrying a JSON-RPC message (multi-line data is split as the SSE format requires).
+pub fn sse_event(body: &str) -> String {
+    let mut s = String::from("event: message\n");
+    for line in body.split('\n') {
+        s.push_str("data: ");
+        s.push_str(line.trim_end_matches('\r'));
+        s.push('\n');
+    }
+    s.push('\n');
+    s
+}
+
+// ------------------------------------------------------------------ server
+
+struct Reply {
+    status: u16,
+    body: String,
+    session: Option<String>,
+}
+
+struct Srv {
+    app: AppHandle,
+    token: String,
+    port: u16,
+    stop: AtomicBool,
+    next: AtomicU64,
+    conns: AtomicUsize,
+    pending: Mutex<HashMap<u64, Sender<Reply>>>,
+    sessions: Mutex<HashSet<String>>,
+    streams: Mutex<HashMap<String, Vec<TcpStream>>>,
+}
+
+/// Managed state: the running server, if any.
+#[derive(Default)]
+pub struct McpServer(Mutex<Option<Arc<Srv>>>);
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    port: u16,
+    url: String,
+    sessions: usize,
+    endpoint_file: String,
+}
+
+fn status(s: &Srv) -> Status {
+    Status {
+        port: s.port,
+        url: format!("http://127.0.0.1:{}{PATH}", s.port),
+        sessions: lock(&s.sessions).len(),
+        endpoint_file: endpoint_file(&s.app)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    }
+}
+
+fn reason(code: u16) -> &'static str {
+    match code {
+        200 => "OK",
+        202 => "Accepted",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        411 => "Length Required",
+        413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        _ => "Error",
+    }
+}
+
+fn respond(stream: &mut TcpStream, code: u16, ctype: &str, body: &[u8], extra: &str) {
+    let auth = if code == 401 {
+        "WWW-Authenticate: Bearer realm=\"OpenFini\"\r\n"
+    } else {
+        ""
+    };
+    let head = format!(
+        "HTTP/1.1 {code} {}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n{auth}{extra}Connection: close\r\n\r\n",
+        reason(code),
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body);
+    let _ = stream.flush();
+}
+
+fn plain(stream: &mut TcpStream, code: u16, text: &str) {
+    respond(
+        stream,
+        code,
+        "text/plain; charset=utf-8",
+        text.as_bytes(),
+        "",
+    );
+}
+
+#[derive(Serialize, Clone)]
+struct Request {
+    kind: &'static str,
+    id: u64,
+    session: Option<String>,
+    body: String,
+}
+
+fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    let end = loop {
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+        if buf.len() > MAX_HEAD {
+            return plain(&mut stream, 400, "Headers too large");
+        }
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
+    };
+    let Some(head) = parse_head(&buf[..end]) else {
+        return plain(&mut stream, 400, "Bad request");
+    };
+    let len = match check(&head, srv.port, &srv.token) {
+        Ok(n) => n,
+        Err((code, why)) => return plain(&mut stream, code, why),
+    };
+    let session = head.get("mcp-session-id").map(str::to_string);
+    if let Some(s) = &session {
+        if !lock(&srv.sessions).contains(s) {
+            return plain(&mut stream, 404, "Unknown session");
+        }
+    }
+    match head.method.as_str() {
+        "DELETE" => {
+            let Some(s) = session else {
+                return plain(&mut stream, 400, "Mcp-Session-Id required");
+            };
+            drop_session(srv, &s);
+            let _ = srv.app.emit_to(
+                MAIN_WINDOW,
+                EVENT,
+                Request {
+                    kind: "close",
+                    id: 0,
+                    session: Some(s),
+                    body: String::new(),
+                },
+            );
+            plain(&mut stream, 200, "")
+        }
+        "GET" => {
+            let Some(s) = session else {
+                return plain(&mut stream, 400, "Mcp-Session-Id required");
+            };
+            let mut map = lock(&srv.streams);
+            let list = map.entry(s).or_default();
+            if list.len() >= MAX_STREAMS {
+                return plain(&mut stream, 503, "Too many streams");
+            }
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: keep-alive\r\n\r\n: openfini\n\n";
+            if stream.write_all(head.as_bytes()).is_err() {
+                return;
+            }
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+            list.push(stream);
+        }
+        _ => {
+            let mut body = buf[end..].to_vec();
+            while body.len() < len {
+                match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => body.extend_from_slice(&chunk[..n]),
+                }
+            }
+            body.truncate(len);
+            let Ok(body) = String::from_utf8(body) else {
+                return plain(&mut stream, 400, "The body is not UTF-8");
+            };
+            let id = srv.next.fetch_add(1, Ordering::Relaxed);
+            let (tx, rx) = channel();
+            lock(&srv.pending).insert(id, tx);
+            let sent = srv.app.emit_to(
+                MAIN_WINDOW,
+                EVENT,
+                Request {
+                    kind: "request",
+                    id,
+                    session,
+                    body,
+                },
+            );
+            let reply = if sent.is_ok() {
+                rx.recv_timeout(REPLY_TIMEOUT).ok()
+            } else {
+                None
+            };
+            lock(&srv.pending).remove(&id);
+            let Some(r) = reply else {
+                return plain(&mut stream, 504, "OpenFini did not answer in time");
+            };
+            let mut extra = String::new();
+            if let Some(s) = r.session.filter(|s| valid_session(s)) {
+                lock(&srv.sessions).insert(s.clone());
+                extra = format!("Mcp-Session-Id: {s}\r\n");
+            }
+            if r.status == 202 || r.body.is_empty() {
+                respond(&mut stream, 202, "text/plain", b"", &extra);
+            } else {
+                respond(
+                    &mut stream,
+                    r.status,
+                    "application/json",
+                    r.body.as_bytes(),
+                    &extra,
+                );
+            }
+        }
+    }
+}
+
+fn drop_session(srv: &Srv, session: &str) {
+    lock(&srv.sessions).remove(session);
+    if let Some(list) = lock(&srv.streams).remove(session) {
+        for s in list {
+            let _ = s.shutdown(Shutdown::Both);
+        }
+    }
+}
+
+fn accept_loop(srv: Arc<Srv>, listener: TcpListener) {
+    for conn in listener.incoming() {
+        if srv.stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let Ok(mut stream) = conn else { continue };
+        if srv.conns.load(Ordering::Relaxed) >= MAX_CONNECTIONS {
+            plain(&mut stream, 503, "Busy");
+            continue;
+        }
+        srv.conns.fetch_add(1, Ordering::Relaxed);
+        let s = Arc::clone(&srv);
+        let spawned = thread::Builder::new()
+            .name("mcp-conn".into())
+            .spawn(move || {
+                handle(&s, stream);
+                s.conns.fetch_sub(1, Ordering::Relaxed);
+            });
+        if spawned.is_err() {
+            srv.conns.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+}
+
+fn endpoint_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_data_dir()
+        .ok()
+        .map(|d| d.join(ENDPOINT_FILE))
+}
+
+/// Writes the endpoint file for `ofini mcp`, readable by this user only.
+fn write_endpoint(app: &AppHandle, port: u16, token: &str) -> Result<(), String> {
+    let path = endpoint_file(app).ok_or("No app data folder.")?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let body = serde_json::json!({
+        "url": format!("http://127.0.0.1:{port}{PATH}"),
+        "token": token,
+        "pid": std::process::id(),
+    })
+    .to_string();
+    let _ = fs::remove_file(&path); // a new file gets the permissions below, whatever the old one had
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(&path).map_err(|e| e.to_string())?;
+    f.write_all(body.as_bytes()).map_err(|e| e.to_string())
+}
+
+fn stop_server(app: &AppHandle, srv: &Srv) {
+    srv.stop.store(true, Ordering::Relaxed);
+    let _ = TcpStream::connect(("127.0.0.1", srv.port));
+    lock(&srv.pending).clear(); // waiting requests answer 504
+    let all: Vec<String> = lock(&srv.sessions).iter().cloned().collect();
+    for s in all {
+        drop_session(srv, &s);
+    }
+    if let Some(p) = endpoint_file(app) {
+        let _ = fs::remove_file(p);
+    }
+}
+
+fn main_only(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() == MAIN_WINDOW {
+        Ok(())
+    } else {
+        Err("The MCP server can only be controlled from the main window.".into())
+    }
+}
+
+/// Starts the server (restarts it when the port or token changed).
+#[tauri::command]
+pub fn mcp_server_start(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+    token: String,
+    port: Option<u16>,
+) -> Result<Status, String> {
+    main_only(&window)?;
+    if !valid_token(&token) {
+        return Err("The MCP server token is not valid.".into());
+    }
+    let want = port.filter(|p| *p >= 1024);
+    let mut slot = lock(&state.0);
+    if let Some(s) = slot.as_ref() {
+        if ct_eq(s.token.as_bytes(), token.as_bytes()) && want.is_none_or(|p| p == s.port) {
+            return Ok(status(s));
+        }
+        stop_server(&app, s);
+        *slot = None;
+    }
+    let listener = TcpListener::bind(("127.0.0.1", want.unwrap_or(0))).map_err(|e| {
+        format!(
+            "The MCP server could not open port {}: {e}",
+            want.unwrap_or(0)
+        )
+    })?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let srv = Arc::new(Srv {
+        app: app.clone(),
+        token,
+        port,
+        stop: AtomicBool::new(false),
+        next: AtomicU64::new(1),
+        conns: AtomicUsize::new(0),
+        pending: Mutex::new(HashMap::new()),
+        sessions: Mutex::new(HashSet::new()),
+        streams: Mutex::new(HashMap::new()),
+    });
+    write_endpoint(&app, port, &srv.token)?;
+    let s = Arc::clone(&srv);
+    thread::Builder::new()
+        .name("mcp-server".into())
+        .spawn(move || accept_loop(s, listener))
+        .map_err(|e| e.to_string())?;
+    let st = status(&srv);
+    *slot = Some(srv);
+    Ok(st)
+}
+
+/// Stops the server, drops every session and removes the endpoint file.
+#[tauri::command]
+pub fn mcp_server_stop(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+) -> Result<(), String> {
+    main_only(&window)?;
+    if let Some(s) = lock(&state.0).take() {
+        stop_server(&app, &s);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn mcp_server_status(
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+) -> Result<Option<Status>, String> {
+    main_only(&window)?;
+    Ok(lock(&state.0).as_ref().map(|s| status(s)))
+}
+
+/// The page's answer to a forwarded request. `session` is set on the answer to `initialize`.
+#[tauri::command]
+pub fn mcp_server_reply(
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+    id: u64,
+    status: u16,
+    body: String,
+    session: Option<String>,
+) -> Result<(), String> {
+    main_only(&window)?;
+    let slot = lock(&state.0);
+    let s = slot.as_ref().ok_or("The MCP server is not running.")?;
+    let status = if (200..600).contains(&status) {
+        status
+    } else {
+        500
+    };
+    if let Some(tx) = lock(&s.pending).remove(&id) {
+        let _ = tx.send(Reply {
+            status,
+            body,
+            session,
+        });
+    }
+    Ok(())
+}
+
+/// Sends a JSON-RPC notification on the open event streams of one session (or of every session).
+#[tauri::command]
+pub fn mcp_server_notify(
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+    session: Option<String>,
+    body: String,
+) -> Result<usize, String> {
+    main_only(&window)?;
+    let slot = lock(&state.0);
+    let s = slot.as_ref().ok_or("The MCP server is not running.")?;
+    let ev = sse_event(&body);
+    let mut map = lock(&s.streams);
+    let mut sent = 0;
+    for (id, list) in map.iter_mut() {
+        if session.as_ref().is_some_and(|x| x != id) {
+            continue;
+        }
+        list.retain_mut(|st| st.write_all(ev.as_bytes()).and_then(|_| st.flush()).is_ok());
+        sent += list.len();
+    }
+    Ok(sent)
+}
+
+/// Ends a session (the user revoked its client): its streams close and later requests get 404.
+#[tauri::command]
+pub fn mcp_server_close_session(
+    window: WebviewWindow,
+    state: tauri::State<'_, McpServer>,
+    session: String,
+) -> Result<(), String> {
+    main_only(&window)?;
+    if let Some(s) = lock(&state.0).as_ref() {
+        drop_session(s, &session);
+    }
+    Ok(())
+}
+
+/// Called when the app exits: removes the endpoint file.
+pub fn shutdown(app: &AppHandle) {
+    if let Some(s) = lock(&app.state::<McpServer>().0).take() {
+        stop_server(app, &s);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    fn req(extra: &str) -> Head {
+        parse_head(format!("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:4000\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\n{extra}\r\n").as_bytes()).unwrap()
+    }
+    fn with(lines: &[&str]) -> Head {
+        let mut s = String::new();
+        for l in lines {
+            s.push_str(l);
+            s.push_str("\r\n");
+        }
+        s.push_str("\r\n");
+        parse_head(s.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn accepts_a_good_request() {
+        assert_eq!(check(&req("Content-Length: 12\r\n"), 4000, TOKEN), Ok(12));
+        let get = with(&[
+            "GET /mcp HTTP/1.1",
+            "Host: localhost:4000",
+            &format!("Authorization: bearer {TOKEN}"),
+            "Accept: text/event-stream",
+            "Mcp-Session-Id: abc",
+        ]);
+        assert_eq!(check(&get, 4000, TOKEN), Ok(0));
+    }
+
+    #[test]
+    fn host_checks_stop_dns_rebinding() {
+        assert!(host_ok(Some("127.0.0.1:4000"), 4000));
+        assert!(host_ok(Some("LOCALHOST:4000"), 4000));
+        assert!(host_ok(Some("[::1]:4000"), 4000));
+        for bad in [
+            None,
+            Some("evil.example:4000"),
+            Some("127.0.0.1"),
+            Some("127.0.0.1:4001"),
+            Some("localhost.evil.example:4000"),
+            Some("127.0.0.1.nip.io:4000"),
+            Some("0.0.0.0:4000"),
+            Some(""),
+        ] {
+            assert!(!host_ok(bad, 4000), "{bad:?}");
+        }
+        let h = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: attacker.example:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&h, 4000, TOKEN), Err((403, "Forbidden host")));
+        let two = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: 127.0.0.1:4000",
+            "Host: evil.example",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&two, 4000, TOKEN).unwrap_err().0, 403);
+    }
+
+    #[test]
+    fn origin_checks_stop_web_pages() {
+        assert!(origin_ok(None));
+        assert!(origin_ok(Some("tauri://localhost")));
+        assert!(origin_ok(Some("http://tauri.localhost")));
+        for bad in [
+            "https://evil.example",
+            "http://127.0.0.1:4000",
+            "http://localhost:4000",
+            "null",
+            "file://",
+        ] {
+            assert!(!origin_ok(Some(bad)), "{bad}");
+        }
+        assert_eq!(
+            check(
+                &req("Content-Length: 2\r\nOrigin: https://evil.example\r\n"),
+                4000,
+                TOKEN
+            ),
+            Err((403, "Forbidden origin"))
+        );
+    }
+
+    #[test]
+    fn token_checks() {
+        assert!(token_ok(Some(&format!("Bearer {TOKEN}")), TOKEN));
+        assert!(!token_ok(None, TOKEN));
+        assert!(!token_ok(Some(TOKEN), TOKEN));
+        assert!(!token_ok(Some(&format!("Basic {TOKEN}")), TOKEN));
+        assert!(!token_ok(Some(&format!("Bearer {}", &TOKEN[1..])), TOKEN));
+        assert!(!token_ok(Some(&format!("Bearer {TOKEN}x")), TOKEN));
+        assert!(!token_ok(Some("Bearer "), ""));
+        let no = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: 127.0.0.1:4000",
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&no, 4000, TOKEN), Err((401, "Unauthorized")));
+        assert!(ct_eq(b"abc", b"abc") && !ct_eq(b"abc", b"abd") && !ct_eq(b"abc", b"ab"));
+        assert!(valid_token(TOKEN) && !valid_token("short") && !valid_token(&format!("{TOKEN} ")));
+    }
+
+    #[test]
+    fn limits_and_shapes() {
+        let big = format!("Content-Length: {}\r\n", MAX_BODY + 1);
+        assert_eq!(check(&req(&big), 4000, TOKEN).unwrap_err().0, 413);
+        assert_eq!(
+            check(
+                &req(&format!("Content-Length: {MAX_BODY}\r\n")),
+                4000,
+                TOKEN
+            ),
+            Ok(MAX_BODY)
+        );
+        assert_eq!(check(&req(""), 4000, TOKEN).unwrap_err().0, 411);
+        assert_eq!(
+            check(&req("Transfer-Encoding: chunked\r\n"), 4000, TOKEN)
+                .unwrap_err()
+                .0,
+            411
+        );
+        assert_eq!(
+            check(&req("Content-Length: x\r\n"), 4000, TOKEN)
+                .unwrap_err()
+                .0,
+            400
+        );
+        assert_eq!(
+            check(&req("Content-Length: 0\r\n"), 4000, TOKEN)
+                .unwrap_err()
+                .0,
+            400
+        );
+        assert_eq!(
+            check(
+                &req("Content-Length: 2\r\nContent-Length: 3\r\n"),
+                4000,
+                TOKEN
+            )
+            .unwrap_err()
+            .0,
+            411
+        );
+        assert_eq!(
+            check(
+                &req("Content-Length: 2\r\nMCP-Protocol-Version: 1999-01-01\r\n"),
+                4000,
+                TOKEN
+            )
+            .unwrap_err()
+            .0,
+            400
+        );
+        assert_eq!(
+            check(
+                &req("Content-Length: 2\r\nMCP-Protocol-Version: 2025-11-25\r\n"),
+                4000,
+                TOKEN
+            ),
+            Ok(2)
+        );
+        assert_eq!(
+            check(
+                &req("Content-Length: 2\r\nMcp-Session-Id: a b\r\n"),
+                4000,
+                TOKEN
+            )
+            .unwrap_err()
+            .0,
+            400
+        );
+        let text = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: 127.0.0.1:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Content-Type: text/plain",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&text, 4000, TOKEN).unwrap_err().0, 415);
+        let other = with(&["POST /other HTTP/1.1", "Host: 127.0.0.1:4000"]);
+        assert_eq!(check(&other, 4000, TOKEN).unwrap_err().0, 404);
+        let put = with(&[
+            "PUT /mcp HTTP/1.1",
+            "Host: 127.0.0.1:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+        ]);
+        assert_eq!(check(&put, 4000, TOKEN).unwrap_err().0, 405);
+        let get = with(&[
+            "GET /mcp HTTP/1.1",
+            "Host: 127.0.0.1:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Accept: application/json",
+        ]);
+        assert_eq!(check(&get, 4000, TOKEN).unwrap_err().0, 405);
+        assert!(parse_head(b"garbage\r\n\r\n").is_none());
+        assert!(parse_head(b"GET /mcp HTTP/1.1\r\nBad Header: x\r\n\r\n").is_none());
+        assert_eq!(
+            parse_head(b"GET /mcp?x=1 HTTP/1.1\r\n\r\n").unwrap().path,
+            "/mcp"
+        );
+    }
+
+    #[test]
+    fn sse_events() {
+        assert_eq!(
+            sse_event("{\"a\":1}"),
+            "event: message\ndata: {\"a\":1}\n\n"
+        );
+        assert_eq!(sse_event("a\nb"), "event: message\ndata: a\ndata: b\n\n");
+        assert!(valid_session("0a1b") && !valid_session("") && !valid_session("a\nb"));
+    }
+}
