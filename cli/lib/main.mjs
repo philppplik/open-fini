@@ -15,6 +15,7 @@ import { CliError, EXIT, NEW_KINDS, SIZE_PRESETS, createProject, openInput, read
 import { exportProject, formatsFor, formatFromName, projectText } from "./export.mjs";
 import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
+import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const VERSION = (() => {
@@ -553,6 +554,7 @@ export const COMMANDS = {
   unpack: { summary: "Unpack an .ofini file into a folder", usage: "ofini unpack <file> [folder]", flags: { ...IO_FLAGS, ...FORCE, pretty: { type: "bool", desc: "Indent document.json (for diffs in Git)" } }, run: cmdUnpack, examples: ["ofini unpack poster.ofini --pretty"] },
   diff: { summary: "Compare two projects structurally; exit code 1 when they differ", usage: "ofini diff <a> <b>", flags: {}, run: cmdDiff, examples: ["ofini diff v1.ofini v2.ofini"] },
   proto: { summary: PROTO_SUMMARY, usage: "ofini proto <command> [options] <file...>", flags: {}, subcommands: PROTO_COMMANDS, run: null, examples: ["ofini proto tree app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto lint 'designs/*.ofini' --format sarif > lint.sarif", "ofini proto help render"] },
+  mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },
   help: { summary: "Help for a command", usage: "ofini help [command]", flags: {}, run: cmdHelp, examples: ["ofini help doctor"] },
   completion: { summary: "Print a shell completion script", usage: "ofini completion <bash|zsh|fish|powershell>", flags: {}, run: cmdCompletion, examples: ["ofini completion bash >> ~/.bashrc", "ofini completion powershell | Out-String | Invoke-Expression"] },

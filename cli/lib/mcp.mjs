@@ -1,0 +1,251 @@
+// `ofini mcp`: the Proto Studio's MCP server over stdio (docs/mcp-server.md, concept §8.3, task T12).
+//
+//   ofini mcp                         relays to the running desktop app (Streamable HTTP on 127.0.0.1, address and
+//                                     token from the endpoint file the app writes while its server runs)
+//   ofini mcp --file design.ofini     serves one design headless (read-only)
+//   ofini mcp --file design.ofini --write
+//                                     … and lets the client change it: every write call is validated and written
+//                                     back atomically (temporary file in the same folder, renamed over the original)
+//
+// Standard output carries only JSON-RPC messages, one per line; messages for people go to standard error. The MCP
+// logic is engine/proto/mcp/server.js; the tools are the assistant's (vibe/tools/proto.js), bound to the file.
+import { readFileSync, writeFileSync, statSync, realpathSync, renameSync, rmSync, openSync, closeSync } from "node:fs";
+import { resolve, basename, dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { randomBytes } from "node:crypto";
+import { createInterface } from "node:readline";
+import { createMcpServer, parseMessage } from "../../app/src/engine/proto/mcp/server.js";
+import { validate } from "../../app/src/engine/proto/validate.js";
+import { pageList } from "../../app/src/engine/proto/tree.js";
+import { storeModel } from "../../app/src/engine/proto/format.js";
+import { UsageError } from "./args.mjs";
+import { CliError, EXIT } from "./project.mjs";
+import { readProto, assertWritable, protoBytes } from "./proto-model.mjs";
+
+/** The identifier of the desktop app (src-tauri/tauri.conf.json); its data folder holds the endpoint file. */
+export const APP_ID = "io.github.philppplik.openfini";
+export const ENDPOINT_FILE = "mcp-endpoint.json";
+
+/** Where the desktop app writes its endpoint file (Tauri's app data folder), or OFINI_MCP_ENDPOINT. */
+export function endpointPath(env = process.env, platform = process.platform, home = homedir()) {
+  if (env.OFINI_MCP_ENDPOINT) return env.OFINI_MCP_ENDPOINT;
+  if (platform === "win32") return join(env.APPDATA || join(home, "AppData", "Roaming"), APP_ID, ENDPOINT_FILE);
+  if (platform === "darwin") return join(home, "Library", "Application Support", APP_ID, ENDPOINT_FILE);
+  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), APP_ID, ENDPOINT_FILE);
+}
+
+/** Reads and checks the endpoint file: the URL must be a loopback MCP endpoint, so the token never goes elsewhere. */
+export function readEndpoint(path) {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+  const url = String(data?.url || "");
+  const token = String(data?.token || "");
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/mcp$/.test(url) || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
+  return { url, token, pid: data.pid ?? null };
+}
+
+// ------------------------------------------------------------------------------------------------ file host
+
+/**
+ * A document host for one design file (see engine/proto/mcp/server.js for the interface).
+ * @param {{ path: string, write?: boolean, cwd?: string }} o
+ */
+export async function createFileHost({ path, write = false, cwd = process.cwd() }) {
+  const abs = resolve(cwd, path);
+  let real;
+  try {
+    real = realpathSync(abs);
+    if (!statSync(real).isFile()) throw new Error("not a file");
+  } catch {
+    throw new CliError(`${path}: no such design file.`, EXIT.IO);
+  }
+  const state = readProto(new Uint8Array(readFileSync(real)), basename(real));
+  if (write) assertWritable(state);
+  const [{ Doc }, { OfficeProject }, { protoTools }, { protoTarget }] = await Promise.all([
+    import("../../app/src/core/doc.js"),
+    import("../../app/src/core/office.js"),
+    import("../../app/src/vibe/tools/proto.js"),
+    import("../../app/src/proto/ai-runtime.js"),
+  ]);
+  const doc = new Doc({ name: state.model.meta?.title || basename(real), studio: "proto", width: 1440, height: 1024, pages: 1 });
+  doc.office = new OfficeProject(storeModel(state.model), "proto");
+  doc.history.clear();
+  const app = { doc, docs: [doc], prefs: { labsProto: true }, studio: "proto", protoUI: null, on() {}, emit() {}, toast() {} };
+  const id = basename(real).replace(/\.(ofini|json)$/i, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 60) || "design";
+  const tools = new Map();
+  const prefix = (s) => `MCP · ${s.client.name || "client"}`;
+  const model = () => doc.office.model;
+  const definitions = protoTools(app);
+  let saved = model();
+
+  return {
+    kind: "file",
+    path: real,
+    doc,
+    documents: () => [{ id, title: model().meta?.title || basename(real), pages: pageList(model()).map((p) => ({ id: p.id, name: p.name || p.id })), writable: write && !state.load.readOnly, active: true, file: basename(real) }],
+    definitions: () => definitions,
+    toolset(docId, s) {
+      const key = prefix(s);
+      if (!tools.has(key)) tools.set(key, new Map(protoTools(app, { labelPrefix: key }).map((t) => [t.name, t])));
+      return tools.get(key);
+    },
+    target: (docId, s) => protoTarget(app, { labelPrefix: prefix(s) }),
+    access: async () => (write ? "write" : "read"),
+    revision: () => model(),
+    async screenshot(docId, a) {
+      const { renderSvg } = await import("./proto-svg.mjs");
+      const m = model();
+      const nodeId = a.id || Object.values(m.nodes).find((n) => n.parent == null)?.id;
+      if (!nodeId || !m.nodes[nodeId]) throw new Error(a.id ? `There is no layer “${a.id}”.` : "The design is empty.");
+      const r = renderSvg(m, nodeId, { scale: a.scale || 1 });
+      return [{ type: "text", text: `SVG render of ${m.nodes[nodeId].name || nodeId} (${Math.round(r.width)} × ${Math.round(r.height)} px), approximate: the headless layout solver with base-14 text metrics. PNG screenshots need the desktop app.` }, { type: "text", text: r.svg }];
+    },
+    /** Writes the design back after a successful write call: validated, then atomically. */
+    committed() {
+      const m = model();
+      if (m === saved) return;
+      const errors = validate(m).errors;
+      if (errors.length) throw new Error(`The change left ${errors.length} validation error(s); the file was not written.`);
+      const tmp = join(dirname(real), `.${basename(real)}.${randomBytes(6).toString("hex")}.tmp`);
+      let fd = null;
+      try {
+        fd = openSync(tmp, "wx", 0o600); // exclusive: never follows a planted file or link
+        writeFileSync(fd, protoBytes(state, m, real));
+        closeSync(fd);
+        fd = null;
+        renameSync(tmp, real);
+        saved = m;
+      } catch (e) {
+        if (fd != null) closeSync(fd);
+        rmSync(tmp, { force: true });
+        throw new Error(`Could not write ${basename(real)}: ${e.code || e.message}`);
+      }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ stdio
+
+/** Serves `server` over newline-delimited JSON-RPC on input/output (MCP stdio transport). Resolves at the end of input. */
+export function serveStdio(server, { input = process.stdin, output = process.stdout, tickMs = 500 } = {}) {
+  const session = server.session();
+  const send = (m) => output.write(`${JSON.stringify(m)}\n`);
+  session.notify = send;
+  const timer = setInterval(() => server.tick(), tickMs);
+  timer.unref?.();
+  let chain = Promise.resolve();
+  const rl = createInterface({ input, crlfDelay: Infinity });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    chain = chain.then(async () => {
+      const p = parseMessage(line);
+      const res = p.error || (await server.handle(p.message, session));
+      if (res) send(res);
+    });
+  });
+  return new Promise((res) => rl.on("close", () => chain.then(() => (clearInterval(timer), server.close(session), res()))));
+}
+
+/** Relays stdio to the desktop app's Streamable HTTP endpoint. */
+export async function relayStdio(endpoint, { input = process.stdin, output = process.stdout, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
+  const send = (m) => output.write(`${typeof m === "string" ? m : JSON.stringify(m)}\n`);
+  let sessionId = null;
+  let version = null;
+  let streaming = null;
+  const headers = () => ({ Authorization: `Bearer ${endpoint.token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}), ...(version ? { "MCP-Protocol-Version": version } : {}) });
+  const fail = (msg, text) => msg && "id" in msg && msg.id !== null && typeof msg.method === "string" && send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: text } });
+
+  async function forwardSse(body) {
+    const dec = new TextDecoder();
+    let buf = "";
+    for await (const chunk of body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const ev = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const data = ev.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
+        if (data) send(data);
+      }
+    }
+  }
+  function openStream() {
+    if (streaming || !sessionId) return;
+    streaming = fetchImpl(endpoint.url, { method: "GET", headers: { ...headers(), Accept: "text/event-stream" } }).then((r) => (r.ok && r.body ? forwardSse(r.body) : null)).catch(() => {});
+  }
+
+  let chain = Promise.resolve();
+  const rl = createInterface({ input, crlfDelay: Infinity });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    chain = chain.then(async () => {
+      const p = parseMessage(line);
+      if (p.error) return send(p.error);
+      const msg = p.message;
+      try {
+        const r = await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: line });
+        if (msg?.method === "initialize" && r.ok) sessionId = r.headers.get("mcp-session-id") || sessionId;
+        if (r.status === 202) return;
+        if (r.status === 401 || r.status === 403) return fail(msg, "OpenFini refused the connection (the token changed or the server was stopped). Restart the client.");
+        if (r.status === 404) return fail(msg, "The OpenFini session ended (the server was restarted or the client was revoked). Restart the client.");
+        const type = r.headers.get("content-type") || "";
+        if (type.includes("text/event-stream") && r.body) await forwardSse(r.body);
+        else {
+          const text = await r.text();
+          if (text) send(text);
+          if (msg?.method === "initialize") {
+            try {
+              version = JSON.parse(text)?.result?.protocolVersion || null;
+            } catch {
+              /* not JSON */
+            }
+          }
+        }
+        if (msg?.method === "notifications/initialized") openStream();
+      } catch (e) {
+        log(`ofini mcp: OpenFini is not reachable (${e.cause?.code || e.message}). Is the app running with its MCP server on?`);
+        fail(msg, "OpenFini is not reachable. Start the desktop app and turn on Settings ▸ Artificial intelligence ▸ MCP server.");
+      }
+    });
+  });
+  await new Promise((res) => rl.on("close", res));
+  await chain;
+  if (sessionId) await fetchImpl(endpoint.url, { method: "DELETE", headers: headers() }).catch(() => {});
+}
+
+// ------------------------------------------------------------------------------------------------ command
+
+export async function cmdMcp(flags, args, ctx, version) {
+  if (args.length) throw new UsageError(`Unexpected argument “${args[0]}”. Use --file <design> to serve a file.`);
+  const err = (s) => ctx.io.stderr.write(`${s}\n`);
+  if (flags.write && !flags.file) throw new UsageError("--write needs --file <design>.");
+  if (flags.file) {
+    const host = await createFileHost({ path: flags.file, write: !!flags.write, cwd: ctx.cwd });
+    if (!flags.quiet) err(`ofini mcp: serving ${basename(host.path)} over stdio (${flags.write ? "read and write" : "read-only"}).`);
+    await serveStdio(createMcpServer({ host, version }), { input: ctx.io.stdin, output: ctx.io.stdout });
+    return 0;
+  }
+  const file = flags.endpoint || endpointPath(ctx.io.env || process.env);
+  const ep = readEndpoint(file);
+  if (!ep) {
+    err("ofini mcp: the OpenFini desktop app's MCP server is not running.");
+    err("  Turn it on in the app (Settings ▸ Artificial intelligence ▸ MCP server), or serve a file headless:");
+    err("  ofini mcp --file design.ofini [--write]");
+    return EXIT.UNSUPPORTED;
+  }
+  if (!flags.quiet) err(`ofini mcp: relaying to the OpenFini app at ${ep.url}.`);
+  await relayStdio(ep, { input: ctx.io.stdin, output: ctx.io.stdout, log: err });
+  return 0;
+}
+
+export const MCP_COMMAND = {
+  summary: "MCP server for Proto designs over stdio (relay to the app, or one file headless)",
+  usage: "ofini mcp [--file <design> [--write]]",
+  details: ["Without --file, relays to the running desktop app (its MCP server must be on).", "Standard output carries only MCP messages; notes go to standard error. Reference: docs/mcp-server.md"],
+  flags: { file: { type: "string", desc: "Serve this design headless instead of relaying to the app" }, write: { type: "bool", desc: "Allow the client to change the file (written back atomically after each change)" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
+  examples: ["claude mcp add openfini -- ofini mcp", "claude mcp add openfini-file -- ofini mcp --file app.ofini --write", "ofini mcp --file app.ofini < requests.jsonl"],
+};

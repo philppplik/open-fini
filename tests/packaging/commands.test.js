@@ -15,9 +15,12 @@ test("every Tauri command is in the manifest and the default capability", () => 
   const own = (file) => JSON.parse(read(`src-tauri/capabilities/${file}`)).permissions.filter((p) => typeof p === "string" && p.startsWith("allow-")).map((p) => p.slice(6).replace(/-/g, "_"));
   // computer use has its own capability for the main window only (docs/vibe-computer-use.md); everything else is in default.json
   const computer = own("computer-use.json");
-  const allowed = [...own("default.json"), ...computer].sort();
+  // so has the Proto Studio's MCP server (docs/mcp-server.md)
+  const mcp = own("mcp-server.json");
+  const allowed = [...own("default.json"), ...computer, ...mcp].sort();
   assert.deepEqual(manifest, commands, "build.rs COMMANDS must match generate_handler!");
-  assert.deepEqual(allowed, commands, "capabilities/default.json and computer-use.json must allow every command, once");
+  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json and mcp-server.json must allow every command, once");
+  assert.ok(mcp.every((c) => c.startsWith("mcp_server_")) && commands.filter((c) => c.startsWith("mcp_server_")).every((c) => mcp.includes(c)), "every mcp_server_ command lives in mcp-server.json only");
   assert.ok(computer.every((c) => c.startsWith("computer_")) && commands.filter((c) => c.startsWith("computer_")).every((c) => computer.includes(c)), "every computer_ command lives in computer-use.json only");
 });
 
@@ -30,5 +33,14 @@ test("computer use commands are granted to the main window only, the indicator g
   for (const file of ["default.json", "splash.json"]) {
     const cap = JSON.parse(read(`src-tauri/capabilities/${file}`));
     assert.ok(!cap.permissions.some((p) => typeof p === "string" && p.includes("computer")), `${file} must not grant computer use`);
+  }
+});
+
+test("the MCP server commands are granted to the main window only", () => {
+  const cap = JSON.parse(read("src-tauri/capabilities/mcp-server.json"));
+  assert.deepEqual(cap.windows, ["main"]);
+  for (const file of ["default.json", "splash.json", "computer-indicator.json"]) {
+    const other = JSON.parse(read(`src-tauri/capabilities/${file}`));
+    assert.ok(!other.permissions.some((p) => typeof p === "string" && p.includes("mcp-server")), `${file} must not grant the MCP server`);
   }
 });
