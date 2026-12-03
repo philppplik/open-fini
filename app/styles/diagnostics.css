@@ -127,3 +127,6 @@ sl-dialog.of-dlg-520 { --width: min(520px, 94vw); }
 sl-dialog.of-dlg-540 { --width: min(540px, 94vw); }
 sl-dialog.of-dlg-640 { --width: min(640px, 94vw); }
 sl-dialog.of-dlg-760 { --width: min(760px, 94vw); }
+/* MCP server indicator (proto/mcp-host.js): shown in the status bar while the Proto Studio's MCP server runs */
+.of-mcpdot { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; color: var(--of-text); font: 600 11px var(--of-font); cursor: pointer; background: var(--of-active); border: 1px solid var(--of-border); }
+.of-mcpdot:hover, .of-mcpdot:focus-visible { border-color: var(--of-accent); }

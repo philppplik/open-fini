@@ -21,6 +21,7 @@ mod effects;
 mod fileaccess;
 mod ftp;
 mod latex;
+mod mcp_server;
 mod netio;
 mod oauth;
 mod ollama;
@@ -281,6 +282,7 @@ pub fn run() {
         .manage(oauth::Loopback::default())
         .manage(relay::Relay::default())
         .manage(preview_server::PreviewServer::default())
+        .manage(mcp_server::McpServer::default())
         .manage(cmd::Procs::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
@@ -313,6 +315,12 @@ pub fn run() {
             preview_server::preview_server_put,
             preview_server::preview_server_stop,
             preview_server::preview_dir_stamps,
+            mcp_server::mcp_server_start,
+            mcp_server::mcp_server_stop,
+            mcp_server::mcp_server_status,
+            mcp_server::mcp_server_reply,
+            mcp_server::mcp_server_notify,
+            mcp_server::mcp_server_close_session,
             latex::latex_engines,
             latex::latex_compile,
             webfetch::web_get,
@@ -377,6 +385,10 @@ pub fn run() {
         .expect("failed to build the OpenFini application");
 
     app.run(|app_handle, event| {
+        // the MCP server's endpoint file must not outlive the app (src/mcp_server.rs)
+        if let tauri::RunEvent::Exit = event {
+            mcp_server::shutdown(app_handle);
+        }
         // On macOS, Finder and the Dock deliver "open with" requests as events.
         #[cfg(target_os = "macos")]
         {
