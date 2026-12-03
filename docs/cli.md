@@ -162,6 +162,7 @@ Imports and `ofini mcp` follow with later Proto tasks.
 
 ```sh
 ofini new proto app.ofini --template phone
+ofini new proto site.ofini --template marketing   # also mobile, dashboard, design-system, portfolio
 ofini proto tree app.ofini --boxes
 ofini proto lint 'designs/*.ofini' --format sarif > proto.sarif   # CI annotations
 ofini proto render app.ofini -o shots/ --mode Theme=dark

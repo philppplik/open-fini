@@ -13,9 +13,29 @@ Design application interfaces and prototypes on a canvas that is real HTML and C
 ## Turning it on
 
 Open **Settings ▸ Labs** and turn on **Proto Studio**. The studio appears at once in the studio switcher (in the
-*More* menu when the header already shows five studios), in **File ▸ New** (*Proto* creates a design with one
-desktop frame) and in **File ▸ New Blank** (*Blank Proto Design*, an empty page). Turning the switch off takes effect
+*More* menu when the header already shows five studios), in **File ▸ New** (*Proto* opens a choice of starters and
+[templates](#templates)) and in **File ▸ New Blank** (*Blank Proto Design*, an empty page). Turning the switch off takes effect
 at the next start; designs you made stay ordinary files. Opening a design while the switch is off offers to turn it on.
+
+## Templates
+
+The start screen and **File ▸ New** offer three starters (a desktop frame, a phone frame, an empty page) and five
+templates, complete designs to take apart or build on:
+
+| Template | What is in it |
+| --- | --- |
+| Marketing website | Home, Pricing (plans, comparison table, questions), Blog and an Article, with a shared header and footer |
+| Mobile app | Onboarding (welcome, plant picker, account), Home, Plant detail and Settings, the last three also in dark mode |
+| SaaS dashboard | Overview (metric cards, line, donut and bar charts, activity, a table), Customers, Customer detail, Settings |
+| Design system starter | Documentation pages for color (light and dark), typography, spacing and radius, elevation, buttons, form controls and cards |
+| Portfolio | Home with a work grid, a case study and an about page |
+
+Every template starts from a design system: color variables with **Light** and **Dark** modes, spacing and radius
+variables, text and effect styles, and components with variants (Button, Input, Badge, Checkbox, Switch, Tab, Nav item,
+Avatar, Card, List item, Stat and the template's own) on a *Components* page. Screens use auto layout throughout, bind
+their colors and spacing to the variables, use instances with their properties, and are connected as prototype flows
+(*Prototype ▸ Preview*). The copy is realistic and made up for fictional products. From the terminal,
+`ofini new proto site.ofini --template marketing` builds the same design ([CLI](cli.md#proto-designs)).
 
 ## Designs and files
 
@@ -108,6 +128,27 @@ The **Object** menu and the canvas context menu (right-click) have the layout an
 
 Every action is one undo step (Ctrl+Z, Ctrl+Shift+Z). Frame names are drawn above the frames. Far zoomed out, small
 frames are drawn as simplified boxes until you zoom in again; that keeps very large pages smooth.
+
+## Rulers, guides and layout grids
+
+* **Rulers** (*View ▸ Rulers*, Shift+R) run along the top and left of the canvas. They count canvas pixels from the
+  top-left corner of the selection's top-level frame (from the page origin when nothing is selected) and highlight
+  where the selection starts and ends.
+* **Guides**: drag out of the top ruler for a horizontal guide, out of the left ruler for a vertical one. Dropped on a
+  top-level frame, the guide belongs to that frame (it moves with it and is counted from its corner); elsewhere it
+  belongs to the page. With the Move tool, drag a guide to move it (Shift: 8 px steps) and drop it on a ruler to remove
+  it. *View ▸ Clear Guides* removes the guides of the selected frames, or of the whole page.
+* **Layout grids**: the *Layout grid* section of the Design panel (frames and components) adds columns, rows or a
+  square grid. Columns and rows have a count, a gutter and a margin; *Stretch* fills the frame, *Start*, *Center* and
+  *End* place tracks of a fixed width. Each grid has a color and can be hidden with its eye button. *Object ▸ Add
+  Layout Grid* adds 12 columns to desktop frames, 8 to tablets and 4 to phones.
+* **Snapping**: moving, resizing and drawing snap to guides and to the edges of layout grid columns and rows (and the
+  lines of square grids), like they snap to other layers; Ctrl/Cmd turns snapping off.
+* *View ▸ Guides* and *View ▸ Layout Grids* (Ctrl+Shift+4) show and hide them; whether rulers, guides and grids show
+  is remembered per design view and not saved in the file. Guides and grids themselves are part of the design: adding,
+  moving or removing one is one undo step and collaborators see it. They have no meaning in CSS and are never exported.
+
+The Alt-hover measurements between layers ([above](#selecting-and-editing-on-the-canvas)) work with rulers on or off.
 
 ## Panels
 
@@ -346,6 +387,11 @@ the canvas itself, so they can differ slightly from what you see (text widths, b
 
 ## For developers
 
+Rulers, guides and layout grids: the pure geometry is `app/src/engine/proto/guides.js` (tests in
+`tests/proto/guides.test.js`), the canvas part `app/src/proto/rulers.js`. Templates: `app/src/proto/templates/`
+(`builder.js` records operations with explicit ids, so a build is either a new model or one undo step; `system.js`
+makes the design system; `index.js` is the catalog with one lazily loaded module per template; tests in
+`tests/proto/templates.test.js`); the assistant's generators are `app/src/proto/ai-design.js`.
 Code: `app/src/studios/proto.js` (definition, menus, Labs switch), `app/src/proto/` (host, workspace, renderer) and
 the pure engine in `app/src/engine/proto/`. Live collaboration is the records adapter `app/src/proto/collab.js`
 (records, validation and tree repair in its header; tests in `tests/proto/collab.test.js`) and

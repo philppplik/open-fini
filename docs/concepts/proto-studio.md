@@ -176,6 +176,13 @@ Common fields:
   (see 3.4). Spacing tokens therefore survive into code as `var(--space-4)`.
 * `scroll`: `none`, `x`, `y`, `both` (prototype overflow behavior); children may set `"sticky": "top"` (fixed while
   scrolling).
+* Editor aids (added in 1.3.x; the one exception to "every field has a CSS meaning", because they are never
+  rendered or exported): `guides` on frames and components (`[{ "axis": "x" | "y", "at": 64 }]`, relative to the
+  frame) and on pages (world units), and layout grids `grids` on frames and components (`[{ "type": "columns" |
+  "rows" | "grid", "count", "size", "gutter", "margin", "align": "stretch" | "start" | "center" | "end", "color",
+  "visible" }]`). They are model fields so undo and collaboration (record `n:<id>/lay`, the page record) carry them;
+  the geometry is `engine/proto/guides.js`, the canvas `proto/rulers.js`. Grid *styles* (CSS grid definitions, §3.4)
+  are unrelated.
 
 **Appearance** (all visual nodes):
 
