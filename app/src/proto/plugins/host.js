@@ -189,7 +189,7 @@ async function approveNetwork(app, plugin, dev) {
 /** The UI document: the plugin's HTML with its inline scripts as data: URLs (the app's policy blocks inline code). */
 export function uiDocument(html, csp) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-  const body = String(html).replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (m, attrs, code) => (/\bsrc\s*=/i.test(attrs) ? m : `<script${attrs} src="${scriptUrl(code)}"></script>`));
+  const body = String(html).replace(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi, (m, attrs, code) => (/\bsrc\s*=/i.test(attrs) ? m : `<script${attrs} src="${scriptUrl(code)}"></script>`));
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(csp)}"></head><body>${body}</body></html>`;
 }
 

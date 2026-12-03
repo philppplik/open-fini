@@ -28,6 +28,6 @@ test("host: the UI document puts the policy first and turns inline scripts into 
   const doc = uiDocument(`<script>parent.postMessage({ pluginMessage: 1 }, "*")</script><script src="data:text/javascript,1"></script><b>x</b>`, csp);
   assert.ok(doc.indexOf("Content-Security-Policy") < doc.indexOf("<script"));
   assert.match(doc, /connect-src 'none'/);
-  assert.ok(!/<script>[^<]/.test(doc), "no inline script bodies remain");
+  assert.ok(!/<script>[^<]/i.test(doc), "no inline script bodies remain");
   assert.match(doc, /<script src="data:text\/javascript;charset=utf-8,parent\.postMessage/);
 });
