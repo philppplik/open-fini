@@ -100,6 +100,7 @@ export function createExplorer(ws) {
       n.type === "dir" ? h("sl-icon.of-tree__chev", { name: expanded.has(n.path) ? "chevron-down" : "chevron-right" }) : h("span.of-tree__chev"),
       n.type === "dir" ? h("sl-icon.of-fileicon", { name: expanded.has(n.path) ? "folder2-open" : "folder" }) : fileIcon(n.path),
       nameEl,
+      n.type === "file" ? ws.protoLink?.badge(n.path) : null,
       gitBadge(n),
     );
     r.addEventListener("click", () => {
@@ -325,6 +326,7 @@ export function createExplorer(ws) {
 
   web.on("tree", render);
   ws.git?.on("change", render);
+  ws.on("protolink", render); // sync states of files written by a linked Proto design (proto-link.js)
   ws.editors.on("active", render);
   render();
   return {

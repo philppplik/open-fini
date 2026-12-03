@@ -1400,6 +1400,50 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
   `tests/proto/regions.test.js`, `docs/code-studio.md`.
 * Acceptance: region merge tests (unchanged, edited by hand, markers removed); a token edit in either studio appears in
   the other within 1 s; nothing is written outside markers.
+* As built (deviations and decisions):
+  * Modules: `engine/proto/regions.js` (pure: `hashText` FNV-1a, markers per comment syntax, `parseRegions`,
+    `mergeFile` with the statuses created, updated, unchanged, edited, conflict, detached and stale, `resolveRegion` keep
+    or design, `lineDiff`), `engine/proto/link.js` (pure: `linkOf`, the tokens plan, the file plan through `exportCode`
+    with `dataIds: true`, `locateNode` / `nodeIdAt`, `refreshOps` for code → design), `proto/code-link.js` (the
+    controller between the two open documents, the Link and conflict dialogs, the jumps), `proto/panels/link.js` (the
+    *Code project* section of the Code panel: status per file), `ui/code/proto-link.js` (region badges, Explorer states,
+    *Open in Proto*), the Vibe tool `proto_code_link`, and `ofini proto link` (`cli/lib/proto-link.mjs`).
+  * The link lives in the model's existing `code` field, changed by the new operation `code.update` (fields `project
+    { name, path? }`, `tokensFile` (`""` = no tokens sync, missing or null = `tokens/tokens.json`), `dir`, `format`,
+    `live`, `css`, `links { layerId: {} }`, `sync`). The project is another open document with a website, found by its
+    file path, else its name; the concept's desktop folder handle is not used (a project opened from a folder is a
+    document like any other).
+  * Tokens: a three-way merge **per token**. `sync.tokens` stores `"<design hash>:<file hash>"` per token path from the
+    last sync; each side is compared with its own hash, so the design's DTCG export and a hand-written file never have to
+    print a token identically. One side changed → that side wins; both → a conflict (kept on both sides until decided);
+    deletions count. A new link has no state, so tokens on one side are copied and differing ones are conflicts (the
+    Link dialog asks which side wins, or asks later). The import document is the file with the design's version of
+    the tokens the design keeps; tokens of a plain file get the design variable's id and collection so they update it
+    instead of creating a "Tokens" collection. `sync` is written with `prj.set(…, { origin: "link" })`, **not** as an
+    undo step: undoing a variable edit then syncs the undone value again instead of reverting the sync state. The
+    tokens sync runs 300 ms after a change on either side; `tokens.css` is a guarded region file next to the tokens file
+    (`css: false` turns it off).
+  * Files: one export of all linked layers (`exportCode(model, { ids, dataIds: true })`) written under `dir`. Each text
+    file is one region, id = the first `data-proto-id` in it, else its path; HTML pages guard only the `<body>` content,
+    so the `<head>` belongs to the developer after creation. Files without comment syntax (JSON) are written only when
+    missing; images when missing or different. The markers' end carries the id (`end <id>`); the parser also accepts the
+    concept's bare `end`. *Keep my edits* rewrites the marker hash to the design's text, so the region only conflicts
+    again when the design changes again.
+  * Code studio side: the vendored CodeMirror has no custom gutters, so the "gutter badge" is a widget at the end of the
+    begin marker line (layer name, *edited*); marker lines are tinted. Writes use `WebProject#setText(…, "proto")`: an
+    open editor applies them as one undo step of that file; the live preview patches them (PR #163).
+  * Code → design (*Update Layer from Code*, HTML + CSS only): the region's HTML and the generated CSS go through T8's
+    importer (the sandboxed probe in the app, the static path in Node) against the model without the layer, so
+    `data-proto-id` ids are reused; the layer keeps its id, place and top-level position; the importer's `:root`
+    variables are rebound to the design's variable with the same CSS name, others become values. Components are not
+    reconstructed (instances come back as frames).
+  * Commands (palette and canvas context menu, no new menu rows: start-up unchanged): Link to Code Project…, Sync with Code
+    Project, Resolve Code Link Conflicts…, Open in Code, Update Layer from Code, Link / Unlink Selection to Code; in the
+    Code studio Open in Proto and Sync with Linked Proto Designs (registered when a linked design is open).
+  * Not done: per-component regions inside one shared file (one region per generated file instead); a three-way text
+    merge of regions (the dialog offers keep, overwrite and a diff, as the concept says); syncing while the design's tab
+    was never opened in this session unless the Code studio of the linked project was shown (the controller starts from
+    either side).
 
 ## 16. Open questions
 
