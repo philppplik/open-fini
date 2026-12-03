@@ -72,6 +72,13 @@ Limits: HTML 8 MiB, SVG 16 MiB, archives 256 MiB that unpack to at most 512 MiB 
 size), 50,000 layers per import, 16 MiB per image. From the terminal, `ofini proto import` uses the same importers
 ([CLI](cli.md#proto-designs)); HTML is then laid out without a browser and is approximate.
 
+## Plugins
+
+The *Plugins* menu runs **Figma plugins** on the open design: install one from its folder (with `manifest.json`) or a
+ZIP file, then run its commands from *Plugins ▸ Plugins…* or *Run Last Plugin*. Plugins run in a sandbox, reach the
+network only for the domains their manifest lists and you allow, and every batch of changes is one undo step. Which
+parts of Figma's plugin API work is listed in [figma-plugins.md](figma-plugins.md).
+
 ## Selecting and editing on the canvas
 
 | Action | How |

@@ -136,3 +136,36 @@ writes.
 * **A `.fig` reader based on community reverse engineering.** Rejected by the clean-room policy (see Decision 9).
 * **An MCP server in the browser over a local WebSocket bridge.** Possible later through Chrome's Local Network
   Access permission and a pairing code, but it adds a listening helper the user must install; not part of this plan.
+
+## Amendment B (2026-11-26): Figma plugin compatibility layer
+
+- Status: Accepted (owner decision, 2026-11-26); built in 1.3.x
+- Details: [docs/figma-plugins.md](../figma-plugins.md) (user guide, safety model and API coverage table)
+
+**Decision.** The Proto Studio runs Figma plugins: a `figma.*` global implemented on top of the Proto model and the
+operation layer (Decision 3), loaded from the plugin's own `manifest.json`, main code and UI.
+
+* **Sandbox.** Main code runs in a dedicated worker inside a hidden `sandbox="allow-scripts"` frame (opaque origin,
+  a policy without network), reusing the extension host's relay (`extensions/html.js`); network, storage and worker
+  globals are removed before the plugin runs. The UI is a second sandboxed frame with its own policy; the two talk
+  only through `pluginMessage`, as in Figma.
+* **Synchronous API over an asynchronous host.** The runtime (`engine/proto/plugins/runtime.js`, pure and
+  self-contained) keeps a mirror of the design, applies writes to it at once and records them as engine operations
+  with ids it assigns; the host (`bridge.js`) applies each batch (one task, or up to `figma.commitUndo()`) as **one
+  undo step** named after the plugin, validated by the engine, and answers with a fresh snapshot.
+* **Network** only for domains the manifest lists in `networkAccess.allowedDomains` and the user approved at the
+  first run; requests from the main code are proxied and checked by the host, and the UI frame's `connect-src` lists
+  exactly those domains.
+* **Only allowed operations.** The bridge accepts a fixed list of operations (layers, pages, components, variables,
+  styles, images); everything else is refused.
+
+**Rationale.** Figma's plugin ecosystem is a large part of what designers rely on; a compatible API lets many
+existing plugins and their authors work in OpenFini without a port. The plugin API is publicly documented, and its
+type definitions (`@figma/plugin-typings`) are MIT-licensed; implementing a documented API is our own code (no Figma
+code is used or copied). Mapping it onto the existing operations keeps one security model (validated operations,
+one undo step per change) for the editor, the assistant, MCP and plugins.
+
+**Consequences.** Plugins that depend on Figma-only concepts (vector networks, libraries, users, FigJam, Dev Mode,
+codegen) do not work; the coverage table says which APIs are supported, partial or missing, and missing APIs throw a
+clear error. Plugin code is untrusted: it is sandboxed like extensions and every write passes the engine's
+validation. About 20 KiB gzip of lazy code; start-up unchanged.

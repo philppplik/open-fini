@@ -47,6 +47,7 @@ will be closed and removed from history.
 | User interface | [Shoelace](https://shoelace.style) (MIT), Bootstrap Icons (MIT), Inter (OFL), plus OpenFini's own glyphs |
 | PDF import (`core/pdf-source.js`, `core/import-pdf.js`, `engine/formats/pdf-*.js`) | OpenFini code that converts the drawing operations produced by [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0, vendored in `app/vendor/pdfjs`) |
 | Sketch reader (`engine/formats/sketch.js`) | Original code written from Sketch's public file format reference (documented ZIP + JSON); no Sketch code involved |
+| Figma plugin API (`engine/proto/plugins/`) | Original implementation of a publicly documented API, written from Figma's Plugin API documentation with the MIT-licensed `@figma/plugin-typings` as interface reference; no Figma code ([figma-plugins.md](figma-plugins.md)) |
 | Desktop shell | [Tauri](https://tauri.app) (MIT / Apache-2.0) |
 
 ### Formats we deliberately do not read
