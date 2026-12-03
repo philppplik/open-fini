@@ -3,7 +3,7 @@
 // `vs`-like object that works even before Vibe Studio was opened (the hub is created on demand).
 //
 // Public API
-//   aiSettingsPanels(app, tab?) → HTMLElement   (tab: "models" | "tools" | "web" | "terminal" | "files" | "computer" | "skills" | "knowledge" | "memory" | "voice" | "logging")
+//   aiSettingsPanels(app, tab?) → HTMLElement   (tab: "models" | "tools" | "web" | "terminal" | "files" | "computer" | "mcp" | "skills" | "knowledge" | "memory" | "voice" | "logging")
 //   AI_TABS                                     the sub-tabs (id, icon, label)
 //   openAiSettings(app, tab)                    opens Settings at Artificial intelligence ▸ tab
 // Invariants: one panel instance per tab and app (they subscribe to vibeStore once); remounting just moves the element.
@@ -20,6 +20,7 @@ export const AI_TABS = [
   { id: "terminal", icon: "terminal", label: "Terminal" },
   { id: "files", icon: "folder2-open", label: "Local files" },
   { id: "computer", icon: "display", label: "Computer use" },
+  { id: "mcp", icon: "diagram-3", label: "MCP server" },
   { id: "skills", icon: "mortarboard", label: "Skills" },
   { id: "knowledge", icon: "journal-text", label: "Knowledge" },
   { id: "memory", icon: "lightbulb", label: "Memory" },
@@ -34,6 +35,7 @@ const LOADERS = {
   terminal: () => import("./panel-terminal.js").then((m) => m.createTerminalPanel),
   files: () => import("./panel-files.js").then((m) => m.createFilesPanel),
   computer: () => import("./panel-computer.js").then((m) => m.createComputerPanel),
+  mcp: () => import("./settings-mcp-server.js").then((m) => m.createMcpServerPanel),
   skills: () => import("./panel-skills.js").then((m) => m.createSkillsPanel),
   knowledge: () => import("./panel-knowledge.js").then((m) => m.createKnowledgePanel),
   memory: () => import("./panel-memory.js").then((m) => m.createMemoryPanel),
