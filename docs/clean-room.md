@@ -47,11 +47,27 @@ will be closed and removed from history.
 | User interface | [Shoelace](https://shoelace.style) (MIT), Bootstrap Icons (MIT), Inter (OFL), plus OpenFini's own glyphs |
 | PDF import (`core/pdf-source.js`, `core/import-pdf.js`, `engine/formats/pdf-*.js`) | OpenFini code that converts the drawing operations produced by [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0, vendored in `app/vendor/pdfjs`) |
 | Sketch reader (`engine/formats/sketch.js`) | Original code written from Sketch's public file format reference (documented ZIP + JSON); no Sketch code involved |
+| Figma `.fig` reader (`engine/proto/import/fig.js`, `kiwi.js`, `zstd.js`) | Original code written from public descriptions (Kiwi format, MIT; fig2sketch, MIT; RFC 8878); read only; see above |
 | Desktop shell | [Tauri](https://tauri.app) (MIT / Apache-2.0) |
+
+### Figma `.fig` files: a read-only exception
+
+On the owner's decision of 2026-11-26 ([ADR 0034, amendment A](adr/0034-proto-studio.md#amendment-a-2026-11-26-read-only-fig-import)),
+the Proto Studio imports Figma `.fig` files **read only and best effort**, behind *Settings ▸ Labs*, for
+interoperability with files people own. The exception to rule 4 is narrow:
+
+* reading only: OpenFini never writes `.fig`;
+* written from public, openly licensed knowledge only: the Kiwi encoding (evanw/kiwi, MIT), the container and node
+  structure as described by public tools and write-ups (Sketch's fig2sketch, MIT; Grida's notes), Zstandard from
+  RFC 8878 and DEFLATE through fflate (MIT); no code was copied or translated from them, and no Figma software was
+  disassembled or decompiled;
+* tests use synthetic files only (`tests/proto/import/fig-fixture.js`); no third-party `.fig` file is in the repository.
+
+The reader is `app/src/engine/proto/import/{fig,kiwi,zstd}.js`.
 
 ### Formats we deliberately do not read
 
-Affinity (`.afdesign`, `.afphoto`, `.afpub`), InDesign (`.indd`), Figma (`.fig`) and Adobe XD (`.xd`) are proprietary binary containers without a public specification. OpenFini does not reverse engineer or decompile them. It detects them by extension, shows the steps to export to PSD, PDF, SVG or IDML, and, for Affinity files only, looks for an ordinary PNG or JPEG stream by its public image signature (the same thing any file scanner does); the container itself is never interpreted.
+Affinity (`.afdesign`, `.afphoto`, `.afpub`), InDesign (`.indd`) and Adobe XD (`.xd`) are proprietary binary containers without a public specification. OpenFini does not reverse engineer or decompile them. It detects them by extension, shows the steps to export to PSD, PDF, SVG or IDML, and, for Affinity files only, looks for an ordinary PNG or JPEG stream by its public image signature (the same thing any file scanner does); the container itself is never interpreted.
 
 ## Reference research
 

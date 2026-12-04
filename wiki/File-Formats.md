@@ -35,7 +35,8 @@ OpenFini does not read or write other products' proprietary formats unless an of
 | --- | --- |
 | Affinity (`.afdesign`, `.afphoto`, `.afpub`) | Not readable. Export to PSD, PDF or SVG from the originating app. If a plain PNG or JPEG preview is stored as an ordinary image stream, OpenFini can open that preview |
 | InDesign `.indd` | Not readable. Export IDML or PDF |
-| Figma `.fig`, XD `.xd` | Not readable. Export PDF or SVG |
+| Figma `.fig` | Proto Studio only, Labs: read-only, best-effort import (*Settings ▸ Labs ▸ Figma File Import*). Never saved. Elsewhere export PDF or SVG |
+| XD `.xd` | Not readable. Export PDF or SVG |
 | Photoshop PSD and PSB | Open directly. Text layers become editable frames where the text could be read; smart objects import as their flattened preview; adjustment layers and layer effects are reported as not imported |
 | Illustrator `.ai` | Opens when it contains PDF data (the default); otherwise export PDF or SVG |
 | Word 97-2003 `.doc`, Apple `.pages`, Google `.gdoc` | Save or download as `.docx` first |

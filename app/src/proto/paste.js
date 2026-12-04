@@ -12,6 +12,8 @@
 //                                                             selected container (its flow when it has auto layout),
 //                                                             else at `at` (world point) or the middle of the view
 //   importFiles(ws, app, files, { at? }) / chooseAndImport(ws, app) / chooseImages(ws, app, { at? })
+//                                                             Figma .fig files only with the Labs switch FIG_LABS_PREF
+//                                                             (read only, best effort; a notice says so after each)
 // Proto layers keep their media: the payload carries the bytes of the images its layers use (up to 16 MiB in all).
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
@@ -259,37 +261,53 @@ export async function insertItem(ws, app, item, { at = null } = {}) {
   return commit(ws, app, result, target(ws, at, result.size), item.kind === "svg" ? t("Paste SVG") : t("Paste HTML"));
 }
 
-/** Imports files (drop, File ▸ Import into Proto): HTML, SVG, Sketch, Penpot, images. */
+/** The Labs switch for Figma .fig files (Settings ▸ Labs ▸ Figma File Import; ADR 0034 amendment A). */
+export const FIG_LABS_PREF = "labsFigImport";
+
+/** Imports files (drop, File ▸ Import into Proto): HTML, SVG, Sketch, Penpot, images and (Labs) Figma .fig files. */
 export async function importFiles(ws, app, files, { at = null } = {}) {
   const I = await engine();
   const ids = [];
   let k = 0;
+  const allowFig = !!app.prefs?.[FIG_LABS_PREF];
   for (const f of files) {
     let result;
+    let fmt = null;
     try {
-      const fmt = I.detectFormat(f.name, f.bytes);
+      fmt = I.detectFormat(f.name, f.bytes);
+      if (fmt === "fig" && !allowFig) {
+        app.toast(t("“{name}” is a Figma file. Importing .fig files is a Labs preview: turn on Settings ▸ Labs ▸ Figma File Import.", { name: f.name }), "warning", 10000, {
+          label: t("Turn on"),
+          run: () => (app.setPref(FIG_LABS_PREF, true), importFiles(ws, app, [f], { at })),
+        });
+        continue;
+      }
       let probe = null;
       if (fmt === "html") {
         const { probeHtml } = await import("./html-probe.js");
         probe = await probeHtml(new TextDecoder().decode(f.bytes), { width: 1280 });
       }
-      result = fmt === "image" ? I.importImage(ws.model(), { bytes: f.bytes, mime: f.mime, name: f.name }) : I.importInto(ws.model(), { name: f.name, bytes: f.bytes, probe });
+      result = fmt === "image" ? I.importImage(ws.model(), { bytes: f.bytes, mime: f.mime, name: f.name }) : I.importInto(ws.model(), { name: f.name, bytes: f.bytes, probe, allowFig });
     } catch (err) {
       app.toast(t("“{name}” could not be imported: {reason}", { name: f.name, reason: err.message }), "danger", 7000);
       continue;
     }
     const p = at ? { x: at.x + k * 24, y: at.y + k * 24 } : null;
     k++;
-    ids.push(...(await commit(ws, app, result, target(ws, p, result.size), t("Import “{name}”", { name: f.name }))));
+    const made = await commit(ws, app, result, target(ws, p, result.size), t("Import “{name}”", { name: f.name }));
+    ids.push(...made);
+    // .fig is read only and best effort: say so every time (the report has the details)
+    if (fmt === "fig" && made.length) app.toast(t("Imported from Figma (Labs, best effort): check the result against the original. .fig files are read only; save this design as .ofini."), "warning", 10000, { label: t("Details"), run: () => app.run("file.importReport") });
   }
   return ids;
 }
 
-const ACCEPT = [{ description: "Designs and images", extensions: ["html", "htm", "svg", "sketch", "penpot", "png", "jpg", "jpeg", "gif", "webp", "avif"] }];
+const ACCEPT = ["html", "htm", "svg", "sketch", "penpot", "png", "jpg", "jpeg", "gif", "webp", "avif"];
 
-/** File ▸ Import into Proto. */
+/** File ▸ Import into Proto (.fig too while the Labs switch is on). */
 export async function chooseAndImport(ws, app) {
-  const files = await platform.openFiles({ accept: ACCEPT, multiple: true });
+  const extensions = app.prefs?.[FIG_LABS_PREF] ? [...ACCEPT, "fig"] : ACCEPT;
+  const files = await platform.openFiles({ accept: [{ description: "Designs and images", extensions }], multiple: true });
   if (files?.length) return importFiles(ws, app, files);
   return [];
 }
