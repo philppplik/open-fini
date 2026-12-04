@@ -5,7 +5,8 @@
 // ("Vibe: …") through engine/proto/ops.js, validated by the engine, and recorded in the AI log like every tool call.
 // Names match the MCP tools of the concept (§8) where they overlap. proto_write_html (T8) runs the HTML importer
 // (engine/proto/import/html.js; in the app the HTML renders in a sandboxed frame first, proto/html-probe.js);
-// proto_interaction (T9) edits prototype interactions and flows; proto_to_code (T7) exports code (engine/proto/codegen/).
+// proto_interaction (T9) edits prototype interactions and flows; proto_to_code (T7) exports code (engine/proto/codegen/);
+// proto_code_link (T14) links the design to a Code studio project (proto/code-link.js).
 // The design-level tools of the 1.3.x follow-up (design system, app from a brief, restyle, responsive variants,
 // component extraction, accessibility, copy, critique, screenshot skeletons, templates) keep their logic in
 // proto/ai-design.js (pure, unit-tested) and proto/templates/.
@@ -425,6 +426,47 @@ export function protoTools(app, ctx = {}) {
       }
       return { format: res.format, entry: res.entry, files, assets: res.files.filter((f) => typeof f.text !== "string").map((f) => f.path), notes: res.warnings.slice(0, 50).map((w) => w.message) };
     }, { readOnly: true }),
+
+    tool("proto_code_link", "The link between the active Proto design and a Code studio project (another open document with a website): a shared DTCG tokens file kept in sync both ways (with tokens.css next to it), and the linked layers written as code between guarded markers (code outside the markers is never changed). action status: the link and the state of every generated file; link: link to the open project named `project` (tokensFile, dir, format, ids of the layers to write as code, live, prefer for tokens that differ on both sides); sync: sync tokens and regenerate now (prefer decides conflicts, else they are reported); unlink; refresh_from_code: rebuild one linked HTML screen from its edited code (HTML + CSS format).", {
+      action: S.str("What to do", { enum: ["status", "link", "sync", "unlink", "refresh_from_code"] }),
+      project: S.str("link: the name of the open Code studio document"), tokensFile: S.str("link: project path of the DTCG file (default tokens/tokens.json; empty: no tokens sync)"),
+      dir: S.str("link: folder for generated code (default proto)"), format: S.str("link: code format (default html)", { enum: ["html", "react", "react-tailwind", "tailwind", "swiftui"] }),
+      ids: ARR("link: layers to write as code (default: the selection, else every top-level frame and component)", { type: "string" }), live: S.bool("link: regenerate after every design change (default true)"),
+      prefer: S.str("link, sync: which side wins a token changed on both sides", { enum: ["design", "file"] }), id: ID("refresh_from_code: the linked screen"),
+    }, ["action"], async (a) => {
+      const [R, C] = await Promise.all([rt(), import("../../proto/code-link.js")]);
+      const target = R.protoTarget(app);
+      const ctl = C.linkFor(app, target.doc);
+      const report = () => {
+        const l = ctl.link;
+        if (!l) return { linked: false };
+        const st = ctl.status;
+        return { linked: true, project: l.project.name, open: !!ctl.project(), tokensFile: l.tokensFile || null, dir: l.dir, format: l.format, live: l.live, layers: l.ids, tokens: { state: st.tokens.state, conflicts: (st.tokens.conflicts || []).map((c) => c.path), message: st.tokens.message }, files: st.files.map((f) => ({ path: f.path, status: f.status })), message: st.message || undefined };
+      };
+      if (a.action === "status") return report();
+      if (a.action === "link") {
+        const pdoc = app.docs.find((d) => d.web && d.name === a.project) || (!a.project && app.docs.filter((d) => d.web).length === 1 ? app.docs.find((d) => d.web) : null);
+        if (!pdoc) throw new Error(`No open Code studio project${a.project ? ` named “${a.project}”` : ""}. Open documents with a website: ${app.docs.filter((d) => d.web).map((d) => `“${d.name}”`).join(", ") || "none"}.`);
+        const m = target.model();
+        const ids = a.ids?.length ? a.ids : target.selection.length ? target.selection : Object.values(m.nodes).filter((n) => n.parent == null && ["frame", "component", "set"].includes(n.type)).map((n) => n.id);
+        const missing = ids.filter((id) => !m.nodes[id]);
+        if (missing.length) throw new Error(`There is no layer ${missing.map((x) => `“${x}”`).join(", ")}.`);
+        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design" });
+        return report();
+      }
+      if (!ctl.link) throw new Error("The design is not linked to a Code project; use action link first.");
+      if (a.action === "unlink") {
+        ctl.unlink();
+        return report();
+      }
+      if (a.action === "sync") {
+        await ctl.syncNow({ prefer: a.prefer || null });
+        return report();
+      }
+      if (!a.id) throw new Error("refresh_from_code needs the id of a linked screen.");
+      const rep = await ctl.refreshFromCode(a.id);
+      return { ...report(), import: rep?.toJSON?.() };
+    }),
 
     tool("proto_lint", "Checks the design: text contrast (WCAG), touch targets, colors and spacing that equal a variable but are not bound, spacing off the 4 px grid, local values that equal a style, overrides of layers a component no longer has, frames named like a component (detached copies), empty frames, default layer names, cut-off or clipped text, unused variables and styles. Each issue has an id, a severity, the layer and, where it can be repaired mechanically, a fix (apply with proto_fix).", {
       ids: IDS("Only these layers and their contents"), page: S.str("Only this page (default: every page)"),

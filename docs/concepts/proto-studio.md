@@ -672,10 +672,17 @@ opens the component in Proto.
 | Penpot | Penpot's export (ZIP with JSON and assets) of an open-source product: shapes, flex and grid layout, components, tokens. Written from the format's published structure, no Penpot code copied (Penpot is MPL-2.0; reading a format is not using code) | T8 |
 | HTML / CSS | 10.4 | T8 |
 | DTCG tokens (Tokens Studio, Style Dictionary, Penpot, Figma variable exports) | `tokens.js` | T5 |
-| Figma `.fig` | **Not supported** | — |
+| Figma `.fig` | Read only, best effort, behind Labs (ADR 0034 amendment A, 2026-11-26): `import/fig.js` with `kiwi.js` and `zstd.js` | 1.3.x (after T8) |
 | Figma via REST API | Optional later importer: the user pastes a file URL and their own personal access token; we call the documented `GET /v1/files/:key` and `/images` endpoints and map the JSON node tree | After 1.3.x, after a review of Figma's developer terms |
 
-**Why no `.fig`.** Legal: the clean-room policy (rule 4) admits proprietary formats only with an official public
+**Amendment (2026-11-26).** The owner decided to read `.fig` files after all, read only, best effort and behind
+Labs, for interoperability; the reader is written from public, openly licensed descriptions only (Kiwi, MIT;
+Sketch's fig2sketch, MIT; Grida's notes; RFC 8878 for Zstandard) and OpenFini never writes `.fig`. See ADR 0034,
+amendment A, and [clean-room.md](../clean-room.md#figma-fig-files-a-read-only-exception). The original reasoning
+below is kept for the record; its technical point (the format changes without notice) is why the import stays best
+effort and reports everything it does not map.
+
+**Why no `.fig` (original ruling).** Legal: the clean-room policy (rule 4) admits proprietary formats only with an official public
 specification; `.fig` has none, and existing community parsers are built by reverse engineering. Implementing one
 would contradict our own policy and invite a takedown. Technical: the container (a Kiwi-encoded schema embedded in the
 file) changes without notice, so a reader would break silently. The REST API is the supported, documented route and
@@ -1208,6 +1215,18 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     limit.
   * Not done: the Figma REST importer (as planned, after 1.3.x); HTML from a URL (the web access tools can fetch it
     and pass it to `proto_write_html`); converting repeated structures into components automatically.
+  * Follow-up (ADR 0034 amendment A, 2026-11-26): `import/fig.js` reads Figma `.fig` files read only and best effort
+    behind the Labs switch `labsFigImport` (`importInto(…, { allowFig })`; the CLI needs `--from fig`). The container
+    (ZIP with `canvas.fig` and `images/<sha1>`, or a bare "fig-kiwi" canvas) is unpacked within the T8 limits; chunks
+    are raw DEFLATE (fflate, with an output bound) or Zstandard (`zstd.js`, a pure RFC 8878 decoder with an output
+    bound, verified against Node's zstd); `kiwi.js` decodes the file's own schema and message (value, depth and length
+    limits; field names that would touch prototypes are renamed). The mapper reads fields by name (`READ` in fig.js)
+    and lists every other non-empty field in the report with its layer count, so the report shows what was not
+    mapped. Transforms are taken as relative to the direct parent (groups included) and converted to Proto's unrotated
+    box and rotation around the center; mirroring is reported. Instances keep their component's layers (layers stored
+    inside instances are ignored); override paths are the guid paths mapped to Proto ids (`overrideKey` too). Fixtures
+    are synthetic (`tests/proto/import/fig-fixture.js`: a hand-written Kiwi schema, an encoder for tests only, and
+    the container); tests also flip random bits in files and require an import or an ImportError.
 
 **T9 · Prototyping and the player** — L — deps: T4, T5
 * Scope: interaction ops, Prototype mode and panel, Connect tool, expression evaluator, player runtime (navigation
@@ -1453,6 +1472,50 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
   `tests/proto/regions.test.js`, `docs/code-studio.md`.
 * Acceptance: region merge tests (unchanged, edited by hand, markers removed); a token edit in either studio appears in
   the other within 1 s; nothing is written outside markers.
+* As built (deviations and decisions):
+  * Modules: `engine/proto/regions.js` (pure: `hashText` FNV-1a, markers per comment syntax, `parseRegions`,
+    `mergeFile` with the statuses created, updated, unchanged, edited, conflict, detached and stale, `resolveRegion` keep
+    or design, `lineDiff`), `engine/proto/link.js` (pure: `linkOf`, the tokens plan, the file plan through `exportCode`
+    with `dataIds: true`, `locateNode` / `nodeIdAt`, `refreshOps` for code → design), `proto/code-link.js` (the
+    controller between the two open documents, the Link and conflict dialogs, the jumps), `proto/panels/link.js` (the
+    *Code project* section of the Code panel: status per file), `ui/code/proto-link.js` (region badges, Explorer states,
+    *Open in Proto*), the Vibe tool `proto_code_link`, and `ofini proto link` (`cli/lib/proto-link.mjs`).
+  * The link lives in the model's existing `code` field, changed by the new operation `code.update` (fields `project
+    { name, path? }`, `tokensFile` (`""` = no tokens sync, missing or null = `tokens/tokens.json`), `dir`, `format`,
+    `live`, `css`, `links { layerId: {} }`, `sync`). The project is another open document with a website, found by its
+    file path, else its name; the concept's desktop folder handle is not used (a project opened from a folder is a
+    document like any other).
+  * Tokens: a three-way merge **per token**. `sync.tokens` stores `"<design hash>:<file hash>"` per token path from the
+    last sync; each side is compared with its own hash, so the design's DTCG export and a hand-written file never have to
+    print a token identically. One side changed → that side wins; both → a conflict (kept on both sides until decided);
+    deletions count. A new link has no state, so tokens on one side are copied and differing ones are conflicts (the
+    Link dialog asks which side wins, or asks later). The import document is the file with the design's version of
+    the tokens the design keeps; tokens of a plain file get the design variable's id and collection so they update it
+    instead of creating a "Tokens" collection. `sync` is written with `prj.set(…, { origin: "link" })`, **not** as an
+    undo step: undoing a variable edit then syncs the undone value again instead of reverting the sync state. The
+    tokens sync runs 300 ms after a change on either side; `tokens.css` is a guarded region file next to the tokens file
+    (`css: false` turns it off).
+  * Files: one export of all linked layers (`exportCode(model, { ids, dataIds: true })`) written under `dir`. Each text
+    file is one region, id = the first `data-proto-id` in it, else its path; HTML pages guard only the `<body>` content,
+    so the `<head>` belongs to the developer after creation. Files without comment syntax (JSON) are written only when
+    missing; images when missing or different. The markers' end carries the id (`end <id>`); the parser also accepts the
+    concept's bare `end`. *Keep my edits* rewrites the marker hash to the design's text, so the region only conflicts
+    again when the design changes again.
+  * Code studio side: the vendored CodeMirror has no custom gutters, so the "gutter badge" is a widget at the start of the
+    begin marker line (layer name, *edited*); marker lines are tinted. Writes use `WebProject#setText(…, "proto")`: an
+    open editor applies them as one undo step of that file; the live preview patches them (PR #163).
+  * Code → design (*Update Layer from Code*, HTML + CSS only): the region's HTML and the generated CSS go through T8's
+    importer (the sandboxed probe in the app, the static path in Node) against the model without the layer, so
+    `data-proto-id` ids are reused; the layer keeps its id, place and top-level position; the importer's `:root`
+    variables are rebound to the design's variable with the same CSS name, others become values. Components are not
+    reconstructed (instances come back as frames).
+  * Commands (palette and canvas context menu, no new menu rows: start-up unchanged): Link to Code Project…, Sync with Code
+    Project, Resolve Code Link Conflicts…, Open in Code, Update Layer from Code, Link / Unlink Selection to Code; in the
+    Code studio Open in Proto and Sync with Linked Proto Designs (registered when a linked design is open).
+  * Not done: per-component regions inside one shared file (one region per generated file instead); a three-way text
+    merge of regions (the dialog offers keep, overwrite and a diff, as the concept says); syncing while the design's tab
+    was never opened in this session unless the Code studio of the linked project was shown (the controller starts from
+    either side).
 
 ## 16. Open questions
 

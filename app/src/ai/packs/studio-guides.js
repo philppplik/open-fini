@@ -226,7 +226,7 @@ board_describe: every connector has from/to, nothing overlaps, every item has te
 ## Verify
 scene_describe after each batch (duration, clips, no gaps you did not intend); scene_render_frame at the moments that matter (several times give one contact sheet): titles, transitions, captions, framing after a reframe. scene_export only when the user asks; it needs approval.`,
 
-  `${fm("proto", "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames.", "proto_describe, proto_get_node, proto_search, proto_screenshot, proto_new, proto_create, proto_write_html, proto_update, proto_move, proto_delete, proto_duplicate, proto_component, proto_variables, proto_styles, proto_tokens, proto_to_code, proto_lint, proto_fix, proto_responsive, proto_content, proto_rename, proto_from_screenshot, proto_interaction, proto_design_system, proto_app, proto_restyle, proto_responsive_variant, proto_extract_components, proto_a11y, proto_copy, proto_critique, proto_template", "proto, ui design, app screen, prototype, wireframe, mockup, component, design system, tokens, screen from screenshot")}
+  `${fm("proto", "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames.", "proto_describe, proto_get_node, proto_search, proto_screenshot, proto_new, proto_create, proto_write_html, proto_update, proto_move, proto_delete, proto_duplicate, proto_component, proto_variables, proto_styles, proto_tokens, proto_to_code, proto_code_link, proto_lint, proto_fix, proto_responsive, proto_content, proto_rename, proto_from_screenshot, proto_interaction, proto_design_system, proto_app, proto_restyle, proto_responsive_variant, proto_extract_components, proto_a11y, proto_copy, proto_critique, proto_template", "proto, ui design, app screen, prototype, wireframe, mockup, component, design system, tokens, screen from screenshot")}
 # Proto Studio guide
 
 ## Start
@@ -247,7 +247,7 @@ scene_describe after each batch (duration, clips, no gaps you did not intend); s
 - Polish: proto_copy (list texts with roles and placeholders, set many at once), proto_content for realistic data, proto_rename for semantic names and tags, proto_extract_components for repeated structures.
 - Restyle and adapt: proto_restyle (brand, neutrals, fonts, radius, brand collections, modes), proto_responsive_variant (tablet and phone copies with the same name).
 - Prototype: proto_interaction (connect a layer to a frame with a transition, overlays, variant states, variables, flows); the user plays it with Prototype > Preview.
-- Code: proto_to_code (html, react, react-tailwind, tailwind, swiftui) for the selection or a page; components become components with props.
+- Code: proto_to_code (html, react, react-tailwind, tailwind, swiftui) for the selection or a page; components become components with props. proto_code_link links the design to an open Code studio project (shared tokens.json, guarded generated code, sync, refresh from code).
 
 ## Pitfalls
 - Absolute positions inside auto layout, fixed widths where fill is meant, text without a fill width that never wraps.

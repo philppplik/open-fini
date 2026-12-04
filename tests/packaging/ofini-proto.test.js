@@ -484,7 +484,7 @@ test("help, completion and the interactive mode know the proto commands", async 
   }
   assert.deepEqual(complete("proto re", { commands: COMMANDS, cwd: dir })[0], ["render"]);
   assert.deepEqual(complete("proto render --no", { commands: COMMANDS, cwd: dir })[0], ["--node", "--no-color"]);
-  assert.deepEqual(complete("help proto li", { commands: COMMANDS, cwd: dir })[0], ["lint"]);
+  assert.deepEqual(complete("help proto li", { commands: COMMANDS, cwd: dir })[0], ["lint", "link"]);
   assert.ok(complete("new pr", { commands: COMMANDS, cwd: dir })[0].includes("proto"));
 });
 

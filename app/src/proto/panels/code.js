@@ -1,6 +1,6 @@
 // The Code panel of the Proto Studio (docs/concepts/proto-studio.md §5.3 and §10.1, task T7; dock id "proto-code"):
 // live code of the selection (or of the page when nothing is selected) in every export format, with copy and a ZIP
-// download of all files. It also builds the Export section of the Design panel (exportSection). The exporter
+// download of all files, and the Code project link (panels/link.js, task T14). It also builds the Export section of the Design panel (exportSection). The exporter
 // (engine/proto/codegen/) and the highlighter load on first use, so the studio's start-up is unchanged.
 //
 //   createCodePanel(ws) → { el, render(force?) }
@@ -8,6 +8,7 @@
 //   downloadCode(ws, { format, ids }) → Promise     exports and saves a ZIP
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
+import { createLinkSection } from "./link.js";
 
 const codegen = () => import("../../engine/proto/codegen/index.js");
 const hl = () => import("../../engine/web/highlight.js");
@@ -124,9 +125,11 @@ export function createCodePanel(ws) {
   const code = h("code");
   const pre = h("pre.of-proto-code__pre", { tabindex: "0", "aria-label": t("Generated code") }, code);
   const notes = h("details.of-proto-code__notes", { hidden: true });
+  const linkSec = createLinkSection(ws);
   const el = h(
     "div.of-proto-code",
     { role: "region", "aria-label": t("Code") },
+    linkSec.el,
     h("div.of-proto-code__bar", pick, copy, zip),
     h("div.of-proto-code__bar", files),
     scope,
@@ -177,6 +180,7 @@ export function createCodePanel(ws) {
   }
 
   function render(force = false) {
+    if (el.isConnected || force) linkSec.render();
     const m = ws.model();
     const k = [m, ws.page, ws.selection.join(","), format];
     if (!force && key && k.every((v, i) => v === key[i])) return;

@@ -223,6 +223,24 @@ and the website document is marked as changed (save it as usual). *Save As* stil
 * The link is runtime state: it is not stored in documents. If the website document was closed, or the file was renamed or
   deleted meanwhile, nothing is written and a message says so.
 
+#### Linked Proto designs
+
+A Proto design can be linked to this project ([Proto Studio ▸ Code studio link](proto-studio.md#code-studio-link)). Then:
+
+* the design writes a **DTCG tokens file** (default `tokens/tokens.json`) and `tokens.css` next to it; edits you make to the
+  tokens file update the design's variables about 0.3 s later, and the design's variable edits come back as one undo step of
+  that file;
+* its linked layers are written as code between **guarded markers** (`/* @ofini-proto begin <layer> hash=… */` …
+  `/* @ofini-proto end <layer> */`, `<!-- … -->` in HTML). Everything outside the markers is yours and is never changed;
+  edits inside a region are kept until the design changes the same region, which is then a conflict you resolve in Proto
+  (keep, overwrite, or compare);
+* a **Proto badge** on the first line of every region names the layer (with *edited* when you changed its code); click it to
+  open the layer in Proto. *Open in Proto* (command palette) does the same from the caret or from the element selected in
+  the preview (generated HTML has `data-proto-id` attributes); *Sync with Linked Proto Designs* syncs now;
+* the **Explorer** marks files written by the design: ● in sync, ✎ edited here, ! conflict, ⊘ markers removed.
+
+Code: `ui/code/proto-link.js`; the sync engine is `engine/proto/link.js` and `engine/proto/regions.js`.
+
 #### Terminal
 
 The **Terminal** tab of the bottom panel (*Show Terminal*, `Mod+Alt+T`) is a console for the project folder in the **desktop app**

@@ -75,7 +75,7 @@ cited in file-compat.md), [community description of ASE and ACO](https://medium.
 
 | Format | Verdict | Notes |
 | --- | --- | --- |
-| Figma `.fig` | Export route | Proprietary Kiwi-encoded container, no published specification; Figma may change it without notice. Community parsers exist (for example an MIT-licensed `openfig-core`), but they rest on reverse engineering and are unofficial and unstable. Use Figma's export (PDF, SVG, PNG). |
+| Figma `.fig` | Partial (Proto, Labs, read only) | Proprietary Kiwi-encoded container, no published specification; Figma may change it without notice. Since 2026-11-26 the Proto Studio reads it best effort behind Labs ([ADR 0034, amendment A](adr/0034-proto-studio.md#amendment-a-2026-11-26-read-only-fig-import)), with OpenFini's own reader written from public, openly licensed descriptions (Kiwi, MIT; Sketch's fig2sketch, MIT); OpenFini never writes `.fig`. Other studios: use Figma's export (PDF, SVG, PNG). |
 | Sketch | Partial | Documented ZIP + JSON; best effort, tested with synthetic files only. |
 | Canva | Export route | Canva designs live in the cloud; download as PDF, SVG, PNG, PPTX. No local file format. |
 | OpenRaster `.ora` | Supported | Open specification (openraster.org): ZIP with `mimetype`, `stack.xml`, layer PNGs, `mergedimage.png`, thumbnail. Read and write with layers, groups, opacity, visibility, offsets and blend modes. |
@@ -88,6 +88,8 @@ Sources: [OpenRaster file layout specification](https://openraster.org/baseline/
 [OpenRaster layer stack specification](https://www.openraster.org/baseline/layer-stack-spec.html),
 [GIMP XCF specification](https://developer.gimp.org/core/standards/xcf),
 [Grida notes on the .fig format](https://grida.co/docs/wg/feat-fig/),
+[Kiwi binary format (MIT)](https://github.com/evanw/kiwi), [fig2sketch (MIT)](https://github.com/sketch-hq/fig2sketch),
+[Zstandard, RFC 8878](https://www.rfc-editor.org/rfc/rfc8878),
 [Figma forum thread about the .fig format](https://forum.figma.com/archive-21/inquiry-about-the-fig-file-format-35603).
 
 ## Open image and vector formats

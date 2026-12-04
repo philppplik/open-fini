@@ -76,7 +76,8 @@ Constraints that shape the decision:
    `LIVE_OFFICE_KINDS`. Comments anchor to node ids through the existing comments system; presence shows cursors and
    selections in canvas coordinates.
 
-9. **No `.fig` import.** Figma's `.fig` container has no public specification; reading it would mean reverse
+9. **No `.fig` import** (superseded by [amendment A](#amendment-a-2026-11-26-read-only-fig-import): a read-only,
+   best-effort import behind Labs). Figma's `.fig` container has no public specification; reading it would mean reverse
    engineering, which the clean-room policy rules out (rule 4, and [clean-room.md ▸ Formats we deliberately do not
    read](../clean-room.md#formats-we-deliberately-do-not-read)). Routes from Figma are SVG (copy or export), Figma's
    official REST API with the user's own token (a later, optional importer, after a review of the API terms), and
@@ -133,6 +134,49 @@ writes.
   studios link instead (tokens, components, HTML import and export).
 * **Vendoring an open-source design tool or layout engine** (Penpot is Clojure on a server; Yoga is C++/WASM, about
   100 KiB gzip, and covers flex only). Rejected for size, language and fidelity with grid.
-* **A `.fig` reader based on community reverse engineering.** Rejected by the clean-room policy (see Decision 9).
+* **A `.fig` reader based on community reverse engineering.** Rejected by the clean-room policy (see Decision 9);
+  revisited by the owner in amendment A, which allows a read-only reader written from public open-source knowledge.
 * **An MCP server in the browser over a local WebSocket bridge.** Possible later through Chrome's Local Network
   Access permission and a pairing code, but it adds a listening helper the user must install; not part of this plan.
+
+## Amendment A (2026-11-26): read-only `.fig` import
+
+- Status: Accepted (owner decision, 2026-11-26)
+- Replaces: Decision 9 and the `.fig` alternative above, for reading only
+
+**Decision.** Proto imports Figma `.fig` files **read only and best effort, behind Labs** (*Settings ▸ Labs ▸ Figma
+File Import* in the app; an explicit `ofini proto import --from fig` in the terminal). OpenFini never writes `.fig`:
+there is no `.fig` export, no save to `.fig` and no round trip. An imported design is an ordinary Proto design saved as
+`.ofini`.
+
+**Rationale.**
+
+* **Interoperability.** People who move to OpenFini, or work with people who use Figma, have their work in `.fig`
+  files they own. SVG export loses auto layout, components and variables; the REST API needs an account, a token and
+  network access. Reading the user's own files on their own device is the most direct route, and reading a file format
+  for interoperability is not using anyone's code.
+* **Read only.** Writing `.fig` would make OpenFini a producer of a proprietary format it cannot validate and invite
+  files that Figma might misread. Reading keeps the risk on our side: a misread layer shows in the import report and
+  in the result the user checks.
+* **Public, openly licensed knowledge only.** The reader is OpenFini's own code written from public descriptions: the
+  Kiwi encoding ([evanw/kiwi](https://github.com/evanw/kiwi), MIT; the file carries its own Kiwi schema, so field names
+  come from the file), the container and node structure as described by public, openly licensed tools and write-ups
+  (Sketch's [fig2sketch](https://github.com/sketch-hq/fig2sketch), MIT, license checked 2026-11-26; Grida's
+  [notes on the format](https://grida.co/docs/wg/feat-fig/)), Zstandard from
+  [RFC 8878](https://www.rfc-editor.org/rfc/rfc8878) (our own decoder, `import/zstd.js`) and DEFLATE through the
+  vendored fflate (MIT). No code was copied or translated from any of them, and no Figma application or code was
+  disassembled or decompiled. Tests use synthetic files built from the same public description; no third-party `.fig`
+  file is committed.
+* **Best effort, clearly labeled.** The format has no public specification and can change without notice. The feature
+  is a Labs preview, the import report lists every node type and property that was not mapped, and the app says after
+  each import that the result is best effort and that `.fig` cannot be saved.
+
+**Consequences.**
+
+* [clean-room.md](../clean-room.md) records `.fig` as a deliberate, owner-approved exception to rule 4, limited to
+  reading for interoperability, with the sources above.
+* New pure modules `engine/proto/import/{fig,kiwi,zstd}.js` (lazy, part of the importer chunk). Limits: the importers'
+  archive limits, at most 512 MiB of decompressed design data and 16 MiB of schema, the Kiwi reader's value, depth and
+  length checks, and 50,000 layers per import.
+* If Figma or a rights holder objects, the feature can be removed without touching the rest of Proto: it is one
+  importer behind one switch.
