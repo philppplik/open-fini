@@ -9,7 +9,8 @@ import { unzipSync, strFromU8 } from "../../../app/vendor/fflate/fflate.js";
 import { loadModel } from "../../../app/src/engine/proto/format.js";
 import { validate } from "../../../app/src/engine/proto/validate.js";
 import { main } from "../../../cli/lib/main.mjs";
-import { sketchFixture, penpotFixture } from "./fixtures.js";
+import { sketchFixture, penpotFixture, PNG } from "./fixtures.js";
+import { figArchive, sampleMessage, IMAGE_HASH } from "./fig-fixture.js";
 
 let dir;
 before(() => {
@@ -19,6 +20,7 @@ before(() => {
   writeFileSync(join(dir, "kit.sketch"), sketchFixture());
   writeFileSync(join(dir, "login.penpot"), penpotFixture());
   writeFileSync(join(dir, "design.fig"), "fig-kiwi");
+  writeFileSync(join(dir, "app.fig"), figArchive(sampleMessage(), { images: { [IMAGE_HASH]: PNG } }));
 });
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -71,5 +73,13 @@ test("ofini proto import --into adds to a design; unsupported formats exit 4", a
   assert.equal(r.code, 2, "--into needs --out, --in-place or --dry-run");
   r = await run("proto", "import", "design.fig");
   assert.equal(r.code, 4);
-  assert.match(r.err, /no public specification/);
+  assert.match(r.err, /--from fig/);
+  // Labs: an explicit --from fig reads a .fig file (read only, best effort)
+  r = await run("proto", "import", "app.fig", "--from", "fig", "-o", "app.ofini", "--json");
+  assert.equal(r.code, 0, r.err);
+  const res = JSON.parse(r.out);
+  assert.equal(res.format, "Figma (.fig)");
+  assert.equal(res.pages, 2);
+  assert.ok(res.report.items.some((i) => /cannot save \.fig/.test(i.text)));
+  assert.ok(Object.values(modelOf("app.ofini").nodes).some((n) => n.type === "componentSet"));
 });

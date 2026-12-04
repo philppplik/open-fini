@@ -1,5 +1,5 @@
-// `ofini proto import`: HTML (static path), SVG, Sketch, Penpot exports and images into a new Proto design, or into an
-// existing one (docs/cli.md ▸ Proto, docs/concepts/proto-studio.md §9 and §11, task T8). The importers are the app's
+// `ofini proto import`: HTML (static path), SVG, Sketch, Penpot exports, images and (Labs, read only, best effort,
+// only with `--from fig`) Figma .fig files into a new Proto design, or into an existing one (docs/cli.md ▸ Proto, docs/concepts/proto-studio.md §9 and §11, task T8). The importers are the app's
 // (app/src/engine/proto/import/), so the CLI and the studio produce the same layers; HTML has no browser here, so its
 // sizes and positions come from a static CSS cascade and are approximate.
 import { basename } from "node:path";
@@ -15,7 +15,7 @@ import { readInput, writeOutput, replaceFile, needArgs, withoutExt, plural } fro
 import { readProto, assertWritable, protoBytes, findPage } from "./proto-model.mjs";
 
 export async function cmdImport(flags, args, ctx) {
-  needArgs(args, 1, "the file to import (HTML, SVG, .sketch, .penpot or an image)");
+  needArgs(args, 1, "the file to import (HTML, SVG, .sketch, .penpot, .fig with --from fig, or an image)");
   if (flags.from && flags.from !== "image" && !FORMATS.includes(flags.from)) throw new UsageError(`--from must be one of ${FORMATS.join(", ")}.`);
   const width = flags.width !== undefined ? Number(flags.width) : 1280;
   if (!(width >= 100 && width <= 10000)) throw new UsageError("--width needs a number of pixels between 100 and 10000.");
@@ -36,8 +36,10 @@ export async function cmdImport(flags, args, ctx) {
   } else model = emptyDocument({ title: withoutExt(name), random });
   let result;
   try {
-    result = importInto(model, { name, bytes: input.bytes, from: flags.from || null, width, random, pages: flags["one-page"] ? "current" : "new" });
+    // .fig is a Labs preview: only an explicit --from fig reads it (ADR 0034, amendment A)
+    result = importInto(model, { name, bytes: input.bytes, from: flags.from || null, width, random, pages: flags["one-page"] ? "current" : "new", allowFig: flags.from === "fig" });
   } catch (e) {
+    if (e.code === "labs") throw new CliError(`${name}: Figma .fig import is a Labs preview (read only, best effort). Run it with --from fig.`, EXIT.UNSUPPORTED);
     throw new CliError(`${name}: ${e.message}`, e.code === "format" ? EXIT.UNSUPPORTED : EXIT.PROBLEMS);
   }
   let out;
@@ -82,11 +84,11 @@ export async function cmdImport(flags, args, ctx) {
 }
 
 export const IMPORT_COMMAND = {
-  summary: "Import HTML, SVG, Sketch, Penpot exports or images into a new design (or into a design)",
-  usage: "ofini proto import <file|-> [--from html|svg|sketch|penpot|image] [--out <file.ofini>] [--width <px>]\n        ofini proto import <file> --into <design.ofini> [--page <p>] (--out <file> | --in-place | --dry-run)",
+  summary: "Import HTML, SVG, Sketch, Penpot exports, images or (Labs) Figma .fig files into a new design (or into a design)",
+  usage: "ofini proto import <file|-> [--from html|svg|sketch|penpot|fig|image] [--out <file.ofini>] [--width <px>]\n        ofini proto import <file> --into <design.ofini> [--page <p>] (--out <file> | --in-place | --dry-run)",
   flags: {
     name: { type: "string", desc: "File name to assume for standard input (-)" },
-    from: { type: "string", desc: "Input format (default: from the name and content)" },
+    from: { type: "string", desc: "Input format (default: from the name and content); .fig files need --from fig" },
     out: { type: "string", short: "o", desc: "The design to write (default: <name>.ofini; .json writes the bare model without media)" },
     into: { type: "string", desc: "Add the import to this design instead of creating one" },
     page: { type: "string", short: "p", desc: "With --into: the page for layers (Sketch and Penpot pages become new pages)" },
@@ -97,7 +99,7 @@ export const IMPORT_COMMAND = {
     "dry-run": { type: "bool", short: "n", desc: "Check only; write nothing" },
     force: { type: "bool", short: "f", desc: "Overwrite existing files" },
   },
-  details: ["HTML is laid out without a browser (approximate); the Proto Studio renders it in a sandboxed frame for exact boxes.", "Scripts never run and nothing remote is fetched. Figma .fig files are not supported (no public specification)."],
+  details: ["HTML is laid out without a browser (approximate); the Proto Studio renders it in a sandboxed frame for exact boxes.", "Scripts never run and nothing remote is fetched.", "Figma .fig files (Labs): read only and best effort, only with --from fig. The format has no public specification; check the import report. OpenFini never writes .fig."],
   run: cmdImport,
-  examples: ["ofini proto import landing.html", "ofini proto import icons.svg --into app.ofini --in-place", "ofini proto import kit.sketch -o kit.ofini", "ofini proto import login.penpot --json", "curl -s https://example.com | ofini proto import - --name page.html -o page.ofini"],
+  examples: ["ofini proto import landing.html", "ofini proto import icons.svg --into app.ofini --in-place", "ofini proto import kit.sketch -o kit.ofini", "ofini proto import login.penpot --json", "ofini proto import app.fig --from fig -o app.ofini", "curl -s https://example.com | ofini proto import - --name page.html -o page.ofini"],
 };
