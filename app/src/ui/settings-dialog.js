@@ -298,11 +298,15 @@ export function settingsSections(app) {
       label: "Labs",
       icon: "stars",
       lead: "Previews of features that are still being built. They may change, and files made with them may need a newer version later.",
-      keywords: "labs preview experimental beta proto prototype interface design",
+      keywords: "labs preview experimental beta proto prototype interface design figma fig import",
       groups: [
         {
           title: "Studios",
           items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+        },
+        {
+          title: "Imports",
+          items: [sw("labsFigImport", "Figma File Import", "Import Figma .fig files into the Proto Studio (File ▸ Import into Proto, or drop them on the canvas). Read only and best effort: the format has no public specification, so some parts may be missing or differ. OpenFini never saves .fig files.")],
         },
       ],
     },

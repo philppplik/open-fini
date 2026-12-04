@@ -342,14 +342,14 @@ test("designFromImport builds a new design (the CLI path) and drops the empty fi
   assert.deepEqual(validate(out).errors, []);
 });
 
-test("formats: detection and the .fig refusal", () => {
+test("formats: detection and the .fig Labs gate", () => {
   assert.equal(detectFormat("a.html"), "html");
   assert.equal(detectFormat("x", strToU8("<svg xmlns='http://www.w3.org/2000/svg'/>")), "svg");
   assert.equal(detectFormat("x", PNG), "image");
   assert.equal(detectFormat("x", sketchFixture()), "sketch");
   assert.equal(detectFormat("x", penpotFixture()), "penpot");
   assert.equal(detectFormat("x", strToU8("<!doctype html><p>x")), "html");
-  assert.throws(() => importInto(blank(), { name: "design.fig", bytes: strToU8("fig-kiwi") }), /no public specification/);
+  assert.throws(() => importInto(blank(), { name: "design.fig", bytes: strToU8("fig-kiwi") }), /Labs preview/);
   assert.throws(() => importInto(blank(), { name: "a.xyz", bytes: strToU8("??") }), /not recognized/);
 });
 

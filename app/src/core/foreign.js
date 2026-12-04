@@ -52,8 +52,8 @@ const INFO = [
   {
     ext: /\.fig$/i,
     title: "Figma files cannot be opened directly",
-    message: "The .fig format is proprietary. Export your frames from Figma and open the result here:",
-    steps: ["In Figma select the frames and choose File ▸ Export frames to PDF, or use the Export panel to get SVG or PNG.", "Open the PDF, SVG or PNG here (PDF keeps text editable)."],
+    message: "The .fig format is proprietary. Export your frames from Figma and open the result here, or import the file into the Proto Studio (Labs preview, read only, best effort):",
+    steps: ["In Figma select the frames and choose File ▸ Export frames to PDF, or use the Export panel to get SVG or PNG.", "Open the PDF, SVG or PNG here (PDF keeps text editable).", "Or turn on Settings ▸ Labs ▸ Proto Studio and Figma File Import, open a Proto design and choose File ▸ Import into Proto. OpenFini never saves .fig files."],
   },
   {
     ext: /\.xd$/i,
