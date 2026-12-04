@@ -117,6 +117,19 @@ export function registerProtoCommands(app) {
   def("proto.playWindow", "Preview in New Window", () => ws().play({ window: true }), { icon: "box-arrow-up-right" });
   def("proto.addFlow", "Add Flow Starting Point", () => addFlow(), { icon: "signpost-split", enabled: (a) => editable(a) && Object.values(a.protoUI.model().nodes).some((n) => n.parent == null && n.page === a.protoUI.page) });
 
+  // Code studio link (T14: proto/code-link.js)
+  const link = () => import("../proto/code-link.js");
+  const linked = (a) => on(a) && !!a.protoUI.model().code?.project;
+  const toast = (e) => app.toast?.(e?.message || String(e), "warning", 6000);
+  const ctl = async () => (await link()).linkFor(app, app.doc);
+  def("proto.linkCode", "Link to Code Project…", () => link().then((m) => m.linkDialog(app, app.doc)).catch(toast), { icon: "link-45deg", enabled: editable });
+  def("proto.syncCode", "Sync with Code Project", () => ctl().then((c) => c.syncNow({ interactive: true })).catch(toast), { icon: "arrow-repeat", enabled: linked });
+  def("proto.resolveCode", "Resolve Code Link Conflicts…", () => ctl().then((c) => c.resolve()).catch(toast), { enabled: linked });
+  def("proto.openInCode", "Open in Code", () => ctl().then((c) => c.openInCode(sel()[0])).catch(toast), { icon: "code-slash", enabled: (a) => linked(a) && a.protoUI.selection.length === 1 });
+  def("proto.refreshFromCode", "Update Layer from Code", () => ctl().then((c) => c.refreshFromCode(sel()[0])).catch(toast), { icon: "box-arrow-in-down", enabled: (a) => linked(a) && !a.protoUI.readOnly && a.protoUI.selection.length === 1 && !!a.protoUI.model().code?.links?.[a.protoUI.selection[0]] });
+  def("proto.linkSelection", "Link Selection to Code", () => ctl().then((c) => c.setLinked(sel(), true)).catch(toast), { enabled: (a) => linked(a) && hasSel(a) && a.protoUI.selection.some((id) => !a.protoUI.model().code?.links?.[id]) });
+  def("proto.unlinkSelection", "Unlink Selection from Code", () => ctl().then((c) => c.setLinked(sel(), false)).catch(toast), { enabled: (a) => linked(a) && hasSel(a) && a.protoUI.selection.some((id) => !!a.protoUI.model().code?.links?.[id]) });
+
   function addFlow() {
     const w = ws();
     const m = w.model();

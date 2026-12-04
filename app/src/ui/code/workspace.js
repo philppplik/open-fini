@@ -33,6 +33,7 @@ import { createDocTools } from "./doctools.js";
 import { previewPageFor } from "./page-routing.js";
 import { sourceRangeFor } from "../../engine/web/text-map.js";
 import { localSources } from "../open-folder.js";
+import { createProtoLink } from "./proto-link.js";
 
 const workspaces = new WeakMap();
 
@@ -111,7 +112,8 @@ export class CodeWorkspace extends Emitter {
     this.editors = new CodeEditors({ app: this.app, web, model: this.model, keys: this.#editorKeys() });
     // Source Control: the service is cheap; the engine and the panel load when a repository exists or the pane opens
     this.git = gitServiceFor(this.app, web);
-    this.editors.extraExtensions = (path) => [gitGutter(path, (p) => this.git.baseText(p)), syncHighlight];
+    this.protoLink = createProtoLink(this); // linked Proto designs: region badges, Explorer states, Open in Proto
+    this.editors.extraExtensions = (path) => [gitGutter(path, (p) => this.git.baseText(p)), syncHighlight, this.protoLink.marks];
     const drop = embedDropHandlers(this); // Explorer files dropped into the editor are embedded (embed-ui.js)
     this.editors.onDragOver = drop.dragover;
     this.editors.onDrop = drop.drop;
@@ -1024,6 +1026,7 @@ export class CodeWorkspace extends Emitter {
     this.preview.destroy();
     this.docPreview?.destroy();
     this.sync?.destroy();
+    this.protoLink?.dispose();
     this.editors.destroy();
   }
 }

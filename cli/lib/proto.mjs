@@ -26,6 +26,7 @@ import { readProto, assertWritable, protoBytes, pagesOf, findPage, topLayers, to
 import { renderSvg } from "./proto-svg.mjs";
 import { LINT_RULES, lintModel, applyFixes, resolveRules, RULE_ALIASES } from "./proto-lint.mjs";
 import { IMPORT_COMMAND } from "./proto-import.mjs";
+import { LINK_COMMAND } from "./proto-link.mjs";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const MIME_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif", "image/svg+xml": "svg" };
@@ -723,6 +724,7 @@ export const PROTO_COMMANDS = {
     examples: ["ofini proto export app.ofini", "ofini proto export app.ofini -t react -o web/", "ofini proto export app.ofini -t react-tailwind --node Button,Card", "ofini proto export app.ofini -t swiftui --page Screens -o ios/", "ofini proto export app.ofini --node Checkout -o - | less"],
   },
   import: IMPORT_COMMAND,
+  link: LINK_COMMAND,
   flows: { summary: "Prototype flows: start frames, the screens each flow reaches and their interactions; exit code 1 when a target is missing", usage: "ofini proto flows <file...> [--page <p>]", flags: { ...IO, page: { type: "string", short: "p", desc: "Page id, name or number (default: every page)" } }, run: cmdFlows, examples: ["ofini proto flows app.ofini", "ofini proto flows app.ofini --page Screens --json"] },
   diff: { summary: "Structural diff of two designs; exit code 1 when they differ", usage: "ofini proto diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini proto diff v1.ofini v2.ofini", "ofini proto diff main.ofini feature.ofini --json"] },
   apply: {

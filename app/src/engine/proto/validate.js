@@ -579,6 +579,10 @@ export function validate(model, { limits = S.LIMITS, maxProblems = 1000 } = {}) 
   if (model.code !== undefined && obj(C, "code", model.code)) {
     if (model.code.links !== undefined) obj(C, "code.links", model.code.links);
     if (model.code.tokensFile !== undefined) str(C, "code.tokensFile", model.code.tokensFile, { max: 4096, nullable: true });
+    for (const k of ["dir", "format"]) if (model.code[k] !== undefined) str(C, `code.${k}`, model.code[k], { max: 1024 });
+    for (const k of ["live", "css"]) if (model.code[k] !== undefined && typeof model.code[k] !== "boolean") r.err(`code.${k}`, "boolean", "Expected true or false.");
+    if (model.code.project !== undefined && model.code.project !== null && obj(C, "code.project", model.code.project)) str(C, "code.project.name", model.code.project.name, { max: 1000 });
+    if (model.code.sync !== undefined) obj(C, "code.sync", model.code.sync);
   }
   media(C);
   // nodes
