@@ -911,6 +911,28 @@ function metaUpdateOp(d, op) {
   return { inverse: { op: "meta.update", set: inv.set, unset: inv.unset }, ids: [] };
 }
 
+// The Code studio link (task T14, engine/proto/link.js ▸ CODE_FIELDS): which project, tokens file, folder, format and
+// layers; `sync` holds the hashes of the last tokens sync (written without an undo step by the link).
+const CODE_FIELDS = ["links", "tokensFile", "project", "dir", "format", "live", "css", "sync"];
+const SAFE_PATH = (v) => typeof v === "string" && v.length <= 1024 && !/(^|[\\/])\.\.([\\/]|$)/.test(v) && !/^([a-zA-Z]:|[\\/])/.test(v);
+
+function codeUpdateOp(d, op) {
+  const code = isPlain(d.m.code) ? d.m.code : {};
+  const { next, inv } = patch(code, op.set, op.unset, CODE_FIELDS, "code link");
+  if (next.tokensFile != null && !SAFE_PATH(next.tokensFile)) throw new OpError("invalid", "code.tokensFile: Expected a path inside the project.");
+  if (next.dir !== undefined && !(next.dir === "" || SAFE_PATH(next.dir))) throw new OpError("invalid", "code.dir: Expected a folder inside the project.");
+  if (next.format !== undefined && !["html", "react", "react-tailwind", "tailwind", "swiftui"].includes(next.format)) throw new OpError("invalid", "code.format: Unknown format.");
+  for (const k of ["live", "css"]) if (next[k] !== undefined && typeof next[k] !== "boolean") throw new OpError("invalid", `code.${k}: Expected true or false.`);
+  if (next.project !== undefined && next.project !== null && !(isPlain(next.project) && typeof next.project.name === "string" && next.project.name.length <= 1000 && (next.project.path === undefined || (typeof next.project.path === "string" && next.project.path.length <= 4096)))) throw new OpError("invalid", "code.project: Expected { name, path? }.");
+  if (next.links !== undefined && !(isPlain(next.links) && Object.entries(next.links).every(([k, v]) => isId(k) && isPlain(v)))) throw new OpError("invalid", "code.links: Expected { layer id: {} }.");
+  if (next.sync !== undefined && !isPlain(next.sync)) throw new OpError("invalid", "code.sync: Expected an object.");
+  if (next !== code) {
+    d.m.code = next;
+    d.changed = true;
+  }
+  return { inverse: { op: "code.update", set: inv.set, unset: inv.unset }, ids: [] };
+}
+
 function mediaPutOp(d, op) {
   const all = isPlain(d.m.media) ? d.m.media : {};
   if (op.media !== null && !isPlain(op.media)) throw new OpError("bad-op", "`media` must be { mime, name?, w?, h?, bytes } or null.");
@@ -1009,6 +1031,7 @@ const HANDLERS = {
   "page.delete": pageDeleteOp,
   "meta.update": metaUpdateOp,
   "media.put": mediaPutOp,
+  "code.update": codeUpdateOp,
   batch: batchOp,
 };
 

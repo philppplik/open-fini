@@ -187,6 +187,8 @@ export function mountProto(host, doc, app) {
     live.textContent = n === 1 ? prj.model.nodes[ctl.selection[0]]?.name || "" : n ? t("{n} layers selected", { n }) : "";
   }
 
+  // the Code studio link (proto/code-link.js) runs while the design is open, also when another tab is active
+  if (prj.model.code?.project) import("./code-link.js").then((m) => m.linkFor(app, doc)).catch((e) => console.error(e));
   const offChange = prj.on("change", () => {
     if (editing && !prj.model.nodes[editing.id] && !editing.creating) editing.finish();
     render();
@@ -295,7 +297,8 @@ export function mountProto(host, doc, app) {
       "proto.autoLayout", "proto.gridLayout", "proto.removeAutoLayout", "proto.group", "proto.ungroup", "-",
       "proto.createComponent", "proto.combineVariants", "proto.goToMain", "proto.resetInstance", "proto.detachInstance", "-",
       "proto.bringToFront", "proto.bringForward", "proto.sendBackward", "proto.sendToBack", "-",
-      "proto.toggleVisible", "proto.toggleLock", "proto.rename", "-", "proto.selectParent", "proto.selectChildren", "proto.zoomSelection",
+      "proto.toggleVisible", "proto.toggleLock", "proto.rename", "-", "proto.selectParent", "proto.selectChildren", "proto.zoomSelection", "-",
+      "proto.openInCode", "proto.refreshFromCode", "proto.linkSelection", "proto.unlinkSelection",
     ];
   }
 

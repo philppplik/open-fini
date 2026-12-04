@@ -292,6 +292,45 @@ Tailwind** (v4) and **SwiftUI**. Export from the Code panel, the Design panel's 
   map; blend modes, blur, conic gradients, inner shadows, wrapping and grid placement are listed as comments.
 * **Deterministic**: the same design and options always give the same bytes.
 
+## Code studio link
+
+A design can be linked to a **Code studio project** (another open document with a website). The two then share
+design tokens, and the layers you link are written into the project as code that follows the design.
+
+* **Link**: *Link to Code Project…* (command palette, or the *Code project* section at the top of the Code panel).
+  Choose the project (or a new website), the **tokens file** (default `tokens/tokens.json`; empty for none), whether
+  a `tokens.css` with the CSS variables is written next to it, the **folder** for generated code (default `proto`), the
+  **format** (HTML + CSS, React, Tailwind or SwiftUI), the **layers** (the selection, or every top-level frame and
+  component), what happens when a token differs on both sides, and **Live link**. Linking is one undo step.
+* **Tokens both ways.** The tokens file is a W3C DTCG file. Editing variables or styles in Proto rewrites the file and
+  `tokens.css` about 0.3 s later (one undo step of that file in the Code studio); editing the file in the Code studio
+  updates the variables (one undo step of the design). Each token is merged on its own: a token changed on one side
+  takes that side; changed on both sides since the last sync it is a **conflict**, kept as it is on both sides until you
+  choose *Use the design* or *Use the file*. A token deleted in the file deletes the variable (layers keep its value).
+  Colors are read from the DTCG `components`; `hex` is only a fallback, so change both (or write a plain `"#rrggbb"`).
+* **Guarded code.** Generated code sits between markers such as
+  `/* @ofini-proto begin home hash=5ef7ae30 */ … /* @ofini-proto end home */` (`<!-- … -->` in HTML; for HTML pages
+  only the `<body>` content is guarded, so the `<head>` is yours). **Code outside the markers is never changed.** A
+  region you edited by hand is kept as long as the design does not change it; when both changed it is a **conflict**:
+  *Keep my edits*, *Overwrite with the design*, or look at the diff first. Remove the markers to take a file over
+  completely; the link then leaves it alone.
+* **Live link** regenerates the code about 1 s after every design change (while both documents are open); without it,
+  *Sync now* does it. The Code panel lists every generated file with its state (*In sync*, *Updated*, *Edited in
+  code*, *Conflict*, *Markers removed*) and *Resolve conflicts…*.
+* **Jumps.** *Open in Code* (context menu, Code panel) shows the selected layer's element in the Code studio
+  (generated HTML carries `data-proto-id`); in the Code studio, the **Proto badge** on a region's first line and *Open
+  in Proto* (command palette, from the caret or the element selected in the preview) go back to the layer.
+* **Code → design.** *Update Layer from Code* reads a linked HTML screen you edited in the Code studio back into the
+  design through the HTML importer: the layer keeps its id and place, elements keep their ids, colors are bound to the
+  design's variables of the same CSS name. Components are not rebuilt: instances inside come back as plain layers.
+* **Which layers**: *Link Selection to Code* and *Unlink Selection from Code* change which layers are written; *Unlink*
+  ends the link (generated files stay in the project).
+
+The assistant uses `proto_code_link` (status, link, sync, unlink, refresh from code), and `ofini proto link` runs
+the same sync against a project folder on disk ([CLI](cli.md#proto-designs)). The design stores the link (project
+name and path, paths, format, layers) and the state of the last tokens sync, so a sync after reopening both
+documents still knows which side changed.
+
 ## Editing together
 
 A design can be shared live in a collaboration room like every other document
@@ -364,7 +403,11 @@ and the Comment tool are `app/src/proto/comments.js`. The assistant's tools are 
 `app/src/engine/proto/lint.js` (rules and fixes, shared with the MCP server and `ofini proto lint`). Code export is
 `app/src/engine/proto/codegen/` (`lower.js` builds the one intermediate representation, `html.js`, `react.js`,
 `tailwind.js` and `swiftui.js` print it, `index.js ▸ exportCode` is the entry point; golden files in
-`tests/proto/fixtures/codegen/`, `UPDATE_GOLDEN=1` rewrites them) with the panel `app/src/proto/panels/code.js`;
+`tests/proto/fixtures/codegen/`, `UPDATE_GOLDEN=1` rewrites them) with the panel `app/src/proto/panels/code.js`; the Code studio link is `app/src/engine/proto/link.js` (pure: tokens
+three-way merge, file plans, code → design) and `regions.js` (guarded regions, merge, diff) with `app/src/proto/code-link.js`
+(the controller between the two documents and the dialogs), `app/src/proto/panels/link.js` (status) and
+`app/src/ui/code/proto-link.js` (badges, Explorer states, Open in Proto); tests in `tests/proto/{regions,link}.test.js`
+and `tests/packaging/ofini-proto-link.test.js`;
 the importers are
 `app/src/engine/proto/import/` (pure: HTML mapper and static CSS cascade, sanitizer, SVG, Sketch, Penpot, images,
 limits; tests in `tests/proto/import/`) with `app/src/proto/paste.js` (clipboard, drops, File ▸ Import),
