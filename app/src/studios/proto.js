@@ -21,8 +21,8 @@ export const PROTO_STUDIO = {
   blurb: N_("Interface design and prototypes in real HTML and CSS (Labs preview)"),
   workspace: true,
   order: 57,
-  // File ▸ New: a design with one desktop frame; File ▸ New Blank: an empty page
-  newDocument: (app) => host().then((m) => m.newProto(app, { starter: "desktop" })),
+  // File ▸ New: a dialog with the starters (desktop, phone, blank) and the templates; File ▸ New Blank: an empty page
+  newDocument: (app) => host().then((m) => m.newDesignDialog(app)),
   newBlank: (app) => host().then((m) => m.newProto(app, { starter: "blank" })),
   tools: [],
   // Pages, Layers and Assets (left), the Design and Code panels (right, ids proto-inspector and proto-code) and the
@@ -36,10 +36,10 @@ export const PROTO_STUDIO = {
 export const PROTO_MENUS = [
   { label: "Edit", studios: ["proto"], items: ["edit.undo", "edit.redo", "-", "proto.cut", "proto.copy", "proto.paste", "proto.duplicate", "proto.delete", "-", "proto.selectAll", "proto.deselect", "proto.selectParent", "proto.selectChildren", "-", "proto.rename", "proto.editText", "-", "edit.preferences"] },
   { label: "Insert", studios: ["proto"], items: ["proto.addFrame", "proto.addLaptopFrame", "proto.addTabletFrame", "proto.addPhoneFrame", "proto.addWatchFrame", "-", "proto.tool.frame", "proto.tool.rect", "proto.tool.ellipse", "proto.tool.line", "proto.tool.pen", "proto.tool.text", "proto.placeImage", "-", "proto.addPage", "-", "proto.import"] },
-  { label: "Object", studios: ["proto"], items: ["proto.autoLayout", "proto.gridLayout", "proto.removeAutoLayout", "-", "proto.group", "proto.ungroup", "-", "proto.createComponent", "proto.combineVariants", "proto.goToMain", "proto.resetInstance", "proto.detachInstance", "-", "proto.bringToFront", "proto.bringForward", "proto.sendBackward", "proto.sendToBack", "-", "proto.toggleVisible", "proto.toggleLock"] },
+  { label: "Object", studios: ["proto"], items: ["proto.autoLayout", "proto.gridLayout", "proto.removeAutoLayout", "proto.addLayoutGrid", "-", "proto.group", "proto.ungroup", "-", "proto.createComponent", "proto.combineVariants", "proto.goToMain", "proto.resetInstance", "proto.detachInstance", "-", "proto.bringToFront", "proto.bringForward", "proto.sendBackward", "proto.sendToBack", "-", "proto.toggleVisible", "proto.toggleLock"] },
   { label: "Plugins", studios: ["proto"], items: ["proto.plugins", "proto.plugins.runLast", "-", "proto.plugins.installFolder", "proto.plugins.installZip", "proto.plugins.dev", "-", "proto.plugins.stop"] },
   { label: "Prototype", studios: ["proto"], items: ["proto.play", "proto.playWindow", "-", "proto.modeDesign", "proto.modePrototype", "-", "proto.addFlow"] },
-  { label: "View", studios: ["proto"], items: ["proto.zoomIn", "proto.zoomOut", "proto.zoom100", "proto.zoomFit", "proto.zoomSelection", "-", "proto.tool.move", "proto.tool.hand", "proto.tool.zoom", "proto.tool.comment", "-", "view.theme"] },
+  { label: "View", studios: ["proto"], items: ["proto.zoomIn", "proto.zoomOut", "proto.zoom100", "proto.zoomFit", "proto.zoomSelection", "-", "proto.toggleRulers", "proto.toggleGuides", "proto.toggleLayoutGrids", "proto.clearGuides", "-", "proto.tool.move", "proto.tool.hand", "proto.tool.zoom", "proto.tool.comment", "-", "view.theme"] },
 ];
 
 /**

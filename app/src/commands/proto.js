@@ -116,6 +116,28 @@ export function registerProtoCommands(app) {
   def("proto.zoomFit", "Zoom to Fit", () => ws().zoomToFit(), { icon: "arrows-expand", shortcut: "Shift+1" });
   def("proto.zoomSelection", "Zoom to Selection", () => ws().zoomToSelection(), { enabled: (a) => on(a) && a.protoUI.selection.length > 0, shortcut: "Shift+2" });
 
+  // rulers, guides and layout grids (proto/rulers.js; which aids show is view state, guides and grids are in the model)
+  const aid = (kind) => (a) => on(a) && !!a.protoUI.rulers?.shown(kind);
+  def("proto.toggleRulers", "Rulers", () => ws().rulers.toggle("rulers"), { icon: "rulers", shortcut: "Shift+R", checked: aid("rulers") });
+  def("proto.toggleGuides", "Guides", () => ws().rulers.toggle("guides"), { icon: "distribute-horizontal", checked: aid("guides") });
+  def("proto.toggleLayoutGrids", "Layout Grids", () => ws().rulers.toggle("grids"), { icon: "layout-three-columns", shortcut: "Mod+Shift+4", checked: aid("grids") });
+  def("proto.clearGuides", "Clear Guides", () => ws().rulers.clearGuides(), { icon: "x-lg", enabled: (a) => editable(a) && hasGuides(a) });
+  def("proto.addLayoutGrid", "Add Layout Grid", () => addLayoutGrid(), { icon: "grid-3x3", enabled: (a) => single(a) && ["frame", "component"].includes(node(a)?.type) });
+
+  function hasGuides(a) {
+    const m = a.protoUI.model();
+    if ((m.pages[a.protoUI.page]?.guides || []).length) return true;
+    return Object.values(m.nodes).some((n) => n.page === a.protoUI.page && (n.guides || []).length);
+  }
+  function addLayoutGrid() {
+    const n = model().nodes[sel()[0]];
+    const w = n?.w?.mode === "fixed" ? n.w.value : 1440;
+    // 12 columns on desktop widths, 8 on tablets, 4 on phones
+    const g = w >= 1024 ? { count: 12, gutter: 24, margin: 80 } : w >= 600 ? { count: 8, gutter: 20, margin: 32 } : { count: 4, gutter: 16, margin: 16 };
+    runOp({ op: "node.update", id: n.id, set: { grids: [...(n.grids || []), { type: "columns", ...g, align: "stretch", color: "#ff3b3b1a", visible: true }] } }, t("Add layout grid"));
+    if (!ws().rulers.shown("grids")) ws().rulers.toggle("grids");
+  }
+
   // prototype (T9)
   const mode = (m) => (a) => on(a) && a.protoUI.mode === m;
   def("proto.modeDesign", "Design Mode", () => ws().setMode("design"), { icon: "palette", checked: mode("design") });

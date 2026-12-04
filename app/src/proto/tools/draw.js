@@ -56,7 +56,10 @@ export function createShapeTool(ws, type) {
     const p = { x: Math.round(w.x), y: Math.round(w.y) };
     if (e.ctrlKey || e.metaKey) return { p, guides: [] };
     const parent = containerAt(ws, st ? st.w0 : w);
-    const s = snapRect({ x: p.x, y: p.y, w: 0, h: 0 }, snapTargets(snapBoxes(ws, parent, new Set())), 5 / ws.view.camera.zoom, { x: ["start"], y: ["start"] });
+    const pt = { x: p.x, y: p.y, w: 0, h: 0 };
+    const base = snapTargets(snapBoxes(ws, parent, new Set()));
+    const aids = ws.rulers?.snapTargets(pt); // ruler guides and layout grids
+    const s = snapRect(pt, aids ? { xs: [...base.xs, ...aids.xs], ys: [...base.ys, ...aids.ys] } : base, 5 / ws.view.camera.zoom, { x: ["start"], y: ["start"] });
     return { p: { x: p.x + s.dx, y: p.y + s.dy }, guides: s.guides };
   };
   return {

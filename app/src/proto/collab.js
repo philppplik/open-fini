@@ -5,7 +5,7 @@
 //
 // Records (one record per key; two people editing different records of one layer both win):
 //   n:<id>         structure: type, page, parent, ord, name, visible, locked
-//   n:<id>/geo     x, y, rot, w, h, pos, cx, cy, cell             n:<id>/lay    layout, clip, scroll, sticky
+//   n:<id>/geo     x, y, rot, w, h, pos, cx, cy, cell             n:<id>/lay    layout, clip, scroll, sticky, guides, grids
 //   n:<id>/look    fills, strokes, radius, effects, opacity, blend, style
 //   n:<id>/text    text, d, rule, alt (the content of text, vector and image layers)
 //   n:<id>/comp    props, variant, bind, of, over, code           n:<id>/proto  proto, tag, a11y, modes
@@ -44,7 +44,7 @@ const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 export const STRUCT = Object.freeze(["type", "page", "parent", "ord", "name", "visible", "locked"]);
 export const GROUPS = Object.freeze({
   geo: Object.freeze(["x", "y", "rot", "w", "h", "pos", "cx", "cy", "cell"]),
-  lay: Object.freeze(["layout", "clip", "scroll", "sticky"]),
+  lay: Object.freeze(["layout", "clip", "scroll", "sticky", "guides", "grids"]),
   look: Object.freeze(["fills", "strokes", "radius", "effects", "opacity", "blend", "style"]),
   text: Object.freeze(["text", "d", "rule", "alt"]),
   comp: Object.freeze(["props", "variant", "bind", "of", "over", "code"]),

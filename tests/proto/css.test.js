@@ -250,6 +250,8 @@ const FIELD_TESTS = {
   of: () => instanceTest(),
   over: () => instanceTest(),
   code: () => assert.deepEqual(compile({ code: { react: { path: "x" } } }).c.decls, compile({}).c.decls, "code links do not change CSS"),
+  guides: () => assert.deepEqual(compile({ guides: [{ axis: "x", at: 40 }] }).c.decls, compile({}).c.decls, "guides do not change CSS"),
+  grids: () => assert.deepEqual(compile({ grids: [{ type: "columns", count: 12, gutter: 24, margin: 80 }] }).c.decls, compile({}).c.decls, "layout grids do not change CSS"),
   proto: () => assert.deepEqual(compile({ proto: [{ on: { type: "click" }, do: [{ act: "back" }] }] }).c.decls, compile({}).c.decls, "interactions do not change CSS"),
 };
 
