@@ -40,6 +40,13 @@ export const PACK_SKILLS = [
   ["proto-handoff", P, "Prepare a Proto design for developer handoff: names, tags, tokens, components and a clean lint report."],
   ["proto-design-audit", P, "Audit a Proto design system: contrast, touch targets, token use, detached copies, unused tokens and naming, with a prioritized fix list."],
   ["proto-prototype-flow", P, "Prototype a flow in the Proto Studio: connect screens with clicks and transitions, overlays, interactive component states and variables, and a flow starting point to play."],
+  ["proto-app-from-brief", P, "Generate a whole multi-screen app or website in the Proto Studio from a brief: a design system first, then screens built from its components, flows, and accessibility and critique passes."],
+  ["proto-rebrand", P, "Rebrand or restyle a Proto design through its tokens: brand color, neutrals, fonts, radius, brand collections and light or dark modes."],
+  ["proto-responsive-variants", P, "Make tablet and phone versions of a desktop Proto screen that export as one responsive page."],
+  ["proto-extract-components", P, "Find repeated structures in a Proto design and turn them into a component with instances and text properties."],
+  ["proto-accessibility", P, "Check and fix accessibility of a Proto design: contrast, touch targets, alternative text, accessible names, headings and small text."],
+  ["proto-copywriting", P, "Write and replace the copy of a Proto design: headings, buttons, labels and body text, replacing placeholders in one step."],
+  ["proto-critique", P, "Critique a Proto design with pictures, measured facts and a rubric, then propose and apply concrete fixes."],
 ].map(([name, pack, description]) => ({ name, pack, description }));
 
 export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", vibe: "studio-guide-vibe" };

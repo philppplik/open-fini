@@ -176,6 +176,13 @@ Common fields:
   (see 3.4). Spacing tokens therefore survive into code as `var(--space-4)`.
 * `scroll`: `none`, `x`, `y`, `both` (prototype overflow behavior); children may set `"sticky": "top"` (fixed while
   scrolling).
+* Editor aids (added in 1.3.x; the one exception to "every field has a CSS meaning", because they are never
+  rendered or exported): `guides` on frames and components (`[{ "axis": "x" | "y", "at": 64 }]`, relative to the
+  frame) and on pages (world units), and layout grids `grids` on frames and components (`[{ "type": "columns" |
+  "rows" | "grid", "count", "size", "gutter", "margin", "align": "stretch" | "start" | "center" | "end", "color",
+  "visible" }]`). They are model fields so undo and collaboration (record `n:<id>/lay`, the page record) carry them;
+  the geometry is `engine/proto/guides.js`, the canvas `proto/rulers.js`. Grid *styles* (CSS grid definitions, §3.4)
+  are unrelated.
 
 **Appearance** (all visual nodes):
 
@@ -1371,6 +1378,21 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     studio `proto` and the sub-agent tool set `proto` know the studio.
   * OCR in `proto_from_screenshot` uses only local engines of the registry (no data leaves the device); colors and
     text need the app window.
+  * AI tools, 1.3.x follow-up: design-level tools on top of the T11 set, logic in `proto/ai-design.js` (pure, tested
+    in `tests/proto/ai-design.test.js`), each write one batch: `proto_design_system` and `proto_app` run the template
+    builder (`proto/templates/builder.js`, explicit ids, so the recorded operations replay as one step) with
+    `templates/system.js`; existing collections, variables, styles and pages are reused by name and existing components
+    kept (merge instead of duplicate names, which would make `$var` names ambiguous). `proto_restyle` rewrites token
+    values (or `ext` overrides of a new extending brand collection), text styles and the radius scale.
+    `proto_responsive_variant` inserts an exact copy (`node.insert` with new ids; main components inside become
+    instances) adapted by rules, then wraps or stacks rows the solver still sees overflowing. `proto_extract_components`
+    groups frames by a structural signature (types, layout, child structure). `proto_a11y` builds on the lint rules
+    contrast and touch-target and adds alt text, icon-button names, headings and small text. `proto_copy`,
+    `proto_critique` (pictures through `renderImage` plus pure facts and a rubric) and `proto_template` (templates of
+    `proto/templates/index.js`) complete the set. `proto_from_screenshot` adds a pure segmentation (`segment`: background,
+    bands, blocks with kinds) and an auto layout skeleton (`skeleton`); pixels are read in the app window only. Skills:
+    proto-app-from-brief, proto-rebrand, proto-responsive-variants, proto-extract-components, proto-accessibility,
+    proto-copywriting, proto-critique.
 
 **T12 · MCP server** — L — deps: T7, T11
 * Scope: `engine/proto/mcp/` handler (lifecycle, tools, resources with subscribe, prompts), app document host, file

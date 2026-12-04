@@ -13,9 +13,29 @@ Design application interfaces and prototypes on a canvas that is real HTML and C
 ## Turning it on
 
 Open **Settings ▸ Labs** and turn on **Proto Studio**. The studio appears at once in the studio switcher (in the
-*More* menu when the header already shows five studios), in **File ▸ New** (*Proto* creates a design with one
-desktop frame) and in **File ▸ New Blank** (*Blank Proto Design*, an empty page). Turning the switch off takes effect
+*More* menu when the header already shows five studios), in **File ▸ New** (*Proto* opens a choice of starters and
+[templates](#templates)) and in **File ▸ New Blank** (*Blank Proto Design*, an empty page). Turning the switch off takes effect
 at the next start; designs you made stay ordinary files. Opening a design while the switch is off offers to turn it on.
+
+## Templates
+
+The start screen and **File ▸ New** offer three starters (a desktop frame, a phone frame, an empty page) and five
+templates, complete designs to take apart or build on:
+
+| Template | What is in it |
+| --- | --- |
+| Marketing website | Home, Pricing (plans, comparison table, questions), Blog and an Article, with a shared header and footer |
+| Mobile app | Onboarding (welcome, plant picker, account), Home, Plant detail and Settings, the last three also in dark mode |
+| SaaS dashboard | Overview (metric cards, line, donut and bar charts, activity, a table), Customers, Customer detail, Settings |
+| Design system starter | Documentation pages for color (light and dark), typography, spacing and radius, elevation, buttons, form controls and cards |
+| Portfolio | Home with a work grid, a case study and an about page |
+
+Every template starts from a design system: color variables with **Light** and **Dark** modes, spacing and radius
+variables, text and effect styles, and components with variants (Button, Input, Badge, Checkbox, Switch, Tab, Nav item,
+Avatar, Card, List item, Stat and the template's own) on a *Components* page. Screens use auto layout throughout, bind
+their colors and spacing to the variables, use instances with their properties, and are connected as prototype flows
+(*Prototype ▸ Preview*). The copy is realistic and made up for fictional products. From the terminal,
+`ofini new proto site.ofini --template marketing` builds the same design ([CLI](cli.md#proto-designs)).
 
 ## Designs and files
 
@@ -108,6 +128,27 @@ The **Object** menu and the canvas context menu (right-click) have the layout an
 
 Every action is one undo step (Ctrl+Z, Ctrl+Shift+Z). Frame names are drawn above the frames. Far zoomed out, small
 frames are drawn as simplified boxes until you zoom in again; that keeps very large pages smooth.
+
+## Rulers, guides and layout grids
+
+* **Rulers** (*View ▸ Rulers*, Shift+R) run along the top and left of the canvas. They count canvas pixels from the
+  top-left corner of the selection's top-level frame (from the page origin when nothing is selected) and highlight
+  where the selection starts and ends.
+* **Guides**: drag out of the top ruler for a horizontal guide, out of the left ruler for a vertical one. Dropped on a
+  top-level frame, the guide belongs to that frame (it moves with it and is counted from its corner); elsewhere it
+  belongs to the page. With the Move tool, drag a guide to move it (Shift: 8 px steps) and drop it on a ruler to remove
+  it. *View ▸ Clear Guides* removes the guides of the selected frames, or of the whole page.
+* **Layout grids**: the *Layout grid* section of the Design panel (frames and components) adds columns, rows or a
+  square grid. Columns and rows have a count, a gutter and a margin; *Stretch* fills the frame, *Start*, *Center* and
+  *End* place tracks of a fixed width. Each grid has a color and can be hidden with its eye button. *Object ▸ Add
+  Layout Grid* adds 12 columns to desktop frames, 8 to tablets and 4 to phones.
+* **Snapping**: moving, resizing and drawing snap to guides and to the edges of layout grid columns and rows (and the
+  lines of square grids), like they snap to other layers; Ctrl/Cmd turns snapping off.
+* *View ▸ Guides* and *View ▸ Layout Grids* (Ctrl+Shift+4) show and hide them; whether rulers, guides and grids show
+  is remembered per design view and not saved in the file. Guides and grids themselves are part of the design: adding,
+  moving or removing one is one undo step and collaborators see it. They have no meaning in CSS and are never exported.
+
+The Alt-hover measurements between layers ([above](#selecting-and-editing-on-the-canvas)) work with rulers on or off.
 
 ## Panels
 
@@ -366,12 +407,22 @@ a tool call either applies completely or not at all.
 | `proto_responsive` | The frame at several widths: what overflows and which text is cut off |
 | `proto_content`, `proto_rename` | Realistic text (names, prices, dates or values you give); semantic names and HTML tags |
 | `proto_to_code` | The selection, layers or a page as code: HTML + CSS, React (CSS Modules or Tailwind), HTML + Tailwind or SwiftUI, with notes on what the format cannot express |
-| `proto_from_screenshot` | An attached screenshot as a locked reference layer next to an empty frame, with its colors and recognized text (a local text recognition engine where installed), to rebuild it as editable layers |
+| `proto_from_screenshot` | An attached screenshot as a locked reference layer next to a frame, with its colors and recognized text (a local text recognition engine where installed); in the app also a suggested auto layout skeleton (one row per horizontal band, blocks as text, buttons and images), which `build` creates in the frame right away |
+| `proto_design_system` | A design system first: color variables with light and dark modes from one brand color, spacing and radius tokens, text and effect styles, and base components with variants (button, input, badge, checkbox, switch, tab, navigation item, avatar, card, list item, stat) on a *Components* page; what exists by name is reused |
+| `proto_app` | A whole app or site from a brief in one step: the design system when there is none, the screens left to right on a *Screens* page (desktop, tablet, phone or any size), click connections between them and a flow |
+| `proto_restyle` | Rebranding through tokens: a new brand color or neutrals (light and dark values recomputed), fonts of every text style, the radius scale, a brand collection that extends the colors, light or dark mode per frame |
+| `proto_responsive_variant` | Tablet and phone copies of a desktop screen with the same name (code export merges them into one responsive page): wide fixed widths fill, grids lose columns, rows that overflow wrap or stack, large text and spacing step down; reports what still overflows |
+| `proto_extract_components` | Repeated structures (cards, list rows, tags) become a component and instances in place, texts as text properties, other differences as overrides; a dry run lists the candidates |
+| `proto_a11y` | Accessibility audit with fixes: contrast (preferring a passing color variable), touch targets (44 or 24 px), alternative text, names of icon-only buttons, heading tags and outline, text under 12 px |
+| `proto_copy` | Every text and text property with its role (heading, button, label, body, caption) and a placeholder flag; many texts changed in one step |
+| `proto_critique` | A critique package: pictures of the frames plus measured facts (type scale, colors, literal values, spacing off the scale, near-miss alignment, contrast, repeats, hierarchy, density) and a rubric |
+| `proto_template` | The starter templates (marketing, mobile, dashboard, design system, portfolio) and a new design from one; `proto_new` takes a template id too |
 
 The pictures of `proto_screenshot` come from the layout solver (concept §4.4) painted with the app's fonts, not from
 the canvas itself, so they can differ slightly from what you see (text widths, blur effects). Skills for common jobs
-(*design a screen from a brief*, *screenshot to editable design*, *component with variants*, *tokens and dark mode*,
-*prepare for handoff*, *design system audit*) and the studio guide load on demand.
+(*app from a brief*, *design a screen from a brief*, *screenshot to editable design*, *component with variants*,
+*tokens and dark mode*, *rebrand*, *responsive variants*, *extract components*, *accessibility*, *copywriting*,
+*critique*, *prototype a flow*, *prepare for handoff*, *design system audit*) and the studio guide load on demand.
 
 ## Coding agents (MCP server)
 
@@ -385,6 +436,11 @@ tools and security: [mcp-server.md](mcp-server.md).
 
 ## For developers
 
+Rulers, guides and layout grids: the pure geometry is `app/src/engine/proto/guides.js` (tests in
+`tests/proto/guides.test.js`), the canvas part `app/src/proto/rulers.js`. Templates: `app/src/proto/templates/`
+(`builder.js` records operations with explicit ids, so a build is either a new model or one undo step; `system.js`
+makes the design system; `index.js` is the catalog with one lazily loaded module per template; tests in
+`tests/proto/templates.test.js`); the assistant's generators are `app/src/proto/ai-design.js`.
 Code: `app/src/studios/proto.js` (definition, menus, Labs switch), `app/src/proto/` (host, workspace, renderer) and
 the pure engine in `app/src/engine/proto/`. Live collaboration is the records adapter `app/src/proto/collab.js`
 (records, validation and tree repair in its header; tests in `tests/proto/collab.test.js`) and

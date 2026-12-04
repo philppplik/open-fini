@@ -59,6 +59,7 @@ import { createAssetsPanel } from "./panels/assets.js";
 import { createVariablesPanel } from "./panels/variables.js";
 import { createCommentLayer } from "./comments.js";
 import { createCodePanel } from "./panels/code.js";
+import { createRulers } from "./rulers.js";
 
 const isMod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
 const PANELS = ["proto-pages", "proto-layers", "proto-inspector", "proto-assets", "proto-variables", "proto-code"];
@@ -155,7 +156,9 @@ export function mountProto(host, doc, app) {
   stage.setAttribute("aria-label", t("Design canvas"));
   stage.setAttribute("aria-roledescription", t("Design canvas"));
   if (state.cam) view.setCamera(state.cam);
-  // tools draw their guides and handles above the selection
+  // layout grids and ruler guides, then the tools' guides and handles, then the rulers on top (added with the API)
+  let rulers = null;
+  view.overlay.addLayer((ctx, s) => rulers?.drawAids(ctx, s));
   view.overlay.addLayer((ctx, s) => tool?.draw?.(ctx, s));
 
   let layers = null; // created with the API below (the panels read the model, the selection and the geometry)
@@ -227,6 +230,7 @@ export function mountProto(host, doc, app) {
     stage.focus({ preventScroll: true });
     const c = ctxOf(e);
     if (e.button === 1 || spaceDown || tool?.id === "hand") drag = { kind: "pan", sx: c.stage.x, sy: c.stage.y, cam: view.camera };
+    else if (rulers?.down(c)) drag = { kind: "rulers" };
     else if (tool?.down && tool.down(c) !== false) drag = { kind: "tool" };
     else return;
     stage.setPointerCapture(e.pointerId);
@@ -240,8 +244,10 @@ export function mountProto(host, doc, app) {
       return;
     }
     if (drag?.kind === "tool") return void tool?.move?.(c);
+    if (drag?.kind === "rulers") return void rulers.move(c);
     if (drag) return;
     if (spaceDown || tool?.id === "hand") return;
+    if (rulers?.hover(c)) return;
     tool?.hover?.(c);
   });
   const endDrag = (e) => {
@@ -249,6 +255,7 @@ export function mountProto(host, doc, app) {
     const kind = drag.kind;
     drag = null;
     if (kind === "tool") tool?.up?.(ctxOf(e));
+    if (kind === "rulers") rulers.up(ctxOf(e));
     if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
   };
   stage.addEventListener("pointerup", endDrag);
@@ -593,6 +600,10 @@ export function mountProto(host, doc, app) {
       else api.zoomToFit();
     },
     /** Shows a world rect when it is (partly) outside the view, zooming out if it does not fit. */
+    /** Rulers, guides and layout grids (proto/rulers.js): show or hide them, clear guides, snap targets for tools. */
+    get rulers() {
+      return rulers;
+    },
     reveal(r) {
       const vis = view.fitCamera(r, { maxZoom: view.camera.zoom });
       if (vis.zoom < view.camera.zoom) return view.setCamera(vis);
@@ -686,6 +697,7 @@ export function mountProto(host, doc, app) {
       publishPanels();
       render();
       view.themeChanged();
+      rulers?.themeChanged();
     },
     deactivate() {
       active = false;
@@ -707,6 +719,8 @@ export function mountProto(host, doc, app) {
     return unionRect(boxes);
   }
 
+  rulers = createRulers(api, state);
+  view.overlay.addLayer((ctx, s) => rulers.draw(ctx, s));
   api.tools = createTools(api);
   tool = api.tools.current;
   canvasHost.append(api.tools.el);

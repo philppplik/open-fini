@@ -21,6 +21,7 @@ import { exportSection } from "./code.js";
 import * as P from "./model.js";
 import { bindable, menuPopover } from "./binding.js";
 import { promptDialog } from "../../ui/dialogs.js";
+import { DEFAULT_GRIDS } from "../../engine/proto/guides.js";
 
 const SIZE_MODES = [
   ["fixed", N_("Fixed")],
@@ -45,6 +46,8 @@ const PROP_ICONS = { text: "type", bool: "check-square", number: "123", swap: "a
 const BIND_FIELD_LABELS = { text: N_("Text content"), visible: N_("Visible"), of: N_("Instance"), children: N_("Slot content") };
 const STYLE_ICONS = { fill: "palette2", text: "type", effect: "layers-half", grid: "grid-3x3" };
 const STYLE_NAMES = { fill: N_("Color style"), text: N_("Text style"), effect: N_("Effect style"), grid: N_("Grid style") };
+const GRID_TYPE_LABELS = { columns: N_("Columns"), rows: N_("Rows"), grid: N_("Grid") };
+const GRID_ALIGN_LABELS = { stretch: N_("Stretch"), start: N_("Start"), center: N_("Center"), end: N_("End") };
 const BLEND_LABEL = (b) => b.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const num = (v, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -221,6 +224,7 @@ export function createDesignPanel(ws) {
     if (nodes.every((x) => x.type !== "line")) out.push(fillSection(nodes));
     out.push(strokeSection(nodes));
     out.push(effectSection(nodes));
+    if (!multi && (n.type === "frame" || n.type === "component")) out.push(layoutGridSection(n));
     if (nodes.every((x) => x.type === "text")) out.push(textSection(nodes));
     out.push(codeSection(nodes));
     out.push(exportSection(ws, { sec, ids }));
@@ -849,6 +853,37 @@ export function createDesignPanel(ws) {
         return h("div.of-proto-design__item-body", typeSel, numBox({ label: t("Blur"), title: t("Blur radius"), value: num(fx.radius), fld: `effects.${i}.radius`, min: 0, onLive: (v) => upd({ radius: Math.max(0, r2(v)) }, null, true), onCommit: (v) => upd({ radius: Math.max(0, r2(v)) }, t("Effects")) }));
       },
     });
+  }
+
+  // ---- layout grids and guides (editor aids: engine/proto/guides.js; never exported)
+  function layoutGridSection(n) {
+    const sec2 = listSection(t("Layout grid"), "grids", field(n, "grids"), {
+      addLabel: t("Add layout grid"),
+      add: () => ({ ...DEFAULT_GRIDS.columns }),
+      item: (g, i, upd) => {
+        if (!g || typeof g !== "object") return h("span");
+        const typeSel = select({ label: t("Grid type"), value: g.type, fld: `grids.${i}.type`, options: Object.entries(GRID_TYPE_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ ...Object.fromEntries(Object.keys(g).map((k) => [k, undefined])), ...DEFAULT_GRIDS[v], visible: g.visible }, t("Layout grid")) });
+        const nb = (k, label, title, { min = 0, max } = {}) => numBox({ label, title, value: num(g[k]), fld: `grids.${i}.${k}`, min, max, precision: 0, onLive: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, null, true), onCommit: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, t("Layout grid")) });
+        const colorBox = color({ label: t("Grid color"), value: g.color || "#ff3b3b1a", fld: `grids.${i}.color`, onLive: (c) => upd({ color: c }, null, true), onCommit: (c) => upd({ color: c }, t("Layout grid")) });
+        if (g.type === "grid") return h("div.of-proto-design__item-body", typeSel, nb("size", t("Size"), t("Grid size"), { min: 1 }), colorBox);
+        const al = g.align || "stretch";
+        return h(
+          "div.of-proto-design__item-body",
+          typeSel,
+          grid(
+            nb("count", t("Count"), t("Count"), { min: 1, max: 128 }),
+            nb("gutter", t("Gutter"), t("Gutter")),
+            nb("margin", al === "center" ? t("Offset") : t("Margin"), t("Margin")),
+            al === "stretch" ? null : nb("size", g.type === "columns" ? "W" : "H", g.type === "columns" ? t("Column width") : t("Row height"), { min: 1 }),
+          ),
+          select({ label: t("Type"), value: al, fld: `grids.${i}.align`, options: Object.entries(GRID_ALIGN_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ align: v, size: v === "stretch" ? undefined : g.size ?? 64 }, t("Layout grid")) }),
+          colorBox,
+        );
+      },
+    });
+    const guides = field(n, "guides");
+    if (Array.isArray(guides) && guides.length && !ws.readOnly) sec2.append(row(h("span.of-proto-design__muted", t("{n} guides", { n: guides.length })), textBtn("x-lg", t("Clear guides"), () => commit({ guides: [] }, t("Clear guides")), "clear-guides")));
+    return sec2;
   }
 
   // ---- text

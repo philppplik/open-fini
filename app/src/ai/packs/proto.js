@@ -1,6 +1,7 @@
 // Lazy skill pack: Proto Studio skills (`proto-*`, docs/concepts/proto-studio.md §7, task T11). Loaded by
 // packs/index.js only when one is used. SKILL.md strings parsed with parseSkill(); keep each small. No backticks inside
-// the markdown. "Prototype a flow" came with the interaction tools (T9).
+// the markdown. "Prototype a flow" came with the interaction tools (T9); the app, rebrand, responsive, components,
+// accessibility, copy and critique skills with the design-level tools (proto/ai-design.js).
 
 const fm = (name, description, tools, when) => `---
 name: proto-${name}
@@ -26,14 +27,15 @@ export const PROTO_SKILLS = [
 
 Report the frame id, what you built and what you left open.`,
 
-  `${fm("screen-from-screenshot", "Turn an attached screenshot or picture into an editable Proto design with auto layout, and compare it with the reference.", `${READ}, proto_from_screenshot, proto_create, proto_update, proto_move, proto_variables`, "screenshot to design, rebuild this screen, copy this ui, image to design, recreate from picture")}
+  `${fm("screen-from-screenshot", "Turn an attached screenshot or picture into an editable Proto design with auto layout, and compare it with the reference.", `${READ}, proto_from_screenshot, proto_create, proto_update, proto_move, proto_variables, proto_copy, proto_extract_components`, "screenshot to design, rebuild this screen, copy this ui, image to design, recreate from picture")}
 # Screenshot to editable design
 
 1. Look at the attached image yourself first: regions (header, content, list, tab bar), repeated items, font sizes, colors.
-2. proto_from_screenshot (pass width, for example 390 for a 3x phone capture). It places a locked reference layer, an empty frame to build into, the dominant colors and recognized text.
-3. Build inside that frame with proto_create (parent = the frame id): one nested spec, auto layout everywhere, real text (from the hints or what you read), the hint colors. Repeated items: build one, make it a component (proto_component create), then instances.
-4. Compare: proto_screenshot with id = the frame and compare = the reference id. Correct sizes, gaps and colors with proto_update; repeat until the layout matches (the pixel difference is a hint, not a goal).
-5. Delete the reference layer when the user is happy (proto_delete), proto_lint and proto_fix.
+2. proto_from_screenshot (pass width, for example 390 for a 3x phone capture). It places a locked reference layer, a frame to build into, the dominant colors, recognized text and, in the app, a skeleton: one row per horizontal band of the picture with its blocks (text, boxes and buttons, images) at rough sizes and colors.
+3. Start from the skeleton: build true creates it in the frame, or pass its children to proto_create with parent = the frame id after correcting what you see differently (merge or split rows, real text, columns instead of rows, components from the design system). Without a skeleton build one nested spec yourself: auto layout everywhere, real text, the hint colors.
+4. Name the sections, replace placeholder texts (proto_copy list, then set) and turn repeated items into a component with proto_extract_components.
+5. Compare: proto_screenshot with id = the frame and compare = the reference id. Correct sizes, gaps and colors with proto_update; repeat until the layout matches (the pixel difference is a hint, not a goal).
+6. Delete the reference layer when the user is happy (proto_delete), proto_lint and proto_fix.
 
 Never leave the design as one flat image; every text must be a text layer.`,
 
@@ -87,4 +89,64 @@ Never leave the design as one flat image; every text must be a text layer.`,
 7. proto_interaction addFlow with start = the first screen and a name; list again and check that every screen of the flow is reached and no target is missing.
 
 Tell the user to press Ctrl+Alt+Enter (Prototype ▸ Preview) to play it, and which flow to pick.`,
+
+  `${fm("app-from-brief", "Generate a whole multi-screen app or website in the Proto Studio from a brief: a design system first, then screens built from its components, flows, and accessibility and critique passes.", `${READ}, proto_new, proto_template, proto_design_system, proto_app, proto_create, proto_update, proto_copy, proto_a11y, proto_critique, proto_interaction, proto_responsive_variant`, "design an app, build a website, several screens, whole app, product design, app from brief, mvp design, onboarding and dashboard")}
+# App from a brief
+
+1. proto_describe. No design open: proto_new, or proto_template list and create when a template is close to the brief (then adapt it instead of starting over).
+2. Design system first: proto_design_system with the brand color, neutral, fonts and radius the brief suggests (only the components it needs). It makes color variables with Light and Dark modes, spacing and radius tokens, text and effect styles and components with variants. Read its result for the component and variable names.
+3. Plan the screens (3 to 8): name, device, purpose, main content, the action that leads to the next screen.
+4. proto_app with all screens in one call: each spec uses auto layout, instances of the components (Button with variant and props label, Input, Card, List item, Nav item, Stat), text with text styles, colors bound to variables (color/bg, color/text, color/brand), spacing in 4 px steps. links connect the call-to-action refs to the next screens; the flow starts at the first screen.
+5. Look at each screen with proto_screenshot; fix with proto_update. Real copy: proto_copy list, then set.
+6. Checks: proto_lint and proto_fix, proto_a11y with fix, proto_critique (write the critique, then apply the top fixes). Desktop screens: proto_responsive_variant for tablet and phone.
+7. Report the screens with ids, the flow name (Prototype > Preview plays it) and open questions.`,
+
+  `${fm("rebrand", "Rebrand or restyle a Proto design through its tokens: brand color, neutrals, fonts, radius, brand collections and light or dark modes.", `${READ}, proto_restyle, proto_variables, proto_styles, proto_search, proto_update, proto_a11y`, "rebrand, new brand color, change colors, change font, theme, white label, brand variant, dark mode, rounder corners")}
+# Rebrand
+
+1. proto_describe: the color collection and its modes, text styles, radius variables. Literal colors do not follow a rebrand: find them with proto_search unbound color and bind them first (proto_lint rules unbound-color, then proto_fix).
+2. One brand: proto_restyle brand (recomputes brand, hover, subtle, text on brand and focus in light and dark), neutral for the grays, font and headingFont, radius.
+3. Several brands side by side: proto_restyle brandName "Brand B" with brand (an extending collection that overrides the base values) and apply with the frames that show it.
+4. Light and dark: proto_restyle modes [{ id: frame, mode: "Dark" }].
+5. proto_screenshot before and after; proto_a11y rules contrast (a new brand can fail contrast); report what changed.`,
+
+  `${fm("responsive-variants", "Make tablet and phone versions of a desktop Proto screen that export as one responsive page.", `${READ}, proto_responsive_variant, proto_responsive, proto_update, proto_move, proto_to_code`, "responsive, mobile version, tablet version, breakpoints, adapt to phone, smaller screens")}
+# Responsive variants
+
+1. The desktop screen should use auto layout with fill and hug sizes; proto_responsive shows what overflows at other widths.
+2. proto_responsive_variant id = the screen (targets tablet and phone). The copies keep the name, so code export merges them into one page with media queries.
+3. Read changes and overflow per variant; fix what remains with proto_update (fill widths, wrap, column direction, smaller text styles) and look with proto_screenshot.
+4. Keep layer names equal between the variants (export matches layers by name); hide what the phone does not need (visible false) instead of deleting it.
+5. proto_to_code html to check the media queries.`,
+
+  `${fm("extract-components", "Find repeated structures in a Proto design and turn them into a component with instances and text properties.", `${READ}, proto_extract_components, proto_component, proto_search, proto_update`, "make components, extract component, repeated cards, deduplicate, componentize, reuse")}
+# Extract components
+
+1. proto_extract_components dryRun for the frame or page: candidates with count, name and texts.
+2. Pick the candidates that are really the same thing (cards, list rows, tags) and name them; run it with candidates and name.
+3. The first copy became the component (texts are text properties), the others instances with their texts as values and other differences as overrides.
+4. Add variants or properties with proto_component (defineProp, bindProp, combine); proto_screenshot to check nothing moved.`,
+
+  `${fm("accessibility", "Check and fix accessibility of a Proto design: contrast, touch targets, alternative text, accessible names, headings and small text.", `${READ}, proto_a11y, proto_update, proto_copy, proto_variables`, "accessibility, a11y, wcag, contrast, screen reader, touch targets, alt text, accessible design")}
+# Accessibility
+
+1. proto_a11y for the screens (audit only). Group: contrast, touch-target, alt-text, icon-button-name, heading, small-text.
+2. proto_a11y with fix true applies the fixes in one step: contrast prefers a passing color variable; targets get a 44 px minimum (minTarget 24 for the WCAG 2.2 minimum); names come from layer and icon names.
+3. What needs judgment: alt text that says what the image shows (proto_update alt), labels for icon buttons that say what they do (a11y label), headings that make an outline.
+4. proto_a11y again and proto_lint rules contrast; report what remains.`,
+
+  `${fm("copywriting", "Write and replace the copy of a Proto design: headings, buttons, labels and body text, replacing placeholders in one step.", `${READ}, proto_copy, proto_content`, "copywriting, write copy, replace lorem ipsum, ux writing, microcopy, button labels, rewrite texts")}
+# Copywriting
+
+1. proto_copy list for the screens: every text and text property with its role and a placeholder flag.
+2. Write copy per role: headings short and concrete, buttons a verb (Start free trial), labels a noun, body one idea per sentence; keep roughly the length so the layout holds.
+3. proto_copy set with all texts at once (ids from the list).
+4. Data-like texts (names, prices, dates): proto_content. proto_screenshot to check wrapping and cut-off text.`,
+
+  `${fm("critique", "Critique a Proto design with pictures, measured facts and a rubric, then propose and apply concrete fixes.", `${READ}, proto_critique, proto_a11y, proto_extract_components, proto_update, proto_search`, "critique, design review, feedback on design, what can be improved, review this screen, ux review")}
+# Design critique
+
+1. proto_critique for the screens: pictures plus facts (type scale, colors, literal values, spacing off the scale, alignment, contrast, repeats, hierarchy, density) and the rubric.
+2. Write the critique along the rubric: three strengths; the three most important problems with layer ids and why they matter; the fix for each with the tool and values.
+3. Apply fixes only when the user agrees (proto_update, proto_extract_components, proto_a11y fix, proto_restyle); then proto_critique again to compare.`,
 ];
