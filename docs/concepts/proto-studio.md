@@ -1464,6 +1464,28 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
   * Writing a changed design needs `--out`, `--in-place` (atomic rename, no backup) or `--dry-run`; `lint --fix`
     defaults to `<name>.fixed.ofini` like the Doctor's `.repaired` copies.
 
+**T15 · Figma plugin compatibility layer** — L — deps: T5 (ADR 0034 amendment B, owner decision 2026-11-26)
+* Scope: the `figma.*` plugin API over the Proto model and operations, sandboxed main code and UI, manifest loading,
+  network allowlist with approval, install from a folder or ZIP, the Plugins menu, one undo step per batch.
+* Files: `app/src/engine/proto/plugins/{runtime,bridge,manifest}.js`, `app/src/proto/plugins/host.js`,
+  `app/src/commands/proto.js`, `tests/proto/plugins/*`, `docs/figma-plugins.md`.
+* As built:
+  * The runtime is one self-contained function serialized into the worker (like the extension relay), so Node tests
+    run the identical code in a `vm` context. It mirrors the design from snapshots (model without media bytes,
+    selection, page, measured boxes relative to the parent and absolute, viewport) and keeps children lists itself;
+    `node.update` writes to the same layer are merged, and updates to a layer created in the same batch go into its
+    `node.create`. Snapshots that arrive while the plugin has unsent or unacknowledged writes are ignored; the next
+    acknowledgement brings a fresh one.
+  * Batches flush on `setTimeout 0` (a whole synchronous run, including writes after awaited promises that resolve
+    before the next task, is one undo step) and on `figma.commitUndo()`; selection, page and viewport changes are
+    sent with the batch and run after it.
+  * Ids are Proto ids; rotation is converted to Figma's counter-clockwise sense; `x`/`y`/`width`/`height` of
+    flow, hug and fill layers come from the canvas measurement. Text writes require `loadFontAsync` like Figma.
+  * Inline scripts of plugin UIs become `data:` URLs (the app's policy, inherited by `srcdoc` frames, forbids inline
+    code); inline event handler attributes therefore do not run.
+  * Not done: vector networks, boolean operations, `createNodeFromSvg`, text ranges, team libraries, shared plugin
+    data, parameters and quick actions, instance sublayers as nodes, `documentchange` details.
+
 **T14 · Code studio live link** — M — deps: T6, T7
 * Scope: tokens file link with two-way sync (10.2), export into a Code project with guarded regions and hash checks
   (10.3), live link mode, gutter badges in the Code studio, *Open in Proto* and *Open in Code*, importing selected HTML
