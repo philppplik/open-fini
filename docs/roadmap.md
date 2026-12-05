@@ -24,6 +24,12 @@ custom shaders, WebGPU rendering with a WebGL 2 fallback, animation on the Scene
 the other studios, assistant, MCP and `ofini world`) is designed for the 1.4.x releases:
 [concepts/world-studio.md](concepts/world-studio.md) and [ADR 0035](adr/0035-world-studio.md) (proposed, not built yet).
 
+What comes after the World Studio is researched in two concepts: a per-studio gap analysis against the products
+people switch from, with priorities and sizes ([concepts/studio-gap-analysis.md](concepts/studio-gap-analysis.md),
+including what OpenFini may reuse from the MIT/Apache-licensed ArtCraft apps), and a plan for performance and native
+engines: hotspots, what moves to workers, WebAssembly, WebGPU or Rust, budgets and waves
+([concepts/optimization-native-engines.md](concepts/optimization-native-engines.md)).
+
 These are plans, not promises: the order can change with feedback and contributions.
 
 ## What is missing today
