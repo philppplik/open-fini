@@ -4,7 +4,7 @@ import { createNode } from "../../core/nodes.js";
 import { addNodes, applyStyle } from "../../core/ops.js";
 import { makeNode, pathToData, dataToPath2D, nearestOnPath } from "../../engine/vector/path.js";
 import { fitSubpath, simplifyRDP } from "../../engine/vector/fit.js";
-import { collectTargets, snapPoint } from "../../core/snap.js";
+import { collectTargets, snapPoint, drawSnapMark } from "../../core/snap.js";
 import { translate } from "../../core/math.js";
 
 const ACCENT = "#8b7cf6";
@@ -34,6 +34,7 @@ export class PenTool extends Tool {
       this.targets = collectTargets(app.doc, app.page, { group: app.state.group, area: { x: vis.x - app.page.x, y: vis.y - app.page.y, w: vis.w, h: vis.h } });
     }
     const s = snapPoint(e.x, e.y, this.targets, 6 / app.view.zoom);
+    this.mark = s.mark;
     return [s.x, s.y];
   }
 
@@ -203,6 +204,7 @@ export class PenTool extends Tool {
       ctx.fillRect(Math.round(x) - 3.5, Math.round(y) - 3.5, 7, 7);
     }
     ctx.restore();
+    if (this.mark && this.hoverPt) drawSnapMark(ctx, app.view, page, this.mark);
   }
 
   #segTo(ctx, toS, a, b) {

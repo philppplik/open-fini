@@ -138,6 +138,9 @@ export function registerEditCommands(app) {
     a.emit("docchange", {});
   }, { checked: (a) => a.doc?.settings.snap !== false, enabled: hasDoc });
   def("view.snapGrid", "Snap to Grid", (a) => (a.doc.settings.snapGrid = !a.doc.settings.snapGrid), { checked: (a) => !!a.doc?.settings.snapGrid, enabled: hasDoc });
+  // grid types (square, isometric, hexagonal, polar, ...) and angled guides: ui/grid-dialog.js, loaded on demand
+  def("view.gridSettings", "Grid Settings…", (a) => import("../ui/grid-dialog.js").then((m) => m.gridSettingsDialog(a)), { enabled: hasDoc, icon: "grid-3x3" });
+  def("view.angledGuide", "New Angled Guide…", (a) => import("../ui/grid-dialog.js").then((m) => m.angledGuideDialog(a)), { enabled: hasDoc });
   def("view.clipContent", "Clip Content to Page", (a) => a.setPref("clipContent", !(a.prefs.clipContent ?? a.doc?.studio !== "vector")), { checked: (a) => a.prefs.clipContent ?? a.doc?.studio !== "vector" });
   def("view.theme", "Toggle Light / Dark", (a) => a.setPref("theme", a.prefs.theme === "dark" ? "light" : "dark"));
   def("view.lowPower", "Low-power Mode", (a) => a.setPref("lowPower", a.perf.low ? "off" : "on"), { checked: (a) => a.perf.low });

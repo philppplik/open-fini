@@ -1,0 +1,130 @@
+// The render loop of one viewport: backend + sync + environment + anti-aliasing + overlay (docs/concepts/world-studio.md
+// §4.1–4.4, §4.8). The studio shell (T5) owns the canvas and calls `update(model, sceneId)` with each model revision
+// and `frame()` per animation frame; tests and the diagnostic page use it directly.
+//
+// Anti-aliasing per tier and backend (backend.js): MSAA through the renderer's samples, TAA through three.js's TRAA
+// node in a render pipeline (WebGPU, Quality on WebGL 2), FXAA in Draft. Tone mapping is the renderer's (AgX by
+// default), applied once at output. The overlay pass is composited inside the render pipeline when there is one (a
+// second render to the canvas would replace the pipeline's frame on WebGPU) and drawn after the scene otherwise.
+//
+// Public API
+//   createViewport({ canvas, preference?, render?, geometry?, caps?, onLost?, onRestored?, onSafeMode? })
+//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId), frame(camera?), resize(w, h, dpr),
+//                 camera(), capture(options), stats(), dispose() }>
+import { loadThree } from "./three.js";
+import { createBackend } from "./backend.js";
+import { createSync } from "./sync.js";
+import { createEnvironment } from "./env.js";
+import { createOverlay } from "./overlay.js";
+import { createPicker } from "./pick.js";
+import { capture } from "./capture.js";
+
+export async function createViewport(o) {
+  const THREE = await loadThree();
+  const scene = new THREE.Scene();
+  let model = null;
+  let sceneId = null;
+  let pipeline = null;
+  let pipelineCamera = null;
+  let size = [o.canvas.width || 1, o.canvas.height || 1];
+  const sync = createSync(THREE, { geometry: o.geometry });
+  const env = createEnvironment(THREE);
+  const overlay = createOverlay(THREE);
+  scene.add(sync.root);
+  const fallbackCamera = new THREE.PerspectiveCamera(40, 1, 0.05, 1000);
+  fallbackCamera.position.set(3, 2.2, 4);
+  fallbackCamera.lookAt(0, 0.5, 0);
+
+  const backend = await createBackend(THREE, {
+    ...o,
+    onRestored(renderer) {
+      pipeline?.dispose?.();
+      pipeline = null;
+      pipelineCamera = null;
+      env.dispose(); // textures of the lost device are re-created and uploaded again
+      if (model) {
+        sync.rebuild(model, sceneId);
+        env.apply(scene, model.envs?.[model.scenes?.[sceneId]?.env] || null, model);
+      }
+      o.onRestored?.(renderer);
+    },
+  });
+  sync.setSettings(backend.settings);
+  const picker = createPicker(THREE, () => backend.renderer);
+
+  function makePipeline(camera) {
+    const s = backend.settings;
+    if (s.aa !== "taa" && s.aa !== "fxaa") return null;
+    const { TSL } = THREE;
+    const p = new THREE.RenderPipeline(backend.renderer);
+    const scenePass = TSL.pass(scene, camera);
+    // the overlay is composited inside the pipeline: a separate render to the canvas after it would replace the frame
+    const overlayPass = TSL.pass(overlay.scene, camera);
+    const over = (base) => TSL.mix(base, TSL.vec4(overlayPass.rgb, 1), overlayPass.a);
+    if (s.aa === "taa") {
+      scenePass.setMRT(TSL.mrt({ output: TSL.output, velocity: TSL.velocity }));
+      p.outputNode = over(THREE.traa(scenePass.getTextureNode("output"), scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera));
+    } else {
+      p.outputColorTransform = false;
+      p.outputNode = over(THREE.fxaa(TSL.renderOutput(scenePass)));
+    }
+    return p;
+  }
+
+  const api = {
+    backend,
+    sync,
+    scene,
+    overlay,
+    picker,
+    update(next, sid) {
+      model = next;
+      sceneId = sid || Object.keys(next.scenes || {})[0];
+      sync.apply(next, sceneId);
+      const s = next.scenes?.[sceneId];
+      backend.applySettings(next.renders?.[s?.render] || null);
+      sync.setSettings(backend.settings);
+      env.apply(scene, next.envs?.[s?.env] || null, next);
+      pipelineCamera = null; // settings or camera may have changed
+    },
+    camera() {
+      return sync.camera(size[0] / size[1]) || ((fallbackCamera.aspect = size[0] / size[1]), fallbackCamera.updateProjectionMatrix(), fallbackCamera);
+    },
+    async frame(camera = api.camera()) {
+      const r = backend.renderer;
+      if (!r) return; // between a loss and the rebuild
+      if (pipelineCamera !== camera) {
+        pipeline?.dispose?.();
+        pipeline = makePipeline(camera);
+        pipelineCamera = camera;
+      }
+      if (pipeline) pipeline.render();
+      else {
+        r.render(scene, camera);
+        overlay.render(r, camera);
+      }
+      await picker.flush(scene, camera, size[0], size[1]);
+    },
+    resize(w, h, dpr = 1) {
+      size = [Math.max(1, w), Math.max(1, h)];
+      backend.resize(w, h, dpr);
+    },
+    capture(opts = {}) {
+      const s = backend.settings;
+      return capture(THREE, backend.renderer, scene, opts.camera || api.camera(), { tone: s.tone, exposure: s.exposure, transparent: s.transparent, samples: s.tier === "quality" ? s.samples : 64, ...opts });
+    },
+    stats() {
+      const sy = sync.stats();
+      const en = env.stats();
+      return { ...sy, ...en, gpuBytes: sy.geometryBytes + en.textureBytes, backend: backend.info() };
+    },
+    dispose() {
+      picker.dispose();
+      overlay.dispose();
+      sync.dispose();
+      env.dispose();
+      backend.dispose();
+    },
+  };
+  return api;
+}

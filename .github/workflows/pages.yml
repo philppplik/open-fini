@@ -65,7 +65,8 @@ jobs:
       - name: Build
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SITE_BASE: /${{ github.event.repository.name }}/
+          SITE_BASE: /
+          SITE_ORIGIN: https://ofini.philipp-paulik.de
         run: node site/build.mjs --strict
 
       - name: Is GitHub Pages enabled?

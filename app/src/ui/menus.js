@@ -59,7 +59,7 @@ export const MENUS = [
   {
     label: "View",
     studios: DESIGN,
-    items: ["view.zoomIn", "view.zoomOut", "view.zoom100", "view.fit", "view.fitAll", "view.fitSelection", "-", "view.rulers", "view.grid", "view.guides", "view.snapping", "view.snapGrid", "view.clipContent", "-", "view.proofColors", "view.gamutWarning", "-", "view.clipShadows", "view.clipHighlights", "-", "view.compare", "view.compareSetBefore", "-", "view.theme", "view.lowPower", "-", "window.popoutStudio"],
+    items: ["view.zoomIn", "view.zoomOut", "view.zoom100", "view.fit", "view.fitAll", "view.fitSelection", "-", "view.rulers", "view.grid", "view.guides", "view.snapping", "view.snapGrid", "view.gridSettings", "view.angledGuide", "view.clipContent", "-", "view.proofColors", "view.gamutWarning", "-", "view.clipShadows", "view.clipHighlights", "-", "view.compare", "view.compareSetBefore", "-", "view.theme", "view.lowPower", "-", "window.popoutStudio"],
   },
   // ---- Code studio
   {

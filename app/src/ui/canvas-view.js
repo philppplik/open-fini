@@ -9,8 +9,40 @@ import { pageBoundsOf } from "../core/transform.js";
 import { localBounds, worldMatrix } from "../core/nodes.js";
 import { apply } from "../core/math.js";
 import { checkerConfig, overlayColors, cursorFor } from "../customize/canvas-style.js";
+// the grid types and angled guides (engine/grid/grid.js) load on demand; start-up only draws the square grid
+import { isPlainGrid, gridEngineNow, loadGridEngine } from "../core/snap.js";
 
-const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+/** The lines of an unrotated square or rect grid in `rect` (page units), in the grid engine's gridGeometry shape. */
+function plainGridGeometry(g, rect, zoom, out) {
+  out ||= { major: [], minor: [], majorCircles: [], minorCircles: [], majorAlpha: 1, minorAlpha: 1 };
+  out.major.length = out.minor.length = out.majorCircles.length = out.minorCircles.length = 0;
+  out.majorAlpha = out.minorAlpha = 1;
+  const num =(v, d) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const sub = Math.max(1, Math.round(num(g.subdivisions, 1)));
+  const size = Math.max(0.5, num(g.size, 32));
+  const steps = [size / sub, (g.type === "rect" ? Math.max(0.5, num(g.sizeY, size)) : size) / sub];
+  const origin = [num(g.originX, 0), num(g.originY, 0)];
+  if (Math.min(...steps) * sub * zoom < 4) return out;
+  const withMinor = sub > 1 && Math.min(...steps) * zoom >= 5;
+  for (let axis = 0; axis < 2; axis++) {
+    const s = steps[axis];
+    const a0 = axis ? rect.y : rect.x;
+    const a1 = a0 + (axis ? rect.h : rect.w);
+    const b0 = axis ? rect.x : rect.y;
+    const b1 = b0 + (axis ? rect.w : rect.h);
+    for (let k = Math.ceil((a0 - origin[axis]) / s), n = 0; k * s + origin[axis] <= a1 && n < 4000; k++, n++) {
+      const major = k % sub === 0;
+      if (!major && !withMinor) continue;
+      const v = k * s + origin[axis];
+      const arr = major ? out.major : out.minor;
+      if (axis) arr.push(b0, v, b1, v);
+      else arr.push(v, b0, v, b1);
+    }
+  }
+  return out;
+}
+
+const css =(name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
 export class CanvasView {
   constructor(app) {
@@ -412,34 +444,57 @@ export class CanvasView {
     const g = doc.settings.grid;
     if (!g?.visible) return;
     const page = this.app.page;
-    const step = g.size * view.zoom;
-    if (step < 4) return;
-    const sub = g.subdivisions || 1;
-    ctx.save();
     const [ox, oy] = view.toScreen(page.x, page.y);
     const x1 = ox + page.w * view.zoom;
     const y1 = oy + page.h * view.zoom;
+    const cx0 = Math.max(0, ox);
+    const cy0 = Math.max(0, oy);
+    const cx1 = Math.min(this.size.w, x1);
+    const cy1 = Math.min(this.size.h, y1);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    // the visible part of the page in page coordinates; the grid engine returns its lines there (arrays reused)
+    const z = view.zoom;
+    const rect = { x: (cx0 - ox) / z, y: (cy0 - oy) / z, w: (cx1 - cx0) / z, h: (cy1 - cy0) / z };
+    // square and rect grids are drawn without the grid engine (it loads on demand for the other types)
+    let geo;
+    if (isPlainGrid(g)) geo = this.gridGeo = plainGridGeometry(g, rect, z, this.gridGeo);
+    else {
+      const eng = gridEngineNow();
+      if (!eng) return void loadGridEngine().then(() => this.invalidateOverlay());
+      geo = this.gridGeo = eng.gridGeometry(g, rect, z, this.gridGeo);
+    }
+    const opacity = Math.max(0, Math.min(1, g.opacity ?? 1));
+    ctx.save();
     ctx.beginPath();
-    ctx.rect(Math.max(0, ox), Math.max(0, oy), Math.min(this.size.w, x1) - Math.max(0, ox), Math.min(this.size.h, y1) - Math.max(0, oy));
+    ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0);
     ctx.clip();
-    for (let i = 0; i <= (sub > 1 ? 1 : 0); i++) {
-      const s = i === 0 ? step : step / sub;
-      if (s < 5) continue;
-      ctx.strokeStyle = i === 0 ? oc.gridMajor : oc.gridMinor;
-      ctx.lineWidth = 1;
+    ctx.lineWidth = 1;
+    const stroke = (segs, circles, color, alpha) => {
+      if (!(alpha > 0) || (!segs.length && !circles.length)) return;
+      ctx.globalAlpha = alpha * opacity;
+      ctx.strokeStyle = color;
       ctx.beginPath();
-      for (let x = ox; x <= x1; x += s) {
-        const px = Math.round(x) + 0.5;
-        ctx.moveTo(px, oy);
-        ctx.lineTo(px, y1);
+      for (let i = 0; i < segs.length; i += 4) {
+        let ax = ox + segs[i] * z;
+        let ay = oy + segs[i + 1] * z;
+        let bx = ox + segs[i + 2] * z;
+        let by = oy + segs[i + 3] * z;
+        // crisp 1 px lines where they run straight across or down
+        if (Math.abs(ax - bx) < 1e-6) ax = bx = Math.round(ax) + 0.5;
+        if (Math.abs(ay - by) < 1e-6) ay = by = Math.round(ay) + 0.5;
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
       }
-      for (let y = oy; y <= y1; y += s) {
-        const py = Math.round(y) + 0.5;
-        ctx.moveTo(ox, py);
-        ctx.lineTo(x1, py);
+      for (let i = 0; i < circles.length; i += 3) {
+        const cx = ox + circles[i] * z;
+        const cy = oy + circles[i + 1] * z;
+        ctx.moveTo(cx + circles[i + 2] * z, cy);
+        ctx.arc(cx, cy, circles[i + 2] * z, 0, Math.PI * 2);
       }
       ctx.stroke();
-    }
+    };
+    stroke(geo.minor, geo.minorCircles, g.color || oc.gridMinor, geo.minorAlpha * (g.color ? 0.45 : 1));
+    stroke(geo.major, geo.majorCircles, g.color || oc.gridMajor, geo.majorAlpha);
     ctx.restore();
   }
 
@@ -502,6 +557,18 @@ export class CanvasView {
           ctx.moveTo(0, y);
           ctx.lineTo(w, y);
         }
+        // angled guides { x, y, angle } (page coordinates)
+        const a = page.guides.a;
+        const eng = a?.length ? gridEngineNow() : null;
+        if (a?.length && !eng) loadGridEngine().then(() => this.invalidateOverlay());
+        if (eng) {
+          const vis = { x: -ox / view.zoom, y: -oy / view.zoom, w: w / view.zoom, h: h / view.zoom };
+          for (const g of a) {
+            const s = eng.guideSegment(g, vis);
+            ctx.moveTo(ox + s[0] * view.zoom, oy + s[1] * view.zoom);
+            ctx.lineTo(ox + s[2] * view.zoom, oy + s[3] * view.zoom);
+          }
+        }
         ctx.stroke();
       }
     }
@@ -515,6 +582,24 @@ export class CanvasView {
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     const page = this.app.page;
+    if (g.axis === "a") {
+      const eng = gridEngineNow();
+      if (!eng) return void ctx.restore();
+      const [ox, oy] = view.toScreen(page.x, page.y);
+      const z = view.zoom;
+      const s = eng.guideSegment(g,{ x: -ox / z, y: -oy / z, w: this.size.w / z, h: this.size.h / z });
+      ctx.moveTo(ox + s[0] * z, oy + s[1] * z);
+      ctx.lineTo(ox + s[2] * z, oy + s[3] * z);
+      ctx.stroke();
+      // the angle next to the pointer
+      const [lx, ly] = view.toScreen(page.x + g.x, page.y + g.y);
+      ctx.setLineDash([]);
+      ctx.font = "11px Inter, system-ui, sans-serif";
+      ctx.fillStyle = overlayColors(this.app.prefs).guidePreview;
+      ctx.fillText(`${Math.round(g.angle * 10) / 10}°`, lx + 10, ly - 10);
+      ctx.restore();
+      return;
+    }
     if (g.axis === "v") {
       const x = Math.round(view.toScreen(page.x + g.pos, 0)[0]) + 0.5;
       ctx.moveTo(x, 0);
@@ -751,7 +836,7 @@ export class CanvasView {
     } else if (app.tool) {
       app.tool.hover(e);
       const g = this.#hitGuide(e);
-      if (g && (app.tool.id === "move" || app.tool.id === "node")) this.setCursor(g.axis === "v" ? "col-resize" : "row-resize");
+      if (g && (app.tool.id === "move" || app.tool.id === "node")) this.setCursor(g.axis === "v" ? "col-resize" : g.axis === "h" ? "row-resize" : "move");
     }
   }
 
@@ -844,14 +929,24 @@ export class CanvasView {
     const tol = 4 / app.view.zoom;
     for (const g of page.guides.v) if (Math.abs(e.x - g) <= tol) return { axis: "v", pos: g, existing: g, page };
     for (const g of page.guides.h) if (Math.abs(e.y - g) <= tol) return { axis: "h", pos: g, existing: g, page };
+    const eng = page.guides.a?.length ? gridEngineNow() : null;
+    const i = eng ? eng.guideAt(page.guides.a, e.x, e.y, tol) : -1;
+    if (i >= 0) return { axis: "a", ...page.guides.a[i], existing: i, page };
     return null;
   }
 
-  /** Starts dragging a new guide out of a ruler. */
+  /**
+   * Starts dragging a new guide out of a ruler. With Alt it is an angled guide: it runs from the point where the drag
+   * started on the ruler through the pointer (Shift: 15° steps).
+   */
   startGuide(axis, ev) {
     const app = this.app;
     if (!app.state) return;
-    this.guideDrag = { axis, pos: 0, existing: null, page: app.page, pointer: ev.pointerId };
+    if (ev.altKey) {
+      loadGridEngine().then(() => this.invalidateOverlay());
+      const e = this.makeEvent(ev);
+      this.guideDrag = { axis: "a", x0: e.x, y0: e.y, x: e.x, y: e.y, angle: axis === "v" ? 90 : 0, existing: null, page: app.page, pointer: ev.pointerId };
+    } else this.guideDrag = { axis, pos: 0, existing: null, page: app.page, pointer: ev.pointerId };
     this.#capture(ev.pointerId);
     this.#moveGuide(ev);
   }
@@ -859,6 +954,16 @@ export class CanvasView {
   #moveGuide(ev) {
     const e = this.makeEvent(ev);
     const g = this.guideDrag;
+    if (g.axis === "a") {
+      // a new angled guide turns around its ruler point; an existing one moves parallel through the pointer
+      const snap = this.app.doc.settings.snap !== false;
+      g.x = snap ? Math.round(e.x) : Math.round(e.x * 100) / 100;
+      g.y = snap ? Math.round(e.y) : Math.round(e.y * 100) / 100;
+      const eng = gridEngineNow();
+      if (eng && g.x0 !== undefined && Math.hypot(e.x - g.x0, e.y - g.y0) * this.app.view.zoom > 4) g.angle = eng.dragAngle(g.x0, g.y0, e.x, e.y, ev.shiftKey ? 15 : 0);
+      this.invalidateOverlay();
+      return;
+    }
     g.pos = Math.round((g.axis === "v" ? e.x : e.y) * 100) / 100;
     if (this.app.doc.settings.snap) g.pos = Math.round(g.pos);
     this.invalidateOverlay();
@@ -871,6 +976,14 @@ export class CanvasView {
     const page = g.page;
     const r = this.stage.getBoundingClientRect();
     const inside = ev.clientX >= r.left && ev.clientY >= r.top && ev.clientX <= r.right && ev.clientY <= r.bottom;
+    if (g.axis === "a") {
+      const list = (page.guides.a || []).slice();
+      if (g.existing !== null) list.splice(g.existing, 1);
+      if (inside) list.push(gridEngineNow()?.normalizeGuide(g) || { x: g.x, y: g.y, angle: g.angle });
+      doc.set(page, { guides: { ...page.guides, a: list } }, "Guide");
+      this.invalidateOverlay();
+      return;
+    }
     const key = g.axis;
     const list = page.guides[key].slice();
     if (g.existing !== null) {

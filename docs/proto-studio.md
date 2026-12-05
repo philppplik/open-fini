@@ -144,13 +144,18 @@ frames are drawn as simplified boxes until you zoom in again; that keeps very la
 * **Guides**: drag out of the top ruler for a horizontal guide, out of the left ruler for a vertical one. Dropped on a
   top-level frame, the guide belongs to that frame (it moves with it and is counted from its corner); elsewhere it
   belongs to the page. With the Move tool, drag a guide to move it (Shift: 8 px steps) and drop it on a ruler to remove
-  it. *View ▸ Clear Guides* removes the guides of the selected frames, or of the whole page.
+  it. *View ▸ Clear Guides* removes the guides of the selected frames, or of the whole page. **Alt-drag** out of a
+  ruler for an **angled guide** from the ruler point through the pointer (Shift: 15° steps); it is moved parallel and
+  removed the same way.
 * **Layout grids**: the *Layout grid* section of the Design panel (frames and components) adds columns, rows or a
-  square grid. Columns and rows have a count, a gutter and a margin; *Stretch* fills the frame, *Start*, *Center* and
-  *End* place tracks of a fixed width. Each grid has a color and can be hidden with its eye button. *Object ▸ Add
+  grid. Columns and rows have a count, a gutter and a margin; *Stretch* fills the frame, *Start*, *Center* and
+  *End* place tracks of a fixed width. A grid has a *Grid kind*: square, isometric, dimetric (angle A), axonometric
+  (angles A and B), triangular, hexagonal or polar (rings around the frame's center and spokes); see
+  [Grids and angled guides](grids.md). Each grid has a color and can be hidden with its eye button. *Object ▸ Add
   Layout Grid* adds 12 columns to desktop frames, 8 to tablets and 4 to phones.
 * **Snapping**: moving, resizing and drawing snap to guides and to the edges of layout grid columns and rows (and the
-  lines of square grids), like they snap to other layers; Ctrl/Cmd turns snapping off.
+  lines of square grids), like they snap to other layers; moving and drawing also snap corners and centers to angled
+  guides and to the corners and lines of the other grid kinds. Ctrl/Cmd turns snapping off.
 * *View ▸ Guides* and *View ▸ Layout Grids* (Ctrl+Shift+4) show and hide them; whether rulers, guides and grids show
   is remembered per design view and not saved in the file. Guides and grids themselves are part of the design: adding,
   moving or removing one is one undo step and collaborators see it. They have no meaning in CSS and are never exported.
@@ -483,8 +488,10 @@ build and change them through the MCP server: turn it on in *Settings ▸ Artifi
 (desktop app), allow the agent when it first connects, and copy its configuration from the same page. In a terminal,
 `ofini mcp` relays to the app, and `ofini mcp --file design.ofini [--write]` serves a saved design without the app.
 The agent gets the assistant's tools above under MCP names (`proto_get_tree`, `proto_generate_code`, `proto_get_tokens`,
-…); each change is one undo step named after the agent (*MCP · Claude Code: …*) and appears in the AI log. Details,
-tools and security: [mcp-server.md](mcp-server.md).
+…); each change is one undo step named after the agent (*MCP · Claude Code: …*) and appears in the AI log. Agents
+read the design's comments (`proto_get_comments`) and, with change access, answer them (`proto_reply_comment`, a reply
+by *MCP · <client>* with the AI badge). You allow each agent per design: the prompt names the design, and a design
+opened later asks again. Details, tools and security: [mcp-server.md](mcp-server.md).
 
 ## For developers
 

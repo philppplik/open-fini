@@ -1,11 +1,12 @@
-//! MCP server of the Proto Studio: the Streamable HTTP transport (MCP 2025-11-25) on 127.0.0.1.
+//! MCP server of the Proto Studio: the Streamable HTTP transport (MCP 2025-11-25) on the loopback interface.
 //!
 //! Off by default; the page starts it from *Settings ▸ Artificial intelligence ▸ MCP server* with a 256-bit token it
 //! generated (`crypto.getRandomValues`). This side only terminates HTTP and enforces the transport rules; every
 //! JSON-RPC message is forwarded to the main window (event `openfini://mcp`) and answered through `mcp_server_reply`,
 //! so the protocol logic exists once, in `app/src/engine/proto/mcp/server.js`. Rules (docs/mcp-server.md):
 //!
-//! * binds 127.0.0.1 only, one path (`/mcp`);
+//! * binds 127.0.0.1 and, when the system has IPv6, `[::1]` on the same port (clients that resolve `localhost` to
+//!   `::1` first connect at once); nothing else, one path (`/mcp`); a peer that is not a loopback address is closed;
 //! * DNS rebinding: the `Host` header must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>`;
 //! * browsers: a request with an `Origin` header is refused unless the origin is the app itself;
 //! * every request needs `Authorization: Bearer <token>` (compared in constant time); the token never appears in
@@ -19,7 +20,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -110,6 +111,25 @@ pub fn host_ok(host: Option<&str>, port: u16) -> bool {
         format!("[::1]:{port}"),
     ]
     .contains(&host)
+}
+
+/// Defense in depth: only loopback peers (`127.0.0.0/8`, `::1`, or IPv4-mapped loopback) may talk to the server.
+pub fn loopback_peer(addr: &SocketAddr) -> bool {
+    match addr.ip() {
+        IpAddr::V4(v4) => v4.is_loopback(),
+        IpAddr::V6(v6) => {
+            v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+        }
+    }
+}
+
+/// Binds the loopback listeners: 127.0.0.1 on `port` (0: a free port) and, best effort, `[::1]` on the same port.
+/// IPv6 is optional: no IPv6 stack, or the port taken there by another program, leaves the IPv4 listener alone.
+pub fn bind_loopback(port: u16) -> std::io::Result<(TcpListener, Option<TcpListener>, u16)> {
+    let v4 = TcpListener::bind(("127.0.0.1", port))?;
+    let port = v4.local_addr()?.port();
+    let v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, port)).ok();
+    Ok((v4, v6, port))
 }
 
 /// Requests from web pages carry an Origin; only the app's own origins may call (MCP security best practice).
@@ -242,6 +262,7 @@ struct Srv {
     app: AppHandle,
     token: String,
     port: u16,
+    ipv6: bool,
     stop: AtomicBool,
     next: AtomicU64,
     conns: AtomicUsize,
@@ -261,6 +282,8 @@ pub struct Status {
     url: String,
     sessions: usize,
     endpoint_file: String,
+    /// whether `[::1]` is bound as well
+    ipv6: bool,
 }
 
 fn status(s: &Srv) -> Status {
@@ -268,6 +291,7 @@ fn status(s: &Srv) -> Status {
         port: s.port,
         url: format!("http://127.0.0.1:{}{PATH}", s.port),
         sessions: lock(&s.sessions).len(),
+        ipv6: s.ipv6,
         endpoint_file: endpoint_file(&s.app)
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default(),
@@ -327,6 +351,10 @@ struct Request {
 }
 
 fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
+    if !stream.peer_addr().is_ok_and(|a| loopback_peer(&a)) {
+        let _ = stream.shutdown(Shutdown::Both);
+        return;
+    }
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
     let mut buf = Vec::new();
@@ -511,6 +539,9 @@ fn write_endpoint(app: &AppHandle, port: u16, token: &str) -> Result<(), String>
 fn stop_server(app: &AppHandle, srv: &Srv) {
     srv.stop.store(true, Ordering::Relaxed);
     let _ = TcpStream::connect(("127.0.0.1", srv.port));
+    if srv.ipv6 {
+        let _ = TcpStream::connect((Ipv6Addr::LOCALHOST, srv.port));
+    }
     lock(&srv.pending).clear(); // waiting requests answer 504
     let all: Vec<String> = lock(&srv.sessions).iter().cloned().collect();
     for s in all {
@@ -551,17 +582,17 @@ pub fn mcp_server_start(
         stop_server(&app, s);
         *slot = None;
     }
-    let listener = TcpListener::bind(("127.0.0.1", want.unwrap_or(0))).map_err(|e| {
+    let (listener, listener6, port) = bind_loopback(want.unwrap_or(0)).map_err(|e| {
         format!(
             "The MCP server could not open port {}: {e}",
             want.unwrap_or(0)
         )
     })?;
-    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let srv = Arc::new(Srv {
         app: app.clone(),
         token,
         port,
+        ipv6: listener6.is_some(),
         stop: AtomicBool::new(false),
         next: AtomicU64::new(1),
         conns: AtomicUsize::new(0),
@@ -575,6 +606,12 @@ pub fn mcp_server_start(
         .name("mcp-server".into())
         .spawn(move || accept_loop(s, listener))
         .map_err(|e| e.to_string())?;
+    if let Some(l6) = listener6 {
+        let s = Arc::clone(&srv);
+        let _ = thread::Builder::new()
+            .name("mcp-server-v6".into())
+            .spawn(move || accept_loop(s, l6));
+    }
     let st = status(&srv);
     *slot = Some(srv);
     Ok(st)
@@ -742,6 +779,91 @@ mod tests {
             "Content-Length: 2",
         ]);
         assert_eq!(check(&two, 4000, TOKEN).unwrap_err().0, 403);
+    }
+
+    #[test]
+    fn ipv6_loopback_host_is_strict() {
+        // the bracketed IPv6 loopback with this port only: no other spelling, port or address
+        assert!(host_ok(Some("[::1]:4000"), 4000));
+        for bad in [
+            "[::1]",
+            "::1:4000",
+            "[::1]:4001",
+            "[0:0:0:0:0:0:0:1]:4000",
+            "[::ffff:127.0.0.1]:4000",
+            "[::]:4000",
+            "[::1]:4000.evil.example",
+            "[fe80::1]:4000",
+        ] {
+            assert!(!host_ok(Some(bad), 4000), "{bad}");
+        }
+        let v6 = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: [::1]:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&v6, 4000, TOKEN), Ok(2));
+        // the token and Origin rules are the same over IPv6
+        let no_token = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: [::1]:4000",
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&no_token, 4000, TOKEN).unwrap_err().0, 401);
+        let page = with(&[
+            "POST /mcp HTTP/1.1",
+            "Host: [::1]:4000",
+            "Origin: http://[::1]:4000",
+            &format!("Authorization: Bearer {TOKEN}"),
+            "Content-Type: application/json",
+            "Content-Length: 2",
+        ]);
+        assert_eq!(check(&page, 4000, TOKEN).unwrap_err().0, 403);
+        assert!(!origin_ok(Some("http://[::1]:4000")));
+    }
+
+    #[test]
+    fn only_loopback_peers() {
+        for ok in [
+            "127.0.0.1:5000",
+            "127.8.9.10:5000",
+            "[::1]:5000",
+            "[::ffff:127.0.0.1]:5000",
+        ] {
+            assert!(loopback_peer(&ok.parse().unwrap()), "{ok}");
+        }
+        for bad in [
+            "192.168.1.2:5000",
+            "0.0.0.0:5000",
+            "[::]:5000",
+            "[fe80::1]:5000",
+            "[::ffff:10.0.0.1]:5000",
+            "[2001:db8::1]:5000",
+        ] {
+            assert!(!loopback_peer(&bad.parse().unwrap()), "{bad}");
+        }
+    }
+
+    #[test]
+    fn binds_ipv4_and_ipv6_loopback_on_one_port() {
+        let (v4, v6, port) = bind_loopback(0).expect("127.0.0.1 is always there");
+        assert_ne!(port, 0);
+        assert_eq!(
+            v4.local_addr().unwrap(),
+            SocketAddr::from(([127, 0, 0, 1], port))
+        );
+        assert!(TcpStream::connect(("127.0.0.1", port)).is_ok());
+        if let Some(v6) = &v6 {
+            let a = v6.local_addr().unwrap();
+            assert_eq!(a.ip(), IpAddr::V6(Ipv6Addr::LOCALHOST));
+            assert_eq!(a.port(), port);
+            assert!(TcpStream::connect((Ipv6Addr::LOCALHOST, port)).is_ok());
+        }
+        // never a wildcard address
+        assert!(!v4.local_addr().unwrap().ip().is_unspecified());
     }
 
     #[test]

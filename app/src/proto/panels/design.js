@@ -49,6 +49,7 @@ const BIND_FIELD_LABELS = { text: N_("Text content"), visible: N_("Visible"), of
 const STYLE_ICONS = { fill: "palette2", text: "type", effect: "layers-half", grid: "grid-3x3" };
 const STYLE_NAMES = { fill: N_("Color style"), text: N_("Text style"), effect: N_("Effect style"), grid: N_("Grid style") };
 const GRID_TYPE_LABELS = { columns: N_("Columns"), rows: N_("Rows"), grid: N_("Grid") };
+const GRID_KIND_LABELS = { square: N_("Square"), isometric: N_("Isometric (30°)"), dimetric: N_("Dimetric"), axonometric: N_("Axonometric (two angles)"), triangular: N_("Triangular"), hex: N_("Hexagonal"), polar: N_("Polar (rings and spokes)") };
 const GRID_ALIGN_LABELS = { stretch: N_("Stretch"), start: N_("Start"), center: N_("Center"), end: N_("End") };
 const BLEND_LABEL = (b) => b.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -877,7 +878,29 @@ export function createDesignPanel(ws) {
         const typeSel = select({ label: t("Grid type"), value: g.type, fld: `grids.${i}.type`, options: Object.entries(GRID_TYPE_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ ...Object.fromEntries(Object.keys(g).map((k) => [k, undefined])), ...DEFAULT_GRIDS[v], visible: g.visible }, t("Layout grid")) });
         const nb = (k, label, title, { min = 0, max } = {}) => numBox({ label, title, value: num(g[k]), fld: `grids.${i}.${k}`, min, max, precision: 0, onLive: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, null, true), onCommit: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, t("Layout grid")) });
         const colorBox = color({ label: t("Grid color"), value: g.color || "#ff3b3b1a", fld: `grids.${i}.color`, onLive: (c) => upd({ color: c }, null, true), onCommit: (c) => upd({ color: c }, t("Layout grid")) });
-        if (g.type === "grid") return h("div.of-proto-design__item-body", typeSel, nb("size", t("Size"), t("Grid size"), { min: 1 }), colorBox);
+        if (g.type === "grid") {
+          // the kind of grid: square, isometric, dimetric, axonometric, triangular, hexagonal or polar (engine/grid/grid.js)
+          const kind = g.kind || "square";
+          const kindSel = select({
+            label: t("Grid kind"),
+            value: kind,
+            fld: `grids.${i}.kind`,
+            options: Object.entries(GRID_KIND_LABELS).map(([v, l]) => [v, t(l)]),
+            onChange: (v) => upd({ kind: v === "square" ? undefined : v, angleA: v === "dimetric" ? 26.57 : v === "axonometric" ? g.angleA ?? 30 : undefined, angleB: v === "axonometric" ? g.angleB ?? 30 : undefined, spokes: v === "polar" ? g.spokes ?? 12 : undefined }, t("Layout grid")),
+          });
+          return h(
+            "div.of-proto-design__item-body",
+            typeSel,
+            kindSel,
+            grid(
+              nb("size", t("Size"), t("Grid size"), { min: 1 }),
+              kind === "dimetric" || kind === "axonometric" ? nb("angleA", "A°", t("Angle A"), { min: 5, max: 85 }) : null,
+              kind === "axonometric" ? nb("angleB", "B°", t("Angle B"), { min: 5, max: 85 }) : null,
+              kind === "polar" ? nb("spokes", t("Spokes"), t("Spokes"), { min: 1, max: 360 }) : null,
+            ),
+            colorBox,
+          );
+        }
         const al = g.align || "stretch";
         return h(
           "div.of-proto-design__item-body",

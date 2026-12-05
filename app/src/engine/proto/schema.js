@@ -65,9 +65,12 @@ export const VAR_TYPES = Object.freeze(["color", "number", "string", "bool"]);
 export const VAR_UNITS = Object.freeze(["px", "%", "ms", ""]);
 /** Ruler guides (editor aids, no CSS meaning, never exported): `{ axis: "x" | "y", at }` on pages (world units) and
  * on frames (relative to the frame's top-left). `x` guides are vertical lines at x = at. */
-export const GUIDE_AXES = Object.freeze(["x", "y"]);
-/** Layout grids of frames (editor aids like guides): columns, rows or a square grid (engine/proto/guides.js). */
+export const GUIDE_AXES = Object.freeze(["x", "y", "a"]);
+/** Layout grids of frames (editor aids like guides): columns, rows or a grid (engine/proto/guides.js). */
 export const LAYOUT_GRID_TYPES = Object.freeze(["columns", "rows", "grid"]);
+/** The `kind` of a "grid" layout grid (engine/grid/grid.js types; square by default). Angled guides are
+ * `{ axis: "a", x, y, angle }`: a line through x, y at `angle` degrees (counter-clockwise on screen). */
+export const LAYOUT_GRID_KINDS = Object.freeze(["square", "isometric", "dimetric", "axonometric", "triangular", "hex", "polar"]);
 export const LAYOUT_GRID_ALIGN = Object.freeze(["stretch", "start", "center", "end"]);
 /** Types that may carry guides and layout grids. */
 export const GUIDE_TYPES = Object.freeze(["frame", "component"]);
