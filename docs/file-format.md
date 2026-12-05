@@ -34,9 +34,15 @@ Document.ofini
   "styles":  { "paragraph": { "st_…": { "name": "Body", "attrs": {…}, "char": {…} } }, "character": {} },
   "swatches": [ { "id": "sw0", "name": "#000000", "color": "#000000" } ],
   "slices":  [ { "id": "sl_…", "name": "Hero", "page": "p_…", "x": 0, "y": 0, "w": 800, "h": 400, "format": "png", "scale": 2, "quality": 0.9 } ],
-  "settings": { "snap": true, "grid": { "size": 32, "subdivisions": 4, "visible": false }, "guidesVisible": true, "facing": false }
+  "settings": { "snap": true, "grid": { "type": "square", "size": 32, "subdivisions": 4, "visible": false }, "guidesVisible": true, "facing": false }
 }
 ```
+
+`settings.grid` may also carry `sizeY`, `angleA`, `angleB`, `rotation`, `originX`, `originY`, `spokes`, `color` (null =
+the theme's grid color) and `opacity`; `type` is one of square, rect, isometric, dimetric, axonometric, triangular,
+hex, polar ([grids.md](grids.md)). Missing fields take their defaults, so older files open with a square grid. A page's
+`guides` may carry angled guides next to `h` and `v`: `"a": [{ "x": 0, "y": 300, "angle": 45 }]` (page coordinates,
+degrees counter-clockwise); older readers ignore them.
 
 ### `source` (display only)
 

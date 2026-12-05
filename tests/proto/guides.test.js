@@ -1,7 +1,7 @@
 // Rulers, guides and layout grids of the Proto Studio (engine/proto/guides.js; schema, validation, operations).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gridRects, gridLines, gridSnap, worldGuides, guideAt, guideOp, rulerStep, rulerTicks, DEFAULT_GRIDS } from "../../app/src/engine/proto/guides.js";
+import { gridRects, gridLines, gridSnap, worldGuides, guideAt, guideOp, rulerStep, rulerTicks, DEFAULT_GRIDS, gridSpec, gridSnapPoint } from "../../app/src/engine/proto/guides.js";
 import { emptyDocument } from "../../app/src/engine/proto/schema.js";
 import { apply } from "../../app/src/engine/proto/ops.js";
 import { validate } from "../../app/src/engine/proto/validate.js";
@@ -83,6 +83,41 @@ test("validation: guides and layout grids are checked, and only frames and compo
   const wrong = structuredClone(rect);
   wrong.nodes.r1.guides = [];
   assert.ok(validate(wrong).errors.some((e) => e.code === "guides"));
+});
+
+test("angled guides: add, move and validate; worldGuides and guideAt place them in world units", () => {
+  let { m, page } = design();
+  m = apply(m, guideOp(m, { owner: page, guide: { axis: "a", x: 10.123, y: 20, angle: -45 } })).model;
+  assert.deepEqual(m.pages[page].guides, [{ axis: "a", x: 10.12, y: 20, angle: 135 }]);
+  m = apply(m, guideOp(m, { owner: "f1", guide: { axis: "a", x: 0, y: 0, angle: 30 } })).model;
+  assert.ok(validate(m).ok, JSON.stringify(validate(m).errors));
+  const g = worldGuides(m, page, (id) => (id === "f1" ? box : null));
+  const fg = g.find((x) => x.owner === "f1");
+  assert.deepEqual([fg.x, fg.y, fg.angle], [100, 50, 30]);
+  // a point next to the 30° line through the frame's corner
+  const at = guideAt(g, 100 + 200 * Math.cos(Math.PI / 6), 50 - 200 * Math.sin(Math.PI / 6) + 2, 3);
+  assert.equal(at.owner, "f1");
+  const bad = structuredClone(m);
+  bad.pages[page].guides = [{ axis: "a", x: "no", y: 0, angle: 0 }];
+  assert.ok(!validate(bad).ok);
+});
+
+test("angled layout grids: no x/y lines, 2D snapping and validated kinds", () => {
+  const iso = { type: "grid", kind: "isometric", size: 40, color: "#ff3b3b1f", visible: true };
+  assert.deepEqual(gridLines(iso, box), { xs: [], ys: [] });
+  assert.deepEqual(gridSnap([iso], box), { xs: [], ys: [] });
+  assert.equal(gridSpec(iso, box).type, "isometric");
+  assert.equal(gridSpec({ ...iso, kind: "polar" }, box).originX, box.x + box.w / 2);
+  const s = gridSnapPoint([iso], box, box.x + 1, box.y + 41, 4);
+  assert.equal(s.kind, "vertex");
+  assert.ok(Math.abs(s.x - box.x) < 1e-9 && Math.abs(s.y - (box.y + 40)) < 1e-9);
+  assert.equal(gridSnapPoint([{ ...iso, visible: false }], box, box.x + 1, box.y + 41, 4), null);
+  let { m } = design();
+  m = apply(m, { op: "node.update", id: "f1", set: { grids: [{ ...iso, kind: "hex" }, { type: "grid", size: 10, kind: "polar", spokes: 8 }] } }).model;
+  assert.ok(validate(m).ok, JSON.stringify(validate(m).errors));
+  const bad = structuredClone(m);
+  bad.nodes.f1.grids = [{ type: "grid", size: 10, kind: "spiral" }];
+  assert.ok(!validate(bad).ok);
 });
 
 test("collaboration carries guides and grids with the layout record", () => {

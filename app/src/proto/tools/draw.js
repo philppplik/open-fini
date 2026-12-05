@@ -8,7 +8,7 @@ import { normRect } from "../geometry.js";
 import { toScreen } from "../camera.js";
 import * as M from "./math.js";
 import { snapTargets, snapRect } from "./snap.js";
-import { containerAt, childBoxes, inFlow, snapBoxes, stageRect, badge, drawGuides, outline } from "./common.js";
+import { containerAt, childBoxes, inFlow, snapBoxes, stageRect, badge, drawGuides, outline, snapAngled } from "./common.js";
 
 export const TYPE_NAMES = { frame: N_("Frame"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), line: N_("Line"), vector: N_("Vector"), text: N_("Text") };
 
@@ -59,7 +59,8 @@ export function createShapeTool(ws, type) {
     const pt = { x: p.x, y: p.y, w: 0, h: 0 };
     const base = snapTargets(snapBoxes(ws, parent, new Set()));
     const aids = ws.rulers?.snapTargets(pt); // ruler guides and layout grids
-    const s = snapRect(pt, aids ? { xs: [...base.xs, ...aids.xs], ys: [...base.ys, ...aids.ys] } : base, 5 / ws.view.camera.zoom, { x: ["start"], y: ["start"] });
+    const tol = 5 / ws.view.camera.zoom;
+    const s = snapAngled(ws, pt, snapRect(pt, aids ? { xs: [...base.xs, ...aids.xs], ys: [...base.ys, ...aids.ys] } : base, tol, { x: ["start"], y: ["start"] }), tol, "start");
     return { p: { x: p.x + s.dx, y: p.y + s.dy }, guides: s.guides };
   };
   return {

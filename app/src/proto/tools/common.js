@@ -125,6 +125,10 @@ export function drawGuides(ctx, cam, guides) {
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (const g of guides) {
+    if (g.mark) {
+      markPath(ctx, cam, g.mark);
+      continue;
+    }
     if (g.axis === "x") {
       const a = toScreen(cam, g.v, g.from);
       const b = toScreen(cam, g.v, g.to);
@@ -138,6 +142,54 @@ export function drawGuides(ctx, cam, guides) {
     }
   }
   ctx.stroke();
+}
+
+/** The path of an angled snap (engine/grid/grid.js result, world): the line or ring it lies on and a diamond. */
+function markPath(ctx, cam, m) {
+  const p = toScreen(cam, m.x, m.y);
+  const f = m.feature;
+  if (f?.type === "line") {
+    const a = toScreen(cam, f.x, f.y);
+    const R = 4000;
+    ctx.moveTo(a.x - f.dx * R, a.y - f.dy * R);
+    ctx.lineTo(a.x + f.dx * R, a.y + f.dy * R);
+  } else if (f?.type === "circle") {
+    const o = toScreen(cam, f.cx, f.cy);
+    ctx.moveTo(o.x + f.r * cam.zoom, o.y);
+    ctx.arc(o.x, o.y, f.r * cam.zoom, 0, Math.PI * 2);
+  }
+  ctx.moveTo(p.x, p.y - 4);
+  ctx.lineTo(p.x + 4, p.y);
+  ctx.lineTo(p.x, p.y + 4);
+  ctx.lineTo(p.x - 4, p.y);
+  ctx.closePath();
+}
+
+/**
+ * Angled snapping (ruler angled guides and isometric, hexagonal, polar ... layout grids, proto/rulers.js ▸ snapPoint)
+ * on top of an x/y snap result `s` of tools/snap.js: the rect's start corner (`only: "start"`) or its corners and center
+ * snap in 2D when that is closer than the x/y snap. Returns `s` or { dx, dy, guides: [{ mark }] }.
+ */
+export function snapAngled(ws, rect, s, tol, only = null) {
+  const fn = ws.rulers?.snapPoint;
+  if (!fn) return s;
+  let best = null;
+  let bx = 0;
+  let by = 0;
+  const n = only === "start" ? 1 : 5;
+  for (let i = 0; i < n; i++) {
+    const px = i === 4 ? rect.x + rect.w / 2 : rect.x + (i & 1 ? rect.w : 0);
+    const py = i === 4 ? rect.y + rect.h / 2 : rect.y + (i & 2 ? rect.h : 0);
+    const f = fn(px, py, tol);
+    const rank = (r) => (r.feature?.type === "point" ? 0 : 1);
+    if (f && (!best || rank(f) < rank(best) || (rank(f) === rank(best) && f.d < best.d))) (best = f), (bx = px), (by = py);
+  }
+  if (!best) return s;
+  // how far the x/y snap moved (0 when the rect already sits on an x/y target, Infinity when nothing snapped)
+  const moved = [s.dx, s.dy].filter((v) => v !== 0).map(Math.abs);
+  const axis = !s.guides?.length ? Infinity : moved.length ? Math.min(...moved) : 0;
+  if (best.d >= axis) return s;
+  return { dx: best.x - bx, dy: best.y - by, guides: [{ mark: best }] };
 }
 
 const fmtNum = (v) => String(Math.round(v * 100) / 100);
