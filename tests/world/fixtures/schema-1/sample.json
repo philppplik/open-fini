@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "meta": { "title": "Bottle shot", "created": "2026-12-01T10:00:00Z", "unit": "m", "up": "+Y", "app": "OpenFini 1.4.0" },
+  "scenes": {
+    "s1": { "id": "s1", "name": "Scene", "ord": "V", "env": "e1", "camera": "n9", "render": "r1" },
+    "s2": { "id": "s2", "name": "Turntable", "ord": "k", "env": "e2", "camera": null, "render": null }
+  },
+  "nodes": {
+    "n1": {
+      "id": "n1", "type": "mesh", "name": "Bottle", "scene": "s1", "parent": null, "ord": "V",
+      "visible": true, "locked": false, "render": true,
+      "xf": { "p": [0, 0, 0], "r": [0, 35, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "mesh": "m1",
+      "mods": [
+        { "id": "d1", "type": "subsurf", "on": true, "view": 2, "render": 3, "creases": true, "uv": "smooth-boundary" },
+        { "id": "d2", "type": "mirror", "on": true, "axes": [true, false, false], "pivot": "n2", "merge": true, "clip": true, "bisect": false, "flipUV": false },
+        { "id": "d3", "type": "bevel", "on": false, "view": false, "amount": 0.002, "segs": 2, "limit": "angle", "angle": 30, "profile": 0.5 }
+      ],
+      "mats": ["mt1", null],
+      "shadow": { "cast": true, "receive": true },
+      "anim": { "xf.r.1": { "kf": [{ "t": 0, "v": 0 }, { "t": 4, "v": 360, "e": "linear" }] } },
+      "tags": ["product"], "note": "Hero bottle"
+    },
+    "n2": {
+      "id": "n2", "type": "group", "name": "Rig", "scene": "s1", "parent": null, "ord": "k",
+      "xf": { "p": [0, 0.12, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "YXZ", "q": [0, 0.382683, 0, 0.92388] }
+    },
+    "n3": {
+      "id": "n3", "type": "mesh", "name": "Cap", "scene": "s1", "parent": "n2", "ord": "V",
+      "xf": { "p": [0, 0.13, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "prim": { "kind": "cylinder", "radius": 0.02, "height": 0.02, "segs": 32, "caps": true },
+      "mods": [{ "id": "d1", "type": "array", "on": true, "count": 3, "offset": { "rel": [1.1, 0, 0], "abs": [0, 0, 0], "node": null }, "merge": false }],
+      "mats": ["mt2"]
+    },
+    "n4": {
+      "id": "n4", "type": "instance", "name": "Cap copy", "scene": "s1", "parent": null, "ord": "s",
+      "xf": { "p": [0.2, 0, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "of": "n3", "mats": ["mt1"]
+    },
+    "n5": {
+      "id": "n5", "type": "light", "name": "Key", "scene": "s1", "parent": "n2", "ord": "k",
+      "xf": { "p": [1, 2, 1], "r": [-45, 45, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "light": { "kind": "spot", "color": "#fff4e0", "power": 900, "unit": "lm", "range": 0, "cone": 35, "penumbra": 0.3, "shadow": { "on": true, "res": 2048, "bias": -0.0001, "normalBias": 0.02, "soft": 1 } },
+      "anim": { "light.power": { "kf": [{ "t": 0, "v": 0 }, { "t": 1, "v": 900 }] } }
+    },
+    "n6": {
+      "id": "n6", "type": "text3d", "name": "Label", "scene": "s1", "parent": null, "ord": "t",
+      "xf": { "p": [0, 0.3, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "text": { "runs": [{ "t": "Fresh" }, { "t": " Water" }], "font": "Inter", "size": 0.05, "depth": 0.01, "bevel": { "size": 0.001, "segs": 2 }, "align": "center" },
+      "mats": ["mt2"]
+    },
+    "n7": {
+      "id": "n7", "type": "shape3d", "name": "Logo", "scene": "s1", "parent": null, "ord": "u",
+      "xf": { "p": [0, 0, -0.5], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "path": { "svg": "M0 0 L1 0 L0.5 1 Z", "closed": true },
+      "op": { "kind": "extrude", "depth": 0.02, "bevel": 0.002, "segs": 2, "axis": "z" }
+    },
+    "n8": {
+      "id": "n8", "type": "particles", "name": "Bubbles", "scene": "s1", "parent": null, "ord": "v",
+      "emit": { "from": "n1", "rate": 40, "count": 500, "life": 2, "speed": 0.1, "spread": 20, "gravity": [0, 0.5, 0], "drag": 0.1, "size": 0.002, "color": "#ffffff", "seed": 7, "sprite": null }
+    },
+    "n9": {
+      "id": "n9", "type": "camera", "name": "Camera", "scene": "s1", "parent": null, "ord": "w",
+      "xf": { "p": [0, 0.15, 0.6], "r": [-5, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "track": { "target": "n1", "up": [0, 1, 0] },
+      "cam": { "kind": "persp", "fov": 30, "size": 1, "near": 0.01, "far": 100, "sensor": 36, "dof": { "on": true, "focus": 0.6, "fstop": 2.8, "target": "n1" } },
+      "anim": { "cam.fov": { "kf": [{ "t": 0, "v": 30 }, { "t": 2, "v": 25, "e": "easeInOut" }] } }
+    },
+    "n10": {
+      "id": "n10", "type": "ref", "name": "Studio kit", "scene": "s2", "parent": null, "ord": "V",
+      "xf": { "p": [0, 0, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
+      "doc": "kits/studio.ofini", "sceneRef": "s1"
+    },
+    "n11": {
+      "id": "n11", "type": "light-probe", "name": "Room probe", "scene": "s2", "parent": null, "ord": "k",
+      "probe": { "kind": "env", "size": 256, "box": [4, 3, 4] }
+    }
+  },
+  "meshes": {
+    "m1": {
+      "id": "m1", "name": "Cube", "hash": "sha256-98af18bbcfdf9c4972639a67dc3e8ba010dbfdf7b31588f8f249097e6b06c744", "size": 236,
+      "counts": { "v": 8, "f": 6, "c": 24, "e": 12 },
+      "bounds": [[0, 0, 0], [1, 1, 1]],
+      "attrs": { "uv": [], "color": [], "crease": false, "seam": false, "sharp": false, "weight": [] },
+      "chunks": ["sha256-98af18bbcfdf9c4972639a67dc3e8ba010dbfdf7b31588f8f249097e6b06c744"]
+    }
+  },
+  "materials": {
+    "mt1": {
+      "id": "mt1", "name": "Frosted glass", "model": "pbr",
+      "graph": {
+        "nodes": {
+          "g1": { "id": "g1", "type": "output.pbr", "at": [600, 120], "in": { "baseColor": "#e8f0ff", "roughness": 0.35, "transmission": 1, "ior": 1.5, "thickness": 0.02 } },
+          "g2": { "id": "g2", "type": "noise.fbm", "at": [180, 200], "in": { "scale": 12, "octaves": 5, "seed": 3 } },
+          "g3": { "id": "g3", "type": "math.remap", "at": [380, 200], "in": { "from": [0, 1], "to": [0.25, 0.5] } },
+          "g4": { "id": "g4", "type": "custom.sh1", "at": [180, 360], "in": { "scale": 4, "uv": { "bind": "uv" } } },
+          "g5": { "id": "g5", "type": "texture.image", "at": [180, 480], "in": { "texture": { "tex": "t1" } } }
+        },
+        "links": [["g2", "value", "g3", "x"], ["g3", "value", "g1", "roughness"], ["g4", "color", "g1", "emissive"]]
+      },
+      "side": "front", "blend": "opaque", "alphaCutoff": 0.5, "shadow": "opaque",
+      "anim": { "g1.in.roughness": { "kf": [{ "t": 0, "v": 0.35 }, { "t": 2, "v": 0.1 }] } }
+    },
+    "mt2": {
+      "id": "mt2", "name": "Plastic", "model": "pbr",
+      "graph": { "nodes": { "g1": { "id": "g1", "type": "output.pbr", "at": [600, 120], "in": { "baseColor": "#2050c0", "metallic": 0, "roughness": 0.4 } } }, "links": [] },
+      "side": "double", "blend": "opaque", "alphaCutoff": 0.5, "shadow": "opaque"
+    }
+  },
+  "shaders": {
+    "sh1": {
+      "id": "sh1", "name": "Plasma", "kind": "node",
+      "inputs": [{ "name": "uv", "type": "vec2" }, { "name": "t", "type": "float", "default": { "bind": "time" } }, { "name": "scale", "type": "float", "default": 4 }],
+      "outputs": [{ "name": "color", "type": "vec3" }],
+      "wgsl": "fn plasma(uv: vec2f, t: f32, scale: f32) -> vec3f { return vec3f(sin(uv.x * scale + t)); }",
+      "glsl": "vec3 plasma(vec2 uv, float t, float scale) { return vec3(sin(uv.x * scale + t)); }"
+    }
+  },
+  "textures": {
+    "t1": { "id": "t1", "name": "Label", "media": "md1", "color": "srgb", "wrap": ["repeat", "repeat"], "filter": "linear", "mip": true }
+  },
+  "envs": {
+    "e1": { "id": "e1", "name": "Studio", "type": "hdri", "media": "md2", "intensity": 1, "rot": 0, "bg": "env", "blur": 0.2 },
+    "e2": { "id": "e2", "name": "Gray", "type": "gradient", "intensity": 1, "rot": 0, "bg": "color", "color": "#303036", "stops": [{ "at": 0, "color": "#202024" }, { "at": 1, "color": "#606068" }] }
+  },
+  "renders": {
+    "r1": {
+      "id": "r1", "name": "Balanced", "tier": "balanced", "size": [1920, 1080], "samples": 4, "tone": "agx", "exposure": 0, "bg": "env", "transparent": false,
+      "post": [{ "id": "pp1", "type": "bloom", "on": true, "p": { "threshold": 1, "intensity": 0.4 } }, { "id": "pp2", "type": "vignette", "on": false }],
+      "shadows": { "kind": "pcf", "res": 2048, "cascades": 3, "soft": 1 }, "ao": true, "ssr": false, "motionBlur": false, "dof": false
+    }
+  },
+  "timeline": { "fps": 30, "start": 0, "end": 4, "loop": true, "markers": [{ "id": "k1", "t": 2, "name": "Half turn" }] },
+  "media": {
+    "md1": { "id": "md1", "mime": "image/png", "name": "label.png", "size": 70, "w": 1, "h": 1 },
+    "md2": { "id": "md2", "mime": "image/vnd.radiance", "name": "studio.hdr", "size": 4096, "w": 2048, "h": 1024 }
+  }
+}

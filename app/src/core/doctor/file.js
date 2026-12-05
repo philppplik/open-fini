@@ -17,6 +17,9 @@ import { formatMessage } from "../../i18n/format.js";
 import { uid } from "../util.js";
 import { loadModel } from "../../engine/proto/format.js";
 import { summarize } from "../../engine/proto/tree.js";
+import { loadModel as loadWorld, bodyProblems } from "../../engine/world/format.js";
+import { summarize as summarizeWorld } from "../../engine/world/tree.js";
+import { partName } from "../../engine/world/mesh-body.js";
 
 const N_ = (s) => s; // marks text for the i18n extractor (this module does not import the i18n runtime)
 
@@ -506,7 +509,10 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
   const officeFiles = new Set();
   const office = isObj(json.office) ? json.office : null;
   let proto = null;
+  let world = null;
   if (office) for (const m of Object.values(isObj(office.media) ? office.media : {})) if (isObj(m) && typeof m.file === "string") officeFiles.add(m.file);
+  // World mesh bodies are parts named by their hash (office/world/mesh/<hex>.ofwm)
+  if (office?.kind === "world") for (const m of Object.values(isObj(office.meshes) ? office.meshes : {})) if (isObj(m) && partName(m.hash)) officeFiles.add(partName(m.hash));
   const webFiles = new Set();
   const web = isObj(json.web) ? json.web : null;
   if (web && Array.isArray(web.files)) for (const f of web.files) if (isObj(f) && typeof f.path === "string") webFiles.add(`web/files/${f.path}`);
@@ -566,6 +572,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
     }
     if (office.kind === "scene") checkScene(office, { add, fixNow, st });
     if (office.kind === "proto") proto = checkProto(office, { add });
+    if (office.kind === "world") world = checkWorld(office, E, { add });
   } else if (json.office !== undefined && json.office !== null) {
     const f = add("structure", "warning", N_("The document field “{field}” is missing or has the wrong type."), { field: "office" }, "structure");
     if (fixNow(f)) delete json.office, (st.jsonDirty = true);
@@ -601,6 +608,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
     websiteFiles: web && Array.isArray(web.files) ? web.files.length : 0,
     officeMedia: office ? Object.keys(isObj(office.media) ? office.media : {}).length : 0,
     ...(proto ? { proto } : {}),
+    ...(world ? { world } : {}),
     comments: Array.isArray(json.comments) ? json.comments.length : 0,
     thumbnail: !!E["thumbnail.png"],
     parts: st.order.filter((k) => E[k]).length,
@@ -627,6 +635,32 @@ function checkProto(model, { add }) {
   if (res.errors.length > SHOWN) add("proto-invalid", "error", N_("The Proto design has {count} more problems."), { count: res.errors.length - SHOWN });
   for (const p of res.warnings.slice(0, SHOWN)) add("proto-warning", "warning", N_("Proto design, {where}: {problem}"), { where: p.path, problem: p.message });
   return summarize(res.model);
+}
+
+/**
+ * World Studio scenes (engine/world/validate.js): schema, references, cycles and limits, and every mesh body (present,
+ * matching its SHA-256, chunk hashes and counts, readable). Nothing is repaired here. Returns the summary for `info`.
+ */
+function checkWorld(raw, E, { add }) {
+  let res;
+  try {
+    const meshes = {};
+    for (const [id, m] of Object.entries(isObj(raw.meshes) ? raw.meshes : {})) meshes[id] = isObj(m) && partName(m.hash) && E[partName(m.hash)] ? { ...m, body: E[partName(m.hash)] } : m;
+    res = loadWorld({ ...raw, meshes });
+  } catch (e) {
+    add("world-invalid", "error", N_("The World scene cannot be read: {problem}"), { problem: e.message });
+    return null;
+  }
+  if (res.newer) {
+    add("world-newer", "warning", N_("The World scene was saved by a newer version of OpenFini (schema {schema}); this version opens it read-only."), { schema: res.from });
+    return summarizeWorld(res.model);
+  }
+  const errors = [...res.errors, ...bodyProblems(res.model)];
+  const SHOWN = 20;
+  for (const p of errors.slice(0, SHOWN)) add("world-invalid", "error", N_("World scene, {where}: {problem}"), { where: p.path, problem: p.message });
+  if (errors.length > SHOWN) add("world-invalid", "error", N_("The World scene has {count} more problems."), { count: errors.length - SHOWN });
+  for (const p of res.warnings.slice(0, SHOWN)) add("world-warning", "warning", N_("World scene, {where}: {problem}"), { where: p.path, problem: p.message });
+  return summarizeWorld(res.model);
 }
 
 /** Scene projects: compositions that contain themselves (directly or through others) and clips without a source. */
