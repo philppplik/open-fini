@@ -26,9 +26,10 @@
 //   addFrame(preset?) / deleteSelection() / duplicateSelection() / selectAll() / selectParent() / selectChildren()
 //   mode / setMode("design" | "prototype")   Prototype mode (T9): connections on the canvas, the Prototype panel
 //   play({ flow?, start?, window? })        opens the prototype player (proto/player/player.js)
+//   playing / followPlay(play | null)       what the player shows (live-room presence) / follow a presenter's preview
 //   goTo(id)                                shows a layer (its page, selected, in view)
 //   comments / commentAnchor() / revealComment(anchor)   comment pins and the Comment tool (proto/comments.js)
-//   on(event, fn) → off                      "selection", "change", "camera", "geometry", "tool", "mode"
+//   on(event, fn) → off                      "selection", "change", "camera", "geometry", "tool", "mode", "player"
 //   readOnly                                true for a design saved by a newer version or with errors
 //   activate() / deactivate() / destroy()
 // Invariants: every model change is ONE undo step through the document history (replayed through the operation's
@@ -528,6 +529,14 @@ export function mountProto(host, doc, app) {
     async play(o = {}) {
       const { openPlayer } = await import("./player/player.js");
       return openPlayer(api, o);
+    },
+    /** What the open player shows ({ frame, ov, flow? }; null without one): the live room's presence. */
+    playing: null,
+    emitPlayer: (p) => emit("player", p),
+    /** Shows what a presenter's player shows (a live room's "follow"); null closes a following player. */
+    async followPlay(play) {
+      const { followPresenter } = await import("./player/player.js");
+      return followPresenter(api, play);
     },
     get hover() {
       return hover;

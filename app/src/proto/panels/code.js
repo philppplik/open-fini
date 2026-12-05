@@ -6,6 +6,7 @@
 //   createCodePanel(ws) → { el, render(force?) }
 //   exportSection(ws, { sec, ids }) → element      the Design panel's Export section
 //   downloadCode(ws, { format, ids }) → Promise     exports and saves a ZIP
+//   downloadPrototype(ws) → Promise                 exports the prototype as one offline HTML file and saves it
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { createLinkSection } from "./link.js";
@@ -51,6 +52,21 @@ export async function downloadCode(ws, { format, ids = null } = {}) {
   const sel = scopeOf(ws, ids);
   const name = sel.ids?.length === 1 ? m.nodes[sel.ids[0]]?.name : m.pages[ws.page]?.name || m.meta?.title;
   return platform.saveFile({ suggestedName: downloadName(`${name || "design"} ${format}`, "zip"), bytes, mime: "application/zip", filters: [{ name: "ZIP", extensions: ["zip"] }] });
+}
+
+/**
+ * Exports the prototype as one offline HTML file (engine/proto/prototype-html.js) and saves it. It starts with the
+ * current page's first flow (every flow of the design is in the file's flow picker).
+ */
+export async function downloadPrototype(ws) {
+  const [{ exportPrototype }, { platform }, { downloadName }] = await Promise.all([import("../../engine/proto/prototype-html.js"), import("../../platform/index.js"), import("../../core/util.js")]);
+  const m = ws.model();
+  const flow = (m.pages[ws.page]?.flows || []).find((f) => f && m.nodes[f.start]) || null;
+  const labels = { flow: t("Flow"), back: t("Back"), restart: t("Restart"), current: t("Current frame"), prototype: t("Prototype"), empty: t("There is no frame to play."), noscript: t("This prototype needs JavaScript to play.") };
+  const res = await exportPrototype(m, { flow: flow?.id, title: m.meta?.title || undefined, labels });
+  for (const w of res.warnings.slice(0, 3)) ws.app?.toast?.(w.message, "warning", 5000);
+  const bytes = new TextEncoder().encode(res.files[0].text);
+  return platform.saveFile({ suggestedName: downloadName(`${m.meta?.title || "design"} prototype`, "html"), bytes, mime: "text/html", filters: [{ name: "HTML", extensions: ["html"] }] });
 }
 
 async function copyText(ws, text) {

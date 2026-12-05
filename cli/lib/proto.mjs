@@ -13,7 +13,7 @@ import { createResolver } from "../../app/src/engine/proto/resolve.js";
 import { layout } from "../../app/src/engine/proto/layout.js";
 import { treeCss } from "../../app/src/engine/proto/css.js";
 import { exportTokens, tokensCss, tokensTailwind, tokensSwift } from "../../app/src/engine/proto/tokens.js";
-import { exportCode, FORMATS as CODE_FORMATS } from "../../app/src/engine/proto/codegen/index.js";
+import { exportCode, EXPORT_FORMATS as CODE_FORMATS } from "../../app/src/engine/proto/codegen/index.js";
 import { variableValue } from "../../app/src/engine/proto/variables.js";
 import { seededRandom } from "../../app/src/engine/proto/ids.js";
 import { flowGraph, describe as describeInteraction, interactionProblems } from "../../app/src/engine/proto/interactions.js";
@@ -511,6 +511,8 @@ async function cmdExport(flags, args, ctx) {
   const modes = parseModes(model, flags.mode);
   const ids = flags.node ? findNodes(model, flags.node).map((k) => k.split("/")[0]) : null;
   const page = flags.page ? findPage(model, flags.page).id : null;
+  if (flags.flow && format !== "prototype-html") throw new UsageError("--flow is for --format prototype-html.");
+  if (format === "prototype-html") return exportPrototypeFile(ctx, { input, model, ids, page, flow: flags.flow, out: flags.out, force: !!flags.force, file: args[0] });
   const res = await exportCode(model, { format, ids, page, modes: modes || undefined, ts: !flags.js, dataIds: !!flags["data-ids"], collapse: !flags["keep-wrappers"] });
   for (const w of res.warnings) ctx.out.warn(`${w.key}: ${w.message}`);
   if (!res.files.some((f) => typeof f.text === "string" && !/^(styles\.css|src\/(tokens|styles)\.css|src\/cx\.[jt]s|src\/index\.[jt]s|Tokens\.swift)$/.test(f.path)))
@@ -526,6 +528,25 @@ async function cmdExport(flags, args, ctx) {
   for (const f of res.files) writeOutput(ctx, join(dir, f.path), typeof f.text === "string" ? f.text : f.bytes, { force: true });
   if (ctx.out.json) ctx.out.data({ file: args[0], format, dir, entry: res.entry, files: res.files.map((f) => ({ path: f.path, bytes: typeof f.text === "string" ? Buffer.byteLength(f.text) : f.bytes.length })), warnings: res.warnings });
   else ctx.out.result(`${ctx.out.c.green("wrote")} ${plural(res.files.length, "file")} to ${dir} ${ctx.out.c.dim(`(${format}; start with ${res.entry})`)}`);
+  return 0;
+}
+
+/** `--format prototype-html`: one offline HTML file that plays the prototype (engine/proto/prototype-html.js). */
+async function exportPrototypeFile(ctx, { input, model, ids, page, flow, out, force, file }) {
+  let res;
+  try {
+    res = await exportCode(model, { format: "prototype-html", ids: ids?.slice(0, 1), page: page || undefined, flow: flow || undefined });
+  } catch (e) {
+    throw new CliError(e.message, EXIT.PROBLEMS);
+  }
+  for (const w of res.warnings) ctx.out.warn(w.key ? `${w.key}: ${w.message}` : w.message);
+  const text = res.files[0].text;
+  const target = out || `${withoutExt(input.path === "-" ? "design" : input.path)}.prototype.html`;
+  const dest = isDirOut(target) ? join(target, res.entry) : target;
+  writeOutput(ctx, dest, text, { force });
+  if (dest === "-") return 0;
+  if (ctx.out.json) ctx.out.data({ file, format: res.format, written: dest, ...res.stats, warnings: res.warnings });
+  else ctx.out.result(`${ctx.out.c.green("wrote")} ${dest} ${ctx.out.c.dim(`(prototype; ${plural(res.stats.screens, "screen")}, ${plural(res.stats.flows, "flow")}, ${plural(res.stats.interactions, "interaction")}, ${fmtBytes(res.stats.bytes)})`)}`);
   return 0;
 }
 
@@ -718,10 +739,10 @@ export const PROTO_COMMANDS = {
   },
   export: {
     summary: "Export layers as code: HTML + CSS, React (CSS Modules or Tailwind), HTML + Tailwind or SwiftUI",
-    usage: "ofini proto export <file> [--format html|react|react-tailwind|tailwind|swiftui] [--node <ids> | --page <p>] [--out <folder>|-]",
-    flags: { ...IO, ...FORCE, ...MODE, format: { type: "string", short: "t", desc: `${CODE_FORMATS.join(", ")} (default html)` }, target: { type: "string", desc: "Same as --format" }, node: { type: "string", desc: "Layers or components to export (ids or names, comma-separated); default: every top-level layer" }, page: { type: "string", short: "p", desc: "Only this page (id, name or number)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-<format>), or - to print the text files" }, js: { type: "bool", desc: "React: JavaScript (.jsx) instead of TypeScript" }, "data-ids": { type: "bool", desc: "Mark elements with data-proto-id (layer ids)" }, "keep-wrappers": { type: "bool", desc: "Keep frames that only wrap one layer" } },
+    usage: "ofini proto export <file> [--format html|react|react-tailwind|tailwind|swiftui|prototype-html] [--node <ids> | --page <p>] [--flow <flow>] [--out <folder>|<file>|-]",
+    flags: { ...IO, ...FORCE, ...MODE, format: { type: "string", short: "t", desc: `${CODE_FORMATS.join(", ")} (default html)` }, target: { type: "string", desc: "Same as --format" }, node: { type: "string", desc: "Layers or components to export (ids or names, comma-separated); default: every top-level layer" }, page: { type: "string", short: "p", desc: "Only this page (id, name or number)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-<format>), or - to print the text files" }, js: { type: "bool", desc: "React: JavaScript (.jsx) instead of TypeScript" }, "data-ids": { type: "bool", desc: "Mark elements with data-proto-id (layer ids)" }, "keep-wrappers": { type: "bool", desc: "Keep frames that only wrap one layer" }, flow: { type: "string", desc: "prototype-html: the flow to start with (id or name; default the first flow)" } },
     run: cmdExport,
-    examples: ["ofini proto export app.ofini", "ofini proto export app.ofini -t react -o web/", "ofini proto export app.ofini -t react-tailwind --node Button,Card", "ofini proto export app.ofini -t swiftui --page Screens -o ios/", "ofini proto export app.ofini --node Checkout -o - | less"],
+    examples: ["ofini proto export app.ofini", "ofini proto export app.ofini -t react -o web/", "ofini proto export app.ofini -t react-tailwind --node Button,Card", "ofini proto export app.ofini -t swiftui --page Screens -o ios/", "ofini proto export app.ofini --node Checkout -o - | less", "ofini proto export app.ofini -t prototype-html --flow Onboarding -o demo.html"],
   },
   import: IMPORT_COMMAND,
   link: LINK_COMMAND,

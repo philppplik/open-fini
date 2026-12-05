@@ -383,7 +383,7 @@ class CollabController {
       }, { passive: true });
       stage.addEventListener("wheel", () => this.followId && this.follow(null, true), { passive: true });
       stage.addEventListener("pointerdown", () => this.followId && this.follow(null, true));
-      for (const ev of ["selection", "camera", "page"]) ws.on(ev, () => this.sendPresence());
+      for (const ev of ["selection", "camera", "page", "player"]) ws.on(ev, () => this.sendPresence());
     };
     attach();
     attachProto();
@@ -531,6 +531,8 @@ class CollabController {
       if (p.page && p.page !== ws.page) ws.setPage(p.page);
       const cam = followCamera(ws, p);
       if (cam) ws.view.setCamera(cam);
+      // a presented prototype preview: show the same frame (and close the preview when the presenter does)
+      if (p.play || ws.playing) ws.followPlay?.(p.play || null);
     } else if (app.studio === "code" && p.caret?.path && app.codeUI?.editors) {
       const ed = app.codeUI.editors;
       try {
