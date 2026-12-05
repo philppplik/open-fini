@@ -4,7 +4,7 @@ import { pick, pickInRect } from "../../engine/hit.js";
 import { localBounds, worldMatrix } from "../../core/nodes.js";
 import { mul, invert, apply, translate, rotateAbout, ident, rectFromPoints, snapAngle } from "../../core/math.js";
 import { captureTransform, restoreTransform, applyPageDelta, transformKeys, pageBoundsOf } from "../../core/transform.js";
-import { collectTargets, snapRect, snapPoint } from "../../core/snap.js";
+import { collectTargets, snapRect, snapPoint, drawSnapMark } from "../../core/snap.js";
 import { topLevelSelection, duplicateSelection } from "../../core/ops.js";
 
 const ROTATE_CURSOR = `url("data:image/svg+xml;utf8,${encodeURIComponent(
@@ -225,7 +225,7 @@ export class MoveTool extends Tool {
           const s = snapRect(r, this.targets, 6 / app.view.zoom);
           dx += s.dx;
           dy += s.dy;
-          this.guides = s.lines;
+          this.guides = s.mark ? [{ mark: s.mark }] : s.lines;
         }
         const D = translate(dx, dy);
         for (const it of this.items) {
@@ -257,7 +257,7 @@ export class MoveTool extends Tool {
       const s = snapPoint(px, py, this.targets, 6 / app.view.zoom);
       px = s.x;
       py = s.y;
-      this.guides = s.lines;
+      this.guides = s.mark ? [{ mark: s.mark }] : s.lines;
     }
     const q = apply(this.inv, px, py);
     const anchor = e.alt ? [box.x + box.w / 2, box.y + box.h / 2] : [box.x + (1 - hx) * box.w, box.y + (1 - hy) * box.h];
@@ -406,7 +406,8 @@ export class MoveTool extends Tool {
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (const g of this.guides) {
-        if (g.axis === "x") {
+        if (g.mark) drawSnapMark(ctx, view, app.page, g.mark);
+        else if (g.axis === "x") {
           const x = Math.round(view.toScreen(app.page.x + g.v, 0)[0]) + 0.5;
           ctx.moveTo(x, 0);
           ctx.lineTo(x, view.h);

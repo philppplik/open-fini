@@ -463,6 +463,38 @@ switchable in Settings ▸ World ▸ Keymap; both are listed in the command pale
 | View | Numpad 1 / 3 / 7 / 9 / 5 / 0, `~` pie, Home (frame all), `.` numpad (frame selected), middle-drag orbit, Shift pan, wheel zoom, fly mode (Shift+`) | Trackpad gestures: two-finger orbit, pinch zoom, Shift pan |
 | Measure | — | Distances and angles, snapped, shown in the scene units |
 
+<a id="grids-snapping-and-workplanes"></a>
+
+#### Grids, snapping and workplanes (hook for T5 and T6)
+
+The 2D studios share a pure grid engine, `app/src/engine/grid/grid.js` ([docs/grids.md](../grids.md)): square,
+rectangular, isometric, dimetric, axonometric, triangular, hexagonal and polar grids, rotation and origin, snapping to
+the nearest vertex else line within a tolerance in screen pixels (`snapToGrid` → point, distance, kind and the feature
+to draw) and `gridGeometry` for the visible lines with a density fade and reused buffers. World uses it unchanged on
+planes instead of writing a second grid:
+
+* **Ground grid** (T5, overlay pass of T4): the floor plane (XZ, +Y up) draws `gridGeometry` of the scene's grid spec
+  in plane coordinates; the 2D result is lifted to 3D as `(u, 0, v)` and faded by distance and view angle on top of
+  the engine's density fade (lines whose screen spacing falls under 4 px drop out per level, the next coarser level
+  takes over: 1 m, 10 m, 100 m for the square default). Types: square (default), rectangular, triangular and
+  hexagonal (level design), polar (turntables, radial layouts), isometric, dimetric and axonometric as ground
+  patterns for stylized scenes. The spec lives in the scene document as `scene.grid` (`{ type, size, subdivisions,
+  angleA, angleB, rotation, spokes, visible }`, meters; added by a schema migration with the square 1 m default).
+* **Snapping increments** (T5 transform tools): a moved point is projected onto the active workplane, snapped with
+  `snapToGrid` in plane coordinates (tolerance = snap pixels / pixels per meter at that depth) and lifted back. Snap
+  targets in priority order: element (vertex, edge midpoint, face center; T6), grid vertex, grid line, increment.
+  Increment snapping keeps today's plan: move steps of `size / subdivisions`, rotation steps of 15° (5° with Shift),
+  scale steps of 0.1. The snapped feature (`mark`) is drawn as in 2D: the line or ring and a point marker.
+* **Angled workplanes** (T5; T6 uses them for edit mode): a workplane is `{ origin, normal, xAxis }` (meters, unit
+  vectors), the default the ground plane. *Workplane from selection* (face normal, or the plane through three
+  vertices), *from view* (camera facing), *align to axis* (XY, YZ, XZ) and a rotation about the normal. Drawing tools
+  (add primitive at cursor, knife-lite, shape3d placement) and the grid follow the active workplane; the plane's grid
+  uses the same spec as the ground so isometric or polar layouts work on a wall or a slope. Angled guides of the 2D
+  studios (`{ x, y, angle }`) map to guide lines in the workplane.
+* **Tests** (T5): the engine's property tests already cover the 2D math; T5 adds the plane lift and projection
+  (points snapped on a rotated workplane lie on the plane and on a grid feature) in `tests/world/controller.test.js`.
+* **Not in scope before T5**: no World UI is built for this; only the engine and this contract exist.
+
 ### 6.3 Panels (dockable, ADR 0033)
 
 | Panel | Default place (`essentials` preset) | Content |

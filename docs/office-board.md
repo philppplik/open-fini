@@ -39,7 +39,8 @@ change pages. `Shift` keeps proportions while resizing, snaps rotation to 15° a
 * **Arrange**: z-order, group, lock, align, distribute, *Arrange in a Grid*, *Arrange as Flowchart* (layers along the
   connectors).
 * **Pages** (notebook style): the bar below the canvas lists pages; add, rename (double-click), delete, and choose the
-  paper: plain, dotted, squared or lined. *View ▸ Show Grid* and *Snap to Grid* work on every page.
+  paper: plain, dotted, squared, lined or isometric. *View ▸ Show Grid* and *Snap to Grid* work on every page; on
+  isometric paper, snapping goes to the corners of the triangle grid ([Grids and angled guides](grids.md)).
 * **Touch and stylus**: pen pressure and coalesced pointer samples give smooth ink; once a stylus is seen, fingers only
   pan and pinch-zoom (palm rejection, best effort).
 * **Comments** and the **sidebar**: see the next two sections.

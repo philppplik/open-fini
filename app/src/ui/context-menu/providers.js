@@ -272,8 +272,9 @@ export function registerBuiltinProviders() {
       return [
         { label: `Add ${axis === "v" ? "vertical" : "horizontal"} guide here (${Math.round(pos)} px)`, icon: "plus-lg", disabled: !page || !e, run: () => set({ ...guides, [axis]: [...guides[axis], pos] }, "Guide") },
         { label: `Clear ${axis === "v" ? "vertical" : "horizontal"} guides`, disabled: !guides[axis]?.length, run: () => set({ ...guides, [axis]: [] }, "Clear Guides") },
-        { label: "Clear all guides", disabled: !guides.h?.length && !guides.v?.length, run: () => set({ h: [], v: [] }, "Clear Guides") },
-        "-", "view.guides", "view.snapping", "view.rulers",
+        { label: "Add angled guide here…", disabled: !page || !e, run: () => import("../grid-dialog.js").then((m) => m.angledGuideDialog(app, e)) },
+        { label: "Clear all guides", disabled: !guides.h?.length && !guides.v?.length && !guides.a?.length, run: () => set({ h: [], v: [], a: [] }, "Clear Guides") },
+        "-", "view.guides", "view.gridSettings", "view.snapping", "view.rulers",
       ];
     },
   });

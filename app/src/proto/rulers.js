@@ -8,12 +8,16 @@
 // collaboration shares. Which aids show is view state (`prj.view.proto`: rulers, guides, grids), never saved in the model.
 //
 //   createRulers(ws, state) → { draw(ctx, s), drawAids(ctx, s), down(c) → bool, move(c), up(c), hover(c) → bool,
-//                               snapTargets(rect) → { xs, ys }, toggle(kind), shown(kind), clearGuides() }
+//                               snapTargets(rect) → { xs, ys }, snapPoint(x, y, tol) → angled snap | null,
+//                               toggle(kind), shown(kind), clearGuides() }
+// Alt-drag out of a ruler makes an angled guide { axis: "a", x, y, angle } (Shift: 15° steps); layout grids of another
+// kind than square (isometric, hex, polar, ...) are drawn and snapped with engine/grid/grid.js.
 import { t } from "../i18n/index.js";
 import { toScreen, toWorld } from "./camera.js";
 import { unionRect } from "./geometry.js";
 import { field } from "../engine/proto/schema.js";
-import { gridRects, gridLines, gridSnap, worldGuides, guideAt, guideOp, rulerTicks } from "../engine/proto/guides.js";
+import { gridRects, gridLines, gridSnap, worldGuides, guideAt, guideOp, rulerTicks, gridSpec, gridSnapPoint } from "../engine/proto/guides.js";
+import { gridGeometry, guideSegment, dragAngle, snapToGuides } from "../engine/grid/grid.js";
 
 export const RULER = 20; // stage pixels
 const GUIDE_COLOR = "#f24822";
@@ -23,6 +27,7 @@ export function createRulers(ws, state) {
   let drag = null; // { axis, owner, index, at (world), fresh }
   let hot = null; // the guide under the pointer
   let theme = null;
+  let geo = null; // reused line buffers of the angled layout grids
 
   const shown = (kind) => (kind === "rulers" ? state.rulers === true : state[kind] !== false);
   const model = () => ws.model();
@@ -66,20 +71,36 @@ export function createRulers(ws, state) {
     if (shown("rulers") && (p.x < RULER || p.y < RULER)) {
       if (p.x < RULER && p.y < RULER) return true; // the corner: nothing to drag
       if (ws.readOnly) return true;
+      // Alt: an angled guide from the ruler point through the pointer (Shift: 15° steps)
+      if (e.altKey) {
+        drag = { axis: "a", owner: null, index: null, x0: w.x, y0: w.y, x: w.x, y: w.y, angle: p.y < RULER ? 0 : 90, fresh: true };
+        shownOn("guides");
+        return true;
+      }
       // the top ruler makes horizontal guides (axis y), the left one vertical guides (axis x)
-      drag = { axis: p.y < RULER ? "y" : "x", owner: null, index: null, at: p.y < RULER ? w.y : w.x, fresh: true };
+      drag ={ axis: p.y < RULER ? "y" : "x", owner: null, index: null, at: p.y < RULER ? w.y : w.x, fresh: true };
       shownOn("guides");
       return true;
     }
     if (!shown("guides") || ws.readOnly || (ws.tool !== "move" && ws.tool !== "connect")) return false;
     const g = guideAt(guides(), w.x, w.y, 4 / cam().zoom);
     if (!g) return false;
-    drag = { axis: g.axis, owner: g.owner, index: g.index, at: g.at, fresh: false };
+    drag = g.axis === "a" ? { axis: "a", owner: g.owner, index: g.index, x: g.x, y: g.y, angle: g.angle, fresh: false } : { axis: g.axis, owner: g.owner, index: g.index, at: g.at, fresh: false };
     return true;
   }
 
   function move({ e, stage: p, world: w }) {
     if (!drag) return;
+    if (drag.axis === "a") {
+      // a new angled guide turns around its ruler point; an existing one moves parallel through the pointer
+      drag.x = Math.round(w.x);
+      drag.y = Math.round(w.y);
+      if (drag.fresh && Math.hypot(w.x - drag.x0, w.y - drag.y0) * cam().zoom > 4) drag.angle = dragAngle(drag.x0, drag.y0, w.x, w.y, e.shiftKey ? 15 : 0);
+      drag.over = p.x < RULER || p.y < RULER;
+      ws.setCursor("move");
+      ws.requestDraw();
+      return;
+    }
     let at = drag.axis === "x" ? w.x : w.y;
     // whole canvas pixels; Shift snaps to 8 px steps (from the owner's origin for frame guides)
     const owner = drag.owner && !model().pages[drag.owner] ? ws.box(drag.owner) : null;
@@ -98,6 +119,19 @@ export function createRulers(ws, state) {
     ws.requestDraw();
     if (!d) return;
     const m = model();
+    if (d.axis === "a") {
+      if (d.fresh) {
+        if (d.over) return;
+        const owner = frameAt({ x: d.x, y: d.y }) || ws.page;
+        const b = m.pages[owner] ? null : ws.box(owner);
+        ws.apply(guideOp(m, { owner, guide: { axis: "a", x: d.x - (b?.x || 0), y: d.y - (b?.y || 0), angle: d.angle } }), t("Add guide"));
+        return;
+      }
+      if (d.over) return void ws.apply(guideOp(m, { owner: d.owner, index: d.index }), t("Remove guide"));
+      const b = m.pages[d.owner] ? null : ws.box(d.owner);
+      ws.apply(guideOp(m, { owner: d.owner, index: d.index, guide: { axis: "a", x: d.x - (b?.x || 0), y: d.y - (b?.y || 0), angle: d.angle } }), t("Move guide"));
+      return;
+    }
     if (d.fresh) {
       if (d.over || d.at === undefined) return;
       const owner = frameAt(d.axis === "x" ? { x: d.at, y: w.y } : { x: w.x, y: d.at }) || ws.page;
@@ -125,7 +159,7 @@ export function createRulers(ws, state) {
     hot = g;
     if (changed) ws.requestDraw();
     if (!g) return false;
-    ws.setCursor(g.axis === "x" ? "col-resize" : "row-resize");
+    ws.setCursor(g.axis === "x" ? "col-resize" : g.axis === "y" ? "row-resize" : "move");
     ws.setHover(null);
     return true;
   }
@@ -137,6 +171,7 @@ export function createRulers(ws, state) {
     const ys = [];
     if (shown("guides"))
       for (const g of guides()) {
+        if (g.axis === "a") continue; // angled guides snap in 2D (snapPoint)
         const span = g.from !== undefined ? { from: g.from, to: g.to } : g.axis === "x" ? { from: r.y, to: r.y + r.h } : { from: r.x, to: r.x + r.w };
         if (g.axis === "x") xs.push({ v: g.at, box: { x: g.at, y: span.from, w: 0, h: span.to - span.from } });
         else ys.push({ v: g.at, box: { x: span.from, y: g.at, w: span.to - span.from, h: 0 } });
@@ -154,6 +189,24 @@ export function createRulers(ws, state) {
       }
     }
     return { xs, ys };
+  }
+
+  /** Snaps a world point to angled guides and to the angled layout grids (isometric, hex, polar, ...) of the frames under it. */
+  function snapPoint(x, y, tol) {
+    let best = null;
+    const rank = (s) => (s.feature?.type === "point" ? 0 : 1);
+    const take = (s) => s && (!best || rank(s) < rank(best) || (rank(s) === rank(best) && s.d < best.d)) && (best = s);
+    if (shown("guides")) {
+      const list = guides().filter((g) => g.axis === "a");
+      if (list.length) take(snapToGuides(list, x, y, tol));
+    }
+    if (shown("grids"))
+      for (const n of Object.values(model().nodes)) {
+        if (n.page !== ws.page || !Array.isArray(n.grids) || !n.grids.length || n.visible === false) continue;
+        const b = ws.box(n.id);
+        if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) take(gridSnapPoint(n.grids, b, x, y, tol));
+      }
+    return best;
   }
 
   // ------------------------------------------------------------------------------------------- drawing
@@ -178,7 +231,32 @@ export function createRulers(ws, state) {
           if (!g || g.visible === false) continue;
           ctx.fillStyle = g.color || "#ff3b3b1a";
           ctx.strokeStyle = g.color || "#ff3b3b1a";
-          if (g.type === "grid") {
+          if (g.type === "grid" && g.kind && g.kind !== "square") {
+            // isometric, hexagonal, polar, ... grids (engine/grid/grid.js)
+            if (!((g.size || 0) >= 1)) continue;
+            const v0 = toWorld(c, 0, 0);
+            const v1 = toWorld(c, W, H);
+            const vx = Math.max(b.x, v0.x);
+            const vy = Math.max(b.y, v0.y);
+            geo = gridGeometry(gridSpec(g, b), { x: vx, y: vy, w: Math.min(b.x + b.w, v1.x) - vx, h: Math.min(b.y + b.h, v1.y) - vy }, c.zoom, geo);
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = geo.majorAlpha;
+            ctx.beginPath();
+            for (let i = 0; i < geo.major.length; i += 4) {
+              const a = toScreen(c, geo.major[i], geo.major[i + 1]);
+              const z = toScreen(c, geo.major[i + 2], geo.major[i + 3]);
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(z.x, z.y);
+            }
+            for (let i = 0; i < geo.majorCircles.length; i += 3) {
+              const o = toScreen(c, geo.majorCircles[i], geo.majorCircles[i + 1]);
+              const r = geo.majorCircles[i + 2] * c.zoom;
+              ctx.moveTo(o.x + r, o.y);
+              ctx.arc(o.x, o.y, r, 0, Math.PI * 2);
+            }
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          } else if (g.type === "grid") {
             if ((g.size || 0) * c.zoom < 4) continue;
             const l = gridLines(g, b);
             ctx.lineWidth = 1;
@@ -201,11 +279,20 @@ export function createRulers(ws, state) {
     }
     if (!shown("guides") && !drag) return;
     ctx.lineWidth = 1;
-    const line = (axis, at, from, to, color, dash = false) => {
+    const v0 = toWorld(c, 0, 0);
+    const v1 = toWorld(c, W, H);
+    const view = { x: v0.x, y: v0.y, w: v1.x - v0.x, h: v1.y - v0.y };
+    const line = (axis, at, from, to, color, dash = false, ag = null) => {
       ctx.strokeStyle = color;
       ctx.setLineDash(dash ? [4, 3] : []);
       ctx.beginPath();
-      if (axis === "x") {
+      if (axis === "a") {
+        const sg = guideSegment(ag, view);
+        const a = toScreen(c, sg[0], sg[1]);
+        const z = toScreen(c, sg[2], sg[3]);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(z.x, z.y);
+      } else if (axis === "x") {
         const x = Math.round(toScreen(c, at, 0).x) + 0.5;
         ctx.moveTo(x, from === undefined ? 0 : toScreen(c, 0, from).y);
         ctx.lineTo(x, to === undefined ? H : toScreen(c, 0, to).y);
@@ -221,9 +308,21 @@ export function createRulers(ws, state) {
       for (const g of guides()) {
         if (drag && !drag.fresh && drag.owner === g.owner && drag.index === g.index) continue;
         const isHot = hot && hot.owner === g.owner && hot.index === g.index && hot.axis === g.axis;
-        line(g.axis, g.at, g.from, g.to, GUIDE_COLOR);
-        if (isHot) line(g.axis, g.at + 0.5 / c.zoom, g.from, g.to, GUIDE_COLOR);
+        line(g.axis, g.at, g.from, g.to, GUIDE_COLOR, false, g);
+        if (isHot) line(g.axis, g.at + 0.5 / c.zoom, g.from, g.to, GUIDE_COLOR, false, g.axis === "a" ? { ...g, y: g.y + 0.5 / c.zoom } : null);
       }
+    if (drag && drag.axis === "a") {
+      line("a", 0, undefined, undefined, drag.over ? "#a1a1aa" : GUIDE_COLOR, !!drag.over, drag);
+      const label = drag.over ? t("Remove") : `${Math.round(drag.angle * 10) / 10}°`;
+      const sp = toScreen(c, drag.x, drag.y);
+      ctx.font = FONT;
+      const tw = ctx.measureText(label).width + 8;
+      ctx.fillStyle = GUIDE_COLOR;
+      ctx.fillRect(sp.x + 8, sp.y + 8, tw, 15);
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, sp.x + 12, sp.y + 16);
+    }
     if (drag && drag.at !== undefined) {
       line(drag.axis, drag.at, undefined, undefined, drag.over ? "#a1a1aa" : GUIDE_COLOR, !!drag.over);
       // the position in the owner's (or the frame under the pointer's) coordinates
@@ -367,6 +466,7 @@ export function createRulers(ws, state) {
     up,
     hover,
     snapTargets,
+    snapPoint,
     toggle,
     shown,
     get busy() {

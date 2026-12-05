@@ -59,8 +59,10 @@ While no document is open (the start page) the menubar shows only File, View, St
 | Rulers / Grid / Guides | `Mod+R` / `Mod+'` / `Mod+;` |
 | Keyboard shortcut list | `F1` |
 
-Drag from a ruler to create a guide; drag a guide back onto the ruler to remove it. Hold `Ctrl` while
-dragging to turn snapping off for that move.
+Drag from a ruler to create a guide; drag a guide back onto the ruler to remove it. Alt-drag from a ruler draws an
+angled guide (Shift: 15° steps). *View ▸ Grid Settings…* picks the grid type: square, rectangular, isometric,
+dimetric, axonometric, triangular, hexagonal or polar, rotated if you like (see [Grids and angled guides](grids.md)).
+Hold `Ctrl` while dragging to turn snapping off for that move.
 
 Modifiers while drawing and transforming: **Shift** = constrain / uniform scale, **Alt** = from the center
 (or copy when moving), **Ctrl** = no snapping / deep select.

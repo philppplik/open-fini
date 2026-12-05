@@ -169,7 +169,10 @@ function guides(C, path, v) {
   v.forEach((g, i) => {
     if (!obj(C, `${path}[${i}]`, g)) return;
     oneOf(C, `${path}[${i}].axis`, g.axis, S.GUIDE_AXES);
-    num(C, `${path}[${i}].at`, g.at, { min: -1e7, max: 1e7, binding: false });
+    if (g.axis === "a") {
+      for (const k of ["x", "y"]) num(C, `${path}[${i}].${k}`, g[k], { min: -1e7, max: 1e7, binding: false });
+      num(C, `${path}[${i}].angle`, g.angle, { min: -360, max: 360, binding: false });
+    } else num(C, `${path}[${i}].at`, g.at, { min: -1e7, max: 1e7, binding: false });
   });
 }
 
@@ -181,6 +184,9 @@ function layoutGrid(C, path, g) {
   for (const k of ["size", "gutter", "margin"]) if (g[k] !== undefined && g[k] !== null) num(C, `${path}.${k}`, g[k], { min: 0, max: 1e5, binding: false });
   if (g.type === "grid" && g.size !== undefined && g.size !== null && !(g.size >= 1)) C.r.err(`${path}.size`, "range", "A square grid needs a size of at least 1.");
   if (g.align !== undefined) oneOf(C, `${path}.align`, g.align, S.LAYOUT_GRID_ALIGN);
+  if (g.kind !== undefined) oneOf(C, `${path}.kind`, g.kind, S.LAYOUT_GRID_KINDS);
+  for (const k of ["angleA", "angleB"]) if (g[k] !== undefined) num(C, `${path}.${k}`, g[k], { min: 5, max: 85, binding: false });
+  if (g.spokes !== undefined) num(C, `${path}.spokes`, g.spokes, { min: 1, max: 360, int: true, binding: false });
   if (g.color !== undefined && !isColor(g.color)) C.r.err(`${path}.color`, "color", "Expected a hex color (#rrggbb or #rrggbbaa).");
   if (g.visible !== undefined) bool(C, `${path}.visible`, g.visible);
 }
