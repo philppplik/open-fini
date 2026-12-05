@@ -77,3 +77,8 @@ await writeFile(join(kxOut, "katex.min.css"), kxCss);
 for (const f of await readdir(join(kxIn, "fonts"))) if (f.endsWith(".woff2")) await copyFile(join(kxIn, "fonts", f), join(kxOut, "fonts", f));
 await copyFile(join(root, "node_modules", "katex", "LICENSE"), join(kxOut, "LICENSE"));
 console.log("vendor: KaTeX bundled ->", kxOut);
+
+// three.js (the World Studio's renderer, loaded on demand): the WebGPU build with its WebGL 2 backend, TSL and a few
+// addons in one minified ESM file (scripts/vendor-three.mjs).
+const { vendorThree } = await import("./vendor-three.mjs");
+await vendorThree();

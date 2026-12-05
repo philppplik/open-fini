@@ -479,8 +479,10 @@ build and change them through the MCP server: turn it on in *Settings ▸ Artifi
 (desktop app), allow the agent when it first connects, and copy its configuration from the same page. In a terminal,
 `ofini mcp` relays to the app, and `ofini mcp --file design.ofini [--write]` serves a saved design without the app.
 The agent gets the assistant's tools above under MCP names (`proto_get_tree`, `proto_generate_code`, `proto_get_tokens`,
-…); each change is one undo step named after the agent (*MCP · Claude Code: …*) and appears in the AI log. Details,
-tools and security: [mcp-server.md](mcp-server.md).
+…); each change is one undo step named after the agent (*MCP · Claude Code: …*) and appears in the AI log. Agents
+read the design's comments (`proto_get_comments`) and, with change access, answer them (`proto_reply_comment`, a reply
+by *MCP · <client>* with the AI badge). You allow each agent per design: the prompt names the design, and a design
+opened later asks again. Details, tools and security: [mcp-server.md](mcp-server.md).
 
 ## For developers
 
