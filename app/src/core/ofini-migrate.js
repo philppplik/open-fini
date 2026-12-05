@@ -17,15 +17,31 @@
 // slides, board …; 0.10). Older readers would show such a document as an empty word-processor file, so they must
 // see it as "newer" and warn before a Save; the 1 -> 2 step itself changes nothing (absent kind = "document").
 //
+// 3 = documents with mesh gradient fills (`fill.type: "mesh"`; 1.4). Older readers would draw such shapes black or
+// empty, so they must see the file as "newer"; the 2 -> 3 step changes nothing (older files have no mesh fills).
+//
 // To add a version: bump FORMAT_VERSION, add `MIGRATIONS[<old>] = (json, notes) => json`, add a fixture test in
 // tests/core/ofini-migrate.test.js and describe the change in docs/file-format.md.
 
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 /** The version a writer stamps: the oldest one that can represent `json` (see the header). */
 export function writeVersion(json) {
+  if (usesMesh(json)) return 3;
   const kind = json?.office?.kind;
   return kind && kind !== "document" ? 2 : 1;
+}
+
+/** Does any node of the pages or masters of `json` have a mesh gradient fill? */
+function usesMesh(json) {
+  const hit = (n, depth = 0) => {
+    if (!n || typeof n !== "object" || depth > 200) return false;
+    if (n.fill?.type === "mesh") return true;
+    if (n.mask && hit(n.mask, depth + 1)) return true;
+    return Array.isArray(n.children) && n.children.some((c) => hit(c, depth + 1));
+  };
+  const lists = [json?.pages, json?.masters].filter(Array.isArray);
+  return lists.some((l) => l.some((p) => hit(p?.root)));
 }
 
 /** MIGRATIONS[n] upgrades a version-n document.json to version n + 1. */
@@ -42,6 +58,10 @@ export const MIGRATIONS = {
   },
   // version 1 -> 2: nothing to convert (version 2 only adds office.kind; absent means "document")
   1(json) {
+    return json;
+  },
+  // version 2 -> 3: nothing to convert (version 3 only adds mesh gradient fills)
+  2(json) {
     return json;
   },
 };

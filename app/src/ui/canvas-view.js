@@ -2,7 +2,7 @@
 // input to the active tool. Pan/zoom is previewed with a GPU-composited CSS transform and the
 // pixels are re-rendered once the gesture settles — very light on weak devices.
 import { h, frameScheduler, clamp, rad } from "../core/util.js";
-import { buildPageDL } from "../engine/dl.js";
+import { buildPageDL, meshEngineListeners } from "../engine/dl.js";
 import { drawDisplayList, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
 import { Viewport } from "../core/viewport.js";
 import { pageBoundsOf } from "../core/transform.js";
@@ -78,6 +78,7 @@ export class CanvasView {
     this.vRuler.addEventListener("pointerdown", (e) => e.button === 0 && this.startGuide("v", e));
     new ResizeObserver(() => this.resize()).observe(this.stage);
     window.addEventListener("openfini:fonts", () => app.requestRender());
+    meshEngineListeners.add(() => app.requestRender());
   }
 
   #schedFull;

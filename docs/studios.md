@@ -78,12 +78,39 @@ Modifiers while drawing and transforming: **Shift** = constrain / uniform scale,
 | Rectangle / Ellipse / Polygon / Star / Shapes / Line | `M`, `E`, … | Drag to draw; Shift = square / circle, Alt = from center. Click for a default size. |
 | Text | `T` | Click for artistic text, drag for a frame. |
 | Gradient | `G` | Drag on an object; edit start / end points and double-click the line to add stops. |
+| Mesh Gradient | `U` | See [Mesh gradients](#mesh-gradients). |
 | Fill | `F` | Applies the current fill to the clicked object (Alt = remove fill). |
 | Color picker | `I` | Samples the composited color (Shift applies it to the selection). |
 | Crop | `C` | Crops the page; `Enter` applies. |
 
 Panels: **Appearance** (fill, stroke, shape parameters, effects), **Transform** (position, size, rotation,
 align, arrange), **Color** (picker and swatches), **Type**, **Layers**, **History**, **Navigator**.
+
+### Mesh gradients
+
+A mesh gradient (gradient mesh, *Netzverlauf*) fills a shape with a grid of color points whose lines are Bézier curves,
+like Illustrator's Gradient Mesh or Affinity's mesh fill. It is a fill type of rectangles, ellipses, polygons, stars and
+curves (not of text or strokes), in the Vector and Layout studios.
+
+* **Create**: pick the **Mesh Gradient** tool (`U`, in the gradient flyout) and click inside a shape. Its fill becomes a
+  mesh in the shape's color with one row and one column through the click; the new point takes the *new point color*
+  (white at first; the last color you gave a point after that). Or choose *Mesh gradient* in the Appearance panel's fill
+  types (a 2 × 2 grid with a light center).
+* **Edit**: click inside the mesh to add a row and a column through that spot (near an existing line only the other line
+  is added). Drag points; the selected point shows its handles: drag them to bend the lines (Shift keeps the opposite
+  handle in line). Arrow keys nudge the selected point (Shift = ×10). **Alt+click** a point or press **Delete** to remove
+  the lines through it. Set its color with the color chip in the context bar, or arm the eyedropper next to it and click
+  anywhere on the canvas. *Smooth colors* (on by default) blends colors bicubically across patches; off, each patch is
+  blended bilinearly. Every edit is one undo step; copy, paste and duplicate keep the mesh.
+* **Export**: PNG, JPEG, WebP, TIFF and PDF show the rendered mesh (in PDF as an image clipped to the shape). **SVG**
+  embeds it as an image clipped to the shape and says so in a note, because browsers do not draw SVG 2
+  `<meshgradient>`. The mesh is saved in the `.ofini` file (format version 3, [file format](file-format.md)).
+* Adding lines keeps the shape of the mesh exactly; with *Smooth colors* the colors nearby can shift slightly, because the
+  smooth blend looks at the neighboring points (switch it off before adding lines when that matters).
+
+The rasterizer (`engine/paint/mesh-gradient.js`, pure, tests in `tests/vector/mesh-gradient.test.js`) subdivides each
+Coons patch into small Gouraud-shaded triangles; it loads on first use and draws a 4 × 4 mesh at 1000 × 1000 pixels in
+about 16 ms on a laptop.
 
 Shape menu: **Convert to Curves** (`Mod+Enter`), **Expand Stroke**, **Add / Subtract / Intersect / Exclude /
 Divide**, **Trace Image to Vector…**.
@@ -106,7 +133,7 @@ Divide**, **Trace Image to Vector…**.
 | Object Eraser | `J` (flyout) | Paint over an object; on release it is filled from the surroundings (patch synthesis for areas up to about 60 000 px, a smooth fill above). *Grow* hides halos. One undo step, worker pool. |
 | Smudge / Blur / Sharpen | `O` | |
 | Dodge / Burn / Sponge | `D` | Range (shadows / midtones / highlights). |
-| Fill / Gradient | `F`, `G` | Respect the active selection. Gradient types: linear, radial, angular, reflected, diamond. |
+| Fill / Gradient | `F`, `G` | Respect the active selection. Gradient types: linear, radial, angular, reflected, diamond and **mesh**: drag a rectangle, then edit the mesh like in [Vector](#mesh-gradients) (it starts with the foreground and background colors in the corners); the layer shows it live inside the selection at the brush opacity, `Enter`, **Apply** or switching tools paints it as one undo step, `Esc` (with no point selected) or **Cancel** discards it. |
 | Liquify | `Q` | Push, twirl, pinch, bloat, reconstruct; `Enter` applies. |
 | Color picker | `I` | Click = foreground, Alt-click = background. |
 
@@ -180,6 +207,8 @@ must also be listed in `PILL_MESSAGES` so `npm run i18n:extract` finds them.
 * **Text ▸ Data Merge…** — load a CSV, use `<<Column Name>>` markers in your text, preview records and export
   one merged PDF.
 * **Document Setup…** — page size, margins, columns, gutter and bleed.
+* **Mesh gradients** — shapes take mesh fills as in [Vector](#mesh-gradients) (Appearance panel ▸ Fill ▸ *Mesh
+  gradient*; the Mesh Gradient tool is on `U`).
 
 ## Code studio
 
