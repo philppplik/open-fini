@@ -17,9 +17,9 @@ function stores() {
 }
 
 test("sealOnce: round trip, key cannot be exported, wrong key and tampering fail", async () => {
-  const value = { verifier: "v3r1f1er-secret", client: { clientId: "cid", clientSecret: "shh" } };
+  const value = { verifier: "v3r1f1er-secret", client: { clientId: "client-id-0042", clientSecret: "client-secret-0042" } };
   const { key, sealed } = await sealOnce(value);
-  assert.ok(!sealed.includes("v3r1f1er") && !sealed.includes("shh"));
+  assert.ok(!sealed.includes("v3r1f1er") && !sealed.includes("client-secret-0042"));
   assert.deepEqual(await openOnce(key, sealed), value);
   await assert.rejects(globalThis.crypto.subtle.exportKey("raw", key), "the key is not extractable");
   const other = await sealOnce(1);
@@ -32,10 +32,10 @@ test("sealOnce: round trip, key cannot be exported, wrong key and tampering fail
 
 test("pending record: sealed at rest, one use, expires", async () => {
   const s = stores();
-  const data = { serverId: "m1", state: "st", verifier: "v3r1f1er-secret", redirectUri: "https://app/?vibe_oauth=mcp", client: { clientId: "cid", clientSecret: "shh" }, meta: { issuer: "https://auth" } };
+  const data = { serverId: "m1", state: "st", verifier: "v3r1f1er-secret", redirectUri: "https://app/?vibe_oauth=mcp", client: { clientId: "client-id-0042", clientSecret: "client-secret-0042" }, meta: { issuer: "https://auth" } };
   await savePending("vibe.mcpoauth", data, { ...s, now: 1000 });
   const stored = s.ss.get("vibe.mcpoauth");
-  assert.ok(stored && !stored.includes("v3r1f1er") && !stored.includes("shh") && !stored.includes("cid"), "no clear text in sessionStorage");
+  assert.ok(stored && !stored.includes("v3r1f1er") && !stored.includes("client-secret-0042") && !stored.includes("client-id-0042"), "no clear text in sessionStorage");
   assert.ok(s.idb.get("vibe.mcpoauth.key"), "the key object is in IndexedDB");
   assert.deepEqual(await takePending("vibe.mcpoauth", { ...s, now: 2000 }), data);
   assert.equal(s.ss.size + s.idb.size, 0, "both parts are removed");
