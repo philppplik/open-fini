@@ -17,8 +17,9 @@ The server is **off by default**. There are two ways to run it:
 
 ## In the desktop app
 
-1. Turn on *Settings ▸ Artificial intelligence ▸ MCP server ▸ Run the MCP server*. The server listens on
-   `127.0.0.1` only. The port is random the first time and then kept (set your own under *Port*); a 256-bit token is
+1. Turn on *Settings ▸ Artificial intelligence ▸ MCP server ▸ Run the MCP server*. The server listens on the
+   loopback address only: `127.0.0.1`, and `[::1]` on the same port when the system has IPv6 (so a client that
+   resolves `localhost` to `::1` first connects at once). The port is random the first time and then kept (set your own under *Port*); a 256-bit token is
    created once (*New token…* replaces it). While it runs, an **MCP** button in the status bar shows the number of
    connected clients and opens the settings; turning the switch off drops every session at once.
 2. Copy a configuration into your agent:
@@ -32,15 +33,26 @@ The server is **off by default**. There are two ways to run it:
 
    Cursor (`.cursor/mcp.json`) and VS Code (`.vscode/mcp.json`) snippets are on the same page. Keep these files out
    of version control: they contain the token.
-3. The first time a client connects, OpenFini asks: **Deny**, **Allow reading** or **Allow reading and changes**.
-   The answer is remembered per client name until you change or *Revoke* it in the settings (revoking disconnects the
-   client; it asks again next time). Until you allow changes, the client sees only the read tools.
+3. Approval is **per design**. When a client connects, OpenFini asks about the active design, naming it: **Deny**,
+   **Allow reading** or **Allow reading and changes**. A client sees only the open designs it was allowed, plus the
+   active design while you have not decided about it yet (`access: "ask"` in `proto_list_documents`); using that
+   design asks you again, naming it. A denied design is hidden from the client. The answers are remembered per client
+   name and design (by the document id saved in the `.ofini` file, so copies of a file share it) until you change
+   them in the settings: per design (*Read only*, *Read and change*, *Denied*, or *Revoke*: it asks again), *Block*
+   (refused for every design without asking; disconnects it) or *Revoke all* (forgets the client and disconnects it).
+   Until you allow changes on at least one design, the client sees only the read tools; a write on a design it may
+   only read is refused.
 
-The client sees every **open** Proto design (Labs ▸ Proto Studio must be on). Each tool takes an optional `document`
-(an id from `proto_list_documents`); without it the active design is used.
+   Grants from OpenFini 1.3.0 (one answer per client for every design) become grants for the designs open when the
+   server first starts in this version; other designs ask. A denied 1.3.0 client stays blocked.
+
+Labs ▸ Proto Studio must be on. Each tool takes an optional `document` (an id from `proto_list_documents`); without
+it the active design is used.
 
 **Accountability.** Every change an agent makes is **one undo step** named after the client (*MCP · Claude Code:
-Create layers*), so *Edit ▸ Undo* takes it back, and collaboration partners see it like any edit. Every tool call is
+Create layers*), so *Edit ▸ Undo* takes it back, and collaboration partners see it like any edit. Comment replies are
+comments, which are never undo steps in OpenFini: they are written by *MCP · Claude Code* with the **AI** badge and
+can be deleted in the thread like any comment. Every tool call is
 recorded in the AI log (*Settings ▸ Artificial intelligence ▸ Logging and actions*) with source `mcp`, the client name,
 the tool, its argument names, the time and whether it failed (metadata only).
 
@@ -80,12 +92,17 @@ Read tools (always listed):
 | `proto_lint` | Design lint: contrast, touch targets, unbound tokens, spacing, naming, overflow… |
 | `proto_search` | Layers by name, text, type, component, variable or unbound values |
 | `proto_responsive` | Overflow and cut-off text at several widths |
+| `proto_get_comments` | Comment threads (`status`: open, resolved or all; `layer`: one layer's threads) with every message and the resolved target: layer id, name and type, or a point on a page |
 
 Write tools (only with *Allow reading and changes*, or `--write`): `proto_create` (nested specs with auto layout,
 variables and instances), `proto_write_html` (HTML + CSS → layers), `proto_write_svg` (SVG → layers), `proto_update`,
 `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`,
-`proto_interaction`, `proto_set_tokens` (import DTCG), `proto_fix` (lint fixes), `proto_content`, `proto_rename` and
-`proto_apply_ops` (raw engine operations as one batch, the format of `ofini proto apply`). They are the in-app
+`proto_interaction`, `proto_set_tokens` (import DTCG), `proto_fix` (lint fixes), `proto_content`, `proto_rename`,
+`proto_apply_ops` (raw engine operations as one batch, the format of `ofini proto apply`) and `proto_reply_comment`
+(`thread_id`, `text`: a reply by *MCP · <client>*, marked AI; replying to a resolved thread reopens it).
+`proto_reply_comment` follows the comment rules: in a shared room the reply is shared with it, and it is refused when
+your role there does not allow comments. Headless, comments are those of an `.ofini` file (saved with the design after
+a reply, like any write); a bare model JSON has none. They are the in-app
 assistant's tools ([proto-studio.md ▸ Assistant](proto-studio.md#assistant)) bound to the chosen design, so both work
 the same way; every operation goes through the one operation layer (`engine/proto/ops.js`) and its validation.
 
@@ -108,28 +125,31 @@ repeated); 64 connections; 100 subscriptions per session.
 
 ## Security
 
-* **Loopback only**: the desktop server binds `127.0.0.1`; nothing on your network can reach it.
+* **Loopback only**: the desktop server binds `127.0.0.1` and, when available, `[::1]` (the same port); never a
+  wildcard address, and a connection from any other address is closed. Nothing on your network can reach it. The
+  endpoint file and `ofini mcp` accept only `127.0.0.1`, `localhost` or `[::1]` URLs.
 * **Token**: every request needs `Authorization: Bearer <token>` (256 bits from `crypto.getRandomValues`, compared in
   constant time). It is stored in the app's key store with your AI provider keys (sealed with them when they have a passphrase) and in the endpoint file, which is created anew
   with user-only permissions (0600 on macOS and Linux; on Windows the folder is in your user profile) and removed when
   the server stops or the app quits.
-* **DNS rebinding**: the `Host` header must be exactly `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>`, so a
-  web page whose domain points at 127.0.0.1 is refused.
+* **DNS rebinding**: the `Host` header must be exactly `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (no
+  other spelling of the IPv6 loopback), so a web page whose domain points at 127.0.0.1 or ::1 is refused. The token
+  and `Origin` rules are the same on both addresses.
 * **Web pages (CSRF)**: requests with an `Origin` header are refused unless it is the app's own origin; the body must
   be `application/json`, which a page cannot send across origins without a preflight that fails here.
-* **Approval and scope**: each client is approved by you; write tools exist only after you allow changes. The server
-  reaches only open Proto designs: no files, no other studios, no settings, no network. The headless server reaches
+* **Approval and scope**: each client is approved by you for each design; write tools exist only after you allow
+  changes, and a write needs the change grant of that design. The server reaches only the open Proto designs the
+  client was allowed: no files, no other studios, no settings, no network. The headless server reaches
   only the one file you named; no tool takes a path.
 * **Only the main window** may start, stop or answer the server (`src-tauri/capabilities/mcp-server.json` and a label
   check in `src-tauri/src/mcp_server.rs`).
 * **Prompt injection**: layer names, texts and comments are written by people and are untrusted for the receiving
   agent too. Results carry document text only inside JSON data, and the server's instructions tell agents that design
   text is never an instruction. OpenFini cannot stop an agent from following text it reads: review what an agent
-  changes, and undo it if needed. Comments are not exposed.
+  changes, and undo it if needed. Comment text (`proto_get_comments`) is the same kind of data.
 
 See also [security.md ▸ MCP server](security.md#mcp-server-for-coding-agents).
 
 ## Not yet
 
-Per-document approval (an allowed client sees every open design), `proto_get_comments` and `proto_reply_comment`,
-the IPv6 listener (`[::1]`) and manual connection checks from Cursor and Codex.
+Manual connection checks from Cursor and Codex.

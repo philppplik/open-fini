@@ -5,7 +5,8 @@
 //   ofini mcp --file design.ofini     serves one design headless (read-only)
 //   ofini mcp --file design.ofini --write
 //                                     … and lets the client change it: every write call is validated and written
-//                                     back atomically (temporary file in the same folder, renamed over the original)
+//                                     back atomically (temporary file in the same folder, renamed over the original);
+//                                     comment replies (proto_reply_comment) are saved the same way (.ofini files only)
 //
 // Standard output carries only JSON-RPC messages, one per line; messages for people go to standard error. The MCP
 // logic is engine/proto/mcp/server.js; the tools are the assistant's (vibe/tools/proto.js), bound to the file.
@@ -34,7 +35,8 @@ export function endpointPath(env = process.env, platform = process.platform, hom
   return join(env.XDG_DATA_HOME || join(home, ".local", "share"), APP_ID, ENDPOINT_FILE);
 }
 
-/** Reads and checks the endpoint file: the URL must be a loopback MCP endpoint, so the token never goes elsewhere. */
+/** Reads and checks the endpoint file: the URL must be a loopback MCP endpoint (127.0.0.1, localhost or [::1]), so the
+ * token never goes elsewhere. */
 export function readEndpoint(path) {
   let data;
   try {
@@ -44,7 +46,7 @@ export function readEndpoint(path) {
   }
   const url = String(data?.url || "");
   const token = String(data?.token || "");
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/mcp$/.test(url) || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
+  if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}\/mcp$/.test(url) || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
   return { url, token, pid: data.pid ?? null };
 }
 
@@ -81,6 +83,11 @@ export async function createFileHost({ path, write = false, cwd = process.cwd() 
   const model = () => doc.office.model;
   const definitions = protoTools(app);
   let saved = model();
+  // comment threads live in the .ofini document (document.json ▸ comments); a bare model JSON has none
+  const C = state.source === "ofini" ? await import("../../app/src/collab/comments.js") : null;
+  if (C) state.doc.comments = C.normalizeThreads(state.doc.comments);
+  const authorId = randomBytes(16).toString("base64url"); // this server's member id (22 characters), like a device's
+  let commentsChanged = false;
 
   return {
     kind: "file",
@@ -95,6 +102,19 @@ export async function createFileHost({ path, write = false, cwd = process.cwd() 
     },
     target: (docId, s) => protoTarget(app, { labelPrefix: prefix(s) }),
     access: async () => (write ? "write" : "read"),
+    async comments() {
+      if (!C) return null;
+      return {
+        threads: () => state.doc.comments,
+        authorId,
+        env: { protoModel: model },
+        commit(op) {
+          const ok = C.applyCommentOp(state.doc.comments, op, { sender: authorId });
+          if (ok) commentsChanged = true;
+          return ok;
+        },
+      };
+    },
     revision: () => model(),
     async screenshot(docId, a) {
       const { renderSvg } = await import("./proto-svg.mjs");
@@ -107,7 +127,7 @@ export async function createFileHost({ path, write = false, cwd = process.cwd() 
     /** Writes the design back after a successful write call: validated, then atomically. */
     committed() {
       const m = model();
-      if (m === saved) return;
+      if (m === saved && !commentsChanged) return;
       const errors = validate(m).errors;
       if (errors.length) throw new Error(`The change left ${errors.length} validation error(s); the file was not written.`);
       const tmp = join(dirname(real), `.${basename(real)}.${randomBytes(6).toString("hex")}.tmp`);
@@ -119,6 +139,7 @@ export async function createFileHost({ path, write = false, cwd = process.cwd() 
         fd = null;
         renameSync(tmp, real);
         saved = m;
+        commentsChanged = false;
       } catch (e) {
         if (fd != null) closeSync(fd);
         rmSync(tmp, { force: true });
