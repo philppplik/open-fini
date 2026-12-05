@@ -6,6 +6,14 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Docs
+- Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
+  InDesign, Office suites, whiteboards, video editors, VS Code, Figma, Penpot, Blender and Spline, with a license
+  verdict on reusing ArtCraft and PhotoCraft ([docs/concepts/studio-gap-analysis.md](docs/concepts/studio-gap-analysis.md)),
+  and an optimization and native-engine plan with hotspots, a Rust → WebAssembly engine core, WebGPU, desktop-only
+  native paths, budgets and waves ([docs/concepts/optimization-native-engines.md](docs/concepts/optimization-native-engines.md)).
+  Both are linked from [docs/roadmap.md](docs/roadmap.md).
+
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 
 ### Fixed
