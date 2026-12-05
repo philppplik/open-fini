@@ -21,12 +21,32 @@ libraries are shipped next to them in `app/vendor/**`.
 | ↳ `@codemirror/legacy-modes` (Python, shell, PowerShell, C family, Go, Rust, Ruby, Lua, SQL, Swift and about 30 more stream modes, loaded on demand) | 6.5.5 | MIT | `app/vendor/codemirror-modes` | © Marijn Haverbeke and others |
 | [pdf.js](https://mozilla.github.io/pdf.js/) (legacy build, loaded only when a PDF is opened) | 6.4.299 | Apache-2.0 | `app/vendor/pdfjs` (worker, WebAssembly decoders for JPEG 2000 / JBIG2 / color management with their own licenses in `wasm/`, ICC profile) | © Mozilla Foundation and pdf.js contributors; OpenJPEG (BSD-2-Clause), the PDFium-derived JBIG2 decoder (BSD-3-Clause) and qcms (MIT), see `app/vendor/pdfjs/wasm/LICENSE_*` |
 | [three.js](https://threejs.org) (WebGPU build with its WebGL 2 backend, TSL and the TRAA, FXAA, CSM shadow and area-light addons, bundled into one file; loaded only by the World Studio) | 0.187.0 | MIT | `app/vendor/three` | © 2010-2026 three.js authors |
+| [manifold](https://github.com/elalish/manifold) (`manifold-3d` npm package: ES module and WebAssembly; World Studio booleans and voxel remesh, loaded only when such a modifier runs) | 3.5.5 | Apache-2.0 | `app/vendor/manifold` (`manifold.js`, `manifold.wasm`, `LICENSE`) | © The Manifold Authors |
+| ↳ [Clipper2](https://github.com/AngusJohnson/Clipper2) (compiled into `manifold.wasm`) | as built by manifold 3.5.5 | BSL-1.0 | `app/vendor/manifold/manifold.wasm` | © Angus Johnson |
+| ↳ [linalg.h](https://github.com/sgorsten/linalg) (compiled into `manifold.wasm`) | as built by manifold 3.5.5 | Unlicense | `app/vendor/manifold/manifold.wasm` | Sterling Orsten |
+| ↳ [Emscripten](https://emscripten.org) runtime glue (in `manifold.js`) | as built by manifold 3.5.5 | MIT | `app/vendor/manifold/manifold.js` | © Emscripten authors |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) (`meshopt_simplifier.js` from the `meshoptimizer` npm package, WebAssembly embedded; World Studio decimate, loaded only when it runs) | 1.3.0 | MIT | `app/vendor/meshopt` (`meshopt_simplifier.js`, `LICENSE`) | © 2016-2026 Arseny Kapoulkine |
 | [fflate](https://github.com/101arrowz/fflate) | 0.8.3 | MIT | `app/vendor/fflate` | © 2023 Arjun Barrett |
 | [polygon-clipping](https://github.com/mfogel/polygon-clipping) | 0.15.7 | MIT | `app/vendor/polygon-clipping` (bundled) | © 2018 Mike Fogel |
 | ↳ [splaytree](https://github.com/w8r/splay-tree) | 3.2.3 (bundled) | MIT | `app/vendor/polygon-clipping` | © Alexander Milevski |
 | ↳ [robust-predicates](https://github.com/mourner/robust-predicates) | 3.0.3 (bundled) | Unlicense | `app/vendor/polygon-clipping` | Vladimir Agafonkin and contributors |
 | [Inter](https://rsms.me/inter/) (variable, Latin subset, via Fontsource) | 5.3.0 | SIL OFL 1.1 | `app/vendor/fonts` | © The Inter Project Authors — license text in `app/vendor/fonts/Inter-OFL.txt` |
 | TeX hyphenation patterns for American English (`hyph-en-us`) | 2005-05-30 | Permissive TeX Hyphen license (MIT-style) | `app/src/engine/layout/hyphenation-en-us.js` | Frank Liang et al., [tex-hyphen](https://github.com/hyphenation/tex-hyphen) — notice in `app/src/engine/layout/HYPHENATION_LICENSE.txt` |
+
+### Pinned WebAssembly packages and checksums
+
+Downloaded from the npm registry at the pinned versions; the tarballs were checked against the registry's
+`integrity` (SHA-512) before the files were copied unchanged. `tests/world/mods/vendor.test.js` checks the
+SHA-256 of the shipped files against this table.
+
+| Package | Tarball SHA-512 (npm integrity) | Shipped file | SHA-256 |
+| --- | --- | --- | --- |
+| `manifold-3d@3.5.5` | `sha512-IinnMlac/DNvde+nJTqxmqeyAA9fmFVZ9Vupqgl5juXLbh0lw5KNaPIh8BEwWIORu240D5YvH0FGw9f10uW7Yg==` | `app/vendor/manifold/manifold.js` | `ca3c8a88df63bb3083013d1eb7f700bf23216594f6e98a2566e34f55d7341ce8` |
+| | | `app/vendor/manifold/manifold.wasm` | `b172438703ef72dea983481a9a0328d43a9f09e224f6ab093e7bbc99f4372314` |
+| `meshoptimizer@1.3.0` | `sha512-2oZqMAcEEiCtXWUjIGtZ71oPx1B0ZxYGTqIKsXB1wzWFhleNsCFxQuUJzgCV706bRcwPWtMGf1odmQvAcqKkIw==` | `app/vendor/meshopt/meshopt_simplifier.js` | `c3098ee4cb4fc242b84f064c88898e76e44bf58b0e1f693507f323c08cdbb5ed` |
+
+Clipper2's Boost Software License and linalg's Unlicense do not require a notice for compiled object code
+such as `manifold.wasm`; they are listed for completeness.
 
 ## Credits (no code included)
 

@@ -99,6 +99,7 @@ Workers are unavailable). Jobs were picked by measurement (Node 24, synthetic da
 | `pixel.resize`: Resize Document with Lanczos, 4000×3000 → 2000×1500, per layer | ~480 ms | worker; layers in parallel. In Chromium the whole command took 0.7 s with the longest main-thread gap 115 ms (`getImageData`/`putImageData`) |
 | `pixel.trace`: Trace Image (scale-down to 900 px + trace) | ~225 ms + resize | worker; longest gap 52 ms |
 | `zip.compress`: save with an 11 MB `document.json` | ~250 ms | worker when more than 512 KB are deflated |
+| `world.evaluate`: a World node's modifier stack (subdivision level 2 of a 10 k-quad cage ~40 ms, a manifold boolean of two 50 k-triangle meshes ~180 ms) | grows with the stack | worker; results cached per stack position in the worker, so an edit re-runs from the changed entry; manifold and meshoptimizer load in the worker on first use |
 
 Left on the main thread: unzip on open (~35 ms for the same file), RAG indexing (~70 ms for 2 MB of text) and live
 filter layers (they need an asynchronous render pipeline first). Add a job to `jobs.js` only with a measurement.
