@@ -22,6 +22,8 @@ import * as P from "./model.js";
 import { bindable, menuPopover } from "./binding.js";
 import { promptDialog } from "../../ui/dialogs.js";
 import { DEFAULT_GRIDS } from "../../engine/proto/guides.js";
+import { createMesh } from "../../engine/paint/mesh-gradient.js";
+
 
 const SIZE_MODES = [
   ["fixed", N_("Fixed")],
@@ -33,7 +35,7 @@ const CX_LABELS = { left: N_("Left"), right: N_("Right"), leftRight: N_("Left an
 const CY_LABELS = { top: N_("Top"), bottom: N_("Bottom"), topBottom: N_("Top and bottom"), center: N_("Center"), scale: N_("Scale") };
 const ALIGN_LABELS = { start: N_("Start"), center: N_("Center"), end: N_("End"), stretch: N_("Stretch"), baseline: N_("Baseline") };
 const JUSTIFY_LABELS = { start: N_("Start"), center: N_("Center"), end: N_("End"), "space-between": N_("Space between"), "space-around": N_("Space around"), "space-evenly": N_("Space evenly") };
-const FILL_LABELS = { solid: N_("Solid"), linear: N_("Linear gradient"), radial: N_("Radial gradient"), conic: N_("Conic gradient"), image: N_("Image") };
+const FILL_LABELS = { solid: N_("Solid"), linear: N_("Linear gradient"), radial: N_("Radial gradient"), conic: N_("Conic gradient"), mesh: N_("Mesh gradient"), image: N_("Image") };
 const EFFECT_LABELS = { shadow: N_("Drop shadow"), inner: N_("Inner shadow"), blur: N_("Layer blur"), backgroundBlur: N_("Background blur") };
 const STROKE_ALIGN = { inside: N_("Inside"), center: N_("Center"), outside: N_("Outside") };
 const CASE_LABELS = { none: N_("As typed"), upper: N_("Uppercase"), lower: N_("Lowercase"), title: N_("Title case") };
@@ -47,6 +49,7 @@ const BIND_FIELD_LABELS = { text: N_("Text content"), visible: N_("Visible"), of
 const STYLE_ICONS = { fill: "palette2", text: "type", effect: "layers-half", grid: "grid-3x3" };
 const STYLE_NAMES = { fill: N_("Color style"), text: N_("Text style"), effect: N_("Effect style"), grid: N_("Grid style") };
 const GRID_TYPE_LABELS = { columns: N_("Columns"), rows: N_("Rows"), grid: N_("Grid") };
+const GRID_KIND_LABELS = { square: N_("Square"), isometric: N_("Isometric (30°)"), dimetric: N_("Dimetric"), axonometric: N_("Axonometric (two angles)"), triangular: N_("Triangular"), hex: N_("Hexagonal"), polar: N_("Polar (rings and spokes)") };
 const GRID_ALIGN_LABELS = { stretch: N_("Stretch"), start: N_("Start"), center: N_("Center"), end: N_("End") };
 const BLEND_LABEL = (b) => b.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -796,8 +799,10 @@ export function createDesignPanel(ws) {
           options: Object.entries(FILL_LABELS).filter(([v]) => v !== "image" || f.type === "image").map(([v, l]) => [v, t(l)]),
           onChange: (v) => {
             const base = typeof f.color === "string" ? f.color : typeof f.stops?.[0]?.color === "string" ? f.stops[0].color : "#d4d4d8";
-            if (v === "solid") upd({ type: "solid", color: base, stops: undefined, angle: undefined }, t("Fill"));
-            else upd({ type: v, stops: f.stops?.length >= 2 ? f.stops : [{ at: 0, color: base }, { at: 1, color: "#ffffff" }], angle: f.angle ?? 180, color: undefined }, t("Fill"));
+            const noMesh = { rows: undefined, cols: undefined, smooth: undefined, points: undefined };
+            if (v === "mesh") upd({ ...createMesh({ rows: 2, cols: 2, colors: (r, c) => (r === 1 && c === 1 ? "#ffffff" : base.slice(0, 7)) }), stops: undefined, angle: undefined, color: undefined }, t("Fill"));
+            else if (v === "solid") upd({ type: "solid", color: base, stops: undefined, angle: undefined, ...noMesh }, t("Fill"));
+            else upd({ type: v, stops: f.stops?.length >= 2 ? f.stops : [{ at: 0, color: base }, { at: 1, color: "#ffffff" }], angle: f.angle ?? 180, color: undefined, ...noMesh }, t("Fill"));
           },
         });
         const parts = [typeSel];
@@ -806,6 +811,14 @@ export function createDesignPanel(ws) {
           const stopColor = (j, label) => color({ label, value: f.stops[j].color, fld: `fills.${i}.stops.${j}`, onLive: (c) => upd({ stops: f.stops.map((s, k) => (k === j ? { ...s, color: c } : s)) }, null, true), onCommit: (c) => upd({ stops: f.stops.map((s, k) => (k === j ? { ...s, color: c } : s)) }, t("Fill")) });
           parts.push(stopColor(0, t("Start color")), stopColor(f.stops.length - 1, t("End color")));
           if (f.type !== "radial") parts.push(numBox({ label: "°", title: t("Angle"), value: num(f.angle, 180), fld: `fills.${i}.angle`, onLive: (v) => upd({ angle: r2(v) }, null, true), onCommit: (v) => upd({ angle: r2(v) }, t("Fill")) }));
+        } else if (f.type === "mesh" && Array.isArray(f.points)) {
+          // one color per grid point (the grid itself is straight in Proto; see docs/proto-studio.md ▸ Mesh gradients)
+          if (f.points.length <= 25)
+            f.points.forEach((p, j) => {
+              const setPt = (c) => ({ points: f.points.map((q, k) => (k === j ? { ...q, color: c.slice(0, 7) } : q)) });
+              parts.push(color({ label: t("Mesh point color"), value: p.color, fld: `fills.${i}.points.${j}`, onLive: (c) => upd(setPt(c), null, true), onCommit: (c) => upd(setPt(c), t("Fill")) }));
+            });
+          else parts.push(h("span.of-proto-design__muted", t("Mesh gradient")));
         } else if (f.type === "image") parts.push(h("span.of-proto-design__muted", t("Image")));
         parts.push(numBox({ label: "%", title: t("Fill opacity"), value: num(f.opacity, 1) * 100, fld: `fills.${i}.opacity`, min: 0, max: 100, precision: 0, onLive: (v) => upd({ opacity: r2(v / 100) }, null, true), onCommit: (v) => upd({ opacity: r2(Math.max(0, Math.min(100, v)) / 100) }, t("Fill")) }));
         return h("div.of-proto-design__item-body", ...parts);
@@ -865,7 +878,29 @@ export function createDesignPanel(ws) {
         const typeSel = select({ label: t("Grid type"), value: g.type, fld: `grids.${i}.type`, options: Object.entries(GRID_TYPE_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ ...Object.fromEntries(Object.keys(g).map((k) => [k, undefined])), ...DEFAULT_GRIDS[v], visible: g.visible }, t("Layout grid")) });
         const nb = (k, label, title, { min = 0, max } = {}) => numBox({ label, title, value: num(g[k]), fld: `grids.${i}.${k}`, min, max, precision: 0, onLive: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, null, true), onCommit: (v) => upd({ [k]: Math.max(min, Math.round(v)) }, t("Layout grid")) });
         const colorBox = color({ label: t("Grid color"), value: g.color || "#ff3b3b1a", fld: `grids.${i}.color`, onLive: (c) => upd({ color: c }, null, true), onCommit: (c) => upd({ color: c }, t("Layout grid")) });
-        if (g.type === "grid") return h("div.of-proto-design__item-body", typeSel, nb("size", t("Size"), t("Grid size"), { min: 1 }), colorBox);
+        if (g.type === "grid") {
+          // the kind of grid: square, isometric, dimetric, axonometric, triangular, hexagonal or polar (engine/grid/grid.js)
+          const kind = g.kind || "square";
+          const kindSel = select({
+            label: t("Grid kind"),
+            value: kind,
+            fld: `grids.${i}.kind`,
+            options: Object.entries(GRID_KIND_LABELS).map(([v, l]) => [v, t(l)]),
+            onChange: (v) => upd({ kind: v === "square" ? undefined : v, angleA: v === "dimetric" ? 26.57 : v === "axonometric" ? g.angleA ?? 30 : undefined, angleB: v === "axonometric" ? g.angleB ?? 30 : undefined, spokes: v === "polar" ? g.spokes ?? 12 : undefined }, t("Layout grid")),
+          });
+          return h(
+            "div.of-proto-design__item-body",
+            typeSel,
+            kindSel,
+            grid(
+              nb("size", t("Size"), t("Grid size"), { min: 1 }),
+              kind === "dimetric" || kind === "axonometric" ? nb("angleA", "A°", t("Angle A"), { min: 5, max: 85 }) : null,
+              kind === "axonometric" ? nb("angleB", "B°", t("Angle B"), { min: 5, max: 85 }) : null,
+              kind === "polar" ? nb("spokes", t("Spokes"), t("Spokes"), { min: 1, max: 360 }) : null,
+            ),
+            colorBox,
+          );
+        }
         const al = g.align || "stretch";
         return h(
           "div.of-proto-design__item-body",

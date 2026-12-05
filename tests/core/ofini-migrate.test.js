@@ -7,7 +7,9 @@ test("the current writer stamps the oldest version that represents the file, and
   const doc = new Doc({ name: "x", width: 100, height: 100 });
   const json = doc.toJSON();
   assert.equal(json.version, 1, "plain documents stay readable by 0.5 .. 0.9 without a warning");
-  assert.equal(writeVersion({ office: { kind: "sheet" } }), FORMAT_VERSION);
+  assert.equal(writeVersion({ office: { kind: "sheet" } }), 2);
+  const mesh = { pages: [{ root: { type: "group", children: [{ type: "rect", fill: { type: "mesh" } }] } }] };
+  assert.equal(writeVersion(mesh), FORMAT_VERSION, "mesh gradient fills need format 3");
   assert.equal(writeVersion({ office: {} }), 1);
   const r = migrateDocumentJson(JSON.parse(JSON.stringify(json)));
   assert.equal(r.from, 1);

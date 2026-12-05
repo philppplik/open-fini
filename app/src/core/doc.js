@@ -22,6 +22,14 @@ export function createCanvas(w, h) {
 
 export const ctx2d = (canvas) => canvas.getContext("2d", { willReadFrequently: true });
 
+/**
+ * The document grid (View ▸ Grid Settings): a grid spec of engine/grid/grid.js plus visible, color (null = the theme's
+ * grid color) and opacity. Pages may also carry angled guides: page.guides.a = [{ x, y, angle }].
+ */
+export function defaultGrid() {
+  return { type: "square", size: 32, sizeY: 32, subdivisions: 4, angleA: 30, angleB: 30, rotation: 0, originX: 0, originY: 0, spokes: 12, visible: false, color: null, opacity: 1 };
+}
+
 export function makePage(o = {}) {
   return {
     id: uid("p"),
@@ -67,7 +75,7 @@ export class Doc extends Emitter {
     this.office = null; // word-processing document of the Office Studio (core/office.js)
     this.comments = []; // comment threads (collab/comments.js); saved as document.json ▸ "comments" when not empty
     this.source = null; // the file this document was opened from, while File ▸ Save can write it back in that format (core/source-format.js)
-    this.settings = { snap: true, snapObjects: true, snapGrid: false, grid: { size: 32, subdivisions: 4, visible: false }, guidesVisible: true };
+    this.settings = { snap: true, snapObjects: true, snapGrid: false, grid: defaultGrid(), guidesVisible: true };
     this.history = new History();
     this.rev = 0;
     this.saved = true;
@@ -750,7 +758,7 @@ export class Doc extends Emitter {
       JSON.stringify(
         {
           format: "openfini",
-          version: writeVersion({ office: this.office ? { kind: this.office.kind } : null }),
+          version: writeVersion({ office: this.office ? { kind: this.office.kind } : null, pages: this.pages, masters: this.masters }),
           id: this.id,
           name: this.name,
           dpi: this.dpi,
@@ -791,6 +799,8 @@ export class Doc extends Emitter {
     d.slices = json.slices || [];
     d.tableStyles = json.tableStyles && typeof json.tableStyles === "object" ? json.tableStyles : {};
     d.settings = { ...d.settings, ...(json.settings || {}) };
+    // documents from before grid types have { size, subdivisions, visible }: a square grid (engine/grid/grid.js)
+    d.settings.grid = { ...defaultGrid(), ...(json.settings?.grid && typeof json.settings.grid === "object" ? json.settings.grid : {}) };
     d.assets = {};
     for (const a of json.assets || []) d.assets[a.id] = { ...a };
     // comment threads: only a shape check here (keeps start-up small); collab/comments.js normalizeThreads validates

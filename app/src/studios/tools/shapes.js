@@ -5,7 +5,7 @@ import { translate } from "../../core/math.js";
 import { addNodes, applyStyle } from "../../core/ops.js";
 import { pathToData, dataToPath2D, linePath, pathBBox, transformPath } from "../../engine/vector/path.js";
 import { SHAPE_PRESETS, getPreset } from "../../engine/vector/presets.js";
-import { collectTargets, snapPoint } from "../../core/snap.js";
+import { collectTargets, snapPoint, drawSnapMark } from "../../core/snap.js";
 import { cssColor } from "../../core/color.js";
 
 class ShapeTool extends Tool {
@@ -39,6 +39,7 @@ class ShapeTool extends Tool {
   #snap(x, y, e) {
     if (this.app.doc.settings.snap === false || e?.ctrl) return [x, y];
     const s = snapPoint(x, y, this.targets, 6 / this.app.view.zoom);
+    this.mark = s.mark;
     return [s.x, s.y];
   }
 
@@ -117,6 +118,7 @@ class ShapeTool extends Tool {
     ctx.strokeStyle = "#8b7cf6";
     ctx.stroke(p);
     ctx.restore();
+    drawSnapMark(ctx, app.view, app.page, this.mark);
   }
 }
 

@@ -18,7 +18,33 @@
 //   guideAt(guides, wx, wy, tol) → guide | null     the guide under a point
 //   guideOp(model, { owner, pageId, index?, guide? }) → op   add, move (index + guide) or remove (index, guide null)
 //   rulerStep(zoom, minPx?) → world units between labeled ticks;  rulerTicks(from, to, zoom) → { step, minor, ticks }
+//   gridSpec(grid, box) → the engine/grid/grid.js spec of a "grid" layout grid (kind: square, isometric, dimetric,
+//                         axonometric, triangular, hex or polar; anchored at the frame's top-left, polar at its center)
+//   gridSnapPoint(grids, box, x, y, tol) → the nearest vertex or line of the frame's angled grids (null: none in tol)
+//   Angled guides { axis: "a", x, y, angle } (a line through x, y; frame guides relative to the frame) come out of
+//   worldGuides with x, y in world units; guideAt measures the distance to the line.
 import { field } from "./schema.js";
+import { snapToGrid } from "../grid/grid.js";
+
+const isAngledGrid = (g) => g?.type === "grid" && g.kind && g.kind !== "square";
+
+/** The grid engine spec of a "grid" layout grid in `box`. */
+export function gridSpec(g, box) {
+  const polar = g.kind === "polar";
+  return { type: g.kind || "square", size: num(g.size, 8), angleA: g.angleA, angleB: g.angleB, spokes: g.spokes, subdivisions: 1, originX: box.x + (polar ? box.w / 2 : 0), originY: box.y + (polar ? box.h / 2 : 0) };
+}
+
+/** Snaps a world point to the angled (non-square) visible grids of a frame. */
+export function gridSnapPoint(grids, box, x, y, tol) {
+  let best = null;
+  for (const g of grids || []) {
+    if (!isAngledGrid(g) || g.visible === false || !(num(g.size, 0) >= 1)) continue;
+    const s = snapToGrid(gridSpec(g, box), x, y, tol);
+    const rank = (r) => (r.feature?.type === "point" ? 0 : 1);
+    if (s && (!best || rank(s) < rank(best) || (rank(s) === rank(best) && s.d < best.d))) best = s;
+  }
+  return best;
+}
 
 export const DEFAULT_GRIDS = Object.freeze({
   columns: Object.freeze({ type: "columns", count: 12, gutter: 24, margin: 80, align: "stretch", color: "#ff3b3b1a", visible: true }),
@@ -60,7 +86,7 @@ export function gridRects(g, box) {
 /** The lines of a square grid inside `box` (at most `max` per axis; none when they would be denser). */
 export function gridLines(g, box, max = 2000) {
   const size = num(g?.size, 0);
-  if (!g || g.type !== "grid" || !(size >= 1) || !box) return { xs: [], ys: [] };
+  if (!g || g.type !== "grid" || isAngledGrid(g) || !(size >= 1) || !box) return { xs: [], ys: [] };
   if (box.w / size > max || box.h / size > max) return { xs: [], ys: [] };
   const xs = [];
   const ys = [];
@@ -96,7 +122,7 @@ export function gridSnap(grids, box) {
 export function worldGuides(model, pageId, boxOf) {
   const out = [];
   const page = model?.pages?.[pageId];
-  (Array.isArray(page?.guides) ? page.guides : []).forEach((g, index) => out.push({ axis: g.axis, at: g.at, owner: pageId, index, page: true }));
+  (Array.isArray(page?.guides) ? page.guides : []).forEach((g, index) => out.push(g.axis === "a" ? { axis: "a", x: g.x, y: g.y, angle: g.angle, owner: pageId, index, page: true } : { axis: g.axis, at: g.at, owner: pageId, index, page: true }));
   for (const n of Object.values(model?.nodes || {})) {
     if (n.page !== pageId || n.parent != null) continue;
     const list = field(n, "guides");
@@ -104,7 +130,8 @@ export function worldGuides(model, pageId, boxOf) {
     const b = boxOf(n.id);
     if (!b) continue;
     list.forEach((g, index) => {
-      if (g.axis === "x") out.push({ axis: "x", at: b.x + g.at, owner: n.id, index, from: b.y, to: b.y + b.h });
+      if (g.axis === "a") out.push({ axis: "a", x: b.x + g.x, y: b.y + g.y, angle: g.angle, owner: n.id, index });
+      else if (g.axis === "x") out.push({ axis: "x", at: b.x + g.at, owner: n.id, index, from: b.y, to: b.y + b.h });
       else out.push({ axis: "y", at: b.y + g.at, owner: n.id, index, from: b.x, to: b.x + b.w });
     });
   }
@@ -116,6 +143,12 @@ export function guideAt(guides, wx, wy, tol) {
   let best = null;
   let bd = Infinity;
   for (const g of guides) {
+    if (g.axis === "a") {
+      const r = (g.angle * Math.PI) / 180;
+      const d = Math.abs((wx - g.x) * Math.sin(r) + (wy - g.y) * Math.cos(r));
+      if (d <= tol && d < bd) (bd = d), (best = g);
+      continue;
+    }
     const d = Math.abs((g.axis === "x" ? wx : wy) - g.at);
     const along = g.axis === "x" ? wy : wx;
     if (g.from !== undefined && (along < g.from - tol || along > g.to + tol)) continue;
@@ -137,11 +170,12 @@ export function guideOp(model, { owner, index = null, guide = null }) {
   const isPage = !!model.pages[owner];
   const list = (isPage ? model.pages[owner].guides : model.nodes[owner]?.guides) || [];
   const next = list.slice();
+  const make = (g) => (g.axis === "a" ? { axis: "a", x: r2(g.x), y: r2(g.y), angle: ((r2(g.angle) % 180) + 180) % 180 } : { axis: g.axis, at: r2(g.at) });
   if (index == null) {
     if (!guide) return null;
-    next.push({ axis: guide.axis, at: r2(guide.at) });
+    next.push(make(guide));
   } else if (!guide) next.splice(index, 1);
-  else next[index] = { axis: guide.axis, at: r2(guide.at) };
+  else next[index] = make(guide);
   return isPage ? { op: "page.update", id: owner, set: { guides: next } } : { op: "node.update", id: owner, set: { guides: next } };
 }
 

@@ -23,6 +23,7 @@
 //   `overlayState()` returns { selection: [geometry entries], hover, marquee } for each overlay draw.
 import { createResolver } from "../engine/proto/resolve.js";
 import { treeCss } from "../engine/proto/css.js";
+import { meshDataUrl } from "../engine/paint/mesh-image.js";
 import { changedRoots, entriesFor, planPatch, cullState, estimateBox, planStats } from "./patch.js";
 import { createGeometry, unionRect } from "./geometry.js";
 import { measureRoot } from "./measure.js";
@@ -229,7 +230,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
   function patch(rec) {
     const r = getResolver();
     const tree = r.tree(rec.id);
-    const css = treeCss(tree, { resolver: r, model, vars: "css", root: "origin", mediaUrl: media.url });
+    const css = treeCss(tree, { resolver: r, model, vars: "css", root: "origin", mediaUrl: media.url, meshUrl: meshDataUrl });
     const next = entriesFor(tree, css);
     const ops = planPatch(rec.entries, next);
     applyPlan(rec, ops);

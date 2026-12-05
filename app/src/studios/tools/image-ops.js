@@ -94,7 +94,7 @@ export async function resizeDocument(app, width, height, { resample = "scale", d
   doc.tx("Resize Document", () => {
     for (const { n, m } of layers) doc.set(n, { m });
     for (const b of baked) if (b && p.root.children.includes(b.n)) doc.replacePixels(b.n, b.cv, { w: b.cv.width, h: b.cv.height, m: b.m }, "Resample");
-    doc.set(p, { w, h: hh, guides: { h: p.guides.h.map((v) => v * sy), v: p.guides.v.map((v) => v * sx) } });
+    doc.set(p, { w, h: hh, guides: { h: p.guides.h.map((v) => v * sy), v: p.guides.v.map((v) => v * sx), ...(p.guides.a?.length ? { a: p.guides.a.map((g) => ({ x: g.x * sx, y: g.y * sy, angle: sx === sy ? g.angle : (((Math.atan2(Math.sin((g.angle * Math.PI) / 180) * sy, Math.cos((g.angle * Math.PI) / 180) * sx) * 180) / Math.PI) + 180) % 180 })) } : {}) } });
     if (dpi && dpi > 0) doc.dpi = dpi;
   });
   app.state.pixelMask = null;

@@ -13,7 +13,7 @@ import { t } from "../../i18n/index.js";
 import * as M from "./math.js";
 import { snapTargets, snapRect, edgesFor, distances } from "./snap.js";
 import * as E from "./edit.js";
-import { isMod, pickLayer, selectableGeo, containerAt, childBoxes, snapBoxes, inFlow, stageRect, badge, drawGuides, drawDistances, outline, lockedSet, fmtNum, GUIDE } from "./common.js";
+import { isMod, pickLayer, selectableGeo, containerAt, childBoxes, snapBoxes, inFlow, stageRect, badge, drawGuides, drawDistances, outline, lockedSet, fmtNum, GUIDE, snapAngled } from "./common.js";
 
 const DRAG_START = 3; // stage pixels before a press becomes a drag
 const SNAP_PX = 5;
@@ -256,7 +256,7 @@ export function createMoveTool(ws) {
     const parent = st.parent === undefined ? null : st.parent;
     const moved = { x: u.x + dx, y: u.y + dy, w: u.w, h: u.h };
     const targets = withAids(snapTargets(snapBoxes(ws, parent, st.set)), moved);
-    const s = e.ctrlKey || e.metaKey ? { dx: 0, dy: 0, guides: [] } : snapRect(moved, targets, SNAP_PX / zoom(), e.shiftKey ? { x: dx ? ["start", "center", "end"] : [], y: dy ? ["start", "center", "end"] : [] } : undefined);
+    const s = e.ctrlKey || e.metaKey ? { dx: 0, dy: 0, guides: [] } : e.shiftKey ? snapRect(moved, targets, SNAP_PX / zoom(), { x: dx ? ["start", "center", "end"] : [], y: dy ? ["start", "center", "end"] : [] }) : snapAngled(ws, moved, snapRect(moved, targets, SNAP_PX / zoom()), SNAP_PX / zoom());
     dx += s.dx;
     dy += s.dy;
     st.dx = dx;

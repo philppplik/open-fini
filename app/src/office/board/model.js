@@ -3,7 +3,7 @@
 // elements (the renderer caches by object identity).
 //
 // Model
-//   { version: 1, title, background: "#ffffff", pages: [{ id, name, z, paper: "plain"|"dots"|"grid"|"lines" }],
+//   { version: 1, title, background: "#ffffff", pages: [{ id, name, z, paper: "plain"|"dots"|"grid"|"lines"|"iso" }],
 //     elements: { <id>: Element }, media: { <id>: { id, mime, name, w, h, bytes } } }
 // Element (every type): { id, type, page, x, y, w, h, angle (radians, about the center), z (fractional key),
 //     stroke, fill (null = none), fillStyle: "solid"|"hachure"|"cross", width (stroke px), dash: "solid"|"dashed"|"dotted",
@@ -28,7 +28,7 @@ export const LINEAR = ["line", "arrow"];
 export const INK = ["pen", "highlighter"];
 export const TYPES = [...SHAPES, ...LINEAR, ...INK, "text", "sticky", "image", "frame", ...OBJECT_TYPES];
 export { OBJECT_TYPES };
-export const PAPERS = ["plain", "dots", "grid", "lines"];
+export const PAPERS = ["plain", "dots", "grid", "lines", "iso"];
 export const FONTS = ["hand", "sans", "serif", "mono"];
 export const HEADS = ["none", "arrow", "triangle", "dot", "bar"];
 export const STICKY_COLORS = ["#fff3a0", "#ffd1dc", "#c8f0d0", "#cfe5ff", "#ffe0b2", "#e6d7ff"];

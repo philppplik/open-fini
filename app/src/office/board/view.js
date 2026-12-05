@@ -22,6 +22,7 @@ import { elementAnchor, pointAnchor, resolvePin, clusterPins, isBoardAnchor, anc
 import { createBoardSidebar, anchorText } from "./sidebar.js";
 import { setPanelSlot } from "../../ui/panels/slots.js";
 import * as M from "./model.js";
+import { snapToGrid, gridGeometry } from "../../engine/grid/grid.js";
 
 const TOOLS = [
   { id: "select", icon: "cursor", label: N_("Select"), key: "V" },
@@ -43,6 +44,7 @@ const TOOLS = [
 ];
 const SEEN_KEY = "openfini.board.seen."; // + document id: { threadId: ms } (this device only)
 const GRID = 20;
+const ISO_GRID = { type: "isometric", size: GRID * 2, subdivisions: 1 };
 const HANDLE = 8;
 const BINDABLE = (e) => e && !M.LINEAR.includes(e.type) && !M.INK.includes(e.type);
 const CLIP_MARK = "openfini-board";
@@ -61,6 +63,7 @@ export function mountBoard(host, doc, app) {
   const style = { stroke: "#1e1e1e", fill: null, fillStyle: "hachure", width: 2, dash: "solid", rough: 1, font: "hand", fontSize: 24, sticky: M.STICKY_COLORS[0], penWidth: 3 };
   let gesture = null;
   let laser = [];
+  let isoGeo = null; // reused line buffers of isometric paper
   let editing = null; // { id, ta, created }
   let penSeen = false;
   let spaceDown = false;
@@ -208,6 +211,13 @@ export function mountBoard(host, doc, app) {
     return [e.clientX - r.left, e.clientY - r.top];
   };
   const snapV = (v) => (view.snap ? Math.round(v / GRID) * GRID : v);
+  // on isometric paper, snapping goes to the nearest corner of the triangle grid (engine/grid/grid.js)
+  const isoPaper = () => prj.model.pages.find((p) => p.id === page())?.paper === "iso";
+  const snapP = (w) => {
+    if (!view.snap || !isoPaper()) return [snapV(w[0]), snapV(w[1])];
+    const s = snapToGrid(ISO_GRID, w[0], w[1], Infinity);
+    return s ? [s.x, s.y] : [w[0], w[1]];
+  };
   function zoomAt(z, at) {
     z = Math.max(0.1, Math.min(8, z));
     const r = stage.getBoundingClientRect();
@@ -320,6 +330,28 @@ export function mountBoard(host, doc, app) {
   function paintPaper(ctx, paper) {
     if (paper === "plain") return;
     const { dpr } = size;
+    if (paper === "iso") {
+      // isometric paper: lines at ±30° and vertical lines through the triangle corners
+      const [x0, y0] = toWorld(0, 0);
+      isoGeo = gridGeometry(ISO_GRID, { x: x0, y: y0, w: size.w / view.zoom, h: size.h / view.zoom }, view.zoom, isoGeo);
+      if (!isoGeo.major.length) return;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.globalAlpha = isoGeo.majorAlpha;
+      ctx.strokeStyle = "rgba(120, 130, 150, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const g = isoGeo.major;
+      for (let i = 0; i < g.length; i += 4) {
+        const [ax, ay] = toScreen(g[i], g[i + 1]);
+        const [bx, by] = toScreen(g[i + 2], g[i + 3]);
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     const step = (paper === "lines" ? 32 : GRID) * view.zoom;
     if (step < 6) return;
     ctx.save();
@@ -598,7 +630,7 @@ export function mountBoard(host, doc, app) {
     if (e.button === 2) return;
     e.preventDefault();
     const m = prj.model;
-    const pt = [snapV(w[0]), snapV(w[1])];
+    const pt = snapP(w);
     switch (tool) {
       case "pen":
       case "highlighter":
@@ -739,7 +771,7 @@ export function mountBoard(host, doc, app) {
         invalidate();
         return;
       case "create": {
-        let b = [snapV(w[0]), snapV(w[1])];
+        let b = snapP(w);
         if (e.shiftKey) {
           const d = Math.max(Math.abs(b[0] - g.a[0]), Math.abs(b[1] - g.a[1]));
           b = [g.a[0] + Math.sign(b[0] - g.a[0] || 1) * d, g.a[1] + Math.sign(b[1] - g.a[1] || 1) * d];
@@ -753,7 +785,7 @@ export function mountBoard(host, doc, app) {
       case "connector": {
         const tgt = bindTarget(m, w, g.start?.id);
         hoverBind = tgt;
-        let b = [snapV(w[0]), snapV(w[1])];
+        let b = snapP(w);
         if (e.shiftKey) b = snapAngle(g.a, b);
         g.b = b;
         g.end = tgt ? { id: tgt.id } : null;
@@ -769,7 +801,7 @@ export function mountBoard(host, doc, app) {
         const other = el[g.end === 0 ? "end" : "start"]?.id;
         const tgt = bindTarget(g.base, w, other || g.id);
         hoverBind = tgt;
-        pts[i] = [snapV(w[0]), snapV(w[1])];
+        pts[i] = snapP(w);
         g.bind = tgt ? { id: tgt.id } : null;
         const next = M.withAbsPoints({ ...el, [g.end === 0 ? "start" : "end"]: g.bind }, pts);
         draft = M.layoutConnectors({ ...g.base, elements: { ...g.base.elements, [g.id]: next } });
@@ -783,8 +815,9 @@ export function mountBoard(host, doc, app) {
         if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
         if (view.snap) {
           const b = M.unionBounds(g.ids.map((id) => g.base.elements[id]));
-          dx = snapV(b.x + dx) - b.x;
-          dy = snapV(b.y + dy) - b.y;
+          const [sx, sy] = snapP([b.x + dx, b.y + dy]);
+          dx = sx - b.x;
+          dy = sy - b.y;
         }
         g.moved = true;
         let base = g.base;
@@ -1048,7 +1081,7 @@ export function mountBoard(host, doc, app) {
     if (hit?.type === "portal" && prj.model.pages.some((p) => p.id === hit.target)) return gotoPage(hit.target);
     if (hit && !hit.locked && M.OBJECT_TYPES.includes(hit.type)) return editObject(hit.id);
     if (hit && !hit.locked && hit.type !== "image" && !M.INK.includes(hit.type)) return editText(hit.id);
-    if (!hit && tool === "select") createText([snapV(w[0]), snapV(w[1])]);
+    if (!hit && tool === "select") createText(snapP(w));
   }
 
   function editText(id, created = false) {
@@ -1449,7 +1482,7 @@ export function mountBoard(host, doc, app) {
       return b;
     });
     const cur = prj.model.pages.find((p) => p.id === page());
-    const paper = h("select.of-tk-input.of-board__select", { "aria-label": t("Paper"), "data-tip": t("Paper") }, h("option", { value: "plain" }, t("Plain")), h("option", { value: "dots" }, t("Dotted")), h("option", { value: "grid" }, t("Squared")), h("option", { value: "lines" }, t("Lined")));
+    const paper = h("select.of-tk-input.of-board__select", { "aria-label": t("Paper"), "data-tip": t("Paper") }, h("option", { value: "plain" }, t("Plain")), h("option", { value: "dots" }, t("Dotted")), h("option", { value: "grid" }, t("Squared")), h("option", { value: "lines" }, t("Lined")), h("option", { value: "iso" }, t("Isometric")));
     paper.value = cur?.paper || "plain";
     paper.addEventListener("change", () => setPaper(paper.value));
     const add = button({ icon: "plus-lg", label: N_("Add page"), onClick: () => addPage() });
