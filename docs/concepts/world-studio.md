@@ -404,6 +404,50 @@ parameters, referenced nodes' transforms and meshes). Edits re-evaluate only fro
 Applying a modifier writes the evaluated mesh as the new base mesh (one undo step). Exports and renders use the
 `render` levels; the viewport uses `view` levels.
 
+**As built (T3).** The details settled by the implementation (`app/src/engine/world/mods/`, tests in
+`tests/world/mods/`):
+
+* **Keys and cache**: each stack position's key hashes the previous key, the entry's parameters (without its id),
+  the meshes and matrices of the nodes it names (`pivot`, `offset.node`, `caps`, `with`), the mode for `subsurf`
+  and the texture key and world matrix for `displace` and `scatter`. Skipped entries (`on: false`, or `view: false`
+  in the viewport) keep the previous key. `EvalCache` keeps every position's result per node in an LRU of 512 MiB;
+  the `world.evaluate` job keeps one per worker, so a change re-runs only from that entry (tested by call counts).
+  The caller passes referenced nodes as `refs: { id: { mesh, matrix } }` in this node's space; a collection tag
+  maps to a list.
+* **Errors never stop a stack**: an unknown type, a modifier that throws, a boolean on a hopeless input, a bevel
+  the kernel rejects or a texture without a CPU evaluator add a warning (`code`, `index`, `message`) and pass the
+  mesh on. More than 32 entries: the rest is ignored with a warning.
+* **subsurf**: an edge crease of 1 is infinitely sharp; a crease c < 1 is a sharpness of 4c that drops by one per
+  level (OpenSubdiv's semi-sharp rule). Boundary and non-manifold edges are sharp, boundary vertices of one face
+  stay ("keep corners"). UV sets are subdivided as their own face-varying mesh (`smooth-boundary` keeps island
+  corners, `smooth-all` smooths island borders, `sharp` is linear); vertex attributes follow the vertex rules;
+  other corner attributes are linear; custom split normals are dropped.
+* **boolean**: meshes go to manifold as triangles over property vertices `[x, y, z, material, smooth, UV sets …]`,
+  so materials, smooth flags and UVs survive; the result is triangles. Repair: weld at 10⁻⁶ of the bounds
+  diagonal, then fill holes with one polygon. `solver: "fast"` clips by the planes of a convex cutter and caps the
+  cuts for `intersect`, resolves cutters whose bounds miss the mesh without a solver, and otherwise falls back to
+  manifold with a warning.
+* **decimate**: meshoptimizer's `simplifyWithAttributes` on the first UV set (materials and UV islands are seams);
+  `preserve: ["border"]` locks open borders. **remesh**: a narrow-band signed distance grid of our own (parity
+  along x for the sign) sampled trilinearly by manifold's `levelSet`, at most 4 million voxels (the voxel size grows
+  with a warning), then `smooth` Taubin iterations.
+* **displace**: the CPU texture hook is `ctx.texture(ref, { count, positions, uvs })` or
+  `registerTextureEvaluator(fn)` (T8 plugs the material graph in here); built in are no texture (1), `noise[:scale]`,
+  `checker[:scale]`, `uv-u` and `uv-v`. **scatter** returns `instances: [{ node, count, matrices }]` (column-major,
+  +Y along the normal when `align`), area-weighted and deterministic per seed; a `density` texture thins by
+  rejection.
+* **mirror** welds on the plane within `mergeDist` (0.001) when `merge`; `clip` snaps vertices within that distance
+  onto the plane; `bisect` drops the negative half first; the pivot node gives the plane's origin. **array** offsets
+  by `rel` × bounds + `abs`, then the offset node's transform; `merge` welds the copies and removes the touching
+  walls; caps sit before the first and after the last copy.
+* **Vendor files**: `app/vendor/manifold/` (manifold-3d 3.5.5) and `app/vendor/meshopt/` (meshoptimizer 1.3.0),
+  checksums in `THIRD_PARTY_NOTICES.md`, loaded by `mods/vendor.js` with a dynamic import that works in a browser
+  worker, the app thread and Node; on-demand files outside the start-up and total budgets, not precached. The
+  manifold instance is dropped after 60 s idle.
+* **Measured** (Node 24, Windows laptop, best of 5, `tests/world/mods/perf.test.js` prints them): subdivision level 2
+  of a 10,086-quad cage 41 ms (target 100 ms); difference of two 50,000-triangle spheres 183 ms (target 300 ms).
+  CI asserts only generous limits (2.5 s and 5 s).
+
 ### 5.3 Sculpting basics
 
 Sculpt mode works on one mesh object at full resolution:

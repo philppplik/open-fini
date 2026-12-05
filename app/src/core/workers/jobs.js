@@ -85,6 +85,11 @@ const JOBS = {
     const { analyzeFrames } = await import("../../scene/analysis.js");
     return { r: analyzeFrames(frames, opts) };
   },
+  /** args: { node, base, baseHash, mods, mode, matrix, refs } → { mesh, instances, warnings, key, stats }: a World node's modifier stack (engine/world/mods/, cached per stack position in this worker) */
+  async "world.evaluate"(args) {
+    const { evaluateJob } = await import("../../engine/world/mods/job.js");
+    return evaluateJob(args);
+  },
   /** args: { files: fflate zip input, level } → zip bytes */
   async "zip.compress"({ files, level = 6 }) {
     const { zipSync } = await import("../../../vendor/fflate/fflate.js");

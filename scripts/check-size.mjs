@@ -16,9 +16,9 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const GROUPS = ["shell-js", "vendor-js", "on-demand", "css", "fonts", "images", "markup-data", "legal", "other"];
 /** Groups that do not count towards the "total download" budget. */
-/** `on-demand` holds large libraries (PDF import, KaTeX, the extra Code editor languages, three.js for the World Studio) that load only when a feature is used and the one-file relay (tools/, saved on request); none of them is precached. */
+/** `on-demand` holds large libraries (PDF import, KaTeX, the extra Code editor languages, three.js for the World Studio, the manifold and meshoptimizer WebAssembly modules of its modifiers) that load only when a feature is used and the one-file relay (tools/, saved on request); none of them is precached. */
 const EXCLUDED_FROM_TOTAL = new Set(["fonts", "legal", "on-demand"]);
-const ON_DEMAND = /^(vendor\/(pdfjs|katex|codemirror-modes|three)\/|tools\/)/;
+const ON_DEMAND = /^(vendor\/(pdfjs|katex|codemirror-modes|three|manifold|meshopt)\/|tools\/)/;
 
 /**
  * @param {string} rel posix path relative to the build folder
