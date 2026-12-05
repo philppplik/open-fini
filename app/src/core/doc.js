@@ -750,7 +750,7 @@ export class Doc extends Emitter {
       JSON.stringify(
         {
           format: "openfini",
-          version: writeVersion({ office: this.office ? { kind: this.office.kind } : null }),
+          version: writeVersion({ office: this.office ? { kind: this.office.kind } : null, pages: this.pages, masters: this.masters }),
           id: this.id,
           name: this.name,
           dpi: this.dpi,

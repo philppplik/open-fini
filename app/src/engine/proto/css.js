@@ -28,6 +28,8 @@
 //   root        "canvas" (default: a root is absolutely placed at its x and y), "origin" (at 0, 0) or "none"
 //   scroll      true: `scroll` becomes scrollable overflow (player, export); false (default, the canvas): clipped
 //   mediaUrl    (mediaId, media) → URL of an image fill (default "media/<id>.<ext>")
+//   meshUrl     (fill) → URL of a mesh gradient fill's image (the canvas and the player pass engine/paint/mesh-image.js
+//               ▸ meshDataUrl, the code export an asset); without it a mesh shows the mean color of its points
 //   designSize  (r) → { w, h } design-time size of a layer for constraints (default: its fixed sizes)
 //
 // Mapping decisions (beyond the table in the concept):
@@ -233,6 +235,20 @@ const UNSAFE = /[;{}<>\\]|\/\*|expression\s*\(|javascript:|@import/i;
 const URL_SAFE = /^[A-Za-z0-9._~:/?#@!$&*+,=%-]+$/;
 const MIME_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif", "image/svg+xml": "svg" };
 const defaultMediaUrl = (id, media) => `media/${id}.${MIME_EXT[media?.mime] || "bin"}`;
+const PNG_DATA = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** The mean color of a mesh fill's points ("#rrggbb"), shown where no image of the mesh is available. */
+function meshMean(f) {
+  const s = [0, 0, 0];
+  let n = 0;
+  for (const p of Array.isArray(f.points) ? f.points : []) {
+    const m = /^#([0-9a-f]{6})$/i.exec(p?.color || "");
+    if (!m) continue;
+    for (let k = 0; k < 3; k++) s[k] += parseInt(m[1].slice(k * 2, k * 2 + 2), 16);
+    n++;
+  }
+  return n ? `#${s.map((v) => Math.round(v / n).toString(16).padStart(2, "0")).join("")}` : null;
+}
 
 // ------------------------------------------------------------------------------------------------- compiler
 
@@ -458,6 +474,15 @@ function fillDecls(o, r, P, opts) {
     } else if (f.type === "conic") {
       const s = stops(f, i);
       if (s) layers.push({ image: `conic-gradient(from ${fmt(numOr(f.angle, 0))}deg at ${center(f)}, ${s})` });
+    } else if (f.type === "mesh") {
+      // a mesh gradient is drawn as an image stretched over the box (CSS has no mesh gradients)
+      const url = opts.meshUrl ? opts.meshUrl(f) : "";
+      if (typeof url === "string" && url && (URL_SAFE.test(url) || PNG_DATA.test(url))) {
+        layers.push({ image: `url("${url}")`, position: "0% 0%", size: "100% 100%", repeat: "no-repeat" });
+        continue;
+      }
+      const c = meshMean(f) && P.color(`fills.${i}.points`, meshMean(f), op);
+      if (c) layers.push({ image: `linear-gradient(${c}, ${c})` });
     } else if (f.type === "image") {
       const media = opts.model?.media?.[f.media];
       const url = (opts.mediaUrl || defaultMediaUrl)(f.media, media);

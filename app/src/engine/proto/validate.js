@@ -19,6 +19,7 @@
 import { isKey } from "../../collab/fractional.js";
 import { isId } from "./ids.js";
 import * as S from "./schema.js";
+import { normalizeMesh } from "../paint/mesh-gradient.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -212,6 +213,9 @@ function fill(C, path, f) {
     if (f.angle !== undefined) num(C, `${path}.angle`, f.angle, { binding: false });
     if (f.center !== undefined) pair(C, `${path}.center`, f.center);
     stops(C, `${path}.stops`, f.stops);
+  } else if (f.type === "mesh") {
+    // the same grid as the document paint model (engine/paint/mesh-gradient.js ▸ normalizeMesh)
+    if (!normalizeMesh(f)) C.r.err(path, "mesh", "Expected a mesh gradient: rows and cols from 1 to 24 and (rows + 1) × (cols + 1) points.");
   } else if (f.type === "image") {
     if (typeof f.media !== "string") C.r.err(`${path}.media`, "string", "Expected a media id.");
     else if (!isObj(C.model?.media?.[f.media])) C.r.warn(`${path}.media`, "missing-media", `The media “${f.media}” is not in the document.`);

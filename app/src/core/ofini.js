@@ -12,7 +12,7 @@ import { WebProject, attachWeb } from "./web.js";
 import { OfficeProject } from "./office.js";
 import { walk } from "./nodes.js";
 import { migrateDocumentJson } from "./ofini-migrate.js";
-import { dlState, buildPageDL } from "../engine/dl.js";
+import { dlState, buildPageDL, ensureMeshEngine } from "../engine/dl.js";
 import { renderToCanvas } from "../engine/backends/canvas.js";
 
 export const OFINI_MIME = "application/vnd.openfini+zip";
@@ -130,14 +130,21 @@ export async function loadOfini(bytes) {
   }
   // pixel layers
   const jobs = [];
+  const meshes = [];
   doc.walkAll(
     (n) => {
+      if (n.fill?.type === "mesh") meshes.push(n);
       if (n.type === "pixel") jobs.push(loadPixels(doc, n, entries));
       if (n.mask) walk(n.mask, (m) => m.type === "pixel" && jobs.push(loadPixels(doc, m, entries)));
     },
     { masters: true },
   );
   await Promise.all(jobs);
+  // mesh gradients: load the rasterizer and sanitize the grids (an unusable grid becomes no fill)
+  if (meshes.length) {
+    const eng = await ensureMeshEngine();
+    for (const n of meshes) n.fill = eng.normalizeMesh(n.fill);
+  }
   if (json.web) {
     doc.web = WebProject.fromManifest(json.web, (path) => entries[`web/files/${path}`]);
     attachWeb(doc);

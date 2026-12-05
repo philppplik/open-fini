@@ -1,4 +1,4 @@
-# The `.ofini` file format (version 1 and 2)
+# The `.ofini` file format (versions 1 to 3)
 
 An OpenFini document is a **ZIP archive** (MIME type `application/vnd.openfini+zip`). Everything is plain
 JSON plus the original image bytes, so documents can be inspected and repaired with standard tools.
@@ -69,6 +69,15 @@ Every node has `id`, `type`, `name`, `visible`, `locked`, `opacity` (0–1), `bl
 **Paint** (`fill`, stroke `fill`): `{"type":"solid","color":"#rrggbb","alpha":1}` or a gradient
 `{"type":"linear"|"radial"|"conic", "stops":[{"o":0,"color":"#…","alpha":1}], …}` with coordinates in unit
 bounding-box space (0–1).
+
+**Mesh gradient** (`fill` of shapes only, format version 3): `{"type":"mesh","rows":R,"cols":C,"smooth":true,
+"points":[…]}` with (R + 1) × (C + 1) grid points in row-major order, each `{"x","y","color":"#rrggbb","alpha",
+"l":[dx,dy],"r":[…],"t":[…],"b":[…]}`. Positions are in unit-bbox space like the gradients above; `l`/`r`/`t`/`b` are
+the Bézier handles towards the left, right, upper and lower neighbor as offsets from the point (`[0,0]` on the outer
+border). Patch (i, j) is the Coons patch of the four cubic edges around it; `smooth: true` interpolates colors
+bicubically (Catmull-Rom over the grid), `false` bilinearly per patch. R and C are 1..24. Readers sanitize the grid on
+open (`engine/paint/mesh-gradient.js ▸ normalizeMesh`); a grid that does not fit its `rows`/`cols` becomes no fill.
+Mesh fills on text or strokes are drawn with their mean color.
 
 **Stroke**: `{fill, width, align:"center"|"inside"|"outside", cap, join, miterLimit, dash, dashOffset}`.
 
@@ -304,6 +313,8 @@ the device (IndexedDB keys `versions.index`, `versions.data.<id>`, `versions.thu
   everything except Office documents of a kind other than `"document"`, which are 2. Version 1 → 2 needs no
   conversion (an absent `office.kind` means `"document"`); the bump exists so OpenFini 0.9 and earlier treat a
   spreadsheet, presentation or whiteboard as a newer file (warning before Save) instead of an empty text document.
+  Documents with a mesh gradient fill are 3 (version 2 → 3 needs no conversion); OpenFini 1.3 and earlier would draw
+  those shapes without their fill, so they warn before saving over such a file.
 * **Changing the format** (checklist): bump `FORMAT_VERSION`, add the step to `MIGRATIONS`, add a frozen sample of the old `document.json` to the tests (the version 1 sample is there already), describe the change here. Never rename zip entries without a migration that is told about the entries.
 
 ## Compatibility
