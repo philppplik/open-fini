@@ -22,7 +22,7 @@ export function formatsFor(doc) {
   let list;
   if (kind === "design") list = DESIGN;
   else if (kind === "website") list = WEBSITE;
-  else if (kind === "scene" || kind === "proto") list = [];
+  else if (kind === "scene" || kind === "proto" || kind === "world") list = [];
   else {
     const m = officeApp(kind);
     list = (m?.formats || []).filter((f) => f.write && !NOT_HEADLESS.has(f.id)).map((f) => [f.id, f.label]);
@@ -136,6 +136,13 @@ export async function projectText(doc) {
     const { pageList, walk } = await import("../../app/src/engine/proto/tree.js");
     const out = [];
     for (const p of pageList(model)) walk(model, p.id, (n) => void (n.type === "text" && Array.isArray(n.text?.runs) && out.push(n.text.runs.map((r) => (typeof r?.t === "string" ? r.t : "")).join(""))));
+    return out.filter((s) => s.trim()).join("\n");
+  }
+  if (kind === "world") {
+    // 3D text nodes scene by scene in outline order (engine/world/tree.js)
+    const { sceneList, walk } = await import("../../app/src/engine/world/tree.js");
+    const out = [];
+    for (const s of sceneList(model)) walk(model, s.id, (n) => void (n.type === "text3d" && Array.isArray(n.text?.runs) && out.push(n.text.runs.map((r) => (typeof r?.t === "string" ? r.t : "")).join(""))));
     return out.filter((s) => s.trim()).join("\n");
   }
   // slides, boards, scenes: every text string in the model, in order

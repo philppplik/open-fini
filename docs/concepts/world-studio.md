@@ -172,7 +172,7 @@ Node types and their own fields:
 | `text3d` | `text: { runs, font, size, depth, bevel: { size, segs }, align }` | Glyph outlines from `core/fonts.js` extruded by the kernel |
 | `shape3d` | `path: { svg, closed }`, `op: { kind: "extrude" \| "lathe" \| "sweep", depth, bevel, segs, axis }` | SVG paths from Vector or Proto made solid; stays parametric |
 | `particles` | `emit: { from: "point" \| "shape" \| node id, rate, count, life, speed, spread, gravity, drag, size, color, seed, sprite \| node id }` | Deterministic from `seed` and time (4.6) |
-| `ref` | `doc` (an embedded World or a linked file), `scene` | A whole World scene placed as one node (kits, reused props) |
+| `ref` | `doc` (an embedded World or a linked file), `sceneRef` (the scene it shows; the node's own `scene` is where it lives) | A whole World scene placed as one node (kits, reused props) |
 | `light-probe` | `probe: { kind: "env" \| "irradiance", size, box }` | Local reflections inside rooms (later; schema reserved) |
 
 Common fields:
@@ -237,7 +237,7 @@ boolean, …params }` (`view: false` hides it in the viewport but keeps it for r
 ### 3.5 Media, textures and environments
 
 * `media` holds image bytes (PNG, JPEG, WebP, AVIF, KTX2, Radiance `.hdr`, OpenEXR half and float for HDRIs, the
-  latter through a small pure reader), stored under `office/world/media/<hash>.<ext>`.
+  latter through a small pure reader), stored under `office/world/media/<id>.<ext>` (the generic Office media layout) with their `hash` in the entry.
 * `textures` reference media with a color space (`srgb` for color, `linear` for data maps), wrap, filtering and
   mipmapping. Procedural textures are material-graph nodes, not texture entries; they can be baked to media (7.5).
 * `envs` are `hdri` (an equirectangular image), `sky` (a physical sky with sun direction, turbidity, ground color),
@@ -767,7 +767,7 @@ poster image.
 ### 14.1 Container
 
 * A World document is a normal `.ofini` file (ADR 0006): `document.json` has `"studio": "world"` and `"office": {
-  "kind": "world", …model }`; media under `office/world/media/<hash>.<ext>`, mesh bodies under
+  "kind": "world", …model }`; media under `office/world/media/<id>.<ext>`, mesh bodies under
   `office/world/mesh/<hash>.ofwm`. The type marker and the container version rule are unchanged; an OpenFini that
   does not know the kind keeps the object and the parts unchanged and saves them back.
 * **Stable serialization**: keys in a fixed order, maps sorted by id, numbers with a fixed precision rule (positions in
