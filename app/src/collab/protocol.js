@@ -223,6 +223,8 @@ const SHAPES = {
       tool: V.str(40, { re: /^[A-Za-z0-9_.-]{0,40}$/ }),
       view: RECT,
       caret: V.obj({ path: V.str(512), line: V.int(1, 10_000_000), ch: V.int(0, 1e7), from: V.int(0, 1e9), to: V.int(0, 1e9) }),
+      // the Proto prototype preview this member is presenting (proto/player/player.js ▸ playPresence)
+      play: V.obj({ frame: V.id(), flow: V.id(), ov: V.arr(V.obj({ id: V.id(), pos: V.oneOf("center", "top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft", "bottomRight"), dim: V.str(9, { re: /^#[0-9a-fA-F]{3,8}$/ }) }, ["id"]), 8) }, ["frame"]),
       away: V.bool(),
     },
     ["studio"],

@@ -145,6 +145,7 @@ export function registerProtoCommands(app) {
   def("proto.togglePrototype", "Switch Design and Prototype Mode", () => ws().setMode(ws().mode === "prototype" ? "design" : "prototype"), { shortcut: "Shift+E" });
   def("proto.play", "Preview Prototype", () => ws().play({}), { icon: "play-circle", shortcut: "Mod+Alt+Enter" });
   def("proto.playWindow", "Preview in New Window", () => ws().play({ window: true }), { icon: "box-arrow-up-right" });
+  def("proto.exportPrototype", "Export Prototype as HTML…", () => import("../proto/panels/code.js").then((m) => m.downloadPrototype(ws())).catch((e) => app.toast?.(e?.message || String(e), "warning", 6000)), { icon: "filetype-html" });
   def("proto.addFlow", "Add Flow Starting Point", () => addFlow(), { icon: "signpost-split", enabled: (a) => editable(a) && Object.values(a.protoUI.model().nodes).some((n) => n.parent == null && n.page === a.protoUI.page) });
 
   // Code studio link (T14: proto/code-link.js)

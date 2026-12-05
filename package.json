@@ -36,6 +36,7 @@
     "build": "node scripts/build.mjs",
     "vendor": "node scripts/vendor.mjs",
     "check:size": "node scripts/check-size.mjs",
+    "proto:runtime": "node scripts/proto-runtime.mjs",
     "site:build": "node site/build.mjs",
     "site:serve": "node scripts/serve.mjs --root site/dist --port 4174 --not-found 404.html",
     "site:shots": "node scripts/site-shots.mjs",
