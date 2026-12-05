@@ -276,6 +276,71 @@ entry before decoding, reject faces with fewer than three corners, corner indice
 and keep unknown sections. The body's SHA-256 is its name (`hash`, `"sha256-<hex>"`); `chunks` are the SHA-256 of its
 64 KiB slices, used by collaboration to send only the chunks a peer lacks.
 
+A body may carry a `PCOL` section (u8 RGBA per vertex): the colors of a point cloud (a mesh with vertices and no
+faces, imported from PLY or glTF `POINTS`). Readers that do not know it keep it like any unknown section.
+
+#### World imports and exports
+
+The readers and writers live in `engine/world/formats/` (pure, shared by the app, the assistant, MCP and the CLI;
+[concept §9](concepts/world-studio.md#9-import-and-export)):
+
+| Format | Read | Write | Notes |
+| --- | --- | --- | --- |
+| glTF 2.0 (`.gltf` + `.bin` + images) | yes | yes | Sibling files are asked for by path, inside the imported folder only |
+| GLB | yes | yes | The default export; images embedded |
+| OBJ + MTL | yes | yes | Objects and groups become mesh nodes; n-gons kept; world space on export (no hierarchy) |
+| STL (binary, ASCII) | yes | yes | Millimeters and +Z up by default, converted to meters and +Y up; export checks watertightness |
+| PLY (ASCII, binary little and big endian) | yes | yes | Vertex colors; files without faces are point clouds |
+
+`formats/index.js` lists the formats (`FORMATS`, `IMPORT_ACCEPT`, `detectFormat`, `isWorldFile`) and loads the rest on
+first use: `importFile(name, bytes, { resolve, up, units, … })` returns a new World model and an import report,
+`import.js ▸ importOps(model, imported, { parent })` the operations that add it to an open document as one undo step,
+and `exportModel(model, { format, … })` the files and the export report `{ warnings, baked, dropped, stats }`.
+
+**Mapping.**
+
+* **Nodes** keep names, hierarchy and transforms. A glTF rotation stays in `xf.q` with the Euler angles in `xf.r`
+  beside it; a node with a mesh and a camera or light becomes a mesh node with a child; instanced meshes
+  (`EXT_mesh_gpu_instancing`) become mesh nodes sharing one mesh. glTF `extras` are kept as `extras` on nodes,
+  materials and meshes, and unknown extensions whose data refers to nothing else in the file as `gltfExtensions`;
+  both are written back.
+* **Meshes**: the primitives of a glTF mesh become one mesh with a material slot per material (`FMAT`), vertices with
+  equal positions are welded (renderer seams), normals become custom split normals, `TEXCOORD_n` the UV sets `UVMap`,
+  `UVMap1`, … and `COLOR_n` the color sets `Col`, `Col1`, …. Lines are dropped and reported; skins and morph targets
+  import in their rest pose and are reported. Exports triangulate faces, split vertices where corner attributes differ,
+  share the vertex data between the glTF meshes of nodes with different materials and generate parametric primitives
+  and shapes with the kernel (modifiers are applied once the modifier stack exists; until then the report says so).
+* **Materials** become a graph with one `output.pbr` (or `output.unlit`) node whose constants are glTF's factors
+  (`baseColor`, `alpha`, `metallic`, `roughness`, `emissive`, `emissiveStrength`, `normalScale`, `occlusionStrength`,
+  `ior`, `transmission`, `thickness`, `attenuationColor`, `attenuationDistance`, `clearcoat`, `clearcoatRoughness`,
+  `sheenColor`, `sheenRoughness`, `specular`, `specularColor`, `iridescence`, `iridescenceIor`,
+  `iridescenceThicknessMin`, `iridescenceThicknessMax`, `anisotropy`, `anisotropyRotation`, `dispersion`). Colors are
+  `"#rrggbb"` (sRGB) when exact, otherwise linear `[r, g, b]` lists. A textured slot is a `texture.image` node (inputs
+  `image: { tex }`, `uv`, `offset`, `rotation`, `scale`, `factor` = the slot's per-channel glTF factor; outputs `color`,
+  `alpha`, `r`, `g`, `b`, `a`) or a `texture.normal` node (`strength`), linked into the output: metal/roughness as `b` →
+  `metallic` and `g` → `roughness`, occlusion as `r`, and so on. Texture entries get `srgb` for color slots and `linear`
+  for data. Graphs with other nodes are exported with their constants and listed under `baked`.
+* **Lights**: glTF candela × 4π = lumen for point and spot lights, lux for directional lights; a spot's `cone` is the
+  outer half angle and `penumbra` is 1 − inner / outer. Area and hemisphere lights are not exported (reported).
+* **Animations** become keyframe tracks (`xf.p.n`, `xf.r.n`, `xf.s.n`): linear keys stay keys, `STEP` becomes `hold`,
+  cubic splines are sampled on the timeline's frame grid, and rotations become Euler tracks with keys at most 10° apart.
+  Several glTF animations are placed one after another with a timeline marker each; export writes one animation for
+  the whole range or, with `clips: "markers"`, one per marker range.
+
+**Safety and limits.** Readers check every count, offset, stride and index before allocating; an accessor without data
+cannot be larger than the file; the caps of the model (§3.6) apply to vertices, faces, nodes, textures (8192 × 8192
+pixels, read from the image headers), animation channels and keyframes. `http(s)` URIs are never fetched (they are
+listed in the report's `external`), sibling paths that leave the imported folder are refused, `data:` URIs are capped
+at 64 MiB, and a job stops after its time limit. Unsupported required extensions fail with a message; meshopt and Draco
+compression decode through decoders passed in as `codecs` (the vendored WebAssembly modules), otherwise such files fail
+with a message, or fall back to uncompressed data when the file has it.
+
+**Optimization** (`engine/world/optimize.js`): dedupes media by hash, textures, meshes by body hash and materials by
+settings; welds vertices (exact, or by distance); prunes entries nothing refers to; and, through hooks, simplifies and
+reorders meshes (meshoptimizer) and resizes or converts images (an image codec from the app's worker). The report has
+the steps, the skipped steps and the counts and bytes before and after. Quantization (`KHR_mesh_quantization`) is a
+glTF export option.
+
 ## Comments
 
 `"comments"` (optional, additive since 0.7.0, no format version bump: older readers ignore it) holds the comment threads
