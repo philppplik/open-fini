@@ -6,6 +6,10 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Proto Studio: export a prototype as one HTML file (Labs)** ([user guide](docs/proto-studio.md#export-as-an-html-prototype)): *Prototype ▸ Export Prototype as HTML…* saves a self-contained, offline file that plays the design's flows with the same player as the preview: every frame, trigger and action (navigate, back, scroll to, overlays, variants, variables with expressions, conditions, links) and every transition including smart animate, with a flow picker, Back and Restart. Images are embedded; the design travels as escaped data drawn with DOM calls, and a Content-Security-Policy allows only the player's own script, so the file fetches nothing and design text cannot run code. Also `ofini proto export --format prototype-html [--flow <name>]` and the format `prototype-html` of the assistant's and the MCP server's code export tool.
+- **Proto Studio: present a prototype in a live room (Labs)** ([user guide](docs/proto-studio.md#presenting-in-a-live-room)): members who follow you see your prototype preview at the same frame and overlays and move along with you; it closes when you close yours.
+
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 
 ### Fixed

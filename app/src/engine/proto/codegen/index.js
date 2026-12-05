@@ -2,9 +2,11 @@
 // Pure: no DOM. The entry point for the Code panel, the Design panel's Export section, the `proto_to_code` Vibe tool,
 // `ofini proto export`, and later the MCP server (T12) and the Code studio live link (T14).
 //
-//   FORMATS                                   the export formats
+//   FORMATS                                   the code formats (the ones a Code studio link can write)
+//   EXPORT_FORMATS                            FORMATS and "prototype-html" (engine/proto/prototype-html.js: one offline
+//                                             HTML file that plays the prototype; `ids[0]` is its start frame)
 //   exportCode(model, opts) → Promise<{ format, files, entry, warnings, ir }>
-//       opts: { format = "html", ids?, page?, modes?, ts = true, dataIds = false, collapse = true, title? }
+//       opts: { format = "html", ids?, page?, modes?, ts = true, dataIds = false, collapse = true, title?, flow?, labels? }
 //       files: [{ path, text } | { path, bytes, mime }] sorted, byte-identical for the same model and options
 //   lower(model, opts) → IR                   (lower.js) the one intermediate representation all emitters print
 //   emitters: emitHtml, emitReact, emitTailwind, emitSwiftUI (html.js, react.js, tailwind.js, swiftui.js), loaded on
@@ -15,16 +17,22 @@ import { lower } from "./lower.js";
 export { lower };
 
 export const FORMATS = Object.freeze(["html", "react", "react-tailwind", "tailwind", "swiftui"]);
-export const FORMAT_LABELS = Object.freeze({ html: "HTML + CSS", react: "React (CSS Modules)", "react-tailwind": "React (Tailwind)", tailwind: "HTML + Tailwind", swiftui: "SwiftUI" });
+export const EXPORT_FORMATS = Object.freeze([...FORMATS, "prototype-html"]);
+export const FORMAT_LABELS = Object.freeze({ html: "HTML + CSS", react: "React (CSS Modules)", "react-tailwind": "React (Tailwind)", tailwind: "HTML + Tailwind", swiftui: "SwiftUI", "prototype-html": "Prototype (HTML)" });
 
 /**
  * Exports layers of a design as code.
  * @param {object} model
- * @param {{ format?: string, ids?: string[], page?: string, modes?: object, ts?: boolean, dataIds?: boolean, collapse?: boolean, title?: string }} [opts]
+ * @param {{ format?: string, ids?: string[], page?: string, modes?: object, ts?: boolean, dataIds?: boolean, collapse?: boolean, title?: string, flow?: string, labels?: object }} [opts]
  */
 export async function exportCode(model, opts = {}) {
   const format = opts.format || "html";
-  if (!FORMATS.includes(format)) throw new Error(`Unknown export format “${format}”. Formats: ${FORMATS.join(", ")}.`);
+  if (!EXPORT_FORMATS.includes(format)) throw new Error(`Unknown export format “${format}”. Formats: ${EXPORT_FORMATS.join(", ")}.`);
+  if (format === "prototype-html") {
+    const { exportPrototype } = await import("../prototype-html.js");
+    const res = await exportPrototype(model, { start: opts.ids?.[0], page: opts.page || undefined, flow: opts.flow, title: opts.title, labels: opts.labels });
+    return { ...res, ir: null };
+  }
   const react = format === "react" || format === "react-tailwind";
   const ir = lower(model, { ids: opts.ids, page: opts.page, modes: opts.modes, dataIds: !!opts.dataIds, collapse: opts.collapse !== false, assetUrl: react ? (f) => `/assets/${f}` : format === "swiftui" ? (f) => f : (f) => `assets/${f}` });
   const title = opts.title || model.meta?.title || "Design";

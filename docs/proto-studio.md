@@ -292,6 +292,42 @@ that hits nothing flashes the layers that react. Keys: R restarts, ← and → g
 goes back, Esc closes the player in the app. Edits made while the player is open show from the next screen or after
 a restart.
 
+### Export as an HTML prototype
+
+*Prototype ▸ Export Prototype as HTML…* saves the prototype as **one self-contained HTML file** that anyone can open
+in a browser, offline, without OpenFini. It plays the design the way the preview does, because it is the same player:
+every frame of the design, every trigger (click, double click, while pressing, while hovering, mouse enter and leave,
+drag, keys, after delay, variable change), every action (navigate, back, scroll to, open, swap and close overlays,
+change variants, set variables with expressions, conditions, open links) and every transition, smart animate
+included. The file starts with the current page's first flow (else the first frame of the page); its toolbar has a
+flow picker with every flow of the design, Back and Restart, and the keys R, Backspace, ← and →. The address names the
+frame on screen (`#frame=<id>`), so a link can open a given screen.
+
+What is in the file and what is not:
+
+* The design travels as data that the player draws with DOM calls; nothing from the design is read as HTML or script,
+  so layer names and texts cannot run code. A Content-Security-Policy in the file allows only the player's own script,
+  so the page loads nothing from a network and runs nothing else.
+* Images are embedded (PNG, JPEG, GIF, WebP, AVIF and SVG); fonts are not: the viewer's installed fonts, else the
+  fallbacks, show. *Open link* actions open http(s), mailto and tel links in a new tab.
+* The device frame and hotspot hints of the in-app preview are left out; a click that hits nothing still flashes the
+  layers that react. Media actions (reserved for video fills) do nothing yet.
+
+The export reports interactions that point to missing layers. From the terminal:
+`ofini proto export app.ofini --format prototype-html [--flow <name>] [--node <frame>] [--page <page>] [-o demo.html]`
+([CLI](cli.md#proto-designs)); the assistant and coding agents (MCP) use `proto_to_code` / `proto_generate_code` with
+format `prototype-html`.
+
+### Presenting in a live room
+
+When the design is shared in a collaboration room ([Editing together](#editing-together)), your preview is part of
+your presence: members who *Follow* you in the Collaboration window see the player open at the same frame, with the
+same overlays, and move along with you as you click through the prototype; when you close the preview, theirs closes
+too. Their toolbar shows *Following the presenter*. They can still click around on their own; your next screen brings
+them back. A member who closes the followed preview (Esc) does not see yours again until you start a new one, and a
+preview they opened themselves is never taken over. Variables and component states are not mirrored, only the frame
+and the overlays.
+
 ## Comments
 
 Comments on a design are the app's comments (saved in the file, shared with a room, listed in the Comments panel). Use
@@ -389,7 +425,7 @@ document*. Everyone who opens it edits the same design.
 * **Undo** reverts only your own steps, on top of what the others did since.
 * **Presence**: the others' pointers (with their names) and the outlines of what they selected are drawn on the canvas
   of the page you are looking at, in their colors. *Follow* in the Collaboration window shows their page and what they
-  see.
+  see, and the prototype they preview ([Presenting in a live room](#presenting-in-a-live-room)).
 * Images travel in parts, so a large image arrives a little after the layer that shows it. Members who join later get
   the current design.
 
@@ -475,5 +511,9 @@ Chromium-based browser, and `tests/proto/perf/bench.html` runs the same benchmar
 (`node scripts/serve.mjs --root .`, then open `/tests/proto/perf/bench.html`). Prototypes: the model, operations and
 smart animate matching are `app/src/engine/proto/interactions.js` with the expression language `expr.js`; the player is
 `app/src/proto/player/` (`state.js` the pure state machine, `render.js` one screen, `animate.js` transitions with the
-Web Animations API, `player.js` the UI); the Prototype panel `app/src/proto/panels/prototype.js`, the connections
-`app/src/proto/tools/connect.js`; tests in `tests/proto/{interactions,expr,player-state}.test.js`.
+Web Animations API, `core.js` the viewport, input and effects, `player.js` the app's UI, `standalone.js` the player
+of exported files); the Prototype panel `app/src/proto/panels/prototype.js`, the connections
+`app/src/proto/tools/connect.js`; tests in `tests/proto/{interactions,expr,player-state,prototype-html}.test.js`. The
+HTML prototype export is `app/src/engine/proto/prototype-html.js`; it inlines `prototype-runtime.gen.js`, which
+`npm run proto:runtime` (`scripts/proto-runtime.mjs`) bundles from `standalone.js` with esbuild. Rebuild it after
+changing the player or the engine modules it uses; `tests/proto/prototype-html.test.js` fails while it is stale.

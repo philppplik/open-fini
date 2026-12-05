@@ -4,7 +4,7 @@
 // pointers. Used by the collaboration runtime (ui/collab/runtime.js, ui/collab/overlay.js); nothing here runs outside
 // a room. Pure apart from the Canvas 2D calls of `drawPresence`.
 //
-//   protoPresence(ws, pointer) → { page, x?, y?, sel, view }      the payload fields of this window (ws = app.protoUI)
+//   protoPresence(ws, pointer) → { page, x?, y?, sel, view, play? } the payload fields of this window (ws = app.protoUI)
 //   followCamera(ws, presence) → camera | null                     the camera that shows the member's visible rect
 //   drawPresence(ctx, { cam, geo, members })                        outlines and pointers, in stage pixels
 //     members: [{ color, nick, presence }] (already filtered to this design and page)
@@ -16,6 +16,8 @@ const round = (v) => Math.round(v * 10) / 10;
 /** The presence fields of a Proto workspace. `pointer` is the last pointer position in world units (or null). */
 export function protoPresence(ws, pointer = null) {
   const p = { page: ws.page, sel: ws.selection.slice(0, MAX_SEL) };
+  // an open prototype preview: followers see the same frame and overlays (ui/collab/runtime.js ▸ follow)
+  if (ws.playing?.frame) p.play = ws.playing;
   if (pointer && Number.isFinite(pointer.x) && Number.isFinite(pointer.y)) Object.assign(p, { x: round(pointer.x), y: round(pointer.y) });
   const size = ws.view.size;
   if (size.w > 0 && size.h > 0) {

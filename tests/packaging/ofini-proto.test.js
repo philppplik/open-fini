@@ -401,6 +401,25 @@ test("proto export writes code in every format; --node, --page, - and exit codes
   assert.equal((await run("proto", "export", "sample.ofini", "--node", "n1", "--page", "1")).code, 2);
 });
 
+test("proto export --format prototype-html writes one offline file that plays the flows", async () => {
+  writeFileSync(p("flow.json"), JSON.stringify(flowModel()));
+  const r = await run("proto", "export", "flow.json", "-t", "prototype-html", "--flow", "Onboarding", "--json");
+  assert.equal(r.code, 0, r.err);
+  const a = json(r);
+  assert.equal(a.written, "flow.prototype.html");
+  assert.equal(a.format, "prototype-html");
+  assert.deepEqual([a.screens, a.flows, a.interactions], [4, 1, 5]);
+  const html = readFileSync(p("flow.prototype.html"), "utf8");
+  assert.match(html, /^<!doctype html>/);
+  assert.match(html, /<script type="application\/json" id="of-proto-data">/);
+  assert.equal((await run("proto", "export", "flow.json", "-t", "prototype-html")).code, 3, "an existing file needs --force");
+  const img = json(await run("proto", "export", "sample.ofini", "-t", "prototype-html", "-o", "proto-out/", "--json"));
+  assert.equal(img.written.replace(/\\/g, "/"), "proto-out/prototype.html");
+  assert.equal(img.media, 1, "images are embedded");
+  assert.equal((await run("proto", "export", "flow.json", "-t", "prototype-html", "--flow", "Nope", "--force")).code, 1);
+  assert.equal((await run("proto", "export", "flow.json", "--flow", "Onboarding")).code, 2, "--flow needs prototype-html");
+});
+
 test("proto diff lists added, removed and changed layers, variables and styles", async () => {
   assert.equal((await run("proto", "diff", "sample.ofini", "sample.json")).code, 1, "media bytes differ");
   writeFileSync(p("copy.json"), JSON.stringify(SAMPLE));
