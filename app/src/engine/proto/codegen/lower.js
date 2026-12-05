@@ -46,6 +46,8 @@ import { field } from "../schema.js";
 import { indexOf, pageKey } from "../tree.js";
 import { pickVariant, propsOfTarget, bindingsOf, setOf, slotTargets } from "../components.js";
 import { isObj, kebab, pascal, uniquer, extOf, byStr } from "./util.js";
+import { normalizeMesh, meshKey } from "../../paint/mesh-gradient.js";
+import { meshPng } from "../../paint/mesh-image.js";
 
 /** HTML elements an exported layer may become (the `tag` field is checked against it). */
 export const ELEMENTS = new Set(
@@ -91,6 +93,17 @@ export function lower(model, opts = {}) {
     return a;
   }
   const mediaUrl = (id) => assetOf(id)?.url || "";
+  // mesh gradient fills become PNG assets (one per distinct mesh), used as stretched CSS backgrounds
+  function meshUrl(fill) {
+    const mesh = normalizeMesh(fill);
+    if (!mesh) return "";
+    const id = `mesh:${meshKey(mesh)}`;
+    if (!assets.has(id)) {
+      const file = `${assetFiles("mesh-gradient")}.png`;
+      assets.set(id, { id, file, url: assetUrl(file), mime: "image/png", bytes: meshPng(mesh), name: file });
+    }
+    return assets.get(id).url;
+  }
 
   // ---------------------------------------------------------------------------------------------- components
   const comps = new Map(); // record id (set or single component) → record (filled lazily)
@@ -224,7 +237,7 @@ export function lower(model, opts = {}) {
       while (!held(r) && collapsible(r, parentR)) r = { ...r.children[0], parent: parentR?.key ?? null };
       const bind = ownerScope.comp && r.key === r.id ? bindOf(ownerScope.comp, r.id) : null;
       if (field(r.node, "visible") === false && !bind?.visible) return null;
-      const css = nodeCss(r, { parent: parentR, index, count, vars: "css", resolver, model, root: "none", scroll: true, mediaUrl });
+      const css = nodeCss(r, { parent: parentR, index, count, vars: "css", resolver, model, root: "none", scroll: true, mediaUrl, meshUrl });
       // every stylesheet of the export sets border-box for all elements (the reset, Tailwind's preflight)
       let decls = css.decls.filter(([p]) => p !== "box-sizing").map(([p, v]) => (BOX_SHORTHAND.has(p) ? [p, shortBox(v)] : [p, v]));
       if (bind?.visible) decls = decls.filter(([p, v]) => !(p === "display" && v === "none"));

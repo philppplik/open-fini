@@ -55,7 +55,8 @@ export class GradientTool extends Tool {
   }
 
   get fill() {
-    return this.target?.fill && this.target.fill.type !== "solid" ? this.target.fill : null;
+    const f = this.target?.fill;
+    return f && f.type !== "solid" && f.type !== "mesh" ? f : null; // mesh fills belong to the Mesh Gradient tool
   }
 
   /** Unit → page. */
@@ -169,8 +170,16 @@ export class GradientTool extends Tool {
     return [x0 + (Math.cos(a) * l) / (b.w || 1), y0 + (Math.sin(a) * l) / (b.h || 1)];
   }
 
-  pointerUp() {
-    if (this.#px) return this.#px.up();
+  keyDown(e) {
+    return this.#px?.keyDown?.(e) || false;
+  }
+
+  deactivate() {
+    this._px?.finish?.(); // a pending pixel mesh is applied when the tool changes
+  }
+
+  pointerUp(e) {
+    if (this.#px) return this.#px.up(e);
     if (this.drag && this.target && this.before) this.app.doc.recordSet(this.target, this.before, "Gradient");
     this.drag = null;
     this.before = null;
@@ -197,7 +206,7 @@ export class GradientTool extends Tool {
   }
 
   contextBar() {
-    if (this.app.studio === "pixel") return null;
+    if (this.app.studio === "pixel") return this.#px?.contextBar?.() || null;
     const f = this.fill;
     const type = f?.type || this.opts.type || "linear";
     const seg = segmented(

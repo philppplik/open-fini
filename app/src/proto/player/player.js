@@ -19,6 +19,7 @@ import { pageList } from "../../engine/proto/tree.js";
 import { field } from "../../engine/proto/schema.js";
 import { initialState, canBack } from "./state.js";
 import { createPlayerCore } from "./core.js";
+import { meshDataUrl } from "../../engine/paint/mesh-image.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const PREF_DEVICE = "protoPlayerDevice";
@@ -131,6 +132,7 @@ export function openPlayer(ws, o = {}) {
     model,
     state: initialState(model(), { flow, start: o.start || null, page: ws.page }),
     mediaUrl: media.url,
+    meshUrl: meshDataUrl,
     scale: () => scale,
     layout: () => layout(),
     changed: () => syncBar(),

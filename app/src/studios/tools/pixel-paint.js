@@ -231,7 +231,7 @@ export function pixelFill(app, e, opts) {
 // ------------------------------------------------------------------ gradient (pixel mode)
 
 export const PIXEL_GRADIENT_OPTIONS = [
-  { key: "type", label: "Type", type: "select", default: "linear", options: [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: N_("Angular") }, { value: "reflected", label: N_("Reflected") }, { value: "diamond", label: N_("Diamond") }] },
+  { key: "type", label: "Type", type: "select", default: "linear", options: [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: N_("Angular") }, { value: "reflected", label: N_("Reflected") }, { value: "diamond", label: N_("Diamond") }, { value: "mesh", label: N_("Mesh") }] },
   { key: "colors", label: "Colors", type: "select", default: "fg-bg", options: [{ value: "fg-bg", label: "Foreground → Background" }, { value: "fg-transparent", label: "Foreground → Transparent" }, { value: "bg-fg", label: "Background → Foreground" }] },
 ];
 
@@ -239,14 +239,42 @@ export class PixelGradientDrag {
   constructor(app, opts) {
     this.app = app;
     this.opts = opts;
+    this.mesh = null; // PixelMeshSession (tools/mesh-impl.js, loaded on demand) while the type is "mesh"
+    this.meshLoad = null;
+  }
+  /** The mesh session when the type is "mesh" or a mesh is still pending; starts loading it on first use. */
+  #mesh(e, kind) {
+    if (this.mesh?.active) return this.mesh;
+    if (this.opts.type !== "mesh") return null;
+    if (this.mesh) return this.mesh;
+    // events that arrive while the module loads are replayed in order
+    (this.queued ||= []).push([kind, e]);
+    this.meshLoad ||= import("./mesh-impl.js").then((m) => {
+      this.mesh = new m.PixelMeshSession(this.app, this.opts);
+      for (const [k, ev] of this.queued.splice(0)) this.mesh[k](ev);
+    });
+    return { down() {}, move() {}, up() {}, overlay() {} };
+  }
+  keyDown(e) {
+    return this.mesh?.keyDown(e) || false;
+  }
+  finish() {
+    if (this.mesh?.active) this.mesh.finish();
+  }
+  contextBar() {
+    return this.opts.type === "mesh" || this.mesh?.active ? this.mesh?.contextBar() || null : null;
   }
   down(e) {
+    const ms = this.#mesh(e, "down");
+    if (ms) return ms.down(e);
     this.t = paintTarget(this.app);
     if (!this.t || this.t.locked) return (this.t = null);
     this.p0 = [e.x, e.y];
     this.p1 = [e.x, e.y];
   }
   move(e) {
+    const ms = this.#mesh(e, "move");
+    if (ms) return ms.move(e);
     if (!this.t) return;
     this.p1 = [e.x, e.y];
     if (e.shift) {
@@ -258,7 +286,9 @@ export class PixelGradientDrag {
     }
     this.app.requestOverlay();
   }
-  up() {
+  up(e) {
+    const ms = this.#mesh(e, "up");
+    if (ms) return ms.up(e);
     const t = this.t;
     this.t = null;
     if (!t) return;
@@ -303,6 +333,7 @@ export class PixelGradientDrag {
     app.requestRender();
   }
   overlay(ctx) {
+    if (this.mesh?.active || (this.opts.type === "mesh" && this.mesh)) return this.mesh.overlay(ctx);
     if (!this.t) return;
     const a = this.app.pageToScreen(...this.p0);
     const b = this.app.pageToScreen(...this.p1);

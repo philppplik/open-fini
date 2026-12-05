@@ -9,6 +9,7 @@ import { measurer, fontState, bumpFonts } from "../core/fonts.js";
 import { renderTable } from "./layout/table-render.js";
 import { normalizeChart, resolveData, describeChart } from "./layout/chart-data.js";
 import { renderChart } from "./layout/chart-render.js";
+import { createCanvas } from "../core/doc.js";
 
 /** Bump when something outside a node changes what it draws (an asset finishes decoding, ...). */
 export const dlState = { version: 0 };
@@ -57,6 +58,9 @@ export function paintFrom(fill, bbox) {
     }
     case "conic":
       return { type: "conic", cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, angle: fill.angle || 0, stops: stopsOf(fill.stops) };
+    case "mesh":
+      // mesh fills of shapes are drawn by meshFillItems; elsewhere (text, strokes) they show their mean color
+      return meshFallback(fill);
     default:
       return null;
   }
@@ -83,6 +87,78 @@ const groupItem = (items, o = {}) => ({
   clip: o.clip || null, isolate: !!o.isolate, fx: o.fx || null, mask: o.mask || null, b: o.b || null, alt: o.alt || null,
 });
 
+// ------------------------------------------------------------------ mesh gradients
+
+// The mesh rasterizer (engine/paint/mesh-gradient.js) loads on demand: the first mesh fill starts the import and shows
+// its mean color until it lands; then the display lists are rebuilt and the listeners (the canvas) repaint.
+let meshEngine = null;
+let meshEngineLoad = null;
+/** Called when the mesh engine has loaded (the canvas view repaints). */
+export const meshEngineListeners = new Set();
+/** Loads the mesh gradient engine; exports await it so a mesh never prints as its fallback color. */
+export function ensureMeshEngine() {
+  return (meshEngineLoad ||= import("./paint/mesh-gradient.js").then((m) => {
+    meshEngine = m;
+    dlState.version++;
+    for (const fn of meshEngineListeners) fn();
+    return m;
+  }));
+}
+
+function meshFallback(fill) {
+  const pts = Array.isArray(fill.points) ? fill.points : [];
+  if (meshEngine?.isMesh(fill)) return { type: "solid", ...meshEngine.averageColor(fill) };
+  const c = parseColor(pts[0]?.color || "#808080");
+  return { type: "solid", color: rgbToHex(c.r, c.g, c.b), alpha: (pts[0]?.alpha ?? 1) * c.a };
+}
+
+/** Largest side of a mesh raster (pixels) and the oversampling of document units. */
+const MESH_MAX_SIDE = 1600;
+const MESH_SCALE = 2;
+const meshRasters = new Map(); // key → { source, rgba, width, height }, least recently used first
+
+function meshRaster(mesh, bbox, key, W, H, transform) {
+  const k = `${key}|${W}x${H}|${transform.join(",")}`;
+  let r = meshRasters.get(k);
+  if (r) {
+    meshRasters.delete(k);
+    meshRasters.set(k, r);
+    return r;
+  }
+  const { data } = meshEngine.rasterizeMesh(mesh, { width: W, height: H, transform });
+  const source = createCanvas(W, H);
+  source.getContext("2d").putImageData(new ImageData(data, W, H), 0, 0);
+  r = { source, rgba: data, width: W, height: H };
+  meshRasters.set(k, r);
+  while (meshRasters.size > 24) meshRasters.delete(meshRasters.keys().next().value);
+  return r;
+}
+
+let meshIds = 0;
+/** Display-list items of a mesh fill: the rendered mesh as an image, clipped to the shape (null: draw a fallback). */
+function meshFillItems(fill, d, rule, bbox) {
+  if (!meshEngine) {
+    ensureMeshEngine().catch(() => {});
+    return null;
+  }
+  if (!meshEngine.isMesh(fill) || !(bbox.w > 0) || !(bbox.h > 0)) return null;
+  const ub = meshEngine.meshBounds(fill);
+  const L = { x: bbox.x + ub.x * bbox.w, y: bbox.y + ub.y * bbox.h, w: ub.w * bbox.w, h: ub.h * bbox.h };
+  if (!(L.w > 0) || !(L.h > 0)) return [];
+  const s = Math.min(MESH_SCALE, MESH_MAX_SIDE / Math.max(L.w, L.h));
+  const W = Math.max(1, Math.ceil(L.w * s));
+  const H = Math.max(1, Math.ceil(L.h * s));
+  const transform = [bbox.w * s, 0, 0, bbox.h * s, (bbox.x - L.x) * s, (bbox.y - L.y) * s];
+  let r;
+  try {
+    r = meshRaster(fill, bbox, meshEngine.meshKey(fill), W, H, transform);
+  } catch {
+    return null; // no canvas here (plain Node): the fallback color
+  }
+  const img = { id: `mesh${++meshIds}`, width: r.width, height: r.height, source: r.source, rgba: r.rgba, mesh: true };
+  return [groupItem([{ t: "image", img, m: [1 / s, 0, 0, 1 / s, L.x, L.y], smooth: true }], { clip: { d, rule, m: ident() } })];
+}
+
 // ------------------------------------------------------------------ node compilers
 
 function shapeItems(node) {
@@ -91,16 +167,23 @@ function shapeItems(node) {
   const d = pathToData(geo);
   const bbox = pathBBox(geo) || { x: 0, y: 0, w: 0, h: 0 };
   const rule = node.rule || "nonzero";
-  const fill = paintFrom(node.fill, bbox);
+  const mesh = node.fill?.type === "mesh" ? meshFillItems(node.fill, d, rule, bbox) : null;
+  const fill = mesh ? null : paintFrom(node.fill, bbox);
   const st = node.stroke && node.stroke.width > 0 ? node.stroke : null;
   const align = st?.align || "center";
   const openOnly = geo.subpaths.every((s) => !s.closed);
+  if (mesh) {
+    // the mesh is drawn clipped to the shape; the stroke follows as its own item
+    const stroke = st ? strokeFrom(st, bbox, align === "center" || openOnly ? 1 : 2) : null;
+    if (!stroke) return mesh;
+    if (align === "center" || openOnly) return mesh.concat([pathItem(d, rule, null, stroke)]);
+  }
   if (!st) return fill ? [pathItem(d, rule, fill, null)] : [];
   if (align === "center" || openOnly) {
     const stroke = strokeFrom(st, bbox);
     return fill || stroke ? [pathItem(d, rule, fill, stroke)] : [];
   }
-  const items = [];
+  const items = mesh ? mesh.slice() : [];
   if (fill) items.push(pathItem(d, rule, fill, null));
   const stroke = strokeFrom(st, bbox, 2);
   if (!stroke) return items;
