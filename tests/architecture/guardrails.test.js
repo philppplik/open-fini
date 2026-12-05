@@ -37,6 +37,8 @@ export const LAZY_AREAS = [
   "src/engine/layout/hyphenation.js", "src/engine/layout/hyphenation-en-us.js", // ensureHyphenation() in engine/dl.js
   "src/engine/vector/boolean.js", "vendor/polygon-clipping/", // Shape > Boolean and Expand Stroke import it
   "vendor/pdfjs/", "vendor/codemirror/", "vendor/katex/",
+  "src/world/", "vendor/three/", // World Studio render adapter and three.js (world/render/three.js loads it)
+  "src/engine/world/raster.js", "src/engine/world/drawable.js", "src/engine/world/formats/", "src/engine/world/tonemap.js", "src/engine/world/pbr.js",
 ];
 
 test("graph sanity: the scan finds the app", () => {
