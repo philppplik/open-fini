@@ -98,7 +98,7 @@ export function readOfini(bytes, name = "document.ofini") {
 export async function officeModel(doc) {
   const prj = doc.office;
   if (!prj) return null;
-  if (prj.kind === "scene" || prj.kind === "proto") return prj.model;
+  if (prj.kind === "scene" || prj.kind === "proto" || prj.kind === "world") return prj.model;
   const mod = await import(`../../app/src/office/${prj.kind}/app.js`).catch(() => null);
   const ensure = mod?.ensureModel || mod?.ensureDeck || mod?.ensureBoard;
   if (ensure) ensure(prj);

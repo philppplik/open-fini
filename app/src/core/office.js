@@ -8,6 +8,8 @@
 //   office/media/<id>.<ext>          media of a "document" (word processor) model (unchanged path)
 //   office/<kind>/media/<id>.<ext>   media of every other kind ("sheet", "slides", "board", "scene" …)
 // Every model may carry `media: { <id>: { id, mime, name?, w?, h?, bytes } }`; bytes travel as archive entries.
+//   office/world/mesh/<hex>.ofwm     World mesh bodies (engine/world/mesh-body.js): `meshes: { <id>: { hash, …, body } }`
+//                                    stores `body` as the part named by its SHA-256 (meshes with equal geometry share it)
 // Referenced media (Scene Studio on the desktop, scene/media-refs.js): an item with a `path` stores the path, `size`,
 // `hash` and `rel` (path relative to the saved file) instead of an archive entry; it loads without bytes and the
 // app reads the file. `saving = { base, embed }` is set by saveOfini for one save: `embed` writes the bytes of
@@ -16,7 +18,7 @@
 // use commitOffice for undo); models are treated as immutable values (a new object per change).
 import { Emitter } from "./util.js";
 
-const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/flac": "flac" };
+const EXT = { "image/ktx2": "ktx2", "image/vnd.radiance": "hdr", "image/x-exr": "exr", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/flac": "flac" };
 // Media fields an app may add (the Scene Studio: kind, duration, hasAudio, and path, size, hash of referenced
 // media); plain values only, kept as they are.
 const extra = (m) => {
@@ -39,6 +41,31 @@ export function relativeTo(dir, to) {
   return [...Array(a.length - i).fill(".."), ...b.slice(i)].join("/");
 }
 const KIND_RE = /^[a-z][a-z0-9-]{1,23}$/;
+// Binary parts besides media: kind → [model map, archive folder, extension, bytes field]; the part is named by the hash.
+const PARTS = { world: ["meshes", "office/world/mesh/", ".ofwm", "body"] };
+const partOf = (kind, e) => {
+  const p = PARTS[kind];
+  const hex = p && /^sha256-([0-9a-f]{64})$/.exec(e?.hash || "")?.[1];
+  return hex ? p[1] + hex + p[2] : null;
+};
+// Embedded media of these kinds keep their `size` and `hash` (World media are content-addressed).
+const kept = (kind, m) => (PARTS[kind] ? extra({ size: m.size, hash: m.hash }) : {});
+/** `model[map]` with the bytes field of every entry replaced by `fn(entry, name, bytes)` (undefined drops it). */
+function mapParts(kind, model, fn) {
+  const p = PARTS[kind];
+  if (!p || !model?.[p[0]] || typeof model[p[0]] !== "object") return null;
+  const out = {};
+  for (const [id, e] of Object.entries(model[p[0]])) {
+    if (!e || typeof e !== "object") {
+      out[id] = e;
+      continue;
+    }
+    const { [p[3]]: bytes, ...rest } = e;
+    const v = fn(e, partOf(kind, e), bytes);
+    out[id] = v === undefined ? rest : { ...rest, [p[3]]: v };
+  }
+  return out;
+}
 
 /** Archive folder of an Office kind's media. */
 export const officeMediaDir = (kind) => (!kind || kind === "document" ? "office/media/" : `office/${kind}/media/`);
@@ -74,9 +101,11 @@ export class OfficeProject extends Emitter {
       if (linked(m, embed)) {
         const rel = relativeTo(base, m.path);
         media[id] = { id, mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), ...plain, path: m.path, ...(m.size ? { size: m.size } : {}), ...(m.hash ? { hash: m.hash } : {}), ...(rel ? { rel } : {}) };
-      } else media[id] = { id, mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), ...plain, file: `${dir}${id}.${EXT[m.mime] || "bin"}` };
+      } else media[id] = { id, mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), ...plain, ...kept(this.kind, m), file: `${dir}${id}.${EXT[m.mime] || "bin"}` };
     }
     const { _raw, ...rest } = this.model;
+    const parts = mapParts(this.kind, rest, () => undefined);
+    if (parts) rest[PARTS[this.kind][0]] = parts;
     return this.kind === "document" ? { ...rest, media } : { ...rest, kind: this.kind, media };
   }
 
@@ -86,6 +115,7 @@ export class OfficeProject extends Emitter {
     const out = {};
     const embed = !!this.saving?.embed;
     for (const [id, m] of Object.entries(this.model.media || {})) if (m.bytes && !linked(m, embed)) out[`${dir}${id}.${EXT[m.mime] || "bin"}`] = m.bytes;
+    mapParts(this.kind, this.model, (e, name, bytes) => void (name && bytes instanceof Uint8Array && (out[name] = bytes)));
     return out;
   }
 
@@ -97,10 +127,12 @@ export class OfficeProject extends Emitter {
       const bytes = typeof m?.file === "string" && m.file.startsWith(dir) && !m.file.includes("..") ? entries[m.file] : null;
       if (bytes) {
         const { path: _p, size: _s, hash: _h, rel: _r, ...plain } = extra(m);
-        media[id] = { id, mime: m.mime, name: m.name || "", bytes, ...(m.w ? { w: m.w, h: m.h } : {}), ...plain };
+        media[id] = { id, mime: m.mime, name: m.name || "", bytes, ...(m.w ? { w: m.w, h: m.h } : {}), ...plain, ...kept(kind, m) };
       } else if (typeof m?.path === "string" && m.path) media[id] = { id, mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), ...extra(m) }; // referenced: the app reads the file
     }
     const { kind: _k, ...model } = json || {};
+    const parts = mapParts(kind, model, (e, name) => (name && entries[name]) || undefined);
+    if (parts) model[PARTS[kind][0]] = parts;
     // the model is validated by its app (word processor: engine/office/model.js normalizeDoc) when the app loads it
     return new OfficeProject({ ...model, media, _raw: true }, kind);
   }

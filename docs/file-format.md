@@ -10,6 +10,7 @@ Document.ofini
 ├─ assets/<id>.<ext>     original bytes of placed images (png, jpg, webp, gif, avif, …)
 ├─ pixels/<nodeId>.png   one lossless PNG per pixel layer or mask
 ├─ office/media/<id>.<ext>  images of an Office Studio document (only when "office" is present)
+├─ office/<kind>/…          media of other project kinds; World mesh bodies as office/world/mesh/<sha256>.ofwm
 └─ thumbnail.png         preview of the first page (≤ 256 px)
 ```
 
@@ -184,6 +185,81 @@ uses the same container: `"studio": "proto"` and `"office": { "kind": "proto", �
   older ones are upgraded step by step by `engine/proto/migrate.js`.
 * **Stable serialization**: writers store the canonical form (`engine/proto/serialize.js`): known fields in a fixed
   order, id maps sorted by id, other keys sorted, so `ofini unpack --pretty` gives small diffs.
+
+### World scenes
+
+A World Studio scene (1.4.x; [concept](concepts/world-studio.md#3-document-model), [ADR 0035](adr/0035-world-studio.md))
+uses the same container: `"studio": "world"` and `"office": { "kind": "world", …model }`. The model is pure JSON with
+its own integer `schema` (currently 1). Units are meters, +Y is up, right-handed, cameras look along −Z (glTF's
+conventions). Binary data lives in parts next to `document.json`:
+
+* media bytes under `office/world/media/<id>.<ext>` (as every Office kind; World media keep their `size` and `hash`),
+* mesh bodies under `office/world/mesh/<hex>.ofwm`, named by the SHA-256 of the body, so meshes with the same geometry
+  share one part and an unchanged mesh is an unchanged file in Git.
+
+```jsonc
+"office": {
+  "kind": "world",
+  "schema": 1,
+  "meta": { "title": "Bottle shot", "created": "2026-12-01T10:00:00Z", "unit": "m", "up": "+Y", "app": "OpenFini 1.4.0" },
+  "scenes": { "s1": { "id": "s1", "name": "Scene", "ord": "V", "env": "e1", "camera": "n9", "render": "r1" } },
+  "nodes": {
+    "n1": { "id": "n1", "type": "mesh", "name": "Bottle", "scene": "s1", "parent": null, "ord": "V",
+            "xf": { "p": [0, 0, 0], "r": [0, 35, 0], "s": [1, 1, 1], "ro": "XYZ" }, "mesh": "m1",
+            "mods": [{ "id": "d1", "type": "subsurf", "on": true, "view": 2, "render": 3 }], "mats": ["mt1"],
+            "anim": { "xf.r.1": { "kf": [{ "t": 0, "v": 0 }, { "t": 4, "v": 360 }] } } }
+  },
+  "meshes": { "m1": { "id": "m1", "name": "Bottle", "hash": "sha256-9f1c…", "size": 1849360,
+                      "counts": { "v": 24576, "f": 24320, "c": 97280, "e": 48896 }, "bounds": [[-0.04, 0, -0.04], [0.04, 0.24, 0.04]],
+                      "attrs": { "uv": ["UVMap"], "color": [], "crease": true, "seam": true, "sharp": false, "weight": [] },
+                      "chunks": ["sha256-…", "…one per 64 KiB of the body"] } },
+  "materials": { "mt1": { "id": "mt1", "name": "Glass", "model": "pbr", "graph": { "nodes": { "g1": { "id": "g1", "type": "output.pbr", "in": { "roughness": 0.35 } } }, "links": [] } } },
+  "shaders": {}, "textures": {}, "envs": { "e1": { "id": "e1", "type": "color", "color": "#202024", "intensity": 1 } },
+  "renders": { "r1": { "id": "r1", "tier": "balanced", "size": [1920, 1080] } },
+  "timeline": { "fps": 30, "start": 0, "end": 4, "loop": true, "markers": [] },
+  "media": {}
+}
+```
+
+* **Maps** (`scenes`, `nodes`, `meshes`, `materials`, `shaders`, `textures`, `envs`, `renders`, `media`) are flat and
+  keyed by id; an id is unique across all of them. Nodes have `scene`, `parent` (a node id or `null` at the scene root)
+  and a fractional `ord` key, as Proto layers. Node types: `group`, `mesh` (a `mesh` id or a parametric `prim`),
+  `instance` (`of`, a linked duplicate), `camera`, `light`, `text3d`, `shape3d`, `particles`, `ref` (`doc` and the
+  referenced scene in `sceneRef`), `light-probe`. Rotations are Euler degrees in `xf.r` applied in the order `xf.ro`
+  (three.js semantics); a quaternion in `xf.q` (from glTF) wins until the rotation is edited.
+* **Validation** (`engine/world/validate.js`) checks types, references, parent cycles, instances that contain
+  themselves, material graph cycles and one output per graph, and the limits of the concept's §3.4 and §3.6 (50,000
+  nodes, 32 modifiers per node, 512 graph nodes, 32 KiB of shader source, 256 textures of at most 8192 × 8192,
+  HDRIs of 8192 × 4096, 10,000 animation channels, 200,000 keyframes, 1,000,000 particles per emitter, 4 million faces
+  per mesh and 16 million per document, 8 UV and 8 color sets). References that may dangle while editing (modifier
+  pivots, depth-of-field targets, a scene camera that was deleted) are warnings. The File Doctor (`world-invalid`,
+  `world-newer`), `ofini validate` and `ofini info` run it and also check every mesh body against its entry.
+* **Unknown fields are kept** (forward compatibility within a schema). A model with a newer `schema` opens read-only;
+  older ones are upgraded step by step by `engine/world/migrate.js`.
+* **Stable serialization** (`engine/world/serialize.js`): known fields in a fixed order, id maps sorted by id, other
+  keys sorted, transform numbers with at most six decimals; serialize → parse → serialize is byte-identical.
+
+#### Mesh bodies (`OFWM`)
+
+Little endian; written by `engine/world/mesh-body.js`:
+
+```
+magic "OFWM" | u16 version = 1 | u16 flags (bit 0: face sizes are u8) | u32 sectionCount
+section: u32 tag (four ASCII letters or digits) | u32 byteLength | bytes, zero-padded to a multiple of 4
+  POSN f32[3·V] positions          VFSZ u8[F] or u32[F] face sizes   CORN u32[C] corner → vertex
+  UV0n f32[2·C] UV set n (0–7)     COLn u8[4·C] or f32[4·C] color set n (0–7)
+  FMAT u16[F] material slot        FSMO bitset[F] smooth             NORM f32[3·C] custom split normals
+  ECRE u8[E] crease                ESEA bitset[E] seam               ESHA bitset[E] sharp
+```
+
+A `UV0n` or `COLn` section starts with `u16 nameByteLength | u8 kind (0 = u8, 1 = f32) | u8 0 | UTF-8 name`, padded to
+4 bytes. Bitsets store element *i* in bit *i* & 7 of byte *i* >> 3. Edge attributes follow the canonical edge order:
+edges in order of first appearance when walking the faces in order and each face's corners in order (corner *k* to
+*k* + 1, the last back to the first), each edge once regardless of direction. Writers emit sections in the order
+above, then unknown sections in the order they were read. Readers check every length against the counts of the mesh
+entry before decoding, reject faces with fewer than three corners, corner indices out of range and trailing bytes,
+and keep unknown sections. The body's SHA-256 is its name (`hash`, `"sha256-<hex>"`); `chunks` are the SHA-256 of its
+64 KiB slices, used by collaboration to send only the chunks a peer lacks.
 
 ## Comments
 
