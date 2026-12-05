@@ -1419,8 +1419,24 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     design. MCP names follow §8.2 (`proto_get_tree` = `proto_describe`, `proto_generate_code` = `proto_to_code`,
     `proto_get_tokens` / `proto_set_tokens` = the two halves of `proto_tokens`); descriptions are reused with the names
     rewritten. Added beyond §8.2: `proto_get_variables`, `proto_write_svg`, `proto_apply_ops` (raw operations, one
-    batch), `proto_duplicate`, `proto_content`, `proto_rename`, `proto_responsive`. Not done: `proto_get_comments`,
-    `proto_reply_comment`, per-document approval (an allowed client sees every open design).
+    batch), `proto_duplicate`, `proto_content`, `proto_rename`, `proto_responsive`.
+  * Comments (1.3.x follow-up): `proto_get_comments` (read; `describeThread` of `collab/comment-context.js`, so the
+    targets match the assistant's `list_comments`) and `proto_reply_comment` (write) are implemented in `server.js`
+    on a host interface `host.comments(doc, session)` → `{ threads(), authorId, env, commit(op), blocked?(), shared }`:
+    the app binds it to the comments host (`ui/collab/comments-host.js` ▸ `commentOp`: marks the design modified,
+    broadcasts in a room; `blocked` when the room role may not comment), the file host to `document.json ▸ comments`
+    of an `.ofini` (saved through the same atomic write as design changes; a bare model JSON has no comments). The
+    reply is a message by `MCP · <client>` (32 characters at most) with `ai: true`; like every comment it is not an
+    undo step, and the call is one AI log record. It skips the design's read-only check (comments are not design
+    changes) but needs write access.
+  * Per-design approval (1.3.x follow-up): `engine/proto/mcp/grants.js` (pure, tested in
+    `tests/proto/mcp-grants.test.js`). `mcpServer.clients[name] = { at, blocked?, docs: { [docId]: { scope, title,
+    at } } }` with `mcpServer.grants: 2`; the document id (saved in the `.ofini`) identifies a design. The host
+    interface gained `docAccess(session, doc)`; `documents(session)` returns the granted designs plus the active one
+    while undecided (`access: "ask"`); the session scope is the best grant (it decides which tools are listed), each
+    call checks its design. One prompt per client and design at a time, naming the design. 1.3.0 grants migrate to
+    grants for the designs open at the first start (a 1.3.0 deny becomes *blocked*). Settings lists each client's
+    designs with scope and *Revoke*, plus *Block* and *Revoke all*.
   * Approval: asked on `initialize` (no blocking of the handshake); `tools/list` and calls wait up to 20 s for the
     answer; write tools are listed only with write access, and `notifications/tools/list_changed` follows a change.
     Decisions are stored per client name in the Vibe settings (`mcpServer.clients`, with the port); the token is a secret of the Vibe key store (`mcp-server-token`, sealed with the API keys when they have a passphrase); the
@@ -1429,13 +1445,16 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     `openfini://mcp` to the main window and waits up to 30 s for `mcp_server_reply`; sessions are created by the
     page's answer to `initialize` and checked natively; GET opens a server-sent event stream fed by
     `mcp_server_notify`; DELETE ends a session. The token comes from the page (`crypto.getRandomValues`, 256 bits)
-    because std Rust has no CSPRNG. IPv4 only (`127.0.0.1`); `[::1]` is accepted in the Host header but not bound.
+    because std Rust has no CSPRNG. Binds `127.0.0.1` and, best effort, `[::1]` on the same port (`bind_loopback`;
+    no IPv6 or a taken port leaves IPv4 alone; the status reports `ipv6`); peers that are not loopback are closed
+    (`loopback_peer`); the Host check accepts exactly `[::1]:<port>` as the IPv6 spelling; the advertised URL stays
+    `127.0.0.1`, and `ofini mcp` also accepts an endpoint URL on `[::1]`.
   * Headless writes are saved after every successful write call (not on an explicit `save`), validated first, through
     an exclusively created temporary file renamed over the original. Screenshots are SVG renders of `proto-svg.mjs`.
   * Tests: `tests/proto/mcp.test.js` (handler conformance against the file host, a spawned `ofini mcp --file` stdio
     session, the relay against an in-process endpoint, the endpoint file) and the Rust unit tests of `mcp_server.rs`
-    (Host, Origin, token, method, size, protocol version and session header checks). Manual connections from Claude
-    Code and Cursor to the desktop app are still open.
+    (Host, Origin, token, method, size, protocol version and session header checks; IPv6 Host spellings, loopback
+    peers and the dual bind). Manual connections from Claude Code and Cursor to the desktop app are still open.
 
 **T13 · CLI `ofini proto`** — M — deps: T5
 * Scope: `cli/lib/proto.mjs` with `info`, `tree`, `validate`, `lint` (schema checks; design rules once T11 is
