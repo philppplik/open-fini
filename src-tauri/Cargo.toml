@@ -55,7 +55,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_Security"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_Security"] }
 
 # Tuned for a tiny native binary. Build time is traded for size.
 [profile.release]
