@@ -75,7 +75,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "^2.13.0",
     "esbuild": "^0.28.2",
     "katex": "0.19.1",
     "polygon-clipping": "^0.15.7",
