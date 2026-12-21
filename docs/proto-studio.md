@@ -99,7 +99,7 @@ may differ from the originals by a fraction of a pixel. *Flatten* (Ctrl/Cmd+E) t
 one vector.
 
 **Paths and strokes.** *Vector* also has *Outline Stroke*, *Offset Path*, *Simplify*, *Smooth*, *Reverse*, *Align to
-Pixel Grid* and *Copy as SVG* (solid fills, strokes and arrowheads). Strokes of vectors and lines have caps, joins,
+Pixel Grid* and *Copy as SVG* (solid and gradient fills, strokes and arrowheads; no images). Strokes of vectors and lines have caps, joins,
 dashes and arrowheads at the start and the end. Exported code draws a vector or a boolean group as one inline SVG.
 
 ## Importing
@@ -232,6 +232,22 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
 * **Code** (right, a tab next to Design; dockable anywhere): the code of the selection, or of the page when nothing is
   selected, in the chosen format, updated as you edit. Pick a file of the export, copy it, or download every file as a
   ZIP. Notes below the code list what the format cannot express.
+
+### Gradients
+
+Linear, radial and conic fills use the same editor as the document studios ([Vector ▸ Gradients](studios.md#gradients)):
+stops with opacity, midpoints, steps, repeat and blend space. Below it are the CSS geometry (angle, center) and, for
+repeating gradients, the length of one repeat. **Edit on canvas** shows handles on the selected layer: the angle, the
+center, the radii and every stop.
+
+* The canvas, the preview, the HTML prototype and the code export share one CSS writer (`engine/proto/gradient.js`):
+  `linear-`, `radial-` and `conic-gradient()`, `repeating-…` for repeats, color hints for midpoints, `in oklab` /
+  `in srgb-linear` for blend spaces, hard stops for steps. `in oklab` needs a browser from 2023 or later.
+* Stops bound to a color variable stay bound. Steps and *Smooth* easing are computed colors, so they use the variable's
+  fallback instead of following its modes.
+* SwiftUI gets `LinearGradient`, `RadialGradient` (circles only) and `AngularGradient`; repeats are listed as a comment.
+* HTML import reads repeats given in percent, color hints and blend spaces back.
+* Not available: a focal point (CSS has none), gradient strokes, and canvas handles on rotated layers.
 
 ### Mesh gradients
 
@@ -418,7 +434,7 @@ Tailwind** (v4) and **SwiftUI**. Export from the Code panel, the Design panel's 
   widest is the base and the narrower ones become `@media (max-width: …)` differences with the design's breakpoints
   (Tailwind: `max-[478px]:` classes). SwiftUI exports the base frame only.
 * **SwiftUI is best effort**: stacks, grids, padding, frames, backgrounds, strokes, radius, shadows, opacity and text
-  map; blend modes, blur, conic gradients, inner shadows, wrapping and grid placement are listed as comments.
+  map; blend modes, blur, repeating gradients, inner shadows, wrapping and grid placement are listed as comments.
 * **Deterministic**: the same design and options always give the same bytes.
 
 ## Code studio link

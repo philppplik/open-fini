@@ -4,11 +4,11 @@ import { h } from "../../core/util.js";
 import { StrokeEngine } from "../../engine/brush.js";
 import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit, maskCanvas } from "../../core/pixel.js";
 import { floodFill, Mask } from "../../engine/pixel/index.js";
-import { brightness, cssColor } from "../../core/color.js";
+import { brightness, cssColor, toHex6 } from "../../core/color.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { sliderField, switchField, selectField } from "../../ui/controls.js";
 import { N_ } from "../../i18n/index.js";
-import { fillGradient } from "../../engine/pixel/gradient.js";
+import { gradientChip } from "../../ui/gradient-chip.js";
 
 /** Shared brush controls (bound to app.brush) shown in the context bar of every brush-like tool. */
 export function brushBar(app, { opacity = true, flow = true, hardness = true } = {}) {
@@ -232,122 +232,112 @@ export function pixelFill(app, e, opts) {
 
 export const PIXEL_GRADIENT_OPTIONS = [
   { key: "type", label: "Type", type: "select", default: "linear", options: [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: N_("Angular") }, { value: "reflected", label: N_("Reflected") }, { value: "diamond", label: N_("Diamond") }, { value: "mesh", label: N_("Mesh") }] },
-  { key: "colors", label: "Colors", type: "select", default: "fg-bg", options: [{ value: "fg-bg", label: "Foreground → Background" }, { value: "fg-transparent", label: "Foreground → Transparent" }, { value: "bg-fg", label: "Background → Foreground" }] },
+  { key: "colors", label: "Colors", type: "select", default: "fg-bg", options: [{ value: "fg-bg", label: "Foreground → Background" }, { value: "fg-transparent", label: "Foreground → Transparent" }, { value: "bg-fg", label: "Background → Foreground" }, { value: "custom", label: N_("Custom") }] },
+  { key: "dither", label: N_("Dither"), type: "bool", default: true },
 ];
 
+/**
+ * The Gradient tool in Pixel: tool options, the gradient chip, and the two on-demand sessions that draw on the layer
+ * (tools/pixel-gradient.js for lines and round shapes, tools/mesh-impl.js for the mesh type).
+ */
 export class PixelGradientDrag {
   constructor(app, opts) {
     this.app = app;
     this.opts = opts;
-    this.mesh = null; // PixelMeshSession (tools/mesh-impl.js, loaded on demand) while the type is "mesh"
-    this.meshLoad = null;
+    this.mesh = null; // PixelMeshSession
+    this.grad = null; // PixelGradientSession
+    this.key = this.#key();
+    this.loads = {};
+    this.queued = []; // events that arrive while a session loads, replayed in order
   }
-  /** The mesh session when the type is "mesh" or a mesh is still pending; starts loading it on first use. */
-  #mesh(e, kind) {
-    if (this.mesh?.active) return this.mesh;
-    if (this.opts.type !== "mesh") return null;
-    if (this.mesh) return this.mesh;
-    // events that arrive while the module loads are replayed in order
-    (this.queued ||= []).push([kind, e]);
-    this.meshLoad ||= import("./mesh-impl.js").then((m) => {
-      this.mesh = new m.PixelMeshSession(this.app, this.opts);
-      for (const [k, ev] of this.queued.splice(0)) this.mesh[k](ev);
-    });
-    return { down() {}, move() {}, up() {}, overlay() {} };
+  get #kind() {
+    return this.mesh?.active || this.opts.type === "mesh" ? "mesh" : "grad";
+  }
+  preload(kind = this.#kind) {
+    return (this.loads[kind] ||= (kind === "mesh" ? import("./mesh-impl.js") : import("./pixel-gradient.js")).then((m) => {
+      this[kind] = kind === "mesh" ? new m.PixelMeshSession(this.app, this.opts) : new m.PixelGradientSession(this.app, this.opts, this);
+      for (const [k, ev] of this.queued.splice(0)) this[kind][k](ev);
+      this.app.emit("contextbar");
+    }));
+  }
+  #send(name, e) {
+    const s = this[this.#kind];
+    if (s) return s[name](e);
+    this.queued.push([name, e]);
+    this.preload();
+  }
+  down(e) {
+    this.#send("down", e);
+  }
+  move(e) {
+    this.#send("move", e);
+  }
+  up(e) {
+    this.#send("up", e);
   }
   keyDown(e) {
-    return this.mesh?.keyDown(e) || false;
+    return this[this.#kind]?.keyDown(e) || false;
+  }
+  overlay(ctx) {
+    this[this.#kind]?.overlay(ctx);
   }
   finish() {
     if (this.mesh?.active) this.mesh.finish();
+    this.grad?.end();
+  }
+
+  /** The gradient the options describe: foreground/background stops or the custom ones, with the model's options. */
+  gradient() {
+    const { stops, steps, spread, space } = this.opts.gradient || {};
+    const fg = this.app.style.primary;
+    const bg = this.app.style.secondary;
+    const two = { "fg-bg": [fg, bg, 1], "fg-transparent": [fg, fg, 0], "bg-fg": [bg, fg, 1] }[this.opts.colors] || [fg, bg, 1];
+    const own = this.opts.colors === "custom" && stops;
+    return {
+      stops: own ? stops.map((s) => ({ ...s })) : [{ o: 0, color: toHex6(two[0]), alpha: 1 }, { o: 1, color: toHex6(two[1]), alpha: two[2] }],
+      ...(steps ? { steps } : {}),
+      ...(spread ? { spread } : {}),
+      ...(space ? { space } : {}),
+      dither: this.opts.dither !== false,
+    };
+  }
+  /** Stops moved on the canvas become the custom gradient. */
+  stopsEdited(stops) {
+    this.#store({ ...this.opts.gradient, stops });
+    this.app.emit("contextbar");
+  }
+  #store(g) {
+    const { stops, steps, spread, space } = g;
+    if (JSON.stringify(stops) !== JSON.stringify(this.gradient().stops)) this.opts.colors = "custom";
+    this.opts.gradient = { stops: stops.map((s) => ({ ...s })), steps, spread, space };
+    this.key = this.#key();
+  }
+  #key() {
+    const { type, colors, dither, gradient } = this.opts;
+    return JSON.stringify([type, colors, dither, gradient]);
+  }
+  /** Called when a tool option changes: the gradient on the canvas follows while it can still be edited. */
+  refresh() {
+    const key = this.#key();
+    if (key === this.key) return;
+    this.key = key;
+    if (this.opts.type === "mesh") this.grad?.end();
+    else this.grad?.optionsChanged();
+    // after the select that changed has settled: the chip and the mesh hint belong to the new option
+    setTimeout(() => this.app.emit("contextbar"));
   }
   contextBar() {
-    return this.opts.type === "mesh" || this.mesh?.active ? this.mesh?.contextBar() || null : null;
-  }
-  down(e) {
-    const ms = this.#mesh(e, "down");
-    if (ms) return ms.down(e);
-    this.t = paintTarget(this.app);
-    if (!this.t || this.t.locked) return (this.t = null);
-    this.p0 = [e.x, e.y];
-    this.p1 = [e.x, e.y];
-  }
-  move(e) {
-    const ms = this.#mesh(e, "move");
-    if (ms) return ms.move(e);
-    if (!this.t) return;
-    this.p1 = [e.x, e.y];
-    if (e.shift) {
-      const dx = this.p1[0] - this.p0[0];
-      const dy = this.p1[1] - this.p0[1];
-      const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-      const l = Math.hypot(dx, dy);
-      this.p1 = [this.p0[0] + Math.cos(a) * l, this.p0[1] + Math.sin(a) * l];
-    }
-    this.app.requestOverlay();
-  }
-  up(e) {
-    const ms = this.#mesh(e, "up");
-    if (ms) return ms.up(e);
-    const t = this.t;
-    this.t = null;
-    if (!t) return;
-    const app = this.app;
-    const [x0, y0] = toLayer(t, ...this.p0);
-    const [x1, y1] = toLayer(t, ...this.p1);
-    if (Math.hypot(x1 - x0, y1 - y0) < 2) return;
-    const W = t.canvas.width;
-    const H = t.canvas.height;
-    const fg = app.style.primary;
-    const bg = app.style.secondary;
-    const mode = this.opts.colors;
-    const c0 = mode === "bg-fg" ? bg : fg;
-    const c1 = mode === "fg-transparent" ? `${fg}00` : mode === "bg-fg" ? fg : bg;
-    const before = t.ctx.getImageData(0, 0, W, H);
-    const tmp = createCanvas(W, H);
-    const tctx = tmp.getContext("2d");
-    let g;
-    const custom = this.opts.type === "reflected" || this.opts.type === "diamond";
-    if (custom) tctx.putImageData(new ImageData(fillGradient(W, H, this.opts.type, [x0, y0], [x1, y1], c0, c1), W, H), 0, 0);
-    else if (this.opts.type === "radial") g = tctx.createRadialGradient(x0, y0, 0, x0, y0, Math.hypot(x1 - x0, y1 - y0));
-    else if (this.opts.type === "conic") g = tctx.createConicGradient(Math.atan2(y1 - y0, x1 - x0), x0, y0);
-    else g = tctx.createLinearGradient(x0, y0, x1, y1);
-    if (!custom) {
-      g.addColorStop(0, cssColor(c0));
-      g.addColorStop(1, c1.length === 9 ? `rgba(${parseInt(c1.slice(1, 3), 16)},${parseInt(c1.slice(3, 5), 16)},${parseInt(c1.slice(5, 7), 16)},0)` : cssColor(c1));
-      tctx.fillStyle = g;
-      tctx.fillRect(0, 0, W, H);
-    }
-    const sel = layerSpaceMask(app, t);
-    if (sel) {
-      tctx.globalCompositeOperation = "destination-in";
-      tctx.drawImage(sel, 0, 0);
-    }
-    t.ctx.save();
-    t.ctx.globalAlpha = app.brush.opacity;
-    t.ctx.drawImage(tmp, 0, 0);
-    t.ctx.restore();
-    const after = t.ctx.getImageData(0, 0, W, H);
-    commitPixelEdit(app, t, { x: 0, y: 0, before, after }, "Gradient");
-    app.doc.touch(t.node);
-    app.requestRender();
-  }
-  overlay(ctx) {
-    if (this.mesh?.active || (this.opts.type === "mesh" && this.mesh)) return this.mesh.overlay(ctx);
-    if (!this.t) return;
-    const a = this.app.pageToScreen(...this.p0);
-    const b = this.app.pageToScreen(...this.p1);
-    ctx.save();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(...a);
-    ctx.lineTo(...b);
-    ctx.stroke();
-    ctx.strokeStyle = "#8b7cf6";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
+    if (this.#kind === "mesh") return this.mesh?.contextBar() || null;
+    const colors = this.opts.colors;
+    return h("div.of-row.of-inline", gradientChip({
+      get: () => this.gradient(),
+      set: (g, final) => {
+        this.#store(g);
+        this.grad?.optionsChanged(!final);
+      },
+      // the Colors option shows "Custom" once the editor is closed
+      onClose: () => this.opts.colors !== colors && this.app.emit("contextbar"),
+    }));
   }
 }
 

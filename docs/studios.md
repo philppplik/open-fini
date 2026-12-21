@@ -86,6 +86,34 @@ Modifiers while drawing and transforming: **Shift** = constrain / uniform scale,
 Panels: **Appearance** (fill, stroke, shape parameters, effects), **Transform** (position, size, rotation,
 align, arrange), **Color** (picker and swatches), **Type**, **Layers**, **History**, **Navigator**.
 
+### Gradients
+
+Fills and strokes can be **linear**, **radial** or **conic** gradients with any number of colors; shape fills can also be
+[mesh gradients](#mesh-gradients). Pick the type in the Appearance panel. Switching the type keeps the colors.
+
+* **Colors**: click the bar to add a stop, drag stops to move them, drag one well below the bar (or press `Delete` with
+  the bar focused) to remove it. The selected stop has a color, an eyedropper (in browsers that offer one), a position and
+  an opacity. The diamond between two stops is the *midpoint*: where the two colors are mixed half and half. *Ease ▸
+  Smooth* starts and ends the blend softly.
+* **Steps**: 2 to 64 turn the blend into that many hard color bands; 0 is smooth.
+* **Repeat**: *Repeat* starts the ramp over where it ends, *Reflect* runs it back and forth.
+* **Blend**: the color space colors are mixed in. *sRGB* is the classic look, *Linear RGB* mixes light, *OKLab* keeps
+  the perceived lightness even (no gray middle between complementary colors).
+* The buttons below reverse the gradient, distribute the stops evenly and open the **presets**. Save your own there;
+  right-click a saved one to remove it.
+* **On the canvas** the Gradient tool (`G`) shows the handles of the selected shape: start and end (linear), center and
+  radius (radial), center and angle (conic), and every stop. `Shift` snaps angles. `Ctrl`+drag from the center of a
+  radial gradient moves its focal point. Double-click the line to add a stop; `Delete` removes the selected one.
+  *Fill / Stroke* in the context bar chooses which paint the tool edits; dragging across the shape places the gradient
+  anew.
+* **Export**: SVG and PDF get real gradients, with steps, midpoints, repeats and blend spaces written as extra stops.
+  SVG has no conic gradients, so they are embedded as images there. PDF has none either: conic gradients
+  are drawn as 120 thin wedges, for fills, strokes and text.
+
+One model (`engine/paint/gradient.js`, pure, tests in `tests/vector/gradient-model.test.js`), one editor
+(`ui/gradient-editor.js`) and one set of canvas handles (`ui/gradient-handles.js`) serve Vector, Layout and Pixel; Proto
+uses the same model and editor. Everything loads on first use.
+
 ### Mesh gradients
 
 A mesh gradient (gradient mesh, *Netzverlauf*) fills a shape with a grid of color points whose lines are Bézier curves,
@@ -149,7 +177,7 @@ Divide**, **Trace Image to Vector…**, and the path functions below.
 | Object Eraser | `J` (flyout) | Paint over an object; on release it is filled from the surroundings (patch synthesis for areas up to about 60 000 px, a smooth fill above). *Grow* hides halos. One undo step, worker pool. |
 | Smudge / Blur / Sharpen | `O` | |
 | Dodge / Burn / Sponge | `D` | Range (shadows / midtones / highlights). |
-| Fill / Gradient | `F`, `G` | Respect the active selection. Gradient types: linear, radial, angular, reflected, diamond and **mesh**: drag a rectangle, then edit the mesh like in [Vector](#mesh-gradients) (it starts with the foreground and background colors in the corners); the layer shows it live inside the selection at the brush opacity, `Enter`, **Apply** or switching tools paints it as one undo step, `Esc` (with no point selected) or **Cancel** discards it. |
+| Fill / Gradient | `F`, `G` | Respect the active selection. Gradient types: linear, radial, angular, reflected, diamond and **mesh**. Drag to paint a gradient; until you do something else its handles stay on the canvas and the color chip in the context bar opens the [gradient editor](#gradients) (stops, midpoints, steps, repeat, blend space), and every change repaints the same undo step. *Dither* (on by default) hides banding in slow blends. Mesh: drag a rectangle, then edit the mesh like in [Vector](#mesh-gradients) (it starts with the foreground and background colors in the corners); the layer shows it live inside the selection at the brush opacity, `Enter`, **Apply** or switching tools paints it as one undo step, `Esc` (with no point selected) or **Cancel** discards it. |
 | Liquify | `Q` | Push, twirl, pinch, bloat, reconstruct; `Enter` applies. |
 | Color picker | `I` | Click = foreground, Alt-click = background. |
 
@@ -268,6 +296,13 @@ the [Scene Studio guide](scene-studio.md).
 Application interface design on a canvas that is real HTML and CSS: frames, auto layout and grids, later components,
 variables, prototypes and code export. During the 1.3.x preview it exists only with *Settings ▸ Labs ▸ Proto Studio*;
 it is registered in `studios/proto.js` and starts in the *More* menu. See the [Proto Studio guide](proto-studio.md).
+
+## World studio (Labs)
+
+3D scenes: parametric shapes with modifiers, lights, cameras, materials and an environment in a WebGPU or WebGL 2
+viewport, with GLB, glTF, OBJ, STL and PLY import and export. During the 1.4.x preview it exists only with *Settings ▸
+Labs ▸ World Studio*; it is registered in `studios/world.js` and starts in the *More* menu. See the
+[World Studio guide](world-studio.md).
 
 ## Office studio
 

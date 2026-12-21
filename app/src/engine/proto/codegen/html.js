@@ -7,6 +7,7 @@
 // Components have no HTML equivalent: instances are written out as their layers (the IR's expanded children).
 // Helpers shared with the Tailwind emitter: htmlMarkup, svgMarkup, RESET_CSS, varsCss.
 import { classNamer, cssRule, declDiff, escHtml } from "./util.js";
+import { fillsMarkup } from "./svg-fills.js";
 
 /** Element defaults the design never has (margins, button chrome); box sizing comes from every rule. */
 export const RESET_CSS = `*,
@@ -56,7 +57,17 @@ export function svgMarkup(node, cls, { jsx = false, attrs = "" } = {}) {
     s.kind === "line"
       ? `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"${stroke} />`
       : `<path d="${escHtml(s.d)}" fill="${escHtml(s.fill)}" ${a("fill-rule")}="${s.rule}"${stroke} />`;
-  return `<svg${clsAttr}${attrs} xmlns="http://www.w3.org/2000/svg"${s.w ? ` width="${s.w}"` : ""}${s.h ? ` height="${s.h}"` : ""} aria-hidden="true">${shape}${arrowMarkup(s, a, " />")}</svg>`;
+  return `<svg${clsAttr}${attrs} xmlns="http://www.w3.org/2000/svg"${s.w ? ` width="${s.w}"` : ""}${s.h ? ` height="${s.h}"` : ""} aria-hidden="true">${paintMarkup(s, jsx)}${shape}${arrowMarkup(s, a, " />")}</svg>`;
+}
+
+/** Gradient, image and mesh fills (css.js `svg.paint`): a box with the CSS backgrounds, clipped to the path. */
+function paintMarkup(s, jsx) {
+  if (!s.paint) return "";
+  const decls = [...s.paint, ["height", "100%"]];
+  const style = jsx
+    ? `{{ ${decls.map(([p, v]) => `${p.replace(/-([a-z])/g, (_, c) => c.toUpperCase())}: ${JSON.stringify(v)}`).join(", ")} }}`
+    : `"${escHtml(decls.map(([p, v]) => `${p}: ${v}`).join("; "))}"`;
+  return `<foreignObject width="100%" height="100%"><div style=${style}></div></foreignObject>`;
 }
 
 const capJoin = (s, a) => `${s.cap ? ` ${a("stroke-linecap")}="${s.cap}"` : ""}${s.join ? ` ${a("stroke-linejoin")}="${s.join}"` : ""}`;
@@ -83,7 +94,7 @@ export function svgInner(node) {
   const lit = (c) => (c.startsWith("var(") ? /,\s*([^)]+)\)/.exec(c)?.[1] || "#000000" : c);
   const stroke = ` stroke="${escHtml(lit(s.stroke))}" stroke-width="${escHtml(s.strokeWidth)}"${s.dash ? ` stroke-dasharray="${escHtml(s.dash)}"` : ""}${capJoin(s, (k) => k)}`;
   const shape = s.kind === "line" ? `<line x1="0" y1="0" x2="${s.w ?? 24}" y2="${s.h ?? 24}"${stroke}/>` : `<path d="${escHtml(s.d)}" fill="${escHtml(lit(s.fill))}" fill-rule="${s.rule}"${stroke}/>`;
-  return shape + arrowMarkup(s, (k) => k, "/>", lit);
+  return (s.paint ? fillsMarkup(s) : "") + shape + arrowMarkup(s, (k) => k, "/>", lit);
 }
 
 /**

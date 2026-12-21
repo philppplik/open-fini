@@ -213,9 +213,11 @@ test('radial and conic gradients', () => {
   // the first wedge is red-ish, the last blue-ish
   const rgs = [...r.content.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg\n(?:\/G\d+ gs\n)?[\d. -]+ m /g)];
   assert.ok(Number(rgs[0][1]) > 0.95 && Number(rgs.at(-1)[3]) > 0.95);
-  // conic strokes fall back to the average color
+  // conic strokes: the wedges as a tiling pattern
   r = build([pathItem({ fill: null, stroke: stroke({ type: 'conic', cx: 0, cy: 0, angle: 0, stops: [{ o: 0, color: '#000000', alpha: 1 }, { o: 1, color: '#ffffff', alpha: 1 }] }, 3) })]);
-  assert.ok(/0\.5 0\.5 0\.5 RG/.test(r.content));
+  const tile = findObjects(r.objects, /\/PatternType 1/)[0];
+  assert.ok(tile.dict.includes('/PaintType 1') && /\/XStep \d/.test(tile.dict));
+  assert.ok(/\/Pattern CS \/P\d+ SCN/.test(r.content));
 });
 
 // ---------------------------------------------------------------------------------------------------------------

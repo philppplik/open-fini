@@ -14,6 +14,7 @@ import { registerStudio, hasStudio } from "./registry.js";
 import { OFFICE_STUDIO } from "./office.js";
 import { SCENE_STUDIO } from "./scene.js";
 import { installProtoLabs } from "./proto.js";
+import { installWorldLabs } from "./world.js";
 
 export { STUDIOS, registerStudio, listStudios, studioIds, getStudio, hasStudio, onStudioRegistered, dockDef, dockKeys, dockKeyOf } from "./registry.js";
 import { STUDIOS } from "./registry.js";
@@ -119,6 +120,8 @@ registerStudio(SCENE_STUDIO);
 export function registerAllTools(app) {
   // Proto Studio (studios/proto.js): registered only while Settings ▸ Labs ▸ Proto Studio is on
   installProtoLabs(app, { registerStudio, hasStudio });
+  // World Studio (studios/world.js): the same with Settings ▸ Labs ▸ World Studio
+  installWorldLabs(app, { registerStudio, hasStudio });
   for (const C of CORE_TOOLS) app.registerTool(C);
   for (const set of TOOL_SETS) for (const C of set) app.registerTool(C);
 }
