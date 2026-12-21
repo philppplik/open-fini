@@ -7,16 +7,24 @@
 //   createProperties(ws) → { el, render(force?) }
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
-import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES } from "../../engine/world/schema.js";
+import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES, MOD_PARAMS } from "../../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { faceCount } from "../geometry.js";
 import { NODE_TYPES } from "./outliner.js";
-import { section, numField, vecField, checkField, selectField, colorField, textField, button, note, empty } from "./form.js";
+import { section, numField, vecField, checkField, selectField, colorField, textField, button, note, empty, keepFocus } from "./form.js";
 
 export const PRIM_NAMES = { box: N_("Box"), "rounded-box": N_("Rounded box"), sphere: N_("UV sphere"), icosphere: N_("Icosphere"), cylinder: N_("Cylinder"), cone: N_("Cone"), torus: N_("Torus"), plane: N_("Plane"), grid: N_("Grid"), capsule: N_("Capsule"), disc: N_("Disc"), tube: N_("Tube"), pyramid: N_("Pyramid"), prism: N_("Prism"), stairs: N_("Stairs"), star: N_("Star"), heart: N_("Heart"), knot: N_("Torus knot"), mascot: N_("Mascot") };
 export const LIGHT_NAMES = { point: N_("Point"), dir: N_("Sun"), spot: N_("Spot"), area: N_("Area"), hemi: N_("Hemisphere") };
 const PARAM_NAMES = { size: N_("Size"), segs: N_("Segments"), radius: N_("Radius"), rings: N_("Rings"), detail: N_("Detail"), height: N_("Height"), caps: N_("Caps"), tube: N_("Tube radius"), sides: N_("Sides"), inner: N_("Inner radius"), steps: N_("Steps"), points: N_("Points"), depth: N_("Depth"), p: N_("Winds"), q: N_("Turns") };
 const MOD_NAMES = { subsurf: N_("Subdivision surface"), mirror: N_("Mirror"), array: N_("Array"), solidify: N_("Solidify"), bevel: N_("Bevel"), boolean: N_("Boolean"), displace: N_("Displace"), decimate: N_("Decimate"), weld: N_("Weld"), triangulate: N_("Triangulate"), smooth: N_("Smooth"), wireframe: N_("Wireframe"), remesh: N_("Remesh"), scatter: N_("Scatter") };
+const MOD_LABELS = {
+  view: N_("Level in the viewport"), render: N_("Level in renders"), creases: N_("Use creases"), uv: N_("UV borders"), pivot: N_("Mirror object"), merge: N_("Merge"), clip: N_("Clip at the mirror plane"), bisect: N_("Cut at the mirror plane"), flipUV: N_("Flip UVs"),
+  count: N_("Count"), fitLength: N_("Fit length"), curve: N_("Curve"), thickness: N_("Thickness"), offset: N_("Offset"), rim: N_("Fill rim"), even: N_("Even thickness"), amount: N_("Amount"), segs: N_("Segments"), limit: N_("Limit"), angle: N_("Angle"), profile: N_("Profile"),
+  op: N_("Operation"), with: N_("Cutter"), solver: N_("Solver"), hideCutter: N_("Hide the cutter"), strength: N_("Strength"), mid: N_("Middle level"), dir: N_("Direction"), space: N_("Space"), ratio: N_("Ratio"), mode: N_("Mode"), distance: N_("Distance"),
+  factor: N_("Factor"), repeat: N_("Repeat"), keepVolume: N_("Keep volume"), replace: N_("Replace the original"), voxel: N_("Voxel size"), smooth: N_("Smooth"), instance: N_("Object to scatter"), seed: N_("Seed"), align: N_("Align to the surface"), scale: N_("Scale range"), rot: N_("Random rotation"), axes: N_("Axes"),
+};
+const MOD_CHOICES = { "smooth-boundary": N_("Smooth, keep borders"), "smooth-all": N_("Smooth all"), sharp: N_("Sharp"), angle: N_("Angle"), weight: N_("Weight"), none: N_("None"), union: N_("Union"), difference: N_("Difference"), intersect: N_("Intersect"), manifold: N_("Exact"), fast: N_("Fast (convex cutters)"), normal: N_("Normal"), x: "X", y: "Y", z: "Z", local: N_("Local"), global: N_("Global"), collapse: N_("Collapse edges"), planar: N_("Planar") };
+const MAX_OPTIONS = 1000; // objects listed in a select; larger scenes parent by dragging in the Outliner
 const INT_PARAMS = new Set(["segs", "rings", "detail", "sides", "steps", "points", "p", "q"]);
 const TABS = [
   { id: "object", label: N_("Object"), icon: "box" },
@@ -30,6 +38,7 @@ export function createProperties(ws) {
   const tabs = h("div.of-world-props__tabs", { role: "tablist", "aria-label": t("Properties") });
   const body = h("div.of-world-props__body", { role: "tabpanel" });
   const el = h("div.of-world-props", tabs, body);
+  const refresh = keepFocus(body);
   let shown = null; // [node object, tab, model maps] of the last render
 
   function setTab(id) {
@@ -61,10 +70,12 @@ export function createProperties(ws) {
     const id = ws.active;
     const n = id ? m.nodes[id] : null;
     const key = [n, tab, m.materials, ws.selection.length, ws.readOnly];
-    // keep a field the user is typing in: refresh after it loses focus
-    if (!force && el.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON" && shown && shown[0]?.id === n?.id) return;
     if (!force && shown && key.every((v, i) => v === shown[i])) return;
-    shown = key;
+    if (refresh(() => build(m, n))) shown = key;
+  }
+
+  function build(m, n) {
+    if (tabs.contains(document.activeElement)) requestAnimationFrame(() => tabs.querySelector("[aria-selected=true]")?.focus());
     renderTabs(n);
     if (!n) {
       body.replaceChildren(empty(t("Select an object to see its properties.")));
@@ -98,7 +109,7 @@ export function createProperties(ws) {
         selectField(
           t("Parent"),
           n.parent || "",
-          [{ value: "", label: t("None (scene root)") }, ...ws.controller.order().filter((id) => id !== n.id && !isDescendant(m, id, n.id)).map((id) => ({ value: id, label: m.nodes[id].name || id }))],
+          [{ value: "", label: t("None (scene root)") }, ...objectOptions(m, n, n.parent)],
           (v) => ws.parentNodes([n.id], v || null),
           { disabled: ro() },
         ),
@@ -170,7 +181,7 @@ export function createProperties(ws) {
       checkField(t("Depth of field"), !!c.dof?.on, (v) => set("dof.on", v), { disabled: ro() }),
       c.dof?.on ? numField(t("Focus distance"), c.dof.focus ?? 5, (v) => set("dof.focus", v), { step: 0.1, min: 0, unit: "m", disabled: ro() }) : null,
       c.dof?.on ? numField(t("F-stop"), c.dof.fstop ?? 2.8, (v) => set("dof.fstop", v), { step: 0.1, min: 0.5, disabled: ro() }) : null,
-      h("div.of-world-form__buttons", active ? note(t("This is the active camera of the scene.")) : button(t("Make active camera"), "camera-video", () => ws.apply({ op: "scene.update", id: ws.scene, set: { camera: n.id } }, t("Active camera")), { disabled: ro() }), button(t("Look through"), "eye", () => ws.lookThrough(n.id))),
+      h("div.of-world-form__buttons", active ? note(t("This is the active camera of the scene.")) : button(t("Make active camera"), "camera-reels", () => ws.apply({ op: "scene.update", id: ws.scene, set: { camera: n.id } }, t("Active camera")), { disabled: ro() }), button(t("Look through"), "eye", () => ws.lookThrough(n.id))),
     );
   }
 
@@ -182,7 +193,8 @@ export function createProperties(ws) {
       const taken = new Set(mods.map((x) => x.id));
       setMods([...mods, { id: newId(ID_PREFIX.modifier, taken), ...modDefaults(v) }], t("Add modifier"));
     }, { disabled: ro() });
-    const list = mods.map((md, i) =>
+    const notes = ws.view.warnings(n);
+    const list = mods.flatMap((md, i) => [
       h(
         "div.of-world-mod",
         { role: "group", "aria-label": t(MOD_NAMES[md.type] || md.type) },
@@ -192,8 +204,48 @@ export function createProperties(ws) {
         h("button.of-world-form__icon", { type: "button", title: t("Move down"), "aria-label": t("Move down"), disabled: ro() || i === mods.length - 1, onclick: () => setMods(swap(mods, i, i + 1), t("Reorder modifiers")) }, h("sl-icon", { name: "arrow-down" })),
         h("button.of-world-form__icon", { type: "button", title: t("Remove"), "aria-label": t("Remove"), disabled: ro(), onclick: () => setMods(mods.filter((_, j) => j !== i), t("Remove modifier")) }, h("sl-icon", { name: "x-lg" })),
       ),
-    );
-    return [section(t("Modifiers"), add, ...(list.length ? list : [note(t("No modifiers. A modifier changes the shape without touching the mesh (subdivision, mirror, array, bevel …)."))]), ws.modifiersLive ? null : note(t("The modifier stack is saved with the scene; the viewport shows its result once the modifier engine is part of the studio.")))];
+      ...modParams(m, n, md, (set) => setMods(mods.map((x, j) => (j === i ? { ...x, ...set } : x)), t(MOD_NAMES[md.type] || md.type))),
+      ...notes.filter((w) => w.index === i || (i === 0 && !(w.index >= 0))).map((w) => note(w.message)),
+    ]);
+    return [section(t("Modifiers"), add, ...(list.length ? list : [note(t("No modifiers. A modifier changes the shape without touching the mesh (subdivision, mirror, array, bevel …)."))]))];
+  }
+
+  /** Fields for a modifier's parameters, from the schema's parameter kinds. */
+  function modParams(m, n, md, set) {
+    const out = [];
+    const o = { disabled: ro() };
+    const params = md.type === "subsurf" ? { view: "level6", ...MOD_PARAMS.subsurf } : md.type === "array" ? { count: "count", merge: "bool" } : MOD_PARAMS[md.type] || {};
+    if (md.type === "array") {
+      const off = md.offset || {};
+      out.push(vecField(t("Relative offset"), off.rel || [0, 0, 0], (v) => set({ offset: { ...off, rel: v } }), { step: 0.1, ...o }), vecField(t("Offset"), off.abs || [0, 0, 0], (v) => set({ offset: { ...off, abs: v } }), { step: 0.1, unit: "m", ...o }));
+    }
+    for (const [k, kind] of Object.entries(params)) {
+      const label = t(MOD_LABELS[k] || k);
+      const v = md[k];
+      if (Array.isArray(kind)) out.push(selectField(label, v, kind.map((x) => ({ value: x, label: t(MOD_CHOICES[x] || x) })), (x) => set({ [k]: x }), o));
+      else if (kind === "bool") out.push(checkField(label, v !== false && v != null, (x) => set({ [k]: x }), o));
+      else if (kind === "bool3") ["X", "Y", "Z"].forEach((a, i) => out.push(checkField(a, !!v?.[i], (x) => set({ [k]: [0, 1, 2].map((j) => (j === i ? x : !!v?.[j])) }), o)));
+      else if (kind === "node?" || k === "with") out.push(selectField(label, v || "", [{ value: "", label: t("None") }, ...objectOptions(m, n, v)], (x) => set({ [k]: x || (k === "with" ? "" : null) }), o));
+      else if (kind === "num2" && Array.isArray(v)) out.push(vecField(label, v, (x) => set({ [k]: x }), { names: [t("Min"), t("Max")], step: 0.1, ...o }));
+      else if (typeof v === "number") {
+        const int = kind === "int" || kind === "count" || kind === "level6";
+        const lim = kind === "level6" ? { min: 0, max: 6 } : kind === "count" ? { min: 1 } : kind === "unit" ? { min: 0, max: 1 } : kind === "num+" ? { min: 0 } : {};
+        out.push(numField(label, v, (x) => set({ [k]: int ? Math.round(x) : x }), { step: int ? 1 : 0.05, ...lim, ...o }));
+      }
+    }
+    return out;
+  }
+
+  /** The other objects of the scene for a select (never the node itself or something inside it). */
+  function objectOptions(m, n, current) {
+    const ids = [];
+    for (const id of ws.controller.order()) {
+      if (id === n.id || isDescendant(m, id, n.id)) continue;
+      ids.push(id);
+      if (ids.length >= MAX_OPTIONS) break;
+    }
+    if (current && m.nodes[current] && !ids.includes(current)) ids.push(current);
+    return ids.map((id) => ({ value: id, label: m.nodes[id].name || id }));
   }
 
   function materialTab(m, n) {

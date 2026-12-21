@@ -28,6 +28,7 @@ import { loadModel, storeModel } from "../engine/world/format.js";
 import { apply as applyOp } from "../engine/world/ops.js";
 import { worldMatrix, summarize } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
+import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { sha256 } from "../engine/world/mesh-body.js";
 import { createController } from "./controller.js";
 import { createView } from "./view.js";
@@ -41,6 +42,7 @@ import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
 import { createScenePanel } from "./panels/scene.js";
 import { createAssetsPanel } from "./panels/assets.js";
+import { isWorldFile } from "../engine/world/formats/index.js";
 import { WORLD_MENUS } from "../studios/world.js";
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
@@ -81,7 +83,6 @@ export function mountWorld(host, doc, app) {
   let preview = null; // a model shown instead of the document's while a tool drags
   let snapPoint = null; // grid snapping provider (T.gridSnapper by default; the angled-grid engine replaces it)
   let anim = 0;
-  const modifiersLive = true; // modifier stacks of primitives are evaluated in the worker pool (engine/world/mods/, T3)
 
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
@@ -129,6 +130,10 @@ export function mountWorld(host, doc, app) {
     preference: app.prefs.worldRenderer || "auto",
     onReady: (v) => {
       v.setBadge("");
+      updateStatus();
+    },
+    onEvaluated: () => {
+      if (active) properties.render(true);
       updateStatus();
     },
     onError: (err) => {
@@ -217,7 +222,7 @@ export function mountWorld(host, doc, app) {
     const step = h("input.of-world__step", { type: "number", min: "0.001", step: "0.05", value: String(state.snap.move), "aria-label": t("Snap increment (meters)"), title: t("Snap increment (meters)"), disabled: ro, onchange: (e) => Number(e.target.value) > 0 && api.setSnap({ move: Number(e.target.value) }) });
     step.addEventListener("keydown", (e) => e.stopPropagation());
     bar.replaceChildren(
-      h("div.of-world__group", { role: "group", "aria-label": t("Tools") }, tool("select", "cursor", t("Select"), simple ? "Q" : "B"), tool("move", "arrows-move", t("Move"), simple ? "W" : "G"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "E" : "R"), tool("scale", "arrows-angle-expand", t("Scale"), simple ? "R" : "S")),
+      h("div.of-world__group", { role: "group", "aria-label": t("Tools") }, tool("select", "cursor", t("Select"), simple ? "Q" : "B"), tool("move", "crosshair", t("Move"), simple ? "W" : "G"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "E" : "R"), tool("scale", "arrows-expand", t("Scale"), simple ? "R" : "S")),
       h(
         "div.of-world__group",
         { role: "group", "aria-label": t("Transform options") },
@@ -227,8 +232,8 @@ export function mountWorld(host, doc, app) {
         step,
       ),
       h("div.of-world__spacer"),
-      h("div.of-world__group", { role: "group", "aria-label": t("Shading") }, shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle-fill", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "brightness-high", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
-      h("div.of-world__group", { role: "group", "aria-label": t("View") }, iconBtn("camera-video", t("Camera view (Numpad 0)"), api.cameraView, () => api.action("view.camera"), { disabled: info.noGpu }), iconBtn("fullscreen", t("Frame all (Home)"), null, () => api.frameAll()), iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro })),
+      h("div.of-world__group", { role: "group", "aria-label": t("Shading") }, shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "sun", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
+      h("div.of-world__group", { role: "group", "aria-label": t("View") }, iconBtn("camera-reels", t("Camera view (Numpad 0)"), api.cameraView, () => api.action("view.camera"), { disabled: info.noGpu }), iconBtn("aspect-ratio", t("Frame all (Home)"), null, () => api.frameAll()), iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro })),
     );
   }
 
@@ -250,6 +255,33 @@ export function mountWorld(host, doc, app) {
     e.stopPropagation();
     if (action !== "select.next" && action !== "select.previous") api.action(action);
   }
+
+  // ------------------------------------------------------------------------------------------- dropped model files
+  stage.addEventListener("dragover", (e) => {
+    if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault();
+  });
+  stage.addEventListener("drop", (e) => {
+    const files = [...(e.dataTransfer?.files || [])];
+    if (info.readOnly || !files.some((f) => isWorldFile(f.name))) return; // other files open as documents (ui/open-folder.js)
+    e.preventDefault();
+    Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))
+      .then(async (list) => (await import("./files.js")).importFiles(app, api, list))
+      .catch((err) => app.toast(err.message, "danger", 6000));
+  });
+
+  const offPrefs = app.on("prefs", (key) => (key === "worldKeymap" || key === "*") && renderBar());
+
+  // ------------------------------------------------------------------------------------------- workspaces
+  // the built-in workspaces also pick the shading or the camera view they are made for (customize/toolbox-model.js)
+  let lastWorkspace = app.customize?.baseWorkspace?.("world") || "";
+  const offLayout = app.on("layout", () => {
+    const name = app.customize?.baseWorkspace?.("world") || "";
+    if (!active || name === lastWorkspace) return;
+    lastWorkspace = name;
+    if (name === "Shading" || name === "Render") api.setShading("rendered");
+    if (name === "Modeling" || name === "Sculpting" || name === "UV") api.setShading("solid");
+    if ((name === "Render" || name === "Animation") && !api.cameraView && prj.model.scenes[ctl.scene]?.camera) api.toggleCameraView();
+  });
 
   // ------------------------------------------------------------------------------------------- camera
   function setCam(next, { animate = false } = {}) {
@@ -381,7 +413,6 @@ export function mountWorld(host, doc, app) {
     project: prj,
     view,
     controller: ctl,
-    modifiersLive,
     get readOnly() {
       return info.readOnly;
     },
@@ -660,9 +691,7 @@ export function mountWorld(host, doc, app) {
     addPrimitive(kind) {
       if (!editable()) return null;
       const prim = primDefaults(kind);
-      const lift = kind === "plane" || kind === "grid" || kind === "disc" ? 0 : 0;
       const at = cursorAt();
-      at[1] += lift;
       return guard(() => ctl.add("mesh", { name: t(PRIM_NAMES[kind] || "Mesh"), prim, mods: [], mats: [] }, { at, label: t("Add {name}", { name: t(PRIM_NAMES[kind] || "Mesh") }) }));
     },
     addLight(kind) {
@@ -676,6 +705,17 @@ export function mountWorld(host, doc, app) {
       if (!editable()) return null;
       const l = C.lensOf(state.cam);
       return guard(() => ctl.add("camera", { ...nodeDefaults("camera"), name: t("Camera"), xf: C.cameraXf(l) }, { label: t("Add camera") }));
+    },
+    /** Adds an imported model under one group as one undo step; `ops(model, scene, parent)` gives its operations. */
+    addImported(ops, name, at = null) {
+      if (!editable()) return null;
+      const m = prj.model;
+      const id = newId(ID_PREFIX.node, new Set(Object.keys(m.nodes)));
+      const group = { op: "node.create", id, type: "group", scene: ctl.scene, fields: { name, xf: { p: at || cursorAt(), r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" } } };
+      ctl.run({ op: "batch", ops: [group, ...ops(applyOp(m, group).model, ctl.scene, id)] }, t("Import {name}", { name }));
+      ctl.select([id]);
+      announce(t("Imported {name}", { name }));
+      return id;
     },
     addEmpty() {
       if (!editable()) return null;
@@ -754,6 +794,8 @@ export function mountWorld(host, doc, app) {
       cancelAnimationFrame(anim);
       tools?.cancel();
       offChange();
+      offLayout?.();
+      offPrefs?.();
       view.destroy();
     },
   };

@@ -11,13 +11,15 @@
 //     view.drawOverlay()           redraws only the overlay (hover, marquee, gizmo state)
 //     view.pick(sx, sy) → node id | null   the object under a screen point (GPU raycast on the real geometry)
 //     view.stats() → { triangles, objects, gpuBytes, backend } | null
+//     view.warnings(node)          notes of the modifier evaluation (world/evaluate.js)
 //     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
 //     view.destroy()
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
 // wireframe see-through. Shading is view state: the model is never changed for it.
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
-import { nodeGeometry } from "./geometry.js";
+import { runJob } from "../core/workers/index.js";
+import { createEvaluator } from "./evaluate.js";
 
 const TAA_SETTLE = 24; // frames rendered after a change so temporal anti-aliasing converges
 
@@ -38,7 +40,19 @@ export function createView(host, o) {
   let lastModel = null;
   let lastScene = null;
   let rendering = false;
-  const view = { size, mode: "loading", render, drawOverlay, pick, stats, capture, destroy, setBadge };
+  let hiddenCutters = new Set();
+  const stale = new Set();
+  const evaluator = createEvaluator({
+    run: (args) => runJob("world.evaluate", args),
+    onReady(id) {
+      if (destroyed) return;
+      stale.add(id);
+      rasterKey = null;
+      render();
+      o.onEvaluated?.(id);
+    },
+  });
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, pick, stats, capture, destroy, setBadge };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -66,9 +80,9 @@ export function createView(host, o) {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
-      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: nodeGeometry, onRestored: () => render() });
+      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, onRestored: () => render() });
       if (destroyed) return vp.dispose();
-      vp.overlay.setGrid(20, 1);
+      // the overlay pass has no grid of its own: the tools draw the ground grid of the shared grid engine (world/grid.js)
       cams = { persp: new THREE.PerspectiveCamera(40, 1, 0.05, 1000), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000) };
       overrides = {
         solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0 }),
@@ -141,6 +155,16 @@ export function createView(host, o) {
     });
   }
 
+  /** Boolean cutters are not drawn (the tools outline them); a layer hides the object without its children. */
+  function applyCutters(model) {
+    const next = evaluator.cutters(model);
+    for (const id of new Set([...next, ...hiddenCutters])) {
+      const obj = vp.sync.objectFor(id);
+      if (obj) next.has(id) ? obj.layers.disable(0) : obj.layers.enable(0);
+    }
+    hiddenCutters = next;
+  }
+
   // ------------------------------------------------------------------------------------------- frames
 
   function render() {
@@ -161,12 +185,16 @@ export function createView(host, o) {
       rendering = true;
       try {
         const shading = o.shading() + (o.xray?.() ? "+x" : "");
-        if (model !== lastModel || sid !== lastScene || shading !== lastShading) {
+        if (model !== lastModel) for (const id of evaluator.changed(model)) stale.add(id);
+        if (model !== lastModel || sid !== lastScene || shading !== lastShading || stale.size) {
+          if (stale.size) vp.sync.invalidate(stale);
+          stale.clear();
           vp.update(shownModel(model, sid), sid);
           lastModel = model;
           lastScene = sid;
           lastShading = shading;
           applyShading();
+          applyCutters(model);
         }
         await vp.frame(frameCamera());
       } catch (err) {
@@ -193,7 +221,7 @@ export function createView(host, o) {
     const w = Math.max(1, Math.round(size.w * scale));
     const hh = Math.max(1, Math.round(size.h * scale));
     try {
-      const img = rasterMod.rasterize(model, { width: w, height: hh, scene: sid, geometry: nodeGeometry, edges: o.shading() === "wireframe" });
+      const img = rasterMod.rasterize(model, { width: w, height: hh, scene: sid, geometry: evaluator.resolve, edges: o.shading() === "wireframe" });
       softwareFrame.image = new ImageData(img.data, img.width, img.height);
     } catch (err) {
       console.error(err);

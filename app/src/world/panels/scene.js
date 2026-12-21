@@ -7,7 +7,7 @@ import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { ENV_TYPES, ENV_BG, RENDER_TIERS, TONE_MAPPINGS } from "../../engine/world/schema.js";
 import { sceneList, walk } from "../../engine/world/tree.js";
-import { section, numField, vecField, selectField, colorField, textField, button, note, empty } from "./form.js";
+import { section, numField, vecField, selectField, colorField, textField, button, note, empty, keepFocus } from "./form.js";
 
 const ENV_NAMES = { hdri: N_("HDRI image"), sky: N_("Procedural sky"), gradient: N_("Gradient"), color: N_("Plain color") };
 const BG_NAMES = { env: N_("Environment"), blur: N_("Blurred environment"), color: N_("Color"), transparent: N_("Transparent") };
@@ -16,6 +16,7 @@ const TONE_NAMES = { none: N_("None"), linear: N_("Linear"), reinhard: N_("Reinh
 
 export function createScenePanel(ws) {
   const el = h("div.of-world-props.of-world-scene");
+  const refresh = keepFocus(el);
   let shown = null;
 
   function render(force = false) {
@@ -23,9 +24,11 @@ export function createScenePanel(ws) {
     if (!m) return;
     const s = m.scenes[ws.scene];
     const key = [s, m.envs, m.renders, m.media, m.nodes, ws.readOnly];
-    if (!force && el.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return;
     if (!force && shown && key.every((v, i) => v === shown[i])) return;
-    shown = key;
+    if (refresh(() => build(m, s))) shown = key;
+  }
+
+  function build(m, s) {
     if (!s) return el.replaceChildren(empty());
     const ro = ws.readOnly;
     const scenes = sceneList(m);

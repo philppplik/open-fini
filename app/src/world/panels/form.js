@@ -4,6 +4,31 @@
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 
+const FOCUSABLE = "input, select, button, textarea";
+
+/**
+ * Re-renders a panel body without getting in the way: `refresh(build)` waits while a value is being typed (until its
+ * change event) and gives the focus back to the same control afterwards.
+ */
+export function keepFocus(el) {
+  let typing = false;
+  el.addEventListener("input", (e) => (typing = e.target.tagName === "INPUT" && e.target.type !== "checkbox" && e.target.type !== "color"));
+  el.addEventListener("change", () => (typing = false), true);
+  el.addEventListener("focusout", () => (typing = false));
+  return function refresh(build) {
+    if (typing) return false;
+    const a = document.activeElement;
+    const i = a && a !== el && el.contains(a) ? [...el.querySelectorAll(FOCUSABLE)].indexOf(a) : -1;
+    build();
+    if (i >= 0) {
+      const next = el.querySelectorAll(FOCUSABLE)[i];
+      next?.focus({ preventScroll: true });
+      if (next?.tagName === "INPUT" && (next.type === "number" || next.type === "text")) next.select();
+    }
+    return true;
+  };
+}
+
 let seq = 0;
 const uid = () => `of-wf-${++seq}`;
 const round = (v) => (Number.isFinite(v) ? Math.round(v * 10000) / 10000 : 0);
@@ -36,9 +61,8 @@ export function vecField(label, values, onCommit, { step = 0.1, names = ["X", "Y
     input.addEventListener("change", () => {
       const n = Number(input.value);
       if (!Number.isFinite(n)) return;
-      const next = arr.slice();
-      next[i] = n;
-      onCommit(next);
+      arr[i] = n;
+      onCommit(arr.slice());
     });
     input.addEventListener("keydown", (e) => e.stopPropagation());
     return h("span.of-world-form__axis", h("span", { "aria-hidden": "true", class: `is-${names[i].toLowerCase()}` }, names[i]), input);

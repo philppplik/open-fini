@@ -11,7 +11,7 @@ import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { roots, children, ancestors, isInside } from "../../engine/world/tree.js";
 
-export const NODE_ICONS = { group: "bounding-box-circles", mesh: "box", instance: "boxes", camera: "camera-video", light: "lightbulb", text3d: "fonts", shape3d: "bezier2", particles: "stars", ref: "box-arrow-up-right", "light-probe": "globe" };
+export const NODE_ICONS = { group: "bounding-box-circles", mesh: "box", instance: "files", camera: "camera-reels", light: "lightbulb", text3d: "fonts", shape3d: "bezier2", particles: "stars", ref: "box-arrow-up-right", "light-probe": "globe" };
 export const NODE_TYPES = { group: N_("Group"), mesh: N_("Mesh"), instance: N_("Linked duplicate"), camera: N_("Camera"), light: N_("Light"), text3d: N_("3D text"), shape3d: N_("Shape"), particles: N_("Particles"), ref: N_("Reference"), "light-probe": N_("Light probe") };
 const ROW_H = 26;
 const OVERSCAN = 10;
@@ -124,7 +124,7 @@ export function createOutliner(ws) {
       h("div.of-world-outliner__label", { role: "gridcell" }, caret, h("sl-icon", { name: NODE_ICONS[n.type] || "box" }), label),
       toggle(visible ? t("Hide in the viewport") : t("Show in the viewport"), visible ? "eye" : "eye-slash", visible, () => ws.setHidden([r.id], visible)),
       toggle(locked ? t("Unlock") : t("Lock"), locked ? "lock" : "unlock", !locked, () => ws.setLocked([r.id], !locked)),
-      toggle(rendered ? t("Leave out of renders") : t("Include in renders"), rendered ? "camera" : "camera-video-off", rendered, () => ws.apply({ op: "node.update", id: r.id, set: { render: !rendered } }, t("Render visibility"))),
+      toggle(rendered ? t("Leave out of renders") : t("Include in renders"), rendered ? "camera" : "slash-circle", rendered, () => ws.apply({ op: "node.update", id: r.id, set: { render: !rendered } }, t("Render visibility"))),
     );
     row.classList.toggle("is-selected", sel.has(r.id));
     row.classList.toggle("is-active", ws.active === r.id);

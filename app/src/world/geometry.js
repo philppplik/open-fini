@@ -10,10 +10,12 @@
 //   kernelPrim(prim) → kernel parameters        primMeshData(prim) → MeshData | null (cached)
 //   nodeGeometry(node, model) → MeshData | null (primitives; mesh bodies are decoded by the sync itself)
 //   bodyMeshData(entry) → MeshData | null (cached per body)
+//   kernelMesh(node, model) → kernel mesh | null (cached; the base mesh modifiers start from, evaluate.js)
+//   setEvaluated(node, { data, bounds }) / evaluatedOf(node)   the result of a modifier stack, used for bounds and counts
 //   localBounds(model, id) / worldBounds(model, id) / boundsOf(model, ids) / sceneBounds(model, sceneId)
 //   faceCount(model, id) → faces of the node's geometry (statistics, descriptions)
 import { primitive } from "../engine/world/mesh/prims.js";
-import { toMeshData } from "../engine/world/mesh/ofwm.js";
+import { toMeshData, meshFromBody } from "../engine/world/mesh/ofwm.js";
 import { readBody, meshBounds } from "../engine/world/mesh-body.js";
 import { worldMatrix, roots, children } from "../engine/world/tree.js";
 import { transformBounds, unionBounds } from "./math.js";
@@ -109,9 +111,37 @@ function bodyEntry(entry) {
 export const primMeshData = (prim) => entryOf(prim)?.data || null;
 export const bodyMeshData = (entry) => bodyEntry(entry)?.data || null;
 
-/** The `geometry` resolver of the render sync: evaluated primitives (modifier stacks come with T3's evaluator). */
-export function nodeGeometry(node) {
-  return node?.type === "mesh" && node.prim ? primMeshData(node.prim) : null;
+/** Base geometry of a mesh node: its body, else its primitive (modifier stacks: evaluate.js). */
+export function nodeGeometry(node, model) {
+  if (node?.type !== "mesh") return null;
+  if (typeof node.mesh === "string") return bodyMeshData(model?.meshes?.[node.mesh]);
+  return node.prim ? primMeshData(node.prim) : null;
+}
+
+const kernels = new WeakMap(); // prim object or body bytes → kernel mesh | null
+
+export function kernelMesh(node, model) {
+  if (node?.type !== "mesh") return null;
+  const src = typeof node.mesh === "string" ? model?.meshes?.[node.mesh]?.body : node.prim;
+  if (!src || typeof src !== "object") return null;
+  if (!kernels.has(src)) {
+    let m = null;
+    try {
+      m = src instanceof Uint8Array ? meshFromBody(src) : primitive(kernelPrim(src));
+    } catch {
+      m = null;
+    }
+    kernels.set(src, m);
+  }
+  return kernels.get(src);
+}
+
+// keyed by the (immutable) stack, so a moved or renamed node keeps its result
+const evaluated = new WeakMap(); // mods array → { src, data, bounds }
+export const setEvaluated = (node, e) => void (node?.mods && evaluated.set(node.mods, { ...e, src: node.mesh || node.prim }));
+export function evaluatedOf(node) {
+  const e = node?.mods?.length ? evaluated.get(node.mods) : null;
+  return e && e.src === (node.mesh || node.prim) ? e : null;
 }
 
 const POINT = 0.12; // half size of the box that stands for a camera, a light or an empty
@@ -121,6 +151,8 @@ export function localBounds(model, id, depth = 0) {
   const n = model?.nodes?.[id];
   if (!n) return null;
   if (n.type === "mesh") {
+    const done = evaluatedOf(n);
+    if (done?.bounds) return done.bounds;
     const e = typeof n.mesh === "string" ? model.meshes?.[n.mesh] : null;
     if (e) {
       if (Array.isArray(e.bounds) && e.bounds.length === 2) return e.bounds;
@@ -172,6 +204,8 @@ export function faceCount(model, id) {
   if (!n) return 0;
   if (n.type === "instance" && typeof n.of === "string" && n.of !== id) return faceCount(model, n.of);
   if (n.type !== "mesh") return 0;
+  const done = evaluatedOf(n);
+  if (done) return done.data.faceSizes.length;
   if (typeof n.mesh === "string") return model.meshes?.[n.mesh]?.counts?.f || 0;
   return entryOf(n.prim)?.data.faceSizes.length || 0;
 }

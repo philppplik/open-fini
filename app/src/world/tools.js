@@ -117,7 +117,7 @@ export function createTools(ws, stage) {
     let best = null;
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
-      if (n.type !== "light" && n.type !== "camera" && n.type !== "group") return;
+      if (n.type !== "light" && n.type !== "camera" && n.type !== "group" && !ws.view.hiddenCutters().has(n.id)) return;
       if (n.type === "camera" && ws.cameraView && model.scenes[ws.scene]?.camera === n.id) return;
       const m = worldMatrix(model, n.id);
       const s = C.project(l, [m[12], m[13], m[14]], w, h);
@@ -535,6 +535,21 @@ export function createTools(ws, stage) {
       }
       ctx.stroke();
     });
+
+    // boolean cutters are not drawn by the renderer: a dotted box shows where they are
+    for (const id of ws.view.hiddenCutters()) {
+      const n = model.nodes[id];
+      const b = n && n.visible !== false && !sel.has(id) ? localBounds(model, id) : null;
+      if (!b) continue;
+      const m = worldMatrix(model, id);
+      const pts = boxCorners(b).map((c) => proj(transformPoint(m, c)));
+      ctx.strokeStyle = "rgba(200, 204, 214, 0.85)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([1, 3]);
+      ctx.beginPath();
+      for (const [a, c] of EDGES) line(ctx, pts[a], pts[c]);
+      ctx.stroke();
+    }
 
     // selection: oriented bounds, solid for the active object, dashed for the rest (not color alone)
     for (const id of ws.selection) {

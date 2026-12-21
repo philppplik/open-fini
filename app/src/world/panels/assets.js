@@ -8,8 +8,8 @@ import { t } from "../../i18n/index.js";
 import { PRIM_KINDS } from "../../engine/world/schema.js";
 import { PRIM_NAMES, LIGHT_NAMES } from "./properties.js";
 
-export const PRIM_ICONS = { box: "box", "rounded-box": "app", sphere: "circle", icosphere: "dice-5", cylinder: "database", cone: "triangle", torus: "record-circle", plane: "square", grid: "grid-3x3", capsule: "capsule", disc: "disc", tube: "vinyl", pyramid: "triangle-half", prism: "hexagon", stairs: "bar-chart-steps", star: "star", heart: "heart", knot: "infinity", mascot: "emoji-smile" };
-const LIGHT_ICONS = { point: "lightbulb", dir: "sun", spot: "cone-striped", area: "square-half", hemi: "circle-half" };
+export const PRIM_ICONS = { box: "box", "rounded-box": "app", sphere: "circle", icosphere: "diamond", cylinder: "stack", cone: "triangle", torus: "record", plane: "square", grid: "grid-3x3", capsule: "pip", disc: "dot", tube: "back", pyramid: "triangle", prism: "hexagon", stairs: "bar-chart", star: "star", heart: "heart", knot: "link-45deg", mascot: "person" };
+const LIGHT_ICONS = { point: "lightbulb", dir: "sun", spot: "highlights", area: "square", hemi: "circle-half" };
 
 export function createAssetsPanel(ws) {
   const card = (icon, label, run) => h("button.of-world-assets__item", { type: "button", title: label, onclick: run, disabled: ws.readOnly }, h("sl-icon", { name: icon }), h("span", label));
@@ -21,7 +21,7 @@ export function createAssetsPanel(ws) {
       h("h4", t("Lights")),
       h("div.of-world-assets__grid", ...Object.keys(LIGHT_NAMES).map((k) => card(LIGHT_ICONS[k], t(LIGHT_NAMES[k]), () => ws.addLight(k)))),
       h("h4", t("Other")),
-      h("div.of-world-assets__grid", card("camera-video", t("Camera"), () => ws.addCamera()), card("bounding-box-circles", t("Empty"), () => ws.addEmpty())),
+      h("div.of-world-assets__grid", card("camera-reels", t("Camera"), () => ws.addCamera()), card("bounding-box-circles", t("Empty"), () => ws.addEmpty())),
     );
   }
   render();
