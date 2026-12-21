@@ -137,6 +137,11 @@ test("a pencil stroke becomes a few smooth points", () => {
 
 test("the canvas keeps a boolean group's drawing next to its operands", () => {
   // just enough DOM for applyPlan
+  const place = (parent, el, at) => {
+    el.remove();
+    parent.children.splice(at, 0, el);
+    el.parent = parent;
+  };
   class El {
     constructor(ns) {
       this.namespaceURI = ns;
@@ -156,18 +161,18 @@ test("the canvas keeps a boolean group's drawing next to its operands", () => {
     }
     insertBefore(el, ref) {
       el.remove();
-      this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, el);
-      el.parent = this;
+      place(this, el, ref ? this.children.indexOf(ref) : this.children.length);
     }
     append(el) {
-      this.insertBefore(el, null);
+      el.remove();
+      place(this, el, this.children.length);
     }
     prepend(el) {
-      this.insertBefore(el, this.children[0]);
+      place(this, el, 0);
     }
     replaceChildren(...list) {
       for (const c of [...this.children]) c.remove();
-      list.forEach((c) => this.append(c));
+      for (const c of list) place(this, c, this.children.length);
     }
   }
   const before = globalThis.document;
