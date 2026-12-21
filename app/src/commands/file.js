@@ -65,6 +65,8 @@ export function registerFileCommands(app) {
       const r = await (await import("../core/open-foreign.js")).openForeign(app, file);
       if (r !== undefined) return r;
     }
+    // 3D models open as World scenes (Labs)
+    if (app.prefs.labsWorld && /\.(glb|gltf|obj|stl|ply)$/i.test(file.name)) return (await import("../world/host.js")).openModelFile(app, file);
     // a .zip opens like a dropped folder (unpacked with zip-slip and size protection, ui/open-drop.js)
     if (/\.zip$/i.test(file.name)) return void (await (await import("../ui/open-drop.js")).openZip(app, file));
     const foreign = foreignFormatInfo(file.name);
@@ -89,7 +91,7 @@ export function registerFileCommands(app) {
       doc.saved = true;
       ofiniDocs.add(doc);
       markUntrusted(app.prefs, doc); // protected mode: website scripts stay off in the preview until enabled
-      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto"].includes(doc.studio) ? doc.studio : "vector");
+      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage());
       // a Proto design while the Labs switch is off: say how to open it (studios/proto.js)
@@ -97,6 +99,12 @@ export function registerFileCommands(app) {
         app.toast(t("This is a Proto Studio design. Turn on Settings ▸ Labs ▸ Proto Studio to edit it."), "warning", 12000, {
           label: t("Turn on"),
           run: () => (app.setPref("labsProto", true), app.setStudio("proto", { user: true })),
+        });
+      }
+      if (doc.office?.kind === "world" && !app.prefs.labsWorld) {
+        app.toast(t("This is a World Studio scene. Turn on Settings ▸ Labs ▸ World Studio to edit it."), "warning", 12000, {
+          label: t("Turn on"),
+          run: () => (app.setPref("labsWorld", true), app.setStudio("world", { user: true })),
         });
       }
       addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r));
@@ -197,7 +205,7 @@ export function registerFileCommands(app) {
 
   // The export dialog (and its zip, slices, website and publish tabs) loads on first use, not at start-up.
   const exportUI = () => import("../ui/export-dialog.js");
-  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
+  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export.glb") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
   for (const [fmt, label] of [["png", N_("Export as PNG")], ["jpeg", N_("Export as JPEG")], ["webp", N_("Export as WebP")], ["svg", N_("Export as SVG")], ["pdf", N_("Export as PDF")]]) {
     def(`file.export${fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}`, label, (a) => exportUI().then((m) => m.runExport(a, { format: fmt, scope: "page", scale: 1, quality: 0.9, transparent: false, bleed: false, marks: false, rasterDpi: 200 })).catch((e) => a.toast(e.message, "danger", 6000)), { enabled: hasDoc });
   }

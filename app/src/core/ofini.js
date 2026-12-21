@@ -12,7 +12,7 @@ import { WebProject, attachWeb } from "./web.js";
 import { OfficeProject } from "./office.js";
 import { walk } from "./nodes.js";
 import { migrateDocumentJson } from "./ofini-migrate.js";
-import { dlState, buildPageDL, ensureMeshEngine } from "../engine/dl.js";
+import { dlState, buildPageDL, ensureMeshEngine, ensureGradientEngine, gradientExtras } from "../engine/dl.js";
 import { renderToCanvas } from "../engine/backends/canvas.js";
 
 export const OFINI_MIME = "application/vnd.openfini+zip";
@@ -131,14 +131,18 @@ export async function loadOfini(bytes) {
   // pixel layers
   const jobs = [];
   const meshes = [];
+  let extras = false;
   doc.walkAll(
     (n) => {
       if (n.fill?.type === "mesh") meshes.push(n);
+      if (gradientExtras(n.fill) || gradientExtras(n.stroke?.fill)) extras = true;
       if (n.type === "pixel") jobs.push(loadPixels(doc, n, entries));
       if (n.mask) walk(n.mask, (m) => m.type === "pixel" && jobs.push(loadPixels(doc, m, entries)));
     },
     { masters: true },
   );
+  // gradients with steps, midpoints, repeat or another blend space: load the model so the first paint is right
+  if (extras) jobs.push(ensureGradientEngine().catch(() => {}));
   await Promise.all(jobs);
   // mesh gradients: load the rasterizer and sanitize the grids (an unusable grid becomes no fill)
   if (meshes.length) {

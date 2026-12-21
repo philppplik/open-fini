@@ -26,6 +26,14 @@ export const PRESETS = {
     motion: { left: [["scene-effects"]], right: [["scene-inspector"]], sizes: { left: 260, right: 360 } },
     audio: { left: [["scene-media"]], right: [["scene-inspector"]], sizes: { left: 232, right: 340 } },
   },
+  world: {
+    modeling: { right: [["world-outliner"], ["world-properties"]], sizes: { right: 300 } },
+    shading: { left: [["world-assets"]], right: [["world-properties", "world-scene"]], sizes: { left: 216, right: 320 } },
+    animation: { left: [["world-outliner"]], right: [["world-properties"]], sizes: { left: 240, right: 300 } },
+    sculpting: { right: [["world-properties"]], sizes: { right: 260 } },
+    uv: { left: [["world-outliner"], ["world-properties"]], sizes: { left: 300 } },
+    render: { right: [["world-scene"], ["world-outliner"]], sizes: { right: 320 } },
+  },
   "office:document": {
     review: { left: [["doc-outline"]], sizes: { left: 236 } },
   },

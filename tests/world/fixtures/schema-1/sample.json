@@ -28,7 +28,7 @@
     "n3": {
       "id": "n3", "type": "mesh", "name": "Cap", "scene": "s1", "parent": "n2", "ord": "V",
       "xf": { "p": [0, 0.13, 0], "r": [0, 0, 0], "s": [1, 1, 1], "ro": "XYZ" },
-      "prim": { "kind": "cylinder", "radius": 0.02, "height": 0.02, "segs": 32, "caps": true },
+      "prim": { "kind": "cylinder", "radius": 0.02, "depth": 0.02, "vertices": 32, "cap": "ngon" },
       "mods": [{ "id": "d1", "type": "array", "on": true, "count": 3, "offset": { "rel": [1.1, 0, 0], "abs": [0, 0, 0], "node": null }, "merge": false }],
       "mats": ["mt2"]
     },

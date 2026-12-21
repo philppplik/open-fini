@@ -74,7 +74,12 @@ Every node has `id`, `type`, `name`, `visible`, `locked`, `opacity` (0–1), `bl
 
 **Paint** (`fill`, stroke `fill`): `{"type":"solid","color":"#rrggbb","alpha":1}` or a gradient
 `{"type":"linear"|"radial"|"conic", "stops":[{"o":0,"color":"#…","alpha":1}], …}` with coordinates in unit
-bounding-box space (0–1).
+bounding-box space (0–1): linear `x0,y0,x1,y1`; radial `cx,cy,r,fx,fy` (`r` relative to the longer side, `fx,fy` the focal
+point); conic `cx,cy,angle` (radians, clockwise from the right).
+
+Optional gradient fields (format version 4, `engine/paint/gradient.js`; absent means the default): `steps` (2–64 hard
+bands), `spread` (`"repeat"`|`"reflect"`, default `"pad"`), `space` (`"linear"`|`"oklab"`, default `"srgb"`), and per stop
+`mid` (0–1, the midpoint towards the next stop, default 0.5) and `ease` (`"smooth"`).
 
 **Mesh gradient** (`fill` of shapes only, format version 3): `{"type":"mesh","rows":R,"cols":C,"smooth":true,
 "points":[…]}` with (R + 1) × (C + 1) grid points in row-major order, each `{"x","y","color":"#rrggbb","alpha",
@@ -242,6 +247,10 @@ conventions). Binary data lives in parts next to `document.json`:
   `instance` (`of`, a linked duplicate), `camera`, `light`, `text3d`, `shape3d`, `particles`, `ref` (`doc` and the
   referenced scene in `sceneRef`), `light-probe`. Rotations are Euler degrees in `xf.r` applied in the order `xf.ro`
   (three.js semantics); a quaternion in `xf.q` (from glTF) wins until the rotation is edited.
+* **Primitives**: `prim` is `{ "kind", …parameters }`; a missing parameter has its default from the table below. The names
+  are the ones the mesh kernel generates from (`engine/world/prim-params.js` is the single table for the studio, the CLI
+  and validation). An unknown parameter is an error with its path (`nodes.n1.prim.segs`); a value outside the range the
+  kernel accepts is a warning and is clamped.
 * **Validation** (`engine/world/validate.js`) checks types, references, parent cycles, instances that contain
   themselves, material graph cycles and one output per graph, and the limits of the concept's §3.4 and §3.6 (50,000
   nodes, 32 modifiers per node, 512 graph nodes, 32 KiB of shader source, 256 textures of at most 8192 × 8192,
@@ -253,6 +262,32 @@ conventions). Binary data lives in parts next to `document.json`:
   older ones are upgraded step by step by `engine/world/migrate.js`.
 * **Stable serialization** (`engine/world/serialize.js`): known fields in a fixed order, id maps sorted by id, other
   keys sorted, transform numbers with at most six decimals; serialize → parse → serialize is byte-identical.
+
+#### Primitive parameters
+
+Lengths are meters. A `size` or `segments` with a list also accepts one number for every component.
+
+| Kind | Parameters with their defaults (other choices) |
+| --- | --- |
+| `box` | `size` [1, 1, 1], `segments` [1, 1, 1], `radius` 0, `radiusSegments` 4 |
+| `sphere` | `radius` 0.5, `segments` 32, `rings` 16 |
+| `icosphere` | `radius` 0.5, `subdivisions` 2 |
+| `cylinder` | `radius` 0.5, `depth` 1, `vertices` 32, `segments` 1, `cap` "ngon" ("fan", "none") |
+| `cone` | `radius1` 0.5, `radius2` 0, `depth` 1, `vertices` 32, `segments` 1, `cap` "ngon" ("fan", "none") |
+| `torus` | `major` 0.5, `minor` 0.15, `majorSegments` 48, `minorSegments` 12 |
+| `plane` | `size` [1, 1] |
+| `grid` | `size` [1, 1], `x` 10, `y` 10 |
+| `capsule` | `radius` 0.25, `length` 0.5, `segments` 32, `rings` 8 |
+| `disc` | `radius` 0.5, `vertices` 32, `fill` "ngon" ("fan") |
+| `tube` | `outer` 0.5, `inner` 0.35, `depth` 1, `vertices` 32 |
+| `pyramid` | `size` 1, `height` 1, `sides` 4 |
+| `prism` | `radius` 0.5, `depth` 1, `sides` 3 |
+| `stairs` | `steps` 5, `width` 1, `height` 1, `depth` 1 |
+| `star` | `points` 5, `outer` 0.5, `inner` 0.25, `depth` 0.2 |
+| `rounded-box` | `size` [1, 1, 1], `radius` 0.1, `segments` 4 |
+| `heart` | `size` 1, `depth` 0.3, `segments` 32, `bevel` 0.03 |
+| `knot` | `p` 2, `q` 3, `radius` 0.4, `tube` 0.1, `segments` 128, `sides` 12 |
+| `mascot` | `size` 1, `segments` 32 |
 
 #### Mesh bodies (`OFWM`)
 
@@ -386,6 +421,9 @@ the device (IndexedDB keys `versions.index`, `versions.data.<id>`, `versions.thu
   spreadsheet, presentation or whiteboard as a newer file (warning before Save) instead of an empty text document.
   Documents with a mesh gradient fill are 3 (version 2 → 3 needs no conversion); OpenFini 1.3 and earlier would draw
   those shapes without their fill, so they warn before saving over such a file.
+  Documents whose gradients use the optional fields (steps, repeats, midpoints, easing, blend spaces) are 4; earlier
+  versions would draw those gradients plain. Version 3 → 4 tidies gradient stops (missing positions and opacities are
+  filled in, stops are sorted).
 * **Changing the format** (checklist): bump `FORMAT_VERSION`, add the step to `MIGRATIONS`, add a frozen sample of the old `document.json` to the tests (the version 1 sample is there already), describe the change here. Never rename zip entries without a migration that is told about the entries.
 
 ## Compatibility

@@ -59,6 +59,7 @@ import { createPrototypePanel, createInspector } from "./panels/prototype.js";
 import { createAssetsPanel } from "./panels/assets.js";
 import { createVariablesPanel } from "./panels/variables.js";
 import { createCommentLayer } from "./comments.js";
+import { createGradientHandles } from "./gradient-handles.js";
 import { createCodePanel } from "./panels/code.js";
 import { createRulers } from "./rulers.js";
 
@@ -574,6 +575,8 @@ export function mountProto(host, doc, app) {
       requestAnimationFrame(() => requestAnimationFrame(() => api.zoomToSelection()));
       return true;
     },
+    /** Gradient handles on the canvas (proto/gradient-handles.js), switched on by the design panel. */
+    gradientHandles: null,
     /** Comments (proto/comments.js): pins on the canvas, the Comment tool, the anchor of "Add comment". */
     comments: null,
     commentAnchor: () => api.comments?.currentAnchor() || null,
@@ -715,6 +718,7 @@ export function mountProto(host, doc, app) {
     },
     destroy() {
       destroyed = true;
+      api.gradientHandles?.destroy();
       api.comments?.destroy();
       offChange();
       view.destroy();
@@ -741,6 +745,7 @@ export function mountProto(host, doc, app) {
   if (mode === "prototype") api.tools.set("connect");
   assets = createAssetsPanel(api);
   variables = createVariablesPanel(api);
+  api.gradientHandles = createGradientHandles(api, canvasHost);
   api.comments = createCommentLayer(api, canvasHost);
   const code = createCodePanel(api);
   function publishPanels() {

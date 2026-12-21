@@ -95,7 +95,7 @@ export function createStatusBar(app) {
     zoomLabel.textContent = `${Math.round(v.zoom * 1000) / 10}%`;
     range.value = toSlider(v.zoom);
     const p = app.page;
-    info.textContent = p ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: STUDIOS[app.studio].label, page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
+    info.textContent = p && app.studio !== "world" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: STUDIOS[app.studio].label, page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
     perf.textContent = app.perf.low ? t("Low-power") : "";
   }
   for (const ev of ["view", "doc", "page", "studio", "prefs", "docchange", "codestatus", "codeui", "officestatus", "locale", "docs", "saved"]) app.on(ev, update);
