@@ -107,8 +107,8 @@ Fills and strokes can be **linear**, **radial** or **conic** gradients with any 
   *Fill / Stroke* in the context bar chooses which paint the tool edits; dragging across the shape places the gradient
   anew.
 * **Export**: SVG and PDF get real gradients, with steps, midpoints, repeats and blend spaces written as extra stops.
-  SVG has no conic gradients, so they are embedded as images there. PDF draws conic fills as wedges; a conic **stroke**
-  or conic text becomes one average color in PDF.
+  SVG has no conic gradients, so they are embedded as images there. PDF has none either: conic gradients
+  are drawn as 120 thin wedges, for fills, strokes and text.
 
 One model (`engine/paint/gradient.js`, pure, tests in `tests/vector/gradient-model.test.js`), one editor
 (`ui/gradient-editor.js`) and one set of canvas handles (`ui/gradient-handles.js`) serve Vector, Layout and Pixel; Proto
