@@ -1,9 +1,10 @@
 // Appearance panel: fill, stroke, shape parameters and live effects of the selection.
 import { h, empty, clone, frameScheduler } from "../../core/util.js";
-import { solid, linearGradient, radialGradient, conicGradient, defaultStroke, hasFillStroke } from "../../core/nodes.js";
+import { solid, linearGradient, radialGradient, conicGradient, defaultStroke, hasFillStroke, isShape } from "../../core/nodes.js";
 import { toHex6, colorAlpha, parseColor } from "../../core/color.js";
 import { LAYER_FX, FX_ORDER, newFx } from "../../core/effects.js";
-import { buildControls, colorField, gradientEditor, iconButton, numField, section, segmented, selectField, switchField } from "../controls.js";
+import { buildControls, colorField, gradientEditor, iconButton, numField, section, segmented, selectField, switchField, button } from "../controls.js";
+import { t, N_ } from "../../i18n/index.js";
 
 const FILL_TYPES = [
   { value: "none", label: "None", icon: "slash-circle" },
@@ -11,8 +12,18 @@ const FILL_TYPES = [
   { value: "linear", label: "Linear gradient", icon: "of:grad-linear", lib: "of" },
   { value: "radial", label: "Radial gradient", icon: "of:grad-radial", lib: "of" },
   { value: "conic", label: "Conical gradient", icon: "of:grad-conic", lib: "of" },
+  { value: "mesh", label: N_("Mesh gradient"), icon: "of:grad-mesh", lib: "of" },
 ];
 
+/** A 2 × 2 mesh in the current color with a light center (engine/paint/mesh-gradient.js loads on demand). */
+async function newMesh(cur, fallback = "#7c6df2") {
+  const { createMesh } = await import("../../engine/paint/mesh-gradient.js");
+  const base = cur ? (cur.type === "solid" ? cur.color : cur.stops?.[0]?.color) || fallback : fallback;
+  const hex = toHex6(base);
+  return createMesh({ rows: 2, cols: 2, colors: (r, c) => (r === 1 && c === 1 ? "#ffffff" : hex) });
+}
+
+const tr = (text, params) => t(text, params);
 const fixIcons = (opts) => opts.map((o) => ({ ...o, icon: o.icon.replace(/^of:/, "") }));
 
 function fillTypeOf(f) {
@@ -40,8 +51,8 @@ function convertFill(cur, type, fallback = "#7c6df2") {
 }
 
 /** Fill/stroke-paint editor. */
-function paintEditor({ label, get, set, allowNone = true }) {
-  const types = fixIcons(FILL_TYPES.filter((t) => allowNone || t.value !== "none"));
+function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app = null }) {
+  const types = fixIcons(FILL_TYPES.filter((t) => (allowNone || t.value !== "none") && (allowMesh || t.value !== "mesh")));
   const body = h("div.of-paint__body");
   let current = get();
   let seg;
@@ -53,7 +64,14 @@ function paintEditor({ label, get, set, allowNone = true }) {
     empty(body);
     const f = current;
     const t = fillTypeOf(f);
-    if (t === "solid") {
+    if (t === "mesh") {
+      // the grid is edited on the canvas; the panel offers the color model and the tool
+      body.append(
+        h("div.of-row", switchField({ label: N_("Smooth colors"), value: f.smooth !== false, onChange: (v) => commit({ ...current, smooth: v }, true) }).el),
+        h("div.of-row", h("span.of-hint", tr(N_("{rows} × {cols} patches"), { rows: f.rows, cols: f.cols }))),
+        app ? h("div.of-row", button(N_("Edit with the Mesh Gradient tool"), () => app.setTool("mesh-gradient"), { icon: "pencil" })) : null,
+      );
+    } else if (t === "solid") {
       solidField = colorField({
         value: f.alpha < 1 ? toHex6(f.color) : f.color,
         label: "Color",
@@ -89,6 +107,13 @@ function paintEditor({ label, get, set, allowNone = true }) {
 
   seg = segmented(types, fillTypeOf(current), (t) => {
     if (t === fillTypeOf(current)) return;
+    if (t === "mesh") {
+      newMesh(current).then((m) => {
+        commit(m, true);
+        rebuild();
+      });
+      return;
+    }
     commit(convertFill(current, t), true);
     rebuild();
   });
@@ -98,11 +123,12 @@ function paintEditor({ label, get, set, allowNone = true }) {
     el,
     update(f) {
       const changedType = fillTypeOf(f) !== fillTypeOf(current);
+      const meshChanged = f?.type === "mesh" && (f.rows !== current?.rows || f.cols !== current?.cols || f.smooth !== current?.smooth);
       current = f;
       seg.set(fillTypeOf(f));
-      if (changedType) rebuild();
+      if (changedType || meshChanged) rebuild();
       else if (f?.type === "solid") solidField?.set(withAlpha(f));
-      else if (f) grad?.set(f);
+      else if (f && f.type !== "mesh") grad?.set(f);
     },
   };
 }
@@ -156,6 +182,9 @@ export function createAppearancePanel(app) {
       const fillEd = paintEditor({
         label: "",
         get: fillSrc,
+        // mesh gradients fill shapes only (text would show the mean color)
+        allowMesh: !forDefault && nodes.length > 0 && nodes.every(isShape),
+        app,
         set: (f, final) => {
           if (forDefault) {
             app.style.fill = f;

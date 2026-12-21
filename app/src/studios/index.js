@@ -26,7 +26,7 @@ const BUILTIN = {
     label: "Vector",
     icon: "vector",
     blurb: "Curves, shapes, type and effects",
-    tools: ["move", "node", ["pen", "pencil"], ["rect", "ellipse", "polygon", "star", "shapes", "line"], "text", ["gradient", "fill"], "eyedropper", "crop", "slice", "hand", "zoom"],
+    tools: ["move", "node", ["pen", "pencil"], ["rect", "ellipse", "polygon", "star", "shapes", "line"], "text", ["gradient", "mesh-gradient", "fill"], "eyedropper", "crop", "slice", "hand", "zoom"],
     top: ["appearance", "transform", "color", "type"],
     bottom: ["layers", "history", "navigator", "comments"],
   },

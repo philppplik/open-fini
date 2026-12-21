@@ -52,6 +52,7 @@ const ICONS = {
   "grad-linear": ["f", `<rect x="2" y="3" width="2.4" height="10" opacity=".2"/><rect x="5" y="3" width="2.4" height="10" opacity=".45"/><rect x="8" y="3" width="2.4" height="10" opacity=".75"/><rect x="11" y="3" width="2.4" height="10"/>`],
   "grad-radial": ["s", `<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3.6" opacity=".7"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/>`],
   "grad-conic": ["s", `<circle cx="8" cy="8" r="6"/><path d="M8 8V2M8 8l5.2 3"/><path d="M8 4a4 4 0 0 1 3.5 2" opacity=".6"/>`],
+  "grad-mesh": ["s", `<path d="M2.5 2.5h11v11h-11z" opacity=".55"/><path d="M2.5 7.5C5.5 6 9.5 9.5 13.5 8M7.5 2.5C6 5.5 9.5 10 8 13.5"/><circle cx="7.9" cy="7.7" r="1.3" fill="currentColor"/>`],
 };
 
 await mkdir(out, { recursive: true });

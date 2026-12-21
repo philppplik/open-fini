@@ -23,6 +23,8 @@ import { pageList, descendants } from "./tree.js";
 import { interactionProblems, flowGraph, topOf } from "./interactions.js";
 import { startOf } from "../../proto/player/state.js";
 import { escHtml } from "./codegen/util.js";
+import { normalizeMesh, meshKey } from "../paint/mesh-gradient.js";
+import { meshPng } from "../paint/mesh-image.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml"]);
@@ -98,7 +100,24 @@ function playableModel(model) {
     const { bytes: _bytes, ...rest } = m;
     out.media[id] = rest;
   }
-  return JSON.parse(JSON.stringify(out));
+  const plain = JSON.parse(JSON.stringify(out));
+  // mesh gradients play as images (the player bundle has no rasterizer): one PNG per distinct mesh
+  plain.meshMedia = {};
+  for (const n of Object.values(plain.nodes || {})) {
+    if (!Array.isArray(n?.fills)) continue;
+    n.fills = n.fills.map((f) => {
+      const mesh = f?.type === "mesh" ? normalizeMesh(f) : null;
+      if (!mesh) return f;
+      const id = `mesh-${meshKey(mesh).replace(/[^A-Za-z0-9]/g, "")}`;
+      if (!plain.meshMedia[id]) plain.meshMedia[id] = meshPng(mesh);
+      plain.media[id] = { id, name: `${id}.png`, mime: "image/png" };
+      const img = { type: "image", media: id, fit: "fill" };
+      if (f.opacity !== undefined) img.opacity = f.opacity;
+      if (f.visible !== undefined) img.visible = f.visible;
+      return img;
+    });
+  }
+  return plain;
 }
 
 /**
@@ -155,7 +174,10 @@ export async function exportPrototype(model, opts = {}) {
 
   const labels = { ...DEFAULT_LABELS, ...(isObj(opts.labels) ? opts.labels : {}) };
   const title = String(opts.title || model.meta?.title || "Prototype");
-  const data = { v: 1, model: playableModel(model), media, flows, flow: flow?.id ?? null, start: flow ? null : first, labels };
+  const playable = playableModel(model);
+  for (const [id, bytes] of Object.entries(playable.meshMedia)) media[id] = `data:image/png;base64,${base64(bytes)}`;
+  delete playable.meshMedia;
+  const data = { v: 1, model: playable, media, flows, flow: flow?.id ?? null, start: flow ? null : first, labels };
   const runtime = scriptText(opts.runtime ?? RUNTIME_JS);
   const hash = await sha256Base64(runtime);
   const csp = ["default-src 'none'", `script-src ${hash ? `'sha256-${hash}'` : "'unsafe-inline'"}`, "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:", "media-src data: blob:", "base-uri 'none'", "form-action 'none'"].join("; ");

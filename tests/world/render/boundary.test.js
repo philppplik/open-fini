@@ -66,5 +66,7 @@ test("the pinned three.js bundle and its license are vendored and listed", () =>
 test("the vendored bundle is on demand: not precached, not in the total budget", async () => {
   const { groupOf } = await import("../../../scripts/check-size.mjs");
   assert.equal(groupOf("vendor/three/three.webgpu.js"), "on-demand");
-  assert.ok(readFileSync(join(root, "scripts", "build.mjs"), "utf8").includes("/^vendor\\/(pdfjs|katex|codemirror-modes|three)\\//.test(rel)"), "build.mjs keeps it out of the precache manifest");
+  // the precache exclusion line of build.mjs lists the on-demand vendor folders: /^vendor\/(pdfjs|…|three|…)\//
+  const line = readFileSync(join(root, "scripts", "build.mjs"), "utf8").split("\n").find((l) => l.includes("large and on demand")) || "";
+  assert.ok(line.slice(line.indexOf("(") + 1, line.indexOf(")")).split("|").includes("three"), "build.mjs keeps it out of the precache manifest");
 });

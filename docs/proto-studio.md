@@ -180,7 +180,7 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
   for children of an auto layout); *Size* (fixed, hug contents, fill container, relative, minimum and maximum);
   *Auto layout* (none, auto layout or grid; direction, wrap, gaps, padding, a 3 × 3 alignment matrix, justify and
   align; grid columns and rows written like `1fr 240px auto minmax(200px, 1fr)`; clip content); *Appearance* (opacity,
-  blend mode, corner radius, also per corner); *Fill*, *Stroke* and *Effects* lists (solid and gradient fills, inside,
+  blend mode, corner radius, also per corner); *Fill*, *Stroke* and *Effects* lists (solid, gradient and mesh gradient fills, inside,
   center and outside strokes, drop and inner shadows, layer and background blur); *Text* (font, size, weight, line
   height, letter spacing, alignment, case, decoration, color, auto width / auto height / fixed size, maximum lines);
   *Accessibility and code* (HTML element, role, accessible name); *Export* (a code format, *Export code…* saves a ZIP
@@ -194,6 +194,14 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
 * **Code** (right, a tab next to Design; dockable anywhere): the code of the selection, or of the page when nothing is
   selected, in the chosen format, updated as you edit. Pick a file of the export, copy it, or download every file as a
   ZIP. Notes below the code list what the format cannot express.
+
+### Mesh gradients
+
+A fill can be a **mesh gradient** (Design panel ▸ Fill ▸ *Mesh gradient*): a grid of color points, 2 × 2 patches with a
+light center at first, with one color field per point. It uses the same model as the document studios
+([Vector ▸ Mesh gradients](studios.md#mesh-gradients)); Proto has no on-canvas mesh editor yet, so the grid lines stay
+straight unless the design comes from elsewhere. The canvas, the preview and the HTML prototype draw it as an image
+stretched over the layer (CSS has no mesh gradients), the code export as a PNG asset.
 
 ## Components and instances
 
@@ -366,7 +374,8 @@ Tailwind** (v4) and **SwiftUI**. Export from the Code panel, the Design panel's 
   HTML has no components: instances are written out.
 * **Variables** become CSS custom properties (`var(--color-brand, #4f46e5)`) with `[data-mode-…]` rules for their modes,
   Tailwind v4 `@theme` tokens, or Swift `Color` and `CGFloat` constants (light and dark values for collections with those
-  modes). **Images** are files in `assets/` (`public/assets/` for React, `Assets/` for SwiftUI).
+  modes). **Images** are files in `assets/` (`public/assets/` for React, `Assets/` for SwiftUI). **Mesh gradient** fills
+  become PNG files there too (`mesh-gradient.png`, one per distinct mesh), stretched over the element as a background.
 * **Breakpoints.** Top-level frames with the same name on one page whose layers match are one responsive screen: the
   widest is the base and the narrower ones become `@media (max-width: …)` differences with the design's breakpoints
   (Tailwind: `max-[478px]:` classes). SwiftUI exports the base frame only.

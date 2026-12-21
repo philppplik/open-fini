@@ -51,6 +51,8 @@ export function convertPaint(ctx, paint, to) {
   };
   if (paint.type === "solid") return one(paint);
   if (Array.isArray(paint.stops)) return { ...paint, stops: paint.stops.map(one) };
+  // mesh points keep RGB only: converting to CMYK moves their colors into the press gamut
+  if (paint.type === "mesh" && Array.isArray(paint.points)) return to === "rgb" ? paint : { ...paint, points: paint.points.map((p) => ({ ...p, color: one({ color: p.color }).color })) };
   return paint;
 }
 

@@ -62,7 +62,7 @@ export function createPlayerCore(o) {
   const size = () => ({ w: base?.w ?? (base?.root?.offsetWidth || 390), h: base?.h ?? (base?.root?.offsetHeight || 844) });
 
   // ------------------------------------------------------------------------------------------- rendering
-  const renderOf = (id) => renderScreen(docOf(), withVariants(model(), state.variants), id, { vars: state.vars, mediaUrl: o.mediaUrl });
+  const renderOf = (id) => renderScreen(docOf(), withVariants(model(), state.variants), id, { vars: state.vars, mediaUrl: o.mediaUrl, meshUrl: o.meshUrl });
 
   function keepScroll(from, to) {
     if (!from || !to) return;

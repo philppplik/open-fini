@@ -3,7 +3,7 @@
 // with scrolling turned on (`scroll` layers scroll, `sticky` layers stay) and literal variable values (the player's
 // variables replace the design's). Each element carries its resolved key, so input maps back to layers.
 //
-//   renderScreen(doc, model, frameId, { vars, mediaUrl }) → screen
+//   renderScreen(doc, model, frameId, { vars, mediaUrl, meshUrl }) → screen
 //     screen: { id, host, root (the frame element), els: Map<key, element>, tree, flat, w, h, inter: Map<key, list>,
 //               keyOf(element) → key | null, chain(event) → [keys, innermost first], destroy() }
 import { createResolver } from "../../engine/proto/resolve.js";
@@ -24,9 +24,9 @@ svg{display:block;overflow:visible;width:100%;height:100%}`;
  * @param {Document} doc the document the screen will live in
  * @param {object} model the design (with the player's variants applied)
  * @param {string} frameId a top-level layer
- * @param {{ vars?: Record<string, unknown>, mediaUrl?: Function }} [o]
+ * @param {{ vars?: Record<string, unknown>, mediaUrl?: Function, meshUrl?: Function }} [o]
  */
-export function renderScreen(doc, model, frameId, { vars = {}, mediaUrl } = {}) {
+export function renderScreen(doc, model, frameId, { vars = {}, mediaUrl, meshUrl } = {}) {
   const has = (id) => Object.prototype.hasOwnProperty.call(vars, id);
   const resolver = createResolver(model, { variableValue: (_ctx, id, modes) => (has(id) ? vars[id] : variableValue(model, id, modes)) });
   const tree = resolver.tree(frameId);
@@ -42,7 +42,7 @@ export function renderScreen(doc, model, frameId, { vars = {}, mediaUrl } = {}) 
   const inter = new Map();
   const nodes = new Map();
   if (tree) {
-    const css = treeCss(tree, { resolver, model, vars: "value", root: "origin", scroll: true, mediaUrl });
+    const css = treeCss(tree, { resolver, model, vars: "value", root: "origin", scroll: true, mediaUrl, meshUrl });
     const entries = entriesFor(tree, css);
     const rec = { els, content };
     applyPlan(rec, planPatch(null, entries));

@@ -76,6 +76,8 @@ function emitItem(ctx, it, out) {
         ctx.warnings.add("Some images could not be embedded.");
         break;
       }
+      // SVG 2 <meshgradient> is not supported by browsers: mesh fills travel as images clipped to their shape
+      if (it.img.mesh) ctx.warnings.add("Mesh gradients are exported as embedded images clipped to their shapes (browsers do not support SVG 2 mesh gradients).");
       const t = isIdent(it.m) ? "" : ` transform="${mat(it.m)}"`;
       const rendering = it.smooth ? "" : ' image-rendering="pixelated"';
       out.push(`<image width="${it.img.width}" height="${it.img.height}" href="${href}"${rendering}${t}/>`);
