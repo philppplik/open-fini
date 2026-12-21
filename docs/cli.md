@@ -42,6 +42,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini unpack <file> [folder]` | Unpacks a project into a folder (`--pretty` indents `document.json` for diffs in Git) |
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
+| `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini version` | Version, document format, Node.js and platform |
@@ -172,6 +173,44 @@ ofini proto export app.ofini -t react -o web/
 ofini proto tokens import app.ofini brand.tokens.json --in-place
 echo '{"op":"node.update","id":"n2","set":{"name":"Title"}}' | ofini proto apply app.ofini - --in-place
 ofini proto diff main.ofini feature.ofini --json
+```
+
+## World scenes
+
+`ofini world <command>` works with World scenes (Labs) through the same engine modules as the app. Inputs are `.ofini`
+World documents or GLB, glTF, OBJ, STL and PLY files (read as a temporary scene; `--in-up y|z` and `--in-units` override
+the format's defaults). `ofini new world <file> [--template empty|studio|product|turntable]` creates a scene, and
+`ofini convert` hands 3D files to `ofini world convert`.
+
+| Command | What it does |
+| --- | --- |
+| `ofini world info <file...>` | Scenes and bounds, nodes by type, meshes, triangles, materials, textures, animation, extensions, memory estimate |
+| `ofini world tree <file> [--scene] [--node] [--depth]` | The outline: id, type, name, transform, mesh, materials, modifiers |
+| `ofini world inspect <file> --node <ids> [--evaluated]` | JSON of nodes, their materials and mesh entries; `--evaluated` adds the statistics after the modifier stack |
+| `ofini world validate <file...> [--strict]` | Schema, references, limits and mesh bodies against their hashes; exit code 1 on errors |
+| `ofini world lint <file...> [--rules] [--format text\|json\|sarif] [--profile web\|print\|realtime]` | Mesh, material, texture and budget checks; exit code 1 on errors (`--strict`: warnings too) |
+| `ofini world convert <in> <out> [--up y\|z] [--units m\|cm\|mm\|in] [--apply-modifiers]` | Between `.ofini`, GLB, glTF, OBJ, STL and PLY; `--up` and `--units` set the OBJ, STL and PLY output |
+| `ofini world optimize <in> <out> [--simplify 0.5\|--max-tris N] [--quantize]` | Merges duplicates, welds, prunes, simplifies (meshoptimizer) and prints a before and after report |
+| `ofini world export <file...> --format glb\|gltf\|obj\|stl\|ply [--scene] [--node] [--bake]` | Export with the export report; `--bake` applies modifier stacks |
+| `ofini world bake <file> --material <id> [--size 2048] [--out dir]` | Base color, metallic, roughness and emissive maps of a material |
+| `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
+| `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
+| `ofini world render <file> --preview [--camera] [--size WxH] [--turntable N] [--out]` | PNG from the software rasterizer (approximate) |
+
+Current limits:
+
+* `render` without `--preview` exits with code 4: the GPU render through the desktop app is not available yet. The
+  preview has no shadows, image lighting or textures.
+* `--texture-max`, `--webp`, `--avif` and `--meshopt` are reported as skipped: there is no headless image codec or
+  meshopt encoder.
+* `bake` writes the constants of the material's output node and copies a base color image; other graph nodes are not
+  evaluated. USDZ is not supported.
+
+```sh
+ofini new world shot.ofini --template product
+ofini world render shot.ofini --preview --turntable 36 --out frames/
+ofini world convert chair.glb chair.stl
+ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
 ```
 
 ## MCP server
