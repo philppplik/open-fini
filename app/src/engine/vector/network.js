@@ -22,6 +22,7 @@
 //   splitSeg(net, s, t) → { net, index }           a point on a segment (de Casteljau; the curve keeps its shape)
 //   deletePoints(net, idxs) → net                  a point with two segments is healed (its neighbors join)
 //   deleteSegs(net, sidxs) → net
+//   breakPoints(net, idxs) → net                   splits the path at the points (Join: connect)
 //   movePoints(net, idxs, dx, dy) → net            handles move with their points
 //   setHandle(net, s, end, vec, { mode? }) → net   end "a" | "b"; the opposite handle follows the point's mirroring
 //   bendSeg(net, s, t, dx, dy) → net               drags the curve at t (the Bend tool)
@@ -473,6 +474,25 @@ export function deletePoints(net, idxs) {
     if (!cur.regions.length) delete cur.regions;
   }
   return cur;
+}
+
+/** Breaks the path at points: each segment beyond the first gets its own copy of the point (its regions open). */
+export function breakPoints(net, idxs) {
+  const out = cloneNet(net);
+  for (const i of idxs) {
+    const inc = incident(out, i);
+    for (const k of inc.slice(1)) {
+      out.pts.push({ ...out.pts[i] });
+      const s = out.segs[k];
+      if (s.a === i) s.a = out.pts.length - 1;
+      else s.b = out.pts.length - 1;
+    }
+  }
+  if (out.regions) {
+    out.regions = out.regions.map((r) => ({ ...r, loops: r.loops.filter((l) => walkLoop(out, l)) })).filter((r) => r.loops.length);
+    if (!out.regions.length) delete out.regions;
+  }
+  return out;
 }
 
 export function movePoints(net, idxs, dx, dy) {
