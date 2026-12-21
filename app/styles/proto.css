@@ -139,6 +139,7 @@
 .of-proto-design__color { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .of-proto-design__item { display: flex; align-items: flex-start; gap: 4px; }
 .of-proto-design__item-body { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.of-proto-design__gradient { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }
 .of-proto-design__item-actions { display: flex; flex: none; }
 .of-proto-design.is-readonly .of-proto-design__sec { opacity: 0.7; }
 

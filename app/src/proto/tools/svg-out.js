@@ -1,5 +1,5 @@
 // Copy as SVG of the Proto Studio: the selected shapes (rectangles, ellipses, lines, vectors, boolean groups) as one
-// SVG file with their solid fills, strokes and arrowheads. Pure (tests/proto/vector-ops.test.js).
+// SVG file with their fills (gradients as SVG gradients, no images), strokes and arrowheads. Pure (tests/proto/vector-ops.test.js).
 //
 //   selectionSvg(model, ids) → string | null       null when nothing selected has an outline
 import { field } from "../../engine/proto/schema.js";

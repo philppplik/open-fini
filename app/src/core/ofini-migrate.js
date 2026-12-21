@@ -20,28 +20,62 @@
 // 3 = documents with mesh gradient fills (`fill.type: "mesh"`; 1.4). Older readers would draw such shapes black or
 // empty, so they must see the file as "newer"; the 2 -> 3 step changes nothing (older files have no mesh fills).
 //
+// 4 = documents with gradient extras (1.4): hard `steps`, `spread` repeat/reflect, a blend `space` (linear, OKLab) or
+// stop midpoints and easing (engine/paint/gradient.js). Older readers would draw them as plain smooth gradients, so
+// they must see the file as "newer". The 3 -> 4 step tidies gradient stops older writers and importers left loose
+// (`offset` or `at` instead of `o`, missing alpha, unsorted or out-of-range positions, fewer than two stops).
+//
 // To add a version: bump FORMAT_VERSION, add `MIGRATIONS[<old>] = (json, notes) => json`, add a fixture test in
 // tests/core/ofini-migrate.test.js and describe the change in docs/file-format.md.
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 /** The version a writer stamps: the oldest one that can represent `json` (see the header). */
 export function writeVersion(json) {
+  if (anyNode(json, (n) => gradientExtras(n.fill) || gradientExtras(n.stroke?.fill))) return 4;
   if (usesMesh(json)) return 3;
   const kind = json?.office?.kind;
   return kind && kind !== "document" ? 2 : 1;
 }
 
-/** Does any node of the pages or masters of `json` have a mesh gradient fill? */
-function usesMesh(json) {
+/** Does any node of the pages or masters of `json` (children and masks included) pass `test`? */
+function anyNode(json, test) {
   const hit = (n, depth = 0) => {
     if (!n || typeof n !== "object" || depth > 200) return false;
-    if (n.fill?.type === "mesh") return true;
+    if (test(n)) return true;
     if (n.mask && hit(n.mask, depth + 1)) return true;
     return Array.isArray(n.children) && n.children.some((c) => hit(c, depth + 1));
   };
   const lists = [json?.pages, json?.masters].filter(Array.isArray);
   return lists.some((l) => l.some((p) => hit(p?.root)));
+}
+
+/** Does any node have a mesh gradient fill? */
+const usesMesh = (json) => anyNode(json, (n) => n.fill?.type === "mesh");
+
+const GRADIENTS = new Set(["linear", "radial", "conic"]);
+const plainStop = (s) => !s || ((s.mid === undefined || s.mid === 0.5) && (!s.ease || s.ease === "linear"));
+/** A gradient paint with steps, spread, a blend space, midpoints or easing (same test as engine/dl.js). */
+function gradientExtras(f) {
+  if (!f || !GRADIENTS.has(f.type) || !Array.isArray(f.stops)) return false;
+  return f.steps >= 2 || (!!f.spread && f.spread !== "pad") || (!!f.space && f.space !== "srgb") || !f.stops.every(plainStop);
+}
+
+/** Tidies the stops of a gradient paint in place (version 3 -> 4). */
+function tidyGradient(f) {
+  if (!f || !GRADIENTS.has(f.type)) return;
+  const fin = (v) => typeof v === "number" && Number.isFinite(v);
+  const stops = (Array.isArray(f.stops) ? f.stops : [])
+    .filter((s) => s && typeof s === "object")
+    .map((s) => {
+      const { offset, at, ...rest } = s;
+      const o = fin(s.o) ? s.o : fin(offset) ? offset : fin(at) ? at : 0;
+      return { ...rest, o: Math.min(1, Math.max(0, o)), color: typeof s.color === "string" ? s.color : "#000000", alpha: fin(s.alpha) ? Math.min(1, Math.max(0, s.alpha)) : 1 };
+    })
+    .sort((a, b) => a.o - b.o);
+  if (!stops.length) stops.push({ o: 0, color: "#000000", alpha: 1 });
+  if (stops.length === 1) stops.push({ ...stops[0], o: 1 }), (stops[0] = { ...stops[0], o: 0 });
+  f.stops = stops;
 }
 
 /** MIGRATIONS[n] upgrades a version-n document.json to version n + 1. */
@@ -62,6 +96,15 @@ export const MIGRATIONS = {
   },
   // version 2 -> 3: nothing to convert (version 3 only adds mesh gradient fills)
   2(json) {
+    return json;
+  },
+  // version 3 -> 4: gradient stops in the document spelling (version 4 adds steps, spread, blend spaces, midpoints)
+  3(json) {
+    anyNode(json, (n) => {
+      tidyGradient(n.fill);
+      tidyGradient(n.stroke?.fill);
+      return false;
+    });
     return json;
   },
 };

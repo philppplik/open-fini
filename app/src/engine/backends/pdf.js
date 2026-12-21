@@ -9,8 +9,9 @@
  * WinAnsi encoding or embedded TrueType / OpenType fonts with ToUnicode), document info and XMP metadata.
  *
  * Approximations:
- * - Conic gradients are drawn as 120 thin wedges clipped to the shape (with per-stop alpha, wedges are painted with
- *   constant alpha and may show hairline seams). Conic strokes and conic text fill use the average gradient color.
+ * - Conic gradients are drawn as 120 or more thin wedges clipped to the shape (with per-stop alpha, wedges are painted with
+ *   constant alpha and may show hairline seams). Conic strokes and conic text are painted with the same
+ *   wedges as a tiling pattern whose single cell covers the painted area.
  * - Characters that a base-14 font cannot encode (outside WinAnsi) print as '?'. Without a `fontProvider` text is set in
  *   Helvetica / Times / Courier chosen by family-name heuristics; widths then follow the standard metrics, not the
  *   widths that the layout measured.
@@ -647,10 +648,10 @@ function makeShading(doc, paint) {
  * @param {Content} c
  * @param {any} paint
  * @param {[number,number,number,number]|null} bounds local bounds of what will be painted
- * @param {boolean} forStroke conic paints cannot be used for strokes
+ * @param {boolean} asPattern the paint is set as a color (strokes, text): conic wedges become a pattern
  * @returns {PaintPrep|null}
  */
-function preparePaint(c, paint, bounds, forStroke) {
+function preparePaint(c, paint, bounds, asPattern) {
   if (!paint) return null;
   if (paint.type === 'solid' || !paint.type) {
     const col = parseColor(paint.color);
@@ -660,11 +661,13 @@ function preparePaint(c, paint, bounds, forStroke) {
   if (paint.type === 'conic') {
     const stops = normStops(paint.stops);
     if (!stops.length) return null;
-    if (forStroke || stops.length < 2 || !bounds) {
+    if (stops.length < 2 || !bounds) {
       const avg = colorAt(stops, 0.5);
       return { kind: 'solid', r: avg.r, g: avg.g, b: avg.b, alpha: clamp01(avg.a) };
     }
-    return { kind: 'conic', stops, cx: Number(paint.cx) || 0, cy: Number(paint.cy) || 0, angle: Number(paint.angle) || 0 };
+    /** @type {Extract<PaintPrep, {kind:'conic'}>} */
+    const p = { kind: 'conic', stops, cx: Number(paint.cx) || 0, cy: Number(paint.cy) || 0, angle: Number(paint.angle) || 0 };
+    return asPattern ? { kind: 'pattern', name: conicPattern(c, p, bounds), smask: null } : p;
   }
   if (paint.type === 'linear' || paint.type === 'radial') {
     const s = makeShading(c.doc, paint);
@@ -738,6 +741,24 @@ function setStrokeStyle(c, st) {
 }
 
 /**
+ * A conic gradient as a tiling pattern (for strokes and text, which cannot clip wedges). One cell covers `bounds`.
+ * @param {Content} c
+ * @param {Extract<PaintPrep, {kind:'conic'}>} p
+ * @param {[number,number,number,number]} bounds
+ * @returns {string} the pattern's resource name
+ */
+function conicPattern(c, p, bounds) {
+  const b = [bounds[0] - 1, bounds[1] - 1, bounds[2] + 1, bounds[3] + 1];
+  const cell = new Content(c.doc);
+  paintConic(cell, p, bounds);
+  const ref = c.doc.stream(
+    `/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [${b.map(num).join(' ')}] /XStep ${num(b[2] - b[0])} /YStep ${num(b[3] - b[1])} /Matrix [${matStr(c.ctm)}] /Resources ${cell.resources()}`,
+    cell.bytes(),
+  );
+  return c.pattern(ref);
+}
+
+/**
  * Paints a conic gradient as wedges clipped to the path already emitted by `emitClip`.
  * @param {Content} c
  * @param {Extract<PaintPrep, {kind:'conic'}>} p
@@ -751,15 +772,25 @@ function paintConic(c, p, bounds) {
     Math.hypot(bounds[2] - cx, bounds[3] - cy),
     Math.hypot(bounds[0] - cx, bounds[3] - cy),
   ) + 2;
-  const N = CONIC_WEDGES;
-  const step = (Math.PI * 2) / N;
-  const rr = R / Math.cos(step / 2);
   const hasAlpha = stops.some((s) => s.a < 0.999);
-  const over = hasAlpha ? 0 : step * 0.5;
-  for (let i = 0; i < N; i++) {
-    const col = colorAt(stops, (i + 0.5) / N);
-    const a0 = angle + i * step;
-    const a1 = a0 + step + over;
+  // Opaque wedges reach a quarter turn under the ones painted after them, over a base in the last color: antialiased
+  // edges then blend neighboring colors and never let the background through (it would show as a haze at the center).
+  const under = hasAlpha ? 0 : Math.PI / 2;
+  if (!hasAlpha) {
+    c.ops.push('q');
+    c.ops.push(colorOp(c, stops[stops.length - 1], false));
+    c.ops.push(`${num(bounds[0] - 1)} ${num(bounds[1] - 1)} ${num(bounds[2] - bounds[0] + 2)} ${num(bounds[3] - bounds[1] + 2)} re f`);
+    c.ops.push('Q');
+  }
+  // wedges also start at the stops, so hard color steps stay sharp
+  const cuts = Array.from({ length: CONIC_WEDGES + 1 }, (_, i) => i / CONIC_WEDGES);
+  for (const s of stops) if (cuts.every((t) => Math.abs(t - s.o) > 1e-5) && s.o > 0 && s.o < 1) cuts.push(s.o);
+  cuts.sort((x, y) => x - y);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const col = colorAt(stops, (cuts[i] + cuts[i + 1]) / 2);
+    const a0 = angle + cuts[i] * Math.PI * 2;
+    const a1 = Math.min(angle + Math.PI * 2, Math.max(angle + cuts[i + 1] * Math.PI * 2, a0 + under));
+    const rr = R / Math.cos((a1 - a0) / 2);
     c.ops.push('q');
     c.ops.push(colorOp(c, col, false));
     if (col.a < 0.9999) setAlpha(c, clamp01(col.a), clamp01(col.a), null);

@@ -100,6 +100,17 @@ function fillSvg(el, s) {
     shape.setAttribute("fill", s.fill);
     shape.setAttribute("fill-rule", s.rule);
   }
+  if (s.paint) {
+    // gradient, image and mesh fills: a box with the CSS backgrounds, clipped to the path
+    const fo = document.createElementNS(SVG_NS, "foreignObject");
+    fo.setAttribute("width", "100%");
+    fo.setAttribute("height", "100%");
+    const box = document.createElement("div");
+    for (const [p, v] of s.paint) box.style.setProperty(p, v);
+    box.style.setProperty("height", "100%");
+    fo.append(box);
+    svg.append(fo);
+  }
   shape.setAttribute("stroke", s.stroke);
   shape.setAttribute("stroke-width", s.strokeWidth);
   if (s.dash) shape.setAttribute("stroke-dasharray", s.dash);

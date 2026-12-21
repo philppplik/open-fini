@@ -208,6 +208,8 @@ function stops(C, path, v) {
     if (!obj(C, `${path}[${i}]`, s)) return;
     num(C, `${path}[${i}].at`, s.at, { min: 0, max: 1, binding: false });
     color(C, `${path}[${i}].color`, s.color);
+    if (s.mid !== undefined) num(C, `${path}[${i}].mid`, s.mid, { min: 0, max: 1, binding: false });
+    if (s.ease !== undefined) oneOf(C, `${path}[${i}].ease`, s.ease, ["linear", "smooth"]);
   });
 }
 
@@ -221,6 +223,12 @@ function fill(C, path, f) {
     if (f.angle !== undefined) num(C, `${path}.angle`, f.angle, { binding: false });
     if (f.center !== undefined) pair(C, `${path}.center`, f.center);
     stops(C, `${path}.stops`, f.stops);
+    // the shared gradient model (engine/proto/gradient.js)
+    if (f.radius !== undefined) pair(C, `${path}.radius`, f.radius);
+    if (f.steps !== undefined) num(C, `${path}.steps`, f.steps, { min: 0, max: 64, binding: false });
+    if (f.period !== undefined) num(C, `${path}.period`, f.period, { min: 0, max: 1, binding: false });
+    if (f.spread !== undefined) oneOf(C, `${path}.spread`, f.spread, S.GRADIENT_SPREADS);
+    if (f.space !== undefined) oneOf(C, `${path}.space`, f.space, S.GRADIENT_SPACES);
   } else if (f.type === "mesh") {
     // the same grid as the document paint model (engine/paint/mesh-gradient.js ▸ normalizeMesh)
     if (!normalizeMesh(f)) C.r.err(path, "mesh", "Expected a mesh gradient: rows and cols from 1 to 24 and (rows + 1) × (cols + 1) points.");

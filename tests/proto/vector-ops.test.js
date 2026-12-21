@@ -10,6 +10,7 @@ import { createResolver } from "../../app/src/engine/proto/resolve.js";
 import { treeCss } from "../../app/src/engine/proto/css.js";
 import { entriesFor, planPatch } from "../../app/src/proto/patch.js";
 import { applyPlan } from "../../app/src/proto/view.js";
+import { exportCode, textFiles } from "../../app/src/engine/proto/codegen/index.js";
 import { importSvg } from "../../app/src/engine/proto/import/svg.js";
 import { createOps } from "../../app/src/proto/ai-ops.js";
 import { pencilNet } from "../../app/src/proto/tools/pen.js";
@@ -199,4 +200,52 @@ test("the canvas keeps a boolean group's drawing next to its operands", () => {
   } finally {
     globalThis.document = before;
   }
+});
+
+const RAMP = [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff" }];
+const D = "M0 0L100 0L50 80Z";
+const vectorWith = (fill) => {
+  const m = base({ ...rect("v", 0, 0, 100, 80, { d: D, fills: [{ type: "solid", color: "#ffffff" }, fill] }), type: "vector" });
+  return { m, svg: treeCss(createResolver(m).tree("v"), { model: m }).get("v").svg };
+};
+
+test("gradient fills on vectors: the CSS paint of other layers, clipped to the path", async () => {
+  const cases = [
+    [{ type: "linear", angle: 90, stops: RAMP }, "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)"],
+    [{ type: "conic", angle: 45, stops: RAMP }, "conic-gradient(from 45deg at 50% 50%, #ff0000 0%, #0000ff 100%)"],
+    [{ type: "linear", angle: 90, steps: 2, stops: RAMP }, "linear-gradient(90deg, #ff0000 0%, #ff0000 50%, #0000ff 50%, #0000ff 100%)"],
+  ];
+  for (const [fill, css] of cases) {
+    const { m, svg } = vectorWith(fill);
+    assert.equal(svg.fill, "none");
+    const paint = Object.fromEntries(svg.paint);
+    assert.equal(paint["background-image"], css);
+    assert.equal(paint["background-color"], "#ffffff", "the solid fill below stays");
+    assert.equal(paint["clip-path"], `path(nonzero, "${D}")`);
+    const html = textFiles(await exportCode(m, { format: "html", ids: ["v"] })).map((f) => f.text).join("\n");
+    assert.ok(html.includes("<foreignObject") && html.includes(css), "HTML export");
+  }
+  const { svg } = vectorWith({ type: "solid", color: "#00ff00" });
+  assert.equal(svg.fill, "#00ff00");
+  assert.equal(svg.paint, undefined, "solid fills stay plain SVG");
+});
+
+test("gradient fills on boolean groups", () => {
+  const m = two();
+  const r = run(m, V.booleanOp(m, ["a", "b"], "union"));
+  const id = r.ids.find((x) => r.model.nodes[x]?.type === "boolean");
+  const g = run(r.model, { op: "node.update", id, set: { fills: [{ type: "linear", angle: 90, stops: RAMP }] } }).model;
+  const { svg } = treeCss(createResolver(g).tree(id), { model: g }).get(id);
+  assert.match(Object.fromEntries(svg.paint)["background-image"], /^linear-gradient\(90deg/);
+  assert.match(selectionSvg(g, [id]), /<linearGradient [^>]*x1="0" y1="75" x2="150" y2="75"/);
+});
+
+test("Copy as SVG writes gradients other programs can read", () => {
+  const out = (f) => selectionSvg(vectorWith(f).m, ["v"]);
+  const lin = out({ type: "linear", angle: 90, spread: "repeat", period: 0.5, opacity: 0.5, stops: RAMP });
+  assert.match(lin, /<linearGradient id="(g\w+)" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="50" y2="40" spreadMethod="repeat"><stop offset="0" stop-color="#ff0000"\/><stop offset="1" stop-color="#0000ff"\/><\/linearGradient><\/defs><path [^>]*fill="url\(#\1\)" fill-opacity="0.5"/);
+  assert.equal(out({ type: "linear", angle: 90, steps: 2, stops: RAMP }).match(/<stop /g).length, 4);
+  const conic = out({ type: "conic", stops: RAMP });
+  assert.match(conic, /<clipPath id="(g\w+)">.*<g clip-path="url\(#\1\)">/);
+  for (const s of [lin, conic]) assert.ok(!/foreignObject|NaN|undefined/.test(s));
 });
