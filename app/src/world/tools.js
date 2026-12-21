@@ -1,0 +1,725 @@
+// Pointer and modal input of the World Studio viewport: navigation (orbit, pan, zoom, trackpad gestures, fly mode),
+// click and box selection, the 3D cursor, transform gizmos (move, rotate, scale with axis letters), modal G / R / S
+// with axis constraints and typed values, and the overlay painter (selection outlines with a dash pattern, light and
+// camera glyphs, the cursor, the camera frame). The math is pure (world/transform.js, world/camera.js); this module only
+// maps events to it and previews / commits operations through the workspace.
+//
+//   createTools(ws, stage) → tools
+//     tools.paint(ctx, size)       the overlay (called by the view)
+//     tools.key(e) → true          keys while a modal transform or fly mode runs (consumed)
+//     tools.startModal(mode)       G / R / S ("move" | "rotate" | "scale")
+//     tools.startFly() / tools.busy / tools.cancel()
+import { t } from "../i18n/index.js";
+import { walk, worldMatrix } from "../engine/world/tree.js";
+import * as C from "./camera.js";
+import * as T from "./transform.js";
+import { localBounds } from "./geometry.js";
+import * as G from "./grid.js";
+import { add, scale, sub, dot, norm, invert, transformPoint, applyLinear, rayBox, boxCorners, linear } from "./math.js";
+
+const AXIS_COLORS = ["#e5484d", "#30a46c", "#3e8ef7"];
+const AXIS_NAMES = ["X", "Y", "Z"];
+const SEL = "#f59e0b";
+const ACTIVE = "#ffd166";
+const GIZMO_PX = 84;
+const HIT_PX = 8;
+const DRAG_PX = 4;
+const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+
+const distSeg = (p, a, b) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const k = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + dx * k), p.y - (a.y + dy * k));
+};
+const distPoly = (p, pts) => {
+  let d = Infinity;
+  for (let i = 1; i < pts.length; i++) if (pts[i - 1].visible !== false && pts[i].visible !== false) d = Math.min(d, distSeg(p, pts[i - 1], pts[i]));
+  return d;
+};
+const fmt = (v) => (Math.round(v * 1000) / 1000).toString();
+
+export function createTools(ws, stage) {
+  let pointer = null; // last pointer position over the stage
+  let drag = null; // { kind: "orbit" | "pan" | "zoom" | "marquee" | "gizmo" | "click" | "object", ... }
+  let modal = null; // { session, mode, start, typed, constraint, angle, last, snapFlip }
+  let fly = null;
+  let hoverHandle = null;
+  let marquee = null;
+
+  const size = () => ws.view.size;
+  const lens = () => ws.lens(size());
+  const stagePoint = (e) => {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const snapOn = (e) => (ws.snap.on ? !(e?.ctrlKey || e?.metaKey) : !!(e?.ctrlKey || e?.metaKey));
+  const editable = () => !ws.readOnly;
+
+  // ------------------------------------------------------------------------------------------- gizmo geometry
+
+  function gizmo() {
+    const tool = ws.tool;
+    if (!["move", "rotate", "scale"].includes(tool) || !ws.selection.length || modal || ws.readOnly) return null;
+    const model = ws.model();
+    const session = T.beginTransform(model, ws.selection, { mode: tool, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
+    if (!session.items.length) return null;
+    const { w, h } = size();
+    const l = lens();
+    const ps = C.project(l, session.pivot, w, h);
+    if (!ps.visible) return null;
+    const wpp = C.worldPerPixel(l, session.pivot, h);
+    const axes = T.axesOf(session, ws.space);
+    const handles = [];
+    if (tool === "rotate") {
+      axes.forEach((a, i) => {
+        const u = norm(Math.abs(a[1]) < 0.9 ? [a[2], 0, -a[0]] : [0, -a[2], a[1]]);
+        const v = norm([a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]]);
+        const pts = [];
+        for (let k = 0; k <= 64; k++) {
+          const ang = (k / 64) * Math.PI * 2;
+          pts.push(C.project(l, add(session.pivot, scale(add(scale(u, Math.cos(ang)), scale(v, Math.sin(ang))), wpp * GIZMO_PX * 0.8)), w, h));
+        }
+        handles.push({ mode: "rotate", axis: i, pts, color: AXIS_COLORS[i], label: AXIS_NAMES[i], at: pts[8] });
+      });
+      const ring = [];
+      for (let k = 0; k <= 64; k++) ring.push({ x: ps.x + Math.cos((k / 64) * Math.PI * 2) * GIZMO_PX, y: ps.y + Math.sin((k / 64) * Math.PI * 2) * GIZMO_PX });
+      handles.push({ mode: "rotate", axis: -1, pts: ring, color: "#c8c8d0" });
+    } else {
+      axes.forEach((a, i) => {
+        const tip = C.project(l, add(session.pivot, scale(a, wpp * GIZMO_PX)), w, h);
+        handles.push({ mode: tool, axis: i, pts: [ps, tip], color: AXIS_COLORS[i], label: AXIS_NAMES[i], at: tip, end: tool === "scale" ? "box" : "arrow" });
+      });
+      handles.push({ mode: tool, axis: -1, center: true, pts: [ps, ps], color: "#e8e8ee" });
+    }
+    return { session, ps, handles, axes };
+  }
+
+  function hitGizmo(p) {
+    const g = gizmo();
+    if (!g) return null;
+    let best = null;
+    for (const hd of g.handles) {
+      const d = hd.center ? Math.hypot(p.x - g.ps.x, p.y - g.ps.y) - 4 : distPoly(p, hd.pts);
+      if (d < HIT_PX && (!best || d < best.d)) best = { d, hd, g };
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------------------------------------------- picking
+
+  /** Lights, cameras and empties have no surface: they are picked at their screen position. */
+  function pickGlyph(p) {
+    const model = ws.model();
+    const { w, h } = size();
+    const l = lens();
+    let best = null;
+    walk(model, ws.scene, (n) => {
+      if (n.visible === false) return false;
+      if (n.type !== "light" && n.type !== "camera" && n.type !== "group") return;
+      if (n.type === "camera" && ws.cameraView && model.scenes[ws.scene]?.camera === n.id) return;
+      const m = worldMatrix(model, n.id);
+      const s = C.project(l, [m[12], m[13], m[14]], w, h);
+      const d = Math.hypot(s.x - p.x, s.y - p.y);
+      if (s.visible && d < 14 && (!best || d < best.d)) best = { d, id: n.id };
+    });
+    return best?.id || null;
+  }
+
+  /** Without a GPU: the nearest node whose bounds the ray hits. */
+  function pickBounds(p) {
+    const model = ws.model();
+    const { w, h } = size();
+    const r = C.ray(lens(), p.x, p.y, w, h);
+    let best = null;
+    walk(model, ws.scene, (n) => {
+      if (n.visible === false) return false;
+      if (n.type !== "mesh" && n.type !== "instance") return;
+      const inv = invert(worldMatrix(model, n.id));
+      const b = localBounds(model, n.id);
+      if (!inv || !b) return;
+      const o = transformPoint(inv, r.origin);
+      const d = applyLinear(inv, r.dir);
+      const pad = b.map((c, k) => c.map((v) => v + (k ? 1e-3 : -1e-3)));
+      const hit = rayBox(o, d, pad);
+      if (hit != null) {
+        const wp = transformPoint(worldMatrix(model, n.id), add(o, scale(d, hit)));
+        const dist = Math.hypot(...sub(wp, r.origin));
+        if (!best || dist < best.dist) best = { id: n.id, dist, point: wp };
+      }
+    });
+    return best;
+  }
+
+  function pickAt(p) {
+    const g = pickGlyph(p);
+    if (g) return { id: g, point: null };
+    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y) : pickBounds(p);
+    return hit?.id ? hit : null;
+  }
+
+  /** Where a click lands in the world: the surface under it, else the ground plane, else a point in front. */
+  function surfacePoint(p) {
+    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y) : pickBounds(p);
+    if (hit?.point) return hit.point.slice();
+    const { w, h } = size();
+    const r = C.ray(lens(), p.x, p.y, w, h);
+    if (Math.abs(r.dir[1]) > 1e-6) {
+      const k = -r.origin[1] / r.dir[1];
+      if (k > 0) return add(r.origin, scale(r.dir, k));
+    }
+    return add(r.origin, scale(r.dir, 5));
+  }
+
+  function marqueeSelect(rect, e) {
+    const model = ws.model();
+    const { w, h } = size();
+    const l = lens();
+    const x0 = Math.min(rect.x0, rect.x1);
+    const x1 = Math.max(rect.x0, rect.x1);
+    const y0 = Math.min(rect.y0, rect.y1);
+    const y1 = Math.max(rect.y0, rect.y1);
+    const hits = [];
+    walk(model, ws.scene, (n) => {
+      if (n.visible === false) return false;
+      if (n.locked) return;
+      const b = localBounds(model, n.id);
+      if (!b) return;
+      const m = worldMatrix(model, n.id);
+      const pts = boxCorners(b).map((c) => C.project(l, transformPoint(m, c), w, h)).filter((s) => s.visible);
+      if (!pts.length) return;
+      const bx0 = Math.min(...pts.map((s) => s.x));
+      const bx1 = Math.max(...pts.map((s) => s.x));
+      const by0 = Math.min(...pts.map((s) => s.y));
+      const by1 = Math.max(...pts.map((s) => s.y));
+      if (bx1 >= x0 && bx0 <= x1 && by1 >= y0 && by0 <= y1) hits.push(n.id);
+    });
+    if (e.ctrlKey || e.metaKey) ws.select(ws.selection.filter((id) => !hits.includes(id)));
+    else ws.select(hits, { add: e.shiftKey });
+  }
+
+  // ------------------------------------------------------------------------------------------- transform sessions
+
+  function deltaFor(st, p, e) {
+    const { w, h } = size();
+    const l = lens();
+    const vec = T.constraintVectors(st.session, st.constraint);
+    const snap = snapOn(e) ? { step: ws.snap[st.mode], snapPoint: ws.snapPoint } : null;
+    if (st.typed != null && T.parseTyped(st.typed) != null) return T.typedDelta(st.session, st.mode, T.parseTyped(st.typed), st.constraint, l);
+    const ps = C.project(l, st.session.pivot, w, h);
+    if (st.mode === "move") return T.moveDelta(l, w, h, st.session.pivot, st.start, p, { ...vec, snap });
+    if (st.mode === "rotate") {
+      st.angle += T.screenAngle(ps, st.last || st.start, p);
+      st.last = p;
+      return T.rotateDelta(l, st.angle, { axis: vec.axis || vec.plane, snap });
+    }
+    return T.scaleDelta(ps, st.start, p, { ...vec, snap });
+  }
+
+  function describeDelta(st, d) {
+    const axis = st.constraint ? `${st.constraint.plane ? t("plane without {axis}", { axis: st.constraint.axis.toUpperCase() }) : st.constraint.axis.toUpperCase()}${st.constraint.space === "local" ? ` (${t("local")})` : ""}` : "";
+    const typed = st.typed != null ? ` [${st.typed || "…"}]` : "";
+    if (d.move) return `${t("Move")} ${axis} ${d.move.map(fmt).join(", ")} m${typed}`;
+    if (d.rotate) return `${t("Rotate")} ${axis} ${fmt(d.rotate.deg)}°${typed}`;
+    return `${t("Scale")} ${axis} ${d.scale.map(fmt).join(", ")}${typed}`;
+  }
+
+  function updateSession(st, p, e) {
+    const d = deltaFor(st, p, e);
+    st.delta = d;
+    ws.preview(T.transformOps(st.session, d));
+    ws.setHud(describeDelta(st, d));
+  }
+
+  function finishSession(st, commit) {
+    ws.setHud("");
+    if (commit && st.delta) {
+      const label = st.mode === "move" ? t("Move") : st.mode === "rotate" ? t("Rotate") : t("Scale");
+      const res = ws.apply(T.transformOps(st.session, st.delta), label);
+      if (res) ws.announce(t("{action}: {n, plural, one {# object} other {# objects}}", { action: label, n: st.session.items.length }));
+    } else ws.preview(null);
+  }
+
+  /** G / R / S: a modal transform that follows the pointer until a click, Enter, Escape or a right click. */
+  function startModal(mode) {
+    if (!editable() || !ws.selection.length || modal || fly) return false;
+    const session = T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
+    if (!session.items.length) return false;
+    const { w, h } = size();
+    const start = pointer || { x: w / 2 + 60, y: h / 2 };
+    modal = { session, mode, start, last: start, angle: 0, typed: null, constraint: null, delta: null };
+    stage.classList.add("is-modal");
+    updateSession(modal, start, null);
+    return true;
+  }
+
+  function endModal(commit) {
+    if (!modal) return;
+    const st = modal;
+    modal = null;
+    stage.classList.remove("is-modal");
+    finishSession(st, commit);
+    ws.view.drawOverlay();
+  }
+
+  // ------------------------------------------------------------------------------------------- fly mode
+
+  function startFly() {
+    if (fly || modal) return false;
+    fly = { cam0: ws.camera, keys: new Set(), speed: Math.max(0.5, ws.camera.dist / 3), last: performance.now(), raf: 0 };
+    stage.classList.add("is-flying");
+    ws.setHud(t("Fly: W A S D move, Q E down and up, the pointer looks around, wheel changes speed; click or Enter to keep, Escape to cancel"));
+    stage.requestPointerLock?.();
+    const step = (now) => {
+      if (!fly) return;
+      const dt = Math.min(0.1, (now - fly.last) / 1000);
+      fly.last = now;
+      const k = fly.keys;
+      const f = (k.has("w") || k.has("ArrowUp") ? 1 : 0) - (k.has("s") || k.has("ArrowDown") ? 1 : 0);
+      const r = (k.has("d") || k.has("ArrowRight") ? 1 : 0) - (k.has("a") || k.has("ArrowLeft") ? 1 : 0);
+      const u = (k.has("e") ? 1 : 0) - (k.has("q") ? 1 : 0);
+      if (f || r || u) ws.setCamera(C.flyMove(ws.camera, [f * fly.speed * dt, r * fly.speed * dt, u * fly.speed * dt]));
+      fly.raf = requestAnimationFrame(step);
+    };
+    fly.raf = requestAnimationFrame(step);
+    return true;
+  }
+
+  function endFly(keep) {
+    if (!fly) return;
+    cancelAnimationFrame(fly.raf);
+    if (!keep) ws.setCamera(fly.cam0);
+    fly = null;
+    stage.classList.remove("is-flying");
+    ws.setHud("");
+    if (document.pointerLockElement === stage) document.exitPointerLock?.();
+  }
+
+  // ------------------------------------------------------------------------------------------- pointer events
+
+  stage.addEventListener("pointerdown", (e) => {
+    const p = stagePoint(e);
+    pointer = p;
+    stage.focus({ preventScroll: true });
+    if (fly) {
+      e.preventDefault();
+      return endFly(e.button === 0);
+    }
+    if (modal) {
+      e.preventDefault();
+      return endModal(e.button === 0);
+    }
+    const orbitBtn = e.button === 1 || (e.button === 0 && e.altKey);
+    if (orbitBtn) {
+      const kind = e.shiftKey ? "pan" : e.ctrlKey || e.metaKey ? "zoom" : "orbit";
+      drag = { kind, last: p, start: p };
+    } else if (e.button === 2) {
+      drag = { kind: "right", start: p, shift: e.shiftKey };
+    } else if (e.button === 0) {
+      const g = editable() ? hitGizmo(p) : null;
+      if (g) {
+        const hd = g.hd;
+        const axes = g.axes;
+        let constraint = null;
+        if (hd.axis >= 0) constraint = { axis: "xyz"[hd.axis], space: ws.space, plane: false };
+        const session = g.session;
+        session.mode = hd.mode;
+        drag = { kind: "gizmo", st: { session, mode: hd.mode, start: p, last: p, angle: 0, typed: null, constraint, delta: null, axes } };
+      } else {
+        const hit = pickAt(p);
+        if (hit && ws.tool === "move" && editable() && !e.shiftKey && !(e.ctrlKey || e.metaKey)) drag = { kind: "object", start: p, hit };
+        else drag = { kind: "click", start: p, hit, e };
+      }
+    } else return;
+    stage.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  stage.addEventListener("pointermove", (e) => {
+    const p = stagePoint(e);
+    if (fly) {
+      if (e.movementX || e.movementY) ws.setCamera(C.flyLook(ws.camera, -e.movementX * 0.15, -e.movementY * 0.15));
+      return;
+    }
+    pointer = p;
+    if (modal) return updateSession(modal, p, e);
+    if (!drag) {
+      const g = editable() ? hitGizmo(p) : null;
+      const next = g ? g.hd : null;
+      if (next !== hoverHandle && (next?.axis !== hoverHandle?.axis || next?.mode !== hoverHandle?.mode)) {
+        hoverHandle = next;
+        ws.view.drawOverlay();
+      }
+      return;
+    }
+    const dx = p.x - drag.last?.x;
+    const dy = p.y - drag.last?.y;
+    if (drag.kind === "orbit") ws.setCamera(C.orbit(ws.camera, -dx * 0.4, dy * 0.4));
+    else if (drag.kind === "pan") ws.setCamera(C.pan(ws.camera, dx, dy, size().h));
+    else if (drag.kind === "zoom") ws.setCamera(C.zoom(ws.camera, dy * 0.05));
+    else if (drag.kind === "gizmo") updateSession(drag.st, p, e);
+    else if (drag.kind === "object" && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_PX) {
+      if (!ws.selection.includes(drag.hit.id)) ws.select([drag.hit.id]);
+      const session = T.beginTransform(ws.model(), ws.selection, { mode: "move", pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
+      drag = { kind: "gizmo", st: { session, mode: "move", start: drag.start, last: drag.start, angle: 0, typed: null, constraint: null, delta: null } };
+      updateSession(drag.st, p, e);
+    } else if (drag.kind === "click" && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_PX) {
+      drag = { kind: "marquee", start: drag.start };
+    }
+    if (drag?.kind === "marquee") {
+      marquee = { x0: drag.start.x, y0: drag.start.y, x1: p.x, y1: p.y };
+      ws.view.drawOverlay();
+    }
+    if (drag) drag.last = p;
+  });
+
+  const endDrag = (e) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+    const p = stagePoint(e);
+    if (d.kind === "gizmo") finishSession(d.st, true);
+    else if (d.kind === "marquee") {
+      marqueeSelect(marquee, e);
+      marquee = null;
+      ws.view.drawOverlay();
+    } else if (d.kind === "click" || d.kind === "object") {
+      const id = d.hit?.id || null;
+      if (e.ctrlKey || e.metaKey) id && ws.select(ws.selection.filter((x) => x !== id));
+      else if (e.shiftKey) id && ws.select([id], { toggle: ws.selection.includes(id) && ws.active === id, add: !(ws.selection.includes(id) && ws.active === id) });
+      else ws.select(id ? [id] : []);
+    } else if (d.kind === "right") {
+      if (Math.hypot(p.x - d.start.x, p.y - d.start.y) > DRAG_PX) return;
+      if (d.shift) {
+        ws.setCursor(surfacePoint(p));
+        ws.announce(t("3D cursor placed"));
+      } else {
+        const hit = pickAt(p);
+        if (hit && !ws.selection.includes(hit.id)) ws.select([hit.id]);
+        ws.contextMenu(e.clientX, e.clientY);
+      }
+    }
+  };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", (e) => {
+    if (drag?.kind === "gizmo") finishSession(drag.st, false);
+    marquee = null;
+    drag = null;
+    if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+  });
+  stage.addEventListener("contextmenu", (e) => e.preventDefault());
+  stage.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      if (fly) {
+        fly.speed = Math.max(0.05, fly.speed * (e.deltaY > 0 ? 0.8 : 1.25));
+        return;
+      }
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      const dx = e.deltaX * k;
+      const dy = e.deltaY * k;
+      if (e.ctrlKey || e.metaKey) ws.setCamera(C.zoom(ws.camera, dy * 0.01)); // pinch
+      else if (e.shiftKey) ws.setCamera(C.pan(ws.camera, -dx || -dy, dx ? -dy : 0, size().h));
+      else if (dx || (e.deltaMode === 0 && !Number.isInteger(dy))) ws.setCamera(C.orbit(ws.camera, dx * 0.25, -dy * 0.25)); // two-finger scroll
+      else ws.setCamera(C.zoom(ws.camera, Math.sign(dy) * Math.min(3, Math.abs(dy) / 100)));
+    },
+    { passive: false },
+  );
+
+  // ------------------------------------------------------------------------------------------- keys (modal, fly)
+
+  function key(e) {
+    if (fly) {
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (e.type === "keyup") fly.keys.delete(k);
+      else if (k === "Escape") endFly(false);
+      else if (k === "Enter" || k === " ") endFly(true);
+      else fly.keys.add(k);
+      return true;
+    }
+    if (!modal || e.type !== "keydown") return false;
+    const k = e.key;
+    if (k === "Escape") endModal(false);
+    else if (k === "Enter" || k === "NumpadEnter") endModal(true);
+    else if (/^[xyz]$/i.test(k)) {
+      modal.constraint = T.nextConstraint(modal.constraint, k, e.shiftKey);
+      updateSession(modal, pointer || modal.start, e);
+    } else if (/^[0-9.]$/.test(k)) {
+      modal.typed = (modal.typed || "") + k;
+      updateSession(modal, pointer || modal.start, e);
+    } else if (k === "-") {
+      modal.typed = modal.typed?.startsWith("-") ? modal.typed.slice(1) : `-${modal.typed || ""}`;
+      updateSession(modal, pointer || modal.start, e);
+    } else if (k === "Backspace") {
+      modal.typed = modal.typed ? modal.typed.slice(0, -1) : null;
+      if (modal.typed === "") modal.typed = null;
+      updateSession(modal, pointer || modal.start, e);
+    } else if ((k === "g" || k === "r" || k === "s") && !e.ctrlKey && !e.metaKey) {
+      // switch the mode in place, like Blender
+      const mode = k === "g" ? "move" : k === "r" ? "rotate" : "scale";
+      if (mode !== modal.mode) {
+        ws.preview(null);
+        modal = { ...modal, session: T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active }), mode, angle: 0, last: pointer || modal.start, start: pointer || modal.start, typed: null };
+        updateSession(modal, pointer || modal.start, e);
+      }
+    } else if (k === "Control" || k === "Meta") updateSession(modal, pointer || modal.start, e);
+    return true;
+  }
+
+  // ------------------------------------------------------------------------------------------- overlay painter
+
+  function line(ctx, a, b) {
+    if (!a.visible || !b.visible) return;
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+
+  function paint(ctx, sz) {
+    const model = ws.model();
+    if (!model) return;
+    const { w, h } = sz;
+    const l = lens();
+    const sel = new Set(ws.selection);
+    const proj = (p) => C.project(l, p, w, h);
+    const sceneCam = model.scenes[ws.scene]?.camera;
+
+    // the ground grid (or the workplane grid) of the shared grid engine, clipped at the near plane
+    if (ws.grid.visible && !ws.cameraView) paintGrid(ctx, l, w, h);
+
+    // light, camera and empty glyphs
+    ctx.lineWidth = 1.25;
+    walk(model, ws.scene, (n) => {
+      if (n.visible === false) return false;
+      if (n.type !== "light" && n.type !== "camera" && n.type !== "group") return;
+      if (n.type === "camera" && ws.cameraView && sceneCam === n.id) return;
+      const m = worldMatrix(model, n.id);
+      const o = proj([m[12], m[13], m[14]]);
+      if (!o.visible) return;
+      const chosen = sel.has(n.id);
+      ctx.strokeStyle = chosen ? (ws.active === n.id ? ACTIVE : SEL) : n.type === "light" ? "rgba(255, 214, 120, 0.9)" : "rgba(200, 204, 214, 0.85)";
+      ctx.setLineDash(chosen && ws.active !== n.id ? [5, 3] : []);
+      ctx.beginPath();
+      if (n.type === "camera") {
+        const c = n.cam || {};
+        const d = 0.5;
+        const y = Math.tan(((c.fov || 40) * Math.PI) / 360) * d;
+        const x = y * 1.5;
+        const corners = [[-x, -y, -d], [x, -y, -d], [x, y, -d], [-x, y, -d]].map((q) => proj(transformPoint(m, q)));
+        for (let i = 0; i < 4; i++) {
+          line(ctx, o, corners[i]);
+          line(ctx, corners[i], corners[(i + 1) % 4]);
+        }
+        const tip = proj(transformPoint(m, [0, y * 1.6, -d]));
+        line(ctx, corners[3], tip);
+        line(ctx, tip, corners[2]);
+      } else if (n.type === "light") {
+        ctx.arc(o.x, o.y, 6, 0, Math.PI * 2);
+        const kind = n.light?.kind;
+        if (kind === "spot" || kind === "dir" || kind === "area") {
+          const tip = proj(transformPoint(m, [0, 0, -0.8]));
+          line(ctx, o, tip);
+        } else
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            ctx.moveTo(o.x + Math.cos(a) * 9, o.y + Math.sin(a) * 9);
+            ctx.lineTo(o.x + Math.cos(a) * 13, o.y + Math.sin(a) * 13);
+          }
+      } else {
+        for (let i = 0; i < 3; i++) {
+          const a = linear(m)[i];
+          line(ctx, proj(sub([m[12], m[13], m[14]], scale(norm(a), 0.2))), proj(add([m[12], m[13], m[14]], scale(norm(a), 0.2))));
+        }
+      }
+      ctx.stroke();
+    });
+
+    // selection: oriented bounds, solid for the active object, dashed for the rest (not color alone)
+    for (const id of ws.selection) {
+      const n = model.nodes[id];
+      if (!n || n.visible === false || n.type === "light" || n.type === "camera" || n.type === "group") continue;
+      const b = localBounds(model, id);
+      if (!b) continue;
+      const m = worldMatrix(model, id);
+      const pts = boxCorners(b).map((c) => proj(transformPoint(m, c)));
+      const isActive = ws.active === id;
+      ctx.strokeStyle = isActive ? ACTIVE : SEL;
+      ctx.lineWidth = isActive ? 2 : 1.5;
+      ctx.setLineDash(isActive ? [] : [6, 4]);
+      ctx.beginPath();
+      for (const [a, c] of EDGES) line(ctx, pts[a], pts[c]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // 3D cursor
+    const cur = proj(ws.cursor);
+    if (cur.visible) {
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cur.x, cur.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#e5484d";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(cur.x, cur.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(cur.x - 14, cur.y);
+      ctx.lineTo(cur.x - 4, cur.y);
+      ctx.moveTo(cur.x + 4, cur.y);
+      ctx.lineTo(cur.x + 14, cur.y);
+      ctx.moveTo(cur.x, cur.y - 14);
+      ctx.lineTo(cur.x, cur.y - 4);
+      ctx.moveTo(cur.x, cur.y + 4);
+      ctx.lineTo(cur.x, cur.y + 14);
+      ctx.strokeStyle = "#202024";
+      ctx.stroke();
+    }
+
+    // gizmo with axis letters
+    const g = gizmo();
+    if (g) {
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const hd of g.handles) {
+        const hot = hoverHandle && hoverHandle.mode === hd.mode && hoverHandle.axis === hd.axis;
+        ctx.strokeStyle = hd.color;
+        ctx.fillStyle = hd.color;
+        ctx.lineWidth = hot ? 4 : 2.25;
+        if (hd.center) {
+          ctx.beginPath();
+          if (hd.mode === "scale") ctx.arc(g.ps.x, g.ps.y, 6, 0, Math.PI * 2);
+          else ctx.rect(g.ps.x - 5, g.ps.y - 5, 10, 10);
+          ctx.stroke();
+          continue;
+        }
+        ctx.beginPath();
+        let first = true;
+        for (const q of hd.pts) {
+          if (!q.visible && q.visible !== undefined) {
+            first = true;
+            continue;
+          }
+          if (first) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+          first = false;
+        }
+        ctx.stroke();
+        if (hd.end && hd.at?.visible) {
+          const a = hd.pts[0];
+          const b = hd.at;
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          ctx.beginPath();
+          if (hd.end === "box") ctx.rect(b.x - 4, b.y - 4, 8, 8);
+          else {
+            ctx.moveTo(b.x + Math.cos(ang) * 8, b.y + Math.sin(ang) * 8);
+            ctx.lineTo(b.x + Math.cos(ang + 2.5) * 7, b.y + Math.sin(ang + 2.5) * 7);
+            ctx.lineTo(b.x + Math.cos(ang - 2.5) * 7, b.y + Math.sin(ang - 2.5) * 7);
+            ctx.closePath();
+          }
+          ctx.fill();
+        }
+        if (hd.label && hd.at?.visible) {
+          const a = hd.pts[0];
+          const b = hd.at;
+          const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const lx = hd.mode === "rotate" ? b.x : b.x + ((b.x - a.x) / len) * 14;
+          const ly = hd.mode === "rotate" ? b.y - 10 : b.y + ((b.y - a.y) / len) * 14;
+          ctx.fillStyle = "rgba(20, 20, 24, 0.8)";
+          ctx.beginPath();
+          ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = hd.color;
+          ctx.fillText(hd.label, lx, ly + 0.5);
+        }
+      }
+    }
+
+    // box selection
+    if (marquee) {
+      const x = Math.min(marquee.x0, marquee.x1);
+      const y = Math.min(marquee.y0, marquee.y1);
+      ctx.fillStyle = "rgba(62, 142, 247, 0.12)";
+      ctx.strokeStyle = "rgba(62, 142, 247, 0.9)";
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.fillRect(x, y, Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
+      ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
+      ctx.setLineDash([]);
+    }
+
+    // camera view: darken outside the render frame
+    if (ws.cameraView && sceneCam) {
+      const r = model.renders?.[model.scenes[ws.scene].render];
+      const ra = Array.isArray(r?.size) && r.size[1] ? r.size[0] / r.size[1] : 16 / 9;
+      const fw = Math.min(w, h * ra);
+      const x = (w - fw) / 2;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      if (x > 0) {
+        ctx.fillRect(0, 0, x, h);
+        ctx.fillRect(w - x, 0, x, h);
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, 0.5, fw - 1, h - 1);
+    }
+  }
+
+  function paintGrid(ctx, l, w, h) {
+    const plane = ws.grid.plane;
+    const center = G.fromPlane(plane, ...G.toPlane(plane, l.target).slice(0, 2));
+    const wpp = C.worldPerPixel(l, center, h);
+    const extent = Math.min(4000, Math.max(8, Math.max(w, h) * wpp * 3));
+    const lines = G.gridLines(ws.grid.spec, plane, center, extent, 1 / wpp);
+    const near = l.ortho ? -Infinity : Math.max(l.near, 1e-3);
+    const depth = (p) => -dot(sub(p, l.eye), l.back);
+    const draw = (segs, alpha, width) => {
+      if (!segs.length || alpha <= 0) return;
+      ctx.strokeStyle = `rgba(150, 150, 160, ${0.45 * alpha})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (let [a, b] of segs) {
+        const da = depth(a);
+        const db = depth(b);
+        if (da < near && db < near) continue;
+        if (da < near) a = add(a, scale(sub(b, a), (near - da) / (db - da)));
+        else if (db < near) b = add(b, scale(sub(a, b), (near - db) / (da - db)));
+        const pa = C.project(l, a, w, h);
+        const pb = C.project(l, b, w, h);
+        if (!Number.isFinite(pa.x) || !Number.isFinite(pb.x)) continue;
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+      }
+      ctx.stroke();
+    };
+    draw(lines.minor, lines.minorAlpha, 1);
+    draw(lines.major, lines.majorAlpha, 1.25);
+  }
+
+  return {
+    paint,
+    key,
+    startModal,
+    startFly,
+    get busy() {
+      return !!(modal || fly || drag);
+    },
+    get pointer() {
+      return pointer;
+    },
+    cancel() {
+      endModal(false);
+      endFly(false);
+      if (drag?.kind === "gizmo") finishSession(drag.st, false);
+      drag = null;
+      marquee = null;
+    },
+  };
+}
+

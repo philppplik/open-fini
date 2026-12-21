@@ -1,0 +1,261 @@
+// The World Studio viewport: the GPU canvas (world/render/viewport.js, three.js loaded on demand), the 2D overlay
+// canvas on top (selection outlines, light and camera glyphs, the 3D cursor, gizmos and the box selection, drawn by
+// the tools through `overlay`), shading modes, and the read-only software preview when the device has neither WebGPU
+// nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
+//
+//   createView(host, { model(), scene(), lens(size), cameraView(), shading(), overlay(ctx, size), preference, onReady,
+//                      onError }) → view
+//     view.size                    { w, h } in CSS pixels
+//     view.ready / view.mode       "gpu" | "software" | "loading" | "error"
+//     view.render()                renders the model (a new revision, a camera change: call it, frames are coalesced)
+//     view.drawOverlay()           redraws only the overlay (hover, marquee, gizmo state)
+//     view.pick(sx, sy) → node id | null   the object under a screen point (GPU raycast on the real geometry)
+//     view.stats() → { triangles, objects, gpuBytes, backend } | null
+//     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
+//     view.destroy()
+// Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
+// wireframe see-through. Shading is view state: the model is never changed for it.
+import { h } from "../core/util.js";
+import { t } from "../i18n/index.js";
+import { nodeGeometry } from "./geometry.js";
+
+const TAA_SETTLE = 24; // frames rendered after a change so temporal anti-aliasing converges
+
+export function createView(host, o) {
+  const gl = h("canvas.of-world__gl", { "aria-hidden": "true" });
+  const ov = h("canvas.of-world__overlay", { "aria-hidden": "true" });
+  const badge = h("div.of-world__badge", { hidden: true });
+  host.append(gl, ov, badge);
+  const size = { w: 1, h: 1, dpr: 1 };
+  let vp = null;
+  let THREE = null;
+  let cams = null;
+  let frames = 0;
+  let raf = 0;
+  let destroyed = false;
+  let overrides = null;
+  let lastShading = null;
+  let lastModel = null;
+  let lastScene = null;
+  let rendering = false;
+  const view = { size, mode: "loading", render, drawOverlay, pick, stats, capture, destroy, setBadge };
+
+  function setBadge(text) {
+    badge.textContent = text || "";
+    badge.hidden = !text;
+  }
+
+  // ------------------------------------------------------------------------------------------- sizing
+  const ro = new ResizeObserver(() => resize());
+  ro.observe(host);
+  function resize() {
+    const r = host.getBoundingClientRect();
+    size.w = Math.max(1, Math.round(r.width));
+    size.h = Math.max(1, Math.round(r.height));
+    size.dpr = Math.min(2, window.devicePixelRatio || 1);
+    ov.width = Math.round(size.w * size.dpr);
+    ov.height = Math.round(size.h * size.dpr);
+    vp?.resize(size.w, size.h, size.dpr);
+    if (view.mode === "software") gl.width = gl.height = 0;
+    render();
+  }
+
+  // ------------------------------------------------------------------------------------------- start
+  (async () => {
+    try {
+      const { createViewport } = await import("./render/viewport.js");
+      const { loadThree } = await import("./render/three.js");
+      THREE = await loadThree();
+      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: nodeGeometry, onRestored: () => render() });
+      if (destroyed) return vp.dispose();
+      vp.overlay.setGrid(20, 1);
+      cams = { persp: new THREE.PerspectiveCamera(40, 1, 0.05, 1000), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000) };
+      overrides = {
+        solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0 }),
+        wire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true }),
+        xray: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }),
+        xrayWire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false }),
+      };
+      view.mode = "gpu";
+      resize();
+      o.onReady?.(view);
+    } catch (err) {
+      if (destroyed) return;
+      view.mode = "software";
+      gl.hidden = true;
+      view.error = err;
+      o.onError?.(err);
+      resize();
+    }
+  })();
+
+  // ------------------------------------------------------------------------------------------- camera
+
+  function applyLens(l) {
+    const aspect = size.w / size.h;
+    const cam = l.ortho ? cams.ortho : cams.persp;
+    if (l.ortho) Object.assign(cam, { left: -l.size * aspect, right: l.size * aspect, top: l.size, bottom: -l.size, near: -1000, far: 1000 });
+    else Object.assign(cam, { fov: l.fov, aspect, near: l.near, far: l.far });
+    cam.position.set(l.eye[0], l.eye[1], l.eye[2]);
+    const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...l.right), new THREE.Vector3(...l.up), new THREE.Vector3(...l.back));
+    cam.quaternion.setFromRotationMatrix(m);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    return cam;
+  }
+
+  /** The three.js camera of this frame: the scene camera in camera view, else the editor camera. */
+  function frameCamera() {
+    if (o.cameraView()) {
+      const c = vp.camera();
+      if (c) {
+        c.updateMatrixWorld(true);
+        return c;
+      }
+    }
+    return applyLens(o.lens(size));
+  }
+
+  // ------------------------------------------------------------------------------------------- shading
+
+  /** The model as the shading mode shows it (material preview: the studio environment instead of the scene's). */
+  function shownModel(model, sid) {
+    if (o.shading() !== "material") return model;
+    const s = model.scenes?.[sid];
+    return s ? { ...model, scenes: { ...model.scenes, [sid]: { ...s, env: null } } } : model;
+  }
+
+  function applyShading() {
+    const mode = o.shading();
+    const xray = o.xray?.();
+    const scene = vp.scene;
+    if (mode === "solid") scene.overrideMaterial = xray ? overrides.xray : overrides.solid;
+    else if (mode === "wireframe") scene.overrideMaterial = xray ? overrides.xrayWire : overrides.wire;
+    else scene.overrideMaterial = null;
+    if (mode === "solid" || mode === "wireframe") {
+      scene.background = new THREE.Color(getComputedStyle(host).getPropertyValue("--of-world-bg").trim() || "#2b2b30");
+      scene.backgroundBlurriness = 0;
+    }
+    vp.sync.root.traverse((obj) => {
+      if (obj.isLight && obj.userData.worldId) obj.visible = mode !== "material" && o.model()?.nodes?.[obj.userData.worldId]?.visible !== false;
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------- frames
+
+  function render() {
+    frames = Math.max(frames, vp?.backend?.settings?.aa === "taa" ? TAA_SETTLE : 1);
+    if (!raf && !destroyed) raf = requestAnimationFrame(tick);
+  }
+
+  async function tick() {
+    raf = 0;
+    if (destroyed) return;
+    if (rendering) {
+      raf = requestAnimationFrame(tick);
+      return;
+    }
+    const model = o.model();
+    const sid = o.scene();
+    if (view.mode === "gpu" && vp && model) {
+      rendering = true;
+      try {
+        const shading = o.shading() + (o.xray?.() ? "+x" : "");
+        if (model !== lastModel || sid !== lastScene || shading !== lastShading) {
+          vp.update(shownModel(model, sid), sid);
+          lastModel = model;
+          lastScene = sid;
+          lastShading = shading;
+          applyShading();
+        }
+        await vp.frame(frameCamera());
+      } catch (err) {
+        console.error(err);
+      } finally {
+        rendering = false;
+      }
+    } else if (view.mode === "software" && model) softwareFrame(model, sid);
+    drawOverlay();
+    frames--;
+    if (frames > 0) raf = requestAnimationFrame(tick);
+  }
+
+  let rasterMod = null;
+  let rasterKey = null;
+  function softwareFrame(model, sid) {
+    const key = `${size.w}x${size.h}`;
+    if (rasterKey === model && softwareFrame.key === key) return;
+    if (!rasterMod) {
+      import("../engine/world/raster.js").then((m) => ((rasterMod = m), render())).catch((e) => console.error(e));
+      return;
+    }
+    const scale = Math.min(1, 640 / Math.max(size.w, size.h));
+    const w = Math.max(1, Math.round(size.w * scale));
+    const hh = Math.max(1, Math.round(size.h * scale));
+    try {
+      const img = rasterMod.rasterize(model, { width: w, height: hh, scene: sid, geometry: nodeGeometry, edges: o.shading() === "wireframe" });
+      softwareFrame.image = new ImageData(img.data, img.width, img.height);
+    } catch (err) {
+      console.error(err);
+      softwareFrame.image = null;
+    }
+    rasterKey = model;
+    softwareFrame.key = key;
+  }
+
+  function drawOverlay() {
+    const ctx = ov.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ov.width, ov.height);
+    ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+    if (view.mode === "software" && softwareFrame.image) {
+      const img = softwareFrame.image;
+      const tmp = drawOverlay.tmp || (drawOverlay.tmp = document.createElement("canvas"));
+      tmp.width = img.width;
+      tmp.height = img.height;
+      tmp.getContext("2d").putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(tmp, 0, 0, size.w, size.h);
+    }
+    o.overlay(ctx, size);
+  }
+
+  // ------------------------------------------------------------------------------------------- picking
+
+  function pick(sx, sy) {
+    if (view.mode !== "gpu" || !vp) return null;
+    const cam = frameCamera();
+    const hit = vp.picker.raycast(vp.sync.root, cam, (sx / size.w) * 2 - 1, 1 - (sy / size.h) * 2);
+    return hit ? { id: vp.sync.idOf(hit.object), point: hit.point, distance: hit.distance } : null;
+  }
+
+  function stats() {
+    if (!vp) return null;
+    try {
+      return vp.stats();
+    } catch {
+      return null;
+    }
+  }
+
+  function capture(opts = {}) {
+    if (!vp) return Promise.reject(new Error(t("The viewport is not ready.")));
+    return vp.capture({ camera: frameCamera(), ...opts });
+  }
+
+  function destroy() {
+    destroyed = true;
+    cancelAnimationFrame(raf);
+    ro.disconnect();
+    try {
+      for (const m of Object.values(overrides || {})) m.dispose();
+      vp?.dispose();
+    } catch {
+      /* a lost device may fail to release */
+    }
+    vp = null;
+  }
+
+  return view;
+}
+
