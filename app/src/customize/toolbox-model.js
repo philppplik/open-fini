@@ -158,6 +158,13 @@ export function builtinWorkspaces(studio, panels) {
   } else if (studio === "scene") {
     add("Motion", "Effects and Inspector.", only("motion", "scene-effects", "scene-inspector"));
     add("Audio", "Media and Inspector, a wider Inspector for levels and mixing.", only("audio", "scene-media", "scene-inspector"));
+  } else if (studio === "world") {
+    add("Modeling", "Outliner and Properties beside a large viewport.", only("modeling", "world-outliner", "world-properties"));
+    add("Shading", "Rendered shading with Assets, Properties and Scene.", only("shading", "world-assets", "world-properties", "world-scene"));
+    add("Animation", "The camera view with Outliner and Properties.", only("animation", "world-outliner", "world-properties"));
+    add("Sculpting", "The largest viewport with Properties only.", only("sculpting", "world-properties"));
+    add("UV", "Outliner and Properties on the left.", only("uv", "world-outliner", "world-properties"));
+    add("Render", "The camera view with rendered shading and the Scene panel.", only("render", "world-scene", "world-outliner"));
   } else if (studio === "office:document") {
     add("Review", "The outline on the left; styles hidden.", only("review", "doc-outline"));
   } else if (studio === "office:board") {

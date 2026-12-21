@@ -137,6 +137,19 @@ export function createShell(app, root) {
   };
   for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncProto);
 
+  // World Studio (Labs: studios/world.js, world/host.js), loaded on first use like the others
+  const worldArea = h("div.of-worldarea", { hidden: true });
+  canvasArea.append(worldArea);
+  const syncWorld = () => {
+    worldArea.hidden = app.studio !== "world";
+    if (app.studio !== "world" && !app.worldUI) return;
+    import("../world/host.js").then((m) => m.syncWorld(app, worldArea)).catch((err) => {
+      console.error(err);
+      app.toast(t("The World Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
+    });
+  };
+  for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncWorld);
+
   let codeModule = null;
   let mountedCode = null;
   async function syncCode() {
@@ -189,7 +202,7 @@ export function createShell(app, root) {
     undo.disabled = !app.isEnabled("edit.undo");
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
-    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto");
+    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world");
     layout.classList.toggle("no-doc", !app.doc);
     layout.dataset.studio = app.studio;
     const d = app.doc;

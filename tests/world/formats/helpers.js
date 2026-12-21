@@ -62,7 +62,7 @@ export function sampleModel() {
   model.nodes = {
     n1: { id: "n1", type: "group", name: "Rig", scene, parent: null, ord: k(0, 3), xf: { p: [1, 0, 0], r: [0, 90, 0], s: [1, 1, 1], ro: "XYZ" } },
     n2: { id: "n2", type: "mesh", name: "Box", scene, parent: "n1", ord: k(0, 2), xf: { p: [0, 1, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, mesh: "m1", mods: [], mats: ["mt1", "mt2"], anim: { "xf.p.1": { kf: [{ t: 0, v: 1 }, { t: 2, v: 3 }] }, "xf.r.1": { kf: [{ t: 0, v: 0 }, { t: 2, v: 180 }] } } },
-    n3: { id: "n3", type: "mesh", name: "Ball", scene, parent: "n1", ord: k(1, 2), xf: { p: [0, 0, 2], r: [0, 0, 0], s: [0.5, 0.5, 0.5], ro: "XYZ" }, prim: { kind: "sphere", radius: 0.5, segs: 12, rings: 6 }, mods: [], mats: ["mt1"] },
+    n3: { id: "n3", type: "mesh", name: "Ball", scene, parent: "n1", ord: k(1, 2), xf: { p: [0, 0, 2], r: [0, 0, 0], s: [0.5, 0.5, 0.5], ro: "XYZ" }, prim: { kind: "sphere", radius: 0.5, segments: 12, rings: 6 }, mods: [], mats: ["mt1"] },
     n4: { id: "n4", type: "camera", name: "Cam", scene, parent: null, ord: k(1, 3), xf: { p: [0, 1.5, 6], r: [-10, 0, 0], s: [1, 1, 1], ro: "XYZ" }, cam: { kind: "persp", fov: 40, near: 0.1, far: 500, sensor: 36, dof: { on: false, focus: 5, fstop: 2.8, target: null } } },
     n5: { id: "n5", type: "light", name: "Spot", scene, parent: null, ord: k(2, 3), xf: { p: [2, 4, 2], r: [-45, 0, 0], s: [1, 1, 1], ro: "XYZ" }, light: { kind: "spot", color: "#ffeedd", power: 800, unit: "lm", range: 0, cone: 30, penumbra: 0.25, shadow: { on: true, res: 2048, bias: -0.0001, normalBias: 0.02, soft: 1 } } },
   };

@@ -30,6 +30,12 @@ including what OpenFini may reuse from the MIT/Apache-licensed ArtCraft apps), a
 engines: hotspots, what moves to workers, WebAssembly, WebGPU or Rust, budgets and waves
 ([concepts/optimization-native-engines.md](concepts/optimization-native-engines.md)).
 
+Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
+Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
+workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
+([concepts/code-studio-ide.md](concepts/code-studio-ide.md)). Both rest on the proposed
+[ADR 0037](adr/0037-project-processes-and-trust.md).
+
 These are plans, not promises: the order can change with feedback and contributions.
 
 ## What is missing today

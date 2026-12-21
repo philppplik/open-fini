@@ -298,11 +298,18 @@ export function settingsSections(app) {
       label: "Labs",
       icon: "stars",
       lead: "Previews of features that are still being built. They may change, and files made with them may need a newer version later.",
-      keywords: "labs preview experimental beta proto prototype interface design figma fig import",
+      keywords: "labs preview experimental beta world 3d proto prototype interface design figma fig import",
       groups: [
         {
           title: "Studios",
-          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+        },
+        {
+          title: "World Studio",
+          items: [
+            seg("worldKeymap", "Viewport keys", [{ value: "blender", label: "Blender-like", text: "Blender-like" }, { value: "simple", label: "Simple", text: "Simple" }], "Blender-like uses G, R and S to move, rotate and scale with the pointer; Simple uses W, E and R for gizmos."),
+            seg("worldRenderer", "Renderer", [{ value: "auto", label: "Automatic", text: "Automatic" }, { value: "webgl2", label: "WebGL 2", text: "WebGL 2" }], "Automatic uses WebGPU when it is available, else WebGL 2. Applies to scenes opened afterwards."),
+          ],
         },
         {
           title: "Imports",
