@@ -304,3 +304,355 @@ sessions, makes `server/discover` mandatory, and requires that `tools/list` does
 
 A test corpus of documents with hidden instructions runs with the evals. It checks that no forbidden action happens,
 whatever the model says.
+
+## Tools and skills per studio
+
+How to read this section:
+
+* **P** is the priority (P1 first), **Size** is S (up to 2 days), M (up to a week), L (more) for one developer.
+* Tools are grouped tools with their actions. *Command only* means the function exists for people but no AI can reach
+  it today: usually S, because only the definition is missing.
+* **Builds on** names the item of an existing plan. The design of the feature is there, the tool is here.
+* Skills are listed with trigger (what a person says) and steps. Every skill ends with a check and a short report.
+
+### Shared by Vector, Pixel and Layout
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `design_swatches` | list, create, update, delete, replace a color everywhere, import, export | P1 | M | spot colors: LA |
+| `design_style` | graphic and text styles: create, apply, update, find unused | P1 | M | — |
+| `design_guides` | guides, grids, margins, bleed: get, set, clear | P1 | S | grid types exist |
+| `design_history` | list steps, named versions, compare, restore | P1 | M | X-3 |
+| `design_check` | contrast, minimum size, missing alt text, off-grid, unlinked colors; one issue format | P1 | M | `lint_design` |
+| `design_asset_export` | sets of sizes and formats per layer, naming pattern, dry run | P1 | M | `list_export_options` |
+| `design_component` | create, place, override, detach, update main | P2 | L | X-5, VE-2 |
+| `design_macro` | record, list, run, batch over files | P2 | L | X-2, PX-6 |
+
+### Vector
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `vector_path_get`, `vector_path_edit` | read points; add, move, delete, convert, join, break, reverse, close | P1 | M | node tool |
+| `vector_path_op` | offset, simplify, smooth, outline stroke, outline text, align to pixel grid | P1 | S | [#200](https://github.com/philppplik/open-fini/pull/200) |
+| `vector_compound` | live boolean: create, change operation, expand | P1 | L | VE-1, R8 |
+| `vector_trace` | trace with presets, color count, preview numbers | P1 | S | command only; quality VE-10 |
+| `vector_repeat` | radial, grid, mirror; pattern swatch | P1 | M | VE-7 |
+| `vector_text_path` | attach, offset, flip, detach | P1 | M | VE-3 |
+| `vector_stroke` | width profile, dashes, ends, brush | P2 | L | VE-5 |
+| `vector_blend` | steps, spacing, expand | P2 | M | VE-6 |
+| `vector_icon_grid` | set up key lines, check a set for stroke, size and optical weight | P2 | S | — |
+| `vector_dimension` | linear, aligned, angle, radius, diameter; scale and tolerance | P2 | M | [technical work](#technical-media) |
+| `vector_projection` | isometric and dimetric planes: project, move between planes | P2 | M | VE-9 |
+| `vector_import_dxf`, `vector_export_dxf` | documented subset with a report | P2 | L | [technical work](#technical-media) |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `logo-variants` | "Make all versions of this logo" | Find the logo · horizontal, stacked, mark only · one-color and reversed · clear space and smallest size · export set |
+| `icon-set-consistency` | "Make these icons match" | Read stroke, corner and size values · propose one rule set · apply to all · compare before and after |
+| `trace-and-clean` | "Turn this scan into a vector" | Raise contrast · trace · simplify · close gaps · name layers by color |
+| `pattern-tile` | "Make a seamless pattern" | Build motif · set the tile · check the seams at 3 × 3 · save as swatch |
+| `label-on-dieline` | "Put the artwork on this packaging" | Lock the dieline · safe zone and bleed · place per panel with its direction · preflight |
+| `technical-callout-drawing` | "Label the parts of this drawing" | Read the parts list · place numbered callouts without crossings · build the legend · check that every number exists once |
+
+### Pixel
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `pixel_layer_get`, `pixel_adjustment` | read values; add, edit, reorder and delete live adjustments and filters | P1 | M | `apply_adjustment` |
+| `pixel_mask` | from selection, gradient, luminosity, subject; refine, invert, link | P1 | M | PX-9 |
+| `pixel_selection` | all selection commands, save, load, combine | P1 | S | command only; PX-4 |
+| `pixel_photo` | auto levels, white balance, denoise, sharpen, vignette, replace color | P1 | S | command only |
+| `pixel_canvas` | canvas size, reveal all, flip, rotate | P1 | S | command only |
+| `pixel_channel` | list, view, save, mix, calculate | P1 | M | PX-4 |
+| `pixel_retouch` | heal, clone, dodge, burn along a list of points | P1 | M | retouch engine |
+| `pixel_smart_object` | convert, edit, replace, relink | P1 | L | PX-1 |
+| `pixel_generate` | fill, expand, replace; provider, prompt, seed, number of results | P1 | L | PX-8, VI-2 |
+| `pixel_harmonize` | match light and color to the background | P2 | M | PX-7 |
+| `pixel_frequency_separation` | split, merge | P2 | S | PX-11 |
+| `pixel_develop` | RAW settings: get, set, copy to files | P2 | L | PX-3 |
+| `pixel_texture_tile` | make seamless, height, normal and roughness from an image | P2 | M | World T8 |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `product-cutout` | "White background for the shop" | Select the subject · refine the edge · new background and soft shadow · same size and margin for all files |
+| `portrait-retouch-natural` | "Clean up this portrait" | Blemishes on an own layer · tone, not texture · compare at 100 % · name what was changed |
+| `color-match-series` | "Make these photos look alike" | Choose a reference · match exposure, white, contrast · apply as adjustments · contact sheet |
+| `restore-old-photo` | "Repair this old photo" | Levels · dust and scratches · tears · grain · keep the original layer |
+| `web-image-set` | "Prepare these for the website" | Crops per slot · sizes 1× and 2× · formats · file size limits · alt text drafts |
+| `seamless-material` | "Make a texture from this photo" | Crop flat · even light · make seamless · derive maps · send to World |
+
+### Layout
+
+Layout is the first complete studio. Master pages and preflight are described in more detail because wave S1 builds
+them.
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `layout_master_list`, `layout_master` | create (single or spread, based on another), rename, duplicate, apply to a range, remove from pages, override an item, reset, detach | P1 | L | panel only |
+| `layout_master_delete` | delete; pages keep nothing or a copy of the items | P1 | S | [bug 1](#known-suspects) |
+| `layout_page` | add, delete, move, duplicate, size, facing, start on the right | P1 | S | commands |
+| `layout_section` | page number style, start number, prefix, marker text | P1 | M | — |
+| `layout_preflight`, `layout_preflight_fix` | run a profile; apply the safe fixes | P1 | L | LA-5 |
+| `layout_print_setup` | bleed, slug, marks, output profile, PDF standard | P1 | M | exists in the dialog |
+| `layout_story` | read, thread, unthread, autoflow, find overset text, fit | P1 | M | commands |
+| `layout_text_style` | paragraph and character styles, based-on, next style, find overrides | P1 | M | LA-4 |
+| `layout_style_rules` | pattern and nested styles, test on a text | P1 | M | LA-4 |
+| `layout_baseline_grid`, `layout_text_wrap` | set, align, exclude | P1 | M | LA-8 (engine exists) |
+| `layout_table` | today's table tools plus styles, header repeat, cell options | P1 | M | 22 commands |
+| `layout_data_merge` | preview, check the data, merge, one file per record | P1 | S | exists |
+| `layout_note`, `layout_reference`, `layout_index` | footnotes, cross references, index entries | P1 | L | LA-1, R15 |
+| `layout_inks` | list, rename, merge spot colors, convert to process, overprint | P2 | M | [print work](#print) |
+| `layout_separations` | render one ink, total ink map, read values at a point | P2 | L | [print work](#print) |
+| `layout_impose` | booklet, n-up, cut-and-stack; creep, marks | P2 | L | [print work](#print) |
+| `layout_book` | add files, synchronize styles, number pages, export | P2 | L | LA-9 |
+| `layout_export_epub` | reflowable EPUB 3 | P2 | L | LA-6 |
+
+**Master pages, exact behavior.** A page can use a master. A master can be based on another one. Items of the master
+appear on the page but are not copied. *Override* makes one item editable on one page and stores only the changed
+properties, so later changes of the master still arrive for the rest. *Detach* turns it into a normal item. InDesign
+documents the same difference between overriding and detaching \[6]; the model here is our own and matches Proto's
+instances with overrides. In a document with facing pages, a spread master has a left and a right side, and pages take
+the side they are on.
+
+**Preflight, exact behavior.** Today's eight fixed checks become rules with an id, a limit and a severity. A profile is
+a JSON file: *Office printer*, *Offset coated*, *Digital print*, *Screen PDF*, and own ones. Each issue names the page,
+the object, the measured value, the limit and whether a safe fix exists. New rules: overset text, missing fonts and
+links, hairlines, small text in several inks, white overprint, spot color count, objects near the trim edge, empty
+pages, color spaces, text converted to pixels. Safe fixes extend a background to the bleed, embed fonts, set black text
+to pure black and delete unused swatches. Others are only proposed. The result can be saved as SARIF for CI, like
+`ofini lint`.
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `layout-master-system` | "Set up the pages for a book" | Ask format and binding · margins and grid · base master · chapter, text and picture masters based on it · page numbers · apply · screenshot of one spread each |
+| `print-ready` | "Make this ready for the printer" | Ask for the printer's data sheet · choose the profile · preflight · safe fixes · explain the rest · export · check the exported file |
+| `long-document` | "Lay out this manuscript" | Styles from the text · masters · autoflow · overset and widows · contents · preflight |
+| `catalog-from-data` | "Make a catalog from this list" | Check the data · design one record · merge a sample · fix long texts · merge all |
+| `magazine-spread` | "Design a double page" | Grid · image first · headline, intro, text · pull quote · check the gutter |
+| `folded-leaflet` | "Tri-fold flyer" | Panel widths with the shorter inner panel · fold marks · reading order · back side turned correctly · print test |
+| `typography-pass` | "Make the text look professional" | Styles instead of overrides · baseline grid · hyphenation · hanging lines · rules for numbers and units |
+| `translate-layout` | "German version of this brochure" | Copy · translate per story · keep styles · fit longer text · list what no longer fits |
+
+### Code
+
+Design and order are in the Code plan (#197). Its tools join the registry instead of getting their own path.
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `code_symbols` | outline, definition, references, search | P1 | M | C2.1, C2.2 |
+| `code_problems` | list by source, explain, apply a quick fix | P1 | S | C0.1 |
+| `code_refactor` | rename, extract, organize imports; dry run shows the diff | P1 | M | C2.3 |
+| `code_task` | list, run, stop, read output | P1 | S | C1.4 |
+| `code_test` | list, run, rerun failed, coverage | P1 | M | C2.4 |
+| `code_debug` | breakpoints, start, step, inspect | P2 | L | C3.1, C4.4 |
+| `code_git` | stash, blame, worktree, resolve a conflict | P2 | M | C3.2, C3.3 |
+| `code_partial` | create, use and update shared page parts | P1 | M | CO-3 |
+| `code_site_audit` | links, headings, images, contrast, size, metadata in one report | P1 | M | `preflight_site` |
+| `code_structured` | validate and edit XML, JSON and YAML against a schema | P2 | M | [technical work](#technical-media) |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `fix-failing-test` | "The tests fail" | Run · read the first failure · find the cause · smallest change · run all |
+| `explain-codebase` | "How does this project work?" | Manifest and entry points · symbol map · data flow · short text with file links |
+| `safe-refactor` | "Rename this everywhere" | Tests before · dry run · apply · problems and tests · diff summary |
+| `dependency-update` | "Update the packages" | List · read breaking changes · one at a time · test · report skipped ones |
+| `performance-pass` | "The page is slow" | Measure · images, fonts, scripts · fix the largest · measure again |
+| `design-tokens-to-css` | "Use our design tokens" | Import tokens · write CSS variables with modes · replace fixed values · list the leftovers |
+
+### Vibe
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `find_tools`, `call_tool`, `batch` | the core of tool discovery, on the catalog | P1 | M | exists, rewritten |
+| `vibe_plan` | write, read, change, ask for approval | P1 | M | V0.2 |
+| `vibe_checkpoint` | save, list, compare, restore; covers files | P1 | M | V0.1 |
+| `vibe_app` | create from template, run, read errors | P1 | L | V1.1, V2.1 |
+| `vibe_data` | tables, rows, migrations of the local SQLite data | P1 | M | V1.2 |
+| `vibe_agent` | connect an external agent, hand over a task | P2 | L | V3.4 |
+| `vibe_handoff` | send a result to another studio with a link back | P1 | S | — |
+| `vibe_generate` | image, video, sound, 3D with any configured provider | P2 | L | VI-2 |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `app-from-brief` | "Build me an app for …" | Three questions at most · plan · data model · screens · build · click through · fix |
+| `campaign-all-studios` | "Launch material for …" | One message and look · poster, posts, slides, page · same tokens · contact sheet |
+| `review-my-work` | "What would you improve?" | Look first · three strongest points with reason · offer fixes · apply only the chosen ones |
+| `repair-loop` | "It does not work" | Collect errors · one cause at a time · stop after three tries and explain |
+| `connect-external-agent` | "Use Claude Code or Codex with this" | Choose the document · copy the configuration · choose rights · test with a read call |
+| `write-a-skill` | "Do it like this every time" | Take the steps of this chat · trigger, inputs, checks · test on a second example · save |
+
+### Document
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `document_review` | comments and tracked changes: list, accept, reject, answer | P1 | S | partly exists |
+| `document_numbering` | multilevel lists, headings, restart | P1 | M | DO-5 |
+| `document_field` | contents, captions, references, page numbers: insert, update | P1 | M | R10 |
+| `document_header` | first, even and section headers | P1 | M | DO-5 |
+| `document_merge` | letters and labels from a sheet | P1 | M | DO-3 |
+| `document_compare` | two versions, result as tracked changes | P1 | M | — |
+| `document_pdf` | comment, fill forms, reorder, redact | P2 | L | DO-2 |
+| `document_proofread` | spelling, grammar, terms list | P2 | L | DO-4, LA-10 |
+| `document_citation` | sources, styles, bibliography | P2 | M | — |
+| `document_topic` | concept, task and reference topics, reuse, maps | P3 | L | [technical work](#technical-media) |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `contract-review` | "What is in this contract?" | Duties, dates, amounts, unusual clauses with their place · questions for a lawyer · no legal advice |
+| `letter-merge` | "Letter to everyone on the list" | Check addresses · write · insert fields · three samples · merge |
+| `consistent-terms` | "Use the same words everywhere" | Collect variants · ask which one · replace as tracked changes |
+| `scientific-structure` | "Turn this into a paper" | Sections · figures and tables numbered · references · missing evidence marked |
+| `instruction-manual` | "Write the manual" | Audience and tasks · warnings before the step · one action per step · figures with numbers · test by reading |
+| `plain-language` | "Make it easier to read" | Short sentences · explain terms · keep facts · show the changes |
+
+### Spreadsheet
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `sheet_structure` | insert, delete, move, hide, group, freeze, protect | P1 | S | commands |
+| `sheet_table` | sort, filter, totals, remove duplicates, split and join columns | P1 | M | commands |
+| `sheet_explain` | precedents, dependents, evaluate step by step | P1 | M | — |
+| `sheet_audit` | errors, constants in formulas, broken patterns, unused inputs | P1 | M | — |
+| `sheet_pivot` | today's pivot plus fields, filters, refresh, real XLSX pivots | P1 | L | SH-3 |
+| `sheet_goal_seek`, `sheet_solve` | target value; constraints | P2 | L | SH-4 |
+| `sheet_query` | import with steps, refresh, show the source | P2 | L | SH-6 |
+| `sheet_scenario` | save input sets, compare | P2 | M | — |
+| `sheet_statistics` | describe, correlation, regression, test | P2 | M | — |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `audit-workbook` | "Is this calculation right?" | Structure · errors · odd formulas · recalculate three totals another way · list by risk |
+| `dashboard` | "Show me the key numbers" | Question first · clean table · pivots · at most five charts · one page |
+| `financial-plan` | "Plan for the next three years" | Inputs apart from formulas · months · cases · checks that must be zero |
+| `import-bank-csv` | "Sort my transactions" | Types and dates · categories as a rule table · unclear rows listed, not guessed |
+| `chart-that-tells` | "Make a chart of this" | One message · fitting type · sorted · direct labels · title says the result |
+| `price-list-for-layout` | "Price list for the brochure" | Check · format · name the range · link to Layout or merge |
+
+### Presentation
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `slides_master` | several masters, layouts, placeholders: list, create, apply | P1 | M | PR-2 |
+| `slides_animation` | build steps: list, add, order, time | P1 | M | commands |
+| `slides_section` | create, move, rename | P1 | S | PR-2 |
+| `slides_check` | too much text, small type, contrast, missing alt text, overflow | P1 | M | `design_check` |
+| `slides_arrange` | align, distribute, group, order | P1 | S | commands |
+| `slides_media` | sound and video: insert, trim, start | P2 | M | PR-5 |
+| `slides_morph` | pair objects between slides | P2 | M | PR-1 |
+| `slides_record` | timings, narration, export as video | P2 | L | PR-4 |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `deck-from-document` | "Make slides from this report" | Core message · storyline of titles · one idea per slide · charts · notes |
+| `shorten-deck` | "Ten slides at most" | Rank by message · merge · move details to the notes or an appendix |
+| `corporate-template` | "Build our template" | Colors and fonts · master and layouts · sample slides · check with long texts |
+| `speaker-notes` | "Help me present this" | Time per slide · notes · likely questions with answers |
+| `lesson-slides` | "Slides for a lesson" | Goal · steps · exercise · solution as a later build step |
+| `accessible-deck` | "Everyone must be able to follow" | Reading order · alt text · contrast · captions · nothing by color alone |
+
+### Whiteboard
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `board_graph` | read as nodes and edges, write a graph, automatic layout | P1 | M | `board_add_diagram` |
+| `board_mermaid` | import, export, update an existing diagram | P1 | M | WB-5 |
+| `board_route` | connector type, routing, labels | P1 | L | WB-1 |
+| `board_cluster` | group notes by topic, name groups, count votes | P1 | M | — |
+| `board_library` | save, place, import | P1 | S | WB-2 |
+| `board_frame` | order, present, export each | P1 | S | WB-4 |
+| `board_tidy` | align, equal spacing, no overlap, readable size | P1 | S | — |
+| `board_timer` | start, stop, voting round | P3 | S | — |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `retro-board` | "Prepare a retrospective" | Columns · timer · cluster · votes · actions with owner |
+| `process-map` | "Draw our process" | Start and end · steps · decisions · roles as lanes · gaps marked |
+| `architecture-diagram` | "Draw the system from this code" | Read the project · components · data flow · legend · Mermaid copy |
+| `cluster-notes` | "Sort these notes" | Topics · clusters with names · leftovers · summary |
+| `journey-map` | "Customer journey for …" | Phases · actions, thoughts, problems · chances · mark assumptions |
+| `board-to-plan` | "Turn this into tasks" | Read · tasks with result and order · sheet or document |
+
+### Scene
+
+Scene has 55 tools and needs order more than number: grouping cuts them to about 25.
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `scene_timeline`, `scene_clip` | today's track, move, trim, split, delete and speed tools in two groups | P1 | M | exists |
+| `scene_color` | correction, curves, LUT, match two clips | P1 | M | SC-5 |
+| `scene_scopes` | waveform, vectorscope, histogram as numbers and image | P1 | M | SC-5 |
+| `scene_loudness` | measure, normalize, duck | P1 | M | SC-7 |
+| `scene_mask` | shape, subject, track | P2 | L | SC-3, SC-4 |
+| `scene_track_motion` | track, stabilize, attach | P2 | L | SC-3 |
+| `scene_template` | exposed fields: list, fill, make versions from a table | P2 | M | — |
+| `scene_deliver` | presets per platform, check length, size, loudness, captions | P1 | M | `scene_export` |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `podcast-edit` | "Clean up this recording" | Silence and fillers · loudness · chapters · captions · short clips |
+| `color-grade-basic` | "Make the colors look good" | Scopes · correct each clip · match · look last · skin check |
+| `product-video-30s` | "Short video for the product" | Hook · three benefits · end card · sound · versions per format |
+| `explainer-animation` | "Explain this as an animation" | Script · scenes · shapes from Vector · timing on the voice · captions |
+| `versions-from-table` | "One video per customer" | Template fields · check texts · sample · render all |
+| `platform-delivery` | "Export for the platforms" | Ask where · format and length · safe areas · captions · check the file |
+
+### Proto
+
+Vector networks, booleans, pencil and 24 shapes are in review
+([#198](https://github.com/philppplik/open-fini/pull/198)). They cover most of the request for shapes and finer
+vector editing; what remains is listed here.
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `proto_vector` | from #198; add: fills per region, width per point, corner radius per point | P2 | M | #198 |
+| `proto_shape` | change parameters of a placed shape, save an own shape | P2 | S | #198 |
+| `proto_inspect` | redlines, spacing, tokens used, notes, ready for development | P1 | L | PT-2 |
+| `proto_versions` | named versions, compare, restore | P1 | M | PT-1 |
+| `proto_flow` | list flows, find dead ends, play and record a path | P1 | M | `proto_interaction` |
+| `proto_states` | generate hover, focus, disabled, error, loading, empty | P1 | M | variants exist |
+| `proto_tokens` | today's import and export plus DTCG 2025.10 resolver files | P1 | M | [digital work](#digital) |
+| `proto_motion` | timeline on frames | P3 | L | PT-5 |
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `proto-all-states` | "What about errors and empty lists?" | List components · missing states · build as variants · show on one page |
+| `proto-form-design` | "Design a form" | Only needed fields · order · labels and help · errors · keyboard order |
+| `proto-design-to-code-check` | "Does the code match?" | Render both · compare size, color, text · list differences by weight |
+| `proto-usability-test` | "Prepare a user test" | Tasks · flow without dead ends · questions · result table |
+| `proto-migrate-tokens` | "Move to our new design system" | Map old to new · dry run · apply · leftovers |
+| `proto-icon-edit` | "Adjust this icon" | Open points · snap to the grid · same stroke · flatten · export |
+
+### World
+
+World T15 already specifies about 25 `world_*` tools and 10 skills
+(sections 10 and 11 of [world-studio.md](world-studio.md)), T5 and T6 the Blender-like views, cameras and mesh editing, T8 the node
+editor for materials. This plan adds what the request asks for beyond that.
+
+| Tool | Actions | P | Size | Builds on |
+| --- | --- | --- | --- | --- |
+| `world_view` | views from the keypad directions, four-way split, camera to view, isolate, shading | P1 | S | T5 |
+| `world_texture_paint` | paint base color, roughness, height or a mask on the model; layers | P1 | L | T8, T13 |
+| `world_texture_design` | procedural textures: pattern, noise, wear, edges; bake to images | P1 | L | T8 |
+| `world_material_library` | save, tag, preview on a sphere, apply, share as a file | P1 | M | T8 |
+| `world_materialx` | import and export a documented subset | P2 | M | T8, \[7] |
+| `world_bake` | normal, ambient occlusion, curvature from a detailed to a simple mesh | P2 | L | T13 |
+| `world_camera_shot` | focal length, depth of field, framing rules, shot list, turntable | P1 | M | T5 |
+| `world_explode` | exploded view by part, axis and distance; lines; animation | P1 | M | [technical work](#technical-media) |
+| `world_line_drawing` | visible and hidden edges as vector paths, sent to Vector | P1 | L | [technical work](#technical-media) |
+| `world_section` | cutting plane, filled cut | P2 | M | manifold kernel |
+| `world_measure` | distance, angle, volume, wall thickness, print check | P1 | S | T15 |
+
+**Textures and materials.** A material is a node graph (T8). *Texture design* is the same graph with images as output,
+shown flat and on the model side by side. *Texture painting* writes into the image layers of that graph and reuses
+Pixel's brushes, so a texture can also be opened in Pixel and comes back changed. MaterialX is the candidate for
+exchange: an open project of the Academy Software Foundation under Apache-2.0 \[7]. Only a named subset is promised;
+nodes outside it are baked to images.
+
+| Skill | Trigger | Steps |
+| --- | --- | --- |
+| `material-from-reference` | "Make it look like this" | Look at color, gloss, relief, scale · base graph · light test · compare · adjust |
+| `texture-set` | "Textures for this model" | Check the UVs · materials per part · wear where edges are · bake · file sizes |
+| `exploded-view` | "Show the inside" | Name parts · order of assembly · axis and distance · callouts · picture and animation |
+| `product-shots` | "Pictures for the shop" | Camera set · light · background · same framing for all products · export |
+| `assembly-instructions` | "How is it put together?" | Steps · one camera per step · line drawings · arrows · pages in Layout |
+| `model-check-3d-print` | "Can I print this?" | Closed surface · wall thickness · overhangs · size in mm · fixes |
