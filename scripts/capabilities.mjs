@@ -43,7 +43,7 @@ const OWNER_IDS = new Set(OWNERS.map((o) => o.id));
 // ------------------------------------------------------------------ ownership rules
 
 /** Command modules whose commands all belong to one owner. */
-const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe" };
+const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe", "world.js": "world" };
 /** Other commands by id prefix; an exact id in COMMAND_IDS wins. */
 const COMMAND_PREFIXES = {
   shape: "vector", bool: "vector",

@@ -185,7 +185,9 @@ Common fields:
 * `anim` maps a property path to a Scene Studio track (section 8). Paths are scalar: `xf.p.0`, `xf.r.1`,
   `light.power`, `cam.fov`; material values are animated on the material (7.1); which modifier
   parameters are animatable is listed in section 8.
-* `prim` is `{ kind, …params }` with kinds `box` (size, segments, bevel radius and segments), `sphere` (UV),
+* `prim` is `{ kind, …params }`; `engine/world/prim-params.js` is the one table of parameter names, defaults and ranges
+  (listed in [file-format.md](../file-format.md#primitive-parameters)), read by the kernel, validation, the Properties
+  panel and the CLI. Kinds: `box` (size, segments, bevel radius and segments), `sphere` (UV),
   `icosphere`, `cylinder`, `cone`, `torus`, `plane`, `grid`, `capsule`, `disc`, `tube`, `pyramid`, `prism`, `stairs`,
   `star`, `rounded-box`, `heart`, `knot`, `mascot` (an original head shape for test renders, not a copy of any
   program's mascot). The kernel generates primitives deterministically; the generated mesh is not stored while the
@@ -537,7 +539,10 @@ planes instead of writing a second grid:
   studios (`{ x, y, angle }`) map to guide lines in the workplane.
 * **Tests** (T5): the engine's property tests already cover the 2D math; T5 adds the plane lift and projection
   (points snapped on a rotated workplane lie on the plane and on a grid feature) in `tests/world/controller.test.js`.
-* **Not in scope before T5**: no World UI is built for this; only the engine and this contract exist.
+* **As built in T5** (`world/grid.js`, `world/view.js`): the ground grid is drawn as depth-tested lines in the 3D scene
+  (a 2D overlay would cover the objects) with the distance fade in the material. Grid spec and workplane are view state;
+  storing the spec as `scene.grid`, a workplane from a selected face and guide lines on a workplane wait for T6. Snap
+  is Shift+S, since Shift+Tab steps back through the objects (§18).
 
 ### 6.3 Panels (dockable, ADR 0033)
 

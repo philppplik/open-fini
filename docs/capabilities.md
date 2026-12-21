@@ -19,18 +19,18 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 76 | 33 | 8 | 33 | 15 | 31 | 15 |
-| World | 0 | 0 | 0 | 0 | 0 | 0 | 12 |
+| World | 103 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **820** | **409** | **143** | — | **95** | **31** | **42** |
+| **Total** | **923** | **409** | **143** | — | **95** | **31** | **42** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
 ## Gaps
 
 * Studios without assistant tools of their own: World.
-* Studios without commands: World.
+* Studios without commands: none.
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
@@ -140,7 +140,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### World
 
-* Commands (0): none
+* Commands, world (103): `world.add.box`, `world.add.camera`, `world.add.capsule`, `world.add.cone`, `world.add.cylinder`, `world.add.disc`, `world.add.empty`, `world.add.grid`, `world.add.heart`, `world.add.icosphere`, `world.add.knot`, `world.add.light.area`, `world.add.light.hemi`, `world.add.light.point`, `world.add.light.spot`, `world.add.light.sun`, `world.add.mascot`, `world.add.plane`, `world.add.prism`, `world.add.pyramid`, `world.add.rounded-box`, `world.add.sphere`, `world.add.stairs`, `world.add.star`, `world.add.torus`, `world.add.tube`, `world.addMenu`, `world.apply.all`, `world.apply.location`, `world.apply.rotation`, `world.apply.scale`, `world.clearParent`, `world.cursorReset`, `world.cursorToSelected`, `world.delete`, `world.deselect`, `world.duplicate`, `world.duplicateLinked`, `world.export.glb`, `world.export.gltf`, `world.export.obj`, `world.export.ply`, `world.export.stl`, `world.grid.axonometric`, `world.grid.dimetric`, `world.grid.hex`, `world.grid.isometric`, `world.grid.polar`, `world.grid.rect`, `world.grid.square`, `world.grid.toggle`, `world.grid.triangular`, `world.group`, `world.hide`, `world.import`, `world.keymap.blender`, `world.keymap.simple`, `world.localSpace`, `world.origin.bottom`, `world.origin.cursor`, `world.origin.geometry`, `world.parent`, `world.pivot.active`, `world.pivot.bounds`, `world.pivot.cursor`, `world.pivot.individual`, `world.pivot.median`, `world.rename`, `world.selectAll`, `world.selectChildren`, `world.selectInvert`, `world.selectParent`, `world.shading.material`, `world.shading.rendered`, `world.shading.solid`, `world.shading.wireframe`, `world.shading.xray`, `world.snap`, `world.toggleLock`, `world.tool.move`, `world.tool.rotate`, `world.tool.scale`, `world.tool.select`, `world.transform.move`, `world.transform.rotate`, `world.transform.scale`, `world.unhideAll`, `world.view.alignCamera`, `world.view.back`, `world.view.bottom`, `world.view.camera`, `world.view.fly`, `world.view.frameAll`, `world.view.frameSelected`, `world.view.front`, `world.view.left`, `world.view.ortho`, `world.view.right`, `world.view.top`, `world.workplane.front`, `world.workplane.ground`, `world.workplane.side`, `world.workplane.view`
 * Assistant tools (0): none
 * Skills (0): none
 * MCP tools (0): none
