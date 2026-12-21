@@ -48,6 +48,7 @@ import { createController } from "./controller.js";
 import { pickAt as pick, unionRect } from "./geometry.js";
 import { toWorld, toScreen, zoomAt, panBy, stepZoom, wheelZoom, clampZoom } from "./camera.js";
 import { createTools } from "./tools/index.js";
+import { canEdit, toVectorOp } from "./tools/vector.js";
 import { FRAME_PRESETS } from "./tools/presets.js";
 import { startTextEdit } from "./tools/text.js";
 import * as E from "./tools/edit.js";
@@ -174,6 +175,7 @@ export function mountProto(host, doc, app) {
     previewing = false;
     view.render(prj.model, ctl.page);
     ctl.prune();
+    tool?.sync?.();
     panels();
   }
   function panels() {
@@ -185,6 +187,7 @@ export function mountProto(host, doc, app) {
     variables.render();
   }
   function onSelection() {
+    tool?.sync?.();
     view.requestDraw();
     panels();
     const n = ctl.selection.length;
@@ -303,6 +306,7 @@ export function mountProto(host, doc, app) {
     return [
       "proto.copy", "proto.cut", "proto.paste", "proto.duplicate", "proto.delete", "-",
       "proto.autoLayout", "proto.gridLayout", "proto.removeAutoLayout", "proto.group", "proto.ungroup", "-",
+      "proto.editVector", "proto.bool.union", "proto.bool.subtract", "proto.bool.intersect", "proto.bool.exclude", "proto.flatten", "proto.outlineStroke", "-",
       "proto.createComponent", "proto.combineVariants", "proto.goToMain", "proto.resetInstance", "proto.detachInstance", "-",
       "proto.bringToFront", "proto.bringForward", "proto.sendBackward", "proto.sendToBack", "-",
       "proto.toggleVisible", "proto.toggleLock", "proto.rename", "-", "proto.selectParent", "proto.selectChildren", "proto.zoomSelection", "-",
@@ -386,6 +390,7 @@ export function mountProto(host, doc, app) {
         return done(), api.selectParent();
       case "Enter":
         if (!e.shiftKey && ctl.selection.length === 1 && prj.model.nodes[ctl.selection[0]]?.type === "text") return done(), api.editText(ctl.selection[0]);
+        if (!e.shiftKey && ctl.selection.length === 1 && canEdit(prj.model.nodes[ctl.selection[0]])) return done(), api.editVector(ctl.selection[0]);
         return done(), e.shiftKey ? api.selectParent() : api.selectChildren();
       case "Tab":
         return done(), selectSibling(e.shiftKey ? -1 : 1);
@@ -565,6 +570,17 @@ export function mountProto(host, doc, app) {
       if (info.readOnly) return false;
       return startTextEdit(api, id);
     },
+    /** Opens the vector edit mode (tools/vedit.js) on a vector; rectangles, ellipses, lines and shapes become vectors. */
+    editVector(id) {
+      if (info.readOnly || !canEdit(prj.model.nodes[id]) || lockedSet(prj.model).has(id)) return false;
+      const op = toVectorOp(prj.model, id);
+      if (op && !api.apply(op, t("Convert to vector"))) return false;
+      ctl.select([id]);
+      api.tools.set("vector-edit");
+      api.tools.get("vector-edit").open(id);
+      return true;
+    },
+    refreshDesign: () => active && design?.render(true),
     /** Shows a layer: its page, selected and in view (Go to main component). */
     goTo(id) {
       const n = prj.model.nodes[id];

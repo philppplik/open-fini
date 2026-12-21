@@ -86,8 +86,11 @@ function fillText(el, text) {
   }
 }
 
+/** The layer's own drawing: the first child of its element (a boolean group also has its operands' elements). */
+const drawingOf = (el) => (el.firstElementChild?.namespaceURI === SVG_NS ? el.firstElementChild : null);
+
 function fillSvg(el, s) {
-  el.replaceChildren();
+  drawingOf(el)?.remove();
   if (!s) return;
   const svg = document.createElementNS(SVG_NS, "svg");
   const shape = document.createElementNS(SVG_NS, s.kind === "line" ? "line" : "path");
@@ -119,7 +122,7 @@ function fillSvg(el, s) {
     a.setAttribute("stroke-linejoin", s.join || "round");
     svg.append(a);
   }
-  el.append(svg);
+  el.prepend(svg);
 }
 
 function makeElement(entry) {
@@ -166,11 +169,12 @@ export function applyPlan(rec, ops) {
       case "children": {
         const parent = els.get(o.key);
         const kids = parent.children;
+        const own = drawingOf(parent) ? 1 : 0;
         o.children.forEach((k, i) => {
           const el = els.get(k);
-          if (el && kids[i] !== el) parent.insertBefore(el, kids[i] || null);
+          if (el && kids[i + own] !== el) parent.insertBefore(el, kids[i + own] || null);
         });
-        while (kids.length > o.children.length) kids[kids.length - 1].remove();
+        while (kids.length > o.children.length + own) kids[kids.length - 1].remove();
         break;
       }
       case "root":

@@ -12,17 +12,22 @@
 //   booleanOp(model, ids, bool) → op | null        wraps sibling shapes in a live boolean group
 //   flattenOp(model, ids) → op | null              one vector from the outlines of the layers (booleans resolved)
 //   outlineStrokeOp(model, ids) → op | null        strokes become filled vectors (Outline stroke)
+//   pathFnOp(model, ids, fn, args) → Promise<op | null>   a path function (engine/vector/pathops.js: offset, simplify,
+//                                                  smooth, reverse, pixel) on every layer, which become vectors
 //   shapeFields(kind, extra?) → fields             the fields of a new shape vector (engine/vector/shapes.js)
 import { field, BOOL_OPS, BOOL_OPERANDS } from "../../engine/proto/schema.js";
 import { indexOf, roots as rootIds } from "../../engine/proto/tree.js";
 import { localOutline, outlineOf } from "../../engine/proto/derive.js";
-import { netFromPath, netBBox, translateNet, isNet } from "../../engine/vector/network.js";
+import { netFromPath, netToPath, netBBox, translateNet, isNet } from "../../engine/vector/network.js";
 import { svgDToPath, transformPath, linePath } from "../../engine/vector/path.js";
 import { booleanPaths, expandStroke } from "../../engine/vector/boolean.js";
 import { normShape, isOpenShape } from "../../engine/vector/shapes.js";
 
 export const EDITABLE = Object.freeze(["vector", "rect", "ellipse", "line"]);
 export const canEdit = (n) => !!n && EDITABLE.includes(n.type) && !n.locked;
+
+/** Layer types with an outline. */
+export const OUTLINED = Object.freeze([...BOOL_OPERANDS, "line"]);
 
 const r2 = (v) => Math.round(v * 100) / 100 || 0;
 const fixed = (n, axis) => (field(n, axis)?.mode === "fixed" ? field(n, axis).value : 0);
@@ -79,7 +84,7 @@ export function createVector(parent, page, net, origin = { x: 0, y: 0 }, fields 
 }
 
 /** Sibling ids in paint order (bottom → top). */
-function siblingsInOrder(model, ids) {
+export function siblingsInOrder(model, ids) {
   const list = rootIds(model, ids).filter((id) => model.nodes[id]);
   if (!list.length) return null;
   const n0 = model.nodes[list[0]];
@@ -105,7 +110,7 @@ export function booleanOp(model, ids, bool = "union") {
 }
 
 /** An outline in parent coordinates for flattening (lines too; booleans by their result). */
-function flatOutline(model, n) {
+export function flatOutline(model, n) {
   if (n.type === "line") {
     const rot = ((field(n, "rot") || 0) * Math.PI) / 180;
     const c = Math.cos(rot);
@@ -122,7 +127,7 @@ function flatOutline(model, n) {
 export function flattenOp(model, ids) {
   const list = siblingsInOrder(model, ids);
   if (!list) return null;
-  const nodes = list.map((id) => model.nodes[id]).filter((n) => [...BOOL_OPERANDS, "line"].includes(n.type));
+  const nodes = list.map((id) => model.nodes[id]).filter((n) => OUTLINED.includes(n.type));
   if (!nodes.length) return null;
   if (nodes.length === 1 && nodes[0].type === "vector" && isNet(nodes[0].net) && !nodes[0].shape) return null;
   const subpaths = [];
@@ -159,7 +164,7 @@ export function outlineStrokeOp(model, ids) {
   for (const id of list) {
     const n = model.nodes[id];
     const s = field(n, "strokes").find((x) => x && x.visible !== false && x.w > 0 && typeof x.color === "string");
-    if (!s || ![...BOOL_OPERANDS, "line"].includes(n.type)) continue;
+    if (!s || !OUTLINED.includes(n.type)) continue;
     const shape = flatOutline(model, n);
     if (!shape) continue;
     const align = n.type === "line" || n.type === "vector" || n.type === "boolean" ? "center" : s.align || "inside";
@@ -179,6 +184,38 @@ export function outlineStrokeOp(model, ids) {
   if (!ops.length) return null;
   return ops.length === 1 ? ops[0] : { op: "batch", ops };
 }
+
+/** Runs a path function on the outline of every layer (null when nothing changes or a path vanishes). */
+export async function pathFnOp(model, ids, fn, args = {}) {
+  const F = await import("../../engine/vector/pathops.js");
+  const ops = [];
+  for (const id of ids) {
+    const n = model.nodes[id];
+    if (!n || n.locked || !OUTLINED.includes(n.type)) continue;
+    // a boolean group is flattened first (its result is the path)
+    const net = editNet(model, id);
+    if (!net) continue;
+    let path = netToPath(net);
+    if (fn === "offset") path = F.offsetPath(path, args.distance, { rule: n.rule, join: args.join });
+    else if (fn === "simplify") path = F.simplifyPath(path, args.tolerance);
+    else if (fn === "smooth") path = F.smoothPath(path);
+    else if (fn === "reverse") path = F.reversePath(path);
+    else if (fn === "pixel") {
+      const x = numOf(field(n, "x"));
+      const y = numOf(field(n, "y"));
+      path = F.pixelAlign(path, x - Math.floor(x), y - Math.floor(y));
+    } else throw new Error(`Unknown path function “${fn}”.`);
+    if (!path.subpaths.length) continue;
+    const next = netFromPath(path);
+    if (n.type === "boolean") {
+      const op = flattenOp(model, [id]);
+      if (op) ops.push({ ...op.ops[0], fields: { ...op.ops[0].fields, name: n.name, x: field(n, "x"), y: field(n, "y"), w: field(n, "w"), h: field(n, "h"), rot: field(n, "rot"), net: next } }, op.ops[1]);
+    } else ops.push(toVectorOp(model, id), netUpdate(model, id, next));
+  }
+  const list = ops.filter(Boolean);
+  return list.length ? { op: "batch", ops: list } : null;
+}
+const numOf = (v) => (typeof v === "number" ? v : 0);
 
 /** Fields of a new shape vector of `kind` (parameters at their defaults, merged with `extra`). */
 export function shapeFields(kind, extra = {}) {

@@ -164,8 +164,9 @@ export function createVectorEditTool(ws) {
   const commit = (next, label) => {
     if (!next) return;
     if (!next.pts.length || !next.segs.length) {
-      ws.apply({ op: "node.delete", ids: [id] }, t("Delete vector"));
-      return exit();
+      const gone = id;
+      exit();
+      return void ws.apply({ op: "node.delete", ids: [gone] }, t("Delete vector"));
     }
     ws.apply(netUpdate(ws.model(), id, next), label);
     fresh();
@@ -181,6 +182,17 @@ export function createVectorEditTool(ws) {
       sel = new Set();
       fresh();
       changed();
+    },
+    /** The design or the selection changed (undo, panels, collaborators): follow it, or leave when the layer is gone. */
+    sync() {
+      if (!id || st?.next) return;
+      const n = node();
+      if (!n?.net || n.shape || ws.selection.length !== 1 || ws.selection[0] !== id) {
+        id = null;
+        return ws.tools.set("move");
+      }
+      net = n.net;
+      sel = new Set([...sel].filter((i) => i < net.pts.length));
     },
     get target() {
       return id;
