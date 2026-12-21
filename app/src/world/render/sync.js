@@ -9,12 +9,14 @@
 // meter (§17.2). `rebuild(model)` drops everything and projects again (after a device or context loss).
 //
 // Geometry: a mesh node's body (model.meshes[id].body, OFWM) is decoded and triangulated (engine/world/drawable.js).
-// Primitives, text and shapes need the kernel's evaluated mesh: pass `geometry(node, model) → MeshData | null` (the
-// worker pool in T5; until then such nodes are empty groups). Instances share the geometry of the node they show.
+// Primitives, text, shapes and nodes with modifiers need the kernel's evaluated mesh: pass `geometry(node, model) →
+// MeshData | null` (world/evaluate.js in the studio; without it such nodes are empty groups, and mesh bodies show
+// without their modifiers). `invalidate(ids)` makes the next `apply` ask the resolver again, for results that arrive
+// later. Instances share the geometry of the node they show.
 //
 // Public API
 //   createSync(THREE, { geometry?, texture?, settings? }) → {
-//     root: THREE.Group, apply(model, sceneId), rebuild(model, sceneId), objectFor(id), idOf(object),
+//     root: THREE.Group, apply(model, sceneId), rebuild(model, sceneId), invalidate(ids), objectFor(id), idOf(object),
 //     camera(aspect) → THREE.Camera | null (the scene camera), stats(), dispose() }
 //   lightIntensity(light) → the three.js intensity of a model light (physical units, glTF's KHR_lights_punctual)
 import { readBody } from "../../engine/world/mesh-body.js";
@@ -62,6 +64,10 @@ export function createSync(THREE, o = {}) {
   // ------------------------------------------------------------------ geometry
 
   function meshDataOf(node) {
+    if (o.geometry && Array.isArray(node.mods) && node.mods.length) {
+      const e = resolvedData(o.geometry(node, model));
+      if (e) return e;
+    }
     if (typeof node.mesh === "string") {
       const entry = model.meshes?.[node.mesh];
       if (entry?.body instanceof Uint8Array) {
@@ -71,7 +77,10 @@ export function createSync(THREE, o = {}) {
       }
       return null;
     }
-    const m = o.geometry ? o.geometry(node, model) : null;
+    return resolvedData(o.geometry ? o.geometry(node, model) : null);
+  }
+
+  function resolvedData(m) {
     if (!m) return null;
     let key = resolved.get(m);
     if (!key) resolved.set(m, (key = `eval:${++resolvedSeq}`));
@@ -282,7 +291,8 @@ export function createSync(THREE, o = {}) {
       const geometric = rec.obj.isMesh;
       const src = node.type === "instance" ? nodes[node.of] : node;
       const deps = geometric && (rec.source !== src || (typeof src?.mesh === "string" && next.meshes?.[src.mesh] !== rec.meshEntry) || (rec.matEntries || []).some((e, i) => e && e !== next.materials?.[e.id]));
-      if (rec.node === node && !deps) continue;
+      if (rec.node === node && !deps && !rec.stale) continue;
+      rec.stale = false;
       setTransform(rec.obj, node.xf);
       rec.obj.name = typeof node.name === "string" ? node.name : "";
       if (geometric) setGeometry(rec, node);
@@ -316,6 +326,10 @@ export function createSync(THREE, o = {}) {
     rebuild(next, sid) {
       for (const id of [...recs.keys()]) remove(id);
       return apply(next, sid);
+    },
+    invalidate(ids) {
+      const set = new Set(ids);
+      for (const [id, rec] of recs) if (set.has(id) || (rec.node?.type === "instance" && set.has(rec.node.of))) rec.stale = true;
     },
     setSettings(s) {
       settings = s;

@@ -15,6 +15,10 @@
 // Every change goes through ops.js; validate.js checks a model, migrate.js upgrades older schemas.
 import { initialKey } from "../../collab/fractional.js";
 import { newId, ID_PREFIX } from "./ids.js";
+import { primDefaults } from "./prim-params.js";
+
+// the parametric primitives: one table shared with the mesh kernel
+export { PRIM_KINDS, PRIM_PARAMS, primDefaults, primProblem } from "./prim-params.js";
 
 /** The schema this code reads and writes. */
 export const SCHEMA_VERSION = 1;
@@ -55,7 +59,6 @@ export const LIMITS = Object.freeze({
 
 export const NODE_TYPES = Object.freeze(["group", "mesh", "instance", "camera", "light", "text3d", "shape3d", "particles", "ref", "light-probe"]);
 export const ROTATION_ORDERS = Object.freeze(["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"]);
-export const PRIM_KINDS = Object.freeze(["box", "sphere", "icosphere", "cylinder", "cone", "torus", "plane", "grid", "capsule", "disc", "tube", "pyramid", "prism", "stairs", "star", "rounded-box", "heart", "knot", "mascot"]);
 export const CAMERA_KINDS = Object.freeze(["persp", "ortho"]);
 export const LIGHT_KINDS = Object.freeze(["dir", "point", "spot", "area", "hemi"]);
 export const LIGHT_UNITS = Object.freeze(["lux", "lm", "W"]);
@@ -177,50 +180,6 @@ export function lightDefaults(kind = "point") {
       return { ...base, power: 1, unit: "lux", ground: "#444444" };
     default:
       return { ...base, power: 800, unit: "lm", range: 0 };
-  }
-}
-
-/** Parameters of a primitive with its defaults (the kernel, engine/world/mesh/, reads the same names). */
-export function primDefaults(kind = "box") {
-  switch (kind) {
-    case "box":
-      return { kind, size: [1, 1, 1], segs: [1, 1, 1] };
-    case "rounded-box":
-      return { kind, size: [1, 1, 1], radius: 0.1, segs: 4 };
-    case "sphere":
-      return { kind, radius: 0.5, segs: 32, rings: 16 };
-    case "icosphere":
-      return { kind, radius: 0.5, detail: 2 };
-    case "cylinder":
-    case "prism":
-      return { kind, radius: 0.5, height: 1, segs: kind === "prism" ? 6 : 32, caps: true };
-    case "cone":
-    case "pyramid":
-      return { kind, radius: 0.5, height: 1, segs: kind === "pyramid" ? 4 : 32 };
-    case "torus":
-      return { kind, radius: 0.5, tube: 0.2, segs: 48, sides: 16 };
-    case "plane":
-      return { kind, size: [1, 1] };
-    case "grid":
-      return { kind, size: [1, 1], segs: [10, 10] };
-    case "capsule":
-      return { kind, radius: 0.25, height: 1, segs: 16 };
-    case "disc":
-      return { kind, radius: 0.5, segs: 32 };
-    case "tube":
-      return { kind, radius: 0.5, inner: 0.4, height: 1, segs: 32 };
-    case "stairs":
-      return { kind, steps: 8, size: [1, 1, 2] };
-    case "star":
-      return { kind, points: 5, radius: 0.5, inner: 0.25, depth: 0.1 };
-    case "heart":
-      return { kind, size: 1, depth: 0.3 };
-    case "knot":
-      return { kind, radius: 0.5, tube: 0.15, p: 2, q: 3, segs: 128, sides: 12 };
-    case "mascot":
-      return { kind, size: 1, detail: 2 };
-    default:
-      throw new Error(`Unknown World primitive “${kind}”.`);
   }
 }
 

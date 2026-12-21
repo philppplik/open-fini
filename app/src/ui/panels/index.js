@@ -40,6 +40,10 @@ const EMPTY_TEXT = {
   "proto-assets": N_("Open a Proto design to see its components and styles."),
   "proto-variables": N_("Open a Proto design to see its variables."),
   "proto-code": N_("Open a Proto design to see its code."),
+  "world-outliner": N_("Open a World scene to see its objects."),
+  "world-properties": N_("Select an object to see its properties."),
+  "world-scene": N_("Open a World scene to see its environment and render settings."),
+  "world-assets": N_("Open a World scene to add objects."),
   "doc-outline": N_("Add headings to the document to build an outline."),
   "doc-styles": N_("Open a document to manage its paragraph styles."),
   "slides-thumbs": N_("Add a slide to see it here."),
@@ -105,6 +109,11 @@ export const PANELS = {
   "proto-assets": { title: "Assets", icon: "grid", create: slotPanel("proto-assets") },
   "proto-variables": { title: "Variables", icon: "hexagon", create: slotPanel("proto-variables") },
   "proto-code": { title: "Code", icon: "code-slash", create: slotPanel("proto-code") },
+  // World Studio (world/panels/)
+  "world-outliner": { title: "Outliner", icon: "list-nested", create: slotPanel("world-outliner") },
+  "world-properties": { title: "Properties", icon: "sliders", create: slotPanel("world-properties") },
+  "world-scene": { title: "Scene", icon: "globe", create: slotPanel("world-scene") },
+  "world-assets": { title: "Assets", icon: "grid", create: slotPanel("world-assets") },
   // Office apps (ui/office/workspace.js, office/slides/view.js, office/board/sidebar.js)
   "doc-outline": { title: "Outline", icon: "list-nested", create: slotPanel("doc-outline") },
   "doc-styles": { title: "Styles", icon: "fonts", create: slotPanel("doc-styles") },
