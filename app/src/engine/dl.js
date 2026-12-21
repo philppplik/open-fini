@@ -41,29 +41,88 @@ export function paintFrom(fill, bbox) {
       return withCmyk({ type: "solid", color: rgbToHex(c.r, c.g, c.b), alpha: (fill.alpha ?? 1) * c.a }, fill);
     }
     case "linear":
-      return {
+      return gradientPaint(fill, b, {
         type: "linear",
         x0: b.x + fill.x0 * b.w, y0: b.y + fill.y0 * b.h,
         x1: b.x + fill.x1 * b.w, y1: b.y + fill.y1 * b.h,
         stops: stopsOf(fill.stops),
-      };
+      });
     case "radial": {
       const R = Math.max(b.w, b.h);
-      return {
+      return gradientPaint(fill, b, {
         type: "radial",
         cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, r: Math.max(0.0001, fill.r * R),
         fx: b.x + (fill.fx ?? fill.cx) * b.w, fy: b.y + (fill.fy ?? fill.cy) * b.h,
         stops: stopsOf(fill.stops),
-      };
+      });
     }
     case "conic":
-      return { type: "conic", cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, angle: fill.angle || 0, stops: stopsOf(fill.stops) };
+      // `box`: the area an image fallback must cover (SVG has no conic gradients; the image code loads in advance)
+      if (!gradientRaster) loadGradientRaster().catch(() => {});
+      return gradientPaint(fill, b, { type: "conic", cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, angle: fill.angle || 0, stops: stopsOf(fill.stops), box: { x: b.x, y: b.y, w: b.w, h: b.h } });
     case "mesh":
       // mesh fills of shapes are drawn by meshFillItems; elsewhere (text, strokes) they show their mean color
       return meshFallback(fill);
     default:
       return null;
   }
+}
+
+// ------------------------------------------------------------------ gradient model
+
+// Steps, midpoints, easing, repeat/reflect and other blend spaces (engine/paint/gradient.js) load on demand: such a
+// gradient draws its plain stops until the module lands, then the display lists are rebuilt (meshEngineListeners).
+let gradientEngine = null;
+let gradientEngineLoad = null;
+/** Loads the gradient model; exports await it (with the mesh engine: `ensurePaintEngines`). */
+export function ensureGradientEngine() {
+  return (gradientEngineLoad ||= import("./paint/gradient.js").then((m) => {
+    gradientEngine = m;
+    dlState.version++;
+    for (const fn of meshEngineListeners) fn();
+    return m;
+  }));
+}
+let gradientRaster = null;
+let gradientRasterLoad = null;
+const loadGradientRaster = () => (gradientRasterLoad ||= import("./paint/gradient-raster.js").then((m) => (gradientRaster = m)));
+/** Loads every on-demand paint engine (mesh rasterizer, gradient model, conic images for SVG) before an export renders. */
+export function ensurePaintEngines() {
+  return Promise.all([ensureMeshEngine(), ensureGradientEngine(), loadGradientRaster()]);
+}
+/**
+ * A conic paint as a PNG image for the SVG backend's `conicImage` option: { href, x, y, w, h } or null (before
+ * `ensurePaintEngines` or without a canvas).
+ */
+export function conicImageUrl(paint) {
+  const img = gradientRaster?.conicImage(paint);
+  if (!img) return null;
+  try {
+    const c = createCanvas(img.width, img.height);
+    c.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+    const href = c.toDataURL ? c.toDataURL("image/png") : null;
+    return href ? { href, x: img.x, y: img.y, w: img.w, h: img.h } : null;
+  } catch {
+    return null;
+  }
+}
+const plainStop = (s) => !s || ((s.mid === undefined || s.mid === 0.5) && (!s.ease || s.ease === "linear"));
+/** Does a gradient fill use the model's extras (the same test as gradient.js ▸ isPlainGradient)? */
+export const gradientExtras = (f) =>
+  !!f && Array.isArray(f.stops) && (f.steps >= 2 || (!!f.spread && f.spread !== "pad") || (!!f.space && f.space !== "srgb") || !f.stops.every(plainStop));
+
+function gradientPaint(fill, b, paint) {
+  if (!gradientExtras(fill)) return paint;
+  if (!gradientEngine) {
+    ensureGradientEngine().catch(() => {});
+    return paint;
+  }
+  // any CSS color the document holds becomes #rrggbb plus alpha for the model
+  const stops = fill.stops.map((s) => {
+    const c = parseColor(s?.color);
+    return { ...s, color: rgbToHex(c.r, c.g, c.b), alpha: (s?.alpha ?? 1) * c.a };
+  });
+  return gradientEngine.resolvePaint({ ...fill, stops }, paint, b);
 }
 
 function strokeFrom(s, bbox, widthMul = 1) {
