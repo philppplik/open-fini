@@ -26,6 +26,7 @@ import { textStyleOf } from "../engine/proto/css.js";
 import { bindingsIn, isBinding, slug } from "../engine/proto/variables.js";
 import { variantAxes, propsOfTarget } from "../engine/proto/components.js";
 import { suggestName, suggestTag } from "../engine/proto/lint.js";
+import { SHAPE_KINDS, SHAPE_PARAMS, normShape, isOpenShape } from "../engine/vector/shapes.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -34,7 +35,7 @@ const textOf = (node) => (Array.isArray(node?.text?.runs) ? node.text.runs.map((
 
 /** Help text for the layer spec of proto_create (kept next to the code that reads it). */
 export const SPEC_HELP =
-  "A layer spec is { type, name?, ref?, …fields, children? }. type: frame (a box: also div/stack/row/column), text, rect, ellipse, line, vector (d = SVG path), image, slot, component, instance (with of = component name or id, variant, props). Shorthands: w/h = number (fixed px), \"hug\", \"fill\" or \"50%\"; minW/maxW/minH/maxH; layout = \"row\" | \"column\" | \"grid\" | { dir, gap, rowGap, pad (number, [vertical, horizontal] or [top, right, bottom, left]), align (start|center|end|stretch|baseline), justify (start|center|end|between|around|evenly), wrap, cols/rows (a number or tracks such as [\"1fr\", 240, \"auto\"]) }; gap, pad, dir, justify also work at the top level; fill = color; stroke = color or { color, w, align }; radius; shadow = sm|md|lg; opacity; text = \"string\" with font, size, weight (number or bold/semibold/medium), color, align (text), lineHeight (px number or { pct }), tracking, autoSize (width|height|fixed), maxLines; tag (button, nav, h1…); alt; x, y (only for absolute layers). Colors are #hex or { \"$var\": \"variable name\" }; any number or color may be { \"$var\": name }. Children of a flex or grid frame flow in its layout. Nested frames default to a transparent column that hugs its content.";
+  "A layer spec is { type, name?, ref?, …fields, children? }. type: frame (a box: also div/stack/row/column), text, rect, ellipse, line, vector (d = SVG path), polygon (sides), star (points, ratio = inner radius 0..1, round), arc (start, sweep in degrees, ratio = inner radius: pie, donut, ring), arrow (variant right|left|up|down|double|chevron|pointer|curved, head, shaft), cross (thick), heart, bubble (side = tail bottom-left|bottom-right|left|right|none, tail, radius), spiral (turns), corners (corners = four { t: round|chamfer|cut|notch|square, r }), boolean (bool = union|subtract|intersect|exclude; children = overlapping rect, ellipse, vector and shape layers with x, y, w, h; the first child is the one others are subtracted from), image, slot, component, instance (with of = component name or id, variant, props). Shorthands: w/h = number (fixed px), \"hug\", \"fill\" or \"50%\"; minW/maxW/minH/maxH; layout = \"row\" | \"column\" | \"grid\" | { dir, gap, rowGap, pad (number, [vertical, horizontal] or [top, right, bottom, left]), align (start|center|end|stretch|baseline), justify (start|center|end|between|around|evenly), wrap, cols/rows (a number or tracks such as [\"1fr\", 240, \"auto\"]) }; gap, pad, dir, justify also work at the top level; fill = color; stroke = color or { color, w, align, dash, cap (butt|round|square), join (miter|round|bevel), start and end (arrowheads of lines and open vectors: line|triangle|reversed|circle|diamond|square|bar) }; radius; shadow = sm|md|lg; opacity; text = \"string\" with font, size, weight (number or bold/semibold/medium), color, align (text), lineHeight (px number or { pct }), tracking, autoSize (width|height|fixed), maxLines; tag (button, nav, h1…); alt; x, y (only for absolute layers). Colors are #hex or { \"$var\": \"variable name\" }; any number or color may be { \"$var\": name }. Children of a flex or grid frame flow in its layout. Nested frames default to a transparent column that hugs its content.";
 
 // ------------------------------------------------------------------------------------------------- names
 
@@ -241,10 +242,26 @@ export function fieldsOf(model, spec, { nested = false, type = spec.type } = {})
   return bindNames(colors("", out), N);
 }
 
+/** Spec types of the shape library (engine/vector/shapes.js) → the shape's kind and defaults. */
+const SHAPE_TYPES = { triangle: { kind: "polygon", sides: 3 }, donut: { kind: "arc", ratio: 0.6 }, ring: { kind: "arc", ratio: 0.8 }, pie: { kind: "arc", start: -90, sweep: 270 }, speechbubble: { kind: "bubble" }, plus: { kind: "cross" }, ...Object.fromEntries(SHAPE_KINDS.map((kind) => [kind, { kind }])) };
+const SHAPE_KEYS = ["variant", "side", "corners"];
 const TYPE_ALIASES = { box: "frame", div: "frame", group: "frame", stack: "frame", row: "frame", column: "frame", col: "frame", rectangle: "rect", circle: "ellipse", oval: "ellipse", path: "vector", icon: "vector", img: "image", label: "text", heading: "text", paragraph: "text" };
 
 function normType(spec) {
   const raw = String(spec?.type || "").trim();
+  const shape = SHAPE_TYPES[raw.toLowerCase().replace(/[\s_-]/g, "")];
+  if (shape) {
+    const params = { ...shape };
+    const drop = [];
+    for (const k of [...Object.keys(SHAPE_PARAMS[shape.kind]), ...SHAPE_KEYS]) {
+      if (spec[k] === undefined) continue;
+      params[k] = spec[k];
+      drop.push(k);
+    }
+    const s = normShape({ ...params, ...(isObj(spec.shape) ? { ...spec.shape, kind: shape.kind } : {}) });
+    const open = isOpenShape(s);
+    return { type: "vector", extra: { name: raw[0].toUpperCase() + raw.slice(1), w: 100, h: 100, shape: s, ...(open ? { fill: "none", stroke: { color: "#18181b", w: 2, align: "center" } } : { fill: "#d4d4d8" }) }, drop: [...drop, "shape"] };
+  }
   const t = TYPE_ALIASES[raw.toLowerCase()] || raw;
   if (!NODE_TYPES.includes(t) || t === "componentSet") throw new Error(`Unknown layer type “${spec?.type}”. ${SPEC_HELP}`);
   const extra = {};
@@ -292,9 +309,10 @@ export function createOps(model, specs, { parent = null, page = null, index, bef
   const visit = (spec, parentId, root) => {
     if (!isObj(spec)) throw new Error(`A layer spec must be an object. ${SPEC_HELP}`);
     if (++count > 2000) throw new Error("At most 2,000 layers per call; split the work.");
-    const { type, extra } = normType(spec);
+    const { type, extra, drop } = normType(spec);
+    const given = drop ? Object.fromEntries(Object.entries(spec).filter(([k]) => !drop.includes(k))) : spec;
     const id = isId(spec.id) && !taken.has(spec.id) ? (taken.add(spec.id), spec.id) : fresh();
-    const fields = fieldsOf(model, { ...extra, ...spec, type }, { nested: parentId != null, type });
+    const fields = fieldsOf(model, { ...extra, ...given, type }, { nested: parentId != null, type });
     // a text layer without a name is named by its first words (the Layers panel and code read better)
     if (type === "text" && fields.name === undefined && fields.text?.runs) fields.name = clip(fields.text.runs.map((x) => x.t).join("").replace(/\s+/g, " ").trim(), 40) || "Text";
     if (parentId == null && type !== "instance") {
