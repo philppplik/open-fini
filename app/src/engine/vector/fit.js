@@ -78,7 +78,10 @@ function generateBezier(pts, first, last, u, t1, t2) {
   const ar = detC === 0 ? 0 : detX0 / detC;
   const segLen = len(sub(p3, p0));
   const eps = 1e-6 * segLen;
-  if (al < eps || ar < eps) {
+  // nearly parallel tangents give handles of any length (spikes far outside the points): none is ever longer than the run
+  let run = 0;
+  for (let i = first + 1; i <= last; i++) run += len(sub(pts[i], pts[i - 1]));
+  if (al < eps || ar < eps || al > run || ar > run) {
     const d = segLen / 3;
     return [p0, add(p0, mulS(t1, d)), add(p3, mulS(t2, d)), p3];
   }

@@ -5,6 +5,7 @@ import * as N from "../../app/src/engine/vector/network.js";
 import { SHAPE_KINDS, ARROW_VARIANTS, CORNER_KINDS, shapePath, normShape, isOpenShape } from "../../app/src/engine/vector/shapes.js";
 import { rectPath, ellipsePath, svgDToPath, pathToSvgD, pathBBox, linePath, cubicAt } from "../../app/src/engine/vector/path.js";
 import { pathToMultiPolygon, booleanPaths } from "../../app/src/engine/vector/boolean.js";
+import { fitSubpath } from "../../app/src/engine/vector/fit.js";
 import { offsetPath, simplifyPath, smoothPath, reversePath, pixelAlign } from "../../app/src/engine/vector/pathops.js";
 
 const near = (a, b, eps = 0.01, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ""} ${a} ≈ ${b}`);
@@ -188,4 +189,18 @@ test("a closed ring with one corner keeps its shape when fitted", () => {
   const drop = [[0, 0], ...Array.from({ length: 41 }, (_, i) => [60 + 30 * Math.cos(Math.PI * 0.7 - (i / 40) * Math.PI * 1.4), 30 * Math.sin(Math.PI * 0.7 - (i / 40) * Math.PI * 1.4)])];
   const out = booleanPaths("union", [{ path: { subpaths: [{ closed: true, nodes: drop.map(([x, y]) => ({ x, y, ix: null, iy: null, ox: null, oy: null })) }] } }], { fit: true })[0];
   near(area(out), ringArea(drop), ringArea(drop) * 0.03);
+});
+
+test("fitted curves stay near their points (no spikes from nearly parallel tangents)", () => {
+  let s = 3;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 1500; k++) {
+    const n = 8 + Math.floor(rnd() * 60);
+    const rx = 20 + rnd() * 200;
+    const ry = 5 + rnd() * 60;
+    // staircase outlines like the ones Image Trace and Text to Outlines fit
+    const pts = Array.from({ length: n }, (_, i) => [Math.round(rx * Math.cos((i / n) * Math.PI * 2) + rnd() * 1.2), Math.round(ry * Math.sin((i / n) * Math.PI * 2) + rnd() * 1.2)]);
+    const b = pathBBox({ subpaths: [fitSubpath(pts, { closed: true, tolerance: 0.7, cornerAngle: 40 })] });
+    assert.ok(Math.max(-rx - b.x, -ry - b.y, b.x + b.w - rx, b.y + b.h - ry) < 6, `run ${k}`);
+  }
 });
