@@ -22,6 +22,11 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio: modifier stack (task T3 of 1.4.0)** ([concept](docs/concepts/world-studio.md#52-modifier-evaluation)): `engine/world/mods/` evaluates a node's stack with results cached per stack position, so an edit re-runs only from the changed entry, and runs in the worker pool as the new `world.evaluate` job. All 14 modifiers: Catmull-Clark `subsurf` with semi-sharp creases, boundary rules and face-varying UVs, `mirror`, `array` (caps, fit length, merge), `solidify`, `bevel`, `displace` with a CPU texture hook for the material graph, `weld`, `triangulate`, `smooth` (Laplacian / Taubin), `wireframe`, `decimate`, voxel `remesh`, `boolean` and `scatter` (instances). Booleans and the remesh use manifold 3.5.5 (Apache-2.0, WebAssembly) and keep material indices, smooth flags and UVs; decimate uses meshoptimizer 1.3.0 (MIT). Both are vendored from npm with recorded checksums under `app/vendor/manifold/` and `app/vendor/meshopt/` and load only when such a modifier runs. Measured: subdivision level 2 of a 10 k-quad cage about 40 ms, a boolean of two 50 k-triangle meshes about 180 ms.
 
 ### Docs
+- A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
+  for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
+  ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- A capability matrix per studio, generated from the code with `npm run capabilities`
+  ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
   InDesign, Office suites, whiteboards, video editors, VS Code, Figma, Penpot, Blender and Spline, with a license
   verdict on reusing ArtCraft and PhotoCraft ([docs/concepts/studio-gap-analysis.md](docs/concepts/studio-gap-analysis.md)),

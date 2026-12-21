@@ -319,7 +319,7 @@ How to read this section:
 
 | Tool | Actions | P | Size | Builds on |
 | --- | --- | --- | --- | --- |
-| `design_swatches` | list, create, update, delete, replace a color everywhere, import, export | P1 | M | spot colors: LA |
+| `design_swatches` | list, create, update, delete, replace a color everywhere, import, export | P1 | M | swatches exist |
 | `design_style` | graphic and text styles: create, apply, update, find unused | P1 | M | — |
 | `design_guides` | guides, grids, margins, bleed: get, set, clear | P1 | S | grid types exist |
 | `design_history` | list steps, named versions, compare, restore | P1 | M | X-3 |
@@ -420,7 +420,7 @@ the object, the measured value, the limit and whether a safe fix exists. New rul
 links, hairlines, small text in several inks, white overprint, spot color count, objects near the trim edge, empty
 pages, color spaces, text converted to pixels. Safe fixes extend a background to the bleed, embed fonts, set black text
 to pure black and delete unused swatches. Others are only proposed. The result can be saved as SARIF for CI, like
-`ofini lint`.
+`ofini proto lint`.
 
 | Skill | Trigger | Steps |
 | --- | --- | --- |
@@ -656,3 +656,359 @@ nodes outside it are baked to images.
 | `product-shots` | "Pictures for the shop" | Camera set · light · background · same framing for all products · export |
 | `assembly-instructions` | "How is it put together?" | Steps · one camera per step · line drawings · arrows · pages in Layout |
 | `model-check-3d-print` | "Can I print this?" | Closed surface · wall thickness · overhangs · size in mm · fixes |
+
+### Engines per studio
+
+Most tools above need only their definition and existing code. These need an engine; the speed plan is in
+[optimization-native-engines.md](optimization-native-engines.md).
+
+| Studio | Engine work | Where |
+| --- | --- | --- |
+| Vector | Live booleans, offset with variable width, DXF reader and writer | JavaScript; Rust only if measured too slow |
+| Pixel | 16-bit tiles, faster filters, PatchMatch, RAW | E1 to E5, WebAssembly and WebGPU |
+| Layout | Shaping; **ink compositor** (each ink is a channel, needed for overprint and separations); imposition on finished PDF pages | E2.4; new, WebAssembly kernel; JavaScript |
+| Code, Vibe | Process host, language servers, debugger, SQLite worker | Rust and workers, #197 |
+| Document | Text comparison, dictionaries, PDF editing | JavaScript in workers |
+| Spreadsheet | Dependency graph in a worker, solver | E1.3; JavaScript first |
+| Presentation | Object matching for morph | shared with Proto |
+| Whiteboard | Connector routing, graph layout | worker |
+| Scene | Native export, tracking, scopes | E4.1; WebAssembly; WebGPU |
+| Proto | Vector networks | in review (#198) |
+| World | Hidden-line removal, baking, texture painting | worker plus WebGPU |
+
+## Print, digital and technical work
+
+Every row says honestly what is possible. *Now* means JavaScript on top of existing code. *Engine* means it waits for
+an item of the table above. *Limited* means a legal or factual border.
+
+### Print
+
+| Function | State today | Plan | Verdict |
+| --- | --- | --- | --- |
+| Preflight | 8 fixed checks | Rule engine, profiles, fixes, object links | Now, S1 |
+| Bleed, slug | Bleed, crop marks, color bars; the slug holds page info | Slug area with own objects that is left out of normal exports | Now |
+| Baseline grid, text wrap | Engine without interface | Controls and tools (LA-8) | Now |
+| Pattern styles, data merge | Merge exists | `layout_style_rules` (LA-4); merge to one file per record | Now |
+| Spot colors | Named color at 100 % tint | Tints, ink list, merge duplicates, "all inks" for marks | Now |
+| **Pantone and similar libraries** | None | People type the name and values from their own guide or license | **Limited.** Pantone's color data needs a license \[8]. OpenFini ships no Pantone values, no lookalike tables and no scraper |
+| Soft proof | Exists, with gamut warning | Paper color, black ink simulation, per profile | Now |
+| ICC profiles | Loaded by the person; the docs say none can be bundled | Offer free profiles as a download with their license | Partly wrong today: CTAN distributes a FOGRA39 profile with zlib license text \[9]. Others differ per file; check each one |
+| Separations, overprint preview | None | One plane per ink, total ink map, values under the pointer | Engine (ink compositor) |
+| PDF/X | X-1a and X-4 written, not validated | Fix until an independent validator accepts the files | **Limited.** We must not say "certified". veraPDF covers PDF/A and PDF/UA, its page does not name PDF/X \[10], so R4.4 needs another validator |
+| PDF/X-6 | None | Later: based on PDF 2.0, with output intents per page and spectral spot data \[11] | P3 |
+| Printer specifications | None | Profile *Offset coated* follows the freely available GWG 2022 specification \[12]; read the limits from it in S1.3 | Now |
+| Imposition | None | Booklet, n-up, cut-and-stack, creep, marks, on exported pages | Now, P2. Complex folding schemes stay with the printer |
+| Trapping | `/Trapped false` | Warn about risky neighbors; black overprints small text | Warning only. Automatic trapping is best left to the print shop's system |
+| Dielines, varnish, braille | None | Technical inks by role; export as processing steps after ISO 19593-1 \[13] | P2. The standard must be bought; until then named spot colors only |
+
+### Digital
+
+| Function | Plan | Verdict |
+| --- | --- | --- |
+| Asset sets | One export definition per layer: scale, format, name pattern. Presets for app icons, favicons, social pictures | Now |
+| Responsive pictures | Widths, WebP or AVIF where the browser can encode it, `srcset` text, crop with a focus point | Now; AVIF needs an encoder |
+| Accessibility checks | One issue format for all studios: contrast, text size, order, names, target size, motion | Now. The report says which criteria need a person |
+| Accessible PDF | Tags, order, language, alt text (R15.4), checked with veraPDF | Planned |
+| Design tokens | DTCG 2025.10, the first stable version, including its resolver module \[14] | Now; Proto first, then Vector, Layout, Code |
+| Motion | Lottie subset, CSS and GIF from Scene and Proto | P2, with a report of what was left out |
+| Email and banner sizes | Templates with checks for weight and size | P2 |
+| Content credentials | C2PA for generated pictures (VI-6) | P2; signing needs a certificate, an owner decision |
+
+### Technical media
+
+| Function | Plan | Verdict |
+| --- | --- | --- |
+| Exploded views | `world_explode`: parts, axis, distance, guide lines, animation | P1, World |
+| Line drawings from 3D | `world_line_drawing`: outline, crease and hidden edges as vector paths | Engine, World |
+| Callouts and parts lists | One number per part, linked to a table; check for missing and double numbers | Now, Vector and Layout |
+| Dimensioning | Linked dimensions with scale, tolerance, unit; layout after ISO 129-1 \[15] | Now, P2. Illustration, **not a CAD system**: no constraints, no claim of conformity |
+| Projections | Isometric and dimetric planes, projection of flat art | Now, P2 |
+| DXF | Autodesk documents the format \[16]: lines, arcs, polylines, splines, text, blocks, layers | P2, with report |
+| **DWG** | — | **Not planned.** No public specification \[16]; LibreDWG is GPLv3 or later and cannot be part of an MIT app |
+| CGM | Writer for the WebCGM 2.1 profile, an open W3C Recommendation \[17] | P3, when a user needs it |
+| SVG for manuals | Stable ids per part, hotspots, title and description, no scripts | Now, P2 |
+| DITA | Topics (concept, task, reference) and maps in Document and Code. Target version 1.3, because 2.0 is still in development \[18] | P3 |
+| S1000D | Common source database, data modules, applicability | **Limited.** The specification is free to download under its own terms \[19] but far too large for a side feature. First step: clean structured topics and SVG with hotspots. Full support only with a pilot user |
+
+## UX rules that keep this calm
+
+The registry may hold a thousand functions. A person should see about as many controls as today, or fewer.
+
+### Where a function appears
+
+| Place | Holds | Rule |
+| --- | --- | --- |
+| **Toolbar** | Tools used in most sessions | At most 12 places. Related tools share one place |
+| **Contextual bar** | The next likely actions for the selection | At most 8 actions plus *More*. Same position, same order |
+| **Panel** | Values that are watched or changed often | Open sections: what is set. Closed: the rest, with a summary in the title |
+| **Menu** | Every document command by topic | At most 12 entries per level |
+| **Command palette** | **Everything**, the home of rare functions | Searches label, description and synonyms, including terms from other programs. Shows shortcut and reason when disabled |
+| **Assistant** | Everything, in own words | Shows what it used, with the menu path, so people learn it |
+
+A new function starts in the palette. It moves up only with a reason: a user test, a frequent support question, or the
+owner. There is no usage tracking.
+
+### Budget of visible controls
+
+Measured on 2026-12-21 in headless Edge at 1440 × 900 with a new document: every visible button, field, slider and tab,
+counted once. Before S2 the counting script goes into the repository as a check. The first numbers are a baseline, not a
+judgment.
+
+| Studio | Today | With one object selected | Budget |
+| --- | --: | --: | --: |
+| Vector | 72 | 96 | 60 / 75 |
+| Pixel | 68 | — | 60 / 75 |
+| Layout | 73 | 93 | 60 / 75 |
+| Code | 75 | — | 60 |
+| Vibe | 22 | — | 25 |
+| Document | 65 | — | 55 |
+| Spreadsheet | 71 | — | 60 |
+| Presentation | 61 | — | 55 |
+| Whiteboard | 64 | — | 50 |
+| Scene | 77 | — | 65 |
+| Proto | 59 | — | 50 / 65 |
+| World | not measured (in review) | — | 60 / 75 |
+
+11 of these controls are the header and 5 to 14 the menu bar, in every studio. The budgets are proposals. Until a studio
+meets its budget, a change may not raise its number.
+
+### Workspaces by role
+
+A workspace changes panels, toolbar and preflight profile, never what is possible. They extend the presets in
+`ui/docking/presets.js`: *Essentials* (default), *Print* (pages, inks, preflight), *Digital* (assets, tokens,
+accessibility), *Technical* (parts, callouts, dimensions), *Developer* (C0.4), *Review* (comments, versions). OpenFini
+suggests one once, when the document fits (CMYK document: *Print*), and does not ask again.
+
+### The toolbar that adapts: Proto first
+
+Today Proto's bottom toolbar shows the same eleven tools all the time. It becomes a bar with a fixed and a changing part:
+
+```
+[ Move · Frame · Shapes ▾ · Pen ▾ · Text · Hand ]  |  [ depends on the context ]  |  [ Comment · Actions ]
+```
+
+| Context | Changing part | Left automatically when |
+| --- | --- | --- |
+| Nothing selected | Frame sizes, image, components | — |
+| Shape selected | Edit points, corner radius, combine | the selection changes |
+| **Editing points** (double-click or Enter on a vector) | Move point, Pen, Bend, Cut, Fill region, mirror mode, *Done* | Esc, Enter, click on empty space |
+| Text editing | Weight, size, alignment, list, link | Esc or click outside |
+| Several selected | Align, distribute, auto layout, component, combine | the selection changes |
+| Frame with auto layout | Direction, gap, padding, wrap | the selection changes |
+| Prototype tab | Connection, trigger, start point, play | the tab changes |
+
+Rules that make it feel reliable:
+
+1. **The fixed part never moves.** The changing part grows to the right of it.
+2. **The tool follows the task.** Double-click on a vector opens its points with *Move point*; with the Pen, a click on
+   an end point continues that path. Leaving the mode restores the previous tool.
+3. **One Esc, one step back:** point, path, layer, frame.
+4. The mode is visible in the bar and announced to screen readers. Keyboard focus never jumps because of a change.
+5. No animation above 120 ms, none with reduced motion.
+
+It is one pure function, `toolbarModel(context)`, as `ui/tool-pill-model.js` does it already, so tests can cover every
+row. Vector, Whiteboard and World reuse it later.
+
+### Check for every feature pull request
+
+These lines go into the pull request template:
+
+- [ ] The function is a capability with an example, an undo test and a dry run (or the reason why not).
+- [ ] It is found in the palette with the word a beginner would use.
+- [ ] The number of visible controls did not grow, or something else moved out.
+- [ ] It works with the keyboard, shows its state in words and has German and English text.
+- [ ] Wrong use leads to a sentence that says what to do.
+- [ ] The simplest use needs no settings.
+- [ ] A skill names it, or it is obvious without one.
+- [ ] `npm run capabilities` was run.
+
+## Bug hunt
+
+### Areas by risk
+
+Risk is the damage to a person's work times how little the area is tested today.
+
+| # | Area | Why | Method |
+| --- | --- | --- | --- |
+| 1 | **Undo and saving** | Loses work | Run every document command and tool on fixtures: do, undo, redo; compare the document after each |
+| 2 | **Import and export** | Files from others are the normal case | Round trips, damaged files, comparison with reference files (R4.2, X-6) |
+| 3 | **PDF for print** | Errors cost money and show up late | Render the PDF with a second program; compare boxes, colors, fonts |
+| 4 | **Files on disk, processes** | New with C0 and V0 | Crash while writing, changed outside, full disk, no rights |
+| 5 | **AI changes** | Many changes at once | Evals, hidden instructions, cancel in the middle, two agents on one document |
+| 6 | **Text input** | Used all the time | Input methods, dead keys, emoji, right-to-left, very long paragraphs |
+| 7 | **Formulas** | Wrong numbers look right | Compare with published examples and LibreOffice |
+| 8 | **Desktop differences** | Three web views, little tested | Smoke run per system (R4.1) |
+| 9 | **Collaboration** | Rare but hard to repeat | Random edits on two copies with lost connection |
+| 10 | **Large documents** | Slow is a bug, too | Fixtures of E0.4 with time limits |
+
+### Method per studio
+
+Scripted journeys start the real app in a headless browser with `scripts/lib/cdp.mjs`, use mouse and keyboard, take a
+screenshot after each step and fail on any console error.
+
+| Studio | Journey | Round trip and random tests | Reference |
+| --- | --- | --- | --- |
+| Vector | Logo: draw, combine, text, export SVG | SVG in and out; random paths through boolean and offset | SVG drawn by the browser |
+| Pixel | Cutout, adjust, save PSD | PSD and OpenRaster; random layer stacks | Flattened picture stored in the PSD |
+| Layout | Eight-page brochure with masters, preflight, PDF | IDML; random text edits with undo | PDF rendered by pdf.js and a second program |
+| Code | Open folder, edit, search, commit | Random edits on disk and in the editor | `git` result |
+| Vibe | Brief to app, stop, undo | Recorded model runs with injected errors | V0.4 checks |
+| Document | Report with contents, tracked changes | DOCX, ODT; random operations | LibreOffice |
+| Spreadsheet | Budget with pivot and chart | XLSX, ODS; random insert and delete with formulas | LibreOffice values |
+| Presentation | Deck with master, build steps, present | PPTX, ODP | LibreOffice pictures |
+| Whiteboard | Diagram, group, present, export | Excalidraw format; random moves with connectors | Own snapshots |
+| Scene | Cut, title, sound, export | Project save; random timeline edits: no overlap, no lost clip | Decoded frames and duration |
+| Proto | Component, variants, flow, code | HTML and SVG import; random operations with validation | Browser geometry (fixtures exist) |
+| World | Model, material, camera, export | glTF; random mesh operations keep a valid mesh | glTF validator |
+
+Each studio also gets a **comparison hour**: a person does one common task here and in the program they know, and writes
+down every surprise. That finds what tests cannot: awkward steps and missing functions.
+
+### Known suspects
+
+| # | Finding | State |
+| --- | --- | --- |
+| 1 | Layout: delete a master page, then undo. The page points to a master that no longer exists | **Confirmed** in headless Edge on 2026-12-21; fix in S1.2 |
+| 2 | Layout: *Facing pages* is changed outside the history, so undo skips it | Read in the code; fix in S1.2 |
+| 3 | *Undo this run* does not cover code files; *Stop* ends only the main process; opened folders are copies | Known; V0.1, C0.2, C0.3 |
+| 4 | `docs/vibe-studio.md` says 100 tools, there are 409; the roadmap page calls Proto and World "not built yet" | Read; S1.8 |
+| 5 | Roadmap task R4.4 relies on veraPDF for PDF/X | Read; needs another validator, see [Print](#print) |
+| 6 | `docs/color-management.md` says no CMYK profile can be bundled | At least one can, see [Print](#print) |
+
+### Report format
+
+One GitHub issue per bug with the label `bug-hunt`:
+
+```
+Studio · short sentence of what goes wrong
+Severity:  S1 loses work or prints wrong · S2 blocks a task · S3 has a way around · S4 cosmetic
+Version, system, browser engine
+Steps:     numbered, from a new document or an attached fixture
+Expected / Actual
+Evidence:  screenshot, console, document file
+Test:      name of the failing test that proves it
+Kind:      bug · awkward · missing function (with the gap id)
+```
+
+No fix without a test that failed before. S1 bugs go before new functions. Each round ends with a table of findings per
+studio, including the areas where nothing was found.
+
+## Wave plan
+
+Every task is one pull request. **At most four run at the same time**, counted together with World, Code and Vibe
+tasks. A task starts when its dependencies are merged.
+
+### S1: registry and Layout, end to end
+
+| Task | Content | Depends on | Files | Done when |
+| --- | --- | --- | --- | --- |
+| **S1.1** M | Registry: definition, validator, references, errors, adapters for command, tool and docs; an ADR | — | new `app/src/capabilities/`, new ADR, `scripts/capabilities.mjs`, `tests/architecture/guardrails.test.js` | One sample capability runs as command and tool; its page is generated; start-up does not grow |
+| **S1.2** L | Master pages in the model: undoable delete and facing switch, spreads, based-on, overrides, detach, ranges | — | `core/doc.js`, `engine/dl.js`, new `engine/layout/masters.js`, `core/ofini-migrate.js` | Bugs 1 and 2 have tests; old files look the same; an override survives a change of the master |
+| **S1.3** M | Preflight rule engine: rules, profiles, object links, safe fixes, SARIF | — | `engine/color/preflight.js`, new `engine/preflight/`, `core/color-doc.js` | Each rule has a fixture that fails and one that passes; today's eight results do not change |
+| **S1.4** M | MCP server without Proto assumptions; providers per studio; stable tool list | — | `engine/proto/mcp/` to `engine/mcp/`, `proto/mcp-host.js`, `cli/lib/mcp.mjs` | All Proto MCP tests pass with the same tool names; a grant for one document opens no other |
+| **S1.5** M | Layout capabilities: masters, pages, print setup, preflight, text styles | S1.1 to S1.3 | new `capabilities/defs/layout/`, `vibe/tools/index.js` | Every example passes its run, undo and dry-run test |
+| **S1.6** M | `ofini layout …` and `ofini mcp --file book.ofini` for Layout | S1.4, S1.5 | `cli/lib/main.mjs`, new `cli/lib/capability-cli.mjs`, `docs/cli.md`, `docs/mcp-server.md` | The proof below works without a window |
+| **S1.7** M | Interface: Pages panel with masters by drag, override on click with a key; preflight panel that jumps to the object | S1.2, S1.3 | `ui/panels/layout.js`, new `ui/panels/preflight.js` | A person repeats the proof with the mouse; the control count does not grow |
+| **S1.8** S | Skills `layout-master-system`, `print-ready`; 20 Layout evals; stale docs | S1.5, V0.4 for live runs | `ai/packs/guides`, new `tests/vibe/evals/layout/`, docs | Evals run in CI from recordings; the baseline is written down |
+
+Order: S1.1 to S1.4 together, then S1.5 and S1.7, then S1.6 and S1.8.
+
+**The proof.** One script does the same three times: through the assistant's tools, through MCP from an external client
+and with `ofini`. Create a spread master *Chapter* with page numbers, base *Chapter opening* on it, apply both to page
+ranges, override one item, run the offset preflight, apply the safe fixes, export a PDF. All three results must be the
+same document, every change must be one undo step, and a second preflight must show no error that a safe fix covers.
+
+### S2: calm interface, tool search, more studios
+
+| Task | Content | Depends on | Files | Done when |
+| --- | --- | --- | --- | --- |
+| **S2.1** M | Adaptive Proto toolbar | #198 merged | `proto/tools/index.js`, new `ui/toolbar-model.js`, `styles/proto.css` | Every context row has a test; journey "draw, edit points, leave" by keyboard and mouse |
+| **S2.2** M | Tool search on the catalog; core and studio sets; provider tool search; `batch` | S1.1, S1.8 | `vibe/tools/index.js`, `vibe/session.js`, `ai/providers/anthropic.js` | At most 12,000 tokens at the start; evals not worse; then on by default |
+| **S2.3** M | Palette from the catalog: descriptions, synonyms, generated forms | S1.1 | `ui/command-palette.js`, `ui/command-search.js` | 50 beginner words find the right command among the first three |
+| **S2.4** S | Control counter as a check, budgets, pull request template | — | new `scripts/ui-budget.mjs`, `.github/` | The check fails when a studio's number grows |
+| **S2.5** M | Bug hunt base: undo test over all document commands and tools; journey runner | S1.1 | new `tests/journeys/`, `scripts/lib/cdp.mjs` | Runs in CI; findings filed in the report format |
+| **S2.6** M | Vector and Pixel: adopt tools and commands; add those marked *command only* | S1.1, #200 | `capabilities/defs/{design,vector,pixel}/` | No unlinked document command in the matrix |
+| **S2.7** M | Office: adopt the tools of Document, Spreadsheet, Presentation, Whiteboard | S1.1 | `capabilities/defs/{document,sheet,slides,board}/` | Same; grouped names have aliases |
+| **S2.8** M | Scene: adopt and group 55 tools | S1.1 | `capabilities/defs/scene/` | At most 25 tools; Scene evals not worse |
+
+### S3: MCP everywhere and studio depth
+
+| Task | Content | Depends on | Files | Done when |
+| --- | --- | --- | --- | --- |
+| **S3.1** M | MCP resources and prompts for all studios, `--folder`, hidden-instruction corpus | S1.6, S2.6 to S2.8 | `engine/mcp/providers/`, `cli/lib/mcp.mjs` | An external agent reads and changes one document of every kind the CLI loads |
+| **S3.2** M | MCP version 2026-07-28 beside 2025-11-25 | S1.4 | `engine/mcp/`, `src-tauri/src/mcp_server.rs` | Recorded conversations of both versions pass |
+| **S3.3** M | World capabilities instead of a separate tool set | S1.1, World T15 | `capabilities/defs/world/` | T15's tools come from the registry |
+| **S3.4** M | Layout text: baseline grid, wrap, pattern styles, overset | S1.5 | `engine/layout/`, `ui/panels/` | Tools and controls use the same definitions |
+| **S3.5** M | Digital: asset sets, picture sizes, one check format | S2.6 | `engine/export/`, `capabilities/defs/design/` | A set for web and app from one call, same bytes twice |
+| **S3.6** M | Vector: path tools, repeat, trace | S2.6 | `engine/vector/`, `capabilities/defs/vector/` | Skills `icon-set-consistency` and `trace-and-clean` pass their evals |
+| **S3.7** M | Spreadsheet: explain and audit | S2.7 | `app/src/office/sheet/`, `capabilities/defs/sheet/` | Finds all planted errors in the fixture workbook |
+| **S3.8** M | Skills for Pixel, Presentation, Vibe and the rest of this page | S2.6 to S2.8 | `ai/packs/` | Every studio has at least four; every tool is named by a skill or marked obvious |
+
+### S4: professional depth
+
+Each line is split into one-PR tasks when its turn comes.
+
+| Task | Content | Depends on |
+| --- | --- | --- |
+| **S4.1** L | Ink compositor, separations, overprint preview | E2.1, S1.3 |
+| **S4.2** M | Imposition; ink manager | S1.6 |
+| **S4.3** M | Technical inks for dielines and varnish | S4.1; copy of ISO 19593-1 |
+| **S4.4** L | Dimensions, callouts, parts lists, projections, DXF | S3.6 |
+| **S4.5** L | Exploded views, line drawings from 3D | World T15 |
+| **S4.6** L | Texture design and painting, material library, MaterialX subset | World T8, T13 |
+| **S4.7** M | Structured topics, SVG with hotspots | C2.1, S4.4 |
+| **S4.8** M | Macros and batch from recorded capabilities | S2.6 |
+
+### Risks
+
+| Risk | Answer |
+| --- | --- |
+| The migration stalls halfway and there are five definitions instead of four | Each S2 adoption task ends with the old definition deleted; the matrix shows what is left |
+| Grouped tools confuse models | Evals before and after; the grouping is a field, so it can change without touching the function |
+| Conflicts with running World, Code, Vibe and Proto work | S1 touches almost only Layout and new files; S1.4 waits for open changes in `engine/proto/mcp` (#198) |
+| New master pages change old files | Old files keep simple masters; a picture comparison of fixtures before and after |
+
+## Open questions
+
+1. **Order.** Should S1 take slots from World, Code and Vibe? *Recommendation:* two of four slots until the proof works.
+2. **Compact tool list as the default** once the evals agree? *Recommendation:* yes; it changes cost and behavior for
+   everyone.
+3. **CMYK profile.** Offer the FOGRA39 profile from CTAN as a download, after a look at its origin? It comes from
+   characterization data of a third party, so the license text alone may not be enough.
+4. **Standards to buy.** ISO 19593-1 for dielines now, or only when a packaging user asks?
+5. **Technical writing.** Is there a pilot user for S1000D or DITA? Without one it stays at structured topics and SVG.
+
+## Sources
+
+Read or searched in December 2026. Standards behind a paywall were not read; only their public descriptions were.
+
+1. Anthropic, [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
+2. Model Context Protocol, [Tools, 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+3. Anthropic, [Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)
+4. Model Context Protocol,
+   [Client best practices](https://modelcontextprotocol.io/docs/develop/clients/client-best-practices)
+5. Model Context Protocol, [Changelog 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
+6. Adobe, [Manage parent items](https://helpx.adobe.com/indesign/desktop/create-and-organize-pages/create-and-manage-parent-pages/manage-parent-items.html)
+7. [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) (license read from the repository)
+8. Pantone, [API license](https://www.pantone.com/license/pantone-api); IMG.LY,
+   [Pantone licensing](https://support.img.ly/does-img-ly-support-pantone-colorbook-licensing)
+9. CTAN, [colorprofiles](https://ctan.org/tex-archive/support/colorprofiles)
+10. veraPDF, [Validation](https://docs.verapdf.org/validation/)
+11. PDF Association, [ISO 15930 (PDF/X)](https://pdfa.org/resource/iso-15930-pdfx/); PRINTING United Alliance,
+    [PDF/X](https://printtechnologies.org/standards/pdf-x)
+12. Ghent Workgroup, [GWG 2022 specifications](https://gwg.org/technical-specifications/gwg-2022-specifications/)
+    (numeric limits not checked yet)
+13. ISO, [19593-1:2018](https://www.iso.org/standard/65428.html) and the
+    [listed second edition](https://www.iso.org/standard/90532.html) (publication status unclear)
+14. Design Tokens Community Group,
+    [first stable version](https://www.w3.org/community/design-tokens/2025/10/28/design-tokens-specification-reaches-first-stable-version/)
+    and [report 2025.10](https://www.designtokens.org/TR/2025.10)
+15. ISO, [129-1:2018](https://www.iso.org/standard/64007.html)
+16. Library of Congress, [DXF](https://loc.gov/preservation/digital/formats/fdd/fdd000446.shtml) and
+    [DWG](https://loc.gov/preservation/digital/formats/fdd/fdd000445.shtml); GNU,
+    [LibreDWG](https://www.gnu.org/software/libredwg/manual/LibreDWG.html)
+17. W3C, [WebCGM 2.1 is a Recommendation](https://www.w3.org/news/2010/webcgm-21-is-a-w3c-recommendation). A vendor's
+    [webinar from 2020](https://www.slideshare.net/slideshow/talking-technical-illustration-episode-2-s1000d-illustrations/238976496)
+    calls the S1000D profile a subset of it; the current S1000D rules for SVG and CGM were not verified
+18. DITA Open Toolkit, [DITA 2.0 preview support](https://www.dita-ot.org/dev/reference/dita-v2-0-support.html)
+19. [S1000D downloads](https://users.s1000d.org/)

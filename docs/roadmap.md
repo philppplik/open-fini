@@ -30,6 +30,11 @@ including what OpenFini may reuse from the MIT/Apache-licensed ArtCraft apps), a
 engines: hotspots, what moves to workers, WebAssembly, WebGPU or Rust, budgets and waves
 ([concepts/optimization-native-engines.md](concepts/optimization-native-engines.md)).
 
+How every studio gets more precise functions that people and AI agents can use, without a crowded interface, is planned
+in [concepts/suite-tools-and-skills.md](concepts/suite-tools-and-skills.md): one capability registry, MCP and `ofini` for
+all studios, tools and skills per studio, print, digital and technical work, UX budgets, a bug hunt and waves S1 to S4.
+[capabilities.md](capabilities.md) is generated from the code and shows what exists per studio today.
+
 These are plans, not promises: the order can change with feedback and contributions.
 
 ## What is missing today
