@@ -52,7 +52,7 @@ import { canEdit, toVectorOp } from "./tools/vector.js";
 import { FRAME_PRESETS } from "./tools/presets.js";
 import { startTextEdit } from "./tools/text.js";
 import * as E from "./tools/edit.js";
-import { inFlow, lockedSet } from "./tools/common.js";
+import { inFlow, lockedSet, isBoolean } from "./tools/common.js";
 import { createLayersPanel } from "./panels/layers.js";
 import { createPagesPanel } from "./panels/pages.js";
 import { createDesignPanel } from "./panels/design.js";
@@ -501,7 +501,7 @@ export function mountProto(host, doc, app) {
     box: (id) => view.geo.get(id) || view.rootBox(id),
     pickAt(sx, sy, { deep = false } = {}) {
       const w = toWorld(view.camera, sx, sy);
-      return pick(view.geo, w.x, w.y, { deep, context: ctl.context() });
+      return pick(view.geo, w.x, w.y, { deep, context: ctl.context(), whole: isBoolean(prj.model) });
     },
     toWorld: (sx, sy) => toWorld(view.camera, sx, sy),
     toStage: (wx, wy) => toScreen(view.camera, wx, wy),

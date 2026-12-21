@@ -51,9 +51,12 @@ function insideAny(geo, e, set) {
   return false;
 }
 
+/** (id) → whether the layer is a boolean group, which a click selects as a whole. */
+export const isBoolean = (model) => (id) => model.nodes[id]?.type === "boolean";
+
 /** What a click at a world point selects (locked layers are skipped). */
 export function pickLayer(ws, w, { deep = false, context } = {}) {
-  return pick(selectableGeo(ws), w.x, w.y, { deep, context: context === undefined ? ws.controller.context() : context });
+  return pick(selectableGeo(ws), w.x, w.y, { deep, context: context === undefined ? ws.controller.context() : context, whole: isBoolean(ws.model()) });
 }
 
 /**

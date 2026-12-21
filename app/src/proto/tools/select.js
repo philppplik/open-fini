@@ -128,7 +128,7 @@ export function createMoveTool(ws) {
     }
     const n = model().nodes[id];
     const top = hitTest(selectableGeo(ws), w.x, w.y)[0];
-    const background = !label && n && n.parent == null && isContainer(n.type) && top?.key === id && indexOf(model()).get(id).length > 0;
+    const background = !label && n && n.parent == null && isContainer(n.type) && n.type !== "boolean" && top?.key === id && indexOf(model()).get(id).length > 0;
     const was = ws.selection.includes(id);
     if (background && !was && !isMod(e)) {
       st = { mode: "press-bg", id, p0: p, w0: w, e };

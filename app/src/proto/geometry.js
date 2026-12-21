@@ -11,7 +11,7 @@
 // Public API
 //   createGeometry() → geo   .setRoot(rootId, entries[]) .dropRoot(rootId) .get(key) .rootBox(rootId) .entries()
 //   hitTest(geo, x, y) → entries containing the point, top-most first
-//   pickAt(geo, x, y, { deep, context }) → node id to select, or null
+//   pickAt(geo, x, y, { deep, context, whole }) → node id to select, or null
 //   marqueeSelect(geo, rect, { scope }) → node ids
 //   unionRect(rects) / rectsIntersect(a, b) / normRect(x0, y0, x1, y1)
 
@@ -114,10 +114,11 @@ function chainOf(geo, e) {
  *   deep      Ctrl/Cmd-click: the top-most layer under the point
  *   context   a parent key whose children are being selected (the parent of the current selection): a hit inside it
  *             selects the child of it that contains the point
+ *   whole     (id) → true for top-level layers a click selects as a whole (boolean groups; double-click goes inside)
  * Otherwise a click selects the top-level layer's child under the point (the layers of a frame), or the top-level
  * layer itself (its background, or a layer that is not a container). Layers inside an instance select the instance.
  */
-export function pickAt(geo, x, y, { deep = false, context = null } = {}) {
+export function pickAt(geo, x, y, { deep = false, context = null, whole = null } = {}) {
   const hits = hitTest(geo, x, y);
   const hit = hits[0];
   if (!hit) return null;
@@ -127,7 +128,8 @@ export function pickAt(geo, x, y, { deep = false, context = null } = {}) {
     const i = chain.findIndex((e) => e.parent === context);
     if (i >= 0) return chain[i].sel;
   }
-  const pick = chain.length >= 2 ? chain[chain.length - 2] : chain[0];
+  const root = chain[chain.length - 1];
+  const pick = chain.length >= 2 && !whole?.(root.sel) ? chain[chain.length - 2] : root;
   return pick.sel;
 }
 
