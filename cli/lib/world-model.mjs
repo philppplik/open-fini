@@ -51,20 +51,20 @@ export function worldStarter({ title = "Untitled world", template = "empty", ran
   const light = (name, kind, p, power) => ({ op: "node.create", type: "light", fields: { name, xf: { p, r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, light: { ...lightDefaults(kind), power } } });
   if (template === "studio") {
     ops.push(mat("mt1", "Floor", "#d9d9de"), mat("mt2", "Red", "#c0392b"), mat("mt3", "Steel", "#b8bcc4"));
-    ops.push({ op: "node.create", type: "mesh", fields: { name: "Floor", prim: { kind: "plane", size: [12, 12] }, mats: ["mt1"] } });
-    ops.push({ op: "node.create", type: "mesh", id: "nbox", fields: { name: "Box", xf: { p: [-0.8, 0.5, 0], r: [0, 25, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "box", size: [1, 1, 1], segs: [1, 1, 1] }, mats: ["mt2"] } });
-    ops.push({ op: "node.create", type: "mesh", fields: { name: "Ball", xf: { p: [0.8, 0.5, 0.3], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "sphere", radius: 0.5, segs: 32, rings: 16 }, mats: ["mt3"] } });
+    ops.push({ op: "node.create", type: "mesh", fields: { name: "Floor", prim: { kind: "plane", size: 12 }, mats: ["mt1"] } });
+    ops.push({ op: "node.create", type: "mesh", id: "nbox", fields: { name: "Box", xf: { p: [-0.8, 0.5, 0], r: [0, 25, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "box", size: [1, 1, 1] }, mats: ["mt2"] } });
+    ops.push({ op: "node.create", type: "mesh", fields: { name: "Ball", xf: { p: [0.8, 0.5, 0.3], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "sphere", radius: 0.5, segments: 32, rings: 16 }, mats: ["mt3"] } });
     ops.push(light("Fill light", "point", [-3, 2, 3], 300), light("Rim light", "point", [0, 3, -3], 500));
-    ops.push({ op: "node.update", id: cam.id, set: { xf: { p: [3.2, 2.2, 5], r: [-17, 33, 0], s: [1, 1, 1], ro: "XYZ" } } });
+    ops.push({ op: "node.update", id: cam.id, set: { xf: { p: [3.2, 2.2, 5], r: [-17, 33, 0], s: [1, 1, 1], ro: "YXZ" } } });
   } else {
     ops.push(mat("mt1", "Pedestal", "#e8e8ec"), mat("mt2", "Product", "#2f6fdb"));
-    ops.push({ op: "node.create", type: "mesh", fields: { name: "Floor", prim: { kind: "plane", size: [12, 12] }, mats: ["mt1"] } });
-    ops.push({ op: "node.create", type: "mesh", fields: { name: "Pedestal", xf: { p: [0, 0.05, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "cylinder", radius: 0.8, height: 0.1, segs: 48, caps: true }, mats: ["mt1"] } });
-    const subject = { name: "Product", xf: { p: [0, 0.6, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "rounded-box", size: [0.8, 0.9, 0.5], radius: 0.08, segs: 4 }, mats: ["mt2"] };
+    ops.push({ op: "node.create", type: "mesh", fields: { name: "Floor", prim: { kind: "plane", size: 12 }, mats: ["mt1"] } });
+    ops.push({ op: "node.create", type: "mesh", fields: { name: "Pedestal", xf: { p: [0, 0.05, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "cylinder", radius: 0.8, depth: 0.1, vertices: 48 }, mats: ["mt1"] } });
+    const subject = { name: "Product", xf: { p: [0, 0.6, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "rounded-box", size: [0.8, 0.9, 0.5], radius: 0.08, segments: 4 }, mats: ["mt2"] };
     if (template === "turntable") subject.anim = { "xf.r.1": { kf: [{ t: 0, v: 0 }, { t: 4, v: 360, e: "linear" }] } };
     ops.push({ op: "node.create", type: "mesh", id: "nsubj", fields: subject });
     ops.push(light("Fill light", "point", [-3, 1.5, 3], 250), light("Rim light", "point", [2, 2.5, -3], 400));
-    ops.push({ op: "node.update", id: cam.id, set: { xf: { p: [2.4, 1.7, 3.6], r: [-15, 33, 0], s: [1, 1, 1], ro: "XYZ" } } });
+    ops.push({ op: "node.update", id: cam.id, set: { xf: { p: [2.4, 1.7, 3.6], r: [-15, 33, 0], s: [1, 1, 1], ro: "YXZ" } } });
   }
   ops.push({ op: "node.update", id: key.id, set: { name: "Key light", xf: { p: [3, 5, 3], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" } } });
   model = run(model, ops);
