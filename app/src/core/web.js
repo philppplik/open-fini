@@ -104,18 +104,21 @@ export class WebProject extends Emitter {
     this._dirtySoon();
   }
 
-  /** Replaces the text of a file. `origin` is "editor", "visual" or "api" (listeners may ignore their own writes). */
-  setText(path, text, origin = "api") {
+  /**
+   * Replaces the text of a file. `origin` is "editor", "visual" or "api" (listeners may ignore their own writes).
+   * `by` is "user" (typing) or "collab" (another room member) when that is known; see vibe/file-journal.js.
+   */
+  setText(path, text, origin = "api", by = undefined) {
     const f = this.get(path);
     if (!f || typeof f.text !== "string") throw new Error(`“${path}” is not a text file.`);
     if (f.text === text) return false;
     f.text = text;
-    this.#touch("text", { path: f.path, origin });
+    this.#touch("text", { path: f.path, origin, by });
     return true;
   }
 
   /** Adds a text file (string) or binary file (Uint8Array). Throws when the path exists. */
-  create(path, content = starterContent(path), { mime } = {}) {
+  create(path, content = starterContent(path), { mime, by } = {}) {
     path = normalizePath(path);
     if (!path) throw new Error("Enter a file name.");
     if (this.files.has(path) || [...this.files.keys()].some((p) => p.startsWith(`${path}/`))) throw new Error(`“${path}” already exists.`);
@@ -123,7 +126,7 @@ export class WebProject extends Emitter {
     const m = mime || mimeOf(path);
     const f = typeof content === "string" && isTextPath(path) ? { path, mime: m, text: content } : { path, mime: m, bytes: typeof content === "string" ? strToU8(content) : content };
     this.files.set(path, f);
-    this.#touch("tree", { kind: "add", path });
+    this.#touch("tree", { kind: "add", path, by });
     return f;
   }
 
@@ -277,6 +280,9 @@ export class WebProject extends Emitter {
     return web;
   }
 }
+
+/** Projects a tool call made from scratch (not opened from a file): undoing the call empties them (vibe/file-journal.js). */
+export const createdProjects = new WeakSet();
 
 /** Gives a document a website project (and wires its dirty flag to the document). */
 export function ensureWeb(doc, files = null, opts = {}) {

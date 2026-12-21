@@ -14,6 +14,8 @@ export class History extends Emitter {
     // Optional ambient tag stamped on every entry pushed while it is set (e.g. { chat, run } of the Vibe chat that
     // holds the document write lock). Entries with different tags never coalesce. See docs/adr/0008-vibe-hub.md.
     this.tag = null;
+    /** Runs (tag.run) that lost applied entries to the limits or clear(): they can no longer be undone completely. */
+    this.trimmedRuns = new Set();
   }
 
   get canUndo() {
@@ -52,6 +54,7 @@ export class History extends Emitter {
   #trim() {
     while (this.entries.length > 1 && (this.entries.length > this.limitEntries || this.bytes > this.limitBytes)) {
       const e = this.entries.shift();
+      if (this.index && e.tag?.run) this.trimmedRuns.add(e.tag.run);
       this.bytes -= e.bytes || 0;
       this.index = Math.max(0, this.index - 1);
     }
@@ -74,6 +77,7 @@ export class History extends Emitter {
   }
 
   clear() {
+    for (const e of this.entries.slice(0, this.index)) if (e.tag?.run) this.trimmedRuns.add(e.tag.run);
     this.entries = [];
     this.index = 0;
     this.bytes = 0;
