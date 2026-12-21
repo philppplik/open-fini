@@ -122,6 +122,7 @@ export function mountWorld(host, doc, app) {
   const view = createView(stage, {
     model: () => preview || prj.model,
     scene: () => ctl.scene,
+    grid: () => state.grid,
     lens: (size) => api.lens(size),
     cameraView: () => api.cameraView,
     shading: () => state.shading,
@@ -309,7 +310,13 @@ export function mountWorld(host, doc, app) {
     };
     anim = requestAnimationFrame(step);
   }
-  if (!state.cam) state.cam = C.frame(C.defaultCamera(), sceneBounds(prj.model, ctl.scene), 1.6);
+  if (!state.cam) {
+    // start where the scene camera looks from; without one, frame everything
+    const cid = prj.model.scenes[ctl.scene]?.camera;
+    const b = sceneBounds(prj.model, ctl.scene);
+    if (cid && prj.model.nodes[cid]) state.cam = C.camFromLens(C.lensFromMatrix(worldMatrix(prj.model, cid), prj.model.nodes[cid].cam), b);
+    else state.cam = C.frame(C.defaultCamera(), b, 1.6);
+  }
 
   // ------------------------------------------------------------------------------------------- helpers
   const guard = (fn) => {
@@ -561,7 +568,7 @@ export function mountWorld(host, doc, app) {
       if (snapPoint) return snapPoint;
       return (p) => {
         const wpp = C.worldPerPixel(api.lens(view.size), p, view.size.h);
-        return G.snapPoint({ ...state.grid.spec, size: state.snap.move * Math.max(1, state.grid.spec.subdivisions || 1) }, state.grid.plane, p, 12 * wpp).point;
+        return G.snapPoint({ ...state.grid.spec, size: state.snap.move * Math.max(1, state.grid.spec.subdivisions || 1) }, state.grid.plane, p, 12 * wpp, state.snap.move).point;
       };
     },
     get grid() {
@@ -571,7 +578,7 @@ export function mountWorld(host, doc, app) {
     setGrid(o) {
       const { visible, plane, ...spec } = o;
       state.grid = { spec: { ...state.grid.spec, ...spec }, plane: plane || state.grid.plane, visible: visible ?? state.grid.visible };
-      view.drawOverlay();
+      view.render();
       app.emit("commands");
     },
     workplaneFromView() {
@@ -622,7 +629,7 @@ export function mountWorld(host, doc, app) {
     setHud(text) {
       hud.textContent = text || "";
       hud.hidden = !text;
-      if (text) app.status(text);
+      app.status(text || "");
     },
     announce,
     contextMenu(x, y) {

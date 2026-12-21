@@ -317,9 +317,9 @@ export function createTools(ws, stage) {
     } else if (e.button === 2) {
       drag = { kind: "right", start: p, shift: e.shiftKey };
     } else if (e.button === 0) {
-      const g = editable() ? hitGizmo(p) : null;
-      if (g) {
-        const hd = g.hd;
+      const at = editable() ? hitGizmo(p) : null;
+      if (at) {
+        const { hd, g } = at;
         const axes = g.axes;
         let constraint = null;
         if (hd.axis >= 0) constraint = { axis: "xyz"[hd.axis], space: ws.space, plane: false };
@@ -486,8 +486,8 @@ export function createTools(ws, stage) {
     const proj = (p) => C.project(l, p, w, h);
     const sceneCam = model.scenes[ws.scene]?.camera;
 
-    // the ground grid (or the workplane grid) of the shared grid engine, clipped at the near plane
-    if (ws.grid.visible && !ws.cameraView) paintGrid(ctx, l, w, h);
+    // the ground (or workplane) grid is part of the GPU scene, so objects cover it; the software preview draws it here
+    if (ws.view.mode === "software" && ws.grid.visible && !ws.cameraView) paintGrid(ctx, l, w, h);
 
     // light, camera and empty glyphs
     ctx.lineWidth = 1.25;
@@ -688,10 +688,8 @@ export function createTools(ws, stage) {
 
   function paintGrid(ctx, l, w, h) {
     const plane = ws.grid.plane;
-    const center = G.fromPlane(plane, ...G.toPlane(plane, l.target).slice(0, 2));
-    const wpp = C.worldPerPixel(l, center, h);
-    const extent = Math.min(4000, Math.max(8, Math.max(w, h) * wpp * 3));
-    const lines = G.gridLines(ws.grid.spec, plane, center, extent, 1 / wpp);
+    const { spec, center, extent, ppm } = G.gridView(ws.grid.spec, plane, l, h);
+    const lines = G.gridLines(spec, plane, center, extent, ppm);
     const near = l.ortho ? -Infinity : Math.max(l.near, 1e-3);
     const depth = (p) => -dot(sub(p, l.eye), l.back);
     const draw = (segs, alpha, width) => {

@@ -104,10 +104,14 @@ export function itemXf(it, delta, session) {
   return base;
 }
 
+/** Drops floating-point dust (a tenth of a micrometer, a millionth of a degree), so typed values stay readable. */
+const round = (v) => Math.round(v * 1e7) / 1e7 + 0;
+const tidy = (xf) => ({ ...xf, p: xf.p.map(round), r: xf.r.map(round), s: xf.s.map(round) });
+
 /** One batch operation for the delta (null when the session is empty). */
 export function transformOps(session, delta) {
   if (!session.items.length) return null;
-  return { op: "batch", ops: session.items.map((it) => ({ op: "node.update", id: it.id, set: { xf: itemXf(it, delta, session) } })) };
+  return { op: "batch", ops: session.items.map((it) => ({ op: "node.update", id: it.id, set: { xf: tidy(itemXf(it, delta, session)) } })) };
 }
 
 // ------------------------------------------------------------------------------------------- pointer → delta

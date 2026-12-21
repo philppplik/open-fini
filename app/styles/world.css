@@ -35,7 +35,8 @@
 .of-world__badge { top: 12px; }
 .of-world__hud[hidden], .of-world__badge[hidden] { display: none; }
 
-/* ---- outliner */
+/* ---- outliner (fills its dock group: only the rows in view exist, so the list needs a height of its own) */
+.of-panel--slot:has(> .of-world-outliner) { height: 100%; }
 .of-world-outliner { display: flex; flex-direction: column; height: 100%; min-height: 120px; }
 .of-world-outliner__search { flex: none; margin: 6px 8px; padding: 4px 8px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-input, var(--of-bg-app)); color: inherit; font: inherit; font-size: var(--of-fs-sm); }
 .of-world-outliner__list { position: relative; flex: 1 1 0; min-height: 0; overflow: auto; outline: none; }

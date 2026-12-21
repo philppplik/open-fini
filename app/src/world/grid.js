@@ -9,11 +9,14 @@
 //   GROUND, WORLD_GRID, GRID_TYPE_IDS
 //   planeAxes(plane) → { u, v, n }        toPlane(plane, p) → [u, v, h]     fromPlane(plane, u, v, h = 0) → point
 //   planeFromView(lens, through) → plane (facing the camera)                 alignedPlane("xy" | "yz" | "xz", origin)
-//   snapPoint(spec, plane, p, tol) → { point, kind, feature } the point snapped on the plane (its height kept): a grid
+//   snapPoint(spec, plane, p, tol, rise = 0) → { point, kind, feature } the point snapped on the plane (its height kept): a grid
 //       vertex or line within `tol` meters, else the increment size / subdivisions
 //   gridLines(spec, plane, center, extent, ppm) → { major, minor, majorAlpha, minorAlpha } as 3D segment lists
-//       ([[a, b], …]) covering a square of `extent` meters around `center`, with the engine's density fade
+//   gridView(spec, plane, lens, height) → { spec, center, extent, ppm, key }   what to draw for a view: the spec at the
+//       level that fits the zoom (1 m, 10 m, 100 m …), in steps, so an orbit keeps the same lines (`key`)
+//       (gridLines returns [[a, b], …]) covering a square of `extent` meters around `center`, with the engine's density fade
 import { normalizeGrid, compileGrid, snapToGrid, gridGeometry, GRID_TYPES } from "../engine/grid/grid.js";
+import { worldPerPixel } from "./camera.js";
 import { add, sub, scale, dot, cross, norm } from "./math.js";
 
 export const GROUND = Object.freeze({ origin: [0, 0, 0], normal: [0, 1, 0], xAxis: [1, 0, 0] });
@@ -49,10 +52,27 @@ export function alignedPlane(axes = "xz", origin = [0, 0, 0]) {
   return { origin: origin.slice(), normal: [0, 1, 0], xAxis: [1, 0, 0] };
 }
 
-/** Snaps a point on the plane (its distance from the plane is kept). */
-export function snapPoint(spec, plane, p, tol) {
+export function gridView(spec, plane, l, height) {
+  const s = { ...WORLD_GRID, ...spec };
+  const [u, v] = toPlane(plane, l.target);
+  const ppm = 1 / worldPerPixel(l, l.target, height);
+  let k = 1;
+  while (s.size * k * ppm < 16 && k < 1e6) k *= 10;
+  const shown = { ...s, size: s.size * k, sizeY: s.sizeY * k };
+  // a quarter-octave of zoom and a cell of panning share the same lines
+  const zoom = Math.round(Math.log2(ppm) * 4) / 4;
+  const extent = Math.max(shown.size * 8, 2600 / 2 ** zoom);
+  const cell = Math.max(shown.size, extent / 16);
+  const cu = Math.round(u / cell) * cell;
+  const cv = Math.round(v / cell) * cell;
+  return { spec: shown, center: fromPlane(plane, cu, cv), extent, ppm: 2 ** zoom, key: JSON.stringify([shown, plane, zoom, cu, cv]) };
+}
+
+/** Snaps a point on the plane; its distance from the plane is kept, or snapped to steps of `rise` meters. */
+export function snapPoint(spec, plane, p, tol, rise = 0) {
   const g = compileGrid(normalizeGrid({ ...WORLD_GRID, ...spec }));
-  const [a, b, hgt] = toPlane(plane, p);
+  const [a, b, hgt0] = toPlane(plane, p);
+  const hgt = rise > 0 ? Math.round(hgt0 / rise) * rise : hgt0;
   const hit = snapToGrid(g, a, b, tol);
   if (hit) return { point: fromPlane(plane, hit.x, hit.y, hgt), kind: hit.kind, feature: hit.feature };
   const s = normalizeGrid({ ...WORLD_GRID, ...spec });

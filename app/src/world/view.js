@@ -3,7 +3,7 @@
 // the tools through `overlay`), shading modes, and the read-only software preview when the device has neither WebGPU
 // nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
 //
-//   createView(host, { model(), scene(), lens(size), cameraView(), shading(), overlay(ctx, size), preference, onReady,
+//   createView(host, { model(), scene(), grid(), lens(size), cameraView(), shading(), overlay(ctx, size), preference, onReady,
 //                      onError }) → view
 //     view.size                    { w, h } in CSS pixels
 //     view.ready / view.mode       "gpu" | "software" | "loading" | "error"
@@ -18,6 +18,7 @@
 // wireframe see-through. Shading is view state: the model is never changed for it.
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
+import * as G from "./grid.js";
 import { runJob } from "../core/workers/index.js";
 import { createEvaluator } from "./evaluate.js";
 
@@ -90,6 +91,8 @@ export function createView(host, o) {
         xray: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }),
         xrayWire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false }),
       };
+      makeGrid();
+      makeSolidLights();
       view.mode = "gpu";
       resize();
       o.onReady?.(view);
@@ -130,6 +133,74 @@ export function createView(host, o) {
     return applyLens(o.lens(size));
   }
 
+  // ------------------------------------------------------------------------------------------- ground grid
+
+  // The grid is part of the scene pass, so objects cover it; it is outside `sync.root`, so it is never picked, and
+  // marked as an overlay, so captures skip it. It fades out with the distance from the view target.
+  let grid = null;
+  function makeGrid() {
+    const { TSL } = THREE;
+    const target = TSL.uniform(new THREE.Vector3());
+    const radius = TSL.uniform(10);
+    const lines = (opacity) => {
+      const o2 = TSL.uniform(0);
+      const m = new THREE.LineBasicNodeMaterial({ color: 0x9a9aa6, transparent: true, depthWrite: false });
+      m.opacityNode = o2.mul(opacity).mul(TSL.float(1).sub(TSL.positionWorld.distance(target).div(radius).clamp(0, 1)).pow(1.5));
+      m.allowOverride = false; // solid and wireframe shading override every other material
+      const obj = new THREE.LineSegments(new THREE.BufferGeometry(), m);
+      obj.userData.overlay = true;
+      obj.frustumCulled = false;
+      obj.renderOrder = -1;
+      return { obj, alpha: o2, m };
+    };
+    grid = { major: lines(0.55), minor: lines(0.25), target, radius, key: null, group: new THREE.Group() };
+    grid.group.userData.overlay = true;
+    grid.group.add(grid.major.obj, grid.minor.obj);
+    vp.scene.add(grid.group);
+  }
+
+  function updateGrid() {
+    const g = o.grid();
+    grid.group.visible = g.visible && !o.cameraView();
+    if (!grid.group.visible) return;
+    const l = o.lens(size);
+    const v = G.gridView(g.spec, g.plane, l, size.h);
+    grid.target.value.set(...l.target);
+    grid.radius.value = v.extent / 2;
+    // a hair in front of its plane, so a ground object at the same height does not flicker; behind it when rendered
+    const { n } = G.planeAxes(g.plane);
+    const side = G.toPlane(g.plane, l.eye)[2] >= 0 ? 1 : -1;
+    const lift = side * (o.shading() === "rendered" ? -1 : 1) * v.extent * 2e-4;
+    grid.group.position.set(n[0] * lift, n[1] * lift, n[2] * lift);
+    if (v.key === grid.key) return;
+    grid.key = v.key;
+    const lines = G.gridLines(v.spec, g.plane, v.center, v.extent, v.ppm);
+    for (const [part, segs, alpha] of [[grid.major, lines.major, lines.majorAlpha], [grid.minor, lines.minor, lines.minorAlpha]]) {
+      part.obj.geometry.dispose();
+      part.obj.geometry = new THREE.BufferGeometry();
+      part.obj.geometry.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(segs.flat(2)), 3));
+      part.obj.visible = segs.length > 0 && alpha > 0;
+      part.alpha.value = alpha;
+    }
+  }
+
+  // Solid and wireframe shading ignore the scene's lights: a sky light and a light from behind the camera.
+  let solidLights = null;
+  function makeSolidLights() {
+    const key = new THREE.DirectionalLight(0xffffff, 2);
+    const sky = new THREE.HemisphereLight(0xffffff, 0x6a6a72, 1.4);
+    solidLights = { group: new THREE.Group(), key };
+    solidLights.group.add(sky, key, key.target);
+    solidLights.group.visible = false;
+    vp.scene.add(solidLights.group);
+  }
+
+  function aimSolidLight() {
+    const l = o.lens(size);
+    const at = l.back.map((v, i) => v + l.up[i] * 0.8 - l.right[i] * 0.5);
+    solidLights.key.position.set(...at);
+  }
+
   // ------------------------------------------------------------------------------------------- shading
 
   /** The model as the shading mode shows it (material preview: the studio environment instead of the scene's). */
@@ -149,9 +220,11 @@ export function createView(host, o) {
     if (mode === "solid" || mode === "wireframe") {
       scene.background = new THREE.Color(getComputedStyle(host).getPropertyValue("--of-world-bg").trim() || "#2b2b30");
       scene.backgroundBlurriness = 0;
+      scene.environmentIntensity = 0; // the next vp.update restores it
     }
+    solidLights.group.visible = mode === "solid" || mode === "wireframe";
     vp.sync.root.traverse((obj) => {
-      if (obj.isLight && obj.userData.worldId) obj.visible = mode !== "material" && o.model()?.nodes?.[obj.userData.worldId]?.visible !== false;
+      if (obj.isLight && obj.userData.worldId) obj.visible = mode === "rendered" && o.model()?.nodes?.[obj.userData.worldId]?.visible !== false;
     });
   }
 
@@ -196,6 +269,8 @@ export function createView(host, o) {
           applyShading();
           applyCutters(model);
         }
+        updateGrid();
+        if (solidLights.group.visible) aimSolidLight();
         await vp.frame(frameCamera());
       } catch (err) {
         console.error(err);
@@ -277,6 +352,7 @@ export function createView(host, o) {
     ro.disconnect();
     try {
       for (const m of Object.values(overrides || {})) m.dispose();
+      for (const part of grid ? [grid.major, grid.minor] : []) (part.obj.geometry.dispose(), part.m.dispose());
       vp?.dispose();
     } catch {
       /* a lost device may fail to release */

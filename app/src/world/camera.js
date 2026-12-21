@@ -10,6 +10,7 @@
 //   defaultCamera() → cam                 lensOf(cam) → lens            lensFromMatrix(m, camField) → lens
 //   orbit(cam, dYaw, dPitch) / pan(cam, dx, dy, height) / zoom(cam, steps) / flyMove(cam, [f, r, u]) / flyLook(cam, dYaw, dPitch)
 //   viewPreset(cam, name, { ortho }) → cam   names: front, back, right, left, top, bottom
+//   camFromLens(lens, bounds) → cam       the editor camera that looks from a lens (without its roll)
 //   opposite(cam) → cam                   frame(cam, bounds, aspect) → cam
 //   project(lens, point, w, h) → { x, y, depth, visible }      ray(lens, sx, sy, w, h) → { origin, dir }
 //   worldPerPixel(lens, point, h) → meters per screen pixel at the depth of `point`
@@ -35,6 +36,14 @@ export function lensOf(cam) {
   const eye = add(cam.target, scale(back, cam.dist));
   const size = cam.dist * Math.tan((cam.fov * RAD) / 2);
   return { eye, target: cam.target.slice(), right, up, back, fov: cam.fov, ortho: !!cam.ortho, size, near: cam.ortho ? -1000 : Math.max(0.01, cam.dist / 2000), far: Math.max(1000, cam.dist * 50) };
+}
+
+/** An orbit camera at the place of a lens; it orbits the point in front of it nearest to the middle of `bounds`. */
+export function camFromLens(l, bounds = null) {
+  const mid = bounds ? scale(add(bounds[0], bounds[1]), 0.5) : l.target;
+  const dist = Math.max(0.5, dot(sub(l.eye, mid), l.back));
+  const deg = 180 / Math.PI;
+  return { ...defaultCamera(), target: sub(l.eye, scale(l.back, dist)), yaw: Math.atan2(l.back[0], l.back[2]) * deg, pitch: Math.asin(Math.max(-1, Math.min(1, l.back[1]))) * deg, dist };
 }
 
 /** The lens of a scene camera node (`m` its world matrix, `c` its `cam` field). */
