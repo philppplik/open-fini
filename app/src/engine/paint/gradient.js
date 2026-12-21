@@ -19,7 +19,7 @@ export const SPACES = Object.freeze(["srgb", "linear", "oklab"]);
 export const MAX_STEPS = 64;
 /** Most stops `expandStops` returns (PDF stitching functions and SVG stay small). */
 export const MAX_EXPANDED = 160;
-const SAMPLES = 10; // samples per stop segment when the blend is not linear in sRGB
+const SAMPLES = 12; // samples per stop segment when the blend is not linear in sRGB
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const num = (v, d) => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -233,7 +233,12 @@ function knots(g) {
     if (B.o - A.o <= 1e-6) continue;
     if (plainBlend && A.k === 1 && !A.smooth) continue;
     for (let j = 1; j < SAMPLES; j++) {
-      const u = A.o + ((B.o - A.o) * j) / SAMPLES;
+      // samples gather where the curve is steep: near the stops in the linear and OKLab spaces (gamma), at the start of
+      // a blend with an early midpoint
+      let f = j / SAMPLES;
+      if (!plainBlend) f = 0.5 - 0.5 * Math.cos(Math.PI * f);
+      if (A.k < 1) f *= f;
+      const u = A.o + (B.o - A.o) * f;
       push(u, ramp(P, u));
     }
   }

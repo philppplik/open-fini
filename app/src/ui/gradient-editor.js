@@ -9,6 +9,7 @@
 //                every other field (geometry) passes through unchanged
 //     onInput    (gradient) while dragging or typing; onChange (gradient) once per finished edit
 //     types      optional type picker [{ value, label, icon, lib }] (the mesh type plugs in here) with type/onType
+//     selected, onSelect(i)   the initial stop and changes of the selection (hosts that rebuild the editor)
 //     eyedropper optional async () → "#rrggbb" | null; default: the browser's EyeDropper where available
 import { h, clamp } from "../core/util.js";
 import { cssColor, toHex6 } from "../core/color.js";
@@ -54,7 +55,7 @@ function storeSaved(list) {
 /** CSS preview of a gradient's ramp (steps, midpoints and blend space included) for bars and swatches. */
 export function rampCss(g, angle = 90) {
   const stops = expandStops(normalizeGradient({ ...g, spread: "pad" }), 0, 1);
-  const list = stops.map((s) => `${cssColor(s.color, s.alpha ?? 1)} ${(s.o * 100).toFixed(2)}%`);
+  const list = stops.map((s) => `${cssColor(typeof s.color === "string" ? s.color : "#808080", s.alpha ?? 1)} ${((s.o ?? s.at ?? 0) * 100).toFixed(2)}%`);
   return `linear-gradient(${angle}deg, ${list.join(", ")})`;
 }
 const CHECKER = "repeating-conic-gradient(#808080 0% 25%, #b0b0b0 0% 50%) 0 0 / 10px 10px";
@@ -69,9 +70,9 @@ const browserDropper = typeof window !== "undefined" && "EyeDropper" in window ?
   }
 } : null;
 
-export function gradientEditor({ value, onInput, onChange, types = null, type = null, onType = null, eyedropper = browserDropper, compact = false } = {}) {
+export function gradientEditor({ value, onInput, onChange, types = null, type = null, onType = null, eyedropper = browserDropper, compact = false, selected = 0, onSelect = null } = {}) {
   let g = normalizeGradient(JSON.parse(JSON.stringify(value || {})));
-  let sel = 0;
+  let sel = clamp(selected, 0, g.stops.length - 1);
   const emit = (final) => (final ? onChange : onInput)?.(normalizeGradient(g));
 
   const bar = h("div.of-grad__bar", { role: "slider", tabindex: "0", "aria-label": t("Gradient stops"), title: t("Click to add a color stop") });
@@ -204,6 +205,7 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
   };
 
   function render() {
+    onSelect?.(sel);
     bar.style.background = `${rampCss(g)}, ${CHECKER}`;
     stopsRow.replaceChildren(
       ...g.stops.map((s, i) => {
