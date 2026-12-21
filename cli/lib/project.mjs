@@ -31,7 +31,7 @@ const ASSET_EXT = { "application/vnd.iccprofile": "icc", "image/png": "png", "im
 const PX = 96 / 72;
 
 /** Kinds `ofini new` creates, in help order. */
-export const NEW_KINDS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto"];
+export const NEW_KINDS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"];
 /** Starter frames of `ofini new proto` (the sizes of the Proto Studio's start screen, proto/workspace.js). */
 const PROTO_FRAMES = { desktop: { name: "Desktop", w: 1440, h: 1024 }, phone: { name: "Phone", w: 390, h: 844 } };
 export const DESIGN_STUDIOS = new Set(["vector", "pixel", "layout"]);
@@ -208,6 +208,7 @@ export async function templatesFor(kind) {
     return [...TEMPLATES.map((t) => ({ id: t.id, label: t.name })), ...STARTERS.filter((s) => !TEMPLATES.some((t) => t.id === s.id)).map((s) => ({ id: s.id, label: s.name }))];
   }
   if (kind === "scene") return (await import("../../app/src/scene/model.js")).TEMPLATES.map((t) => ({ id: t.id, label: t.label }));
+  if (kind === "world") return (await import("./world-model.mjs")).WORLD_TEMPLATES;
   if (kind === "proto") {
     const { TEMPLATES } = await import("../../app/src/proto/templates/index.js");
     return [{ id: "blank", label: "Blank page" }, ...Object.entries(PROTO_FRAMES).map(([id, f]) => ({ id, label: `${f.name} frame (${f.w} × ${f.h})` })), ...TEMPLATES.map((t) => ({ id: t.id, label: t.label }))];
@@ -245,6 +246,11 @@ export async function createProject(kind, { template = "blank", title = "", size
     const { templateScene } = await import("../../app/src/scene/model.js");
     const model = templateScene(template, { title });
     return wrapOffice(model, "scene", title || "Untitled scene");
+  }
+  if (kind === "world") {
+    const { worldStarter, newWorldDoc } = await import("./world-model.mjs");
+    const name = title || "Untitled world";
+    return newWorldDoc(worldStarter({ title: name, template }), name);
   }
   if (kind === "proto") {
     const { protoStarter } = await import("./proto-model.mjs");
