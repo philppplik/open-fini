@@ -119,6 +119,22 @@ export function registerEditCommands(app) {
     ["union", "Add", "union"], ["subtract", "Subtract", "subtract"], ["intersect", "Intersect", "intersect"], ["xor", "Exclude", "exclude"], ["divide", "Divide", "divide"],
   ]) def(`bool.${op}`, label, (a) => ops.booleanOp(a, op), { enabled: multi(2), icon: icon === "divide" ? "of:divide" : icon });
 
+  // path functions, shape builder and text outlines: core/path-ops.js, loaded on demand
+  const pathOp = (a, fn, args) => import("../core/path-ops.js").then((m) => m.pathCommand(a, fn, args));
+  const hasShape = (a) => hasSel(a) && a.selection.some((n) => ops.LABELS[n.type] && ["rect", "ellipse", "polygon", "star", "path"].includes(n.type));
+  def("shape.offset", "Offset Path…", async (a) => {
+    const v = await (await import("../ui/dialogs.js")).promptDialog({ title: "Offset Path", label: "Distance in px (negative: inwards)", value: "8" });
+    const distance = Number(String(v ?? "").replace(",", "."));
+    if (v != null && Number.isFinite(distance) && distance) return pathOp(a, "offset", { distance });
+  }, { enabled: hasShape });
+  def("shape.simplify", "Simplify Path", (a) => pathOp(a, "simplify"), { enabled: hasShape });
+  def("shape.smooth", "Smooth Path", (a) => pathOp(a, "smooth"), { enabled: hasShape });
+  def("shape.reverse", "Reverse Path", (a) => pathOp(a, "reverse"), { enabled: hasShape });
+  def("shape.pixelGrid", "Align to Pixel Grid", (a) => pathOp(a, "pixel"), { enabled: hasShape });
+  def("shape.builder", "Shape Builder", (a) => a.setTool("shape-builder"), { enabled: hasDoc, icon: "intersect" });
+  def("shape.library", "Shape Library…", (a) => import("../ui/shape-library.js").then((m) => m.shapeLibraryDialog(a)), { enabled: hasDoc, icon: "hexagon" });
+  def("text.outlines", "Text to Outlines", (a) => import("../core/path-ops.js").then((m) => m.textToOutlines(a)), { enabled: (a) => hasSel(a) && a.selection.some((n) => n.type === "text") });
+
   // ---- view
   def("view.zoomIn", "Zoom In", (a) => zoomStep(a, 1), { shortcut: "Mod+=", altShortcut: "Mod++", enabled: hasDoc, icon: "zoom-in" });
   def("view.zoomOut", "Zoom Out", (a) => zoomStep(a, -1), { shortcut: "Mod+-", enabled: hasDoc, icon: "zoom-out" });

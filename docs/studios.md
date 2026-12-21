@@ -113,7 +113,23 @@ Coons patch into small Gouraud-shaded triangles; it loads on first use and draws
 about 16 ms on a laptop.
 
 Shape menu: **Convert to Curves** (`Mod+Enter`), **Expand Stroke**, **Add / Subtract / Intersect / Exclude /
-Divide**, **Trace Image to Vector…**.
+Divide**, **Trace Image to Vector…**, and the path functions below.
+
+### Shapes, paths and Shape Builder
+
+* **Shape tools** (in the rectangle flyout): **Arc** (start, sweep and inner radius: arcs, pies, rings), **Spiral**
+  (turns, inner radius) and **Corner Rectangle** (round, chamfer, cut, notch or square per corner). Their parameters are
+  set in the context bar before drawing; the result is a curve. *Shape ▸ Shape Library…* shows all preset shapes as
+  pictures and starts the Shapes tool with the chosen one.
+* **Path functions** (*Shape ▸ Path*, also in the context menu): **Offset Path…** (page pixels; negative shrinks; an open
+  path becomes the outline around it), **Simplify**, **Smooth**, **Reverse** and **Align to Pixel Grid**. Shapes become
+  curves. Joining and breaking at nodes is in the Node tool's context bar.
+* **Shape Builder** (*Shape ▸ Shape Builder*): select overlapping shapes, then drag across areas to merge them into one,
+  or Alt-drag to remove them. The other areas become separate curves. A merged area takes the style of the top-most shape
+  below the pointer's path.
+* **Text to Outlines** (*Shape* and *Text* menus): replaces text with curves. The browser gives no access to font outlines,
+  so the text is rendered up to 8 times larger and traced. This works with every font, but the curves only approximate the
+  font's own outlines, and the text can no longer be edited as text.
 
 ## Pixel studio
 
