@@ -22,7 +22,7 @@ import { expandAll } from "./glob.mjs";
 import { CliError, EXIT } from "./project.mjs";
 import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { endpointPath, readEndpoint } from "./mcp.mjs";
-import { readWorld, worldBytes, problemsOf, assertWritable, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
+import { readWorld, worldBytes, problemsOf, assertWritable, baseMesh, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
 import { LINT_RULES, PROFILES, lintModel, sarif } from "./world-lint.mjs";
 import { renderPreview, encodePng } from "./world-render.mjs";
 
@@ -113,8 +113,20 @@ function sceneInfo(state) {
   for (const n of Object.values(model.nodes)) for (const k of Object.keys(n.gltfExtensions || {})) extensions.add(k);
   const scenes = sceneList(model).map((sc) => ({ id: sc.id, name: sc.name || "", bounds: sceneBounds(model, sc.id) }));
   const vertices = meshes.reduce((a, m) => a + m.vertices, 0);
-  const triangles = meshes.reduce((a, m) => a + m.triangles, 0);
-  const memory = { meshes: vertices * 32 + triangles * 12, textures: textures.reduce((a, t) => a + (t.width && t.height ? Math.round(t.width * t.height * 4 * 1.33) : 0), 0) };
+  // what the scenes show: every mesh, primitive and shape node (instances count again), modifiers not applied
+  const cache = new Map();
+  let triangles = 0;
+  for (const n of Object.values(model.nodes)) {
+    const src = n.type === "instance" ? model.nodes[n.of] : n;
+    if (!src) continue;
+    const key = src.mesh || src.id;
+    if (!cache.has(key)) {
+      const m = baseMesh(model, src);
+      cache.set(key, m ? meshStats(m).triangles : 0);
+    }
+    triangles += cache.get(key);
+  }
+  const memory = { meshes: vertices * 32 + meshes.reduce((a, m) => a + m.triangles, 0) * 12, textures: textures.reduce((a, t) => a + (t.width && t.height ? Math.round(t.width * t.height * 4 * 1.33) : 0), 0) };
   return {
     title: model.meta?.title || "", format: state.format, schema: model.schema, scenes, nodes: s.nodes, byType: s.byType, meshes, triangles,
     materials: Object.values(model.materials || {}).map((m) => ({ id: m.id, name: m.name || "", model: m.model })),
@@ -128,7 +140,8 @@ function infoText(c, file, i) {
   const names = (list, f) => `${list.slice(0, 8).map(f).join(", ")}${list.length > 8 ? ", …" : ""}`;
   rows.push(["scenes", names(i.scenes, (s) => `${s.name || s.id}${s.bounds ? c.dim(` ${vec(s.bounds.max.map((v, k) => v - s.bounds.min[k]))} m`) : ""}`)]);
   rows.push(["nodes", i.nodes ? `${i.nodes}: ${Object.entries(i.byType).map(([k, v]) => `${v} ${k}`).join(", ")}` : "0"]);
-  rows.push(["meshes", i.meshes.length ? `${i.meshes.length}: ${i.meshes.reduce((a, m) => a + m.vertices, 0)} vertices, ${i.meshes.reduce((a, m) => a + m.faces, 0)} faces, ${i.triangles} triangles` : "0"]);
+  rows.push(["meshes", i.meshes.length ? `${i.meshes.length}: ${i.meshes.reduce((a, m) => a + m.vertices, 0)} vertices, ${i.meshes.reduce((a, m) => a + m.faces, 0)} faces` : "0"]);
+  rows.push(["triangles", String(i.triangles)]);
   rows.push(["materials", i.materials.length ? names(i.materials, (m) => m.name || m.id) : "0"]);
   rows.push(["textures", i.textures.length ? names(i.textures, (t) => `${t.name || t.id}${t.width ? c.dim(` ${t.width}×${t.height}`) : ""}`) : "0"]);
   rows.push(["animation", i.animation.channels ? `${plural(i.animation.channels, "channel")}, ${plural(i.animation.keyframes, "keyframe")}, ${fmt(i.animation.seconds)} s` : "none"]);
