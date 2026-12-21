@@ -81,7 +81,7 @@ export async function syncOfficeSuite(app, area = lastArea) {
     if (doc?.office) app.officeHome = false;
   }
   let kind = officeKindOf(doc);
-  if (kind === "scene" || kind === "proto") kind = null; // Scene and Proto documents belong to their own studios (scene/host.js, proto/host.js)
+  if (kind === "scene" || kind === "proto" || kind === "world") kind = null; // Scene, Proto and World documents belong to their own studios (scene/host.js, proto/host.js, world/host.js)
   const my = ++token;
   if (!kind || app.officeHome) {
     app.officeUI?.deactivate?.();

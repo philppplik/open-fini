@@ -65,6 +65,8 @@ export const WORLD_MENUS = [
       "world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "world.view.camera", "world.view.ortho", "world.view.alignCamera", "world.view.fly", "-",
       "world.shading.wireframe", "world.shading.solid", "world.shading.material", "world.shading.rendered", "world.shading.xray", "-",
       "world.tool.select", "world.tool.move", "world.tool.rotate", "world.tool.scale", "world.snap", "world.localSpace", "-",
+      { label: "Grid", items: ["world.grid.toggle", "-", "world.grid.square", "world.grid.rect", "world.grid.isometric", "world.grid.dimetric", "world.grid.axonometric", "world.grid.triangular", "world.grid.hex", "world.grid.polar"] },
+      { label: "Workplane", items: ["world.workplane.ground", "world.workplane.front", "world.workplane.side", "world.workplane.view"] },
       { label: "Pivot", items: ["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"] },
       { label: "Keymap", items: ["world.keymap.blender", "world.keymap.simple"] },
       "-", "view.theme",
