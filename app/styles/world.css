@@ -107,3 +107,6 @@
 .of-world-start__card:hover { border-color: var(--of-accent); }
 .of-world-start__open { margin-top: 28px; }
 .of-world-start__doc { display: flex; align-items: center; gap: 8px; margin: 4px 0; padding: 6px 10px; border: 1px solid var(--of-border); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* the scene statistics are longer than other status items and the middle of the bar is empty in this studio */
+[data-studio="world"] .of-status__item:has(> [name="box"]) { max-width: none; }

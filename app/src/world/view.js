@@ -83,7 +83,8 @@ export function createView(host, o) {
       THREE = await loadThree();
       vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, onRestored: () => render() });
       if (destroyed) return vp.dispose();
-      // the overlay pass has no grid of its own: the tools draw the ground grid of the shared grid engine (world/grid.js)
+      // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
+      vp.overlay.scene.visible = false;
       cams = { persp: new THREE.PerspectiveCamera(40, 1, 0.05, 1000), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000) };
       overrides = {
         solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0 }),
@@ -142,9 +143,9 @@ export function createView(host, o) {
     const { TSL } = THREE;
     const target = TSL.uniform(new THREE.Vector3());
     const radius = TSL.uniform(10);
-    const lines = (opacity) => {
+    const lines = (opacity, color = 0x6c6c78) => {
       const o2 = TSL.uniform(0);
-      const m = new THREE.LineBasicNodeMaterial({ color: 0x9a9aa6, transparent: true, depthWrite: false });
+      const m = new THREE.LineBasicNodeMaterial({ color, transparent: true, depthWrite: false });
       m.opacityNode = o2.mul(opacity).mul(TSL.float(1).sub(TSL.positionWorld.distance(target).div(radius).clamp(0, 1)).pow(1.5));
       m.allowOverride = false; // solid and wireframe shading override every other material
       const obj = new THREE.LineSegments(new THREE.BufferGeometry(), m);
@@ -153,9 +154,11 @@ export function createView(host, o) {
       obj.renderOrder = -1;
       return { obj, alpha: o2, m };
     };
-    grid = { major: lines(0.55), minor: lines(0.25), target, radius, key: null, group: new THREE.Group() };
+    const axes = [lines(1), lines(1)];
+    for (const x of axes) x.obj.renderOrder = -0.5; // over the grid lines they coincide with
+    grid = { major: lines(1), minor: lines(0.55), axes, target, radius, key: null, group: new THREE.Group() };
     grid.group.userData.overlay = true;
-    grid.group.add(grid.major.obj, grid.minor.obj);
+    grid.group.add(grid.major.obj, grid.minor.obj, axes[0].obj, axes[1].obj);
     vp.scene.add(grid.group);
   }
 
@@ -174,6 +177,18 @@ export function createView(host, o) {
     grid.group.position.set(n[0] * lift, n[1] * lift, n[2] * lift);
     if (v.key === grid.key) return;
     grid.key = v.key;
+    // the two axes of the plane, in the color of the world axis they run along
+    const { u, v: across } = G.planeAxes(g.plane);
+    [u, across].forEach((dir, i) => {
+      const world = dir.findIndex((c) => Math.abs(c) > 0.9999);
+      const { obj, alpha, m } = grid.axes[i];
+      const at = (s) => dir.map((c, k) => g.plane.origin[k] + c * s);
+      obj.geometry.dispose();
+      obj.geometry = new THREE.BufferGeometry();
+      obj.geometry.setAttribute("position", new THREE.BufferAttribute(Float32Array.from([...at(-1000), ...at(1000)]), 3));
+      m.color.set([0xd04a4a, 0x30a46c, 0x4a7ad0][world] ?? 0xc8c8d0);
+      alpha.value = 1;
+    });
     const lines = G.gridLines(v.spec, g.plane, v.center, v.extent, v.ppm);
     for (const [part, segs, alpha] of [[grid.major, lines.major, lines.majorAlpha], [grid.minor, lines.minor, lines.minorAlpha]]) {
       part.obj.geometry.dispose();
