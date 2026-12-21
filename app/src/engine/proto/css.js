@@ -45,6 +45,7 @@
 //   * Fills are listed bottom to top (the last fill paints on top); CSS backgrounds are listed top to bottom.
 //   * Constraints other than left/top need the design-time size of the parent and of the layer on that axis; when
 //     one is not fixed they fall back to left/top.
+import { gradientCss, isGradient } from "./gradient.js";
 import { field, DEFAULT_TEXT_STYLE } from "./schema.js";
 import { slug, cssVarName, familyOf, chainOf, rawValue, variableValue, modeIdsOf, isBinding } from "./variables.js";
 
@@ -448,15 +449,6 @@ function fillDecls(o, r, P, opts) {
   if (!fills.length) return;
   const layers = []; // top first
   let bg = null;
-  const stops = (f, i) =>
-    (Array.isArray(f.stops) ? f.stops : [])
-      .map((s, j) => {
-        const c = P.color(`fills.${i}.stops.${j}.color`, s?.color, numOr(f.opacity, 1));
-        return c ? `${c} ${fmt(Math.max(0, Math.min(1, numOr(s.at, 0))) * 100)}%` : null;
-      })
-      .filter(Boolean)
-      .join(", ");
-  const center = (f) => (Array.isArray(f.center) ? `${fmt(numOr(f.center[0], 0.5) * 100)}% ${fmt(numOr(f.center[1], 0.5) * 100)}%` : "50% 50%");
   for (let k = fills.length - 1; k >= 0; k--) {
     const [f, i] = fills[k];
     const op = numOr(f.opacity, 1);
@@ -465,15 +457,10 @@ function fillDecls(o, r, P, opts) {
       if (!c) continue;
       if (k === 0) bg = c;
       else layers.push({ image: `linear-gradient(${c}, ${c})` });
-    } else if (f.type === "linear") {
-      const s = stops(f, i);
-      if (s) layers.push({ image: `linear-gradient(${fmt(numOr(f.angle, 180))}deg, ${s})` });
-    } else if (f.type === "radial") {
-      const s = stops(f, i);
-      if (s) layers.push({ image: `radial-gradient(at ${center(f)}, ${s})` });
-    } else if (f.type === "conic") {
-      const s = stops(f, i);
-      if (s) layers.push({ image: `conic-gradient(from ${fmt(numOr(f.angle, 0))}deg at ${center(f)}, ${s})` });
+    } else if (isGradient(f)) {
+      // steps, midpoints, repeats and blend spaces: engine/proto/gradient.js
+      const image = gradientCss(f, (j, hex) => P.color(j === null ? "" : `fills.${i}.stops.${j}.color`, hex, op));
+      if (image) layers.push({ image });
     } else if (f.type === "mesh") {
       // a mesh gradient is drawn as an image stretched over the box (CSS has no mesh gradients)
       const url = opts.meshUrl ? opts.meshUrl(f) : "";

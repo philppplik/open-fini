@@ -3,7 +3,7 @@
 import { ta } from "../i18n/dom.js";
 import { t } from "../i18n/index.js";
 import { h, clamp, round, prettyShortcut, equal, optVal, optDecode } from "../core/util.js";
-import { cssColor, parseColor, toHex6, DEFAULT_SWATCHES } from "../core/color.js";
+import { cssColor, DEFAULT_SWATCHES } from "../core/color.js";
 
 // ------------------------------------------------------------------ tooltip (one shared element)
 
@@ -395,96 +395,7 @@ export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size 
   };
 }
 
-// ------------------------------------------------------------------ gradient editor
-
-/** Edits a gradient fill object (linear | radial | conic) in place via callbacks. */
-export function gradientEditor({ fill, onInput, onChange } = {}) {
-  let g = JSON.parse(JSON.stringify(fill));
-  let sel = 0;
-  const bar = h("div.of-grad__bar");
-  const stopsRow = h("div.of-grad__stops");
-  const stopColor = colorField({ value: g.stops[0].color, alpha: false, label: "Color", onInput: (c) => edit({ color: c }, false), onChange: (c) => edit({ color: c }, true) });
-  const stopPos = numField({ label: "Pos", value: g.stops[0].o * 100, min: 0, max: 100, unit: "%", precision: 0, onInput: (v) => edit({ o: v / 100 }, false), onChange: (v) => edit({ o: v / 100 }, true) });
-  const stopAlpha = numField({ label: "Op", value: 100, min: 0, max: 100, unit: "%", precision: 0, onInput: (v) => edit({ alpha: v / 100 }, false), onChange: (v) => edit({ alpha: v / 100 }, true) });
-  const del = iconButton({ icon: "trash3", label: "Delete stop", onClick: () => {
-    if (g.stops.length <= 2) return;
-    g.stops.splice(sel, 1);
-    sel = clamp(sel - 1, 0, g.stops.length - 1);
-    render();
-    onChange?.(g);
-  } });
-  function css() {
-    const stops = [...g.stops].sort((a, b) => a.o - b.o).map((s) => `${cssColor(s.color, s.alpha)} ${(s.o * 100).toFixed(1)}%`);
-    return `linear-gradient(90deg, ${stops.join(", ")})`;
-  }
-  function render() {
-    bar.style.background = `${css()}, repeating-conic-gradient(#808080 0% 25%, #b0b0b0 0% 50%) 0 0 / 10px 10px`;
-    stopsRow.replaceChildren(
-      ...g.stops.map((s, i) => {
-        const b = h("button.of-grad__stop", { type: "button", style: { left: `${s.o * 100}%`, "--c": cssColor(s.color, 1) }, class: i === sel ? "sel" : "" });
-        b.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          sel = i;
-          b.setPointerCapture(e.pointerId);
-          const r = stopsRow.getBoundingClientRect();
-          let moved = false;
-          const mv = (ev) => {
-            moved = true;
-            g.stops[i].o = clamp((ev.clientX - r.left) / r.width, 0, 1);
-            render();
-            onInput?.(g);
-          };
-          const up = () => {
-            b.removeEventListener("pointermove", mv);
-            b.removeEventListener("pointerup", up);
-            if (moved) onChange?.(g);
-          };
-          b.addEventListener("pointermove", mv);
-          b.addEventListener("pointerup", up);
-          render();
-        });
-        return b;
-      }),
-    );
-    const s = g.stops[sel];
-    stopColor.set(toHex6(s.color));
-    stopPos.set(s.o * 100);
-    stopAlpha.set((s.alpha ?? 1) * 100);
-  }
-  function edit(patch, final) {
-    Object.assign(g.stops[sel], patch);
-    render();
-    (final ? onChange : onInput)?.(g);
-  }
-  bar.addEventListener("dblclick", (e) => {
-    const r = bar.getBoundingClientRect();
-    const o = clamp((e.clientX - r.left) / r.width, 0, 1);
-    // interpolate color at o
-    const sorted = [...g.stops].sort((a, b) => a.o - b.o);
-    let a = sorted[0];
-    let b = sorted[sorted.length - 1];
-    for (let i = 0; i < sorted.length - 1; i++) if (o >= sorted[i].o && o <= sorted[i + 1].o) [a, b] = [sorted[i], sorted[i + 1]];
-    const t = b.o === a.o ? 0 : (o - a.o) / (b.o - a.o);
-    const ca = parseColor(a.color);
-    const cb = parseColor(b.color);
-    const mix = (u, v) => Math.round(u + (v - u) * t);
-    const hex = "#" + [mix(ca.r, cb.r), mix(ca.g, cb.g), mix(ca.b, cb.b)].map((v) => v.toString(16).padStart(2, "0")).join("");
-    g.stops.push({ o, color: hex, alpha: (a.alpha ?? 1) + ((b.alpha ?? 1) - (a.alpha ?? 1)) * t });
-    sel = g.stops.length - 1;
-    render();
-    onChange?.(g);
-  });
-  const el = h("div.of-grad", bar, stopsRow, h("div.of-row", stopColor.el, stopPos.el, stopAlpha.el, del));
-  render();
-  return {
-    el,
-    set(f) {
-      g = JSON.parse(JSON.stringify(f));
-      sel = clamp(sel, 0, g.stops.length - 1);
-      render();
-    },
-  };
-}
+// The gradient editor lives in ui/gradient-editor.js (loaded on demand).
 
 // ------------------------------------------------------------------ schema → form
 

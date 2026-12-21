@@ -26,6 +26,7 @@ import { createBuilder, spec, ImportReport, checkSize, cssColor, hexA, dataUrlBy
 import { sanitizeHtml } from "./sanitize.js";
 import { staticProbe, splitTop } from "./html-static.js";
 import { svgTree } from "./svg.js";
+import { takeSpace } from "../gradient.js";
 
 const SEMANTIC = new Set(["header", "footer", "main", "nav", "section", "article", "aside", "form", "button", "a", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "p", "label", "figure", "figcaption", "blockquote", "img", "input", "textarea", "select", "table", "dialog", "menu", "address", "small", "strong", "em", "code", "pre", "span", "time"]);
 const TAG_NAMES = { header: "Header", footer: "Footer", main: "Main", nav: "Navigation", section: "Section", article: "Article", aside: "Aside", form: "Form", button: "Button", a: "Link", ul: "List", ol: "List", li: "List item", figure: "Figure", table: "Table", tr: "Row", td: "Cell", th: "Cell", input: "Input", textarea: "Text area", select: "Select", img: "Image", label: "Label", body: "Page", hr: "Divider", video: "Video", canvas: "Canvas" };
@@ -83,10 +84,14 @@ function angleOf(s) {
 /** Gradient stops: "color [pos]" lists → [{ at, color }]. */
 function gradientStops(parts) {
   const stops = [];
+  const hints = []; // a lone percentage: the midpoint between its neighbors
   for (const p of parts) {
     const toks = splitTop(p, " ");
     const color = hexOf(toks[0]);
-    if (!color) continue;
+    if (!color) {
+      if (/^[\d.]+%$/.test(p.trim()) && stops.length) hints.push({ i: stops.length - 1, at: parseFloat(p) / 100 });
+      continue;
+    }
     const pos = toks[1];
     stops.push({ at: pos && pos.endsWith("%") ? Math.max(0, Math.min(1, parseFloat(pos) / 100)) : null, color });
     if (toks[2] && toks[2].endsWith("%")) stops.push({ at: Math.max(0, Math.min(1, parseFloat(toks[2]) / 100)), color });
@@ -103,7 +108,11 @@ function gradientStops(parts) {
     const step = (stops[j].at - a) / (j - i + 1);
     for (let k = i; k < j; k++) stops[k].at = a + step * (k - i + 1);
   }
-  return stops.map((s) => ({ at: r2(s.at * 1000) / 1000, color: s.color }));
+  for (const { i, at } of hints) {
+    const span = stops[i + 1] ? stops[i + 1].at - stops[i].at : 0;
+    if (span > 0) stops[i].mid = Math.max(0.02, Math.min(0.98, r2(((at - stops[i].at) / span) * 1000) / 1000));
+  }
+  return stops.map((s) => ({ at: r2(s.at * 1000) / 1000, color: s.color, ...(s.mid !== undefined ? { mid: s.mid } : {}) }));
 }
 
 function backgroundFills(n, b, report) {
@@ -118,8 +127,10 @@ function backgroundFills(n, b, report) {
     layers.forEach((layer, i) => {
       const m = /^(repeating-)?(linear|radial|conic)-gradient\((.*)\)$/is.exec(layer.trim());
       if (m) {
-        if (m[1]) report.flattened("Repeating gradients were imported as plain gradients.");
         const parts = splitTop(m[3], ",");
+        const [arg, space] = takeSpace(parts[0] || "");
+        if (arg) parts[0] = arg;
+        else parts.shift();
         let angle = m[2] === "linear" ? 180 : 0;
         let center = null;
         const first = parts[0] || "";
@@ -134,7 +145,15 @@ function backgroundFills(n, b, report) {
           parts.shift();
         }
         const stops = gradientStops(parts);
-        if (stops) imgs.push({ type: m[2], ...(m[2] !== "radial" ? { angle: r2(angle) } : {}), ...(center && m[2] !== "linear" ? { center } : {}), stops });
+        if (!stops) return;
+        const extra = space ? { space } : {};
+        const period = stops[stops.length - 1].at;
+        if (m[1] && stops[0].at === 0 && period > 0 && !/[\d.]px\b/.test(parts.join())) {
+          // percentages: the ramp from the first to the last stop is one period
+          Object.assign(extra, { spread: "repeat", period: Math.max(0.01, period) });
+          for (const s of stops) s.at = r2((s.at / period) * 1000) / 1000;
+        } else if (m[1]) report.flattened("Repeating gradients were imported as plain gradients.");
+        imgs.push({ type: m[2], ...(m[2] !== "radial" ? { angle: r2(angle) } : {}), ...(center && m[2] !== "linear" ? { center } : {}), ...extra, stops });
         return;
       }
       const u = /^url\(\s*(['"]?)(.*?)\1\s*\)$/is.exec(layer.trim());
