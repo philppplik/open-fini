@@ -113,7 +113,7 @@ export class WebProject extends Emitter {
     if (!f || typeof f.text !== "string") throw new Error(`“${path}” is not a text file.`);
     if (f.text === text) return false;
     f.text = text;
-    this.#touch("text", { path: f.path, origin, by });
+    this.#touch("text", { path: f.path, origin, ...(by ? { by } : {}) });
     return true;
   }
 
@@ -126,7 +126,7 @@ export class WebProject extends Emitter {
     const m = mime || mimeOf(path);
     const f = typeof content === "string" && isTextPath(path) ? { path, mime: m, text: content } : { path, mime: m, bytes: typeof content === "string" ? strToU8(content) : content };
     this.files.set(path, f);
-    this.#touch("tree", { kind: "add", path, by });
+    this.#touch("tree", { kind: "add", path, ...(by ? { by } : {}) });
     return f;
   }
 
