@@ -10,12 +10,12 @@
 //! loopback (`oauth.rs`), the built-in collaboration relay (`relay.rs`) and the FTP/FTPS and SMTP
 //! clients (`ftp.rs`, `smtp.rs`; shared plumbing in `netio.rs` and `wire.rs`), native window materials
 //! (`effects.rs`), the Code studio's local preview server (`preview_server.rs`) and LaTeX compiling with an
-//! installed TeX engine (`latex.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
+//! installed TeX engine (`latex.rs`), the process host for every program of a project (`proc.rs`, `proc_cmds.rs`,
+//! `proc_policy.rs`) with the workspace folders and their trust (`workspace.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
 //! access with an audit log (`fileaccess.rs`) and computer use: screenshots and mouse and keyboard
 //! input behind a session grant (`computer.rs`).
 
 mod cli;
-mod cmd;
 mod computer;
 mod effects;
 mod fileaccess;
@@ -26,11 +26,16 @@ mod netio;
 mod oauth;
 mod ollama;
 mod preview_server;
+mod proc;
+mod proc_cmds;
+mod proc_policy;
 mod relay;
 mod smtp;
+mod tunnel;
 mod updater;
 mod webfetch;
 mod wire;
+mod workspace;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -182,6 +187,7 @@ fn deliver_paths(app: &AppHandle, paths: Vec<PathBuf>) {
         // is sent with a trailing path separator (see `cli::mark_if_dir`).
         if path.is_dir() {
             if scope.allow_directory(&path, true).is_ok() {
+                workspace::opened_by_system(app, &path);
                 accepted.push(cli::mark_if_dir(&path));
             }
         } else if scope.allow_file(&path).is_ok() {
@@ -283,7 +289,9 @@ pub fn run() {
         .manage(relay::Relay::default())
         .manage(preview_server::PreviewServer::default())
         .manage(mcp_server::McpServer::default())
-        .manage(cmd::Procs::default())
+        .manage(proc::Host::default())
+        .manage(proc_cmds::Programs::default())
+        .manage(workspace::Workspaces::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
         .plugin(tauri_plugin_dialog::init())
@@ -300,10 +308,29 @@ pub fn run() {
             relay::relay_start,
             relay::relay_stop,
             relay::relay_status,
-            cmd::cmd_run,
-            cmd::cmd_kill,
-            cmd::tunnel_detect,
-            cmd::tunnel_start,
+            tunnel::tunnel_detect,
+            tunnel::tunnel_start,
+            tunnel::tunnel_stop,
+            workspace::workspace_pick,
+            workspace::workspace_find,
+            workspace::workspace_trusted,
+            workspace::workspace_trust,
+            workspace::workspace_untrust,
+            proc_cmds::proc_shells,
+            proc_cmds::proc_terminal,
+            proc_cmds::proc_run,
+            proc_cmds::proc_write,
+            proc_cmds::proc_resize,
+            proc_cmds::proc_ack,
+            proc_cmds::proc_stop,
+            proc_cmds::proc_list,
+            proc_cmds::proc_describe,
+            proc_cmds::proc_run_described,
+            proc_cmds::proc_policy,
+            proc_cmds::proc_policy_set,
+            proc_cmds::proc_approvals_clear,
+            proc_cmds::proc_log,
+            proc_cmds::proc_log_clear,
             ftp::ftp_test,
             ftp::ftp_upload,
             smtp::smtp_test,
@@ -352,7 +379,26 @@ pub fn run() {
         ])
         // The Collaboration window is a remote view of the main window's room and a panel window shows a panel the
         // main window runs: neither outlives it.
+        // A reloaded page has lost its terminals and commands: end them instead of leaving them without a view.
+        .on_page_load(|webview, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                && matches!(payload.url().scheme(), "tauri" | "http" | "https")
+            {
+                let label = webview.label();
+                webview
+                    .app_handle()
+                    .state::<proc::Host>()
+                    .stop_where(|m| m.window == label);
+            }
+        })
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                let label = window.label();
+                window
+                    .app_handle()
+                    .state::<proc::Host>()
+                    .stop_where(|m| m.window == label);
+            }
             if window.label() == MAIN_WINDOW && matches!(event, tauri::WindowEvent::Destroyed) {
                 if let Some(collab) = window.app_handle().get_webview_window(COLLAB_WINDOW) {
                     let _ = collab.destroy();
@@ -388,6 +434,8 @@ pub fn run() {
         // the MCP server's endpoint file must not outlive the app (src/mcp_server.rs)
         if let tauri::RunEvent::Exit = event {
             mcp_server::shutdown(app_handle);
+            // and no program may outlive it either (src/proc.rs)
+            app_handle.state::<proc::Host>().shutdown();
         }
         // On macOS, Finder and the Dock deliver "open with" requests as events.
         #[cfg(target_os = "macos")]

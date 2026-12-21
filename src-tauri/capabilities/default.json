@@ -26,6 +26,14 @@
     "dialog:allow-open",
     "dialog:allow-save",
     {
+      "identifier": "fs:scope",
+      "deny": [
+        { "path": "$APPLOCALDATA/native" },
+        { "path": "$APPLOCALDATA/native/**" },
+        { "path": "$APPCONFIG/file-grants.json" }
+      ]
+    },
+    {
       "identifier": "fs:allow-read-file",
       "allow": [
         { "path": "$DESKTOP/**" },
@@ -88,10 +96,9 @@
     "allow-relay-start",
     "allow-relay-stop",
     "allow-relay-status",
-    "allow-cmd-run",
-    "allow-cmd-kill",
     "allow-tunnel-detect",
     "allow-tunnel-start",
+    "allow-tunnel-stop",
     "allow-ftp-test",
     "allow-ftp-upload",
     "allow-smtp-test",
