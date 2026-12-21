@@ -73,6 +73,7 @@ const browserDropper = typeof window !== "undefined" && "EyeDropper" in window ?
 export function gradientEditor({ value, onInput, onChange, types = null, type = null, onType = null, eyedropper = browserDropper, compact = false, selected = 0, onSelect = null } = {}) {
   let g = normalizeGradient(JSON.parse(JSON.stringify(value || {})));
   let sel = clamp(selected, 0, g.stops.length - 1);
+  let dragging = false; // hosts echo live changes through set(); those must not replace the pressed handle
   const emit = (final) => (final ? onChange : onInput)?.(normalizeGradient(g));
 
   const bar = h("div.of-grad__bar", { role: "slider", tabindex: "0", "aria-label": t("Gradient stops"), title: t("Click to add a color stop") });
@@ -214,6 +215,11 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
         return b;
       }),
     );
+    renderMids();
+    renderFields();
+  }
+
+  function renderMids() {
     mids.replaceChildren(
       ...g.stops.slice(0, -1).map((s, i) => {
         const n = g.stops[i + 1];
@@ -224,6 +230,16 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
         return d;
       }),
     );
+  }
+
+  /** Selects without rebuilding the stops: a pressed handle has to stay in the page while it is dragged. */
+  function mark(row) {
+    onSelect?.(sel);
+    [...row.children].forEach((c, i) => c.classList.toggle("sel", i === sel));
+    renderFields();
+  }
+
+  function renderFields() {
     const s = g.stops[sel] || g.stops[0];
     stopColor.set(typeof s.color === "string" ? toHex6(s.color) : "#808080");
     stopPos.set(s.o * 100);
@@ -244,6 +260,7 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
     e.stopPropagation();
     sel = g.stops.indexOf(s);
     b.setPointerCapture(e.pointerId);
+    dragging = true;
     const y0 = e.clientY;
     let moved = false;
     let off = false;
@@ -255,10 +272,14 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
       s.o = xOf(ev);
       resort(s);
       b.style.left = `${s.o * 100}%`;
+      onSelect?.(sel);
+      renderMids();
+      renderFields();
       bar.style.background = `${rampCss(g)}, ${CHECKER}`;
       emit(false);
     };
     const up = () => {
+      dragging = false;
       b.removeEventListener("pointermove", mv);
       b.removeEventListener("pointerup", up);
       b.removeEventListener("pointercancel", up);
@@ -269,7 +290,8 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
     b.addEventListener("pointermove", mv);
     b.addEventListener("pointerup", up);
     b.addEventListener("pointercancel", up);
-    render();
+    mark(stopsRow);
+    renderMids();
     bar.focus({ preventScroll: true });
   }
 
@@ -279,6 +301,7 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
     e.stopPropagation();
     sel = i;
     d.setPointerCapture(e.pointerId);
+    dragging = true;
     let moved = false;
     const mv = (ev) => {
       moved = true;
@@ -292,14 +315,17 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
       emit(false);
     };
     const up = () => {
+      dragging = false;
       d.removeEventListener("pointermove", mv);
       d.removeEventListener("pointerup", up);
+      d.removeEventListener("pointercancel", up);
       render();
       if (moved) emit(true);
     };
     d.addEventListener("pointermove", mv);
     d.addEventListener("pointerup", up);
-    render();
+    d.addEventListener("pointercancel", up);
+    mark(mids);
   }
 
   bar.addEventListener("pointerdown", (e) => {
@@ -340,6 +366,7 @@ export function gradientEditor({ value, onInput, onChange, types = null, type = 
   return {
     el,
     set(f) {
+      if (dragging) return;
       g = normalizeGradient(JSON.parse(JSON.stringify(f || {})));
       sel = clamp(sel, 0, g.stops.length - 1);
       render();

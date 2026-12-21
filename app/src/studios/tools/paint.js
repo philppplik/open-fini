@@ -55,11 +55,19 @@ export class GradientTool extends Tool {
 
   refresh() {
     this.#px?.refresh();
+    this.#sync();
+    this.app.requestOverlay();
+  }
+
+  /** Follows the selection, which can also change outside the canvas (Layers panel, undo). */
+  #sync(bar = true) {
+    if (this.drag) return;
     const sel = this.app.selection.filter(hasFillStroke);
     const target = sel.length === 1 ? sel[0] : null;
-    if (target !== this.target) this.selStop = -1;
+    if (target === this.target) return;
+    this.selStop = -1;
     this.target = target;
-    this.app.requestOverlay();
+    if (bar) queueMicrotask(() => this.app.emit("contextbar"));
   }
 
   /** Which paint of the shape the tool edits: "fill" (default) or "stroke" (a stroke's gradient). */
@@ -100,6 +108,7 @@ export class GradientTool extends Tool {
   }
 
   handles() {
+    this.#sync();
     return this.fill ? gradientHandles(this.fill, this.#M) : [];
   }
 
@@ -107,6 +116,7 @@ export class GradientTool extends Tool {
     const app = this.app;
     const doc = app.doc;
     if (this.#px) return this.#px.down(e);
+    this.#sync();
     if (!this.target) {
       const hit = pick(app.context, e.x, e.y, 5 / app.view.zoom, { deep: true });
       if (hit && hasFillStroke(hit)) {
@@ -135,8 +145,9 @@ export class GradientTool extends Tool {
     if (g.type === "linear") Object.assign(g, { x0: u, y0: v, x1: u, y1: v });
     else if (g.type === "radial") Object.assign(g, { cx: u, cy: v, fx: u, fy: v });
     else Object.assign(g, { cx: u, cy: v });
+    const prev = { fill: this.target.fill, stroke: this.target.stroke };
     this.#put(g);
-    this.drag = { kind: "new" };
+    this.drag = { kind: "new", x: e.x, y: e.y, prev };
   }
 
   pointerMove(e) {
@@ -182,7 +193,12 @@ export class GradientTool extends Tool {
 
   pointerUp(e) {
     if (this.#px) return this.#px.up(e);
-    if (this.drag && this.target && this.before) this.app.doc.recordSet(this.target, this.before, "Gradient");
+    if (this.drag?.kind === "new" && this.target && this.before && Math.hypot(e.x - this.drag.x, e.y - this.drag.y) * this.app.view.zoom < 3) {
+      // a click without a drag is no gradient: put the old paint back
+      Object.assign(this.target, this.drag.prev);
+      this.app.doc.touch(this.target);
+      this.app.requestRender();
+    } else if (this.drag && this.target && this.before) this.app.doc.recordSet(this.target, this.before, "Gradient");
     this.drag = null;
     this.before = null;
     this.app.emit("docchange", {});
@@ -190,7 +206,7 @@ export class GradientTool extends Tool {
     this.app.requestOverlay();
   }
 
-  doubleClick(e) {
+  async doubleClick(e) {
     if (this.#px) return;
     // add a color stop where the line (or ring) is double-clicked
     const f = this.fill;
@@ -198,14 +214,12 @@ export class GradientTool extends Tool {
     const [u, v] = this.toUnit(e.x, e.y);
     const probe = { ...f, stops: [{ o: 0 }] };
     dragGradientHandle(probe, "s0", u, v, this.#M);
+    const { addStop } = await import("../../engine/paint/gradient.js");
+    if (this.fill !== f) return;
     const before = this.app.doc.snapshot(this.target, ["fill", "stroke"]);
-    const g = clone(f);
-    const o = probe.stops[0].o;
-    const sorted = [...g.stops].sort((a, b) => a.o - b.o);
-    const right = sorted.find((s) => s.o >= o) || sorted[sorted.length - 1];
-    g.stops.push({ o, color: right.color, alpha: right.alpha ?? 1 });
-    g.stops.sort((a, b) => a.o - b.o);
-    this.selStop = g.stops.findIndex((s) => s.o === o);
+    const { stops, index } = addStop(f, probe.stops[0].o); // the new stop takes the color of the ramp there
+    const g = { ...clone(f), stops };
+    this.selStop = index;
     this.#put(g);
     this.app.doc.recordSet(this.target, before, "Add Gradient Stop");
     this.app.emit("contextbar");
@@ -213,6 +227,7 @@ export class GradientTool extends Tool {
 
   contextBar() {
     if (this.app.studio === "pixel") return this.#px?.contextBar?.() || null;
+    this.#sync(false);
     const f = this.fill;
     const type = f?.type || this.opts.type || "linear";
     const seg = segmented(
@@ -269,6 +284,7 @@ export class GradientTool extends Tool {
 
   overlay(ctx) {
     if (this.#px) return this.#px.overlay(ctx);
+    this.#sync();
     if (!this.target || !this.fill) return;
     const page = this.target._page;
     drawGradientHandles(ctx, this.fill, this.handles(), (p) => this.app.pageToScreen(p[0], p[1], page), { sel: this.selStop });

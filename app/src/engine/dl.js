@@ -31,17 +31,21 @@ function withCmyk(p, src) {
   return p;
 }
 
-/** Fill → display-list Paint. Gradient coordinates are unit-bbox relative and resolved against `bbox`. */
-export function paintFrom(fill, bbox) {
+/**
+ * Fill → display-list Paint. Gradient coordinates are unit-bbox relative and resolved against `bbox`; `pad` is how far
+ * the painted area reaches past it (strokes), which repeats and conic images must cover too.
+ */
+export function paintFrom(fill, bbox, pad = 0) {
   if (!fill) return null;
   const b = bbox || { x: 0, y: 0, w: 1, h: 1 };
+  const area = pad > 0 ? { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad } : b;
   switch (fill.type) {
     case "solid": {
       const c = parseColor(fill.color);
       return withCmyk({ type: "solid", color: rgbToHex(c.r, c.g, c.b), alpha: (fill.alpha ?? 1) * c.a }, fill);
     }
     case "linear":
-      return gradientPaint(fill, b, {
+      return gradientPaint(fill, area, {
         type: "linear",
         x0: b.x + fill.x0 * b.w, y0: b.y + fill.y0 * b.h,
         x1: b.x + fill.x1 * b.w, y1: b.y + fill.y1 * b.h,
@@ -49,7 +53,7 @@ export function paintFrom(fill, bbox) {
       });
     case "radial": {
       const R = Math.max(b.w, b.h);
-      return gradientPaint(fill, b, {
+      return gradientPaint(fill, area, {
         type: "radial",
         cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, r: Math.max(0.0001, fill.r * R),
         fx: b.x + (fill.fx ?? fill.cx) * b.w, fy: b.y + (fill.fy ?? fill.cy) * b.h,
@@ -59,7 +63,7 @@ export function paintFrom(fill, bbox) {
     case "conic":
       // `box`: the area an image fallback must cover (SVG has no conic gradients; the image code loads in advance)
       if (!gradientRaster) loadGradientRaster().catch(() => {});
-      return gradientPaint(fill, b, { type: "conic", cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, angle: fill.angle || 0, stops: stopsOf(fill.stops), box: { x: b.x, y: b.y, w: b.w, h: b.h } });
+      return gradientPaint(fill, area, { type: "conic", cx: b.x + fill.cx * b.w, cy: b.y + fill.cy * b.h, angle: fill.angle || 0, stops: stopsOf(fill.stops), box: { x: area.x, y: area.y, w: area.w, h: area.h } });
     case "mesh":
       // mesh fills of shapes are drawn by meshFillItems; elsewhere (text, strokes) they show their mean color
       return meshFallback(fill);
@@ -127,7 +131,9 @@ function gradientPaint(fill, b, paint) {
 
 function strokeFrom(s, bbox, widthMul = 1) {
   if (!s || !(s.width > 0)) return null;
-  const paint = paintFrom(s.fill || { type: "solid", color: "#000000" }, bbox);
+  // sharp corners reach out as far as the miter limit allows
+  const reach = ((s.width * widthMul) / 2) * ((s.join || "miter") === "miter" ? s.miterLimit || 4 : 1.5);
+  const paint = paintFrom(s.fill || { type: "solid", color: "#000000" }, bbox, reach);
   if (!paint) return null;
   return {
     paint,

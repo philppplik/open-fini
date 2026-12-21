@@ -408,8 +408,9 @@ sl-dropdown[open] > .of-menubtn {
   cursor: ew-resize;
 }
 .of-grad__mid.sel { border-color: var(--of-accent); background: var(--of-accent); }
-.of-grad__stops { position: relative; height: 18px; }
+.of-grad__stops { position: relative; height: 18px; pointer-events: none; }
 .of-grad__stop {
+  pointer-events: auto;
   position: absolute;
   top: 2px;
   width: 12px;
@@ -424,7 +425,11 @@ sl-dropdown[open] > .of-menubtn {
   touch-action: none;
 }
 .of-grad__stop.sel { box-shadow: 0 0 0 2px var(--of-accent); }
-.of-grad__stoprow, .of-grad__seg, .of-grad__opts { flex-wrap: wrap; gap: 6px; }
+.of-grad .of-grad__stoprow, .of-grad .of-grad__seg, .of-grad .of-grad__opts { flex-wrap: wrap; gap: 6px; }
+.of-grad .of-row .of-num { min-width: 78px; }
+/* the popover hangs in the context bar, whose rows neither wrap nor keep a margin */
+.of-contextbar .of-grad .of-row { margin: 6px 0 0; flex-wrap: wrap; }
+.of-contextbar .of-grad .of-select { width: auto; flex: 1 1 110px; }
 .of-grad__opts .of-select { min-width: 92px; flex: 1 1 92px; }
 .of-grad__tools { gap: 2px; justify-content: flex-end; }
 .of-grad__presets { display: grid; grid-template-columns: repeat(6, 28px); gap: 6px; padding: 4px; max-width: 220px; }
