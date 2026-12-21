@@ -26,6 +26,10 @@ All notable changes to OpenFini are documented here. The format follows
   and an optimization and native-engine plan with hotspots, a Rust → WebAssembly engine core, WebGPU, desktop-only
   native paths, budgets and waves ([docs/concepts/optimization-native-engines.md](docs/concepts/optimization-native-engines.md)).
   Both are linked from [docs/roadmap.md](docs/roadmap.md).
+- Two concepts for building software in OpenFini: prompt-to-app in the Vibe Studio
+  ([docs/concepts/vibe-studio-next.md](docs/concepts/vibe-studio-next.md)) and the Code Studio as the IDE
+  ([docs/concepts/code-studio-ide.md](docs/concepts/code-studio-ide.md)), with the proposed
+  [ADR 0037](docs/adr/0037-project-processes-and-trust.md) on folder workspaces, project trust and one process host.
 
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 
