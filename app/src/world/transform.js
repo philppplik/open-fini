@@ -104,8 +104,8 @@ export function itemXf(it, delta, session) {
   return base;
 }
 
-/** Drops floating-point dust (a tenth of a micrometer, a millionth of a degree), so typed values stay readable. */
-const round = (v) => Math.round(v * 1e7) / 1e7 + 0;
+/** Drops floating-point dust (files keep six decimals too, serialize.js), so typed values stay readable. */
+const round = (v) => Math.round(v * 1e6) / 1e6 + 0;
 const tidy = (xf) => ({ ...xf, p: xf.p.map(round), r: xf.r.map(round), s: xf.s.map(round) });
 
 /** One batch operation for the delta (null when the session is empty). */
