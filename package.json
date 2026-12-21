@@ -53,6 +53,7 @@
     "ofini": "node cli/ofini.mjs",
     "wiki:shortcuts": "node scripts/wiki-shortcuts.mjs",
     "wiki:check": "node scripts/wiki-sync.mjs --check",
+    "capabilities": "node scripts/capabilities.mjs",
     "knowledge:packs": "node scripts/knowledge-packs.mjs",
     "knowledge:check": "node scripts/knowledge-packs.mjs --check",
     "tauri": "tauri",
