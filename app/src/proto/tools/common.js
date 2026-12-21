@@ -65,7 +65,7 @@ export function containerAt(ws, w, exclude = null) {
   for (const e of hitTest(selectableGeo(ws, exclude), w.x, w.y)) {
     if (e.key !== e.id || e.sel !== e.id) continue; // inside an instance
     const n = model.nodes[e.id];
-    if (!n || !isContainer(n.type) || n.type === "instance" || n.type === "componentSet") continue;
+    if (!n || !isContainer(n.type) || n.type === "instance" || n.type === "componentSet" || n.type === "boolean") continue;
     return e.id;
   }
   return null;
