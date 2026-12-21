@@ -17,7 +17,7 @@ import { primitive } from "../../app/src/engine/world/mesh/prims.js";
 import { shapeMesh } from "../../app/src/engine/world/mesh/shapes.js";
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
 import { evaluate, isActive, modRefs } from "../../app/src/engine/world/mods/index.js";
-import { newId, ID_PREFIX } from "../../app/src/engine/world/ids.js";
+import { newId, seededRandom, ID_PREFIX } from "../../app/src/engine/world/ids.js";
 import { sceneList, walk, worldMatrix, multiply } from "../../app/src/engine/world/tree.js";
 import { looksLikeZip } from "../../app/src/core/doctor/zip.js";
 import { CliError, EXIT, readOfini, writeOfini } from "./project.mjs";
@@ -116,7 +116,7 @@ export async function readWorld(input, flags = {}) {
   if (!format) throw new CliError(`${name}: not a World scene (.ofini) or a supported 3D file (${Object.values(FORMATS).map((f) => `.${f.ext[0]}`).join(", ")}).`, EXIT.UNSUPPORTED);
   let res;
   try {
-    res = await importFile(name, bytes, { format, resolve: sidecarResolver(input), up: flags["in-up"], units: flags["in-units"] });
+    res = await importFile(name, bytes, { format, random: seededRandom(1), resolve: sidecarResolver(input), up: flags["in-up"], units: flags["in-units"] });
   } catch (e) {
     throw new CliError(`${name}: ${e.detail || e.message}`, EXIT.PROBLEMS);
   }

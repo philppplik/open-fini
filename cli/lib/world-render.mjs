@@ -1,5 +1,5 @@
 // `ofini world render`: the software preview (engine/world/raster.js, approximate) written as PNG with Node's zlib,
-// turntable frames, and the relay of a GPU render to a running desktop app over its MCP endpoint.
+// and turntable frames.
 import { deflateSync } from "node:zlib";
 import { rasterize } from "../../app/src/engine/world/raster.js";
 import { toMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
@@ -61,33 +61,4 @@ export async function renderPreview(model, o) {
     images.push(encodePng(r.width, r.height, r.data));
   }
   return { images, ...stats, warnings: b.warnings.map((w) => `${w.node}: ${w.message}`) };
-}
-
-/** Asks the running app for a GPU screenshot through its MCP endpoint ({ url, token }) → PNG bytes. */
-export async function appRender(endpoint, args, fetchImpl = globalThis.fetch) {
-  let sessionId = null;
-  let nextId = 1;
-  const post = async (message) => {
-    const r = await fetchImpl(endpoint.url, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${endpoint.token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) },
-      body: JSON.stringify(message),
-      signal: AbortSignal.timeout(120000),
-    });
-    if (!r.ok) throw new Error(`the app answered ${r.status}`);
-    sessionId = r.headers.get("mcp-session-id") || sessionId;
-    if (message.id === undefined) return null;
-    const text = await r.text();
-    const json = /event-stream/.test(r.headers.get("content-type") || "")
-      ? text.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5))).find((m) => m.id === message.id)
-      : JSON.parse(text);
-    if (!json || json.error) throw new Error(json?.error?.message || "no answer from the app");
-    return json.result;
-  };
-  await post({ jsonrpc: "2.0", id: nextId++, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "ofini", version: "1" } } });
-  await post({ jsonrpc: "2.0", method: "notifications/initialized" });
-  const result = await post({ jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name: "world_screenshot", arguments: args } });
-  const image = result?.content?.find((c) => c.type === "image" && c.data);
-  if (result?.isError || !image) throw new Error(result?.content?.find((c) => c.type === "text")?.text || "the app returned no image");
-  return new Uint8Array(Buffer.from(image.data, "base64"));
 }
