@@ -213,3 +213,13 @@ one undo step per change) for the editor, the assistant, MCP and plugins.
 codegen) do not work; the coverage table says which APIs are supported, partial or missing, and missing APIs throw a
 clear error. Plugin code is untrusted: it is sandboxed like extensions and every write passes the engine's
 validation. About 20 KiB gzip of lazy code; start-up unchanged.
+
+## Addendum: vector networks (2026-12-21)
+
+**Decision.** A vector keeps its SVG path `d` as the only field that is rendered and exported. A vector network (`net`),
+a parametric shape (`shape`) or the operands of a `boolean` layer are optional editing sources; `engine/proto/derive.js`
+recomputes `d` after each operation and records the change in the operation's inverse. Path functions and shapes live in
+`engine/vector/`, for the Vector studio to share.
+
+**Consequences.** Older designs load unchanged, and code export needs no notion of networks. The fill rule stays one per
+layer. Boolean results are computed on flattened, refitted curves.
