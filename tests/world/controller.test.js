@@ -14,7 +14,7 @@ import { createController, opStep, AVAILABLE_MODES } from "../../app/src/world/c
 import * as C from "../../app/src/world/camera.js";
 import * as T from "../../app/src/world/transform.js";
 import { resolveKey, keysFor, KEYMAPS, KEYMAP_IDS } from "../../app/src/world/keymap.js";
-import { nodeGeometry, kernelPrim, worldBounds, sceneBounds, faceCount } from "../../app/src/world/geometry.js";
+import { nodeGeometry, worldBounds, sceneBounds, faceCount } from "../../app/src/world/geometry.js";
 import { starterModel, lookAtXf } from "../../app/src/world/template.js";
 import { decompose, quatToEuler, eulerToQuat, composeMatrix } from "../../app/src/world/math.js";
 import { WORLD_STUDIO, WORLD_MENUS, installWorldLabs, WORLD_LABS_PREF } from "../../app/src/studios/world.js";
@@ -306,7 +306,7 @@ test("geometry: every primitive kind of the schema generates a mesh", () => {
   for (const kind of PRIM_KINDS) {
     const prim = primDefaults(kind);
     const g = nodeGeometry({ type: "mesh", prim });
-    assert.ok(g && g.faceSizes.length > 0, `${kind} (${JSON.stringify(kernelPrim(prim))})`);
+    assert.ok(g && g.faceSizes.length > 0, kind);
   }
   const g = nodeGeometry({ type: "mesh", prim: { kind: "plane", size: [4, 2] } });
   const xs = [...g.positions].filter((_, i) => i % 3 === 0);

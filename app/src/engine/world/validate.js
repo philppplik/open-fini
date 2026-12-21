@@ -8,7 +8,9 @@
 // Problems are { severity: "error"|"warning", code, path, message } with English messages; `path` points at the value
 // ("nodes.n2.xf.p[1]"). Errors make a model invalid (the studio opens it read-only with the list); warnings are things
 // a model may contain while it is edited (a modifier pivot, a depth-of-field target or a scene camera that points at a
-// removed node). Fields the schema does not know are kept and not reported (forward compatibility within a schema).
+// removed node). Fields the schema does not know are kept and not reported (forward compatibility within a schema),
+// except the parameters of a primitive: a name its generator does not read is an error, since the shape would silently
+// differ from what the file says.
 //
 // Public API
 //   validate(model, { limits?, maxProblems? }) → { ok, errors, warnings, truncated }
@@ -253,10 +255,11 @@ function typeFields(C, p, n) {
       if (hasMesh) ref(C, `${p}.mesh`, n.mesh, "meshes", "mesh");
       if (hasPrim && obj(C, `${p}.prim`, n.prim)) {
         oneOf(C, `${p}.prim.kind`, n.prim.kind, S.PRIM_KINDS);
+        const known = S.PRIM_KINDS.includes(n.prim.kind);
         for (const [k, v] of Object.entries(n.prim)) {
           if (k === "kind") continue;
-          const ok = finite(v) || typeof v === "boolean" || (Array.isArray(v) && v.length <= 4 && v.every(finite));
-          if (!ok) C.r.err(`${p}.prim.${k}`, "number", "Expected a number, a list of up to four numbers or true/false.");
+          const bad = known ? S.primProblem(n.prim.kind, k, v) : null;
+          if (bad) C.r.add(bad.severity, `${p}.prim.${k}`, bad.code, bad.message);
         }
       }
       if (n.mods !== undefined && list(C, `${p}.mods`, n.mods, limits.mods)) {

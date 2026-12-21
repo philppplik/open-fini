@@ -185,7 +185,9 @@ Common fields:
 * `anim` maps a property path to a Scene Studio track (section 8). Paths are scalar: `xf.p.0`, `xf.r.1`,
   `light.power`, `cam.fov`; material values are animated on the material (7.1); which modifier
   parameters are animatable is listed in section 8.
-* `prim` is `{ kind, …params }` with kinds `box` (size, segments, bevel radius and segments), `sphere` (UV),
+* `prim` is `{ kind, …params }`; `engine/world/prim-params.js` is the one table of parameter names, defaults and ranges
+  (listed in [file-format.md](../file-format.md#primitive-parameters)), read by the kernel, validation, the Properties
+  panel and the CLI. Kinds: `box` (size, segments, bevel radius and segments), `sphere` (UV),
   `icosphere`, `cylinder`, `cone`, `torus`, `plane`, `grid`, `capsule`, `disc`, `tube`, `pyramid`, `prism`, `stairs`,
   `star`, `rounded-box`, `heart`, `knot`, `mascot` (an original head shape for test renders, not a copy of any
   program's mascot). The kernel generates primitives deterministically; the generated mesh is not stored while the

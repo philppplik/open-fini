@@ -93,7 +93,7 @@ export function starterModel({ starter = "studio", title = "Untitled world", ran
   node("light", { name: "Fill light", xf: lookAtXf([-3.6, 2, 2.6], subject), light: { kind: "area", color: "#e6eeff", power: 160, unit: "lm", size: [2, 2], shadow: { on: false, res: 1024, bias: -0.0001, normalBias: 0.02, soft: 1 } } });
   node("light", { name: "Rim light", xf: lookAtXf([-1.4, 3.4, -3.6], subject), light: { kind: "spot", color: "#ffffff", power: 1100, unit: "lm", range: 0, cone: 28, penumbra: 0.5, shadow: { on: true, res: 1024, bias: -0.0001, normalBias: 0.02, soft: 1 } } });
   node("mesh", { name: "Ground", xf: { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "plane", size: [12, 12] }, mods: [], mats: [ground], shadow: { cast: false, receive: true } });
-  node("mesh", { name: "Rounded box", xf: { p: subject.slice(), r: [0, 28, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "rounded-box", size: [1, 1, 1], radius: 0.12, segs: 4 }, mods: [], mats: [clay] });
+  node("mesh", { name: "Rounded box", xf: { p: subject.slice(), r: [0, 28, 0], s: [1, 1, 1], ro: "XYZ" }, prim: { kind: "rounded-box", size: [1, 1, 1], radius: 0.12, segments: 4 }, mods: [], mats: [clay] });
   run({ op: "scene.update", id: sceneId, set: { camera } });
   return storeModel(model);
 }

@@ -7,7 +7,7 @@
 //   createProperties(ws) → { el, render(force?) }
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
-import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES, MOD_PARAMS } from "../../engine/world/schema.js";
+import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES, MOD_PARAMS, PRIM_PARAMS } from "../../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { faceCount } from "../geometry.js";
 import { NODE_TYPES } from "./outliner.js";
@@ -15,7 +15,11 @@ import { section, numField, vecField, checkField, selectField, colorField, textF
 
 export const PRIM_NAMES = { box: N_("Box"), "rounded-box": N_("Rounded box"), sphere: N_("UV sphere"), icosphere: N_("Icosphere"), cylinder: N_("Cylinder"), cone: N_("Cone"), torus: N_("Torus"), plane: N_("Plane"), grid: N_("Grid"), capsule: N_("Capsule"), disc: N_("Disc"), tube: N_("Tube"), pyramid: N_("Pyramid"), prism: N_("Prism"), stairs: N_("Stairs"), star: N_("Star"), heart: N_("Heart"), knot: N_("Torus knot"), mascot: N_("Mascot") };
 export const LIGHT_NAMES = { point: N_("Point"), dir: N_("Sun"), spot: N_("Spot"), area: N_("Area"), hemi: N_("Hemisphere") };
-const PARAM_NAMES = { size: N_("Size"), segs: N_("Segments"), radius: N_("Radius"), rings: N_("Rings"), detail: N_("Detail"), height: N_("Height"), caps: N_("Caps"), tube: N_("Tube radius"), sides: N_("Sides"), inner: N_("Inner radius"), steps: N_("Steps"), points: N_("Points"), depth: N_("Depth"), p: N_("Winds"), q: N_("Turns") };
+const PARAM_NAMES = {
+  size: N_("Size"), segments: N_("Segments"), radius: N_("Radius"), radiusSegments: N_("Radius segments"), rings: N_("Rings"), subdivisions: N_("Subdivisions"), depth: N_("Depth"), vertices: N_("Vertices"), cap: N_("Caps"), fill: N_("Fill"), radius1: N_("Bottom radius"), radius2: N_("Top radius"),
+  major: N_("Ring radius"), minor: N_("Tube radius"), majorSegments: N_("Ring segments"), minorSegments: N_("Tube segments"), x: N_("Columns"), y: N_("Rows"), length: N_("Length"), outer: N_("Outer radius"), inner: N_("Inner radius"), height: N_("Height"), width: N_("Width"), sides: N_("Sides"), steps: N_("Steps"), points: N_("Points"), bevel: N_("Bevel"), p: N_("Winds"), q: N_("Turns"), tube: N_("Tube radius"),
+};
+const PARAM_CHOICES = { ngon: N_("One face"), fan: N_("Triangle fan"), none: N_("None") };
 const MOD_NAMES = { subsurf: N_("Subdivision surface"), mirror: N_("Mirror"), array: N_("Array"), solidify: N_("Solidify"), bevel: N_("Bevel"), boolean: N_("Boolean"), displace: N_("Displace"), decimate: N_("Decimate"), weld: N_("Weld"), triangulate: N_("Triangulate"), smooth: N_("Smooth"), wireframe: N_("Wireframe"), remesh: N_("Remesh"), scatter: N_("Scatter") };
 const MOD_LABELS = {
   view: N_("Level in the viewport"), render: N_("Level in renders"), creases: N_("Use creases"), uv: N_("UV borders"), pivot: N_("Mirror object"), merge: N_("Merge"), clip: N_("Clip at the mirror plane"), bisect: N_("Cut at the mirror plane"), flipUV: N_("Flip UVs"),
@@ -25,7 +29,6 @@ const MOD_LABELS = {
 };
 const MOD_CHOICES = { "smooth-boundary": N_("Smooth, keep borders"), "smooth-all": N_("Smooth all"), sharp: N_("Sharp"), angle: N_("Angle"), weight: N_("Weight"), none: N_("None"), union: N_("Union"), difference: N_("Difference"), intersect: N_("Intersect"), manifold: N_("Exact"), fast: N_("Fast (convex cutters)"), normal: N_("Normal"), x: "X", y: "Y", z: "Z", local: N_("Local"), global: N_("Global"), collapse: N_("Collapse edges"), planar: N_("Planar") };
 const MAX_OPTIONS = 1000; // objects listed in a select; larger scenes parent by dragging in the Outliner
-const INT_PARAMS = new Set(["segs", "rings", "detail", "sides", "steps", "points", "p", "q"]);
 const TABS = [
   { id: "object", label: N_("Object"), icon: "box" },
   { id: "data", label: N_("Data"), icon: "sliders" },
@@ -130,12 +133,15 @@ export function createProperties(ws) {
     if (n.type === "mesh" && n.prim) {
       const p = n.prim;
       const rows = [selectField(t("Shape"), p.kind, PRIM_KINDS.map((k) => ({ value: k, label: t(PRIM_NAMES[k] || k) })), (v) => upd(n.id, { prim: primDefaults(v) }, t("Change shape")), { disabled: ro() })];
-      for (const [k, v] of Object.entries(p)) {
-        if (k === "kind") continue;
+      const all = { ...primDefaults(p.kind), ...p };
+      for (const [k, d] of Object.entries(PRIM_PARAMS[p.kind])) {
         const label = t(PARAM_NAMES[k] || k);
-        if (typeof v === "number") rows.push(numField(label, v, (x) => upd(n.id, { [`prim.${k}`]: INT_PARAMS.has(k) ? Math.max(1, Math.round(x)) : x }, t("Shape")), { step: INT_PARAMS.has(k) ? 1 : 0.05, min: INT_PARAMS.has(k) ? 1 : 0, disabled: ro() }));
-        else if (typeof v === "boolean") rows.push(checkField(label, v, (x) => upd(n.id, { [`prim.${k}`]: x }, t("Shape")), { disabled: ro() }));
-        else if (Array.isArray(v) && v.every((x) => typeof x === "number")) rows.push(vecField(label, v, (x) => upd(n.id, { [`prim.${k}`]: INT_PARAMS.has(k) ? x.map((y) => Math.max(1, Math.round(y))) : x }, t("Shape")), { step: INT_PARAMS.has(k) ? 1 : 0.05, names: v.length === 2 ? ["X", "Z"] : ["X", "Y", "Z"], disabled: ro() }));
+        const commit = (x) => upd(n.id, { [`prim.${k}`]: x }, t("Shape"));
+        const fit = (x) => Math.max(d.min, Math.min(d.max, d.type.startsWith("int") ? Math.round(x) : x));
+        const o = { step: d.type.startsWith("int") ? 1 : 0.05, disabled: ro() };
+        if (d.type === "enum") rows.push(selectField(label, all[k], d.of.map((x) => ({ value: x, label: t(PARAM_CHOICES[x] || x) })), commit, o));
+        else if (Array.isArray(d.def)) rows.push(vecField(label, Array.isArray(all[k]) ? all[k] : d.def.map(() => all[k]), (x) => commit(x.map(fit)), { ...o, names: d.def.length === 2 ? ["X", "Z"] : ["X", "Y", "Z"] }));
+        else rows.push(numField(label, all[k], (x) => commit(fit(x)), { ...o, min: d.min < 1e-3 ? 0 : d.min, max: d.max }));
       }
       rows.push(note(t("{n, plural, one {# face} other {# faces}}", { n: faceCount(m, n.id) })));
       return [section(t("Primitive"), ...rows)];
