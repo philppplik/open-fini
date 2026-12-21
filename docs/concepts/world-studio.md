@@ -539,7 +539,10 @@ planes instead of writing a second grid:
   studios (`{ x, y, angle }`) map to guide lines in the workplane.
 * **Tests** (T5): the engine's property tests already cover the 2D math; T5 adds the plane lift and projection
   (points snapped on a rotated workplane lie on the plane and on a grid feature) in `tests/world/controller.test.js`.
-* **Not in scope before T5**: no World UI is built for this; only the engine and this contract exist.
+* **As built in T5** (`world/grid.js`, `world/view.js`): the ground grid is drawn as depth-tested lines in the 3D scene
+  (a 2D overlay would cover the objects) with the distance fade in the material. Grid spec and workplane are view state;
+  storing the spec as `scene.grid`, a workplane from a selected face and guide lines on a workplane wait for T6. Snap
+  is Shift+S, since Shift+Tab steps back through the objects (§18).
 
 ### 6.3 Panels (dockable, ADR 0033)
 
