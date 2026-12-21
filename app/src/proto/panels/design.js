@@ -23,7 +23,8 @@ import { bindable, menuPopover } from "./binding.js";
 import { promptDialog } from "../../ui/dialogs.js";
 import { DEFAULT_GRIDS } from "../../engine/proto/guides.js";
 import { createMesh } from "../../engine/paint/mesh-gradient.js";
-
+import { toModel, fromModel, periodOf } from "../../engine/proto/gradient.js";
+import { gradientEditor } from "../../ui/gradient-editor.js";
 
 const SIZE_MODES = [
   ["fixed", N_("Fixed")],
@@ -784,6 +785,32 @@ export function createDesignPanel(ws) {
     return sec(title, [st?.chip, ...(rows.length ? rows : [note(t("None"))])], actions);
   }
 
+  const gradSel = new Map(); // `layer:fill` → selected stop (the panel is rebuilt after every change)
+  /** The shared gradient editor with the fill's CSS geometry: angle, center, repeat length and the canvas handles. */
+  function gradientParts(id, f, i, upd) {
+    const k = `${id}:${i}`;
+    const all = (next) => ({ ...Object.fromEntries(Object.keys(f).map((x) => [x, undefined])), ...next });
+    const ed = gradientEditor({
+      value: toModel(f),
+      compact: true,
+      selected: gradSel.get(k) || 0,
+      onSelect: (s) => gradSel.set(k, s),
+      onInput: (g) => upd(all(fromModel(f, g)), null, true),
+      onChange: (g) => upd(all(fromModel(f, g)), t("Gradient")),
+    });
+    const nb = (key, o) => numBox({ ...o, fld: `fills.${i}.${key}`, onLive: (v) => upd(o.patch(v), null, true), onCommit: (v) => upd(o.patch(v), t("Gradient")) });
+    const pct = (v) => Math.round(v * 10) / 1000;
+    const geo = [];
+    if (f.type !== "radial") geo.push(nb("angle", { label: "°", title: t("Angle"), value: num(f.angle, f.type === "conic" ? 0 : 180), patch: (v) => ({ angle: r2(v) }) }));
+    if (f.type !== "linear") {
+      const c = [num(f.center?.[0], 0.5), num(f.center?.[1], 0.5)];
+      geo.push(nb("center.0", { label: "X", title: t("Center X"), unit: "%", value: c[0] * 100, patch: (v) => ({ center: [pct(v), c[1]] }) }), nb("center.1", { label: "Y", title: t("Center Y"), unit: "%", value: c[1] * 100, patch: (v) => ({ center: [c[0], pct(v)] }) }));
+    }
+    if (f.spread) geo.push(nb("period", { label: t("Length"), title: t("Length of one repeat"), unit: "%", min: 1, max: 100, value: periodOf(f) * 100, patch: (v) => ({ period: pct(Math.max(1, Math.min(100, v))) }) }));
+    const handles = ids.length === 1 && !ws.readOnly ? iconBtn("bezier2", t("Edit on canvas"), (e) => e.currentTarget.setAttribute("aria-pressed", String(ws.gradientHandles.toggle(id, i))), { pressed: ws.gradientHandles?.isOn(id, i) }) : null;
+    return h("div.of-proto-design__gradient", ed.el, grid(...geo, handles));
+  }
+
   function fillSection(nodes) {
     const n = nodes[0];
     return listSection(t("Fill"), "fills", field(n, "fills"), {
@@ -800,17 +827,16 @@ export function createDesignPanel(ws) {
           onChange: (v) => {
             const base = typeof f.color === "string" ? f.color : typeof f.stops?.[0]?.color === "string" ? f.stops[0].color : "#d4d4d8";
             const noMesh = { rows: undefined, cols: undefined, smooth: undefined, points: undefined };
-            if (v === "mesh") upd({ ...createMesh({ rows: 2, cols: 2, colors: (r, c) => (r === 1 && c === 1 ? "#ffffff" : base.slice(0, 7)) }), stops: undefined, angle: undefined, color: undefined }, t("Fill"));
-            else if (v === "solid") upd({ type: "solid", color: base, stops: undefined, angle: undefined, ...noMesh }, t("Fill"));
-            else upd({ type: v, stops: f.stops?.length >= 2 ? f.stops : [{ at: 0, color: base }, { at: 1, color: "#ffffff" }], angle: f.angle ?? 180, color: undefined, ...noMesh }, t("Fill"));
+            const noGradient = Object.fromEntries(["stops", "angle", "center", "radius", "steps", "spread", "period", "space"].map((k) => [k, undefined]));
+            if (v === "mesh") upd({ ...createMesh({ rows: 2, cols: 2, colors: (r, c) => (r === 1 && c === 1 ? "#ffffff" : base.slice(0, 7)) }), ...noGradient, color: undefined }, t("Fill"));
+            else if (v === "solid") upd({ type: "solid", color: base, ...noGradient, ...noMesh }, t("Fill"));
+            else upd({ type: v, stops: f.stops?.length >= 2 ? f.stops : [{ at: 0, color: base }, { at: 1, color: "#ffffff" }], angle: v === "linear" ? 180 : v === "conic" ? 0 : undefined, radius: undefined, color: undefined, ...noMesh }, t("Fill"));
           },
         });
         const parts = [typeSel];
         if (f.type === "solid") parts.push(B(`fills.${i}.color`, t("Fill color"), color({ label: t("Fill color"), value: f.color, fld: `fills.${i}.color`, onLive: (c) => upd({ color: c }, null, true), onCommit: (c) => upd({ color: c }, t("Fill")) })));
         else if (Array.isArray(f.stops)) {
-          const stopColor = (j, label) => color({ label, value: f.stops[j].color, fld: `fills.${i}.stops.${j}`, onLive: (c) => upd({ stops: f.stops.map((s, k) => (k === j ? { ...s, color: c } : s)) }, null, true), onCommit: (c) => upd({ stops: f.stops.map((s, k) => (k === j ? { ...s, color: c } : s)) }, t("Fill")) });
-          parts.push(stopColor(0, t("Start color")), stopColor(f.stops.length - 1, t("End color")));
-          if (f.type !== "radial") parts.push(numBox({ label: "°", title: t("Angle"), value: num(f.angle, 180), fld: `fills.${i}.angle`, onLive: (v) => upd({ angle: r2(v) }, null, true), onCommit: (v) => upd({ angle: r2(v) }, t("Fill")) }));
+          parts.push(gradientParts(n.id, f, i, upd));
         } else if (f.type === "mesh" && Array.isArray(f.points)) {
           // one color per grid point (the grid itself is straight in Proto; see docs/proto-studio.md ▸ Mesh gradients)
           if (f.points.length <= 25)

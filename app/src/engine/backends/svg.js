@@ -44,7 +44,14 @@ function paint(ctx, p, fillOrStroke) {
     ctx.defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(p.cx)}" cy="${num(p.cy)}" r="${num(p.r)}" fx="${num(p.fx ?? p.cx)}" fy="${num(p.fy ?? p.cy)}">${stops(p.stops)}</radialGradient>`);
     return { attr: `${fillOrStroke}="url(#${id})"` };
   }
-  // conic: no SVG equivalent — fall back to the mid stop color
+  // conic: no SVG equivalent — an image pattern when the caller can render one (`conicImage`), else the mid stop color
+  const img = p.type === "conic" && ctx.o.conicImage ? ctx.o.conicImage(p) : null;
+  if (img && typeof img.href === "string") {
+    const id = ctx.id("cg");
+    ctx.defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${num(img.x)}" y="${num(img.y)}" width="${num(img.w)}" height="${num(img.h)}"><image width="${num(img.w)}" height="${num(img.h)}" preserveAspectRatio="none" href="${esc(img.href)}"/></pattern>`);
+    ctx.warnings.add("Conic gradients are exported as embedded images (SVG has no conic gradients).");
+    return { attr: `${fillOrStroke}="url(#${id})"` };
+  }
   ctx.warnings.add("Conic gradients are approximated with a solid color in SVG.");
   const mid = p.stops[Math.floor(p.stops.length / 2)] || { color: "#000000", alpha: 1 };
   return { attr: `${fillOrStroke}="${mid.color}"${mid.alpha < 1 ? ` ${fillOrStroke}-opacity="${num(mid.alpha)}"` : ""}` };
@@ -190,6 +197,7 @@ function emitGroup(ctx, g, out) {
  * @param {object} [options]
  * @param {string|null} [options.background]   page color painted behind the artwork
  * @param {(img:any)=>string|null} [options.encodeImage]  data URL of an image reference
+ * @param {(paint:any)=>{href:string,x:number,y:number,w:number,h:number}|null} [options.conicImage]  a conic paint as an image (engine/dl.js ▸ conicImageUrl)
  * @param {string} [options.title]              <title> of the document
  * @param {string} [options.description]        <desc> of the document
  * @param {string} [options.metadata]           XML placed in <metadata> (for example an XMP packet)

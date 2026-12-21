@@ -9,8 +9,9 @@
 // become Color and CGFloat extensions in Tokens.swift (light and dark values where a collection has those modes).
 // Components become structs with their properties (variant axes as enums, swap and slot properties as AnyView);
 // vector layers and images are written to Assets/ and shown with Image("name"). What SwiftUI cannot express (blend
-// modes, layer and background blur, conic gradients, inner shadows, wrapping flex, grid spans, sticky layers) is
+// modes, layer and background blur, repeating gradients, inner shadows, wrapping flex, grid spans, sticky layers) is
 // listed in a comment at the layer.
+import { gradientStopList, isGradient, radialRadii } from "../gradient.js";
 import { variableValue, modeIdsOf } from "../variables.js";
 import { field } from "../schema.js";
 import { textStyleOf, fmt } from "../css.js";
@@ -236,6 +237,15 @@ export function emitSwiftUI(ir, { model } = {}) {
     return out;
   }
 
+  /** The end radius of a radial fill in points (SwiftUI has circles only: the mean radius of a layer with a fixed size). */
+  function radialEnd(n, f) {
+    const w = field(n.r.node, "w");
+    const h = field(n.r.node, "h");
+    if (w?.mode !== "fixed" || h?.mode !== "fixed") return 200;
+    const [rx, ry] = radialRadii(f, w.value, h.value);
+    return n2((rx + ry) / 2);
+  }
+
   function fillStyle(n, notes) {
     const fills = (Array.isArray(n.r.node.fills) ? n.r.node.fills : []).map((f, i) => [f, i]).filter(([f]) => isObj(f) && f.visible !== false);
     if (!fills.length) return null;
@@ -243,7 +253,10 @@ export function emitSwiftUI(ir, { model } = {}) {
     const [f, i] = fills[fills.length - 1];
     const op = typeof f.opacity === "number" ? f.opacity : 1;
     if (f.type === "solid") return colorOf(n, `fills.${i}.color`, f.color, op);
-    const stops = (f.stops || []).map((s, j) => `.init(color: ${colorOf(n, `fills.${i}.stops.${j}.color`, s.color, op)}, location: ${n2(s.at)})`).join(", ");
+    // steps, midpoints and blend spaces become computed stops; SwiftUI gradients do not repeat
+    const stops = isGradient(f) ? gradientStopList(f).map((s) => `.init(color: ${colorOf(n, s.index === null ? "" : `fills.${i}.stops.${s.index}.color`, s.color, op)}, location: ${r3(s.at)})`).join(", ") : "";
+    if (f.spread === "repeat" || f.spread === "reflect") notes.push("repeating gradient");
+    const center = Array.isArray(f.center) ? `UnitPoint(x: ${r3(f.center[0])}, y: ${r3(f.center[1])})` : ".center";
     if (f.type === "linear") {
       const a = (((typeof f.angle === "number" ? f.angle : 180) % 360) + 360) % 360;
       const rad = (a * Math.PI) / 180;
@@ -251,10 +264,10 @@ export function emitSwiftUI(ir, { model } = {}) {
       const dy = r3(-Math.cos(rad) / 2);
       return `LinearGradient(stops: [${stops}], startPoint: UnitPoint(x: ${r3(0.5 - dx)}, y: ${r3(0.5 - dy)}), endPoint: UnitPoint(x: ${r3(0.5 + dx)}, y: ${r3(0.5 + dy)}))`;
     }
-    if (f.type === "radial") return `RadialGradient(stops: [${stops}], center: .center, startRadius: 0, endRadius: 200)`;
+    if (f.type === "radial") return `RadialGradient(stops: [${stops}], center: ${center}, startRadius: 0, endRadius: ${radialEnd(n, f)})`;
     if (f.type === "conic") {
-      notes.push("conic gradient (angular)");
-      return `AngularGradient(stops: [${stops}], center: .center)`;
+      // CSS counts from the top, SwiftUI from the right
+      return `AngularGradient(stops: [${stops}], center: ${center}, angle: .degrees(${n2((typeof f.angle === "number" ? f.angle : 0) - 90)}))`;
     }
     return null;
   }
