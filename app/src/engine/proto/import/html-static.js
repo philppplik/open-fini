@@ -325,7 +325,7 @@ function expand(prop, value, out) {
         const parts = splitTop(layer.replace(/\s*\/\s*/g, " / "), " ");
         for (let k = 0; k < parts.length; k++) {
           const p = parts[k];
-          if (/^(linear|radial|conic|repeating-linear|repeating-radial)-gradient\(|^url\(/i.test(p)) images.push(p);
+          if (/^(linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\(|^url\(/i.test(p)) images.push(p);
           else if (p === "/") size = parts[k + 1];
           else if (i === layers.length - 1 && isColorish(p) && !/^(no-repeat|repeat|repeat-x|repeat-y|center|top|bottom|left|right|fixed|scroll|local|cover|contain|auto|none|padding-box|border-box|content-box)$/i.test(p)) color = p;
         }

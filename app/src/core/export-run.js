@@ -21,7 +21,7 @@ import { pageBoundsOf } from "./transform.js";
 import { canvasToBytes } from "./ofini.js";
 import { singleFlight } from "./single-flight.js";
 import { exportRaster, prepareVectorDL, pdfPageLists, writePdf } from "./io.js";
-import { buildPageDL, ensureHyphenation, ensureMeshEngine } from "../engine/dl.js";
+import { buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
 import { displayListToSVGResult } from "../engine/backends/svg.js";
 import { normalizeExportSettings, planExport, formatInfo, spreadGroups } from "../engine/export/options.js";
 import { xmpPacket, keywordList } from "../engine/export/bytes.js";
@@ -202,6 +202,7 @@ function svgFile(app, st, job, info, meta) {
   const r = displayListToSVGResult(dl, {
     background: st.svgBackground && job.layer === null ? page.bg : null,
     encodeImage,
+    conicImage: conicImageUrl,
     title: meta?.title || "",
     description: meta?.description || "",
     metadata: meta && (meta.author || meta.rights || meta.keywords.length) ? xmpPacket(meta, { wrapper: false }) : "",
@@ -271,7 +272,7 @@ async function pdfFile(app, st, job, meta) {
   const doc = app.doc;
   const dpi = doc.dpi || 96;
   await ensureHyphenation();
-  await ensureMeshEngine();
+  await ensurePaintEngines();
   const pageObjs = job.pages.map((i) => doc.pages[i]);
   let lists = pdfPageLists(app, pageObjs, { rasterDpi: st.rasterDpi }).map(cloneTree);
   let groups = job.groups || pageObjs.map((_, k) => [job.pages[k]]);
@@ -319,7 +320,7 @@ export async function renderExport(app, settings) {
   const doc = app.doc;
   if (!doc?.pages?.length) throw new Error(t("There is nothing to export."));
   await detectEncoders();
-  await ensureMeshEngine(); // mesh gradients render through the on-demand rasterizer
+  await ensurePaintEngines(); // mesh gradients and gradient extras render through on-demand engines
   const st = normalizeExportSettings(settings, exportEnv(app));
   const info = exportInfo(app);
   const plan = planExport(st, info);

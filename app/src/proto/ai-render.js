@@ -12,6 +12,7 @@
 import { createResolver } from "../engine/proto/resolve.js";
 import { layout } from "../engine/proto/layout.js";
 import { field } from "../engine/proto/schema.js";
+import { gradientStopList, isGradient } from "../engine/proto/gradient.js";
 import { textStyleOf, fontStack } from "../engine/proto/css.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -73,7 +74,7 @@ function shape(ctx, it, inset = 0) {
 
 function paintOf(ctx, f, it) {
   if (f.type === "solid") return typeof f.color === "string" ? f.color : "#000000";
-  const stops = (f.stops || []).filter((s) => typeof s?.color === "string");
+  const stops = isGradient(f) ? gradientStopList(f) : []; // steps, midpoints and spaces included (repeats are not drawn)
   if (stops.length < 2) return null;
   const cx = it.x + it.w * num(f.center?.[0], 0.5);
   const cy = it.y + it.h * num(f.center?.[1], 0.5);

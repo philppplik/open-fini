@@ -3,7 +3,7 @@ import { createNode } from "./nodes.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { translate, scale as scaleM, mul } from "./math.js";
 import { uid } from "./util.js";
-import { dlState, buildPageDL, ensureHyphenation, ensureMeshEngine } from "../engine/dl.js";
+import { dlState, buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
 import { renderToCanvas, itemBounds, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
 import { displayListToSVGResult } from "../engine/backends/svg.js";
 import { importSVG } from "../engine/vector/svg-import.js";
@@ -210,7 +210,7 @@ const MAX_PIXELS = 140e6;
  */
 export async function exportRaster(app, o = {}) {
   await ensureHyphenation(); // hyphenated text must be laid out with the patterns
-  await ensureMeshEngine(); // mesh gradients render through the on-demand rasterizer
+  await ensurePaintEngines(); // mesh gradients and gradient extras render through on-demand engines
   const doc = app.doc;
   const page = o.page || app.page;
   const fmt = RASTER_FORMATS[o.format || "png"];
@@ -295,7 +295,7 @@ function encodeImage(ref) {
 
 export function exportSvg(app, page = app.page, { background = true } = {}) {
   const dl = prepareVectorDL(buildPageDL(app.doc, page), { rasterScale: 2 });
-  return displayListToSVGResult(dl, { background: background ? page.bg : null, encodeImage, title: app.doc.name });
+  return displayListToSVGResult(dl, { background: background ? page.bg : null, encodeImage, conicImage: conicImageUrl, title: app.doc.name });
 }
 
 /** Display lists of pages prepared for PDF (effects flattened, page color painted behind content). */
@@ -336,7 +336,7 @@ export async function writePdf(app, lists, { bleed = 0, cropMarks = false, ...ex
 
 export async function exportPdf(app, pages = app.doc.pages, { bleed = false, cropMarks = false, rasterDpi = 200 } = {}) {
   await ensureHyphenation();
-  await ensureMeshEngine();
+  await ensurePaintEngines();
   const lists = pdfPageLists(app, pages, { rasterDpi });
   return writePdf(app, lists, { bleed: bleed ? Math.max(...pages.map((p) => p.bleed || 0)) : 0, cropMarks });
 }

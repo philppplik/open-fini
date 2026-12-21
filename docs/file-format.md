@@ -74,7 +74,12 @@ Every node has `id`, `type`, `name`, `visible`, `locked`, `opacity` (0–1), `bl
 
 **Paint** (`fill`, stroke `fill`): `{"type":"solid","color":"#rrggbb","alpha":1}` or a gradient
 `{"type":"linear"|"radial"|"conic", "stops":[{"o":0,"color":"#…","alpha":1}], …}` with coordinates in unit
-bounding-box space (0–1).
+bounding-box space (0–1): linear `x0,y0,x1,y1`; radial `cx,cy,r,fx,fy` (`r` relative to the longer side, `fx,fy` the focal
+point); conic `cx,cy,angle` (radians, clockwise from the right).
+
+Optional gradient fields (format version 4, `engine/paint/gradient.js`; absent means the default): `steps` (2–64 hard
+bands), `spread` (`"repeat"`|`"reflect"`, default `"pad"`), `space` (`"linear"`|`"oklab"`, default `"srgb"`), and per stop
+`mid` (0–1, the midpoint towards the next stop, default 0.5) and `ease` (`"smooth"`).
 
 **Mesh gradient** (`fill` of shapes only, format version 3): `{"type":"mesh","rows":R,"cols":C,"smooth":true,
 "points":[…]}` with (R + 1) × (C + 1) grid points in row-major order, each `{"x","y","color":"#rrggbb","alpha",
@@ -386,6 +391,9 @@ the device (IndexedDB keys `versions.index`, `versions.data.<id>`, `versions.thu
   spreadsheet, presentation or whiteboard as a newer file (warning before Save) instead of an empty text document.
   Documents with a mesh gradient fill are 3 (version 2 → 3 needs no conversion); OpenFini 1.3 and earlier would draw
   those shapes without their fill, so they warn before saving over such a file.
+  Documents whose gradients use the optional fields (steps, repeats, midpoints, easing, blend spaces) are 4; earlier
+  versions would draw those gradients plain. Version 3 → 4 tidies gradient stops (missing positions and opacities are
+  filled in, stops are sorted).
 * **Changing the format** (checklist): bump `FORMAT_VERSION`, add the step to `MIGRATIONS`, add a frozen sample of the old `document.json` to the tests (the version 1 sample is there already), describe the change here. Never rename zip entries without a migration that is told about the entries.
 
 ## Compatibility
