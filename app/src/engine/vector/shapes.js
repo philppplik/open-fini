@@ -127,7 +127,7 @@ function arrowPath(w, h, { variant, head, shaft }) {
       const t = shaft * 0.35;
       const R = 1 - head * 0.5;
       const cx = 0;
-      const cy = 1;
+      const cy = 1 - head * 0.6; // the arc ends where the head begins
       const out = arcNodes(cx, cy, R, R, -Math.PI / 2, 0).map((n) => ({ ...n }));
       const inn = arcNodes(cx, cy, R - t, R - t, 0, -Math.PI / 2);
       const tipY = 1;

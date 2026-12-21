@@ -72,13 +72,18 @@ function arrowMarkup(s, a, close, fixColor = (c) => c) {
 
 /** A standalone SVG file of a vector or line layer (SwiftUI assets). */
 export function svgFile(node) {
+  const w = node.svg.w || 24;
+  const h = node.svg.h || 24;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${svgInner(node)}</svg>\n`;
+}
+
+/** The elements inside svgFile (variables as their literal values, sizes in numbers). */
+export function svgInner(node) {
   const s = node.svg;
-  const w = s.w || 24;
-  const h = s.h || 24;
   const lit = (c) => (c.startsWith("var(") ? /,\s*([^)]+)\)/.exec(c)?.[1] || "#000000" : c);
   const stroke = ` stroke="${escHtml(lit(s.stroke))}" stroke-width="${escHtml(s.strokeWidth)}"${s.dash ? ` stroke-dasharray="${escHtml(s.dash)}"` : ""}${capJoin(s, (k) => k)}`;
-  const shape = s.kind === "line" ? `<line x1="0" y1="0" x2="${w}" y2="${h}"${stroke}/>` : `<path d="${escHtml(s.d)}" fill="${escHtml(lit(s.fill))}" fill-rule="${s.rule}"${stroke}/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${shape}${arrowMarkup(s, (k) => k, "/>", lit)}</svg>\n`;
+  const shape = s.kind === "line" ? `<line x1="0" y1="0" x2="${s.w ?? 24}" y2="${s.h ?? 24}"${stroke}/>` : `<path d="${escHtml(s.d)}" fill="${escHtml(lit(s.fill))}" fill-rule="${s.rule}"${stroke}/>`;
+  return shape + arrowMarkup(s, (k) => k, "/>", lit);
 }
 
 /**

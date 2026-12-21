@@ -26,12 +26,18 @@ const fixedOr = (node, axis, d = 0) => {
   const s = field(node, axis);
   return isObj(s) && typeof s.value === "number" && Number.isFinite(s.value) ? s.value : d;
 };
+const numOr = (v, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const r2 = (v) => Math.round(v * 100) / 100 || 0;
 
 /** The derived path data of a vector layer, or null when `d` itself is the source. */
 export function vectorD(node) {
   if (node?.type !== "vector") return null;
-  if (isObj(node.shape)) return pathToSvgD(shapePath(node.shape, fixedOr(node, "w", 0), fixedOr(node, "h", 0)), undefined, 2);
+  if (isObj(node.shape)) {
+    // sizes the layout decides (hug, fill) are not known here: the last drawing stays
+    const w = fixedOr(node, "w", 0);
+    const h = fixedOr(node, "h", 0);
+    return w > 0 && h > 0 ? pathToSvgD(shapePath(node.shape, w, h), undefined, 2) : null;
+  }
   if (isObj(node.net)) return netToD(node.net, 2);
   return null;
 }
@@ -117,25 +123,39 @@ function union(a, b) {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
+/**
+ * The place and size of a layer whose content now fills the box `b` of its own coordinates, so that nothing moves on
+ * screen (a rotated layer turns about the center of its box, which moves with it). Sizes that are not fixed numbers
+ * (hug, fill, variables) and the place of layers in a flow stay.
+ */
+function refit(n, b) {
+  const set = {};
+  const size = { w: r2(b.w), h: r2(b.h) };
+  for (const ax of ["w", "h"]) {
+    const s = field(n, ax);
+    if (s?.mode === "fixed" && typeof s.value === "number" && Math.abs(s.value - size[ax]) >= 0.005) set[ax] = { ...s, value: size[ax] };
+  }
+  if (field(n, "pos") !== "flow") {
+    const ow = fixedOr(n, "w", size.w);
+    const oh = fixedOr(n, "h", size.h);
+    const rot = ((numOr(field(n, "rot"))) * Math.PI) / 180;
+    const vx = b.x + b.w / 2 - ow / 2;
+    const vy = b.y + b.h / 2 - oh / 2;
+    const dx = ow / 2 + Math.cos(rot) * vx - Math.sin(rot) * vy - b.w / 2;
+    const dy = oh / 2 + Math.sin(rot) * vx + Math.cos(rot) * vy - b.h / 2;
+    if (Math.abs(dx) >= 0.005) set.x = r2(numOr(field(n, "x")) + dx);
+    if (Math.abs(dy) >= 0.005) set.y = r2(numOr(field(n, "y")) + dy);
+  }
+  return set;
+}
+
 /** A network vector whose box is its network's bounds (the network moves to the box origin, the layer by as much). */
 export function fitNet(n) {
   const b = netBBox(n.net);
   if (!b) return n;
-  const dx = r2(b.x);
-  const dy = r2(b.y);
-  const w = r2(b.w);
-  const h = r2(b.h);
-  const flow = field(n, "pos") === "flow";
-  const rot = field(n, "rot") || 0;
-  const move = (dx || dy) && !flow && !rot;
-  if (!move && Math.abs(w - fixedOr(n, "w", -1)) < 0.005 && Math.abs(h - fixedOr(n, "h", -1)) < 0.005) return n;
-  const out = { ...n, w: { ...field(n, "w"), mode: "fixed", value: w }, h: { ...field(n, "h"), mode: "fixed", value: h } };
-  if (move) {
-    out.net = translateNet(n.net, -dx, -dy);
-    out.x = r2((field(n, "x") || 0) + dx);
-    out.y = r2((field(n, "y") || 0) + dy);
-  }
-  return out;
+  const set = refit(n, b);
+  if (Math.abs(b.x) >= 0.005 || Math.abs(b.y) >= 0.005) set.net = translateNet(n.net, -b.x, -b.y);
+  return Object.keys(set).length ? { ...n, ...set } : n;
 }
 
 /** Recomputes the derived fields of the layers an operation touched (and of the boolean groups around them). */
@@ -181,21 +201,13 @@ function fitBoolean(d, id) {
   let res = booleanOf(model, id, kids);
   if (!res) return;
   const b = res.box;
-  const set = {};
-  const rot = field(n, "rot") || 0;
-  if (b && !rot && (Math.abs(b.x) > 0.005 || Math.abs(b.y) > 0.005 || Math.abs(b.w - fixedOr(n, "w", -1)) > 0.005 || Math.abs(b.h - fixedOr(n, "h", -1)) > 0.005)) {
-    const dx = r2(b.x);
-    const dy = r2(b.y);
-    if (dx || dy) {
-      for (const c of kids) d.put({ ...c, x: r2((field(c, "x") || 0) - dx), y: r2((field(c, "y") || 0) - dy) });
-      if (field(n, "pos") !== "flow") {
-        set.x = r2((field(n, "x") || 0) + dx);
-        set.y = r2((field(n, "y") || 0) + dy);
-      }
+  let set = {};
+  if (b) {
+    set = refit(n, b);
+    if (Math.abs(b.x) >= 0.005 || Math.abs(b.y) >= 0.005) {
+      for (const c of kids) d.put({ ...c, x: r2(numOr(field(c, "x")) - b.x), y: r2(numOr(field(c, "y")) - b.y) });
+      res = booleanOf(d.m, id, kidsNow());
     }
-    set.w = { ...field(n, "w"), mode: "fixed", value: Math.max(0.01, r2(b.w)) };
-    set.h = { ...field(n, "h"), mode: "fixed", value: Math.max(0.01, r2(b.h)) };
-    if (dx || dy) res = booleanOf(d.m, id, kidsNow());
   }
   if (res.d !== n.d) set.d = res.d;
   if (Object.keys(set).length) d.put({ ...d.m.nodes[id], ...set });
