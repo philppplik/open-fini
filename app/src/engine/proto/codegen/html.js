@@ -51,12 +51,23 @@ export function svgMarkup(node, cls, { jsx = false, attrs = "" } = {}) {
   const s = node.svg;
   const a = (k) => (jsx ? k.replace(/-([a-z])/g, (_, c) => c.toUpperCase()) : k);
   const clsAttr = cls ? ` ${jsx ? "className" : "class"}=${jsx && (cls.startsWith("{") || cls.startsWith('"')) ? cls : `"${escHtml(cls)}"`}` : "";
-  const stroke = ` stroke="${escHtml(s.stroke)}" ${a("stroke-width")}="${escHtml(s.strokeWidth)}"${s.dash ? ` ${a("stroke-dasharray")}="${escHtml(s.dash)}"` : ""}`;
+  const stroke = ` stroke="${escHtml(s.stroke)}" ${a("stroke-width")}="${escHtml(s.strokeWidth)}"${s.dash ? ` ${a("stroke-dasharray")}="${escHtml(s.dash)}"` : ""}${capJoin(s, a)}`;
   const shape =
     s.kind === "line"
       ? `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"${stroke} />`
       : `<path d="${escHtml(s.d)}" fill="${escHtml(s.fill)}" ${a("fill-rule")}="${s.rule}"${stroke} />`;
-  return `<svg${clsAttr}${attrs} xmlns="http://www.w3.org/2000/svg"${s.w ? ` width="${s.w}"` : ""}${s.h ? ` height="${s.h}"` : ""} aria-hidden="true">${shape}</svg>`;
+  return `<svg${clsAttr}${attrs} xmlns="http://www.w3.org/2000/svg"${s.w ? ` width="${s.w}"` : ""}${s.h ? ` height="${s.h}"` : ""} aria-hidden="true">${shape}${arrowMarkup(s, a, " />")}</svg>`;
+}
+
+const capJoin = (s, a) => `${s.cap ? ` ${a("stroke-linecap")}="${s.cap}"` : ""}${s.join ? ` ${a("stroke-linejoin")}="${s.join}"` : ""}`;
+
+/** The arrowheads of a stroke (css.js `svg.arrows`) as SVG paths. */
+function arrowMarkup(s, a, close, fixColor = (c) => c) {
+  const c = escHtml(fixColor(s.stroke));
+  let out = "";
+  if (s.arrows?.fill) out += `<path d="${escHtml(s.arrows.fill)}" fill="${c}"${close}`;
+  if (s.arrows?.line) out += `<path d="${escHtml(s.arrows.line)}" fill="none" stroke="${c}" ${a("stroke-width")}="${escHtml(s.strokeWidth)}" ${a("stroke-linecap")}="${s.cap || "round"}" ${a("stroke-linejoin")}="${s.join || "round"}"${close}`;
+  return out;
 }
 
 /** A standalone SVG file of a vector or line layer (SwiftUI assets). */
@@ -64,9 +75,10 @@ export function svgFile(node) {
   const s = node.svg;
   const w = s.w || 24;
   const h = s.h || 24;
-  const stroke = ` stroke="${escHtml(s.stroke)}" stroke-width="${escHtml(s.strokeWidth)}"${s.dash ? ` stroke-dasharray="${escHtml(s.dash)}"` : ""}`;
-  const shape = s.kind === "line" ? `<line x1="0" y1="0" x2="${w}" y2="${h}"${stroke}/>` : `<path d="${escHtml(s.d)}" fill="${escHtml(s.fill.startsWith("var(") ? (/,\s*([^)]+)\)/.exec(s.fill)?.[1] || "#000000") : s.fill)}" fill-rule="${s.rule}"${stroke}/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${shape}</svg>\n`;
+  const lit = (c) => (c.startsWith("var(") ? /,\s*([^)]+)\)/.exec(c)?.[1] || "#000000" : c);
+  const stroke = ` stroke="${escHtml(lit(s.stroke))}" stroke-width="${escHtml(s.strokeWidth)}"${s.dash ? ` stroke-dasharray="${escHtml(s.dash)}"` : ""}${capJoin(s, (k) => k)}`;
+  const shape = s.kind === "line" ? `<line x1="0" y1="0" x2="${w}" y2="${h}"${stroke}/>` : `<path d="${escHtml(s.d)}" fill="${escHtml(lit(s.fill))}" fill-rule="${s.rule}"${stroke}/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${shape}${arrowMarkup(s, (k) => k, "/>", lit)}</svg>\n`;
 }
 
 /**

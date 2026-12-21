@@ -11,7 +11,8 @@
 //       r       a resolved node;  opts.parent: the resolved parent (null for a root), opts.index / opts.count: the
 //               position among the parent's children (z order with `reverseZ`)
 //       text    { runs: [{ text, decls }] } for text layers (decls of a run hold only what differs from the layer)
-//       svg     { kind: "path"|"line", … } presentation attributes for vector and line layers (drawn as inline SVG)
+//       svg     { kind: "path"|"line", … } presentation attributes for vector, boolean and line layers (drawn as inline
+//               SVG): fill, stroke, strokeWidth, dash, cap, join and `arrows` ({ fill, line } path data of arrowheads)
 //       attrs   element attributes: `data-mode-<collection>` where the layer switches a variable mode
 //   treeCss(root, opts?) → Map<key, result>     every node of a resolved tree
 //   boxModel(r, parent, opts?) → { pos, w, h, pad, border, layout, place }   the geometry css.js emits; layout.js uses it
@@ -43,13 +44,14 @@
 //   * Fills are listed bottom to top (the last fill paints on top); CSS backgrounds are listed top to bottom.
 //   * Constraints other than left/top need the design-time size of the parent and of the layer on that axis; when
 //     one is not fixed they fall back to left/top.
-import { field, DEFAULT_TEXT_STYLE } from "./schema.js";
+import { field, DEFAULT_TEXT_STYLE, STROKE_CAPS, STROKE_JOINS, ARROWHEADS } from "./schema.js";
+import { isNet, ends, arrowGeometry } from "../vector/network.js";
 import { slug, cssVarName, familyOf, chainOf, rawValue, variableValue, modeIdsOf, isBinding } from "./variables.js";
 
 /** Every property css.js may emit. */
 export const PROPERTIES = Object.freeze(
   new Set([
-    "box-sizing", "position", "left", "top", "right", "bottom", "z-index", "display",
+    "box-sizing", "position", "left", "top", "right", "bottom", "z-index", "display", "visibility",
     "width", "height", "min-width", "max-width", "min-height", "max-height",
     "flex", "align-self", "justify-self", "grid-column", "grid-row",
     "flex-direction", "flex-wrap", "column-gap", "row-gap", "align-items", "justify-content", "align-content", "justify-items",
@@ -66,6 +68,7 @@ export const PROPERTIES = Object.freeze(
 );
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const PATHS = new Set(["vector", "line", "boolean"]);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const numOr = (v, d) => (finite(v) ? v : d);
 const BOX_TYPES = new Set(["frame", "rect", "ellipse", "image", "instance", "component", "componentSet", "slot"]);
@@ -534,7 +537,7 @@ function shadowDecls(o, r, P) {
       const blur = P.px(`effects.${i}.blur`, Math.max(0, numOr(e.blur, 0)));
       if (r.type === "text") {
         if (!e.inset) shadows.push(`${x} ${y} ${blur} ${c}`);
-      } else if (r.type === "vector" || r.type === "line") {
+      } else if (r.type === "vector" || r.type === "line" || r.type === "boolean") {
         if (!e.inset) drop.push(`drop-shadow(${x} ${y} ${blur} ${c})`);
       } else shadows.push(`${e.inset ? "inset " : ""}${x} ${y} ${blur} ${P.px(`effects.${i}.spread`, numOr(e.spread, 0))} ${c}`);
     } else if (e.type === "blur") filters.push(`blur(${P.px(`effects.${i}.radius`, Math.max(0, numOr(e.radius, 0)))})`);
@@ -625,8 +628,38 @@ function svgOf(r, P) {
     strokeWidth: s ? fmt(numOr(s.w, 1)) : "0",
     dash: s && Array.isArray(s.dash) && s.dash.length ? s.dash.map((d) => fmt(numOr(d, 0))).join(" ") : null,
   };
+  if (s && STROKE_CAPS.includes(s.cap) && s.cap !== "butt") base.cap = s.cap;
+  if (s && STROKE_JOINS.includes(s.join) && s.join !== "miter") base.join = s.join;
+  const arrows = s ? arrowsOf(r, s) : null;
+  if (arrows) base.arrows = arrows;
   if (r.type === "line") return { kind: "line", x1: "0", y1: "0", x2: "100%", y2: "100%", ...base, fill: "none" };
   return { kind: "path", d: typeof node.d === "string" ? node.d : "", rule: node.rule === "evenodd" ? "evenodd" : "nonzero", ...base };
+}
+
+/** Arrowheads at the open ends of a line or a network vector: stroke `start` / `end`, overridden by a point's `cap`. */
+function arrowsOf(r, s) {
+  const node = r.node;
+  const kind = (k) => (ARROWHEADS.includes(k) && k !== "none" ? k : null);
+  const start = kind(s.start);
+  const end = kind(s.end);
+  let list;
+  let kinds;
+  if (r.type === "line") {
+    if (!start && !end) return null;
+    const w = isObj(node.w) && finite(node.w.value) ? node.w.value : 0;
+    list = [{ x: 0, y: 0, dx: -1, dy: 0, k: start }, { x: w, y: 0, dx: 1, dy: 0, k: end }];
+    kinds = (e) => e.k;
+  } else if (r.type === "vector" && isNet(node.net)) {
+    list = ends(node.net);
+    if (!list.length) return null;
+    // `start` is the first end point of the network, `end` the last
+    const first = list[0]?.i;
+    const last = list[list.length - 1]?.i;
+    kinds = (e) => kind(node.net.pts[e.i]?.cap) || (e.i === last && list.length > 1 ? end : e.i === first ? start : null);
+    if (!list.some(kinds)) return null;
+  } else return null;
+  const g = arrowGeometry(list, numOr(s.w, 1), kinds);
+  return g.fill || g.line ? g : null;
 }
 
 /**
@@ -656,7 +689,9 @@ export function nodeCss(r, opts = {}) {
   if (blend && blend !== "normal") o.add("mix-blend-mode", blend);
   const rot = numOr(field(node, "rot"), 0);
   if (rot) o.add("transform", `rotate(${fmt(rot)}deg)`);
-  const isPath = r.type === "vector" || r.type === "line";
+  const isPath = PATHS.has(r.type);
+  // the operands of a boolean group keep their boxes (for selection) but only the group's result is drawn
+  if (parent?.type === "boolean") o.add("visibility", "hidden");
   if (!isPath) fillDecls(o, r, P, opts);
   radiusDecls(o, r, P);
   shadowDecls(o, r, P);

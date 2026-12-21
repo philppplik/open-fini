@@ -99,7 +99,25 @@ function fillSvg(el, s) {
   shape.setAttribute("stroke", s.stroke);
   shape.setAttribute("stroke-width", s.strokeWidth);
   if (s.dash) shape.setAttribute("stroke-dasharray", s.dash);
+  if (s.cap) shape.setAttribute("stroke-linecap", s.cap);
+  if (s.join) shape.setAttribute("stroke-linejoin", s.join);
   svg.append(shape);
+  if (s.arrows?.fill) {
+    const a = document.createElementNS(SVG_NS, "path");
+    a.setAttribute("d", s.arrows.fill);
+    a.setAttribute("fill", s.stroke);
+    svg.append(a);
+  }
+  if (s.arrows?.line) {
+    const a = document.createElementNS(SVG_NS, "path");
+    a.setAttribute("d", s.arrows.line);
+    a.setAttribute("fill", "none");
+    a.setAttribute("stroke", s.stroke);
+    a.setAttribute("stroke-width", s.strokeWidth);
+    a.setAttribute("stroke-linecap", s.cap || "round");
+    a.setAttribute("stroke-linejoin", s.join || "round");
+    svg.append(a);
+  }
   el.append(svg);
 }
 

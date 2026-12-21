@@ -165,12 +165,12 @@ export function lower(model, opts = {}) {
     const click = r.type !== "text" ? clickTarget(n) : null;
     if (!tag) {
       if (r.type === "text") tag = textTag(n);
-      else if (r.type === "vector" || r.type === "line") tag = "svg";
+      else if (r.type === "vector" || r.type === "line" || r.type === "boolean") tag = "svg";
       else if (click?.kind === "navigate" || click?.kind === "url") tag = "a";
       else if (click) tag = "button";
       else tag = nameTag(r);
     }
-    if (r.type === "vector" || r.type === "line") tag = "svg";
+    if (r.type === "vector" || r.type === "line" || r.type === "boolean") tag = "svg";
     if (tag === "a" && click?.kind === "url") href = click.url;
     if (tag === "a" && click?.kind === "navigate") href = { screen: click.to };
     if (VOID.has(tag) && (r.children.length || r.type === "text")) {
@@ -287,7 +287,8 @@ export function lower(model, opts = {}) {
         } else inner = { ...ownerScope, comp: null };
       }
       const kidCtx = { phrasing: ctx.phrasing || PHRASING_ONLY.has(ir.el), interactive: ctx.interactive || ir.el === "a" || ir.el === "button" };
-      const kids = r.children;
+      // a boolean group is exported as its result (one path); its operands are not elements
+      const kids = r.type === "boolean" ? [] : r.children;
       kids.forEach((c, i) => {
         const k = visit(c, r, i, kids.length, kidCtx, inner);
         if (k) ir.children.push(k);
