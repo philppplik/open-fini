@@ -241,6 +241,12 @@ export function createTools(ws, stage) {
     } else ws.preview(null);
   }
 
+  /** A mode started from a menu or the palette: its keys must reach the viewport, also after the menu gave focus back. */
+  function takeFocus() {
+    stage.focus({ preventScroll: true });
+    setTimeout(() => (modal || fly) && stage.focus({ preventScroll: true }), 60);
+  }
+
   /** G / R / S: a modal transform that follows the pointer until a click, Enter, Escape or a right click. */
   function startModal(mode) {
     if (!editable() || !ws.selection.length || modal || fly) return false;
@@ -248,6 +254,7 @@ export function createTools(ws, stage) {
     if (!session.items.length) return false;
     const { w, h } = size();
     const start = pointer || { x: w / 2 + 60, y: h / 2 };
+    takeFocus();
     modal = { session, mode, start, last: start, angle: 0, typed: null, constraint: null, delta: null };
     stage.classList.add("is-modal");
     updateSession(modal, start, null);
@@ -270,7 +277,8 @@ export function createTools(ws, stage) {
     fly = { cam0: ws.camera, keys: new Set(), speed: Math.max(0.5, ws.camera.dist / 3), last: performance.now(), raf: 0 };
     stage.classList.add("is-flying");
     ws.setHud(t("Fly: W A S D move, Q E down and up, the pointer looks around, wheel changes speed; click or Enter to keep, Escape to cancel"));
-    stage.requestPointerLock?.();
+    takeFocus();
+    stage.requestPointerLock?.()?.catch?.(() => {}); // refused without a user gesture; the pointer still looks around
     const step = (now) => {
       if (!fly) return;
       const dt = Math.min(0.1, (now - fly.last) / 1000);
