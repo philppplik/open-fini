@@ -20,7 +20,7 @@ import { field } from "../engine/world/schema.js";
 import { writeBody, meshEntrySync } from "../engine/world/mesh-body.js";
 import { add, sub, scale, dot, norm, len, linear, applyLinear, invert, IDENTITY, multiply, quatFromMatrix, quatMul, quatAxisAngle, quatToEuler, decompose, eulerToQuat, transformPoint, composeMatrix } from "./math.js";
 import { boundsOf, primMeshData, bodyMeshData, localBounds } from "./geometry.js";
-import { project, worldPerPixel } from "./camera.js";
+import { project, worldPerPixel, ray } from "./camera.js";
 
 export const SNAP_DEFAULTS = Object.freeze({ on: false, move: 0.25, rotate: 15, scale: 0.1 });
 export const PIVOTS = Object.freeze(["median", "individual", "active", "cursor", "bounds"]);
@@ -116,6 +116,14 @@ export function transformOps(session, delta) {
 
 // ------------------------------------------------------------------------------------------- pointer → delta
 
+/** Where on the line pivot + t · axis (unit) the ray passes closest: t, or 0 when it looks along the line. */
+function axisParam({ origin: o, dir: d }, pivot, axis) {
+  const w0 = sub(pivot, o);
+  const b = dot(axis, d);
+  const den = 1 - b * b;
+  return den > 1e-5 ? (b * dot(d, w0) - dot(axis, w0)) / den : 0;
+}
+
 /**
  * World translation for a pointer move from `from` to `to` (screen pixels). `axis` constrains to a line, `plane`
  * (an axis) removes that axis's component. `snap` ({ step, snapPoint? }) snaps the pivot.
@@ -126,17 +134,28 @@ export function moveDelta(l, w, h, pivot, from, to, { axis = null, plane = null,
   const dy = to.y - from.y;
   let d;
   if (axis) {
+    // the pointer slides along the axis's line on screen; the ray through it gives the exact place on the axis, so the
+    // object stays under the pointer in perspective too
     const s0 = project(l, pivot, w, h);
     const s1 = project(l, add(pivot, scale(axis, wpp * 100)), w, h);
-    const ux = s1.x - s0.x;
-    const uy = s1.y - s0.y;
-    const pl = Math.hypot(ux, uy);
-    const ppm = pl / (wpp * 100);
-    const m = pl > 4 && Number.isFinite(pl) ? (dx * ux + dy * uy) / pl / ppm : 0;
+    const len2 = (s1.x - s0.x) ** 2 + (s1.y - s0.y) ** 2;
+    const u = [s1.x - s0.x, s1.y - s0.y];
+    const along = (p) => ((p.x - s0.x) * u[0] + (p.y - s0.y) * u[1]) / len2;
+    const at = (k) => axisParam(ray(l, s0.x + u[0] * k, s0.y + u[1] * k, w, h), pivot, axis);
+    // a drag that starts away from the pivot (G over empty space) counts from the pivot
+    const k0 = Math.abs(along(from)) < 1.5 ? along(from) : 0;
+    const m = len2 > 16 && Number.isFinite(len2) ? at(k0 + along(to) - along(from)) - at(k0) : 0;
     d = scale(axis, m);
   } else {
     d = add(scale(l.right, dx * wpp), scale(l.up, -dy * wpp));
-    if (plane) d = sub(d, scale(plane, dot(d, plane)));
+    if (plane) {
+      const s0 = project(l, pivot, w, h);
+      const { origin: o, dir: v } = ray(l, s0.x + dx, s0.y + dy, w, h);
+      const f = dot(v, plane);
+      const s = Math.abs(f) > 0.05 ? dot(sub(pivot, o), plane) / f : -1;
+      d = s > 0 ? sub(add(o, scale(v, s)), pivot) : d;
+      d = sub(d, scale(plane, dot(d, plane)));
+    }
   }
   if (snap?.step > 0) {
     if (axis) d = scale(axis, snapValue(dot(d, axis), snap.step));

@@ -239,6 +239,13 @@ test("transform: move, rotate and scale around pivots, constraints and snapping"
   const l = C.lensOf(C.viewPreset(C.defaultCamera(), "front"));
   const d = T.moveDelta(l, 800, 600, [0, 0, 0], { x: 400, y: 300 }, { x: 460, y: 300 }, { axis: [1, 0, 0], snap: { step: 0.25 } });
   assert.ok(d.move[0] > 0 && close(d.move[0] / 0.25, Math.round(d.move[0] / 0.25)) && d.move[1] === 0);
+  // in perspective the point under the pointer stays there, along an axis and in a plane
+  const persp = C.lensOf(C.defaultCamera());
+  const at = (p) => C.project(persp, p, 800, 600);
+  const alongX = T.moveDelta(persp, 800, 600, [0, 0, 0], at([0.5, 0, 0]), at([1.5, 0, 0]), { axis: [1, 0, 0] }).move;
+  assert.ok(closeVec(alongX, [1, 0, 0], 1e-4), JSON.stringify(alongX));
+  const onGround = T.moveDelta(persp, 800, 600, [0, 0, 0], at([0, 0, 0]), at([1, 0, 0.5]), { plane: [0, 1, 0] }).move;
+  assert.ok(closeVec(onGround, [1, 0, 0.5], 1e-4), JSON.stringify(onGround));
   const free = T.moveDelta(l, 800, 600, [0, 0, 0], { x: 400, y: 300 }, { x: 400, y: 200 });
   assert.ok(free.move[1] > 0 && close(free.move[0], 0) && close(free.move[2], 0), "dragging up moves +Y in the front view");
   const grid = T.moveDelta(l, 800, 600, [0.1, 0, 0], { x: 400, y: 300 }, { x: 401, y: 300 }, { snap: { step: 0.5, snapPoint: T.gridSnapper(0.5) } });
