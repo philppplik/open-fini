@@ -11,7 +11,7 @@ import { segmented } from "../../ui/controls.js";
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { gradientHandles, drawGradientHandles, dragGradientHandle, hitGradientHandle } from "../../ui/gradient-handles.js";
-import { gradientChip } from "../../ui/gradient-chip.js";
+import { gradientChip, withGeometry } from "../../ui/gradient-chip.js";
 import { pixelFill, PixelGradientDrag, FILL_OPTIONS, PIXEL_GRADIENT_OPTIONS } from "./pixel-paint.js";
 
 const GRADIENTS = new Set(["linear", "radial", "conic"]);
@@ -44,6 +44,7 @@ export class GradientTool extends Tool {
 
   activate() {
     this.app.cv?.setCursor("crosshair");
+    this.#px?.preload();
     this.refresh();
   }
 
@@ -53,8 +54,11 @@ export class GradientTool extends Tool {
   }
 
   refresh() {
+    this.#px?.refresh();
     const sel = this.app.selection.filter(hasFillStroke);
-    this.target = sel.length === 1 ? sel[0] : null;
+    const target = sel.length === 1 ? sel[0] : null;
+    if (target !== this.target) this.selStop = -1;
+    this.target = target;
     this.app.requestOverlay();
   }
 
@@ -113,7 +117,7 @@ export class GradientTool extends Tool {
     }
     this.before = doc.snapshot(this.target, ["fill", "stroke"]);
     // grab an existing handle or stop
-    const id = hitGradientHandle(this.handles(), e.x, e.y, 8 / app.view.zoom);
+    const id = hitGradientHandle(this.handles(), e.x, e.y, 8 / app.view.zoom, { focal: e.ctrl });
     if (id) {
       const g = clone(this.fill);
       this.#put(g);
@@ -249,14 +253,14 @@ export class GradientTool extends Tool {
       ? gradientChip({
           get: () => this.fill,
           set: (g, final) => {
-            if (!this.target) return;
-            const before = final ? this.app.doc.snapshot(this.target, ["fill", "stroke"]) : null;
-            this.#put({ ...this.fill, ...g });
-            if (final) {
-              this.app.doc.recordSet(this.target, this._chipBefore || before, "Gradient");
-              this._chipBefore = null;
-              this.app.emit("docchange", {});
-            } else this._chipBefore ||= before;
+            if (!this.target || !this.fill) return;
+            // the state before the first live change of an edit is what undo returns to
+            if (this._chip?.target !== this.target) this._chip = { target: this.target, before: this.app.doc.snapshot(this.target, ["fill", "stroke"]) };
+            this.#put(withGeometry(this.fill, g));
+            if (!final) return;
+            this.app.doc.recordSet(this.target, this._chip.before, "Gradient");
+            this._chip = null;
+            this.app.emit("docchange", {});
           },
         })
       : h("span.of-hint", t("Drag across a shape to place a gradient"));

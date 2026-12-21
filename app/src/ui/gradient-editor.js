@@ -72,12 +72,7 @@ const browserDropper = typeof window !== "undefined" && "EyeDropper" in window ?
 export function gradientEditor({ value, onInput, onChange, types = null, type = null, onType = null, eyedropper = browserDropper, compact = false } = {}) {
   let g = normalizeGradient(JSON.parse(JSON.stringify(value || {})));
   let sel = 0;
-  const emit = (final) => (final ? onChange : onInput)?.(snapshot());
-  const snapshot = () => {
-    const out = normalizeGradient(g);
-    // keep the editing order stable: the model sorts, so the selection follows its stop
-    return out;
-  };
+  const emit = (final) => (final ? onChange : onInput)?.(normalizeGradient(g));
 
   const bar = h("div.of-grad__bar", { role: "slider", tabindex: "0", "aria-label": t("Gradient stops"), title: t("Click to add a color stop") });
   const mids = h("div.of-grad__mids");

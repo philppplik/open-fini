@@ -7,7 +7,7 @@
 //   gradientHandles(f, M) → [{ id, p: [x, y], stop? }]      ids: p0, p1 (linear), c, r, f (radial), c, a (conic), s<i>
 //   drawGradientHandles(ctx, f, handles, S, { sel })        S: page → screen; sel: the selected stop index
 //   dragGradientHandle(f, id, u, v, M, { shift })           moves a handle to (u, v) in gradient space (mutates f)
-//   hitGradientHandle(handles, x, y, tol) → id | null       stops win over end handles only when both are hit
+//   hitGradientHandle(handles, x, y, tol, { focal }) → id | null       the nearest; at the same place end handles win
 import { snapAngle } from "../core/math.js";
 
 const ACCENT = "#8b7cf6";
@@ -35,7 +35,7 @@ export function gradientHandles(f, M) {
     const c = M.toPage(f.cx, f.cy);
     const e = M.toPage(f.cx + du, f.cy);
     for (const { s, i } of stopsSorted(f)) out.push({ id: `s${i}`, p: [c[0] + (e[0] - c[0]) * s.o, c[1] + (e[1] - c[1]) * s.o], stop: i });
-    out.push({ id: "c", p: c }, { id: "r", p: e }, { id: "f", p: M.toPage(f.fx ?? f.cx, f.fy ?? f.cy), focal: true });
+    out.push({ id: "f", p: M.toPage(f.fx ?? f.cx, f.fy ?? f.cy), focal: true }, { id: "c", p: c }, { id: "r", p: e });
   } else if (f.type === "conic") {
     const ring = CONIC_RING * R;
     const at = (ang) => M.toPage(f.cx + (Math.cos(ang) * ring) / (M.box.w || 1), f.cy + (Math.sin(ang) * ring) / (M.box.h || 1));
@@ -46,7 +46,10 @@ export function gradientHandles(f, M) {
   return out;
 }
 
-export function hitGradientHandle(handles, x, y, tol) {
+export function hitGradientHandle(handles, x, y, tol, { focal = false } = {}) {
+  // the focal point starts on the center, where the center wins: Ctrl/Cmd+drag takes the focal point
+  const fp = focal && handles.find((hd) => hd.focal);
+  if (fp && Math.hypot(fp.p[0] - x, fp.p[1] - y) <= tol) return fp.id;
   let best = null;
   let bd = Infinity;
   // end handles are listed last and win ties: a stop exactly on an end handle stays reachable through the editor
