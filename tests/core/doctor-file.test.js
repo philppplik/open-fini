@@ -271,3 +271,21 @@ test("pages without guides, margins or position get the defaults (views read the
   assert.deepEqual(out.pages[0].guides, { h: [], v: [] });
   assert.equal(out.pages[0].x, 0);
 });
+
+test("texts of a real design file are healthy and survive a repair", async () => {
+  const { Doc } = await import("../../app/src/core/doc.js");
+  const { createNode } = await import("../../app/src/core/nodes.js");
+  const doc = new Doc({ pages: 1, studio: "layout" });
+  const sid = doc.createStory({ paragraphs: [{ styleId: "ghost", runs: [{ text: "Keep me" }] }] });
+  doc.stories[sid].defaults = { char: { fontSize: 12 }, para: {} };
+  doc.insert(createNode("text", { storyId: sid, w: 100, h: 20 }), doc.pages[0].root);
+  const lost = createNode("text", { storyId: "s_gone", w: 10, h: 10 });
+  doc.insert(lost, doc.pages[0].root);
+  const json = doc.toJSON();
+  assert.ok(!codes(diagnoseFile(pack(json), { name: "l.ofini" })).includes("story-invalid"));
+  const out = JSON.parse(strFromU8(unzipSync(repairFile(pack(json), { name: "l.ofini" }).bytes)["document.json"]));
+  assert.equal(out.stories[sid].story.paragraphs[0].runs[0].text, "Keep me");
+  assert.equal(out.stories[sid].story.paragraphs[0].styleId, undefined, "references inside are still checked");
+  assert.equal(out.stories[sid].defaults.char.fontSize, 12);
+  assert.ok(Array.isArray(Doc.fromJSON(out).stories.s_gone.story.paragraphs), "an empty text in the shape the app reads");
+});

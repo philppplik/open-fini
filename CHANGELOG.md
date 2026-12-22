@@ -11,6 +11,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
 
 ### Fixed
+- **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 - **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.
 
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
