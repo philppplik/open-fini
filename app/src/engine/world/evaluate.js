@@ -22,7 +22,7 @@
 // Public API
 //   evaluateAt(model, t) → model            the same object when nothing is animated or constrained
 //   isAnimated(model) → boolean / animatedTargets(model) → [{ kind, id, entry, paths }]
-//   isAnimatable(kind, entry, path) → boolean
+//   isAnimatable(kind, entry, path) → boolean / animatablePaths(kind, entry) → every path it has now
 //   readPath(kind, entry, path) → number | boolean | undefined        the constant under a path (colors linear)
 //   setOps(kind, entry, { path: value }) → op[]  the operation that sets the constants under paths
 //   writePaths(kind, entry, { path: value }) → entry
@@ -107,6 +107,21 @@ export function readPath(kind, e, path) {
 
 /** True when `path` names a value of this entry that can be animated. */
 export const isAnimatable = (kind, e, path) => readPath(kind, e, path) !== undefined;
+
+const NODE_PATHS = ["xf.p", "xf.r", "xf.s"].flatMap((p) => [0, 1, 2].map((c) => `${p}.${c}`)).concat("visible", "light.power", "light.color.0", "light.color.1", "light.color.2", "light.cone", "light.penumbra", "light.range", "cam.fov", "cam.size", "cam.dof.focus", "cam.dof.fstop", "emit.rate", "track.along");
+
+/** Every path of an entry that can be animated. */
+export function animatablePaths(kind, e) {
+  let list = [];
+  if (kind === "env") list = ["intensity", "rot"];
+  else if (kind === "node") list = [...NODE_PATHS, ...(Array.isArray(e?.mods) ? e.mods.flatMap((m) => (MOD_ANIMATABLE[m?.type] || []).map((k) => `mods.${m.id}.${k}`)) : [])];
+  else
+    for (const [gid, g] of Object.entries(isObj(e?.graph?.nodes) ? e.graph.nodes : {})) {
+      const known = typeof g?.type === "string" && g.type.startsWith("output.") ? Object.keys(PBR_DEFAULTS) : [];
+      for (const k of new Set([...Object.keys(isObj(g?.in) ? g.in : {}), ...known])) list.push(`${gid}.in.${k}`, `${gid}.in.${k}.0`, `${gid}.in.${k}.1`, `${gid}.in.${k}.2`);
+    }
+  return list.filter((p) => isAnimatable(kind, e, p));
+}
 
 /** An entry with the values under `values` ({ path: value }); entries are never mutated. */
 export function writePaths(kind, e, values) {
