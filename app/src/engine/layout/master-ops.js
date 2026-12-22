@@ -4,7 +4,8 @@
 import { createNode, solid, walk } from "../../core/nodes.js";
 import { translate } from "../../core/math.js";
 import { storyFromPlain, applyCharAttrs } from "./text-model.js";
-import { linkedCopy, masterChain, masterItems } from "./masters.js";
+import { masterChain, masterItems } from "./masters.js";
+import { linkedCopy } from "./master-sync.js";
 
 // ------------------------------------------------------------------------------------------------ text with fields
 

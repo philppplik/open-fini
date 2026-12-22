@@ -5,7 +5,7 @@ import { History } from "./history.js";
 import { createNode, walk } from "./nodes.js";
 import { DEFAULT_SWATCHES } from "./color.js";
 import { writeVersion } from "./ofini-migrate.js";
-import { syncMasterCopies } from "../engine/layout/masters.js";
+import { masterSync } from "../engine/layout/masters.js";
 
 const UNDEF = Symbol("undef");
 
@@ -149,7 +149,7 @@ export class Doc extends Emitter {
     let result;
     try {
       result = fn();
-      if (t.ops.length && this.masters.length) syncMasterCopies(this, t.ops);
+      if (t.ops.length && this.masters.length) masterSync.run?.(this, t.ops);
     } catch (err) {
       this._tx = null;
       for (let i = t.ops.length - 1; i >= 0; i--) t.ops[i].undo();
@@ -302,7 +302,7 @@ export class Doc extends Emitter {
     let bytes = 0;
     if (prev.path || next.path) bytes = 256;
     return {
-      ...(isNode && { target, keys: Object.keys(next) }), // read by syncMasterCopies, like added, removed and story
+      ...(isNode && { target, keys: Object.keys(next) }), // read by engine/layout/master-sync.js, like added, removed and story
       redo: () => assign(next),
       undo: () => assign(prev),
       touched: isNode ? [target] : [],

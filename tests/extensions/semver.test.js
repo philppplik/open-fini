@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVersion, compareVersions, satisfies, validRange } from "../../app/src/extensions/semver.js";
+import { parseVersion, compareVersions, satisfies, validRange, hostSatisfies } from "../../app/src/extensions/semver.js";
 
 test("parses and orders versions, pre-releases first", () => {
   assert.deepEqual(parseVersion("1.2.3-beta.1"), { major: 1, minor: 2, patch: 3, pre: ["beta", 1] });
@@ -45,4 +45,15 @@ test("invalid ranges are detected", () => {
   assert.ok(!validRange("latest"));
   assert.ok(!validRange(">=abc"));
   assert.ok(!satisfies("1.0.0", "latest"));
+});
+
+test("a beta of the app runs the extensions of the release it leads to", () => {
+  assert.ok(hostSatisfies("1.4.0-beta.1", ">=0.4.0"));
+  assert.ok(hostSatisfies("1.4.0-beta.1", "^1.2.0"));
+  assert.ok(hostSatisfies("1.4.0-beta.1", ">=1.4.0"));
+  assert.ok(hostSatisfies("1.4.0-beta.1", "1.4.0-beta.1"));
+  assert.ok(!hostSatisfies("1.4.0-beta.1", ">=1.5.0"));
+  assert.ok(!hostSatisfies("1.4.0-beta.1", "<1.4.0"));
+  assert.ok(hostSatisfies("1.3.0", ">=0.4.0"));
+  assert.ok(!hostSatisfies("nonsense", "*"));
 });

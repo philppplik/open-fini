@@ -10,7 +10,7 @@ import { renderTable } from "./layout/table-render.js";
 import { normalizeChart, resolveData, describeChart } from "./layout/chart-data.js";
 import { renderChart } from "./layout/chart-render.js";
 import { createCanvas } from "../core/doc.js";
-import { masterItems, skippedItems } from "./layout/masters.js";
+import { masterItems, skippedItems, masterSync, loadMasterSync } from "./layout/masters.js";
 import { fieldsOf, fieldValues } from "./layout/fields.js";
 
 /** Bump when something outside a node changes what it draws (an asset finishes decoding, ...). */
@@ -573,6 +573,7 @@ export function buildPageDL(doc, page, { master = true } = {}) {
   const items = [];
   if (master && page.masterId) {
     const skip = skippedItems(doc, page);
+    if (skip.size && !masterSync.run) loadMasterSync();
     for (const { node, dx, master: m } of masterItems(doc, page)) {
       const drawn = nodeItems(node, { ...ctx, page: m, nocache: true, skip });
       if (dx && drawn.length) items.push(groupItem(drawn, { m: [1, 0, 0, 1, dx, 0] }));
