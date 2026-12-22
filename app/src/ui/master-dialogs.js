@@ -101,7 +101,7 @@ export async function createMaster(app, input, args) {
     onChange: (v) => (start = v),
   });
   const pages = pagesField(app, fromPage ? "none" : doc.pages.length > 2 ? "inner" : "all", { nothing: true });
-  return form(N_("Add master page"), [name, content.el, ...pages.rows], N_("Add"), () => {
+  return form(N_("Add master page"), [name, content.el, ...pages.rows], N_("Create"), () => {
     const applyTo = pages.read();
     return { name: name.value.trim() || masterName(doc), ...(start === "page" ? { from: args?.from ?? app.page.id } : start !== "empty" && { preset: start }), ...(applyTo && { applyTo }) };
   });

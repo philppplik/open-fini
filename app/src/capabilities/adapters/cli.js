@@ -44,8 +44,8 @@ export function cliInput(cap, flags) {
 /** One argument for a POSIX shell. In double quotes, backslash, quote, dollar and backtick keep a meaning: all are escaped. */
 export const shellQuote = (v) => (/^[\w.,:-]+$/.test(v) ? v : `"${v.replace(/[\\"$`]/g, "\\$&")}"`);
 
-/** An example of the definition as a command line. */
+/** An example of the definition as a command line. A flag that also works without a value takes it after "=". */
 export function cliExample(cap, { input }, file = "file.ofini") {
-  const flags = Object.entries(input).map(([k, v]) => (v === true ? `--${kebab(k)}` : `--${kebab(k)}${v === false ? "=" : " "}${shellQuote(typeof v === "object" ? JSON.stringify(v) : String(v))}`));
+  const flags = Object.entries(input).map(([k, v]) => (v === true ? `--${kebab(k)}` : `--${kebab(k)}${typesOf(cap.input.properties[k]).includes("boolean") ? "=" : " "}${shellQuote(typeof v === "object" ? JSON.stringify(v) : String(v))}`));
   return ["ofini", cap.studio, cliName(cap), file, ...flags].join(" ");
 }

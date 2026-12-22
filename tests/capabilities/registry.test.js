@@ -181,6 +181,8 @@ test("CLI: flags and examples come from the schema", () => {
   assert.equal(cliFlags(cap).count.type, "string");
   assert.deepEqual(cliInput(cap, { count: "3", after: "page:0" }), { count: 3, after: "page:0" });
   assert.equal(cliExample(cap, cap.examples[1]), "ofini layout page-create file.ofini --after page:0 --count 3");
+  const master = layout.get("layout.master.create");
+  assert.equal(cliExample(master, master.examples[0]), 'ofini layout master-create file.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner');
 });
 
 test("CLI examples and docs escape backslashes, quotes and pipes", () => {

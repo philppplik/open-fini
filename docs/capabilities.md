@@ -330,7 +330,7 @@ Creates a master page, empty or with header, footer and page number, and applies
 
 Examples:
 
-* Create a master page with header, footer and page number and apply it to all inner pages: `ofini layout master-create file.ofini --header "{title}" --footer "{date}" --page-number --apply-to page:inner`
+* Create a master page with header, footer and page number and apply it to all inner pages: `ofini layout master-create file.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner`
 * Create a master page called Chapter: `ofini layout master-create file.ofini --name Chapter`
 * Make a book master with page numbers on the outside for all pages: `ofini layout master-create file.ofini --name Book --preset book --apply-to page:all`
 * Turn page 2 into a master page: `ofini layout master-create file.ofini --from page:2`
@@ -374,7 +374,7 @@ Examples:
 
 * Rename the master Chapter to Main: `ofini layout master-update file.ofini --master master:Chapter --name Main`
 * Base Plain on Chapter: `ofini layout master-update file.ofini --master master:Plain --based-on master:Chapter`
-* Put page x of y on the right of the master Chapter: `ofini layout master-update file.ofini --master master:Chapter --footer "{\"right\":\"{page} / {pages}\"}"`
+* Put page x of y on the right of the master Chapter: `ofini layout master-update file.ofini --master master:Chapter --footer="{\"right\":\"{page} / {pages}\"}"`
 * Give the master Chapter a left and a right side: `ofini layout master-update file.ofini --master master:Chapter --sides spread`
 
 ### Apply Master Page (`layout.master.apply`)
