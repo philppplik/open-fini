@@ -55,6 +55,85 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # the standalone `ofini` that ships with the desktop app (docs/adr/0038-installed-cli.md), built for every target
+  # that a runner can also run, and held to the command line's own tests
+  cli:
+    name: CLI program (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Rust
+        # dtolnay/rust-toolchain v1, pinned to a commit
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        # Swatinem/rust-cache v2, pinned to a commit
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: ./cli/native -> target
+          key: ${{ matrix.target }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: node scripts/ofini-bin.mjs --target ${{ matrix.target }}
+
+      - name: Check formatting, lints and unit tests
+        working-directory: cli/native
+        run: |
+          cargo fmt --all --check
+          cargo clippy --release --locked --target ${{ matrix.target }} --all-targets -- -D warnings
+          cargo test --release --locked --target ${{ matrix.target }}
+
+      - name: Run the command line tests with the program
+        shell: bash
+        run: |
+          export OFINI_BIN="$PWD/src-tauri/binaries/ofini-${{ matrix.target }}${{ runner.os == 'Windows' && '.exe' || '' }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then export OFINI_BIN="$(cygpath -m "$OFINI_BIN")"; fi
+          node --test tests/packaging/ofini-installed.test.js tests/packaging/ofini-cli.test.js tests/packaging/ofini-proto.test.js \
+            tests/packaging/ofini-proto-link.test.js tests/cli/world.test.js tests/proto/ofini.test.js tests/proto/import/cli.test.js tests/world/model.test.js
+
+      # the shells people and agents use on Windows
+      - name: cmd and PowerShell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'Entwürfe für Zoë')
+          Copy-Item "src-tauri/binaries/ofini-${{ matrix.target }}.exe" "$dir/ofini.exe"
+          Set-Location $dir
+          $v = ./ofini.exe version --json | ConvertFrom-Json
+          if (-not $v.quickjs) { throw 'no version' }
+          cmd /d /c "ofini new sheet Ä.ofini && ofini info Ä.ofini | findstr sheet"
+          if ($LASTEXITCODE -ne 0) { throw 'cmd' }
+          cmd /d /c "ofini info missing.ofini"
+          if ($LASTEXITCODE -ne 3) { throw "exit code $LASTEXITCODE" }
+          exit 0
+
   rust:
     name: Rust (src-tauri)
     runs-on: ubuntu-22.04

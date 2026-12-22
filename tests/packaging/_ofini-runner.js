@@ -9,7 +9,7 @@ export { COMMANDS, EXIT_CODES } from "../../cli/lib/main.mjs";
 export const OFINI_BIN = process.env.OFINI_BIN || null;
 
 /** The few variables a program needs to start; the test's own on top. */
-const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|USERPROFILE|SYSTEMROOT|TEMP|TMP|TMPDIR|APPDATA)$/i.test(k)));
+const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|USERPROFILE|SYSTEMROOT|TEMP|TMP|TMPDIR|APPDATA|OFINI_BUNDLE_FILE)$/i.test(k)));
 
 async function binMain(argv, io) {
   const r = spawnSync(OFINI_BIN, argv, { cwd: io.cwd, env: { ...base, ...io.env, ...(io.stdout.isTTY ? { FORCE_COLOR: "1" } : {}) }, input: io.readStdin ? io.readStdin() : "", maxBuffer: 1 << 28 });

@@ -196,7 +196,9 @@ jobs:
         # Swatinem/rust-cache v2, pinned to a commit
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: ./src-tauri -> target
+          workspaces: |
+            ./src-tauri -> target
+            ./cli/native -> target
           key: ${{ matrix.target }}
 
       - name: Install dependencies
@@ -274,6 +276,10 @@ jobs:
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: node scripts/updater-config.mjs
 
+      # the command line tool inside every installer (docs/adr/0038-installed-cli.md); the bundler signs it with the app
+      - name: Build the command line tool
+        run: node scripts/ofini-bin.mjs --target ${{ matrix.target }}
+
       - name: Build and upload the installers
         # tauri-apps/tauri-action v1, pinned to a commit
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
@@ -284,7 +290,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
-          args: ${{ matrix.args }} ${{ env.TAURI_SIGN_ARGS }} ${{ env.TAURI_UPDATER_ARGS }}
+          args: ${{ matrix.args }} --config src-tauri/tauri.cli.conf.json ${{ env.TAURI_SIGN_ARGS }} ${{ env.TAURI_UPDATER_ARGS }}
           # latest.json (the update manifest, merged across the matrix jobs) is attached next to the installers when
           # signed update artifacts exist; Windows entries point to the NSIS installer.
           uploadUpdaterJson: true

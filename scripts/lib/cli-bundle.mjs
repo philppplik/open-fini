@@ -14,9 +14,12 @@ const slash = (p) => p.replace(/\\/g, "/");
  * Modules that need a window. They are reached only through dynamic imports (an Office app's view, a panel, the PDF
  * renderer), never run headless, and would add 5 MB. Importing one in the program fails with a message that says so.
  */
-export const WINDOW_ONLY = [/^app\/src\/ui\//, /^app\/src\/(office|scene|proto)\/(.+\/)?(view|host|workspace)\.js$/, /^app\/src\/studios\//, /^app\/vendor\/(pdfjs|codemirror|codemirror-modes|katex)\//];
+export const WINDOW_ONLY = [/^app\/src\/ui\//, /^app\/src\/(office|scene|proto|world)\/(.+\/)?(view|host|workspace)\.js$/, /^app\/src\/studios\//, /^app\/vendor\/(pdfjs|codemirror|codemirror-modes|katex)\//];
 
-const isWindowOnly = (rel) => WINDOW_ONLY.some((re) => re.test(rel));
+/** The one exception: it also builds the Document templates of `ofini new document --template`. */
+const HEADLESS_UI = "app/src/ui/office/dialogs.js";
+
+const isWindowOnly = (rel) => rel !== HEADLESS_UI && WINDOW_ONLY.some((re) => re.test(rel));
 
 const plugin = {
   name: "ofini-native",
@@ -55,7 +58,7 @@ export async function bundleCli({ version, minify = true } = {}) {
     metafile: true,
     legalComments: "none",
     logLevel: "error",
-    define: { "globalThis.__OFINI_VERSION__": JSON.stringify(version) },
+    define: { "globalThis.__OFINI_VERSION__": JSON.stringify(version), "import.meta.url": '"ofini://app/x/x/x/module.js"' },
     plugins: [plugin],
   });
   const files = new Map();

@@ -115,7 +115,7 @@ test("doctor reports, repairs a copy, repairs in place with a backup, and checks
 
   const env = await ofini("doctor", "--json");
   assert.equal(env.code, 0);
-  assert.ok(json(env).environment.some((x) => x.code === "node"));
+  assert.ok(json(env).environment.some((x) => x.code === "node" || x.code === "runtime"));
 });
 
 test("export and convert use the pure writers; raster output is refused with exit code 4", async () => {
