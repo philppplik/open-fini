@@ -422,6 +422,7 @@ function documentSetupDialog(app) {
   const doc = app.doc;
   const page = app.page;
   const st = { name: doc.name, unit: "px", w: page.w, h: page.h, dpi: doc.dpi, bleed: page.bleed || 0, mt: page.margins.top, mr: page.margins.right, mb: page.margins.bottom, ml: page.margins.left, cols: page.columns, gutter: page.gutter };
+  const was = { ...st };
   const name = h("sl-input", { value: st.name, label: "Name", size: "small" });
   name.addEventListener("sl-input", () => (st.name = name.value));
   const unit = selectField({ label: "Unit", value: "px", options: UNITS, onChange: (u) => { st.unit = u; fw.set(fromPx(st.w, u, st.dpi)); fh.set(fromPx(st.h, u, st.dpi)); } });
@@ -455,9 +456,16 @@ function documentSetupDialog(app) {
         onClick: (close) => {
           doc.tx("Document Setup", () => {
             doc.set(doc, { name: st.name, dpi: st.dpi });
-            for (const p of doc.pages) {
-              doc.set(p, { w: Math.round(st.w), h: Math.round(st.h), bleed: st.bleed, margins: { top: st.mt, right: st.mr, bottom: st.mb, left: st.ml }, columns: st.cols, gutter: st.gutter });
-            }
+            // the fields show the active page: only what was changed here goes to the pages, so renaming a document
+            // does not give all its pages the same size
+            const next = {
+              ...(st.w !== was.w || st.h !== was.h ? { w: Math.round(st.w), h: Math.round(st.h) } : {}),
+              ...(st.bleed !== was.bleed ? { bleed: st.bleed } : {}),
+              ...(["mt", "mr", "mb", "ml"].some((k) => st[k] !== was[k]) ? { margins: { top: st.mt, right: st.mr, bottom: st.mb, left: st.ml } } : {}),
+              ...(st.cols !== was.cols ? { columns: st.cols } : {}),
+              ...(st.gutter !== was.gutter ? { gutter: st.gutter } : {}),
+            };
+            for (const p of doc.pages) doc.set(p, next);
           });
           app.emit("saved");
           app.cv?.fitPage();
