@@ -1163,6 +1163,14 @@ T1 + T2 ─> T7 ─┬─> T16
   about 20 ms per click on 100 k triangles including the redraw, 45 to 150 ms for the first click after the view moved.
   `world/render/cage.js` draws the elements; `view.js ▸ setEdit` lets the edited mesh stand for the stored one.
   Primitives convert with a notice and Undo instead of a confirmation.
+* As built, part 2 (tools): `world/edit/ops.js` is the table of tools (needs, options, how the pointer changes them) that
+  menus, interactive tools (`edit/tools.js`), *Adjust last step* (`edit/adjust.js`) and later the assistant share.
+  Element transforms (`edit/transform.js`) reuse the deltas, axes and typed values of object transforms; snapping to
+  elements (`edit/snap.js`) uses the CPU picking of part 1 for both modes. A preview with the same corners only moves
+  vertices on the GPU; other previews replace the live mesh. Measured on 101,760 triangles (WebGPU, headless): dragging
+  about 55 frames per second, previews 19 to 26 ms, commits 0.25 to 0.5 s, above the 100 ms target: hashing, writing the
+  body and rebuilding indices run synchronously. Not built: hiding elements, faces from loose vertices, knife points
+  inside a face.
 * Files: `app/src/world/edit/**`, `app/src/world/tools/edit-*.js`, `tests/world/edit.test.js`, `docs/world-studio.md`.
 * Acceptance: edit-mode targets of 17.1 on a 100 k-vertex mesh; undo/redo restores identical mesh hashes; every
   operation reachable by keys and menus; selection survives operations where the kernel maps it.

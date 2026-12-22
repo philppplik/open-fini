@@ -205,6 +205,7 @@
   "{studio} studio — {blurb}": "{studio} studio — {blurb}",
   "{target} did not answer — trying again in {s} s…": "{target} did not answer — trying again in {s} s…",
   "{title}. Step {n} of {total}.": "{title}. Step {n} of {total}.",
+  "{tool}: move the pointer or type a value. Enter keeps, Escape cancels.": "{tool}: move the pointer or type a value. Enter keeps, Escape cancels.",
   "{tool}: there was nothing to change in this selection.": "{tool}: there was nothing to change in this selection.",
   "{tour} · {n} of {total}": "{tour} · {n} of {total}",
   "{url} (as entered)": "{url} (as entered)",

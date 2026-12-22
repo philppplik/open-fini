@@ -105,13 +105,61 @@ finds open, sharp and non-manifold edges, faces with the same material or direct
 
 With the Simple keys a second Escape leaves edit mode. Selections are not undo steps.
 
+### Changing the mesh
+
+Move, rotate and scale work on the selected elements with the same keys, handles, axes and typed numbers as on objects;
+with the Move tool you can also drag an element directly. In edit mode there is a third orientation, *Normal* (the
+direction the selection faces), and the pivot *Active element*.
+
+| Tool | Blender-like | Simple |
+| --- | --- | --- |
+| Extrude (faces along their normal, edges and vertices freely) | E; Alt+E for more | Ctrl+E |
+| Inset faces (Ctrl: depth, I: each face on its own) | I | I |
+| Bevel edges or vertices | Ctrl+B; Ctrl+Shift+B vertices | B |
+| Loop cut, then slide | Ctrl+R | C |
+| Knife | K | K |
+| Slide edges | G G | menu |
+| Fill (a closed gap, or two open edge chains) | F | Shift+F |
+| Merge | M (menu) | M (at the center) |
+| Delete / dissolve | X or Delete (menu) / Ctrl+X | Delete / X |
+| Duplicate | Shift+D | Ctrl+D |
+| Rip, split, separate into objects | V, Y, P | menu |
+| Recalculate normals | Shift+N | Shift+N |
+| Proportional editing / its falloff | O / Shift+O | O / Shift+O |
+
+The *Mesh* menu has every tool, also subdivide, smooth, bridge, grid fill, poke, triangles and quads, seams, sharp edges
+and creases, mirror, symmetrize, bisect, spin, screw, solidify and convex hull. The toolbar shows the usual ones for
+vertices, edges or faces, with the others in the menu beside them. *Object ▸ Join* (Ctrl+J) makes one mesh of the
+selected objects.
+
+A tool with a preview follows the pointer: move, or type a number; the line at the bottom names the keys. The wheel or
+Page Up / Page Down changes the second value (the segments of a bevel, the number of cuts). A click or Enter keeps the
+result as **one** undo step, Escape or a right click brings the mesh back.
+
+**Adjust last step** opens in the corner after a tool with options (F9 puts the focus there). Change a value and the
+tool runs again, still as one undo step. The panel closes with the next change.
+
+**Knife**: click along edges and corners, then Enter or right click. A face is cut where the line crosses it completely.
+It cuts what you see; with X-Ray everything under the line.
+
+**Proportional editing** lets the surroundings follow, less with the distance. A circle shows the radius; the wheel
+changes it while you move. *Connected Only* leaves other parts of the mesh in place.
+
+The first change turns a shape such as a box into a free mesh, and a notice says so. Objects that share a mesh change
+together.
+
 ## Grid and workplanes
 
 *View ▸ Grid* chooses the ground pattern: square, rectangular, isometric, dimetric, axonometric, triangular, hexagonal
 or polar ([the grid types](grids.md)). With snapping on, a moved object goes to the nearest corner or line of this grid;
 its height snaps to the move increment.
 
-A **workplane** is the surface the grid lies on: the ground (XZ), the front (XY), the side (YZ) or *Workplane from View*.
+*View ▸ Snapping* (or the arrow beside the magnet) adds **vertices, edges and faces** of the meshes on screen as targets,
+for objects and in edit mode. The corner you start the move at lands on the target; start elsewhere and the pivot does.
+A mark shows what was found: a square for a corner, a triangle for the middle of an edge, a circle for an edge or face.
+
+A **workplane** is the surface the grid lies on: the ground (XZ), the front (XY), the side (YZ) or *Workplane from View*;
+in edit mode *Mesh ▸ Workplane on Selection* puts it on a face.
 Grid and workplane belong to the current view and are not saved with the scene.
 
 ## Panels
@@ -161,10 +209,11 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
 
 ## Limits of the preview
 
-* Edit mode selects; moving elements and the mesh tools come next. No material graph, animation, sculpting or UV editor, and
+* A mesh has no loose edges: *Fill* closes gaps between existing edges but makes no face from single vertices. The knife
+  needs lines that cross faces completely. On a mesh of 100,000 triangles tools follow the pointer smoothly, but starting
+  or finishing one takes a few tenths of a second.
+* No material graph, animation, sculpting or UV editor, and
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
-* Snapping knows the grid and increments, not vertices, edges
-  or faces of other objects.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
 * Without the Labs switch a World file shows a note instead of the scene, and its content is kept.

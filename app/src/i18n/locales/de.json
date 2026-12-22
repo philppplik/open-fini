@@ -6109,5 +6109,6 @@
   "What to snap to": "Woran einrasten",
   "Wheel or Page Up / Down: {option}": "Mausrad oder Bild auf / ab: {option}",
   "Workplane on Selection": "Arbeitsebene auf der Auswahl",
-  "Workplane on the selection": "Arbeitsebene auf der Auswahl"
+  "Workplane on the selection": "Arbeitsebene auf der Auswahl",
+  "{tool}: move the pointer or type a value. Enter keeps, Escape cancels.": "{tool}: Zeiger bewegen oder Wert eingeben. Eingabe übernimmt, Esc bricht ab."
 }

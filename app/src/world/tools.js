@@ -345,6 +345,8 @@ export function createTools(ws, stage) {
     modal = { mode: null, start, fresh: !pointer, last: start, angle: 0, typed: null, constraint: null, delta: null, ...o };
     stage.classList.add("is-modal");
     follow(start, null);
+    if (modal.driver) ws.announce(modal.driver.text(null)); // the line in the corner is for the eye only
+    else ws.announce(t("{tool}: move the pointer or type a value. Enter keeps, Escape cancels.", { tool: modal.label || { move: t("Move"), rotate: t("Rotate"), scale: t("Scale") }[modal.mode] }));
     return true;
   }
 
@@ -641,7 +643,7 @@ export function createTools(ws, stage) {
     }
     if (!modal || e.type !== "keydown") return false;
     const k = e.key;
-    if (k === "Escape") endModal(false);
+    if (k === "Escape" || ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z")) endModal(false);
     else if (k === "Enter" || k === "NumpadEnter") advance(modal.driver?.enter?.() || "done", pointer || modal.start);
     else if (k === "PageUp" || k === "PageDown") turnOption(k === "PageUp" ? 1 : -1, e);
     else if (modal.driver && !/^[0-9.-]$/.test(k) && modal.driver.key(e)) refresh(e);
