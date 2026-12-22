@@ -1158,6 +1158,11 @@ T1 + T2 ─> T7 ─┬─> T16
   editing; snapping to elements; loop cut preview; knife-lite; merge menu; mesh overlays: normals, face orientation,
   seams, creases, statistics), commit as one undo step with a new mesh body; parametric primitives convert to meshes
   on first edit (with a confirmation the first time); text3d and shape3d nodes keep parameters until converted.
+* As built, part 1 (selection and views): picking runs on the CPU instead of the GPU (`world/edit/screen.js`: projected
+  vertices and a small id and depth buffer), so WebGPU, WebGL 2 and tests share it and it answers in the same event;
+  about 20 ms per click on 100 k triangles including the redraw, 45 to 150 ms for the first click after the view moved.
+  `world/render/cage.js` draws the elements; `view.js ▸ setEdit` lets the edited mesh stand for the stored one.
+  Primitives convert with a notice and Undo instead of a confirmation.
 * Files: `app/src/world/edit/**`, `app/src/world/tools/edit-*.js`, `tests/world/edit.test.js`, `docs/world-studio.md`.
 * Acceptance: edit-mode targets of 17.1 on a 100 k-vertex mesh; undo/redo restores identical mesh hashes; every
   operation reachable by keys and menus; selection survives operations where the kernel maps it.
