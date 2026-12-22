@@ -533,10 +533,11 @@ export async function linkDialog(app, doc) {
 
 /** A new, empty website document to link to (when no project is open). */
 async function newProject(app, design) {
-  const [{ Doc }, { ensureWeb }] = await Promise.all([import("../core/doc.js"), import("../core/web.js")]);
+  const [{ Doc }, { ensureWeb, createdProjects }] = await Promise.all([import("../core/doc.js"), import("../core/web.js")]);
   const name = t("{name} website", { name: design.name });
   const doc = new Doc({ name, studio: "code", width: 1280, height: 800, pages: 1 });
   ensureWeb(doc, { "index.html": `<!doctype html>\n<html lang="en-US">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1" />\n    <title>${name.replace(/[<&]/g, "")}</title>\n    <link rel="stylesheet" href="tokens/tokens.css" />\n  </head>\n  <body>\n  </body>\n</html>\n` });
+  createdProjects.add(doc.web);
   doc.history.clear();
   doc.saved = false;
   app.openDoc(doc, { activate: false });

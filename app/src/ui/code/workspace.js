@@ -544,6 +544,11 @@ export class CodeWorkspace extends Emitter {
     this.redoStack.length = 0;
   }
 
+  /** Text edits made elsewhere (Vibe's undo of a run): one Ctrl+Z outside the editor takes them back together. */
+  recordEdit(files) {
+    this.#record(files);
+  }
+
   /**
    * Runs an edit on the selected element (or the element `id`). `fn(parsed, el)` returns Change[] or { changes, at }.
    * `select`: "keep" (default), "new" (select the element at `at`), "none".

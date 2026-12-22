@@ -48,6 +48,7 @@ All notable changes to OpenFini are documented here. The format follows
   [ADR 0037](docs/adr/0037-project-processes-and-trust.md) on folder workspaces, project trust and one process host.
 
 ### Fixed
+- **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
 
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
