@@ -9,7 +9,7 @@ import { kvEntries } from "./storage.js";
 
 let buildInfoPromise = null;
 
-/** The build's build-info.json (null in development builds). Cached. */
+/** The build's build-info.json (from the dev server: `development: true`; null when it is missing). Cached. */
 export function buildInfo() {
   buildInfoPromise ||= fetch("./build-info.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return buildInfoPromise;
