@@ -18,6 +18,7 @@ import { parseContextBlocks } from "./mentions.js";
 import { messageToolbar } from "./message-actions.js";
 import { messageMarkdown, retryPlan } from "../../vibe/chat-ops.js";
 import { badgeText } from "./changes.js";
+import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
@@ -305,6 +306,31 @@ export function createChat(vs) {
     });
     tools.decorate(id, btn);
   }
+  const undoRows = new Map(); // run id → repaint of the undo state in its summary card
+  function undoRow(runId) {
+    const row = h("span.of-vsum__undo");
+    let seen = false; // the record is written right after the card
+    undoRows.set(runId, () => {
+      if (!row.isConnected && seen) return undoRows.delete(runId);
+      const rec = session.runs.find((r) => r.run === runId);
+      seen ||= !!rec;
+      const last = session.undone.at(-1);
+      const btn = (icon, label, title, run) => h("button.of-btn.of-btn--sm", { type: "button", title, disabled: session.running, onclick: run }, iconEl(icon), label);
+      const newer = rec ? session.runs.length - 1 - session.runs.indexOf(rec) : 0;
+      row.replaceChildren(...[
+        rec && !newer ? btn("arrow-counterclockwise", t("Undo this run"), t("Restores every document and file this run changed"), () => undoRuns(app, session)) : null,
+        !rec && last?.rec.run === runId ? btn("arrow-clockwise", t("Redo this run"), t("Puts the changes of this run back"), () => redoRun(app, session)) : null,
+        !rec && seen && last?.rec.run !== runId ? h("small", session.undone.some((u) => u.rec.run === runId) ? t("Undone") : t("Undone or no longer undoable")) : null,
+      ].filter(Boolean));
+    });
+    undoRows.get(runId)();
+    return row;
+  }
+  const paintUndo = () => [...undoRows.values()].forEach((f) => f());
+  session.on("runs", paintUndo);
+  session.on("status", paintUndo);
+  session.on("chat", () => undoRows.clear());
+
   async function runSummary(runId) {
     const r = runId && vs.changes?.run(runId);
     if (!r || r.stat.empty) return;
@@ -315,6 +341,7 @@ export function createChat(vs) {
       h("div.of-vsum__acts",
         h("button.of-btn.of-btn--sm.of-btn--primary", { type: "button", onclick: () => openChanges({ title: t("Review changes"), set: r.set, doc: r.doc, runId }) }, iconEl("eye"), t("Review changes")),
         r.set.layers.length ? h("button.of-btn.of-btn--sm", { type: "button", onclick: () => vs.openTab("canvas") || vs.canvas?.compare(runId) }, iconEl("layout-split"), t("Before / after")) : null,
+        undoRow(runId),
       ),
     );
     const anchor = thread.lastElementChild;
@@ -416,7 +443,7 @@ export function createChat(vs) {
   vs.useSkill = useSkill;
   const COMMANDS = () => [
     { name: "new", hint: t("Start a new chat (other chats keep running)"), run: () => session.newChat() },
-    { name: "undo", hint: t("Undo the last AI run of this chat"), run: () => { const n = session.undoLastRun(); app.toast(n ? `Undid ${n} step(s).` : session.lastUndoError || "Nothing to undo.", n ? "success" : "warning", 2500); } },
+    { name: "undo", hint: t("Undo the last AI run of this chat"), run: () => undoRuns(app, session) },
     { name: "screenshot", hint: t("Attach a screenshot of the current page"), run: () => attachScreenshot() },
     { name: "prompt-library", hint: t("Prompt library: recent and saved prompts, templates"), run: () => openLibrary(input) },
     { name: "clear", hint: t("Clear the draft and its chips"), run: () => { input.value = ""; mentions.clear(); files = []; renderChips(); } },
