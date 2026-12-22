@@ -26,6 +26,8 @@ test("the bundler ships the program in every package", () => {
   const { fragmentPaths, componentRefs } = conf.bundle.windows.wix;
   const wxs = read(`src-tauri/${fragmentPaths[0]}`);
   for (const id of componentRefs) assert.match(wxs, new RegExp(`<Component Id="${id}"`));
+  assert.doesNotMatch(wxs, /\{\{/, "fragments are not rendered as templates");
+  assert.equal(wxs.match(/FileId="Bin_ofini\.exe"/g).length, 2);
   assert.match(wxs, /<Environment [^>]*Name="PATH"[^>]*Part="last"[^>]*Permanent="no"/);
   assert.match(JSON.parse(read("package.json")).scripts["tauri:build"], /ofini-bin\.mjs && tauri build --config src-tauri\/tauri\.cli\.conf\.json/);
   const release = read(".github/workflows/release.yml");
