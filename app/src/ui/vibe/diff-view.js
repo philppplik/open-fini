@@ -145,7 +145,7 @@ export function openChangesDialog(vs, { title, set, doc, runId = null, focus = n
 
   const buttons = [];
   if (runId) {
-    buttons.push({ label: "Undo this run", onClick: (close) => { const s = vs.hub.sessions?.get(rec.run(runId)?.sessionId) || vs.session; const last = s.runs?.[s.runs.length - 1]; if (!last || last.run !== runId) return fail(new Error(t("Only the newest run of a chat can be undone in one step. Revert single items instead."))); const n = s.undoLastRun(); if (n) { say(t("Undid {n} step(s).", { n: String(n) })); close(); } else fail(new Error(s.lastUndoError || t("Nothing to undo."))); } });
+    buttons.push({ label: "Undo this run", onClick: (close) => { const s = vs.hub.sessions?.get(rec.run(runId)?.sessionId) || vs.session; const last = s.runs?.[s.runs.length - 1]; if (!last || last.run !== runId) return fail(new Error(t("Only the newest run of a chat can be undone in one step. Revert single items instead."))); import("./undo-ui.js").then((m) => m.undoRuns(app, s)).then((n) => n && close()); } });
   }
   buttons.push({ label: "Close", variant: "primary", onClick: (c) => c() });
   paint();

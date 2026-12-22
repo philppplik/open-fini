@@ -37,6 +37,23 @@ function docFacts(app, doc, opts) {
   return doc.pages.flatMap((pg) => pageFacts(app, pg, opts).flat.map((f) => ({ ...f, page: pg.id })));
 }
 
+/** Limit for the file contents that checkpoints of one chat keep. Unchanged files are shared with the project. */
+const CHECKPOINT_BYTES = 64 * 1024 * 1024;
+/** Bytes of all different file contents in the checkpoints. */
+function checkpointBytes(cps) {
+  const seen = new Set();
+  let n = 0;
+  for (const cp of cps) {
+    for (const f of cp.files?.files.values() || []) {
+      const v = f.bytes || f.text;
+      if (seen.has(v)) continue;
+      seen.add(v);
+      n += f.bytes ? f.bytes.length : f.text.length * 2;
+    }
+  }
+  return n;
+}
+
 /** Position in the history after `entry` (0 for the start), or -1 when the entry was trimmed away. */
 function historyPos(history, entry) {
   if (!entry) return 0;
@@ -176,36 +193,41 @@ export function scriptTools(app, ctx) {
       return pageText(full, a);
     }, { readOnly: true }),
 
-    tool("checkpoint", "Named states of the open document. save remembers the current state (and a render of the active page); diff lists what changed since (layers added, removed, changed fields); list and delete manage them. Save one before risky work, then diff or visual_diff to prove what changed, or restore_checkpoint to go back. Checkpoints live in this chat and rely on the undo history: a checkpoint older than the history limit can no longer be restored.", {
+    tool("checkpoint", "Named states of the open document, including the code files of its website project. save remembers the current state (and a render of the active page); diff lists what changed since (layers added, removed, changed fields; files); list and delete manage them. Save one before risky work, then diff or visual_diff to prove what changed, or restore_checkpoint to go back. Checkpoints live in this chat until the document or the app is closed; layers rely on the undo history: a checkpoint older than the history limit can no longer be restored.", {
       action: S.str("save, list, diff or delete", { enum: ["save", "list", "diff", "delete"] }),
       name: S.str("Checkpoint name (default “checkpoint”)"),
     }, ["action"], async (a) => {
       const { diffFacts } = await lib();
       const cps = checkpoints();
       const key = a.name || "checkpoint";
-      if (a.action === "list") return { checkpoints: [...cps.entries()].map(([name, cp]) => ({ name, document: cp.docName, layers: cp.facts.length, secondsAgo: Math.round((Date.now() - cp.time) / 1000), restorable: app.docs?.includes(cp.doc) !== false && historyPos(cp.doc.history, cp.entry) >= 0 })) };
+      if (a.action === "list") return { checkpoints: [...cps.entries()].map(([name, cp]) => ({ name, document: cp.docName, layers: cp.facts.length, secondsAgo: Math.round((Date.now() - cp.time) / 1000), ...(cp.files ? { files: cp.files.files.size } : {}), restorable: app.docs?.includes(cp.doc) !== false && historyPos(cp.doc.history, cp.entry) >= 0 })) };
       if (a.action === "delete") return { deleted: cps.delete(key) };
       const doc = requireDoc(app);
       if (a.action === "save") {
         if (!doc.pages) throw new Error("Checkpoints work for canvas documents (Vector, Pixel, Layout).");
-        const cp = { doc, docName: doc.name, entry: doc.history.entries[doc.history.index - 1] || null, facts: docFacts(app, doc), time: Date.now(), shot: null };
+        const cp = { doc, docName: doc.name, entry: doc.history.entries[doc.history.index - 1] || null, facts: docFacts(app, doc), files: ctx.files?.checkpoint(doc) || null, time: Date.now(), shot: null };
         try {
           const pg = app.page;
           cp.shot = await renderPage(pg, { x: 0, y: 0, w: pg.w, h: pg.h });
         } catch {
           /* no renderer here (tests, headless): structural checkpoints still work */
         }
+        cps.delete(key); // saved again: newest
         cps.set(key, cp);
-        if (cps.size > 12) cps.delete(cps.keys().next().value);
-        return { saved: key, layers: cp.facts.length, render: !!cp.shot };
+        const dropped = [];
+        while (cps.size > 12 || (cps.size > 1 && checkpointBytes(cps.values()) > CHECKPOINT_BYTES)) {
+          dropped.push(cps.keys().next().value);
+          cps.delete(dropped.at(-1));
+        }
+        return { saved: key, layers: cp.facts.length, ...(cp.files ? { files: cp.files.files.size } : {}), render: !!cp.shot, ...(dropped.length ? { dropped, note: "The oldest checkpoints were dropped to limit memory." } : {}) };
       }
       const cp = cps.get(key);
       if (!cp) throw new Error(`No checkpoint “${key}”. Saved: ${[...cps.keys()].join(", ") || "none"}.`);
       if (cp.doc !== doc) throw new Error(`Checkpoint “${key}” belongs to the document “${cp.docName}”, which is not the active one.`);
-      return { since: key, ...diffFacts(cp.facts, docFacts(app, doc)) };
+      return { since: key, ...diffFacts(cp.facts, docFacts(app, doc)), ...(cp.files ? { files: ctx.files.diff(cp.files) } : {}) };
     }, { readOnly: true, exclusive: true }),
 
-    tool("restore_checkpoint", "Returns the document to a state saved with checkpoint by undoing every later edit (the user can redo them). Use it when an approach failed and you want to start over from a known good state.", {
+    tool("restore_checkpoint", "Returns the document and the code files of its website project to a state saved with checkpoint. Layer edits made since are undone (the user can redo them), files are written back. It refuses when the user or another chat changed something after the checkpoint. Use it when an approach failed and you want to start over from a known good state.", {
       name: S.str("Checkpoint name (default “checkpoint”)"),
     }, [], async (a) => {
       const doc = requireDoc(app);
@@ -216,11 +238,17 @@ export function scriptTools(app, ctx) {
       const pos = historyPos(doc.history, cp.entry);
       if (pos < 0) throw new Error(`Checkpoint “${key}” is older than the undo history and can no longer be restored.`);
       if (doc.history.index < pos) throw new Error(`The document was undone to before checkpoint “${key}”. Call redo first.`);
+      // only this chat's own work goes: edits of the user or of another chat since then are never thrown away
+      const foreign = ctx.chatId ? doc.history.entries.slice(pos, doc.history.index).find((e) => e.tag?.chat !== ctx.chatId) : null;
+      if (foreign) throw new Error(`Nothing was restored: ${foreign.tag ? "another chat" : "the user"} edited the document after checkpoint “${key}” (“${foreign.label || "edit"}”). Tell the user; they can undo that edit first.`);
+      const plan = cp.files ? ctx.files.planRestore(cp.files, ctx.chatId) : null;
+      if (plan?.conflicts.length) throw new Error(`Nothing was restored: ${plan.conflicts.slice(0, 8).map((c) => c.reason).join(" ")} Tell the user, or undo your own changes file by file.`);
+      const files = plan ? ctx.files.restore(cp.files, plan) : 0;
       const steps = doc.history.index - pos;
       doc.history.goto(pos);
       app.emit("render");
-      return { restored: key, undoneSteps: steps, note: steps ? "The undone steps can be redone." : "The document already was at this checkpoint." };
-    }, { needsApproval: (a) => `Restore the document to the checkpoint “${a.name || "checkpoint"}”? Later edits are undone (redo brings them back).` }),
+      return { restored: key, undoneSteps: steps, ...(cp.files ? { restoredFiles: files } : {}), note: [steps ? "The undone steps can be redone." : "", files ? "The files were written back as an edit of this run." : ""].filter(Boolean).join(" ") || "The document already was at this checkpoint." };
+    }, { needsApproval: (a) => `Restore the document and its code files to the checkpoint “${a.name || "checkpoint"}”? Your chat's later edits are undone.` }),
 
     tool("visual_diff", "Compares the render saved with a checkpoint to the page now, pixel by pixel: percent changed and the changed regions in page coordinates, plus the current render with the regions outlined. Proves that an edit changed what it should and nothing else.", {
       checkpoint: S.str("Checkpoint name (default “checkpoint”)"),
