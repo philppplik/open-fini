@@ -3,6 +3,18 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.1",
+    title: "World Studio preview, gradients, grids and vectors",
+    items: [
+      { icon: "box", title: "World Studio (Labs)", text: "A first look at 3D: build scenes from primitives, move and rotate with handles, stack modifiers, set lights and cameras, and import or export GLB, OBJ, STL and PLY. Turn it on in Settings > Labs." },
+      { icon: "palette", title: "One gradient editor", text: "Linear, radial, conic and mesh gradients with any number of colors and steps, edited the same way in Vector, Layout, Pixel and Proto." },
+      { icon: "grid-3x3", title: "Grids and guides at any angle", text: "Isometric, dimetric, triangular, hexagonal and polar grids, plus guides at any angle, all with snapping." },
+      { icon: "bounding-box-circles", title: "Real vectors in Proto, more shapes in Vector", text: "Draw and edit paths, combine shapes and pick from many new ones in Proto. Vector gains the Shape Builder, text to outlines and new path functions." },
+      { icon: "arrow-counterclockwise", title: "Undo for AI runs that change code", text: "Take back everything a run changed, including code files. Files you edited afterwards are kept and explained." },
+      { icon: "filetype-html", title: "Share prototypes as one file", text: "Export a Proto prototype as a single HTML file that plays offline, or present it live to people in your room." },
+    ],
+  },
+  {
     version: "1.3.0",
     title: "Proto Studio preview, live sharing everywhere, faster Scene",
     items: [

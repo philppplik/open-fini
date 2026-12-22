@@ -8,6 +8,11 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Added
 - **`ofini` and `openfini` in the terminal with every installer** ([guide](docs/cli.md#install), [ADR 0038](docs/adr/0038-installed-cli.md)): the desktop packages now bring the command line tool as one small program that needs no Node.js. Windows setup and MSI put it on the PATH and remove it again, `.deb` and `.rpm` install it in `/usr/bin`, and macOS and the AppImage offer it under *Help ▸ Command Line Tool…*. *Settings ▸ Command line* and `ofini setup` show, repair and remove it. Setup snippets for `ofini mcp` in Claude Code, Codex, Cursor and OpenCode are in [mcp-server.md](docs/mcp-server.md#set-up-your-agent).
+
+## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
+
+### Added
+- **Vector: Shape Builder, path functions and more shapes** ([user guide](docs/studios.md#shapes-paths-and-shape-builder)): drag across overlapping shapes to merge or remove areas; Offset, Simplify, Smooth, Reverse and Align to Pixel Grid; Text to Outlines (traced); Arc, Spiral and Corner Rectangle tools, nine more preset shapes and a visual Shape Library.
 - **Proto Studio: vector networks, boolean groups and shapes (Labs)** ([user guide](docs/proto-studio.md#vectors-and-shapes)): a Pen that continues, connects and bends paths, a Pencil, a vector edit mode (points, handles, mirroring, corner radius, arrowheads), live boolean groups, Flatten, Outline Stroke, Offset, Simplify, Smooth, Reverse, Align to Pixel Grid and Copy as SVG, a library of 24 parametric shapes, stroke caps, joins and arrowheads, and the assistant and MCP tool `proto_vector`. Gradient, mesh and image fills also work on vectors and boolean groups; Copy as SVG writes them as SVG gradients (images are left out).
 - **One gradient model and editor for Vector, Layout, Pixel and Proto** ([user guide](docs/studios.md#gradients), [Proto](docs/proto-studio.md#gradients), [file format](docs/file-format.md)): linear, radial and conic gradients with any number of stops, midpoints and easing, 2 to 64 hard steps, repeat and reflect, and blending in sRGB, linear RGB or OKLab. One stop bar everywhere (add, drag, delete, eyedropper, exact positions, reverse, distribute, presets and saved gradients) and handles on the canvas (start and end, center, radius, focal point, angle, stops), for fills and strokes. Pixel's Gradient tool stays editable after painting and can dither. Proto writes `linear-`, `radial-`, `conic-` and `repeating-…-gradient()` in the preview, the HTML prototype and the code export. SVG export embeds conic gradients as images instead of a flat color, and PDF export draws conic strokes and text as real gradients (without a seam or haze at the center). Documents using the new options are format version 4.
 - **`ofini world` command line (World Studio, task T16 of 1.4.0, Labs)** ([reference](docs/cli.md#world-scenes)): `info`, `tree`, `inspect`, `validate`, `lint` (with web, print and realtime budgets; text, JSON or SARIF), `convert` between `.ofini`, GLB, glTF, OBJ, STL and PLY, `optimize`, `export`, `bake`, `apply`, `diff` and `render --preview` (software PNG, also turntables). `ofini new world` (empty, studio, product, turntable) and `ofini convert` for 3D files. GPU rendering through the app is not available yet (exit code 4).
@@ -31,6 +36,8 @@ All notable changes to OpenFini are documented here. The format follows
 - A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
   for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
   ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- The plan now has a resource library: professional functions and presets are built in, while color profiles, norm rule sets,
+  swatches and templates can be imported by each person.
 - A capability matrix per studio, generated from the code with `npm run capabilities`
   ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
@@ -45,6 +52,8 @@ All notable changes to OpenFini are documented here. The format follows
   [ADR 0037](docs/adr/0037-project-processes-and-trust.md) on folder workspaces, project trust and one process host.
 
 ### Fixed
+- Extensions work in prerelease versions of OpenFini: a beta counts as the release it leads to when an extension asks for a minimum version.
+- The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
 

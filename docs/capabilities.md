@@ -8,9 +8,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 | Studio | Commands | Assistant tools | of these read-only | Tools with shared | Skills | MCP tools | CLI commands |
 | --- | --: | --: | --: | --: | --: | --: | --: |
-| Vector | 8 | 4 | 0 | 35 | 6 | 0 | 0 |
+| Vector | 15 | 4 | 0 | 35 | 6 | 0 | 0 |
 | Pixel | 45 | 19 | 3 | 50 | 3 | 0 | 0 |
-| Layout | 40 | 15 | 7 | 46 | 10 | 0 | 0 |
+| Layout | 41 | 15 | 7 | 46 | 10 | 0 | 0 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **939** | **410** | **143** | — | **95** | **32** | **43** |
+| **Total** | **947** | **410** | **143** | — | **95** | **32** | **43** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -44,7 +44,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Vector
 
 * Commands, bool (5): `bool.divide`, `bool.intersect`, `bool.subtract`, `bool.union`, `bool.xor`
-* Commands, shape (3): `shape.convert`, `shape.expandStroke`, `shape.trace`
+* Commands, shape (10): `shape.builder`, `shape.convert`, `shape.expandStroke`, `shape.library`, `shape.offset`, `shape.pixelGrid`, `shape.reverse`, `shape.simplify`, `shape.smooth`, `shape.trace`
 * Assistant tools (4): `add_path`, `import_svg`, `boolean_layers`, `make_component`
 * Skills (6): `logo-design`, `design-system-builder`, `icon-set`, `ui-mockup-mobile`, `brand-from-logo`, `studio-guide-vector`
 * MCP tools (0): none
@@ -68,7 +68,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, doc (4): `doc.addMaster`, `doc.addPage`, `doc.deletePage`, `doc.duplicatePage`
 * Commands, layout (9): `layout.addFlowFrame`, `layout.autoflow`, `layout.dataMerge`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
-* Commands, text (3): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`
+* Commands, text (4): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`, `text.outlines`
 * Assistant tools (15): `reorder_pages`, `add_page`, `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`
 * Skills (10): `social-post`, `poster-layout`, `brand-kit`, `report-with-charts`, `presentation-layout`, `print-brochure`, `social-campaign-kit`, `data-viz-report`, `design-document`, `studio-guide-layout`
 * MCP tools (0): none
