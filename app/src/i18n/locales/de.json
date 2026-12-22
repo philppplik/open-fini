@@ -5867,5 +5867,17 @@
   "Isometric, dimetric, triangular, hexagonal and polar grids, plus guides at any angle, all with snapping.": "Isometrische, dimetrische, Dreieck-, Sechseck- und Polarraster sowie Hilfslinien in jedem Winkel, alle mit Einrasten.",
   "Draw and edit paths, combine shapes and pick from many new ones in Proto. Vector gains the Shape Builder, text to outlines and new path functions.": "In Proto Pfade zeichnen und bearbeiten, Formen kombinieren und aus vielen neuen wählen. Vector bekommt den Formersteller, Text in Pfade und neue Pfadfunktionen.",
   "Take back everything a run changed, including code files. Files you edited afterwards are kept and explained.": "Nimm alles zurück, was ein Lauf geändert hat, auch in Codedateien. Dateien, die du danach bearbeitet hast, bleiben erhalten, mit Erklärung.",
-  "Export a Proto prototype as a single HTML file that plays offline, or present it live to people in your room.": "Exportiere einen Proto-Prototyp als einzelne HTML-Datei, die offline läuft, oder führe ihn live in deinem Raum vor."
+  "Export a Proto prototype as a single HTML file that plays offline, or present it live to people in your room.": "Exportiere einen Proto-Prototyp als einzelne HTML-Datei, die offline läuft, oder führe ihn live in deinem Raum vor.",
+  "Actions for the selection": "Aktionen für die Auswahl",
+  "Bend": "Biegen",
+  "Combine closed parts": "Geschlossene Teile kombinieren",
+  "Editing a vector. Escape goes back, Enter is Done.": "Vektor wird bearbeitet. Escape geht zurück, Enter schließt ab.",
+  "Fill the box (crop)": "Rahmen füllen (beschneiden)",
+  "Handle {n} angle": "Winkel von Griff {n}",
+  "Handle {n} length": "Länge von Griff {n}",
+  "Show the whole image": "Ganzes Bild zeigen",
+  "Transform points": "Punkte transformieren",
+  "Vector editing finished.": "Vektorbearbeitung beendet.",
+  "Vector tools": "Vektorwerkzeuge",
+  "Cut path": "Pfad schneiden"
 }

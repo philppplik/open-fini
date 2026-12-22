@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
+
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
 
 ### Added

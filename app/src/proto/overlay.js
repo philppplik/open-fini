@@ -105,16 +105,18 @@ export function createOverlay(canvas) {
           ctx.strokeRect(Math.round(hx) - 2.5, Math.round(hy) - 2.5, 6, 6);
         }
         // size badge under the selection
-        const label = `${Math.round(u.w)} × ${Math.round(u.h)}`;
-        ctx.font = LABEL_FONT;
-        const tw = ctx.measureText(label).width + 10;
-        const bx = r.x + r.w / 2 - tw / 2;
-        const by = r.y + r.h + 6;
-        ctx.fillStyle = color.accent;
-        ctx.fillRect(bx, by, tw, 16);
-        ctx.fillStyle = "#ffffff";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, bx + 5, by + 8.5);
+        if (!s.noSize) {
+          const label = `${Math.round(u.w)} × ${Math.round(u.h)}`;
+          ctx.font = LABEL_FONT;
+          const tw = ctx.measureText(label).width + 10;
+          const bx = r.x + r.w / 2 - tw / 2;
+          const by = r.y + r.h + 6;
+          ctx.fillStyle = color.accent;
+          ctx.fillRect(bx, by, tw, 16);
+          ctx.fillStyle = "#ffffff";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, bx + 5, by + 8.5);
+        }
       }
     }
     // marquee
