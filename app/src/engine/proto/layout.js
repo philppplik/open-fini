@@ -307,7 +307,7 @@ class Solver {
     return H;
   }
   isContainer(r) {
-    return ["frame", "component", "componentSet", "instance", "slot"].includes(r.type);
+    return ["frame", "component", "componentSet", "instance", "slot", "boolean"].includes(r.type);
   }
   hide(r) {
     this.boxes.delete(r.key);

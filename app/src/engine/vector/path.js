@@ -206,41 +206,41 @@ export function ellipsePath(w, h) {
   return { subpaths: [{ closed: true, nodes }] };
 }
 
+/**
+ * Rounds one corner `p` between the neighbors `from` and `to` (points [x, y]) with radius `radius` (shrunk to fit half
+ * of the shorter side): two nodes with Bézier handles, or the corner node itself when the sides are collinear.
+ */
+export function roundCorner(from, p, to, radius) {
+  const v1x = from[0] - p[0];
+  const v1y = from[1] - p[1];
+  const v2x = to[0] - p[0];
+  const v2y = to[1] - p[1];
+  const l1 = Math.hypot(v1x, v1y);
+  const l2 = Math.hypot(v2x, v2y);
+  if (!(radius > 0) || l1 < 1e-9 || l2 < 1e-9) return [makeNode(p[0], p[1])];
+  const cosT = (v1x * v2x + v1y * v2y) / (l1 * l2);
+  const theta = Math.acos(Math.max(-1, Math.min(1, cosT))); // interior angle
+  const phi = Math.PI - theta; // turn angle
+  if (phi < 1e-3 || theta < 1e-6) return [makeNode(p[0], p[1])];
+  let d = radius * Math.tan(phi / 2);
+  const maxD = Math.min(l1, l2) / 2;
+  let r = radius;
+  if (d > maxD) {
+    d = maxD;
+    r = d / Math.tan(phi / 2);
+  }
+  const hl = (4 / 3) * Math.tan(phi / 4) * r;
+  const e = [p[0] + (v1x / l1) * d, p[1] + (v1y / l1) * d];
+  const x = [p[0] + (v2x / l2) * d, p[1] + (v2y / l2) * d];
+  return [makeNode(e[0], e[1], null, null, e[0] - (v1x / l1) * hl, e[1] - (v1y / l1) * hl), makeNode(x[0], x[1], x[0] - (v2x / l2) * hl, x[1] - (v2y / l2) * hl, null, null)];
+}
+
 /** Rounds the corners of a closed polygon given as [[x,y],...]; radius in px. */
-function roundedPolygon(pts, radius) {
+export function roundedPolygon(pts, radius) {
   const n = pts.length;
   if (radius <= 0) return pts.map((p) => makeNode(p[0], p[1]));
   const nodes = [];
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i + n - 1) % n];
-    const p1 = pts[i];
-    const p2 = pts[(i + 1) % n];
-    const v1x = p0[0] - p1[0];
-    const v1y = p0[1] - p1[1];
-    const v2x = p2[0] - p1[0];
-    const v2y = p2[1] - p1[1];
-    const l1 = Math.hypot(v1x, v1y);
-    const l2 = Math.hypot(v2x, v2y);
-    const cosT = (v1x * v2x + v1y * v2y) / (l1 * l2 || 1);
-    const theta = Math.acos(Math.max(-1, Math.min(1, cosT))); // interior angle
-    const phi = Math.PI - theta; // turn angle
-    if (phi < 1e-3) {
-      nodes.push(makeNode(p1[0], p1[1]));
-      continue;
-    }
-    let d = radius * Math.tan(phi / 2);
-    const maxD = Math.min(l1, l2) / 2;
-    let r = radius;
-    if (d > maxD) {
-      d = maxD;
-      r = d / Math.tan(phi / 2);
-    }
-    const hl = (4 / 3) * Math.tan(phi / 4) * r;
-    const e = [p1[0] + (v1x / l1) * d, p1[1] + (v1y / l1) * d];
-    const x = [p1[0] + (v2x / l2) * d, p1[1] + (v2y / l2) * d];
-    nodes.push(makeNode(e[0], e[1], null, null, e[0] - (v1x / l1) * hl, e[1] - (v1y / l1) * hl));
-    nodes.push(makeNode(x[0], x[1], x[0] - (v2x / l2) * hl, x[1] - (v2y / l2) * hl, null, null));
-  }
+  for (let i = 0; i < n; i++) nodes.push(...roundCorner(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], radius));
   return nodes;
 }
 

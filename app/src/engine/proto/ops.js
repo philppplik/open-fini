@@ -20,7 +20,9 @@
 //   node.place      { items: [{ id, page, parent, ord }] }    exact placement (inverse of move)
 //   node.delete     { ids }                                   with subtrees; refused while instances use a component
 //   node.duplicate  { ids, offset?: [dx, dy] }                copies right after each source
-//   node.wrap       { ids, layout?: "flex"|"grid"|"none", id?, fields? }   wrap siblings in a frame
+//   node.wrap       { ids, layout?: "flex"|"grid"|"none", id?, fields?, type?: "frame"|"boolean" }   wrap siblings in a
+//                                                             frame, or in a boolean group (layout none; `fields.bool`
+//                                                             is the operation; the operands scale with the group)
 //   page.create     { id?, name?, bg?, index?|before?|after? } or { page } (restore)
 //   page.update     { id, set?, unset? }                      allow-list: PAGE_UPDATABLE
 //   page.move       { id, index? | ord? }
@@ -76,6 +78,7 @@ import { tokenOps } from "./tokens.js";
 import { interactionOps } from "./interactions.js";
 import { createResolver } from "./resolve.js";
 import * as S from "./schema.js";
+import { deriveTouched, scaleD, scaleNet } from "./derive.js";
 
 export class OpError extends Error {
   /** @param {string} code @param {string} message @param {object[]} [problems] */
@@ -251,6 +254,7 @@ class Draft {
     if (this.journals.length) this.log("nodes", id, old);
     this.index().remove(parentKey(old), id);
     delete nodes[id];
+    if (old.parent != null) (this.dropParents ||= new Set()).add(old.parent);
     this.touched.delete(id);
     this.changed = true;
     this.structural = true;
@@ -625,9 +629,27 @@ function insertOp(d, op) {
   return { inverse: { op: "node.delete", ids: d.roots(ids) }, ids };
 }
 
+/** A resized vector without parametric shape scales its network or path data (unless the update sets them). */
+function scaleVector(n, set) {
+  if (n.type !== "vector" || n.shape || !isPlain(set) || ["d", "net", "shape"].some((k) => own(set, k))) return set;
+  const size = (ax) => (isPlain(set[ax]) ? set[ax].value : own(set, `${ax}.value`) ? set[`${ax}.value`] : undefined);
+  const old = (ax) => (isPlain(n[ax]) && n[ax].mode === "fixed" ? n[ax].value : undefined);
+  const k = (ax) => {
+    const a = old(ax);
+    const b = size(ax);
+    return typeof a === "number" && typeof b === "number" && a > 0 && b > 0 && Number.isFinite(a) && Number.isFinite(b) ? b / a : 1;
+  };
+  const sx = k("w");
+  const sy = k("h");
+  if (Math.abs(sx - 1) < 1e-9 && Math.abs(sy - 1) < 1e-9) return set;
+  if (isPlain(n.net)) return { ...set, net: scaleNet(n.net, sx, sy) };
+  if (typeof n.d === "string" && n.d) return { ...set, d: scaleD(n.d, sx, sy) };
+  return set;
+}
+
 function updateOp(d, op) {
   const n = d.need(op.id);
-  const { next, inv } = patch(n, op.set, op.unset, S.UPDATABLE_FIELDS, "layer");
+  const { next, inv } = patch(n, scaleVector(n, op.set), op.unset, S.UPDATABLE_FIELDS, "layer");
   if (next === n) return { inverse: { op: "node.update", id: n.id, set: {}, unset: [] }, ids: [n.id] };
   d.put(next);
   if ((n.type === "component" || n.type === "componentSet") && (own(op.set || {}, "props") || Object.keys(op.set || {}).some((k) => k.startsWith("props.")) || (op.unset || []).some((k) => k === "props" || k.startsWith("props.")))) touch(d, dependents(d, n.id));
@@ -779,7 +801,11 @@ function wrapOp(d, op) {
   if (nodes.some((n) => parentKey(n) !== key)) throw new OpError("siblings", "Only layers with the same parent can be wrapped together.");
   const parentNode = nodes[0].parent != null ? d.node(nodes[0].parent) : null;
   if (parentNode?.type === "componentSet") throw new OpError("set-child", "A component set contains only components.");
-  const layoutType = op.layout ?? "flex";
+  const wrapType = op.type ?? "frame";
+  if (wrapType !== "frame" && wrapType !== "boolean") throw new OpError("bad-op", `Layers can be wrapped in a frame or a boolean group, not a ${wrapType}.`);
+  const isBool = wrapType === "boolean";
+  if (isBool) for (const n of nodes) if (!S.BOOL_OPERANDS.includes(n.type)) throw new OpError("bool-operand", `A boolean group combines rectangles, ellipses, vectors and boolean groups, not a ${n.type}.`);
+  const layoutType = isBool ? "none" : (op.layout ?? "flex");
   if (!S.LAYOUT_TYPES.includes(layoutType)) throw new OpError("bad-op", `Unknown layout “${layoutType}”.`);
   const sibs = d.kids(key);
   nodes.sort((a, b) => sibs.indexOf(a.id) - sibs.indexOf(b.id));
@@ -808,7 +834,14 @@ function wrapOp(d, op) {
     order = [...order].sort((a, b) => boxes.get(a).y - boxes.get(b).y || boxes.get(a).x - boxes.get(b).x);
     layout = { type: "grid", gap: 0, rowGap: 0, grid: { cols: Array.from({ length: cols }, () => ({ fr: 1 })), rows: [], autoFlow: "row" } };
   }
-  const fields = {
+  const fields = isBool ? {
+    name: "Boolean",
+    x: minX,
+    y: minY,
+    w: { mode: "fixed", value: maxX - minX },
+    h: { mode: "fixed", value: maxY - minY },
+    ...fieldsCheck(op.fields),
+  } : {
     name: "Frame",
     x: minX,
     y: minY,
@@ -820,13 +853,14 @@ function wrapOp(d, op) {
     ...fieldsCheck(op.fields),
   };
   const inverses = [];
-  const c = runOp(d, { op: "node.create", type: "frame", parent: nodes[0].parent, page: nodes[0].page, before: nodes[0].id, id: op.id, fields });
+  const c = runOp(d, { op: "node.create", type: wrapType, parent: nodes[0].parent, page: nodes[0].page, before: nodes[0].id, id: op.id, fields });
   inverses.push(c.inverse);
   const wrapper = c.ids[0];
   inverses.push(runOp(d, { op: "node.move", ids: order, parent: wrapper, index: 0 }).inverse);
   for (const id of order) {
     const n = d.node(id);
     const set = layoutType === "none" ? { pos: "abs", x: literal(n.x) - minX, y: literal(n.y) - minY } : { pos: "flow" };
+    if (isBool) Object.assign(set, { cx: "scale", cy: "scale" });
     if (Object.entries(set).some(([k, v]) => n[k] !== v)) inverses.push(runOp(d, { op: "node.update", id, set }).inverse);
   }
   return { inverse: batchOf(inverses.reverse()), ids: [wrapper] };
@@ -1057,8 +1091,11 @@ export function apply(model, op, opts = {}) {
   if (!isPlain(model) || !isPlain(model.nodes) || !isPlain(model.pages)) throw new OpError("bad-model", "Not a Proto model.");
   const d = new Draft(model, opts);
   const r = runOp(d, op);
+  // derived path data (derive.js): recorded so that the inverse restores it before undoing the operation itself
+  const post = d.changed ? d.record(() => deriveTouched(d)) : null;
+  const inverse = post && Object.keys(post.inverse).length > 1 ? { op: "batch", ops: [post.inverse, r.inverse] } : r.inverse;
   const next = d.finish();
-  const out = { model: next, inverse: r.inverse, ids: r.ids };
+  const out = { model: next, inverse, ids: r.ids };
   if (r.map) out.map = r.map;
   if (r.report) out.report = r.report;
   return out;

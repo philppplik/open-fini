@@ -389,21 +389,73 @@ sl-dropdown[open] > .of-menubtn {
 .of-section[open] > summary::before { transform: rotate(45deg); }
 .of-section__body { padding: 2px 12px 12px; }
 
-.of-grad__bar { height: 22px; border-radius: 4px; border: 1px solid var(--of-border); margin: 4px 0 0; }
-.of-grad__stops { position: relative; height: 18px; }
+.of-grad { display: flex; flex-direction: column; gap: 6px; }
+.of-grad__track { position: relative; margin: 4px 6px 0; }
+.of-grad__bar { height: 22px; border-radius: 4px; border: 1px solid var(--of-border); cursor: copy; }
+.of-grad__bar:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.of-grad__mids { position: absolute; left: 0; right: 0; top: 17px; height: 0; pointer-events: none; }
+.of-grad__mid {
+  position: absolute;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  padding: 0;
+  transform: rotate(45deg);
+  background: var(--of-bg-raised);
+  border: 1px solid var(--of-text-faint);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.of-grad__mid.sel { border-color: var(--of-accent); background: var(--of-accent); }
+.of-grad__stops { position: relative; height: 18px; pointer-events: none; }
 .of-grad__stop {
+  pointer-events: auto;
   position: absolute;
   top: 2px;
   width: 12px;
   height: 14px;
   margin-left: -6px;
+  padding: 0;
   border-radius: 3px 3px 6px 6px;
   background: var(--c);
   border: 2px solid var(--of-bg-raised);
   box-shadow: 0 0 0 1px var(--of-text-faint);
   cursor: grab;
+  touch-action: none;
 }
 .of-grad__stop.sel { box-shadow: 0 0 0 2px var(--of-accent); }
+.of-grad .of-grad__stoprow, .of-grad .of-grad__seg, .of-grad .of-grad__opts { flex-wrap: wrap; gap: 6px; }
+.of-grad .of-row .of-num { min-width: 78px; }
+/* the popover hangs in the context bar, whose rows neither wrap nor keep a margin */
+.of-contextbar .of-grad .of-row { margin: 6px 0 0; flex-wrap: wrap; }
+.of-contextbar .of-grad .of-select { width: auto; flex: 1 1 110px; }
+.of-grad__opts .of-select { min-width: 92px; flex: 1 1 92px; }
+.of-grad__tools { gap: 2px; justify-content: flex-end; }
+.of-grad__presets { display: grid; grid-template-columns: repeat(6, 28px); gap: 6px; padding: 4px; max-width: 220px; }
+.of-grad__preset { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--of-border); padding: 0; cursor: pointer; }
+.of-grad__preset:hover { box-shadow: 0 0 0 2px var(--of-accent); }
+.of-grad__preset--add { display: grid; place-items: center; background: var(--of-bg-raised); color: var(--of-text-muted, var(--of-text)); }
+.of-grad__presets-hint { grid-column: 1 / -1; }
+.of-grad-chip { width: 72px; height: 22px; border-radius: 4px; border: 1px solid var(--of-border); padding: 0; cursor: pointer; }
+.of-grad-pop { width: 280px; padding: 8px; }
+.of-proto-grad-handles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.of-proto-grad-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--of-accent, #8b7cf6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+.of-proto-grad-handle--stop { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-color: #fff; background: var(--c); }
+.of-proto-grad-line { position: absolute; height: 0; border-top: 1.5px solid var(--of-accent, #8b7cf6); transform-origin: 0 0; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
+.of-proto-grad-ring { position: absolute; border: 1.5px dashed var(--of-accent, #8b7cf6); border-radius: 50%; pointer-events: none; }
 
 .of-tip {
   position: fixed;

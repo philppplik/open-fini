@@ -1,9 +1,41 @@
 // Boolean path operations and stroke expansion, built on the vendored polygon-clipping library.
 // Curves are flattened for the operation and re-fitted to smooth Béziers afterwards, so results
 // of curved inputs stay compact and editable while polygonal inputs keep their straight edges.
-import pc from "../../../vendor/polygon-clipping/polygon-clipping.js";
+import clip from "../../../vendor/polygon-clipping/polygon-clipping.js";
 import { flattenPath } from "./path.js";
 import { fitSubpath } from "./fit.js";
+
+const snapTo = (grid) => {
+  const snap = (v) => (typeof v[0] === "number" ? [Math.round(v[0] * grid) / grid, Math.round(v[1] * grid) / grid] : v.map(snap));
+  return snap;
+};
+
+/**
+ * polygon-clipping can throw ("Unable to find segment …") or loop for seconds on almost coincident edges. Coordinates
+ * are therefore put on a grid of 0.001 px; when that still fails, a union of many polygons is done in halves and every
+ * operation is retried on other grids.
+ */
+function robust(name, geoms) {
+  let error;
+  try {
+    return clip[name](...geoms.map(snapTo(1e3)));
+  } catch (err) {
+    error = err;
+  }
+  if (name === "union" && geoms.length > 2) {
+    const mid = geoms.length >> 1;
+    return robust(name, [robust(name, geoms.slice(0, mid)), robust(name, geoms.slice(mid))]);
+  }
+  for (const grid of [1e4, 1e2, 37, 20]) {
+    try {
+      return clip[name](...geoms.map(snapTo(grid)));
+    } catch {
+      // the next grid
+    }
+  }
+  throw error;
+}
+const pc = Object.fromEntries(["union", "difference", "intersection", "xor"].map((name) => [name, (...geoms) => robust(name, geoms)]));
 
 const ringArea = (r) => {
   let a = 0;
@@ -35,15 +67,18 @@ export function pathToMultiPolygon(path, rule = "nonzero", tol = 0.05) {
     for (let i = 1; i < rings.length; i++) acc = pc.xor(acc, [rings[i]]);
     return acc;
   }
-  // nonzero: rings that wind like the dominant (largest) ring are filled, opposite ones carve holes
-  let big = rings[0];
-  for (const r of rings) if (Math.abs(ringArea(r)) > Math.abs(ringArea(big))) big = r;
-  const sign = Math.sign(ringArea(big)) || 1;
-  const pos = [];
-  const neg = [];
-  for (const r of rings) (Math.sign(ringArea(r)) === sign ? pos : neg).push([r]);
-  let acc = pos.length > 1 ? pc.union(pos[0], ...pos.slice(1)) : pos[0] ? pc.union(pos[0]) : [];
-  if (neg.length) acc = pc.difference(acc, ...neg);
+  // nonzero: from the largest ring down, rings that wind like it are filled and opposite ones carve holes, so an island
+  // inside a hole stays
+  const list = rings.map((r) => ({ r, a: ringArea(r) })).sort((p, q) => Math.abs(q.a) - Math.abs(p.a));
+  const sign = Math.sign(list[0].a) || 1;
+  let acc = [];
+  for (let i = 0; i < list.length; ) {
+    const fill = Math.sign(list[i].a) === sign;
+    const run = [];
+    while (i < list.length && (Math.sign(list[i].a) === sign) === fill) run.push([list[i++].r]);
+    if (fill) acc = acc.length ? pc.union(acc, ...run) : pc.union(run[0], ...run.slice(1));
+    else if (acc.length) acc = pc.difference(acc, ...run);
+  }
   return acc;
 }
 
@@ -53,7 +88,7 @@ export function multiPolygonToPath(mp, { fit = true, tolerance = 0.4, cornerAngl
   for (const poly of mp) {
     for (const ring of poly) {
       const pts = ring.slice(0, ring.length - 1); // pc rings repeat the first point
-      if (pts.length < 3) continue;
+      if (pts.length < 3 || Math.abs(ringArea(pts)) < 1e-3) continue; // slivers of almost coincident edges
       subpaths.push(
         fit ? fitSubpath(pts, { closed: true, tolerance, cornerAngle }) : { closed: true, nodes: pts.map((p) => ({ x: p[0], y: p[1], ix: null, iy: null, ox: null, oy: null })) },
       );
@@ -270,6 +305,8 @@ export function expandStroke(path, s, { tol = 0.1 } = {}) {
     }
   }
   if (!polys.length) return { subpaths: [] };
-  const mp = polys.length > 1 ? pc.union(polys[0], ...polys.slice(1)) : pc.union(polys[0]);
+  // neighbors first, then ever larger parts: one union of all pieces is slower and fails more often
+  const merge = (a, b) => (b - a <= 8 ? pc.union(...polys.slice(a, b)) : pc.union(merge(a, (a + b) >> 1), merge((a + b) >> 1, b)));
+  const mp = merge(0, polys.length);
   return multiPolygonToPath(mp, { fit: false });
 }

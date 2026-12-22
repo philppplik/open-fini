@@ -4,7 +4,7 @@ import { button, numField } from "../controls.js";
 import { STUDIOS, dockKeyOf } from "../../studios/index.js";
 import { PANELS } from "../panels/index.js";
 
-const LAYOUT_STUDIOS = ["vector", "pixel", "layout", "code", "scene", "proto", "vibe", "office:document", "office:slides", "office:board"];
+const LAYOUT_STUDIOS = ["vector", "pixel", "layout", "code", "scene", "proto", "world", "vibe", "office:document", "office:slides", "office:board"];
 const APP_NAMES = { document: "Document", slides: "Presentation", board: "Whiteboard" };
 /** Name of a layout key: the studio, or the studio and its app. */
 const keyLabel = (key) => {

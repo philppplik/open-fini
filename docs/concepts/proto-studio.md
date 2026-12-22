@@ -144,7 +144,7 @@ Common fields:
 
 | Field | Meaning | CSS meaning |
 | --- | --- | --- |
-| `type` | `frame`, `rect`, `ellipse`, `line`, `vector`, `text`, `image`, `instance`, `component`, `componentSet`, `slot` | element kind |
+| `type` | `frame`, `rect`, `ellipse`, `line`, `vector`, `boolean`, `text`, `image`, `instance`, `component`, `componentSet`, `slot` | element kind |
 | `w`, `h` | `{ mode: "fixed", value }`, `{ mode: "hug" }`, `{ mode: "fill" }`, `{ mode: "rel", value: 0.5 }`, plus `min`, `max` | `width: 320px` / `fit-content` / `flex: 1 1 0` or `align-self: stretch` / `50%`; `min-width`, `max-width` |
 | `pos` | `flow` (laid out by the parent's flex or grid) or `abs` (positioned) | `position: relative` / `absolute` |
 | `x`, `y` | position relative to the parent (top-left, unrotated); for flow children it is derived and stored for the overview only | `left` / `top` (abs) |
@@ -225,7 +225,11 @@ canvas and the export identical.
 be bound to a string variable or a component text property.
 
 **Vector and image:** `vector` stores SVG path data (`d`, fill rule) in its own box and renders as inline SVG; it is
-where boolean results, icons and drawings from the Vector studio land. `image` is a frame with one image fill and
+where icons and drawings from the Vector studio land. Two richer sources may sit next to `d`: `net`, a vector network
+(`pts: [{ x, y, r?, m?, cap? }]`, `segs: [{ a, b, ta?, tb? }]` with handles relative to their points,
+`regions: [{ loops: [[segment…]] }]`), or `shape`, a parametric shape (`engine/vector/shapes.js`). `derive.js`
+recomputes `d` and the box after every operation, so renderers and exporters read only `d`. A `boolean` layer
+(`bool`: `union`, `subtract`, `intersect`, `exclude`) stores its result the same way; its children are the operands. `image` is a frame with one image fill and
 `"alt"`; media bytes live in `media` (the `doc.office` media contract).
 
 ### 3.3 Components, variants, properties, instances, overrides
@@ -1565,7 +1569,8 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
 * **Libraries across files.** Publishing components from one `.ofini` to others (reserved `lib:` references) needs a
   library cache and update notifications; after 1.3.x.
 * **Variable fonts and OpenType features** in the Design panel: CSS supports them; UI scope to be decided in T4.
-* **Vector networks** (Figma) versus SVG paths: Proto keeps SVG paths (what code can express).
+* **Vector networks** (Figma) versus SVG paths: decided. Networks are an editing source next to the SVG path (§3.2);
+  code, preview and export keep using the path. Fill rules or fills per region are not modeled.
 * **Penpot format stability.** Penpot's export format has changed between major versions; the reader targets the
   current format and states its version.
 * **Figma REST importer.** Needs a terms review; may be dropped if the terms forbid this use.

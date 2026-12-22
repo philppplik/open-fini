@@ -101,7 +101,7 @@ test("sync updates incrementally: unchanged nodes keep their objects, removed on
 
 test("sync: primitives use the geometry resolver; type changes recreate; lights follow physical units", () => {
   const { m, s } = doc();
-  m.nodes.p1 = { id: "p1", type: "mesh", scene: s, parent: null, ord: "X", prim: { kind: "box", size: [1, 1, 1], segs: [1, 1, 1] }, mats: [] };
+  m.nodes.p1 = { id: "p1", type: "mesh", scene: s, parent: null, ord: "X", prim: { kind: "box", size: [1, 1, 1], segments: [1, 1, 1] }, mats: [] };
   const sync = createSync(THREE, { geometry: (n) => (n.prim ? CUBE : null) });
   sync.apply(m, s);
   assert.equal(sync.objectFor("p1").visible, true);

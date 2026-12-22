@@ -32,10 +32,16 @@ export const LIMITS = Object.freeze({
   listItems: 64,
 });
 
-export const NODE_TYPES = Object.freeze(["frame", "rect", "ellipse", "line", "vector", "text", "image", "instance", "component", "componentSet", "slot"]);
+export const NODE_TYPES = Object.freeze(["frame", "rect", "ellipse", "line", "vector", "boolean", "text", "image", "instance", "component", "componentSet", "slot"]);
 /** Types that may have children. A componentSet's children are its variant components. */
-export const CONTAINER_TYPES = Object.freeze(["frame", "component", "componentSet", "instance", "slot"]);
+export const CONTAINER_TYPES = Object.freeze(["frame", "component", "componentSet", "instance", "slot", "boolean"]);
 export const isContainer = (type) => CONTAINER_TYPES.includes(type);
+/** Layers drawn as inline SVG from path data (`d`): vectors, booleans (derived from their children) and lines. */
+export const PATH_TYPES = Object.freeze(["vector", "boolean"]);
+/** Boolean groups (Figma-style, live): the result of their children's outlines, drawn with the group's own paint. */
+export const BOOL_OPS = Object.freeze(["union", "subtract", "intersect", "exclude"]);
+/** Layer types a boolean group can combine (their outlines; other children are ignored). */
+export const BOOL_OPERANDS = Object.freeze(["rect", "ellipse", "vector", "boolean"]);
 
 export const SIZE_MODES = Object.freeze(["fixed", "hug", "fill", "rel"]);
 export const POSITIONS = Object.freeze(["flow", "abs"]);
@@ -52,8 +58,15 @@ export const AUTO_FLOW = Object.freeze(["row", "column"]);
 export const SCROLL = Object.freeze(["none", "x", "y", "both"]);
 export const STICKY = Object.freeze(["top", "bottom", "left", "right"]);
 export const FILL_TYPES = Object.freeze(["solid", "linear", "radial", "conic", "image", "mesh"]);
+export const GRADIENT_SPREADS = Object.freeze(["pad", "repeat", "reflect"]);
+export const GRADIENT_SPACES = Object.freeze(["srgb", "linear", "oklab"]);
 export const IMAGE_FIT = Object.freeze(["cover", "contain", "fill", "tile", "none"]);
 export const STROKE_ALIGN = Object.freeze(["inside", "center", "outside"]);
+/** SVG stroke caps and joins of vector, boolean and line layers (`stroke-linecap`, `stroke-linejoin`). */
+export const STROKE_CAPS = Object.freeze(["butt", "round", "square"]);
+export const STROKE_JOINS = Object.freeze(["miter", "round", "bevel"]);
+/** Arrowheads at the open ends of vector and line strokes (`start` / `end` of a stroke, `cap` of a network point). */
+export const ARROWHEADS = Object.freeze(["none", "line", "triangle", "reversed", "circle", "diamond", "square", "bar"]);
 export const EFFECT_TYPES = Object.freeze(["shadow", "blur", "backgroundBlur"]);
 export const TEXT_ALIGN = Object.freeze(["left", "center", "right", "justify"]);
 export const TEXT_CASE = Object.freeze(["none", "upper", "lower", "title"]);
@@ -90,7 +103,7 @@ export const NODE_FIELDS = Object.freeze([
   "tag", "a11y", "modes",
   "layout", "clip", "scroll", "guides", "grids",
   "fills", "strokes", "radius", "effects", "style",
-  "text", "d", "rule", "alt",
+  "text", "d", "rule", "net", "shape", "bool", "alt",
   "props", "variant", "bind", "of", "over", "code",
   "proto",
 ]);
@@ -144,7 +157,7 @@ export const DEFAULT_BREAKPOINTS = Object.freeze([
   Object.freeze({ id: "sm", w: 478 }),
 ]);
 
-const TYPE_NAMES = { frame: "Frame", rect: "Rectangle", ellipse: "Ellipse", line: "Line", vector: "Vector", text: "Text", image: "Image", instance: "Instance", component: "Component", componentSet: "Component Set", slot: "Slot" };
+const TYPE_NAMES = { frame: "Frame", rect: "Rectangle", ellipse: "Ellipse", line: "Line", vector: "Vector", boolean: "Boolean", text: "Text", image: "Image", instance: "Instance", component: "Component", componentSet: "Component Set", slot: "Slot" };
 
 /** Default text style of a new text node. */
 export const DEFAULT_TEXT_STYLE = Object.freeze({ font: "Inter", size: 16, weight: 400, lineHeight: Object.freeze({ pct: 150 }), tracking: 0, align: "left", color: "#18181b" });
@@ -174,6 +187,8 @@ export function nodeDefaults(type) {
       return { name: TYPE_NAMES.line, w: fixed(100), h: fixed(0), strokes: [{ color: "#18181b", w: 1, align: "center" }] };
     case "vector":
       return { name: TYPE_NAMES.vector, w: fixed(24), h: fixed(24), d: "", rule: "nonzero", fills: [{ type: "solid", color: "#18181b" }] };
+    case "boolean":
+      return { name: TYPE_NAMES.boolean, w: fixed(100), h: fixed(100), bool: "union", d: "", rule: "nonzero", fills: [{ type: "solid", color: "#d4d4d8" }] };
     case "text":
       return { name: TYPE_NAMES.text, w: { mode: "hug" }, h: { mode: "hug" }, text: { runs: [{ t: "Text", s: {} }], style: { ...DEFAULT_TEXT_STYLE, lineHeight: { pct: 150 } }, autoSize: "width", maxLines: null } };
     case "image":

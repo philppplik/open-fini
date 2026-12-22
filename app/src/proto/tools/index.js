@@ -9,7 +9,9 @@ import { t, N_ } from "../../i18n/index.js";
 import { iconButton } from "../../ui/controls.js";
 import { createMoveTool } from "./select.js";
 import { createShapeTool, createLineTool, createZoomTool } from "./draw.js";
-import { createPenTool } from "./pen.js";
+import { createPenTool, createPencilTool } from "./pen.js";
+import { createVectorEditTool } from "./vedit.js";
+import { shapeLibrary } from "./shape-library.js";
 import { createTextTool } from "./text.js";
 import { createImageTool } from "./image.js";
 import { createConnectTool } from "./connect.js";
@@ -22,8 +24,10 @@ export const TOOLS = Object.freeze([
   { id: "frame", icon: "hash", label: N_("Frame"), key: "F" },
   { id: "rect", icon: "square", label: N_("Rectangle"), key: "R" },
   { id: "ellipse", icon: "circle", label: N_("Ellipse"), key: "O" },
+  { id: "shape", icon: "pentagon", label: N_("Shape"), key: "Shift+S" },
   { id: "line", icon: "slash-lg", label: N_("Line"), key: "L" },
   { id: "pen", icon: "vector-pen", label: N_("Pen"), key: "P" },
+  { id: "pencil", icon: "pencil", label: N_("Pencil"), key: "Shift+P" },
   { id: "text", icon: "fonts", label: N_("Text"), key: "T" },
   { id: "image", icon: "image", label: N_("Image"), key: "Shift+Mod+K" },
   { id: "hand", icon: "hand-index", label: N_("Hand"), key: "H" },
@@ -32,13 +36,18 @@ export const TOOLS = Object.freeze([
 ]);
 
 export function createTools(ws) {
+  /** the shape the Shape tool draws ({ kind, …params }); the library next to the tool changes it */
+  let shape = { kind: "polygon" };
   const tools = {
     move: createMoveTool(ws),
     frame: createShapeTool(ws, "frame"),
     rect: createShapeTool(ws, "rect"),
     ellipse: createShapeTool(ws, "ellipse"),
+    shape: createShapeTool(ws, "shape", () => shape),
     line: createLineTool(ws),
     pen: createPenTool(ws),
+    pencil: createPencilTool(ws),
+    "vector-edit": createVectorEditTool(ws),
     text: createTextTool(ws),
     image: createImageTool(ws),
     hand: { id: "hand", cursor: "grab", down: () => false },
@@ -58,6 +67,7 @@ export function createTools(ws) {
     buttons.set(d.id, b);
     bar.append(b);
     if (d.id === "frame") bar.append(presetMenu());
+    if (d.id === "shape") bar.append(shapeLibrary((s) => api.pickShape(s)));
   }
 
   /** The frame presets next to the Frame tool (Insert ▸ Frame offers the same). */
@@ -76,6 +86,12 @@ export function createTools(ws) {
       return current;
     },
     get: (id) => tools[id] || null,
+    /** Chooses the shape of the Shape tool and starts it. */
+    pickShape(s) {
+      shape = s;
+      api.set("shape");
+      ws.requestDraw();
+    },
     /** Makes `id` the current tool (the Move tool for unknown ids). */
     set(id) {
       if (id === "move" && ws.mode === "prototype") id = "connect";

@@ -12,6 +12,7 @@
 import { createResolver } from "../engine/proto/resolve.js";
 import { layout } from "../engine/proto/layout.js";
 import { field } from "../engine/proto/schema.js";
+import { gradientStopList, isGradient } from "../engine/proto/gradient.js";
 import { textStyleOf, fontStack } from "../engine/proto/css.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -47,11 +48,11 @@ export function paintList(model, id, { measurer, modes } = {}) {
         }),
       }));
     }
-    if (r.type === "vector") Object.assign(item, { d: typeof n.d === "string" ? n.d : "", rule: n.rule === "evenodd" ? "evenodd" : "nonzero" });
+    if (r.type === "vector" || r.type === "boolean") Object.assign(item, { type: "vector", d: typeof n.d === "string" ? n.d : "", rule: n.rule === "evenodd" ? "evenodd" : "nonzero" });
     items.push(item);
     const clip = field(n, "clip") === true && r.children.length;
     if (clip) items.push({ k: "clip", x: b.x, y: b.y, w: b.w, h: b.h, radius: item.radius, ellipse: r.type === "ellipse" });
-    for (const c of r.children) visit(c, a);
+    if (r.type !== "boolean") for (const c of r.children) visit(c, a);
     if (clip) items.push({ k: "unclip" });
   };
   if (root) visit(root, 1);
@@ -73,7 +74,7 @@ function shape(ctx, it, inset = 0) {
 
 function paintOf(ctx, f, it) {
   if (f.type === "solid") return typeof f.color === "string" ? f.color : "#000000";
-  const stops = (f.stops || []).filter((s) => typeof s?.color === "string");
+  const stops = isGradient(f) ? gradientStopList(f) : []; // steps, midpoints and spaces included (repeats are not drawn)
   if (stops.length < 2) return null;
   const cx = it.x + it.w * num(f.center?.[0], 0.5);
   const cy = it.y + it.h * num(f.center?.[1], 0.5);

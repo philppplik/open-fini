@@ -55,7 +55,7 @@ test("every kernel module imports with DOM and GPU globals poisoned", async () =
 });
 
 test("kernel sources reference no DOM or GPU API and import only allowed modules", () => {
-  const allowed = [join(ROOT, "app", "src", "engine", "world", "mesh-body.js"), join(ROOT, "app", "src", "engine", "vector", "path.js")];
+  const allowed = [join(ROOT, "app", "src", "engine", "world", "mesh-body.js"), join(ROOT, "app", "src", "engine", "world", "prim-params.js"), join(ROOT, "app", "src", "engine", "vector", "path.js")];
   for (const f of files(DIR)) {
     const src = readFileSync(f, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const name of BANNED) assert.ok(!new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(src), `${relative(ROOT, f)} mentions ${name}`);

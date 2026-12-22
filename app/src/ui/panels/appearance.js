@@ -3,7 +3,7 @@ import { h, empty, clone, frameScheduler } from "../../core/util.js";
 import { solid, linearGradient, radialGradient, conicGradient, defaultStroke, hasFillStroke, isShape } from "../../core/nodes.js";
 import { toHex6, colorAlpha, parseColor } from "../../core/color.js";
 import { LAYER_FX, FX_ORDER, newFx } from "../../core/effects.js";
-import { buildControls, colorField, gradientEditor, iconButton, numField, section, segmented, selectField, switchField, button } from "../controls.js";
+import { buildControls, colorField, iconButton, numField, section, segmented, selectField, switchField, button } from "../controls.js";
 import { t, N_ } from "../../i18n/index.js";
 
 const FILL_TYPES = [
@@ -30,10 +30,22 @@ function fillTypeOf(f) {
   return f ? f.type : "none";
 }
 
+const GRADIENT_TYPES = new Set(["linear", "radial", "conic"]);
+// the shared gradient editor (ui/gradient-editor.js) loads with the first gradient shown
+let editorMod = null;
+const loadEditor = () => import("../gradient-editor.js").then((m) => (editorMod = m));
+
 /** Creates a fill of `type`, carrying over the current color. */
 function convertFill(cur, type, fallback = "#7c6df2") {
   const base = cur ? (cur.type === "solid" ? cur.color : cur.stops?.[0]?.color) || fallback : fallback;
   const hex = toHex6(base);
+  // gradient → gradient keeps the stops and the model's options (steps, repeat, blend space); only the geometry changes
+  if (GRADIENT_TYPES.has(type) && GRADIENT_TYPES.has(cur?.type)) {
+    const g = type === "linear" ? linearGradient() : type === "radial" ? radialGradient() : conicGradient();
+    const keep = {};
+    for (const k of ["steps", "spread", "space"]) if (cur[k] !== undefined) keep[k] = cur[k];
+    return { ...g, ...keep, stops: cur.stops.map((s) => ({ ...s })) };
+  }
   switch (type) {
     case "none":
       return null;
@@ -62,6 +74,7 @@ function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app
 
   function rebuild() {
     empty(body);
+    grad = null;
     const f = current;
     const t = fillTypeOf(f);
     if (t === "mesh") {
@@ -81,8 +94,15 @@ function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app
       solidField.set(withAlpha(f));
       body.append(h("div.of-row", solidField.el));
     } else if (t !== "none") {
-      grad = gradientEditor({ fill: f, onInput: (g) => commit(g, false), onChange: (g) => commit(g, true) });
-      body.append(grad.el);
+      const slot = h("div.of-grad-slot");
+      body.append(slot);
+      const mount = () => {
+        if (!slot.parentNode) return; // rebuilt meanwhile
+        grad = editorMod.gradientEditor({ value: current, onInput: (g) => commit(g, false), onChange: (g) => commit(g, true) });
+        slot.replaceWith(grad.el);
+      };
+      if (editorMod) mount();
+      else loadEditor().then(mount);
       if (t === "linear") {
         const a = Math.round((Math.atan2(f.y1 - f.y0, f.x1 - f.x0) * 180) / Math.PI);
         angle = numField({

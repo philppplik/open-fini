@@ -9,8 +9,15 @@ import { toScreen } from "../camera.js";
 import * as M from "./math.js";
 import { snapTargets, snapRect } from "./snap.js";
 import { containerAt, childBoxes, inFlow, snapBoxes, stageRect, badge, drawGuides, outline, snapAngled } from "./common.js";
+import { shapeFields } from "./vector.js";
+import { shapePath } from "../../engine/vector/shapes.js";
+import { pathToData } from "../../engine/vector/path.js";
 
-export const TYPE_NAMES = { frame: N_("Frame"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), line: N_("Line"), vector: N_("Vector"), text: N_("Text") };
+export const TYPE_NAMES = { frame: N_("Frame"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), line: N_("Line"), vector: N_("Vector"), boolean: N_("Boolean"), text: N_("Text") };
+/** Names of the shapes of the shape library (engine/vector/shapes.js kinds, arrow variants and bubble tails). */
+export const SHAPE_NAMES = {
+  polygon: N_("Polygon"), star: N_("Star"), arc: N_("Arc"), arrow: N_("Arrow"), cross: N_("Cross"), heart: N_("Heart"), bubble: N_("Speech bubble"), spiral: N_("Spiral"), corners: N_("Corner rectangle"),
+};
 
 /** "Rectangle 3": the type's name and the next number among the page's layers of that type. */
 export function layerName(model, type, page) {
@@ -46,11 +53,14 @@ export function createLayer(ws, type, where, fields, label) {
   return res;
 }
 
-const DEFAULT_SIZE = { frame: 100, rect: 100, ellipse: 100 };
-const ADD_LABELS = { frame: N_("Add frame"), rect: N_("Add rectangle"), ellipse: N_("Add ellipse") };
+const DEFAULT_SIZE = { frame: 100, rect: 100, ellipse: 100, shape: 100 };
+const ADD_LABELS = { frame: N_("Add frame"), rect: N_("Add rectangle"), ellipse: N_("Add ellipse"), shape: N_("Add shape") };
 
-/** Frame, Rectangle and Ellipse. */
-export function createShapeTool(ws, type) {
+/**
+ * Frame, Rectangle, Ellipse and Shape (a parametric shape vector of the shape library; `preset()` → { kind, …params }
+ * of the shape to draw).
+ */
+export function createShapeTool(ws, type, preset = null) {
   let st = null;
   const snap = (w, e) => {
     const p = { x: Math.round(w.x), y: Math.round(w.y) };
@@ -98,7 +108,15 @@ export function createShapeTool(ws, type) {
       const where = placement(ws, { x: r.x + 0.5, y: r.y + 0.5 });
       const fields = { w: { mode: "fixed", value: Math.max(1, r.w) }, h: { mode: "fixed", value: Math.max(1, r.h) } };
       if (!where.flow) Object.assign(fields, { x: Math.round(where.at.x), y: Math.round(where.at.y) });
-      createLayer(ws, type, where, fields, t(ADD_LABELS[type]));
+      if (type === "shape") {
+        const p = preset?.() || { kind: "polygon" };
+        const sf = shapeFields(p.kind, p);
+        if (!sf) return;
+        Object.assign(fields, sf);
+        const base = t(SHAPE_NAMES[p.kind] || "Vector");
+        const count = Object.values(ws.model().nodes).filter((n) => n.page === ws.page && n.shape?.kind === p.kind).length;
+        createLayer(ws, "vector", where, { ...fields, name: `${base} ${count + 1}` }, t(ADD_LABELS.shape));
+      } else createLayer(ws, type, where, fields, t(ADD_LABELS[type]));
       ws.tools.set("move");
     },
     draw(ctx, s) {
@@ -106,6 +124,18 @@ export function createShapeTool(ws, type) {
       drawGuides(ctx, cam, st ? st.guides : this._guides);
       if (!st?.rect) return;
       const accent = s.accent || "#0d99ff";
+      if (type === "shape") {
+        const r = stageRect(cam, st.rect);
+        ctx.strokeStyle = accent;
+        ctx.beginPath();
+        for (const c of pathToData(shapePath(preset?.() || { kind: "polygon" }, r.w, r.h))) {
+          if (c[0] === "M") ctx.moveTo(r.x + c[1], r.y + c[2]);
+          else if (c[0] === "L") ctx.lineTo(r.x + c[1], r.y + c[2]);
+          else if (c[0] === "C") ctx.bezierCurveTo(r.x + c[1], r.y + c[2], r.x + c[3], r.y + c[4], r.x + c[5], r.y + c[6]);
+          else if (c[0] === "Z") ctx.closePath();
+        }
+        ctx.stroke();
+      }
       if (type === "ellipse") {
         const r = stageRect(cam, st.rect);
         ctx.strokeStyle = accent;

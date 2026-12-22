@@ -12,8 +12,8 @@ import { indexOf, pageKey, ancestors, isInside } from "../../engine/proto/tree.j
 import { isContainer } from "../../engine/proto/schema.js";
 import * as E from "../tools/edit.js";
 
-export const ICONS = { frame: "hash", rect: "square", ellipse: "circle", line: "slash-lg", vector: "bezier2", text: "fonts", image: "image", instance: "diamond", component: "grid", componentSet: "grid-3x3-gap", slot: "box" };
-export const TYPE_LABELS = { frame: N_("Frame"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), line: N_("Line"), vector: N_("Vector"), text: N_("Text"), image: N_("Image"), instance: N_("Instance"), component: N_("Component"), componentSet: N_("Component set"), slot: N_("Slot") };
+export const ICONS = { frame: "hash", rect: "square", ellipse: "circle", line: "slash-lg", vector: "bezier2", boolean: "union", text: "fonts", image: "image", instance: "diamond", component: "grid", componentSet: "grid-3x3-gap", slot: "box" };
+export const TYPE_LABELS = { frame: N_("Frame"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), line: N_("Line"), vector: N_("Vector"), boolean: N_("Boolean group"), text: N_("Text"), image: N_("Image"), instance: N_("Instance"), component: N_("Component"), componentSet: N_("Component set"), slot: N_("Slot") };
 const ROW_H = 26;
 const OVERSCAN = 8;
 

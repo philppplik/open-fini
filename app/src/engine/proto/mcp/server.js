@@ -68,6 +68,7 @@ export const CATALOG = Object.freeze([
   { name: "proto_write_html", scope: "write", from: "proto_write_html" },
   { name: "proto_write_svg", scope: "write" },
   { name: "proto_update", scope: "write", from: "proto_update" },
+  { name: "proto_vector", scope: "write", from: "proto_vector" },
   { name: "proto_move", scope: "write", from: "proto_move" },
   { name: "proto_delete", scope: "write", from: "proto_delete" },
   { name: "proto_duplicate", scope: "write", from: "proto_duplicate" },

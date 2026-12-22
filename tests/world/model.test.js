@@ -171,6 +171,7 @@ const MALFORMED = [
   ["neither mesh nor prim", (m) => delete m.nodes.n3.prim, "nodes.n3", "mesh-source"],
   ["missing mesh", (m) => (m.nodes.n1.mesh = "m9"), "nodes.n1.mesh", "missing-mesh"],
   ["unknown primitive", (m) => (m.nodes.n3.prim.kind = "blob"), "nodes.n3.prim.kind", "enum"],
+  ["unknown primitive parameter", (m) => (m.nodes.n3.prim.segs = 12), "nodes.n3.prim.segs", "unknown-param"],
   ["primitive parameter text", (m) => (m.nodes.n3.prim.radius = "big"), "nodes.n3.prim.radius", "number"],
   ["missing material", (m) => (m.nodes.n1.mats[0] = "mt9"), "nodes.n1.mats[0]", "missing-material"],
   ["unknown modifier", (m) => (m.nodes.n1.mods[0].type = "melt"), "nodes.n1.mods[0].type", "enum"],

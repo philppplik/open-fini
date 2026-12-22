@@ -46,7 +46,7 @@ export const GROUPS = Object.freeze({
   geo: Object.freeze(["x", "y", "rot", "w", "h", "pos", "cx", "cy", "cell"]),
   lay: Object.freeze(["layout", "clip", "scroll", "sticky", "guides", "grids"]),
   look: Object.freeze(["fills", "strokes", "radius", "effects", "opacity", "blend", "style"]),
-  text: Object.freeze(["text", "d", "rule", "alt"]),
+  text: Object.freeze(["text", "d", "rule", "net", "shape", "bool", "alt"]),
   comp: Object.freeze(["props", "variant", "bind", "of", "over", "code"]),
   proto: Object.freeze(["proto", "tag", "a11y", "modes"]),
 });
