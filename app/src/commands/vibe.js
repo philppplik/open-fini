@@ -4,7 +4,7 @@ export function registerVibeCommands(app) {
   const live = (a) => a.studio === "vibe" && !!a.vibe?.vs?.chat;
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: ["vibe"], enabled: live, ...extra });
   def("vibe.newChat", "New Chat", () => vibe().session.newChat(), { shortcut: "Mod+Alt+N", icon: "pencil-square" });
-  def("vibe.undoRun", "Undo Last AI Run", () => app.toast(`Undid ${vibe().session.undoLastRun()} change(s).`, "success", 1600), { enabled: (a) => live(a) && a.vibe.session.runs.length > 0, icon: "arrow-counterclockwise" });
+  def("vibe.undoRun", "Undo Last AI Run", () => import("../ui/vibe/undo-ui.js").then((m) => m.undoRuns(app, vibe().session)), { enabled: (a) => live(a) && !a.vibe.session.running && a.vibe.session.runs.length > 0, icon: "arrow-counterclockwise" });
   def("vibe.stop", "Stop", () => vibe().session.abort(), { shortcut: "Escape", enabled: (a) => live(a) && a.vibe.session.running });
   // global kill switch: every chat, quick action and sub-agent (works in every studio)
   app.registerCommand("vibe.stopAll", { label: "Stop All AI Tasks", icon: "stop-fill", run: (a) => a.toast(`Stopped ${a.vibeHub?.stopAll() || 0} AI task(s).`, "primary", 1600), enabled: (a) => !!a.vibeHub?.running.length });

@@ -98,7 +98,7 @@ function canvasEditItems(ctx) {
     { label: "Arrange", items: ["arrange.front", "arrange.forward", "arrange.backward", "arrange.back"] },
     { label: "Align", items: ["align.left", "align.centerH", "align.right", "-", "align.top", "align.centerV", "align.bottom"] },
     "arrange.moveTo",
-    "-", "shape.convert", "shape.expandStroke", "-", "arrange.lock", "arrange.hide",
+    "-", "shape.convert", "shape.expandStroke", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "arrange.lock", "arrange.hide",
   ];
   if (ctx.kind === "layers-row") items.push("-", "layer.addMask", "layer.rasterize", "layer.mergeDown");
   return items;

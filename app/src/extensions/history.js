@@ -21,7 +21,7 @@ export function mergeSince(history, mark, label) {
   const n = end - start;
   if (n < 1 || end !== entries.length) return 0;
   const group = entries.slice(start, end);
-  const merged = { label, ops: group.flatMap((e) => e.ops), bytes: group.reduce((s, e) => s + (e.bytes || 0), 0), key: null, touched: new Set(), structure: false, meta: false, time: Date.now() };
+  const merged = { label, ops: group.flatMap((e) => e.ops), bytes: group.reduce((s, e) => s + (e.bytes || 0), 0), key: null, tag: group.every((e) => e.tag === group[0].tag) ? group[0].tag : undefined, touched: new Set(), structure: false, meta: false, time: Date.now() };
   for (const e of group) {
     for (const t of e.touched || []) merged.touched.add(t);
     merged.structure ||= !!e.structure;

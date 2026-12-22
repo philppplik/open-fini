@@ -64,7 +64,7 @@ function undoBar(app, s, label, onOpen) {
   bar = h(
     "div.of-aibar",
     h("span", `AI: ${label}`),
-    s.runs.length ? h("button.of-btn", { type: "button", onclick: () => { const n = s.undoLastRun(); app.toast(n ? `Undid ${n} change${n === 1 ? "" : "s"}.` : s.lastUndoError || "Nothing to undo.", n ? "success" : "warning", n ? 1500 : 5000); close(); } }, "Undo") : null,
+    s.runs.length ? h("button.of-btn", { type: "button", onclick: () => { close(); import("../ui/vibe/undo-ui.js").then((m) => m.undoRuns(app, s)); } }, "Undo") : null,
     onOpen ? h("button.of-btn", { type: "button", onclick: () => (onOpen(), close()) }, "Open chat") : null,
     h("button.of-btn", { type: "button", "aria-label": "Dismiss", onclick: close }, "×"),
   );

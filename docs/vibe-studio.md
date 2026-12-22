@@ -17,7 +17,7 @@ document you can keep editing, and every run can be undone in one click.
 3. Type what you want and press `Enter`: *"Make a 1080×1350 poster for a jazz night on Friday with a bold headline."*
 4. Watch the **Canvas** panel update as tool cards appear in the chat. Open the result in any studio with one click.
 5. Not right? **Undo last AI run** (Activity panel, chat footer or the bar that appears after a quick action) restores
-   the document as it was before the request.
+   the documents and code files as they were before the request ([details](#undoing-a-run)).
 
 Composer extras: attach images and text files (paperclip), attach a picture of the current page (camera), dictate
 (microphone, where the browser supports speech input), the prompt library (recent prompts, saved prompts, templates per
@@ -109,9 +109,8 @@ the AI pill). Right-click a chat to stop only that chat, pin the current model t
 - **Limit**: at most 4 chats run at the same time (Models ▸ Engine). Right-click AI actions count as hidden chats.
 - **Same document, several chats**: edits are serialized one tool call at a time with a fair queue, so two chats never
   interleave inside one step; `run_plan` keeps a whole plan together. The canvas follows the chat that is editing.
-- **Undo this run** works per chat while that chat's edits are the newest ones in the document. If another chat (or
-  you) edited the document afterwards, Vibe explains why it cannot undo and you undo the newer work first (or use
-  `Ctrl+Z` step by step). Details: [ADR 0008](adr/0008-vibe-hub.md).
+- **Undo this run** works per chat and never takes back the work of another chat or your own: see
+  [Undoing a run](#undoing-a-run).
 - **AI progress pill**: in every studio a small pill at the bottom says what the AI is doing ("AI is adding shapes…",
   "2 AI tasks running", "AI needs your approval"), with a progress bar, Stop and a click that opens the chat. It is
   hidden while you are in Vibe Studio and only the open chat works.
@@ -149,9 +148,34 @@ another chat). Each request is a run with its plan, tool calls (timing, result, 
 and your decision, errors and retries, token usage when the provider reports it, and the total duration. Filter with
 **All / Changes / Errors**; click a file or layer chip to open the file in the Code studio or select the layer;
 **Copy log** copies plain text; **Clear** empties the log (it does not undo anything).
-**Undo this run** is offered where a run edited a document. Undo is a stack: only the newest run is undone directly,
-older runs show **Undo back to here**, which undoes the newer runs first. Runs that changed nothing, or whose changes
-were undone already, say so. "Changes" is a name heuristic (tools that only read are excluded).
+**Undo this run** is offered where a run edited documents or code files. Undo is a stack: only the newest run is undone
+directly, older runs show **Undo back to here**, which undoes the newer runs first. Runs that changed nothing, that were
+undone already or that can no longer be undone say so. "Changes" is a name heuristic (tools that only read are excluded).
+
+## Undoing a run
+
+One undo takes back everything a run did: edits in every open document (layers, pages, Office content) and the code files
+it edited, created, deleted, renamed or moved, including the work of its sub-agents and `plan_work` tasks. It is the same
+action in the Activity panel, on the *Changed in this run* card, in the diff drawer, as `/undo`, as *Undo Last AI Run* and
+in the bar after a quick action. **Redo this run** puts the last undone run back until you send the next message.
+
+- **Your later work is safe.** If you, another chat or a room member changed a file or document after the run, nothing is
+  undone at first. Vibe names what is in the way and asks whether to undo the rest and leave those files alone. A file
+  that you edited *between* two edits of the run counts as changed too.
+- **`Ctrl+Z` still works.** In the Code editor the undo of a run is one normal edit per file: `Ctrl+Z` takes it back.
+  Undoing the AI's edits by hand with `Ctrl+Z` is fine as well; the run then counts as undone there.
+- **Closed tabs** do not matter: files are restored even when their editor tab was closed. Once the *document* is closed,
+  its part of the run can no longer be undone.
+- **After a restart** (or a reload of the page) runs and checkpoints cannot be undone or restored any more: the records are
+  kept in memory only. Use Git commits or document versions for lasting restore points.
+- **A website the run created** in a new document is emptied; the empty document stays open.
+- **Live rooms**: the undo of text edits reaches the others like any edit you make. Creating, deleting and renaming files is
+  not shared live by *Edit together*, with or without undo.
+- **Limits**: OpenFini keeps up to 64 MB of earlier file contents and 200 runs for all chats together. When that is
+  exceeded, the oldest runs can no longer be undone as a whole; the Activity panel says so. Layer edits follow the undo
+  history of the document (200 steps).
+- **Not covered**: Git commits, branches and pushes, files written to disk, and anything published. After `git_checkout`
+  the files come back, the branch stays switched.
 
 ## Connecting a model
 
@@ -331,13 +355,17 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   added, removed, changed fields) and reverts everything; it covers layer, table, chart and layout tools. Tools
   that ask you on every call (web, local files, terminal, publishing, memory) and nested scripts are refused inside
   a script. `find_tools` searches the tool set and prints TypeScript-like signatures. `checkpoint` saves a named
-  state (structure plus a render of the active page), lists them and diffs against one; `restore_checkpoint`
-  undoes back to it (asks first; redo brings the edits back). `visual_diff` compares a checkpoint's render with
+  state (structure, the code files of the project and a render of the active page), lists them and diffs against one;
+  `restore_checkpoint` goes back to it (asks first, except in *Auto-apply*): layer edits are undone (redo brings them
+  back), files are written back as an edit of the current run. It refuses when you or another chat changed something
+  after the checkpoint. `visual_diff` compares a checkpoint's render with
   the page now and returns the percent changed, the changed regions in page px and an outlined image.
   `measure_layers` returns bounds, pairwise gaps, overlaps, shared edges, equal spacing and the WCAG contrast of
   text against its backdrop. `find_replace` replaces text (plain or regular expression, formatting kept), solid
   colors (fill, stroke, text) and font families across a page or the whole document in one undo step, with a dry
-  run. Checkpoints live in the chat and rely on the undo history.
+  run. Checkpoints live in the chat until the document or OpenFini is closed (at most 12,
+  and 64 MB of file contents); for layers they rely on the undo history. *Undo this run* takes back the files a restore
+  wrote, not the layer steps it undid: use Redo for those.
 - **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
   normally carries the definition of every tool. With the compact list, only the core groups (Documents, Assistant,
   Scripting and checks, Agents, Attachments, Comments), the groups of what is open (the studio or Office app of the
@@ -646,7 +674,7 @@ developer** (also in the Troubleshooting dialog). Format: [ai-logging.md](ai-log
 | Pure AI runtime (providers, agent loop, MCP, RAG, skills, vault) | `app/src/ai/` — see [ai-engine.md](ai-engine.md) |
 | OpenFini tools | `app/src/vibe/tools/` (power tools `power.js`, code mode and checks `script.js` with pure logic in `vibe/script-lib.js`, design checks and assets `design-assist.js` with `vibe/design-lib.js`, agents `agents.js`, attachments `attachments.js`) |
 | Hub (many chats, shared services, write lock), chat session | `app/src/vibe/hub.js`, `app/src/vibe/session.js` |
-| Write lock, run undo, sub-agent engine, query/ref/scene helpers (pure) | `app/src/vibe/locks.js`, `run-undo.js`, `agents.js`, `query.js` |
+| Write lock, run undo, sub-agent engine, query/ref/scene helpers (pure) | `app/src/vibe/locks.js`, `run-undo.js`, `file-journal.js` (undo of code files), `agents.js`, `query.js` |
 | Store, custom tools, quick actions, OAuth return | `app/src/vibe/` |
 | Studio UI | `app/src/ui/vibe/` (chat list `chat-list.js`, skills `panel-skills.js`, settings host `settings-ai.js`), `app/styles/vibe.css`, `app/styles/vibe-engine.css`, `app/styles/vibe-ui.css` |
 | Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, toolbars `message-actions.js` |
