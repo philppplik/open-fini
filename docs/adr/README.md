@@ -39,3 +39,4 @@ in place and are marked as such.
 | [0034](0034-proto-studio.md) | Proto Studio: UI design and prototyping on a real HTML and CSS canvas, one operation layer for editor, Vibe, MCP and CLI | Proposed |
 | [0035](0035-world-studio.md) | World Studio: 3D on a pure scene and mesh model with one operation layer, rendered through a pinned three.js (WebGPU with a WebGL 2 fallback) behind our own adapter | Proposed |
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Proposed |
+| [0038](0038-capability-registry.md) | One capability registry: commands, assistant tools, MCP, `ofini` and docs derived from one definition | Accepted |

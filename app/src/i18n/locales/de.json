@@ -5800,5 +5800,9 @@
   "Tail position": "Position der Spitze",
   "Toggle smooth point": "Glatten Punkt umschalten",
   "Triangle arrow": "Dreieckspfeil",
-  "Up arrow": "Pfeil nach oben"
+  "Up arrow": "Pfeil nach oben",
+  "Added “{name}”. Assign it to pages in the Pages panel.": "„{name}“ hinzugefügt. Weise sie im Bedienfeld Seiten zu.",
+  "Delete “{name}” and everything on it?": "„{name}“ mit allem darauf löschen?",
+  "List Pages": "Seiten auflisten",
+  "Move Page": "Seite verschieben"
 }

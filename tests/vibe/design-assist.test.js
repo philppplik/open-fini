@@ -5,12 +5,10 @@ import { contrastRatio } from "../../app/src/vibe/script-lib.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "../../app/src/vibe/tools/index.js";
 import { encodeQR, qrToSvgPath } from "../../app/src/collab/qr.js";
 import { plainText } from "../../app/src/engine/layout/text-model.js";
-import { duplicatePage } from "../../app/src/commands/layout.js";
 import { fakeApp } from "./helpers.js";
 
 function setup() {
   const app = fakeApp();
-  app.commands.set("doc.duplicatePage", (a) => duplicatePage(a));
   const ctx = {};
   const tools = createOpenFiniTools(app, ctx);
   const by = new Map(tools.map((t) => [t.name, t]));

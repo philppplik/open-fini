@@ -43,6 +43,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
+| `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini version` | Version, document format, Node.js and platform |
@@ -114,6 +115,22 @@ text layout uses their metrics, so line breaks can differ slightly from the app,
 templates), `scene` (the Scene Studio's templates) and `proto` (`blank`, `desktop` with a 1440 × 1024 frame, `phone`
 with a 390 × 844 frame; `--size` makes one frame of any size). `ofini new --list` prints every template id. New
 projects have no preview image; the app adds one when it saves them.
+
+## Layouts
+
+`ofini layout <command> <file.ofini>` changes pages with the same functions as the app and the assistant (the capability
+registry, [reference with every option](capabilities.md#registry-reference)). `ofini layout page create` and
+`ofini layout page-create` are the same. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+
+```bash
+ofini layout page-list book.ofini --json
+ofini layout page-create book.ofini --after page:last --count 4 --in-place
+ofini layout page-delete book.ofini --pages page:5-6 --dry-run
+```
+
+Pages are named by reference: `page:3`, `page:3-8`, `page:5-`, `page:odd`, `page:even`, `page:inner` (all but the first and
+last), `page:last`, `all`, an id, or a list with exceptions such as `all,!page:1`. With `--json` an error is an object with a
+`code`, the `candidates` that exist and an example call.
 
 ## Proto designs
 

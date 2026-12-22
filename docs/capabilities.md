@@ -10,7 +10,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | --- | --: | --: | --: | --: | --: | --: | --: |
 | Vector | 8 | 4 | 0 | 35 | 6 | 0 | 0 |
 | Pixel | 45 | 19 | 3 | 50 | 3 | 0 | 0 |
-| Layout | 40 | 15 | 7 | 46 | 10 | 0 | 0 |
+| Layout | 40 | 18 | 8 | 49 | 10 | 0 | 6 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
@@ -18,12 +18,12 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Presentation | 60 | 18 | 1 | 27 | 2 | 0 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
-| Proto | 76 | 33 | 8 | 33 | 15 | 31 | 15 |
+| Proto | 91 | 34 | 8 | 34 | 15 | 32 | 15 |
 | World | 103 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **923** | **409** | **143** | — | **95** | **31** | **42** |
+| **Total** | **938** | **413** | **144** | — | **95** | **32** | **48** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -33,11 +33,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios without commands: none.
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
-* Studios without CLI commands of their own: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 21 of 409.
-* Assistant tools no skill names: 116 of 409.
-* Size of all tool definitions together: about 88k tokens (4 characters per token, an estimate).
-* Commands and tools have no link in the code, so which commands lack a tool cannot be computed yet. The capability registry adds that link.
+* Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
+* Assistant tools an external agent can call over MCP: 22 of 413.
+* Assistant tools no skill names: 120 of 413.
+* Size of all tool definitions together: about 90k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 4 of 938. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -69,10 +69,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, layout (9): `layout.addFlowFrame`, `layout.autoflow`, `layout.dataMerge`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
 * Commands, text (3): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`
-* Assistant tools (15): `reorder_pages`, `add_page`, `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`
+* Assistant tools (18): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master`, `add_page`, `reorder_pages`
 * Skills (10): `social-post`, `poster-layout`, `brand-kit`, `report-with-charts`, `presentation-layout`, `print-brochure`, `social-campaign-kit`, `data-viz-report`, `design-document`, `studio-guide-layout`
 * MCP tools (0): none
-* CLI commands (0): none
+* CLI commands (6): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout master-create`
 
 ### Code
 
@@ -132,10 +132,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Proto
 
-* Commands, proto (76): `proto.addFlow`, `proto.addFrame`, `proto.addLaptopFrame`, `proto.addLayoutGrid`, `proto.addPage`, `proto.addPhoneFrame`, `proto.addTabletFrame`, `proto.addWatchFrame`, `proto.autoLayout`, `proto.bringForward`, `proto.bringToFront`, `proto.clearGuides`, `proto.combineVariants`, `proto.copy`, `proto.createComponent`, `proto.cut`, `proto.delete`, `proto.deselect`, `proto.detachInstance`, `proto.duplicate`, `proto.editText`, `proto.exportPrototype`, `proto.goToMain`, `proto.gridLayout`, `proto.group`, `proto.import`, `proto.linkCode`, `proto.linkSelection`, `proto.modeDesign`, `proto.modePrototype`, `proto.openInCode`, `proto.paste`, `proto.placeImage`, `proto.play`, `proto.playWindow`, `proto.plugins`, `proto.plugins.dev`, `proto.plugins.installFolder`, `proto.plugins.installZip`, `proto.plugins.runLast`, `proto.plugins.stop`, `proto.refreshFromCode`, `proto.removeAutoLayout`, `proto.rename`, `proto.resetInstance`, `proto.resolveCode`, `proto.selectAll`, `proto.selectChildren`, `proto.selectParent`, `proto.sendBackward`, `proto.sendToBack`, `proto.syncCode`, `proto.toggleGuides`, `proto.toggleLayoutGrids`, `proto.toggleLock`, `proto.togglePrototype`, `proto.toggleRulers`, `proto.toggleVisible`, `proto.tool.comment`, `proto.tool.ellipse`, `proto.tool.frame`, `proto.tool.hand`, `proto.tool.image`, `proto.tool.line`, `proto.tool.move`, `proto.tool.pen`, `proto.tool.rect`, `proto.tool.text`, `proto.tool.zoom`, `proto.ungroup`, `proto.unlinkSelection`, `proto.zoom100`, `proto.zoomFit`, `proto.zoomIn`, `proto.zoomOut`, `proto.zoomSelection`
-* Assistant tools (33): `proto_describe`, `proto_get_node`, `proto_search`, `proto_screenshot`, `proto_new`, `proto_create`, `proto_write_html`, `proto_update`, `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_tokens`, `proto_to_code`, `proto_code_link`, `proto_lint`, `proto_fix`, `proto_responsive`, `proto_content`, `proto_rename`, `proto_from_screenshot`, `proto_design_system`, `proto_app`, `proto_restyle`, `proto_responsive_variant`, `proto_extract_components`, `proto_a11y`, `proto_copy`, `proto_critique`, `proto_template`, `proto_interaction`
+* Commands, proto (91): `proto.addFlow`, `proto.addFrame`, `proto.addLaptopFrame`, `proto.addLayoutGrid`, `proto.addPage`, `proto.addPhoneFrame`, `proto.addTabletFrame`, `proto.addWatchFrame`, `proto.autoLayout`, `proto.bool.exclude`, `proto.bool.intersect`, `proto.bool.subtract`, `proto.bool.union`, `proto.bringForward`, `proto.bringToFront`, `proto.clearGuides`, `proto.combineVariants`, `proto.copy`, `proto.copySvg`, `proto.createComponent`, `proto.cut`, `proto.delete`, `proto.deselect`, `proto.detachInstance`, `proto.duplicate`, `proto.editText`, `proto.editVector`, `proto.exportPrototype`, `proto.flatten`, `proto.goToMain`, `proto.gridLayout`, `proto.group`, `proto.import`, `proto.linkCode`, `proto.linkSelection`, `proto.modeDesign`, `proto.modePrototype`, `proto.openInCode`, `proto.outlineStroke`, `proto.paste`, `proto.path.offset`, `proto.path.pixel`, `proto.path.reverse`, `proto.path.simplify`, `proto.path.smooth`, `proto.placeImage`, `proto.play`, `proto.playWindow`, `proto.plugins`, `proto.plugins.dev`, `proto.plugins.installFolder`, `proto.plugins.installZip`, `proto.plugins.runLast`, `proto.plugins.stop`, `proto.refreshFromCode`, `proto.removeAutoLayout`, `proto.rename`, `proto.resetInstance`, `proto.resolveCode`, `proto.selectAll`, `proto.selectChildren`, `proto.selectParent`, `proto.sendBackward`, `proto.sendToBack`, `proto.syncCode`, `proto.toggleGuides`, `proto.toggleLayoutGrids`, `proto.toggleLock`, `proto.togglePrototype`, `proto.toggleRulers`, `proto.toggleVisible`, `proto.tool.comment`, `proto.tool.ellipse`, `proto.tool.frame`, `proto.tool.hand`, `proto.tool.image`, `proto.tool.line`, `proto.tool.move`, `proto.tool.pen`, `proto.tool.pencil`, `proto.tool.rect`, `proto.tool.shape`, `proto.tool.text`, `proto.tool.zoom`, `proto.ungroup`, `proto.unlinkSelection`, `proto.zoom100`, `proto.zoomFit`, `proto.zoomIn`, `proto.zoomOut`, `proto.zoomSelection`
+* Assistant tools (34): `proto_describe`, `proto_get_node`, `proto_search`, `proto_screenshot`, `proto_new`, `proto_create`, `proto_write_html`, `proto_update`, `proto_move`, `proto_vector`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_tokens`, `proto_to_code`, `proto_code_link`, `proto_lint`, `proto_fix`, `proto_responsive`, `proto_content`, `proto_rename`, `proto_from_screenshot`, `proto_design_system`, `proto_app`, `proto_restyle`, `proto_responsive_variant`, `proto_extract_components`, `proto_a11y`, `proto_copy`, `proto_critique`, `proto_template`, `proto_interaction`
 * Skills (15): `studio-guide-proto`, `proto-screen-from-brief`, `proto-screen-from-screenshot`, `proto-component-variants`, `proto-tokens-dark-mode`, `proto-handoff`, `proto-design-audit`, `proto-prototype-flow`, `proto-app-from-brief`, `proto-rebrand`, `proto-responsive-variants`, `proto-extract-components`, `proto-accessibility`, `proto-copywriting`, `proto-critique`
-* MCP tools (31): `proto_list_documents`, `proto_get_tree`, `proto_get_node`, `proto_get_selection`, `proto_get_geometry`, `proto_screenshot`, `proto_get_tokens`, `proto_get_variables`, `proto_get_components`, `proto_generate_code`, `proto_lint`, `proto_search`, `proto_responsive`, `proto_get_comments`, `proto_create`, `proto_write_html`, `proto_write_svg`, `proto_update`, `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_interaction`, `proto_set_tokens`, `proto_fix`, `proto_content`, `proto_rename`, `proto_apply_ops`, `proto_reply_comment`
+* MCP tools (32): `proto_list_documents`, `proto_get_tree`, `proto_get_node`, `proto_get_selection`, `proto_get_geometry`, `proto_screenshot`, `proto_get_tokens`, `proto_get_variables`, `proto_get_components`, `proto_generate_code`, `proto_lint`, `proto_search`, `proto_responsive`, `proto_get_comments`, `proto_create`, `proto_write_html`, `proto_write_svg`, `proto_update`, `proto_vector`, `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_interaction`, `proto_set_tokens`, `proto_fix`, `proto_content`, `proto_rename`, `proto_apply_ops`, `proto_reply_comment`
 * CLI commands (15): `proto info`, `proto tree`, `proto inspect`, `proto validate`, `proto lint`, `proto render`, `proto assets`, `proto tokens`, `proto export`, `proto import`, `proto link`, `proto flows`, `proto diff`, `proto apply`, `mcp`
 
 ### World
@@ -184,3 +184,109 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools (0): none
 * CLI commands (15): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `version`, `help`, `completion`
+
+## Registry reference
+
+The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0038](adr/0038-capability-registry.md)).
+
+### List Pages (`layout.page.list`)
+
+Lists the pages with number, id, name, size, layer count and master page.
+
+* Access: read, reads only.
+* Where: tool `layout_page_list`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` | string or integer | Only these pages, e.g. page:1-10 |
+
+Examples:
+
+* Which pages are there: `ofini layout page-list file.ofini`
+
+### Add Page (`layout.page.create`)
+
+Adds pages after a page (default: the current or last page) with its size, margins and master page.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addPage`, tool `layout_page` with action `create`, tool `add_page` (older name)
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `after` | string or integer | Page the new ones follow, e.g. page:3; page:0 puts them first |
+| `count` | integer | Number of pages Default: `1` |
+| `name` | string | Page name (with a number behind it when there are several) |
+| `width` | number | Width in px |
+| `height` | number | Height in px |
+
+Examples:
+
+* Add a page: `ofini layout page-create file.ofini`
+* Add three pages at the start: `ofini layout page-create file.ofini --after page:0 --count 3`
+
+### Duplicate Page (`layout.page.duplicate`)
+
+Copies a page with everything on it; the copy follows the original and has its own texts.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.duplicatePage`, tool `layout_page` with action `duplicate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `page` (required) | string or integer | Page to copy, e.g. page:2 |
+
+Examples:
+
+* Copy page 1: `ofini layout page-duplicate file.ofini --page page:1`
+
+### Move Page (`layout.page.move`)
+
+Moves a page to another position; the pages in between shift.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `layout_page` with action `move`, tool `reorder_pages` (older name)
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `page` (required) | string or integer | Page to move, e.g. page:5 |
+| `to` (required) | integer | New position, 1 = first |
+
+Examples:
+
+* Put the last page first: `ofini layout page-move file.ofini --page page:last --to 1`
+
+### Delete Page (`layout.page.delete`)
+
+Deletes pages with everything on them. A document keeps at least one page.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.deletePage`, tool `layout_page` with action `delete`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages to delete, e.g. page:4 or page:4-6 |
+
+Examples:
+
+* Delete the last page: `ofini layout page-delete file.ofini --pages page:last`
+
+### Add Master Page (`layout.master.create`)
+
+Creates an empty master page in the size of the first page. What is on it appears on every page that uses it.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addMaster`, tool `layout_master`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `name` | string | Name, e.g. Chapter (default: the next free “Master A”) |
+
+Examples:
+
+* Create a master page called Chapter: `ofini layout master-create file.ofini --name Chapter`
