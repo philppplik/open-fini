@@ -3,7 +3,11 @@
 // the workspace ignore the press; move / up / hover / key(e) / draw(ctx, overlayState) / deactivate(). Single-key
 // shortcuts select tools through commands (commands/proto.js), so they show in menus and are customizable.
 //
-//   createTools(ws) → { el, current, set(id), get(id), list }
+// The toolbar follows the situation without moving: in the vector edit mode its tools take the place of the drawing
+// tools (both sets share one slot, which is as wide as the wider one), and a strip above it holds the few actions that
+// fit the selection (tools/context.js).
+//
+//   createTools(ws) → { el, current, set(id, { leave }), get(id), list, refresh() }
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { iconButton } from "../../ui/controls.js";
@@ -17,6 +21,7 @@ import { createImageTool } from "./image.js";
 import { createConnectTool } from "./connect.js";
 import { FRAME_PRESETS } from "./presets.js";
 import { createCommentTool } from "../comments.js";
+import { VECTOR_TOOLS, contextOf, contextItems } from "./context.js";
 
 /** Tools in toolbar order: id, icon, label, shortcut. */
 export const TOOLS = Object.freeze([
@@ -60,14 +65,125 @@ export function createTools(ws) {
   let switching = false;
 
   const buttons = new Map();
-  const bar = h("div.of-proto-toolbar", { role: "toolbar", "aria-label": t("Tools") });
+  const general = h("div.of-proto-toolbar__set");
   for (const d of TOOLS) {
     const b = iconButton({ icon: d.icon, label: d.label, shortcut: d.key, onClick: () => api.set(d.id) });
     b.setAttribute("aria-pressed", String(d.id === "move"));
     buttons.set(d.id, b);
-    bar.append(b);
-    if (d.id === "frame") bar.append(presetMenu());
-    if (d.id === "shape") bar.append(shapeLibrary((s) => api.pickShape(s)));
+    general.append(b);
+    if (d.id === "frame") general.append(presetMenu());
+    if (d.id === "shape") general.append(shapeLibrary((s) => api.pickShape(s)));
+  }
+
+  // ---- the vector edit mode's set
+  const vector = h("div.of-proto-toolbar__set.is-off");
+  const edit = tools["vector-edit"];
+  const subs = new Map();
+  const act = {};
+  const sep = () => h("span.of-proto-toolbar__sep", { "aria-hidden": "true" });
+  for (const d of VECTOR_TOOLS) {
+    const b = iconButton({ icon: d.icon, label: d.label, shortcut: d.key, onClick: () => edit.setSub(d.id) });
+    subs.set(d.id, b);
+    vector.append(b);
+  }
+  vector.append(
+    sep(),
+    (act.join = iconButton({ icon: "link-45deg", label: N_("Join points"), onClick: () => edit.join() })),
+    (act.split = iconButton({ icon: "signpost-split", label: N_("Break path at points"), onClick: () => edit.split() })),
+    sep(),
+    combineMenu(),
+    (act.flatten = iconButton({ icon: "layers", label: N_("Flatten"), onClick: () => edit.combine("flatten") })),
+    h("span.of-proto-toolbar__gap"),
+    h("button.of-btn.of-btn--primary.of-proto-toolbar__done", { type: "button", onclick: () => (edit.done(), ws.view.stage?.focus?.({ preventScroll: true })) }, t("Done")),
+  );
+
+  /** Boolean operations on the closed parts of the edited vector. */
+  function combineMenu() {
+    act.combine = iconButton({ icon: "union", label: N_("Combine closed parts") });
+    act.combine.slot = "trigger";
+    const menu = h("sl-menu");
+    for (const [v, label] of [["union", t("Union")], ["subtract", t("Subtract")], ["intersect", t("Intersect")], ["exclude", t("Exclude")]]) menu.append(h("sl-menu-item", { value: v }, label));
+    menu.addEventListener("sl-select", (e) => edit.combine(e.detail.item.value));
+    return h("sl-dropdown", { placement: "top", distance: 6, hoist: true }, act.combine, menu);
+  }
+
+  const strip = h("div.of-proto-context", { role: "toolbar", "aria-label": t("Actions for the selection"), hidden: true });
+  const live = h("span.of-sr-only", { "aria-live": "polite" });
+  const bar = h("div.of-proto-toolbar", { role: "toolbar", "aria-label": t("Tools") }, general, vector);
+  const el = h("div.of-proto-tools", strip, bar, live);
+
+  // a click keeps the keyboard focus on the canvas (arrow keys go on moving points); Tab reaches the buttons
+  el.addEventListener("mousedown", (e) => e.preventDefault());
+  el.addEventListener("keydown", (e) => {
+    if (e.target.closest?.("sl-menu, .of-proto-shapes")) return;
+    if (e.key === "Enter" || e.key === " ") return e.stopPropagation(); // press the button, not the canvas shortcut
+    const dir = { ArrowRight: 1, ArrowLeft: -1, Home: "first", End: "last" }[e.key];
+    if (!dir) return;
+    const row = e.target.closest('[role="toolbar"]');
+    const list = [...(row?.querySelectorAll("button") || [])].filter((b) => !b.disabled && !b.closest(".is-off, sl-menu, .of-proto-shapes"));
+    const i = list.indexOf(e.target.closest("button"));
+    if (i < 0) return;
+    list[dir === "first" ? 0 : dir === "last" ? list.length - 1 : (i + dir + list.length) % list.length].focus();
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  let shown = ""; // the strip's current content
+  let editing = false;
+  function refresh() {
+    const on = current.id === "vector-edit" && !!edit.target;
+    if (on !== editing) {
+      editing = on;
+      const had = el.contains(document.activeElement);
+      general.classList.toggle("is-off", on);
+      vector.classList.toggle("is-off", !on);
+      bar.setAttribute("aria-label", on ? t("Vector tools") : t("Tools"));
+      live.textContent = on ? t("Editing a vector. Escape goes back, Enter is Done.") : t("Vector editing finished.");
+      if (had) ws.view.stage?.focus?.({ preventScroll: true });
+    }
+    if (on) {
+      for (const [k, b] of subs) {
+        b.setAttribute("aria-pressed", String(k === edit.sub));
+        b.classList.toggle("active", k === edit.sub);
+      }
+      const can = edit.can;
+      for (const k of ["join", "split", "combine", "flatten"]) act[k].disabled = !can[k];
+    }
+    refreshStrip();
+  }
+
+  /** The strip appears for a selection while the Move tool is active. */
+  function refreshStrip() {
+    const m = ws.model();
+    const kind = current.id === "move" && !ws.readOnly ? contextOf(m, ws.selection) : null;
+    const items = contextItems(kind).map((g) => g.map((it) => itemState(it, m)).filter(Boolean)).filter((g) => g.length);
+    const key = kind ? `${kind}:${items.flat().map((x) => x.id + (x.on ? "+" : "")).join()}` : "";
+    if (key === shown) return;
+    const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.item : null;
+    shown = key;
+    strip.hidden = !items.length;
+    strip.replaceChildren(
+      ...items.flatMap((g, i) => [
+        ...(i ? [sep()] : []),
+        ...g.map((x) => {
+          const b = iconButton({ icon: x.icon, label: x.label, shortcut: x.shortcut, onClick: x.run });
+          b.dataset.item = x.id;
+          if (x.toggle) b.setAttribute("aria-pressed", String(x.on));
+          b.classList.toggle("active", x.on);
+          return b;
+        }),
+      ]),
+    );
+    if (focused) (strip.querySelector(`[data-item="${CSS.escape(focused)}"]`) || strip.querySelector("button"))?.focus();
+  }
+  /** An action that works right now, or null. */
+  function itemState(it, m) {
+    if (typeof it === "string") {
+      const c = ws.app.commands.get(it);
+      if (!c || !ws.app.isEnabled(it)) return null;
+      return { id: it, icon: c.icon, label: c.label, shortcut: typeof c.shortcut === "string" ? c.shortcut : undefined, toggle: !!c.checked, on: !!c.checked?.(ws.app), run: () => ws.app.run(it) };
+    }
+    return { id: it.id, icon: it.icon, label: it.label, toggle: !!it.on, on: !!it.on?.(m.nodes[ws.selection[0]]), run: () => ws.apply(it.op(ws.model(), ws.selection, ws.box), t(it.label)) };
   }
 
   /** The frame presets next to the Frame tool (Insert ▸ Frame offers the same). */
@@ -80,7 +196,8 @@ export function createTools(ws) {
   }
 
   const api = {
-    el: bar,
+    el,
+    refresh,
     list: TOOLS,
     get current() {
       return current;
@@ -93,7 +210,9 @@ export function createTools(ws) {
       ws.requestDraw();
     },
     /** Makes `id` the current tool (the Move tool for unknown ids). */
-    set(id) {
+    set(id, { leave = false } = {}) {
+      // inside the vector edit mode, Move and Pen are its own tools; Done and Escape leave it
+      if (current === edit && edit.target && !leave && (id === "move" || id === "pen")) return edit.setSub(id);
       if (id === "move" && ws.mode === "prototype") id = "connect";
       if (id === "connect" && ws.mode !== "prototype") id = "move";
       const next = tools[id] || tools.move;
@@ -115,8 +234,11 @@ export function createTools(ws) {
       ws.setHover(null);
       ws.requestDraw();
       ws.emitTool(next.id);
+      refresh();
     },
   };
   buttons.get("move").classList.add("active");
+  ws.on("selection", refreshStrip);
+  ws.on("change", refresh);
   return api;
 }
