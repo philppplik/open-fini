@@ -64,6 +64,7 @@ a clear message instead of failing silently:
 | `cdn` | Remote scripts, fonts and images in website previews (the preview gets a Content-Security-Policy that blocks them) |
 | `update` | Update checks of the installed web app |
 | `oauth` | Sign-in with a provider |
+| `assets` | Online sources of the [Asset Library](assets.md) (off until you turn one on; stored answers stay usable) |
 | `collab` | Collaboration rooms on a relay server (rooms on this device and relays on `localhost` keep working) |
 | `other` | Anything else (also used for unknown kinds) |
 

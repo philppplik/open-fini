@@ -8,18 +8,21 @@
 //   canPlace(app) → boolean
 //   dropPoint(app, e) → at | null          the document point under a drag event (null: not over a canvas)
 //   bakeIcon(root, s) → nodes              pure: a Vector import scaled into its geometry (unit tests)
-//   protoIconOps(I, model, svg, o) → { ops, id }     pure: the operations of a placed icon in a Proto design
+// Proto designs are placed by place-proto.js.
 import { t } from "../i18n/index.js";
 import { transformPath } from "../engine/vector/path.js";
 import { mul, invert, translate, scale, ident, det } from "../core/math.js";
+// start-up modules: static, because an import() of one would split the start-up bundle
+import { createNode, worldMatrix } from "../core/nodes.js";
+import { addNodes } from "../core/ops.js";
+import { pageBounds } from "../core/transform.js";
 import { assetSources } from "./sources.js";
 import { AssetError } from "./svg.js";
 
 const CANVAS = new Set(["vector", "pixel", "layout"]);
 const HEX = /^#[0-9a-f]{6}/i;
-const INK = "#18181b";
 /** Stands for "the color of the text here" between the importer and a color variable; no icon set uses it. */
-const MARK = "#fe01fd";
+export const MARK = "#fe01fd";
 
 export function canPlace(app) {
   if (app.studio === "proto") return !!app.protoUI && !app.protoUI.readOnly;
@@ -32,7 +35,7 @@ export async function placeAsset(app, item, o = {}) {
   if (!canPlace(app) && !(studio === "proto" && o.target)) throw new AssetError(app.protoUI?.readOnly ? t("This design is read-only.") : t("Open a document in the Vector, Layout or Proto studio first."), "no-document");
   if (item.local) return { ids: (await item.place(o.at || null)) || [], notes: [], size: null };
   const sources = assetSources(app);
-  const proto = studio === "proto" ? await prepareProto(app, o) : null;
+  const proto = studio === "proto" ? (await import("./place-proto.js")).prepareProto(app, o) : null;
   const color = o.color || (proto ? proto.color : canvasColor(app));
   const bound = typeof color !== "string";
   const asset = await sources.asset(item, { color: bound ? MARK : color.slice(0, 7), signal: o.signal });
@@ -55,7 +58,7 @@ function canvasColor(app) {
 export const defaultSize = (page) => Math.max(24, Math.round((Math.min(page.w, page.h) * 0.05) / 8) * 8);
 
 async function placeOnCanvas(app, asset, item, o) {
-  const [{ importSVG }, { createNode, worldMatrix }, { addNodes }, { pageBounds }] = await Promise.all([import("../engine/vector/svg-import.js"), import("../core/nodes.js"), import("../core/ops.js"), import("../core/transform.js")]);
+  const { importSVG } = await import("../engine/vector/svg-import.js");
   const { page } = app;
   const size = o.size || defaultSize(page);
   const s = size / Math.max(asset.width, asset.height);
@@ -104,79 +107,6 @@ export function bakeIcon(root, s) {
     if (n.stroke) node.stroke = { ...n.stroke, width: +(n.stroke.width * k).toFixed(3), dash: n.stroke.dash?.map((d) => d * k) || null };
     return node;
   });
-}
-
-// ------------------------------------------------------------------------------------------------ Proto designs
-
-const CONTAINERS = new Set(["frame", "component", "slot"]);
-
-/** Where it goes and which color applies there, read before the asset loads. */
-async function prepareProto(app, o) {
-  const [I, { placement }, { indexOf }] = await Promise.all([import("../engine/proto/import/index.js"), import("../proto/tools/draw.js"), import("../engine/proto/tree.js")]);
-  const ws = app.protoUI;
-  const target = o.target || { model: () => ws.model(), page: ws.page, selection: ws.selection, run: (op, label) => ws.apply(op, label) };
-  const m = target.model();
-  const size = o.size || 24;
-  const sel = target.selection.length === 1 ? m.nodes[target.selection[0]] : null;
-  let where;
-  if (o.parent) {
-    const p = m.nodes[o.parent];
-    if (!p || !CONTAINERS.has(p.type)) throw new AssetError(t("There is no frame “{id}” to place the icon in.", { id: String(o.parent).slice(0, 64) }), "parent");
-    where = { parent: p.id, at: o.at || middle(p, size), flow: isFlow(p) };
-  } else if (o.at && ws) where = placement(ws, o.at);
-  else if (o.at) where = { parent: null, at: o.at, flow: false };
-  else if (sel && CONTAINERS.has(sel.type)) where = { parent: sel.id, at: middle(sel, size), flow: isFlow(sel) };
-  else if (sel?.parent != null && CONTAINERS.has(m.nodes[sel.parent]?.type) && isFlow(m.nodes[sel.parent])) where = { parent: sel.parent, at: { x: 0, y: 0 }, flow: true, index: indexOf(m).get(sel.parent).indexOf(sel.id) + 1 };
-  else {
-    const c = ws ? ws.toWorld(ws.view.size.w / 2, ws.view.size.h / 2) : { x: 0, y: 0 };
-    where = { parent: null, at: c, flow: false };
-  }
-  if (!o.at && !where.flow) {
-    const near = Object.values(m.nodes).filter((n) => n.parent === where.parent && n.page === target.page && n.w?.mode === "fixed" && n.h?.mode === "fixed" && typeof n.w.value === "number" && typeof n.h.value === "number");
-    where.at = freeSpot(where.at, size, near.map((n) => ({ x: n.x || 0, y: n.y || 0, w: n.w.value, h: n.h.value })));
-  }
-  return {
-    color: textColor(m, sel, where.parent, indexOf(m)),
-    place(asset, item, bind) {
-      const { ops, id } = protoIconOps(I, target.model(), asset, { ...where, page: target.page, size, bind, name: item.name, credit: item.credit });
-      const done = target.run(ops.length === 1 ? ops[0] : { op: "batch", ops }, o.label || t("Place {name}", { name: item.name }));
-      if (done) ws?.select([id]);
-      return { ids: done ? [id] : [], size };
-    },
-  };
-}
-
-const isFlow = (n) => n.layout?.type === "flex" || n.layout?.type === "grid";
-const middle = (n, size) => ({ x: n.w?.mode === "fixed" && typeof n.w.value === "number" ? n.w.value / 2 : size / 2, y: n.h?.mode === "fixed" && typeof n.h.value === "number" ? n.h.value / 2 : size / 2 });
-
-/** The color of the selected text, else of the first text next to the icon: a value or a variable binding. */
-export function textColor(model, sel, parent, ix) {
-  const colorOf = (n) => (n?.type === "text" ? n.text?.style?.color : undefined);
-  const near = parent != null ? ix.get(parent).map((id) => colorOf(model.nodes[id])).find(Boolean) : undefined;
-  const c = colorOf(sel) ?? near ?? INK;
-  return typeof c === "string" ? (HEX.test(c) ? c : INK) : typeof c?.$var === "string" ? { $var: c.$var } : INK;
-}
-
-export function protoIconOps(I, model, asset, { page, parent = null, at, flow = false, index, size, bind = null, name, credit, random }) {
-  const k = size / Math.max(asset.width, asset.height);
-  // cleanSvg wrote this text, so its two size attributes are where they are expected
-  const svg = asset.svg.replace(/ width="[^"]*" height="[^"]*"/, ` width="${asset.width * k}" height="${asset.height * k}"`);
-  const res = I.importInto(model, { name, text: svg, from: "svg", random });
-  const [id] = res.roots;
-  const paint = (p) => (bind && p.color?.slice(0, 7).toLowerCase() === MARK ? { ...p, color: bind } : p);
-  const layer = (spec) => {
-    const f = { ...spec.fields, credits: [{ ...credit }], ...(spec.children ? {} : { cx: "scale", cy: "scale" }) };
-    if (f.fills) f.fills = f.fills.map(paint);
-    if (f.strokes) f.strokes = f.strokes.map(paint);
-    return { ...spec, fields: f, ...(spec.children ? { children: spec.children.map(layer) } : {}) };
-  };
-  res.ops = res.ops.map((op) => {
-    if (op.op !== "node.create" || op.id !== id) return op;
-    return { ...op, fields: { ...op.fields, name, clip: false }, children: (op.children || []).map(layer) };
-  });
-  const ops = I.applyImport(res, { page, parent, flow, at: flow ? null : [Math.round(at.x - (asset.width * k) / 2), Math.round(at.y - (asset.height * k) / 2)] });
-  if (index !== undefined) for (const op of ops) if (op.id === id) op.index = index;
-  return { ops, id };
 }
 
 // ------------------------------------------------------------------------------------------------ drag and drop

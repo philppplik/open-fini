@@ -1,6 +1,9 @@
 // What the open document already has, as an asset source: pictures of a canvas document and components of a Proto
 // design. Nothing is loaded and nothing is credited here; placing one uses it again.
 import { t } from "../i18n/index.js";
+import { createNode, worldMatrix } from "../core/nodes.js";
+import { addNodes } from "../core/ops.js";
+import { mul, invert, translate, ident } from "../core/math.js";
 
 const matches = (q, name) => q.toLowerCase().split(/\s+/).every((w) => String(name).toLowerCase().includes(w));
 
@@ -34,7 +37,6 @@ function pictures(app, query) {
       name: a.name || t("Picture"),
       thumb: async () => URL.createObjectURL(new Blob([a.bytes], { type: a.mime })),
       async place(at) {
-        const [{ createNode, worldMatrix }, { addNodes }, { mul, invert, translate, ident }] = await Promise.all([import("../core/nodes.js"), import("../core/ops.js"), import("../core/math.js")]);
         const { page } = app;
         const k = Math.min(1, (page.w * 0.4) / a.w, (page.h * 0.4) / a.h);
         const c = at || { x: page.w / 2, y: page.h / 2 };

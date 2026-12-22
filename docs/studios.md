@@ -69,6 +69,8 @@ Modifiers while drawing and transforming: **Shift** = constrain / uniform scale,
 
 ## Vector studio
 
+Icons from open sets, with license and credits: *Shape ▸ Asset Library…* ([guide](assets.md)).
+
 | Tool | Key | Notes |
 | --- | --- | --- |
 | Move | `V` | Click, marquee, drag, scale / rotate handles. Double-click a group to enter it; `Esc` leaves. Alt-drag copies. Arrow keys nudge (Shift = ×10). |

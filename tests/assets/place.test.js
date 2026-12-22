@@ -6,13 +6,13 @@ import { createNode } from "../../app/src/core/nodes.js";
 import { keepCredits } from "../../app/src/core/ops.js";
 import { pathBBox, svgDToPath } from "../../app/src/engine/vector/path.js";
 import { OfficeProject } from "../../app/src/core/office.js";
-import * as I from "../../app/src/engine/proto/import/index.js";
 import { applyAll } from "../../app/src/engine/proto/ops.js";
 import { validate } from "../../app/src/engine/proto/validate.js";
 import { starterModel } from "../../app/src/proto/host.js";
 import { protoTarget } from "../../app/src/proto/ai-runtime.js";
 import { flattenOp, outlineStrokeOp } from "../../app/src/proto/tools/vector.js";
-import { placeAsset, protoIconOps, bakeIcon, freeSpot, defaultSize, textColor } from "../../app/src/assets/place.js";
+import { placeAsset, bakeIcon, freeSpot, defaultSize } from "../../app/src/assets/place.js";
+import { protoIconOps, textColor } from "../../app/src/assets/place-proto.js";
 import { createSources } from "../../app/src/assets/sources.js";
 import { createAssetCache } from "../../app/src/assets/cache.js";
 import { cleanSvg } from "../../app/src/assets/svg.js";
@@ -68,7 +68,7 @@ test("Proto: the icon takes the color of the text beside it, also as a variable"
   const ix = { get: (id) => nodes(m).filter((n) => n.parent === id).map((n) => n.id) };
   const color = textColor(m, null, "nrow", ix);
   assert.deepEqual(color, { $var: "v1" });
-  const { ops, id } = protoIconOps(I, m, cleanSvg(SVG, { color: "#fe01fd" }), { page, parent: "nrow", flow: true, index: 1, size: 24, bind: color, name: "check", credit: CREDIT });
+  const { ops, id } = protoIconOps(m, cleanSvg(SVG, { color: "#fe01fd" }), { page, parent: "nrow", flow: true, index: 1, size: 24, bind: color, name: "check", credit: CREDIT });
   const next = run(m, { op: "batch", ops });
   const parts = nodes(next).filter((n) => n.parent === id);
   assert.deepEqual(parts.map((n) => n.strokes?.[0]?.color || n.fills[0].color), [{ $var: "v1" }, { $var: "v1" }]);
@@ -79,7 +79,7 @@ test("Proto: the icon takes the color of the text beside it, also as a variable"
 test("credits survive copies into components, detaching, flattening and outlining", () => {
   let m = starterModel({ starter: "blank" });
   const page = m.pages[0]?.id ?? Object.keys(m.pages)[0];
-  const { ops, id } = protoIconOps(I, m, cleanSvg(SVG), { page, at: { x: 0, y: 0 }, size: 48, name: "check", credit: CREDIT });
+  const { ops, id } = protoIconOps(m, cleanSvg(SVG), { page, at: { x: 0, y: 0 }, size: 48, name: "check", credit: CREDIT });
   m = run(m, { op: "batch", ops });
   const withCredit = (x) => nodes(x).filter((n) => n.credits?.[0]?.name === "check").length;
   const made = applyAll(m, [{ op: "component.create", ids: [id] }]);

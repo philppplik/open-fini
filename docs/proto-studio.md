@@ -137,6 +137,11 @@ ZIP file, then run its commands from *Plugins ▸ Plugins…* or *Run Last Plugi
 network only for the domains their manifest lists and you allow, and every batch of changes is one undo step. Which
 parts of Figma's plugin API work is listed in [figma-plugins.md](figma-plugins.md).
 
+## Asset Library
+
+*Insert ▸ Asset Library…* searches icons (included, Iconify, extensions) and places them as vectors in the color of the
+neighboring text, also in auto layout: see [assets.md](assets.md).
+
 ## Selecting and editing on the canvas
 
 | Action | How |

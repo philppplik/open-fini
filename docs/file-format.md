@@ -95,6 +95,10 @@ Mesh fills on text or strokes are drawn with their mean color.
 **Path**: `{"subpaths":[{"closed":true,"nodes":[{"x":0,"y":0,"ix":null,"iy":null,"ox":10,"oy":0,"t":"smooth"}]}]}`
 — anchors with absolute control points for the incoming (`ix`,`iy`) and outgoing (`ox`,`oy`) handles.
 
+**Credits** (`credits`, optional): license records of placed assets on the shapes made from them, also on layers of Proto
+designs: a list of at most 32 `{ source, name, set, author, license, licenseName?, licenseUrl?, url? }`, `license` an
+SPDX id or empty ([Asset Library](assets.md#licenses-and-credits)).
+
 **Effects** (`fx`): `dropShadow`, `innerShadow`, `outerGlow`, `innerGlow`, `outline`, `colorOverlay`,
 `blur`, each with `enabled` and its parameters.
 
