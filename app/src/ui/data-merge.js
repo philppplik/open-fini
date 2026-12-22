@@ -3,7 +3,7 @@
 import { h, empty, downloadName } from "../core/util.js";
 import { openDialog } from "./dialogs.js";
 import { button, numField } from "./controls.js";
-import { parseCSV, mergeFields, listFields } from "../engine/layout/data-merge.js";
+import { parseCSV, mergeFields, mergeText, listFields, listTextFields } from "../engine/layout/data-merge.js";
 import { platform } from "../platform/index.js";
 import { pdfPageLists, writePdf } from "../core/io.js";
 
@@ -12,7 +12,6 @@ export function dataMergeDialog(app) {
   const st = { table: null, index: 0, delimiter: "auto" };
   const originals = new Map(); // storyId → original story (to restore after previews/exports)
   const tableOriginals = new Map(); // table node → original cell texts (tables merge their cell text too)
-  const MARK = /<<s*([^<>]+?)s*>>/g;
   const tables = () => {
     const out = [];
     doc.walkAll((n) => {
@@ -29,7 +28,7 @@ export function dataMergeDialog(app) {
   function docFields() {
     const out = new Set();
     for (const id of collectStories()) for (const f of listFields(doc.stories[id].story)) out.add(f);
-    for (const t of tables()) for (const row of t.cells) for (const c of row) for (const m of c.v.matchAll(MARK)) out.add(m[1]);
+    for (const t of tables()) for (const row of t.cells) for (const c of row) for (const f of listTextFields(c.v)) out.add(f);
     return [...out];
   }
 
@@ -43,7 +42,7 @@ export function dataMergeDialog(app) {
     for (const t of tables()) {
       if (!tableOriginals.has(t)) tableOriginals.set(t, t.cells.map((r) => r.map((c) => c.v)));
       const orig = tableOriginals.get(t);
-      t.cells.forEach((row, r) => row.forEach((c, i) => (c.v = orig[r][i].replace(MARK, (all, f) => (rec[f] !== undefined ? rec[f] : all)))));
+      t.cells.forEach((row, r) => row.forEach((c, i) => (c.v = mergeText(orig[r][i], rec))));
       doc.touch(t);
     }
     app.requestRender();
