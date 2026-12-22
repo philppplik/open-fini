@@ -12,6 +12,11 @@
 // time, a marquee in the rows selects keyframes. Razor: click to cut (Shift = all tracks). Slip: drag a clip to move
 // its source. Wheel = vertical scroll (horizontal when everything fits), Shift + wheel = horizontal, Ctrl / Alt +
 // wheel = zoom around the pointer. Track headers: drag the bottom edge to change the height.
+// Object rows (World Studio, world/panels/timeline.js): with `ui.objects` a track is an animated object, 24 px high,
+// with the keys of all its properties summed up in one row, and there are no clips to move or trim:
+//   ui.objects = { head(m, row, hbtn) → element, key(row) → header state, contexts: { key, prop, object, ruler,
+//     marker, space }, markers: true (drag to move; `ui.commitSeq` gets the changed markers) }
+// The sequence and its clips then carry `props` (scene/keyops.js ▸ propsOf).
 // Invariants: a gesture edits a draft model and commits ONE undo step on release; nothing is committed when the
 // draft equals the model. Track heights, twirls and the keyframe selection are view state (never saved).
 import { h } from "../core/util.js";
@@ -24,7 +29,7 @@ import { propLabel } from "./props.js";
 import { markContext } from "../ui/context-menu/index.js";
 
 const RULER = 26;
-const ROW = { video: 56, audio: 46 };
+const ROW = { video: 56, audio: 46, object: 24 };
 const PROP_ROW = 22;
 const EDGE = 7;
 const BAR = 12; // scroll bar thickness
@@ -58,6 +63,8 @@ export function createTimeline(ui) {
   let syncing = false;
 
   const model = () => draft || ui.seqModel();
+  const P = () => KO.propsOf(model());
+  const rowsUi = ui.objects || null; // object rows instead of clips (see the header)
   const x2t = (x) => (x + S.scrollX) / S.zoom;
   const t2x = (time) => time * S.zoom - S.scrollX;
   const rowH = (tk) => S.heights[tk.id] || ROW[tk.kind];
@@ -73,7 +80,7 @@ export function createTimeline(ui) {
       y += r.h;
       for (const c of M.trackClips(m, tk.id)) {
         if (!S.twirl.has(c.id)) continue;
-        const paths = M.animatedPaths(c);
+        const paths = P().animatedPaths(c);
         if (!paths.length) {
           out.push({ kind: "prop", tk, clip: c, path: null, y, h: PROP_ROW });
           y += PROP_ROW;
@@ -97,10 +104,10 @@ export function createTimeline(ui) {
   let headKey = "";
   function drawHeads(m, L) {
     const onKey = (r) => {
-      const v = r.path ? M.propValue(r.clip, r.path) : null;
+      const v = r.path ? P().propValue(r.clip, r.path) : null;
       return isTrack(v) && v.kf.some((k) => Math.abs(k.t - (S.t - r.clip.start)) < 0.5 / m.fps) ? 1 : 0;
     };
-    const key = L.map((r) => (r.kind === "track" ? `${r.tk.id}${r.tk.name}${+r.tk.muted}${+r.tk.hidden}${+r.tk.locked}${+!!r.tk.solo}${r.h}` : `${r.clip.id}${r.path}${r.clip.name}${onKey(r)}`)).join("|");
+    const key = L.map((r) => (r.kind === "track" && rowsUi ? rowsUi.key(r) : r.kind === "track" ? `${r.tk.id}${r.tk.name}${+r.tk.muted}${+r.tk.hidden}${+r.tk.locked}${+!!r.tk.solo}${r.h}` : `${r.clip.id}${r.path}${r.clip.name}${onKey(r)}`)).join("|");
     if (key !== headKey) {
       headKey = key;
       const hbtn = (icon, label, on, fn) => {
@@ -111,7 +118,7 @@ export function createTimeline(ui) {
         });
         return b;
       };
-      headList.replaceChildren(...L.map((r) => (r.kind === "track" ? trackHead(m, r, hbtn) : propHead(m, r, hbtn))));
+      headList.replaceChildren(...L.map((r) => (r.kind === "track" ? (rowsUi ? rowsUi.head(m, r, hbtn) : trackHead(m, r, hbtn)) : propHead(m, r, hbtn))));
     }
     headList.style.transform = `translateY(${-(S.scrollY || 0)}px)`;
   }
@@ -153,10 +160,10 @@ export function createTimeline(ui) {
   function propHead(m, r, hbtn) {
     const c = r.clip;
     if (!r.path) return h("div.of-scene-tl__prop", { style: `height:${r.h}px` }, h("span.of-scene-tl__plabel", { title: t("Use the stopwatch in Properties to animate a property.") }, t("No keyframes")));
-    const v = M.propValue(c, r.path);
+    const v = P().propValue(c, r.path);
     const local = ui.state.t - c.start;
     const on = isTrack(v) && v.kf.some((k) => Math.abs(k.t - local) < 0.5 / m.fps);
-    const label = propLabel(c, r.path);
+    const label = (c.props?.propLabel || propLabel)(c, r.path);
     const nav = (dir) => () => ui.goKeyframe(dir, { id: c.id, path: r.path });
     const key = h("button.of-scene-insp__key", { type: "button", title: t("Add or remove a keyframe at the playhead"), "aria-label": t("Keyframe"), "data-state": on ? "key" : "anim" }, h("span"));
     key.addEventListener("click", (e) => {
@@ -169,7 +176,7 @@ export function createTimeline(ui) {
       key,
       hbtn("chevron-right", t("Next keyframe"), false, nav(1)),
       hbtn("bezier2", t("Open in the graph editor"), false, () => ui.openGraph(c.id, r.path)));
-    return markContext(el2, "scene-prop", { ui, clip: c.id, path: r.path });
+    return markContext(el2, rowsUi?.contexts.prop || "scene-prop", { ui, clip: c.id, path: r.path });
   }
 
   // ------------------------------------------------------------------------------------------- drawing
@@ -302,7 +309,7 @@ export function createTimeline(ui) {
     if (c.fadeOut) wedge(c.fadeOut, false);
     // keyframes (summary of all properties)
     const times = new Set();
-    for (const p of M.animatedPaths(c)) for (const f of M.propValue(c, p).kf) times.add(f.t);
+    for (const p of P().animatedPaths(c)) for (const f of P().propValue(c, p).kf) times.add(f.t);
     ctx.fillStyle = "#ffd84d";
     if (hh > 20) for (const kt of times) {
       const kx = x + kt * S.zoom;
@@ -322,6 +329,39 @@ export function createTimeline(ui) {
     }
   }
 
+  /** Times of an object's keys with whether all, some or none of the keys there are selected. */
+  function summary(c, ks) {
+    const at = new Map();
+    for (const k of KO.keysOfClip(c)) {
+      const id = Math.round(k.t * 1e4);
+      if (!at.has(id)) at.set(id, { t: k.t, keys: [], on: 0 });
+      const s = at.get(id);
+      s.keys.push(k);
+      if (ks.has(keyId(k))) s.on++;
+    }
+    return [...at.values()].sort((a, b) => a.t - b.t);
+  }
+
+  function drawObject(m, c, r, colors, ks) {
+    if (r.y > H || r.y + r.h < RULER) return;
+    if (S.sel.has(c.id)) {
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = colors.sel;
+      ctx.fillRect(0, r.y + 1, W, r.h - 1);
+      ctx.globalAlpha = 1;
+    }
+    const list = summary(c, ks);
+    const mid = r.y + r.h / 2;
+    if (list.length > 1) {
+      ctx.fillStyle = colors.line;
+      ctx.fillRect(t2x(list[0].t), mid - 2, t2x(list.at(-1).t) - t2x(list[0].t), 4);
+    }
+    for (const s of list) {
+      const x = t2x(s.t);
+      if (x > -8 && x < W + 8) glyph(x, mid, {}, 5, s.on === s.keys.length ? "#ffffff" : "#ffd84d", s.on ? colors.sel : "rgba(0,0,0,0.5)");
+    }
+  }
+
   function drawPropRow(m, r, colors, ks) {
     const c = r.clip;
     ctx.fillStyle = colors.prop;
@@ -333,7 +373,7 @@ export function createTimeline(ui) {
     ctx.fillStyle = colors.line;
     ctx.fillRect(0, r.y + r.h - 1, W, 1);
     if (!r.path) return;
-    const v = M.propValue(c, r.path);
+    const v = P().propValue(c, r.path);
     if (!isTrack(v)) return;
     // the value curve as a faint line (numbers only)
     const nums = v.kf.every((k) => typeof k.v === "number");
@@ -414,7 +454,13 @@ export function createTimeline(ui) {
       ctx.fillRect(t2x(m.range.in), 0, (m.range.out - m.range.in) * S.zoom, H);
     }
     // clips
-    for (const r of L) if (r.kind === "track") for (const c of M.trackClips(m, r.tk.id)) drawClip(m, c, r, colors);
+    for (const r of L) if (r.kind === "track") for (const c of M.trackClips(m, r.tk.id)) rowsUi ? drawObject(m, c, r, colors, ks) : drawClip(m, c, r, colors);
+    // outside the range that plays
+    if (rowsUi && m.span) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.fillRect(0, 0, Math.max(0, t2x(m.span[0])), H);
+      ctx.fillRect(t2x(m.span[1]), 0, W, H);
+    }
     // ruler
     ctx.fillStyle = colors.bg;
     ctx.fillRect(0, 0, W, RULER);
@@ -453,6 +499,7 @@ export function createTimeline(ui) {
       ctx.globalAlpha = 0.4;
       ctx.fillRect(x - 0.5, RULER, 1, H);
       ctx.globalAlpha = 1;
+      if (rowsUi && k.name) ctx.fillText(k.name, x + 8, 18);
     }
     // snapping guide, marquee, playhead
     if (guide !== null) {
@@ -482,13 +529,16 @@ export function createTimeline(ui) {
   // ------------------------------------------------------------------------------------------- hit testing
   function hit(x, y) {
     const m = model();
-    if (y < RULER) return { zone: "ruler" };
+    if (y < RULER) {
+      const marker = rowsUi?.markers && y > 10 && m.markers.find((k) => Math.abs(t2x(k.t) - x) <= 7);
+      return marker ? { zone: "marker", marker } : { zone: "ruler" };
+    }
     const r = layout(m).find((q) => y >= q.y && y < q.y + q.h);
     if (!r) return { zone: "empty" };
     const tm = x2t(x);
     if (r.kind === "prop") {
       const c = r.clip;
-      const v = r.path ? M.propValue(c, r.path) : null;
+      const v = r.path ? P().propValue(c, r.path) : null;
       if (isTrack(v)) {
         let best = null;
         let bd = 7;
@@ -502,6 +552,11 @@ export function createTimeline(ui) {
         if (best) return { zone: "key", row: r, key: { id: c.id, path: r.path, t: best.t } };
       }
       return { zone: "prop", row: r };
+    }
+    if (rowsUi) {
+      const o = M.trackClips(m, r.tk.id)[0];
+      const near = summary(o, new Set()).map((s) => ({ s, d: Math.abs(t2x(s.t) - x) })).filter((q) => q.d <= 7).sort((a, b) => a.d - b.d)[0];
+      return near ? { zone: "key", row: r, key: near.s.keys[0], keys: near.s.keys } : { zone: "object", row: r, clip: o };
     }
     const c = M.trackClips(m, r.tk.id).find((k) => tm >= k.start && tm < M.clipEnd(k));
     if (!c) return { zone: "track", row: r };
@@ -530,6 +585,7 @@ export function createTimeline(ui) {
     if (S.tool === "razor") return "crosshair";
     if (S.tool === "hand") return "grab";
     if (hh.zone === "twirl" || hh.zone === "key") return "pointer";
+    if (hh.zone === "marker") return "ew-resize";
     if (hh.zone === "clip") return hh.edge ? "ew-resize" : S.tool === "slip" ? "col-resize" : "default";
     return "default";
   }
@@ -593,6 +649,16 @@ export function createTimeline(ui) {
       move = (x) => scrub(x);
       return finish(() => ui.seek(S.t));
     }
+    if (start.zone === "marker") {
+      label = "Move Marker";
+      const k0 = start.marker;
+      move = (x) => {
+        if (Math.abs(x - x0) < 3 && !draft) return;
+        const to = snapped({ ...m0, markers: m0.markers.filter((k) => k !== k0) }, x2t(x), null);
+        draft = { ...m0, markers: m0.markers.map((k) => (k === k0 ? { ...k, t: to } : k)) };
+      };
+      return finish(() => ui.seek(model().markers.find((k) => k.id === k0.id)?.t ?? k0.t));
+    }
     if (start.zone === "twirl") {
       toggleTwirl([start.clip.id]);
       return finish();
@@ -600,10 +666,12 @@ export function createTimeline(ui) {
     if (start.zone === "key") {
       // keyframes: select, drag to move, Alt-drag to scale the selection in time
       const k = start.key;
-      const id = keyId(k);
-      const has = keySet().has(id);
-      if (e.shiftKey || e.ctrlKey || e.metaKey) ui.selectKeys(has ? S.keys.filter((q) => keyId(q) !== id) : [...S.keys, k]);
-      else if (!has) ui.selectKeys([k]);
+      const group = start.keys || [k]; // a key of an object row stands for the keys of all properties at that time
+      const ids = new Set(group.map(keyId));
+      const now = keySet();
+      const has = [...ids].every((id) => now.has(id));
+      if (e.shiftKey || e.ctrlKey || e.metaKey) ui.selectKeys(has ? S.keys.filter((q) => !ids.has(keyId(q))) : [...S.keys.filter((q) => !ids.has(keyId(q))), ...group]);
+      else if (!has) ui.selectKeys(group);
       if (!S.sel.has(k.id)) ui.select([k.id], { keepKeys: true });
       const sel0 = S.keys.slice();
       const c = m0.clips[k.id];
@@ -682,7 +750,8 @@ export function createTimeline(ui) {
       });
     }
     // empty space: marquee selection of clips, or of keyframes when it starts in a keyframe row
-    const keysMode = start.zone === "prop";
+    if (start.zone === "object") ui.select([start.clip.id], { add: e.shiftKey || e.ctrlKey || e.metaKey, keepKeys: true });
+    const keysMode = start.zone === "prop" || !!rowsUi;
     const keepClips = e.shiftKey ? new Set(S.sel) : new Set();
     const keepKeys = e.shiftKey ? S.keys.slice() : [];
     if (!e.shiftKey) {
@@ -699,9 +768,10 @@ export function createTimeline(ui) {
         const got = keepKeys.slice();
         const seen = new Set(got.map(keyId));
         for (const r of layout(m0)) {
-          if (r.kind !== "prop" || !r.path || r.y + r.h < ya || r.y > yb) continue;
-          for (const k of KO.keysOfClip(r.clip, r.path)) {
-            const kt = r.clip.start + k.t;
+          const c = r.kind === "prop" ? r.path && r.clip : rowsUi && M.trackClips(m0, r.tk.id)[0];
+          if (!c || r.y + r.h < ya || r.y > yb) continue;
+          for (const k of KO.keysOfClip(c, r.path || null)) {
+            const kt = c.start + k.t;
             if (kt >= ta && kt <= tb && !seen.has(keyId(k))) {
               seen.add(keyId(k));
               got.push(k);
@@ -725,6 +795,7 @@ export function createTimeline(ui) {
     const [x, y] = point(e);
     const hh = hit(x, y);
     if (hh.zone === "clip") ui.editClip(hh.clip.id);
+    else if (hh.zone === "object") toggleTwirl([hh.clip.id]);
     else if (hh.zone === "key") ui.seek(model().clips[hh.key.id].start + hh.key.t);
     else if (hh.zone === "prop" && hh.row.path) ui.toggleKeyAt(hh.row.clip.id, hh.row.path, x2t(x));
   });
@@ -743,7 +814,7 @@ export function createTimeline(ui) {
       kind = "scene-clip";
       data.clip = hh.clip.id;
     } else if (hh.zone === "key") {
-      if (!keySet().has(keyId(hh.key))) ui.selectKeys([hh.key]);
+      if (!keySet().has(keyId(hh.key))) ui.selectKeys(hh.keys || [hh.key]);
       kind = "scene-key";
       Object.assign(data, { clip: hh.key.id, path: hh.key.path });
     } else if (hh.zone === "prop") {
@@ -753,6 +824,11 @@ export function createTimeline(ui) {
       kind = "scene-space";
       data.track = hh.row.tk.id;
     } else if (hh.zone === "ruler") kind = "scene-ruler";
+    else if (hh.zone === "object") {
+      if (!S.sel.has(hh.clip.id)) ui.select([hh.clip.id]);
+      data.clip = hh.clip.id;
+    } else if (hh.zone === "marker") data.marker = hh.marker.id;
+    if (rowsUi) kind = rowsUi.contexts[hh.zone] || rowsUi.contexts.space;
     markContext(canvas, kind, data);
   });
 
