@@ -8,9 +8,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 | Studio | Commands | Assistant tools | of these read-only | Tools with shared | Skills | MCP tools | CLI commands |
 | --- | --: | --: | --: | --: | --: | --: | --: |
-| Vector | 15 | 4 | 0 | 35 | 6 | 0 | 0 |
-| Pixel | 45 | 19 | 3 | 50 | 3 | 0 | 0 |
-| Layout | 41 | 15 | 7 | 46 | 10 | 0 | 0 |
+| Vector | 15 | 4 | 0 | 38 | 6 | 0 | 0 |
+| Pixel | 45 | 19 | 3 | 53 | 3 | 0 | 0 |
+| Layout | 41 | 15 | 7 | 49 | 10 | 0 | 0 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
@@ -20,10 +20,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 91 | 34 | 8 | 34 | 15 | 32 | 15 |
 | World | 103 | 0 | 0 | 0 | 0 | 0 | 12 |
-| Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
+| Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **946** | **410** | **143** | — | **95** | **32** | **42** |
+| **Total** | **948** | **413** | **145** | — | **95** | **32** | **42** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -34,9 +34,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 410.
-* Assistant tools no skill names: 117 of 410.
-* Size of all tool definitions together: about 89k tokens (4 characters per token, an estimate).
+* Assistant tools an external agent can call over MCP: 22 of 413.
+* Assistant tools no skill names: 120 of 413.
+* Size of all tool definitions together: about 90k tokens (4 characters per token, an estimate).
 * Commands and tools have no link in the code, so which commands lack a tool cannot be computed yet. The capability registry adds that link.
 
 ## Items per studio
@@ -150,13 +150,14 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, align (6): `align.bottom`, `align.centerH`, `align.centerV`, `align.left`, `align.right`, `align.top`
 * Commands, arrange (13): `arrange.back`, `arrange.backward`, `arrange.flipH`, `arrange.flipV`, `arrange.forward`, `arrange.front`, `arrange.group`, `arrange.hide`, `arrange.lock`, `arrange.moveTo`, `arrange.rotateCCW`, `arrange.rotateCW`, `arrange.ungroup`
+* Commands, assets (2): `assets.credits`, `assets.open`
 * Commands, code (1): `code.assetSaveBack`
 * Commands, color (3): `color.settings`, `color.toCmyk`, `color.toRgb`
 * Commands, distribute (2): `distribute.h`, `distribute.v`
 * Commands, edit (11): `edit.copy`, `edit.cut`, `edit.delete`, `edit.deselect`, `edit.duplicate`, `edit.paste`, `edit.pasteInPlace`, `edit.preferences`, `edit.redo`, `edit.selectAll`, `edit.undo`
 * Commands, layer (11): `layer.addMask`, `layer.applyMask`, `layer.delete`, `layer.deleteMask`, `layer.editMask`, `layer.flatten`, `layer.mergeDown`, `layer.mergeEffects`, `layer.newGroup`, `layer.newPixel`, `layer.rasterize`
 * Commands, view (21): `view.angledGuide`, `view.clipContent`, `view.compare`, `view.compareSetBefore`, `view.fit`, `view.fitAll`, `view.fitSelection`, `view.gamutWarning`, `view.grid`, `view.gridSettings`, `view.guides`, `view.lowPower`, `view.proofColors`, `view.rulers`, `view.snapGrid`, `view.snapping`, `view.theme`, `view.zoom100`, `view.zoom200`, `view.zoomIn`, `view.zoomOut`
-* Assistant tools (31): `list_layers`, `get_selection`, `select_layers`, `screenshot`, `add_shape`, `add_text`, `set_style`, `transform_layers`, `group_layers`, `delete_layers`, `duplicate_layers`, `reorder_layers`, `align_layers`, `run_plan`, `query_layers`, `describe_page`, `describe_selection`, `apply_to_many`, `evaluate`, `screenshot_layers`, `compare_screenshots`, `grid_layout`, `distribute_layers`, `snap_layers`, `set_color_mode`, `convert_colors`, `lint_design`, `fix_design_issues`, `generate_asset`, `make_palette`, `extract_palette`
+* Assistant tools (34): `list_layers`, `get_selection`, `select_layers`, `screenshot`, `add_shape`, `add_text`, `set_style`, `transform_layers`, `group_layers`, `delete_layers`, `duplicate_layers`, `reorder_layers`, `align_layers`, `run_plan`, `query_layers`, `describe_page`, `describe_selection`, `apply_to_many`, `evaluate`, `screenshot_layers`, `compare_screenshots`, `grid_layout`, `distribute_layers`, `snap_layers`, `set_color_mode`, `convert_colors`, `lint_design`, `fix_design_issues`, `generate_asset`, `make_palette`, `extract_palette`, `search_assets`, `place_asset`, `list_asset_credits`
 * Skills (0): none
 * MCP tools (0): none
 * CLI commands (0): none
