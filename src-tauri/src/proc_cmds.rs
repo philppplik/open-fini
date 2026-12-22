@@ -214,8 +214,8 @@ pub fn to_page(
                 d.insert(0, u8::from(s == Stream::Err));
                 InvokeResponseBody::Raw(d)
             }
-            Event::Port(l) => InvokeResponseBody::Json(
-                serde_json::json!({ "kind": "port", "port": l.port, "exposed": l.exposed })
+            Event::Port(l, open) => InvokeResponseBody::Json(
+                serde_json::json!({ "kind": "port", "port": l.port, "exposed": l.exposed, "open": open })
                     .to_string(),
             ),
             Event::Exit { code, reason } => InvokeResponseBody::Json(
@@ -476,6 +476,8 @@ pub struct Description {
     ticket: String,
     /// True when the person has to agree first.
     ask: bool,
+    /// True when agreeing also covers later runs of the same command.
+    remember: bool,
     command: String,
     program: String,
     folder: String,
@@ -514,6 +516,7 @@ pub fn proc_describe(
     let out = Description {
         ticket: ticket.clone(),
         ask: rules::needs_question(&stored.policy, &argv, before),
+        remember: stored.policy.approval == Approval::Once,
         command: rules::command_line(&argv),
         program: display(&program),
         folder: display(&dir),

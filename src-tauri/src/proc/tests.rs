@@ -54,7 +54,7 @@ fn finish(rx: &Receiver<Event>) -> (Vec<u8>, Option<i32>, Reason) {
     loop {
         match rx.recv_timeout(LONG).expect("the program should end") {
             Event::Data(_, d) => out.extend(d),
-            Event::Port(_) => {}
+            Event::Port(..) => {}
             Event::Exit { code, reason } => return (out, code, reason),
         }
     }
@@ -289,7 +289,7 @@ fn a_flood_waits_for_the_page_and_nothing_is_lost() {
                 assert_eq!(reason, Reason::Ended);
                 break;
             }
-            Event::Port(_) => {}
+            Event::Port(..) => {}
         }
     }
     assert!(got + x >= 384 * 65536);
@@ -316,7 +316,7 @@ fn ports_are_found_and_open_ones_are_stopped() {
         .unwrap();
     let port = port_of(&file.0);
     let found = loop {
-        if let Event::Port(l) = rx.recv_timeout(LONG).unwrap() {
+        if let Event::Port(l, true) = rx.recv_timeout(LONG).unwrap() {
             break l;
         }
     };
@@ -431,7 +431,7 @@ fn loop_exit(host: &Host, id: u64, rx: &Receiver<Event>) -> (Vec<u8>, Option<i32
                 host.ack(id, d.len());
                 out.extend(d);
             }
-            Event::Port(_) => {}
+            Event::Port(..) => {}
             Event::Exit { code, reason } => return (out, code, reason),
         }
     }

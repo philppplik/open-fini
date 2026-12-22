@@ -127,8 +127,12 @@ pub enum Stream {
 #[derive(Debug)]
 pub enum Event {
     Data(Stream, Vec<u8>),
-    Port(Listener),
-    Exit { code: Option<i32>, reason: Reason },
+    /// A port was opened (true) or closed.
+    Port(Listener, bool),
+    Exit {
+        code: Option<i32>,
+        reason: Reason,
+    },
 }
 
 pub type Sink = Arc<dyn Fn(Event) + Send + Sync>;
@@ -534,12 +538,15 @@ fn watch(
                 } else {
                     PORT_POLL * 4
                 };
-            for l in s.tree.listeners() {
-                if lock(&s.ports).insert(l) {
-                    sink(Event::Port(l));
-                    if l.exposed && s.meta.loopback_only {
-                        s.request_stop(Reason::Exposed);
-                    }
+            let now: BTreeSet<Listener> = s.tree.listeners().into_iter().collect();
+            let before = std::mem::replace(&mut *lock(&s.ports), now.clone());
+            for l in before.difference(&now) {
+                sink(Event::Port(*l, false));
+            }
+            for l in now.difference(&before) {
+                sink(Event::Port(*l, true));
+                if l.exposed && s.meta.loopback_only {
+                    s.request_stop(Reason::Exposed);
                 }
             }
         }
