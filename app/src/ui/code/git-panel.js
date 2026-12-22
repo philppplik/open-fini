@@ -1,5 +1,6 @@
 // Source Control pane of the Code studio: changes, staging, commit, history graph, branches, tags and remotes.
 // Loaded the first time the pane is opened. All Git work goes through GitService (git-service.js).
+import { t } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { openDialog, promptDialog, confirmDialog } from "../dialogs.js";
@@ -466,6 +467,7 @@ export function mountGit(ws, el) {
     head.append(h("span.of-side__title", "Source Control"));
     if (!svc.exists) {
       empty(body);
+      if (ws.web.disk) return void body.append(h("div.of-git__start", h("sl-icon", { name: "signpost-split" }), h("p", t("This project is a folder on disk. Use Git in the terminal there: what it changes shows up here at once. Source Control works on projects inside a document so far."))));
       const init = h("sl-button", { variant: "primary", size: "small" }, "Initialize repository");
       init.addEventListener("click", () => run(() => svc.init(), "Repository created. Stage your files and make the first commit."));
       const clone = h("sl-button", { size: "small" }, "Clone from GitHub…");

@@ -159,6 +159,8 @@ export function canSaveAsSource(doc, { enabled = true } = {}) {
       const why = vectorBlocker(doc);
       return why ? lost(why) : yes();
     }
+    case "folder":
+      return yes();
     case "image":
     case "foreign":
       return none(`Saving over a .${s.format} file would flatten the document and lose layers or data, so it is saved as .ofini. Use Save As to export a copy as .${s.format}.`);

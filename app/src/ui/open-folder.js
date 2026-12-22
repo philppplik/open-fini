@@ -96,7 +96,7 @@ async function openAsWebsite(app, entries, name) {
     doc.saved = false;
     app.openDoc(doc);
     app.setStudio("code");
-    app.toast(`Opened “${name}” as a website project (${Object.keys(files).length} files).`, "success", 2600);
+    app.toast(t("Opened “{name}” as a copy ({n, plural, one {# file} other {# files}}). Changes stay in this document until you save it to a folder.", { name, n: Object.keys(files).length }), "success", 5000);
   } finally {
     app.status("");
   }
@@ -110,6 +110,15 @@ async function openAsWebsite(app, entries, name) {
  */
 export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
   const { platform } = await import("../platform/index.js");
+  if (platform.isDesktop && app.prefs.codeDiskFolders !== false) {
+    // projects are edited in the folder itself (ui/code/disk-folder.js); folders with only design files go on below
+    try {
+      if (await (await import("./code/disk-folder.js")).openPath(app, path, { allowPrompt })) return;
+      allowPrompt = false;
+    } catch (err) {
+      return app.toast(String(err?.message || err), "danger", 6000);
+    }
+  }
   if (!platform.readFolder) return app.toast(t("Opening a folder by path needs the desktop app."), "warning");
   const { pathName } = await import("../platform/open-paths.js");
   const name = pathName(path);
@@ -154,10 +163,11 @@ export async function openFolderDialog(app) {
     // File System Access: keep the handle so the Code studio reloads files that change on disk
     let handle;
     try {
-      handle = await window.showDirectoryPicker({ mode: "read" });
+      handle = await window.showDirectoryPicker({ mode: app.prefs.codeDiskFolders !== false ? "readwrite" : "read" });
     } catch {
       return; // cancelled
     }
+    if (await onDisk(app, handle)) return;
     const { walkHandle } = await import("./code/local-preview.js");
     const files = await walkHandle(handle);
     const before = app.doc;
@@ -169,6 +179,18 @@ export async function openFolderDialog(app) {
   if (!picked.length) return;
   const first = picked[0].webkitRelativePath?.split("/")[0] || "";
   await openFolderEntries(app, entriesFromPicked(picked, { directory: true }), first);
+}
+
+/** Browser: edits the folder of a directory handle itself once the person allows writing. False: open it as a copy. */
+async function onDisk(app, handle) {
+  if (app.prefs.codeDiskFolders === false) return false;
+  try {
+    const { allowed } = await import("../platform/disk-handle.js");
+    return (await allowed(handle, true)) && (await (await import("./code/disk-folder.js")).openHandle(app, handle));
+  } catch (err) {
+    console.warn("OpenFini: folder", err);
+    return false;
+  }
 }
 
 /** Window-wide drop: files open as documents, folders open as projects. */
@@ -200,9 +222,12 @@ export function installDropToOpen(app) {
     e.preventDefault();
     const dt = e.dataTransfer;
     const isFolder = [...(dt.items || [])].some((i) => i.webkitGetAsEntry?.()?.isDirectory);
+    const items = [...(dt.items || [])].filter((i) => i.kind === "file");
+    const handle = isFolder && items.length === 1 ? items[0].getAsFileSystemHandle?.() : null;
     const entries = entriesFromDrop(dt); // must start synchronously: the drop data is only valid during the event
     entries.then(async (list) => {
       try {
+        if (handle && (await onDisk(app, await handle))) return;
         if (isFolder) return await openFolderEntries(app, list);
         // .zip archives, and HTML pages with the files they load, get a smarter treatment (ui/open-drop.js)
         if (list.some((e) => /\.(zip|html?)$/i.test(e.path))) return await (await import("./open-drop.js")).openDroppedFiles(app, list);

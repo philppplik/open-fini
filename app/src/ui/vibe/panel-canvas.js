@@ -164,6 +164,7 @@ export function createCanvasPanel(vs) {
   }
   // a render skipped while the panel was hidden or not laid out yet runs as soon as the stage gets its size
   let stale = false;
+  const loads = new WeakSet(); // folders on disk whose contents we wait for
   if (typeof ResizeObserver === "function")
     new ResizeObserver(() => {
       if (!visible()) return;
@@ -189,7 +190,12 @@ export function createCanvasPanel(vs) {
         siteWrap.classList.remove("hidden");
         const [{ buildPreview }, { toDataUrl }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js")]);
         const entry = doc.web.settings?.page && doc.web.has(doc.web.settings.page) ? doc.web.settings.page : doc.web.entry;
-        const res = buildPreview(doc.web.source, entry, {
+        // a folder on disk: contents arrive when the page asks for them, then this is drawn again
+        if (doc.web.disk) {
+          await doc.web.load([entry]);
+          if (!loads.has(doc.web)) loads.add(doc.web), doc.web.on("load", () => app.doc === doc && scheduleRender());
+        }
+        const res = buildPreview(doc.web.live || doc.web.source, entry, {
           config: { mode: "preview" },
           makeScriptUrl: (code) => `data:text/javascript;charset=utf-8,${encodeURIComponent(scriptsBlocked(app.prefs, doc) ? "" : code)}`,
           makeAssetUrl: toDataUrl,

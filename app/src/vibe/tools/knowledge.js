@@ -47,7 +47,10 @@ export function knowledgeTools(app, ctx) {
         if (!web) throw new Error("No project is open. Open a folder or website project first.");
         const want = a.paths?.length ? new Set(a.paths) : null;
         const loaderFor = await loaders();
-        const files = web.paths.filter((p) => (!want || want.has(p)) && (web.isText?.(p) !== false || loaderFor(p))).map((p) => (web.isText?.(p) === false ? { path: p, bytes: web.bytes(p) } : { path: p, text: web.text(p) ?? "" }));
+        // a folder on disk: contents are read now, except files that usually hold keys
+        const { secret } = await import("../disk-files.js");
+        if (web.disk) await web.loadMatching((p) => (!want || want.has(p)) && !secret(p), 64 * 1048576);
+        const files = web.paths.filter((p) => !(web.disk && (secret(p) || !web.isLoaded(p))) && (!want || want.has(p)) && (web.isText?.(p) !== false || loaderFor(p))).map((p) => (web.isText?.(p) === false ? { path: p, bytes: web.bytes(p) } : { path: p, text: web.text(p) ?? "" }));
         r = await k.addFiles(idx, files, { prefix: `project:${app.doc.name}`, kind: "project", signal: c?.signal, loaderFor, onProgress: (p) => c?.report?.(`${p.files} files · ${p.path}`) });
       } else {
         const folders = [...(app.openedFolders || [])];

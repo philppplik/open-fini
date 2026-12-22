@@ -209,8 +209,9 @@ test("a session keeps only unsaved files and finds them again", async () => {
 
 test("reading goes on demand for the preview", async () => {
   const { web, seen } = await open();
+  const done = new Promise((r) => web.on("load", r));
   assert.equal(web.live.readText("css/a.css"), null);
-  await new Promise((r) => setTimeout(r, 30));
+  await done;
   assert.equal(web.live.readText("css/a.css"), "a{}\nb{}\n");
   assert.deepEqual(seen.filter((e) => e.ev === "load").map((e) => e.paths), [["css/a.css"]]);
 });

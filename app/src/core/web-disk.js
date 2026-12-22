@@ -9,6 +9,7 @@
 // Public API besides WebProject
 //   DiskProject.open(disk, { restore }) -> project          disk: a backend (platform/disk-native.js, platform/disk-handle.js)
 //   await load(paths) / loadMatching(test, limit)           reads contents into the project
+//   await peekAll(alive)                                  the texts of all files, for a search
 //   await peek(path)                                        text of a file without keeping it (search)
 //   dirtyPaths(), isDirty(path), isLoaded(path)
 //   await save(paths?) -> { saved, conflicts, errors }      writes unsaved edits
@@ -52,7 +53,9 @@ export class DiskProject extends WebProject {
     this.held = 0; // bytes of the loaded contents
     this.inflight = new Map();
     this.wanted = new Set();
+    this.asked = new Set(); // what the preview waits for
     this.dirtySet = new Set();
+    this.link = {}; // how the next start finds the folder again (ui/code/disk-folder.js)
     this.session = false; // set by core/ofini.js: what the next manifest() and entries() are for
     this._dirtySoon = debounce(() => this.#state(), 60);
     this._want = debounce(() => {
@@ -65,6 +68,7 @@ export class DiskProject extends WebProject {
       const f = this.files.get(p);
       if (!f || loaded(f) || f.failed) return;
       this.wanted.add(p);
+      this.asked.add(p);
       this._want();
     };
     this.live = {
@@ -186,6 +190,26 @@ export class DiskProject extends WebProject {
     if (loaded(f)) return f.text ?? null;
     if (!sniffable(f.path) || f.size > LIMITS.text) return null;
     return this.disk.read(f.path, LIMITS.text).then((r) => decodeFile(f.path, r.bytes)?.text ?? null, () => null);
+  }
+
+  /** The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early. */
+  async peekAll(alive = () => true, limit = 64 * 1048576) {
+    const out = new Map();
+    const todo = [];
+    let n = 0;
+    for (const [p, f] of this.files) {
+      if (f.text !== undefined) out.set(p, f.text);
+      else if (!loaded(f) && sniffable(p) && f.size <= LIMITS.text && (n += f.size) <= limit) todo.push(p);
+    }
+    const work = async () => {
+      while (todo.length && alive()) {
+        const p = todo.pop();
+        const text = await this.peek(p);
+        if (text != null) out.set(p, text);
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, work));
+    return out;
   }
 
   // ------------------------------------------------------------ unsaved edits
@@ -603,7 +627,7 @@ export class DiskProject extends WebProject {
     return {
       entry: this.entry,
       files: list.map(([path, f]) => ({ path, mime: f.mime, binary: f.text === undefined })),
-      settings: { ...rest, openFiles: openFiles.filter((p) => this.files.has(p)), activeFile: this.files.has(activeFile) ? activeFile : null, ...(this.disk && this.session ? { disk: { entry: this.entry, versions: Object.fromEntries(list.map(([p, f]) => [p, f.hash || ""])) } } : {}) },
+      settings: { ...rest, openFiles: openFiles.filter((p) => this.files.has(p)), activeFile: this.files.has(activeFile) ? activeFile : null, ...(this.disk && this.session ? { disk: { ...this.link, entry: this.entry, versions: Object.fromEntries(list.map(([p, f]) => [p, f.hash || ""])) } } : {}) },
     };
   }
   entries() {

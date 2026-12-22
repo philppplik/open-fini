@@ -75,6 +75,17 @@
 .of-side__actions { display: flex; gap: 0; }
 .of-side__actions .of-ibtn { width: 24px; height: 24px; font-size: var(--of-fs-md); }
 .of-side__foot { flex: none; padding: 6px 12px; color: var(--of-text-faint); font-size: var(--of-fs-xs); border-top: 1px solid var(--of-border-soft); }
+/* where the files are (folder on disk, copy), with a menu */
+.of-side__home { display: flex; align-items: center; gap: 5px; max-width: 100%; margin: 4px 0 0 -5px; padding: 2px 5px; border: 0; border-radius: var(--of-radius-sm); background: none; color: var(--of-text-dim); font: inherit; cursor: pointer; }
+.of-side__home:hover, .of-side__home:focus-visible { background: var(--of-hover); color: var(--of-text); }
+/* files a single page loads */
+.of-linked__head { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 8px; padding: 6px 8px 4px; border: 0; border-top: 1px solid var(--of-border-soft); background: none; color: var(--of-text-dim); font: 600 11px var(--of-font); cursor: pointer; }
+.of-linked { width: 100%; border-width: 0 0 0 2px; background: none; font-family: inherit; text-align: left; }
+.of-linked:hover, .of-linked:focus-visible { background: var(--of-hover); }
+.of-linked small { margin-left: auto; color: var(--of-text-faint); }
+.of-linked.failed .of-tree__name { color: var(--of-text-faint); text-decoration: line-through; }
+.of-linked__note { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px 12px; color: var(--of-text-dim); font-size: var(--of-fs-xs); }
+.of-linked__text { max-height: 55vh; margin: 0; overflow: auto; font: 12px/1.5 var(--of-mono); user-select: text; }
 .of-side__searchrow { padding: 0 10px 8px; }
 .of-side__search {
   width: 100%; height: 26px; padding: 0 8px; border-radius: var(--of-radius-sm); border: 1px solid var(--of-border);
@@ -192,6 +203,12 @@
 .of-etab__name small { color: var(--of-text-faint); }
 .of-etab__close { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; font-size: 10px; color: var(--of-text-faint); opacity: 0; }
 .of-etab:hover .of-etab__close, .of-etab.active .of-etab__close { opacity: 1; }
+/* unsaved in a folder on disk: a dot where the close button shows on hover */
+.of-etab.dirty:not(:hover) .of-etab__close { opacity: 1; font-size: 0; }
+.of-etab.dirty:not(:hover) .of-etab__close::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--of-text-dim); }
+.of-diskbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--of-bg-raised); color: var(--of-text); font-size: var(--of-fs-sm); border-bottom: 1px solid var(--of-border-soft); }
+.of-diskbar span { flex: 1; min-width: 160px; }
+.of-diskbar sl-icon { color: var(--of-warning, var(--of-accent)); }
 .of-etab__close:hover { background: var(--of-active); color: var(--of-text); }
 .of-editor__host { flex: 1; min-height: 0; min-width: 0; position: relative; }
 .of-editor__host .cm-editor { height: 100%; }

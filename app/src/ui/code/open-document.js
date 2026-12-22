@@ -2,6 +2,7 @@
 import { Doc } from "../../core/doc.js";
 import { ensureWeb } from "../../core/web.js";
 import { sanitizeFileName } from "../../engine/web/index.js";
+import { markUntrusted } from "../../core/security.js";
 import { decodeText, describeSource } from "../../core/source-format.js";
 
 /** @param {import("../../core/app.js").App} app @param {{ name: string, bytes: Uint8Array, path?: string }} file */
@@ -19,6 +20,7 @@ export async function openTextDocument(app, file) {
   // File ▸ Save writes this file again in its own format (core/source-format.js); `original` makes an untouched file round trip byte for byte
   const src = describeSource(file, doc);
   if (src) doc.source = { ...src, bom, eol, entry: name, original: file.bytes, snapshot: text };
+  if (isPage) markUntrusted(app.prefs, doc); // its linked files are loaded too: scripts wait until the person enables them
   app.openDoc(doc);
   app.setStudio("code");
   return doc;

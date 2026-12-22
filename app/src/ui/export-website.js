@@ -51,7 +51,7 @@ export function createWebsiteTab(app, web) {
     const { buildSite } = await import("../engine/web/index.js");
     app.status("Building site…");
     try {
-      if (web.flush) web.flush();
+      await web.prepare?.(); // a folder on disk: every file has to be read
       const site = buildSite(web.source, { minify: st.minify, singleFile: st.format === "single", siteUrl: st.sitemap && st.siteUrl ? st.siteUrl : undefined, entry: web.entry });
       if (site.warnings.length) app.toast(`${site.warnings.length} warning${site.warnings.length === 1 ? "" : "s"}: ${site.warnings.slice(0, 2).join(" ")}`, "warning", 6000);
       const base = (app.doc.name || "website").replace(/[\\/:*?"<>|]+/g, "_");
