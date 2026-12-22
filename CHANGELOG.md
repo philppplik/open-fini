@@ -8,6 +8,17 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Added
 - **World Studio: edit mode selection and views (Labs, task T6 of 1.4.0, part 1)** ([user guide](docs/world-studio.md#edit-mode)): *Edit mesh* (Enter, or Tab after a click) opens the vertices, edges and faces of a mesh. Select by click, box, lasso, painted circle, edge loop, edge ring, connected part, grow and shrink, by trait and with the keyboard; X-Ray selects through. The viewport gets four views, local view, axes to click and drag, a face orientation, statistics and normals overlay, *Look Through Selected Camera*, and *Align Camera to View* in scenes without a camera.
+- **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
+
+### Changed
+- **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
+
+### Fixed
+- **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
+
+## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
+
+### Added
 - **Vector: Shape Builder, path functions and more shapes** ([user guide](docs/studios.md#shapes-paths-and-shape-builder)): drag across overlapping shapes to merge or remove areas; Offset, Simplify, Smooth, Reverse and Align to Pixel Grid; Text to Outlines (traced); Arc, Spiral and Corner Rectangle tools, nine more preset shapes and a visual Shape Library.
 - **Proto Studio: vector networks, boolean groups and shapes (Labs)** ([user guide](docs/proto-studio.md#vectors-and-shapes)): a Pen that continues, connects and bends paths, a Pencil, a vector edit mode (points, handles, mirroring, corner radius, arrowheads), live boolean groups, Flatten, Outline Stroke, Offset, Simplify, Smooth, Reverse, Align to Pixel Grid and Copy as SVG, a library of 24 parametric shapes, stroke caps, joins and arrowheads, and the assistant and MCP tool `proto_vector`. Gradient, mesh and image fills also work on vectors and boolean groups; Copy as SVG writes them as SVG gradients (images are left out).
 - **One gradient model and editor for Vector, Layout, Pixel and Proto** ([user guide](docs/studios.md#gradients), [Proto](docs/proto-studio.md#gradients), [file format](docs/file-format.md)): linear, radial and conic gradients with any number of stops, midpoints and easing, 2 to 64 hard steps, repeat and reflect, and blending in sRGB, linear RGB or OKLab. One stop bar everywhere (add, drag, delete, eyedropper, exact positions, reverse, distribute, presets and saved gradients) and handles on the canvas (start and end, center, radius, focal point, angle, stops), for fills and strokes. Pixel's Gradient tool stays editable after painting and can dither. Proto writes `linear-`, `radial-`, `conic-` and `repeating-…-gradient()` in the preview, the HTML prototype and the code export. SVG export embeds conic gradients as images instead of a flat color, and PDF export draws conic strokes and text as real gradients (without a seam or haze at the center). Documents using the new options are format version 4.
@@ -26,13 +37,14 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio: modifier stack (task T3 of 1.4.0)** ([concept](docs/concepts/world-studio.md#52-modifier-evaluation)): `engine/world/mods/` evaluates a node's stack with results cached per stack position, so an edit re-runs only from the changed entry, and runs in the worker pool as the new `world.evaluate` job. All 14 modifiers: Catmull-Clark `subsurf` with semi-sharp creases, boundary rules and face-varying UVs, `mirror`, `array` (caps, fit length, merge), `solidify`, `bevel`, `displace` with a CPU texture hook for the material graph, `weld`, `triangulate`, `smooth` (Laplacian / Taubin), `wireframe`, `decimate`, voxel `remesh`, `boolean` and `scatter` (instances). Booleans and the remesh use manifold 3.5.5 (Apache-2.0, WebAssembly) and keep material indices, smooth flags and UVs; decimate uses meshoptimizer 1.3.0 (MIT). Both are vendored from npm with recorded checksums under `app/vendor/manifold/` and `app/vendor/meshopt/` and load only when such a modifier runs. Measured: subdivision level 2 of a 10 k-quad cage about 40 ms, a boolean of two 50 k-triangle meshes about 180 ms.
 
 ### Changed
-- **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
 - **World scenes store primitive parameters under the mesh kernel's names** ([table](docs/file-format.md#primitive-parameters)): `engine/world/prim-params.js` is the single list of names, defaults and ranges for the studio, the CLI, validation and the kernel. Before, the document model wrote other names (`segs`, `height`, `tube`, `detail`) that the kernel ignored. Unknown parameters are now reported with their path instead of being skipped. No released version wrote World scenes.
 
 ### Docs
 - A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
   for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
   ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- The plan now has a resource library: professional functions and presets are built in, while color profiles, norm rule sets,
+  swatches and templates can be imported by each person.
 - A capability matrix per studio, generated from the code with `npm run capabilities`
   ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
@@ -47,7 +59,7 @@ All notable changes to OpenFini are documented here. The format follows
   [ADR 0037](docs/adr/0037-project-processes-and-trust.md) on folder workspaces, project trust and one process host.
 
 ### Fixed
-- **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
+- Extensions work in prerelease versions of OpenFini: a beta counts as the release it leads to when an extension asks for a minimum version.
 - The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
