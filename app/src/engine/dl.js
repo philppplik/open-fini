@@ -568,7 +568,7 @@ function compileNode(node, ctx) {
 
 /** Display list of a page's content (without its background). Master page items render underneath. */
 export function buildPageDL(doc, page, { master = true } = {}) {
-  const pageNo = Math.max(1, doc.pages.indexOf(page) + 1);
+  const pageNo = Math.max(1, doc.pages.findIndex((p) => p.id === page.id) + 1);
   const ctx = { doc, page, pageNo, requestAsset: doc.requestAsset };
   const items = [];
   if (master && page.masterId) {

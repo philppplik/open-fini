@@ -63,7 +63,7 @@ export function addRunningText(doc, master, { header, footer, pageNumber } = {})
       const storyId = doc.createStory(storyFromTokens(doc, spec[k]));
       doc.stories[storyId].defaults = { char: { fontFamily: "Inter", fontSize, fontWeight: 400, fontStyle: "normal" }, para: { align: k, lineHeight: 1.25 } };
       const x = x0 + inset.left + (used.length > 1 ? { left: 0, center: 1, right: 2 }[k] * w : 0);
-      const name = /^\{page\}$/i.test(spec[k].trim()) ? "Page number" : used.length > 1 ? `${label} ${k}` : label;
+      const name = label === "Footer" && /^\{page\}$/i.test(spec[k].trim()) ? "Page number" : used.length > 1 ? `${label} ${k}` : label;
       const node = createNode("text", { name: side ? `${name} (${side})` : name, storyId, w, h: height, mode: "frame", m: translate(x, center - height / 2), fill: solid("#111111"), flowIndex: 0 });
       made.push(doc.insert(node, master.root));
     }
@@ -75,6 +75,12 @@ export function addRunningText(doc, master, { header, footer, pageNumber } = {})
     row("Footer", side, spec(f), x0, master.h - inset.bottom / 2);
   }
   return made;
+}
+
+/** Removes what addRunningText made, so that new text takes its place. */
+export function clearRunningText(doc, master, { header, footer, pageNumber } = {}) {
+  const old = [...(header !== undefined ? ["Header"] : []), ...(footer !== undefined || pageNumber !== undefined ? ["Footer", "Page number"] : [])];
+  for (const n of [...master.root.children]) if (old.some((label) => n.name === label || n.name.startsWith(`${label} `))) doc.remove(n);
 }
 
 // ------------------------------------------------------------------------------------------------ masters

@@ -10,8 +10,8 @@ import { boundsInParent } from "../../core/nodes.js";
 import { mul, translate } from "../../core/math.js";
 import { clone, equal } from "../../core/util.js";
 
-/** Page 1 is a right-hand page; then left and right take turns. */
-export const pageSide = (doc, page) => (doc.pages.indexOf(page) % 2 === 1 ? "left" : "right");
+/** Page 1 is a right-hand page; then left and right take turns. By id: exports draw copies of a page object. */
+export const pageSide = (doc, page) => (doc.pages.findIndex((p) => p.id === page.id) % 2 === 1 ? "left" : "right");
 
 /** The master of a page (or the base of a master) and everything it is based on, the base first. */
 export function masterChain(doc, host) {
@@ -35,7 +35,7 @@ export function skippedItems(doc, host, chain = masterChain(doc, host)) {
 export function masterItems(doc, host, { all = false } = {}) {
   const chain = masterChain(doc, host);
   const skip = all ? new Set() : skippedItems(doc, host, chain);
-  const view = host.spread ? "both" : doc.pages.includes(host) ? pageSide(doc, host) : "right";
+  const view = host.spread ? "both" : pageSide(doc, host);
   const out = [];
   for (const master of chain) {
     const half = master.w / 2;

@@ -201,7 +201,7 @@ test("commands keep their ids, labels and enabled states", async () => {
   const commands = new Map();
   app.registerCommand = (id, def) => commands.set(id, def);
   registerCapabilityCommands(app);
-  assert.deepEqual(["doc.addPage", "doc.duplicatePage", "doc.deletePage", "doc.addMaster"].map((id) => commands.get(id)?.label), ["Add Page", "Duplicate Page", "Delete Page", "Add Master Page"]);
+  assert.deepEqual(["doc.addPage", "doc.duplicatePage", "doc.deletePage", "doc.addMaster"].map((id) => commands.get(id)?.label), ["Add Page", "Duplicate Page", "Delete Page", "Add Master Page…"]);
   assert.equal(commands.get("doc.deletePage").enabled(app), false, "a single page cannot be deleted");
   await commands.get("doc.addPage").run(app);
   assert.equal(app.doc.pages.length, 2);
