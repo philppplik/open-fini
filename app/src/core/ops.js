@@ -378,7 +378,13 @@ export function copySelection(app) {
   const doc = app.doc;
   const nodes = topLevelSelection(app);
   if (!nodes.length) return false;
-  app.clip = { nodes: nodes.map((n) => doc.cloneNode(n)), page: app.page.id, stories: Object.fromEntries(nodes.flatMap((n) => storyRefs(doc, n))) };
+  const clip = { nodes: nodes.map((n) => doc.cloneNode(n)), page: app.page.id, stories: Object.fromEntries(nodes.flatMap((n) => storyRefs(doc, n))), pixels: new Map(), assets: {}, styles: doc.styles };
+  // what the nodes refer to travels along: they may be pasted into another document, or after this one was closed
+  for (const c of clip.nodes) walk(c, (n) => {
+    if (doc.pixels.has(n.id)) clip.pixels.set(n.id, doc.pixels.get(n.id)), doc.pixels.delete(n.id);
+    if (doc.assets[n.assetId]) clip.assets[n.assetId] = doc.assets[n.assetId];
+  });
+  app.clip = clip;
   app.emit("clipboard");
   return true;
 }
@@ -396,7 +402,10 @@ export function pasteClipboard(app, { inPlace = false } = {}) {
   const clip = app.clip;
   if (!clip || !clip.nodes.length) return false;
   const created = [];
+  for (const [id, canvas] of clip.pixels || []) doc.pixels.set(id, canvas); // cloneNode copies them from here
   doc.tx("Paste", () => {
+    for (const [id, asset] of Object.entries(clip.assets || {})) if (!doc.assets[id]) doc.addAsset(asset);
+    pasteStyles(doc, clip);
     for (const [id, entry] of Object.entries(clip.stories || {})) if (!doc.stories[id]) doc.createStory(clone(entry.story), id);
     for (const n of clip.nodes) {
       const c = doc.cloneNode(n);
@@ -419,8 +428,20 @@ export function pasteClipboard(app, { inPlace = false } = {}) {
     }
     remapLinks(clip.nodes, created);
   });
+  for (const id of clip.pixels?.keys() || []) doc.pixels.delete(id);
   app.select(created);
   return true;
+}
+
+/** Adds the paragraph and character styles the pasted texts use and this document does not have. */
+function pasteStyles(doc, clip) {
+  const used = JSON.stringify(clip.stories || {});
+  const next = {};
+  for (const kind of ["paragraph", "character"]) {
+    const missing = Object.entries(clip.styles?.[kind] || {}).filter(([id]) => !doc.styles[kind]?.[id] && used.includes(`"${id}"`));
+    if (missing.length) next[kind] = { ...doc.styles[kind], ...Object.fromEntries(missing) };
+  }
+  if (next.paragraph || next.character) doc.setStyles({ ...doc.styles, ...next });
 }
 
 // ---------------------------------------------------------------- misc

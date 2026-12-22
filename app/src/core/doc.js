@@ -496,7 +496,7 @@ export class Doc extends Emitter {
       name: opts.name || `Page ${this.pages.length + 1}`,
       w: opts.w ?? ref?.w ?? 1920,
       h: opts.h ?? ref?.h ?? 1080,
-      bg: opts.bg === undefined ? ref?.bg ?? "#ffffff" : opts.bg,
+      bg: opts.bg === undefined ? (ref ? ref.bg : "#ffffff") : opts.bg, // null = transparent
       x: opts.x ?? (ref ? ref.x + ref.w + 80 : 0),
       y: opts.y ?? ref?.y ?? 0,
       margins: opts.margins || (ref ? { ...ref.margins } : undefined),
