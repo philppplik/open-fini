@@ -88,6 +88,7 @@ export function registerFileCommands(app) {
       if (doc.formatNotes?.length) app.toast(doc.formatNotes.join(" "), doc.formatNewer ? "warning" : "primary", doc.formatNewer ? 12000 : 6000);
       if (!doc.name || doc.name === "Untitled") doc.name = file.name.replace(/\.ofini$/i, "");
       doc.path = file.path || null;
+      if (file.handle) doc.handle = file.handle; // File System Access: Save writes back to this file
       doc.saved = true;
       ofiniDocs.add(doc);
       markUntrusted(app.prefs, doc); // protected mode: website scripts stay off in the preview until enabled
@@ -147,7 +148,7 @@ export function registerFileCommands(app) {
 
   // One save per document at a time: a second trigger while the first is still waiting for its file dialog
   // (key auto-repeat, shortcut plus click) joins it instead of opening another dialog.
-  const save = singleFlight(saveDoc, (a) => a.doc);
+  const save = singleFlight(async (a, forceDialog) => a.doc?.saving(() => saveDoc(a, forceDialog)), (a) => a.doc);
   async function saveDoc(a, forceDialog) {
     const doc = a.doc;
     if (!doc) return;
@@ -173,11 +174,14 @@ export function registerFileCommands(app) {
     const bytes = await saveOfini(doc);
     let res;
     if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, bytes);
-    else res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
+    // browser: write to the file it was opened from or last saved to; ask again when that is not allowed any more
+    else if (doc.handle && !forceDialog) res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
+    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
     if (!res) return;
     if (res.path) doc.path = res.path;
+    if (res.handle) doc.handle = res.handle;
     doc.name = res.name.replace(/\.ofini$/i, "") || doc.name;
-    doc.saved = true;
+    doc.written();
     if (doc.source && doc.source.kind !== "image" && doc.source.kind !== "foreign") doc.source = null; // it is an .ofini document now
     a.emit("saved");
     a.emit("docchange", {});
@@ -186,7 +190,7 @@ export function registerFileCommands(app) {
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {
     const doc = a.doc;
-    if (doc) await writeOfini(a, doc, true);
+    if (doc) await doc.saving(() => writeOfini(a, doc, true));
   }, { enabled: (a) => !!a.doc?.source });
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
@@ -360,24 +364,32 @@ export function registerFileCommands(app) {
 
   // ---- autosave + restore
   let saveTimer = 0;
+  let hadDocs = false; // closing the last document empties the stored session too
   const schedule = () => {
     if (!app.prefs.autosave) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(autosave, Math.max(1, Number(app.prefs.autosaveSeconds) || 4) * 1000);
   };
   async function autosave() {
-    if (!app.docs.length) return;
+    if (!app.docs.length && !hadDocs) return; // nothing was open yet: keep the session of the last start
     try {
       const entries = [];
-      for (const d of app.docs) entries.push({ name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
-      await saveSession(entries, app.docs.indexOf(app.doc), app.sessionKey); // pop-out windows use their own key
+      let last = null;
+      for (const d of app.docs) entries.push(await sessionEntry(d).catch(async (err) => {
+        // one document that cannot be written must not cost the others their backup: keep its last good copy
+        log.warn("storage", "Autosave of one document failed", err);
+        last ??= (await loadSession(app.sessionKey))?.docs || [];
+        return last.find((e) => e.id === d.id);
+      }));
+      await saveSession(entries.filter(Boolean), Math.max(0, app.docs.indexOf(app.doc)), app.sessionKey); // pop-out windows use their own key
     } catch (err) {
       log.warn("storage", "Autosave failed", err);
     }
   }
+  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
   app.autosaveNow = autosave;
   app.on("docchange", schedule);
-  app.on("docs", schedule);
+  app.on("docs", () => ((hadDocs ||= app.docs.length > 0), schedule()));
   app.on("tabstudio", schedule); // a tab remembers another studio: keep it for session restore
   app.restoreSession = async () => {
     if (app.popout) return false; // a pop-out gets its document by handoff, never the main session
@@ -396,8 +408,12 @@ export function registerFileCommands(app) {
         app.restoreTabStudio(doc, e.tabStudio); // the studio this tab was last used in (core/tab-studio.js)
         app.openDoc(doc, { activate: false });
         n++;
-      } catch {
-        /* skip a corrupt entry */
+      } catch (err) {
+        // the next autosave replaces the session: keep the damaged copy where Doctor can repair it
+        log.warn("storage", "A document of the last session could not be restored", err);
+        if (!e?.bytes) continue;
+        app.emit("recents", await addRecent({ name: `${e.name || "Untitled"}.ofini`, bytes: e.bytes }));
+        app.toast(t("“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.", { name: e.name || "Untitled" }), "warning", 12000);
       }
     }
     if (n) {
