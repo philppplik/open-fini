@@ -17,8 +17,8 @@ use libc::{c_int, pid_t};
 use super::{which, Listener, Shell, Spec};
 
 /// Ends the process group `$1` when its input closes, which happens when OpenFini is gone for any reason. The host ends
-/// the watchdog itself when the program ended normally.
-const WATCHDOG: &str = r#"read -r _; kill -KILL -- "-$1""#;
+/// the watchdog itself when the program ended normally. `-s KILL`, because dash refuses `kill -KILL -- -123`.
+const WATCHDOG: &str = r#"read -r _; kill -s KILL -- "-$1""#;
 
 pub struct Tree {
     /// Process id of the program, which is also its session and process group.
