@@ -208,7 +208,7 @@
 .of-etab.dirty:not(:hover) .of-etab__close::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--of-text-dim); }
 .of-diskbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--of-bg-raised); color: var(--of-text); font-size: var(--of-fs-sm); border-bottom: 1px solid var(--of-border-soft); }
 .of-diskbar span { flex: 1; min-width: 160px; }
-.of-diskbar sl-icon { color: var(--of-warning, var(--of-accent)); }
+.of-diskbar sl-icon { color: var(--of-warn, var(--of-accent)); }
 .of-etab__close:hover { background: var(--of-active); color: var(--of-text); }
 .of-editor__host { flex: 1; min-height: 0; min-width: 0; position: relative; }
 .of-editor__host .cm-editor { height: 100%; }

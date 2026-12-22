@@ -80,7 +80,7 @@ export function createExplorer(ws) {
     if (!tree.length) list.append(h("div.of-empty", "This project has no files yet."));
     const sum = `${web.files.size} file${web.files.size === 1 ? "" : "s"} · ${formatBytes(web.totalBytes())}`;
     // where the files are, with what can be done about it (disk-folder.js)
-    const home = web.disk ? { icon: "hdd", label: t("On disk"), title: t("You edit the files of “{folder}” itself. Save writes them.", { folder: web.disk.root || web.disk.name }) } : web.settings.disk ? { icon: "exclamation-triangle", label: t("Folder not connected"), title: t("Only your unsaved files are here. Connect the folder to go on.") } : ws.doc.source?.kind === "text" ? null : { icon: "file-earmark-zip", label: t("Copy in this document"), title: t("Changes stay in this document. No folder on disk is changed.") };
+    const home = web.disk ? { icon: "laptop", label: t("On disk"), title: t("You edit the files of “{folder}” itself. Save writes them.", { folder: web.disk.root || web.disk.name }) } : web.settings.disk ? { icon: "exclamation-triangle", label: t("Folder not connected"), title: t("Only your unsaved files are here. Connect the folder to go on.") } : ws.doc.source?.kind === "text" ? null : { icon: "file-earmark-zip", label: t("Copy in this document"), title: t("Changes stay in this document. No folder on disk is changed.") };
     empty(info);
     info.append(h("span", sum));
     if (home) {

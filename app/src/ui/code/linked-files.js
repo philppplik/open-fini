@@ -250,7 +250,7 @@ function renderList(ws, linked, el, hasLocal) {
   if (missing.length) {
     const open = h("button.of-btn.of-btn--sm", { type: "button" }, t("Open the folder…"));
     open.addEventListener("click", async () => (await import("../open-folder.js")).openFolderDialog(ws.app));
-    el.append(h("div.of-linked__note", h("span", t("{n, plural, one {# file next to this page is not loaded: a browser may only read what you open.} other {# files next to this page are not loaded: a browser may only read what you open.}}", { n: new Set(missing.map((d) => d.message)).size })), open));
+    el.append(h("div.of-linked__note", h("span", t("{n, plural, one {# file next to this page is not loaded: OpenFini only knows the page here, not its folder.} other {# files next to this page are not loaded: OpenFini only knows the page here, not its folder.}}", { n: new Set(missing.map((d) => d.message)).size })), open));
   }
 }
 
