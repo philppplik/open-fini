@@ -4,7 +4,7 @@ import { createNode, shapeGeometry } from "../../core/nodes.js";
 import { translate } from "../../core/math.js";
 import { addNodes, applyStyle } from "../../core/ops.js";
 import { pathToData, dataToPath2D, linePath, pathBBox, transformPath } from "../../engine/vector/path.js";
-import { SHAPE_PRESETS, getPreset } from "../../engine/vector/presets.js";
+import { SHAPE_PRESETS, getPreset, loadShapes, buildShape } from "../../engine/vector/presets.js";
 import { collectTargets, snapPoint, drawSnapMark } from "../../core/snap.js";
 import { cssColor } from "../../core/color.js";
 
@@ -176,10 +176,74 @@ export class PresetShapeTool extends ShapeTool {
   static label = "Shapes";
   static icon = "hexagon";
   static options = [{ key: "preset", label: "Shape", type: "select", options: SHAPE_PRESETS.map((p) => ({ value: p.id, label: p.label })), default: "heart" }];
+  activate() {
+    super.activate();
+    loadShapes();
+  }
   build(x, y, w, h) {
     const p = getPreset(this.opts.preset) || SHAPE_PRESETS[0];
-    const node = createNode("path", { name: p.label, path: p.build(Math.max(w, 0.01), Math.max(h, 0.01)), rule: p.rule || "nonzero", m: translate(x, y) });
-    return applyStyle(this.app, node);
+    const path = p.build(Math.max(w, 0.01), Math.max(h, 0.01));
+    if (!path) return null; // the shape builders are still loading
+    return applyStyle(this.app, createNode("path", { name: p.label, path, rule: p.rule || "nonzero", m: translate(x, y) }));
+  }
+}
+
+/** Shapes with parameters in the context bar, drawn as curves. */
+class ParamShapeTool extends ShapeTool {
+  activate() {
+    super.activate();
+    loadShapes();
+  }
+  build(x, y, w, h) {
+    const path = buildShape(this.shape(w, h), Math.max(w, 0.01), Math.max(h, 0.01));
+    if (!path) return null;
+    const closed = path.subpaths.every((s) => s.closed);
+    return applyStyle(this.app, createNode("path", { name: this.constructor.label, path, rule: "nonzero", m: translate(x, y) }), { closed });
+  }
+}
+
+export class ArcTool extends ParamShapeTool {
+  static id = "arc";
+  static label = "Arc";
+  static icon = "circle-half";
+  static options = [
+    { key: "start", label: "Start angle", type: "int", min: -360, max: 360, step: 1, unit: "°", default: -90 },
+    { key: "sweep", label: "Sweep", type: "int", min: -360, max: 360, step: 1, unit: "°", default: 270 },
+    { key: "ratio", label: "Inner Radius", type: "range", min: 0, max: 0.99, step: 0.01, default: 0.6 },
+  ];
+  shape() {
+    return { kind: "arc", start: this.opts.start, sweep: this.opts.sweep, ratio: this.opts.ratio };
+  }
+}
+
+export class SpiralTool extends ParamShapeTool {
+  static id = "spiral";
+  static label = "Spiral";
+  static icon = "at";
+  static options = [
+    { key: "turns", label: "Turns", type: "range", min: 0.5, max: 20, step: 0.5, default: 3 },
+    { key: "ratio", label: "Inner Radius", type: "range", min: 0, max: 0.9, step: 0.01, default: 0.05 },
+  ];
+  shape() {
+    return { kind: "spiral", turns: this.opts.turns, ratio: this.opts.ratio };
+  }
+}
+
+const CORNERS = [["round", "Round"], ["chamfer", "Chamfer"], ["cut", "Cut"], ["notch", "Notch"], ["square", "Square"]].map(([value, label]) => ({ value, label }));
+export class CornersTool extends ParamShapeTool {
+  static id = "corner-rect";
+  static label = "Corner Rectangle";
+  static icon = "app";
+  static options = [
+    { key: "tl", label: "Top left", type: "select", options: CORNERS, default: "round" },
+    { key: "tr", label: "Top right", type: "select", options: CORNERS, default: "chamfer" },
+    { key: "br", label: "Bottom right", type: "select", options: CORNERS, default: "round" },
+    { key: "bl", label: "Bottom left", type: "select", options: CORNERS, default: "chamfer" },
+    { key: "size", label: "Corner size", type: "range", min: 0, max: 200, step: 1, unit: "px", default: 16 },
+  ];
+  shape() {
+    const o = this.opts;
+    return { kind: "corners", corners: [o.tl, o.tr, o.br, o.bl].map((type) => ({ t: type, r: o.size })) };
   }
 }
 
