@@ -3,7 +3,8 @@
 import { cssColor } from "../../core/color.js";
 import { dataToPath2D } from "../vector/path.js";
 import { fontCss } from "../../core/fonts.js";
-import { getEffect } from "../pixel/index.js";
+import { getEffect } from "../pixel/registry.js";
+import { gaussianBlurImage } from "../pixel/blur.js";
 import { createCanvas } from "../../core/doc.js";
 
 export const BLEND = {
@@ -510,8 +511,7 @@ function blurCanvas(src, w, h, sigma, pool) {
   } else {
     const sctx = pool.ctx(src);
     const img = sctx.getImageData(0, 0, w, h);
-    const f = getEffect("filter", "gaussian-blur");
-    const r = f ? f.apply({ width: w, height: h, data: img.data }, { ...f.defaults, radius: sigma }, { scale: 1 }) : img;
+    const r = gaussianBlurImage({ width: w, height: h, data: img.data }, sigma);
     octx.putImageData(new ImageData(r.data, w, h), 0, 0);
   }
   return out;
