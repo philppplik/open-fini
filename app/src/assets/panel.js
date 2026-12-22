@@ -68,7 +68,7 @@ export function createAssetPanel(app) {
       })),
       "-",
       { label: t("Sources…"), icon: "cloud", run: () => dialogs().then((m) => m.sourcesDialog(app)) },
-      { label: t("Credits…"), icon: "card-list", run: () => dialogs().then((m) => m.creditsDialog(app)) },
+      { label: t("Credits…"), icon: "card-text", run: () => dialogs().then((m) => m.creditsDialog(app)) },
     ], { label: t("Filter, sources and credits") });
   });
 
