@@ -70,7 +70,7 @@ export function rankCommands(entries, query, { studio = "", recent = [], limit =
       const byId = fuzzyScore(q, idWords(e.id));
       const bySection = fuzzyScore(q, `${sectionOf(e.id)} ${e.label}`);
       const byShortcut = e.shortcut && normShortcut(e.shortcut).includes(normShortcut(q)) && q.length > 1 ? 40 : -1;
-      const byKeyword = e.keywords?.includes(q.toLowerCase()) ? 60 : -1; // other words for it, from the capability catalog
+      const byKeyword = e.keywords?.includes(q.toLowerCase()) ? 100 : -1; // other words for it, from the capability catalog
       const best = Math.max(byLabel, byId * 0.6, bySection * 0.8, byShortcut, byKeyword);
       if (best < 0) continue;
       score = best;
