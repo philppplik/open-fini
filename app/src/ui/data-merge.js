@@ -4,6 +4,7 @@ import { h, empty, downloadName } from "../core/util.js";
 import { openDialog } from "./dialogs.js";
 import { button, numField } from "./controls.js";
 import { parseCSV, mergeFields, mergeText, listFields, listTextFields } from "../engine/layout/data-merge.js";
+import { textOf } from "../core/text-encoding.js";
 import { platform } from "../platform/index.js";
 import { pdfPageLists, writePdf } from "../core/io.js";
 
@@ -87,7 +88,7 @@ export function dataMergeDialog(app) {
   const loadBtn = button("Load CSV file…", async () => {
     const files = await platform.openFiles({ accept: [{ name: "Data files", extensions: ["csv", "tsv", "txt"] }], multiple: false });
     if (!files.length) return;
-    const text = new TextDecoder().decode(files[0].bytes);
+    const text = textOf(files[0].bytes);
     try {
       st.table = parseCSV(text, { delimiter: "auto" });
       st.index = 0;

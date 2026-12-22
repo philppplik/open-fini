@@ -8,7 +8,8 @@ import { OfficeProject } from "../../app/src/core/office.js";
 import { createNode } from "../../app/src/core/nodes.js";
 import * as M from "../../app/src/engine/office/model.js";
 import { importOffice, exportOffice } from "../../app/src/engine/office/index.js";
-import { decodeText, encodeText, detectEol, describeSource, canSaveAsSource, saveTarget, displayName, sourceMeta, sourceSnapshot, officeFidelityNotes } from "../../app/src/core/source-format.js";
+import { decodeText, encodeText, detectEol } from "../../app/src/core/text-encoding.js";
+import { describeSource, canSaveAsSource, saveTarget, displayName, sourceMeta, sourceSnapshot, officeFidelityNotes } from "../../app/src/core/source-format.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const same = (a, b) => assert.deepEqual([...a], [...b]);
@@ -48,6 +49,20 @@ test("CRLF and the UTF-8 BOM are kept after an edit", () => {
   same(encodeText("one\ntwo\nthree\n", doc.source), [0xef, 0xbb, 0xbf, ...enc("one\r\ntwo\r\nthree\r\n")]);
   const plain = textDoc("unix.txt", enc("a\nb\n"));
   same(encodeText("a\nb\nc\n", plain.source), enc("a\nb\nc\n")); // no BOM added, LF stays LF
+});
+
+test("text in the old Windows encoding and in UTF-16 is read and written back in its encoding", () => {
+  const latin = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65, 0x20, 0x80, 0x0d, 0x0a]); // "Grüße €" as Windows-1252
+  const old = decodeText(latin);
+  assert.deepEqual(old, { text: "Grüße €\n", encoding: "windows-1252", bom: false, eol: "crlf" });
+  same(encodeText("Grüße € ä\n", old), [0x47, 0x72, 0xfc, 0xdf, 0x65, 0x20, 0x80, 0x20, 0xe4, 0x0d, 0x0a]);
+  // a character that encoding does not have: UTF-8, marked so that Windows programs read it right
+  same(encodeText("Grüße 🙂", old), [0xef, 0xbb, 0xbf, ...enc("Grüße 🙂")]);
+  for (const little of [true, false]) {
+    const bytes = encodeText("Zoë\n", { encoding: little ? "utf-16le" : "utf-16be" });
+    same(bytes.subarray(0, 4), little ? [0xff, 0xfe, 0x5a, 0] : [0xfe, 0xff, 0, 0x5a]);
+    assert.equal(decodeText(bytes).text, "Zoë\n");
+  }
 });
 
 test("detectEol", () => {

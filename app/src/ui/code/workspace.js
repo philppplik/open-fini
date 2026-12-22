@@ -1001,7 +1001,7 @@ export class CodeWorkspace extends Emitter {
     const parts = [];
     if (c) parts.push(`Ln ${c.line}, Col ${c.col}${c.selected ? ` (${c.selected} selected)` : ""}`);
     if (c) parts.push(E.codeLanguageOf(c.path)?.name || "Plain text");
-    parts.push(`Spaces: ${this.web.settings.tabSize || 2}`, "UTF-8");
+    parts.push(`Spaces: ${this.web.settings.tabSize || 2}`, this.doc?.source?.encoding?.toUpperCase().replace("WINDOWS", "Windows") || "UTF-8");
     parts.push(`${this.preview.bp.label} ${this.preview.vw}px`);
     return parts.join("   ·   ");
   }

@@ -11,6 +11,7 @@
 // every animation frame and the <video> elements follow it. Paused, the viewer draws state.t.
 // Invariants: every edit is ONE commitOffice step (undo / redo, history panel, autosave); view state (playhead,
 // zoom, selection, tool) is never saved; the instance releases its media store and audio context in destroy().
+import { textOf } from "../core/text-encoding.js";
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { commitOffice } from "../core/office.js";
@@ -609,7 +610,7 @@ export function mountScene(host, doc, app) {
         try {
           if (/\.(srt|vtt)$/i.test(f.name)) {
             const { parseSubtitles, captionsToClips } = await import("./captions.js");
-            const cues = parseSubtitles(new TextDecoder().decode(f.bytes));
+            const cues = parseSubtitles(textOf(f.bytes));
             api.commitSeq("Import Captions", captionsToClips(model(), cues).model);
             continue;
           }
