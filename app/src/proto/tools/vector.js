@@ -123,6 +123,12 @@ export function flatOutline(model, n) {
   return outlineOf(model, n);
 }
 
+/** License records (assets/credits.js) of the layers a new one is made from. */
+function creditsOf(nodes) {
+  const all = new Map(nodes.flatMap((n) => (Array.isArray(n.credits) ? n.credits : [])).map((c) => [JSON.stringify(c), c]));
+  return all.size ? { credits: [...all.values()].slice(0, 32) } : {};
+}
+
 /** Replaces the layers with one vector made of their outlines (the bottom-most layer's paint). */
 export function flattenOp(model, ids) {
   const list = siblingsInOrder(model, ids);
@@ -154,6 +160,7 @@ export function flattenOp(model, ids) {
   const strokes = field(bottom, "strokes");
   if (strokes.length) fields.strokes = strokes;
   for (const k of ["opacity", "blend", "effects", "proto", "a11y"]) if (bottom[k] !== undefined) fields[k] = bottom[k];
+  Object.assign(fields, creditsOf(nodes));
   return { op: "batch", ops: [{ op: "node.create", type: "vector", parent: bottom.parent, page: bottom.page, after: top.id, fields }, { op: "node.delete", ids: list.filter((id) => nodes.some((n) => n.id === id)) }] };
 }
 
@@ -175,7 +182,7 @@ export function outlineStrokeOp(model, ids) {
     if (!out.subpaths.length) continue;
     const net = netFromPath(out);
     const b = netBBox(net) || { x: 0, y: 0, w: 0, h: 0 };
-    const fields = { name: `${n.name || "Layer"} stroke`, x: r2(b.x), y: r2(b.y), w: { mode: "fixed", value: r2(b.w) }, h: { mode: "fixed", value: r2(b.h) }, net: translateNet(net, -b.x, -b.y), fills: [{ type: "solid", color: s.color }], strokes: [] };
+    const fields = { name: `${n.name || "Layer"} stroke`, x: r2(b.x), y: r2(b.y), w: { mode: "fixed", value: r2(b.w) }, h: { mode: "fixed", value: r2(b.h) }, net: translateNet(net, -b.x, -b.y), fills: [{ type: "solid", color: s.color }], strokes: [], ...creditsOf([n]) };
     ops.push({ op: "node.create", type: "vector", parent: n.parent, page: n.page, after: id, fields });
     const fills = field(n, "fills");
     if (!fills.length || n.type === "line") ops.push({ op: "node.delete", ids: [id] });
