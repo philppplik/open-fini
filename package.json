@@ -55,9 +55,10 @@
     "wiki:check": "node scripts/wiki-sync.mjs --check",
     "knowledge:packs": "node scripts/knowledge-packs.mjs",
     "knowledge:check": "node scripts/knowledge-packs.mjs --check",
+    "ofini:bin": "node scripts/ofini-bin.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "node scripts/ofini-bin.mjs && tauri build --config src-tauri/tauri.cli.conf.json"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",

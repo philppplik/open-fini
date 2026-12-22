@@ -20,7 +20,7 @@ import { OfficeProject } from "../../app/src/core/office.js";
 import { diagnoseFile } from "../../app/src/core/doctor/file.js";
 import { readOfini, writeOfini } from "../../cli/lib/project.mjs";
 import { projectText, formatsFor } from "../../cli/lib/export.mjs";
-import { main } from "../../cli/lib/main.mjs";
+import { main } from "../packaging/_ofini-runner.js";
 import { CUBE } from "./fixtures/cube.js";
 
 const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/schema-1/sample.json", import.meta.url), "utf8"));

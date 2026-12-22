@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { unzipSync, strFromU8 } from "../../app/vendor/fflate/fflate.js";
-import { main, COMMANDS, EXIT_CODES } from "../../cli/lib/main.mjs";
+import { main, COMMANDS, EXIT_CODES } from "./_ofini-runner.js";
 import { parseArgs, splitWords, parsePages, UsageError } from "../../cli/lib/args.mjs";
 import { expandGlob } from "../../cli/lib/glob.mjs";
 import { completionScript } from "../../cli/lib/completion.mjs";
