@@ -5,6 +5,7 @@ import { SCENE_MENUS } from "../studios/scene.js";
 import { PROTO_MENUS } from "../studios/proto.js";
 import { WORLD_MENUS } from "../studios/world.js";
 import { t } from "../i18n/index.js";
+import { platform } from "../platform/index.js";
 import { menuVisible } from "./menubar-select.js";
 
 // Labels in this table are English source text: extracted by scripts/i18n-extract.mjs and translated with t() at render time.
@@ -99,7 +100,7 @@ export const MENUS = [
   ...WORLD_MENUS,
   { label: "Window", studios: [...DESIGN, "code", "proto", "world"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
-  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "-", "help.checkUpdates", "help.about"] },
+  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
 ];
 
 function itemFor(app, cmdId) {
@@ -107,6 +108,7 @@ function itemFor(app, cmdId) {
   if (!c) return null;
   // studio commands listed in a shared menu (File ▸ Import into Proto) show only in their studios
   if (c.hideOutside && c.studios && !c.studios.includes(app.studio)) return null;
+  if (c.desktopOnly && !platform.isDesktop) return null;
   const type = c.checked ? "checkbox" : undefined;
   const el = h("sl-menu-item", { value: cmdId, type, disabled: c.enabled ? !c.enabled(app) : false });
   el.dataset.key = cmdId;
