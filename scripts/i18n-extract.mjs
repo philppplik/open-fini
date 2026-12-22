@@ -44,7 +44,7 @@ export const IMPLICIT = [
   { test: (p) => p === "ui/titlebar.js", re: new RegExp(String.raw`const label = on \? ${STR} : ${STR}`, "g") },
   // dialogs, import/export and the context menus: property texts and literal toasts (translated centrally by the helpers
   // in ui/controls.js, ui/dialogs.js, ui/menus.js and the toast listener in ui/shell.js)
-  { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/context-menu/providers.js", "ui/dialogs.js", "ui/color-settings.js"].includes(p), re: new RegExp(String.raw`\b(?:label|title|hint|placeholder|message|ok|cancel):\s*${STR}`, "g") },
+  { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/context-menu/providers.js", "ui/dialogs.js", "ui/color-settings.js", "ui/master-dialogs.js", "ui/master-canvas.js", "ui/panels/layout.js"].includes(p), re: new RegExp(String.raw`\b(?:label|title|hint|placeholder|message|ok|cancel):\s*${STR}`, "g") },
   { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/dialogs.js"].includes(p) || p === "commands/file.js" || p === "commands/edit.js", re: new RegExp(String.raw`\.toast\(\s*${STR}`, "g") },
   { test: (p) => p === "ui/dialogs.js", re: new RegExp(String.raw`\["((?:[^"\\\n]|\\.)*)",\s*[\d.]+,\s*[\d.]+,\s*"(?:px|mm|in)"`, "g") },
   { test: (p) => p === "ui/dialogs.js", re: new RegExp(String.raw`^\s{2}(Screen|Print|Photo|Social|Icon):`, "gm") },

@@ -116,6 +116,7 @@ test("groups: a new item in the master group reaches the page, an own change sta
   ops.setMaster(doc, doc.pages[0], m);
   const copy = ops.overrideItem(doc, doc.pages[0], g);
   doc.set(copy.children[0], { w: 5 });
+  assert.equal(ops.pageMasterItems(doc, doc.pages[0])[0].state, "changed", "a change inside a group counts");
   doc.insert(rect({ name: "b" }), g);
   assert.deepEqual(copy.children.map((c) => c.name), ["a", "b"]);
   doc.remove(g.children[1]);

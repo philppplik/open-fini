@@ -685,7 +685,9 @@ export class Doc extends Emitter {
   /** Text frames displaying a story, in flow order. A story lives on the pages or on master pages, never on both. */
   framesOfStory(id) {
     const frames = [];
-    const add = (n) => n.type === "text" && n.storyId === id && frames.push(n);
+    const add = (n) => {
+      if (n.type === "text" && n.storyId === id) frames.push(n);
+    };
     this.walkAll(add);
     if (!frames.length) for (const m of this.masters) walk(m.root, add);
     frames.sort((a, b) => (a.flowIndex ?? 0) - (b.flowIndex ?? 0));

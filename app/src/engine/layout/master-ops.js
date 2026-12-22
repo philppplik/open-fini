@@ -104,10 +104,12 @@ const copiesOn = (host) => {
 };
 const topCopies = (host) => copiesOn(host).filter((n) => !n._parent?.fromMaster);
 /** Turns a linked item (and what is in it) into a normal one. */
-const unlink = (doc, node) => walk(node, (n) => n.fromMaster && doc.set(n, { fromMaster: undefined }));
+const unlink = (doc, node) => walk(node, (n) => void (n.fromMaster && doc.set(n, { fromMaster: undefined })));
 const isChanged = (node) => {
   let hit = false;
-  walk(node, (n) => (hit ||= !!n.fromMaster?.own.length));
+  walk(node, (n) => {
+    if (n.fromMaster?.own.length) hit = true; // no return value: false would skip the children
+  });
   return hit;
 };
 
