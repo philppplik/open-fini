@@ -975,7 +975,7 @@ export function createDesignPanel(ws) {
       const set = (len, deg, only) => put((x) => setPolar(x, hd.seg, hd.end, len, deg), t("Move handle"), only);
       return grid(
         numBox({ label: "⟋", title: t("Handle {n} length", { n: i + 1 }), value: r2(hd.len), fld: `point.len.${i}`, min: 0, onLive: (v) => set(v, hd.deg, true), onCommit: (v) => set(v, hd.deg) }),
-        numBox({ label: "∠", title: t("Handle {n} angle", { n: i + 1 }), value: r2(hd.deg), fld: `point.deg.${i}`, unit: "°", disabled: !hd.len, onLive: (v) => set(hd.len, v, true), onCommit: (v) => set(hd.len, v) }),
+        numBox({ label: "∠", title: t("Handle {n} angle", { n: i + 1 }), value: r2(hd.deg), fld: `point.deg.${i}`, unit: "°", onLive: (v) => set(hd.len, v, true), onCommit: (v) => set(hd.len, v) }),
       );
     };
     return [
@@ -983,13 +983,13 @@ export function createDesignPanel(ws) {
       grid(
         pos("x"),
         pos("y"),
-        ...(sel.length > 1 && box ? [size("w"), size("h")] : []),
       ),
-      ...(sel.length === 1 ? handlesOf(net, sel[0]).map((hd, i) => polar(hd, i)) : []),
+      sel.length > 1 && box ? grid(size("w"), size("h")) : null,
+      ...(sel.length === 1 ? handlesOf(net, sel[0]).filter((hd) => hd.len > 0).map((hd, i) => polar(hd, i)) : []),
       grid(
         numBox({ label: "◜", title: t("Corner radius"), value: same("r", 0) ?? NaN, fld: "point.r", min: 0, onLive: (v) => radius(v, true), onCommit: (v) => radius(v) }),
-        select({ label: t("Handles"), value: same("m", "none"), fld: "point.m", options: seq(MIRROR_LABELS), onChange: (v) => tool.setPoints((x, l) => setPointProps(x, l, { m: v }), t("Handle mirroring")) }),
       ),
+      select({ label: t("Handles"), value: same("m", "none"), fld: "point.m", options: seq(MIRROR_LABELS), onChange: (v) => tool.setPoints((x, l) => setPointProps(x, l, { m: v }), t("Handle mirroring")) }),
       open.length ? select({ label: t("End point"), value: same("cap", "none"), fld: "point.cap", options: seq(ARROW_LABELS), onChange: (v) => tool.setPoints((x) => setPointProps(x, open, { cap: v }), t("Arrowhead")) }) : null,
       row(iconBtn("scissors", t("Break path at points"), () => tool.setPoints((x, l) => breakPoints(x, l), t("Break path"))), sel.length === 2 ? iconBtn("link-45deg", t("Join points"), () => tool.join(), { disabled: !tool.can.join }) : null),
     ];

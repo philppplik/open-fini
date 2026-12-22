@@ -93,6 +93,13 @@ export function drawNet(ctx, cam, net, map, { accent = "#0d99ff", sel = new Set(
   net.pts.forEach((p, i) => {
     const a = S(p.x, p.y);
     const on = sel.has(i);
+    if (on) {
+      // a white ring: visible on fills in the accent color too
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = on ? accent : "#ffffff";
     ctx.beginPath();
     ctx.arc(a.x, a.y, i === hot ? 5 : 4, 0, Math.PI * 2);
@@ -297,6 +304,11 @@ export function createVectorEditTool(ws) {
     if (s.mode === "pen-start") return;
     sel = new Set([s.at]);
     pen = s.closing ? null : { i: s.at, out: s.out };
+    // a closed path is finished: back to Move points
+    if (s.closing) {
+      sub = "move";
+      ws.setCursor(CURSORS.move);
+    }
     commit(s.next, s.closing ? t("Join points") : t("Add point"));
   }
 

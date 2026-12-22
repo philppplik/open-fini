@@ -5800,5 +5800,17 @@
   "Tail position": "Position der Spitze",
   "Toggle smooth point": "Glatten Punkt umschalten",
   "Triangle arrow": "Dreieckspfeil",
-  "Up arrow": "Pfeil nach oben"
+  "Up arrow": "Pfeil nach oben",
+  "Actions for the selection": "Aktionen für die Auswahl",
+  "Bend": "Biegen",
+  "Combine closed parts": "Geschlossene Teile kombinieren",
+  "Editing a vector. Escape goes back, Enter is Done.": "Vektor wird bearbeitet. Escape geht zurück, Enter schließt ab.",
+  "Fill the box (crop)": "Rahmen füllen (beschneiden)",
+  "Handle {n} angle": "Winkel von Griff {n}",
+  "Handle {n} length": "Länge von Griff {n}",
+  "Show the whole image": "Ganzes Bild zeigen",
+  "Transform points": "Punkte transformieren",
+  "Vector editing finished.": "Vektorbearbeitung beendet.",
+  "Vector tools": "Vektorwerkzeuge",
+  "Cut path": "Pfad schneiden"
 }

@@ -103,7 +103,10 @@ export function createTools(ws) {
     act.combine.slot = "trigger";
     const menu = h("sl-menu");
     for (const [v, label] of [["union", t("Union")], ["subtract", t("Subtract")], ["intersect", t("Intersect")], ["exclude", t("Exclude")]]) menu.append(h("sl-menu-item", { value: v }, label));
-    menu.addEventListener("sl-select", (e) => edit.combine(e.detail.item.value));
+    menu.addEventListener("sl-select", (e) => {
+      edit.combine(e.detail.item.value);
+      requestAnimationFrame(() => ws.view.stage.focus({ preventScroll: true }));
+    });
     return h("sl-dropdown", { placement: "top", distance: 6, hoist: true }, act.combine, menu);
   }
 

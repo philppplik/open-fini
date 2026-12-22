@@ -12,7 +12,7 @@ export const VECTOR_TOOLS = Object.freeze([
   { id: "move", icon: "cursor", label: N_("Move points"), key: "V" },
   { id: "pen", icon: "vector-pen", label: N_("Pen"), key: "P" },
   { id: "bend", icon: "bezier2", label: N_("Bend"), key: "B" },
-  { id: "cut", icon: "scissors", label: N_("Cut"), key: "X" },
+  { id: "cut", icon: "scissors", label: N_("Cut path"), key: "X" },
   { id: "corner", icon: "app", label: N_("Corner radius"), key: "K" },
 ]);
 

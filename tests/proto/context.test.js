@@ -114,6 +114,7 @@ test("corner, cut and pen inside the mode", () => {
   p.drag([0, 0], [0, 0]);
   assert.equal(p.net().regions.length, 1, "a click on the first point closes the path");
   assert.equal(p.ws.undo.length, 2, "one undo step per click");
+  assert.equal(p.tool.sub, "move", "a closed path is finished");
 });
 
 test("three points get a transform box", () => {
