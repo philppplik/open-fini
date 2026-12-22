@@ -174,5 +174,5 @@ export const getRecentBytes = (id) => kvGet(`recent:${id}`);
 export async function saveSession(entries, active, key = "session") {
   await kvSet(key, { time: Date.now(), active, docs: entries });
 }
-export const loadSession = () => kvGet("session");
+export const loadSession = (key = "session") => kvGet(key);
 export const clearSession = () => kvDelete("session");

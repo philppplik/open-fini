@@ -161,6 +161,25 @@ export class Doc extends Emitter {
     this.saved = false;
   }
 
+  /**
+   * Runs a save. While `write` works (serializing, a file dialog, the disk), `saved` is null: an edit made meanwhile
+   * sets it to false as always, and `written()` then leaves it false, because that edit is not in the file.
+   */
+  async saving(write) {
+    const was = this.saved;
+    this.saved = null;
+    try {
+      return await write();
+    } finally {
+      if (this.saved === null) this.saved = was; // cancelled or failed
+    }
+  }
+
+  /** Called inside `saving` once the file is on disk. */
+  written() {
+    this.saved = this.saved !== false;
+  }
+
   #emitChange(t) {
     this.emit("change", { nodes: t.touched, structure: t.structure, meta: t.meta, label: t.label });
   }
