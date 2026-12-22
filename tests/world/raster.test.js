@@ -121,7 +121,7 @@ test("base-color textures are sampled through the callback; primitives through t
 
   const p = cubeScene({ camera: {} });
   delete p.nodes.n1.mesh;
-  p.nodes.n1.prim = { kind: "box", size: [1, 1, 1], segs: [1, 1, 1] };
+  p.nodes.n1.prim = { kind: "box", size: [1, 1, 1], segments: [1, 1, 1] };
   assert.equal(rasterize(p, { width: 16, height: 16 }).meshes, 0, "no kernel, no geometry");
   assert.equal(rasterize(p, { width: 16, height: 16, geometry: (n) => (n.prim ? CUBE : null) }).meshes, 1);
 });

@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bounds, counts, euler, faceNormal, meshHash, signedVolume, validateMesh } from "../../../app/src/engine/world/mesh/mesh.js";
 import { checkManifold } from "../../../app/src/engine/world/mesh/halfedge.js";
-import { PRIMITIVES, primitive, primitiveKinds } from "../../../app/src/engine/world/mesh/prims.js";
+import { primitive, primitiveKinds } from "../../../app/src/engine/world/mesh/prims.js";
+import { PRIM_KINDS, PRIM_PARAMS, normalizePrim, primDefaults, primProblem } from "../../../app/src/engine/world/prim-params.js";
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "meshes", "prims.json");
 const OPEN = new Set(["plane", "grid", "disc"]);
@@ -48,7 +49,39 @@ function cases() {
 test("every primitive kind has defaults and a variant", () => {
   assert.equal(primitiveKinds.length, 19);
   for (const k of primitiveKinds) assert.ok(VARIANTS[k], k);
-  assert.deepEqual(Object.keys(PRIMITIVES), primitiveKinds);
+  assert.deepEqual(PRIM_KINDS, primitiveKinds);
+});
+
+test("the stored defaults and the kernel agree for every kind", () => {
+  for (const kind of PRIM_KINDS) {
+    const full = primDefaults(kind);
+    assert.deepEqual(normalizePrim(full), full, `${kind}: defaults are in range`);
+    assert.equal(meshHash(primitive(full)), meshHash(primitive({ kind })), kind);
+    for (const [k, v] of Object.entries(full)) if (k !== "kind") assert.equal(primProblem(kind, k, v), null, `${kind}.${k}`);
+  }
+});
+
+test("changing each parameter changes the generated mesh", () => {
+  // a parameter that only counts together with another one starts from a shape where it does
+  const start = { "box.radiusSegments": { radius: 0.2 } };
+  for (const kind of PRIM_KINDS) {
+    for (const [name, p] of Object.entries(PRIM_PARAMS[kind])) {
+      const from = { ...primDefaults(kind), ...start[`${kind}.${name}`] };
+      const other = p.type === "enum" ? p.of.find((x) => x !== p.def) : p.type.startsWith("int") ? (Array.isArray(p.def) ? p.def.map((v) => v + 1) : p.def + 2) : Array.isArray(p.def) ? p.def.map((v, i) => v * (i ? 1 : 1.3)) : p.def ? p.def * 0.8 : 0.1;
+      assert.equal(primProblem(kind, name, other), null, `${kind}.${name}`);
+      assert.notEqual(meshHash(primitive({ ...from, [name]: other })), meshHash(primitive(from)), `${kind}.${name}`);
+    }
+  }
+});
+
+test("wrong primitive parameters are named, and the kernel stays safe with them", () => {
+  assert.equal(primProblem("cylinder", "height", 2).code, "unknown-param");
+  assert.equal(primProblem("sphere", "segments", 2.5).code, "integer");
+  assert.equal(primProblem("sphere", "segments", 1e9).severity, "warning");
+  assert.equal(primProblem("box", "size", [1, 2]).code, "number");
+  assert.equal(primProblem("plane", "size", 12), null);
+  assert.equal(meshHash(primitive({ kind: "plane", size: 12 })), meshHash(primitive({ kind: "plane", size: [12, 12] })));
+  assert.equal(meshHash(primitive({ kind: "sphere", radius: "big", segments: NaN })), meshHash(primitive({ kind: "sphere" })));
 });
 
 test("primitives are valid, welded, oriented outward, closed where solid", () => {

@@ -3,6 +3,7 @@ import { h, prettyShortcut, empty } from "../core/util.js";
 import { OFFICE_MENUS } from "../studios/office.js";
 import { SCENE_MENUS } from "../studios/scene.js";
 import { PROTO_MENUS } from "../studios/proto.js";
+import { WORLD_MENUS } from "../studios/world.js";
 import { t } from "../i18n/index.js";
 import { menuVisible } from "./menubar-select.js";
 
@@ -13,7 +14,7 @@ const DESIGN = ["vector", "pixel", "layout"];
 export const MENUS = [
   {
     label: "File",
-    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
+    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
   },
   {
     label: "Edit",
@@ -95,7 +96,8 @@ export const MENUS = [
   ...OFFICE_MENUS,
   ...SCENE_MENUS,
   ...PROTO_MENUS,
-  { label: "Window", studios: [...DESIGN, "code", "proto"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }] }, // ui/docking/view.js
+  ...WORLD_MENUS,
+  { label: "Window", studios: [...DESIGN, "code", "proto", "world"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
   { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "-", "help.checkUpdates", "help.about"] },
 ];

@@ -281,6 +281,13 @@ Application interface design on a canvas that is real HTML and CSS: frames, auto
 variables, prototypes and code export. During the 1.3.x preview it exists only with *Settings ▸ Labs ▸ Proto Studio*;
 it is registered in `studios/proto.js` and starts in the *More* menu. See the [Proto Studio guide](proto-studio.md).
 
+## World studio (Labs)
+
+3D scenes: parametric shapes with modifiers, lights, cameras, materials and an environment in a WebGPU or WebGL 2
+viewport, with GLB, glTF, OBJ, STL and PLY import and export. During the 1.4.x preview it exists only with *Settings ▸
+Labs ▸ World Studio*; it is registered in `studios/world.js` and starts in the *More* menu. See the
+[World Studio guide](world-studio.md).
+
 ## Office studio
 
 A page-based word processor for Word (.docx), OpenDocument (.odt), RTF, HTML, Markdown and text documents, with

@@ -198,7 +198,7 @@ export async function createBackend(THREE, o) {
     await r.init();
     r.onDeviceLost = (lossInfo) => onLoss(r, lossInfo);
     r.shadowMap.enabled = settings.shadows.kind !== "off";
-    r.shadowMap.type = settings.shadows.kind === "hard" ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; // PCSS-like contact hardening comes with the Quality passes
+    r.shadowMap.type = settings.shadows.kind === "hard" ? THREE.BasicShadowMap : THREE.PCFShadowMap; // PCSS-like contact hardening comes with the Quality passes
     r.toneMapping = toneMappingOf(THREE, settings.tone);
     r.toneMappingExposure = Math.pow(2, settings.exposure);
     r.outputColorSpace = THREE.SRGBColorSpace;

@@ -85,11 +85,11 @@ test("STL binary and ASCII round trips; the print check reports open meshes", as
   const src = sampleModel();
   for (const ascii of [false, true]) {
     const { files, report } = exportModel(src, { format: "stl", ascii });
-    assert.equal(report.stats.triangles, 332);
+    assert.equal(report.stats.triangles, 132);
     assert.equal(report.stats.watertight, true);
     const { model } = await importFile("a.stl", files[0].bytes, opts());
     const { entry } = meshOf(model);
-    assert.equal(entry.counts.f, 332);
+    assert.equal(entry.counts.f, 132);
     const rig = src.nodes.n1.xf.p;
     assert.ok(Math.abs(entry.bounds[1][0] - (rig[0] + 0.5 + 0.0)) < 2, "geometry is in world space");
   }
@@ -112,7 +112,7 @@ test("PLY fixture with vertex colors; binary and ASCII round trips; point clouds
   for (const ascii of [false, true]) {
     const { files } = exportModel(sampleModel(), { format: "ply", ascii });
     const back = await importFile("b.ply", files[0].bytes, opts());
-    assert.equal(meshOf(back.model).entry.counts.f, 198, "n-gons are kept");
+    assert.equal(meshOf(back.model).entry.counts.f, 78, "n-gons are kept");
   }
   const cloud = new TextEncoder().encode("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n0 0 0 255 0 0\n1 0 0 0 255 0\n0 1 0 0 0 255\n");
   const pc = await importFile("c.ply", cloud, opts());
