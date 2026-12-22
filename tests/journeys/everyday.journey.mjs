@@ -1,0 +1,107 @@
+// Small things people do all day, in the places where they are easy to break.
+import { fakeDisk } from "./save.journey.mjs";
+import { installState, pageDesignFixture } from "./lib.mjs";
+
+const pick = (name) => {
+  const app = window.openfini;
+  app.select(app.page.root.children.filter((n) => n.name === name || n.type === name));
+};
+
+export const journeys = [
+  {
+    name: "prompt-answers-at-once",
+    async run(j) {
+      await installState(j);
+      await j.eval(pageDesignFixture, "vector");
+      await j.eval(pick, "Star");
+      // Enter right after the dialog was asked for, before it has finished opening
+      await j.eval(() => void window.openfini.run("shape.offset"));
+      await j.until(() => document.querySelector("sl-dialog sl-input"), "the dialog");
+      await j.key("Enter");
+      await j.until(() => window.openfini.doc.history.canUndo && !window.openfini.page.root.children.some((n) => n.name === "Star"), "the offset path", 5000);
+      // typing replaces the suggested value
+      const asked = j.eval(() => import("/src/ui/dialogs.js").then((m) => m.promptDialog({ title: "Name", label: "Name", value: "Old" })));
+      await j.until(() => document.activeElement?.closest?.("sl-dialog")?.contains(document.activeElement) && document.activeElement.tagName === "SL-INPUT", "the focus in the field");
+      await j.type("New");
+      await j.key("Enter");
+      j.equal(await asked, "New", "typing replaces the selected value");
+    },
+  },
+  {
+    name: "save-from-a-field",
+    async run(j) {
+      await installState(j);
+      await j.eval(fakeDisk);
+      await j.eval(pageDesignFixture, "vector");
+      await j.eval(pick, "Rect");
+      await j.settle();
+      // a number typed into the Transform panel, then Ctrl+S with the cursor still in the field
+      await j.click("text=Transform");
+      const field = await j.until(() => {
+        const el = [...document.querySelectorAll("input")].find((x) => window.jt.visible(x) && x.value === "160");
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }, "the width field");
+      await j.click(field, { count: 3 });
+      await j.type("200");
+      await j.key("Mod+S");
+      await j.until(() => window.openfini.doc.saved === true, "the save", 5000);
+      j.equal(await j.eval(async () => {
+        const { loadOfini } = await import("/src/core/ofini.js");
+        const doc = await loadOfini(Object.values(window.disk)[0]);
+        return doc.pages[0].root.children.find((n) => n.name === "Rect").w;
+      }), 200, "the typed width is in the file");
+    },
+  },
+  {
+    name: "paste-into-another-document",
+    options: { studio: "pixel" },
+    async run(j) {
+      await installState(j);
+      await j.eval(pageDesignFixture, "pixel");
+      await j.eval(pick, "pixel");
+      const color = () => j.eval(() => {
+        const app = window.openfini;
+        const n = app.page.root.children.find((x) => x.type === "pixel");
+        return [...app.doc.getPixels(n).getContext("2d").getImageData(330, 210, 1, 1).data];
+      });
+      const before = await color();
+      await j.eval(() => {
+        const app = window.openfini;
+        app.setStudio("vector");
+        app.run("edit.copy");
+        app.newDoc({ name: "Other", width: 600, height: 400 });
+      });
+      await j.run("edit.pasteInPlace");
+      j.equal(await color(), before, "a pixel layer keeps its picture in the other document");
+      const clean = await j.eval(async () => {
+        return window.openfini.doc.pixels.size;
+      });
+      j.equal(clean, 1, "no pictures of the clipboard are left behind in the document");
+    },
+  },
+  {
+    name: "document-setup-keeps-other-pages",
+    options: { studio: "layout" },
+    async run(j) {
+      await installState(j);
+      await j.eval(pageDesignFixture, "layout");
+      await j.eval(() => {
+        const { doc } = window.openfini;
+        doc.addPage({ w: 300, h: 900 });
+        doc.set(doc.pages[1], { margins: { top: 5, right: 6, bottom: 7, left: 8 } });
+      });
+      const sizes = () => j.eval(() => window.openfini.doc.pages.map((p) => [p.w, p.h, p.margins.left, p.bleed]));
+      const before = await sizes();
+      await j.run("file.docSetup");
+      await j.until(() => window.jt.dialog(), "the dialog");
+      await j.click("sl-dialog[open] sl-input");
+      await j.key("End");
+      await j.type(" 2");
+      await j.click("text=Apply");
+      await j.until(() => window.openfini.doc.name === "Fixture 2", "the new name");
+      j.equal(await sizes(), before, "renaming a document leaves the page sizes and margins alone");
+    },
+  },
+];

@@ -30,6 +30,7 @@ export function installShortcuts(app) {
   const generalInCode = /^(file|studio|help|vibe)\.|^edit\.(preferences)$|^view\.(theme|lowPower)$/;
   // Office, Proto and World: workspace studios like Code and Vibe, but undo/redo are the app's (their edits live in doc history)
   const generalInOffice = /^(file|studio|help|vibe)\.|^edit\.(preferences|undo|redo)$|^view\.(theme|lowPower)$/;
+  const inFields = /^file\.(save|saveAs|saveAll|open)$/;
   const workspaceStudio = (s) => !!STUDIOS[s]?.workspace; // Code, Vibe, Office and later workspace studios
   rebuild();
   app.on("commands", rebuild);
@@ -41,13 +42,28 @@ export function installShortcuts(app) {
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable || tag === "SL-INPUT" || tag === "SL-TEXTAREA" || tag === "SL-SELECT" || tag === "SL-COLOR-PICKER";
   };
 
+  /** Saving and opening work from every field; what was typed there is applied first. */
+  function fromField(ev) {
+    const key = normalize(ev);
+    const c = (isMac ? ev.metaKey : ev.ctrlKey) && table.find((x) => inFields.test(x.id) && x.key === key && x.mod && x.alt === ev.altKey && x.shift === ev.shiftKey);
+    if (!c) return false;
+    ev.preventDefault();
+    const field = ev.target;
+    if (/INPUT$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
+    if (app.isEnabled(c.id)) app.run(c.id);
+    return true;
+  }
+
   /** Runs the shortcut handling for a key event. `force` ignores the "typing in a field" guard (used by the text editor). */
   function dispatch(ev, force = false) {
     if (ev.defaultPrevented && !force) return false;
-    if (document.querySelector("sl-dialog[open]")) return false;
     const mod = isMac ? ev.metaKey : ev.ctrlKey;
-    if (!force && typing(ev)) return false;
     const key = normalize(ev);
+    if (document.querySelector("sl-dialog[open]")) {
+      if (mod && key === "S") ev.preventDefault(); // not the browser's "save this web page"
+      return false;
+    }
+    if (!force && typing(ev)) return fromField(ev);
 
     if (!force && !workspaceStudio(app.studio) && !mod && !ev.altKey && app.tool?.keyDown?.(ev)) {
       ev.preventDefault();
@@ -105,6 +121,10 @@ export function installShortcuts(app) {
   window.addEventListener("keydown", (ev) => {
     dispatch(ev);
   });
+  // most one-line fields keep their keys to themselves, so they are asked on the way down (text editors handle their own)
+  window.addEventListener("keydown", (ev) => {
+    if (/INPUT$/.test(ev.target?.tagName) && !document.querySelector("sl-dialog[open]") && fromField(ev)) ev.stopPropagation();
+  }, true);
   /** Used by the in-canvas text editor to let app-level shortcuts (save, zoom, ...) through. */
   app.handleShortcut = (ev) => dispatch(ev, true);
 }
