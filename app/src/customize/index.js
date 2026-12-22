@@ -138,8 +138,15 @@ export function installCustomization(app, { defaults } = {}) {
     // ---- layout and workspaces
     panelIds: (studio) => ({ top: dockDef(studio)?.top || [], bottom: dockDef(studio)?.bottom || [], closed: dockDef(studio)?.closed || [] }),
     /** The layout of a studio (or "studio:app"); without a stored one, the panels that start closed are hidden. */
-    layout: (studio) => snapshotLayout((app.prefs.layout || {})[studio] ?? { hidden: dockDef(studio)?.closed || [] }),
-    visiblePanels: (studio, ids) => visiblePanels(ids, ((app.prefs.layout || {})[studio] || {}).hidden),
+    layout(studio) {
+      const closed = dockDef(studio)?.closed || [];
+      const l = (app.prefs.layout || {})[studio];
+      const s = snapshotLayout(l ?? { hidden: closed });
+      // a layout stored before the Asset Library existed does not open it
+      if (l && !l.assets && closed.includes("assets") && !s.hidden.includes("assets")) s.hidden.push("assets");
+      return s;
+    },
+    visiblePanels: (studio, ids) => visiblePanels(ids, api.layout(studio).hidden),
     /** `ws` = name of the workspace this layout started from (kept when omitted; Window ▸ Workspace ▸ Reset). */
     setLayout(studio, state, { ws, keepDock = false } = {}) {
       const s = snapshotLayout(state);
@@ -150,6 +157,7 @@ export function installCustomization(app, { defaults } = {}) {
       if (name) s.ws = name;
       const next = { ...(app.prefs.layout || {}) };
       const closed = dockDef(studio)?.closed || [];
+      if (closed.includes("assets") && !s.hidden.includes("assets")) s.assets = true;
       if (s.hidden.length === closed.length && closed.every((p) => s.hidden.includes(p)) && s.side === "right" && s.width === null && !s.dock && !s.preset && !s.ws) delete next[studio];
       else next[studio] = s;
       app.setPref("layout", next);

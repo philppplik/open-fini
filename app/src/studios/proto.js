@@ -27,15 +27,16 @@ export const PROTO_STUDIO = {
   tools: [],
   // Pages, Layers and Assets (left), the Design and Code panels (right, ids proto-inspector and proto-code) and the
   // Variables table (bottom)
-  top: ["proto-pages", "proto-layers", "proto-assets"],
+  top: ["proto-pages", "proto-layers", "proto-assets", "assets"],
+  closed: ["assets"],
   bottom: ["proto-inspector", "proto-code", "proto-variables"],
-  essentials: { left: [["proto-pages"], ["proto-layers", "proto-assets"]], right: [["proto-inspector", "proto-code", "comments"]], bottom: [["proto-variables"]], sizes: { left: 240, right: 280, bottom: 220 } },
+  essentials: { left: [["proto-pages"], ["proto-layers", "proto-assets", "assets"]], right: [["proto-inspector", "proto-code", "comments"]], bottom: [["proto-variables"]], sizes: { left: 240, right: 280, bottom: 220 } },
 };
 
 /** Menus of the Proto Studio (merged into ui/menus.js MENUS). The commands register when the first design mounts. */
 export const PROTO_MENUS = [
   { label: "Edit", studios: ["proto"], items: ["edit.undo", "edit.redo", "-", "proto.cut", "proto.copy", "proto.paste", "proto.duplicate", "proto.delete", "-", "proto.selectAll", "proto.deselect", "proto.selectParent", "proto.selectChildren", "-", "proto.rename", "proto.editText", "-", "edit.preferences"] },
-  { label: "Insert", studios: ["proto"], items: ["proto.addFrame", "proto.addLaptopFrame", "proto.addTabletFrame", "proto.addPhoneFrame", "proto.addWatchFrame", "-", "proto.tool.frame", "proto.tool.rect", "proto.tool.ellipse", "proto.tool.shape", "proto.tool.line", "proto.tool.pen", "proto.tool.pencil", "proto.tool.text", "proto.placeImage", "-", "proto.addPage", "-", "proto.import"] },
+  { label: "Insert", studios: ["proto"], items: ["proto.addFrame", "proto.addLaptopFrame", "proto.addTabletFrame", "proto.addPhoneFrame", "proto.addWatchFrame", "-", "proto.tool.frame", "proto.tool.rect", "proto.tool.ellipse", "proto.tool.shape", "proto.tool.line", "proto.tool.pen", "proto.tool.pencil", "proto.tool.text", "proto.placeImage", "assets.open", "-", "proto.addPage", "-", "proto.import"] },
   { label: "Object", studios: ["proto"], items: ["proto.autoLayout", "proto.gridLayout", "proto.removeAutoLayout", "proto.addLayoutGrid", "-", "proto.group", "proto.ungroup", "-", "proto.createComponent", "proto.combineVariants", "proto.goToMain", "proto.resetInstance", "proto.detachInstance", "-", "proto.bringToFront", "proto.bringForward", "proto.sendBackward", "proto.sendToBack", "-", "proto.toggleVisible", "proto.toggleLock"] },
   { label: "Vector", studios: ["proto"], items: ["proto.editVector", "-", "proto.bool.union", "proto.bool.subtract", "proto.bool.intersect", "proto.bool.exclude", "-", "proto.flatten", "proto.outlineStroke", "-", "proto.path.offset", "proto.path.simplify", "proto.path.smooth", "proto.path.reverse", "proto.path.pixel", "-", "proto.copySvg"] },
   { label: "Plugins", studios: ["proto"], items: ["proto.plugins", "proto.plugins.runLast", "-", "proto.plugins.installFolder", "proto.plugins.installZip", "proto.plugins.dev", "-", "proto.plugins.stop"] },
