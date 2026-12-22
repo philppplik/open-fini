@@ -1196,6 +1196,15 @@ T1 + T2 ─> T7 ─┬─> T16
   (7.6), the material editor panel with preview ball and node search, the Properties material tab over the graph,
   GPU baking in the app (7.5), `displace` modifier hook to the CPU evaluator, glTF import/export mapping of graphs
   (bake when needed, when T7 is merged).
+* As built, part 1 (graphs, compiler, simple panel): every node is written once against a small algebra
+  (`engine/world/material/nodes/`), which runs on the CPU in batches (`material/cpu.js`) and as TSL
+  (`world/render/tsl.js`), so the two cannot drift apart; `tests/world/render/gpu-materials.js` compares them on both
+  backends. Constants are uniforms, so a slider compiles nothing. The Properties tab (`world/material/panel.js`) is the
+  first level: values, images, starter materials and the inputs a material offers (`show`). `material/edit.js` holds the
+  edits as operations, `material/height.js` feeds displace and scatter (`material:<id>`). Preview balls are drawn on the
+  CPU in the worker pool. Not built: ambient occlusion, environment, blue noise and time nodes, node groups, and the
+  asynchronous compile (a change of the structure can cost one short pause). `registerMaterialSource` is the seam for
+  the asset library (S2.11).
 * Files: `app/src/engine/world/material/**`, `app/src/world/render/materials.js`, `app/src/ui/nodes/**`,
   `app/src/world/panels/material-editor.js`, `tests/world/material/*.test.js`, `tests/ui/nodes.test.js` (pure graph
   editing model), `docs/world-studio.md`.

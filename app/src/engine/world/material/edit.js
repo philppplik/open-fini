@@ -8,6 +8,7 @@
 //   graphIds(material) / nextNodeId(material, taken?) → "g7"
 //   setInput(material, input, value) → op   a constant of the output node (with what belongs to it, such as blending)
 //   linkImage(material, input, textureId, { alpha }) → op    an image in a slot (replaces what fed it)
+//   tiling(material) → number | null / setTiling(material, n) → op    how often its images repeat (all of them)
 //   unlink(material, input) → op            takes the link away, with the nodes only it used
 //   prune(graph, ids) → graph               removes nodes that lead nowhere, starting from `ids`
 //   pinned(material) → [{ id, node, name, def }]    inputs of graph nodes that the simple panel offers (`show`)
@@ -99,11 +100,20 @@ export function linkImage(material, input, texture, { alpha = false } = {}) {
   if (src?.type === type && material.graph.links.filter((l) => l[0] === src.id).length === 1) return { op: "material.update", id: material.id, set: { [`graph.nodes.${src.id}.in.image`]: { tex: texture } } };
   const id = nextNodeId(material);
   const row = Object.keys(IMAGE_SLOTS).indexOf(input);
-  const node = { id, type, at: [Math.round((out.at?.[0] ?? 600) - 320), Math.round((out.at?.[1] ?? 120) - 120 + row * 190)], in: { image: { tex: texture } } };
+  const node = { id, type, at: [Math.round((out.at?.[0] ?? 600) - 320), Math.round((out.at?.[1] ?? 120) - 120 + row * 190)], in: { image: { tex: texture }, ...(tiling(material) && tiling(material) !== 1 ? { scale: [tiling(material), tiling(material)] } : {}) } };
   let graph = { nodes: { ...material.graph.nodes, [id]: node }, links: [...material.graph.links.filter((l) => !(l[2] === out.id && l[3] === input)), [id, input === "alpha" && alpha ? "alpha" : slot.out, out.id, input]] };
   if (from) graph = prune(graph, [from[0]]);
   return graphUpdate(material, graph, input === "alpha" ? blendFor(material, true) : {});
 }
+
+const imageNodes = (material) => Object.values(material.graph?.nodes || {}).filter((n) => n.type === "texture.image" || n.type === "texture.normal");
+
+/** How often the images repeat over the surface: one number for all of them, null without images. */
+export function tiling(material) {
+  const n = imageNodes(material)[0];
+  return n ? (n.in?.scale?.[0] ?? 1) : null;
+}
+export const setTiling = (material, v) => ({ op: "material.update", id: material.id, set: Object.fromEntries(imageNodes(material).map((n) => [`graph.nodes.${n.id}.in.scale`, [v, v]])) });
 
 export function unlink(material, input) {
   const out = outputNode(material);

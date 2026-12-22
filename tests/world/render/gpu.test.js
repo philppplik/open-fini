@@ -129,6 +129,8 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(r.lean.risesRight < r.lean.flat - 5 && r.lean.fallsRight > r.lean.flat + 5, JSON.stringify(r.lean));
     assert.ok(r.lean.risesDown > r.lean.flat + 5 && r.lean.risesUp < r.lean.flat - 5, JSON.stringify(r.lean));
     assert.deepEqual(r.slider, { compiled: 0, changed: true });
-    assert.deepEqual(r.presets.filter((p) => p.problems.length || !(p.light > 2)), []);
+    // chrome and glass only mirror their surroundings, which are black here
+    const mirrors = ["chrome", "glass"];
+    assert.deepEqual(r.presets.filter((p) => p.problems.length || (!mirrors.includes(p.id) && !(p.light > 2))), []);
   });
 }

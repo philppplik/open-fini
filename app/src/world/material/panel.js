@@ -14,7 +14,7 @@ import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { outputNode, constant, graphLinks } from "../../engine/world/material/graph.js";
 import { nodeType } from "../../engine/world/material/nodes/index.js";
 import { materialSources, presetMaterial } from "../../engine/world/material/presets.js";
-import { IMAGE_SLOTS, assign, linkImage, pinned, setInput, slotOf, unlink, users } from "../../engine/world/material/edit.js";
+import { IMAGE_SLOTS, assign, linkImage, pinned, setInput, setTiling, slotOf, tiling, unlink, users } from "../../engine/world/material/edit.js";
 import { linearToSrgb } from "../../engine/world/tonemap.js";
 import { section, selectField, checkField, textField, button, note } from "../panels/form.js";
 import { choiceName, nodeName, presetName, problemText, socketName } from "./labels.js";
@@ -346,6 +346,8 @@ export function createMaterialPanel(ws) {
     const links = graphLinks(mat);
     const glowing = links.has(`${out.id}.emissive`) || constant(nodeType(out.type).inputs.emissive || { type: "color", def: "#000000" }, out.in?.emissive).some((x) => x > 0);
     const set = (k, x, label) => ws.apply({ op: "material.update", id: mat.id, set: { [k]: x } }, label);
+    const n = tiling(mat);
+    const tiles = n === null ? null : slider(t("Image repeats"), n, { type: "float", min: 0.01, max: 1000, soft: 10, step: 0.05 }, { live: (x) => preview(mat.id, setTiling(mat, x)), done: (x) => commit(setTiling(mat, x), t("Image repeats")), disabled: ro() });
     const pbr = out.type === "output.pbr";
     const more = h(
       "details.of-world-more",
@@ -358,7 +360,7 @@ export function createMaterialPanel(ws) {
     return [
       problems.length ? h("div.of-world-problems", { role: "status" }, h("sl-icon", { name: "exclamation-triangle" }), h("ul", ...problems.slice(0, 4).map((p) => h("li", `${mat.graph.nodes[p.node] ? `${nodeName(mat.graph.nodes[p.node])}: ` : ""}${problemText(p)}`)))) : null,
       pins.length ? section(t("Pattern"), ...pins.map((p) => graphControl(mat, p.node, p.name, p.def))) : null,
-      section(t("Surface"), v("baseColor"), v("metallic"), v("roughness"), v("normal", { label: t("Relief (normal map)") }), v("alpha"), v("transmission", { label: t("Glass") }), v("emissive", { label: t("Glow") }), glowing ? v("emissiveStrength", { label: t("Glow strength") }) : null, more),
+      section(t("Surface"), v("baseColor"), v("metallic"), v("roughness"), v("normal", { label: t("Relief") }), v("alpha"), v("transmission", { label: t("Glass") }), v("emissive", { label: t("Glow") }), glowing ? v("emissiveStrength", { label: t("Glow strength") }) : null, tiles, more),
     ].filter(Boolean);
   }
 
