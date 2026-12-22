@@ -189,6 +189,62 @@ Subdivision and similar modifiers have one level for the viewport and one for re
 another one's modifier (a cutter, a mirror object, a scattered object) takes part with its own shape, *without* its own
 modifiers.
 
+## Animation
+
+Move the playhead, press **I**, move the playhead again, change something. That is the whole workflow: once a property has
+a key, every change to it writes the key at the playhead.
+
+| Set keys | How |
+| --- | --- |
+| One property | the **diamond** beside it in Properties or Scene: hollow = no key here, filled = a key at the playhead; click again to remove it |
+| Location, rotation and scale of the selection | **I**, or *Set key* in the timeline |
+| Everything you change | **Auto-key** in the timeline, a switch that stays red while it is on |
+
+Keys work for location, rotation, scale and visibility of every object, for light and camera values, for continuous amounts of
+modifiers (a bevel's width, not the number of copies), for material constants, and for the environment.
+
+The **timeline** below the viewport appears with the first key, with Auto-key or in the *Animation* workspace, and can be
+opened and closed at any time (*View ▸ Timeline*). It lists the animated objects; selected objects open their
+properties. Drag keys to move them, drag a frame to select several, right-click for more.
+
+| Key | Timeline and viewport |
+| --- | --- |
+| Space | Play or pause |
+| I | Set keys for location, rotation and scale |
+| Shift+J / Shift+K | Previous / next key |
+
+| Key | Only in the timeline |
+| --- | --- |
+| Left / Right, with Shift | One frame / ten frames |
+| Home / End | Start / end |
+| Alt+Left / Alt+Right | Move the selected keys by a frame |
+| Ctrl+C, Ctrl+V, Ctrl+A, Delete | Copy, paste at the playhead, select all, delete |
+| F9 | Easy ease |
+| U | Show or hide the property rows |
+| M | Marker |
+
+New keys ease in and out. Select keys to change that with the *Easing* menu; the curve button opens the **graph editor**,
+the same one as in the [Scene Studio](scene-studio.md#graph-editor), for speed and influence. Start, end, frame rate and
+loop are in *Scene ▸ Animation*. Nothing plays by itself.
+
+**Ready-made motion** is in the *Animate* menu, also in the timeline:
+
+* *Turntable* turns the selection once over the range, as a seamless loop.
+* *Orbit Camera* and *Dolly Camera* move the active camera around or toward the selection.
+* *Follow Path* moves an object or camera along a path. Without a path you get a circle to edit; it shows as a dashed line
+  and does not render. *Position on the path* is an ordinary property with keys.
+* *Look at Active Object* keeps the other selected objects or cameras turned to the active one.
+* *Cut to Camera* switches to a camera at the playhead. Cuts are markers: drag them to change the time. The camera view
+  follows the cuts.
+
+While a path or a target decides the position or rotation of an object, moving it by hand has no effect; change it under
+*Properties ▸ Object ▸ Relations*.
+
+**glTF** holds location, rotation and scale. Imported animations become ordinary keys, several clips one after another with
+a marker each. Exports write one animation for the whole range, or one per marker when there are markers; motion along a path and look-at are written as a key per
+frame. Animated lights, camera values, materials, modifiers and camera cuts have no place in glTF: the export message names
+each one that was left out. Animated skins and morph targets are not supported yet.
+
 ## Import and export
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
@@ -204,6 +260,8 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
   Delete deletes.
 * In edit mode Page Down and Page Up step through the elements and read their position; selected vertices are larger and
   selected edges thicker, so the selection does not depend on color.
+* In the timeline the rows are one slider: arrow keys move the playhead, which reads its frame; keys set or removed are
+  announced. Nothing plays by itself; an animation plays only when you press Play.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 
@@ -212,7 +270,9 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
 * A mesh has no loose edges: *Fill* closes gaps between existing edges but makes no face from single vertices. The knife
   needs lines that cross faces completely. On a mesh of 100,000 triangles tools follow the pointer smoothly, but starting
   or finishing one takes a few tenths of a second.
-* No material graph, animation, sculpting or UV editor, and
+* The exposure and post-processing have no keys, and paths come from the *Follow Path* circle or from files, not from the
+  Vector Studio yet. Applying a transform and *Set Origin* skip animated objects.
+* No material graph, sculpting or UV editor, and
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.

@@ -509,6 +509,7 @@ the logic on the first call.
 | `scene/actions.js`, `scene/menus.js`, `scene/browser.js`, `scene/props.js` | Actions of the menus, keys and commands; context menus; effects browser; property labels |
 | `scene/keyops.js`, `scene/edit-ops.js`, `scene/rig.js`, `scene/ai-motion.js` | Keyframe selections; clip operations; parenting, behaviors, stagger, sound-driven keyframes; the motion tools of the assistant (pure) |
 | `scene/graph.js` | Graph editor (loaded on first use) |
+| Adapter seam | `timeline.js` (`ui.objects`), `graph.js` (`ui.graphText`) and `keyops.js` (`propsOf`) also edit World animation through `world/anim-adapter.js`, which shows a World scene as a sequence and turns changes back into World operations |
 | `scene/model.js`, `scene/keyframes.js`, `scene/evaluate.js` | Pure model, animation and frame evaluation |
 | `scene/render.js`, `scene/gl.js`, `scene/effects.js` | Compositor, WebGL pass, effect registry |
 | `scene/media.js`, `scene/audio.js`, `scene/frames.js` | Media store, audio engine, exact frames |
