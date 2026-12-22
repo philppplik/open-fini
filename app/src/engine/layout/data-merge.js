@@ -205,6 +205,15 @@ function makeLookup(record) {
   return (name) => m.get(name.trim().toLowerCase());
 }
 
+/** The field names in a plain text such as a table cell. */
+export const listTextFields = (text) => [...String(text).matchAll(MARKER)].map((m) => m[1].trim()).filter(Boolean);
+
+/** Replaces the markers of a plain text; markers without a value stay. */
+export function mergeText(text, record) {
+  const get = makeLookup(record);
+  return String(text).replace(MARKER, (all, name) => get(name) ?? all);
+}
+
 /**
  * Replaces `<<Field Name>>` markers with values from `record`, keeping the styling of the run that contains the
  * marker's first character (a marker split over several runs is merged into the first one). Line breaks inside values
