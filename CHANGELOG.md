@@ -6,6 +6,8 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
+
 ### Added
 - **Vector: Shape Builder, path functions and more shapes** ([user guide](docs/studios.md#shapes-paths-and-shape-builder)): drag across overlapping shapes to merge or remove areas; Offset, Simplify, Smooth, Reverse and Align to Pixel Grid; Text to Outlines (traced); Arc, Spiral and Corner Rectangle tools, nine more preset shapes and a visual Shape Library.
 - **Proto Studio: vector networks, boolean groups and shapes (Labs)** ([user guide](docs/proto-studio.md#vectors-and-shapes)): a Pen that continues, connects and bends paths, a Pencil, a vector edit mode (points, handles, mirroring, corner radius, arrowheads), live boolean groups, Flatten, Outline Stroke, Offset, Simplify, Smooth, Reverse, Align to Pixel Grid and Copy as SVG, a library of 24 parametric shapes, stroke caps, joins and arrowheads, and the assistant and MCP tool `proto_vector`. Gradient, mesh and image fills also work on vectors and boolean groups; Copy as SVG writes them as SVG gradients (images are left out).
