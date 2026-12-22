@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSI: the command line tool (ADR 0038). "Bin_ofini.exe" is the id that Tauri's main.wxs gives the externalBin file
+     (Bin_ plus its file name), installed as [INSTALLDIR]ofini.exe. Fragments are compiled as they are, without
+     Tauri's template values. The folder "bin" gets the file under both names and joins the PATH of the computer (this MSI
+     installs for all users); [INSTALLDIR] itself holds the app's openfini.exe and stays off the PATH. Windows Installer
+     adds and removes the PATH entry itself, at any length and only once. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?if $(sys.BUILDARCH)="x86"?>
+  <?define OfiniWin64="no" ?>
+  <?else?>
+  <?define OfiniWin64="yes" ?>
+  <?endif?>
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Directory Id="OfiniBinDir" Name="bin">
+        <Component Id="OfiniCommands" Guid="8f0d8a0e-5a51-4d0f-9a5c-3f1c2f6d7b38" Win64="$(var.OfiniWin64)">
+          <RegistryValue Root="HKLM" Key="Software\OpenFini\CommandLine" Name="Path" Type="string" Value="[OfiniBinDir]" KeyPath="yes" />
+          <CopyFile Id="CopyOfini" FileId="Bin_ofini.exe" DestinationDirectory="OfiniBinDir" DestinationName="ofini.exe" />
+          <CopyFile Id="CopyOpenfini" FileId="Bin_ofini.exe" DestinationDirectory="OfiniBinDir" DestinationName="openfini.exe" />
+          <Environment Id="OfiniPath" Name="PATH" Value="[OfiniBinDir]" Action="set" Part="last" System="yes" Permanent="no" />
+        </Component>
+      </Directory>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

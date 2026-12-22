@@ -56,6 +56,44 @@ can be deleted in the thread like any comment. Every tool call is
 recorded in the AI log (*Settings ▸ Artificial intelligence ▸ Logging and actions*) with source `mcp`, the client name,
 the tool, its argument names, the time and whether it failed (metadata only).
 
+## Set up your agent
+
+These use the `ofini` command that [comes with the app](cli.md#install). No token is copied: `ofini mcp` reads address and
+token from the running app. To serve one saved file without the app, use `ofini mcp --file design.ofini` instead (add `--write` to
+allow changes). Use the name `ofini` here, not `openfini`: on Windows the updater would take a running `openfini` for the app.
+
+**Claude Code**
+
+```sh
+claude mcp add openfini -- ofini mcp
+```
+
+**Codex** (`codex mcp add openfini -- ofini mcp`, or in `~/.codex/config.toml`)
+
+```toml
+[mcp_servers.openfini]
+command = "ofini"
+args = ["mcp"]
+```
+
+**Cursor** (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`)
+
+```json
+{ "mcpServers": { "openfini": { "command": "ofini", "args": ["mcp"] } } }
+```
+
+**OpenCode** (`opencode.json`)
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": { "openfini": { "type": "local", "command": ["ofini", "mcp"], "enabled": true } }
+}
+```
+
+If an agent does not find `ofini`, restart it after installing (it keeps the PATH it was started with), or give the full path
+from *Settings ▸ Command line*.
+
 ## In a terminal
 
 `ofini mcp` ([cli.md](cli.md#mcp-server)) speaks MCP over stdio: standard output carries only JSON-RPC messages,

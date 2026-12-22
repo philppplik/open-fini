@@ -22,8 +22,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | World | 103 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
-| Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **948** | **413** | **145** | — | **95** | **32** | **42** |
+| Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
+| **Total** | **949** | **413** | **145** | — | **95** | **32** | **43** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -176,7 +176,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, comments (1): `comments.panel`
 * Commands, ext (1): `ext.manage`
 * Commands, file (30): `file.clearRecent`, `file.close`, `file.docSetup`, `file.export`, `file.exportJPG`, `file.exportOra`, `file.exportPDF`, `file.exportPNG`, `file.exportPalette.aco`, `file.exportPalette.ase`, `file.exportPalette.gpl`, `file.exportSVG`, `file.exportWEBP`, `file.extractPages`, `file.importPalette`, `file.importReport`, `file.insertPdf`, `file.lock`, `file.new`, `file.open`, `file.openFolder`, `file.openRecent`, `file.pasteSystem`, `file.place`, `file.placeFiles`, `file.preflight`, `file.save`, `file.saveAll`, `file.saveAs`, `file.saveAsOfini`
-* Commands, help (20): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
+* Commands, help (21): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
 * Commands, security (1): `security.offline`
 * Commands, settings (1): `settings.open`
 * Commands, studio (1): `studio.choose`
@@ -184,4 +184,4 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools (68): `get_document_info`, `new_document`, `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_app_logs`, `get_diagnostics`, `get_security_status`, `run_doctor`, `get_import_report`, `list_pdf_pages`, `describe_document_pages`, `extract_pdf_text`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `list_supported_formats`, `import_palette_from_text`, `export_palette`, `list_export_options`, `export_document`, `get_save_target`, `list_versions`, `save_version`, `get_collab_status`, `read_chat`, `post_chat_message`, `share_document`, `get_sharing_status`, `list_shared_documents`, `list_comments`, `get_comment_context`, `add_comment`, `reply_comment`, `resolve_comment`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools (0): none
-* CLI commands (15): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `version`, `help`, `completion`
+* CLI commands (16): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `setup`, `version`, `help`, `completion`
