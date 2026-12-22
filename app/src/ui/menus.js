@@ -238,7 +238,7 @@ export function createMenubar(app) {
   const syncStudio = () => {
     for (const dd of dropdowns) {
       // start page (no document): File, View, Studio, Help only (ui/menubar-select.js)
-      const show = menuVisible(dd._entry, { doc: app.doc, studio: app.studio, officeKind: app.officeUI?.kind || null });
+      const show = menuVisible(dd._entry, { doc: app.doc, studio: app.studio, officeKind: app.officeUI?.kind || null, worldMode: app.worldUI?.mode });
       dd.classList.toggle("hidden", !show || !!app.customize?.isMenuHidden(dd.dataset.menu));
     }
   };

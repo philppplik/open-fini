@@ -2,7 +2,9 @@
 // click and box selection, the 3D cursor, transform gizmos (move, rotate, scale with axis letters), modal G / R / S
 // with axis constraints and typed values, and the overlay painter (selection outlines with a dash pattern, light and
 // camera glyphs, the cursor, the camera frame). The math is pure (world/transform.js, world/camera.js); this module only
-// maps events to it and previews / commits operations through the workspace.
+// maps events to it and previews / commits operations through the workspace. In edit mode, clicks, regions and the
+// painter work on the elements of one mesh (world/edit/mode.js). Points are pixels of the active pane: the whole
+// viewport, or one of the four views.
 //
 //   createTools(ws, stage) → tools
 //     tools.paint(ctx, size)       the overlay (called by the view)
@@ -15,6 +17,8 @@ import * as C from "./camera.js";
 import * as T from "./transform.js";
 import { localBounds } from "./geometry.js";
 import * as G from "./grid.js";
+import { rectRegion, lassoRegion, circleRegion } from "./edit/regions.js";
+import { navHit, paintNav } from "./nav-gizmo.js";
 import { add, scale, sub, dot, norm, invert, transformPoint, applyLinear, rayBox, boxCorners, linear } from "./math.js";
 
 const AXIS_COLORS = ["#e5484d", "#30a46c", "#3e8ef7"];
@@ -46,14 +50,23 @@ export function createTools(ws, stage) {
   let modal = null; // { session, mode, start, typed, constraint, angle, last, snapFlip }
   let fly = null;
   let hoverHandle = null;
-  let marquee = null;
+  let hoverNav = null; // the part of the navigation gizmo under the pointer
+  let marquee = null; // the region being drawn: { shape: "box" | "lasso", pts }
+  let painting = null; // the pane being painted
 
-  const size = () => ws.view.size;
-  const lens = () => ws.lens(size());
+  const pane = () => painting || ws.pane;
+  const size = pane;
+  const lens = () => pane().lens;
+  /** The pointer in the active pane; without a drag or a modal tool the pane under the pointer becomes active. */
   const stagePoint = (e) => {
     const r = stage.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (!drag && !modal && !fly) ws.setPaneAt(x, y);
+    const q = ws.pane;
+    return { x: x - q.x, y: y - q.y };
   };
+  const editing = () => (ws.mode === "edit" ? ws.edit : null);
   const snapOn = (e) => (ws.snap.on ? !(e?.ctrlKey || e?.metaKey) : !!(e?.ctrlKey || e?.metaKey));
   const editable = () => !ws.readOnly;
 
@@ -61,7 +74,7 @@ export function createTools(ws, stage) {
 
   function gizmo() {
     const tool = ws.tool;
-    if (!["move", "rotate", "scale"].includes(tool) || !ws.selection.length || modal || ws.readOnly) return null;
+    if (editing() || !["move", "rotate", "scale"].includes(tool) || !ws.selection.length || modal || ws.readOnly) return null;
     const model = ws.model();
     const session = T.beginTransform(model, ws.selection, { mode: tool, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
     if (!session.items.length) return null;
@@ -117,8 +130,9 @@ export function createTools(ws, stage) {
     let best = null;
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
+      if (ws.isolated(n.id)) return;
       if (n.type !== "light" && n.type !== "camera" && n.type !== "group" && !ws.view.hiddenCutters().has(n.id)) return;
-      if (n.type === "camera" && ws.cameraView && model.scenes[ws.scene]?.camera === n.id) return;
+      if (n.type === "camera" && pane().cameraView && model.scenes[ws.scene]?.camera === n.id) return;
       const m = worldMatrix(model, n.id);
       const s = C.project(l, [m[12], m[13], m[14]], w, h);
       const d = Math.hypot(s.x - p.x, s.y - p.y);
@@ -135,6 +149,7 @@ export function createTools(ws, stage) {
     let best = null;
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
+      if (ws.isolated(n.id)) return;
       if (n.type !== "mesh" && n.type !== "instance") return;
       const inv = invert(worldMatrix(model, n.id));
       const b = localBounds(model, n.id);
@@ -155,13 +170,13 @@ export function createTools(ws, stage) {
   function pickAt(p) {
     const g = pickGlyph(p);
     if (g) return { id: g, point: null };
-    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y) : pickBounds(p);
+    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y, ws.pane) : pickBounds(p);
     return hit?.id ? hit : null;
   }
 
   /** Where a click lands in the world: the surface under it, else the ground plane, else a point in front. */
   function surfacePoint(p) {
-    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y) : pickBounds(p);
+    const hit = ws.view.mode === "gpu" ? ws.view.pick(p.x, p.y, ws.pane) : pickBounds(p);
     if (hit?.point) return hit.point.slice();
     const { w, h } = size();
     const r = C.ray(lens(), p.x, p.y, w, h);
@@ -172,32 +187,42 @@ export function createTools(ws, stage) {
     return add(r.origin, scale(r.dir, 5));
   }
 
-  function marqueeSelect(rect, e) {
+  /** Objects whose bounds on screen touch the region. */
+  function objectsIn(region) {
     const model = ws.model();
     const { w, h } = size();
     const l = lens();
-    const x0 = Math.min(rect.x0, rect.x1);
-    const x1 = Math.max(rect.x0, rect.x1);
-    const y0 = Math.min(rect.y0, rect.y1);
-    const y1 = Math.max(rect.y0, rect.y1);
+    const [x0, y0, x1, y1] = region.box;
     const hits = [];
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
-      if (n.locked) return;
+      if (n.locked || ws.isolated(n.id)) return;
       const b = localBounds(model, n.id);
       if (!b) return;
       const m = worldMatrix(model, n.id);
-      const pts = boxCorners(b).map((c) => C.project(l, transformPoint(m, c), w, h)).filter((s) => s.visible);
+      const all = boxCorners(b).map((c) => C.project(l, transformPoint(m, c), w, h));
+      const pts = all.filter((s) => s.visible);
       if (!pts.length) return;
       const bx0 = Math.min(...pts.map((s) => s.x));
       const bx1 = Math.max(...pts.map((s) => s.x));
       const by0 = Math.min(...pts.map((s) => s.y));
       const by1 = Math.max(...pts.map((s) => s.y));
-      if (bx1 >= x0 && bx0 <= x1 && by1 >= y0 && by0 <= y1) hits.push(n.id);
+      if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) return;
+      // a box takes what its bounds touch; a lasso or circle needs a corner, the middle or the outline's middles inside
+      const probe = [...pts, { x: (bx0 + bx1) / 2, y: (by0 + by1) / 2 }, ...EDGES.map(([a, c]) => ({ x: (all[a].x + all[c].x) / 2, y: (all[a].y + all[c].y) / 2 }))];
+      if (region.kind === "box" || probe.some((s) => region.has(s.x, s.y))) hits.push(n.id);
     });
-    if (e.ctrlKey || e.metaKey) ws.select(ws.selection.filter((id) => !hits.includes(id)));
-    else ws.select(hits, { add: e.shiftKey });
+    return hits;
   }
+
+  function selectRegion(region, o) {
+    if (editing()) return ws.edit.region(region, o);
+    const hits = objectsIn(region);
+    if (o.remove) ws.select(ws.selection.filter((id) => !hits.includes(id)));
+    else ws.select(hits, { add: o.add });
+  }
+  const mods = (e) => ({ add: e.shiftKey, remove: e.ctrlKey || e.metaKey });
+  const brush = (p, e) => selectRegion(circleRegion(p.x, p.y, ws.brush), { add: !(e.ctrlKey || e.metaKey), remove: e.ctrlKey || e.metaKey });
 
   // ------------------------------------------------------------------------------------------- transform sessions
 
@@ -249,7 +274,7 @@ export function createTools(ws, stage) {
 
   /** G / R / S: a modal transform that follows the pointer until a click, Enter, Escape or a right click. */
   function startModal(mode) {
-    if (!editable() || !ws.selection.length || modal || fly) return false;
+    if (!editable() || editing() || !ws.selection.length || modal || fly) return false;
     const session = T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
     if (!session.items.length) return false;
     const { w, h } = size();
@@ -307,6 +332,7 @@ export function createTools(ws, stage) {
   // ------------------------------------------------------------------------------------------- pointer events
 
   stage.addEventListener("pointerdown", (e) => {
+    if (e.target.closest?.("button")) return; // the way back out of local view and four views
     const p = stagePoint(e);
     pointer = p;
     stage.focus({ preventScroll: true });
@@ -321,7 +347,9 @@ export function createTools(ws, stage) {
     const orbitBtn = e.button === 1 || (e.button === 0 && e.altKey);
     if (orbitBtn) {
       const kind = e.shiftKey ? "pan" : e.ctrlKey || e.metaKey ? "zoom" : "orbit";
-      drag = { kind, last: p, start: p };
+      drag = { kind: ws.pane.fixed && kind === "orbit" ? "pan" : kind, last: p, start: p, left: e.button === 0 };
+    } else if (e.button === 0 && hoverNavAt(p)) {
+      drag = { kind: "nav", last: p, start: p, hit: hoverNavAt(p) };
     } else if (e.button === 2) {
       drag = { kind: "right", start: p, shift: e.shiftKey };
     } else if (e.button === 0) {
@@ -335,7 +363,13 @@ export function createTools(ws, stage) {
         session.mode = hd.mode;
         drag = { kind: "gizmo", st: { session, mode: hd.mode, start: p, last: p, angle: 0, typed: null, constraint, delta: null, axes } };
       } else {
-        const hit = pickAt(p);
+        if (ws.shape === "circle" && ws.tool === "select") {
+          drag = { kind: "brush", start: p };
+          brush(p, e);
+          stage.setPointerCapture(e.pointerId);
+          return e.preventDefault();
+        }
+        const hit = editing() ? null : pickAt(p);
         if (hit && ws.tool === "move" && editable() && !e.shiftKey && !(e.ctrlKey || e.metaKey)) drag = { kind: "object", start: p, hit };
         else drag = { kind: "click", start: p, hit, e };
       }
@@ -353,6 +387,11 @@ export function createTools(ws, stage) {
     pointer = p;
     if (modal) return updateSession(modal, p, e);
     if (!drag) {
+      const nav = hoverNavAt(p);
+      if (nav?.view !== hoverNav?.view || !nav !== !hoverNav || (ws.shape === "circle" && ws.tool === "select")) {
+        hoverNav = nav;
+        ws.view.drawOverlay();
+      }
       const g = editable() ? hitGizmo(p) : null;
       const next = g ? g.hd : null;
       if (next !== hoverHandle && (next?.axis !== hoverHandle?.axis || next?.mode !== hoverHandle?.mode)) {
@@ -363,7 +402,9 @@ export function createTools(ws, stage) {
     }
     const dx = p.x - drag.last?.x;
     const dy = p.y - drag.last?.y;
-    if (drag.kind === "orbit") ws.setCamera(C.orbit(ws.camera, -dx * 0.4, dy * 0.4));
+    if (drag.kind === "nav" && (drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_PX)) ws.setCamera(C.orbit(ws.camera, -dx * 0.4, dy * 0.4));
+    else if (drag.kind === "brush") brush(p, e);
+    else if (drag.kind === "orbit") ws.setCamera(C.orbit(ws.camera, -dx * 0.4, dy * 0.4));
     else if (drag.kind === "pan") ws.setCamera(C.pan(ws.camera, dx, dy, size().h));
     else if (drag.kind === "zoom") ws.setCamera(C.zoom(ws.camera, dy * 0.05));
     else if (drag.kind === "gizmo") updateSession(drag.st, p, e);
@@ -376,7 +417,8 @@ export function createTools(ws, stage) {
       drag = { kind: "marquee", start: drag.start };
     }
     if (drag?.kind === "marquee") {
-      marquee = { x0: drag.start.x, y0: drag.start.y, x1: p.x, y1: p.y };
+      if (ws.shape === "lasso") marquee = { shape: "lasso", pts: [...(marquee?.pts || [drag.start]), p] };
+      else marquee = { shape: "box", pts: [drag.start, p] };
       ws.view.drawOverlay();
     }
     if (drag) drag.last = p;
@@ -390,9 +432,17 @@ export function createTools(ws, stage) {
     const p = stagePoint(e);
     if (d.kind === "gizmo") finishSession(d.st, true);
     else if (d.kind === "marquee") {
-      marqueeSelect(marquee, e);
+      const pts = marquee?.pts || [];
       marquee = null;
+      if (pts.length > 1) selectRegion(ws.shape === "lasso" ? lassoRegion(pts) : rectRegion(pts[0].x, pts[0].y, pts[1].x, pts[1].y), mods(e));
       ws.view.drawOverlay();
+    } else if (d.kind === "nav") {
+      if (!d.moved && d.hit.view) ws.action(`view.${d.hit.view}`);
+    } else if (d.left && editing()) {
+      // Alt+click (without a drag): an edge loop, with Ctrl a ring
+      if (Math.hypot(p.x - d.start.x, p.y - d.start.y) <= DRAG_PX) ws.edit.loopAt(p, { add: e.shiftKey, ring: e.ctrlKey || e.metaKey });
+    } else if (d.kind === "click" && editing()) {
+      ws.edit.click(p, mods(e));
     } else if (d.kind === "click" || d.kind === "object") {
       const id = d.hit?.id || null;
       if (e.ctrlKey || e.metaKey) id && ws.select(ws.selection.filter((x) => x !== id));
@@ -404,8 +454,12 @@ export function createTools(ws, stage) {
         ws.setCursor(surfacePoint(p));
         ws.announce(t("3D cursor placed"));
       } else {
-        const hit = pickAt(p);
-        if (hit && !ws.selection.includes(hit.id)) ws.select([hit.id]);
+        if (editing()) {
+          if (ws.edit.session.empty) ws.edit.click(p);
+        } else {
+          const hit = pickAt(p);
+          if (hit && !ws.selection.includes(hit.id)) ws.select([hit.id]);
+        }
         ws.contextMenu(e.clientX, e.clientY);
       }
     }
@@ -418,6 +472,19 @@ export function createTools(ws, stage) {
     if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
   });
   stage.addEventListener("contextmenu", (e) => e.preventDefault());
+  stage.addEventListener("dblclick", (e) => {
+    if (e.altKey || !editing() || ws.shape === "circle" || modal) return;
+    ws.edit.double(stagePoint(e), { add: e.shiftKey });
+  });
+  stage.addEventListener("pointerleave", () => {
+    if (drag || modal) return;
+    pointer = null;
+    ws.view.drawOverlay();
+  });
+
+  /** The navigation gizmo of the free view (not in the camera view, not in tiny viewports). */
+  const navShown = (q) => !q.fixed && !q.cameraView && q.w > 320 && q.h > 220;
+  const hoverNavAt = (p) => (navShown(ws.pane) ? navHit(ws.pane.lens, ws.pane.w, p) : null);
   stage.addEventListener(
     "wheel",
     (e) => {
@@ -426,12 +493,13 @@ export function createTools(ws, stage) {
         fly.speed = Math.max(0.05, fly.speed * (e.deltaY > 0 ? 0.8 : 1.25));
         return;
       }
+      if (!drag && !modal) stagePoint(e); // zoom the view under the pointer
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * k;
       const dy = e.deltaY * k;
       if (e.ctrlKey || e.metaKey) ws.setCamera(C.zoom(ws.camera, dy * 0.01)); // pinch
       else if (e.shiftKey) ws.setCamera(C.pan(ws.camera, -dx || -dy, dx ? -dy : 0, size().h));
-      else if (dx || (e.deltaMode === 0 && !Number.isInteger(dy))) ws.setCamera(C.orbit(ws.camera, dx * 0.25, -dy * 0.25)); // two-finger scroll
+      else if (dx || (e.deltaMode === 0 && !Number.isInteger(dy))) ws.setCamera(ws.pane.fixed ? C.pan(ws.camera, -dx, -dy, size().h) : C.orbit(ws.camera, dx * 0.25, -dy * 0.25)); // two-finger scroll
       else ws.setCamera(C.zoom(ws.camera, Math.sign(dy) * Math.min(3, Math.abs(dy) / 100)));
     },
     { passive: false },
@@ -486,23 +554,63 @@ export function createTools(ws, stage) {
   }
 
   function paint(ctx, sz) {
+    const list = ws.panes(sz);
+    for (const q of list) {
+      painting = q;
+      ctx.save();
+      if (list.length > 1) {
+        ctx.beginPath();
+        ctx.rect(q.x, q.y, q.w, q.h);
+        ctx.clip();
+        ctx.translate(q.x, q.y);
+      }
+      try {
+        paintPane(ctx, q);
+      } finally {
+        painting = null;
+        ctx.restore();
+      }
+    }
+    if (list.length > 1) {
+      ctx.fillStyle = "rgba(10, 10, 12, 0.9)";
+      ctx.fillRect(list[0].w - 1, 0, 2, sz.h);
+      ctx.fillRect(0, list[0].h - 1, sz.w, 2);
+    }
+  }
+
+  /** Name of the view and, with the statistics overlay, the counts. */
+  function paintLabel(ctx, q) {
+    const lines = [ws.viewName(q), ...(ws.overlays.stats && q.index === ws.panes().findIndex((x) => !x.fixed) ? ws.statistics() : [])];
+    ctx.font = "500 12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    lines.forEach((text, i) => {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(20, 20, 24, 0.7)";
+      ctx.strokeText(text, 10, 10 + i * 16);
+      ctx.fillStyle = "rgba(240, 240, 244, 0.9)";
+      ctx.fillText(text, 10, 10 + i * 16);
+    });
+  }
+
+  function paintPane(ctx, q) {
     const model = ws.model();
     if (!model) return;
-    const { w, h } = sz;
+    const { w, h, cameraView } = q;
     const l = lens();
     const sel = new Set(ws.selection);
     const proj = (p) => C.project(l, p, w, h);
     const sceneCam = model.scenes[ws.scene]?.camera;
 
     // the ground (or workplane) grid is part of the GPU scene, so objects cover it; the software preview draws it here
-    if (ws.view.mode === "software" && ws.grid.visible && !ws.cameraView) paintGrid(ctx, l, w, h);
+    if (ws.view.mode === "software" && ws.grid.visible && !cameraView) paintGrid(ctx, l, w, h);
 
     // light, camera and empty glyphs
     ctx.lineWidth = 1.25;
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
       if (n.type !== "light" && n.type !== "camera" && n.type !== "group") return;
-      if (n.type === "camera" && ws.cameraView && sceneCam === n.id) return;
+      if (n.type === "camera" && cameraView && sceneCam === n.id) return;
       const m = worldMatrix(model, n.id);
       const o = proj([m[12], m[13], m[14]]);
       if (!o.visible) return;
@@ -560,9 +668,9 @@ export function createTools(ws, stage) {
     }
 
     // selection: oriented bounds, solid for the active object, dashed for the rest (not color alone)
-    for (const id of ws.selection) {
+    for (const id of editing() ? [] : ws.selection) {
       const n = model.nodes[id];
-      if (!n || n.visible === false || n.type === "light" || n.type === "camera" || n.type === "group") continue;
+      if (!n || n.visible === false || ws.isolated(id) || n.type === "light" || n.type === "camera" || n.type === "group") continue;
       const b = localBounds(model, id);
       if (!b) continue;
       const m = worldMatrix(model, id);
@@ -665,20 +773,30 @@ export function createTools(ws, stage) {
     }
 
     // box selection
-    if (marquee) {
-      const x = Math.min(marquee.x0, marquee.x1);
-      const y = Math.min(marquee.y0, marquee.y1);
+    if (marquee && q.index === ws.pane.index) {
       ctx.fillStyle = "rgba(62, 142, 247, 0.12)";
       ctx.strokeStyle = "rgba(62, 142, 247, 0.9)";
       ctx.setLineDash([4, 3]);
       ctx.lineWidth = 1;
-      ctx.fillRect(x, y, Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
-      ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0));
+      const [a, b] = marquee.pts;
+      ctx.beginPath();
+      if (marquee.shape === "box") ctx.rect(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      else for (const s of marquee.pts) ctx.lineTo(s.x, s.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.setLineDash([]);
+    }
+    if (ws.shape === "circle" && ws.tool === "select" && pointer && !modal && q.index === ws.pane.index) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, ws.brush, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     // camera view: darken outside the render frame
-    if (ws.cameraView && sceneCam) {
+    if (cameraView && sceneCam) {
       const r = model.renders?.[model.scenes[ws.scene].render];
       const ra = Array.isArray(r?.size) && r.size[1] ? r.size[0] / r.size[1] : 16 / 9;
       const fw = Math.min(w, h * ra);
@@ -692,6 +810,8 @@ export function createTools(ws, stage) {
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, 0.5, fw - 1, h - 1);
     }
+    if (navShown(q)) paintNav(ctx, l, w, q.index === ws.pane.index ? hoverNav : null);
+    if (ws.view.mode === "gpu") paintLabel(ctx, q);
   }
 
   function paintGrid(ctx, l, w, h) {
@@ -731,6 +851,7 @@ export function createTools(ws, stage) {
     get busy() {
       return !!(modal || fly || drag);
     },
+    /** The pointer in the active pane, or null outside the viewport. */
     get pointer() {
       return pointer;
     },
