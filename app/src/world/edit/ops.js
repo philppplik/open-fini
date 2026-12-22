@@ -50,6 +50,28 @@ export function createContext({ mesh, sel, mode = "v", matrix = IDENTITY, cursor
 const op = (name, map = (p) => p) => (ctx, p) => runOp(name, ctx.mesh, ctx.sel, map(p, ctx));
 const extrudeOp = (ctx) => (ctx.sel.f?.some((x) => x) ? "extrude-region" : ctx.mode !== "v" || ctx.sel.e?.some((x) => x) ? "extrude-edges" : "extrude-vertices");
 
+/** The selected edges with a face on one side only: what can be filled or bridged. */
+function open({ mesh, sel }) {
+  const { edgeN } = topology(mesh);
+  return selectEdges(mesh, selectedEdges(mesh, sel).filter((e) => edgeN[e] === 1));
+}
+
+/** Two selected faces are bridged too: they go away and their borders are joined. */
+function bridge(ctx, p) {
+  let { mesh, sel } = ctx;
+  if (sel.f?.some(Boolean)) {
+    const t0 = topology(mesh);
+    const key = (t, e) => [t.edgeV[e * 2], t.edgeV[e * 2 + 1]].sort((a, b) => a - b).join();
+    const chosen = new Set(selectedEdges(mesh, sel).map((e) => key(t0, e)));
+    mesh = runOp("delete-only-faces", mesh, sel).mesh;
+    const t1 = topology(mesh);
+    const edges = [];
+    for (let e = 0; e < t1.ne; e++) if (t1.edgeN[e] === 1 && chosen.has(key(t1, e))) edges.push(e);
+    sel = selectEdges(mesh, edges);
+  }
+  return runOp("bridge", mesh, open({ mesh, sel }), p);
+}
+
 export const MESH_TOOLS = {
   extrude: { label: N_("Extrude"), needs: "v", params: { offset: { label: N_("Offset"), kind: "vec", def: [0, 0, 0] } }, run: (ctx, p) => runOp(extrudeOp(ctx), ctx.mesh, ctx.sel, { offset: ctx.dir(p.offset) }) },
   extrudeNormals: { label: N_("Extrude along normals"), needs: "f", drag: { param: "distance", how: "normal" }, params: { distance: length(N_("Distance"), 0.2) }, run: op("extrude-normals", (p, c) => ({ distance: p.distance * c.unit })) },
@@ -135,18 +157,18 @@ export const MESH_TOOLS = {
     /** A closed loop gets a face; two open chains of edges are bridged. */
     run(ctx) {
       try {
-        return runOp("fill", ctx.mesh, ctx.sel);
+        return runOp("fill", ctx.mesh, open(ctx));
       } catch (err) {
         try {
-          return runOp("bridge", ctx.mesh, ctx.sel);
+          return runOp("bridge", ctx.mesh, open(ctx));
         } catch {
           throw err;
         }
       }
     },
   },
-  gridFill: { label: N_("Grid fill"), needs: "e", params: { offset: count(N_("Offset"), 0, { min: -100 }) }, run: op("grid-fill") },
-  bridge: { label: N_("Bridge edge loops"), needs: "e", params: { twist: count(N_("Twist"), 0, { min: -100 }) }, run: op("bridge") },
+  gridFill: { label: N_("Grid fill"), needs: "e", params: { offset: count(N_("Offset"), 0, { min: -100 }) }, run: (ctx, p) => runOp("grid-fill", ctx.mesh, open(ctx), p) },
+  bridge: { label: N_("Bridge edge loops"), needs: "e", params: { twist: count(N_("Twist"), 0, { min: -100 }) }, run: bridge },
   triangulate: { label: N_("Triangulate faces"), needs: "f", params: {}, run: op("triangulate") },
   trisToQuads: { label: N_("Triangles to quads"), needs: "f", params: { faceAngle: angle(N_("Largest angle between faces"), 40), shapeAngle: angle(N_("Largest angle of the shape"), 40) }, run: op("tris-to-quads") },
   poke: { label: N_("Poke faces"), needs: "f", params: { offset: length(N_("Offset"), 0) }, run: op("poke", (p, c) => ({ offset: p.offset * c.unit })) },

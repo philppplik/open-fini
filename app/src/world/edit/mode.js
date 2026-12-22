@@ -23,7 +23,7 @@ import { t } from "../../i18n/index.js";
 import { worldMatrix } from "../../engine/world/tree.js";
 import { runOp } from "../../engine/world/mesh/ops/index.js";
 import { toMeshData } from "../../engine/world/mesh/ofwm.js";
-import { faceCenter, faceCount, withPositions } from "../../engine/world/mesh/mesh.js";
+import { faceCenter, faceCount, meshHash, withPositions } from "../../engine/world/mesh/mesh.js";
 import { topology, edgeFaces } from "../../engine/world/mesh/halfedge.js";
 import { bsHas } from "../../engine/world/mesh/select.js";
 import { kernelMesh } from "../geometry.js";
@@ -51,6 +51,7 @@ const TOOL_MENUS = {
   "edit.falloffMenu": ["world.prop.toggle", "world.prop.connected", "-", "world.prop.smooth", "world.prop.sphere", "world.prop.root", "world.prop.linear", "world.prop.sharp", "world.prop.constant"],
 };
 const same = (a, b) => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
+const unchanged = (a, b) => a === b || (a.corners.length === b.corners.length && a.positions.length === b.positions.length && meshHash(a) === meshHash(b));
 const sameShape = (a, b) => a.corners.length === b.corners.length && a.positions.length === b.positions.length && same(a.faceStart, b.faceStart) && same(a.corners, b.corners);
 
 const fmt = (v) => (Math.round(v * 1000) / 1000).toString();
@@ -68,8 +69,10 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
   let gizmo = null; // the transform session of the handles, kept while nothing changes
   let able = null; // which tools can run on the selection
   let adjust = null;
+  const told = new Set(); // objects whose turn into a free mesh was announced
   let busy = false; // a step is being made again
 
+  const lastStep = () => ws.doc.history.entries[ws.doc.history.index - 1];
   const node = () => ws.model().nodes[id] || null;
   const matrix = () => worldMatrix(ws.model(), id);
   const through = () => ws.xray || ws.shading === "wireframe";
@@ -177,7 +180,7 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
       known.set(create.fields.body, { mesh, sel, mode: session.mode });
       const wasPrim = !!n.prim && !n.mesh;
       const ok = !!ws.apply({ op: "batch", ops: replaceMesh(model, ids, create) }, label);
-      if (ok && wasPrim && !quiet) ws.app.toast(t("“{name}” is now a free mesh: its size parameters are gone. Undo brings them back.", { name: n.name || t("Object") }), "primary", 5000);
+      if (ok && wasPrim && !quiet && !told.has(id)) told.add(id), ws.app.toast(t("“{name}” is now a free mesh: its size parameters are gone. Undo brings them back.", { name: n.name || t("Object") }), "primary", 5000);
       return ok;
     },
     commitMesh(mesh, sel, label) {
@@ -188,22 +191,23 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
     },
     commitTool(tool, ctx, params, r) {
       const label = t(MESH_TOOLS[tool].label);
-      if (r.mesh === ctx.mesh) {
+      if (unchanged(r.mesh, ctx.mesh)) {
         edit.restore();
         ws.app.toast(t("{tool}: there was nothing to change in this selection.", { tool: label }), "primary", 3000);
+        adjust.show({ id: tool, ctx, params, entry: lastStep(), made: false }); // other options may do something
         return false;
       }
       const ok = edit.commitMesh(r.mesh, r.selection, label);
-      if (ok) adjust.show({ id: tool, ctx, params, entry: ws.doc.history.entries[ws.doc.history.index - 1] });
+      if (ok) adjust.show({ id: tool, ctx, params, entry: lastStep(), made: true });
       return ok;
     },
     /** "Adjust last step": the step is taken back and made again with other options. */
-    redo(tool, ctx, params, r) {
+    redo({ id: tool, ctx, made }, params, r) {
       busy = true;
       try {
-        ws.doc.undo();
-        if (r.mesh !== session.mesh) edit.commit(r.mesh, r.selection, t(MESH_TOOLS[tool].label), { quiet: true });
-        adjust.show({ id: tool, ctx, params, entry: ws.doc.history.entries[ws.doc.history.index - 1] });
+        if (made) ws.doc.undo();
+        made = !unchanged(r.mesh, ctx.mesh) && edit.commit(r.mesh, r.selection, t(MESH_TOOLS[tool].label), { quiet: true });
+        adjust.show({ id: tool, ctx, params, entry: lastStep(), made });
       } finally {
         busy = false;
       }

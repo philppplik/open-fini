@@ -1,8 +1,8 @@
 // "Adjust last step": the options of the mesh tool that just ran, in a corner of the viewport (docs/world-studio.md ▸
 // Edit mode). It shows only for tools with options and goes away with the next change, another selection, undo or
-// Escape. A changed option runs the tool again on the mesh from before: still one undo step.
+// Escape (made: the tool changed something, so there is a step to take back). A changed option runs the tool again on the mesh from before: still one undo step.
 //
-//   createAdjust(ws, edit, host) → { show({ id, ctx, params, entry }), hide(), focus() → shown?, check(), el }
+//   createAdjust(ws, edit, host) → { show({ id, ctx, params, entry, made }), hide(), focus() → shown?, check(), el }
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { numField, vecField, checkField, selectField, keepFocus } from "../panels/form.js";
@@ -29,7 +29,7 @@ export function createAdjust(ws, edit, host) {
     e.preventDefault();
     e.stopPropagation();
     close();
-  });
+  }, true); // before the fields keep it to themselves
   // presses in the panel are not clicks in the viewport
   for (const type of ["pointerdown", "pointerup", "wheel", "dblclick", "contextmenu"]) el.addEventListener(type, (e) => e.stopPropagation());
 
@@ -43,7 +43,7 @@ export function createAdjust(ws, edit, host) {
       ws.app.toast(t(err.message), "warning", 5000);
       return render();
     }
-    edit.redo(step.id, step.ctx, params, r);
+    edit.redo(step, params, r);
   }
 
   function field(name, p, value) {

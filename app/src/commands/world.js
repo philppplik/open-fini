@@ -116,7 +116,7 @@ export function registerWorldCommands(app) {
   def("world.join", "Join", act("object.join"), { enabled: multi });
   const prop = (is) => ({ enabled: editing, checked: (a) => on(a) && is(a.worldUI.prop) });
   const falloff = (f) => prop((p) => p.falloff === f);
-  def("world.prop.toggle", "Proportional Editing", act("edit.proportional"), { icon: "broadcast", ...prop((p) => p.on) });
+  def("world.prop.toggle", "Proportional Editing", act("edit.proportional"), { icon: "radar", ...prop((p) => p.on) });
   def("world.prop.connected", "Connected Only", () => ws().setProp({ connected: !ws().prop.connected }), prop((p) => p.connected));
   def("world.prop.smooth", "Falloff: Smooth", () => ws().setProp({ falloff: "smooth", on: true }), falloff("smooth"));
   def("world.prop.sphere", "Falloff: Sphere", () => ws().setProp({ falloff: "sphere", on: true }), falloff("sphere"));

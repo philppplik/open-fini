@@ -178,6 +178,25 @@ function tunnel() {
   return runTool("deleteOnlyFaces", ctxOf(m, faces), {}).mesh;
 }
 
+test("fill never closes a closed mesh twice; bridging two faces opens them first", () => {
+  assert.throws(() => runTool("fill", ctxOf(box(), [0]), {}), /closed loop/);
+  const two = runTool("duplicate", createContext({ mesh: box(), sel: allFaces(box()), mode: "f" }), { offset: [4, 0, 0] }).mesh;
+  const facing = [...Array(12).keys()].filter((f) => [0, 1, 2, 3].every((i) => Math.abs(at(two, two.corners[two.faceStart[f] + i])[0] - (f < 6 ? 1 : 3)) < 1e-6));
+  const m = runTool("bridge", ctxOf(two, facing), {}).mesh;
+  assertValid(m);
+  assert.equal(faceCount(m), 14);
+  assert.ok(topology(m).edgeN.every((n) => n === 2), "closed");
+});
+
+test("a loop cut selects its loops only; edges with branches do not slide", () => {
+  const m = box();
+  const cut = runTool("loopCut", createContext({ mesh: m, sel: allFaces(m) }), { edge: 0, count: 2 });
+  const s = createSession(cut.mesh, { mode: "e", sel: cut.selection });
+  assert.equal(s.edges().length, 8);
+  assertValid(runTool("edgeSlide", createContext({ mesh: s.mesh, sel: s.sel, mode: "e" }), { factor: 0.5 }).mesh);
+  assert.throws(() => runTool("edgeSlide", createContext({ mesh: m, sel: allFaces(m), mode: "e" }), { factor: 0.5 }), /branches/);
+});
+
 test("lengths are meters in the world, whatever the scale of the object", () => {
   const m = box();
   const s = createSession(m, { mode: "f" });

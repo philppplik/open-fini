@@ -53,6 +53,7 @@ import { WORLD_MENU_ITEMS } from "./menus.js";
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
+const PIVOT_MENU = ["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"];
 const SNAP_MENU = ["world.snap.grid", "world.snap.vertex", "world.snap.edge", "world.snap.face"];
 const VIEW_MENU = ["world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "-", "world.view.ortho", "world.view.camera", "world.view.lookThrough", "world.view.alignCamera", "-", "world.view.frameAll", "world.view.frameSelected", "world.view.local", "world.view.quad"];
 /** What an undo step keeps alive beside the model: the mesh bodies it brings in. */
@@ -335,13 +336,13 @@ export function mountWorld(host, doc, app) {
     const at = Math.max(0, spaces.findIndex(([id]) => id === state.space));
     return group(
       t("Transform options"),
-      h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: spaces[at][1] }), disabled: ro, onclick: () => api.setSpace(spaces[(at + 1) % spaces.length][0]) }, spaces[at][1]),
-      pivot,
+      edit ? menuBtn("sliders2", t("Orientation and pivot: {space}, {pivot}", { space: spaces[at][1], pivot: pivot.selectedOptions[0]?.textContent || "" }), () => ["world.localSpace", "world.normalSpace", "-", ...PIVOT_MENU]) : h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: spaces[at][1] }), disabled: ro, onclick: () => api.setSpace(spaces[(at + 1) % spaces.length][0]) }, spaces[at][1]),
+      edit ? null : pivot,
       iconBtn("magnet", t("Snap (Ctrl inverts while dragging)"), state.snap.on, () => api.setSnap({ on: !state.snap.on }), { disabled: ro }),
-      menuBtn("chevron-expand", t("What to snap to"), () => SNAP_MENU),
-      state.snap.to.includes("grid") ? step : null,
-      edit ? iconBtn("broadcast", named(t("Proportional editing: neighbors follow"), "edit.proportional"), state.prop.on, () => api.setProp({ on: !state.prop.on })) : null,
-      edit && state.prop.on ? menuBtn("sliders", t("Falloff of proportional editing"), () => edit.toolMenu("edit.falloffMenu")) : null,
+      state.snap.on ? menuBtn("chevron-expand", t("What to snap to"), () => SNAP_MENU) : null,
+      state.snap.on && state.snap.to.includes("grid") ? step : null,
+      edit ? iconBtn("radar", named(t("Proportional editing: neighbors follow"), "edit.proportional"), state.prop.on, () => api.setProp({ on: !state.prop.on })) : null,
+      edit && state.prop.on ? menuBtn("bezier2", t("Falloff of proportional editing"), () => edit.toolMenu("edit.falloffMenu")) : null,
     );
   }
 
@@ -547,7 +548,7 @@ export function mountWorld(host, doc, app) {
     "object.rename": () => ctl.active && outliner.rename(ctl.active),
     "object.applyMenu": () => menuAt(["world.apply.location", "world.apply.rotation", "world.apply.scale", "world.apply.all"]),
     "add.menu": () => api.addMenu(),
-    "pivot.menu": () => menuAt(["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"]),
+    "pivot.menu": () => menuAt(PIVOT_MENU),
     "shading.menu": () => menuAt(["world.shading.wireframe", "world.shading.solid", "world.shading.material", "world.shading.rendered", "-", "world.shading.xray"]),
     "shading.xray": () => api.toggleXray(),
     "view.menu": () => menuAt(VIEW_MENU),

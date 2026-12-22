@@ -13,6 +13,15 @@ import { readBody, writeBody } from "../mesh-body.js";
 
 /** Canonical edge order of OFWM: vertex pairs [a0, b0, …] with a < b, and the edge id of every corner. */
 export function canonicalEdges(faceStart, corners) {
+  const k = edgeCache.get(corners);
+  if (k?.faceStart === faceStart) return k.edges;
+  const edges = buildEdges(faceStart, corners);
+  edgeCache.set(corners, { faceStart, edges });
+  return edges;
+}
+const edgeCache = new WeakMap(); // corners (never changed in place) → { faceStart, edges }
+
+function buildEdges(faceStart, corners) {
   const nf = faceStart.length - 1;
   let stride = 1;
   for (let i = 0; i < corners.length; i++) if (corners[i] >= stride) stride = corners[i] + 1;

@@ -11,7 +11,7 @@
 .of-world__banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--of-warning, #f59e0b) 16%, transparent); font-size: var(--of-fs-sm); }
 
 /* ---- toolbar */
-.of-world__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 8px; border-bottom: 1px solid var(--of-border); background: var(--of-bg-panel, var(--of-bg-app)); }
+.of-world__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; border-bottom: 1px solid var(--of-border); background: var(--of-bg-panel, var(--of-bg-app)); }
 .of-world__group { display: flex; align-items: center; gap: 2px; }
 .of-world__spacer { flex: 1 1 0; }
 .of-world__btn { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: var(--of-fs-sm); cursor: pointer; }
