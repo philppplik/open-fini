@@ -371,7 +371,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
       if (!rec) continue;
       frames.push({ id, name: rec.node?.name || "", type: rec.node?.type, box: boxOf(rec), state: rec.state, entries: rec.state === "lod" || rec.state === "block" ? geo.rootEntries(id) : [] });
     }
-    overlay.draw({ cam, selection: s.selection || [], hover: s.hover || null, marquee: s.marquee || null, frames, ...colors });
+    overlay.draw({ cam, selection: s.selection || [], hover: s.hover || null, marquee: s.marquee || null, noSize: !!s.noSize, frames, ...colors });
     stats.drawMs = performance.now() - t0;
   }
 

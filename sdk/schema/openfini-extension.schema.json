@@ -52,13 +52,13 @@
     "activationEvents": {
       "type": "array",
       "maxItems": 50,
-      "items": { "type": "string", "pattern": "^(onStartup|onStudio:(vector|pixel|layout|code|vibe)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$" },
+      "items": { "type": "string", "pattern": "^(onStartup|onAssets|onStudio:(vector|pixel|layout|code|vibe)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$" },
       "description": "When the entry script starts. Commands and importers add their own events automatically."
     },
     "permissions": {
       "type": "array",
       "maxItems": 40,
-      "items": { "type": "string", "pattern": "^(document\\.read|document\\.write|ui|storage|files|export|vibe|commands|network:https?://[^/\\s]+)$" },
+      "items": { "type": "string", "pattern": "^(document\\.read|document\\.write|ui|storage|files|export|vibe|commands|assets|network:https?://[^/\\s]+)$" },
       "description": "Capabilities the user must approve. network:<origin> allows requests to one origin, e.g. network:https://api.example.com."
     },
     "contributes": {

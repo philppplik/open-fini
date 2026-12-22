@@ -81,8 +81,7 @@ export class ExtensionHost extends Emitter {
     }
     this.app.emit("commands");
     this.emit("change");
-    this.#fire("onStartup");
-    this.#fire(`onStudio:${this.app.studio}`);
+    this.#fireStart();
     if ([...this.exts.values()].some((e) => e.valid && e.manifest.permissions.some((p) => p.startsWith("document.")))) this.#tools().catch(() => {});
   }
 
@@ -125,6 +124,7 @@ export class ExtensionHost extends Emitter {
       dynTools: new Map(),
       dynSkills: [],
       engineOffs: new Map(), // engine id -> unregister (engines.register)
+      assetOffs: new Map(), // asset source id -> unregister (assets.registerSource)
       data: null,
       crashes: 0,
       stops: [],
@@ -280,6 +280,18 @@ export class ExtensionHost extends Emitter {
 
   // ------------------------------------------------------------------ activation
 
+  /** Starts the extensions that offer asset sources; the Assets panel calls it when it opens. */
+  activateAssets() {
+    this.#fire("onAssets");
+  }
+
+  /** The events that already happened, for extensions that were just loaded, installed or switched on. */
+  #fireStart() {
+    this.#fire("onStartup");
+    this.#fire(`onStudio:${this.app.studio}`);
+    if (this.app.assetsShown) this.#fire("onAssets");
+  }
+
   #fire(event) {
     for (const ext of this.exts.values()) {
       if (this.#enabled(ext) && ext.manifest.main && ext.state === "inactive" && ext.manifest.activationEvents.includes(event)) this.activate(ext.id).catch(() => {});
@@ -371,6 +383,8 @@ export class ExtensionHost extends Emitter {
     ext.declaredTools = null;
     for (const off of ext.engineOffs?.values() || []) off();
     ext.engineOffs?.clear();
+    for (const off of ext.assetOffs?.values() || []) off();
+    ext.assetOffs?.clear();
   }
 
   /**
@@ -649,6 +663,19 @@ export class ExtensionHost extends Emitter {
       this.#log(ext, "info", `Registered the ${kind} engine “${decl.label}”${decl.local ? " (on this device)" : ""}`);
       return { id: engine.id };
     };
+    // sources of the Assets panel; like engines they live as long as the background script runs
+    H["assets.registerSource"] = async (p) => {
+      if (!ext.frame) throw new RpcError("BAD_REQUEST", "Register asset sources from the background script (main.js).");
+      if (ext.assetOffs.size >= 5 && !ext.assetOffs.has(p?.id)) throw new RpcError("QUOTA", "At most 5 asset sources.");
+      const decl = { id: v.str(p.id, "id", { max: 40, re: /^[a-z0-9][a-z0-9-]{0,39}$/ }), name: v.str(p.name, "name", { max: 60, min: 2 }), description: v.str(p.description ?? "", "description", { max: 300 }), url: v.str(p.url ?? "", "url", { max: 500 }) };
+      const [{ assetSources }, { extensionSource }] = await Promise.all([import("../assets/sources.js"), import("../assets/extension-source.js")]);
+      if (!ext.frame) throw new RpcError("BAD_REQUEST", "The extension was stopped.");
+      const invoke = (op, arg) => (ext.frame ? ext.frame.invoke("asset.run", { id: decl.id, op, arg }, 30_000) : Promise.reject(new Error(`The extension “${ext.name}” is not running.`)));
+      ext.assetOffs.get(decl.id)?.();
+      ext.assetOffs.set(decl.id, assetSources(app).register(extensionSource({ id: ext.id, name: ext.name }, decl, invoke)));
+      this.#log(ext, "info", `Added the asset source “${decl.name}”`);
+      return null;
+    };
     H["messages.post"] = (p, meta) => (this.#broadcast(ext, "message", { data: jsonSafe(p.data) }, meta?.sandbox), null);
     return H;
   }
@@ -856,8 +883,7 @@ export class ExtensionHost extends Emitter {
     this.#log(ext, "info", `${existing ? `Updated to ${manifest.version}` : `Installed ${manifest.version}`} (${rec.source.type})`);
     this.emit("change");
     if (ext.state === "inactive") {
-      this.#fire("onStartup");
-      this.#fire(`onStudio:${this.app.studio}`);
+      this.#fireStart();
     }
     return { id: manifest.id, updated: !!existing };
   }
@@ -887,8 +913,7 @@ export class ExtensionHost extends Emitter {
       ext.stops = [];
       ext.hung = false;
       this.#register(ext);
-      this.#fire("onStartup");
-      this.#fire(`onStudio:${this.app.studio}`);
+      this.#fireStart();
     } else {
       this.#unregister(ext);
       ext.state = "disabled";

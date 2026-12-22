@@ -174,7 +174,7 @@ exact layer names or instance-inner keys, comma-separated.
 (`app/src/engine/proto/lint.js`), so the CLI and the assistant report the same findings: `contrast`, `touch-target`
 (under 24 px a warning, under 44 px a note), `unbound-color`, `unbound-spacing`, `off-grid`, `detached-style`,
 `inactive-override` (instance overrides of layers the main component no longer has), `detached-instance`, `empty-frame`,
-`naming`, `overflow-text` and `unused-token`. Three checks of the file itself run only in the CLI: `schema` (validation
+`naming`, `overflow-text`, `unused-token` and `license-credit` (a placed asset needs a credit). Three checks of the file itself run only in the CLI: `schema` (validation
 errors and warnings), `unresolved` (variables, components or modes that cannot be resolved) and `clipped` (a layer
 sticking out of a parent that clips). The names of 1.3.0 still work in `--rules`: `stale-override` means
 `inactive-override`, `text-overflow` means `overflow-text`. `--fix` applies the fixes the engine marks safe (one batch per

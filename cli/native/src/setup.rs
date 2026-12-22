@@ -546,7 +546,15 @@ fn apply_step(step: &Step) -> io::Result<()> {
             let _ = fs::remove_dir(p);
             Ok(())
         }
-        Step::AddToPath(p) => user_path::change(|raw| path_add(raw, p)),
+        Step::AddToPath(p) => {
+            let system = user_path::system().unwrap_or_default();
+            if user_path::read()?.is_some_and(|(user, _)| breaks_cmd(&system, &user, p)) {
+                return Err(io::Error::other(
+                    "the PATH is so long that cmd.exe would no longer find any of its programs; remove old entries first",
+                ));
+            }
+            user_path::change(|raw| path_add(raw, p))
+        }
         Step::RemoveFromPath(p) => user_path::change(|raw| path_remove(raw, p)),
         Step::Record { file, text } => {
             fs::create_dir_all(file.parent().unwrap_or(file))?;
@@ -718,6 +726,15 @@ fn path_add(raw: &str, dir: &Path) -> Option<String> {
     Some(format!("{raw}{sep}{}", dir.display()))
 }
 
+/// The longest PATH cmd.exe can use. With a longer one it does not find the programs in it.
+const CMD_MAX: usize = 8191;
+
+/// Whether adding `dir` is what pushes the PATH of a new terminal over the limit of cmd.exe.
+fn breaks_cmd(system: &str, user: &str, dir: &Path) -> bool {
+    let len = |user: &str| expand(&format!("{system};{user}")).encode_utf16().count();
+    path_add(user, dir).is_some_and(|new| len(user) <= CMD_MAX && len(&new) > CMD_MAX)
+}
+
 /// PATH without `dir`; None when it is not there.
 fn path_remove(raw: &str, dir: &Path) -> Option<String> {
     let kept: Vec<&str> = raw.split(';').filter(|p| !is_entry(p, dir)).collect();
@@ -839,6 +856,14 @@ mod user_path {
 
 #[cfg(not(windows))]
 mod user_path {
+    pub fn read() -> std::io::Result<Option<(String, u32)>> {
+        Ok(None)
+    }
+
+    pub fn system() -> Option<String> {
+        None
+    }
+
     pub fn change(_: impl Fn(&str) -> Option<String>) -> std::io::Result<()> {
         Err(std::io::ErrorKind::Unsupported.into())
     }
@@ -1041,5 +1066,19 @@ mod tests {
             r#"/bin/mkdir -p '/usr/local/bin' && /bin/ln -sfn '/Users/o'\''k "x"/OpenFini.app/Contents/MacOS/ofini' '/usr/local/bin/ofini'"#
         );
         assert!(apple_script(&sh).contains(r#"'/Users/o'\\''k \"x\"/OpenFini"#));
+    }
+
+    #[test]
+    fn an_entry_that_breaks_cmd_is_refused() {
+        let dir = Path::new(r"C:\Apps\OpenFini\bin");
+        let user = |n: usize| "x".repeat(n);
+        assert!(!breaks_cmd("sys", &user(7000), dir));
+        assert!(breaks_cmd("sys", &user(8180), dir));
+        assert!(
+            !breaks_cmd("sys", &user(9000), dir),
+            "it was too long before"
+        );
+        let there = format!("{};{}", user(8160), dir.display());
+        assert!(!breaks_cmd("sys", &there, dir), "nothing to add");
     }
 }

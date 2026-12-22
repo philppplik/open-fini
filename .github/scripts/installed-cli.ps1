@@ -7,10 +7,12 @@ if (-not $env:CI) { throw 'This script is for CI runners.' }
 $envKey = 'HKCU:\Environment'
 function Get-RawPath { (Get-Item $envKey).GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
 function Assert($ok, $what) { if (-not $ok) { throw "FAILED: $what" } else { Write-Host "ok  $what" } }
-# what cmd.exe finds with the PATH a new terminal gets
+# what cmd.exe finds with the PATH a new terminal gets, without the made-up entries: cmd.exe finds nothing in a PATH of
+# more than 8191 characters, and they only have to survive
 function Invoke-NewTerminal($line) {
   $old = $env:Path
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  $all = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  $env:Path = ($all -split ';' | Where-Object { $_ -notmatch '\\Some Tool \d+\\bin$' }) -join ';'
   try { cmd /d /c $line } finally { $env:Path = $old }
 }
 function Start-Setup($file, $arguments) {

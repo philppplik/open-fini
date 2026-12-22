@@ -40,7 +40,7 @@ Limits: 500 files, 8 MB per file, 24 MB unpacked; paths are relative (`..`, abso
 | `engines.openfini` | Semver range (`>=0.3.0`, `^0.4.0`, `0.3.x`, `1.2 - 1.6`, `a || b`) |
 | `main` | Entry script; required when commands, importers, exporters or Vibe tools run code |
 | `icon` | A Bootstrap Icons name or a `.png`, `.svg` or `.webp` path |
-| `activationEvents` | `onStartup`, `onStudio:<id>`, `onCommand:<id>`, `onFileType:<ext>`; most extensions need none |
+| `activationEvents` | `onStartup`, `onAssets`, `onStudio:<id>`, `onCommand:<id>`, `onFileType:<ext>`; most extensions need none |
 
 ## Permissions
 
@@ -50,6 +50,7 @@ Limits: 500 files, 8 MB per file, 24 MB unpacked; paths are relative (`..`, abso
 | `document.write` | Every other document tool through `document.callTool` |
 | `ui` | `ui.*` (messages, dialogs, forms, panels, status) and `studio.set` |
 | `storage` | A private key-value store (256 KB per value, 200 keys, 1 MB) |
+| `assets` | `assets.registerSource`: a source of the Assets panel |
 | `files` | `files.open` and `files.save`, always through the system dialog |
 | `export` | `document.export`: render layers or pages to PNG, JPEG, WebP or SVG bytes |
 | `vibe` | `vibe.registerTool`, `registerSkill`, `contributes.vibeTools` and `vibeSkills` |
@@ -78,6 +79,7 @@ Limits: 500 files, 8 MB per file, 24 MB unpacked; paths are relative (`..`, abso
 | `files.open`, `files.save` | `files` |
 | `events.on(name, fn)` with `documentChanged`, `selectionChanged` or `studioChanged` | document events need `document.read` |
 | `vibe.registerTool`, `vibe.registerSkill` | `vibe` |
+| `assets.registerSource({ id, name, search, load })` | `assets` |
 | `messages.post`, `messages.onMessage` | none |
 | `log(...)` | none |
 
@@ -102,7 +104,7 @@ async function activate(openfini) {
 5. Change the document: `await openfini.document.callTool("add_shape", { type: "rect", x: 10, y: 10, w: 100, h: 60 })` (needs `document.write`; `document.listTools()` shows all tools).
 6. Pack: `npm run ext:pack -- path/to/folder` creates `<id>-<version>.ofext`.
 
-Examples in `sdk/examples/`: `grid-generator` (command with form, menus, shortcut, tool, skill), `instant-duotone` (Pixel command, settings, storage), `section-snippets` (snippets and a panel), `theme-pack` (two themes, no code).
+Examples in `sdk/examples/`: `grid-generator` (command with form, menus, shortcut, tool, skill), `instant-duotone` (Pixel command, settings, storage), `section-snippets` (snippets and a panel), `icon-source` (a source for the Assets panel), `theme-pack` (two themes, no code).
 
 ## Translations
 
