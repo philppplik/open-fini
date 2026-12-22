@@ -26,9 +26,9 @@ export function installShortcuts(app) {
     // studio-scoped commands win over general ones with the same shortcut
     table.sort((a, b) => (b.studios ? 1 : 0) - (a.studios ? 1 : 0));
   };
-  // The Code studio has no canvas selection: only these general commands apply there.
+  // Code and Vibe have no canvas selection and undo in their own editors: only these general commands apply there.
   const generalInCode = /^(file|studio|help|vibe)\.|^edit\.(preferences)$|^view\.(theme|lowPower)$/;
-  // Office, Proto and World: workspace studios like Code and Vibe, but undo/redo are the app's (their edits live in doc history)
+  // the other workspace studios (Office, Proto, Scene, World): undo/redo are the app's, their edits live in doc history
   const generalInOffice = /^(file|studio|help|vibe)\.|^edit\.(preferences|undo|redo)$|^view\.(theme|lowPower)$/;
   const inFields = /^file\.(save|saveAs|saveAll|open)$/;
   const workspaceStudio = (s) => !!STUDIOS[s]?.workspace; // Code, Vibe, Office and later workspace studios
@@ -72,7 +72,7 @@ export function installShortcuts(app) {
     // commands
     for (const t of table) {
       if (t.studios && !t.studios.includes(app.studio)) continue;
-      if (!t.studios && workspaceStudio(app.studio) && !(app.studio === "office" || app.studio === "proto" || app.studio === "world" ? generalInOffice : generalInCode).test(t.id)) continue;
+      if (!t.studios && workspaceStudio(app.studio) && !(app.studio === "code" || app.studio === "vibe" ? generalInCode : generalInOffice).test(t.id)) continue;
       if (t.key === key && t.mod === mod && t.alt === ev.altKey && t.shift === ev.shiftKey) {
         if (app.isEnabled(t.id)) {
           ev.preventDefault();
