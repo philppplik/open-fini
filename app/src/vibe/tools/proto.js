@@ -206,6 +206,56 @@ export function protoTools(app, ctx = {}) {
       return { ops: [{ op: "node.move", ids: a.ids, parent, ...(parent == null ? { page: a.page || m.nodes[a.ids[0]].page || t.page } : {}), ...pos }], result: { ids: a.ids } };
     })),
 
+    tool("proto_vector", "Vector operations on layers, one undo step per call. actions: boolean (ids of sibling rect, ellipse, vector, shape or boolean layers + bool: union, subtract (the bottom-most layer minus the others), intersect, exclude → a live boolean group; with one boolean group: changes its operation), flatten (ids → one vector with their outlines), outline_stroke (ids: strokes become filled vectors), network (id: the vector network { pts: [{ x, y, r = corner radius, m = mirror|angle|none, cap = arrowhead }], segs: [{ a, b, ta, tb = Bézier handles relative to points a and b }], regions: [{ loops: [[segment indices]] }] }; pass net to replace it; rectangles, ellipses, lines and shapes are converted), shape (id of a shape layer + shape: parameters to change, e.g. { points: 7, ratio: 0.5 }), offset (id + distance in px, negative = inwards), simplify (id + tolerance in px).", {
+      action: S.str("What to do", { enum: ["boolean", "flatten", "outline_stroke", "network", "shape", "offset", "simplify"] }),
+      ids: IDS("Layer ids (boolean, flatten, outline_stroke)"), id: S.str("Layer id (network, shape, offset, simplify)"),
+      bool: S.str("Boolean operation", { enum: ["union", "subtract", "intersect", "exclude"] }),
+      net: OBJ("New vector network (network); coordinates in the layer's box"), shape: OBJ("Shape parameters (shape)"),
+      distance: S.num("Offset in px"), tolerance: S.num("Largest deviation in px (default 1)", { minimum: 0.01, maximum: 100 }),
+    }, ["action"], async (a) => {
+      const V = await import("../../proto/tools/vector.js");
+      let read = null;
+      const out = await edit(app, "Vector", async (m) => {
+        const need = (id) => m.nodes[id] || (() => { throw new Error(`There is no layer “${id}”. Call proto_describe for the ids.`); })();
+        const ids = a.ids || (a.id ? [a.id] : []);
+        if (!ids.length) throw new Error(`action ${a.action} needs ${["boolean", "flatten", "outline_stroke"].includes(a.action) ? "ids" : "id"}.`);
+        ids.forEach(need);
+        const id = a.id || ids[0];
+        const one = (op, label, why, result) => {
+          if (!op) throw new Error(why);
+          return { ops: [op], label, ...(result ? { result } : {}) };
+        };
+        switch (a.action) {
+          case "boolean":
+            return one(V.booleanOp(m, ids, a.bool || "union"), "Boolean group", "A boolean group needs at least two rect, ellipse, vector, shape or boolean layers with the same parent (or one boolean group and another operation).");
+          case "flatten":
+            return one(V.flattenOp(m, ids), "Flatten", "Nothing to flatten: pass sibling shapes.");
+          case "outline_stroke":
+            return one(V.outlineStrokeOp(m, ids), "Outline stroke", "None of these layers has a visible stroke with a plain color.");
+          case "shape": {
+            if (!need(id).shape) throw new Error(`“${id}” is not a shape layer.`);
+            const { normShape } = await import("../../engine/vector/shapes.js");
+            return one({ op: "node.update", id, set: { shape: normShape({ ...need(id).shape, ...a.shape, kind: need(id).shape.kind }) } }, "Edit shape", "", { ids: [id] });
+          }
+          case "network": {
+            if (!a.net) {
+              read = V.editNet(m, id);
+              if (!read) throw new Error(`“${id}” has no outline.`);
+              return { ops: [], result: { ids: [id], net: read } };
+            }
+            if (!V.canEdit(need(id))) throw new Error(`“${id}” cannot hold a vector network.`);
+            const conv = V.toVectorOp(m, id);
+            return { ops: [...(conv ? [conv] : []), V.netUpdate(m, id, a.net)], label: "Edit path", result: { ids: [id] } };
+          }
+          case "offset":
+            return one(await V.pathFnOp(m, [id], "offset", { distance: a.distance ?? 8 }), "Offset path", "Nothing is left of this path at that distance, or the layer has no outline.");
+          default:
+            return one(await V.pathFnOp(m, [id], "simplify", { tolerance: a.tolerance ?? 1 }), "Simplify path", "The layer has no outline.");
+        }
+      });
+      return out;
+    }),
+
     tool("proto_delete", "Deletes layers with everything inside them (one undo step). A component that instances still use cannot be deleted; detach or delete the instances first.", { ids: IDS() }, ["ids"], (a) =>
       edit(app, "Delete layers", async (m) => {
         for (const id of a.ids) if (!m.nodes[id]) throw new Error(`There is no layer “${id}”. Call proto_describe for the ids.`);

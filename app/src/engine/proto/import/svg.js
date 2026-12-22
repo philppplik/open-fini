@@ -17,7 +17,7 @@ import { ident, mul, translate, scale, rotate, skew, apply } from "../../../core
 import { createBuilder, spec, ImportReport, checkSize, cssColor, hexA, dataUrlBytes, r2, num, cleanName, matrixAngle } from "./common.js";
 
 const SKIP = new Set(["defs", "style", "title", "desc", "metadata", "lineargradient", "radialgradient", "clippath", "mask", "pattern", "marker", "symbol", "filter", "script", "foreignobject", "animate", "animatetransform", "animatemotion", "set", "font", "font-face", "cursor", "view"]);
-const INHERITED = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "visibility", "color", "letter-spacing", "text-decoration"];
+const INHERITED = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "visibility", "color", "letter-spacing", "text-decoration"];
 
 const els = (el) => (el.children || []).filter((c) => typeof c !== "string");
 const local = (el) => String(el.local || el.name || "").toLowerCase().replace(/^svg:/, "");
@@ -240,7 +240,10 @@ export function svgTree(text, b, report, name = "SVG") {
       const color = sp.type === "solid" ? hexA(sp.color, num(sp.opacity, 1)) : sp.stops[0].color;
       if (sp.type !== "solid") report.flattened("Gradient strokes were replaced by their first color.");
       const dash = String(st["stroke-dasharray"] || "").split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x) && x >= 0);
-      f.strokes = [{ color, w: r2(sw * det(M)), align: "center", ...(dash.length && dash.some((d) => d > 0) ? { dash: dash.slice(0, 16).map((d) => r2(d * det(M))) } : {}) }];
+      const ends = {};
+      if (st["stroke-linecap"] === "round" || st["stroke-linecap"] === "square") ends.cap = st["stroke-linecap"];
+      if (st["stroke-linejoin"] === "round" || st["stroke-linejoin"] === "bevel") ends.join = st["stroke-linejoin"];
+      f.strokes = [{ color, w: r2(sw * det(M)), align: "center", ...ends, ...(dash.length && dash.some((d) => d > 0) ? { dash: dash.slice(0, 16).map((d) => r2(d * det(M))) } : {}) }];
     }
     const op = num(st.opacity, 1);
     if (op < 1) f.opacity = Math.max(0, r2(op));

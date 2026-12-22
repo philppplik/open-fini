@@ -15,6 +15,10 @@ import { t, N_ } from "../../i18n/index.js";
 import { numField, colorField } from "../../ui/controls.js";
 import { field, isContainer, BLENDS, CONSTRAINTS_X, CONSTRAINTS_Y, TEXT_CASE, TEXT_DECORATION } from "../../engine/proto/schema.js";
 import * as E from "../tools/edit.js";
+import { booleanOp, canEdit, editNet, toVectorOp } from "../tools/vector.js";
+import { endPoints } from "../tools/vedit.js";
+import { ends, setPointProps, breakPoints, connect } from "../../engine/vector/network.js";
+import { SHAPE_PARAMS, normShape } from "../../engine/vector/shapes.js";
 import { parseTracks, formatTracks } from "../tools/math.js";
 import { TYPE_LABELS, ICONS } from "./layers.js";
 import { exportSection } from "./code.js";
@@ -53,6 +57,16 @@ const GRID_TYPE_LABELS = { columns: N_("Columns"), rows: N_("Rows"), grid: N_("G
 const GRID_KIND_LABELS = { square: N_("Square"), isometric: N_("Isometric (30°)"), dimetric: N_("Dimetric"), axonometric: N_("Axonometric (two angles)"), triangular: N_("Triangular"), hex: N_("Hexagonal"), polar: N_("Polar (rings and spokes)") };
 const GRID_ALIGN_LABELS = { stretch: N_("Stretch"), start: N_("Start"), center: N_("Center"), end: N_("End") };
 const BLEND_LABEL = (b) => b.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const CAP_LABELS = { butt: N_("None"), round: N_("Round"), square: N_("Square") };
+const JOIN_LABELS = { miter: N_("Miter"), round: N_("Round"), bevel: N_("Bevel") };
+const ARROW_LABELS = { none: N_("None"), line: N_("Line arrow"), triangle: N_("Triangle arrow"), reversed: N_("Reversed triangle"), circle: N_("Circle"), diamond: N_("Diamond"), square: N_("Square"), bar: N_("Bar") };
+const MIRROR_LABELS = { none: N_("No mirroring"), angle: N_("Mirror angle"), mirror: N_("Mirror angle and length") };
+const PARAM_LABELS = { sides: N_("Sides"), points: N_("Points"), ratio: N_("Inner radius"), round: N_("Corner radius"), start: N_("Start angle"), sweep: N_("Sweep"), head: N_("Head"), shaft: N_("Shaft"), thick: N_("Thickness"), radius: N_("Corner radius"), tail: N_("Tail"), turns: N_("Turns") };
+const VARIANT_LABELS = { right: N_("Right arrow"), left: N_("Left arrow"), up: N_("Up arrow"), down: N_("Down arrow"), double: N_("Double arrow"), chevron: N_("Chevron"), pointer: N_("Pointer"), curved: N_("Curved arrow") };
+const TAIL_LABELS = { "bottom-left": N_("Bottom left"), "bottom-right": N_("Bottom right"), left: N_("Left"), right: N_("Right"), none: N_("None") };
+const CORNER_LABELS = { square: N_("Square"), round: N_("Round"), chamfer: N_("Chamfer"), cut: N_("Cut"), notch: N_("Notch") };
+const BOOLS = [["union", N_("Union"), "union"], ["subtract", N_("Subtract"), "subtract"], ["intersect", N_("Intersect"), "intersect"], ["exclude", N_("Exclude"), "exclude"]];
 
 const num = (v, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -222,8 +236,9 @@ export function createDesignPanel(ws) {
     if (!multi) out.push(propBindSection(m, n));
     out.push(positionSection(m, nodes, boxes));
     out.push(sizeSection(m, nodes, boxes));
-    if (nodes.every((x) => isContainer(x.type) && x.type !== "instance")) out.push(layoutSection(m, nodes));
+    if (nodes.every((x) => isContainer(x.type) && x.type !== "instance" && x.type !== "boolean")) out.push(layoutSection(m, nodes));
     if (!multi && isContainer(n.type)) out.push(modeSection(m, n.id));
+    out.push(vectorSection(m, nodes));
     out.push(appearanceSection(nodes));
     if (nodes.every((x) => x.type !== "line")) out.push(fillSection(nodes));
     out.push(strokeSection(nodes));
@@ -743,7 +758,7 @@ export function createDesignPanel(ws) {
         select({ label: t("Blend"), value: field(n, "blend"), fld: "blend", options: BLENDS.map((b) => [b, t(BLEND_LABEL(b))]), onChange: (v) => commit({ blend: v }, t("Blend mode")) }),
       ),
     ];
-    if (nodes.every((x) => x.type !== "line" && x.type !== "text")) {
+    if (nodes.every((x) => !["line", "text", "vector", "boolean"].includes(x.type))) {
       const corners = perCorner ? radius : [radius, radius, radius, radius];
       kids.push(
         row(
@@ -856,16 +871,100 @@ export function createDesignPanel(ws) {
     return listSection(t("Stroke"), "strokes", field(nodes[0], "strokes"), {
       slot: "stroke",
       addLabel: t("Add stroke"),
-      add: () => ({ color: "#18181b", w: 1, align: nodes[0].type === "line" || nodes[0].type === "vector" ? "center" : "inside" }),
+      add: () => ({ color: "#18181b", w: 1, align: isPathLayer(nodes[0]) ? "center" : "inside" }),
       item: (s, i, upd) =>
         h(
           "div.of-proto-design__item-body",
           B(`strokes.${i}.color`, t("Stroke color"), color({ label: t("Stroke color"), value: s.color, fld: `strokes.${i}.color`, onLive: (c) => upd({ color: c }, null, true), onCommit: (c) => upd({ color: c }, t("Stroke")) })),
           B(`strokes.${i}.w`, t("Stroke width"), numBox({ label: "W", title: t("Stroke width"), value: num(s.w, 1), fld: `strokes.${i}.w`, min: 0, onLive: (v) => upd({ w: Math.max(0, r2(v)) }, null, true), onCommit: (v) => upd({ w: Math.max(0, r2(v)) }, t("Stroke")) })),
-          select({ label: t("Position"), value: s.align || "inside", fld: `strokes.${i}.align`, options: Object.entries(STROKE_ALIGN).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ align: v }, t("Stroke")) }),
+          isPathLayer(nodes[0]) ? strokeEnds(nodes, s, i, upd) : select({ label: t("Position"), value: s.align || "inside", fld: `strokes.${i}.align`, options: Object.entries(STROKE_ALIGN).map(([v, l]) => [v, t(l)]), onChange: (v) => upd({ align: v }, t("Stroke")) }),
           check({ label: t("Dashed"), value: Array.isArray(s.dash) && s.dash.length > 0, fld: `strokes.${i}.dash`, onChange: (v) => upd({ dash: v ? [4, 4] : null }, t("Stroke")) }),
         ),
     });
+  }
+
+  // ---- vectors: boolean operation, shape parameters, fill rule, the points selected in the vector edit mode
+  const isPathLayer = (x) => ["line", "vector", "boolean"].includes(x.type);
+  const seq = (map) => Object.entries(map).map(([v, l]) => [v, t(l)]);
+
+  /** Cap, join and (for lines and vectors with open ends) arrowheads of a stroke. */
+  function strokeEnds(nodes, s, i, upd) {
+    const n = nodes[0];
+    const open = n.type === "line" || (n.type === "vector" && ends(editNet(model(), n.id) || { pts: [], segs: [] }).length > 0);
+    // arrowheads are drawn at the end points of a line or a vector network
+    const setEnd = (k, v) => {
+      const list = field(n, "strokes").map((x, j) => (j === i ? { ...x, [k]: v } : x));
+      apply(E.batch([n.type === "vector" ? toVectorOp(model(), n.id) : null, E.setFields(model(), ids, { strokes: list })]), t("Arrowhead"));
+    };
+    return h(
+      "div.of-proto-design__grid",
+      select({ label: t("Cap"), value: s.cap || "butt", fld: `strokes.${i}.cap`, options: seq(CAP_LABELS), onChange: (v) => upd({ cap: v }, t("Stroke")) }),
+      select({ label: t("Join"), value: s.join || "miter", fld: `strokes.${i}.join`, options: seq(JOIN_LABELS), onChange: (v) => upd({ join: v }, t("Stroke")) }),
+      open ? select({ label: t("Start point"), value: s.start || "none", fld: `strokes.${i}.start`, options: seq(ARROW_LABELS), onChange: (v) => setEnd("start", v) }) : null,
+      open ? select({ label: t("End point"), value: s.end || "none", fld: `strokes.${i}.end`, options: seq(ARROW_LABELS), onChange: (v) => setEnd("end", v) }) : null,
+    );
+  }
+
+  function vectorSection(m, nodes) {
+    const n = nodes[0];
+    const kids = [];
+    const bools = nodes.length > 1 ? !!booleanOp(m, ids, "union") : n.type === "boolean";
+    if (bools) {
+      const run = (b) => {
+        const res = apply(booleanOp(m, ids, b), t("Boolean group"));
+        if (res?.ids?.[0] && nodes.length > 1) ws.select([res.ids[0]]);
+      };
+      kids.push(seg({ label: t("Boolean operation"), value: nodes.length > 1 ? null : n.bool, fld: "bool", options: BOOLS.map(([value, label, icon]) => ({ value, label: t(label), icon })), onChange: run }));
+    }
+    if (nodes.length === 1 && n.shape) kids.push(...shapeParams(n));
+    if (nodes.every((x) => x.type === "vector" && !x.shape)) kids.push(select({ label: t("Fill rule"), value: n.rule || "nonzero", fld: "rule", options: [["nonzero", t("Non-zero")], ["evenodd", t("Even-odd")]], onChange: (v) => commit({ rule: v }, t("Fill rule")) }));
+    const tool = ws.tools?.get("vector-edit");
+    if (nodes.length === 1 && tool?.target === n.id) kids.push(...pointFields(n, tool));
+    else if (nodes.length === 1 && canEdit(n)) kids.push(row(textBtn("bezier2", t("Edit vector"), () => ws.editVector(n.id), "edit-vector")));
+    return kids.length ? sec(t("Vector"), kids) : null;
+  }
+
+  /** The parameters of a shape vector (engine/vector/shapes.js). */
+  function shapeParams(n) {
+    const s = normShape(n.shape) || n.shape;
+    const put = (patch, liveOnly) => (liveOnly ? live({ shape: { ...s, ...patch } }) : commit({ shape: { ...s, ...patch } }, t("Edit shape")));
+    const out = [];
+    const nums = Object.entries(SHAPE_PARAMS[s.kind] || {}).map(([k, p]) => {
+      const pct = p.max <= 1;
+      const f = pct ? 100 : 1;
+      return numBox({ label: t(PARAM_LABELS[k]), value: num(s[k]) * f, fld: `shape.${k}`, min: p.min * f, max: p.max * f, step: pct ? 1 : p.step, unit: pct ? "%" : p.unit || "", precision: p.step < 1 && !pct ? 1 : 0, onLive: (v) => put({ [k]: v / f }, true), onCommit: (v) => put({ [k]: v / f }) });
+    });
+    if (s.kind === "arrow") out.push(select({ label: t("Arrow"), value: s.variant, fld: "shape.variant", options: seq(VARIANT_LABELS), onChange: (v) => put({ variant: v }) }));
+    if (s.kind === "bubble") out.push(select({ label: t("Tail position"), value: s.side, fld: "shape.side", options: seq(TAIL_LABELS), onChange: (v) => put({ side: v }) }));
+    if (nums.length) out.push(grid(...nums));
+    if (s.kind === "corners")
+      s.corners.forEach((c, i) => {
+        const upd = (patch, liveOnly) => put({ corners: s.corners.map((x, j) => (j === i ? { ...x, ...patch } : x)) }, liveOnly);
+        out.push(grid(
+          select({ label: ["↖", "↗", "↘", "↙"][i], value: c.t, fld: `shape.corners.${i}.t`, options: seq(CORNER_LABELS), onChange: (v) => upd({ t: v }) }),
+          numBox({ label: "◜", title: t("Corner size"), value: c.r, fld: `shape.corners.${i}.r`, min: 0, onLive: (v) => upd({ r: Math.max(0, r2(v)) }, true), onCommit: (v) => upd({ r: Math.max(0, r2(v)) }) }),
+        ));
+      });
+    return out;
+  }
+
+  /** Fields of the points selected in the vector edit mode. */
+  function pointFields(n, tool) {
+    const net = n.net || { pts: [], segs: [] };
+    const sel = tool.points.filter((i) => net.pts[i]);
+    if (!sel.length) return [note(t("Drag points, handles and segments. Double-click a segment to add a point, a point to switch corner and smooth; Ctrl-drag a segment to bend it. Enter leaves the edit mode."))];
+    const p = net.pts[sel[0]];
+    const same = (k, d) => (sel.every((i) => (net.pts[i][k] ?? d) === (p[k] ?? d)) ? p[k] ?? d : null);
+    const open = endPoints(net, sel);
+    return [
+      h("div.of-proto-design__label", t("Points selected: {n}", { n: sel.length })),
+      grid(
+        numBox({ label: "◜", title: t("Corner radius"), value: same("r", 0) ?? NaN, fld: "point.r", min: 0, onCommit: (v) => tool.setPoints((x, l) => setPointProps(x, l, { r: Math.max(0, r2(v)) }), t("Corner radius")) }),
+        select({ label: t("Handles"), value: same("m", "none"), fld: "point.m", options: seq(MIRROR_LABELS), onChange: (v) => tool.setPoints((x, l) => setPointProps(x, l, { m: v }), t("Handle mirroring")) }),
+      ),
+      open.length ? select({ label: t("End point"), value: same("cap", "none"), fld: "point.cap", options: seq(ARROW_LABELS), onChange: (v) => tool.setPoints((x) => setPointProps(x, open, { cap: v }), t("Arrowhead")) }) : null,
+      row(iconBtn("scissors", t("Break path at points"), () => tool.setPoints((x, l) => breakPoints(x, l), t("Break path"))), sel.length === 2 ? iconBtn("link-45deg", t("Join points"), () => tool.setPoints((x, l) => connect(x, l[0], l[1]).net, t("Join points"))) : null),
+    ];
   }
 
   function effectSection(nodes) {

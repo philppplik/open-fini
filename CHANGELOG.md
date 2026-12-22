@@ -11,6 +11,7 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Added
 - **A real terminal in the Code studio** ([user guide](docs/code-studio.md#terminal)): desktop app. Your own shell (PowerShell, Command Prompt, Git Bash, WSL, zsh, bash, fish) in the project folder, with tabs, search, copy and paste, clickable links and file references, and a link for every server that comes up. The console without a shell stays available.
+- **Proto Studio: vector networks, boolean groups and shapes (Labs)** ([user guide](docs/proto-studio.md#vectors-and-shapes)): a Pen that continues, connects and bends paths, a Pencil, a vector edit mode (points, handles, mirroring, corner radius, arrowheads), live boolean groups, Flatten, Outline Stroke, Offset, Simplify, Smooth, Reverse, Align to Pixel Grid and Copy as SVG, a library of 24 parametric shapes, stroke caps, joins and arrowheads, and the assistant and MCP tool `proto_vector`. Gradient, mesh and image fills also work on vectors and boolean groups; Copy as SVG writes them as SVG gradients (images are left out).
 - **One gradient model and editor for Vector, Layout, Pixel and Proto** ([user guide](docs/studios.md#gradients), [Proto](docs/proto-studio.md#gradients), [file format](docs/file-format.md)): linear, radial and conic gradients with any number of stops, midpoints and easing, 2 to 64 hard steps, repeat and reflect, and blending in sRGB, linear RGB or OKLab. One stop bar everywhere (add, drag, delete, eyedropper, exact positions, reverse, distribute, presets and saved gradients) and handles on the canvas (start and end, center, radius, focal point, angle, stops), for fills and strokes. Pixel's Gradient tool stays editable after painting and can dither. Proto writes `linear-`, `radial-`, `conic-` and `repeating-…-gradient()` in the preview, the HTML prototype and the code export. SVG export embeds conic gradients as images instead of a flat color, and PDF export draws conic strokes and text as real gradients (without a seam or haze at the center). Documents using the new options are format version 4.
 - **`ofini world` command line (World Studio, task T16 of 1.4.0, Labs)** ([reference](docs/cli.md#world-scenes)): `info`, `tree`, `inspect`, `validate`, `lint` (with web, print and realtime budgets; text, JSON or SARIF), `convert` between `.ofini`, GLB, glTF, OBJ, STL and PLY, `optimize`, `export`, `bake`, `apply`, `diff` and `render --preview` (software PNG, also turntables). `ofini new world` (empty, studio, product, turntable) and `ofini convert` for 3D files. GPU rendering through the app is not available yet (exit code 4).
 - **Mesh gradients** ([user guide](docs/studios.md#mesh-gradients), [file format](docs/file-format.md)): a new fill type, a grid of color points with Bézier lines (like Illustrator's Gradient Mesh). Vector and Layout: the **Mesh Gradient** tool (`U`) turns a shape's fill into a mesh with a click, adds a row and a column per click, drags points and handles, removes lines (Alt+click, Delete), sets point colors with a color chip or an eyedropper, and switches between smooth (bicubic) and bilinear colors; the Appearance panel offers *Mesh gradient* as a fill type. Every edit is undoable and copy/paste keeps it. PNG, JPEG, WebP, TIFF and PDF export render it; SVG embeds it as an image clipped to the shape, with a note (browsers do not support SVG 2 mesh gradients). Pixel: the Gradient tool's new *Mesh* type places a mesh on the layer that stays editable until you apply it. Proto: mesh gradient fills on frames and shapes, drawn as a stretched image and exported as a PNG asset by the code export and inside HTML prototypes. The pure rasterizer (`engine/paint/mesh-gradient.js`: Coons patches, adaptive subdivision, watertight Gouraud triangles) loads on demand and draws a 4 × 4 mesh at 1000 × 1000 pixels in about 16 ms. Documents with a mesh fill are `.ofini` format version 3, so older versions warn before saving over them.
@@ -34,6 +35,11 @@ All notable changes to OpenFini are documented here. The format follows
 - **Stop ends everything a command started**: until now only the program itself ended, so a development server behind `npm run dev` kept running and kept its port. The same holds for LaTeX runs that hit the time limit, for tunnels, and when OpenFini quits or crashes.
 
 ### Docs
+- A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
+  for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
+  ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- A capability matrix per studio, generated from the code with `npm run capabilities`
+  ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
   InDesign, Office suites, whiteboards, video editors, VS Code, Figma, Penpot, Blender and Spline, with a license
   verdict on reusing ArtCraft and PhotoCraft ([docs/concepts/studio-gap-analysis.md](docs/concepts/studio-gap-analysis.md)),
@@ -44,6 +50,9 @@ All notable changes to OpenFini are documented here. The format follows
   ([docs/concepts/vibe-studio-next.md](docs/concepts/vibe-studio-next.md)) and the Code Studio as the IDE
   ([docs/concepts/code-studio-ide.md](docs/concepts/code-studio-ide.md)), with the proposed
   [ADR 0037](docs/adr/0037-project-processes-and-trust.md) on folder workspaces, project trust and one process host.
+
+### Fixed
+- Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
 
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 

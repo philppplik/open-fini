@@ -6,6 +6,7 @@ import { t, N_ } from "../i18n/index.js";
 import { roots as rootIds, pageList } from "../engine/proto/tree.js";
 import { isContainer, field } from "../engine/proto/schema.js";
 import * as E from "../proto/tools/edit.js";
+import * as V from "../proto/tools/vector.js";
 import * as P from "../proto/panels/model.js";
 import { lockedSet } from "../proto/tools/common.js";
 
@@ -31,8 +32,10 @@ export function registerProtoCommands(app) {
   tool("frame", "Frame Tool", "F", "hash");
   tool("rect", "Rectangle Tool", "R", "square");
   tool("ellipse", "Ellipse Tool", "O", "circle");
+  tool("shape", "Shape Tool", "Shift+S", "pentagon");
   tool("line", "Line Tool", "L", "slash-lg");
   tool("pen", "Pen Tool", "P", "vector-pen");
+  tool("pencil", "Pencil Tool", "Shift+P", "pencil");
   tool("text", "Text Tool", "T", "fonts");
   tool("image", "Image Tool", "Shift+Mod+K", "image");
   tool("hand", "Hand Tool", "H", "hand-index");
@@ -81,6 +84,40 @@ export function registerProtoCommands(app) {
   });
   def("proto.group", "Group Selection", () => runOp(E.group(model(), sel()), t("Group")), { icon: "bounding-box", enabled: hasSel, shortcut: "Mod+G" });
   def("proto.ungroup", "Ungroup", () => ungroup(), { enabled: (a) => hasSel(a) && a.protoUI.selection.some((id) => isContainer(a.protoUI.model().nodes[id]?.type)), shortcut: "Mod+Shift+G" });
+
+  // vectors (tools/vector.js, tools/vedit.js)
+  const canBool = (a) => hasSel(a) && !!V.booleanOp(a.protoUI.model(), a.protoUI.selection, "union") ;
+  const outlined = (a) => hasSel(a) && a.protoUI.selection.some((id) => V.OUTLINED.includes(a.protoUI.model().nodes[id]?.type));
+  const pickNew = (res) => {
+    const made = (res?.ids || []).filter((id) => model().nodes[id]);
+    if (made.length) ws().select(made);
+  };
+  def("proto.editVector", "Edit Vector", () => ws().editVector(sel()[0]), { icon: "bezier2", enabled: (a) => single(a) && V.canEdit(node(a)) });
+  for (const [bool, label, icon, key] of [["union", "Union", "union", "U"], ["subtract", "Subtract", "subtract", "S"], ["intersect", "Intersect", "intersect", "I"], ["exclude", "Exclude", "exclude", "E"]])
+    def(`proto.bool.${bool}`, label, () => pickNew(runOp(V.booleanOp(model(), sel(), bool), t("Boolean group"))), { icon, enabled: canBool, shortcut: `Alt+Shift+${key}`, checked: (a) => single(a) && node(a)?.bool === bool });
+  def("proto.flatten", "Flatten", () => pickNew(runOp(V.flattenOp(model(), sel()), t("Flatten"))), { icon: "layers", enabled: outlined, shortcut: "Mod+E" });
+  def("proto.outlineStroke", "Outline Stroke", () => pickNew(runOp(V.outlineStrokeOp(model(), sel()), t("Outline stroke"))), { icon: "border-width", enabled: outlined, shortcut: "Alt+Shift+O" });
+  const pathFn = (fn, label, args = {}) => async () => {
+    const op = await V.pathFnOp(model(), sel(), fn, args);
+    if (op) runOp(op, t(label));
+    else app.toast(t("Nothing is left of the path."), "warning");
+  };
+  def("proto.path.offset", "Offset Path…", async () => {
+    const { promptDialog } = await import("../ui/dialogs.js");
+    const v = await promptDialog({ title: t("Offset Path"), label: t("Distance in px (negative: inwards)"), value: "8" });
+    const distance = Number(String(v ?? "").replace(",", "."));
+    if (v != null && Number.isFinite(distance) && distance) await pathFn("offset", N_("Offset path"), { distance })();
+  }, { enabled: outlined });
+  def("proto.path.simplify", "Simplify Path", pathFn("simplify", N_("Simplify path"), { tolerance: 1 }), { enabled: outlined });
+  def("proto.path.smooth", "Smooth Path", pathFn("smooth", N_("Smooth path")), { enabled: outlined });
+  def("proto.path.reverse", "Reverse Path", pathFn("reverse", N_("Reverse path")), { enabled: outlined });
+  def("proto.path.pixel", "Align to Pixel Grid", pathFn("pixel", N_("Align to pixel grid")), { enabled: outlined });
+  def("proto.copySvg", "Copy as SVG", async () => {
+    const svg = (await import("../proto/tools/svg-out.js")).selectionSvg(model(), sel());
+    if (!svg) return app.toast(t("Select shapes or vectors with the same parent."), "warning");
+    await navigator.clipboard.writeText(svg);
+    app.toast(t("SVG copied."), "success");
+  }, { icon: "filetype-svg", enabled: (a) => on(a) && a.protoUI.selection.length > 0 });
 
   // object: components (T6)
   const inst = (a) => single(a) && node(a)?.type === "instance";
