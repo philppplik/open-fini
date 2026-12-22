@@ -145,6 +145,19 @@ export class WebProject extends Emitter {
     return this.create(path, isTextPath(path) ? strFromU8(bytes) : bytes, { mime });
   }
 
+  /**
+   * Stores a data file that the running app wrote itself (appdata/host.js). It marks the document as changed, but it is not
+   * an edit: no events, so the preview does not reload and no run of the assistant owns it.
+   */
+  setData(path, bytes) {
+    path = normalizePath(path);
+    const f = this.files.get(path) || { path, mime: mimeOf(path) };
+    f.bytes = bytes;
+    this.files.set(path, f);
+    this._dirtySoon();
+    return f;
+  }
+
   /** Picks a free path next to `path` (a-2.css …) and adds the file. */
   createUnique(path, content, opts) {
     return this.create(uniquePath(normalizePath(path), this.files.keys()), content, opts);
