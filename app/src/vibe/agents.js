@@ -18,7 +18,7 @@
 export const MAX_DEPTH = 2;
 const AGENT_TOOLS = ["spawn_agent", "wait_agent", "list_agents", "cancel_agent"];
 // children work autonomously: no questions to the user, no new persistent tools or memories, no skill creation
-const CHILD_EXCLUDED = new Set(["ask_user", "create_tool", "remember", "create_skill", "install_extension_from_url", "create_extension", "plan_work", "work_task"]);
+const CHILD_EXCLUDED = new Set(["ask_user", "propose_plan", "create_app", "create_tool", "remember", "create_skill", "install_extension_from_url", "create_extension", "plan_work", "work_task"]);
 
 /** Named tool sets a parent can grant (combined with explicit tool names). */
 export const TOOLSETS = {

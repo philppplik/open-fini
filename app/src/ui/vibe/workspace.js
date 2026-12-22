@@ -47,6 +47,7 @@ export function vibeStudio(app) {
     return [...user, ...[...ai.BUILTIN_SKILL_LIST, ...ai.PACK_SKILL_LIST].map((x) => ({ ...x, source: "builtin" })).filter((b) => !user.some((u) => u.name === b.name))];
   };
   vs.changes = getChangeRecorder(app, hub);
+  hub.checkApp = async (doc, signal) => (await import("./app-check.js")).checkApp(app, doc, signal);
   vs.openTab = (id) => {
     // the former Models / Tools / Skills / Knowledge tabs moved to Settings ▸ Artificial intelligence
     if (AI_TABS.some((x) => x.id === id)) return openAiSettings(app, id);

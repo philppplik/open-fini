@@ -157,7 +157,7 @@ export function searchTools(tools, query, { group, groups = {}, limit = 12 } = {
 // ------------------------------------------------------------------ compact tool list
 
 /** Groups that are always listed, whatever the user works on. */
-export const CORE_GROUPS = ["Documents", "Assistant", "Scripting and checks", "Agents", "Attachments", "Comments"];
+export const CORE_GROUPS = ["Documents", "Assistant", "Scripting and checks", "Agents", "Attachments", "Comments", "App builder"];
 const STUDIO_GROUPS = {
   vector: ["Layers and vector", "Power tools", "Design checks and assets"],
   pixel: ["Layers and vector", "Power tools", "Pixel", "Image editing"],

@@ -10,6 +10,7 @@
 //   saveFolderCopy(app, doc)                Save As: an .ofini copy, the project stays in its folder
 //   reconnect(app, doc)                     a project of the last session finds its folder again
 //   saveToFolder(app, doc)                  an embedded copy becomes a folder
+//   newFolderProject(app)                   asks for an empty folder and opens it (app builder); null when cancelled
 //   mountDisk(ws)                           bar for conflicts above the editor
 //   folderMenu(ws)                          menu of the line under the Explorer
 //
@@ -65,6 +66,16 @@ export async function openPath(app, path, { allowPrompt = true } = {}) {
 export async function openHandle(app, handle) {
   const disk = handleDisk(handle, { all: !!app.prefs.codeShowAllFiles });
   return !!(await openDisk(app, disk));
+}
+
+export async function newFolderProject(app) {
+  const disk = await pickFolder();
+  if (!disk) return null;
+  if ((await disk.list()).files.length) throw new Error(t("“{folder}” is not empty. Choose an empty folder for the new app.", { folder: disk.name }));
+  const home = app.studio;
+  const doc = await openDisk(app, disk);
+  if (app.studio !== home) app.setStudio(home);
+  return doc;
 }
 
 /** Opens a folder as a project. Null when it is not one. `from`: a document whose settings and unsaved texts it takes over. */

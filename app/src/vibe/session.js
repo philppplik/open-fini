@@ -11,6 +11,8 @@
 //     document's history tagged { chat, run } and changes of project files journaled, so per-run undo stays correct
 //     (run-undo.js, file-journal.js).
 //   - Read-only calls never wait for the lock while the chat's document is the active one.
+//   - While `gate` is open (a new app without an approved plan, vibe/plan.js), no tool that changes something runs,
+//     whichever way the model calls it. Only the person opens it: by approving the plan or switching plan mode off.
 //   - A chat only ever has one request running; sub-agents run inside that request (agents.js).
 import { Emitter, uid } from "../core/util.js";
 import { vibeStore } from "./store.js";
@@ -26,6 +28,9 @@ import { agentTools } from "./tools/agents.js";
 import { officeSummary } from "../office/ai.js";
 import { createRunLog, recordRun } from "./ai-log.js";
 import { computerAvailable } from "./tools/computer.js";
+import { wantsPlan, mayRunBeforePlan, GATE_ERROR, PLAN_PROMPT, PLAN_AGAIN, APP_PROMPT } from "./plan.js";
+import { appMeta } from "../appdata/module.js";
+import { agentTurn } from "./agent-driver.js";
 
 const MAX_TEXT_ATTACHMENT = 60_000;
 // tools a skill restriction never blocks: the assistant must still be able to talk, plan and load skills
@@ -58,6 +63,10 @@ export class VibeSession extends Emitter {
     this.lostRuns = new WeakSet(); // undo records that turned out to be beyond recovery
     this.pendingApprovals = [];
     this.pendingAsks = [];
+    this.pendingPlan = null; // the plan card that waits for an answer: { plan, resolve({ plan, edited } | null) }
+    this.gate = false;
+    this.declined = false; // the last plan was not approved: other work goes on, but no app is created without a new plan
+    this.fixing = null; // state of the automatic correction (vibe/repair.js)
     this.live = [];
     this.attachments = []; // { name, type, size, file, openedDoc? } (memory only)
     this.overrides = chat?.overrides || {}; // per-chat { activeProvider, model, approval }
@@ -189,7 +198,7 @@ export class VibeSession extends Emitter {
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
-      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
+      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, this.gate ? PLAN_PROMPT : this.declined ? PLAN_AGAIN : "", this.gate || this.declined || appMeta(target?.web) ? APP_PROMPT : "", s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
   }
@@ -199,6 +208,7 @@ export class VibeSession extends Emitter {
   #policy(t, s) {
     const mode = s.approval;
     return (input) => {
+      if (this.#blocked(t)) return false; // it will not run, so there is nothing to ask
       if (t.alwaysAsk) return t.needsApproval?.(input) || false; // web tools: per-domain approval, never skipped by a mode or "Always allow"
       if (s.autoAllow.includes(t.name)) return false;
       const own = t.needsApproval?.(input);
@@ -217,13 +227,14 @@ export class VibeSession extends Emitter {
       needsApproval: this.#policy(t, s),
       run: async (input, c = {}) => {
         if (this.restrict && !this.restrict.has(t.name)) throw new Error(`“${t.name}” is not allowed while the active skill restricts tools (enforce-tools). Allowed: ${[...this.restrict].join(", ")}.`);
+        if (this.#blocked(t)) throw new Error(GATE_ERROR);
         const pinned = this.pinnedDoc && app.docs?.includes(this.pinnedDoc) ? this.pinnedDoc : null;
         const needLock = !t.readOnly || t.exclusive || (pinned && pinned !== app.doc);
         // a folder on disk: files are read when they are needed, and what a call changes is written when it ends
         const diskDoc = pinned || app.doc;
         const disk = diskDoc?.web?.disk ? await import("./disk-files.js") : null;
         if (disk && t.readOnly) await disk.loadNamed(diskDoc.web, input);
-        if (!needLock) return t.run(input, c);
+        if (!needLock || t.waitsForUser) return t.run(input, c); // others may work while the person reads a plan
         const owner = c.owner || this.id;
         const release = await hub.lock.acquire(owner, { signal: c.signal, label: `${this.chat.title.slice(0, 30)} · ${t.name}` });
         const tag = { chat: this.id, run: this.runId, ...(c.owner && c.owner !== this.id ? { agent: c.owner } : {}), ...(c.agent?.taskId ? { task: c.agent.taskId } : {}) };
@@ -367,6 +378,26 @@ export class VibeSession extends Emitter {
         this.#setStatus("approval");
         this.emit("ask", q);
       }),
+      // the card answers with { plan, edited }, or null for "not now"; the write lock is not held meanwhile (see #wrap)
+      proposePlan: (plan) => new Promise((resolve) => {
+        const p = { plan, chatId: this.id, resolve: (r) => {
+          if (this.pendingPlan !== p) return;
+          this.pendingPlan = null;
+          if (r) {
+            this.gate = false;
+            this.declined = false;
+            this.chat.appPlan = r.plan;
+          } else this.declined = true;
+          this.#setStatus("running");
+          this.emit("plan-answer", r);
+          resolve(r);
+        } };
+        this.pendingPlan = p;
+        this.#setStatus("approval");
+        this.emit("propose", p);
+      }),
+      approvedPlan: () => this.chat.appPlan || null,
+      checkApp: this.hub.checkApp ? (doc, signal) => this.hub.checkApp(doc, signal) : null,
       plan: (steps) => {
         this.plan = steps;
         this.emit("plan", steps);
@@ -458,8 +489,13 @@ export class VibeSession extends Emitter {
     const glue = route.chain ? await import("./routing-glue.js") : null;
     const provider = glue ? await glue.buildRoutedProvider(this.hub, route) : await this.providerFor(providerId);
     this.restrict = null;
-    const tools = await this.#buildTools();
     const doc = app.doc;
+    // a new app starts with a plan; an open gate stays until the person answers or switches plan mode off
+    const planning = !this.hidden && s.planApps !== false;
+    const newApp = planning && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
+    if (newApp || !planning) this.declined = false;
+    this.gate = newApp || (planning && this.gate && !this.declined);
+    const tools = await this.#buildTools();
     if (doc && !this.pinnedDoc) this.pinnedDoc = doc;
     const userBlocks = [...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
     const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks };
@@ -543,16 +579,15 @@ export class VibeSession extends Emitter {
       });
       return mgr;
     };
-    this.agentMgr = makeManager(tools, 0, null, this.abortCtl.signal, "a");
-
-    let failed = false;
-    let res = null;
-    let runError = null;
-    try {
-      res = await ai.runAgent({
+    const run = agentTurn(s.agentDriver, ai.runAgent);
+    let turns = 0;
+    /** One turn of the assistant over the transcript as it is now; its messages are added to the chat. */
+    const turn = async () => {
+      this.agentMgr = makeManager(tools, 0, this.agentMgr && turns ? this.agentMgr.budget : null, this.abortCtl.signal, turns++ ? `a${turns}.` : "a");
+      const r = await run({
         provider,
         model,
-        system,
+        system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
         messages: this.chat.messages.slice(),
         tools,
         maxSteps: s.maxSteps,
@@ -561,11 +596,40 @@ export class VibeSession extends Emitter {
         onEvent: emitEvent,
         approve,
         advertise: this.#advertise(s),
-        onTruncated: (r) => this.#storeResult(r),
+        onTruncated: (x) => this.#storeResult(x),
       });
       // a run that ends while agents still work: stop them (their result could not be reported anymore)
       this.agentMgr.cancelAll("The parent request ended.");
-      for (const m of res.messages) this.chat.messages.push(m);
+      for (const m of r.messages) this.chat.messages.push(m);
+      return r;
+    };
+
+    let failed = false;
+    let res = null;
+    let runError = null;
+    try {
+      res = await turn();
+      if (this.#shouldCheck(s, res)) {
+        const { repair } = await import("./repair.js");
+        res = await repair({
+          first: res,
+          settings: { rounds: s.autoFixRounds, tokens: s.autoFixTokens },
+          signal: this.abortCtl.signal,
+          check: (signal) => this.hub.checkApp(this.#appDoc(), signal),
+          turn: (report) => {
+            const m = { role: "user", content: report };
+            this.chat.messages.push(m);
+            this.emit("message", m);
+            return turn();
+          },
+          onState: (st) => {
+            this.fixing = st;
+            this.activity = st.state === "checking" ? "checking" : this.activity;
+            this.emit("fix", st);
+            this.hub.sessionChanged(this);
+          },
+        });
+      }
       failed = res.stopReason === "error";
       if (failed) log.warn("ai", `The assistant run failed: ${String(res.error || "unknown error").slice(0, 300)}`);
       this.emit("done", res);
@@ -582,6 +646,8 @@ export class VibeSession extends Emitter {
       this.activity = "";
       for (const r of this.pendingApprovals.splice(0)) r.resolve(false);
       for (const q of this.pendingAsks.splice(0)) q.resolve("");
+      this.pendingPlan?.resolve(null);
+      this.fixing = null;
       this.#recordRun(this.lastRun);
       if (this.hub.files.expired(this.runId)) this.emit("notice", { kind: "info", text: t("This run changed more file content than OpenFini keeps for undo. It cannot be undone in one step.") });
       if (runLog) recordRun(runLog.finish({ stopReason: res?.stopReason, error: runError }));
@@ -590,6 +656,22 @@ export class VibeSession extends Emitter {
       if (!this.hidden) vibeStore.saveChat(this.chat).catch(() => {});
       this.emit("runs", this.runs);
     }
+  }
+
+  /** Plan mode: what may not run now. Switching it off in the settings counts at once. */
+  #blocked(t) {
+    return this.settings().planApps !== false && ((this.gate && !mayRunBeforePlan(t)) || (this.declined && t.name === "create_app"));
+  }
+
+  /** The document this chat works on, also when the person looks at another tab. */
+  #appDoc() {
+    return this.pinnedDoc && this.app.docs?.includes(this.pinnedDoc) ? this.pinnedDoc : this.app.doc;
+  }
+
+  /** Errors are corrected by themselves only for apps this run changed, and only after the assistant had finished. */
+  #shouldCheck(s, res) {
+    const doc = this.#appDoc();
+    return s.autoFix !== false && !this.hidden && res.stopReason === "end" && !!this.hub.checkApp && !!appMeta(doc?.web) && this.hub.files.count(this.runId, { doc }) > 0;
   }
 
   abort() {

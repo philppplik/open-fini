@@ -25,5 +25,9 @@ test("pickIdeas leads with the active studio, never repeats in a round and cycle
   const seen = new Set();
   for (let r = 0; r < Math.ceil(IDEAS.length / 4); r++) pickIdeas("pixel", r).forEach((i) => seen.add(i.id));
   assert.equal(seen.size, IDEAS.length);
-  assert.equal(pickIdeas("vibe", 0)[0].group, "vector", "an unknown studio falls back to the group order");
+  assert.equal(pickIdeas("vibe", 0)[0].group, "app", "an unknown studio falls back to the group order");
+});
+
+test("from the Code studio apps and websites take turns", () => {
+  assert.deepEqual(pickIdeas("code", 0).map((i) => i.group), ["app", "code", "app", "code"]);
 });

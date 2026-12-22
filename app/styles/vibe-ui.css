@@ -226,3 +226,39 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 /* Settings ▸ Artificial intelligence ▸ MCP server (ui/vibe/settings-mcp-server.js) */
 .of-mcp__code { margin: 0; padding: 8px; border-radius: 6px; background: var(--of-bg-input, var(--of-bg)); font: 12px/1.4 var(--of-font-mono, monospace); white-space: pre-wrap; word-break: break-all; user-select: text; }
 .of-mcp__token { font: 12px var(--of-font-mono, monospace); }
+
+/* ---- apps: plan card, check notes, Canvas strip and server card (plan-card.js, chat.js, app-stage.js) */
+.of-plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--of-accent); border-radius: var(--of-radius-card); background: var(--of-bg-panel); min-width: 0; }
+.of-plan h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.of-plan p { margin: 0; color: var(--of-text-dim); }
+.of-plan__steps { margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 2px; }
+.of-plan__steps li { position: relative; padding-right: 30px; }
+.of-plan__steps li::marker { color: var(--of-text-faint); }
+.of-plan__text { display: block; width: 100%; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--of-radius-sm); background: transparent; color: var(--of-text); font: inherit; line-height: 1.45; resize: none; overflow: hidden; }
+.of-plan__text:hover:not(:read-only) { border-color: var(--of-border-soft); }
+.of-plan__text:focus:not(:read-only) { border-color: var(--of-accent); background: var(--of-bg-input); outline: none; }
+.of-plan__x { position: absolute; top: 2px; right: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--of-radius-sm); color: var(--of-text-faint); opacity: 0; }
+.of-plan__steps li:hover .of-plan__x, .of-plan__steps li:focus-within .of-plan__x { opacity: 1; }
+@media (hover: none) { .of-plan__x { opacity: 1; } }
+.of-plan__x:hover { background: var(--of-hover); color: var(--of-text); }
+.of-plan__add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-left: 22px; padding: 3px 8px; border-radius: var(--of-radius-sm); color: var(--of-text-dim); }
+.of-plan__add:hover { background: var(--of-hover); color: var(--of-text); }
+.of-plan__add:disabled { display: none; }
+.of-plan__data { display: flex; gap: 8px; align-items: baseline; font-size: var(--of-fs-sm); }
+.of-plan__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.of-plan__where { margin-left: auto; color: var(--of-text-faint); font-size: var(--of-fs-sm); }
+.of-plan.resolved { border-color: var(--of-border-soft); }
+.of-vcheck { margin: 4px 0 4px 38px; color: var(--of-text-dim); font-size: var(--of-fs-md); }
+.of-vmsg .of-vcheck { margin-left: 0; }
+.of-vcheck summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.of-vcheck pre, .of-vappcard__log pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; border-radius: var(--of-radius-sm); background: var(--of-bg-input); font-size: var(--of-fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+.of-vapp { display: flex; align-items: flex-start; gap: 8px; padding: 6px 6px 6px 10px; border-radius: var(--of-radius-sm); background: color-mix(in srgb, var(--of-danger) 12%, transparent); font-size: var(--of-fs-sm); }
+.of-vapp.hidden, .of-vappcard.hidden { display: none; }
+.of-vapp details { flex: 1; min-width: 0; padding: 4px 0; }
+.of-vapp summary { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.of-vapp ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.of-vappcard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; overflow: auto; cursor: default; }
+.of-vappcard p { margin: 0; color: var(--of-text-dim); overflow-wrap: anywhere; }
+.of-vappcard__acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.of-vappcard__log { width: 100%; }
+@media (max-width: 720px) { .of-vcheck { margin-left: 0; } }

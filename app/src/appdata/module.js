@@ -29,6 +29,7 @@ export function appMeta(web) {
 
 export const usesData = (web) => !!web?.text("data.js")?.includes(MARK);
 
+// The build rewrites `new URL("literal", import.meta.url)` everywhere, also in this text: keep the path in data.js computed.
 export const DATA_MODULE = `// ${MARK}: the app's SQLite database. No account and no server.
 // In the OpenFini preview the data is the file data/app.sqlite of this project. In the published app every visitor has
 // an own database in the browser.
@@ -53,14 +54,14 @@ function connect() {
     });
     return Promise.resolve((m) => parent.postMessage({ ofData: 1, ...m }, "*"));
   }
-  const worker = new Worker(new URL("./data-engine/worker.js", import.meta.url), { type: "module" });
+  const url = (file) => new URL("./data-engine/" + file, import.meta.url).href;
+  const worker = new Worker(url("worker.js"), { type: "module" });
   worker.onmessage = (e) => settle(e.data);
   worker.onerror = () => {
     for (const id of [...waiting.keys()]) settle({ id, error: "The database could not start. Open the app through a web server, not as a file." });
   };
   const send = (m) => worker.postMessage(m);
-  const engine = new URL("./data-engine/sqlite3.js", import.meta.url).href;
-  return ask(send, { op: "open", engine, store: "app-data:" + location.pathname.replace(/[^/]*$/, "") }).then(() => send);
+  return ask(send, { op: "open", engine: url("sqlite3.js"), store: "app-data:" + location.pathname.replace(/[^/]*$/, "") }).then(() => send);
 }
 
 function settle({ id, result, error }) {

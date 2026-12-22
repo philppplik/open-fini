@@ -16,7 +16,7 @@ import { registerVibeContext } from "./context.js";
 import { createMentions, layerChip } from "./composer-mentions.js";
 import { parseContextBlocks } from "./mentions.js";
 import { messageToolbar } from "./message-actions.js";
-import { messageMarkdown, retryPlan } from "../../vibe/chat-ops.js";
+import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../../vibe/chat-ops.js";
 import { badgeText } from "./changes.js";
 import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
@@ -25,7 +25,7 @@ const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers
 
 const textOfMessage = (m) => (typeof m.content === "string" ? m.content : (m.content || []).filter((b) => b.type === "text" && !/^\[Attached/.test(b.text)).map((b) => b.text).join("\n"));
 
-const IDEA_GROUP_LABELS = { vector: N_("Vector studio"), pixel: N_("Pixel studio"), layout: N_("Layout studio"), code: N_("Code studio"), office: N_("Office studio"), scene: N_("Scene studio"), automation: N_("Automation and memory") };
+const IDEA_GROUP_LABELS = { app: N_("App"), vector: N_("Vector studio"), pixel: N_("Pixel studio"), layout: N_("Layout studio"), code: N_("Code studio"), office: N_("Office studio"), scene: N_("Scene studio"), automation: N_("Automation and memory") };
 
 export function createChat(vs) {
   const { app, session } = vs;
@@ -158,7 +158,17 @@ export function createChat(vs) {
       cur.textEl = null;
     }
   }
+  /** The errors of an app that went back to the assistant: one line, the text on demand. */
+  function checkNote(text) {
+    const n = Number(/reported (\d+) problems/.exec(text)?.[1]) || 1;
+    const list = /<app-output>\n([\s\S]*?)\n<\/app-output>/.exec(text)?.[1] || text;
+    return h("details.of-vcheck", h("summary", iconEl("wrench"), h("span", t("{n, plural, one {The app reported # problem} other {The app reported # problems}}", { n }))), h("pre", list));
+  }
   function userBubble(msg) {
+    if (isCheck(msg)) {
+      thread.append(checkNote(textOfMessage(msg)));
+      return follow();
+    }
     const blocks = typeof msg.content === "string" ? [{ type: "text", text: msg.content }] : msg.content;
     const body = h("div.of-vmsg__body");
     for (const b of blocks) {
@@ -169,7 +179,9 @@ export function createChat(vs) {
         }
         // mention chips travel as a "[Vibe context]" section: show them as chips, not as raw blocks
         const p = parseContextBlocks(b.text);
-        body.append(h("div.of-vmsg__text", p.text));
+        const at = p.text.indexOf(CHECK_MARK);
+        body.append(h("div.of-vmsg__text", at > 0 ? p.text.slice(0, at).trim() : p.text));
+        if (at > 0) body.append(checkNote(p.text.slice(at)));
         if (p.chips.length) body.append(h("div.of-mchips.of-mchips--sent", { role: "list", "aria-label": t("Targets sent with this message") }, p.chips.map((c) => h("span.of-mchip", { role: "listitem", class: `of-mchip--${c.kind}` }, iconEl(CHIP_ICON[c.kind] || "at"), h("span", c.kind === "tool" ? `!${c.label}` : c.kind === "skill" ? `/${c.label}` : `@${c.label}`)))));
       } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: "Attached image" }));
     }
@@ -216,7 +228,7 @@ export function createChat(vs) {
     const msgs = session.chat.messages;
     for (let i = msgs.length - 1; i >= 0; i--) {
       const m = msgs[i];
-      if (m.role === "user" && !(Array.isArray(m.content) && m.content.every((x) => x.type === "tool_result"))) {
+      if (isRealUser(m)) {
         const t = textOfMessage(m);
         if (t) send(t);
         return;
@@ -349,6 +361,47 @@ export function createChat(vs) {
     else thread.append(card);
     follow();
   }
+
+  // ---- building apps: the plan of a new app and the automatic correction (docs/vibe-studio.md ▸ "Building apps")
+  let planEl = null;
+  async function showPlan(p) {
+    const { planCard } = await import("./plan-card.js");
+    if (session.session.pendingPlan !== p || planEl?.plan === p) return;
+    showPending(false);
+    const b = assistantBubble();
+    endText();
+    breakTools(b);
+    planEl = planCard(p);
+    planEl.plan = p;
+    b.body.append(planEl);
+    follow();
+  }
+  session.on("propose", showPlan);
+  session.on("plan-answer", (r) => {
+    planEl?.close();
+    planEl = null;
+    if (!r) return;
+    showPending(true);
+    if (matchMedia("(min-width: 900px)").matches) vs.openTab("canvas"); // the app appears there
+  });
+  let fixEl = null;
+  session.on("fix", (st) => {
+    const text = {
+      checking: st.round ? t("Checking the app again…") : t("Checking the app…"),
+      fixing: t("{n, plural, one {Fixing # problem} other {Fixing # problems}} (round {round} of {max})…", { n: st.problems?.length || 0, round: st.round, max: st.max }),
+      clean: st.round ? t("The problems are fixed.") : t("Checked: no problems."),
+      unchecked: st.note,
+      "gave-up": { rounds: t("Some problems are left after {n} rounds.", { n: st.round }), cost: t("Stopped: the limit for automatic fixes is used up."), same: t("The same problem came back, so automatic fixing stopped.") }[st.reason],
+    }[st.state];
+    fixEl?.remove();
+    if (!text) return;
+    fixEl = h("div.of-vnote", { role: "status" }, iconEl(st.state === "clean" ? "check2-circle" : st.state === "gave-up" ? "exclamation-triangle" : "wrench"), h("span.of-vnote__text", text));
+    const last = !["checking", "fixing"].includes(st.state);
+    if (last && st.state === "gave-up") fixEl.append(h("button.of-btn", { type: "button", onclick: () => session.send(`${t("Fix the problems this app reports.")}\n\n${st.report}`) }, t("Try again")));
+    thread.append(fixEl);
+    if (last) fixEl = null;
+    follow();
+  });
 
   function askCard(q) {
     const b = assistantBubble();
@@ -783,9 +836,13 @@ export function createChat(vs) {
   modePill.addEventListener("click", () => {
     const r = modePill.getBoundingClientRect();
     const own = session.overrides?.approval;
-    showContextMenu(app, r.left, r.top - 160, [
+    const toggle = (key, label) => ({ label, checked: vibeStore.settings[key] !== false, run: () => vibeStore.saveSettings({ [key]: vibeStore.settings[key] === false }) });
+    showContextMenu(app, r.left, r.top - 230, [
       ...Object.entries(MODES).map(([k, v]) => ({ label: v, checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
       { label: own ? "Use the default mode in this chat" : "Pin this mode to this chat (then changes apply only here)", run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
+      "-",
+      toggle("planApps", t("Show a plan before building an app")),
+      toggle("autoFix", t("Fix errors in apps automatically")),
     ]);
   });
   thinkPill.addEventListener("click", () => {

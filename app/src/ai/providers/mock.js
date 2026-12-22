@@ -244,6 +244,13 @@ function planForPromptLegacy(prompt, ctx) {
       { text: "Taking a look at the preview.", calls: [{ name: "screenshot", input: {} }] },
     ];
   }
+  if (/\b(app|tracker|to-?do)\b/.test(p) && /\b(build|make|create)\b/.test(p)) {
+    const name = q || (/\btracker\b/.test(p) ? "Tracker" : "To-do");
+    return [
+      { text: "", calls: [{ name: "propose_plan", input: { title: name, summary: "A small list that remembers what you enter.", kind: "simple", steps: ["Add an entry with one text field", "See all entries, the newest on top", "Delete entries that are done"], data: ["Entries with a text"] } }] },
+      { text: "Creating the app from the template.", calls: [{ name: "create_app", input: { name } }] },
+    ];
+  }
   const adjust = /\bbrighter\b|\bbrightness\b|\bcontrast\b|\bsaturat|\bvibrant\b|\bwarmer\b/.test(p);
   const blur = /\bblur\b/.test(p);
   const make = [];
@@ -412,6 +419,7 @@ export function createMockProvider(opts = {}) {
         .filter((s) => s.calls.length);
     }
     const cur = plan[step];
+    if (cur && /"approved":\s*false/.test(JSON.stringify(messages.slice(idx + 1)).replace(/\\/g, ""))) return void (yield* words("Nothing was changed. What should be different?"));
     if (cur) {
       if (cur.text) yield* words(cur.text);
       for (let i = 0; i < cur.calls.length; i++) yield { type: "tool_call", id: `call_mock_${step}_${i}`, name: cur.calls[i].name, input: cur.calls[i].input };
