@@ -45,12 +45,22 @@ async function main() {
   const server = createServer({ root: opts.root });
   await new Promise((ok, no) => server.once("error", no).listen(0, "127.0.0.1", ok));
   const base = `http://localhost:${server.address().port}`;
+  server.keepAliveTimeout = 120000; // the default (5 s) closes connections just as the browser uses them again
+  // --disable-gpu and CalculateNativeWinOcclusion: without them a page on Windows often stops forever in the middle of a
+  // script, with them rarely; chrome-headless-shell (CHROME_PATH) never did
   // nothing outside this machine is reachable, so a journey never depends on a service (and never talks to one)
-  const browser = await launchBrowser(["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"]);
+  const browser = await launchBrowser(["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+    "--disable-gpu", "--disable-features=CalculateNativeWinOcclusion"]);
   let failed = 0;
   try {
     for (const def of list) {
-      const r = await runJourney(browser.cdp, def, { base, shots: opts.shots, timeout: def.timeout || opts.timeout });
+      const run = () => runJourney(browser.cdp, def, { base, shots: opts.shots, timeout: def.timeout || opts.timeout });
+      let r = await run();
+      if (r.error?.stalled) {
+        // the browser itself stops a page now and then (see above); a journey that is really stuck stalls twice
+        console.log(`     ${def.name} stalled, trying again: ${r.error.message}`);
+        r = await run();
+      }
       if (r.error) failed++;
       console.log(`${r.error ? "FAIL" : "ok  "} ${r.name} (${(r.ms / 1000).toFixed(1)} s)${r.error ? `\n  ${r.error.message}` : ""}`);
     }

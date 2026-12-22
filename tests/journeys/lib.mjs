@@ -47,7 +47,7 @@ export async function installState(j) {
       return found.run(input);
     };
     /** Resolves when nothing changed the document for a moment (commands may finish after they return). */
-    window.jt.quiet = async (doc = window.openfini.doc, ms = 60) => {
+    window.jt.quiet = async (doc = window.openfini.doc, ms = 25) => {
       for (let i = 0; i < 40; i++) {
         const mark = () => `${doc.rev}/${doc.history.entries.length}/${doc.history.index}/${doc.web?.rev}/${doc.office?.rev}`;
         const a = mark();
@@ -68,6 +68,10 @@ export function pageDesignFixture(studio) {
     await tool("add_shape", { type: "ellipse", x: 120, y: 80, w: 140, h: 120, name: "Ellipse", fill: "#3355cc" });
     await tool("add_shape", { type: "star", points: 5, x: 300, y: 40, w: 90, h: 90, name: "Star", fill: "#22aa66" });
     await tool("add_text", { text: "Headline", x: 40, y: 250, fontSize: 36, name: "Text" });
+    if (studio === "layout") {
+      await tool("add_table", { data: [["Region", "Q1", "Q2"], ["South", 9, 11], ["North", 12, 15]], x: 40, y: 300, w: 200 });
+      await tool("add_chart", { type: "column", title: "Sales", data: [["", "Q1", "Q2"], ["North", 12, 15], ["South", 9, 11]], x: 300, y: 300, w: 200, h: 90 });
+    }
     app.commands.get("layer.newPixel").run(app);
     const px = app.activeNode;
     const ctx = app.doc.getPixels(px).getContext("2d");
@@ -96,6 +100,8 @@ export function pageCheckUndo(id, press) {
     const { state, diff, quiet, dialog } = window.jt;
     const cmd = app.commands.get(id);
     if (!cmd || (cmd.enabled && !cmd.enabled(app))) return { skipped: "disabled" };
+    await quiet(doc, 10);
+    doc.history.clear(); // the list is limited: near the limit a new step would not raise the index
     const before = state(doc);
     const index = doc.history.index;
     const toasts = [];
@@ -103,7 +109,12 @@ export function pageCheckUndo(id, press) {
     let failed = null;
     try {
       const r = cmd.run(app);
-      if (r && typeof r.then === "function") await Promise.race([r.catch((e) => (failed = e)), new Promise((ok) => setTimeout(ok, 700))]);
+      if (r && typeof r.then === "function") {
+        let done = false;
+        r.then(() => (done = true), (e) => ((failed = e), (done = true)));
+        // until it is finished, or waits for an answer: a dialog of ours, or a file dialog of the browser (3 s)
+        for (let i = 0; i < 120 && !done && !dialog(); i++) await new Promise((ok) => setTimeout(ok, 25));
+      }
     } catch (e) {
       failed = e;
     }
@@ -117,6 +128,8 @@ export function pageCheckUndo(id, press) {
         main.click();
         pressed = true;
         await new Promise((ok) => setTimeout(ok, 150));
+        // tracing works in the background after its dialog closed
+        for (let i = 0; i < 200 && id === "shape.trace" && doc.history.index === index; i++) await new Promise((ok) => setTimeout(ok, 50));
         await quiet(doc);
       }
       for (const d of document.querySelectorAll("sl-dialog")) d.remove();
@@ -138,8 +151,25 @@ export function pageCheckUndo(id, press) {
       const redone = state(doc);
       if (redone !== after) return { ...out, error: `redo does not repeat the change: ${diff(after, redone)}` };
       for (let i = 0; i < steps; i++) doc.undo();
-      if (steps > 1) out.many = steps;
+      if (steps > 1) out.many = `${steps} (${doc.history.entries.slice(index, index + steps).map((e) => e.label).join(", ")})`;
     }
     return out;
+  })();
+}
+
+/** A new document of an Office kind, Scene or Proto with the starter content of its first template. */
+export function officeFixture(kind) {
+  return (async () => {
+    const app = window.openfini;
+    for (const d of [...app.docs]) app.closeDoc(d);
+    for (const d of document.querySelectorAll("sl-dialog")) d.remove();
+    if (kind === "scene") await (await import("/src/scene/host.js")).newScene(app, { template: "title" });
+    else if (kind === "proto") await (await import("/src/proto/host.js")).newProto(app, { starter: "desktop" });
+    else await (await import("/src/ui/office/open.js")).createOfficeDocument(app, kind, {});
+    for (let i = 0; i < 100 && !(app.doc?.office?.kind === kind); i++) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 900)); // the app of this kind loads and takes over the document once
+    await window.jt.quiet();
+    app.doc.history.clear();
+    return app.doc.name;
   })();
 }

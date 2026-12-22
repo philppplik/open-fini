@@ -33,6 +33,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node scripts/test.mjs",
+    "journeys": "node scripts/journeys.mjs",
     "build": "node scripts/build.mjs",
     "vendor": "node scripts/vendor.mjs",
     "check:size": "node scripts/check-size.mjs",

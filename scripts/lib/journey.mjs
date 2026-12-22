@@ -60,7 +60,7 @@ const PAGE_HELPERS = `(() => {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     },
     dialog: () => [...document.querySelectorAll("sl-dialog[open]")].pop() || null,
-    frames: (n = 2) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); }),
+    frames: (n = 2) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); setTimeout(r, 250); }), // a hidden page gets no frames
   };
 })()`;
 
@@ -73,7 +73,7 @@ export class Journey {
     this.shots = shots;
     this.log = log;
     this.errors = [];
-    this.allowed = [];
+    this.allowed = [/Blocked attempt to show a 'beforeunload'/]; // a reload with unsaved work, which a journey does on purpose
     this.step = 0;
     this.mouse = { x: 0, y: 0 };
   }
@@ -88,9 +88,12 @@ export class Journey {
     this.page.on((method, p) => {
       if (method === "Runtime.exceptionThrown") this.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
       else if (method === "Runtime.consoleAPICalled" && p.type === "error") this.errors.push(p.args.map((a) => a.value ?? a.description ?? "").join(" "));
+      else if (method === "Page.javascriptDialogOpening") s("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); // "Leave site?"
       else if (method === "Log.entryAdded" && p.entry.level === "error") this.errors.push(`${p.entry.text} ${p.entry.url || ""}`);
     });
     await s("Log.enable");
+    await s("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await s("Page.bringToFront");
     await s("Emulation.setDeviceMetricsOverride", { ...view, deviceScaleFactor: 1, mobile: false });
     await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
     const stored = JSON.stringify({ language: lang, theme, ...prefs });
@@ -108,15 +111,16 @@ export class Journey {
 
   /** Runs a function in the page with JSON arguments. It sees `openfini` (the app) and `jt` (helpers). */
   eval(fn, ...args) {
+    this.now = [...(this.now || []).slice(-2), String(fn).replace(/\s+/g, " ").slice(0, 120)];
     return evaluate(this.s, `(${fn})(...${JSON.stringify(args)})`);
   }
 
-  /** Waits until a page function returns something truthy, and returns it. */
+  /** Waits until a page function returns something truthy, and returns it (true for elements and documents). */
   async until(fn, what = String(fn), timeout = 15000, ...args) {
     const end = Date.now() + timeout;
     let last;
     while (Date.now() < end) {
-      const v = await this.eval(fn, ...args).catch((err) => ((last = err), null));
+      const v = await evaluate(this.s, `(async (v) => ((v = await v), v && (v.nodeType || v.history) ? true : v))((${fn})(...${JSON.stringify(args)}))`).catch((err) => ((last = err), null));
       if (v) return v;
       await sleep(50);
     }
@@ -162,6 +166,7 @@ export class Journey {
 
   /** Presses a shortcut or key: "Mod+Z", "Enter", "v". */
   async key(chord, times = 1) {
+    this.now = [...(this.now || []).slice(-2), `key ${chord}`];
     const { modifiers, key } = parseChord(chord);
     const { vk, text, ...f } = keyFields(key);
     const plain = !(modifiers & ~MODS.Shift);
@@ -254,7 +259,7 @@ export async function runJourney(cdp, def, { base, shots, log = () => {}, timeou
       j.checkErrors();
     })();
     work.catch(() => {}); // after a timeout the rest of the journey fails on the closed page
-    await Promise.race([work, new Promise((_, no) => (timer = setTimeout(() => no(new Error(`took longer than ${timeout / 1000} s`)), timeout)))]);
+    await Promise.race([work, new Promise((_, no) => (timer = setTimeout(() => no(Object.assign(new Error(`took longer than ${timeout / 1000} s; the last steps were:\n    ${(j.now || []).join("\n    ")}`), { stalled: true })), timeout)))]);
   } catch (err) {
     error = err;
     await j.shot("failed").catch(() => {});
