@@ -19,6 +19,8 @@
 import { isKey } from "../../collab/fractional.js";
 import { isId } from "./ids.js";
 import * as S from "./schema.js";
+import { isNet } from "../vector/network.js";
+import { SHAPE_KINDS } from "../vector/shapes.js";
 import { normalizeMesh } from "../paint/mesh-gradient.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -249,6 +251,20 @@ function stroke(C, path, s) {
   if (s.align !== undefined) oneOf(C, `${path}.align`, s.align, S.STROKE_ALIGN);
   if (s.dash !== undefined && s.dash !== null && list(C, `${path}.dash`, s.dash, 16)) s.dash.forEach((d, i) => num(C, `${path}.dash[${i}]`, d, { min: 0, binding: false }));
   if (s.sides !== undefined && s.sides !== null) sides(C, `${path}.sides`, s.sides);
+  if (s.cap !== undefined) oneOf(C, `${path}.cap`, s.cap, S.STROKE_CAPS);
+  if (s.join !== undefined) oneOf(C, `${path}.join`, s.join, S.STROKE_JOINS);
+  for (const k of ["start", "end"]) if (s[k] !== undefined) oneOf(C, `${path}.${k}`, s[k], S.ARROWHEADS);
+}
+
+/** The vector network of a vector layer (engine/vector/network.js). */
+function network(C, path, v) {
+  if (!isNet(v)) return C.r.err(path, "net", "Expected a vector network { pts, segs, regions? } with valid indices.");
+  if (v.pts.length > 100000 || v.segs.length > 200000) C.r.err(path, "limit", "The vector network is too large.");
+  v.pts.forEach((p, i) => {
+    if (p.r !== undefined) num(C, `${path}.pts[${i}].r`, p.r, { min: 0, binding: false });
+    if (p.m !== undefined) oneOf(C, `${path}.pts[${i}].m`, p.m, ["mirror", "angle", "none"]);
+    if (p.cap !== undefined) oneOf(C, `${path}.pts[${i}].cap`, p.cap, S.ARROWHEADS);
+  });
 }
 
 function effect(C, path, e) {
@@ -532,12 +548,25 @@ function checkNode(C, n, path) {
     else text(C, `${path}.text`, n.text);
   } else if (n.type === "text") C.r.err(`${path}.text`, "required", "A text layer needs text.");
   if (n.d !== undefined || n.rule !== undefined) {
-    if (n.type !== "vector") C.r.err(`${path}.d`, "vector", "Only vector layers have path data.");
+    if (!S.PATH_TYPES.includes(n.type)) C.r.err(`${path}.d`, "vector", "Only vector and boolean layers have path data.");
     if (n.d !== undefined) {
       str(C, `${path}.d`, n.d, { max: 1000000 });
       if (typeof n.d === "string" && !PATH_D_RE.test(n.d)) C.r.err(`${path}.d`, "path", "Path data may contain only SVG path commands and numbers.");
     }
     if (n.rule !== undefined) oneOf(C, `${path}.rule`, n.rule, S.FILL_RULES);
+  }
+  if (n.net !== undefined && n.net !== null) {
+    if (n.type !== "vector") C.r.err(`${path}.net`, "vector", "Only vector layers have a vector network.");
+    else network(C, `${path}.net`, n.net);
+  }
+  if (n.shape !== undefined && n.shape !== null) {
+    if (n.type !== "vector") C.r.err(`${path}.shape`, "vector", "Only vector layers have shape parameters.");
+    else if (!isObj(n.shape) || !SHAPE_KINDS.includes(n.shape.kind)) C.r.err(`${path}.shape`, "shape", `Expected { kind } with kind one of: ${SHAPE_KINDS.join(", ")}.`);
+    else for (const [k, v] of Object.entries(n.shape)) if (k !== "kind" && k !== "variant" && k !== "side" && k !== "corners") num(C, `${path}.shape.${k}`, v, { binding: false });
+  }
+  if (n.bool !== undefined) {
+    if (n.type !== "boolean") C.r.err(`${path}.bool`, "boolean", "Only boolean layers have a boolean operation.");
+    else oneOf(C, `${path}.bool`, n.bool, S.BOOL_OPS);
   }
   if (n.alt !== undefined) str(C, `${path}.alt`, n.alt, { max: 1000 });
   componentFields(C, path, n);

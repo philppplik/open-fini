@@ -172,6 +172,8 @@ test("geometry: what a click selects", () => {
   assert.equal(pickAt(g, 70, 215, { deep: true }), "nA3", "Ctrl/Cmd-click selects the deepest layer");
   assert.equal(pickAt(g, 70, 215, { context: "nA2" }), "nA3", "inside the selection's parent, its children are selected");
   assert.equal(pickAt(g, 200, 600), "nA", "the frame's own background selects the frame");
+  assert.equal(pickAt(g, 70, 215, { whole: (id) => id === "nA" }), "nA", "a boolean group is selected as a whole");
+  assert.equal(pickAt(g, 70, 215, { whole: (id) => id === "nA", context: "nA" }), "nA2", "inside it, its operands");
   assert.equal(pickAt(g, 2000, 2000), null);
   assert.equal(pickAt(g, 540, 35), "nI", "layers of an instance select the instance");
   assert.equal(pickAt(g, 540, 35, { deep: true }), "nI");

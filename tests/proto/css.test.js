@@ -243,6 +243,14 @@ const FIELD_TESTS = {
   },
   d: () => assert.equal(compile({ type: "vector", d: "M4 12l5 5L20 6" }).c.svg.d, "M4 12l5 5L20 6"),
   rule: () => assert.equal(compile({ type: "vector", d: "M0 0", rule: "evenodd" }).c.svg.rule, "evenodd"),
+  net: () => {
+    const net = { pts: [{ x: 0, y: 0, cap: "triangle" }, { x: 10, y: 0 }], segs: [{ a: 0, b: 1 }] };
+    const svg = compile({ type: "vector", d: "M0 0L10 0", net, strokes: [{ color: "#112233", w: 2, cap: "round", join: "bevel", end: "line" }] }).c.svg;
+    assert.deepEqual([svg.d, svg.cap, svg.join], ["M0 0L10 0", "round", "bevel"], "the path data is what CSS draws; the network is its source");
+    assert.ok(svg.arrows.fill.startsWith("M") && svg.arrows.line.startsWith("M"), "arrowheads at both open ends");
+  },
+  shape: () => assert.equal(compile({ type: "vector", d: "M0 0", shape: { kind: "star" } }).c.svg.d, "M0 0", "the source of d (derive.js)"),
+  bool: () => assert.equal(compile({ type: "boolean", d: "M0 0L1 1", bool: "union" }).c.svg.d, "M0 0L1 1", "the source of d (derive.js)"),
   alt: () => assert.deepEqual(compile({ type: "image", alt: "A bag" }).c.decls, compile({ type: "image", alt: "" }).c.decls, "code export only"),
   props: () => assert.ok(true, "component properties are resolved into the expanded layers (resolve.js, T5)"),
   variant: () => instanceTest(),

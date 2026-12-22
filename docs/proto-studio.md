@@ -55,7 +55,9 @@ and View menus). After drawing a layer the Move tool comes back.
 | Frame | F | Drag a frame, or click for 100 × 100. The arrow next to it (and Insert ▸ … Frame) adds a device frame: desktop, laptop, tablet, phone, Android phone, watch |
 | Rectangle, Ellipse | R, O | Drag; Shift draws a square or circle, Alt draws from the center; a click places 100 × 100 |
 | Line | L | Drag from one end to the other; Shift keeps 45° steps |
-| Pen | P | Click for corners, drag for curves, click the first point to close; Enter or Escape ends an open path, Backspace removes the last point |
+| Shape | Shift+S | Drag, or click for 100 × 100. The arrow next to it opens the shape library ([Vectors and shapes](#vectors-and-shapes)) |
+| Pen | P | Click for corners, drag for curves, click an earlier point to connect to it (a closed loop is filled); Enter or Escape ends an open path, Backspace takes the last point back ([more](#vectors-and-shapes)) |
+| Pencil | Shift+P | Drag a freehand line; it becomes a smooth path. End near the start to close it |
 | Text | T | Click for a text that grows with what you type, drag for a fixed width that wraps. Type, then Escape or click elsewhere |
 | Image | Shift+Ctrl/Cmd+K | Click where the picture goes and choose one or more images (PNG, JPEG, GIF, WebP, AVIF); they are placed at their pixel size. Insert ▸ Image… does the same in the middle of the view |
 | Hand | H | Drag to pan (Space and the middle mouse button pan with every tool) |
@@ -63,6 +65,42 @@ and View menus). After drawing a layer the Move tool comes back.
 | Comment | C | Click a layer or the page to write a comment there ([Comments](#comments)) |
 
 A new layer goes into the frame under the pointer; in a frame with auto layout it lands in the flow at the pointer.
+
+## Vectors and shapes
+
+**Vector networks.** A vector layer is a network of points and segments: more than two segments may meet at a point,
+and closed loops are filled regions. With one vector or line selected, the **Pen** continues it from an open end or
+adds a point where you click a segment. While drawing, Alt-drag moves only the outgoing handle, Ctrl/Cmd-drag bends a
+segment and Ctrl/Cmd-click switches a point between corner and smooth.
+
+**Edit mode.** Double-click a vector, rectangle, ellipse, line or shape (or press Enter, or *Vector ▸ Edit Vector*);
+everything but a vector is converted to one.
+
+| Do this | To |
+| --- | --- |
+| Drag a point, a segment or a selection box | Move points (Shift adds to the selection, arrow keys nudge) |
+| Drag a handle | Change a curve; Alt breaks the mirroring |
+| Double-click a segment / a point | Add a point / switch corner and smooth |
+| Ctrl/Cmd-drag a segment | Bend it |
+| Delete | Remove the points; the outline closes over them |
+| Enter or Escape | Leave the edit mode |
+
+The Design panel shows the selected points' corner radius, handle mirroring (none, angle, angle and length), arrowhead
+(open ends), *Break path* and *Join points*. The fill rule applies to the whole layer, not to single regions.
+
+**Shapes.** The library holds polygons, stars, arcs, pies and donuts, eight arrows, cross, heart, speech bubble, spiral
+and rectangles with chamfered, cut or notched corners. A shape keeps its parameters (sides, points, inner radius, start
+and sweep angle, a kind and size per corner, …) in the Design panel until you edit its points.
+
+**Boolean groups.** *Vector ▸ Union, Subtract, Intersect, Exclude* (Alt+Shift+U, S, I, E) wrap sibling shapes in a live
+group: its layers stay editable (double-click goes inside) and the operation can be changed in the Design panel.
+Subtract cuts the upper layers out of the lowest one. Curves are flattened for the operation and fitted again, so they
+may differ from the originals by a fraction of a pixel. *Flatten* (Ctrl/Cmd+E) turns the group, or several shapes, into
+one vector.
+
+**Paths and strokes.** *Vector* also has *Outline Stroke*, *Offset Path*, *Simplify*, *Smooth*, *Reverse*, *Align to
+Pixel Grid* and *Copy as SVG* (solid and gradient fills, strokes and arrowheads; no images). Strokes of vectors and lines have caps, joins,
+dashes and arrowheads at the start and the end. Exported code draws a vector or a boolean group as one inline SVG.
 
 ## Importing
 
@@ -473,6 +511,7 @@ a tool call either applies completely or not at all.
 | `proto_new` | A new design (empty, desktop or phone frame) |
 | `proto_create` | Whole screens or components from one nested spec: auto layout (rows, columns, grids), hug, fill and fixed sizes, fills, strokes, radius, shadows, text, instances, `{ "$var": "color/primary" }` bindings |
 | `proto_write_html` | Layers from HTML and CSS (the HTML importer above): agents write HTML fluently, and the result has auto layout, text runs, variables from `:root` and an import report |
+| `proto_vector` | Vector operations: boolean groups, flatten, outline stroke, read or replace a vector network, shape parameters, offset, simplify |
 | `proto_update`, `proto_move`, `proto_delete`, `proto_duplicate` | Change fields (shorthands and paths such as `layout.gap`), bind variables, reorder, reparent, wrap in auto layout |
 | `proto_component` | Make components, combine variants, define and bind properties, create, set, swap, override, reset and detach instances |
 | `proto_variables`, `proto_styles`, `proto_tokens` | Collections, modes (light and dark, brands), variables and aliases, mode per frame; text, effect, fill and grid styles; DTCG import and export, CSS, Tailwind and Swift |

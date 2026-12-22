@@ -48,11 +48,11 @@ export function paintList(model, id, { measurer, modes } = {}) {
         }),
       }));
     }
-    if (r.type === "vector") Object.assign(item, { d: typeof n.d === "string" ? n.d : "", rule: n.rule === "evenodd" ? "evenodd" : "nonzero" });
+    if (r.type === "vector" || r.type === "boolean") Object.assign(item, { type: "vector", d: typeof n.d === "string" ? n.d : "", rule: n.rule === "evenodd" ? "evenodd" : "nonzero" });
     items.push(item);
     const clip = field(n, "clip") === true && r.children.length;
     if (clip) items.push({ k: "clip", x: b.x, y: b.y, w: b.w, h: b.h, radius: item.radius, ellipse: r.type === "ellipse" });
-    for (const c of r.children) visit(c, a);
+    if (r.type !== "boolean") for (const c of r.children) visit(c, a);
     if (clip) items.push({ k: "unclip" });
   };
   if (root) visit(root, 1);
