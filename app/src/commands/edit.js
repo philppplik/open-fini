@@ -134,7 +134,7 @@ export function registerEditCommands(app) {
   def("shape.builder", "Shape Builder", (a) => a.setTool("shape-builder"), { enabled: hasDoc, icon: "intersect" });
   def("shape.library", "Shape Library…", (a) => import("../ui/shape-library.js").then((m) => m.shapeLibraryDialog(a)), { enabled: hasDoc, icon: "hexagon" });
   // Asset Library and credits (assets/): loaded on demand
-  def("assets.open", "Asset Library…", (a) => (a.dock?.reveal("assets"), (a.assetsFocus = true), a.emit("assets:open")), { studios: ["vector", "pixel", "layout", "proto"], enabled: hasDoc, icon: "grid" });
+  def("assets.open", "Asset Library…", (a) => (a.dock?.reveal("assets"), (a.assetsFocus = true), a.emit("assets:open")), { studios: ["vector", "pixel", "layout", "proto"], enabled: hasDoc, icon: "collection" });
   def("assets.credits", "Credits…", (a) => import("../assets/dialogs.js").then((m) => m.creditsDialog(a)), { studios: ["vector", "pixel", "layout", "proto"], enabled: hasDoc });
   def("text.outlines", "Text to Outlines", (a) => import("../core/path-ops.js").then((m) => m.textToOutlines(a)), { enabled: (a) => hasSel(a) && a.selection.some((n) => n.type === "text") });
 

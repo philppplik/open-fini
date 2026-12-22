@@ -25,6 +25,8 @@ export { AssetError };
 /** Preference with the person's choices: { [source id]: { on?: boolean, url?: string } }. */
 export const SOURCES_PREF = "assetSources";
 export const MAX_ITEMS = 600;
+const ORDER = ["document", "openfini", "iconify"];
+const rank = (id) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
 const ID = /^[a-z0-9][a-z0-9.:_-]{0,139}$/;
 
 /** The app's registry (one per app). Built-in sources are added here; extensions add theirs through the host. */
@@ -48,7 +50,8 @@ export function createSources(app, { builtin = true, cache = createAssetCache() 
         if (list.get(source.id) === source && list.delete(source.id)) api.emit("change");
       };
     },
-    list: () => [...list.values()],
+    /** What the document has first, then the included icons, Iconify and the sources of extensions. */
+    list: () => [...list.values()].sort((a, b) => rank(a.id) - rank(b.id)),
     get: (id) => list.get(id) || null,
     settings: (id) => ({ url: list.get(id)?.defaultUrl || "", ...prefs()[id], on: isOn(list.get(id)) }),
     /** Stores the person's choice for a source. Only the user interface calls this, never a tool or an extension. */

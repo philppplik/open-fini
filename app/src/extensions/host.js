@@ -81,8 +81,7 @@ export class ExtensionHost extends Emitter {
     }
     this.app.emit("commands");
     this.emit("change");
-    this.#fire("onStartup");
-    this.#fire(`onStudio:${this.app.studio}`);
+    this.#fireStart();
     if ([...this.exts.values()].some((e) => e.valid && e.manifest.permissions.some((p) => p.startsWith("document.")))) this.#tools().catch(() => {});
   }
 
@@ -284,6 +283,13 @@ export class ExtensionHost extends Emitter {
   /** Starts the extensions that offer asset sources; the Asset Library calls it when it opens. */
   activateAssets() {
     this.#fire("onAssets");
+  }
+
+  /** The events that already happened, for extensions that were just loaded, installed or switched on. */
+  #fireStart() {
+    this.#fire("onStartup");
+    this.#fire(`onStudio:${this.app.studio}`);
+    if (this.app.dock?.isOpen("assets")) this.#fire("onAssets");
   }
 
   #fire(event) {
@@ -877,8 +883,7 @@ export class ExtensionHost extends Emitter {
     this.#log(ext, "info", `${existing ? `Updated to ${manifest.version}` : `Installed ${manifest.version}`} (${rec.source.type})`);
     this.emit("change");
     if (ext.state === "inactive") {
-      this.#fire("onStartup");
-      this.#fire(`onStudio:${this.app.studio}`);
+      this.#fireStart();
     }
     return { id: manifest.id, updated: !!existing };
   }
@@ -908,8 +913,7 @@ export class ExtensionHost extends Emitter {
       ext.stops = [];
       ext.hung = false;
       this.#register(ext);
-      this.#fire("onStartup");
-      this.#fire(`onStudio:${this.app.studio}`);
+      this.#fireStart();
     } else {
       this.#unregister(ext);
       ext.state = "disabled";

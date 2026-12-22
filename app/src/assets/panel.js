@@ -26,6 +26,7 @@ export function createAssetPanel(app) {
   let limits = {}; // source id → results asked for
   let run = null; // AbortController of the current search
   let groups = [];
+  let asked = ""; // what the shown results answer
   let current = null; // { item, el }
   let dragging = null;
 
@@ -86,6 +87,9 @@ export function createAssetPanel(app) {
     results.setAttribute("aria-busy", "true");
     const order = sources.list().map((s) => s.id);
     const next = [];
+    // a new search shows each source as it answers; asking again keeps the old results until all are there
+    const fresh = asked !== `${filter} ${query}`;
+    asked = `${filter} ${query}`;
     const show = () => {
       groups = next.slice().sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
       render(query);
@@ -94,7 +98,7 @@ export function createAssetPanel(app) {
       await Promise.all(sources.list().map((s) => sources.search({ query, filter, source: s.id, limit: limits[s.id] || PAGE, signal: mine.signal, onGroup: (g) => {
         if (mine.signal.aborted) return;
         next.push(g);
-        show();
+        if (fresh) show();
       } })));
       if (mine.signal.aborted) return;
       show();
@@ -127,9 +131,7 @@ export function createAssetPanel(app) {
     }
     if (!parts.length) parts.push(h("p.of-assets__note", query ? t("Nothing found for “{query}”.", { query }) : t("Type to search.")), ...(filter !== "all" ? [h("p.of-assets__note", t("A license filter is on."))] : []));
     parts.push(...onlineHint(query));
-    const top = results.scrollTop;
     results.replaceChildren(...parts);
-    results.scrollTop = top;
     const all = options();
     const again = all.find((o) => o._item.id === keep);
     if (again) select(again);
@@ -242,7 +244,7 @@ export function createAssetPanel(app) {
       seen.unobserve(e.target);
       picture(e.target);
     }
-  }, { root: results, rootMargin: "120px" });
+  });
 
   async function picture(o) {
     const box = o.firstChild;
