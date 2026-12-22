@@ -30,6 +30,8 @@ All notable changes to OpenFini are documented here. The format follows
 - A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
   for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
   ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- The plan now has a resource library: professional functions and presets are built in, while color profiles, norm rule sets,
+  swatches and templates can be imported by each person.
 - A capability matrix per studio, generated from the code with `npm run capabilities`
   ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,

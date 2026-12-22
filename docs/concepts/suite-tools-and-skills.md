@@ -730,6 +730,33 @@ an item of the table above. *Limited* means a legal or factual border.
 | DITA | Topics (concept, task, reference) and maps in Document and Code. Target version 1.3, because 2.0 is still in development \[18] | P3 |
 | S1000D | Common source database, data modules, applicability | **Limited.** The specification is free to download under its own terms \[19] but far too large for a side feature. First step: clean structured topics and SVG with hotspots. Full support only with a pilot user |
 
+### Resources people bring themselves
+
+Decided by the owner on 2026-12-22: **functions and presets ship for everyone, licensed or bulky data is imported.**
+OpenFini never needs a file it is not allowed to bundle, and nobody meets a function that is empty without an import.
+
+| Kind | Built in for everyone | People can add |
+| --- | --- | --- |
+| Color profiles | RGB working spaces and the CMYK approximation, always labeled as one | `.icc` and `.icm`, from a print shop or their own measurements |
+| Swatches | Neutral starter palettes | `.ase`, `.aco`, `.gpl`, and spot colors from their own licensed guide |
+| Preflight and norm rules | Profiles for offset, digital print, large format, office print and web, written from freely available sources | Rule sets as JSON: limits, required marks, allowed inks, with source and edition |
+| Export and document presets | Paper and screen sizes, bleeds, PDF, picture and video exports, drawing sheets | Presets as files, shared by a team or a print shop |
+| Templates, brushes, LUTs, hatches, symbols | A small set with a clear license | The formats each studio already reads |
+
+* **One place.** *Resources* in the settings lists everything with kind, source, license note and version. The same list
+  opens from the field that needs it (*Add…* in a profile or preset menu), so nobody has to know the settings page.
+  Dropping a file on the window offers to add it.
+* **For the user or the document.** Today a CMYK profile is loaded into one document only. The library keeps it for all
+  documents; a document still embeds what it uses, so it looks the same on another computer. Before a document is
+  shared, a resource marked *do not pass on* is named and can be left out.
+* **Data, never code.** Every importer validates structure and size, ignores unknown fields and says what it skipped. A
+  rule set can only choose from checks OpenFini has. It cannot run a script or change a permission.
+* **Standards as text.** A PDF of a standard is not turned into rules by itself. A person can let the assistant draft a
+  rule set from a document they own; the draft shows the page behind each limit and is only used after they confirm it.
+  OpenFini stays careful with words: *checked with the rule set X*, never *certified*.
+* **Packs.** Several resources travel as one `.ofinipack` file with a manifest (name, version, source, license). The
+  assistant, MCP and `ofini resources list|add|remove|export` use the same registry as everything else.
+
 ## UX rules that keep this calm
 
 The registry may hold a thousand functions. A person should see about as many controls as today, or fewer.
@@ -930,6 +957,7 @@ same document, every change must be one undo step, and a second preflight must s
 | **S2.6** M | Vector and Pixel: adopt tools and commands; add those marked *command only* | S1.1, #200 | `capabilities/defs/{design,vector,pixel}/` | No unlinked document command in the matrix |
 | **S2.7** M | Office: adopt the tools of Document, Spreadsheet, Presentation, Whiteboard | S1.1 | `capabilities/defs/{document,sheet,slides,board}/` | Same; grouped names have aliases |
 | **S2.8** M | Scene: adopt and group 55 tools | S1.1 | `capabilities/defs/scene/` | At most 25 tools; Scene evals not worse |
+| **S2.9** L | [Resource library](#resources-people-bring-themselves): store, importers, rule set and pack format, built-in presets per profession, `ofini resources` | S1.1, S1.3 | new `app/src/resources/`, `engine/preflight/`, `ui/color-settings.js`, `engine/formats/palette.js` | A new user finds a working preset for each listed profession without an import; an imported profile and rule set work in a second document; damaged files are refused with a reason |
 
 ### S3: MCP everywhere and studio depth
 
@@ -973,10 +1001,9 @@ Each line is split into one-PR tasks when its turn comes.
 1. **Order.** Should S1 take slots from World, Code and Vibe? *Recommendation:* two of four slots until the proof works.
 2. **Compact tool list as the default** once the evals agree? *Recommendation:* yes; it changes cost and behavior for
    everyone.
-3. **CMYK profile.** Offer the FOGRA39 profile from CTAN as a download, after a look at its origin? It comes from
-   characterization data of a third party, so the license text alone may not be enough.
-4. **Standards to buy.** ISO 19593-1 for dielines now, or only when a packaging user asks?
-5. **Technical writing.** Is there a pilot user for S1000D or DITA? Without one it stays at structured topics and SVG.
+3. **CMYK profile and bought standards.** *Decided on 2026-12-22:* OpenFini bundles neither. People import profiles and
+   rule sets themselves, see [Resources people bring themselves](#resources-people-bring-themselves).
+4. **Technical writing.** Is there a pilot user for S1000D or DITA? Without one it stays at structured topics and SVG.
 
 ## Sources
 
