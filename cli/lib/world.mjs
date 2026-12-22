@@ -417,7 +417,7 @@ async function cmdBake(flags, args, ctx) {
     skipped.push("baseColor is an image texture: copied at its own size");
   } else maps.push([`${base}-baseColor.png`, solid(hex(p.baseColor))]);
   maps.push([`${base}-metallic.png`, solid(gray(p.metallic))], [`${base}-roughness.png`, solid(gray(p.roughness))]);
-  if (p.emissiveStrength > 0) maps.push([`${base}-emissive.png`, solid(hex(p.emissive))]);
+  if (p.emissiveStrength > 0 && p.emissive !== "#000000") maps.push([`${base}-emissive.png`, solid(hex(p.emissive))]);
   if (Object.keys(mat.graph?.nodes || {}).length > 1) skipped.push("other graph nodes are not evaluated yet: the maps hold the output node's constants");
   if (!flags.force) for (const [n] of maps) if (existsSync(resolve(ctx.cwd, join(dir, n)))) throw new CliError(`${join(dir, n)} already exists. Use --force to overwrite it.`, EXIT.IO);
   const written = maps.map(([n, bytes]) => writeOutput(ctx, join(dir, n), bytes, { force: !!flags.force }));

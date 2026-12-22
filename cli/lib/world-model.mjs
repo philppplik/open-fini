@@ -17,6 +17,7 @@ import { primitive } from "../../app/src/engine/world/mesh/prims.js";
 import { shapeMesh } from "../../app/src/engine/world/mesh/shapes.js";
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
 import { evaluate, isActive, modRefs } from "../../app/src/engine/world/mods/index.js";
+import { materialTexture } from "../../app/src/engine/world/material/height.js";
 import { newId, seededRandom, ID_PREFIX } from "../../app/src/engine/world/ids.js";
 import { sceneList, walk, worldMatrix, multiply } from "../../app/src/engine/world/tree.js";
 import { looksLikeZip } from "../../app/src/core/doctor/zip.js";
@@ -198,7 +199,7 @@ export async function evaluatedMesh(model, node) {
       const m = rn ? baseMesh(model, rn) : null;
       if (m && inv) refs[id] = { mesh: m, matrix: multiply(inv, worldMatrix(model, id)) };
     }
-  const r = await evaluate(base, mods, { mode: "render", node: node.id, matrix, refs });
+  const r = await evaluate(base, mods, { mode: "render", node: node.id, matrix, refs, texture: materialTexture(model.materials || {}) });
   return { mesh: r.mesh, warnings: r.warnings || [], mods: mods.length };
 }
 

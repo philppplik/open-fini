@@ -46,6 +46,7 @@ import * as G from "./grid.js";
 import { boundsOf, sceneBounds, faceCount, meshCounts } from "./geometry.js";
 import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
+import { applyPreset, PRESET_TYPE } from "./material/panel.js";
 import { createScenePanel } from "./panels/scene.js";
 import { createAssetsPanel } from "./panels/assets.js";
 import { isWorldFile } from "../engine/world/formats/index.js";
@@ -159,6 +160,7 @@ export function mountWorld(host, doc, app) {
     },
     // the counts of the status bar and the statistics come from the renderer, so they follow the frame that drew a change
     onSynced: () => updateStatus(),
+    onProblems: () => active && properties.render(true),
     onEvaluated: () => {
       if (active) properties.render(true);
       updateStatus();
@@ -201,6 +203,7 @@ export function mountWorld(host, doc, app) {
     if (!edit) return;
     view.drawOverlay();
     if (what === "mode") renderBar();
+    if (what !== "mode") panels(); // the material of the selected faces
     if (what !== "mesh") announce(what === "mode" ? `${{ v: t("Vertices"), e: t("Edges"), f: t("Faces") }[edit.session.mode]}. ${edit.announceSelection()}` : edit.announceSelection());
     describeEl.textContent = api.describe();
     updateStatus();
@@ -384,9 +387,20 @@ export function mountWorld(host, doc, app) {
 
   // ------------------------------------------------------------------------------------------- dropped model files
   stage.addEventListener("dragover", (e) => {
-    if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault();
+    const types = [...(e.dataTransfer?.types || [])];
+    if (types.includes("Files") || (types.includes(PRESET_TYPE) && !info.readOnly)) e.preventDefault();
   });
   stage.addEventListener("drop", (e) => {
+    const preset = e.dataTransfer?.getData(PRESET_TYPE);
+    if (preset) {
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+      api.setPaneAt(x, y);
+      const hit = view.pick(x - api.pane.x, y - api.pane.y, api.pane);
+      if (hit?.id && applyPreset(api, preset, [hit.id])) ctl.select([hit.id]);
+      return;
+    }
     const files = [...(e.dataTransfer?.files || [])];
     if (info.readOnly || !files.some((f) => isWorldFile(f.name))) return; // other files open as documents (ui/open-folder.js)
     e.preventDefault();
@@ -983,10 +997,16 @@ export function mountWorld(host, doc, app) {
       app.status(text || "");
     },
     announce,
+    /** Properties ▸ Material in front, for the selected objects or faces. */
+    showMaterial() {
+      app.dock?.showPanel("world-properties");
+      properties.show("material");
+      properties.el.querySelector('[data-tab="material"]')?.focus({ preventScroll: true });
+    },
     contextMenu(x, y) {
       if (edit) return openContextMenu(app, { kind: "world-edit", x, y, base: edit.menu() });
       const items = ctl.selection.length
-        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
+        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.material.show", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
         : ["world.addMenu", "-", "world.selectAll", "world.view.frameAll", "world.cursorReset", "world.unhideAll"];
       openContextMenu(app, { kind: "world-viewport", x, y, base: items });
     },

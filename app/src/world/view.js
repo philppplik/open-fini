@@ -4,7 +4,7 @@
 // nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
 //
 //   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), isolated(id),
-//                      overlay(ctx, size), preference, onReady, onSynced, onEvaluated, onError }) → view
+//                      overlay(ctx, size), preference, onReady, onSynced, onProblems, onEvaluated, onError }) → view
 //     view.size                    { w, h } of the whole viewport in CSS pixels; `panes(size)` of the workspace splits it
 //                                  into one or four views: [{ x, y, w, h, lens, cameraView }]
 //     view.ready / view.mode       "gpu" | "software" | "loading" | "error"
@@ -17,6 +17,7 @@
 //                                  data, tris, selection(), through() }
 //     view.stats() → { triangles, objects, gpuBytes, backend } | null
 //     view.warnings(node)          notes of the modifier evaluation (world/evaluate.js)
+//     view.materialProblems(id)    what a material could not show: [{ node, socket?, code, message }]
 //     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
 //     view.destroy()
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
@@ -24,7 +25,7 @@
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import * as G from "./grid.js";
-import { runJob } from "../core/workers/index.js";
+import { stackRunner } from "./material/images.js";
 import { createEvaluator } from "./evaluate.js";
 
 const TAA_SETTLE = 24; // frames rendered after a change so temporal anti-aliasing converges
@@ -49,7 +50,7 @@ export function createView(host, o) {
   let hiddenCutters = new Set();
   const stale = new Set();
   const evaluator = createEvaluator({
-    run: (args) => runJob("world.evaluate", args),
+    run: stackRunner(o.model),
     onReady(id) {
       if (destroyed) return;
       stale.add(id);
@@ -58,7 +59,7 @@ export function createView(host, o) {
       o.onEvaluated?.(id);
     },
   });
-  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, stats, capture, destroy, setBadge };
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, capture, destroy, setBadge };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -86,7 +87,7 @@ export function createView(host, o) {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
-      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onChange: () => render(), onRestored: () => (dropCage(), render()) });
+      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onChange: () => (tellProblems(), render()), onRestored: () => (dropCage(), render()) });
       if (destroyed) return vp.dispose();
       // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
       vp.overlay.scene.visible = false;
@@ -360,6 +361,7 @@ export function createView(host, o) {
           applyShading();
           applyLayers(model);
           o.onSynced?.();
+          tellProblems();
         }
         await updateCage();
         const list = panes();
@@ -431,6 +433,15 @@ export function createView(host, o) {
     const cam = frameCamera(pane, 4); // a camera of its own: the drawn ones may be in use
     const hit = vp.picker.raycast(vp.sync.root, cam, (sx / pane.w) * 2 - 1, 1 - (sy / pane.h) * 2);
     return hit ? { id: vp.sync.idOf(hit.object), point: hit.point, distance: hit.distance } : null;
+  }
+
+  let told = "";
+  /** The Properties panel shows what a material could not do. */
+  function tellProblems() {
+    const key = JSON.stringify(vp?.problems() || {});
+    if (key === told) return;
+    told = key;
+    o.onProblems?.();
   }
 
   function stats() {

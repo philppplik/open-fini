@@ -11,7 +11,7 @@ import { zipSync } from "../../vendor/fflate/fflate.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { downloadName } from "../core/util.js";
-import { runJob } from "../core/workers/index.js";
+import { stackRunner } from "./material/images.js";
 import { importFile, exportModel, isWorldFile, FORMATS, IMPORT_EXTENSIONS, SIDECAR_EXTENSIONS } from "../engine/world/formats/index.js";
 import { importOps } from "../engine/world/formats/import.js";
 import { evaluateAll } from "./evaluate.js";
@@ -68,7 +68,7 @@ export async function exportScene(app, ws, format) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
-    const { model, meshes, warnings } = await evaluateAll(ws.model(), (args) => runJob("world.evaluate", args));
+    const { model, meshes, warnings } = await evaluateAll(ws.model(), stackRunner(ws.model));
     const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
     const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
     const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;
