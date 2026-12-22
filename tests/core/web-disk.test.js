@@ -215,3 +215,12 @@ test("reading goes on demand for the preview", async () => {
   assert.equal(web.live.readText("css/a.css"), "a{}\nb{}\n");
   assert.deepEqual(seen.filter((e) => e.ev === "load").map((e) => e.paths), [["css/a.css"]]);
 });
+
+test("copies that leave the folder have no files with keys", async () => {
+  const { web } = await open({ "index.html": "x", ".env": "KEY=1", ".env.example": "KEY=", "server.key": "k" });
+  await web.prepare();
+  assert.deepEqual(web.manifest().files.map((f) => f.path).sort(), [".env.example", "index.html"]);
+  assert.ok(!Object.keys(web.entries()).some((n) => /\.env$|server\.key$/.test(n)));
+  assert.deepEqual([...web.secrets].sort(), [".env", "server.key"]);
+  assert.deepEqual(web.publicSource.list().sort(), [".env.example", "index.html"]);
+});

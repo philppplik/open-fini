@@ -6001,5 +6001,6 @@
   "This folder is too large for a copy in one document (limit {n} MB). Its files stay in the folder.": "Dieser Ordner ist zu groß für eine Kopie in einem Dokument (Grenze {n} MB). Seine Dateien bleiben im Ordner.",
   "This project is a folder on disk. Use Git in the terminal there: what it changes shows up here at once. Source Control works on projects inside a document so far.": "Dieses Projekt ist ein Ordner auf dem Datenträger. Nutze dort Git im Terminal: Was es ändert, erscheint hier sofort. Die Versionsverwaltung arbeitet bisher nur mit Projekten in einem Dokument.",
   "Writes your edits to the folder a moment after you stop typing. Off: File ▸ Save writes them.": "Schreibt deine Änderungen kurz nach dem Tippen in den Ordner. Aus: Datei ▸ Speichern schreibt sie.",
-  "You edit the files of “{folder}” itself. Save writes them.": "Du bearbeitest die Dateien in „{folder}“ selbst. Speichern schreibt sie."
+  "You edit the files of “{folder}” itself. Save writes them.": "Du bearbeitest die Dateien in „{folder}“ selbst. Speichern schreibt sie.",
+  "Left out because they usually hold keys: {files}": "Weggelassen, weil sie meist Schlüssel enthalten: {files}"
 }

@@ -245,7 +245,9 @@ export async function saveFolder(app, doc) {
 export async function saveFolderCopy(app, doc) {
   const bytes = await saveOfini(doc); // reads every file; tells when the folder is too large for that
   const res = await platform.saveFile({ suggestedName: `${doc.name}.ofini`, bytes, mime: OFINI_MIME, filters: [{ name: "OpenFini", extensions: ["ofini"] }] });
-  if (res) app.toast(t("Saved a copy as {name}. You keep working in the folder.", { name: res.name }), "success", 3500);
+  if (!res) return;
+  const out = doc.web.secrets;
+  app.toast([t("Saved a copy as {name}. You keep working in the folder.", { name: res.name }), out.length && t("Left out because they usually hold keys: {files}", { files: out.slice(0, 5).join(", ") })].filter(Boolean).join(" "), "success", out.length ? 7000 : 3500);
 }
 
 export async function saveToFolder(app, doc) {

@@ -10,11 +10,12 @@
 //   * Every write names the version it replaces, so a file changed outside in the meantime stops the call instead of being
 //     overwritten.
 import { normalizePath } from "../engine/web/paths.js";
+import { secret } from "../core/disk-text.js";
 
 const MAX_FILES = 500;
 const MAX_BYTES = 64 * 1048576;
 
-export const secret = (path) => /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i.test(path);
+export { secret };
 
 export function named(web, input) {
   const out = new Set();

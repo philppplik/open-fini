@@ -29,7 +29,7 @@
 import { WebProject } from "./web.js";
 import { debounce } from "./util.js";
 import { normalizePath, mimeOf, isTextPath } from "../engine/web/paths.js";
-import { decodeFile, encodeFile, sniffable } from "./disk-text.js";
+import { decodeFile, encodeFile, sniffable, secret } from "./disk-text.js";
 import { strToU8 } from "../../vendor/fflate/fflate.js";
 import { t } from "../i18n/index.js";
 
@@ -617,9 +617,18 @@ export class DiskProject extends WebProject {
     const left = this.paths.filter((p) => !loaded(this.files.get(p)));
     if (left.length) throw new Error(t("“{path}” could not be read, so no complete copy was made.", { path: left[0] }));
   }
+  /** Files with keys: never part of a copy that leaves the folder (.ofini, room, website). */
+  get secrets() {
+    return this.disk ? this.paths.filter(secret) : [];
+  }
+  /** The file source for a website: everything but those. */
+  get publicSource() {
+    const out = new Set(this.secrets);
+    return { ...this.source, list: () => this.source.list().filter((p) => !out.has(p)) };
+  }
   #kept() {
     const session = this.disk && this.session;
-    return [...this.files].filter(([p, f]) => loaded(f) && (!session || this.isDirty(p)));
+    return [...this.files].filter(([p, f]) => loaded(f) && (session ? this.isDirty(p) : !this.disk || !secret(p)));
   }
   manifest() {
     const { openFiles, activeFile, disk, ...rest } = this.settings;

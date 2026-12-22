@@ -42,7 +42,8 @@ The browser asks for permission first. Other browsers open a copy. The line unde
   Very large folders show the first 20,000 files.
 * **After a restart** the folder opens again with your unsaved edits. A browser may ask for permission first: *Connect the folder…*.
 * **From a document to a folder**: *Save to a Folder…* writes an embedded project to a folder, and you go on there. It asks before it replaces files.
-* **Save As** on a folder writes a copy as `.ofini`; you keep working in the folder.
+* **Save As** on a folder writes a copy as `.ofini`; you keep working in the folder. Copies and shared documents leave out files that
+  usually hold keys, such as `.env` and private keys.
 * **Git**: use it in the [terminal](#terminal). The Source Control panel works on projects inside a document.
 
 *Settings ▸ Code studio ▸ Folders and files on disk* has all switches, also the one that opens copies as before. Decision and limits:

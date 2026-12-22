@@ -36,6 +36,7 @@ files, and a folder and its copy drifted apart. A single `.html` file opened wit
    outside the page's folder need a yes in a native dialog. Web files: https on every hop, no cookies or referrer, limits for size and
    number. Scripts still wait for *Enable scripts* and run only in the sandboxed preview.
 9. **The assistant does not read files that usually hold keys** (`.env`, private keys) in opened folders unless a setting allows it.
+   Copies that leave the folder (`.ofini`, rooms, websites) never contain them.
 
 ## Consequences
 

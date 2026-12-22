@@ -85,3 +85,6 @@ export function encodeFile(text, enc = { encoding: "utf-8", bom: false, eol: "\n
   for (let i = 0; i < s.length; i++) v.setUint16(2 + i * 2, s.charCodeAt(i), le);
   return out;
 }
+
+/** A file that usually holds keys or passwords: it stays out of copies of the folder and of AI requests. */
+export const secret = (path) => /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i.test(path);
