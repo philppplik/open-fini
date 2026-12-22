@@ -105,3 +105,10 @@ export function satisfies(version, range) {
     return !v.pre.length || set.some(([, w]) => w.pre.length && w.major === v.major && w.minor === v.minor && w.patch === v.patch);
   });
 }
+
+/** Does the running app satisfy an extension's `engines.openfini`? A beta counts as the release it leads to, otherwise
+ *  1.4.0-beta.1 would refuse every extension that asks for ">=0.4.0". */
+export function hostSatisfies(hostVersion, range) {
+  const v = parseVersion(hostVersion);
+  return !!v && (satisfies(v, range) || (v.pre.length > 0 && satisfies({ ...v, pre: [] }, range)));
+}

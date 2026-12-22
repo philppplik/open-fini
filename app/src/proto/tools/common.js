@@ -7,7 +7,10 @@ import { toScreen } from "../camera.js";
 
 export const GUIDE = "#f43f5e";
 export const LABEL_FONT = "11px Inter, system-ui, sans-serif";
-export const isMod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
+const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform || "");
+export const isMod = (e) => (onMac() ? e.metaKey : e.ctrlKey);
+/** The `key` of that modifier when it is pressed on its own. */
+export const modKey = () => (onMac() ? "Meta" : "Control");
 
 const lockCache = new WeakMap();
 /** Ids of locked layers and of everything inside them (cached per node map). */
