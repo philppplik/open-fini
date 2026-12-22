@@ -75,7 +75,9 @@ jobs:
         run: |
           npm ci
           node scripts/ofini-bin.mjs --target ${{ matrix.target }}
-          npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config src-tauri/tauri.cli.conf.json
+          # an MSI takes no pre-release version such as 1.4.0-beta.1, so the packages of this test leave it out
+          numeric=$(node -p "require('./package.json').version.split('-')[0]")
+          npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config src-tauri/tauri.cli.conf.json --config "{\"version\":\"$numeric\"}"
           ls -l src-tauri/binaries src-tauri/target/${{ matrix.target }}/release/bundle/*
 
       - name: Install, use and remove (Windows)
