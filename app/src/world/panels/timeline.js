@@ -240,7 +240,7 @@ export function createWorldTimeline(ws, anim) {
         time,
         h("span", { "aria-hidden": "true" }, "/"),
         end,
-        h("button.of-world__btn.is-text", { type: "button", disabled: ro, title: t("Set keys for location, rotation and scale (I)"), onclick: () => anim.keySelection() }, h("sl-icon", { name: "diamond" }), t("Set key")),
+        h("button.of-world__btn.is-text", { type: "button", disabled: ro, title: t("Set keys for location, rotation and scale (I)"), "aria-label": t("Set key"), onclick: () => anim.keySelection() }, h("sl-icon", { name: "diamond" }), h("span.of-world-tl__short", t("Set key"))),
         auto,
         h("button.of-world__btn.is-text", { type: "button", "aria-haspopup": "menu", disabled: ro, title: t("Ready-made motion, markers and cameras"), onclick: (e) => menuAt(e.currentTarget, ["world.anim.turntable", "world.anim.orbit", "world.anim.dolly", "world.anim.followPath", "world.anim.lookAt", "-", "world.anim.cut", "world.anim.marker", "-", "world.anim.clear"]) }, t("Animate"), h("sl-icon.of-world__caret", { name: "chevron-down" })),
         S.keys.length && !graph ? h("button.of-world__btn.is-text", { type: "button", "aria-haspopup": "menu", disabled: ro, onclick: (e) => menuAt(e.currentTarget, easeItems()) }, t("Easing"), h("sl-icon.of-world__caret", { name: "chevron-down" })) : null,
