@@ -2,7 +2,7 @@
 // pool, the CLI uses the direct ones.
 //
 // Public API
-//   bakeImages(material, { maps, size, seam?, mesh?, images?, rows?, png?, onProgress?, signal? }) → { [map]: PNG bytes }
+//   bakeImages(material, { maps, size, seam?, mesh?, images?, rows?, whole?, png?, onProgress?, signal? }) → { [map]: PNG bytes }
 //   mapPng({ data, width, height, cover?, by?, color }) → PNG bytes
 //   bakeOps(model, materialId, { maps, size, …, name, random }) → { ops, id, images }   a new material that reads the
 //                                      baked images, as operations: media, textures and the material
@@ -24,8 +24,11 @@ export function mapPng({ data, width, height, cover = null, by = 16, color = "rg
 
 const directRows = ({ material, images = {}, ...options }) => bakeRows(material, { ...options, image: (k) => images[k] || null });
 
-export async function bakeImages(material, { maps, size, seam = 0, mesh = null, images = {}, rows = directRows, png = mapPng, onProgress = () => {}, signal = null } = {}) {
-  const band = Math.max(16, Math.ceil(size / 24));
+export async function bakeImages(material, { maps, size, seam = 0, mesh = null, images = {}, rows = directRows, whole = null, png = mapPng, onProgress = () => {}, signal = null } = {}) {
+  // the GPU takes large parts at once; what it cannot do (null) goes to `rows`
+  const quick = whole && !mesh ? await whole({ material, maps, size, from: 0, to: Math.min(size, 1024), seam }).catch(() => null) : null;
+  signal?.throwIfAborted();
+  const band = quick ? 1024 : Math.max(16, Math.ceil(size / 24));
   const parts = [];
   for (let from = 0; from < size; from += band) parts.push([from, Math.min(size, from + band)]);
   const data = Object.fromEntries(maps.map((m) => [m, new Uint8ClampedArray(size * size * 4)]));
@@ -33,7 +36,7 @@ export async function bakeImages(material, { maps, size, seam = 0, mesh = null, 
   let done = 0;
   await Promise.all(
     parts.map(async ([from, to]) => {
-      const r = await rows({ material, images, maps, size, from, to, seam, mesh });
+      const r = quick ? (from ? await whole({ material, maps, size, from, to, seam }) : quick) : await rows({ material, images, maps, size, from, to, seam, mesh });
       signal?.throwIfAborted();
       for (const m of maps) data[m].set(r.rows[m], from * size * 4);
       if (cover) cover.set(r.cover, from * size);
@@ -94,7 +97,7 @@ export function needsBake(material) {
   return !!differs("baseColor", "alpha") || !!differs("roughness", "metallic");
 }
 
-export async function bakeForExport(model, { scene = null, size = 1024, meshOf = () => null, imagesFor = async () => ({}), rows, png, onProgress = () => {} } = {}) {
+export async function bakeForExport(model, { scene = null, size = 1024, meshOf = () => null, imagesFor = async () => ({}), rows, whole, png, onProgress = () => {} } = {}) {
   const used = new Map();
   for (const n of Object.values(model.nodes)) if ((!scene || n.scene === scene) && Array.isArray(n.mats)) n.mats.forEach((id, slot) => id && model.materials[id] && used.set(id, [...(used.get(id) || []), [n, slot]]));
   const todo = [...used].filter(([id]) => needsBake(model.materials[id]));
@@ -113,7 +116,7 @@ export async function bakeForExport(model, { scene = null, size = 1024, meshOf =
       if (mesh && uvOverlap(mesh) > 0.01) mesh = null;
     }
     const images = await imagesFor(model, material);
-    const r = await bakeOps(next, id, { name: material.name, maps, size, mesh, seam: mesh ? 0 : 0.12, images, rows, png, onProgress: (p) => onProgress((baked.length + p) / todo.length) });
+    const r = await bakeOps(next, id, { name: material.name, maps, size, mesh, seam: mesh ? 0 : 0.12, images, rows, whole, png, onProgress: (p) => onProgress((baked.length + p) / todo.length) });
     const fields = r.ops.at(-1).fields;
     next = apply(next, { op: "batch", ops: r.ops.slice(0, -1) }).model;
     next = { ...next, materials: { ...next.materials, [id]: { ...fields, id } } };

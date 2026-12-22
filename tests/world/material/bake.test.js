@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PRESETS, presetMaterial } from "../../../app/src/engine/world/material/presets.js";
-import { bakePlan, bakeRows, dilate, surface, uvOverlap } from "../../../app/src/engine/world/material/bake.js";
+import { createCpu } from "../../../app/src/engine/world/material/cpu.js";
+import { lower } from "../../../app/src/engine/world/material/graph.js";
+import { bakePlan, bakeRows, composeTile, dilate, inputsOfMaps, isWide, surface, uvOverlap } from "../../../app/src/engine/world/material/bake.js";
 import { bakeForExport, bakeImages, bakeOps, needsBake } from "../../../app/src/engine/world/material/bake-run.js";
 import { apply } from "../../../app/src/engine/world/ops.js";
 import { validate } from "../../../app/src/engine/world/validate.js";
@@ -48,6 +50,26 @@ test("the seam makes any pattern repeat", () => {
   };
   assert.ok(jump(0) > 2, "without it the borders do not meet");
   assert.ok(jump(0.2) < 1.6, `with it they do: ${jump(0.2)}`);
+});
+
+test("the way of the GPU baker gives the same tile", () => {
+  const m = presetMaterial("stone", "Stone");
+  const o = { maps: ["baseColor", "orm", "normal"], size: 40, seam: 0.25 };
+  const at = (dx, dy) => {
+    const n = 40 * 40;
+    const u = Float32Array.from({ length: n }, (_, i) => ((i % 40) + 0.5) / 40 + dx);
+    const v = Float32Array.from({ length: n }, (_, i) => (Math.floor(i / 40) + 0.5) / 40 + dy);
+    const O = createCpu({ count: n, detail: 1 / 40, geo: { uv: [u, v], position: [u.map((x) => x - 0.5), v.map((y) => 0.5 - y), 0], dPdu: [1, 0, 0], dPdv: [0, -1, 0] } });
+    const r = lower(O, m).values;
+    return Object.fromEntries(inputsOfMaps(o.maps).map((k) => {
+      const w = isWide(k) ? 3 : 1;
+      const x = r[k] ?? [0, 0, 1];
+      return [k, Float32Array.from({ length: n * w }, (_, i) => { const c = Array.isArray(x) ? x[i % w] : x; return typeof c === "number" ? c : c[Math.floor(i / w)]; })];
+    }));
+  };
+  const a = composeTile(m, o, [at(0, 0), at(-1, 0), at(0, -1), at(-1, -1)]);
+  const b = bakeRows(m, o).rows;
+  for (const k of o.maps) assert.ok(a[k].every((x, i) => Math.abs(x - b[k][i]) <= 1), k);
 });
 
 test("every starter material bakes, and camera nodes are named", () => {

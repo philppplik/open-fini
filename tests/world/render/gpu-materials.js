@@ -5,8 +5,9 @@ import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument } from "../../../app/src/engine/world/schema.js";
 import { createCpu } from "../../../app/src/engine/world/material/cpu.js";
 import { lower } from "../../../app/src/engine/world/material/graph.js";
-import { PRESETS } from "../../../app/src/engine/world/material/presets.js";
 import { linearToSrgb } from "../../../app/src/engine/world/tonemap.js";
+import { PRESETS, presetMaterial } from "../../../app/src/engine/world/material/presets.js";
+import { bakeRows } from "../../../app/src/engine/world/material/bake.js";
 import { probes } from "../material/fixtures.js";
 
 const S = 32;
@@ -94,5 +95,14 @@ export async function run(q, errors) {
     const px = await shoot(p.material, right);
     presets.push({ id: p.id, ms: Math.round(performance.now() - t0), light: brightness(px), problems: vp.problems().mat || [] });
   }
-  window.__result = { backend: vp.backend.kind, report, lean, slider, presets, errors };
+  // baked tiles: the shader against the CPU (engine/world/material/bake.js)
+  const bakes = [];
+  for (const id of ["tiles", "stone", "rust", "wood"]) {
+    const material = { ...presetMaterial(id, id), id: "mat" };
+    const o = { maps: ["baseColor", "orm", "normal"], size: 384, seam: 0.12 };
+    const gpu = await vp.bake(material, o);
+    const cpu = bakeRows(material, o);
+    bakes.push({ id, ...Object.fromEntries(o.maps.map((k) => [k, gpu ? gpu.rows[k].reduce((a, v, i) => a + Math.abs(v - cpu.rows[k][i]), 0) / gpu.rows[k].length : Infinity])) });
+  }
+  window.__result = { backend: vp.backend.kind, report, lean, slider, presets, bakes, errors };
 }

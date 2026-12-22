@@ -12,6 +12,7 @@
 //   MAPS                          baseColor | roughness | metalness | normal | orm | emissive | height
 //   bakePlan(material) → { linked: Set of maps that a node drives, notes: [{ code: "view" | "model", node? }] }
 //   bakeRows(material, { map ids, size, from, to, seam?, mesh?, image?, uv? }) → { rows: { [map]: RGBA bytes }, cover: Uint8Array | null }
+//   composeTile(material, options, tiles) / inputsOfMaps(maps) / isWide(input)    for the GPU baker
 //   surface(kernelMesh, slot) → { tris, … } for `mesh` (plain typed arrays, can be posted to a worker)
 //   uvOverlap(surface) → 0..1     part of the used area that several faces share
 //   dilate(data, cover, width, height, by)    fills the gaps around the islands (in place)
@@ -33,6 +34,36 @@ export const MAPS = Object.freeze({
   emissive: { inputs: ["emissive"], srgb: true },
   height: { inputs: ["height"] },
 });
+
+/** Colors and directions have three numbers per pixel. */
+export const isWide = (input) => input === "baseColor" || input === "emissive" || input === "normal";
+export const inputsOfMaps = (maps) => [...new Set(maps.flatMap((m) => MAPS[m].inputs))];
+
+/**
+ * The maps of a tile from the values over the square (`tiles[0]`) and, with a seam, over the squares before it: to the
+ * left, above, and both. The GPU baker (world/render/bake.js) uses it; bakeRows does the same with fewer samples.
+ */
+export function composeTile(material, { maps, size, from = 0, to = size, seam = 0 }, tiles) {
+  const total = (to - from) * size;
+  const v = tiles[0];
+  if (seam > 0) {
+    const weight = (x) => (x <= 1 - seam ? 0 : ((w) => w * w * (3 - 2 * w))((x - 1 + seam) / seam));
+    const across = Float32Array.from({ length: size }, (_, x) => weight((x + 0.5) / size));
+    for (const k of Object.keys(v)) {
+      const n = isWide(k) ? 3 : 1;
+      const [a, b, c, d] = tiles.map((t) => t[k]);
+      for (let y = from; y < to; y++) {
+        const wy = weight((y + 0.5) / size);
+        for (let x = 0; x < size; x++) {
+          const wx = across[x];
+          if (!wx && !wy) continue;
+          for (let i = ((y - from) * size + x) * n, e = i + n; i < e; i++) a[i] = MIX(MIX(a[i], b[i], wx), MIX(c[i], d[i], wx), wy);
+        }
+      }
+    }
+  }
+  return Object.fromEntries(maps.map((m) => [m, encode(m, v, total, (material.blend || "opaque") === "opaque")]));
+}
 
 export function bakePlan(material) {
   const out = outputNode(material);
@@ -63,7 +94,7 @@ const part = (v, k, i) => {
 
 /** Values of the wanted inputs at `count` samples: Float32Arrays per input (3 per sample for colors and normals). */
 function evaluate(material, want, geo, count, detail, image) {
-  const res = Object.fromEntries(want.map((k) => [k, new Float32Array(count * (k === "baseColor" || k === "emissive" || k === "normal" ? 3 : 1))]));
+  const res = Object.fromEntries(want.map((k) => [k, new Float32Array(count * (isWide(k) ? 3 : 1))]));
   for (let at = 0; at < count; at += BATCH) {
     const n = Math.min(BATCH, count - at);
     const cut = (v) => (typeof v === "number" ? v : v.subarray(at, at + n));
@@ -82,7 +113,7 @@ function evaluate(material, want, geo, count, detail, image) {
 const MIX = (a, b, t) => a + (b - a) * t;
 
 export function bakeRows(material, { maps, size, from = 0, to = size, seam = 0, mesh = null, image = () => null } = {}) {
-  const want = [...new Set(maps.flatMap((m) => MAPS[m].inputs))];
+  const want = inputsOfMaps(maps);
   const width = size;
   const total = (to - from) * width;
   let values;
@@ -90,7 +121,7 @@ export function bakeRows(material, { maps, size, from = 0, to = size, seam = 0, 
   if (mesh) {
     const hit = rasterize(mesh, size, from, to);
     cover = hit.cover;
-    values = Object.fromEntries(want.map((k) => [k, new Float32Array(total * (k === "baseColor" || k === "emissive" || k === "normal" ? 3 : 1))]));
+    values = Object.fromEntries(want.map((k) => [k, new Float32Array(total * (isWide(k) ? 3 : 1))]));
     const v = evaluate(material, want, hit.geo, hit.pixels.length, 1 / size, image);
     for (const k of want) {
       const wide = v[k].length / Math.max(1, hit.pixels.length);

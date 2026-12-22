@@ -116,7 +116,7 @@ export async function openBake(ws, id) {
     for (const b of dlg.querySelectorAll("sl-button[data-run]")) b.disabled = true;
     const started = performance.now();
     try {
-      await work({ size: o.size, seam: o.layout === "tile" ? o.seam : 0, mesh: o.layout === "object" ? mesh : null, images, ...bakeWorkers, signal: stop.signal, onProgress: (p) => ((bar.value = Math.round(p * 100)), (status.textContent = t("Baking… {n} %", { n: Math.round(p * 100) }))) });
+      await work({ size: o.size, seam: o.layout === "tile" ? o.seam : 0, mesh: o.layout === "object" ? mesh : null, images, ...bakeWorkers, whole: ws.view.bake, signal: stop.signal, onProgress: (p) => ((bar.value = Math.round(p * 100)), (status.textContent = t("Baking… {n} %", { n: Math.round(p * 100) }))) });
       status.textContent = t("Done in {n} s.", { n: Math.max(0.1, Math.round((performance.now() - started) / 100) / 10) });
     } catch (err) {
       if (err?.name !== "AbortError") status.textContent = t("Baking failed: {message}", { message: err.message });
