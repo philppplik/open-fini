@@ -129,6 +129,22 @@ fn short_names_do_not_reach_version_control() {
     let (_d, w) = setup();
     // "GIT~1" is the short name of ".git" where the drive has short names; elsewhere it does not exist
     assert!(read(&w, "GIT~1/config", 100).is_err());
+    // also not as the entry itself, which is not resolved when it is a link
+    let _ = remove(&w, "GIT~1", None, true);
+    let _ = rename(&w, "GIT~1", "moved");
+    let root = root_of(&w).unwrap();
+    assert!(root.join(".git").is_dir() && !root.join("moved").exists());
+}
+
+#[test]
+#[cfg(windows)]
+fn the_new_text_survives_when_the_old_file_is_gone() {
+    let (_d, w) = setup();
+    let root = root_of(&w).unwrap();
+    let (tmp, target) = (root.join("t.openfini-tmp"), root.join("gone.txt"));
+    fs::write(&tmp, "new").unwrap();
+    replace(&tmp, &target).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "new");
 }
 
 #[test]

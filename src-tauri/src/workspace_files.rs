@@ -177,7 +177,13 @@ pub fn place(w: &Workspace, path: &str) -> Result<PathBuf, String> {
         }
     }
     at.extend(rest);
-    Ok(at.join(name))
+    let at = at.join(name);
+    // another spelling of an entry (a short name such as GIT~1) must not get around the rules for its real name
+    if fs::symlink_metadata(&at).is_ok_and(|m| !m.file_type().is_symlink()) {
+        let full = fs::canonicalize(&at).map_err(|e| format!("“{path}” is not usable: {e}"))?;
+        inside(&root, &full, path)?;
+    }
+    Ok(at)
 }
 
 // ------------------------------------------------------------------ versions
@@ -418,7 +424,10 @@ pub fn write(w: &Workspace, path: &str, bytes: &[u8], expected: &str) -> Result<
             create(&tmp, &target)
         }
     })();
-    let _ = fs::remove_file(&tmp);
+    // a step that failed halfway may leave the new text as the only copy: then it stays
+    if done.is_ok() || new || fs::symlink_metadata(&target).is_ok() {
+        let _ = fs::remove_file(&tmp);
+    }
     if !done.map_err(|e| format!("“{path}” could not be written: {e}"))? {
         return Ok(conflict("exists"));
     }
@@ -475,8 +484,10 @@ fn replace(tmp: &Path, target: &Path) -> std::io::Result<()> {
             break;
         }
     }
-    // 50 not supported, 1 invalid function: file systems without this call
-    if matches!(last.raw_os_error(), Some(1 | 50)) {
+    // 50 not supported, 1 invalid function: file systems without this call. 1176: Windows removed the old file but could
+    // not give the new one its name.
+    let gone = matches!(fs::symlink_metadata(target), Err(e) if e.kind() == ErrorKind::NotFound);
+    if gone || matches!(last.raw_os_error(), Some(1 | 50)) {
         return fs::rename(tmp, target);
     }
     Err(last)

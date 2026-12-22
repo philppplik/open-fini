@@ -30,12 +30,11 @@ const MAX_TOTAL: u64 = 100 * 1024 * 1024;
 const MAX_FILES: usize = 500;
 const MAX_PAGES: usize = 50;
 
-/// What a page loads. Documents and data that a page only links to are not in the list.
-const TYPES: [&str; 33] = [
+/// What a page loads. Documents and data are not in the list: JSON next to a downloaded page may hold keys.
+const TYPES: [&str; 32] = [
     "css",
     "js",
     "mjs",
-    "json",
     "map",
     "svg",
     "png",
@@ -426,6 +425,7 @@ mod tests {
             "%2e%2e/.ssh/x.png",
             "x.png/",
             "id_rsa",
+            "client_secret.json",
         ] {
             assert!(bad == "x.png/" || locate(d, d, bad).is_err(), "{bad}");
         }
