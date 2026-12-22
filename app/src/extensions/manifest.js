@@ -1,6 +1,6 @@
 // Extension manifest (`openfini-extension.json`): constants, a pure validator with helpful messages, and the
 // consistency check between a manifest and the files of its package. No DOM, no app access.
-import { parseVersion, validRange, satisfies } from "./semver.js";
+import { parseVersion, validRange, hostSatisfies } from "./semver.js";
 
 export const MANIFEST_FILE = "openfini-extension.json";
 export const API_VERSION = 1;
@@ -117,7 +117,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
   else if (typeof raw.engines.openfini !== "string" || !validRange(raw.engines.openfini)) r.err("engines.openfini", `“${raw.engines.openfini}” is not a valid semver range (examples: ">=0.3.0", "^0.4.0", "0.3.x")`);
   else {
     engine = raw.engines.openfini.trim();
-    if (hostVersion && !satisfies(hostVersion, engine)) r.err("engines.openfini", `this extension needs OpenFini ${engine}, but you are running ${hostVersion}`);
+    if (hostVersion && !hostSatisfies(hostVersion, engine)) r.err("engines.openfini", `this extension needs OpenFini ${engine}, but you are running ${hostVersion}`);
   }
   let icon;
   if (raw.icon !== undefined) {
