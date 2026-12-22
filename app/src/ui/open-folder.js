@@ -1,5 +1,6 @@
 // Opening whole project folders (File ▸ Open Folder…, or dropping a folder anywhere on the window) and the
 // window-wide "drop to open" handling for files.
+import { textOf } from "../core/text-encoding.js";
 import { h } from "../core/util.js";
 import { markUntrusted } from "../core/security.js";
 import { pickDocumentEntry } from "../core/text-docs.js";
@@ -82,7 +83,7 @@ async function openAsWebsite(app, entries, name) {
       const path = normalizePath(e.path);
       if (!path) continue;
       const bytes = new Uint8Array(await e.file.arrayBuffer());
-      files[path] = isTextPath(path) ? new TextDecoder().decode(bytes) : bytes;
+      files[path] = isTextPath(path) ? textOf(bytes) : bytes;
     }
     const doc = new Doc({ name, width: 1280, height: 800, studio: "code" });
     ensureWeb(doc, files);

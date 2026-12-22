@@ -147,4 +147,33 @@ export const journeys = [
       await j.until(async () => (await (await import("/src/core/storage.js")).getRecents()).some((r) => r.name === "Fixture.ofini"), "the damaged document in the recent files", 5000);
     },
   },
+  {
+    name: "save-old-encodings",
+    options: { studio: "code" },
+    async run(j) {
+      await j.eval(fakeDisk);
+      const open = (name, text) => j.eval(async (n, t) => {
+        window.disk[n] = Uint8Array.from(t, (ch) => ch.charCodeAt(0)); // Windows-1252, as older Windows programs write it
+        await window.openfini.openFile({ name: n, bytes: window.disk[n], handle: window.fileHandle(n) });
+      }, name, text);
+      const read = (name) => j.eval((n) => new TextDecoder("windows-1252").decode(window.disk[n]), name);
+      await open("notiz.txt", "Grüße\r\n");
+      await j.until(() => window.openfini.doc?.web && window.openfini.codeUI?.built, "the editor");
+      await j.eval(() => {
+        const { web } = window.openfini.doc;
+        const [path] = web.files.keys();
+        web.setText(path, `${web.files.get(path).text}Schöne\n`, "editor", "user");
+      });
+      await j.run("file.save");
+      j.equal(await read("notiz.txt"), "Grüße\r\nSchöne\r\n", "umlauts survive an edit and a save");
+      await j.eval(() => window.openfini.setStudio("office"));
+      await open("orte.csv", "PLZ;Ort\r\n01067;Köln\r\n");
+      await j.until(() => window.openfini.doc?.office?.kind === "sheet", "the spreadsheet");
+      await j.until(() => window.openfini.commands.has("sheet.addSheet") && !!window.openfini.officeUI, "the commands");
+      await j.run("sheet.insertRowAbove");
+      await j.run("edit.undo");
+      await j.run("file.save");
+      j.equal(await read("orte.csv"), "PLZ;Ort\r\n01067;Köln\r\n", "a CSV file keeps its codes, separator and encoding");
+    },
+  },
 ];

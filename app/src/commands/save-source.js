@@ -17,7 +17,8 @@ import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { saveOfini, OFINI_MIME } from "../core/ofini.js";
 import { addRecent } from "../core/storage.js";
-import { canSaveAsSource, encodeText, officeFidelityNotes, extOf, baseOf } from "../core/source-format.js";
+import { canSaveAsSource, officeFidelityNotes, extOf, baseOf } from "../core/source-format.js";
+import { encodeText } from "../core/text-encoding.js";
 import { openDialog } from "../ui/dialogs.js";
 
 const OFINI_FILTER = { name: "OpenFini document", extensions: ["ofini"] };
@@ -43,7 +44,7 @@ export async function produceSource(app, doc, decision) {
     case "office": {
       // Spreadsheet, Presentation, Whiteboard … : the app's own writer (office/services/export.js ▸ renderOfficeFile)
       if (s.officeKind && s.officeKind !== "document") {
-        const out = await (await import("../office/services/export.js")).renderOfficeFile(doc, s.officeId);
+        const out = await (await import("../office/services/export.js")).renderOfficeFile(doc, s.officeId, { source: s.traits });
         return { bytes: out.bytes, notes: out.notes || [] };
       }
       const model = doc.office.model;
