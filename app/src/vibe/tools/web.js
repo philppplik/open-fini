@@ -1,7 +1,7 @@
 // OpenFini tools for the Code studio: website files, HTML elements, styles, problems.
 import { tool, S } from "./helpers.js";
 import { Doc } from "../../core/doc.js";
-import { ensureWeb } from "../../core/web.js";
+import { ensureWeb, createdProjects } from "../../core/web.js";
 import * as E from "../../engine/web/index.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,7 +46,7 @@ export function webTools(app) {
       const t = E.TEMPLATES.find((x) => x.id === (a.template || "blank")) || (await E.loadStarter(a.template)) || E.TEMPLATES[0];
       const files = { ...t.files, ...(a.files || {}) };
       const doc = new Doc({ name: a.name || t.name, width: 1280, height: 800, studio: "code" });
-      ensureWeb(doc, files);
+      createdProjects.add(ensureWeb(doc, files));
       doc.history.clear();
       doc.saved = false;
       app.openDoc(doc);

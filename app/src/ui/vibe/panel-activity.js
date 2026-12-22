@@ -7,6 +7,7 @@ import { iconEl } from "../toolbox.js";
 import { copyText, toolIcon } from "./tool-cards.js";
 import { FILTERS, visibleEntries, undoPlan, formatLog, summarizeTouched } from "./timeline.js";
 import { formatDuration, STATUS_LABEL } from "./tool-format.js";
+import { undoRuns, redoRun, runScope } from "./undo-ui.js";
 
 const FILTER_LABEL = { all: "All", changes: "Changes", errors: "Errors" };
 const RUN_ICON = { running: "arrow-repeat", done: "check-circle-fill", error: "exclamation-triangle-fill", aborted: "x-circle-fill" };
@@ -27,7 +28,7 @@ export function createActivityPanel(vs) {
   const summary = h("div.of-vlog__sum", { "aria-live": "off" });
   const planBox = h("div.of-vlog__plan");
   const list = h("div.of-vlog__runs");
-  const el = h("div.of-vactivity", h("div.of-vlog__bar", chips, h("span.of-vlog__spacer"), copyBtn, clearBtn), summary, list, h("p.of-hint", "Every change Vibe makes is a normal OpenFini edit: you can also undo it step by step with Ctrl+Z. The log covers this chat since you opened it and is not saved."));
+  const el = h("div.of-vactivity", h("div.of-vlog__bar", chips, h("span.of-vlog__spacer"), copyBtn, clearBtn), summary, list, h("p.of-hint", t("Undo this run restores the documents and code files a run changed. You can also undo step by step with Ctrl+Z. The log and the undo of runs cover this chat until you close the document or OpenFini; they are not saved.")));
   void planBox;
 
   function paintChips() {
@@ -159,24 +160,24 @@ export function createActivityPanel(vs) {
 
     // undo state
     const u = plan.get(run.id);
-    const doc = run.undoRefs[0]?.doc;
+    const rec = run.undoRefs[0];
     const undoRow = h("div.of-vlog__undo");
+    const muted = (icon, text) => h("small.of-vlog__muted", icon ? iconEl(icon) : null, text);
     if (u?.undoable) {
       const direct = u.direct;
-      const b = h("button.of-btn", { type: "button", disabled: session.running, title: direct ? `Undo the ${run.edits} edit${run.edits === 1 ? "" : "s"} of this run${doc ? ` in ${doc.name}` : ""}` : `Undo ${u.count - run.undoRefs.length} newer run${u.count - run.undoRefs.length === 1 ? "" : "s"} first, then this one` }, iconEl("arrow-counterclockwise"), direct ? "Undo this run" : "Undo back to here");
-      b.addEventListener("click", () => {
-        let n = 0;
-        for (let k = 0; k < u.count; k++) {
-          const d = session.undoLastRun();
-          if (!d) break; // another chat or the user edited the document afterwards (run-undo.js)
-          n += d;
-        }
-        if (!n && session.lastUndoError) app.toast(session.lastUndoError, "warning", 5000);
-        else app.toast(`Undid ${n} change${n === 1 ? "" : "s"} (${u.count} run${u.count === 1 ? "" : "s"}).`, "success", 1800);
-      });
-      undoRow.append(b, h("small", `${run.edits} edit${run.edits === 1 ? "" : "s"}${doc ? ` in ${doc.name}` : ""}${direct ? "" : " · newer runs are undone first"}`));
-    } else if (run.undoRefs.length) undoRow.append(h("small.of-vlog__muted", iconEl("check2"), "Undone"));
-    else if (run.status !== "running") undoRow.append(h("small.of-vlog__muted", "No document edits"));
+      const newer = u.count - run.undoRefs.length;
+      const scope = runScope(rec);
+      const b = h("button.of-btn", { type: "button", disabled: session.running, title: direct ? t("Undo {scope}", { scope }) : t("{n, plural, one {Undo # newer run first, then this one} other {Undo # newer runs first, then this one}}", { n: newer }) }, iconEl("arrow-counterclockwise"), direct ? t("Undo this run") : t("Undo back to here"));
+      b.addEventListener("click", () => undoRuns(app, session, u.count));
+      undoRow.append(b, h("small", direct ? scope : `${scope} · ${t("newer runs are undone first")}`));
+      if (session.runExpired(rec)) undoRow.append(muted("exclamation-triangle", t("Too old or too large to undo completely")));
+    } else if (rec && session.undone.at(-1)?.rec === rec) {
+      const b = h("button.of-btn", { type: "button", disabled: session.running, title: t("Puts the changes of this run back") }, iconEl("arrow-clockwise"), t("Redo this run"));
+      b.addEventListener("click", () => redoRun(app, session));
+      undoRow.append(muted("check2", t("Undone")), b);
+    } else if (rec && session.runExpired(rec)) undoRow.append(muted("exclamation-triangle", t("Can no longer be undone")));
+    else if (rec) undoRow.append(muted("check2", t("Undone")));
+    else if (run.status !== "running") undoRow.append(muted(null, t("No document or file edits")));
     body.append(undoRow);
 
     if (touched.paths.length || touched.nodes) body.append(h("div.of-vlog__touched", iconEl("files"), [touched.nodes ? `${touched.nodes} layer${touched.nodes === 1 ? "" : "s"}` : null, ...touched.paths.slice(0, 4), touched.paths.length > 4 ? `+${touched.paths.length - 4} files` : null].filter(Boolean).join(", ")));
