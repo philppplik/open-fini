@@ -322,6 +322,7 @@ export async function booleanOp(app, op) {
       node.opacity = bottom.opacity;
       node.blend = bottom.blend;
       node.fx = clone(bottom.fx || []);
+      keepCredits(node, ordered);
       doc.insert(node, parent, at + i);
       created.push(node);
     });
@@ -329,6 +330,12 @@ export async function booleanOp(app, op) {
   });
   app.select(created);
   return true;
+}
+
+/** License records (assets/credits.js) of shapes that become one: a combined icon keeps the credits of its parts. */
+export function keepCredits(node, sources) {
+  const all = new Map(sources.flatMap((n) => n.credits || []).map((c) => [JSON.stringify(c), c]));
+  if (all.size) node.credits = clone([...all.values()]);
 }
 
 /** Document (paint) order comparator: lower = further back. */
@@ -362,6 +369,7 @@ export async function expandStrokeOp(app) {
       out.fill = clone(n.stroke.fill);
       out.stroke = null;
       out.opacity = n.opacity;
+      keepCredits(out, [n]);
       doc.insert(out, n._parent, n._parent.children.indexOf(n) + 1);
       created.push(out);
       if (n.fill) doc.set(n, { stroke: null });

@@ -14,7 +14,7 @@ const DESIGN = ["vector", "pixel", "layout"];
 export const MENUS = [
   {
     label: "File",
-    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
+    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "assets.credits", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
   },
   {
     label: "Edit",
@@ -35,7 +35,7 @@ export const MENUS = [
       { label: "Flip & Rotate", items: ["arrange.flipH", "arrange.flipV", "-", "arrange.rotateCW", "arrange.rotateCCW"] },
     ],
   },
-  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "shape.builder", "-", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "shape.library", "shape.trace"] },
+  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "shape.builder", "-", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "assets.open", "shape.library", "shape.trace"] },
   {
     label: "Select",
     studios: DESIGN,

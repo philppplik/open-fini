@@ -7,7 +7,11 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Assets panel with icons, licenses and credits** ([guide](docs/assets.md)): search icons and place them as editable vectors in the color of the text or fill, by keyboard, click or drag, in Vector, Pixel, Layout and Proto, where they follow the design's own components and styles in the same panel. Works offline with the included icons; Iconify (over 200,000 open icons) can be turned on once, with the server address and what is sent in view, or with your own server. License and author show before you place an icon and stay with it; *File ▸ Credits…* writes the credits as text or HTML, and the export dialog and design checks say when one is needed. The assistant can search and place assets, and extensions can add sources (permission `assets`, example `icon-source`).
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
+
+### Fixed
+- **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.
 
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
 

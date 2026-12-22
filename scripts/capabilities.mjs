@@ -49,7 +49,7 @@ const COMMAND_PREFIXES = {
   shape: "vector", bool: "vector",
   pixel: "pixel", select: "pixel", photo: "pixel", doc: "pixel",
   layout: "layout", table: "layout", chart: "layout", text: "layout",
-  edit: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
+  edit: "design", assets: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
   office: "document",
   file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app",
 };

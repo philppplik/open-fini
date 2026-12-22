@@ -571,6 +571,7 @@ function checkNode(C, n, path) {
   if (n.alt !== undefined) str(C, `${path}.alt`, n.alt, { max: 1000 });
   componentFields(C, path, n);
   if (n.code !== undefined && n.code !== null) obj(C, `${path}.code`, n.code);
+  if (n.credits !== undefined && !(Array.isArray(n.credits) && n.credits.length <= 32 && n.credits.every((c) => c && typeof c === "object" && !Array.isArray(c) && Object.values(c).every((v) => typeof v === "string" && v.length <= 1000)))) C.r.err(`${path}.credits`, "type", "Credits are a list of at most 32 records with texts (source, name, author, license).");
   if (n.proto !== undefined) interactions(C, `${path}.proto`, n.proto);
   // collaboration records carry a node's fields in a few groups; one node must stay well below the record limit
   const json = JSON.stringify(n);

@@ -62,7 +62,7 @@ const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const isBinding = (v) => isObj(v) && typeof v.$var === "string" && Object.keys(v).length === 1;
 
 /** Fields that are never variable-resolved (structure, component data handled by the instance hook, interactions). */
-const SKIP = new Set(["id", "type", "page", "parent", "ord", "proto", "props", "variant", "bind", "of", "over", "code", "a11y", "tag"]);
+const SKIP = new Set(["id", "type", "page", "parent", "ord", "proto", "props", "variant", "bind", "of", "over", "code", "credits", "a11y", "tag"]);
 /** Fields of a main component that an instance does not inherit (identity and component definitions). */
 const NOT_INHERITED = new Set(["id", "type", "name", "page", "parent", "ord", "x", "y", "pos", "cx", "cy", "cell", "sticky", "props", "variant", "bind", "of", "over", "code", "proto"]);
 /** Instance fields that are not node fields of the expanded root. */
