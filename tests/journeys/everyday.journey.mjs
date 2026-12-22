@@ -1,6 +1,6 @@
 // Small things people do all day, in the places where they are easy to break.
 import { fakeDisk } from "./save.journey.mjs";
-import { installState, pageDesignFixture } from "./lib.mjs";
+import { installState, officeFixture, pageDesignFixture } from "./lib.mjs";
 
 const pick = (name) => {
   const app = window.openfini;
@@ -104,4 +104,24 @@ export const journeys = [
       j.equal(await sizes(), before, "renaming a document leaves the page sizes and margins alone");
     },
   },
+  // Ctrl+Z and Ctrl+Y work in every studio with a document of its own, straight after a command
+  ...[["document", "office.insertRule"], ["sheet", "sheet.addSheet"], ["slides", "slides.newSlide"], ["board", "board.addPage"], ["scene", "scene.addVideoTrack"], ["proto", "proto.addPhoneFrame"]].map(([kind, command]) => ({
+    name: `undo-keys-${kind}`,
+    options: { studio: kind === "scene" || kind === "proto" ? kind : "office", prefs: { labsProto: true } },
+    async run(j) {
+      await installState(j);
+      await j.eval(officeFixture, kind);
+      const before = await j.eval(() => window.jt.state());
+      await j.run(command);
+      await j.eval(() => window.jt.quiet());
+      const after = await j.eval(() => window.jt.state());
+      j.ok(after !== before, `${command} changes the document`);
+      await j.key("Mod+Z");
+      await j.eval(() => window.jt.quiet());
+      j.equal(await j.eval((s) => window.jt.diff(s, window.jt.state()), before), "", "Ctrl+Z takes it back");
+      await j.key("Mod+Shift+Z");
+      await j.eval(() => window.jt.quiet());
+      j.equal(await j.eval((s) => window.jt.diff(s, window.jt.state()), after), "", "Ctrl+Shift+Z does it again");
+    },
+  })),
 ];
