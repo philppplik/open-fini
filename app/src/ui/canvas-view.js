@@ -4,6 +4,7 @@
 import { h, frameScheduler, clamp, rad } from "../core/util.js";
 import { buildPageDL, meshEngineListeners } from "../engine/dl.js";
 import { drawDisplayList, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
+import { effectsReady, loadPixelEngine } from "../engine/pixel/registry.js";
 import { Viewport } from "../core/viewport.js";
 import { pageBoundsOf } from "../core/transform.js";
 import { localBounds, worldMatrix } from "../core/nodes.js";
@@ -269,12 +270,26 @@ export class CanvasView {
 
   // ------------------------------------------------------------------ main render
 
+  /**
+   * True while a shown page needs the pixel effects and their engine is still loading: the last frame stays instead of a
+   * picture without its adjustments. Opening a file awaits the engine (core/ofini.js); this covers layers that arrive
+   * another way (pasted, from another member of a session, added by an extension). Without the engine they are skipped.
+   */
+  #holdForEffects() {
+    if (effectsReady() || this.effectsFailed) return false;
+    const doc = this.app.doc;
+    if (!this.shownPages().some((p) => dlHasAdjust(buildPageDL(doc, p).items))) return false;
+    loadPixelEngine().catch(() => (this.effectsFailed = true)).then(() => this.invalidate());
+    return true;
+  }
+
   render() {
     const t0 = performance.now();
     const app = this.app;
     const st = app.state;
     const { w, h, dpr } = this.size;
     if (!w) return;
+    if (st && this.#holdForEffects()) return;
     const ctx = this.mctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bg = css("--of-bg-canvas", "#141518");

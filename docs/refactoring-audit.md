@@ -138,7 +138,7 @@ characterization tests or browser checks first.
 | 5 | Delete dead functions and Vibe UI v1 CSS | lines, ~0.5 KiB CSS | low | S | full suite | **Do now** |
 | 6 | Guardrails (cycles, layering, engine purity, start-up closure) + lower budgets | prevents regressions | low | M | new tests | **Do now** |
 | 7 | Lazy hyphenation patterns | −17 KiB start-up | medium (first layout, exports) | M | layout tests | **Done** (budget diet): `ensureHyphenation()` loads the patterns after start-up (idle) and before raster/PDF export; text laid out before they arrive keeps words whole and reflows once |
-| 8 | Async pixel effect registry | −41 KiB start-up | high (renderer) | L | partial | Later: the canvas backend calls `getEffect` synchronously while painting |
+| 8 | Async pixel effect registry | −41 KiB start-up | high (renderer) | L | `tests/pixel/registry.test.js` | **Done** (start-up diet 2, below): the lookup stays synchronous, the engine loads before the document opens |
 | 9 | Lazy boolean engine | −10.7 KiB start-up | medium (sync API used by Vibe tools) | M | core tests | **Done** (budget diet): `booleanOp`/`expandStrokeOp` are async and import the engine |
 | 10 | Shared `esc`/`clamp`/`crc32` helpers | ~0 KiB | low | S | yes | Rejected: no bytes saved, couples pure engines to `core/` |
 | 11 | Split `core/app.js`, `ui/shell.js`, `commands/file.js` | none measurable | medium | M | partial | Rejected: < 500 lines each, no clear seam that removes code |
@@ -163,3 +163,21 @@ Numbers from `check-size.mjs`, KiB gzip; PR rows are changes, each measured agai
 
 Start-up JavaScript went down by 16.3 KiB (−4.4 %). Shell JS and total grew in the same period because of features
 merged in parallel (their budgets were raised by those PRs); the audit itself changed them by less than 1 KiB.
+
+### Start-up diet 2 (December 2026)
+
+Start-up JavaScript had grown back to 353.8 of 354 KiB. One seam brought it to **305.5 KiB** (−48.3; shell JS +9.5 and
+total +9.5, because more chunks compress a little worse). Budget: 354 → 312.
+
+| What loads on demand | How | When it loads |
+| --- | --- | --- |
+| Pixel engine (`engine/pixel/index.js`: adjustments, live filters, develop, selections, retouching, histogram) | `engine/pixel/registry.js`: `getEffect` stays synchronous, `loadPixelEngine()` loads, `pixelEngineNow()` returns it or null | before a document with adjustment layers opens (`loadOfini` awaits it), before exports (`ensurePaintEngines`), with the first Pixel tool or command, else when idle after start |
+| What the Pixel tools do (paint, select, retouch, Liquify, Magic Eraser, fill) and the brush engine | `studios/tools/lazy-pixel-tool.js`: the registered classes are shells with ids, options and context bar; `pixel-tools-impl.js` is one chunk with the implementations | first activation of a Pixel tool; input before that is queued and replayed in order |
+
+Rules that keep it invisible: the canvas keeps its last frame while a page has adjustment layers and the engine is not
+there yet (never a picture without its adjustments); the Filter and Adjustments menus read `effects-catalog.js`, which
+a test keeps equal to the engine; the Gaussian blur the canvas backend needs where `ctx.filter` is missing stays at start.
+
+Not done: charts, tables and formulas (`engine/layout/chart-*`, `table-*`, `formula.js`, about 20 KiB) are drawn
+synchronously by `engine/dl.js` and could follow the same pattern; `commands/pixel.js`, `svg-import.js` and `sfnt.js` are the
+next smaller ones.

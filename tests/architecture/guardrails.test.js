@@ -35,6 +35,8 @@ export const LAZY_AREAS = [
   "src/core/doctor/", "src/ui/doctor-dialog.js", // Help ▸ Doctor and the "Repair with Doctor" offer load them
   "src/engine/web/charcodec.js", "src/engine/web/texttools.js", // the palette loads texttools-catalog.js instead
   "src/engine/layout/hyphenation.js", "src/engine/layout/hyphenation-en-us.js", // ensureHyphenation() in engine/dl.js
+  "src/engine/pixel/index.js", "src/engine/pixel/image.js", "src/engine/pixel/selection.js", "src/engine/pixel/adjustments.js", "src/engine/pixel/filters.js", "src/engine/pixel/develop.js", // engine/pixel/registry.js loads the pixel engine
+  "src/studios/tools/pixel-tools-impl.js", "src/studios/tools/pixel-paint-impl.js", "src/studios/tools/pixel-select-impl.js", "src/studios/tools/pixel-retouch-impl.js", "src/studios/tools/pixel-liquify-impl.js", "src/studios/tools/pixel-erase-impl.js", "src/engine/brush.js", // studios/tools/lazy-pixel-tool.js
   "src/engine/vector/boolean.js", "vendor/polygon-clipping/", // Shape > Boolean and Expand Stroke import it
   "vendor/pdfjs/", "vendor/codemirror/", "vendor/katex/",
   "src/world/", "vendor/three/", // World Studio render adapter and three.js (world/render/three.js loads it)

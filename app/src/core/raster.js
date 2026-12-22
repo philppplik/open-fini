@@ -6,7 +6,7 @@ import { renderToCanvas, CanvasPool } from "../engine/backends/canvas.js";
 import { mul, ident, rectUnion, rectTransform, invert, translate } from "./math.js";
 import { addNodes } from "./ops.js";
 import { clone } from "./util.js";
-import { getEffect } from "../engine/pixel/index.js";
+import { getEffect, effectsReady, loadPixelEngine } from "../engine/pixel/registry.js";
 
 /** Display-list items of `nodes` expressed in page space (ancestor transforms applied). */
 export function pageItems(doc, page, nodes) {
@@ -77,8 +77,15 @@ export function rasterizeToLayer(app, nodes, { name = "Rasterized", remove = tru
   return layer;
 }
 
-/** Creates an adjustment / live-filter / develop layer above the active layer. */
+/**
+ * Creates an adjustment / live-filter / develop layer above the active layer. Returns the node, or a promise of it while
+ * the pixel engine still loads (never for callers that import engine/pixel/index.js themselves).
+ */
 export function addEffectLayer(app, group, id, { nested = false } = {}) {
+  if (!effectsReady()) {
+    const doc = app.doc;
+    return loadPixelEngine().then(() => (app.doc === doc ? addEffectLayer(app, group, id, { nested }) : null));
+  }
   const eff = getEffect(group, id);
   if (!eff) return null;
   const ref = app.activeNode;
