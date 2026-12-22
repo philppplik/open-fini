@@ -416,13 +416,20 @@ pub fn environment(
 
 // ------------------------------------------------------------------ text for people
 
-/// The command line for the approval and the log: arguments with spaces or quotes are quoted.
+/// Characters that are invisible or change the order of the text, so a command could look like another one.
+fn deceptive(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
+/// The command line for the approval and the log: arguments with spaces or quotes are quoted, and characters that could
+/// disguise a command are written out.
 pub fn command_line(argv: &[String]) -> String {
     argv.iter()
         .map(|a| {
             if a.is_empty()
                 || a.chars()
-                    .any(|c| c.is_whitespace() || c == '"' || c == '\'')
+                    .any(|c| c.is_whitespace() || c == '"' || c == '\'' || deceptive(c))
             {
                 format!("{a:?}")
             } else {
@@ -674,5 +681,16 @@ mod tests {
             v("git clone https://•••@host/r.git")
         );
         assert_eq!(command_line(&["a b".into(), "c".into()]), "\"a b\" c");
+    }
+
+    #[test]
+    fn a_command_cannot_look_like_another_one() {
+        for c in [
+            '\u{202e}', '\u{200b}', '\u{feff}', '\u{1b}', '\n', '\u{2066}',
+        ] {
+            let line = command_line(&["rm".into(), format!("a{c}b")]);
+            assert!(!line.contains(c), "{c:?}: {line}");
+        }
+        assert_eq!(command_line(&["C:\\x\\ä.js".into()]), "C:\\x\\ä.js");
     }
 }

@@ -112,6 +112,7 @@ fn gone_within(port: u16, limit: Duration) -> bool {
 /// Not a test: what this binary does when a test starts it with a role.
 #[test]
 #[ignore = "started by the other tests"]
+#[allow(clippy::zombie_processes)] // "abandon" leaves its child behind on purpose
 fn helper_role() {
     let Ok(role) = std::env::var(ROLE) else {
         return;

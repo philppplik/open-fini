@@ -182,7 +182,7 @@ sends an id. A folder starts untrusted.
 - **Ports** are read from the system's list of sockets, about once per second. A command that listens on a network address is stopped then, so
   it can be reachable for about a second. In your own terminal you get a warning.
 - **The log** (`native/programs.jsonl`, 2 MB plus one older file) holds time, folder, command, who started it and how it ended, never output or what
-  you type into a terminal. Values that look like secrets are hidden. Changes of trust and settings are always recorded.
+  you type into a terminal. Values that look like secrets are hidden. Changes of trust and settings are always recorded, and so is clearing the log.
 - **What relies on the page:** telling your commands from the assistant's, and showing the approval question. A page taken over by an
   attacker could skip that question in a trusted folder. It could not give trust or loosen a setting.
 

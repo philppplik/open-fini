@@ -178,7 +178,7 @@ struct Row<'a> {
 
 /// Appends to the log of programs. Changes of settings are logged even when the log of programs is off.
 pub fn log(app: &AppHandle, event: &str, folder: &str, detail: &str) {
-    let settings = matches!(event, "trust" | "untrust" | "settings");
+    let settings = matches!(event, "trust" | "untrust" | "settings" | "log-cleared");
     if !settings && !app.state::<Programs>().stored(app).policy.log {
         return;
     }
@@ -712,6 +712,8 @@ pub fn proc_log_clear(app: AppHandle, window: WebviewWindow) -> Result<(), Strin
             _ => {}
         }
     }
+    // an emptied log says so
+    log(&app, "log-cleared", "", "");
     Ok(())
 }
 

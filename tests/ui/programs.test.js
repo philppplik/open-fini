@@ -1,6 +1,7 @@
 // The page's side of the desktop app's process host, with a stand-in for the native commands.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { findFileLinks, pickShell, needsPasteQuestion } from "../../app/src/ui/code/terminal-model.js";
 import { splitMessage, startProgram, programsAvailable } from "../../app/src/platform/programs.js";
 import { terminalTools } from "../../app/src/vibe/tools/terminal.js";
@@ -128,4 +129,29 @@ test("the security check reports loosened protection", () => {
   const loose = of({ trust: false, approval: "never", filterEnv: false, loopback: false, log: false });
   assert.equal(loose.level, "warn");
   assert.match(loose.detail, /without asking.*environment.*network/);
+});
+
+const repo = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+
+test("the native commands are declared, registered and granted to the app's own windows only", () => {
+  const names = (text) => new Set(text.match(/\b(?:proc|workspace)_[a-z_]+\b/g));
+  const declared = [...names(repo("src-tauri/build.rs"))].sort();
+  const handler = /generate_handler!\[([\s\S]*?)\]/.exec(repo("src-tauri/src/lib.rs"))[1];
+  const registered = [...handler.matchAll(/(?:proc_cmds|workspace)::(\w+)/g)].map((m) => m[1]).sort();
+  const capability = JSON.parse(repo("src-tauri/capabilities/programs.json"));
+  const granted = capability.permissions.map((p) => p.replace(/^allow-/, "").replaceAll("-", "_")).sort();
+  assert.deepEqual(registered, declared);
+  assert.deepEqual(granted, declared);
+  assert.deepEqual(capability.windows, ["main", "popout-*"]);
+  for (const f of readdirSync(new URL("../../src-tauri/capabilities/", import.meta.url))) {
+    if (f !== "programs.json") assert.doesNotMatch(repo(`src-tauri/capabilities/${f}`), /allow-(proc|workspace)-/, f);
+  }
+  const deny = JSON.parse(repo("src-tauri/capabilities/default.json")).permissions.find((p) => p.identifier === "fs:scope").deny.map((d) => d.path);
+  assert.ok(deny.includes("$APPLOCALDATA/native") && deny.includes("$APPLOCALDATA/native/**"));
+});
+
+test("the assistant's code has no way to the settings, the log or a terminal", () => {
+  const files = ["app/src/ai", "app/src/vibe"].flatMap((d) => readdirSync(new URL(`../../${d}/`, import.meta.url), { recursive: true }).map((f) => `${d}/${String(f).replaceAll("\\", "/")}`)).filter((f) => f.endsWith(".js"));
+  assert.ok(files.length > 20);
+  for (const f of files) assert.doesNotMatch(repo(f), /proc_policy_set|savePolicy|proc_write|proc_terminal|proc_log|proc_approvals_clear|workspace_untrust/, f);
 });
