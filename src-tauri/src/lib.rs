@@ -11,7 +11,8 @@
 //! clients (`ftp.rs`, `smtp.rs`; shared plumbing in `netio.rs` and `wire.rs`), native window materials
 //! (`effects.rs`), the Code studio's local preview server (`preview_server.rs`) and LaTeX compiling with an
 //! installed TeX engine (`latex.rs`), the process host for every program of a project (`proc.rs`, `proc_cmds.rs`,
-//! `proc_policy.rs`) with the workspace folders and their trust (`workspace.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
+//! `proc_policy.rs`) with the workspace folders and their trust (`workspace.rs`), the files of those folders
+//! (`workspace_files.rs`, `workspace_watch.rs`), the files a single web page loads (`linked.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
 //! access with an audit log (`fileaccess.rs`) and computer use: screenshots and mouse and keyboard
 //! input behind a session grant (`computer.rs`).
 
@@ -21,6 +22,7 @@ mod effects;
 mod fileaccess;
 mod ftp;
 mod latex;
+mod linked;
 mod mcp_server;
 mod netio;
 mod oauth;
@@ -36,6 +38,8 @@ mod updater;
 mod webfetch;
 mod wire;
 mod workspace;
+mod workspace_files;
+mod workspace_watch;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -292,6 +296,8 @@ pub fn run() {
         .manage(proc::Host::default())
         .manage(proc_cmds::Programs::default())
         .manage(workspace::Workspaces::default())
+        .manage(workspace_watch::Watches::default())
+        .manage(linked::Pages::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
         .plugin(tauri_plugin_dialog::init())
@@ -316,6 +322,18 @@ pub fn run() {
             workspace::workspace_trusted,
             workspace::workspace_trust,
             workspace::workspace_untrust,
+            workspace_files::workspace_list,
+            workspace_files::workspace_read,
+            workspace_files::workspace_stat,
+            workspace_files::workspace_write,
+            workspace_files::workspace_mkdir,
+            workspace_files::workspace_rename,
+            workspace_files::workspace_remove,
+            workspace_watch::workspace_watch,
+            workspace_watch::workspace_unwatch,
+            linked::linked_open,
+            linked::linked_read,
+            linked::linked_close,
             proc_cmds::proc_shells,
             proc_cmds::proc_terminal,
             proc_cmds::proc_run,
@@ -389,6 +407,10 @@ pub fn run() {
                     .app_handle()
                     .state::<proc::Host>()
                     .stop_where(|m| m.window == label);
+                webview
+                    .app_handle()
+                    .state::<workspace_watch::Watches>()
+                    .window_gone(label);
             }
         })
         .on_window_event(|window, event| {
@@ -398,6 +420,10 @@ pub fn run() {
                     .app_handle()
                     .state::<proc::Host>()
                     .stop_where(|m| m.window == label);
+                window
+                    .app_handle()
+                    .state::<workspace_watch::Watches>()
+                    .window_gone(label);
             }
             if window.label() == MAIN_WINDOW && matches!(event, tauri::WindowEvent::Destroyed) {
                 if let Some(collab) = window.app_handle().get_webview_window(COLLAB_WINDOW) {
