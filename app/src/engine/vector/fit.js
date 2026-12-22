@@ -78,7 +78,10 @@ function generateBezier(pts, first, last, u, t1, t2) {
   const ar = detC === 0 ? 0 : detX0 / detC;
   const segLen = len(sub(p3, p0));
   const eps = 1e-6 * segLen;
-  if (al < eps || ar < eps) {
+  // nearly parallel tangents give handles of any length (spikes far outside the points): none is ever longer than the run
+  let run = 0;
+  for (let i = first + 1; i <= last; i++) run += len(sub(pts[i], pts[i - 1]));
+  if (al < eps || ar < eps || al > run || ar > run) {
     const d = segLen / 3;
     return [p0, add(p0, mulS(t1, d)), add(p3, mulS(t2, d)), p3];
   }
@@ -207,7 +210,11 @@ function runIsStraight(pts, a, b, tol) {
   const dx = p1[0] - p0[0];
   const dy = p1[1] - p0[1];
   const l = Math.hypot(dx, dy);
-  if (l < 1e-9) return true;
+  if (l < 1e-9) {
+    // a loop back to the same point (a closed ring with one corner) is straight only when it never leaves it
+    for (let i = a + 1; i < b; i++) if (Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1]) > tol) return false;
+    return true;
+  }
   for (let i = a + 1; i < b; i++) {
     const d = Math.abs((pts[i][0] - p0[0]) * dy - (pts[i][1] - p0[1]) * dx) / l;
     if (d > tol) return false;

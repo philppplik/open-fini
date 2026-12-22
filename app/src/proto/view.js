@@ -86,8 +86,11 @@ function fillText(el, text) {
   }
 }
 
+/** The layer's own drawing: the first child of its element (a boolean group also has its operands' elements). */
+const drawingOf = (el) => (el.firstElementChild?.namespaceURI === SVG_NS ? el.firstElementChild : null);
+
 function fillSvg(el, s) {
-  el.replaceChildren();
+  drawingOf(el)?.remove();
   if (!s) return;
   const svg = document.createElementNS(SVG_NS, "svg");
   const shape = document.createElementNS(SVG_NS, s.kind === "line" ? "line" : "path");
@@ -97,11 +100,40 @@ function fillSvg(el, s) {
     shape.setAttribute("fill", s.fill);
     shape.setAttribute("fill-rule", s.rule);
   }
+  if (s.paint) {
+    // gradient, image and mesh fills: a box with the CSS backgrounds, clipped to the path
+    const fo = document.createElementNS(SVG_NS, "foreignObject");
+    fo.setAttribute("width", "100%");
+    fo.setAttribute("height", "100%");
+    const box = document.createElement("div");
+    for (const [p, v] of s.paint) box.style.setProperty(p, v);
+    box.style.setProperty("height", "100%");
+    fo.append(box);
+    svg.append(fo);
+  }
   shape.setAttribute("stroke", s.stroke);
   shape.setAttribute("stroke-width", s.strokeWidth);
   if (s.dash) shape.setAttribute("stroke-dasharray", s.dash);
+  if (s.cap) shape.setAttribute("stroke-linecap", s.cap);
+  if (s.join) shape.setAttribute("stroke-linejoin", s.join);
   svg.append(shape);
-  el.append(svg);
+  if (s.arrows?.fill) {
+    const a = document.createElementNS(SVG_NS, "path");
+    a.setAttribute("d", s.arrows.fill);
+    a.setAttribute("fill", s.stroke);
+    svg.append(a);
+  }
+  if (s.arrows?.line) {
+    const a = document.createElementNS(SVG_NS, "path");
+    a.setAttribute("d", s.arrows.line);
+    a.setAttribute("fill", "none");
+    a.setAttribute("stroke", s.stroke);
+    a.setAttribute("stroke-width", s.strokeWidth);
+    a.setAttribute("stroke-linecap", s.cap || "round");
+    a.setAttribute("stroke-linejoin", s.join || "round");
+    svg.append(a);
+  }
+  el.prepend(svg);
 }
 
 function makeElement(entry) {
@@ -148,11 +180,12 @@ export function applyPlan(rec, ops) {
       case "children": {
         const parent = els.get(o.key);
         const kids = parent.children;
+        const own = drawingOf(parent) ? 1 : 0;
         o.children.forEach((k, i) => {
           const el = els.get(k);
-          if (el && kids[i] !== el) parent.insertBefore(el, kids[i] || null);
+          if (el && kids[i + own] !== el) parent.insertBefore(el, kids[i + own] || null);
         });
-        while (kids.length > o.children.length) kids[kids.length - 1].remove();
+        while (kids.length > o.children.length + own) kids[kids.length - 1].remove();
         break;
       }
       case "root":

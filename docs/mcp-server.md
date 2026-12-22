@@ -95,7 +95,7 @@ Read tools (always listed):
 | `proto_get_comments` | Comment threads (`status`: open, resolved or all; `layer`: one layer's threads) with every message and the resolved target: layer id, name and type, or a point on a page |
 
 Write tools (only with *Allow reading and changes*, or `--write`): `proto_create` (nested specs with auto layout,
-variables and instances), `proto_write_html` (HTML + CSS → layers), `proto_write_svg` (SVG → layers), `proto_update`,
+variables and instances), `proto_write_html` (HTML + CSS → layers), `proto_write_svg` (SVG → layers), `proto_update`, `proto_vector`,
 `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`,
 `proto_interaction`, `proto_set_tokens` (import DTCG), `proto_fix` (lint fixes), `proto_content`, `proto_rename`,
 `proto_apply_ops` (raw engine operations as one batch, the format of `ofini proto apply`) and `proto_reply_comment`

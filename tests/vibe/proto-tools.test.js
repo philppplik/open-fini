@@ -352,3 +352,39 @@ test("from_screenshot reports that the skeleton needs the app window", async () 
   assert.match(r.skeletonNote, /app window/);
   assert.ok(r.frame);
 });
+
+test("proto_vector: boolean, network, shape, offset, simplify, outline stroke and flatten", async () => {
+  const { doc, run, model } = protoApp({ starter: "blank" });
+  await run("proto_describe");
+  const c = await run("proto_create", { nodes: [
+    { type: "rect", ref: "a", x: 0, y: 0, w: 100, h: 100, fill: "#ff0000", stroke: { color: "#000000", w: 4 } },
+    { type: "ellipse", ref: "b", x: 50, y: 50, w: 100, h: 100, fill: "#00ff00" },
+    { type: "star", ref: "s", x: 300, y: 0, points: 6 },
+  ] });
+  const { a, b, s } = c.refs;
+  const n0 = steps(doc);
+  // reading a network changes nothing
+  const net = await run("proto_vector", { action: "network", id: a });
+  assert.equal(net.net.pts.length, 4);
+  assert.equal(steps(doc), n0);
+  await run("proto_vector", { action: "network", id: a, net: { pts: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }], segs: [{ a: 0, b: 1 }, { a: 1, b: 2 }, { a: 2, b: 0 }], regions: [{ loops: [[0, 1, 2]] }] } });
+  assert.equal(model().nodes[a].type, "vector");
+  assert.equal(model().nodes[a].net.pts.length, 3);
+  await assert.rejects(run("proto_vector", { action: "network", id: a, net: { pts: [{ x: 0, y: 0 }], segs: [{ a: 0, b: 9 }] } }));
+  await run("proto_vector", { action: "shape", id: s, shape: { points: 9 } });
+  assert.equal(model().nodes[s].shape.points, 9);
+  await assert.rejects(run("proto_vector", { action: "shape", id: b, shape: { points: 9 } }), /not a shape/);
+  await assert.rejects(run("proto_vector", { action: "flatten" }), /needs ids/);
+  await assert.rejects(run("proto_vector", { action: "flatten", ids: ["nope"] }), /no layer/);
+  await run("proto_vector", { action: "offset", id: s, distance: 5 });
+  await run("proto_vector", { action: "simplify", id: s, tolerance: 2 });
+  assert.ok(model().nodes[s].net);
+  await run("proto_vector", { action: "outline_stroke", ids: [a] });
+  await run("proto_vector", { action: "boolean", ids: [a, b], bool: "subtract" });
+  const group = Object.values(model().nodes).find((n) => n.type === "boolean");
+  assert.equal(group.bool, "subtract");
+  assert.ok(group.d);
+  await run("proto_vector", { action: "flatten", ids: [group.id] });
+  assert.ok(!Object.values(model().nodes).some((n) => n.type === "boolean"));
+  assert.deepEqual(validate(model()).errors, []);
+});

@@ -9,6 +9,7 @@ import { normRect, unionRect, marqueeSelect, hitTest } from "../geometry.js";
 import { toScreen } from "../camera.js";
 import { roots as rootIds, indexOf } from "../../engine/proto/tree.js";
 import { field, isContainer } from "../../engine/proto/schema.js";
+import { canEdit } from "./vector.js";
 import { t } from "../../i18n/index.js";
 import * as M from "./math.js";
 import { snapTargets, snapRect, edgesFor, distances } from "./snap.js";
@@ -127,7 +128,7 @@ export function createMoveTool(ws) {
     }
     const n = model().nodes[id];
     const top = hitTest(selectableGeo(ws), w.x, w.y)[0];
-    const background = !label && n && n.parent == null && isContainer(n.type) && top?.key === id && indexOf(model()).get(id).length > 0;
+    const background = !label && n && n.parent == null && isContainer(n.type) && n.type !== "boolean" && top?.key === id && indexOf(model()).get(id).length > 0;
     const was = ws.selection.includes(id);
     if (background && !was && !isMod(e)) {
       st = { mode: "press-bg", id, p0: p, w0: w, e };
@@ -148,6 +149,7 @@ export function createMoveTool(ws) {
       ws.editText(n.id);
       return true;
     }
+    if (canEdit(n) && ws.mode !== "prototype" && ws.editVector(n.id)) return true;
     if (isContainer(n.type) && n.type !== "instance") {
       const child = pickLayer(ws, w, { context: n.id });
       if (child && child !== n.id) {
