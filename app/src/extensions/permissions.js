@@ -67,6 +67,7 @@ export const METHOD_PERMISSIONS = {
   "vibe.registerTool": "vibe",
   "vibe.registerSkill": "vibe",
   "engines.register": "vibe", // speech, search, knowledge-base loader and OCR engines (platform/engines.js)
+  "assets.registerSource": "assets", // a source of the Asset Library (assets/extension-source.js)
   "messages.post": "",
   "theme.get": "",
 };
@@ -94,7 +95,7 @@ export function checkPermission(granted, method, params = {}, { toolKind } = {})
 }
 
 /** Tools an extension may never call through `document.callTool` (assistant internals, network and extension management). */
-const DENIED_TOOLS = new Set(["generate_image", "edit_image", "create_tool", "remember", "use_skill", "search_knowledge", "ask_user", "update_plan", "list_extensions", "run_extension_command", "install_extension_from_url", "create_extension", "web_search", "fetch_page", "download_image"]);
+const DENIED_TOOLS = new Set(["generate_image", "edit_image", "create_tool", "remember", "use_skill", "search_knowledge", "ask_user", "update_plan", "list_extensions", "run_extension_command", "install_extension_from_url", "create_extension", "web_search", "fetch_page", "download_image", "search_assets", "place_asset"]);
 
 /** "read" | "write" | "denied" for a Vibe tool definition. */
 export function classifyTool(tool) {

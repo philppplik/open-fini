@@ -8,13 +8,13 @@ import { readFolder } from "../../sdk/pack.mjs";
 const root = join(import.meta.dirname, "..", "..", "sdk", "examples");
 const examples = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 
-test("the SDK ships four examples", () => assert.ok(examples.length >= 4, examples.join()));
+test("the SDK ships five examples", () => assert.ok(examples.length >= 5, examples.join()));
 
 for (const name of examples) {
   test(`example ${name}: manifest validates and every referenced file exists`, () => {
     const files = readFolder(join(root, name));
     const raw = JSON.parse(new TextDecoder().decode(files["openfini-extension.json"]));
-    const r = validateManifest(raw, { hostVersion: "0.4.0" });
+    const r = validateManifest(raw, { hostVersion: "1.3.0" });
     assert.deepEqual(r.errors, []);
     assert.deepEqual(checkPackageFiles(r.manifest, Object.keys(files)), []);
     if (r.manifest.main) assert.match(new TextDecoder().decode(files[r.manifest.main]), /activate\(openfini\)/);
@@ -27,7 +27,7 @@ test("the JSON schema lists every permission and contribution point the validato
   for (const k of ["commands", "menus", "keybindings", "panels", "themes", "templates", "importers", "exporters", "vibeTools", "vibeSkills", "settings", "snippets"]) assert.ok(contributes.includes(k), k);
   assert.ok(existsSync(join(root, "..", "openfini.d.ts")));
   const dts = readFileSync(join(root, "..", "openfini.d.ts"), "utf8");
-  for (const m of ["commands", "ui", "document", "studio", "storage", "network", "events", "vibe", "files", "messages", "settings"]) assert.match(dts, new RegExp(`\\b${m}:`), m);
+  for (const m of ["commands", "ui", "document", "studio", "storage", "network", "events", "vibe", "files", "messages", "settings", "assets"]) assert.match(dts, new RegExp(`\\b${m}:`), m);
 });
 
 test("the create-extension CLI templates produce valid extensions", async () => {

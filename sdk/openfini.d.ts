@@ -17,9 +17,22 @@ export type Permission =
   | "export"
   | "vibe"
   | "commands"
+  | "assets"
   | `network:${"http" | "https"}://${string}`;
-export type ActivationEvent = "onStartup" | `onStudio:${StudioId}` | `onCommand:${string}` | `onFileType:${string}`;
+export type ActivationEvent = "onStartup" | "onAssets" | `onStudio:${StudioId}` | `onCommand:${string}` | `onFileType:${string}`;
 export type MenuName = "File" | "Edit" | "Layer" | "Arrange" | "Shape" | "Select" | "Filter" | "Text" | "Document" | "View" | "Insert" | "Go" | "Studio" | "Help" | "context:canvas";
+
+/** A result of an asset source. `license` is an SPDX id ("MIT", "CC-BY-4.0"); without one the user is told to check it. */
+export interface AssetResult {
+  id: string;
+  name: string;
+  set?: string;
+  author?: string;
+  license?: string;
+  licenseName?: string;
+  licenseUrl?: string;
+  url?: string;
+}
 
 export interface JsonSchema {
   type?: "object" | "string" | "number" | "integer" | "boolean" | "array";
@@ -348,6 +361,23 @@ export interface OpenFiniApi {
    */
   readonly engines: {
     register(def: { kind: "stt" | "tts" | "search" | "rag-loader" | "ocr"; id: string; label: string; local: boolean; extensions?: string[]; mimes?: string[]; endpoint?: string; run: (input: any, options: any) => unknown | Promise<unknown>; stop?: () => void }): Promise<{ id: string }>;
+  };
+
+  /**
+   * Needs "assets". A source of the Asset Library (docs/assets.md). `search` gets the search words and returns results
+   * with their license; `load` returns the SVG text of one result. OpenFini keeps only shapes, colors and gradients of
+   * it. `mono: true` marks a one-color icon, which then follows the text or fill color. Background script only, at most
+   * 5; use the activation event "onAssets" so that the extension starts when the library opens.
+   */
+  readonly assets: {
+    registerSource(def: {
+      id: string;
+      name: string;
+      description?: string;
+      url?: string;
+      search: (q: { query: string; limit: number }) => AssetResult[] | { items: AssetResult[]; more?: boolean } | Promise<AssetResult[] | { items: AssetResult[]; more?: boolean }>;
+      load: (q: { id: string }) => string | { svg: string; mono?: boolean } | Promise<string | { svg: string; mono?: boolean }>;
+    }): Promise<void>;
   };
 
   /** Messages between the extension's background script and its panels. */
