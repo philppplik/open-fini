@@ -4,7 +4,8 @@
 import { MoveTool } from "./tools/move.js";
 import { NodeTool } from "./tools/node.js";
 import { PenTool, PencilTool } from "./tools/pen.js";
-import { RectTool, EllipseTool, PolygonTool, StarTool, PresetShapeTool, LineTool } from "./tools/shapes.js";
+import { RectTool, EllipseTool, PolygonTool, StarTool, PresetShapeTool, LineTool, ArcTool, SpiralTool, CornersTool } from "./tools/shapes.js";
+import { ShapeBuilderTool } from "./tools/shape-builder.js";
 import { HandTool, ZoomTool, EyedropperTool } from "./tools/nav.js";
 
 // Additional tool sets register themselves here (pixel / layout / text / gradient ...).
@@ -18,7 +19,7 @@ import { installWorldLabs } from "./world.js";
 export { STUDIOS, registerStudio, listStudios, studioIds, getStudio, hasStudio, onStudioRegistered, dockDef, dockKeys, dockKeyOf } from "./registry.js";
 import { STUDIOS } from "./registry.js";
 
-export const CORE_TOOLS = [MoveTool, NodeTool, PenTool, PencilTool, RectTool, EllipseTool, PolygonTool, StarTool, PresetShapeTool, LineTool, HandTool, ZoomTool, EyedropperTool];
+export const CORE_TOOLS = [MoveTool, NodeTool, PenTool, PencilTool, RectTool, EllipseTool, PolygonTool, StarTool, PresetShapeTool, ArcTool, SpiralTool, CornersTool, LineTool, ShapeBuilderTool, HandTool, ZoomTool, EyedropperTool];
 
 /** Toolbox layout per built-in studio. Nested arrays are flyout groups (first = default). */
 const BUILTIN = {
@@ -27,7 +28,7 @@ const BUILTIN = {
     label: "Vector",
     icon: "vector",
     blurb: "Curves, shapes, type and effects",
-    tools: ["move", "node", ["pen", "pencil"], ["rect", "ellipse", "polygon", "star", "shapes", "line"], "text", ["gradient", "mesh-gradient", "fill"], "eyedropper", "crop", "slice", "hand", "zoom"],
+    tools: ["move", "node", ["pen", "pencil"], ["rect", "ellipse", "polygon", "star", "arc", "spiral", "corner-rect", "shapes", "line", "shape-builder"], "text", ["gradient", "mesh-gradient", "fill"], "eyedropper", "crop", "slice", "hand", "zoom"],
     top: ["appearance", "transform", "color", "type"],
     bottom: ["layers", "history", "navigator", "comments"],
   },
@@ -60,7 +61,7 @@ const BUILTIN = {
     label: "Layout",
     icon: "layout",
     blurb: "Pages, text flow, styles and print",
-    tools: ["move", "node", ["frame-text", "text"], ["rect", "ellipse", "polygon", "star", "shapes", "line"], "image-frame", "table", "chart", ["pen", "pencil"], "slice", "eyedropper", "hand", "zoom"],
+    tools: ["move", "node", ["frame-text", "text"], ["rect", "ellipse", "polygon", "star", "arc", "spiral", "corner-rect", "shapes", "line", "shape-builder"], "image-frame", "table", "chart", ["pen", "pencil"], "slice", "eyedropper", "hand", "zoom"],
     top: ["appearance", "transform", "type", "data", "color"],
     bottom: ["pages", "layers", "styles", "history", "comments"],
   },
