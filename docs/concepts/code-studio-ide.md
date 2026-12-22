@@ -362,7 +362,7 @@ Every task is **one pull request** with tests and docs, at most 4 in parallel. I
 | --- | --- | --- | --- |
 | **Wave C0** | *Foundation* | | |
 | C0.1 | Problem providers, filters; show extension diagnostics | — | new `app/src/engine/web/problems.js`, `ui/code/editor.js`, `ui/code/bottom.js` |
-| C0.2 | Workspace roots in Rust, folder backend with write-back and conflict view | ADR 0037 accepted | new `src-tauri/src/workspace.rs`, `app/src/core/web.js`, `ui/open-folder.js`, `platform/tauri.js` |
+| C0.2 (built, [ADR 0040](../adr/0040-folders-on-disk.md)) | Workspace roots in Rust, folder backend with write-back and conflict view | ADR 0037 accepted | new `src-tauri/src/workspace.rs`, `app/src/core/web.js`, `ui/open-folder.js`, `platform/tauri.js` |
 | C0.3 | Process host; move `cmd_run` onto it; end process trees, filter the environment | ADR 0037 accepted | new `src-tauri/src/proc.rs`, `src-tauri/src/cmd.rs`, `ui/code/terminal-model.js` |
 | C0.4 | Developer layout, split editors, breadcrumbs | — | `ui/docking/presets.js`, `ui/code/editor.js`, `ui/code/workspace.js` |
 | **Wave C1** | *Daily tools* | | |

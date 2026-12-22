@@ -7,9 +7,12 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Security
+- **Files with keys stay out of AI requests**: the assistant's file tools do not read `.env`, private keys and similar files of an opened folder unless you allow it in the settings.
 - **You decide where programs may run** ([security](docs/security.md#programs-and-the-terminal), [ADR 0037](docs/adr/0037-project-processes-and-trust.md)): desktop app. Nothing in a folder starts before you trust it in a native dialog. *Settings ▸ Security and privacy ▸ Programs and terminal* lists trusted folders and what runs, sets when the assistant has to ask (every time by default), which environment variables programs get, whether servers may be reached from your network, and keeps a log. Each control can be loosened and says what that exposes; the assistant cannot change them. An approval holds only while the command and the script behind it are unchanged.
 
 ### Added
+- **Opened folders are edited on disk** ([user guide](docs/code-studio.md#folders-on-disk), [ADR 0040](docs/adr/0040-folders-on-disk.md)): Code and Vibe studios, in the desktop app and in browsers that can write to folders. *Save* writes the files, so a build in the terminal sees your edits, and changes made by Git or other programs appear by themselves. If a file changed on both sides, you compare and choose. The assistant's edits, their undo and checkpoints work on the folder too. *Save to a Folder…* turns a project inside a document into a folder. Other browsers open a copy as before and say so.
+- **A page opened alone shows complete** ([user guide](docs/code-studio.md#a-single-page-and-its-linked-files)): its styles, scripts, images and fonts load too, from the web and, in the desktop app, from the disk. The Explorer lists them as *Linked files*.
 - **A real terminal in the Code studio** ([user guide](docs/code-studio.md#terminal)): desktop app. Your own shell (PowerShell, Command Prompt, Git Bash, WSL, zsh, bash, fish) in the project folder, with tabs, search, copy and paste, clickable links and file references, and a link for every server that comes up. The console without a shell stays available.
 
 ### Changed
