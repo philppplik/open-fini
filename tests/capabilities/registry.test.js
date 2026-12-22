@@ -9,7 +9,8 @@ import { resolvePages, resolveMaster } from "../../app/src/capabilities/refs.js"
 import { errorResult } from "../../app/src/capabilities/errors.js";
 import { capabilityTools } from "../../app/src/capabilities/adapters/tool.js";
 import { callMcpTool, mcpTools } from "../../app/src/capabilities/adapters/mcp.js";
-import { cliExample, cliFlags, cliInput } from "../../app/src/capabilities/adapters/cli.js";
+import { cliExample, cliFlags, cliInput, shellQuote } from "../../app/src/capabilities/adapters/cli.js";
+import { cell } from "../../app/src/capabilities/adapters/docs.js";
 import { registerCapabilityCommands } from "../../app/src/capabilities/adapters/command.js";
 import { PresetList } from "../../app/src/capabilities/presets.js";
 import { createOpenFiniTools } from "../../app/src/vibe/tools/index.js";
@@ -180,6 +181,19 @@ test("CLI: flags and examples come from the schema", () => {
   assert.equal(cliFlags(cap).count.type, "string");
   assert.deepEqual(cliInput(cap, { count: "3", after: "page:0" }), { count: 3, after: "page:0" });
   assert.equal(cliExample(cap, cap.examples[1]), "ofini layout page-create file.ofini --after page:0 --count 3");
+});
+
+test("CLI examples and docs escape backslashes, quotes and pipes", () => {
+  // what a POSIX shell makes of a double-quoted argument
+  const shell = (s) => (s[0] === '"' ? s.slice(1, -1).replace(/\\([\\"$`])/g, "$1") : s);
+  for (const v of ["C:\\Books\\", 'say "hi"', '\\"; rm x; "', "a\\\\b", "$HOME `date`", '{"left":"\\"q\\""}', "plain"]) {
+    const q = shellQuote(v);
+    assert.equal(shell(q), v);
+    if (q[0] === '"') assert.match(q, /^"(?:[^\\"$`]|\\[\\"$`])*"$/, `${v}: the quote ends only at the end`);
+  }
+  assert.equal(shellQuote('a\\"b'), '"a\\\\\\"b"');
+  assert.equal(cell("a|b"), "a\\|b");
+  assert.equal(cell("a\\|b\nc"), "a\\\\\\|b c");
 });
 
 test("commands keep their ids, labels and enabled states", async () => {

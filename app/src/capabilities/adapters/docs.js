@@ -2,7 +2,8 @@
 import { cliExample } from "./cli.js";
 
 const type = (s) => (s.enum ? s.enum.map((v) => `\`${v}\``).join(", ") : s.anyOf ? s.anyOf.map(type).join(" or ") : s.type === "array" ? `list of ${type(s.items || {})}` : s.type || "any");
-const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** Text of a Markdown table cell. Backslashes first: a "\|" in the text would otherwise end the cell. */
+export const cell = (s) => String(s).replace(/[\\|]/g, "\\$&").replace(/\r?\n/g, " ");
 const ACCESS_TEXT = { read: "reads only", write: "changes the document", destructive: "cannot be undone, always asks", external: "leaves this computer, always asks", exec: "starts a program, always asks" };
 
 /** Markdown lines for a list of capabilities. */
