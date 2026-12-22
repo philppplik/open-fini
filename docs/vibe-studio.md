@@ -475,9 +475,9 @@ MCP servers you add.
   network, time limit), `clipboard_read` (asks every time). **Code**: `file_search` and `apply_patch` (unified diff).
   PDFs: `extract_pdf_text` on an imported PDF.
 - **Terminal** (desktop app, off by default): `run_command` runs one allow-listed program with an argv (no shell) in an
-  opened folder, approved per call, with a live output panel and **Stop**. Policy and limits: *Settings ▸ Artificial
-  intelligence ▸ Terminal* and [docs/security.md](security.md#terminal-access-for-the-assistant). There is no
-  interactive terminal panel in the Code studio.
+  opened and trusted folder, approved per call by default, with a live output panel and **Stop**. Policy and limits: *Settings ▸ Artificial
+  intelligence ▸ Terminal* and [docs/security.md](security.md#terminal-access-for-the-assistant). When it asks:
+  *Settings ▸ Security and privacy ▸ Programs and terminal*. It cannot type into your terminals in the Code studio.
 - **Computer use** (desktop app on Windows and macOS, off by default): `computer` (screenshot, zoom, mouse, keyboard
   in other apps) and `computer_info`. Every session is allowed in a system dialog, input actions are approved one by
   one, and an always-on-top bar with **Stop** stays visible. See [vibe-computer-use.md](vibe-computer-use.md).
