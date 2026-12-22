@@ -5879,5 +5879,7 @@
   "Transform points": "Punkte transformieren",
   "Vector editing finished.": "Vektorbearbeitung beendet.",
   "Vector tools": "Vektorwerkzeuge",
-  "Cut path": "Pfad schneiden"
+  "Cut path": "Pfad schneiden",
+  "“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.": "„{name}“ konnte nicht wiederhergestellt werden. Eine Kopie liegt unter Datei ▸ Zuletzt verwendet; beim Öffnen wird eine Reparatur angeboten.",
+  "Margins (all pages)": "Ränder (alle Seiten)"
 }

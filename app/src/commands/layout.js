@@ -6,7 +6,6 @@ import * as T from "../engine/layout/text-model.js";
 import { getStoryLayout } from "../engine/dl.js";
 import { addTextNode } from "../core/text-ops.js";
 import { installSliceOverlay } from "../studios/tools/layout.js";
-import { dataMergeDialog } from "../ui/data-merge.js";
 import { remapLinks } from "../core/data-nodes.js";
 
 const hasDoc = (a) => !!a.doc;
@@ -187,7 +186,7 @@ export function registerLayoutCommands(app) {
   def("layout.toc", "Generate Table of Contents", (a) => generateToc(a), { enabled: hasDoc });
 
   // ---- data merge
-  def("layout.dataMerge", "Data Merge…", (a) => dataMergeDialog(a), { enabled: hasDoc });
+  def("layout.dataMerge", "Data Merge…", (a) => import("../ui/data-merge.js").then((m) => m.dataMergeDialog(a)), { enabled: hasDoc });
 }
 
 function generateToc(app) {

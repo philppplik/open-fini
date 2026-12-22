@@ -51,6 +51,7 @@ async function main() {
   // nothing outside this machine is reachable, so a journey never depends on a service (and never talks to one)
   const browser = await launchBrowser(["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
     "--disable-gpu", "--disable-features=CalculateNativeWinOcclusion"]);
+  for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => browser.close().finally(() => process.exit(130)));
   let failed = 0;
   try {
     for (const def of list) {
