@@ -10,7 +10,7 @@ import { abortError, isAbortError, makeId, sleep as defaultSleep, toBlocks } fro
  * @property {object} inputSchema JSON Schema (object)
  * @property {(input:any, ctx:{id:string,name:string,signal?:AbortSignal,step:number,report:(text:string)=>void})=>any} run
  *   returns string | object (JSON-stringified) | Block[]
- * @property {(input:any)=>boolean|string} [needsApproval] truthy asks the user first; a string is shown as the reason
+ * @property {(input:any)=>boolean|string} [needsApproval] (may be async) truthy asks the user first; a string is shown as the reason
  * @property {boolean} [readOnly] read-only tools of one step run in parallel
  */
 
@@ -449,7 +449,7 @@ export async function runAgent(o) {
         fail(`Invalid input for "${name}": ${problems.slice(0, 8).join("; ")}. Expected schema: ${schemaHint(tool.inputSchema)}`);
       } else {
         try {
-          let reason = tool.needsApproval ? tool.needsApproval(input) : false;
+          let reason = tool.needsApproval ? await abortRace(Promise.resolve(tool.needsApproval(input))) : false;
           if (reason) {
             if (typeof reason !== "string") reason = `Run ${name}`;
             const ok = approve ? await abortRace(Promise.resolve(approve({ id, name, input, reason }))) : false;
