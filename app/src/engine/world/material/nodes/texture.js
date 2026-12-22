@@ -37,14 +37,13 @@ function triplanar(O, look, i, c, sharp) {
   return O.div(O.add(O.mul(x, O.comp(w, 0)), O.mul(y, O.comp(w, 1)), O.mul(z, O.comp(w, 2))), sum);
 }
 
-function lookup(O, i, c) {
+function lookup(O, i, c, kind = "uv") {
   const ref = i("image");
   if (!ref) {
     c.problem("no-image", "No image is chosen.");
     return null;
   }
   const look = (uv) => O.image(ref, uv);
-  const kind = i("projection");
   const px = kind === "box" || kind === "triplanar" ? triplanar(O, look, i, c, kind === "box" ? 24 : 4) : look(imageUv(O, i, c));
   if (!px) c.problem("missing-image", "The image is missing or cannot be read.");
   return px;
@@ -79,7 +78,7 @@ export const TEXTURE = {
     inputs: { ...IMAGE, projection: { type: "enum", static: true, def: "uv", of: ["uv", "triplanar", "box"] }, factor: { type: "vec4", flag: true, def: [1, 1, 1, 1], hidden: true }, vector: { type: "vec3", def: null, optional: true } },
     outputs: { color: "color", alpha: "float", r: "float", g: "float", b: "float", a: "float" },
     run(O, i, c) {
-      let px = lookup(O, i, c) || O.vec(1, 1, 1, 1);
+      let px = lookup(O, i, c, i("projection")) || O.vec(1, 1, 1, 1);
       if (i.used("factor")) px = O.mul(px, i("factor"));
       const [r, g, b, a] = [0, 1, 2, 3].map((k) => O.comp(px, k));
       return { color: O.vec(r, g, b), alpha: a, r, g, b, a };

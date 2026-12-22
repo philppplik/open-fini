@@ -173,7 +173,7 @@ export function createMaterialPanel(ws) {
         { label: t("Image from file…"), icon: "image", run: () => pickImage((f) => setImage(mat, input, f)) },
         ...(existing.length ? ["-", ...existing.slice(0, 12).map((x) => ({ label: x.name || x.id, icon: "file-earmark-image", checked: x.id === s.texture, run: () => commit(linkImage(mat, input, x.id), t("Texture for {name}", { name })) }))] : []),
         ...(ws.openNodes ? ["-", { label: t("Pattern with nodes…"), icon: "diagram-3", run: () => ws.openNodes(mat.id, null, input) }] : []),
-        ...(s.kind === "image" ? ["-", { label: t("Remove texture"), icon: "x-lg", run: off }] : []),
+        ...(s.kind === "image" ? ["-", ...(m.textures[s.texture] ? [{ label: t("Edit in Pixel Studio"), icon: "brush", run: () => ws.editTexture(s.texture) }] : []), { label: t("Remove texture"), icon: "x-lg", run: off }] : []),
       ];
       const r = e.currentTarget.getBoundingClientRect();
       showContextMenu(ws.app, r.left, r.bottom + 2, items, { label: t("Texture for {name}", { name }) });

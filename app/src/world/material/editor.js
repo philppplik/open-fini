@@ -206,7 +206,7 @@ export function createMaterialEditor(ws, { onClose = () => {} } = {}) {
     const btn = h("button.of-node__image", { type: "button", title, disabled: ro(), "aria-haspopup": "menu", dataset: { field: name } }, tex && m.textures[tex] ? thumb(m, tex, 32) : h("sl-icon", { name: "image" }), h("span", title));
     btn.addEventListener("click", () => {
       const r = btn.getBoundingClientRect();
-      showContextMenu(ws.app, r.left, r.bottom + 2, [{ label: t("Image from file…"), icon: "image", run: pick }, "-", ...Object.values(m.textures).slice(0, 30).map((x) => ({ label: x.name || x.id, checked: x.id === tex, run: () => done(set(n.id, name, { tex: x.id }), t("Image")) }))], { label: t("Image") });
+      showContextMenu(ws.app, r.left, r.bottom + 2, [{ label: t("Image from file…"), icon: "image", run: pick }, ...(m.textures[tex] ? [{ label: t("Edit in Pixel Studio"), icon: "brush", run: () => ws.editTexture(tex) }] : []), "-", ...Object.values(m.textures).slice(0, 30).map((x) => ({ label: x.name || x.id, checked: x.id === tex, run: () => done(set(n.id, name, { tex: x.id }), t("Image")) }))], { label: t("Image") });
     });
     btn.addEventListener("dragover", (e) => (e.preventDefault(), e.stopPropagation()));
     btn.addEventListener("drop", (e) => {

@@ -34,7 +34,7 @@ export function registerWorldCommands(app) {
   def("world.rename", "Rename", act("object.rename"), { icon: "input-cursor-text", enabled: hasSel });
 
   def("world.material.show", "Material…", () => ws().showMaterial(), { icon: "circle-half", enabled: hasSel });
-  def("world.material.nodes", "Edit Material as Nodes", () => (ws().nodes ? ws().closeNodes() : ws().openNodes()), { icon: "diagram-3", enabled: () => !!ws()?.nodes || hasSel(), checked: () => !!ws()?.nodes });
+  def("world.material.nodes", "Edit Material as Nodes", () => (ws().nodes ? ws().closeNodes() : ws().openNodes()), { icon: "diagram-3", enabled: (a) => !!ws()?.nodes || hasSel(a), checked: () => !!ws()?.nodes });
 
   // edit mode (world/edit/mode.js): the element mode and the selection of vertices, edges and faces
   def("world.edit.toggle", "Edit Mesh", act("mode.edit"), { icon: "of:mesh-vertex", enabled: canEdit, checked: editing });

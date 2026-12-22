@@ -11,7 +11,10 @@ import { zipSync } from "../../vendor/fflate/fflate.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { downloadName } from "../core/util.js";
-import { stackRunner } from "./material/images.js";
+import { bakeForExport } from "../engine/world/material/bake-run.js";
+import { fromMeshData } from "../engine/world/mesh/ofwm.js";
+import { kernelMesh } from "./geometry.js";
+import { bakeWorkers, imagesFor, stackRunner } from "./material/images.js";
 import { importFile, exportModel, isWorldFile, FORMATS, IMPORT_EXTENSIONS, SIDECAR_EXTENSIONS } from "../engine/world/formats/index.js";
 import { importOps } from "../engine/world/formats/import.js";
 import { evaluateAll } from "./evaluate.js";
@@ -68,7 +71,10 @@ export async function exportScene(app, ws, format) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
-    const { model, meshes, warnings } = await evaluateAll(ws.model(), stackRunner(ws.model));
+    const { model: flat, meshes, warnings } = await evaluateAll(ws.model(), stackRunner(ws.model));
+    // glTF and OBJ know images, not nodes
+    const { model, baked } = ["glb", "gltf", "obj"].includes(format) ? await bakeForExport(flat, { scene: ws.scene, meshOf: (n) => (meshes.has(n.id) ? fromMeshData(meshes.get(n.id)) : kernelMesh(n, flat)), imagesFor: (m, mat) => imagesFor(m, mat, 2048), ...bakeWorkers, onProgress: (p) => app.status(t("Baking materials… {n} %", { n: Math.round(p * 100) })) }) : { model: flat, baked: [] };
+    for (const b of baked) warnings.push(b.layout === "object" ? t("The nodes of “{name}” were baked into images of {n} pixels.", { name: b.name, n: b.size }) : t("The nodes of “{name}” were baked into a repeating image of {n} pixels.", { name: b.name, n: b.size }));
     const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
     const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
     const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;

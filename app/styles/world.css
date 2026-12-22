@@ -229,6 +229,22 @@
 .of-nodes__result:hover { background: color-mix(in srgb, var(--of-text) 10%, transparent); }
 .of-nodes__result[aria-selected="true"] { background: color-mix(in srgb, var(--of-accent) 30%, transparent); }
 
+/* ---- baking */
+.of-world-bake { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 20px; }
+.of-world-bake__preview { display: block; width: 288px; height: 288px; border-radius: 8px; background: repeating-conic-gradient(#3a3a40 0 25%, #2b2b30 0 50%) 0 0 / 24px 24px; }
+.of-world-bake fieldset { margin: 0 0 10px; padding: 0; border: 0; }
+.of-world-bake legend { padding: 0 0 4px; font-weight: 600; }
+.of-world-bake__radio { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.of-world-bake__radio small { display: block; color: var(--of-text-muted, var(--of-text)); }
+.of-world-bake__radio.is-disabled { opacity: 0.55; }
+.of-world-bake__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
+.of-world-bake__row :is(select, input) { flex: 0 1 150px; min-width: 0; }
+.of-world-bake select { height: 28px; padding: 0 6px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-app); color: inherit; font: inherit; }
+.of-world-bake__maps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.of-world-bake__maps label { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.of-world-bake__status { min-height: 1.4em; margin: 8px 0 0; }
+@media (max-width: 640px) { .of-world-bake { grid-template-columns: 1fr; } }
+
 /* ---- assets */
 .of-world-assets { padding: 8px 10px; font-size: var(--of-fs-sm); }
 .of-world-assets__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-bottom: 14px; }

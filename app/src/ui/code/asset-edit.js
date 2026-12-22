@@ -103,6 +103,7 @@ export async function editAssetInStudio(ws, path) {
 export async function saveAssetBack(app, doc = app.doc, { returnToCode = false } = {}) {
   const link = doc?.assetLink;
   if (!link) return false;
+  if (link.save) return link.save(app, doc, { back: returnToCode }); // a texture of a World scene (world/material/pixel.js)
   const { web, path, format, sourceDoc } = link;
   if (!app.docs.includes(sourceDoc) || sourceDoc.web !== web) {
     app.toast(t("The website this image belongs to is no longer open. Use File ▸ Save As to keep your changes."), "warning", 7000);

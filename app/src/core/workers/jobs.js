@@ -102,6 +102,18 @@ const JOBS = {
     const r = renderFlat(material, { id, socket, size, image: (k) => images[k] || null });
     return { r, transfer: r ? [r.data.buffer] : [] };
   },
+  /** args: { material, images, …options of bakeRows } → rows of the baked maps of a World material */
+  async "world.bake"({ material, images = {}, ...options }) {
+    const { bakeRows } = await import("../../engine/world/material/bake.js");
+    const r = bakeRows(material, { ...options, image: (k) => images[k] || null });
+    return { r, transfer: [...Object.values(r.rows).map((x) => x.buffer), ...(r.cover ? [r.cover.buffer] : [])] };
+  },
+  /** args: { data, width, height, cover?, by?, color } → PNG bytes of a baked map */
+  async "world.png"(args) {
+    const { mapPng } = await import("../../engine/world/material/bake-run.js");
+    const r = mapPng(args);
+    return { r, transfer: [r.buffer] };
+  },
   /** args: { files: fflate zip input, level } → zip bytes */
   async "zip.compress"({ files, level = 6 }) {
     const { zipSync } = await import("../../../vendor/fflate/fflate.js");

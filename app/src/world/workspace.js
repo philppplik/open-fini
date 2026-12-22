@@ -1052,6 +1052,12 @@ export function mountWorld(host, doc, app) {
       nodes.open(materialId, { node, input });
     },
     closeNodes,
+    async bakeMaterial(id) {
+      (await import("./material/bake-dialog.js")).openBake(api, id);
+    },
+    async editTexture(id) {
+      (await import("./material/pixel.js")).editTexture(api, id);
+    },
     get nodes() {
       return nodes;
     },

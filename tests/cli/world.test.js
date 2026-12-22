@@ -10,6 +10,8 @@ import { main, COMMANDS } from "../../cli/lib/main.mjs";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { WORLD_COMMANDS } from "../../cli/lib/world.mjs";
 import { LINT_RULES } from "../../cli/lib/world-lint.mjs";
+import { readPng } from "../../cli/lib/png-read.mjs";
+import { presetMaterial } from "../../app/src/engine/world/material/presets.js";
 
 const FORMATS = ["ofini", "glb", "gltf", "obj", "stl", "ply"];
 const FIXTURES = new URL("./fixtures/", import.meta.url);
@@ -126,7 +128,29 @@ test("export with modifiers baked, optimize report and bake maps", async () => {
   await ok("new", "world", "mat.ofini", "--template", "studio");
   const baked = await json("world", "bake", "mat.ofini", "--material", "Red", "--size", "4", "--out", "maps");
   assert.equal(baked.written.length, 3);
-  assert.deepEqual([...pixels(readFileSync(p("maps/Red-baseColor.png"))).data.subarray(0, 4)], [192, 57, 43, 255]);
+  assert.deepEqual([...readPng(readFileSync(p("maps/Red-baseColor.png"))).data.subarray(0, 4)], [192, 57, 43, 255]);
+});
+
+test("node materials: bake maps, export as images, lint", async () => {
+  await ok("new", "world", "nodes.ofini", "--template", "studio");
+  const box = { id: "nbox" };
+  const { name: _, ...fields } = presetMaterial("tiles", "Tiles");
+  await ok("world", "apply", "nodes.ofini", "--ops", JSON.stringify([{ op: "material.create", id: "mtiles", fields: { ...fields, name: "Tiles" } }, { op: "node.update", id: box.id, set: { mats: ["mtiles"] } }]), "--in-place");
+  await ok("world", "validate", "nodes.ofini", "--strict");
+  const maps = await json("world", "bake", "nodes.ofini", "--material", "Tiles", "--size", "64", "--out", "tiles");
+  assert.deepEqual(maps.written.map((f) => f.replace(/^.*Tiles-/, "")), ["baseColor.png", "metallic.png", "roughness.png", "normal.png"]);
+  const color = readPng(readFileSync(p("tiles/Tiles-baseColor.png")));
+  assert.ok(new Set(color.data).size > 8, "a pattern, not one color");
+  assert.equal((await ofini(["world", "bake", "nodes.ofini", "--material", "Tiles", "--object", "nope"])).code, 2);
+  const r = await ofini(["world", "export", "nodes.ofini", "--format", "glb", "-o", "nodes.glb"]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out + r.err, /“Tiles” as images/);
+  assert.ok((await json("world", "info", "nodes.glb")).textures.length >= 3);
+  // an image texture in the graph is read back
+  const again = await json("world", "bake", "nodes.glb", "--material", "Tiles", "--size", "64", "--seam", "0", "--out", "again");
+  assert.deepEqual(again.skipped, []);
+  const back = readPng(readFileSync(p("again/Tiles-baseColor.png"))).data;
+  assert.ok(back.reduce((a, v, i) => a + Math.abs(v - color.data[i]), 0) / back.length < 30);
 });
 
 /** A check of the parts of SARIF 2.1.0 that the specification requires and this output uses. */
