@@ -38,7 +38,7 @@ export function createRunLog(session) {
   session.on("runs", (runs) => {
     const fresh = runs.filter((r) => !known.has(r));
     for (const r of fresh) known.add(r);
-    if (fresh.length) timeline.attachUndo(fresh, fresh.reduce((n, r) => n + (r.edits ?? Math.max(0, r.doc.history.index - r.marker)), 0));
+    if (fresh.length) timeline.attachUndo(fresh, fresh.reduce((n, r) => n + (r.edits || 0), 0));
   });
 
   return timeline;

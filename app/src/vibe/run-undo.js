@@ -6,8 +6,12 @@
 // are on TOP of the stack. If another chat (or the user) edited the document afterwards, undoing would also revert
 // (or reorder) their work, so we refuse and explain instead of guessing. See docs/adr/0008-vibe-hub.md.
 //
-// Public API: runSteps(history, runId), undoRunCheck(history, runId), undoRun(doc, runId),
+// Files of website projects are not in the document history: file-journal.js covers them, session.js puts both together.
+//
+// Public API: runSteps(history, runId), undoRunCheck(history, runId), undoRun(doc, runId), redoRunCheck(history, runId, n),
 //             taskSteps(history, runId, taskId), undoTaskCheck(history, runId, taskId), undoTask(doc, runId, taskId)
+
+import { t } from "../i18n/index.js";
 
 /** Number of applied entries of `runId` that are still in the history. */
 export function runSteps(history, runId) {
@@ -22,7 +26,7 @@ export function runSteps(history, runId) {
  */
 export function undoRunCheck(history, runId) {
   const steps = runSteps(history, runId);
-  if (!steps) return { ok: false, steps: 0, reason: "This run has no edits left in the document history (already undone, or trimmed by the history limit)." };
+  if (!steps) return { ok: false, steps: 0, reason: t("This run has no edits left in the document history (already undone, or trimmed by the history limit).") };
   // every applied entry above the run's first entry must belong to the run
   let first = -1;
   for (let i = 0; i < history.index; i++) {
@@ -32,9 +36,9 @@ export function undoRunCheck(history, runId) {
     }
   }
   for (let i = first; i < history.index; i++) {
-    const t = history.entries[i].tag;
-    if (t?.run !== runId) {
-      return { ok: false, steps, blockedBy: t ? "other" : "user", reason: t ? "Another chat edited this document after this run. Undo that chat's run first (or use Ctrl+Z step by step)." : "You edited this document after this run. Undo your own edits first (Ctrl+Z), then undo the run." };
+    const { tag } = history.entries[i];
+    if (tag?.run !== runId) {
+      return { ok: false, steps, blockedBy: tag ? "other" : "user", reason: tag ? t("Another chat edited this document after this run. Undo that chat's run first (or use Ctrl+Z step by step).") : t("You edited this document after this run. Undo your own edits first (Ctrl+Z), then undo the run.") };
     }
   }
   return { ok: true, steps };
@@ -54,6 +58,12 @@ export function undoRun(doc, runId) {
     n++;
   }
   return { undone: n };
+}
+
+/** Can the `n` undone entries of `runId` be redone (nothing was edited since)? */
+export function redoRunCheck(history, runId, n) {
+  const next = history.entries.slice(history.index, history.index + n);
+  return next.length === n && next.every((e) => e.tag?.run === runId);
 }
 
 // ------------------------------------------------------------------ per task of a plan_work job

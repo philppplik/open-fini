@@ -8,7 +8,8 @@
 //
 // Invariants
 //   - Mutating tool calls (and calls that need another document active) run under the hub's write lock, with the
-//     document's history tagged { chat, run } so per-run undo stays correct (run-undo.js).
+//     document's history tagged { chat, run } and changes of project files journaled, so per-run undo stays correct
+//     (run-undo.js, file-journal.js).
 //   - Read-only calls never wait for the lock while the chat's document is the active one.
 //   - A chat only ever has one request running; sub-agents run inside that request (agents.js).
 import { Emitter, uid } from "../core/util.js";
@@ -17,7 +18,8 @@ import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
 import { advertisedTools } from "./script-lib.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
-import { undoRun, runSteps, undoTask, taskSteps } from "./run-undo.js";
+import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
+import { t } from "../i18n/index.js";
 import { AgentManager } from "./agents.js";
 import { Orchestrator } from "./orchestrator.js";
 import { agentTools } from "./tools/agents.js";
@@ -50,7 +52,10 @@ export class VibeSession extends Emitter {
     this.activity = "";
     this.abortCtl = null;
     this.plan = [];
-    this.runs = []; // { doc, run, title, edits }
+    this.runs = []; // one per run that changed something: { run, title, doc, docs, steps, files, edits }, oldest first
+    this.undone = []; // runs undone since the last request, newest last: { rec, steps: [{ doc, n }], files }
+    this.lastUndo = null; // result of the last undo or redo: { undone, reason, conflicts, partial, already }
+    this.lostRuns = new WeakSet(); // undo records that turned out to be beyond recovery
     this.pendingApprovals = [];
     this.pendingAsks = [];
     this.live = [];
@@ -99,6 +104,7 @@ export class VibeSession extends Emitter {
       this.chat = this.#blank();
       this.plan = [];
       this.runs = [];
+      this.#dropRedo();
       this.attachments = [];
       this.emit("chat");
       return;
@@ -219,10 +225,16 @@ export class VibeSession extends Emitter {
         const tag = { chat: this.id, run: this.runId, ...(c.owner && c.owner !== this.id ? { agent: c.owner } : {}), ...(c.agent?.taskId ? { task: c.agent.taskId } : {}) };
         let doc = null;
         let probe = null;
+        let tops = null; // newest applied history entry per open document, before the call
+        let endFiles = null;
         try {
           if (pinned && app.doc !== pinned) app.activateDoc(pinned);
           doc = app.doc;
-          if (doc && !t.readOnly) doc.history.tag = tag;
+          if (!t.readOnly) {
+            if (doc) doc.history.tag = tag;
+            tops = new Map((app.docs || []).map((d) => [d, d.history.entries[d.history.index - 1]]));
+            endFiles = hub.files.begin(tag);
+          }
           // optional observer (ui/vibe/change-recorder.js): before/after snapshots for the chat's diff view; never fails a call
           if (!t.readOnly && hub.changeProbe) probe = await Promise.resolve().then(() => hub.changeProbe.before({ session: this, id: c.id, name: t.name, input, doc, run: this.runId })).catch(() => null);
           return await t.run(input, c);
@@ -233,14 +245,19 @@ export class VibeSession extends Emitter {
             /* diff recording is best effort */
           }
           if (doc) doc.history.tag = null;
-          if (!t.readOnly && app.doc) {
-            const now = app.doc;
-            // a document this call created or opened: its first entries belong to the run as well
-            if (now !== doc) for (let i = 0; i < now.history.index; i++) now.history.entries[i].tag ||= tag;
-            this.pinnedDoc = now;
-            this.runDocs?.add(now);
-            if (doc) this.runDocs?.add(doc);
+          endFiles?.();
+          if (tops && app.doc) {
+            // other documents this call opened or switched to: what it added there belongs to the run as well
+            for (const d of app.docs || [app.doc]) {
+              if (d === doc) continue;
+              const h = d.history;
+              const top = tops.get(d);
+              for (let i = top ? h.entries.indexOf(top) + 1 || h.index : 0; i < h.index; i++) h.entries[i].tag ||= tag;
+            }
+            this.pinnedDoc = app.doc;
           }
+          // a call that outlived its (stopped) request
+          if (tops && !this.running && this.lastRun?.id === tag.run) this.#recordRun(this.lastRun);
           release();
         }
       },
@@ -360,6 +377,9 @@ export class VibeSession extends Emitter {
         return t ? this.#policy(t, s)(input) : false;
       },
       snapshots: this.snapshots || (this.snapshots = new Map()),
+      checkpoints: this.checkpoints || (this.checkpoints = new Map()),
+      files: this.hub.files,
+      chatId: this.id,
       results: this.results || (this.results = new Map()),
     };
     this.ctx = ctx;
@@ -439,7 +459,8 @@ export class VibeSession extends Emitter {
     this.running = true;
     this.live = [];
     this.runId = uid("run");
-    this.runDocs = new Set();
+    this.lastRun = { id: this.runId, title: text.slice(0, 40) };
+    this.#dropRedo();
     this.abortCtl = new AbortController();
     this.#setStatus("running");
     if (!this.hidden) vibeStore.saveChat(this.chat).catch(() => {});
@@ -551,11 +572,8 @@ export class VibeSession extends Emitter {
       this.activity = "";
       for (const r of this.pendingApprovals.splice(0)) r.resolve(false);
       for (const q of this.pendingAsks.splice(0)) q.resolve("");
-      for (const d of this.runDocs) {
-        const edits = runSteps(d.history, this.runId);
-        if (edits) this.runs.push({ doc: d, run: this.runId, title: text.slice(0, 40), edits, marker: Math.max(0, d.history.index - edits) });
-      }
-      this.runDocs = null;
+      this.#recordRun(this.lastRun);
+      if (this.hub.files.expired(this.runId)) this.emit("notice", { kind: "info", text: t("This run changed more file content than OpenFini keeps for undo. It cannot be undone in one step.") });
       if (runLog) recordRun(runLog.finish({ stopReason: res?.stopReason, error: runError }));
       this.#setStatus(failed ? "error" : "done");
       this.emit("status", "idle");
@@ -569,21 +587,130 @@ export class VibeSession extends Emitter {
     this.agentMgr?.cancelAll("Stopped by the user.");
   }
 
-  /** Undoes the newest run of this chat (when no other chat or user edit came after it). Returns the steps undone. */
-  undoLastRun() {
+  // ------------------------------------------------------------ undo of runs
+
+  /** What is left of a run: history steps in open documents and files that differ from what it found. */
+  #remaining(run, o) {
+    const files = this.hub.files;
+    const docs = (this.app.docs || []).map((doc) => ({ doc, steps: o?.task ? taskSteps(doc.history, run, o.task) : runSteps(doc.history, run), files: files.count(run, { ...o, doc }) })).filter((x) => x.steps || x.files);
+    const steps = docs.reduce((n, x) => n + x.steps, 0);
+    const count = docs.reduce((n, x) => n + x.files, 0);
+    return { docs, steps, files: count, edits: steps + count };
+  }
+
+  /** Adds or updates the undo record of a finished run. */
+  #recordRun({ id, title }) {
+    const { docs, ...rest } = this.#remaining(id);
+    const old = this.runs.find((r) => r.run === id);
+    if (!docs.length) return;
+    const rec = { run: id, title, doc: docs[0].doc, docs: docs.map((x) => x.doc), ...rest };
+    if (old) Object.assign(old, rec);
+    else this.runs.push(rec);
+  }
+
+  /** The run can no longer be undone completely: the memory limit or the history limit dropped a part of it. */
+  runExpired(rec) {
+    return this.lostRuns.has(rec) || this.hub.files.expired(rec.run) || rec.docs.some((d) => d.history.trimmedRuns.has(rec.run));
+  }
+
+  #dropRedo() {
+    for (const u of this.undone.splice(0)) if (u.files) this.hub.files.dropRedo(u.files);
+  }
+
+  #undoResult(r) {
+    this.lastUndo = { undone: 0, reason: "", conflicts: [], partial: false, ...r };
+    this.lastUndoError = this.lastUndo.reason;
+    return this.lastUndo.undone;
+  }
+
+  /** One text for several conflicts; the document is named when the run touched more than one. */
+  #explain(conflicts, docs) {
+    const lines = conflicts.map((c) => (docs > 1 && c.by !== "closed" && c.by !== "expired" ? `${c.doc.name}: ${c.reason}` : c.reason));
+    return [...lines.slice(0, 6), ...(lines.length > 6 ? [t("… and {n} more.", { n: lines.length - 6 })] : [])].join("\n");
+  }
+
+  /**
+   * Undoes the newest run of this chat: its steps in every open document and every file it changed. When something
+   * was changed afterwards by the user or another chat, nothing is undone and `lastUndoError` says what is in the way;
+   * `partial: true` (after asking the user) undoes the rest and leaves those files and documents alone.
+   * Returns the number of changes undone; `lastUndo` has the details ({ conflicts, partial: a partial undo is possible }).
+   */
+  undoLastRun({ partial = false } = {}) {
     const rec = this.runs[this.runs.length - 1];
-    if (!rec) return 0;
-    const r = undoRun(rec.doc, rec.run);
-    if (r.reason) {
-      this.lastUndoError = r.reason;
-      this.emit("notice", { kind: "info", text: r.reason });
+    if (!rec) return this.#undoResult({});
+    if (this.running) return this.#undoResult({ reason: t("Wait until the current request has finished (or stop it) before undoing.") });
+    const { files } = this.hub;
+    const plan = files.plan(rec.run);
+    const conflicts = [...plan.conflicts];
+    const docs = [];
+    for (const doc of rec.docs) {
+      if (!this.app.docs.includes(doc)) {
+        if (!conflicts.some((c) => c.by === "closed" && c.doc === doc)) conflicts.push({ by: "closed", doc, reason: t("“{doc}” was closed. The changes of this run in it can no longer be undone.", { doc: doc.name }) });
+        continue;
+      }
+      const c = undoRunCheck(doc.history, rec.run);
+      if (doc.history.trimmedRuns.has(rec.run)) conflicts.push({ by: "expired", doc, reason: t("The first steps of this run in “{doc}” are older than the undo history. Only the later ones can still be undone.", { doc: doc.name }) });
+      if (c.ok) docs.push(doc);
+      else if (c.steps) conflicts.push({ by: c.blockedBy, doc, reason: c.reason });
+    }
+    const some = docs.length > 0 || plan.items.length > 0;
+    if (conflicts.length && !(partial && some)) {
+      const reason = this.#explain(conflicts, rec.docs.length);
+      if (!some && conflicts.every((c) => c.by === "expired" || c.by === "closed")) {
+        // it can never be undone: it must not block the older runs
+        this.runs.pop();
+        this.lostRuns.add(rec);
+        this.emit("runs", this.runs);
+      }
+      this.#undoResult({ reason, conflicts, partial: some });
+      if (!some) this.emit("notice", { kind: "info", text: reason }); // else the caller asks about the rest
       return 0;
     }
+    if (!some) {
+      // everything was taken back by hand (Ctrl+Z, a restored checkpoint): the record goes, older runs become reachable
+      this.runs.pop();
+      this.#undoResult({ reason: t("This run was already undone."), already: true });
+      this.emit("runs", this.runs);
+      return 0;
+    }
+    let done = null;
+    try {
+      // files first: when one cannot be written, they all go back and the documents stay as they are
+      if (plan.items.length) done = files.undo(rec.run, plan);
+    } catch (err) {
+      return this.#undoResult({ reason: t("The files could not be restored: {error}", { error: err.message }) });
+    }
+    const steps = docs.map((doc) => ({ doc, n: undoRun(doc, rec.run).undone }));
     this.runs.pop();
-    this.lastUndoError = "";
+    this.undone.push({ rec, steps, files: done });
+    this.#undoResult({ undone: plan.items.length + steps.reduce((n, x) => n + x.n, 0), conflicts });
     this.app.emit("docchange", {});
     this.emit("runs", this.runs);
-    return r.undone;
+    return this.lastUndo.undone;
+  }
+
+  /** Puts the run back that was undone last (until the next request). All or nothing. Returns the changes redone. */
+  redoLastRun() {
+    const u = this.undone[this.undone.length - 1];
+    if (!u) return this.#undoResult({});
+    if (this.running) return this.#undoResult({ reason: t("Wait until the current request has finished (or stop it) before undoing.") });
+    const { files } = this.hub;
+    const conflicts = u.files ? [...files.planRedo(u.files).conflicts] : [];
+    for (const { doc, n } of u.steps) if (n && !(this.app.docs.includes(doc) && redoRunCheck(doc.history, u.rec.run, n))) conflicts.push({ by: "user", doc, reason: t("“{doc}” was edited or closed after the undo.", { doc: doc.name }) });
+    if (conflicts.length) return this.#undoResult({ reason: this.#explain(conflicts, 1), conflicts });
+    const count = (u.files?.items.length || 0) + u.steps.reduce((n, x) => n + x.n, 0);
+    try {
+      if (u.files) files.redo(u.files);
+    } catch (err) {
+      return this.#undoResult({ reason: t("The files could not be restored: {error}", { error: err.message }) });
+    }
+    for (const { doc, n } of u.steps) for (let i = 0; i < n; i++) doc.redo();
+    this.undone.pop();
+    this.runs.push(u.rec);
+    this.#undoResult({ undone: count });
+    this.app.emit("docchange", {});
+    this.emit("runs", this.runs);
+    return count;
   }
 
   // ------------------------------------------------------------ plan_work tasks (Activity tab controls)
@@ -594,15 +721,15 @@ export class VibeSession extends Emitter {
     return this.orch.cancel(id);
   }
 
-  /** Open documents with edits of task `id` of the latest plan_work job: [{ doc, steps }]. */
+  /** Open documents with edits of task `id` of the latest plan_work job: [{ doc, steps }] (history steps and files). */
   taskEdits(id) {
     if (!this.orch) return [];
-    return (this.app.docs || []).map((doc) => ({ doc, steps: taskSteps(doc.history, this.orch.runId, id) })).filter((x) => x.steps > 0);
+    return this.#remaining(this.orch.runId, { task: id }).docs.map((x) => ({ doc: x.doc, steps: x.steps + x.files }));
   }
 
   /**
-   * Undoes the edits of one finished task in every open document, under the write lock. A document where newer edits
-   * (another task, chat or the user) sit on top is left alone and named in `reasons`.
+   * Undoes the edits of one finished task in every open document, under the write lock. A document or file where newer
+   * edits (another task, chat or the user) sit on top is left alone and named in `reasons`.
    * @returns {Promise<{undone:number, reasons:string[]}>}
    */
   async undoTask(id) {
@@ -615,6 +742,14 @@ export class VibeSession extends Emitter {
     const reasons = [];
     try {
       for (const { doc } of this.taskEdits(id)) {
+        const { files } = this.hub;
+        const plan = files.plan(o.runId, { task: id, doc });
+        if (plan.items.length) {
+          files.dropRedo(files.undo(o.runId, plan, { task: id }));
+          undone += plan.items.length;
+        }
+        reasons.push(...plan.conflicts.map((c) => `${doc.name}: ${c.reason}`));
+        if (!taskSteps(doc.history, o.runId, id)) continue;
         const r = undoTask(doc, o.runId, id);
         if (r.reason) reasons.push(`${doc.name}: ${r.reason}`);
         undone += r.undone;
@@ -623,10 +758,11 @@ export class VibeSession extends Emitter {
       release();
     }
     if (undone) {
-      o.markUndone(id);
+      if (!this.taskEdits(id).length) o.markUndone(id); // else the button stays for what was left alone
       // the run's own record shrinks with it (and goes away when nothing of it is left)
-      for (const rec of this.runs) if (rec.run === o.runId) rec.edits = runSteps(rec.doc.history, rec.run);
-      this.runs = this.runs.filter((rec) => rec.run !== o.runId || rec.edits > 0);
+      const rec = this.runs.find((x) => x.run === o.runId);
+      if (rec && this.#remaining(rec.run).edits) this.#recordRun({ id: rec.run, title: rec.title });
+      else this.runs = this.runs.filter((x) => x !== rec);
       this.app.emit("docchange", {});
       this.emit("runs", this.runs);
     }

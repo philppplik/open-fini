@@ -18,6 +18,7 @@ import { Emitter } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { VibeSession } from "./session.js";
 import { WriteLock } from "./locks.js";
+import { FileJournal } from "./file-journal.js";
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
 const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs"];
@@ -64,7 +65,11 @@ export class SessionView extends Emitter {
   setOverrides(p) { return this.session.setOverrides(p); }
   send(text, files) { return this.session.send(text, files); }
   abort() { return this.session.abort(); }
-  undoLastRun() { return this.session.undoLastRun(); }
+  undoLastRun(o) { return this.session.undoLastRun(o); }
+  redoLastRun() { return this.session.redoLastRun(); }
+  get lastUndo() { return this.session.lastUndo; }
+  get undone() { return this.session.undone; }
+  runExpired(rec) { return this.session.runExpired(rec); }
   newChat() { return this.hub.newChat(); }
   openChat(id) { return this.hub.open(id); }
   providerFor(id) { return this.hub.providerFor(id); }
@@ -83,6 +88,10 @@ export class VibeHub extends Emitter {
     /** @type {Map<string, VibeSession>} */
     this.sessions = new Map();
     this.lock = new WriteLock();
+    this.files = new FileJournal(app); // what each run changed in project files (undo of code)
+    this.files.on("expired", () => {
+      for (const s of this.sessions.values()) s.emit("runs", s.runs);
+    });
     this.mcp = new Map(); // server id -> { client, tools, error }
     this.knowledge = null;
     this.projectSig = new Map();
