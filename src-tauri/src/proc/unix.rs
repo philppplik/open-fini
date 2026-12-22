@@ -363,7 +363,8 @@ pub fn spawn_pty(spec: &Spec, cols: u16, rows: u16) -> io::Result<PtyChild> {
             &mut side,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
-            &mut ws,
+            // a raw pointer fits both signatures: *const on Linux, *mut on macOS
+            std::ptr::addr_of_mut!(ws),
         ) != 0
         {
             return Err(io::Error::last_os_error());
