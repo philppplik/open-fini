@@ -284,6 +284,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
   const stories = isObj(json.stories) ? json.stories : {};
   const styles = isObj(json.styles) ? json.styles : {};
 
+  const emptyStory = (id) => ({ id, story: { paragraphs: [{ runs: [] }] } });
   const blankRoot = () => ({ id: uid("n"), type: "group", name: "Root", visible: true, locked: false, opacity: 1, blend: "normal", m: [1, 0, 0, 1, 0, 0], fx: [], children: [] });
   // pages that are not objects
   for (const list of [pages, masters]) {
@@ -360,7 +361,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
         used.stories.add(node.storyId);
         if (!isObj(stories[node.storyId])) {
           const f = add("missing-story", "warning", N_("The text layer {layer} refers to a text story that is missing."), { layer: label }, "stories", where);
-          if (fixNow(f)) (stories[node.storyId] = { paragraphs: [{ runs: [] }] }), (json.stories = stories), (st.jsonDirty = true);
+          if (fixNow(f)) (stories[node.storyId] = emptyStory(node.storyId)), (json.stories = stories), (st.jsonDirty = true);
         }
       }
     }
@@ -432,10 +433,12 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
   // --- stories and styles
   const pStyles = isObj(styles.paragraph) ? styles.paragraph : {};
   const cStyles = isObj(styles.character) ? styles.character : {};
-  for (const [sid, story] of Object.entries(stories)) {
+  for (const [sid, entry] of Object.entries(stories)) {
+    // the app stores { id, story: { paragraphs }, defaults }; a bare { paragraphs } is accepted as well
+    const story = isObj(entry?.story) ? entry.story : entry;
     if (!isObj(story) || !Array.isArray(story.paragraphs)) {
       const f = add("story-invalid", "warning", N_("A text story is unreadable; its text is lost."), {}, "stories");
-      if (fixNow(f)) (stories[sid] = { paragraphs: [{ runs: [] }] }), (st.jsonDirty = true);
+      if (fixNow(f)) (stories[sid] = emptyStory(sid)), (st.jsonDirty = true);
       continue;
     }
     for (const para of story.paragraphs) {
