@@ -10,6 +10,8 @@ import { renderTable } from "./layout/table-render.js";
 import { normalizeChart, resolveData, describeChart } from "./layout/chart-data.js";
 import { renderChart } from "./layout/chart-render.js";
 import { createCanvas } from "../core/doc.js";
+import { masterItems, skippedItems } from "./layout/masters.js";
+import { fieldsOf, fieldValues } from "./layout/fields.js";
 
 /** Bump when something outside a node changes what it draws (an asset finishes decoding, ...). */
 export const dlState = { version: 0 };
@@ -333,7 +335,9 @@ export function getStoryLayout(doc, node, pageNo = 1) {
   const entry = doc.stories[node.storyId];
   if (!entry) return null;
   const frames = node.linked ? doc.framesOfStory(node.storyId) : [node];
-  const key = `${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${JSON.stringify(doc.styles).length}`;
+  const used = fieldsOf(entry.story);
+  const fields = used.size ? fieldValues(doc, pageNo, used, getStoryLayout) : null;
+  const key = `${fields ? JSON.stringify(fields) : ""}|${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${JSON.stringify(doc.styles).length}`;
   const cacheKey = `${node.storyId}|${pageNo}`;
   const hit = layoutCache.get(cacheKey);
   if (hit && hit.key === key) return { ...hit, index: frames.indexOf(node) };
@@ -346,7 +350,7 @@ export function getStoryLayout(doc, node, pageNo = 1) {
     styles: doc.styles,
     defaults: { char: baseChar, para: { align: "left", lineHeight: 1.25, ...(defaults.para || {}) } },
     hyphenate,
-    fields: { pageNumber: String(pageNo), pageCount: String(doc.pages.length), date: new Date().toLocaleDateString("en-US") },
+    fields: fields || {},
   };
   const specs = frames.map(frameSpec);
   let result = layoutStory(entry.story, specs, opts);
@@ -474,7 +478,7 @@ function clipPathFor(node) {
 export function nodeItems(node, ctx) {
   if (!node.visible) return [];
   // master-page content depends on the page it is drawn on (page-number fields): never cached
-  if (ctx.nocache) return compileNode(node, ctx);
+  if (ctx.nocache || (node.type === "text" && fieldsOf(ctx.doc.stories[node.storyId]?.story).size)) return compileNode(node, ctx);
   let key = `${node._rev | 0}|${dlState.version}|${fontState.version}`;
   // a chart linked to a table redraws when that table changes
   if (node.type === "chart" && node.chart?.source) key += `|${ctx.doc.find(node.chart.source.tableId)?._rev | 0}`;
@@ -487,6 +491,7 @@ export function nodeItems(node, ctx) {
 function childItems(node, ctx) {
   const out = [];
   for (const c of node.children || []) {
+    if (ctx.skip?.has(c.id)) continue;
     const it = nodeItems(c, ctx);
     for (let i = 0; i < it.length; i++) out.push(it[i]);
   }
@@ -567,8 +572,12 @@ export function buildPageDL(doc, page, { master = true } = {}) {
   const ctx = { doc, page, pageNo, requestAsset: doc.requestAsset };
   const items = [];
   if (master && page.masterId) {
-    const m = doc.masters.find((x) => x.id === page.masterId);
-    if (m) for (const c of m.root.children) for (const it of nodeItems(c, { ...ctx, page: m, nocache: true })) items.push(it);
+    const skip = skippedItems(doc, page);
+    for (const { node, dx, master: m } of masterItems(doc, page)) {
+      const drawn = nodeItems(node, { ...ctx, page: m, nocache: true, skip });
+      if (dx && drawn.length) items.push(groupItem(drawn, { m: [1, 0, 0, 1, dx, 0] }));
+      else items.push(...drawn);
+    }
   }
   for (const c of page.root.children) for (const it of nodeItems(c, ctx)) items.push(it);
   return { width: page.w, height: page.h, items };
