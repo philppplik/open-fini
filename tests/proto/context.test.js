@@ -6,6 +6,7 @@ import { emptyDocument } from "../../app/src/engine/proto/schema.js";
 import { apply } from "../../app/src/engine/proto/ops.js";
 import { CONTEXTS, VECTOR_TOOLS, contextItems, contextOf } from "../../app/src/proto/tools/context.js";
 import { SUB_TOOLS, createVectorEditTool } from "../../app/src/proto/tools/vedit.js";
+import { modKey } from "../../app/src/proto/tools/common.js";
 import { netFromPath } from "../../app/src/engine/vector/network.js";
 import { svgDToPath } from "../../app/src/engine/vector/path.js";
 
@@ -75,11 +76,14 @@ test("Escape goes back one step at a time, Enter leaves", () => {
   assert.equal(tool.sub, "move", "the mode always starts with Move");
 });
 
-test("holding Ctrl shows Bend and releasing it goes back", () => {
+// Cmd on a Mac, Ctrl elsewhere
+const MOD = modKey() === "Meta" ? { metaKey: true } : { ctrlKey: true };
+
+test("holding Ctrl (Cmd on a Mac) shows Bend and releasing it goes back", () => {
   const { tool } = setup();
-  tool.key({ type: "keydown", key: "Control", ctrlKey: true });
+  tool.key({ type: "keydown", key: modKey(), ...MOD });
   assert.equal(tool.sub, "bend");
-  tool.key({ type: "keyup", key: "Control" });
+  tool.key({ type: "keyup", key: modKey() });
   assert.equal(tool.sub, "move");
 });
 
@@ -119,7 +123,7 @@ test("corner, cut and pen inside the mode", () => {
 
 test("three points get a transform box", () => {
   const s = setup();
-  s.key("a", { ctrlKey: true });
+  s.key("a", MOD);
   assert.equal(s.tool.points.length, 4);
   s.drag([110, 110], [210, 160]);
   assert.deepEqual([s.node().w.value, s.node().h.value], [200, 150]);

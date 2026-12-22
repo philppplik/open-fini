@@ -35,7 +35,7 @@ export const MENUS = [
       { label: "Flip & Rotate", items: ["arrange.flipH", "arrange.flipV", "-", "arrange.rotateCW", "arrange.rotateCCW"] },
     ],
   },
-  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "-", "shape.trace"] },
+  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "shape.builder", "-", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "shape.library", "shape.trace"] },
   {
     label: "Select",
     studios: DESIGN,
@@ -45,7 +45,7 @@ export const MENUS = [
   {
     label: "Text",
     studios: DESIGN,
-    items: ["text.insertPageNumber", "text.insertPageCount", "text.insertDate", "-", "layout.linkFrames", "layout.unlinkFrames", "layout.addFlowFrame", "layout.autoflow", "-", "layout.insertTable", "layout.insertChart", "layout.toc", "layout.dataMerge"],
+    items: ["text.insertPageNumber", "text.insertPageCount", "text.insertDate", "-", "text.outlines", "-", "layout.linkFrames", "layout.unlinkFrames", "layout.addFlowFrame", "layout.autoflow", "-", "layout.insertTable", "layout.insertChart", "layout.toc", "layout.dataMerge"],
   },
   {
     label: "Table",

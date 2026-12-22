@@ -26,7 +26,7 @@ import { netToPath, cloneNet, segCubic, nearestSeg, addPoint, connect, incident,
 import { pointBox, scaleMatrix, rotateMatrix, transformPoints, cutAt, canJoin, joinPoints, handlesOf, snapVec, closedParts, combineParts, flattenNet } from "../../engine/vector/netedit.js";
 import { pathToData } from "../../engine/vector/path.js";
 import { snapTargets, snapRect } from "./snap.js";
-import { isMod, snapBoxes, snapAngled, drawGuides, badge } from "./common.js";
+import { isMod, modKey, snapBoxes, snapAngled, drawGuides, badge } from "./common.js";
 import { netUpdate } from "./vector.js";
 
 const HIT = 6;
@@ -609,7 +609,7 @@ export function createVectorEditTool(ws) {
     },
     key(e) {
       if (!id) return false;
-      if (e.key === "Control" || e.key === "Meta") {
+      if (e.key === modKey()) {
         const held = e.type === "keydown";
         if (held !== mod) {
           mod = held;
