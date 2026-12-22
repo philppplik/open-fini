@@ -117,6 +117,9 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then export OFINI_BIN="$(cygpath -m "$OFINI_BIN")"; fi
           node --test tests/packaging/ofini-installed.test.js tests/packaging/ofini-cli.test.js tests/packaging/ofini-proto.test.js \
             tests/packaging/ofini-proto-link.test.js tests/cli/world.test.js tests/proto/ofini.test.js tests/proto/import/cli.test.js tests/world/model.test.js
+          echo "start time: program, then Node.js"
+          time "$OFINI_BIN" version
+          time node cli/ofini.mjs version
 
       # the shells people and agents use on Windows
       - name: cmd and PowerShell
