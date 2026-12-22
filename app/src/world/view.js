@@ -86,7 +86,7 @@ export function createView(host, o) {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
-      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onRestored: () => (dropCage(), render()) });
+      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onChange: () => render(), onRestored: () => (dropCage(), render()) });
       if (destroyed) return vp.dispose();
       // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
       vp.overlay.scene.visible = false;

@@ -1,6 +1,6 @@
 // Test page of the GPU render regression suite (gpu.test.js drives it through Playwright). Renders a fixed fixture
 // scene with the real adapter on the backend named in the query (?backend=webgpu|webgl2), captures it, optionally
-// simulates a device or context loss (?loss=1) and reports through window.__result.
+// simulates a device or context loss (?loss=1), or compares the material nodes with the CPU (?materials=1) and reports through window.__result.
 import { createViewport } from "../../../app/src/world/render/viewport.js";
 import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument, materialDefaults } from "../../../app/src/engine/world/schema.js";
@@ -56,6 +56,7 @@ async function run() {
   window.__result = result;
 }
 
-run().catch((err) => {
+const page = q.get("materials") ? import("./gpu-materials.js").then((m) => m.run(q, errors)) : run();
+page.catch((err) => {
   window.__result = { error: String(err?.code || err?.message || err), errors };
 });
