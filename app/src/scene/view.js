@@ -742,11 +742,18 @@ export function mountScene(host, doc, app) {
         api.commit("Save Project with Media", m);
         const { saveOfini } = await import("../core/ofini.js");
         const target = joinPath(dir, projectName);
-        doc.path = target;
-        const bytes = await saveOfini(doc);
-        await platform.saveFileTo(target, bytes);
+        await doc.saving(async () => {
+          const before = doc.path;
+          doc.path = target; // the media links are written relative to it
+          try {
+            await platform.saveFileTo(target, await saveOfini(doc));
+          } catch (err) {
+            doc.path = before; // a failed copy must not become the file of the project
+            throw err;
+          }
+          doc.written();
+        });
         doc.name = projectName.replace(/\.ofini$/i, "");
-        doc.saved = true;
         app.emit("saved");
         app.emit("docchange", {});
         app.toast(t("Saved {name} with its media in {folder}.", { name: projectName, folder: baseName(dir) || dir }), "success", 4000);
