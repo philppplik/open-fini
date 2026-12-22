@@ -11,7 +11,9 @@ import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM
 import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { faceCount } from "../geometry.js";
 import { NODE_TYPES } from "./outliner.js";
-import { section, numField, vecField, checkField, selectField, colorField, textField, button, note, empty, keepFocus } from "./form.js";
+import { section, numField, vecField, checkField, selectField, colorField, textField, button, note, empty, keepFocus, keyed } from "./form.js";
+import { MOD_ANIMATABLE } from "../../engine/world/evaluate.js";
+import { isPath } from "../../engine/world/anim-presets.js";
 
 export const PRIM_NAMES = { box: N_("Box"), "rounded-box": N_("Rounded box"), sphere: N_("UV sphere"), icosphere: N_("Icosphere"), cylinder: N_("Cylinder"), cone: N_("Cone"), torus: N_("Torus"), plane: N_("Plane"), grid: N_("Grid"), capsule: N_("Capsule"), disc: N_("Disc"), tube: N_("Tube"), pyramid: N_("Pyramid"), prism: N_("Prism"), stairs: N_("Stairs"), star: N_("Star"), heart: N_("Heart"), knot: N_("Torus knot"), mascot: N_("Mascot") };
 export const LIGHT_NAMES = { point: N_("Point"), dir: N_("Sun"), spot: N_("Spot"), area: N_("Area"), hemi: N_("Hemisphere") };
@@ -72,7 +74,8 @@ export function createProperties(ws) {
     if (!m) return;
     const id = ws.active;
     const n = id ? m.nodes[id] : null;
-    const key = [n, tab, m.materials, ws.selection.length, ws.readOnly];
+    // the diamonds follow the playhead and the document's keys
+    const key = [n, tab, m.materials, ws.selection.length, ws.readOnly, ws.project.model.nodes[id], ws.animation?.time];
     if (!force && shown && key.every((v, i) => v === shown[i])) return;
     if (refresh(() => build(m, n))) shown = key;
   }
@@ -90,6 +93,8 @@ export function createProperties(ws) {
   }
 
   const ro = () => ws.readOnly;
+  const key = (n, el, ...paths) => keyed(ws, el, "node", n, paths);
+  const axes = (p) => [`${p}.0`, `${p}.1`, `${p}.2`];
   const upd = (id, set, label, unset) => ws.apply({ op: "node.update", id, set, ...(unset ? { unset } : {}) }, label);
 
   function objectTab(m, n) {
@@ -102,9 +107,9 @@ export function createProperties(ws) {
       ),
       section(
         t("Transform"),
-        vecField(t("Location"), xf.p || [0, 0, 0], (v) => upd(n.id, { "xf.p": v }, t("Move")), { step: 0.1, unit: "m", disabled: ro() }),
-        vecField(t("Rotation"), xf.r || [0, 0, 0], (v) => upd(n.id, { "xf.r": v }, t("Rotate"), ["xf.q"]), { step: 5, unit: "°", disabled: ro() }),
-        vecField(t("Scale"), xf.s || [1, 1, 1], (v) => upd(n.id, { "xf.s": v }, t("Scale")), { step: 0.1, disabled: ro() }),
+        n.track?.path ? null : key(n, vecField(t("Location"), xf.p || [0, 0, 0], (v) => upd(n.id, { "xf.p": v }, t("Move")), { step: 0.1, unit: "m", disabled: ro() }), ...axes("xf.p")),
+        n.track?.target || (n.track?.path && n.track.align) ? null : key(n, vecField(t("Rotation"), xf.r || [0, 0, 0], (v) => upd(n.id, { "xf.r": v }, t("Rotate"), ["xf.q"]), { step: 5, unit: "°", disabled: ro() }), ...axes("xf.r")),
+        key(n, vecField(t("Scale"), xf.s || [1, 1, 1], (v) => upd(n.id, { "xf.s": v }, t("Scale")), { step: 0.1, disabled: ro() }), ...axes("xf.s")),
         selectField(t("Rotation order"), xf.ro || "XYZ", ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].map((v) => ({ value: v, label: v })), (v) => upd(n.id, { "xf.ro": v }, t("Rotation order")), { disabled: ro() }),
       ),
       section(
@@ -116,10 +121,11 @@ export function createProperties(ws) {
           (v) => ws.parentNodes([n.id], v || null),
           { disabled: ro() },
         ),
+        ...followRows(m, n),
       ),
       section(
         t("Visibility"),
-        checkField(t("Show in the viewport"), n.visible !== false, (v) => ws.setHidden([n.id], !v), { disabled: ro() }),
+        key(n, checkField(t("Show in the viewport"), n.visible !== false, (v) => ws.setHidden([n.id], !v), { disabled: ro() }), "visible"),
         checkField(t("Show in renders"), n.render !== false, (v) => upd(n.id, { render: v }, t("Render visibility")), { disabled: ro() }),
         checkField(t("Locked"), !!n.locked, (v) => ws.setLocked([n.id], v), { disabled: ro() }),
         n.type === "mesh" || n.type === "instance" ? checkField(t("Casts shadows"), field(n, "shadow").cast !== false, (v) => upd(n.id, { "shadow.cast": v }, t("Shadows")), { disabled: ro() }) : null,
@@ -127,6 +133,23 @@ export function createProperties(ws) {
       ),
     ];
     return out;
+  }
+
+  /** Look-at target and path: what holds the object, in place of a fixed rotation and location. */
+  function followRows(m, n) {
+    const tr = n.track || {};
+    const set = (o, label) => {
+      const next = { ...tr, ...o };
+      ws.apply({ op: "batch", ops: [...(tr.path && !next.path && n.anim?.["track.along"] ? [{ op: "anim.set", id: n.id, path: "track.along", track: null }] : []), { op: "node.update", id: n.id, set: { track: next.target || next.path ? next : null } }] }, label, { raw: true });
+    };
+    const others = objectOptions(m, n, tr.target);
+    const paths = Object.values(m.nodes).filter((x) => x.id !== n.id && x.scene === n.scene && (x.id === tr.path || isPath(x)));
+    return [
+      selectField(t("Look at"), tr.target || "", [{ value: "", label: t("None") }, ...others], (v) => set({ target: v || null }, t("Look at")), { disabled: ro() }),
+      paths.length ? selectField(t("Follow path"), tr.path || "", [{ value: "", label: t("None") }, ...paths.map((x) => ({ value: x.id, label: x.name || x.id }))], (v) => (v && !tr.path ? ws.animation.followPath(v, [n.id]) : set({ path: v || null }, t("Follow path"))), { disabled: ro() }) : null,
+      tr.path ? key(n, numField(t("Position on the path"), tr.along ?? 0, (v) => upd(n.id, { "track.along": v }, t("Follow path")), { step: 0.05, disabled: ro() }), "track.along") : null,
+      tr.path && !tr.target ? checkField(t("Face along the path"), !!tr.align, (v) => set({ align: v }, t("Follow path")), { disabled: ro() }) : null,
+    ];
   }
 
   function dataTab(m, n) {
@@ -163,11 +186,11 @@ export function createProperties(ws) {
     return section(
       t("Light"),
       selectField(t("Type"), L.kind, LIGHT_KINDS.map((k) => ({ value: k, label: t(LIGHT_NAMES[k] || k) })), (v) => upd(n.id, { light: { ...lightDefaults(v), color: L.color || "#ffffff" } }, t("Light type")), { disabled: ro() }),
-      colorField(t("Color"), L.color, (v) => set("color", v), { disabled: ro() }),
-      numField(t("Power"), L.power ?? 0, (v) => set("power", v), { step: L.unit === "lux" ? 0.1 : 10, min: 0, unit, disabled: ro() }),
-      L.kind === "point" || L.kind === "spot" ? numField(t("Range"), L.range ?? 0, (v) => set("range", v), { step: 0.5, min: 0, unit: "m", disabled: ro() }) : null,
-      L.kind === "spot" ? numField(t("Cone angle"), L.cone ?? 30, (v) => set("cone", v), { step: 1, min: 1, max: 89, unit: "°", disabled: ro() }) : null,
-      L.kind === "spot" ? numField(t("Penumbra"), L.penumbra ?? 0, (v) => set("penumbra", v), { step: 0.05, min: 0, max: 1, disabled: ro() }) : null,
+      key(n, colorField(t("Color"), L.color, (v) => set("color", v), { disabled: ro() }), ...axes("light.color")),
+      key(n, numField(t("Power"), L.power ?? 0, (v) => set("power", v), { step: L.unit === "lux" ? 0.1 : 10, min: 0, unit, disabled: ro() }), "light.power"),
+      L.kind === "point" || L.kind === "spot" ? key(n, numField(t("Range"), L.range ?? 0, (v) => set("range", v), { step: 0.5, min: 0, unit: "m", disabled: ro() }), "light.range") : null,
+      L.kind === "spot" ? key(n, numField(t("Cone angle"), L.cone ?? 30, (v) => set("cone", v), { step: 1, min: 1, max: 89, unit: "°", disabled: ro() }), "light.cone") : null,
+      L.kind === "spot" ? key(n, numField(t("Penumbra"), L.penumbra ?? 0, (v) => set("penumbra", v), { step: 0.05, min: 0, max: 1, disabled: ro() }), "light.penumbra") : null,
       L.kind === "area" ? vecField(t("Size"), Array.isArray(L.size) ? L.size : [1, 1], (v) => set("size", v), { names: ["W", "H"], unit: "m", disabled: ro() }) : null,
       L.kind === "hemi" ? colorField(t("Ground color"), L.ground, (v) => set("ground", v), { disabled: ro() }) : null,
       L.kind !== "hemi" ? checkField(t("Casts shadows"), L.shadow?.on !== false, (v) => set("shadow.on", v, t("Shadows")), { disabled: ro() }) : null,
@@ -181,12 +204,12 @@ export function createProperties(ws) {
     return section(
       t("Camera"),
       selectField(t("Projection"), c.kind || "persp", [{ value: "persp", label: t("Perspective") }, { value: "ortho", label: t("Orthographic") }], (v) => set("kind", v), { disabled: ro() }),
-      c.kind === "ortho" ? numField(t("Size"), c.size ?? 2, (v) => set("size", v), { step: 0.1, min: 0.01, unit: "m", disabled: ro() }) : numField(t("Field of view"), c.fov ?? 40, (v) => set("fov", v), { step: 1, min: 1, max: 170, unit: "°", disabled: ro() }),
+      c.kind === "ortho" ? key(n, numField(t("Size"), c.size ?? 2, (v) => set("size", v), { step: 0.1, min: 0.01, unit: "m", disabled: ro() }), "cam.size") : key(n, numField(t("Field of view"), c.fov ?? 40, (v) => set("fov", v), { step: 1, min: 1, max: 170, unit: "°", disabled: ro() }), "cam.fov"),
       numField(t("Clip start"), c.near ?? 0.1, (v) => set("near", v), { step: 0.01, min: 0.001, unit: "m", disabled: ro() }),
       numField(t("Clip end"), c.far ?? 1000, (v) => set("far", v), { step: 10, min: 0.01, unit: "m", disabled: ro() }),
       checkField(t("Depth of field"), !!c.dof?.on, (v) => set("dof.on", v), { disabled: ro() }),
-      c.dof?.on ? numField(t("Focus distance"), c.dof.focus ?? 5, (v) => set("dof.focus", v), { step: 0.1, min: 0, unit: "m", disabled: ro() }) : null,
-      c.dof?.on ? numField(t("F-stop"), c.dof.fstop ?? 2.8, (v) => set("dof.fstop", v), { step: 0.1, min: 0.5, disabled: ro() }) : null,
+      c.dof?.on ? key(n, numField(t("Focus distance"), c.dof.focus ?? 5, (v) => set("dof.focus", v), { step: 0.1, min: 0, unit: "m", disabled: ro() }), "cam.dof.focus") : null,
+      c.dof?.on ? key(n, numField(t("F-stop"), c.dof.fstop ?? 2.8, (v) => set("dof.fstop", v), { step: 0.1, min: 0.5, disabled: ro() }), "cam.dof.fstop") : null,
       h("div.of-world-form__buttons", active ? note(t("This is the active camera of the scene.")) : button(t("Make active camera"), "camera-reels", () => ws.apply({ op: "scene.update", id: ws.scene, set: { camera: n.id } }, t("Active camera")), { disabled: ro() }), button(t("Look through"), "eye", () => ws.lookThrough(n.id))),
     );
   }
@@ -236,7 +259,8 @@ export function createProperties(ws) {
       else if (typeof v === "number") {
         const int = kind === "int" || kind === "count" || kind === "level6";
         const lim = kind === "level6" ? { min: 0, max: 6 } : kind === "count" ? { min: 1 } : kind === "unit" ? { min: 0, max: 1 } : kind === "num+" ? { min: 0 } : {};
-        out.push(numField(label, v, (x) => set({ [k]: int ? Math.round(x) : x }), { step: int ? 1 : 0.05, ...lim, ...o }));
+        const el = numField(label, v, (x) => set({ [k]: int ? Math.round(x) : x }), { step: int ? 1 : 0.05, ...lim, ...o });
+        out.push(MOD_ANIMATABLE[md.type]?.includes(k) ? key(n, el, `mods.${md.id}.${k}`) : el);
       }
     }
     return out;
@@ -266,12 +290,13 @@ export function createProperties(ws) {
     if (mat) {
       const outId = Object.keys(mat.graph?.nodes || {}).find((k) => String(mat.graph.nodes[k].type).startsWith("output."));
       const inp = outId ? mat.graph.nodes[outId].in || {} : {};
+      const mkey = (el, ...inputs) => keyed(ws, el, "material", mat, inputs.map((k) => `${outId}.in.${k}`));
       const set = (k, v) => ws.apply({ op: "material.update", id: mat.id, set: { [`graph.nodes.${outId}.in.${k}`]: v } }, t("Material"));
       rows.push(
         textField(t("Name"), mat.name, (v) => v.trim() && ws.apply({ op: "material.update", id: mat.id, set: { name: v.trim().slice(0, 200) } }, t("Rename material")), { disabled: ro() }),
-        typeof inp.baseColor === "string" ? colorField(t("Base color"), inp.baseColor, (v) => set("baseColor", v), { disabled: ro() }) : note(t("The base color comes from a node graph.")),
-        typeof inp.metallic === "number" ? numField(t("Metallic"), inp.metallic, (v) => set("metallic", v), { step: 0.05, min: 0, max: 1, disabled: ro() }) : null,
-        typeof inp.roughness === "number" ? numField(t("Roughness"), inp.roughness, (v) => set("roughness", v), { step: 0.05, min: 0, max: 1, disabled: ro() }) : null,
+        typeof inp.baseColor === "string" ? mkey(colorField(t("Base color"), inp.baseColor, (v) => set("baseColor", v), { disabled: ro() }), "baseColor.0", "baseColor.1", "baseColor.2") : note(t("The base color comes from a node graph.")),
+        typeof inp.metallic === "number" ? mkey(numField(t("Metallic"), inp.metallic, (v) => set("metallic", v), { step: 0.05, min: 0, max: 1, disabled: ro() }), "metallic") : null,
+        typeof inp.roughness === "number" ? mkey(numField(t("Roughness"), inp.roughness, (v) => set("roughness", v), { step: 0.05, min: 0, max: 1, disabled: ro() }), "roughness") : null,
       );
     }
     return [section(t("Material"), ...rows)];

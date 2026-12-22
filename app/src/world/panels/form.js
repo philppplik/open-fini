@@ -110,3 +110,18 @@ export function button(label, icon, onClick, { disabled = false } = {}) {
 
 export const note = (text) => h("p.of-world-form__note", text);
 export const empty = (text) => h("div.of-empty", text || t("Nothing to show here yet."));
+
+/**
+ * The key button beside a property: hollow without animation, yellow with one, filled with a key at the playhead.
+ * `paths` are the animation paths of the row (engine/world/evaluate.js); all of them are keyed together.
+ */
+export function keyed(ws, rowEl, kind, entry, paths) {
+  if (!rowEl || ws.readOnly || !ws.animation) return rowEl;
+  const state = ws.animation.keyState(kind, entry, paths);
+  const name = rowEl.querySelector("label, .of-world-form__label")?.textContent || "";
+  const label = state === "key" ? t("Remove key: {name}", { name }) : t("Set key: {name}", { name });
+  const b = h("button.of-scene-insp__key", { type: "button", title: label, "aria-label": label, "aria-pressed": String(state === "key"), dataset: { state }, onclick: () => ws.animation.toggleKey(kind, entry.id, paths) }, h("span"));
+  rowEl.classList.add("is-keyed");
+  rowEl.append(b);
+  return rowEl;
+}

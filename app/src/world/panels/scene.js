@@ -7,7 +7,7 @@ import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { ENV_TYPES, ENV_BG, RENDER_TIERS, TONE_MAPPINGS } from "../../engine/world/schema.js";
 import { sceneList, walk } from "../../engine/world/tree.js";
-import { section, numField, vecField, selectField, colorField, textField, button, note, empty, keepFocus } from "./form.js";
+import { section, numField, vecField, selectField, colorField, textField, button, note, empty, keepFocus, keyed, checkField } from "./form.js";
 
 const ENV_NAMES = { hdri: N_("HDRI image"), sky: N_("Procedural sky"), gradient: N_("Gradient"), color: N_("Plain color") };
 const BG_NAMES = { env: N_("Environment"), blur: N_("Blurred environment"), color: N_("Color"), transparent: N_("Transparent") };
@@ -23,7 +23,7 @@ export function createScenePanel(ws) {
     const m = ws.model();
     if (!m) return;
     const s = m.scenes[ws.scene];
-    const key = [s, m.envs, m.renders, m.media, m.nodes, ws.readOnly];
+    const key = [s, m.envs, m.renders, m.media, m.nodes, ws.readOnly, m.timeline, ws.project.model.envs, ws.animation?.time];
     if (!force && shown && key.every((v, i) => v === shown[i])) return;
     if (refresh(() => build(m, s))) shown = key;
   }
@@ -54,8 +54,8 @@ export function createScenePanel(ws) {
             env.type === "color" || env.bg === "color" ? colorField(t("Color"), env.color || "#202024", (v) => envSet({ color: v }), { disabled: ro }) : null,
             env.type === "sky" ? vecField(t("Sun"), Array.isArray(env.sky?.sun) ? env.sky.sun : [35, 135], (v) => envSet({ "sky.sun": v }), { names: [t("Elevation"), t("Azimuth")], step: 5, unit: "°", disabled: ro }) : null,
             env.type === "sky" ? numField(t("Turbidity"), env.sky?.turbidity ?? 3, (v) => envSet({ "sky.turbidity": v }), { step: 0.5, min: 1, max: 10, disabled: ro }) : null,
-            numField(t("Intensity"), env.intensity ?? 1, (v) => envSet({ intensity: v }), { step: 0.1, min: 0, disabled: ro }),
-            numField(t("Rotation"), env.rot ?? 0, (v) => envSet({ rot: v }), { step: 15, unit: "°", disabled: ro }),
+            keyed(ws, numField(t("Intensity"), env.intensity ?? 1, (v) => envSet({ intensity: v }), { step: 0.1, min: 0, disabled: ro }), "env", env, ["intensity"]),
+            keyed(ws, numField(t("Rotation"), env.rot ?? 0, (v) => envSet({ rot: v }), { step: 15, unit: "°", disabled: ro }), "env", env, ["rot"]),
             selectField(t("Background"), env.bg || "env", ENV_BG.map((k) => ({ value: k, label: t(BG_NAMES[k] || k) })), (v) => envSet({ bg: v }), { disabled: ro }),
             env.bg === "blur" ? numField(t("Blur"), env.blur ?? 0.2, (v) => envSet({ blur: v }), { step: 0.05, min: 0, max: 1, disabled: ro }) : null,
           )
@@ -69,6 +69,19 @@ export function createScenePanel(ws) {
             vecField(t("Output size"), Array.isArray(rs.size) ? rs.size : [1920, 1080], (v) => rSet({ size: v.map((x) => Math.max(1, Math.min(16384, Math.round(x)))) }), { names: ["W", "H"], step: 1, unit: "px", disabled: ro }),
           )
         : null,
+      animationSection(ro),
+    );
+  }
+
+  function animationSection(ro) {
+    const r = ws.animation.range;
+    const set = (o) => ws.animation.setRange(o);
+    return section(
+      t("Animation"),
+      numField(t("Start"), r.start, (v) => set({ start: v }), { step: 0.5, min: 0, unit: "s", disabled: ro }),
+      numField(t("End"), r.end, (v) => set({ end: v }), { step: 0.5, min: 0, unit: "s", disabled: ro }),
+      numField(t("Frame rate"), r.fps, (v) => set({ fps: Math.round(v) }), { step: 1, min: 1, max: 120, unit: t("fps"), disabled: ro }),
+      checkField(t("Play in a loop"), r.loop, (v) => set({ loop: v }), { disabled: ro }),
     );
   }
 

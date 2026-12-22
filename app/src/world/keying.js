@@ -11,6 +11,7 @@
 //     source  the document's model; shown  the same model evaluated at t (engine/world/evaluate.js)
 //     auto    auto-key. A property animated for the first time after `start` also gets a key at `start` with its old
 //             value, so it moves from there to the playhead.
+// An object that gets another parent keeps its motion: its keys shift by the change instead of getting a new one.
 //   groupOf(path) → the paths keyed together (the channels of a color)
 import { apply } from "../engine/world/ops.js";
 import { animatablePaths, readPath, writePaths } from "../engine/world/evaluate.js";
@@ -40,6 +41,13 @@ function boundPaths(n) {
   return [...(tr.path ? ["xf.p.0", "xf.p.1", "xf.p.2"] : []), ...(tr.target || (tr.path && tr.align) ? ["xf.r.0", "xf.r.1", "xf.r.2"] : [])];
 }
 
+/** All keys of a transform channel after a change from `a` to `b`: scale multiplies, location and rotation add. */
+const shift = (track, path, a, b) => {
+  const times = path.startsWith("xf.s.") && a;
+  return { kf: track.kf.map((k) => ({ ...k, v: times ? (k.v * b) / a : k.v + b - a, ...Object.fromEntries(["i", "o"].filter((d) => k[d]).map((d) => [d, times ? [(k[d][0] * b) / a, k[d][1]] : k[d]])) })) };
+};
+
+const moves = (op) => (op?.op === "batch" ? (op.ops || []).flatMap(moves) : op?.op === "node.move" ? op.ids || [op.id] : []);
 const updates = (op) => (op?.op === "batch" ? (op.ops || []).flatMap(updates) : KINDS[op?.op] ? [op] : []);
 
 export function keyedOp(source, shown, op, { t, auto = false, start = 0 } = {}) {
@@ -56,6 +64,7 @@ export function keyedOp(source, shown, op, { t, auto = false, start = 0 } = {}) 
     return op; // the operation itself reports what is wrong when it runs
   }
   const keyed = new Set();
+  const moved = new Set(moves(op));
   const visit = (o) => {
     if (o.op === "batch") return [{ ...o, ops: o.ops.flatMap(visit) }];
     if (!KINDS[o.op]) return [o];
@@ -70,7 +79,8 @@ export function keyedOp(source, shown, op, { t, auto = false, start = 0 } = {}) 
     const changed = new Set();
     for (const p of animatablePaths(kind, now)) {
       if (bound.has(p) || !differs(readPath(kind, seen, p), readPath(kind, now, p)) || readPath(kind, seen, p) === undefined) continue;
-      if (auto || groupOf(p).some((x) => tracks[x])) for (const x of groupOf(p)) changed.add(x);
+      const parented = moved.has(o.id) && p.startsWith("xf.");
+      if (parented ? tracks[p] : auto || groupOf(p).some((x) => tracks[x])) for (const x of groupOf(p)) changed.add(x);
     }
     // a rotation kept as a quaternion is keyed as a whole
     const turn = base.xf?.q && [...changed].some((p) => p.startsWith("xf.r."));
@@ -79,6 +89,10 @@ export function keyedOp(source, shown, op, { t, auto = false, start = 0 } = {}) 
       keyed.add(o.id);
       for (const p of changed) {
         const v = readPath(kind, now, p);
+        if (moved.has(o.id) && tracks[p] && p.startsWith("xf.")) {
+          out.push({ op: "anim.set", id: o.id, path: p, track: shift(tracks[p], p, readPath(kind, seen, p), v) });
+          continue;
+        }
         const first = !tracks[p] && t > start + 1e-6 ? keyAt(undefined, start, readPath(kind, seen, p)) : tracks[p];
         out.push({ op: "anim.set", id: o.id, path: p, track: keyAt(first, t, v) });
       }

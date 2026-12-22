@@ -68,7 +68,7 @@ export async function exportScene(app, ws, format) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
-    const { model, meshes, warnings } = await evaluateAll(ws.model(), (args) => runJob("world.evaluate", args));
+    const { model, meshes, warnings } = await evaluateAll(ws.project.model, (args) => runJob("world.evaluate", args));
     const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
     const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
     const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;

@@ -91,3 +91,13 @@ test("a glTF quaternion turns into Euler keys as a whole", () => {
   near(evaluateAt(b, 1).nodes.box.xf.r[1], 120);
   near(evaluateAt(b, 0).nodes.box.xf.r[1], 90);
 });
+
+test("a new parent shifts the keys, so the motion stays", () => {
+  const { m } = doc();
+  const a = track(m, "box", "xf.p.0", [{ t: 0, v: 0 }, { t: 2, v: 4 }]);
+  const scene = Object.keys(a.scenes)[0];
+  const withGroup = apply(a, { op: "node.create", id: "grp", type: "group", scene, fields: { name: "G", xf: { p: [1, 0, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" } } }).model;
+  const seen = evaluateAt(withGroup, 1).nodes.box.xf;
+  const b = edit(withGroup, { op: "batch", ops: [{ op: "node.move", ids: ["box"], parent: "grp" }, { op: "node.update", id: "box", set: { xf: { ...seen, p: [seen.p[0] - 1, 0, 0] } } }] }, { t: 1 });
+  assert.deepEqual(b.nodes.box.anim["xf.p.0"].kf.map((k) => [k.t, k.v]), [[0, -1], [2, 3]]);
+});
