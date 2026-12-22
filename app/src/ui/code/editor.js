@@ -33,6 +33,13 @@ const SNIPPETS_CSS = [
   { label: "reset", detail: "box-sizing reset", template: `*, *::before, *::after {\n  box-sizing: border-box;\n}` },
 ];
 
+/** Edits the person at the keyboard makes (or a room member), not a tool: `by` of the project's "text" event. */
+const HUMAN_EDIT = /^(input(\.(type|paste|drop|complete|emmet)(\..*)?)?|delete(\..*)?|move(\..*)?|undo|redo)$/;
+const editedBy = (trs) => {
+  const events = trs.map((x) => x.annotation(CM.Transaction.userEvent) || "");
+  return events.includes("input.collab") ? "collab" : events.some((e) => HUMAN_EDIT.test(e)) ? "user" : undefined;
+};
+
 export class CodeEditors extends Emitter {
   /**
    * @param {object} o
@@ -157,7 +164,7 @@ export class CodeEditors extends Emitter {
           const cur = self.active;
           if (cur) {
             self.states.set(cur, u.state);
-            web.setText(cur, u.state.doc.toString(), origin);
+            web.setText(cur, u.state.doc.toString(), origin, editedBy(u.transactions));
             self.emit("doc", { path: cur, origin });
           }
         } else if (u.selectionSet && self.active) self.states.set(self.active, u.state);
@@ -534,7 +541,7 @@ export class CodeEditors extends Emitter {
     let next = st;
     for (const c of changes) next = next.update({ changes: { from: c.from, to: c.to, insert: c.insert }, annotations, userEvent: "input.collab" }).state;
     this.states.set(path, next);
-    this.web.setText(path, next.doc.toString(), "visual");
+    this.web.setText(path, next.doc.toString(), "visual", "collab");
     this.emit("doc", { path, origin: "visual" });
     return true;
   }
@@ -628,7 +635,7 @@ export class CodeEditors extends Emitter {
       },
       dispatch(tr) {
         self.states.set(path, tr.state);
-        self.web.setText(path, tr.state.doc.toString(), "visual");
+        self.web.setText(path, tr.state.doc.toString(), "visual", "user");
         self.emit("doc", { path, origin: "visual" });
       },
     };

@@ -1082,7 +1082,7 @@ class TextBinding extends BaseBinding {
     try {
       if (!web.has(path)) {
         try {
-          web.create(path, "");
+          web.create(path, "", { by: "collab" });
         } catch (e) {
           log.warn("collab", `A shared file could not be created: ${e.message}`);
           return;
@@ -1093,7 +1093,7 @@ class TextBinding extends BaseBinding {
         }
       }
       const ed = this.app.codeUI?.doc === this.doc ? this.app.codeUI.editors : null;
-      if (!(ed?.applyRemote && ed.applyRemote(path, changes))) web.setText(path, this.files.get(path).text(), "collab");
+      if (!(ed?.applyRemote && ed.applyRemote(path, changes))) web.setText(path, this.files.get(path).text(), "collab", "collab");
     } finally {
       this.applying = false;
     }

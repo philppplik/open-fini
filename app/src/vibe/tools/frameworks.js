@@ -1,6 +1,7 @@
 // Vibe tools for frameworks, libraries and document files (Markdown, LaTeX) in the Code studio.
 import { tool, S } from "./helpers.js";
 import * as E from "../../engine/web/index.js";
+import { createdProjects } from "../../core/web.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clip = (text, n = 30000) => (text.length > n ? `${text.slice(0, n)}\n… (${text.length - n} more characters)` : text);
@@ -109,7 +110,7 @@ export function frameworkTools(app) {
       if (!/\.(md|markdown|mdx|tex|latex|bib|txt)$/i.test(path)) throw new Error("Use a .md, .markdown, .mdx, .tex, .bib or .txt file name.");
       if (!app.doc?.web) {
         const { openTextDocument } = await import("../../ui/code/open-document.js");
-        await openTextDocument(app, { name: path.split("/").pop(), bytes: new TextEncoder().encode(a.content) });
+        createdProjects.add((await openTextDocument(app, { name: path.split("/").pop(), bytes: new TextEncoder().encode(a.content) })).web);
         const ws = await workspace();
         return { path: ws.web.entry, created: true, project: "one-file" };
       }

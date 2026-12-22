@@ -1,0 +1,43 @@
+// Undo and redo of Vibe runs as the user sees it: the same questions and messages from the Activity panel, the chat,
+// the diff dialog, /undo, the menu command and the bar after a quick action. The work is in vibe/session.js.
+import { t } from "../../i18n/index.js";
+import { confirmDialog } from "../dialogs.js";
+
+/**
+ * Undoes the newest `count` runs of a chat, newest first. When something was changed after a run, the user decides
+ * whether the rest is undone; nothing is ever undone partly without asking. Returns the number of changes undone.
+ */
+export async function undoRuns(app, session, count = 1) {
+  let n = 0;
+  let runs = 0;
+  for (let k = 0; k < count; k++) {
+    let d = session.undoLastRun();
+    let u = session.lastUndo;
+    if (!d && u?.partial) {
+      const go = await confirmDialog({ title: t("Undo the rest of this run?"), message: `${session.lastUndoError}\n\n${t("Nothing has been undone yet. You can undo everything else and keep these as they are.")}`, ok: t("Undo the rest") });
+      if (!go) break;
+      d = session.undoLastRun({ partial: true });
+      u = session.lastUndo;
+    }
+    if (!d && u?.reason && !u.already) break;
+    if (d) runs++;
+    n += d;
+  }
+  const why = session.lastUndoError;
+  if (n) app.toast(`${t("{n, plural, one {Undid # change} other {Undid # changes}}", { n })} (${t("{n, plural, one {# run} other {# runs}}", { n: runs })}).${why ? `\n${why}` : ""}`, why ? "warning" : "success", why ? 6000 : 1800);
+  else app.toast(why || t("Nothing to undo."), "warning", 6000);
+  return n;
+}
+
+export function redoRun(app, session) {
+  const n = session.redoLastRun();
+  if (n) app.toast(t("{n, plural, one {Redid # change.} other {Redid # changes.}}", { n }), "success", 1800);
+  else app.toast(session.lastUndoError || t("Nothing to redo."), "warning", 6000);
+  return n;
+}
+
+/** "2 edits, 3 files in Site, Poster" for an undo record. */
+export function runScope(rec) {
+  const parts = [rec.steps ? t("{n, plural, one {# edit} other {# edits}}", { n: rec.steps }) : null, rec.files ? t("{n, plural, one {# file} other {# files}}", { n: rec.files }) : null].filter(Boolean).join(", ");
+  return t("{what} in {docs}", { what: parts, docs: rec.docs.map((d) => d.name).join(", ") });
+}
