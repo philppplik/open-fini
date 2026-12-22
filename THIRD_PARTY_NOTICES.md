@@ -64,6 +64,8 @@ project and are covered by the project license.
 | [xcap](https://github.com/nashaofu/xcap) (screen capture, displays and windows for computer use; Windows and macOS builds only) | Apache-2.0 | `src-tauri/Cargo.toml` |
 | [enigo](https://github.com/enigo-rs/enigo) (synthetic mouse and keyboard input for computer use; Windows and macOS builds only) | MIT | `src-tauri/Cargo.toml` |
 | [image](https://github.com/image-rs/image) (scaling and JPEG encoding of screenshots; Windows and macOS builds only) | MIT or Apache-2.0 | `src-tauri/Cargo.toml` |
+| [QuickJS-ng](https://github.com/quickjs-ng/quickjs) through [rquickjs](https://github.com/DelSkayn/rquickjs) (the JavaScript engine of the `ofini` command line tool) | MIT | `cli/native/Cargo.toml`; © Fabrice Bellard, Charlie Gordon, the QuickJS-ng contributors, Mees Delzenne |
+| [wasmi](https://github.com/wasmi-labs/wasmi) (WebAssembly interpreter of the `ofini` command line tool) | MIT or Apache-2.0 | `cli/native/Cargo.toml` |
 | Operating-system WebView (WebView2, WKWebView, WebKitGTK) | OS vendor terms | Not redistributed |
 
 ## Build and test tooling (not shipped)

@@ -80,6 +80,7 @@
     "allow-take-launch-files",
     "allow-quit-app",
     "allow-update-install-kind",
+    "allow-cli-setup",
     "updater:default",
     "process:allow-restart",
     "allow-launch-ready",
