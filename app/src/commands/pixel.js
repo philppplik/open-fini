@@ -110,7 +110,8 @@ export function registerPixelCommands(app) {
     a.requestRender();
   }, { enabled: hasMask });
 
-  const fillSel = (which) => (a) => {
+  // one step, also when the fill creates its layer first
+  const fillSel = (which) => (a) => a.doc.tx("Fill", () => {
     const t = paintTarget(a);
     if (!t || t.locked) return;
     const W = t.canvas.width;
@@ -132,7 +133,7 @@ export function registerPixelCommands(app) {
     commitPixelEdit(a, t, { x: 0, y: 0, before, after: t.ctx.getImageData(0, 0, W, H) }, "Fill");
     a.doc.touch(t.node);
     a.requestRender();
-  };
+  });
   def("pixel.fillForeground", "Fill with Foreground", fillSel("primary"), { shortcut: "Alt+Backspace", enabled: hasDoc });
   def("pixel.fillBackground", "Fill with Background", fillSel("secondary"), { shortcut: "Mod+Backspace", enabled: hasDoc });
 

@@ -171,9 +171,11 @@ export function registerLayoutCommands(app) {
       return;
     }
     const p = a.page;
-    const node = addTextNode(a, { text: "#", x: p.w / 2 - 20, y: p.h - (p.margins.bottom || 40) - 24, w: 60, h: 28, defaults: { char: { fontSize: 14 }, para: { align: "center" } }, label: `Insert ${label}` });
-    const entry = a.doc.stories[node.storyId];
-    a.doc.setStory(node.storyId, T.applyCharAttrs(entry.story, 0, T.storyLength(entry.story), { field }), `Insert ${label}`);
+    a.doc.tx(`Insert ${label}`, () => {
+      const node = addTextNode(a, { text: "#", x: p.w / 2 - 20, y: p.h - (p.margins.bottom || 40) - 24, w: 60, h: 28, defaults: { char: { fontSize: 14 }, para: { align: "center" } }, label: `Insert ${label}` });
+      const entry = a.doc.stories[node.storyId];
+      a.doc.setStory(node.storyId, T.applyCharAttrs(entry.story, 0, T.storyLength(entry.story), { field }), `Insert ${label}`);
+    });
   };
   def("text.insertPageNumber", "Insert Page Number", insertField("pageNumber", "Page Number"), { enabled: hasDoc });
   def("text.insertPageCount", "Insert Page Count", insertField("pageCount", "Page Count"), { enabled: hasDoc });
