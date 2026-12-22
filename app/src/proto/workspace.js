@@ -151,6 +151,7 @@ export function mountProto(host, doc, app) {
       selection: ctl.selection.map((id) => view.geo.get(id)).filter(Boolean),
       hover: hover ? view.geo.get(hover) : null,
       marquee,
+      noSize: tool?.id === "vector-edit", // the points have their own transform box
     }),
   });
   const stage = view.stage;
