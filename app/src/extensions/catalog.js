@@ -4,7 +4,7 @@
 // Pure: no DOM, so it is unit tested in Node (tests/extensions-bundled/catalog.test.js).
 //
 // Public API: fetchCatalog(fetchFn?), entryState(entry, installedRecord, hostVersion), installEntry(host, entry, ask, fetchFn?)
-import { compareVersions, satisfies } from "./semver.js";
+import { compareVersions, hostSatisfies } from "./semver.js";
 import { unpackExtension } from "./zip.js";
 
 export const CATALOG_BASE = "./extensions/";
@@ -25,7 +25,7 @@ export async function fetchCatalog(fetchFn = fetch) {
 
 /** How an entry relates to what is installed: "available" | "installed" | "update" | "incompatible". */
 export function entryState(entry, installed, hostVersion) {
-  if (hostVersion && entry.engines && !satisfies(hostVersion, entry.engines)) return "incompatible";
+  if (hostVersion && entry.engines && !hostSatisfies(hostVersion, entry.engines)) return "incompatible";
   if (!installed) return "available";
   return compareVersions(entry.version, installed.manifest?.version || "0.0.0") > 0 ? "update" : "installed";
 }
