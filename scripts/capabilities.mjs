@@ -225,7 +225,7 @@ export function render(inv, reference) {
     line("CLI commands", of("cli", o.id).map((x) => x.id));
     L.push("");
   }
-  L.push("## Registry reference", "", "The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0038](adr/0038-capability-registry.md)).", "", ...reference);
+  L.push("## Registry reference", "", "The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0039](adr/0039-capability-registry.md)).", "", ...reference);
   return `${L.join("\n").trimEnd()}\n`;
 }
 

@@ -1,5 +1,5 @@
 // defineCapability: one function of the app, described once. The command, palette entry, assistant tool, MCP tool, CLI
-// command and reference entry are derived from this definition (adapters/). See docs/adr/0038-capability-registry.md.
+// command and reference entry are derived from this definition (adapters/). See docs/adr/0039-capability-registry.md.
 //
 //   id        "studio.noun.verb"
 //   label     English command label (= i18n key); summary: one sentence for models, the palette and the docs

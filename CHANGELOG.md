@@ -7,7 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- **Capability registry** ([ADR 0038](docs/adr/0038-capability-registry.md), [reference](docs/capabilities.md#registry-reference)): a function is defined once, and its command, palette entry, assistant tool, MCP tool definition, `ofini` command and docs are derived from it, with one undo step, a dry run and errors that say how to repair the call. Layout's page functions are the first: the assistant can now list, add, copy, move and delete pages by reference (`layout_page`, `page:3-8`), and `ofini layout page-…` does the same without a window. `add_page` and `reorder_pages` work as before.
+- **Capability registry** ([ADR 0039](docs/adr/0039-capability-registry.md), [reference](docs/capabilities.md#registry-reference)): a function is defined once, and its command, palette entry, assistant tool, MCP tool definition, `ofini` command and docs are derived from it, with one undo step, a dry run and errors that say how to repair the call. Layout's page functions are the first: the assistant can now list, add, copy, move and delete pages by reference (`layout_page`, `page:3-8`), and `ofini layout page-…` does the same without a window. `add_page` and `reorder_pages` work as before.
 - **The command palette finds commands by other words**, for example “parent page” for master pages.
 
 ### Changed

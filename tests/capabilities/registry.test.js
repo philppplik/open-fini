@@ -1,4 +1,4 @@
-// The capability registry: one definition, the same behavior on every surface (docs/adr/0038-capability-registry.md).
+// The capability registry: one definition, the same behavior on every surface (docs/adr/0039-capability-registry.md).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Doc } from "../../app/src/core/doc.js";

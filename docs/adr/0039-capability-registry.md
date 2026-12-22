@@ -1,4 +1,4 @@
-# ADR 0038: One capability registry for commands, tools, MCP, CLI and docs
+# ADR 0039: One capability registry for commands, tools, MCP, CLI and docs
 
 - Status: Accepted
 - Date: 2026-12-22

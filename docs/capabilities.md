@@ -187,7 +187,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ## Registry reference
 
-The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0038](adr/0038-capability-registry.md)).
+The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0039](adr/0039-capability-registry.md)).
 
 ### List Pages (`layout.page.list`)
 

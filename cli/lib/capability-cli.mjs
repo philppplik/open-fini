@@ -1,5 +1,5 @@
 // `ofini <studio> <noun>-<verb> <file>`: the commands derived from the capability registry (app/src/capabilities,
-// docs/adr/0038-capability-registry.md). The function, its options and its examples come from the definition; here are
+// docs/adr/0039-capability-registry.md). The function, its options and its examples come from the definition; here are
 // only files, output and exit codes. "ofini layout page create" works like "ofini layout page-create".
 import { CapabilityRegistry } from "../../app/src/capabilities/registry.js";
 import { cliExample, cliFlags, cliInput, cliName } from "../../app/src/capabilities/adapters/cli.js";

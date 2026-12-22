@@ -1,4 +1,4 @@
-// References to things in a document, the same in every capability (docs/adr/0038-capability-registry.md):
+// References to things in a document, the same in every capability (docs/adr/0039-capability-registry.md):
 //   p_c31pit3                       an id: always safe
 //   page:3 · page:3-8 · page:5- · page:first · page:last · page:odd · page:even · page:inner · page:all
 //   page:current                    what the person sees; only with a window

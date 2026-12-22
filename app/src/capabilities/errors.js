@@ -1,4 +1,4 @@
-// Errors of the capability registry (docs/adr/0038-capability-registry.md). Every surface reports the same closed list
+// Errors of the capability registry (docs/adr/0039-capability-registry.md). Every surface reports the same closed list
 // of codes, and an error carries what a caller needs to repair the call: the input path, candidates and a fixed call.
 
 export const ERROR_CODES = Object.freeze(["invalid_input", "not_found", "ambiguous", "conflict", "not_allowed", "needs_window", "limit", "unsupported", "failed"]);

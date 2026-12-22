@@ -66,7 +66,7 @@ Rules that explain most of the code:
 * **A studio**: one `registerStudio({...})` entry (`studios/registry.js` documents the fields); put heavy UI behind `import()`.
   It appears in the header "More" menu; users choose the five visible studios in Settings.
 * **A function that changes a document** (command, assistant tool, `ofini` command and docs in one): a definition in
-  `app/src/capabilities/defs/<studio>/` ([ADR 0038](adr/0038-capability-registry.md)), then `npm run capabilities`. Copy
+  `app/src/capabilities/defs/<studio>/` ([ADR 0039](adr/0039-capability-registry.md)), then `npm run capabilities`. Copy
   `defs/layout/pages.js`. Its examples run as tests: once as a dry run, once for real, then undo and redo.
 * **A tool the Vibe assistant can use**: a `tool()` in `app/src/vibe/tools/<area>.js` (`helpers.js` has `tool`, `S` schema
   helpers), register it in `tools/index.js` **and** `TOOL_GROUPS`. `tests/ai/tool-contract.test.js` enforces schemas,
