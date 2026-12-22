@@ -99,6 +99,7 @@ Rules that explain most of the code:
   put new code in new files and new CSS in your own stylesheet, merge `main` often.
 * Update the docs of the area you changed and add a bullet to `CHANGELOG.md` under `## [Unreleased]`.
 * The wiki lives in `wiki/` and is published to the GitHub wiki on merge to `main`; if you change a shortcut or command, run `npm run wiki:shortcuts` (a test fails when `wiki/Keyboard-Shortcuts.md` is stale) and update the affected wiki page ([wiki-maintenance.md](wiki-maintenance.md)).
+* If you add or rename a command, assistant tool, skill, MCP tool or CLI command, run `npm run capabilities` (a test fails when `docs/capabilities.md` is stale).
 * Design decisions that are hard to reverse get an ADR in [adr/](adr/README.md) (context, decision, consequences).
 
 ## 6. Size, performance and low-power devices

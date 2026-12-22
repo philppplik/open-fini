@@ -27,6 +27,11 @@ All notable changes to OpenFini are documented here. The format follows
 - **World scenes store primitive parameters under the mesh kernel's names** ([table](docs/file-format.md#primitive-parameters)): `engine/world/prim-params.js` is the single list of names, defaults and ranges for the studio, the CLI, validation and the kernel. Before, the document model wrote other names (`segs`, `height`, `tube`, `detail`) that the kernel ignored. Unknown parameters are now reported with their path instead of being skipped. No released version wrote World scenes.
 
 ### Docs
+- A plan to make every studio usable by AI agents and professionals without a crowded interface: one capability registry
+  for commands, assistant tools, MCP and `ofini`, tools and skills per studio, UX budgets, a bug hunt and four waves
+  ([docs/concepts/suite-tools-and-skills.md](docs/concepts/suite-tools-and-skills.md)).
+- A capability matrix per studio, generated from the code with `npm run capabilities`
+  ([docs/capabilities.md](docs/capabilities.md)); a test fails when it is out of date.
 - Two concepts for the step after the World Studio: a per-studio gap analysis against Photoshop, Affinity, Illustrator,
   InDesign, Office suites, whiteboards, video editors, VS Code, Figma, Penpot, Blender and Spline, with a license
   verdict on reusing ArtCraft and PhotoCraft ([docs/concepts/studio-gap-analysis.md](docs/concepts/studio-gap-analysis.md)),
