@@ -321,8 +321,8 @@ function animations(ir, model, targets, report) {
 
 /**
  * Operations that add an imported model to `model`: entries with fresh ids, then the nodes of the imported model's
- * first scene under `parent` (or the root of `scene`). Animations keep their times; timeline settings and markers of
- * the import are not merged.
+ * first scene under `parent` (or the root of `scene`). Animations keep their times: the timeline grows to hold them
+ * and takes over the import's markers.
  */
 export function importOps(model, imported, { scene = null, parent = null, random = Math.random } = {}) {
   const sid = scene || parentScene(model, parent) || Object.keys(model.scenes)[0];
@@ -373,9 +373,25 @@ export function importOps(model, imported, { scene = null, parent = null, random
     if (c.mats) c.mats = c.mats.map((m) => (m ? map.get(m) ?? null : null));
     if (c.of) c.of = map.get(c.of) ?? c.of;
     if (c.cam?.dof?.target) c.cam = { ...c.cam, dof: { ...c.cam.dof, target: map.get(c.cam.dof.target) ?? null } };
+    if (c.track) c.track = { ...c.track, ...Object.fromEntries(["target", "path"].filter((k) => c.track[k]).map((k) => [k, map.get(c.track[k]) ?? null])) };
     return c;
   });
   if (out.length) ops.push({ op: "node.insert", nodes: out });
+  if (nodes.some((n) => n.anim && Object.keys(n.anim).length)) {
+    const own = model.timeline || {};
+    const marks = own.markers || [];
+    const ids = new Set(marks.map((m) => m.id));
+    const add = (imported.timeline?.markers || []).slice(0, Math.max(0, LIMITS.markers - marks.length)).map((m) => {
+      const id = newId(ID_PREFIX.marker, ids, random);
+      ids.add(id);
+      return { ...m, id, ...(m.camera ? { camera: map.get(m.camera) ?? null } : {}) };
+    });
+    // a document without any animation takes the length of the import; otherwise the range only grows
+    const still = ![model.nodes, model.materials, model.envs].some((x) => Object.values(x || {}).some((e) => e.anim && Object.keys(e.anim).length)) && !marks.length;
+    const end = imported.timeline?.end;
+    const set = { ...(finite(end) && end > (own.start ?? 0) && (still || end > (own.end ?? 0)) ? { end } : {}), ...(add.length ? { markers: [...marks, ...add].sort((a, b) => a.t - b.t) } : {}) };
+    if (Object.keys(set).length) ops.push({ op: "timeline.update", set });
+  }
   return ops;
 }
 

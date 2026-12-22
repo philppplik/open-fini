@@ -21,6 +21,7 @@ import { shapeMesh } from "../mesh/shapes.js";
 import { toMeshData } from "../mesh/ofwm.js";
 import { sceneList, roots as rootsOf, children as childrenOf } from "../tree.js";
 import { valueAt } from "../../../scene/keyframes.js";
+import { cameraCuts, evaluateAt, isAnimated } from "../evaluate.js";
 import { writeGltf } from "./gltf.js";
 import { writeObj } from "./obj.js";
 import { writeStl } from "./stl.js";
@@ -118,6 +119,8 @@ export function modelToScene(model, opts = {}) {
   };
 
   // nodes
+  let atStart = null;
+  const posed = () => (atStart ??= evaluateAt(model, finite(model.timeline?.start) ? model.timeline.start : 0));
   const irOf = new Map();
   const visit = (nid, depth, matsOverride = null) => {
     const n = model.nodes[nid];
@@ -126,7 +129,7 @@ export function modelToScene(model, opts = {}) {
       report.note("Nodes marked “not rendered” were left out.");
       return null;
     }
-    const xf = n.xf || { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" };
+    const xf = (constrained(n) ? posed().nodes[nid].xf : n.xf) || { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1], ro: "XYZ" };
     const q = Array.isArray(xf.q) && xf.q.length === 4 ? normQuat(xf.q) : eulerToQuat(xf.r || [0, 0, 0], xf.ro || "XYZ");
     const node = irNode(n.name || n.type, { p: (xf.p || [0, 0, 0]).slice(), q, s: (xf.s || [1, 1, 1]).slice() });
     if (n.extras !== undefined) node.extras = n.extras;
@@ -184,7 +187,7 @@ export function modelToScene(model, opts = {}) {
   const sceneRoots = roots.map((r) => visit(r, 0)).filter((x) => x !== null);
   ir.scenes.push({ name: scene.name || "Scene", nodes: sceneRoots });
   ir.scene = 0;
-  animationsOf(model, ir, irOf, opts.clips || "whole", report);
+  animationsOf(model, ir, irOf, opts.clips || "auto", report);
   return { scene: ir, report };
 }
 
@@ -212,29 +215,43 @@ function lightOf(l, report, name) {
   return out;
 }
 
+const MAX_BAKED_FRAMES = 36000;
 const PATHS = { "xf.p": "translation", "xf.r": "rotation", "xf.s": "scale" };
+
+/** Nodes whose pose comes from a path or a look-at target: they are written as one key per frame. */
+const constrained = (n) => !!(n?.track?.target || n?.track?.path);
 
 /** World keyframe tracks → glTF-style channels (sampled on the frame grid where easing or Euler rotation needs it). */
 function animationsOf(model, ir, irOf, clips, report) {
   const fps = model.timeline?.fps || 30;
   const groups = [];
+  const moves = isAnimated(model);
+  const baked = [];
   for (const [nid, i] of irOf) {
     const n = model.nodes[nid];
     const anim = n?.anim || {};
-    const keys = Object.keys(anim);
-    if (!keys.length) continue;
-    for (const k of keys) if (!/^xf\.[prs]\.[012]$/.test(k)) report.drop(`The animation of “${k}” on “${n.name}” cannot be exported (only transforms are).`);
+    const lost = Object.keys(anim).filter((k) => !/^xf\.[prs]\.[012]$/.test(k) && k !== "track.along");
+    if (lost.length) report.drop(`The animation of ${lost.map((k) => `“${k}”`).join(", ")} on “${n.name}” cannot be exported (glTF animates position, rotation and scale).`);
+    const bound = constrained(n) && moves;
+    if (bound) baked.push([nid, i, n]);
     for (const prefix of Object.keys(PATHS)) {
+      if (bound && ((prefix === "xf.p" && n.track.path) || (prefix === "xf.r" && (n.track.target || n.track.align)))) continue;
       const tracks = [0, 1, 2].map((c) => anim[`${prefix}.${c}`]);
       if (!tracks.some((t) => t?.kf?.length)) continue;
       groups.push({ node: i, n, prefix, tracks });
     }
   }
+  if (baked.length) {
+    groups.push(...bake(model, baked, fps));
+    report.note(`Paths and look-at of ${baked.map((b) => `“${b[2].name}”`).join(", ")} were written as one key per frame.`);
+  }
+  for (const map of ["materials", "envs"]) for (const e of Object.values(model[map] || {})) if (Object.keys(e.anim || {}).length) report.drop(`The animation of the ${map === "envs" ? "environment" : "material"} “${e.name || e.id}” cannot be exported (glTF animates position, rotation and scale).`);
+  if (cameraCuts(model).length) report.drop("Camera cuts cannot be written: glTF has no active camera over time. Every camera is in the file.");
   if (!groups.length) return;
-  const markers = (model.timeline?.markers || []).filter((m) => finite(m.t)).sort((a, b) => a.t - b.t);
+  const markers = (model.timeline?.markers || []).filter((m) => finite(m.t) && !m.camera).sort((a, b) => a.t - b.t);
   const end = finite(model.timeline?.end) ? model.timeline.end : 0;
   const ranges =
-    clips === "markers" && markers.length
+    clips !== "whole" && markers.length
       ? markers.map((m, i) => ({ name: m.name || `Clip ${i + 1}`, from: m.t, to: i + 1 < markers.length ? markers[i + 1].t - 1e-9 : Math.max(end, m.t) }))
       : [{ name: "Animation", from: -Infinity, to: Infinity }];
   for (const r of ranges) {
@@ -247,7 +264,41 @@ function animationsOf(model, ir, irOf, clips, report) {
   }
 }
 
+/** Poses of constrained nodes on every frame: groups like those of the tracks, with ready samples. */
+function bake(model, list, fps) {
+  const start = finite(model.timeline?.start) ? model.timeline.start : 0;
+  const end = Math.max(start, finite(model.timeline?.end) ? model.timeline.end : 0);
+  const frames = Math.min(MAX_BAKED_FRAMES, Math.round((end - start) * fps));
+  const out = list.flatMap(([id, node, n]) => [...(n.track.path ? [{ id, node, prefix: "xf.p", keys: [] }] : []), ...(n.track.target || n.track.align ? [{ id, node, prefix: "xf.r", keys: [] }] : [])]);
+  for (let f = 0; f <= frames; f++) {
+    const t = Math.round((start + f / fps) * 1e6) / 1e6;
+    const m = evaluateAt(model, t);
+    for (const g of out) {
+      const xf = m.nodes[g.id].xf || {};
+      g.keys.push({ t, v: g.prefix === "xf.p" ? xf.p || [0, 0, 0] : xf.q || eulerToQuat(xf.r || [0, 0, 0], xf.ro || "XYZ") });
+    }
+  }
+  return out;
+}
+
+function sampleBaked(g, range) {
+  const keys = g.keys.filter((k) => k.t >= range.from && k.t <= range.to);
+  if (!keys.length) return null;
+  const size = keys[0].v.length;
+  const values = new Float32Array(keys.length * size);
+  let prev = null;
+  keys.forEach((k, i) => {
+    let v = k.v;
+    if (size === 4 && prev && v[0] * prev[0] + v[1] * prev[1] + v[2] * prev[2] + v[3] * prev[3] < 0) v = v.map((x) => -x);
+    prev = v;
+    values.set(v, i * size);
+  });
+  const shift = finite(range.from) ? range.from : 0;
+  return { node: g.node, path: PATHS[g.prefix], interp: "LINEAR", times: Float32Array.from(keys, (k) => k.t - shift), values };
+}
+
 function sample(g, range, fps) {
+  if (g.keys) return sampleBaked(g, range);
   const { n, prefix, tracks } = g;
   const xf = n.xf || {};
   const stat = prefix === "xf.p" ? xf.p || [0, 0, 0] : prefix === "xf.s" ? xf.s || [1, 1, 1] : xf.r || [0, 0, 0];
