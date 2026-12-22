@@ -93,7 +93,7 @@ export function createSources(app, { builtin = true, cache = createAssetCache() 
     async asset(item, { color, signal } = {}) {
       const s = list.get(item.source);
       if (!s) throw new AssetError(t("The source of this asset is not available any more."), "gone");
-      if (!isOn(s)) throw new AssetError(t("{name} is switched off. Turn it on in the Asset Library.", { name: s.name }), "off");
+      if (!isOn(s)) throw new AssetError(t("{name} is switched off. Turn it on in the Assets panel.", { name: s.name }), "off");
       const raw = await s.load(item, { signal });
       return cleanSvg(raw?.svg, { color, mono: !!raw?.mono });
     },
@@ -102,7 +102,7 @@ export function createSources(app, { builtin = true, cache = createAssetCache() 
       const s = api.list().filter((x) => String(id).startsWith(`${x.id}:`)).sort((a, b) => b.id.length - a.id.length)[0];
       if (!s) throw new AssetError(t("There is no asset “{id}”. Search first and use an id from the results.", { id: String(id).slice(0, 80) }), "not-found");
       const why = api.blocked(s.id);
-      if (why === "off") throw new AssetError(t("{name} is switched off. Turn it on in the Asset Library.", { name: s.name }), "off");
+      if (why === "off") throw new AssetError(t("{name} is switched off. Turn it on in the Assets panel.", { name: s.name }), "off");
       const raw = await s.find?.(String(id).slice(s.id.length + 1), o);
       const item = raw && normalizeItem(s, raw);
       if (!item) throw new AssetError(t("There is no asset “{id}”. Search first and use an id from the results.", { id: String(id).slice(0, 80) }), "not-found");

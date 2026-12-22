@@ -160,7 +160,7 @@ rejected.
 | `engines.openfini` | semver range of OpenFini versions (`>=0.3.0`, `^0.4.0`, `0.3.x`, `1.2 - 1.6`, `a \|\| b`) |
 | `main` | entry script; required when commands, importers, exporters or Vibe tools run code |
 | `icon` | a Bootstrap Icons name or a `.png`/`.svg`/`.webp` path |
-| `activationEvents` | `onStartup`, `onAssets` (the Asset Library opens), `onStudio:<id>`, `onCommand:<id>`, `onFileType:<ext>`. Commands and importers add their own events, so most extensions need none; an extension that never activates costs nothing |
+| `activationEvents` | `onStartup`, `onAssets` (the Assets panel opens), `onStudio:<id>`, `onCommand:<id>`, `onFileType:<ext>`. Commands and importers add their own events, so most extensions need none; an extension that never activates costs nothing |
 | `permissions` | see below |
 | `contributes` | see below |
 
@@ -175,7 +175,7 @@ rejected.
 | `files` | `files.open` / `files.save`: always through the system file dialog |
 | `export` | `document.export`: render layers or pages to PNG, JPEG, WebP or SVG bytes |
 | `vibe` | `vibe.registerTool` / `registerSkill`, `engines.register` and `contributes.vibeTools` / `vibeSkills` |
-| `assets` | `assets.registerSource`: a source of the [Asset Library](assets.md); it gets the search words, not the document |
+| `assets` | `assets.registerSource`: a source of the [Assets panel](assets.md); it gets the search words, not the document |
 | `commands` | run any OpenFini command id (`commands.execute`); your own commands need nothing |
 | `network:<origin>` | `network.fetch` to that origin (`https://host[:port]`, `https://*.host`, or `http://localhost[:port]`) |
 
@@ -269,7 +269,7 @@ with the theme, and a few base styles for `button`, `input` and headings.
 | `grid-generator` | Vector/Layout command with a form, menu and context-menu entries, shortcut, a Vibe tool and a skill |
 | `instant-duotone` | Pixel command, settings schema, storage, a gradient-map adjustment layer |
 | `section-snippets` | Code studio snippets and a dock panel with its own HTML/CSS/JS |
-| `icon-source` | a source for the Asset Library with its own icons, author and license |
+| `icon-source` | a source for the Assets panel with its own icons, author and license |
 | `theme-pack` | two themes with light and dark variants, no code |
 
 Pack any of them and install it from the manager: `node sdk/pack.mjs sdk/examples/theme-pack`.

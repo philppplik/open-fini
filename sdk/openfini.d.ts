@@ -364,7 +364,7 @@ export interface OpenFiniApi {
   };
 
   /**
-   * Needs "assets". A source of the Asset Library (docs/assets.md). `search` gets the search words and returns results
+   * Needs "assets". A source of the Assets panel (docs/assets.md). `search` gets the search words and returns results
    * with their license; `load` returns the SVG text of one result. OpenFini keeps only shapes, colors and gradients of
    * it. `mono: true` marks a one-color icon, which then follows the text or fill color. Background script only, at most
    * 5; use the activation event "onAssets" so that the extension starts when the library opens.

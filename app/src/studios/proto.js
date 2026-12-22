@@ -27,10 +27,9 @@ export const PROTO_STUDIO = {
   tools: [],
   // Pages, Layers and Assets (left), the Design and Code panels (right, ids proto-inspector and proto-code) and the
   // Variables table (bottom)
-  top: ["proto-pages", "proto-layers", "proto-assets", "assets"],
-  closed: ["assets"],
+  top: ["proto-pages", "proto-layers", "proto-assets"],
   bottom: ["proto-inspector", "proto-code", "proto-variables"],
-  essentials: { left: [["proto-pages"], ["proto-layers", "proto-assets", "assets"]], right: [["proto-inspector", "proto-code", "comments"]], bottom: [["proto-variables"]], sizes: { left: 240, right: 280, bottom: 220 } },
+  essentials: { left: [["proto-pages"], ["proto-layers", "proto-assets"]], right: [["proto-inspector", "proto-code", "comments"]], bottom: [["proto-variables"]], sizes: { left: 240, right: 280, bottom: 220 } },
 };
 
 /** Menus of the Proto Studio (merged into ui/menus.js MENUS). The commands register when the first design mounts. */

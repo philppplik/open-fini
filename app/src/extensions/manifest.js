@@ -398,7 +398,7 @@ export function describePermission(p) {
     export: { label: "Render exports", risk: "medium", text: "Can render pages and layers of the open document to PNG, JPEG, WebP or SVG data (it still needs the Save permission to write files)." },
     vibe: { label: "Extend the Vibe assistant", risk: "medium", text: "Can add tools and skills to Vibe Studio. Its tools always ask for your approval before running." },
     commands: { label: "Run other commands", risk: "high", text: "Can run any OpenFini menu command, for example save, close or export." },
-    assets: { label: "Add a source to the Asset Library", risk: "low", text: "Can offer icons in the Asset Library. It gets the words you search for there, not your document." },
+    assets: { label: "Add a source to the Assets panel", risk: "low", text: "Can offer icons in the Assets panel. It gets the words you search for there, not your document." },
   };
   return { label: T[p]?.label || p, risk: T[p]?.risk || "high", text: T[p]?.text || "" };
 }

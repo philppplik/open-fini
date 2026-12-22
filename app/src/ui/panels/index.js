@@ -87,7 +87,7 @@ export const PANELS = {
   pages: { title: "Pages", icon: "files", create: createPagesPanel },
   styles: { title: "Styles", icon: "fonts", create: createStylesPanel },
   comments: { title: "Comments", icon: "chat-quote", create: lazyPanel(() => import("./comments.js").then((m) => m.createCommentsPanel)) },
-  assets: { title: "Asset Library", icon: "collection", create: lazyPanel(() => import("../../assets/panel.js").then((m) => m.createAssetPanel)) },
+  assets: { title: "Assets", icon: "grid", create: lazyPanel(() => import("../../assets/panel.js").then((m) => m.createAssetPanel)) },
   // Code studio: left sidebar and bottom panels (ui/code/workspace.js, ui/code/bottom.js)
   "code-explorer": { title: "Explorer", icon: "files", create: slotPanel("code-explorer") },
   "code-add": { title: "Add", icon: "plus-square", create: slotPanel("code-add") },

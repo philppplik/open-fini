@@ -1,16 +1,18 @@
-# Asset Library
+# Assets panel
 
 Icons and other assets for the Vector, Pixel, Layout and Proto studios: search, see the license, place. Placed assets
 become editable shapes of the document and need no connection afterwards.
 
 ## Using it
 
-Open it with *Asset Library…* in the *Shape* menu (Vector, Pixel, Layout) or the *Insert* menu (Proto), or from the
-command palette. It is a dock panel that stays closed until you open it; close, move or tear it off like any other panel.
+Open it with *Assets…* in the *Shape* menu (Vector, Pixel, Layout) or the *Insert* menu (Proto), or from the
+command palette. In Vector, Pixel and Layout it is a dock panel that stays closed until you open it. In
+Proto it is the *Assets* tab beside *Layers*: the components and styles of the design come first, the sources below
+follow, and one search field covers both.
 
 1. Type what you look for. The icons included with OpenFini also find German words; Iconify expects English ones.
-2. Click a result, or walk through the results with the arrow keys. Below the results you see its name, its set, the
-   author and the license, with links to both and one sentence about what the license asks for.
+2. Click a result, or walk through the results with the arrow keys (in Proto from the components on). Below the
+   results you see its name, its set, the author and the license, with links to both and one sentence about what the license asks for.
 3. Press <kbd>Enter</kbd>, double-click, use *Place*, or drag the icon onto the canvas.
 
 **Color and size.** One-color icons take the color of the selected text; without one the current fill (Vector, Pixel,
@@ -24,7 +26,7 @@ The button beside the search field filters by license and opens *Sources* and *C
 
 | Source | Works offline | What it holds |
 | --- | --- | --- |
-| In this document | yes | Pictures of the open document; components of the open design (with a search) |
+| In this document | yes | Pictures of the open document |
 | Included with OpenFini | yes | Over 300 Bootstrap Icons (MIT) that the interface uses, without logos |
 | Iconify | no | More than 200,000 icons of open sets from [iconify.design](https://iconify.design/) |
 | Extensions | depends | Whatever an extension offers, see [For extensions](#for-extensions) |

@@ -12,14 +12,14 @@ export function assetTools(app) {
   const about = (C, c) => ({ set: c.set, author: c.author || undefined, license: C.licenseLabel(c), ...(["credit", "share", "check"].includes(C.licenseInfo(c.license).kind) ? { note: C.LICENSE_HINTS[C.licenseInfo(c.license).kind] } : {}) });
 
   return [
-    tool("search_assets", "Searches icons in the Asset Library: the icons included with OpenFini, Iconify (more than 200,000 open icons, only when the user has turned it on) and sources of extensions. Returns ids for place_asset with set, author and license. Use one or two English words (house, arrow left).", {
+    tool("search_assets", "Searches icons in the Assets panel: the icons included with OpenFini, Iconify (more than 200,000 open icons, only when the user has turned it on) and sources of extensions. Returns ids for place_asset with set, author and license. Use one or two English words (house, arrow left).", {
       query: S.str("What to look for, e.g. calendar"),
       license: S.str("all (default), simple (no visible credit needed) or free (public domain)", { enum: ["all", "simple", "free"] }),
       limit: S.num("Results per source (default 12)", { minimum: 1, maximum: 60 }),
     }, ["query"], async (a, c) => {
       const { sources, credits: C } = await load();
       const groups = await sources.search({ query: a.query, filter: a.license || "all", limit: Math.min(60, Math.max(1, Math.round(a.limit || 12))), signal: c?.signal });
-      const off = sources.list().filter((s) => s.online && sources.blocked(s.id)).map((s) => `${s.name} is ${sources.blocked(s.id) === "off" ? "off; the user can turn it on in the Asset Library" : "paused by Offline mode"}.`);
+      const off = sources.list().filter((s) => s.online && sources.blocked(s.id)).map((s) => `${s.name} is ${sources.blocked(s.id) === "off" ? "off; the user can turn it on in the Assets panel" : "paused by Offline mode"}.`);
       return {
         sources: groups.filter((g) => g.source !== "document").map((g) => ({ source: g.name, ...(g.error ? { error: g.error } : {}), items: g.items.map((i) => ({ id: i.id, name: i.name, ...about(C, i.credit) })), ...(g.more ? { more: true } : {}) })),
         ...(off.length ? { unavailable: off } : {}),

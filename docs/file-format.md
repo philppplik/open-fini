@@ -97,7 +97,7 @@ Mesh fills on text or strokes are drawn with their mean color.
 
 **Credits** (`credits`, optional): license records of placed assets on the shapes made from them, also on layers of Proto
 designs: a list of at most 32 `{ source, name, set, author, license, licenseName?, licenseUrl?, url? }`, `license` an
-SPDX id or empty ([Asset Library](assets.md#licenses-and-credits)).
+SPDX id or empty ([Assets panel](assets.md#licenses-and-credits)).
 
 **Effects** (`fx`): `dropShadow`, `innerShadow`, `outerGlow`, `innerGlow`, `outline`, `colorOverlay`,
 `blur`, each with `enabled` and its parameters.

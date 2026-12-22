@@ -1,4 +1,4 @@
-// Icon Source: a source for the Asset Library (permission "assets"). It starts when the library opens (activation event
+// Icon Source: a source for the Assets panel (permission "assets"). It starts when the library opens (activation event
 // "onAssets"), answers searches from its own list and hands over the SVG of one icon at a time.
 //
 // To offer the icons of a server instead, ask for its address ("network:https://icons.example.com") and use

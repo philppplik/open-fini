@@ -142,7 +142,7 @@ export function installCustomization(app, { defaults } = {}) {
       const closed = dockDef(studio)?.closed || [];
       const l = (app.prefs.layout || {})[studio];
       const s = snapshotLayout(l ?? { hidden: closed });
-      // a layout stored before the Asset Library existed does not open it
+      // a layout stored before the Assets panel existed does not open it
       if (l && !l.assets && closed.includes("assets") && !s.hidden.includes("assets")) s.hidden.push("assets");
       return s;
     },

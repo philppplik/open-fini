@@ -1,6 +1,10 @@
-// The Asset Library (docs/assets.md): search icons, pictures and components from every source, see license and author,
-// and place one with Enter, a double click or by dragging it onto the canvas. A dock panel that starts closed; one
-// module for all studios, loaded when it opens.
+// The Assets panel (docs/assets.md): search icons and pictures from every source, see license and author, and place one
+// with Enter, a double click or by dragging it onto the canvas. One module for all studios, loaded when it opens. In
+// Vector, Pixel and Layout it is a dock panel that starts closed; the Proto Studio's Assets panel (proto/panels/assets.js)
+// passes its components and styles as `own`, shown above the sources and searched with the same field.
+//
+//   createAssetPanel(app, { own? }) → { el, show(), destroy() }
+//   own = { search, actions, list, items() → focusable elements, count() → number }
 //
 // Results are list boxes, one per source: arrow keys move through all of them, the marked result is described below
 // with its license, and Enter places it. Pictures are drawn from the cleaned SVG (svg.js) as image data, never as markup.
@@ -20,7 +24,7 @@ const FILTERS = [
   ["free", N_("Public domain")],
 ];
 
-export function createAssetPanel(app) {
+export function createAssetPanel(app, { own = null } = {}) {
   const sources = assetSources(app);
   let filter = "all";
   let limits = {}; // source id → results asked for
@@ -29,13 +33,14 @@ export function createAssetPanel(app) {
   let asked = ""; // what the shown results answer
   let current = null; // { item, el }
   let dragging = null;
+  let pointer = false; // the marked result was pressed, not reached by key
 
-  const search = h("input.of-assets__search", { type: "search", placeholder: t("Search icons and assets"), "aria-label": t("Search icons and assets"), spellcheck: false, autocomplete: "off" });
+  const search = own?.search || assetSearch();
   const more = h("button.of-assets__more", { type: "button", "aria-label": t("Filter, sources and credits"), "aria-haspopup": "menu", title: t("Filter, sources and credits") }, h("sl-icon", { name: "sliders" }));
   const results = h("div.of-assets__results");
   const detail = h("div.of-assets__detail", { hidden: true });
   const status = h("div.of-assets__sr", { role: "status", "aria-live": "polite" });
-  const el = h("div.of-assets", { role: "region", "aria-label": t("Asset Library") }, h("div.of-assets__bar", search, more), results, detail, status);
+  const el = h("div.of-assets", { role: "region", "aria-label": t("Assets") }, h("div.of-assets__bar", search, more), own && [own.actions, own.list], results, detail, status);
 
   const later = debounce(() => start(), 350);
   search.addEventListener("input", () => {
@@ -46,14 +51,26 @@ export function createAssetPanel(app) {
     e.stopPropagation(); // typing is not a shortcut of the studio
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      focusItem(options()[0]);
+      const mine = own?.items()[0];
+      if (mine) mine.focus();
+      else focusItem(options()[0]);
     } else if (e.key === "Enter") start();
     else if (e.key === "Escape" && search.value) {
       e.preventDefault();
       search.value = "";
+      search.dispatchEvent(new Event("input")); // the document's own list listens too
       start();
     }
   });
+  // the arrow keys lead on from the document's own list to the results of the sources
+  own?.list.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+    if (e.key === "ArrowUp") search.focus();
+    else focusItem(options()[0]);
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  own?.list.addEventListener("focusin", () => deselect());
   more.addEventListener("click", () => {
     const r = more.getBoundingClientRect();
     showContextMenu(app, r.left, r.bottom + 4, [
@@ -91,6 +108,7 @@ export function createAssetPanel(app) {
     const fresh = asked !== `${filter} ${query}`;
     asked = `${filter} ${query}`;
     const show = () => {
+    app.assetsShown = true; // extensions switched on later start at once (extensions/host.js)
       groups = next.slice().sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
       render(query);
     };
@@ -102,7 +120,7 @@ export function createAssetPanel(app) {
       } })));
       if (mine.signal.aborted) return;
       show();
-      const n = groups.reduce((a, g) => a + g.items.length, 0);
+      const n = groups.reduce((a, g) => a + g.items.length, own && query ? own.count() : 0);
       status.textContent = n ? t("{n, plural, one {# result} other {# results}}", { n }) : t("Nothing found.");
     } catch (err) {
       if (!mine.signal.aborted) throw err;
@@ -129,7 +147,7 @@ export function createAssetPanel(app) {
         start();
       } }, t("Show more")));
     }
-    if (!parts.length) parts.push(h("p.of-assets__note", query ? t("Nothing found for “{query}”.", { query }) : t("Type to search.")), ...(filter !== "all" ? [h("p.of-assets__note", t("A license filter is on."))] : []));
+    if (!parts.length && !(query && own?.count())) parts.push(h("p.of-assets__note", query ? t("Nothing found for “{query}”.", { query }) : t("Type to search.")), ...(filter !== "all" ? [h("p.of-assets__note", t("A license filter is on."))] : []));
     parts.push(...onlineHint(query));
     results.replaceChildren(...parts);
     const all = options();
@@ -160,8 +178,13 @@ export function createAssetPanel(app) {
   function cell(item) {
     const o = h("div.of-assets__item", { role: "option", tabIndex: -1, "aria-selected": "false", "aria-label": describeItem(item), title: item.name, draggable: true }, h("span.of-assets__pic"));
     o._item = item;
+    o.addEventListener("pointerdown", () => (pointer = true));
     o.addEventListener("focus", () => select(o));
-    o.addEventListener("click", () => focusItem(o));
+    o.addEventListener("click", () => {
+      select(o);
+      o.focus({ preventScroll: true });
+      pointer = false;
+    });
     o.addEventListener("dblclick", () => place(item));
     o.addEventListener("dragstart", (e) => {
       if (!canPlace(app)) return e.preventDefault();
@@ -186,7 +209,7 @@ export function createAssetPanel(app) {
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const next = nearest(all, o, e.key === "ArrowDown" ? 1 : -1);
       if (next) focusItem(next);
-      else if (e.key === "ArrowUp") search.focus();
+      else if (e.key === "ArrowUp") (own?.items().at(-1) || search).focus();
     } else if (to !== undefined) focusItem(all[Math.max(0, Math.min(all.length - 1, to))]);
     else if (e.key !== " ") return;
     e.preventDefault();
@@ -210,9 +233,17 @@ export function createAssetPanel(app) {
 
   function focusItem(o) {
     if (!o) return;
+    pointer = false;
     select(o);
-    o.focus();
+    showDetail();
+    o.focus({ preventScroll: true });
     o.scrollIntoView({ block: "nearest" });
+  }
+
+  function deselect() {
+    current?.el.setAttribute("aria-selected", "false");
+    current = null;
+    detail.hidden = true;
   }
 
   function select(o) {
@@ -226,14 +257,24 @@ export function createAssetPanel(app) {
     const kind = c ? licenseInfo(c.license).kind : "";
     const href = c && (c.licenseUrl || licenseInfo(c.license).url);
     const ext = (label, url) => (url ? h("button.of-assets__link", { type: "button", title: url, onClick: () => openLink(url, { app }) }, label) : h("span", label));
-    detail.hidden = false;
     detail.replaceChildren(
-      h("div.of-assets__facts",
-        h("strong.of-assets__name", o._item.name),
-        c ? h("span.of-assets__by", ext(c.set || t("Unknown set"), c.url), c.author && c.author !== c.set ? ` · ${c.author}` : "") : h("span.of-assets__by", t("In this document")),
-        c ? h("span.of-assets__license", { class: `is-${kind}` }, ext(licenseLabel(c), href), h("span", t(LICENSE_HINTS[kind]))) : null),
+      h("strong.of-assets__name", o._item.name),
       h("sl-button", { size: "small", variant: "primary", onClick: () => place(o._item) }, t("Place")),
+      c ? h("span.of-assets__by", ext(c.set || t("Unknown set"), c.url), c.author && c.author !== c.set ? ` · ${c.author}` : "") : h("span.of-assets__by", t("In this document")),
+      c ? h("span.of-assets__license", { class: `is-${kind}` }, ext(licenseLabel(c), href), h("span", t(LICENSE_HINTS[kind]))) : null,
     );
+    if (!pointer) return showDetail();
+    // after a click the details wait a moment, so they never slide under the second click of a double click
+    setTimeout(() => {
+      if (current?.el !== o) return;
+      showDetail();
+      o.scrollIntoView({ block: "nearest" });
+    }, 350);
+  }
+
+  function showDetail() {
+    detail.hidden = false;
+    el.style.setProperty("--of-assets-detail", `${detail.offsetHeight + 6}px`); // keeps the marked result above it
   }
 
   // ---------------------------------------------------------------- pictures: loaded when they come into view
@@ -312,7 +353,7 @@ export function createAssetPanel(app) {
   }
 
   const visible = () => el.isConnected && el.offsetParent !== null;
-  sources.on("change", debounce(() => visible() && start(), 50));
+  const offs = [sources.on("change", debounce(() => visible() && start(), 50))];
   let shownDoc = null;
   const show = () => {
     app.extensions?.activateAssets(); // extensions with a source start now, not with the app
@@ -324,8 +365,18 @@ export function createAssetPanel(app) {
     shownDoc = app.doc;
     start();
   };
-  app.on("prefs", (key) => key === "offlineMode" && visible() && start());
-  app.on("assets:open", () => visible() && show());
-  app.on("doc", () => visible() && show());
-  return { el, show };
+  offs.push(
+    app.on("prefs", (key) => key === "offlineMode" && visible() && start()),
+    app.on("assets:open", () => visible() && show()),
+    app.on("doc", () => visible() && show()),
+  );
+  const destroy = () => {
+    for (const off of offs) off();
+    run?.abort();
+    seen.disconnect();
+    endDrag();
+  };
+  return { el, show, destroy };
 }
+
+const assetSearch = () => h("input.of-assets__search", { type: "search", placeholder: t("Search assets"), "aria-label": t("Search assets"), spellcheck: false, autocomplete: "off" });

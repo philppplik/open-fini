@@ -1,4 +1,4 @@
-// Dialogs of the Asset Library: switching an online source on (what is sent, and where), the list of sources, and the
+// Dialogs of the Assets panel: switching an online source on (what is sent, and where), the list of sources, and the
 // credits of a document with their export as text or HTML.
 import { h, downloadName } from "../core/util.js";
 import { t, formatNumber } from "../i18n/index.js";
@@ -96,7 +96,7 @@ export function creditsDialog(app) {
   const look = need.length - must;
   const level = new Map(need.map((p) => [p.credit, p]));
   const body = h("div.of-assets__dialog");
-  if (!list.length) body.append(h("p", t("This document has no assets with a license record. Assets you place from the Asset Library appear here.")));
+  if (!list.length) body.append(h("p", t("This document has no assets with a license record. Assets you place from the Assets panel appear here.")));
   else {
     body.append(h("p", must ? t("{n, plural, one {# asset needs} other {# assets need}} a visible credit where you publish your work.", { n: must }) : t("No asset needs a visible credit. Naming the authors is still kind.")));
     if (look) body.append(h("p", t("{n, plural, one {# asset has} other {# assets have}} a license you should read before you publish.", { n: look })));

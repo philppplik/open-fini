@@ -156,7 +156,7 @@ The application itself has **no build step** in development: `app/` is served as
 | [Office studio](docs/office-studio.md) · [Customization](docs/customization.md) · [Context menus](docs/context-menus.md) · [Multi-window](docs/multi-window.md) · [i18n](docs/i18n.md) | Newer areas |
 | [Extensions](docs/extensions.md) · [Themes](docs/themes.md) | Extension SDK, manifest and API; theme registry |
 | [Frameworks](docs/frameworks.md) · [Git and publishing](docs/git-and-publishing.md) | Code studio frameworks, Markdown/LaTeX, Git, deploy targets |
-| [Asset Library](docs/assets.md) | Icons from included and online sources, licenses and credits |
+| [Assets](docs/assets.md) | Icons from included and online sources, licenses and credits |
 | [Layout tables and charts](docs/layout-tables-charts.md) · [Pixel histogram](docs/pixel-histogram.md) · [PDF import](docs/pdf-import.md) | Studio features in depth |
 | [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [Doctor](docs/doctor.md) · [OS integration](docs/os-integration.md) | Security tools, diagnostics, diagnose and repair, file associations |
 | [Command line tool](docs/cli.md) | `ofini`: inspect, validate, repair, convert and export projects from a terminal |

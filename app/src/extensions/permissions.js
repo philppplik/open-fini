@@ -67,7 +67,7 @@ export const METHOD_PERMISSIONS = {
   "vibe.registerTool": "vibe",
   "vibe.registerSkill": "vibe",
   "engines.register": "vibe", // speech, search, knowledge-base loader and OCR engines (platform/engines.js)
-  "assets.registerSource": "assets", // a source of the Asset Library (assets/extension-source.js)
+  "assets.registerSource": "assets", // a source of the Assets panel (assets/extension-source.js)
   "messages.post": "",
   "theme.get": "",
 };

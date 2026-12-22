@@ -69,7 +69,7 @@ Modifiers while drawing and transforming: **Shift** = constrain / uniform scale,
 
 ## Vector studio
 
-Icons from open sets, with license and credits: *Shape ▸ Asset Library…* ([guide](assets.md)).
+Icons from open sets, with license and credits: *Shape ▸ Assets…* ([guide](assets.md)).
 
 | Tool | Key | Notes |
 | --- | --- | --- |

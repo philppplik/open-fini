@@ -1,5 +1,5 @@
-// What the open document already has, as an asset source: pictures of a canvas document and components of a Proto
-// design. Nothing is loaded and nothing is credited here; placing one uses it again.
+// The pictures of the open canvas document as an asset source. Nothing is loaded and nothing is credited here; placing
+// one uses it again. The components and styles of a Proto design are listed by its own panel (proto/panels/assets.js).
 import { t } from "../i18n/index.js";
 import { createNode, worldMatrix } from "../core/nodes.js";
 import { addNodes } from "../core/ops.js";
@@ -16,13 +16,13 @@ export function documentSource(app) {
       return t("In this document");
     },
     get terms() {
-      return { summary: t("Pictures and components of the open document.") };
+      return { summary: t("Pictures of the open document.") };
     },
     async search({ query, limit }) {
-      const items = app.studio === "proto" ? await components(app, query) : pictures(app, query);
+      const items = pictures(app, query);
       return { items: items.slice(0, limit), more: items.length > limit };
     },
-    find: async (ref) => (app.studio === "proto" ? await components(app, "", true) : pictures(app, "")).find((x) => x.ref === ref) || null,
+    find: async (ref) => pictures(app, "").find((x) => x.ref === ref) || null,
     load: async () => null,
   };
 }
@@ -46,31 +46,4 @@ function pictures(app, query) {
         return [node.id];
       },
     }));
-}
-
-/** Components come only with a search: the panel's own tab lists all of them. */
-async function components(app, query, all = false) {
-  const ws = app.protoUI;
-  if (!ws || (!query && !all)) return [];
-  const { assetList, insertInstanceOp } = await import("../proto/panels/model.js");
-  return assetList(ws.model(), { query, page: ws.page }).components.map((c) => ({
-    ref: c.id,
-    name: c.name,
-    async thumb() {
-      const { paintList, paintCanvas } = await import("../proto/ai-render.js");
-      const l = paintList(ws.model(), c.preview || c.id);
-      const k = Math.min(96 / Math.max(1, l.w), 96 / Math.max(1, l.h), 2);
-      const cv = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.ceil(l.w * k)), height: Math.max(1, Math.ceil(l.h * k)) });
-      paintCanvas(cv.getContext("2d"), l, { scale: k });
-      return cv.toDataURL("image/png");
-    },
-    async place(at) {
-      const { placement } = await import("../proto/tools/draw.js");
-      const w = placement(ws, at || ws.toWorld(ws.view.size.w / 2, ws.view.size.h / 2));
-      const op = insertInstanceOp(ws.model(), c.id, { page: ws.page, parent: w.parent, ...(w.flow ? { index: w.index } : w.at) });
-      const res = ws.apply(op, t("Insert instance"));
-      if (res?.ids?.[0]) ws.select([res.ids[0]]);
-      return res?.ids || [];
-    },
-  }));
 }

@@ -30,7 +30,7 @@ const BUILTIN = {
     blurb: "Curves, shapes, type and effects",
     tools: ["move", "node", ["pen", "pencil"], ["rect", "ellipse", "polygon", "star", "arc", "spiral", "corner-rect", "shapes", "line", "shape-builder"], "text", ["gradient", "mesh-gradient", "fill"], "eyedropper", "crop", "slice", "hand", "zoom"],
     top: ["appearance", "transform", "color", "type"],
-    bottom: ["layers", "history", "navigator", "comments", "assets"],
+    bottom: ["layers", "assets", "history", "navigator", "comments"],
     closed: ["assets"],
   },
   pixel: {
@@ -55,7 +55,7 @@ const BUILTIN = {
       "zoom",
     ],
     top: ["color", "brush", "adjustments", "transform"],
-    bottom: ["layers", "history", "histogram", "info", "navigator", "comments", "assets"],
+    bottom: ["layers", "assets", "history", "histogram", "info", "navigator", "comments"],
     closed: ["assets"],
   },
   layout: {
@@ -65,7 +65,7 @@ const BUILTIN = {
     blurb: "Pages, text flow, styles and print",
     tools: ["move", "node", ["frame-text", "text"], ["rect", "ellipse", "polygon", "star", "arc", "spiral", "corner-rect", "shapes", "line", "shape-builder"], "image-frame", "table", "chart", ["pen", "pencil"], "slice", "eyedropper", "hand", "zoom"],
     top: ["appearance", "transform", "type", "data", "color"],
-    bottom: ["pages", "layers", "styles", "history", "comments", "assets"],
+    bottom: ["pages", "layers", "assets", "styles", "history", "comments"],
     closed: ["assets"],
   },
   // The Code studio is a website workbench (code editor + visual designer). Its center stage is owned by ui/code/; the

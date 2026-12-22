@@ -280,7 +280,7 @@ export class ExtensionHost extends Emitter {
 
   // ------------------------------------------------------------------ activation
 
-  /** Starts the extensions that offer asset sources; the Asset Library calls it when it opens. */
+  /** Starts the extensions that offer asset sources; the Assets panel calls it when it opens. */
   activateAssets() {
     this.#fire("onAssets");
   }
@@ -289,7 +289,7 @@ export class ExtensionHost extends Emitter {
   #fireStart() {
     this.#fire("onStartup");
     this.#fire(`onStudio:${this.app.studio}`);
-    if (this.app.dock?.isOpen("assets")) this.#fire("onAssets");
+    if (this.app.assetsShown) this.#fire("onAssets");
   }
 
   #fire(event) {
@@ -663,7 +663,7 @@ export class ExtensionHost extends Emitter {
       this.#log(ext, "info", `Registered the ${kind} engine “${decl.label}”${decl.local ? " (on this device)" : ""}`);
       return { id: engine.id };
     };
-    // sources of the Asset Library; like engines they live as long as the background script runs
+    // sources of the Assets panel; like engines they live as long as the background script runs
     H["assets.registerSource"] = async (p) => {
       if (!ext.frame) throw new RpcError("BAD_REQUEST", "Register asset sources from the background script (main.js).");
       if (ext.assetOffs.size >= 5 && !ext.assetOffs.has(p?.id)) throw new RpcError("QUOTA", "At most 5 asset sources.");
