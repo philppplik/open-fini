@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSI: the command line tool (ADR 0038). Tauri renders this file with the data of its own main.wxs, so the loop finds
+     the file that externalBin installed as [INSTALLDIR]ofini.exe. The folder "bin" gets it under both names and joins
+     the PATH of the computer (this MSI installs for all users); [INSTALLDIR] itself holds the app's openfini.exe and
+     stays off the PATH. Windows Installer adds and removes the PATH entry itself, at any length and only once. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?if $(sys.BUILDARCH)="x86"?>
+  <?define OfiniWin64="no" ?>
+  <?else?>
+  <?define OfiniWin64="yes" ?>
+  <?endif?>
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Directory Id="OfiniBinDir" Name="bin">
+        <Component Id="OfiniCommands" Guid="8f0d8a0e-5a51-4d0f-9a5c-3f1c2f6d7b38" Win64="$(var.OfiniWin64)">
+          <RegistryValue Root="HKLM" Key="Software\OpenFini\CommandLine" Name="Path" Type="string" Value="[OfiniBinDir]" KeyPath="yes" />
+          {{#each binaries as |bin| ~}}
+          <CopyFile Id="Copy_{{ bin.id }}_ofini" FileId="Bin_{{ bin.id }}" DestinationDirectory="OfiniBinDir" DestinationName="ofini.exe" />
+          <CopyFile Id="Copy_{{ bin.id }}_openfini" FileId="Bin_{{ bin.id }}" DestinationDirectory="OfiniBinDir" DestinationName="openfini.exe" />
+          {{/each~}}
+          <Environment Id="OfiniPath" Name="PATH" Value="[OfiniBinDir]" Action="set" Part="last" System="yes" Permanent="no" />
+        </Component>
+      </Directory>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

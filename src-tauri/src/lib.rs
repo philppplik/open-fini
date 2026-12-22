@@ -12,9 +12,10 @@
 //! (`effects.rs`), the Code studio's local preview server (`preview_server.rs`) and LaTeX compiling with an
 //! installed TeX engine (`latex.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
 //! access with an audit log (`fileaccess.rs`) and computer use: screenshots and mouse and keyboard
-//! input behind a session grant (`computer.rs`).
+//! input behind a session grant (`computer.rs`). `clitool.rs` looks after the command line tool that ships with the app.
 
 mod cli;
+mod clitool;
 mod cmd;
 mod computer;
 mod effects;
@@ -235,6 +236,10 @@ fn linux_webkit_workarounds() {
 
 /// Builds and runs the application.
 pub fn run() {
+    // before `--help`, which belongs to the command in `openfini export --help`
+    #[cfg(unix)]
+    clitool::run_instead(&std::env::args().skip(1).collect::<Vec<_>>());
+
     // `--version` and `--help` are answered before anything else starts (also before the single-instance
     // check, so they never reach a running instance).
     if let Action::Print(text) =
@@ -245,6 +250,7 @@ pub fn run() {
     }
 
     linux_webkit_workarounds();
+    clitool::refresh_appimage_copy();
 
     let mut builder = tauri::Builder::default();
 
@@ -294,6 +300,7 @@ pub fn run() {
             take_launch_files,
             quit_app,
             updater::update_install_kind,
+            clitool::cli_setup,
             launch_ready,
             oauth::oauth_loopback_start,
             oauth::oauth_loopback_wait,
