@@ -19,6 +19,7 @@
 //   panes(size?) / pane / setPaneAt(x, y) / quad / viewName(pane)    one view or four (top, free, front, right):
 //                                             [{ index, x, y, w, h, lens, cameraView, fixed }]
 //   overlays / setOverlay(name) / localView / isolated(id) / shape / setShape(s) / brush / statistics()
+//   snapper / prop / setProp(o) / toggleSnapTarget(id) / startTool(o) / menu(items) / joinSelection()
 //   describe() → the screen reader summary of the scene and the selection / statusText()
 //   on(event, fn) → off   "selection", "change", "camera", "tool", "shading"
 //   readOnly / activate() / deactivate() / destroy()
@@ -52,6 +53,7 @@ import { WORLD_MENU_ITEMS } from "./menus.js";
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
+const SNAP_MENU = ["world.snap.grid", "world.snap.vertex", "world.snap.edge", "world.snap.face"];
 const VIEW_MENU = ["world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "-", "world.view.ortho", "world.view.camera", "world.view.lookThrough", "world.view.alignCamera", "-", "world.view.frameAll", "world.view.frameSelected", "world.view.local", "world.view.quad"];
 /** What an undo step keeps alive beside the model: the mesh bodies it brings in. */
 const bodyBytes = (op) => (op?.ops || [op]).reduce((n, x) => n + (x?.fields?.body?.length || 0), 0);
@@ -88,6 +90,7 @@ export function mountWorld(host, doc, app) {
   state.shape ||= "box";
   state.brush ||= 32;
   state.elements ||= "v";
+  state.prop ||= { on: false, radius: 1, falloff: "smooth", connected: false };
   state.pane = 1; // the active view of four: the free one
   const listeners = new Map();
   const emit = (ev, d) => listeners.get(ev)?.forEach((fn) => fn(d));
@@ -98,6 +101,7 @@ export function mountWorld(host, doc, app) {
   let anim = 0;
   let local = null; // local view: { ids: Set of the shown nodes, cam }
   let edit = null; // edit mode while it runs
+  let snapper = null; // world/edit/snap.js, once snapping to elements is on
   let editor = null; // world/edit/mode.js, once loaded
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
@@ -263,11 +267,11 @@ export function mountWorld(host, doc, app) {
 
   function renderBar() {
     const ro = info.readOnly;
+    const simple = app.prefs.worldKeymap === "simple";
     const tool = (id, icon, label, action) => iconBtn(icon, named(label, action), state.tool === id, () => api.setTool(id), { disabled: ro && id !== "select" });
     const shade = (id, icon, label) => iconBtn(icon, label, state.shading === id, () => api.setShading(id), { disabled: info.noGpu && id !== "solid" && id !== "wireframe" });
-    const simple = app.prefs.worldKeymap === "simple";
     const focused = bar.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
-    bar.replaceChildren(...[modeGroup(), edit ? null : group(t("Tools"), tool("select", "cursor", t("Select"), simple ? "tool.select" : ""), tool("move", "crosshair", t("Move"), simple ? "tool.move" : "transform.move"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "tool.rotate" : "transform.rotate"), tool("scale", "arrows-expand", t("Scale"), simple ? "tool.scale" : "transform.scale")), state.tool === "select" || edit ? selectOptions() : transformOptions(), h("div.of-world__spacer"),
+    bar.replaceChildren(...[modeGroup(), group(t("Tools"), tool("select", "cursor", t("Select"), simple ? "tool.select" : ""), tool("move", "crosshair", t("Move"), simple ? "tool.move" : "transform.move"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "tool.rotate" : "transform.rotate"), tool("scale", "arrows-expand", t("Scale"), simple ? "tool.scale" : "transform.scale")), edit ? meshTools() : null, state.tool === "select" ? selectOptions() : transformOptions(), h("div.of-world__spacer"),
       group(t("Shading"), shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "sun", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
       group(t("View"), menuBtn("layers-half", t("Overlays"), () => ["world.grid.toggle", "world.overlay.stats", "world.overlay.orientation", "world.overlay.normals", "world.overlay.marks"]), menuBtn("camera-reels", t("Views"), () => VIEW_MENU), edit ? null : iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro }))].filter(Boolean));
     if (focused) [...bar.querySelectorAll("button, select, input")].find((x) => x.getAttribute("aria-label") === focused)?.focus();
@@ -283,6 +287,21 @@ export function mountWorld(host, doc, app) {
       return b;
     };
     return group(t("Mode"), h("button.of-world__btn.is-text.is-primary", { type: "button", title: named(t("Back to whole objects"), "mode.edit"), onclick: () => api.setMode("object") }, h("sl-icon", { name: "check-lg" }), t("Done")), el("v", "mesh-vertex", t("Vertices"), 1), el("e", "mesh-edge", t("Edges"), 2), el("f", "mesh-face", t("Faces"), 3));
+  }
+
+  /** The most used mesh tools of the element mode; the menu beside them has the rest. */
+  function meshTools() {
+    const b = (id, icon, label, action = `edit.tool.${id}`) => {
+      const el = iconBtn(icon, named(label, key(action) ? action : `edit.${id}`), null, () => edit.start(id));
+      el.firstChild.setAttribute("library", "of");
+      return el;
+    };
+    const m = edit.session.mode;
+    const extrude = b("extrude", "mesh-extrude", t("Extrude"));
+    const cut = [b("loopCut", "mesh-loopcut", t("Loop cut")), b("knife", "mesh-knife", t("Knife"))];
+    const bevel = m === "v" ? b("bevelVertices", "mesh-bevel", t("Bevel vertices")) : b("bevel", "mesh-bevel", t("Bevel edges"), "edit.bevel");
+    const more = { v: ["edit.vertexMenu", t("More vertex tools")], e: ["edit.edgeMenu", t("More edge tools")], f: ["edit.faceMenu", t("More face tools")] }[m];
+    return group(t("Mesh tools"), extrude, m === "f" ? b("inset", "mesh-inset", t("Inset faces")) : null, bevel, ...cut, menuBtn("three-dots", more[1], () => edit.toolMenu(more[0])));
   }
 
   function selectOptions() {
@@ -304,19 +323,25 @@ export function mountWorld(host, doc, app) {
       ...[
         ["median", t("Median point")],
         ["individual", t("Individual origins")],
-        ["active", t("Active object")],
+        ["active", edit ? t("Active element") : t("Active object")],
         ["cursor", t("3D cursor")],
         ["bounds", t("Bounding box center")],
       ].map(([v, l]) => h("option", { value: v, selected: state.pivot === v }, l)),
     );
     const step = h("input.of-world__step", { type: "number", min: "0.001", step: "0.05", value: String(state.snap.move), "aria-label": t("Snap increment (meters)"), title: t("Snap increment (meters)"), disabled: ro, onchange: (e) => Number(e.target.value) > 0 && api.setSnap({ move: Number(e.target.value) }) });
     step.addEventListener("keydown", (e) => e.stopPropagation());
+    // the axes of the selection's normal exist only in edit mode
+    const spaces = [["global", t("Global")], ["local", t("Local")], ...(edit ? [["normal", t("Normal")]] : [])];
+    const at = Math.max(0, spaces.findIndex(([id]) => id === state.space));
     return group(
       t("Transform options"),
-      h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: state.space === "local" ? t("Local") : t("Global") }), disabled: ro, onclick: () => api.setSpace(state.space === "local" ? "global" : "local") }, state.space === "local" ? t("Local") : t("Global")),
+      h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: spaces[at][1] }), disabled: ro, onclick: () => api.setSpace(spaces[(at + 1) % spaces.length][0]) }, spaces[at][1]),
       pivot,
       iconBtn("magnet", t("Snap (Ctrl inverts while dragging)"), state.snap.on, () => api.setSnap({ on: !state.snap.on }), { disabled: ro }),
-      step,
+      menuBtn("chevron-expand", t("What to snap to"), () => SNAP_MENU),
+      state.snap.to.includes("grid") ? step : null,
+      edit ? iconBtn("broadcast", named(t("Proportional editing: neighbors follow"), "edit.proportional"), state.prop.on, () => api.setProp({ on: !state.prop.on })) : null,
+      edit && state.prop.on ? menuBtn("sliders", t("Falloff of proportional editing"), () => edit.toolMenu("edit.falloffMenu")) : null,
     );
   }
 
@@ -433,8 +458,14 @@ export function mountWorld(host, doc, app) {
     }
   };
   const editable = () => !info.readOnly;
+  async function loadSnapper() {
+    if (snapper || !state.snap.on || state.snap.to.every((x) => x === "grid")) return;
+    const { createSnapper } = await import("./edit/snap.js");
+    snapper ||= createSnapper();
+  }
   const cursorAt = () => state.cursor.slice();
   const cursorAtSelection = () => {
+    if (edit) return edit.center();
     const pts = ctl.selection.map((id) => worldMatrix(prj.model, id)).map((m) => [m[12], m[13], m[14]]);
     return pts.reduce((s, p) => s.map((v, i) => v + p[i] / pts.length), [0, 0, 0]);
   };
@@ -512,6 +543,7 @@ export function mountWorld(host, doc, app) {
     "object.parent": () => editable() && guard(() => ctl.parentTo(ctl.active, t("Set parent"))),
     "object.clearParent": () => editable() && guard(() => ctl.clearParent(t("Clear parent"))),
     "object.group": () => editable() && guard(() => ctl.group(t("Group"), t("Group"))),
+    "object.join": () => api.joinSelection(),
     "object.rename": () => ctl.active && outliner.rename(ctl.active),
     "object.applyMenu": () => menuAt(["world.apply.location", "world.apply.rotation", "world.apply.scale", "world.apply.all"]),
     "add.menu": () => api.addMenu(),
@@ -762,7 +794,6 @@ export function mountWorld(host, doc, app) {
       return state.tool;
     },
     setTool(id) {
-      if (edit) id = "select";
       state.tool = ["select", "move", "rotate", "scale"].includes(id) ? id : "select";
       renderBar();
       view.drawOverlay();
@@ -773,7 +804,7 @@ export function mountWorld(host, doc, app) {
       return state.space;
     },
     setSpace(s) {
-      state.space = s === "local" ? "local" : "global";
+      state.space = ["local", "normal"].includes(s) ? s : "global";
       renderBar();
       view.drawOverlay();
       app.emit("commands");
@@ -792,8 +823,43 @@ export function mountWorld(host, doc, app) {
     },
     setSnap(o) {
       state.snap = { ...state.snap, ...o };
+      loadSnapper();
       renderBar();
       app.emit("commands");
+    },
+    /** Turns one of T.SNAP_TARGETS on or off; the last one stays. */
+    toggleSnapTarget(id) {
+      const to = state.snap.to.includes(id) ? state.snap.to.filter((x) => x !== id) : [...state.snap.to, id];
+      api.setSnap({ to: to.length ? to : [id], on: true });
+    },
+    /** Finds vertices, edges and faces to snap to (edit/snap.js), or null while it is not needed or loading. */
+    get snapper() {
+      return snapper;
+    },
+    /** Proportional editing in edit mode: { on, radius, falloff, connected }. */
+    get prop() {
+      return state.prop;
+    },
+    setProp(o) {
+      state.prop = { ...state.prop, ...o };
+      if ("on" in o) announce(o.on ? t("Proportional editing on") : t("Proportional editing off"));
+      renderBar();
+      view.drawOverlay();
+      app.emit("commands");
+    },
+    stage,
+    startTool: (o) => tools.startTool(o),
+    menu: (items) => menuAt(items),
+    /** Ctrl+J: the selected meshes become one, in place of the active object. */
+    async joinSelection() {
+      if (!editable() || ctl.selection.length < 2) return;
+      const { joinOps } = await import("./edit/objects.js");
+      const n = ctl.selection.length;
+      const { op, skipped } = guard(() => joinOps(prj.model, ctl.selection, ctl.active, ctl.scene)) || {};
+      if (!op) return app.toast(t("Select two or more meshes to join them into the active one."), "primary", 4000);
+      if (!api.apply(op, t("Join"))) return;
+      announce(t("Joined {n} objects", { n }));
+      if (skipped) app.toast(t("Modifiers of the joined objects were dropped: {n, plural, one {# object} other {# objects}}.", { n: skipped }), "warning", 5000);
     },
     /** Grid snapping for moves: `fn(point) → point` (the angled-grid engine), or null for the uniform grid. */
     setGridSnap(fn) {
@@ -888,7 +954,6 @@ export function mountWorld(host, doc, app) {
         app.toast(t("This object has no mesh that can be edited."), "warning", 4000);
         return false;
       }
-      state.tool = "select";
       ctl.select([id]);
       ctl.setMode("edit");
       edit = editor;
@@ -906,7 +971,7 @@ export function mountWorld(host, doc, app) {
     action(name) {
       if (edit) {
         if (edit.action(name)) return true;
-        if (/^(object|transform|tool|add)\.|^select\.(parent|children|next|previous)/.test(name)) return false;
+        if (/^(object|add)\.|^select\.(parent|children|next|previous)/.test(name)) return false;
       }
       const fn = ACTIONS[name];
       return fn ? fn() : false;
@@ -920,7 +985,7 @@ export function mountWorld(host, doc, app) {
     contextMenu(x, y) {
       if (edit) return openContextMenu(app, { kind: "world-edit", x, y, base: edit.menu() });
       const items = ctl.selection.length
-        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
+        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
         : ["world.addMenu", "-", "world.selectAll", "world.view.frameAll", "world.cursorReset", "world.unhideAll"];
       openContextMenu(app, { kind: "world-viewport", x, y, base: items });
     },
@@ -979,7 +1044,7 @@ export function mountWorld(host, doc, app) {
       if (skipped.some((s) => s.why !== "none")) app.toast(t("Set Origin works on meshes; other objects were left as they are."), "warning", 4000);
     },
     cursorToSelected() {
-      if (ctl.selection.length) api.setCursor(cursorAtSelection());
+      if (edit ? !edit.session.empty : ctl.selection.length) api.setCursor(cursorAtSelection());
     },
     addPrimitive(kind) {
       if (!editable()) return null;

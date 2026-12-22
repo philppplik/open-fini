@@ -40,6 +40,10 @@
 /* the way out of local view, four views and face orientation */
 .of-world__chips { position: absolute; bottom: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .of-world__chips[hidden] { display: none; }
+/* "Adjust last step": above the way back, out of the way of the model */
+.of-world__adjust { position: absolute; bottom: 52px; left: 12px; z-index: 3; width: 248px; max-height: calc(100% - 72px); overflow: auto; padding: 6px 10px 10px; border: 1px solid var(--of-border); border-radius: 8px; background: var(--of-bg-panel, var(--of-bg-app)); color: var(--of-text); font-size: var(--of-fs-sm); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); touch-action: auto; }
+.of-world__adjust[hidden] { display: none; }
+.of-world__adjust header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .of-world__chip { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 999px; background: rgb(20 20 24 / 0.85); color: #f4f4f5; font: inherit; font-size: var(--of-fs-sm); cursor: pointer; }
 .of-world__chip:hover { background: rgb(50 50 58 / 0.95); }
 .of-world__chip:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }

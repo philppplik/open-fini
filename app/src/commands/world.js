@@ -13,6 +13,7 @@ export function registerWorldCommands(app) {
   const adding = (a) => editable(a) && object(a);
   const hasSel = (a) => editable(a) && object(a) && a.worldUI.selection.length > 0;
   const anySel = (a) => on(a) && (editing(a) ? !a.worldUI.edit.session.empty : a.worldUI.selection.length > 0);
+  const movable = (a) => editable(a) && anySel(a);
   const multi = (a) => editable(a) && object(a) && a.worldUI.selection.length > 1;
   const gpu = (a) => on(a) && a.worldUI.view.mode !== "software";
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: ["world"], enabled: on, ...extra });
@@ -57,6 +58,73 @@ export function registerWorldCommands(app) {
   def("world.shape.lasso", "Lasso Select", act("select.lasso"), { icon: "of:lasso", ...shape("lasso") });
   def("world.shape.circle", "Circle Select", act("select.circle"), { icon: "circle", ...shape("circle") });
 
+  // mesh tools (world/edit/ops.js); `can` follows the selection
+  const mesh = (id, icon) => ({ enabled: (a) => editing(a) && a.worldUI.edit.can(id), ...(icon ? { icon } : {}) });
+  def("world.mesh.extrude", "Extrude", act("edit.tool.extrude"), mesh("extrude", "of:mesh-extrude"));
+  def("world.mesh.extrudeNormals", "Extrude Along Normals", act("edit.tool.extrudeNormals"), mesh("extrudeNormals"));
+  def("world.mesh.extrudeIndividual", "Extrude Individual Faces", act("edit.tool.extrudeIndividual"), mesh("extrudeIndividual"));
+  def("world.mesh.inset", "Inset Faces", act("edit.tool.inset"), mesh("inset", "of:mesh-inset"));
+  def("world.mesh.bevel", "Bevel Edges", act("edit.tool.bevel"), mesh("bevel", "of:mesh-bevel"));
+  def("world.mesh.bevelVertices", "Bevel Vertices", act("edit.tool.bevelVertices"), mesh("bevelVertices"));
+  def("world.mesh.loopCut", "Loop Cut", act("edit.tool.loopCut"), mesh("loopCut", "of:mesh-loopcut"));
+  def("world.mesh.edgeSlide", "Slide Edges", act("edit.tool.edgeSlide"), mesh("edgeSlide"));
+  def("world.mesh.subdivide", "Subdivide", act("edit.tool.subdivide"), mesh("subdivide"));
+  def("world.mesh.smooth", "Smooth Vertices", act("edit.tool.smooth"), mesh("smooth"));
+  def("world.mesh.mergeCenter", "Merge at Center", act("edit.tool.mergeCenter"), mesh("mergeCenter"));
+  def("world.mesh.mergeCursor", "Merge at 3D Cursor", act("edit.tool.mergeCursor"), mesh("mergeCursor"));
+  def("world.mesh.mergeActive", "Merge at Active Vertex", act("edit.tool.mergeActive"), mesh("mergeActive"));
+  def("world.mesh.mergeDistance", "Merge by Distance", act("edit.tool.mergeDistance"), mesh("mergeDistance"));
+  def("world.mesh.dissolveVertices", "Dissolve Vertices", act("edit.tool.dissolveVertices"), mesh("dissolveVertices"));
+  def("world.mesh.dissolveEdges", "Dissolve Edges", act("edit.tool.dissolveEdges"), mesh("dissolveEdges"));
+  def("world.mesh.dissolveFaces", "Dissolve Faces", act("edit.tool.dissolveFaces"), mesh("dissolveFaces"));
+  def("world.mesh.dissolveLimited", "Limited Dissolve", act("edit.tool.dissolveLimited"), mesh("dissolveLimited"));
+  def("world.mesh.deleteVertices", "Delete Vertices", act("edit.tool.deleteVertices"), mesh("deleteVertices", "trash"));
+  def("world.mesh.deleteEdges", "Delete Edges", act("edit.tool.deleteEdges"), mesh("deleteEdges", "trash"));
+  def("world.mesh.deleteFaces", "Delete Faces", act("edit.tool.deleteFaces"), mesh("deleteFaces", "trash"));
+  def("world.mesh.deleteOnlyFaces", "Delete Only Faces", act("edit.tool.deleteOnlyFaces"), mesh("deleteOnlyFaces"));
+  def("world.mesh.fill", "Fill", act("edit.tool.fill"), mesh("fill"));
+  def("world.mesh.gridFill", "Grid Fill", act("edit.tool.gridFill"), mesh("gridFill"));
+  def("world.mesh.bridge", "Bridge Edge Loops", act("edit.tool.bridge"), mesh("bridge"));
+  def("world.mesh.triangulate", "Triangulate Faces", act("edit.tool.triangulate"), mesh("triangulate"));
+  def("world.mesh.trisToQuads", "Triangles to Quads", act("edit.tool.trisToQuads"), mesh("trisToQuads"));
+  def("world.mesh.poke", "Poke Faces", act("edit.tool.poke"), mesh("poke"));
+  def("world.mesh.split", "Split", act("edit.tool.split"), mesh("split"));
+  def("world.mesh.rip", "Rip", act("edit.tool.rip"), mesh("rip"));
+  def("world.mesh.duplicate", "Duplicate Faces", act("edit.tool.duplicate"), mesh("duplicate", "copy"));
+  def("world.mesh.flipNormals", "Flip Normals", act("edit.tool.flipNormals"), mesh("flipNormals"));
+  def("world.mesh.recalcNormals", "Recalculate Normals", act("edit.tool.recalcNormals"), mesh("recalcNormals"));
+  def("world.mesh.shadeSmooth", "Shade Smooth", act("edit.tool.shadeSmooth"), mesh("shadeSmooth"));
+  def("world.mesh.shadeFlat", "Shade Flat", act("edit.tool.shadeFlat"), mesh("shadeFlat"));
+  def("world.mesh.markSeam", "Mark Seam", act("edit.tool.markSeam"), mesh("markSeam"));
+  def("world.mesh.clearSeam", "Clear Seam", act("edit.tool.clearSeam"), mesh("clearSeam"));
+  def("world.mesh.markSharp", "Mark Sharp", act("edit.tool.markSharp"), mesh("markSharp"));
+  def("world.mesh.clearSharp", "Clear Sharp", act("edit.tool.clearSharp"), mesh("clearSharp"));
+  def("world.mesh.crease", "Edge Crease", act("edit.tool.crease"), mesh("crease"));
+  def("world.mesh.mirror", "Mirror", act("edit.tool.mirror"), mesh("mirror"));
+  def("world.mesh.symmetrize", "Symmetrize", act("edit.tool.symmetrize"), mesh("symmetrize"));
+  def("world.mesh.spin", "Spin", act("edit.tool.spin"), mesh("spin"));
+  def("world.mesh.screw", "Screw", act("edit.tool.screw"), mesh("screw"));
+  def("world.mesh.bisect", "Bisect", act("edit.tool.bisect"), mesh("bisect"));
+  def("world.mesh.solidify", "Solidify", act("edit.tool.solidify"), mesh("solidify"));
+  def("world.mesh.hull", "Convex Hull", act("edit.tool.hull"), mesh("hull"));
+  def("world.mesh.knife", "Knife", act("edit.tool.knife"), { icon: "of:mesh-knife", enabled: editing });
+  def("world.mesh.separateSelected", "Separate Selection", act("edit.separate.selected"), mesh("split"));
+  def("world.mesh.separateMaterial", "Separate by Material", act("edit.separate.material"), { enabled: editing });
+  def("world.mesh.separateLoose", "Separate Loose Parts", act("edit.separate.loose"), { enabled: editing });
+  def("world.mesh.workplane", "Workplane on Selection", act("edit.workplane"), some);
+  def("world.mesh.adjust", "Adjust Last Step", act("edit.adjust"), { enabled: editing });
+  def("world.join", "Join", act("object.join"), { enabled: multi });
+  const prop = (is) => ({ enabled: editing, checked: (a) => on(a) && is(a.worldUI.prop) });
+  const falloff = (f) => prop((p) => p.falloff === f);
+  def("world.prop.toggle", "Proportional Editing", act("edit.proportional"), { icon: "broadcast", ...prop((p) => p.on) });
+  def("world.prop.connected", "Connected Only", () => ws().setProp({ connected: !ws().prop.connected }), prop((p) => p.connected));
+  def("world.prop.smooth", "Falloff: Smooth", () => ws().setProp({ falloff: "smooth", on: true }), falloff("smooth"));
+  def("world.prop.sphere", "Falloff: Sphere", () => ws().setProp({ falloff: "sphere", on: true }), falloff("sphere"));
+  def("world.prop.root", "Falloff: Root", () => ws().setProp({ falloff: "root", on: true }), falloff("root"));
+  def("world.prop.linear", "Falloff: Linear", () => ws().setProp({ falloff: "linear", on: true }), falloff("linear"));
+  def("world.prop.sharp", "Falloff: Sharp", () => ws().setProp({ falloff: "sharp", on: true }), falloff("sharp"));
+  def("world.prop.constant", "Falloff: Constant", () => ws().setProp({ falloff: "constant", on: true }), falloff("constant"));
+
   // add (at the 3D cursor)
   def("world.addMenu", "Add…", () => ws().addMenu(), { icon: "plus-square", enabled: adding });
   def("world.add.box", "Box", () => ws().addPrimitive("box"), { icon: "box", enabled: adding });
@@ -97,9 +165,9 @@ export function registerWorldCommands(app) {
   def("world.export.ply", "Export as PLY…", exp("ply"), { icon: "box-arrow-up", hideOutside: true });
 
   // transform (modal: move the pointer or type a value; X, Y, Z constrain)
-  def("world.transform.move", "Move", act("transform.move"), { icon: "crosshair", enabled: hasSel });
-  def("world.transform.rotate", "Rotate", act("transform.rotate"), { icon: "arrow-repeat", enabled: hasSel });
-  def("world.transform.scale", "Scale", act("transform.scale"), { icon: "arrows-expand", enabled: hasSel });
+  def("world.transform.move", "Move", act("transform.move"), { icon: "crosshair", enabled: movable });
+  def("world.transform.rotate", "Rotate", act("transform.rotate"), { icon: "arrow-repeat", enabled: movable });
+  def("world.transform.scale", "Scale", act("transform.scale"), { icon: "arrows-expand", enabled: movable });
   def("world.apply.location", "Apply Location", () => ws().applyTransform("location"), { enabled: hasSel });
   def("world.apply.rotation", "Apply Rotation", () => ws().applyTransform("rotation"), { enabled: hasSel });
   def("world.apply.scale", "Apply Scale", () => ws().applyTransform("scale"), { enabled: hasSel });
@@ -149,12 +217,18 @@ export function registerWorldCommands(app) {
   def("world.overlay.marks", "Seams, Sharp Edges and Creases", () => ws().setOverlay("marks"), overlay("marks"));
 
   // tools and transform options
-  const tool = (id) => ({ checked: (a) => on(a) && a.worldUI.tool === id, enabled: id === "select" ? on : (a) => editable(a) && object(a) });
+  const tool = (id) => ({ checked: (a) => on(a) && a.worldUI.tool === id, enabled: id === "select" ? on : editable });
   def("world.tool.select", "Select Tool", act("tool.select"), { icon: "cursor", ...tool("select") });
   def("world.tool.move", "Move Tool", act("tool.move"), { icon: "crosshair", ...tool("move") });
   def("world.tool.rotate", "Rotate Tool", act("tool.rotate"), { icon: "arrow-repeat", ...tool("rotate") });
   def("world.tool.scale", "Scale Tool", act("tool.scale"), { icon: "arrows-expand", ...tool("scale") });
   def("world.snap", "Snapping", act("snap.toggle"), { icon: "magnet", checked: (a) => on(a) && a.worldUI.snap.on });
+  const target = (id) => ({ checked: (a) => on(a) && a.worldUI.snap.to.includes(id) });
+  def("world.snap.grid", "Snap to Grid", () => ws().toggleSnapTarget("grid"), target("grid"));
+  def("world.snap.vertex", "Snap to Vertices", () => ws().toggleSnapTarget("vertex"), target("vertex"));
+  def("world.snap.edge", "Snap to Edges", () => ws().toggleSnapTarget("edge"), target("edge"));
+  def("world.snap.face", "Snap to Faces", () => ws().toggleSnapTarget("face"), target("face"));
+  def("world.normalSpace", "Normal Orientation", () => ws().setSpace(ws().space === "normal" ? "global" : "normal"), { enabled: editing, checked: (a) => on(a) && a.worldUI.space === "normal" });
   def("world.localSpace", "Local Orientation", () => ws().setSpace(ws().space === "local" ? "global" : "local"), { checked: (a) => on(a) && a.worldUI.space === "local" });
   const pivot = (p) => ({ checked: (a) => on(a) && a.worldUI.pivot === p });
   def("world.pivot.median", "Pivot: Median Point", () => ws().setPivot("median"), pivot("median"));
