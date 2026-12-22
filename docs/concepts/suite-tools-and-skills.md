@@ -757,6 +757,31 @@ OpenFini never needs a file it is not allowed to bundle, and nobody meets a func
 * **Packs.** Several resources travel as one `.ofinipack` file with a manifest (name, version, source, license). The
   assistant, MCP and `ofini resources list|add|remove|export` use the same registry as everything else.
 
+### Plugins and asset libraries
+
+Asked for by the owner on 2026-12-22: plugins in Proto (icons from Iconify as the first example) and in World (models,
+textures and templates inside the app). Both use one *Assets* panel that searches **sources**. A source is an adapter
+with search, preview, import, license and terms; extensions can add sources through a permission, in the same sandbox
+as today. What is placed becomes a normal part of the document and works offline.
+
+| Source | For | License and terms (read in December 2026) | Plan |
+| --- | --- | --- | --- |
+| Iconify | Proto, Vector, Layout, slides, whiteboard | Each icon set has its own license: many MIT, Apache or ISC, some CC BY, at least one CC BY-SA \[20]. The public API is free with limits against abuse \[21] | Show the license before import, filter by license, keep author and license with the icon, own server address possible. Icons arrive as editable vectors that follow the text color |
+| Poly Haven | World, Scene, Pixel | Assets are CC0 \[22]. The live API wants its own user agent and a visible credit \[23] | HDRIs, textures and models in chosen sizes, credit in the panel |
+| ambientCG | World, Pixel | Assets are CC0, files may be included \[24]. Run by one person who asks app makers to get in touch \[25] | Ask first, then the same adapter |
+| Own folders and packs | All | The person's own | Local library with previews, shared as an `.ofinipack` |
+
+* **Nothing loads by itself.** A source is switched on once, with its address and license shown. The PWA uses it only
+  where the service allows browser requests. Search words are the only thing sent.
+* **Built in for everyone:** a starter set of procedural materials, light setups and scene templates made for OpenFini,
+  so World is useful without a network.
+* **Credits.** Every imported asset stores source, author, license and link. *Export Credits* writes the list, and the
+  asset check warns about licenses that need a credit.
+* **Blender add-ons do not run here.** They are Python programs for Blender's own interface. World gets its own
+  extension points instead: panels, commands, importers, modifiers, material nodes and asset sources. Export a
+  `.blend` file as glTF to bring it in.
+* **Figma plugins** keep running through the existing layer in Proto; the panel lists them beside OpenFini extensions.
+
 ## UX rules that keep this calm
 
 The registry may hold a thousand functions. A person should see about as many controls as today, or fewer.
@@ -958,6 +983,8 @@ same document, every change must be one undo step, and a second preflight must s
 | **S2.7** M | Office: adopt the tools of Document, Spreadsheet, Presentation, Whiteboard | S1.1 | `capabilities/defs/{document,sheet,slides,board}/` | Same; grouped names have aliases |
 | **S2.8** M | Scene: adopt and group 55 tools | S1.1 | `capabilities/defs/scene/` | At most 25 tools; Scene evals not worse |
 | **S2.9** L | [Resource library](#resources-people-bring-themselves): store, importers, rule set and pack format, built-in presets per profession, `ofini resources` | S1.1, S1.3 | new `app/src/resources/`, `engine/preflight/`, `ui/color-settings.js`, `engine/formats/palette.js` | A new user finds a working preset for each listed profession without an import; an imported profile and rule set work in a second document; damaged files are refused with a reason |
+| **S2.10** M | [Asset sources](#plugins-and-asset-libraries): *Assets* panel, source adapter, license record, credits, Iconify in Proto and Vector | — | new `app/src/assets/`, `extensions/permissions.js`, `proto/panels/` | Search, preview and place an icon as an editable vector, undo it, export the credits; works offline afterwards |
+| **S2.11** L | World library: Poly Haven adapter, own folders, starter materials, light setups and templates; World extension points | S2.10, T8 | `app/src/assets/`, `app/src/world/`, `extensions/` | A textured, lit scene from the starter set without a network; an example extension adds a modifier and a panel |
 
 ### S3: MCP everywhere and studio depth
 
@@ -1039,3 +1066,9 @@ Read or searched in December 2026. Standards behind a paywall were not read; onl
     calls the S1000D profile a subset of it; the current S1000D rules for SVG and CGM were not verified
 18. DITA Open Toolkit, [DITA 2.0 preview support](https://www.dita-ot.org/dev/reference/dita-v2-0-support.html)
 19. [S1000D downloads](https://users.s1000d.org/)
+20. Iconify, [icon sets and their licenses](https://github.com/iconify/icon-sets/blob/master/collections.md)
+21. Iconify, [API](https://iconify.design/docs/api/)
+22. Poly Haven, [License](https://polyhaven.com/license)
+23. Poly Haven, [Public API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md)
+24. ambientCG, [License](https://docs.ambientcg.com/license/)
+25. ambientCG, [API](https://docs.ambientcg.com/api/)
