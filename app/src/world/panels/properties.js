@@ -267,6 +267,10 @@ export function createProperties(ws) {
   return {
     el,
     render,
+    /** The material slot the Material tab shows. */
+    get materialSlot() {
+      return material.slot;
+    },
     /** Opens a tab, for example from a command. */
     show: (id) => ((tab = id), render(true)),
   };

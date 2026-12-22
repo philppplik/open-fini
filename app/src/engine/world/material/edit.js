@@ -100,7 +100,7 @@ export function linkImage(material, input, texture, { alpha = false } = {}) {
   if (src?.type === type && material.graph.links.filter((l) => l[0] === src.id).length === 1) return { op: "material.update", id: material.id, set: { [`graph.nodes.${src.id}.in.image`]: { tex: texture } } };
   const id = nextNodeId(material);
   const row = Object.keys(IMAGE_SLOTS).indexOf(input);
-  const node = { id, type, at: [Math.round((out.at?.[0] ?? 600) - 320), Math.round((out.at?.[1] ?? 120) - 120 + row * 190)], in: { image: { tex: texture }, ...(tiling(material) && tiling(material) !== 1 ? { scale: [tiling(material), tiling(material)] } : {}) } };
+  const node = { id, type, ...(out.at ? { at: [Math.round(out.at[0] - 320), Math.round(out.at[1] - 120 + row * 190)] } : {}), in: { image: { tex: texture }, ...(tiling(material) && tiling(material) !== 1 ? { scale: [tiling(material), tiling(material)] } : {}) } };
   let graph = { nodes: { ...material.graph.nodes, [id]: node }, links: [...material.graph.links.filter((l) => !(l[2] === out.id && l[3] === input)), [id, input === "alpha" && alpha ? "alpha" : slot.out, out.id, input]] };
   if (from) graph = prune(graph, [from[0]]);
   return graphUpdate(material, graph, input === "alpha" ? blendFor(material, true) : {});

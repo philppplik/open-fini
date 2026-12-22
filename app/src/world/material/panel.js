@@ -227,7 +227,7 @@ export function createMaterialPanel(ws) {
   function graphControl(mat, node, name, d) {
     const path = `graph.nodes.${node.id}.in.${name}`;
     const op = (v) => ({ op: "material.update", id: mat.id, set: { [path]: v } });
-    const label = socketName(name);
+    const label = name.length === 1 ? `${nodeName(node)} ${socketName(name)}` : socketName(name); // “Mix colors A”
     const o = { live: (v) => preview(mat.id, op(v)), done: (v) => commit(op(v), label), disabled: ro() };
     const v = constant(d, node.in?.[name]);
     if (d.type === "color") return color(label, v, o);
