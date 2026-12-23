@@ -19,7 +19,7 @@ export function renderGallery(app, host, el) {
     el.append(h("p.of-hint", "These extensions ship with OpenFini but are not installed. Installing shows what each one is allowed to do first."));
     if (error) return el.append(h("div.of-empty", error));
     if (!entries) return el.append(h("div.of-empty", "Loading…"));
-    const grid = h("div.of-gallery");
+    const grid = h("div.of-extgal");
     for (const e of entries) {
       const installed = host.get(e.id);
       const state = entryState(e, installed, host.hostVersion);
@@ -43,16 +43,16 @@ export function renderGallery(app, host, el) {
       const perms = (e.permissions || []).length
         ? (e.permissions || []).map((p) => {
             const d = describePermission(p);
-            return h("span", { class: `of-gallery__perm risk-${d.risk}`, title: d.text }, d.label);
+            return h("span", { class: `of-extgal__perm risk-${d.risk}`, title: d.text }, d.label);
           })
-        : [h("span.of-gallery__perm.risk-low", "No special permissions")];
+        : [h("span.of-extgal__perm.risk-low", "No special permissions")];
       grid.append(
-        h("article.of-gallery__card", { "aria-label": e.name },
-          h("div.of-gallery__head", h("sl-icon", { name: e.icon || "puzzle" }), h("div", h("h3", e.name), h("small", `v${e.version}${installed && state !== "available" ? ` · installed v${installed.manifest?.version}` : ""}`))),
+        h("article.of-extgal__card", { "aria-label": e.name },
+          h("div.of-extgal__head", h("sl-icon", { name: e.icon || "puzzle" }), h("div", h("h3", e.name), h("small", `v${e.version}${installed && state !== "available" ? ` · installed v${installed.manifest?.version}` : ""}`))),
           h("p", e.description),
-          h("div.of-gallery__chips", ...((e.studios || []).map((s) => h("span.of-gallery__studio", STUDIO_LABEL[s] || s)))),
-          h("div.of-gallery__chips", { "aria-label": "Permissions" }, ...perms),
-          h("div.of-gallery__foot", btn),
+          h("div.of-extgal__chips", ...((e.studios || []).map((s) => h("span.of-extgal__studio", STUDIO_LABEL[s] || s)))),
+          h("div.of-extgal__chips", { "aria-label": "Permissions" }, ...perms),
+          h("div.of-extgal__foot", btn),
         ),
       );
     }
