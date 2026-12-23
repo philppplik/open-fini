@@ -13,7 +13,7 @@ import { materialDefaults } from "../../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { outputNode, constant, graphLinks } from "../../engine/world/material/graph.js";
 import { nodeType } from "../../engine/world/material/nodes/index.js";
-import { materialSources, presetMaterial } from "../../engine/world/material/presets.js";
+import { findPresets, materialSources, presetMaterial } from "../../engine/world/material/presets.js";
 import { IMAGE_SLOTS, assign, linkImage, pinned, setInput, setTiling, slotOf, tiling, unlink, users } from "../../engine/world/material/edit.js";
 import { linearToSrgb } from "../../engine/world/tonemap.js";
 import { section, selectField, checkField, textField, button, note } from "../panels/form.js";
@@ -22,7 +22,7 @@ import { IMAGE_ACCEPT, importImage, isImageFile, thumb } from "./images.js";
 import { ballCanvas, presetBall } from "./thumbs.js";
 
 export const PRESET_TYPE = "application/x-ofini-material";
-const GROUPS = { basic: N_("Basic"), metal: N_("Metal"), glass: N_("Glass"), nature: N_("Nature"), built: N_("Built"), soft: N_("Fabric and leather"), special: N_("Special") };
+const GROUPS = { basic: N_("Basic"), metal: N_("Metal"), glass: N_("Glass"), wood: N_("Wood"), stone: N_("Stone"), ground: N_("Ground and water"), built: N_("Built"), soft: N_("Fabric and leather"), special: N_("Special") };
 
 const editIds = (m) => new Set([...Object.keys(m.materials), ...Object.keys(m.nodes), ...Object.keys(m.meshes)]);
 const meshes = (ws) => ws.selection.filter((id) => ["mesh", "instance", "shape3d"].includes(ws.model().nodes[id]?.type));
@@ -67,13 +67,27 @@ export function newMaterial(ws, slot = 0, fields = null) {
 
 export function createGallery(ws, { size = 52, onPick = (id) => applyPreset(ws, id) } = {}) {
   const el = h("div.of-world-gallery");
+  const sections = [];
+  const none = h("p.of-world-form__note", { hidden: true, role: "status" }, t("No material fits."));
+  const search = h("input.of-world-gallery__search", { type: "search", placeholder: t("Search materials"), "aria-label": t("Search materials") });
+  search.addEventListener("input", () => {
+    let any = false;
+    for (const s of sections) {
+      const hit = new Set(findPresets(search.value, "", (p) => `${presetName(p.id)} ${s.title}`, s.list).map((p) => p.id));
+      for (const b of s.grid.children) b.hidden = !hit.has(b.dataset.preset);
+      s.head.hidden = s.grid.hidden = !hit.size;
+      any ||= !!hit.size;
+    }
+    none.hidden = any;
+  });
+  search.addEventListener("keydown", (e) => e.stopPropagation());
+  el.append(search, none);
   for (const source of materialSources()) {
     const byGroup = Map.groupBy ? Map.groupBy(source.list(), (p) => p.group) : source.list().reduce((m, p) => m.set(p.group, [...(m.get(p.group) || []), p]), new Map());
     for (const [group, list] of byGroup) {
       const title = t(GROUPS[group] || group);
-      el.append(
-        h("h5", title),
-        h(
+      const head = h("h5", title);
+      const grid = h(
           "div.of-world-gallery__grid",
           { role: "group", "aria-label": title },
           ...list.map((p) =>
@@ -84,8 +98,9 @@ export function createGallery(ws, { size = 52, onPick = (id) => applyPreset(ws, 
               h("span", presetName(p.id))
             )
           )
-        )
-      );
+        );
+      sections.push({ title, list, head, grid });
+      el.append(head, grid);
     }
   }
   return el;

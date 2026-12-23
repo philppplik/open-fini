@@ -5,11 +5,13 @@ import assert from "node:assert/strict";
 import { createCpu } from "../../../app/src/engine/world/material/cpu.js";
 import { constant, convertible, eachConstant, imagesOf, lower, outputType, structureKey } from "../../../app/src/engine/world/material/graph.js";
 import { GROUPS, NODES, inputsOf } from "../../../app/src/engine/world/material/nodes/index.js";
-import { PRESETS, materialSources, presetMaterial, registerMaterialSource } from "../../../app/src/engine/world/material/presets.js";
+import { PRESETS, PRESET_TITLES, expandPresets, findPresets, materialSources, presetControls, presetMaterial, registerMaterialSource } from "../../../app/src/engine/world/material/presets.js";
 import { renderBall, renderFlat } from "../../../app/src/engine/world/material/ball.js";
 import { pbrParams } from "../../../app/src/engine/world/pbr.js";
 import { emptyDocument, materialDefaults } from "../../../app/src/engine/world/schema.js";
 import { validate } from "../../../app/src/engine/world/validate.js";
+import { apply } from "../../../app/src/engine/world/ops.js";
+import { PRESET_NAMES } from "../../../app/src/world/material/labels.js";
 import { probes } from "./fixtures.js";
 
 const N = 64;
@@ -166,4 +168,21 @@ test("the picture of one node", () => {
   assert.equal(a.data.length, 16 * 16 * 4);
   assert.ok(renderFlat(m, { id: "g3", socket: "normal", size: 16 }).data[2] > 128);
   assert.equal(renderFlat(m, { id: "g2", socket: "nope" }), null);
+});
+
+test("starter materials for scripts: names, search, controls and operations", () => {
+  assert.ok(PRESETS.length >= 60);
+  assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
+  assert.deepEqual({ ...PRESET_TITLES }, PRESET_NAMES, "the app and the command line use the same names");
+  assert.deepEqual(findPresets("wood dark").map((p) => p.id), ["walnut"]);
+  assert.ok(findPresets("", "stone").every((p) => p.group === "stone"));
+  const [op] = expandPresets([{ op: "batch", ops: [{ op: "material.create", id: "mtoak", preset: "oak", fields: { name: "Table" } }] }]);
+  assert.equal(op.ops[0].preset, undefined);
+  let doc = apply(emptyDocument(), op).model;
+  assert.equal(doc.materials.mtoak.name, "Table");
+  assert.throws(() => expandPresets([{ op: "material.create", preset: "nope" }]), /No starter material/);
+  const rings = presetControls(PRESETS.find((p) => p.id === "oak")).find((c) => c.name === "rings");
+  doc = apply(doc, { op: "material.update", id: "mtoak", set: { [rings.path]: 12 } }).model;
+  assert.equal(doc.materials.mtoak.graph.nodes.g2.in.rings, 12);
+  assert.ok(validate(doc).ok);
 });
