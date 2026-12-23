@@ -9,7 +9,7 @@ import { inflateSync } from "node:zlib";
 import { main, COMMANDS } from "../../cli/lib/main.mjs";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { WORLD_COMMANDS } from "../../cli/lib/world.mjs";
-import { LINT_RULES } from "../../cli/lib/world-lint.mjs";
+import { LINT_RULES } from "../../app/src/engine/world/lint.js";
 import { readPng } from "../../cli/lib/png-read.mjs";
 import { presetMaterial } from "../../app/src/engine/world/material/presets.js";
 

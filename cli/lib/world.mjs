@@ -34,7 +34,7 @@ import { CliError, EXIT } from "./project.mjs";
 import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { endpointPath, readEndpoint } from "./mcp.mjs";
 import { readWorld, worldBytes, problemsOf, assertWritable, baseMesh, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
-import { LINT_RULES, PROFILES, lintModel, sarif } from "./world-lint.mjs";
+import { LINT_RULES, PROFILES, lintModel, sarif } from "../../app/src/engine/world/lint.js";
 import { renderPreview } from "./world-render.mjs";
 
 /** Output formats of `world convert` besides `.ofini`. */
