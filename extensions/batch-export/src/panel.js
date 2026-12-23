@@ -1,6 +1,6 @@
 // Batch Export & Rename panel. lib.js is prepended by the packer.
 const $ = (id) => document.getElementById(id);
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 const say = (text) => { $("status").textContent = text; };
 const checked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
 
@@ -18,26 +18,26 @@ async function previewExport() {
     }
     const jobs = buildJobs(targets, { scales: o.scales, formats: o.formats, template: o.template, folder: o.folders });
     $("preview").replaceChildren(...jobs.slice(0, 60).map((j) => Object.assign(document.createElement("div"), { textContent: j.file })));
-    say(jobs.length ? `${jobs.length} files will be created.` : t("nothing"));
+    say(jobs.length ? tr("{n, plural, one {# file will be created.} other {# files will be created.}}", { n: jobs.length }) : t("nothing"));
   } catch (e) { say(e.message); }
 }
 
 async function doExport() {
   const o = exportOptions();
-  if (!o.scales.length || !o.formats.length) return say("Choose at least one size and one format.");
+  if (!o.scales.length || !o.formats.length) return say(tr("Choose at least one size and one format."));
   $("export").disabled = true;
-  say("Exporting…");
+  say(tr("Exporting…"));
   try {
     const res = await runExport(openfini, o);
-    say(res.empty ? t("nothing") : res.saved ? t("exported", { n: res.files.length }) : "Cancelled.");
+    say(res.empty ? t("nothing") : res.saved ? t("exported", { n: res.files.length }) : tr("Canceled."));
   } catch (e) { say(e.message); } finally { $("export").disabled = false; }
 }
 
 async function previewRename() {
   try {
     const plan = await runRename(openfini, renameOptions(), { apply: false });
-    $("renames").replaceChildren(...plan.slice(0, 80).map((p) => Object.assign(document.createElement("div"), { textContent: p.changed ? `${p.from}  →  ${p.to}` : `${p.from}  (unchanged)` })));
-    say(plan.length ? `${plan.filter((p) => p.changed).length} of ${plan.length} layers would change.` : "Select layers to rename.");
+    $("renames").replaceChildren(...plan.slice(0, 80).map((p) => Object.assign(document.createElement("div"), { textContent: p.changed ? `${p.from}  →  ${p.to}` : `${p.from}  (${tr("unchanged")})` })));
+    say(plan.length ? tr("{n} of {total} layers would change.", { n: plan.filter((p) => p.changed).length, total: plan.length }) : tr("Select layers to rename."));
   } catch (e) { say(e.message); }
 }
 
@@ -50,6 +50,7 @@ async function doRename() {
   } catch (e) { say(e.message); }
 }
 
+$("caseMode").replaceChildren(...Object.entries(CASES).map(([value, label]) => Object.assign(document.createElement("option"), { value, textContent: tr(label) })));
 for (const el of document.querySelectorAll("#source, #template, #folders, input[name=scale], input[name=format]")) el.addEventListener("input", previewExport);
 $("export").addEventListener("click", doExport);
 $("refresh").addEventListener("click", () => { previewExport(); previewRename(); });

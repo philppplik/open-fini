@@ -4,9 +4,30 @@
     {
       "id": "openfini.a11y-checker",
       "name": "Accessibility Checker",
-      "description": "Audits the open document: text contrast, font sizes, alt text and reading order in designs; alt text, labels, headings, landmarks, links, focus and CSS contrast in websites. One-click fixes and a Markdown report.",
-      "version": "1.0.1",
-      "engines": ">=0.4.0",
+      "description": "Finds what makes a design or website hard to use for some people, such as weak contrast or missing descriptions, fixes much of it and writes a report.",
+      "panels": [
+        "Accessibility"
+      ],
+      "commands": [
+        "Check Accessibility",
+        "Export Accessibility Report…"
+      ],
+      "text": {
+        "de": {
+          "name": "Barrierefreiheit prüfen",
+          "description": "Findet, was ein Design oder eine Website für manche Menschen schwer nutzbar macht, etwa schwachen Kontrast oder fehlende Beschreibungen, behebt vieles davon und schreibt einen Bericht.",
+          "panels": [
+            "Barrierefreiheit"
+          ],
+          "commands": [
+            "Barrierefreiheit prüfen",
+            "Bericht zur Barrierefreiheit speichern…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.a11y-checker.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -20,15 +41,36 @@
         "layout",
         "code"
       ],
-      "icon": "universal-access",
-      "file": "packages/openfini.a11y-checker-1.0.1.ofext"
+      "icon": "universal-access-circle",
+      "file": "packages/openfini.a11y-checker-1.1.0.ofext"
     },
     {
       "id": "openfini.batch-export",
       "name": "Batch Export & Rename",
-      "description": "Export layers or pages in several sizes and formats at once with a naming template, and bulk-rename layers.",
-      "version": "1.0.1",
-      "engines": ">=0.4.0",
+      "description": "Export layers or pages in several sizes and formats in one go, named by a pattern, and rename many layers at once.",
+      "panels": [
+        "Batch Export"
+      ],
+      "commands": [
+        "Batch Export…",
+        "Batch Rename Layers…"
+      ],
+      "text": {
+        "de": {
+          "name": "Stapelexport und Umbenennen",
+          "description": "Ebenen oder Seiten in mehreren Größen und Formaten auf einmal exportieren, nach einem Muster benannt, und viele Ebenen auf einmal umbenennen.",
+          "panels": [
+            "Stapelexport"
+          ],
+          "commands": [
+            "Stapelexport…",
+            "Ebenen im Stapel umbenennen…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.batch-export.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -41,15 +83,38 @@
         "pixel",
         "layout"
       ],
-      "icon": "images",
-      "file": "packages/openfini.batch-export-1.0.1.ofext"
+      "icon": "box-arrow-up-right",
+      "file": "packages/openfini.batch-export-1.1.0.ofext"
     },
     {
       "id": "openfini.code-tools",
       "name": "Code Snippets & Formatter",
-      "description": "Code studio: a snippet pack, Format document for HTML, CSS, JS and JSON, Sort CSS properties, Minify, and a manager for your own snippets.",
-      "version": "1.0.1",
-      "engines": ">=0.4.0",
+      "description": "Ready-made and own snippets, and tidying, sorting or shrinking HTML, CSS, JavaScript and JSON files.",
+      "panels": [
+        "Code Tools"
+      ],
+      "commands": [
+        "Format Document…",
+        "Sort CSS Properties…",
+        "Minify File…"
+      ],
+      "text": {
+        "de": {
+          "name": "Code-Snippets und Formatierer",
+          "description": "Fertige und eigene Snippets, dazu HTML-, CSS-, JavaScript- und JSON-Dateien ordnen, sortieren oder verkleinern.",
+          "panels": [
+            "Code-Werkzeuge"
+          ],
+          "commands": [
+            "Dokument formatieren…",
+            "CSS-Eigenschaften sortieren…",
+            "Datei verkleinern…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.code-tools.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -59,15 +124,42 @@
       "studios": [
         "code"
       ],
-      "icon": "braces",
-      "file": "packages/openfini.code-tools-1.0.1.ofext"
+      "icon": "text-indent-left",
+      "file": "packages/openfini.code-tools-1.1.0.ofext"
     },
     {
       "id": "openfini.data-filler",
       "name": "Lorem & Data Filler",
-      "description": "Fill text layers with lorem ipsum, names, emails, addresses, dates and prices, deterministic by seed; fake-data lists, tables and card grids for the Code studio.",
-      "version": "1.0.1",
-      "engines": ">=0.4.0",
+      "description": "Fill text layers with realistic sample names, addresses, prices or lorem ipsum, and add sample lists, tables and cards to websites.",
+      "panels": [
+        "Data Filler"
+      ],
+      "commands": [
+        "Fill Selected Text with Placeholder Data…",
+        "Insert Initials Avatars…",
+        "Insert HTML List with Fake Data…",
+        "Insert HTML Table with Fake Data…",
+        "Insert HTML Card Grid with Fake Data…"
+      ],
+      "text": {
+        "de": {
+          "name": "Blindtext und Beispieldaten",
+          "description": "Texte mit glaubwürdigen Namen, Adressen, Preisen oder Lorem ipsum füllen und Websites um Listen, Tabellen und Karten mit Beispieldaten ergänzen.",
+          "panels": [
+            "Beispieldaten"
+          ],
+          "commands": [
+            "Ausgewählten Text mit Beispieldaten füllen…",
+            "Avatare mit Initialen einfügen…",
+            "HTML-Liste mit Beispieldaten einfügen…",
+            "HTML-Tabelle mit Beispieldaten einfügen…",
+            "HTML-Karten mit Beispieldaten einfügen…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.data-filler.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -79,15 +171,38 @@
         "layout",
         "code"
       ],
-      "icon": "magic",
-      "file": "packages/openfini.data-filler-1.0.1.ofext"
+      "icon": "text-paragraph",
+      "file": "packages/openfini.data-filler-1.1.0.ofext"
     },
     {
       "id": "openfini.palette-pro",
       "name": "Palette Pro",
-      "description": "Color palettes from your selection or an image, harmonies, a WCAG contrast checker with fix suggestions, and one-click apply.",
-      "version": "1.0.1",
-      "engines": ">=0.4.0",
+      "description": "Color palettes from your selection or a picture, matching harmonies, and a contrast checker that suggests readable colors.",
+      "panels": [
+        "Palette Pro"
+      ],
+      "commands": [
+        "Palette Pro: Palette from Selection",
+        "Palette Pro: Insert Harmony Swatches…",
+        "Palette Pro: Check Contrast of Selection"
+      ],
+      "text": {
+        "de": {
+          "name": "Palette Pro",
+          "description": "Farbpaletten aus der Auswahl oder einem Bild, passende Harmonien und eine Kontrastprüfung, die gut lesbare Farben vorschlägt.",
+          "panels": [
+            "Palette Pro"
+          ],
+          "commands": [
+            "Palette Pro: Palette aus der Auswahl",
+            "Palette Pro: Farbfelder einfügen…",
+            "Palette Pro: Kontrast der Auswahl prüfen"
+          ]
+        }
+      },
+      "preview": "previews/openfini.palette-pro.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -100,8 +215,8 @@
         "pixel",
         "layout"
       ],
-      "icon": "palette",
-      "file": "packages/openfini.palette-pro-1.0.1.ofext"
+      "icon": "eyedropper",
+      "file": "packages/openfini.palette-pro-1.1.0.ofext"
     }
   ]
 }

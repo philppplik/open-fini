@@ -2,12 +2,13 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.code-tools",
   "name": "Code Snippets & Formatter",
-  "version": "1.0.1",
-  "description": "Code studio: a snippet pack, Format document for HTML, CSS, JS and JSON, Sort CSS properties, Minify, and a manager for your own snippets.",
+  "version": "1.1.0",
+  "description": "Ready-made and own snippets, and tidying, sorting or shrinking HTML, CSS, JavaScript and JSON files.",
   "icon": "icon.svg",
+  "preview": "preview.svg",
   "license": "MIT",
   "engines": {
-    "openfini": ">=0.4.0"
+    "openfini": ">=1.4.0-beta.2"
   },
   "main": "main.js",
   "permissions": [
@@ -18,14 +19,6 @@
   ],
   "contributes": {
     "commands": [
-      {
-        "id": "open",
-        "title": "Code Tools: Open Panel",
-        "icon": "braces",
-        "studios": [
-          "code"
-        ]
-      },
       {
         "id": "format",
         "title": "Format Document…",

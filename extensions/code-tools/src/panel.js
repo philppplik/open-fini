@@ -1,6 +1,6 @@
 // Code Tools panel: snippet manager and formatter. lib.js and lib-format.js are prepended by the packer.
 const $ = (id) => document.getElementById(id);
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 const say = (text) => { $("status").textContent = text; };
 let custom = [];
 let files = [];
@@ -25,22 +25,22 @@ async function renderList() {
     const b = document.createElement("b");
     b.textContent = s.label;
     const small = document.createElement("small");
-    small.textContent = `${s.detail || ""} `;
+    small.textContent = `${tr(s.detail || "")} `;
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = s.custom ? `${s.language} · yours` : s.language;
+    tag.textContent = s.custom ? `${s.language} · ${tr("yours")}` : s.language;
     small.append(tag);
     meta.append(b, small);
     const add = document.createElement("button");
     add.type = "button";
-    add.textContent = "Insert";
-    add.title = s.language === "html" ? "Insert into the page body" : "Append to a project file";
+    add.textContent = tr("Insert");
+    add.title = s.language === "html" ? tr("Insert into the page") : tr("Add to a file of the project");
     add.addEventListener("click", () => insert(s));
     row.append(meta, add);
     if (s.custom) {
       const del = document.createElement("button");
       del.type = "button";
-      del.textContent = "Delete";
+      del.textContent = tr("Delete");
       del.addEventListener("click", async () => { custom = custom.filter((c) => c !== custom.find((x) => x.label === s.label && x.language === s.language)); await openfini.storage.set("snippets", custom); renderList(); });
       row.append(del);
     }
@@ -54,18 +54,18 @@ async function insert(s) {
     if (s.language !== "html") {
       const want = s.language === "css" ? ["css"] : ["js"];
       const choices = (await projectFiles(openfini)).filter((f) => want.includes(f.lang));
-      if (!choices.length) return say(`The project has no ${s.language} file to add this to.`);
-      const v = await openfini.ui.form({ title: `Add “${s.label}” to…`, ok: "Add", fields: [{ name: "file", label: "File", type: "select", default: choices[0].path, options: choices.map((c) => c.path) }] });
+      if (!choices.length) return say(tr("The project has no {language} file to add this to.", { language: s.language }));
+      const v = await openfini.ui.form({ title: tr("Add “{label}” to…", { label: s.label }), ok: tr("Add"), fields: [{ name: "file", label: tr("File"), type: "select", default: choices[0].path, options: choices.map((c) => c.path) }] });
       if (!v) return;
       file = v.file;
     }
     const r = await insertSnippet(openfini, s, { file });
-    say(r?.created ? `Created ${r.file} from “${s.label}”.` : `Inserted “${s.label}”.`);
+    say(r?.created ? tr("Created {file} from “{label}”.", { file: r.file, label: s.label }) : tr("Inserted “{label}”.", { label: s.label }));
   } catch (e) { say(e.message); }
 }
 
 async function saveSnippet() {
-  const s = { language: $("n-lang").value, label: $("n-label").value.trim(), detail: "Your snippet", body: $("n-body").value };
+  const s = { language: $("n-lang").value, label: $("n-label").value.trim(), detail: N_("Your snippet"), body: $("n-body").value };
   const err = snippetError(s);
   if (err) return say(err);
   custom = [...custom.filter((c) => !(c.label === s.label && c.language === s.language)), s];
@@ -102,7 +102,7 @@ function onScratch(mode) {
   try {
     const text = $("scratch").value;
     $("scratch").value = mode === "format" ? formatCode(lang, text) : mode === "sort" ? sortCssProperties(text) : minifyCode(lang, text);
-    say("Done.");
+    say(tr("Done."));
   } catch (e) { say(e.message); }
 }
 
@@ -120,7 +120,7 @@ async function boot() {
   $("s-format").addEventListener("click", () => onScratch("format"));
   $("s-min").addEventListener("click", () => onScratch("minify"));
   $("s-sort").addEventListener("click", () => onScratch("sort"));
-  $("s-copy").addEventListener("click", async () => { say((await openfini.ui.copyText($("scratch").value)) ? "Copied." : "Select the text and copy it."); });
+  $("s-copy").addEventListener("click", async () => { say((await openfini.ui.copyText($("scratch").value)) ? tr("Copied.") : tr("Select the text and copy it.")); });
   renderList();
 }
 boot();

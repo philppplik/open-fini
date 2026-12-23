@@ -1,11 +1,12 @@
 // Lorem & Data Filler: deterministic placeholder content (seeded). Pure; no OpenFini API.
-// The packer strips `export` and prepends this file to main.js / panel.js; keep it import-free.
+// The packer strips `export` and prepends this file to main.js / panel.js; its only import is the shared text helper.
+import { N_ } from "../../_shared/text.js";
 
 export const STRINGS = {
   title: "Lorem & Data Filler",
-  noText: "Select text layers (or frames in the Code studio) to fill.",
-  filled: "Filled {n} layers.",
-  inserted: "Inserted {n} items.",
+  noText: "Select the text layers to fill first.",
+  filled: "{n, plural, one {# layer filled.} other {# layers filled.}}",
+  inserted: "{n, plural, one {# item inserted.} other {# items inserted.}}",
 };
 
 /** mulberry32: small, fast, deterministic PRNG. Seeds may be numbers or strings. */
@@ -82,18 +83,18 @@ export function company(r) {
 
 /** Kinds offered by the UI: id -> [label, generator(r, opts)]. */
 export const KINDS = {
-  words: ["Lorem words", (r, o) => words(r, o.count || 5)],
-  sentences: ["Lorem sentences", (r, o) => Array.from({ length: o.count || 2 }, () => sentence(r)).join(" ")],
-  paragraphs: ["Lorem paragraphs", (r, o) => Array.from({ length: o.count || 2 }, () => paragraph(r)).join("\n\n")],
-  name: ["Full name", (r) => fullName(r)],
-  email: ["Email", (r) => email(r)],
-  address: ["Address", (r) => address(r)],
-  phone: ["Phone", (r) => phone(r)],
-  date: ["Date", (r, o) => date(r, { style: o.dateStyle || "long" })],
-  price: ["Price", (r, o) => price(r, { currency: o.currency || "$" })],
-  product: ["Product name", (r) => product(r)],
-  company: ["Company", (r) => company(r)],
-  initials: ["Initials (avatar)", (r) => initials(fullName(r))],
+  words: [N_("Lorem words"), (r, o) => words(r, o.count || 5)],
+  sentences: [N_("Lorem sentences"), (r, o) => Array.from({ length: o.count || 2 }, () => sentence(r)).join(" ")],
+  paragraphs: [N_("Lorem paragraphs"), (r, o) => Array.from({ length: o.count || 2 }, () => paragraph(r)).join("\n\n")],
+  name: [N_("Full name"), (r) => fullName(r)],
+  email: [N_("Email"), (r) => email(r)],
+  address: [N_("Address"), (r) => address(r)],
+  phone: [N_("Phone"), (r) => phone(r)],
+  date: [N_("Date"), (r, o) => date(r, { style: o.dateStyle || "long" })],
+  price: [N_("Price"), (r, o) => price(r, { currency: o.currency || "$" })],
+  product: [N_("Product name"), (r) => product(r)],
+  company: [N_("Company"), (r) => company(r)],
+  initials: [N_("Initials (avatar)"), (r) => initials(fullName(r))],
 };
 
 /** Generates `count` values of one kind, deterministically for a seed. */
@@ -152,12 +153,12 @@ export const HTML_BLOCKS = { list: htmlList, table: htmlTable, cards: htmlCards 
 // ---- presets ---------------------------------------------------------------------------------------------------
 
 export const PRESETS = [
-  { id: "article", label: "Article block", kind: "paragraphs", count: 3 },
-  { id: "headline", label: "Headline", kind: "words", count: 6 },
-  { id: "people", label: "People names", kind: "name", count: 1 },
-  { id: "shop", label: "Product + price", kind: "product", count: 1 },
-  { id: "contact", label: "Email", kind: "email", count: 1 },
-  { id: "smart", label: "Smart fill (by layer name)", kind: "auto", count: 1 },
+  { id: "article", label: N_("Article block"), kind: "paragraphs", count: 3 },
+  { id: "headline", label: N_("Headline"), kind: "words", count: 6 },
+  { id: "people", label: N_("People names"), kind: "name", count: 1 },
+  { id: "shop", label: N_("Product + price"), kind: "product", count: 1 },
+  { id: "contact", label: N_("Email"), kind: "email", count: 1 },
+  { id: "smart", label: N_("Smart fill (by layer name)"), kind: "auto", count: 1 },
 ];
 
 // ---- API-driven operations (take the `openfini` object so tests can pass a mock) ----------------------------------
