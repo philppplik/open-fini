@@ -259,6 +259,33 @@ scene_describe after each batch (duration, clips, no gaps you did not intend); s
 ## Verify
 proto_describe after each batch, proto_screenshot of the frame to look at it (approximate render), proto_responsive for widths, proto_lint before you call it done and proto_fix for the mechanical fixes, proto_a11y for accessibility (fix true applies the fixes), proto_critique for a review with pictures, facts and a rubric.`,
 
+  `${fm("world", "How to work in the World Studio: units, names, building steps, looking at the picture, checks and common mistakes.", "world_describe, world_screenshot, world_lint, world_materials, world_new, world_create, world_edit, world_arrange, world_mesh, world_material, world_light, world_camera, world_animate, world_to_scene, world_export", "3d, world studio, scene, model, mesh, render, glb")}
+# World studio guide
+
+## Start
+1. world_describe: a line for every object with id, name, place, size and height range. No scene open: world_new.
+2. For a larger task load the matching skill: world-scene-building, world-product-shot, world-low-poly, world-materials, world-lighting, world-camera-animation, world-game-assets, world-to-scene.
+
+## Behavior
+- Meters, Y is up, the front of things and the viewer are at +Z, degrees for rotation. position is the middle of an object, except for terrain, tree, pyramid and stairs, which stand on it.
+- on places things for you: "ground" or the object below. Never work out heights yourself.
+- Names, not ids: name things well and refer to them; "name*", "selection", "all" and lists work everywhere. Two objects with the same name need their id.
+- Children are placed inside their group: move the group and everything follows.
+- One call is one undo step, and it either works completely or changes nothing. Errors say what to write instead: correct that part and send the call again.
+- Several things that belong together go into one world_create; many equal things are one object and world_arrange.
+
+## Order
+Ground, main thing, surroundings, materials, world_light, world_camera, movement. Light and camera fit themselves to what exists, so they come after building.
+
+## Pitfalls
+- Everything 1 m large: use real sizes. Everything gray: give every object a material.
+- Two flat surfaces at the same height flicker: 1 cm between them.
+- Text is not a type yet: extrude the letters as an SVG path.
+- A camera inside a wall, or a sun from behind the camera: look and move.
+
+## Verify
+world_screenshot after every larger step (sheet shows four sides at once; objects looks closely at one thing; time looks at a moment of the animation). world_lint before you say you are done.`,
+
   `${fm("vibe", "How Vibe itself works: skills, sub-agents, plan_work orchestration, blackboard, approvals and verification.", "use_skill, update_plan, plan_work, work_task, blackboard, spawn_agent, wait_agent, ask_user, search_knowledge", "multi studio, orchestrate, several files, website with logo, plan, agents, how vibe works")}
 # Vibe guide
 

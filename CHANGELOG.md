@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **World Studio: the assistant builds 3D scenes (Labs, task T15 of 1.4.0)** ([user guide](docs/world-studio.md#the-assistant)): “Build me a small island with a lighthouse” grows step by step in the view, each step one undo. 15 tools read, create, arrange, model, paint, light, film and animate, look at rendered pictures and check the result; generators for terrain, rocks, trees, bushes and clouds; eight skills whose examples a test runs; `world_to_scene` sends the animation to the Scene Studio; the same functions as `ofini world object-create` and others.
+- **World Studio: finished scenes open as a picture**, in camera view with rendered shading. While the studio is switched off, a World scene or Proto design shows a card with one button that turns the studio on and opens it.
 - **World Studio: Aurora Isle, a scene to explore (Labs)** ([user guide](docs/world-studio.md)): an animated island at dusk as a template, on
   the start screen and as `ofini new world --template aurora-isle`. It is built when you open it and adds only a few KB to the app.
 - **World Studio: materials that move (Labs, tasks T8 and T11 of 1.4.0)** ([user guide](docs/world-studio.md#moving-materials)): water and lava have a *Movement* slider, and eight new starters move from the start: moving water, flowing lava, clouds, fire, waving cloth, ripples, northern lights and plasma. They follow the timeline and close as a loop without a jump; the *Time* node brings this to your own graphs, and with *Displace* a flag really waves. All numbers and colors of a material, also inside its nodes, can have keys; playing never compiles a shader. Baking and exports write one moment and say so (`ofini world bake --time`).
@@ -38,6 +40,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **World Studio: skies, gradients and HDRI environments were upside down** and turned by 90 degrees against the sun; scenes are lit from above now, so a scene tuned to the old look may need less or more environment light.
+- World Studio: a scene whose camera follows a target opens looking at the target.
 - **World Studio: opening a 3D model without lights left the panels and the toolbar empty.** They show the scene again.
 - **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
   rendered films slowed down until the scene stopped.

@@ -8,7 +8,7 @@
 //   pickIdeas(studio, round, n) n ideas (default 4): round 0 prefers `studio`, later rounds walk the pool; stable, no repeats
 import { N_ } from "../i18n/index.js";
 
-export const GROUPS = Object.freeze(["vector", "pixel", "layout", "code", "office", "scene", "automation"]);
+export const GROUPS = Object.freeze(["vector", "pixel", "layout", "code", "office", "scene", "world", "automation"]);
 
 const I = (id, group, title, prompt, tools) => ({ id, group, title, prompt, tools });
 
@@ -35,6 +35,8 @@ export const IDEAS = Object.freeze([
   I("captions", "scene", N_("Add captions"), N_("Add automatic captions to my video in a bold style with the keywords highlighted."), ["scene_auto_captions", "scene_captions"]),
   I("motion", "scene", N_("Motion title"), N_("Create a 5-second animated title card “Summer Recap” with a lower third and a fade transition at the end."), ["scene_new", "scene_title", "scene_lower_third", "scene_transition"]),
   I("reel", "scene", N_("Highlight reel"), N_("Find the best moments in my footage and build a 30-second highlight reel cut to the beat."), ["scene_detect_shots", "scene_highlight_reel", "scene_beat_cuts"]),
+  I("island", "world", N_("Build a small island"), N_("Build me a small island with a lighthouse, trees and moving water in 3D, in warm evening light."), ["world_new", "world_create", "world_arrange", "world_light"]),
+  I("turntable", "world", N_("Show a product in 3D"), N_("Build a simple perfume bottle in 3D, light it like a product photo and let it turn once in six seconds."), ["world_create", "world_material", "world_light", "world_animate"]),
   I("script", "automation", N_("Automate with a script"), N_("Write and run a script that renames every layer in this document by its type and position, then show me the result."), ["run_script", "list_layers"]),
   I("memory", "automation", N_("Remember my style"), N_("Remember that my brand colors are deep teal and warm sand and that I prefer rounded sans-serif type, then use them from now on."), ["remember", "recall_memory"]),
   I("files", "automation", N_("Work with local files"), N_("List the files in my connected folder, summarize what is in it and write the summary to a notes file."), ["local_list_folders", "local_list_files", "local_write_file"]),

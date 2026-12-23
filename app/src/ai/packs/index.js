@@ -8,6 +8,7 @@
 const G = "guides";
 const K = "knowledge";
 const P = "proto";
+const W = "world";
 export const PACK_SKILLS = [
   ["studio-guide-vector", G, "How to work in the Vector studio: start, tool order, coordinates, ids, undo and verification."],
   ["studio-guide-pixel", G, "How to work in the Pixel studio: non-destructive adjustments, selections, native photo edits and how to check them."],
@@ -19,6 +20,7 @@ export const PACK_SKILLS = [
   ["studio-guide-board", G, "How to work on the whiteboard: elements, connectors, frames, arrange and checking the layout."],
   ["studio-guide-scene", G, "How to work in the Scene Studio: timeline model, understanding footage, editing tools, motion presets and checking frames."],
   ["studio-guide-proto", G, "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames."],
+  ["studio-guide-world", G, "How to work in the World Studio: units, names, building steps, looking at the picture, checks and common mistakes."],
   ["studio-guide-vibe", G, "How Vibe itself works: skills, sub-agents, plan_work orchestration, blackboard, approvals and verification."],
   ["studio-guide-computer", G, "How to operate the user's computer with the computer tool: screenshot first, one action at a time, verify, keyboard first, and when to stop and ask."],
   ["openfini-overview", K, "What OpenFini is: idea, philosophy and the big picture, for questions like what is OpenFini or why does it exist."],
@@ -47,14 +49,23 @@ export const PACK_SKILLS = [
   ["proto-accessibility", P, "Check and fix accessibility of a Proto design: contrast, touch targets, alternative text, accessible names, headings and small text."],
   ["proto-copywriting", P, "Write and replace the copy of a Proto design: headings, buttons, labels and body text, replacing placeholders in one step."],
   ["proto-critique", P, "Critique a Proto design with pictures, measured facts and a rubric, then propose and apply concrete fixes."],
+  ["world-scene-building", W, "Build a 3D scene in World Studio step by step from one sentence: place, main thing, surroundings, light, camera and a check."],
+  ["world-product-shot", W, "Set up a product picture or turntable in World Studio: clean background, soft light, a flattering lens and the right materials."],
+  ["world-low-poly", W, "Model stylized low-poly objects and small worlds in World Studio with flat shading and few colors."],
+  ["world-materials", W, "Choose, change and combine 3D materials in World Studio: metal, glass, wood, glowing and moving surfaces, several on one object."],
+  ["world-lighting", W, "Light a World Studio scene for a mood or time of day, add lamps, and fix pictures that are flat, dark or burnt out."],
+  ["world-camera-animation", W, "Move things and cameras in World Studio: loops, reveals, camera moves, cuts and exact keys."],
+  ["world-game-assets", W, "Prepare 3D models from World Studio for games and websites: size, origin, triangle budget, materials, GLB export."],
+  ["world-to-scene", W, "Turn a World Studio animation into a finished video in Scene Studio: shots, loop, rendering, titles and sound."],
 ].map(([name, pack, description]) => ({ name, pack, description }));
 
-export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", vibe: "studio-guide-vibe" };
+export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", world: "studio-guide-world", vibe: "studio-guide-vibe" };
 
-/** @param {"guides"|"knowledge"|"proto"} pack */
+/** @param {"guides"|"knowledge"|"proto"|"world"} pack */
 export async function loadPack(pack) {
   if (pack === G) return (await import("./studio-guides.js")).STUDIO_GUIDES;
   if (pack === K) return (await import("./openfini-knowledge.js")).KNOWLEDGE_SKILLS;
   if (pack === P) return (await import("./proto.js")).PROTO_SKILLS;
+  if (pack === W) return (await import("./world.js")).WORLD_SKILLS;
   throw new Error(`Unknown skill pack "${pack}".`);
 }

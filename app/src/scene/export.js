@@ -6,6 +6,7 @@
 //   exportScene(store, model, { format, scale, fps, bitrate, audioBitrate, range, onProgress, signal }) → { bytes, mime, ext, notes }
 //     format: "mp4" (H.264 + AAC, or Opus where AAC cannot be encoded) | "webm" (VP9 or VP8 + Opus) | "gif" |
 //             "frames" (PNG sequence in a ZIP) | "wav" (sound only) | "png" (the frame at range.in)
+//     `renderer` ({ render(model, t, o) → canvas }) and `length` (seconds): frames from elsewhere (world/to-scene.js)
 // Invariants: the export never changes the document; `signal` aborts between frames and releases the encoders; a
 // frame that fails to render aborts the export with the frame's time in the message (never a silent black frame).
 // Speed: video sources are decoded front to back with WebCodecs (scene/decode.js: MP4 / MOV and WebM / MKV with a
@@ -148,14 +149,14 @@ export async function exportScene(store, model, opts = {}) {
 
 async function exportFrames(store, model, opts) {
   const { format = "mp4", onProgress = () => {}, signal = null } = opts;
-  const total = duration(model);
+  const total = opts.length || duration(model);
   const { from, to } = exportRange(total, opts.range, format);
   const scale = Math.max(0.05, Math.min(4, opts.scale || 1));
   const fps = Math.max(1, Math.min(model.fps, opts.fps || model.fps));
   const notes = [];
   // referenced media that is offline (scene/media-refs.js) renders like a missing source: say so instead of a silent gap
   if (Object.values(model.media || {}).some((x) => typeof x.path === "string" && x.path && !x.bytes?.length)) notes.push(N_("Some linked media files are offline; their clips are missing from the export. Relink them in the Media panel."));
-  const renderer = createExactRenderer(store, { fast: opts.fast !== false });
+  const renderer = opts.renderer || createExactRenderer(store, { fast: opts.fast !== false });
   const frameCount = Math.max(1, Math.round((to - from) * fps));
   const frameAt = async (i) => {
     const t = from + i / fps;

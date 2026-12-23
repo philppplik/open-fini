@@ -514,7 +514,9 @@ function createOp(d, op) {
       if (!S.NODE_TYPES.includes(spec.type)) throw new OpError("type", `Unknown node type “${spec.type}”.`);
       const id = spec.id != null ? d.claim(spec.id) : d.newIdFor("node");
       const fields = fieldsCheck(spec.fields, S.UPDATABLE_FIELDS, "node");
-      d.put({ ...S.nodeDefaults(spec.type), ...fields, id, type: spec.type, scene, parent: parentId, ord: ordKey });
+      const def = S.nodeDefaults(spec.type);
+      if (fields.mesh) delete def.prim; // the default box is for a mesh without a shape of its own
+      d.put({ ...def, ...fields, id, type: spec.type, scene, parent: parentId, ord: ordKey });
       ids.push(id);
       const kids = spec.children ?? [];
       if (!Array.isArray(kids)) throw new OpError("bad-op", "`children` must be a list.");

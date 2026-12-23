@@ -254,6 +254,30 @@ Current limits:
   chooses it, exports take the start of the timeline. Image textures are read from PNG files only. USDZ is not
   supported.
 
+**Building scenes.** These commands are the functions of the app's assistant, from the same definitions (the capability
+registry, [reference with every option](capabilities.md#registry-reference)): `scene-get`, `object-create`, `object-update`,
+`object-duplicate`, `object-move`, `object-delete`, `arrangement-apply`, `mesh-update`, `material-apply`, `light-update`,
+`camera-update` and `animation-apply`. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+Errors name the wrong part and what to write instead; `--json` gives them as an object.
+
+```bash
+ofini new world isle.ofini --template empty
+ofini world object-create isle.ofini --objects '[{"type":"terrain","name":"Island","shape":"island"},{"type":"tree","name":"Tree","on":"Island"}]' --in-place
+ofini world arrangement-apply isle.ofini --objects Tree --layout scatter --on Island --count 20 --in-place
+ofini world light-update isle.ofini --look golden-hour --in-place
+ofini world camera-update isle.ofini --view hero --in-place
+ofini world render isle.ofini --preview
+```
+
+In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:
+
+```json
+[
+  { "op": "material.create", "id": "mtfloor", "preset": "parquet" },
+  { "op": "node.update", "id": "nfloor", "set": { "mats": ["mtfloor"] } }
+]
+```
+
 **Animation without a window.** `ofini world apply` also takes these operations; each is written out as ordinary keys, so
 the scene opens in the studio like one made by hand. Times are seconds.
 
@@ -269,14 +293,6 @@ the scene opens in the studio like one made by hand. Times are seconds.
 
 `ofini world inspect --node <id>` lists under `animatable` what a node and its materials can animate, `lint` finds keys
 that do nothing, and `render --preview --time <s>` shows a moment.
-In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:
-
-```json
-[
-  { "op": "material.create", "id": "mtfloor", "preset": "parquet" },
-  { "op": "node.update", "id": "nfloor", "set": { "mats": ["mtfloor"] } }
-]
-```
 
 ```sh
 ofini new world shot.ofini --template product

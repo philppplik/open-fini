@@ -94,19 +94,6 @@ export function registerFileCommands(app) {
       app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage());
-      // a Proto design while the Labs switch is off: say how to open it (studios/proto.js)
-      if (doc.office?.kind === "proto" && !app.prefs.labsProto) {
-        app.toast(t("This is a Proto Studio design. Turn on Settings ▸ Labs ▸ Proto Studio to edit it."), "warning", 12000, {
-          label: t("Turn on"),
-          run: () => (app.setPref("labsProto", true), app.setStudio("proto", { user: true })),
-        });
-      }
-      if (doc.office?.kind === "world" && !app.prefs.labsWorld) {
-        app.toast(t("This is a World Studio scene. Turn on Settings ▸ Labs ▸ World Studio to edit it."), "warning", 12000, {
-          label: t("Turn on"),
-          run: () => (app.setPref("labsWorld", true), app.setStudio("world", { user: true })),
-        });
-      }
       addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r));
       return doc;
     }
@@ -118,6 +105,8 @@ export function registerFileCommands(app) {
     throw new Error(`“${file.name}” is not a file OpenFini can open.`);
   }
   app.openFile = openFile;
+  // a World scene or Proto design while its Labs switch is off: a card says how to open it
+  app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
     const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true });
