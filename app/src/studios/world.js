@@ -1,6 +1,6 @@
 // World Studio: 3D scenes on a pure model rendered through a pinned three.js (docs/world-studio.md,
-// docs/concepts/world-studio.md, ADR 0035). Only this definition, the menus and the Labs switch are start-up code; the
-// host (world/host.js), the workspace, the renderer (world/render/) and the engine (engine/world/) load on first use.
+// docs/concepts/world-studio.md, ADR 0035). Only this definition, the names of the menus and the Labs switch are start-up code;
+// the menus (world/menus.js), the host (world/host.js), the workspace, the renderer (world/render/) and the engine (engine/world/) load on first use.
 // World documents are OpenFini documents whose project (doc.office, core/office.js) has kind "world"; the Office Suite
 // never mounts them (office/host.js sends them here).
 //
@@ -31,48 +31,9 @@ export const WORLD_STUDIO = {
   essentials: { left: [["world-assets"]], right: [["world-outliner"], ["world-properties", "world-scene"]], sizes: { left: 216, right: 300 } },
 };
 
-/** Menus of the World Studio (merged into ui/menus.js MENUS). The commands register when the studio first shows. */
-export const WORLD_MENUS = [
-  { label: "Edit", studios: ["world"], items: ["edit.undo", "edit.redo", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.selectAll", "world.deselect", "world.selectInvert", "world.selectParent", "world.selectChildren", "-", "world.rename", "-", "edit.preferences"] },
-  {
-    label: "Add",
-    studios: ["world"],
-    items: [
-      { label: "Mesh", items: ["world.add.box", "world.add.rounded-box", "world.add.sphere", "world.add.icosphere", "world.add.cylinder", "world.add.cone", "world.add.torus", "world.add.plane", "world.add.grid", "world.add.capsule", "world.add.disc", "world.add.tube", "world.add.pyramid", "world.add.prism", "world.add.stairs", "world.add.star", "world.add.heart", "world.add.knot", "world.add.mascot"] },
-      { label: "Light", items: ["world.add.light.point", "world.add.light.sun", "world.add.light.spot", "world.add.light.area", "world.add.light.hemi"] },
-      "world.add.camera",
-      "world.add.empty",
-      "-",
-      "world.addMenu",
-    ],
-  },
-  {
-    label: "Object",
-    studios: ["world"],
-    items: [
-      "world.transform.move", "world.transform.rotate", "world.transform.scale", "-",
-      { label: "Apply Transform", items: ["world.apply.location", "world.apply.rotation", "world.apply.scale", "world.apply.all"] },
-      { label: "Set Origin", items: ["world.origin.geometry", "world.origin.bottom", "world.origin.cursor"] },
-      "-", "world.parent", "world.clearParent", "world.group", "-", "world.hide", "world.unhideAll", "world.toggleLock", "-",
-      "world.cursorToSelected", "world.cursorReset",
-    ],
-  },
-  {
-    label: "View",
-    studios: ["world"],
-    items: [
-      "world.view.frameAll", "world.view.frameSelected", "-",
-      "world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "world.view.camera", "world.view.ortho", "world.view.alignCamera", "world.view.fly", "-",
-      "world.shading.wireframe", "world.shading.solid", "world.shading.material", "world.shading.rendered", "world.shading.xray", "-",
-      "world.tool.select", "world.tool.move", "world.tool.rotate", "world.tool.scale", "world.snap", "world.localSpace", "-",
-      { label: "Grid", items: ["world.grid.toggle", "-", "world.grid.square", "world.grid.rect", "world.grid.isometric", "world.grid.dimetric", "world.grid.axonometric", "world.grid.triangular", "world.grid.hex", "world.grid.polar"] },
-      { label: "Workplane", items: ["world.workplane.ground", "world.workplane.front", "world.workplane.side", "world.workplane.view"] },
-      { label: "Pivot", items: ["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"] },
-      { label: "Keymap", items: ["world.keymap.blender", "world.keymap.simple"] },
-      "-", "view.theme",
-    ],
-  },
-];
+/** Menus of the World Studio (merged into ui/menus.js MENUS). Only their names are start-up code: world/menus.js fills
+ *  the items when the studio first shows. `mode`: the menu shows only in that mode (ui/menubar-select.js). */
+export const WORLD_MENUS = [["Edit"], ["Add", "object"], ["Select"], ["Object", "object"], ["View"]].map(([label, mode]) => ({ label, mode, studios: ["world"], items: [] }));
 
 /**
  * Registers the World Studio while the Labs switch is on (now, and when it is turned on later).

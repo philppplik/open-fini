@@ -9,6 +9,7 @@
 //   GROUND, WORLD_GRID, GRID_TYPE_IDS
 //   planeAxes(plane) → { u, v, n }        toPlane(plane, p) → [u, v, h]     fromPlane(plane, u, v, h = 0) → point
 //   planeFromView(lens, through) → plane (facing the camera)                 alignedPlane("xy" | "yz" | "xz", origin)
+//   viewPlane(plane, lens) → the plane to draw the grid on: the ground turns to face an orthographic front or side view
 //   snapPoint(spec, plane, p, tol, rise = 0) → { point, kind, feature } the point snapped on the plane (its height kept): a grid
 //       vertex or line within `tol` meters, else the increment size / subdivisions
 //   gridLines(spec, plane, center, extent, ppm) → { major, minor, majorAlpha, minorAlpha } as 3D segment lists
@@ -50,6 +51,14 @@ export function alignedPlane(axes = "xz", origin = [0, 0, 0]) {
   if (axes === "xy") return { origin: origin.slice(), normal: [0, 0, 1], xAxis: [1, 0, 0] };
   if (axes === "yz") return { origin: origin.slice(), normal: [1, 0, 0], xAxis: [0, 0, -1] };
   return { origin: origin.slice(), normal: [0, 1, 0], xAxis: [1, 0, 0] };
+}
+
+/** The ground grid is a line when seen from the side: straight front and side views draw it on the plane facing them. */
+export function viewPlane(plane, l) {
+  if (plane !== GROUND || !l.ortho) return plane;
+  if (Math.abs(l.back[2]) > 0.9999) return alignedPlane("xy", plane.origin);
+  if (Math.abs(l.back[0]) > 0.9999) return alignedPlane("yz", plane.origin);
+  return plane;
 }
 
 export function gridView(spec, plane, l, height) {

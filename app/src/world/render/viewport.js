@@ -8,8 +8,8 @@
 // second render to the canvas would replace the pipeline's frame on WebGPU) and drawn after the scene otherwise.
 //
 // Public API
-//   createViewport({ canvas, preference?, render?, geometry?, caps?, onLost?, onRestored?, onSafeMode? })
-//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId), frame(camera?), resize(w, h, dpr),
+//   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onLost?, onRestored?, onSafeMode? })
+//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId), frame(camera?), frameViews(views), resize(w, h, dpr),
 //                 camera(), capture(options), stats(), dispose() }>
 import { loadThree } from "./three.js";
 import { createBackend } from "./backend.js";
@@ -27,7 +27,7 @@ export async function createViewport(o) {
   let pipeline = null;
   let pipelineCamera = null;
   let size = [o.canvas.width || 1, o.canvas.height || 1];
-  const sync = createSync(THREE, { geometry: o.geometry });
+  const sync = createSync(THREE, { geometry: o.geometry, live: o.live });
   const env = createEnvironment(THREE);
   const overlay = createOverlay(THREE);
   scene.add(sync.root);
@@ -104,6 +104,31 @@ export async function createViewport(o) {
         overlay.render(r, camera);
       }
       await picker.flush(scene, camera, size[0], size[1]);
+    },
+    /**
+     * Several views of the scene side by side (the four-view layout): [{ camera, x, y, w, h, before() }] in CSS pixels,
+     * drawn straight to the canvas without the temporal pipeline, which keeps its history for one camera.
+     */
+    async frameViews(views) {
+      const r = backend.renderer;
+      if (!r) return;
+      const gl = !!r.backend?.isWebGLBackend;
+      const auto = [r.autoClear, r.autoClearColor, r.autoClearDepth, r.autoClearStencil];
+      r.setScissorTest(true);
+      try {
+        views.forEach((v, i) => {
+          v.before?.();
+          r.setViewport(v.x, v.y, v.w, v.h);
+          r.setScissor(v.x, v.y, v.w, v.h);
+          r.autoClear = r.autoClearColor = r.autoClearDepth = r.autoClearStencil = i === 0 || gl; // a WebGPU clear covers the whole canvas, a WebGL one the scissor
+          r.render(scene, v.camera);
+        });
+      } finally {
+        [r.autoClear, r.autoClearColor, r.autoClearDepth, r.autoClearStencil] = auto;
+        r.setScissorTest(false);
+        r.setViewport(0, 0, size[0], size[1]);
+        r.setScissor(0, 0, size[0], size[1]);
+      }
     },
     resize(w, h, dpr = 1) {
       size = [Math.max(1, w), Math.max(1, h)];

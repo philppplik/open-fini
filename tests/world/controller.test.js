@@ -84,9 +84,13 @@ test("controller: selection, outliner order and keyboard cycling", () => {
 
 test("controller: modes available in this version", () => {
   const { ctl } = harness(scene().m);
-  assert.deepEqual(AVAILABLE_MODES, ["object"]);
-  assert.equal(ctl.setMode("edit"), false);
+  assert.deepEqual(AVAILABLE_MODES, ["object", "edit"]);
+  assert.equal(ctl.setMode("sculpt"), false);
   assert.equal(ctl.mode, "object");
+  ctl.select(["nG"]);
+  assert.equal(ctl.setMode("edit"), true);
+  assert.equal(ctl.clear(), false, "the edited object stays selected");
+  assert.deepEqual(ctl.selection, ["nG"]);
 });
 
 test("controller: delete, duplicate, hide and rename are single undo steps", () => {

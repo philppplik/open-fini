@@ -19,6 +19,10 @@
 .of-world__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--of-text) 10%, transparent); }
 .of-world__btn.is-on { background: color-mix(in srgb, var(--of-accent) 22%, transparent); border-color: var(--of-accent); }
 .of-world__btn.is-text { min-width: 56px; border-color: var(--of-border); }
+.of-world__btn.is-text { gap: 6px; }
+.of-world__btn.is-primary { border-color: var(--of-accent); background: var(--of-accent); color: var(--of-on-accent, #fff); }
+.of-world__btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--of-accent) 85%, #000); }
+.of-world__btn .of-world__caret { margin-left: 3px; font-size: 9px; }
 .of-world__btn:disabled { opacity: 0.4; cursor: default; }
 .of-world__select, .of-world__step { height: 26px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-input, var(--of-bg-app)); color: inherit; font: inherit; font-size: var(--of-fs-sm); }
 .of-world__step { width: 64px; padding: 0 6px; }
@@ -33,6 +37,12 @@
 .of-world__hud, .of-world__badge { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; max-width: 90%; padding: 4px 10px; border-radius: 6px; background: rgb(20 20 24 / 0.85); color: #f4f4f5; font-size: var(--of-fs-sm); font-variant-numeric: tabular-nums; pointer-events: none; }
 .of-world__hud { bottom: 12px; }
 .of-world__badge { top: 12px; }
+/* the way out of local view, four views and face orientation */
+.of-world__chips { position: absolute; bottom: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+.of-world__chips[hidden] { display: none; }
+.of-world__chip { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 999px; background: rgb(20 20 24 / 0.85); color: #f4f4f5; font: inherit; font-size: var(--of-fs-sm); cursor: pointer; }
+.of-world__chip:hover { background: rgb(50 50 58 / 0.95); }
+.of-world__chip:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
 .of-world__hud[hidden], .of-world__badge[hidden] { display: none; }
 
 /* ---- outliner (fills its dock group: only the rows in view exist, so the list needs a height of its own) */

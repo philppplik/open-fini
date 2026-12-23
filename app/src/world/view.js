@@ -3,13 +3,18 @@
 // the tools through `overlay`), shading modes, and the read-only software preview when the device has neither WebGPU
 // nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
 //
-//   createView(host, { model(), scene(), grid(), lens(size), cameraView(), shading(), overlay(ctx, size), preference, onReady,
-//                      onError }) → view
-//     view.size                    { w, h } in CSS pixels
+//   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), isolated(id),
+//                      overlay(ctx, size), preference, onReady, onSynced, onEvaluated, onError }) → view
+//     view.size                    { w, h } of the whole viewport in CSS pixels; `panes(size)` of the workspace splits it
+//                                  into one or four views: [{ x, y, w, h, lens, cameraView }]
 //     view.ready / view.mode       "gpu" | "software" | "loading" | "error"
 //     view.render()                renders the model (a new revision, a camera change: call it, frames are coalesced)
 //     view.drawOverlay()           redraws only the overlay (hover, marquee, gizmo state)
-//     view.pick(sx, sy) → node id | null   the object under a screen point (GPU raycast on the real geometry)
+//     view.pick(sx, sy, pane) → { id, point, distance } | null   the object under a point of a pane (raycast on the real
+//                                  geometry)
+//     view.setEdit(edit | null) / view.editMoved(positions, mesh) / view.editSelected()   edit mode: the mesh being edited
+//                                  stands for the stored one, with its cage (render/cage.js); edit = { ids, matrix, mesh,
+//                                  data, tris, selection(), through() }
 //     view.stats() → { triangles, objects, gpuBytes, backend } | null
 //     view.warnings(node)          notes of the modifier evaluation (world/evaluate.js)
 //     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
@@ -32,7 +37,7 @@ export function createView(host, o) {
   const size = { w: 1, h: 1, dpr: 1 };
   let vp = null;
   let THREE = null;
-  let cams = null;
+  let cams = []; // per pane: { persp, ortho }
   let frames = 0;
   let raf = 0;
   let destroyed = false;
@@ -53,7 +58,7 @@ export function createView(host, o) {
       o.onEvaluated?.(id);
     },
   });
-  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, pick, stats, capture, destroy, setBadge };
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, stats, capture, destroy, setBadge };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -81,18 +86,19 @@ export function createView(host, o) {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
-      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, onRestored: () => render() });
+      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onRestored: () => (dropCage(), render()) });
       if (destroyed) return vp.dispose();
       // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
       vp.overlay.scene.visible = false;
-      cams = { persp: new THREE.PerspectiveCamera(40, 1, 0.05, 1000), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000) };
       overrides = {
-        solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0 }),
+        solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }),
         wire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true }),
         xray: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }),
         xrayWire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false }),
       };
-      makeGrid();
+      // front faces blue, back faces red (View ▸ Overlays ▸ Face Orientation)
+      overrides.orientation = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+      overrides.orientation.colorNode = THREE.TSL.select(THREE.TSL.frontFacing, THREE.TSL.color(0x4a7dff), THREE.TSL.color(0xe5484d));
       makeSolidLights();
       view.mode = "gpu";
       resize();
@@ -109,9 +115,12 @@ export function createView(host, o) {
 
   // ------------------------------------------------------------------------------------------- camera
 
-  function applyLens(l) {
-    const aspect = size.w / size.h;
-    const cam = l.ortho ? cams.ortho : cams.persp;
+  const panes = () => o.panes(size);
+
+  function applyLens(l, pane, i) {
+    const aspect = pane.w / pane.h;
+    const c = (cams[i] ||= { persp: new THREE.PerspectiveCamera(40, 1, 0.05, 1000), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000) });
+    const cam = l.ortho ? c.ortho : c.persp;
     if (l.ortho) Object.assign(cam, { left: -l.size * aspect, right: l.size * aspect, top: l.size, bottom: -l.size, near: -1000, far: 1000 });
     else Object.assign(cam, { fov: l.fov, aspect, near: l.near, far: l.far });
     cam.position.set(l.eye[0], l.eye[1], l.eye[2]);
@@ -122,23 +131,25 @@ export function createView(host, o) {
     return cam;
   }
 
-  /** The three.js camera of this frame: the scene camera in camera view, else the editor camera. */
-  function frameCamera() {
-    if (o.cameraView()) {
+  /** The three.js camera of a pane: the scene camera in camera view, else the editor camera. */
+  function frameCamera(pane, i) {
+    if (pane.cameraView) {
       const c = vp.camera();
       if (c) {
+        if (c.isPerspectiveCamera) c.aspect = pane.w / pane.h;
+        c.updateProjectionMatrix();
         c.updateMatrixWorld(true);
         return c;
       }
     }
-    return applyLens(o.lens(size));
+    return applyLens(pane.lens, pane, i);
   }
 
   // ------------------------------------------------------------------------------------------- ground grid
 
   // The grid is part of the scene pass, so objects cover it; it is outside `sync.root`, so it is never picked, and
   // marked as an overlay, so captures skip it. It fades out with the distance from the view target.
-  let grid = null;
+  const grids = []; // one per pane
   function makeGrid() {
     const { TSL } = THREE;
     const target = TSL.uniform(new THREE.Vector3());
@@ -156,18 +167,22 @@ export function createView(host, o) {
     };
     const axes = [lines(1), lines(1)];
     for (const x of axes) x.obj.renderOrder = -0.5; // over the grid lines they coincide with
-    grid = { major: lines(1), minor: lines(0.55), axes, target, radius, key: null, group: new THREE.Group() };
+    const grid = { major: lines(1), minor: lines(0.55), axes, target, radius, key: null, group: new THREE.Group() };
     grid.group.userData.overlay = true;
     grid.group.add(grid.major.obj, grid.minor.obj, axes[0].obj, axes[1].obj);
     vp.scene.add(grid.group);
+    return grid;
   }
 
-  function updateGrid() {
-    const g = o.grid();
-    grid.group.visible = g.visible && !o.cameraView();
+  function updateGrid(pane, i) {
+    const state = o.grid();
+    const grid = (grids[i] ||= makeGrid());
+    for (const x of grids) if (x) x.group.visible = false;
+    grid.group.visible = state.visible && !pane.cameraView;
     if (!grid.group.visible) return;
-    const l = o.lens(size);
-    const v = G.gridView(g.spec, g.plane, l, size.h);
+    const l = pane.lens;
+    const g = { ...state, plane: G.viewPlane(state.plane, l) };
+    const v = G.gridView(g.spec, g.plane, l, pane.h);
     grid.target.value.set(...l.target);
     grid.radius.value = v.extent / 2;
     // a hair in front of its plane, so a ground object at the same height does not flicker; behind it when rendered
@@ -210,8 +225,7 @@ export function createView(host, o) {
     vp.scene.add(solidLights.group);
   }
 
-  function aimSolidLight() {
-    const l = o.lens(size);
+  function aimSolidLight(l) {
     const at = l.back.map((v, i) => v + l.up[i] * 0.8 - l.right[i] * 0.5);
     solidLights.key.position.set(...at);
   }
@@ -229,7 +243,8 @@ export function createView(host, o) {
     const mode = o.shading();
     const xray = o.xray?.();
     const scene = vp.scene;
-    if (mode === "solid") scene.overrideMaterial = xray ? overrides.xray : overrides.solid;
+    if (o.faceOrientation?.()) scene.overrideMaterial = overrides.orientation;
+    else if (mode === "solid") scene.overrideMaterial = xray ? overrides.xray : overrides.solid;
     else if (mode === "wireframe") scene.overrideMaterial = xray ? overrides.xrayWire : overrides.wire;
     else scene.overrideMaterial = null;
     if (mode === "solid" || mode === "wireframe") {
@@ -243,14 +258,74 @@ export function createView(host, o) {
     });
   }
 
-  /** Boolean cutters are not drawn (the tools outline them); a layer hides the object without its children. */
-  function applyCutters(model) {
-    const next = evaluator.cutters(model);
-    for (const id of new Set([...next, ...hiddenCutters])) {
-      const obj = vp.sync.objectFor(id);
-      if (obj) next.has(id) ? obj.layers.disable(0) : obj.layers.enable(0);
+  /**
+   * Boolean cutters are not drawn (the tools outline them), nor objects outside the local view; an edited object in
+   * wireframe shading shows its cage instead of triangles. A layer hides an object without its children.
+   */
+  function applyLayers(model) {
+    hiddenCutters = evaluator.cutters(model);
+    const caged = o.shading() === "wireframe" && edit ? new Set(edit.ids) : null;
+    vp.sync.root.traverse((obj) => {
+      const id = obj.userData.worldId;
+      if (!id || obj.isLight || obj.isCamera) return;
+      hiddenCutters.has(id) || o.isolated?.(id) || caged?.has(id) ? obj.layers.disable(0) : obj.layers.enable(0);
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------- edit mode
+
+  let edit = null;
+  let cage = null;
+  let cageMesh = null;
+  function dropCage() {
+    try {
+      cage?.dispose();
+    } catch {
+      /* a lost device may fail to release */
     }
-    hiddenCutters = next;
+    cage = cageMesh = null;
+  }
+
+  function setEdit(next) {
+    if (edit) evaluator.setLive(edit.ids, null);
+    for (const id of edit?.ids || []) stale.add(id);
+    edit = next;
+    if (edit) evaluator.setLive(edit.ids, edit.mesh, edit.data);
+    for (const id of edit?.ids || []) stale.add(id);
+    if (!edit) dropCage();
+    lastShading = null; // the edited object's layer depends on the shading
+    render();
+  }
+
+  /** The same topology at new places. `mesh` is the kernel mesh with these positions (for its modifiers). */
+  function editMoved(positions, mesh) {
+    if (!edit) return;
+    edit.mesh = mesh;
+    evaluator.setLive(edit.ids, mesh, edit.data);
+    vp?.sync.moveGeometry(edit.data, positions);
+    cage?.setPositions(positions);
+    if (edit.modified) for (const id of edit.ids) stale.add(id);
+    render();
+  }
+
+  function editSelected() {
+    if (cage && edit) cage.setSelection(edit.selection());
+    render();
+  }
+
+  let cageMod = null;
+  async function updateCage() {
+    if (!edit) return;
+    cageMod ||= await import("./render/cage.js");
+    if (!edit) return;
+    cage ||= cageMod.createCage(THREE, vp.scene);
+    if (cageMesh !== edit.data) {
+      cageMesh = edit.data;
+      cage.setMesh(edit.mesh, edit.tris);
+      cage.setSelection(edit.selection());
+    }
+    cage.setMatrix(edit.matrix());
+    cage.setThrough(edit.through());
   }
 
   // ------------------------------------------------------------------------------------------- frames
@@ -272,7 +347,7 @@ export function createView(host, o) {
     if (view.mode === "gpu" && vp && model) {
       rendering = true;
       try {
-        const shading = o.shading() + (o.xray?.() ? "+x" : "");
+        const shading = [o.shading(), !!o.xray?.(), !!o.faceOrientation?.(), o.isolated?.key?.()].join();
         if (model !== lastModel) for (const id of evaluator.changed(model)) stale.add(id);
         if (model !== lastModel || sid !== lastScene || shading !== lastShading || stale.size) {
           if (stale.size) vp.sync.invalidate(stale);
@@ -282,11 +357,21 @@ export function createView(host, o) {
           lastScene = sid;
           lastShading = shading;
           applyShading();
-          applyCutters(model);
+          applyLayers(model);
+          o.onSynced?.();
         }
-        updateGrid();
-        if (solidLights.group.visible) aimSolidLight();
-        await vp.frame(frameCamera());
+        await updateCage();
+        const list = panes();
+        const prepare = (p, i) => {
+          updateGrid(p, i);
+          if (solidLights.group.visible) aimSolidLight(p.lens);
+          cage?.frame({ ortho: p.lens.ortho, size: p.lens.size, w: p.w, h: p.h });
+        };
+        if (list.length > 1) await vp.frameViews(list.map((p, i) => ({ ...p, camera: frameCamera(p, i), before: () => prepare(p, i) })));
+        else {
+          prepare(list[0], 0);
+          await vp.frame(frameCamera(list[0], 0));
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -340,10 +425,10 @@ export function createView(host, o) {
 
   // ------------------------------------------------------------------------------------------- picking
 
-  function pick(sx, sy) {
+  function pick(sx, sy, pane = panes()[0]) {
     if (view.mode !== "gpu" || !vp) return null;
-    const cam = frameCamera();
-    const hit = vp.picker.raycast(vp.sync.root, cam, (sx / size.w) * 2 - 1, 1 - (sy / size.h) * 2);
+    const cam = frameCamera(pane, 4); // a camera of its own: the drawn ones may be in use
+    const hit = vp.picker.raycast(vp.sync.root, cam, (sx / pane.w) * 2 - 1, 1 - (sy / pane.h) * 2);
     return hit ? { id: vp.sync.idOf(hit.object), point: hit.point, distance: hit.distance } : null;
   }
 
@@ -358,7 +443,7 @@ export function createView(host, o) {
 
   function capture(opts = {}) {
     if (!vp) return Promise.reject(new Error(t("The viewport is not ready.")));
-    return vp.capture({ camera: frameCamera(), ...opts });
+    return vp.capture({ camera: frameCamera(panes()[0], 4), ...opts });
   }
 
   function destroy() {
@@ -367,7 +452,8 @@ export function createView(host, o) {
     ro.disconnect();
     try {
       for (const m of Object.values(overrides || {})) m.dispose();
-      for (const part of grid ? [grid.major, grid.minor] : []) (part.obj.geometry.dispose(), part.m.dispose());
+      dropCage();
+      for (const g of grids) for (const part of [g?.major, g?.minor]) (part?.obj.geometry.dispose(), part?.m.dispose());
       vp?.dispose();
     } catch {
       /* a lost device may fail to release */

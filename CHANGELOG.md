@@ -7,12 +7,14 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **World Studio: edit mode selection and views (Labs, task T6 of 1.4.0, part 1)** ([user guide](docs/world-studio.md#edit-mode)): *Edit mesh* (Enter, or Tab after a click) opens the vertices, edges and faces of a mesh. Select by click, box, lasso, painted circle, edge loop, edge ring, connected part, grow and shrink, by trait and with the keyboard; X-Ray selects through. The viewport gets four views, local view, axes to click and drag, a face orientation, statistics and normals overlay, *Look Through Selected Camera*, and *Align Camera to View* in scenes without a camera.
 - **A real terminal in the Code studio** ([user guide](docs/code-studio.md#terminal)): desktop app. Your own shell (PowerShell, Command Prompt, Git Bash, WSL, zsh, bash, fish) in the project folder, with tabs, search, copy and paste, clickable links and file references, and a link for every server that comes up. The console without a shell stays available.
 - **`ofini` and `openfini` in the terminal with every installer** ([guide](docs/cli.md#install), [ADR 0038](docs/adr/0038-installed-cli.md)): the desktop packages now bring the command line tool as one small program that needs no Node.js. Windows setup and MSI put it on the PATH and remove it again, `.deb` and `.rpm` install it in `/usr/bin`, and macOS and the AppImage offer it under *Help ▸ Command Line Tool…*. *Settings ▸ Command line* and `ofini setup` show, repair and remove it. Setup snippets for `ofini mcp` in Claude Code, Codex, Cursor and OpenCode are in [mcp-server.md](docs/mcp-server.md#set-up-your-agent).
 - **Assets panel with icons, licenses and credits** ([guide](docs/assets.md)): search icons and place them as editable vectors in the color of the text or fill, by keyboard, click or drag, in Vector, Pixel, Layout and Proto, where they follow the design's own components and styles in the same panel. Works offline with the included icons; Iconify (over 200,000 open icons) can be turned on once, with the server address and what is sent in view, or with your own server. License and author show before you place an icon and stay with it; *File ▸ Credits…* writes the credits as text or HTML, and the export dialog and design checks say when one is needed. The assistant can search and place assets, and extensions can add sources (permission `assets`, example `icon-source`).
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
 
 ### Changed
+- **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
 - **Commands of the console and the assistant run only in trusted folders**, get a filtered environment instead of all your variables, and are stopped when they open a port to the network. The console has no time limit any more.
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
@@ -20,6 +22,7 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
   closing right after typing in Code asks first; a document of the last session that cannot be read moves to
   *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
