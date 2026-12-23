@@ -20,6 +20,7 @@ import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../
 import { badgeText } from "./changes.js";
 import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
+import { createNowLine } from "./now-line.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
 
@@ -338,18 +339,24 @@ export function createChat(vs) {
     undoRows.get(runId)();
     return row;
   }
-  const paintUndo = () => [...undoRows.values()].forEach((f) => f());
+  const stepLists = new Map(); // run id → repaint of its steps (step-list.js)
+  const paintUndo = () => [...undoRows.values(), ...stepLists.values()].forEach((f) => f());
   session.on("runs", paintUndo);
   session.on("status", paintUndo);
-  session.on("chat", () => undoRows.clear());
+  session.on("chat", () => (undoRows.clear(), stepLists.clear()));
 
   async function runSummary(runId) {
     const r = runId && vs.changes?.run(runId);
     if (!r || r.stat.empty) return;
-    const { changeSummaryList } = await import("./diff-view.js");
-    const card = h("section.of-vsum", { "aria-label": t("Changes of this run") },
+    const own = session.session;
+    const [{ changeSummaryList }, { stepList }] = await Promise.all([import("./diff-view.js"), import("./step-list.js")]);
+    if (session.session !== own || own.running || thread.querySelector(`.of-vsum[data-run="${CSS.escape(runId)}"]`)) return;
+    const steps = stepList(app, session, runId);
+    if (steps) stepLists.set(runId, steps.paint);
+    const card = h("section.of-vsum", { "aria-label": t("Changes of this run"), "data-run": runId },
       h("div.of-vsum__head", iconEl("file-earmark-diff"), h("strong", t("Changed in this run")), h("span.of-vchg__stat", badgeText(r.stat))),
       changeSummaryList(r.set),
+      steps?.el,
       h("div.of-vsum__acts",
         h("button.of-btn.of-btn--sm.of-btn--primary", { type: "button", onclick: () => openChanges({ title: t("Review changes"), set: r.set, doc: r.doc, runId }) }, iconEl("eye"), t("Review changes")),
         r.set.layers.length ? h("button.of-btn.of-btn--sm", { type: "button", onclick: () => vs.openTab("canvas") || vs.canvas?.compare(runId) }, iconEl("layout-split"), t("Before / after")) : null,
@@ -507,7 +514,7 @@ export function createChat(vs) {
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
   const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), sendBtn), mentions.popover, mentions.live);
-  const root = h("div.of-vchat", main, h("div.of-vchat__dock", box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
+  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
 
   // grows with the text up to 40% of the panel height (max 220 px), then scrolls inside
   const autosize = () => {
@@ -863,6 +870,7 @@ export function createChat(vs) {
     renderHistory();
     // switching to a chat that is still working: its live events are replayed next (hub SessionView)
     if (session.running) showPending(true);
+    else runSummary(vs.hub.active?.runId);
     paintPills();
     suggest();
   });
@@ -950,6 +958,7 @@ export function createChat(vs) {
     note(err.message || String(err), "error", { label: "Retry", run: retryLast });
     finishBubble(cur, true);
     cur = null;
+    runSummary(vs.hub.active?.runId); // what was done before the problem can be undone
   });
   session.on("done", (res) => {
     settleRun();

@@ -116,3 +116,21 @@
 .of-vdot.bad { background: var(--of-danger); }
 .of-vlog__entry.fallback .of-vlog__ico { color: var(--of-accent, #4f8cff); }
 @media (prefers-reduced-motion: reduce) { .of-vroute__row { transition: none; } }
+
+/* ---- live view (ui/vibe/live-view.js): the Follow switch and the marks where the assistant works */
+.of-follow { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 8px; border-radius: 999px; font-size: var(--of-fs-sm); color: var(--of-text-dim); }
+.of-follow[hidden] { display: none; }
+.of-follow:hover { background: var(--of-hover); color: var(--of-text); }
+.of-follow:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.of-follow__knob { width: 24px; height: 14px; padding: 2px; border-radius: 999px; background: var(--of-text-dim); transition: background 0.15s; }
+.of-follow__knob::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--of-bg-panel); transition: transform 0.15s; }
+.of-follow[aria-checked="true"] { color: var(--of-text); }
+.of-follow[aria-checked="true"] .of-follow__knob { background: var(--of-accent); }
+.of-follow[aria-checked="true"] .of-follow__knob::after { transform: translateX(10px); }
+.of-aimarks { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.of-aimark { position: absolute; top: 0; left: 0; border: 2px solid var(--of-accent); border-radius: 6px; background: color-mix(in srgb, var(--of-accent) 7%, transparent); animation: of-aimark-in 0.2s ease-out; }
+.of-aimark span { position: absolute; top: 3px; right: 3px; padding: 0 5px; border-radius: 4px; background: var(--of-accent); color: var(--of-on-accent, #fff); font-size: 10px; font-weight: 600; line-height: 15px; }
+@keyframes of-aimark-in { from { opacity: 0; } }
+.of-reduce-motion .of-aimark { animation: none; }
+.of-reduce-motion .of-follow__knob, .of-reduce-motion .of-follow__knob::after { transition: none; }
+@media (prefers-reduced-motion: reduce) { .of-aimark { animation: none; } .of-follow__knob, .of-follow__knob::after { transition: none; } }

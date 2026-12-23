@@ -17,7 +17,6 @@ import { withOfflinePreviewCsp } from "../../core/network.js";
 import { exportRaster } from "../../core/io.js";
 import { layerIcon } from "./layer-icons.js";
 import { layerBounds } from "./composer-mentions.js";
-import { createNowLine } from "./now-line.js";
 import { appMeta } from "../../appdata/module.js";
 
 const MAX_RENDER = 1800;
@@ -66,7 +65,7 @@ export function createCanvasPanel(vs) {
   const outline = h("div.of-vcv__outline", { role: "tree", "aria-label": t("Layers") });
   const outlineWrap = h("section.of-vcv__outwrap", h("h3", t("Layers")), outline);
   const emptyEl = h("div.of-vcv__empty");
-  const el = h("div.of-vcv", createNowLine(session), toolbar, stage, touched, info, outlineWrap, emptyEl);
+  const el = h("div.of-vcv", toolbar, stage, touched, info, outlineWrap, emptyEl);
 
   let apps = null; // the app builder's part (app-stage.js), once an app was shown
   let url = null;
@@ -513,7 +512,26 @@ export function createCanvasPanel(vs) {
       render();
     },
     compare,
+    // the live view (live-view.js): this panel as the canvas, when no studio is open
+    live: {
+      el: stage,
+      visible,
+      /** Shows page `i` of an Office document or design. */
+      showIndex(i) {
+        if (i < 0 || i === officeIdx || !office || i >= office.labels.length) return;
+        officeIdx = i;
+        scheduleRender();
+      },
+      /** A rectangle of the shown page in window coordinates. */
+      toWindow(b) {
+        const r = paper.getBoundingClientRect();
+        const k = scaleNow();
+        return { left: r.left + b.x * k, top: r.top + b.y * k, width: b.w * k, height: b.h * k };
+      },
+      index: () => (office && !stale ? officeIdx : -1),
+    },
   };
   vs.canvas = api;
+  vs.hub.canvas = api.live;
   return api;
 }

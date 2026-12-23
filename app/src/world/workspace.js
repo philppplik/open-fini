@@ -606,6 +606,7 @@ export function mountWorld(host, doc, app) {
       return info.readOnly;
     },
     model: () => preview || prj.model,
+    boundsOf: (ids) => boundsOf(prj.model, ids),
     get scene() {
       return ctl.scene;
     },

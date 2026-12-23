@@ -295,6 +295,27 @@ export function mountScene(host, doc, app) {
       commitOffice(doc, label, next, opts);
       return next;
     },
+    /** Where a clip is in the window at the playhead, or null when it is not on screen (marks of the assistant). */
+    rectOf(id) {
+      const m = model();
+      const c = m.clips[id];
+      if (!c || c.type === "audio" || state.t < c.start || state.t >= c.start + c.dur) return null;
+      const b = boxOf(c, state.t);
+      const pm = parentOf(c);
+      const r = overlay.getBoundingClientRect();
+      const k = r.width / m.width;
+      const a = ((b.rot || 0) * Math.PI) / 180;
+      const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+        const x = b.ox + (i * b.w) / 2;
+        const y = b.oy + (j * b.h) / 2;
+        const p = [b.x + x * Math.cos(a) - y * Math.sin(a), b.y + x * Math.sin(a) + y * Math.cos(a)];
+        return pm ? applyM(pm, ...p) : p;
+      });
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      return { left: r.left + Math.min(...xs) * k, top: r.top + Math.min(...ys) * k, width: (Math.max(...xs) - Math.min(...xs)) * k, height: (Math.max(...ys) - Math.min(...ys)) * k };
+    },
+    stage,
     /** Applies an edited sequence (from seqModel()) as one undo step. */
     commitSeq(label, next, opts = {}) {
       if (!next || next === model()) return prj.model;
