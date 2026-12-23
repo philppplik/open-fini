@@ -1,11 +1,11 @@
 // What is wrong with a scene, for world_lint: the rules of engine/world/lint.js and what a person would see at once
 // (things that float, sit in each other or lie outside the picture). Pure. Every finding says what to do.
 import { label, listed, nodesOf, round, shapesOf, worldOf } from "./scene.js";
-import { aspectOf } from "./look.js";
+import { aspectOf, subject } from "./look.js";
 import { evaluateAt } from "../../../engine/world/evaluate.js";
 import { lintModel } from "../../../engine/world/lint.js";
 import { subtree, worldMatrix } from "../../../engine/world/tree.js";
-import { boxCorners, invert, transformPoint, unionBounds } from "../../../engine/world/math.js";
+import { invert, transformPoint, unionBounds } from "../../../engine/world/math.js";
 
 const FIX = {
   "non-manifold": "Fine for pictures. For 3D printing, build the part again as one closed shape.",
@@ -72,18 +72,22 @@ export async function check(ctx, a) {
       const m = worldMatrix(model, cam.id);
       const eye = m.slice(12, 15);
       const inv = invert(m);
-      const main = tops.filter((x) => Math.max(...x.b[1].map((v, i) => v - x.b[0][i])) < size * 0.8 || tops.length === 1);
-      const inside = main.find((x) => x.n.type !== "group" && [0, 1, 2].every((i) => eye[i] > x.b[0][i] && eye[i] < x.b[1][i]) && x.b[1][1] - x.b[0][1] > size * 0.02);
-      if (inside) add("camera-inside", "warning", `The camera is inside ${label(inside.n)}.`, { object: cam.id, fix: "world_camera {\"view\":\"hero\"}" });
+      const main = subject({ model, scene: w.scene }, S).tops;
+      const inside = main.find((n) => {
+        const hit = n.type !== "group" && S.surface([n.id]).at(eye[0], eye[2]);
+        const b = S.bounds([n.id]);
+        return hit && eye[1] < hit.y && eye[1] > b[0][1] && b[1][1] - b[0][1] > size * 0.02;
+      });
+      if (inside) add("camera-inside", "warning", `The camera is inside or under ${label(inside)}.`, { object: cam.id, fix: "world_camera {\"view\":\"hero\"}" });
       const aspect = aspectOf(model, w.scene);
       const tan = Math.tan((cam.cam.fov * Math.PI) / 360);
-      const shown = main.map((x) => {
-        const p = boxCorners(x.b).map((q) => transformPoint(inv, q));
-        const inView = p.filter((q) => (cam.cam.kind === "ortho" ? Math.abs(q[1]) <= cam.cam.size / 2 && Math.abs(q[0]) <= (cam.cam.size / 2) * aspect : q[2] < 0 && Math.abs(q[1]) <= -q[2] * tan * 1.01 && Math.abs(q[0]) <= -q[2] * tan * aspect * 1.01));
-        return { x, k: inView.length / 8 };
+      const shown = main.map((n) => {
+        const p = subject({ model, scene: w.scene }, S, [n.id]).points.map((q) => transformPoint(inv, q));
+        return { n, k: p.filter((q) => (cam.cam.kind === "ortho" ? Math.abs(q[1]) <= cam.cam.size * 0.505 && Math.abs(q[0]) <= cam.cam.size * 0.505 * aspect : q[2] < 0 && Math.abs(q[1]) <= -q[2] * tan * 1.01 && Math.abs(q[0]) <= -q[2] * tan * aspect * 1.01)).length / p.length };
       });
-      if (main.length && shown.every((s) => s.k === 0) && !inside) add("camera-empty", "warning", "The camera may show nothing: every object lies outside or around its picture.", { object: cam.id, fix: "world_camera {\"view\":\"hero\"}, or fit with the object it should show; then look with world_screenshot." });
-      else if (main.length === 1 && shown[0].k < 1 && a.notes) add("camera-cut", "note", `${label(main[0].n)} is cut off in the picture.`, { object: cam.id, fix: "world_camera with fit." });
+      const cut = shown.filter((s) => s.k > 0 && s.k < 0.98);
+      if (shown.every((s) => s.k === 0) && !inside) add("camera-empty", "warning", "The camera shows nothing: every object lies outside its picture.", { object: cam.id, fix: "world_camera {\"view\":\"hero\"}, or fit with what it should show." });
+      else if (cut.length) add("camera-cut", "note", `The picture cuts off ${cut.slice(0, 4).map((s) => label(s.n)).join(", ")}. Fine if it is meant.`, { object: cam.id, fix: "world_camera {\"view\":\"hero\"} shows everything; fit takes a list." });
     }
   }
   const list = only ? out.filter((f) => !f.object || only.has(f.object)) : out;

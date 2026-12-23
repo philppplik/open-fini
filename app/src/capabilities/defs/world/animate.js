@@ -91,8 +91,8 @@ export async function planAnimate(ctx, a) {
       ids = [id];
       wipe(id, "xf.p", "track");
       const t = a.target === undefined ? null : Array.isArray(a.target) ? { center: a.target } : { target: nodeOf(plan, a.target, "target") };
-      const { subjectOf } = await import("./look.js");
-      const b = subjectOf(plan, S);
+      const { subject } = await import("./look.js");
+      const b = subject(plan, S)?.bounds;
       plan.anim({ op: "anim.orbit", camera: id, ...(t || (b && { center: b[0].map((v, k) => round((v + b[1][k]) / 2)) })) }, "target");
       said = "The camera travels once around";
       break;

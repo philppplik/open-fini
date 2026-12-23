@@ -34,16 +34,23 @@ const LOOK = {
 };
 export const lookNote = (k) => LOOK[k].says;
 
-/** The part of the scene that light and camera are about: without a ground plane or an ocean much larger than the rest. */
-export function subjectOf(w, S) {
-  const all = listed(w.model, w.scene).filter((n) => n.parent == null && !["camera", "light"].includes(n.type)).map((n) => ({ id: n.id, b: S.bounds([n.id], w.model) })).filter((x) => x.b);
+/**
+ * What light and camera are about: { bounds, points, tops }. A ground plane or an ocean much larger than the rest does
+ * not count, nor what lies under it (the foot of an island).
+ */
+export function subject(w, S, ids = null) {
+  const all = listed(w.model, w.scene).filter((n) => n.parent == null && !["camera", "light"].includes(n.type)).map((n) => ({ n, b: S.bounds([n.id], w.model) })).filter((x) => x.b);
   if (!all.length) return null;
   const size = (b) => Math.hypot(...sub(b[1], b[0]));
   const flat = ({ b }) => b[1][1] - b[0][1] < 0.02 * Math.max(b[1][0] - b[0][0], b[1][2] - b[0][2]);
   const rest = all.filter((x) => !flat(x));
-  if (!rest.length || rest.length === all.length) return unionBounds(all.map((x) => x.b));
-  const core = unionBounds(rest.map((x) => x.b));
-  return size(unionBounds(all.map((x) => x.b))) > 1.6 * size(core) ? core : unionBounds(all.map((x) => x.b));
+  const wide = rest.length && rest.length < all.length && size(unionBounds(all.map((x) => x.b))) > 1.6 * size(unionBounds(rest.map((x) => x.b)));
+  const tops = wide ? rest : all;
+  const cover = wide ? all.filter(flat).map((x) => x.b) : [];
+  const under = (p) => cover.some((b) => p[1] < b[0][1] - 1e-6 && p[0] > b[0][0] && p[0] < b[1][0] && p[2] > b[0][2] && p[2] < b[1][2]);
+  let points = S.points(ids || tops.map((x) => x.n.id), w.model).filter((p) => !under(p));
+  if (!points.length) points = boxCorners(ids ? S.bounds(ids, w.model) || unionBounds(tops.map((x) => x.b)) : unionBounds(tops.map((x) => x.b)));
+  return { points, bounds: unionBounds(points.map((p) => [p, p])), tops: tops.map((x) => x.n) };
 }
 
 function envOf(plan) {
@@ -65,7 +72,7 @@ export async function planLight(ctx, a) {
   const plan = new Plan(worldOf(ctx));
   const S = await shapesOf(plan.model, plan.scene);
   if (!Object.keys(a).length) bad("look", "choose a look, or name what to change (sun, exposure, background, strength).");
-  const box = a.around ? S.bounds(nodesOf(plan, a.around, "around")) : subjectOf(plan, S);
+  const box = subject(plan, S, a.around ? nodesOf(plan, a.around, "around") : null)?.bounds;
   const b = box || [[-1, 0, -1], [1, 2, 1]];
   const c = [0, 1, 2].map((i) => (b[0][i] + b[1][i]) / 2);
   const R = Math.max(0.01, Math.hypot(...sub(b[1], b[0])) / 2);
@@ -139,7 +146,7 @@ export { TONE_MAPPINGS };
 const ANGLES = { hero: [32, 14], front: [0, 2], back: [180, 2], left: [-90, 2], right: [90, 2], top: [0, 88], low: [28, -4], high: [35, 42], close: [24, 10], isometric: [45, 35.264], camera: [32, 14] };
 
 /** Eye and target that show `b` whole from a direction. `aspect` = width / height, `fov` vertical degrees. */
-export function fitView(b, { yaw, pitch, fov, aspect, margin = 1.12, ortho = false }) {
+export function fitView(b, { yaw, pitch, fov, aspect, margin = 1.12, ortho = false, points = boxCorners(b) }) {
   const [y, p] = [yaw * RAD, pitch * RAD];
   const back = [Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)];
   const right = [Math.cos(y), 0, -Math.sin(y)];
@@ -147,12 +154,11 @@ export function fitView(b, { yaw, pitch, fov, aspect, margin = 1.12, ortho = fal
   let target = [0, 1, 2].map((i) => (b[0][i] + b[1][i]) / 2);
   const tv = Math.tan((fov * RAD) / 2) / margin;
   const th = tv * aspect;
-  const corners = boxCorners(b);
   // two rounds: first the distance, then the picture is centered on what the perspective shows
   let dist = 0;
   let size = 0;
   for (let k = 0; k < 3; k++) {
-    const q = corners.map((x) => sub(x, target)).map((d) => [dot(d, right), dot(d, up), dot(d, back)]);
+    const q = points.map((x) => sub(x, target)).map((d) => [dot(d, right), dot(d, up), dot(d, back)]);
     if (ortho) {
       size = Math.max(...q.map((d) => Math.max(Math.abs(d[1]), Math.abs(d[0]) / aspect))) * margin;
       dist = Math.max(...q.map((d) => d[2])) + Math.max(1, size * 2);
@@ -193,8 +199,10 @@ export async function planCamera(ctx, a) {
   const pose = a.view || a.fit || a.position || a.target || a.distance;
   if (pose || fresh) {
     if (n().track?.path || n().track?.target || Object.keys(n().anim || {}).some((k) => /^(xf|track)\./.test(k))) plan.note(`${label(n())} is animated or follows something, which wins over the new place. Use world_animate with motion clear first.`);
-    const fit = a.fit ? S.bounds(nodesOf(plan, a.fit, "fit"), plan.model) || bad("fit", "has no shape.") : null;
-    const b = fit || subjectOf(plan, S) || [[-1, 0, -1], [1, 2, 1]];
+    const ids = a.fit ? nodesOf(plan, a.fit, "fit") : null;
+    if (ids && !S.bounds(ids, plan.model)) bad("fit", "has no shape.");
+    const sub0 = subject(plan, S, ids);
+    const b = sub0?.bounds || [[-1, 0, -1], [1, 2, 1]];
     if (a.position) {
       plan.place(id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...a.position, 1], "position");
       aim(plan, id, a.target !== undefined ? pointOf(plan, S, a.target, "target") : [0, 1, 2].map((i) => (b[0][i] + b[1][i]) / 2), "target");
@@ -207,7 +215,7 @@ export async function planCamera(ctx, a) {
       })();
       if (a.yaw !== undefined) yaw = a.yaw;
       if (a.pitch !== undefined) pitch = a.pitch;
-      const v = fitView(b, { yaw, pitch, fov: n().cam.fov, aspect: aspectOf(plan.model, plan.scene), margin: a.margin ?? (a.view === "close" ? 0.6 : 1.12), ortho: n().cam.kind === "ortho" });
+      const v = fitView(b, { yaw, pitch, fov: n().cam.fov, aspect: aspectOf(plan.model, plan.scene), margin: a.margin ?? (a.view === "close" ? 0.6 : 1.12), ortho: n().cam.kind === "ortho", points: sub0?.points });
       const t = a.target !== undefined ? pointOf(plan, S, a.target, "target") : v.target;
       const eye = a.distance ? add(t, scale(v.back, a.distance)) : add(v.eye, sub(t, v.target));
       // never under the floor by accident

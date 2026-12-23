@@ -172,11 +172,11 @@ export function tree({ height = 3, seed = 1, style = "round", detail = 0.4 } = {
     const n = 3 + Math.round(detail * 3);
     for (let i = 0; i < n; i++) {
       const t = i / n;
-      const rad = h * 0.24 * (1 - t * 0.72);
+      const rad = h * 0.25 * (1 - t * 0.8);
       const turn = r() * 6;
-      parts.push(shaped({ kind: "cone", radius1: rad, radius2: 0, depth: h * (0.42 - 0.12 * t), vertices: 9 }, (x, y, z) => {
+      parts.push(shaped({ kind: "cone", radius1: rad, radius2: 0, depth: h * 0.34, vertices: 9 }, (x, y, z) => {
         const k = y < 0 ? 1 + 0.16 * noise(x * 4 / h, turn, z * 4 / h, seed) : 1;
-        return [x * k * Math.cos(turn) - z * k * Math.sin(turn), y + h * (0.36 + t * 0.52), x * k * Math.sin(turn) + z * k * Math.cos(turn)];
+        return [x * k * Math.cos(turn) - z * k * Math.sin(turn), y + h * (0.33 + (i / (n - 1)) * 0.5), x * k * Math.sin(turn) + z * k * Math.cos(turn)];
       }, { slot: 1 }));
     }
   } else if (style === "palm") {

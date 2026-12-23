@@ -263,6 +263,19 @@ export class Shapes {
     return Number.isFinite(lo[0]) ? [lo, hi] : null;
   }
 
+  /** Some points of the shapes in the world, at most about `max` per object. */
+  points(ids, model = this.model, max = 400) {
+    const out = [];
+    for (const id of subtree(model, ids)) {
+      const p = this.meshes.get(id)?.positions;
+      if (!p?.length || model.nodes[id].visible === false || model.nodes[id].render === false) continue;
+      const m = worldMatrix(model, id);
+      const step = Math.max(1, Math.floor(p.length / 3 / max));
+      for (let i = 0; i < p.length; i += step * 3) out.push(transformPoint(m, [p[i], p[i + 1], p[i + 2]]));
+    }
+    return out;
+  }
+
   surface(ids, model = this.model) {
     return new Surface(subtree(model, ids).filter((id) => model.nodes[id].visible !== false && this.meshes.get(id)?.positions.length).map((id) => ({ mesh: this.meshes.get(id), matrix: worldMatrix(model, id) })));
   }

@@ -1,7 +1,7 @@
 // A look at the scene for a model (world_screenshot): through the GPU view of the open window, otherwise with the
 // software preview. Pure except for the call into the workspace.
 import { bad, listed, nodeOf, nodesOf, round, shapesOf, worldOf } from "./scene.js";
-import { aspectOf, anglesOf, fitView, subjectOf } from "./look.js";
+import { aspectOf, anglesOf, fitView, subject } from "./look.js";
 import { evaluateAt } from "../../../engine/world/evaluate.js";
 import { nodeDefaults } from "../../../engine/world/schema.js";
 import { quatFromMatrix, quatToEuler } from "../../../engine/world/math.js";
@@ -36,7 +36,8 @@ export async function picture(ctx, a) {
   const time = a.time ?? w.time;
   const base = evaluateAt(w.model, time);
   const S = await shapesOf(base, w.scene);
-  const focus = a.objects ? S.bounds(nodesOf(w, a.objects)) || bad("objects", "has no shape to look at.") : null;
+  const ids = a.objects ? nodesOf(w, a.objects) : null;
+  const focus = ids ? S.bounds(ids) || bad("objects", "has no shape to look at.") : null;
   const aspect = aspectOf(base, w.scene);
   const width = Math.min(1600, a.width);
   const height = Math.max(16, Math.min(1600, Math.round(width / aspect)));
@@ -57,10 +58,11 @@ export async function picture(ctx, a) {
     let model = base;
     let camera = own;
     if (v !== "camera") {
-      const b = focus || subjectOf({ model: base, scene: w.scene }, S) || [[-1, -1, -1], [1, 1, 1]];
+      const seen = subject({ model: base, scene: w.scene }, S, ids);
+      const b = seen?.bounds || [[-1, -1, -1], [1, 1, 1]];
       const [yaw, pitch] = anglesOf(v);
       const flat = v === "isometric" || ["front", "back", "left", "right", "top"].includes(v);
-      const p = fitView(b, { yaw, pitch: flat && v !== "isometric" ? Math.round(pitch / 90) * 90 || 0 : pitch, fov: 35, aspect: size[0] / size[1], ortho: flat });
+      const p = fitView(b, { yaw, pitch: flat && v !== "isometric" ? Math.round(pitch / 90) * 90 || 0 : pitch, fov: 35, aspect: size[0] / size[1], ortho: flat, points: seen?.points });
       camera = EYE;
       const cam = nodeDefaults("camera");
       model = { ...base, nodes: { ...base.nodes, [EYE]: { ...cam, id: EYE, type: "camera", scene: w.scene, parent: null, ord: "a0", xf: look(p), cam: { ...cam.cam, kind: flat ? "ortho" : "persp", fov: 35, size: round(p.size * 2, 5), near: Math.max(0.001, p.dist / 1000), far: p.dist * 100 + 1000 } } } };
