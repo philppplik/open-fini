@@ -7,6 +7,7 @@
 //   network:   { offline, desktop, updateChecks },
 //   csp:       { desktop, header },            // header: string|null (null = none detected, undefined = could not check)
 //   storage:   { appLock, persisted },
+//   programs:  { trust, approval, filterEnv, loopback, log } | null   (desktop app's settings for programs)
 //   protectedMode, safeMode, confirmExternal, previewScripts,
 // }
 
@@ -66,6 +67,13 @@ export function evaluateSecurity(status = {}) {
   else add("csp", "Isolation", csp.header === undefined ? "Content-Security-Policy could not be checked" : "No Content-Security-Policy header detected", "info", "In the browser the hosting server decides the policy. OpenFini itself loads no remote code; the desktop app enforces a policy of its own.");
   add("sandbox", "Isolation", "Website previews and custom tools are sandboxed", "ok", "Previews run in a frame without access to OpenFini, its storage or your documents. Custom tools run in a frame without network access.");
   if (status.previewScripts === false) add("scripts", "Isolation", "Scripts in website previews are off", "ok", "Pages are shown without running their JavaScript.");
+
+  // programs (desktop app)
+  if (status.programs) {
+    const p = status.programs;
+    const loose = [!p.trust && "programs start in any opened folder", p.approval === "never" && "the assistant runs commands without asking", p.filterEnv === false && "programs see all environment variables", p.loopback === false && "development servers are open to your network", p.log === false && "no log of programs"].filter(Boolean);
+    add("programs", "Programs", loose.length ? "Protection for programs is loosened" : "Programs run only where you allow them", loose.length ? "warn" : "ok", loose.length ? `Changed under Programs and terminal: ${loose.join("; ")}.` : "A folder needs your trust before anything in it can start, and commands of the assistant follow your approval setting.");
+  }
 
   // storage
   if (status.storage?.appLock) add("lock", "Storage", "App lock is on", "ok", "The autosaved session, recent files and AI keys are encrypted at rest. This protects stored data on this device, not a compromised operating system.");

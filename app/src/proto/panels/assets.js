@@ -4,8 +4,10 @@
 // or combine selected components as variants; a style click applies it to the selection. Previews are drawn from the
 // layout solver (proto/ai-render.js, approximate like the assistant's screenshots) and cached per component revision.
 // Every change is one operation through the workspace (one undo step).
+// Below them, behind the same search field, come the icons of the asset sources (assets/panel.js), loaded when the panel
+// is first seen.
 //
-//   createAssetsPanel(ws) → { el, render(force?) }
+//   createAssetsPanel(ws) → { el, render(force?), show(), destroy() }
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import * as P from "./model.js";
@@ -22,15 +24,52 @@ const SLOT_OF = { fill: "fill", text: "text", effect: "effect", grid: "grid" };
 
 export function createAssetsPanel(ws) {
   const el = h("div.of-proto-assets", { role: "region", "aria-label": t("Assets") });
-  const search = h("input.of-proto-assets__search", { type: "search", placeholder: t("Search assets"), "aria-label": t("Search assets"), spellcheck: false });
+  const search = h("input.of-assets__search", { type: "search", placeholder: t("Search assets"), "aria-label": t("Search assets"), spellcheck: false });
   const actions = h("div.of-proto-assets__actions");
   const list = h("div.of-proto-assets__list");
-  el.append(h("div.of-proto-assets__bar", search), actions, list);
+  el.append(h("div.of-assets__bar", search), actions, list);
   const thumbs = new WeakMap(); // preview node → { key, url }
   let key = null;
 
   search.addEventListener("input", () => render(true));
   search.addEventListener("keydown", (e) => e.stopPropagation());
+  const items = () => [...list.querySelectorAll(".of-proto-assets__item, .of-proto-assets__style")];
+  list.addEventListener("keydown", (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    const next = step && items()[items().indexOf(e.target) + step];
+    if (!next || !items().includes(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next.focus();
+  });
+
+  // ---------------------------------------------------------------- the asset sources below
+
+  let library = null; // promise of assets/panel.js
+  let gone = false;
+  function show() {
+    render(true);
+    requestAnimationFrame(() => {
+      if (gone || !el.offsetParent) return; // published, but its tab is not in front
+      library ||= import("../../assets/panel.js").then((m) => {
+        const typing = document.activeElement === search;
+        const lib = m.createAssetPanel(ws.app, { own: { search, actions, list, items, count: () => items().length } });
+        el.replaceChildren(lib.el);
+        el.removeAttribute("role"); // the panel inside is the region
+        el.removeAttribute("aria-label");
+        if (typing) search.focus();
+        return lib;
+      });
+      library.then((lib) => (gone ? lib.destroy() : lib.show())).catch((err) => {
+        library = null; // the design's own assets keep working; the next visit tries again
+        console.error(err);
+      });
+    });
+  }
+  function destroy() {
+    gone = true;
+    library?.then((lib) => lib.destroy(), () => {});
+  }
 
   const btn = (icon, label, onClick, { disabled = false, fld } = {}) => {
     const b = h("button.of-proto-design__tbtn", { type: "button", disabled, dataset: { field: fld || "" } }, h("sl-icon", { name: icon }), h("span", label));
@@ -110,10 +149,6 @@ export function createAssetsPanel(ws) {
       if (e.key === "Enter") {
         e.preventDefault();
         insertAtView(a.id);
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const items = [...list.querySelectorAll(".of-proto-assets__item")];
-        items[items.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
       }
     });
     row.addEventListener("contextmenu", (e) => {
@@ -172,6 +207,7 @@ export function createAssetsPanel(ws) {
     key = k;
     const ids = ws.selection.filter((x) => m.nodes[x]);
     const kinds = ids.length === 1 ? P.styleKindsOf(m.nodes[ids[0]]) : [];
+    actions.hidden = !!search.value; // results first while searching
     actions.replaceChildren(
       btn("grid", t("Create component"), () => {
         const res = ws.apply(P.componentOp(ws.model(), ws.selection), t("Create component"));
@@ -184,9 +220,10 @@ export function createAssetsPanel(ws) {
       btn("palette2", t("New style"), (e) => menuPopover(e.currentTarget, ["fill", "text", "effect", "grid"].map((kind) => ({ label: t(KIND_LABELS[kind]), disabled: !kinds.includes(kind), run: () => newStyle(kind) })), { label: t("New style") }), { disabled: ws.readOnly || !kinds.length, fld: "new-style" }),
     );
     const { components, styles } = P.assetList(m, { query: search.value, page: ws.page });
-    const parts = [h("h3.of-proto-assets__head", t("Components"))];
+    const parts = [];
+    if (components.length || !search.value) parts.push(h("h3.of-proto-assets__head", t("Components")));
     if (components.length) parts.push(h("div.of-proto-assets__grid", { role: "list", "aria-label": t("Components") }, ...components.map((a) => componentRow(m, a))));
-    else parts.push(h("p.of-proto-assets__empty", search.value ? t("No components match.") : t("No components yet. Select a frame and choose Create component.")));
+    else if (!search.value) parts.push(h("p.of-proto-assets__empty", t("No components yet. Select a frame and choose Create component.")));
     for (const kind of ["fill", "text", "effect", "grid"]) {
       const of = styles.filter((s) => s.kind === kind);
       if (!of.length) continue;
@@ -232,7 +269,7 @@ export function createAssetsPanel(ws) {
   });
 
   render(true);
-  return { el, render };
+  return { el, render, show, destroy };
 }
 
 function swatchOf(value) {

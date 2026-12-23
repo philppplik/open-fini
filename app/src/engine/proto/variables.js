@@ -708,7 +708,7 @@ export function variableOps(kit) {
       const n = d.need(op.id);
       if (typeof op.path !== "string" || !op.path) throw new OpError("path", "`path` is a field path such as “fills.0.color”.");
       const segs = op.path.split(".");
-      if (!UPDATABLE_FIELDS.includes(segs[0]) || ["props", "variant", "bind", "of", "over", "code", "proto", "modes", "style", "name", "tag", "a11y"].includes(segs[0])) throw new OpError("field", `“${segs[0]}” cannot be bound to a variable.`);
+      if (!UPDATABLE_FIELDS.includes(segs[0]) || ["props", "variant", "bind", "of", "over", "code", "credits", "proto", "modes", "style", "name", "tag", "a11y"].includes(segs[0])) throw new OpError("field", `“${segs[0]}” cannot be bound to a variable.`);
       const get = (o, i) => {
         let v = o;
         for (const s of segs.slice(0, i)) v = Array.isArray(v) ? v[Number(s)] : isObj(v) ? v[s] : undefined;

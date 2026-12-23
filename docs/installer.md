@@ -90,6 +90,9 @@ license (the MIT `LICENSE`) -> install folder -> **Windows integration** -> inst
     the uninstaller always removes them. NSIS only: the MSI build has no hook and does not add the verbs. See
     [os-integration.md](os-integration.md#open-folders-from-the-file-manager).
   - Create a desktop shortcut, default off.
+- **Command line tool** ([ADR 0038](adr/0038-installed-cli.md)): `$INSTDIR\ofini.exe` comes from `externalBin`; the hooks in
+  `windows/open-with.nsh` run `ofini.exe setup install` and `setup remove`, which own `$INSTDIR\bin` and the user's PATH. An
+  update renames a running `ofini.exe` instead of failing. The MSI does the same with `windows/cli.wxs`.
 - **Finish page:** "Run OpenFini" (checked, started as the normal user) and "Open the quick-start guide
   (online)" (unchecked; opens the README on the project homepage in the browser). The desktop shortcut checkbox of the
   stock template moved to the integration page.

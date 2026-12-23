@@ -14,6 +14,8 @@ export function registerSceneCommands(app) {
   const hasSel = (a) => on(a) && a.sceneUI.selection().length > 0;
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: ["scene"], enabled: on, ...extra });
 
+  const fitAll = (label, mode) => (a) => a.doc.tx(label, () => s().selection().forEach((id) => s().fitClip(id, mode))); // one step for all clips
+
   def("scene.import", "Import Media…", () => s().importDialog(), { icon: "plus-lg" });
   // referenced media (scene/media-refs.js): find offline files, store them inside the project, or copy them out
   const refs = (a) => Object.values(a.sceneUI?.model().media || {});
@@ -47,8 +49,8 @@ export function registerSceneCommands(app) {
   def("scene.selectAll", "Select All Clips", () => s().selectAll(), { shortcut: "Mod+A" });
   def("scene.lift", "Lift (Remove the In to Out Range)", () => s().removeRange(false), { shortcut: ";" });
   def("scene.extract", "Extract (Remove the Range and Close the Gap)", () => s().removeRange(true), { shortcut: "'" });
-  def("scene.fit", "Fit to Frame", () => s().selection().forEach((id) => s().fitClip(id, "fit")), { enabled: hasSel });
-  def("scene.fill", "Fill Frame", () => s().selection().forEach((id) => s().fitClip(id, "fill")), { enabled: hasSel });
+  def("scene.fit", "Fit to Frame", fitAll("Fit to Frame", "fit"), { enabled: hasSel });
+  def("scene.fill", "Fill Frame", fitAll("Fill Frame", "fill"), { enabled: hasSel });
   def("scene.rippleTrimStart", "Ripple Trim Start to Playhead", () => s().rippleTrimTo("start"), { shortcut: "Q" });
   def("scene.rippleTrimEnd", "Ripple Trim End to Playhead", () => s().rippleTrimTo("end"), { shortcut: "W" });
   def("scene.addVideoTrack", "Add Video Track", () => s().addTrack("video"));

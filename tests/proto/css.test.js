@@ -257,6 +257,7 @@ const FIELD_TESTS = {
   bind: () => assert.ok(true, "property bindings are resolved into the expanded layers (resolve.js, T5)"),
   of: () => instanceTest(),
   over: () => instanceTest(),
+  credits: () => assert.deepEqual(compile({ credits: [{ name: "house", license: "MIT" }] }).c.decls, compile({}).c.decls, "license records do not change CSS"),
   code: () => assert.deepEqual(compile({ code: { react: { path: "x" } } }).c.decls, compile({}).c.decls, "code links do not change CSS"),
   guides: () => assert.deepEqual(compile({ guides: [{ axis: "x", at: 40 }] }).c.decls, compile({}).c.decls, "guides do not change CSS"),
   grids: () => assert.deepEqual(compile({ grids: [{ type: "columns", count: 12, gutter: 24, margin: 80 }] }).c.decls, compile({}).c.decls, "layout grids do not change CSS"),

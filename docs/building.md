@@ -155,8 +155,13 @@ Details, prerequisites, cross-compiling notes and troubleshooting are in
 `src-tauri/target/release/bundle/`. On **Windows ARM64** build NSIS only:
 `npm run tauri:build -- --bundles nsis`.
 
+`tauri:build` first builds the command line tool that ships in every package (`npm run ofini:bin`, output in
+`src-tauri/binaries/`; needs a C compiler besides Rust) and adds it with `src-tauri/tauri.cli.conf.json`. `tauri:dev` runs
+without it. To run the command line tests with the built program, set `OFINI_BIN` to it:
+`OFINI_BIN=… node --test tests/packaging/ofini-cli.test.js`.
+
 `tauri.conf.json` takes the version from `package.json`. Keep `package.json`, `package-lock.json` and
-`src-tauri/Cargo.toml` in sync with `node scripts/version.mjs set 1.2.3`.
+`src-tauri/Cargo.toml` and `cli/native/Cargo.toml` in sync with `node scripts/version.mjs set 1.2.3`.
 
 ### Icons
 

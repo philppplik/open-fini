@@ -32,7 +32,7 @@ export function createTerminalPanel() {
       save({ enabled: on.checked });
       render();
     });
-    el.append(h("div.of-vcard", h("strong", t("Terminal access")), h("p.of-hint", t("Lets the assistant run programs (tool run_command) in folders you opened with File ▸ Open Folder. Off by default and only in the desktop app. Every command asks for your approval and shows the exact program and arguments. No shell is used, so pipes, redirects and variables do not work. An allowed interpreter (node, python, npm scripts) can run any code: allow only what you trust.")), on));
+    el.append(h("div.of-vcard", h("strong", t("Terminal access")), h("p.of-hint", t("Lets the assistant run programs (tool run_command) in folders you opened with File ▸ Open Folder. Off by default and only in the desktop app. Commands ask for your approval and show the exact program and arguments (change this in Security and privacy ▸ Programs and terminal). No shell is used, so pipes, redirects and variables do not work. An allowed interpreter (node, python, npm scripts) can run any code: allow only what you trust.")), on));
     if (!p.enabled) return;
     el.append(h("div.of-vcard", h("strong", t("Policy")),
       field(t("Allowed programs"), list(p.allow, (v) => save({ allow: v })), t("Program names, separated by spaces. Shells are never allowed.")),
