@@ -1,6 +1,6 @@
 [package]
 name = "openfini"
-version = "1.3.1"
+version = "1.3.2"
 description = "OpenFini - a lightweight, open-source creative suite (desktop shell)"
 authors = ["OpenFini contributors"]
 license = "MIT"

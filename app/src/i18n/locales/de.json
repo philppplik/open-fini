@@ -5255,5 +5255,6 @@
   "A calm live preview": "Eine ruhige Live-Vorschau",
   "In the Code studio the preview no longer reloads or jumps while you type or click. Changes are patched in place, and text you select in the code is highlighted in the preview.": "Im Code Studio lädt die Vorschau beim Tippen oder Klicken nicht mehr neu und springt nicht. Änderungen werden direkt eingesetzt, und im Code markierter Text wird in der Vorschau hervorgehoben.",
   "Choose your studios": "Studios selbst wählen",
-  "Show as many studios in the header as you like and order them freely. On narrow windows they move into More one by one.": "Zeig beliebig viele Studios in der Kopfzeile und ordne sie frei an. In schmalen Fenstern wandern sie nacheinander ins Menü „Mehr“."
+  "Show as many studios in the header as you like and order them freely. On narrow windows they move into More one by one.": "Zeig beliebig viele Studios in der Kopfzeile und ordne sie frei an. In schmalen Fenstern wandern sie nacheinander ins Menü „Mehr“.",
+  "“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.": "„{name}“ konnte nicht wiederhergestellt werden. Eine Kopie liegt unter Datei ▸ Zuletzt verwendet; beim Öffnen wird eine Reparatur angeboten."
 }

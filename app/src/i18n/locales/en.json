@@ -11,6 +11,7 @@
   "“{name}” could not be imported: {message}": "“{name}” could not be imported: {message}",
   "“{name}” could not be imported: {reason}": "“{name}” could not be imported: {reason}",
   "“{name}” could not be relinked: {message}": "“{name}” could not be relinked: {message}",
+  "“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.": "“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.",
   "“{name}” extends “{base}”: a value you change here overrides the base for this brand only.": "“{name}” extends “{base}”: a value you change here overrides the base for this brand only.",
   "“{name}” failed.": "“{name}” failed.",
   "“{name}” has no files OpenFini can use.": "“{name}” has no files OpenFini can use.",

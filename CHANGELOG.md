@@ -6,6 +6,22 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.2] — Your work stays safe
+
+### Fixed
+- **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
+  closing right after typing in Code asks first; a document of the last session that cannot be read moves to
+  *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
+- **Text and CSV files keep their form**: files in the old Windows encoding or UTF-16 open with correct umlauts and are saved
+  back in that encoding; CSV files keep their separator, leading zeros and long numbers.
+- **Undo**: Ctrl+Z works in Scene Studio; filling a selection, page number fields and *Fit to Frame* on several clips are one step.
+- **Copy and paste between documents** brings pixel layers, images and text styles along.
+- **Save**: Ctrl+S works while the cursor is in a field; in the browser, *Save* writes to the same file again without asking.
+- *Document Setup* changes only what you edited, not the size and margins of every page. New pages of a transparent document are transparent.
+- *Flow Table Across Pages* works again; *Data Merge* fills table fields whose names start or end with "s"; dialogs with one
+  field answer Enter from the first moment.
+- **Spot Healing** removes spots with brushes of every size (it did nothing with all but the smallest), and the first drag with *Patch* and *Object Eraser* counts even while the tool is still loading.
+
 ## [1.3.1] — Doctor keeps your texts
 
 ### Fixed
