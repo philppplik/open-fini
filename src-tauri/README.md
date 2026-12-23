@@ -21,6 +21,7 @@ You do not need any of this to work on the web app. `npm start` is enough for th
 | `windows/open-with.nsh` | NSIS hook: "Open with" registration for non-owned types, document icon. |
 | `Info.plist`, `tauri.macos.conf.json` | macOS: document type icon for `.ofini` / `.ofext`. |
 | `capabilities/programs.json`, `src/proc.rs`, `src/proc/`, `src/proc_cmds.rs`, `src/proc_policy.rs`, `src/workspace.rs` | The process host for terminals and commands, its settings, and folder trust (docs/security.md, ADR 0037). |
+| `local-models.json`, `capabilities/local-models.json`, `src/inference.rs`, `src/packs.rs`, `src/device.rs` | Models on this device: catalog, checked downloads, the engine under the process host ([local-models.md](../docs/local-models.md)) |
 | `src/cli.rs` | `--help`, `--version`, argument and `file://` URL parsing (with unit tests). |
 
 The frontend is built with `npm run build` into `../dist` and embedded (compressed) in the

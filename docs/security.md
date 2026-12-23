@@ -203,7 +203,7 @@ a click. The catalog with addresses, sizes and SHA-256 checksums is compiled int
 https and the hosts of the catalog, also after redirects, and never a private address. A file gets its final name only after its size and
 checksum matched, otherwise it is deleted. The engine runs under the process host with the reduced environment, listens on 127.0.0.1 with
 a new port and a new random key per start, and is stopped if it ever listens to the network. The page never sees the port or the key, only
-chat requests are passed on, and requests are not logged. The assistant has no tool to download, start or delete models. The engine is
+chat requests are passed on, and requests are not logged. The engine lies in a folder the page cannot write to. The assistant has no tool to download, start or delete models. The engine is
 native code that reads model files, so only files that match the catalog are opened.
 
 ## Local file access for the assistant

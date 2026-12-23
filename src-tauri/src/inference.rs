@@ -75,7 +75,8 @@ impl Files {
             .app_local_data_dir()
             .map_err(|e| NetError::Msg(e.to_string()))?;
         Ok(Files {
-            base: base.join("local-ai"),
+            // `native` is closed to the page (capabilities/default.json), so it cannot replace the engine
+            base: base.join("native").join("local-ai"),
         })
     }
     fn config(&self) -> Config {
