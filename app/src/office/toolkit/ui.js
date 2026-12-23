@@ -8,7 +8,7 @@
 //   ribbon(groups)  groups: [{ id, label, items: Element[] }]           toolbar with groups; groups that do not fit
 //                   move into a "More" dropdown (ResizeObserver); arrow keys move focus between controls
 //   formulaBar({ onCommit, onRefCommit, refLabel? }) → { el, setRef, setValue, focus }
-//   colorPicker({ label, value, onPick, allowNone? }) → { el, set }      palette + custom color
+//   colorPicker({ label, icon, value, onPick, allowNone? }) → { el, set }      palette + custom color
 //   fontControls({ onFamily, onSize }) → { el, set({ family, size }) }
 //   numberFormatMenu({ onPick }) → element                               presets of toolkit/numfmt.js
 //   zoomControl({ value, onChange, min?, max? }) → { el, set }
@@ -81,9 +81,9 @@ export function formulaBar({ onCommit, onRefCommit, refLabel = "Cell reference" 
 
 const PALETTE = ["#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff", "#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff", "#e6b8af", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#c9daf8", "#cfe2f3", "#d9d2e9", "#ead1dc", "#cc4125", "#e06666", "#f6b26b", "#ffd966", "#93c47d", "#76a5af", "#6d9eeb", "#6fa8dc", "#8e7cc3", "#c27ba0"];
 
-export function colorPicker({ label = "Color", value = "#000000", onPick, allowNone = false } = {}) {
+export function colorPicker({ label = "Color", icon = "palette", value = "#000000", onPick, allowNone = false } = {}) {
   const bar = h("span", { style: { display: "block", height: "3px", marginTop: "1px", background: value || "transparent" } });
-  const trigger = h("button.of-tk-btn", { slot: "trigger", type: "button", "aria-label": t(label), "data-tip": t(label) }, h("span", { style: { display: "grid" } }, h("sl-icon", { name: "palette", "aria-hidden": "true" }), bar));
+  const trigger = h("button.of-tk-btn", { slot: "trigger", type: "button", "aria-label": t(label), "data-tip": t(label) }, h("span", { style: { display: "grid" } }, h("sl-icon", { name: icon, "aria-hidden": "true" }), bar));
   const grid = h("div.of-tk-swatches", { role: "radiogroup", "aria-label": t(label) });
   const custom = h("input", { type: "color", value: value || "#000000", "aria-label": t("Custom color") });
   const panel = h("div", { style: { background: "var(--of-bg-panel)", border: "1px solid var(--of-border)", borderRadius: "6px", padding: "4px" } }, grid, h("label", { style: { display: "flex", gap: "6px", alignItems: "center", padding: "4px 6px", fontSize: "12px" } }, custom, t("Custom…")));

@@ -9,6 +9,8 @@ import { officeApps, appForFile } from "./index.js";
 
 const OFFICE_RECENT = /\.(docx|docm|dotx|dotm|odt|ott|fodt|rtf|xlsx|xlsm|xltx|ods|fods|ots|csv|tsv|pptx|potx|odp|fodp|otp|excalidraw|tldraw)$/i;
 
+const blank = (m) => ({ document: t("Blank document"), sheet: t("Blank spreadsheet"), slides: t("Blank presentation"), board: t("Blank whiteboard") })[m.kind] || t(m.label);
+
 export function renderLauncher(app, { doc = null, kind = null } = {}) {
   const apps = officeApps();
   let filter = kind && apps.some((m) => m.kind === kind) ? kind : null;
@@ -19,7 +21,7 @@ export function renderLauncher(app, { doc = null, kind = null } = {}) {
     ...apps.map((m) => {
       const b = h("button.of-launch__card", { type: "button", role: "listitem", "data-kind": m.kind },
         h("sl-icon", { name: m.icon, class: "of-launch__cardicon" }),
-        h("strong", t("Blank {app}", { app: t(m.label).toLowerCase() })),
+        h("strong", blank(m)),
         h("span", t(m.blurb || "")));
       // the word processor keeps its page-size dialog (paper, orientation) for "blank"
       b.addEventListener("click", () => (m.kind === "document" ? import("../ui/office/dialogs.js").then((d) => d.newOfficeDocumentDialog(app)) : create(m.kind, "blank")));

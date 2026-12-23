@@ -2,7 +2,8 @@
 const S = ["office"];
 
 export function registerOfficeCommands(app) {
-  const live = (a) => a.studio === "office" && !!a.officeUI?.editor;
+  // the other Office apps have an `editor` too (the cell editor of a sheet): only the word processor takes these commands
+  const live = (a) => a.studio === "office" && a.doc?.office?.kind === "document" && !!a.officeUI?.editor;
   const ws = () => app.officeUI;
   const ed = () => app.officeUI?.editor;
   const dlg = () => import("../ui/office/dialogs.js");
@@ -72,7 +73,7 @@ export function registerOfficeCommands(app) {
     for (const f of files) ed().insertImage(f.bytes, f.name);
   }, { icon: "image" });
   def("office.insertTable", "Table…", () => {
-    const anchor = ws().toolbar.querySelector('[aria-label="Insert table"]') || ws().toolbar;
+    const anchor = ws().tableBtn.offsetParent ? ws().tableBtn : ws().toolbar;
     dlg().then((m) => m.tablePicker(app, anchor, (r, c) => ed().insertTable(r, c)));
   }, { icon: "table" });
   def("office.insertLink", "Link…", () => dlg().then((m) => m.linkDialog(app, ws())), { shortcut: "Mod+K", icon: "link-45deg" });
@@ -135,8 +136,8 @@ export function registerOfficeCommands(app) {
   def("office.zoomWidth", "Fit Page Width", () => (ed().zoomToWidth(), ws().refreshToolbar()));
   def("office.showOutline", "Outline", () => ws().showPanel("outline"));
   def("office.showStyles", "Styles Panel", () => ws().showPanel("styles"));
-  def("office.spellcheck", "Check Spelling as You Type", (a) => (a.setPref("officeSpellcheck", a.prefs.officeSpellcheck === false), ed()?.relayout()), { checked: (a) => a.prefs.officeSpellcheck !== false, enabled: () => true });
-  def("office.darkPage", "Dark Page in Dark Mode", (a) => (a.setPref("officeDarkPage", !a.prefs.officeDarkPage), ed()?.relayout()), { checked: (a) => !!a.prefs.officeDarkPage, enabled: () => true });
+  def("office.spellcheck", "Check Spelling as You Type", (a) => (a.setPref("officeSpellcheck", a.prefs.officeSpellcheck === false), ed()?.relayout()), { checked: (a) => a.prefs.officeSpellcheck !== false });
+  def("office.darkPage", "Dark Page in Dark Mode", (a) => (a.setPref("officeDarkPage", !a.prefs.officeDarkPage), ed()?.relayout()), { checked: (a) => !!a.prefs.officeDarkPage });
 
   // ---- document
   def("office.pageSetup", "Page Setup…", () => dlg().then((m) => m.pageSetupDialog(app, ws())), { icon: "file-earmark-text" });
@@ -149,5 +150,5 @@ export function registerOfficeCommands(app) {
   for (const [f, label] of [["docx", "Word (.docx)"], ["odt", "OpenDocument (.odt)"], ["rtf", "Rich Text (.rtf)"], ["pdf", "PDF (.pdf)"], ["html", "Web Page (.html)"], ["md", "Markdown (.md)"], ["txt", "Plain Text (.txt)"]]) {
     def(`office.export${f[0].toUpperCase()}${f.slice(1)}`, label, () => dlg().then((m) => m.exportOffice(app, ws(), f)));
   }
-  def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => live(a) && !!a.doc?.importReport });
+  def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => a.studio === "office" && !!a.doc?.importReport });
 }

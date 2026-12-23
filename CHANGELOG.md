@@ -43,6 +43,13 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
+  Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
+  and text, fill, border and background color have different icons. The word processor and its dialogs are translated.
+- **Spreadsheet: numbers with a decimal comma** (3,5 or 1.234,50) typed or pasted in languages that write them this way are numbers.
+  Before, they became text and were missing in sums, and 1,500 became 1500.
+- **Command palette in Office Studio**: it opens in Spreadsheet, Presentation and Whiteboard again and lists only commands that work there.
+- **Panel tabs that do not fit** show their icon instead of being cut off.
 - **Narrow windows and phones** ([guide](docs/workspaces.md#narrow-windows)): in windows up to 960 px wide the main area of most studios shrank, at phone width to a strip of 10 pixels. It now keeps the full width, and the panels are drawers with one button at each end of the document tabs. The tools of the Scene timeline and of Proto, the Office menus and wide controls in the Settings wrap or move into a menu instead of being cut off.
 - **Vibe: the Chats, Canvas and Activity panels work before a document is open**; they were grayed out, including their *New document…* button.
 - **World Studio: skies, gradients and HDRI environments were upside down** and turned by 90 degrees against the sun; scenes are lit from above now, so a scene tuned to the old look may need less or more environment light.

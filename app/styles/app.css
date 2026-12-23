@@ -699,6 +699,8 @@ sl-dropdown[open] > .of-menubtn {
 .of-dock__tab:hover { color: var(--of-text); background: var(--of-hover); }
 .of-dock__tab.active { color: var(--of-text); background: var(--of-accent-soft); font-weight: 600; }
 .of-dock__tab sl-icon { font-size: 14px; }
+.of-dock__tab.is-icon { padding: 0 5px; }
+.of-dock__tab.is-icon span { display: none; }
 .of-dock__body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .of-dock__split { height: 5px; cursor: row-resize; background: var(--of-bg-app); flex: none; }
 .of-dock__split:hover { background: var(--of-accent-soft); }

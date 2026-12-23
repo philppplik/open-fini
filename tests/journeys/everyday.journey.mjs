@@ -104,6 +104,30 @@ export const journeys = [
       j.equal(await sizes(), before, "renaming a document leaves the page sizes and margins alone");
     },
   },
+  {
+    name: "dock-tabs-in-reach",
+    options: { lang: "de" },
+    async run(j) {
+      await installState(j);
+      const bad = [];
+      for (const studio of ["vector", "pixel", "layout", "code", "office"]) {
+        if (studio === "code") await j.run("studio.code");
+        else if (studio === "office") await j.eval(officeFixture, "document");
+        else await j.eval(pageDesignFixture, studio);
+        await j.until(() => document.querySelector(".of-dock__tab"), "the docks");
+        await j.eval(() => new Promise((r) => setTimeout(r, 200)));
+        bad.push(...(await j.eval((s) => {
+          const out = [];
+          for (const row of document.querySelectorAll(".of-dkgroup__tablist")) {
+            if (row.offsetParent && row.scrollWidth > row.clientWidth + 1) out.push(`${s}: ${[...row.querySelectorAll(".of-dock__tab")].map((b) => b.dataset.panel).join(", ")} need ${row.scrollWidth - row.clientWidth} px more`);
+            if (row.offsetParent && row.querySelector(".active.is-icon")) out.push(`${s}: the front tab has no name`);
+          }
+          return out;
+        }, studio)));
+      }
+      j.equal(bad, [], "tabs that are cut off");
+    },
+  },
   ...["spot-heal", "object-eraser"].map((tool) => ({
     name: `retouch-${tool}`,
     options: { studio: "pixel" },
