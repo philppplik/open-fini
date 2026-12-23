@@ -5,12 +5,18 @@
 // `registerMaterialSource`; the gallery asks `materialSources()` and nothing else knows where a material comes from.
 //
 // Public API
-//   PRESETS → [{ id, group, material }] (material: an entry without an id)
+//   PRESETS → [{ id, group, name, material, tags }] (material: an entry without an id; tags: English words for the search)
 //   presetMaterial(id, name?) → a fresh material entry (without id) | null
+//   findPresets(text, group?, title?) → the presets whose name, group or tags have every word
+//   expandPresets(ops) → the same operations with `material.create { preset: "oak" }` written out, for scripts
+//   presetControls(preset) → [{ path, name, value }] what the simple panel offers; `path` fits `material.update`
 //   registerMaterialSource({ id, list(): [{ id, group, material }] }) → unregister()
 //   materialSources() → [{ id, list }]
 //
 // In a graph node, `show` names the inputs that the simple panel offers as controls of the material.
+
+import { LIBRARY } from "./library.js";
+import { nodeType } from "./nodes/index.js";
 
 /** nodes: { id: [type, column, row, in?, show?] }; links as in the model. Columns run from left to right. */
 function make(out, { nodes = {}, links = [], model = "pbr", ...rest } = {}) {
@@ -71,7 +77,7 @@ const LIST = [
   ["frosted", "glass", make({ baseColor: "#e8f4f2", metallic: 0, roughness: 0.45, transmission: 1, ior: 1.45, thickness: 0.2 })],
   [
     "wood",
-    "nature",
+    "wood",
     make(
       {},
       {
@@ -80,10 +86,10 @@ const LIST = [
       }
     ),
   ],
-  ["marble", "nature", make({ roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.05 }, { nodes: { g2: ["texture.marble", 2, 0, {}, ["base", "vein", "scale"]] }, links: [["g2", "color", "g1", "baseColor"]] })],
+  ["marble", "stone", make({ roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.05 }, { nodes: { g2: ["texture.marble", 2, 0, {}, ["base", "vein", "scale"]] }, links: [["g2", "color", "g1", "baseColor"]] })],
   [
     "stone",
-    "nature",
+    "stone",
     make(
       { roughness: 0.85 },
       {
@@ -177,12 +183,43 @@ const LIST = [
   ["toon", "special", make({ baseColor: "#ff7a59", steps: 3 }, { model: "toon" })],
 ];
 
-export const PRESETS = Object.freeze(LIST.map(([id, group, material]) => Object.freeze({ id, group, material })));
+/** English names, for places without the app's language (command line, scripts); labels.js has the same for people. */
+export const PRESET_TITLES = Object.freeze({
+  plastic: "Plastic", rubber: "Rubber", ceramic: "Ceramic", wax: "Wax", chrome: "Chrome", gold: "Gold", copper: "Copper", brushed: "Brushed metal", carpaint: "Car paint", rust: "Rusty metal", glass: "Glass", frosted: "Frosted glass", wood: "Wood", marble: "Marble", stone: "Stone", concrete: "Concrete", bricks: "Bricks", tiles: "Tiles", checker: "Checker", terrazzo: "Terrazzo", fabric: "Fabric", leather: "Leather", glow: "Glow", lava: "Lava", hologram: "Hologram", toon: "Toon", oak: "Oak", walnut: "Walnut", parquet: "Parquet", bark: "Bark", cork: "Cork", granite: "Granite", blackmarble: "Black marble", onyx: "Green onyx", slate: "Slate", sandstone: "Sandstone", cobblestone: "Cobblestone", gravel: "Gravel", sand: "Sand", soil: "Soil", grass: "Grass", moss: "Moss", snow: "Snow", ice: "Ice", water: "Water", steel: "Stainless steel", galvanized: "Galvanized steel", patina: "Copper with patina", hammered: "Hammered gold", bronze: "Old bronze", wornpaint: "Worn paint", plaster: "Plaster", whitebrick: "White bricks", asphalt: "Asphalt", wetconcrete: "Wet concrete", mosaic: "Mosaic", crackle: "Crackle glaze", denim: "Denim", velvet: "Velvet", knit: "Knitted wool", carpet: "Carpet", snakeskin: "Snakeskin", galaxy: "Galaxy", pearl: "Pearl",
+});
+const GROUP_ORDER = ["basic", "metal", "glass", "wood", "stone", "ground", "built", "soft", "special"];
+export const PRESETS = Object.freeze(
+  [...LIST, ...LIBRARY]
+    .map(([id, group, material, tags = ""]) => Object.freeze({ id, group, name: PRESET_TITLES[id], material, tags }))
+    .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
+);
 
 export function presetMaterial(id, name = "") {
   const p = PRESETS.find((x) => x.id === id);
-  return p ? { ...structuredClone(p.material), name: name || id } : null;
+  return p ? { ...structuredClone(p.material), name: name || p.name } : null;
 }
+
+export function findPresets(text = "", group = "", title = (p) => p.name, list = PRESETS) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return list.filter((p) => {
+    const hay = `${p.id} ${title(p)} ${p.name || ""} ${p.group} ${p.tags || ""}`.toLowerCase();
+    return (!group || p.group === group) && words.every((w) => hay.includes(w));
+  });
+}
+
+export function expandPresets(ops) {
+  return ops.map((op) => {
+    if (op?.op === "batch" && Array.isArray(op.ops)) return { ...op, ops: expandPresets(op.ops) };
+    if (op?.op !== "material.create" || op.preset === undefined) return op;
+    const { preset, ...rest } = op;
+    const material = presetMaterial(preset);
+    if (!material) throw new Error(`No starter material “${preset}”. Known: ${PRESETS.map((p) => p.id).join(", ")}.`);
+    return { ...rest, fields: { ...material, ...op.fields } };
+  });
+}
+
+export const presetControls = ({ material }) =>
+  Object.values(material.graph.nodes).flatMap((n) => (n.show || []).map((k) => ({ path: `graph.nodes.${n.id}.in.${k}`, name: k, value: n.in[k] ?? nodeType(n.type)?.inputs[k]?.def ?? null })));
 
 const sources = new Map([["builtin", { id: "builtin", list: () => PRESETS }]]);
 export function registerMaterialSource(source) {

@@ -38,7 +38,13 @@ export function presetBall(preset, size) {
   const px = Math.round(size * Math.min(2, window.devicePixelRatio || 1));
   const el = h("canvas.of-world-ball", { width: px, height: px, "aria-hidden": "true" });
   const key = `${preset.id}|${px}`;
-  if (!presets.has(key)) presets.set(key, runJob("world.ball", { material: preset.material, size: px, images: {} }).catch(() => (presets.delete(key), null)));
-  presets.get(key).then((img) => img && paint(el, img));
+  // drawn when it comes into view: a gallery is long, and most of it is never seen
+  const seen = new IntersectionObserver((list) => {
+    if (!list.some((x) => x.isIntersecting)) return;
+    seen.disconnect();
+    if (!presets.has(key)) presets.set(key, runJob("world.ball", { material: preset.material, size: px, images: {} }).catch(() => (presets.delete(key), null)));
+    presets.get(key).then((img) => img && paint(el, img));
+  }, { rootMargin: "100px" });
+  seen.observe(el);
   return el;
 }

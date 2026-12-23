@@ -182,9 +182,11 @@ Shading, Animation, Sculpting, UV and Render. Some prepare for tools that arrive
 
 Select an object and open *Properties ▸ Material* (also *Object ▸ Material…* and the context menu).
 
-* **Starter materials**: 26 ready ones, from plastic, metal and glass to wood, marble, bricks and rust. Click one to give
-  it to the selection, or drag it from here or from *Assets* onto an object. They are calculated patterns, so they stay
-  sharp at any distance and need no image files.
+* **Starter materials**: 64 ready ones in groups: basic, metal, glass, wood, stone, ground and water, built, fabric and
+  leather, special. Search by name or by a word such as *floor* or *winter*. Click one to give it to the selection, or
+  drag it from here or from *Assets* onto an object. They are calculated patterns, so they stay sharp at any distance and
+  need no image files. Most are measured in meters and fit objects of about one meter; tiles, bricks, parquet and mosaic
+  follow the UV map.
 * **Surface**: base color, metallic, roughness, relief, opacity, glass and glow, with a preview ball and the viewport
   following every slider. Letting go is one undo step. *More* has coat, sheen, refraction and transparency options.
 * **Images**: drop an image onto a value, or click the button at its end to choose a file or a texture of the document.
