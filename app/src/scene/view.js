@@ -892,10 +892,12 @@ export function mountScene(host, doc, app) {
       const off = isOffline(x);
       const thumb = h("span.of-scene-bin__thumb", h("sl-icon", { name: off ? "link-45deg" : x.kind === "audio" ? "music-note-beamed" : x.kind === "image" ? "image" : x.kind === "world" ? "box" : "file-earmark-play" }));
       if (x.kind !== "audio" && !off) {
+        let first = true; // the row is not in the page yet
         const paint = () => {
           const c = store.thumb(x.id, Math.min(1, x.duration / 2 || 0), 40);
           if (c) thumb.replaceChildren(Object.assign(h("img", { alt: "" }), { src: c.toDataURL("image/jpeg", 0.7) }));
-          else if (!destroyed && thumb.isConnected) setTimeout(paint, 400);
+          else if (!destroyed && (first || thumb.isConnected)) setTimeout(paint, 400);
+          first = false;
         };
         paint();
       }

@@ -23,7 +23,7 @@ import { imagesOf } from "../../engine/world/material/graph.js";
 import { loadThree } from "./three.js";
 import { createViewport } from "./viewport.js";
 import { toneMappingOf, within } from "./backend.js";
-import { capture, jitterSequence } from "./capture.js";
+import { capture, jitterSequence, newMoment } from "./capture.js";
 
 const START_LIMIT = 20000;
 const READY_LIMIT = 60000; // ms for modifier stacks and images of one frame
@@ -162,6 +162,7 @@ export async function createOffline({ preference = "auto" } = {}) {
     const r = vp.backend.renderer;
     if (!r) throw new Error("The graphics device was lost. Try again.");
     const { scene } = vp;
+    newMoment(r);
     const t = targets(width, height);
     const q = quads(set.tone);
     q.exposure.value = Math.pow(2, set.exposure || 0);

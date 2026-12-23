@@ -70,3 +70,9 @@ test("the vendored bundle is on demand: not precached, not in the total budget",
   const line = readFileSync(join(root, "scripts", "build.mjs"), "utf8").split("\n").find((l) => l.includes("large and on demand")) || "";
   assert.ok(line.slice(line.indexOf("(") + 1, line.indexOf(")")).split("|").includes("three"), "build.mjs keeps it out of the precache manifest");
 });
+
+test("three.js still has the frame counter that final frames advance (render/capture.js, newMoment)", () => {
+  const three = readFileSync(new URL("../../../app/vendor/three/three.webgpu.js", import.meta.url), "utf8");
+  assert.match(three, /this\._nodes=new /);
+  assert.match(three, /nodes\.nodeFrame\.update\(\)/);
+});
