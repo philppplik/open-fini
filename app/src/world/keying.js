@@ -19,7 +19,7 @@ import { keyAt } from "../engine/world/anim-presets.js";
 
 const KINDS = { "node.update": ["node", "nodes"], "material.update": ["material", "materials"], "env.update": ["env", "envs"] };
 const FIELDS = { node: ["visible", "xf", "light", "cam", "emit", "track", "mods"], material: ["graph"], env: ["intensity", "rot"] };
-const COLOR = /^(light\.color|[^.]+\.in\.[A-Za-z0-9_]+)\.[012]$/;
+const COLOR = /^(light\.color|[^.]+\.in\.[A-Za-z0-9_]+)\.[0-3]$/;
 
 const differs = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) > 1e-7 * Math.max(1, Math.abs(a), Math.abs(b)) : a !== b);
 function equal(a, b) {
@@ -31,7 +31,7 @@ function equal(a, b) {
 
 export function groupOf(path) {
   const m = COLOR.exec(path);
-  return m ? [0, 1, 2].map((c) => `${m[1]}.${c}`) : [path];
+  return m ? [0, 1, 2, 3].map((c) => `${m[1]}.${c}`) : [path];
 }
 
 /** Paths whose value a constraint decides. */
@@ -80,7 +80,7 @@ export function keyedOp(source, shown, op, { t, auto = false, start = 0 } = {}) 
     for (const p of animatablePaths(kind, now)) {
       if (bound.has(p) || !differs(readPath(kind, seen, p), readPath(kind, now, p)) || readPath(kind, seen, p) === undefined) continue;
       const parented = moved.has(o.id) && p.startsWith("xf.");
-      if (parented ? tracks[p] : auto || groupOf(p).some((x) => tracks[x])) for (const x of groupOf(p)) changed.add(x);
+      if (parented ? tracks[p] : auto || groupOf(p).some((x) => tracks[x])) for (const x of groupOf(p)) if (readPath(kind, now, x) !== undefined) changed.add(x);
     }
     // a rotation kept as a quaternion is keyed as a whole
     const turn = base.xf?.q && [...changed].some((p) => p.startsWith("xf.r."));

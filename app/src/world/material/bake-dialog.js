@@ -105,6 +105,7 @@ export async function openBake(ws, id) {
       h("label.of-world-bake__row", h("span", t("Size")), size),
       maps,
       camera.length ? h("p.of-world-form__note", t("{names} depends on the camera and is baked as seen straight on.", { names: camera.join(", ") })) : null,
+      plan.notes.some((n) => n.code === "time") ? h("p.of-world-form__note", t("The material moves. The images show it as it is now, at {s} s; move the playhead for another moment.", { s: Math.round((ws.animation?.time || 0) * 100) / 100 })) : null,
       bar, status));
 
   let stop = null;

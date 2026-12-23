@@ -462,7 +462,7 @@ export function createView(host, o) {
 
   /** Tiles of baked maps on the GPU, one after the other; null: not possible here. */
   function bake({ material, ...options }) {
-    return vp && view.mode === "gpu" && !bakePlan(material).notes.length ? vp.bake(material, options) : Promise.resolve(null);
+    return vp && view.mode === "gpu" && !bakePlan(material).notes.some((n) => n.code !== "time") ? vp.bake(material, options) : Promise.resolve(null);
   }
 
   function destroy() {

@@ -121,7 +121,7 @@ export async function bakeForExport(model, { scene = null, size = 1024, meshOf =
     const fields = r.ops.at(-1).fields;
     next = apply(next, { op: "batch", ops: r.ops.slice(0, -1) }).model;
     next = { ...next, materials: { ...next.materials, [id]: { ...fields, id } } };
-    baked.push({ material: id, name: material.name, size, maps, layout: mesh ? "object" : "tile", view: plan.notes.some((n) => n.code === "view") });
+    baked.push({ material: id, name: material.name, size, maps, layout: mesh ? "object" : "tile", view: plan.notes.some((n) => n.code === "view"), moves: plan.notes.some((n) => n.code === "time") });
   }
   return { model: next, baked };
 }

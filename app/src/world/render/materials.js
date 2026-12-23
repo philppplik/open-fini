@@ -6,6 +6,9 @@
 // makes a new material. What a graph asks for and cannot be shown is reported in `problems`, and the input keeps its
 // constant: a material is never a black hole.
 //
+// Animation changes only uniforms: time (a Time node) and animated constants never compile. An animated input counts as
+// used from the start, so that a coat fading in from 0 does not make another shader on the way.
+//
 // Materials are cached per entry id and reference-counted; one is disposed when its last user goes.
 //
 // Public API
@@ -13,7 +16,7 @@
 //     → { acquire(entry) → material, release(material), problems() → { [materialId]: problem[] }, size, compiled,
 //         forget(test) (entries for which `test(entry)` holds are built again at the next acquire), dispose() }
 //   MAX_TEXTURES  image and lookup textures one material may read (the rest of the 16 units belongs to lights)
-import { constant, eachConstant, imagesOf, lower, outputNode, structureKey } from "../../engine/world/material/graph.js";
+import { constant, eachConstant, hasKeys, imagesOf, lower, outputNode, structureKey, timeOf } from "../../engine/world/material/graph.js";
 import { nodeType } from "../../engine/world/material/nodes/index.js";
 import { createTsl, rampTexture, setUniform } from "./tsl.js";
 
@@ -44,12 +47,13 @@ function outputState(entry) {
   for (const [k, d] of Object.entries(def.inputs)) v[k] = constant(d, out?.in?.[k]);
   const linked = new Set();
   for (const l of entry.graph?.links || []) if (l[2] === out?.id) linked.add(l[3]);
-  return { type: out?.type, v, on: (k) => linked.has(k), raw: out?.in || {} };
+  return { type: out?.type, v, on: (k) => linked.has(k), keyed: (k) => hasKeys(entry, out?.id, k), raw: out?.in || {} };
 }
 
 /** Which optional features of the surface are on; switching one makes another shader. */
-function features({ type, v, on }) {
+function features({ type, v, on: links, keyed }) {
   if (type !== "output.pbr") return {};
+  const on = (k) => links(k) || keyed(k);
   return {
     sheen: on("sheenColor") || !black(v.sheenColor) || v.sheen > 0,
     clearcoat: on("clearcoat") || v.clearcoat > 0,
@@ -83,16 +87,17 @@ function setConstants(THREE, m, entry, state, uniforms) {
   m.roughness = v.roughness;
   if (uniforms.occlusionStrength) uniforms.occlusionStrength.value = v.occlusionStrength;
   if (!m.isMeshPhysicalNodeMaterial) return;
-  for (const [k, [, prop]] of Object.entries(PHYSICAL)) m[prop] = v[k];
+  // an animated one is a uniform already; its property would switch the feature on and off
+  for (const [k, [, prop]] of Object.entries(PHYSICAL)) if (!uniforms.live?.[k]) m[prop] = v[k];
   color(m.specularColor, v.specularColor);
   color(m.attenuationColor, v.attenuationColor);
   m.attenuationDistance = v.attenuationDistance > 0 ? v.attenuationDistance : Infinity;
-  const plain = raw.sheenColor === undefined && !state.on("sheenColor");
+  const plain = raw.sheenColor === undefined && !state.on("sheenColor") && !state.keyed("sheenColor");
   m.sheen = plain ? v.sheen : 1;
   color(m.sheenColor, plain ? [1, 1, 1] : v.sheenColor);
   m.iridescenceThicknessMinimum = v.iridescenceThicknessMin;
   m.iridescenceThicknessMaximum = v.iridescenceThicknessMax;
-  m.anisotropy = state.on("anisotropy") ? 1 : v.anisotropy;
+  m.anisotropy = state.on("anisotropy") || state.keyed("anisotropy") ? 1 : v.anisotropy;
   m.anisotropyRotation = v.anisotropyRotation;
 }
 
@@ -161,16 +166,23 @@ function build(THREE, entry, texture) {
     }
   }
   if (m.isMeshPhysicalNodeMaterial) {
-    for (const [k, [slot]] of Object.entries(PHYSICAL)) put(slot, k);
-    for (const [k, slot] of Object.entries(PHYSICAL_COLORS)) put(slot, k);
-    put("sheenNode", "sheenColor");
+    // animated values are uniforms of their own: three.js builds another shader when a plain one leaves 0
+    const live = (slot, k) => {
+      if (val(k)) return put(slot, k);
+      if (!state.keyed(k)) return;
+      own.live ||= {};
+      m[slot] = own.live[k] = tsl.uniform(state.v[k]);
+    };
+    for (const [k, [slot]] of Object.entries(PHYSICAL)) live(slot, k);
+    for (const [k, slot] of Object.entries(PHYSICAL_COLORS)) live(slot, k);
+    live("sheenNode", "sheenColor");
     if (val("clearcoat") || has.clearcoat) put("clearcoatNormalNode", "clearcoatNormal");
     if (val("iridescenceThickness")) {
       const [a, b] = [T.uniform(100), T.uniform(400)];
       own.range = [a, b];
       m.iridescenceThicknessNode = T.mix(a, b, val("iridescenceThickness"));
     }
-    if (val("anisotropy") || val("anisotropyDirection")) {
+    if (val("anisotropy") || val("anisotropyDirection") || state.keyed("anisotropy")) {
       const dir = val("anisotropyDirection");
       const turn = T.uniform(0);
       own.turn = turn;
@@ -189,6 +201,7 @@ function build(THREE, entry, texture) {
   return { material: m, uniforms, own, tsl, problems: r.problems };
 }
 function setExtras(own, { v }) {
+  for (const [k, u] of Object.entries(own.live || {})) setUniform(u, v[k]);
   if (own.range) [own.range[0].value, own.range[1].value] = [v.iridescenceThicknessMin, v.iridescenceThicknessMax];
   if (own.turn) own.turn.value = v.anisotropyRotation;
   if (own.anisotropy) own.anisotropy.value = v.anisotropy;
@@ -210,6 +223,15 @@ export function createMaterialCache(THREE, { texture = () => null } = {}) {
     rec.material.gradientMap?.dispose();
     rec.material.dispose();
     rec.tsl.dispose();
+  };
+  const FIELDS = ["graph", "side", "blend", "alphaCutoff", "anim"];
+  /** Only the time went on: nothing else to compare. */
+  const later = (rec, entry) => {
+    if (!FIELDS.every((k) => rec.entry[k] === entry[k])) return false;
+    rec.entry = entry;
+    const u = rec.uniforms.get(".time");
+    if (u) setUniform(u, timeOf(entry));
+    return true;
   };
   /** The same structure: only numbers, colors and gradients changed. */
   const update = (rec, entry) => {
@@ -234,7 +256,7 @@ export function createMaterialCache(THREE, { texture = () => null } = {}) {
       const entry = input || NO_MATERIAL;
       const id = entry.id || "";
       let rec = byId.get(id);
-      if (!rec || rec.entry !== entry) {
+      if (!rec || (rec.entry !== entry && !later(rec, entry))) {
         const key = keyOf(entry);
         if (rec?.key === key) update(rec, entry);
         else {

@@ -264,3 +264,22 @@ test("starter materials: list, preview, add to an object, operations with a pres
   assert.equal((await ofini(["world", "materials", "lib.ofini", "--add", "nope", "--in-place"])).code, 2);
   assert.equal((await ofini(["world", "apply", "lib.ofini", "--ops", '{"op":"material.create","preset":"nope"}', "--dry-run"])).code, 1);
 });
+
+test("moving materials: the moment of a bake, a loop that does not fit, a preview with the average color", async () => {
+  await ok("new", "world", "moving.ofini", "--template", "product");
+  const { material } = await json("world", "materials", "moving.ofini", "--add", "clouds", "--to", "Product", "--in-place");
+  const late = await json("world", "bake", "moving.ofini", "--material", material, "--size", "32", "--time", "1.5", "--out", "m1");
+  assert.ok(late.skipped.some((s) => /moves: the images show it at 1\.5 s/.test(s)), late.skipped.join());
+  const start = await json("world", "bake", "moving.ofini", "--material", material, "--size", "32", "--out", "m0");
+  assert.notDeepEqual(readFileSync(p(late.written[0])), readFileSync(p(start.written[0])));
+  // the software preview shows the average color of the nodes
+  await ok("world", "render", "moving.ofini", "--preview", "--size", "48", "--out", "sky.png");
+  const { data } = pixels(readFileSync(p("sky.png")));
+  let blue = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 2] > data[i] + 20) blue++;
+  assert.ok(blue > 100, `${blue} blue pixels`);
+  assert.deepEqual((await json("world", "lint", "moving.ofini", "--rules", "animation")).findings, []);
+  const time = Object.values(presetMaterial("clouds").graph.nodes).find((n) => n.type === "input.time").id;
+  await ok("world", "apply", "moving.ofini", "--ops", JSON.stringify({ op: "material.update", id: material, set: { [`graph.nodes.${time}.in.length`]: 3 } }), "--in-place");
+  assert.match((await json("world", "lint", "moving.ofini", "--rules", "animation")).findings[0].message, /repeats every 3 s/);
+});

@@ -87,6 +87,7 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(center[0] > center[1] + 30, `the red cube is in the middle, got ${center}`);
     assert.ok(r.depthCenter > 2 && r.depthCenter < 6, `depth pass in meters, got ${r.depthCenter}`);
     assert.ok(r.ids.includes("n1"));
+    assert.ok(r.held[1] <= r.held[0], `textures on the graphics card grow with every edit: ${r.held}`);
     results[backend] = r;
     const ref = join(here, "ref", `fixture-${backend}.json`);
     if (process.env.OPENFINI_UPDATE_REFS === "1") {
@@ -130,6 +131,8 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(r.lean.risesDown > r.lean.flat + 5 && r.lean.risesUp < r.lean.flat - 5, JSON.stringify(r.lean));
     assert.deepEqual(r.bakes.filter((b) => !(Math.max(b.baseColor, b.orm) < 1 && b.normal < 3)), [], "baked tiles match the CPU");
     assert.deepEqual(r.slider, { compiled: 0, changed: true });
+    assert.deepEqual({ compiled: r.playing.compiled, changed: r.playing.changed }, { compiled: 0, changed: true }, "playing builds no material");
+    t.diagnostic(`a frame of a moving material: ${r.playing.median.toFixed(1)} ms, worst ${r.playing.worst.toFixed(1)} ms`);
     // chrome and glass only mirror their surroundings, which are black here
     const mirrors = ["chrome", "glass"];
     assert.deepEqual(r.presets.filter((p) => p.problems.length || (!mirrors.includes(p.id) && !(p.light > 2))), []);

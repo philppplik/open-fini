@@ -10,6 +10,7 @@
 //           c.geo(name) is geometry, c.problem(code, message) reports what cannot work. An output may be a function
 //           (made only when something uses it) or null (no value: the input it feeds keeps its constant).
 //   view    the node depends on the camera, so its result cannot be baked into an image
+//   time    the node depends on the time (c.time() → [seconds since the start of the timeline, its length])
 //
 // Public API: NODES, nodeType(type), inputsOf(node) → [[name, input]] (what the editor shows), GROUPS
 import { NOISE } from "./noise.js";

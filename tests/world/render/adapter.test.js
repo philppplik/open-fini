@@ -15,6 +15,8 @@ import * as ops from "../../../app/src/engine/world/ops.js";
 import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument, materialDefaults } from "../../../app/src/engine/world/schema.js";
 import { writeHdr } from "../../../app/src/engine/world/formats/hdr.js";
+import { evaluateAt } from "../../../app/src/engine/world/evaluate.js";
+import { presetMaterial } from "../../../app/src/engine/world/material/presets.js";
 import { CUBE } from "../fixtures/cube.js";
 
 function doc() {
@@ -226,4 +228,33 @@ test("picking ids, capture jitter and accumulation, overlay primitives", () => {
   ov.addGizmo("ring", 0xff0000);
   ov.dispose();
   assert.equal(ov.scene.children.length, 1, "only the axes group remains");
+});
+
+test("animation changes uniforms: no frame of a moving or animated material makes a new one", () => {
+  const { m, s } = doc();
+  const track = (a, b) => ({ kf: [{ t: 0, v: a }, { t: 1, v: b }, { t: 2, v: a }] });
+  const out = (x) => Object.values(x.graph.nodes).find((n) => n.type.startsWith("output.")).id;
+  // a coat, a sheen and an anisotropy that leave 0, a color, a noise that starts to warp, and time
+  const plain = { id: "mt1", ...materialDefaults("pbr", { baseColor: "#ff0000" }) };
+  const o = out(plain);
+  plain.anim = { [`${o}.in.clearcoat`]: track(0, 1), [`${o}.in.roughness`]: track(1, 0), [`${o}.in.baseColor.1`]: track(0, 1), [`${o}.in.sheenColor.0`]: track(0, 1), [`${o}.in.anisotropy`]: track(0, 1), [`${o}.in.transmission`]: track(0, 0.5) };
+  const waves = { id: "mt2", ...presetMaterial("waves", "Waves") };
+  waves.anim = { "g2.in.warp": track(0.5, 0), "g2.in.scale": track(3, 6) };
+  const model = { ...m, materials: { mt1: plain, mt2: waves } };
+  const sync = createSync(THREE);
+  sync.apply(evaluateAt(model, 0), s);
+  const [a, b] = [sync.objectFor("n1").material, sync.objectFor("i1").material];
+  assert.ok(a.isMeshPhysicalNodeMaterial, "the coat is part of the shader before it shows");
+  const compiled = sync.stats().compiled;
+  const versions = [a.version, b.version];
+  const looks = new Set();
+  for (let f = 0; f <= 60; f++) {
+    const now = evaluateAt(model, (f / 60) * 2);
+    sync.apply(now, s);
+    looks.add(JSON.stringify([a.clearcoatNode.value, a.roughness, a.color.getHex(), a.sheenNode.value]));
+  }
+  assert.equal(sync.stats().compiled, compiled, "nothing is built again");
+  assert.deepEqual([sync.objectFor("n1").material, sync.objectFor("i1").material], [a, b]);
+  assert.deepEqual([a.version, b.version], versions, "and three.js is not asked to look at the shader again");
+  assert.ok(looks.size > 25, `the values move, ${looks.size}`);
 });

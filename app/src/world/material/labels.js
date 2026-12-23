@@ -8,7 +8,7 @@ export const NODE_NAMES = {
   "noise.fbm": N_("Noise"), "noise.voronoi": N_("Voronoi cells"), "noise.white": N_("White noise"),
   "color.mix": N_("Mix colors"), "color.ramp": N_("Color ramp"), "color.adjust": N_("Adjust color"), "color.invert": N_("Invert"), "color.levels": N_("Levels"), "color.blackbody": N_("Color temperature"), "color.separate": N_("Separate color"), "color.combine": N_("Combine color"),
   "math.calc": N_("Math"), "math.remap": N_("Remap range"), "vector.mapping": N_("Mapping"), "vector.calc": N_("Vector math"), "vector.measure": N_("Measure vectors"), "vector.separate": N_("Separate XYZ"), "vector.combine": N_("Combine XYZ"),
-  "input.value": N_("Value"), "input.color": N_("Color"), "input.vector": N_("Vector"), "input.coords": N_("Coordinates"), "input.view": N_("View"), "input.object": N_("Object info"), "input.vertexColor": N_("Vertex color"), "input.facing": N_("Facing"),
+  "input.value": N_("Value"), "input.color": N_("Color"), "input.vector": N_("Vector"), "input.coords": N_("Coordinates"), "input.view": N_("View"), "input.object": N_("Object info"), "input.vertexColor": N_("Vertex color"), "input.facing": N_("Facing"), "input.time": N_("Time"),
   "util.switch": N_("Switch"), "util.reroute": N_("Reroute"), "util.frame": N_("Frame"),
 };
 export const GROUP_NAMES = { texture: N_("Textures"), noise: N_("Noise"), color: N_("Color"), math: N_("Math"), vector: N_("Vector"), input: N_("Input"), util: N_("Layout"), output: N_("Output") };
@@ -19,6 +19,7 @@ const SOCKETS = {
   octaves: N_("Octaves"), gain: N_("Gain"), lacunarity: N_("Lacunarity"), warp: N_("Warp"), seed: N_("Seed"), basis: N_("Kind"), style: N_("Style"), jitter: N_("Randomness"), metric: N_("Metric"), edge: N_("Edge"), value: N_("Value"), color: N_("Color"),
   blend: N_("Blending"), hue: N_("Hue"), saturation: N_("Saturation"), contrast: N_("Contrast"), gamma: N_("Gamma"), low: N_("From"), high: N_("To"), outLow: N_("Output from"), outHigh: N_("Output to"), kelvin: N_("Temperature"), mode: N_("Mode"), op: N_("Operation"), from: N_("From"), to: N_("To"), clamp: N_("Clamp"), location: N_("Location"), on: N_("On"), title: N_("Title"), size: N_("Size"), power: N_("Power"), facing: N_("Facing"), fresnel: N_("Fresnel"),
   uv: N_("UV map"), object: N_("Object"), world: N_("World"), normalWorld: N_("World normal"), direction: N_("Direction"), screen: N_("Screen"), random: N_("Random per object"), dot: N_("Dot product"), length: N_("Length"), steps: N_("Steps"), matcap: N_("Lighting image"),
+  amount: N_("Movement"), speed: N_("Speed"), drift: N_("Drift"), turns: N_("Turns"), fade: N_("Progress of the loop"), seconds: N_("Seconds"), before: N_("One loop earlier"),
 };
 const PLAIN = { a: "A", b: "B", c: "C", x: "X", y: "Y", z: "Z", r: "R", g: "G" };
 const CHOICES = {
@@ -29,6 +30,7 @@ const CHOICES = {
 export const PRESET_NAMES = {
   plastic: N_("Plastic"), rubber: N_("Rubber"), ceramic: N_("Ceramic"), wax: N_("Wax"), chrome: N_("Chrome"), gold: N_("Gold"), copper: N_("Copper"), brushed: N_("Brushed metal"), carpaint: N_("Car paint"), rust: N_("Rusty metal"), glass: N_("Glass"), frosted: N_("Frosted glass"), wood: N_("Wood"), marble: N_("Marble"), stone: N_("Stone"), concrete: N_("Concrete"), bricks: N_("Bricks"), tiles: N_("Tiles"), checker: N_("Checker"), terrazzo: N_("Terrazzo"), fabric: N_("Fabric"), leather: N_("Leather"), glow: N_("Glow"), lava: N_("Lava"), hologram: N_("Hologram"), toon: N_("Toon"),
   oak: N_("Oak"), walnut: N_("Walnut"), parquet: N_("Parquet"), bark: N_("Bark"), cork: N_("Cork"), granite: N_("Granite"), blackmarble: N_("Black marble"), onyx: N_("Green onyx"), slate: N_("Slate"), sandstone: N_("Sandstone"), cobblestone: N_("Cobblestone"), gravel: N_("Gravel"), sand: N_("Sand"), soil: N_("Soil"), grass: N_("Grass"), moss: N_("Moss"), snow: N_("Snow"), ice: N_("Ice"), water: N_("Water"), steel: N_("Stainless steel"), galvanized: N_("Galvanized steel"), patina: N_("Copper with patina"), hammered: N_("Hammered gold"), bronze: N_("Old bronze"), wornpaint: N_("Worn paint"), plaster: N_("Plaster"), whitebrick: N_("White bricks"), asphalt: N_("Asphalt"), wetconcrete: N_("Wet concrete"), mosaic: N_("Mosaic"), crackle: N_("Crackle glaze"), denim: N_("Denim"), velvet: N_("Velvet"), knit: N_("Knitted wool"), carpet: N_("Carpet"), snakeskin: N_("Snakeskin"), galaxy: N_("Galaxy"), pearl: N_("Pearl"),
+  waves: N_("Moving water"), lavaflow: N_("Flowing lava"), clouds: N_("Clouds"), fire: N_("Fire"), flag: N_("Waving cloth"), ripples: N_("Ripples"), aurora: N_("Northern lights"), plasma: N_("Plasma"),
 };
 const PROBLEMS = {
   "no-output": N_("The material has no output node."),

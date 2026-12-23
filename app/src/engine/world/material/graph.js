@@ -18,6 +18,9 @@
 //     problems                       [{ node, socket?, code, message }] in US English; the app translates by `code`
 //   structureKey(material) → string: equal keys compile to the same shader (only constants differ)
 //   eachConstant(material, fn(id, name, type, value)) → every constant that `uniform` is asked for, without lowering
+//   isMoving(material) → boolean: a Time node with some movement drives the material
+//   timeOf(material) → [seconds, length of the timeline] (`time` of an entry that evaluate.js made; else the start)
+//   hasKeys(material, id, name) → boolean: the constant of this input is animated
 //   objectRandom(id) → 0..1, the “random per object” input of a node
 //   imagesOf(material) → texture ids the graph reads
 import { hexToLinear } from "../tonemap.js";
@@ -122,6 +125,8 @@ export function constant(d, raw) {
       return null;
   }
 }
+export const timeOf = (material) => (Array.isArray(material?.time) ? material.time : [0, 4]);
+export const hasKeys = (material, id, name) => !!material?.anim && !!(material.anim[`${id}.in.${name}`] || material.anim[`${id}.in.${name}.0`] || material.anim[`${id}.in.${name}.1`] || material.anim[`${id}.in.${name}.2`]);
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Is the constant of an input away from its default? */
 const changed = (d, raw) => raw !== undefined && !same(constant(d, raw), constant(d, undefined));
@@ -157,6 +162,10 @@ export function lower(O, material, { uniform = (id, name, type, value) => value,
     problems.push({ node, ...(socket ? { socket } : {}), code, message });
   };
   const uniforms = new Map();
+  const time = () => {
+    if (!uniforms.has(".time")) uniforms.set(".time", uniform("", "time", "vec2", timeOf(material)));
+    return uniforms.get(".time");
+  };
   const done = new Map();
   const open = new Set();
 
@@ -219,11 +228,11 @@ export function lower(O, material, { uniform = (id, name, type, value) => value,
         i.linked = (name) => links.has(`${id}.${name}`) && linkedValue(id, name, input(name), shift) !== undefined;
         i.used = (name) => {
           if (!input(name).flag) throw new Error(`${node.type}.${name} needs flag: true`);
-          return links.has(`${id}.${name}`) || changed(input(name), node.in?.[name]);
+          return links.has(`${id}.${name}`) || changed(input(name), node.in?.[name]) || hasKeys(material, id, name);
         };
         i.at = (at, name) => read(id, name, input(name), at || shift);
         i.key = (name) => `${id}.${name}`;
-        done.set(ctx, def.run(O, i, { geo: (name) => O.geo(name, shift), problem: (code, message) => problem(id, code, message) }));
+        done.set(ctx, def.run(O, i, { geo: (name) => O.geo(name, shift), time, problem: (code, message) => problem(id, code, message) }));
       }
       const out = done.get(ctx);
       if (typeof out[socket] === "function") out[socket] = out[socket]();
@@ -281,16 +290,36 @@ export function structureKey(material) {
         const raw = rawOf(node, name);
         const v = d.static || d.bind ? constant(d, raw) : null;
         const shape = d.type === "gradient" ? constant(d, raw).spread || "pad" : null;
-        return [from || 0, d.static ? v : v?.bind || 0, d.flag && changed(d, raw) ? 1 : 0, shape || 0];
+        return [from || 0, d.static ? v : v?.bind || 0, d.flag && (changed(d, raw) || hasKeys(material, id, name)) ? 1 : 0, shape || 0];
       })];
     }),
   ]);
 }
 
+const moving = new WeakMap();
+export function isMoving(material) {
+  if (!isObj(material)) return false;
+  if (moving.has(material)) return moving.get(material);
+  let yes = false;
+  if (Object.values(nodesOf(material)).some((n) => nodeType(n?.type)?.time)) {
+    const links = graphLinks(material);
+    for (const id of reachable(material, links)) {
+      const node = nodesOf(material)[id];
+      const def = nodeType(node.type);
+      const on = (k) => links.has(`${id}.${k}`) || hasKeys(material, id, k) || constant(def.inputs[k], node.in?.[k]) > 0;
+      if (def?.time && !node.off && on("amount") && on("speed")) yes = true;
+    }
+  }
+  moving.set(material, yes);
+  return yes;
+}
+
 export function eachConstant(material, fn) {
   const links = graphLinks(material);
   const nodes = nodesOf(material);
+  let timed = false;
   for (const id of reachable(material, links)) {
+    if (nodeType(nodes[id].type)?.time && !timed) (timed = true), fn("", "time", "vec2", timeOf(material));
     for (const [name, d] of Object.entries(nodeType(nodes[id].type)?.inputs || {})) {
       if (d.static || d.type === "image") continue;
       const v = constant(d, rawOf(nodes[id], name));
