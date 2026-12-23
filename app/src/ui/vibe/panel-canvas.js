@@ -73,13 +73,14 @@ export function createCanvasPanel(vs) {
   let again = false;
   let zoom = "fit"; // "fit" or a factor (screen px per page px)
   let pan = { x: 0, y: 0 };
-  let device = "desktop";
+  let device = null; // chosen preview size
   let comparing = null; // runId
   let showOutline = true;
   let office = null; // { w, h, labels } of the Office preview on screen
   let officeIdx = 0;
   const pg = () => (office && app.doc?.office ? office : app.page);
   const collapsed = new Set();
+  const isApp = () => !!appMeta(app.doc?.web);
   const visible = () => el.isConnected && el.offsetParent !== null;
 
   // ---- geometry
@@ -172,6 +173,7 @@ export function createCanvasPanel(vs) {
     new ResizeObserver(() => {
       if (!visible()) return;
       if (zoom === "fit") applyView();
+      if (isApp()) sizeSite();
       if (stale) (stale = false), scheduleRender();
     }).observe(stage);
 
@@ -258,8 +260,9 @@ export function createCanvasPanel(vs) {
     applyView();
   }
   function sizeSite() {
-    const w = DEVICES.find((d) => d[0] === device)[2];
     const r = stage.getBoundingClientRect();
+    // an app fills the panel in its real size until a device is chosen
+    const w = device ? DEVICES.find((d) => d[0] === device)[2] : isApp() ? Math.max(320, Math.round(r.width - 8)) : 1280;
     const k = Math.min(1, (r.width - 8) / w);
     site.style.width = `${w}px`;
     site.style.height = `${Math.max(200, (r.height - 8) / k)}px`;
@@ -280,8 +283,9 @@ export function createCanvasPanel(vs) {
     openMain.onclick = () => app.setStudio(main, { user: true });
     empty(deviceBar);
     const kind = appMeta(doc.web)?.kind;
+    el.classList.toggle("is-app", !!kind);
     reloadBtn.hidden = kind !== "simple";
-    if (el.classList.contains("is-web") && kind !== "node") for (const [id, label, , icon] of DEVICES) deviceBar.append(btn(icon, label, () => { device = id; paintChrome(); sizeSite(); }, { "aria-pressed": String(device === id) }));
+    if (el.classList.contains("is-web") && kind !== "node") for (const [id, label, , icon] of DEVICES) deviceBar.append(btn(icon, label, () => { device = device === id ? null : id; paintChrome(); sizeSite(); }, { "aria-pressed": String(device === id || (!device && !kind && id === "desktop")) }));
     let layers = 0;
     for (const p of doc.pages) (function count(n) { for (const c of n.children || []) { layers++; count(c); } })(p.root);
     if (doc.office && !page.root.children.length) info.replaceChildren(...[h("strong", doc.name), office ? h("span", t("{n} page(s)", { n: String(office.labels.length) })) : null].filter(Boolean));

@@ -435,7 +435,7 @@ export function createChat(vs) {
       "div.of-vempty",
       h("div.of-vempty__logo", markEl()),
       h("h1", "What do you want to make?"),
-      h("p", "Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites with your studios, and you can undo everything in one click."),
+      h("p", "Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites and apps with your studios, and you can undo everything in one click."),
       grid,
       h("button.of-btn.of-vempty__more", { type: "button", onclick: () => { round++; draw(); } }, iconEl("shuffle"), t("More ideas")),
     );
@@ -898,7 +898,7 @@ export function createChat(vs) {
         const b = assistantBubble();
         endThinking(b);
         endText();
-        tools.add(b, ev.id, ev.name, ev.input);
+        if (ev.name !== "propose_plan") tools.add(b, ev.id, ev.name, ev.input); // the card says it all
         break;
       }
       case "tool_end":
