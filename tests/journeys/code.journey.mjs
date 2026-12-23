@@ -118,6 +118,25 @@ export const journeys = [
     },
   },
   {
+    // Ctrl+S in a multi-line field of a panel did nothing in the app (the browser offered to save the web page).
+    name: "code-save-from-text-field",
+    options: { studio: "code" },
+    async run(j) {
+      await installState(j);
+      await j.eval(fakeDisk);
+      await j.eval(codeProject, { "index.html": PAGE });
+      await j.eval(() => window.ws.selectElement(window.ws.model.html("index.html").elements.find((e) => e.tag === "p").id));
+      await j.click("text=Settings");
+      await j.until(() => window.jt.find(".of-attr__text"), "the text field of the paragraph");
+      await j.eval(() => (window.jt.find(".of-attr__text").focus(), window.jt.find(".of-attr__text").select()));
+      await j.type("Changed");
+      await j.key("Mod+S");
+      await j.until(() => Object.keys(window.disk).length, "the file to be written");
+      const html = await j.eval(async () => (await (await import("/src/core/ofini.js")).loadOfini(Object.values(window.disk)[0])).web.text("index.html"));
+      j.ok(html.includes("<p>Changed</p>"), "with what was typed");
+    },
+  },
+  {
     name: "code-empty-folder",
     options: { studio: "code" },
     async run(j) {

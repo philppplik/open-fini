@@ -49,7 +49,7 @@ export function installShortcuts(app) {
     if (!c) return false;
     ev.preventDefault();
     const field = ev.target;
-    if (/INPUT$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
+    if (/(INPUT|TEXTAREA)$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
     if (app.isEnabled(c.id)) app.run(c.id);
     return true;
   }
@@ -121,9 +121,9 @@ export function installShortcuts(app) {
   window.addEventListener("keydown", (ev) => {
     dispatch(ev);
   });
-  // most one-line fields keep their keys to themselves, so they are asked on the way down (text editors handle their own)
+  // most fields keep their keys to themselves, so they are asked on the way down (text editors handle their own)
   window.addEventListener("keydown", (ev) => {
-    if (/INPUT$/.test(ev.target?.tagName) && !document.querySelector("sl-dialog[open]") && fromField(ev)) ev.stopPropagation();
+    if (/(INPUT|TEXTAREA)$/.test(ev.target?.tagName) && !document.querySelector("sl-dialog[open]") && fromField(ev)) ev.stopPropagation();
   }, true);
   /** Used by the in-canvas text editor to let app-level shortcuts (save, zoom, ...) through. */
   app.handleShortcut = (ev) => dispatch(ev, true);

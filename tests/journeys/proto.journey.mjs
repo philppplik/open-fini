@@ -1,10 +1,38 @@
-// Proto Studio: layers copied from one design to another.
-import { installState } from "./lib.mjs";
+// Proto Studio: typing and saving, and layers copied from one design to another.
+import { fakeDisk } from "./save.journey.mjs";
+import { installState, officeFixture } from "./lib.mjs";
 
 const options = { studio: "proto", prefs: { labsProto: true } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const journeys = [
+  {
+    // Ctrl+S while typing on the canvas did nothing: no file was written.
+    name: "proto-save-while-typing",
+    options,
+    async run(j) {
+      await installState(j);
+      await j.eval(fakeDisk);
+      await j.eval(officeFixture, "proto");
+      await j.key("t");
+      const at = await j.eval(() => {
+        const p = window.openfini.protoUI.toStage(300, 200);
+        const r = document.querySelector("[class*=proto][class*=stage]").getBoundingClientRect();
+        return { x: r.x + p.x, y: r.y + p.y };
+      });
+      await j.click(at);
+      await j.settle();
+      await j.type("Hello there");
+      await j.key("Mod+S");
+      await j.until(() => Object.keys(window.disk).length === 1, "the design was saved");
+      const texts = await j.eval(async () => {
+        const { loadOfini } = await import("/src/core/ofini.js");
+        const doc = await loadOfini(Object.values(window.disk)[0]);
+        return Object.values(doc.office.model.nodes).filter((n) => n.type === "text").map((n) => n.text.runs.map((r) => r.t).join(""));
+      });
+      j.ok(texts.includes("Hello there"), `the saved file has the typed text (${texts})`);
+    },
+  },
   {
     // Pasting into another design was refused as soon as a layer used a component, a variable or a style.
     name: "proto-paste-between-designs",
