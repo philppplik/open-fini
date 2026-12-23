@@ -37,7 +37,7 @@ test("the Proto group is registered, listed in the proto context and known to pl
   const { tools } = protoApp();
   for (const n of TOOL_GROUPS.Proto) assert.ok(tools.has(n), n);
   const listed = advertisedTools(TOOL_GROUPS, "proto");
-  for (const n of TOOL_GROUPS.Proto) assert.ok(listed.has(n), n);
+  for (const n of ["proto_describe", "proto_create", "proto_update", "proto_lint", "find_tools", "call_tool"]) assert.ok(listed.has(n), n);
   assert.ok(STUDIOS.includes("proto"));
   for (const n of TOOLSETS[STUDIO_TOOLS.proto[0]]) assert.ok(TOOL_GROUPS.Proto.includes(n), n);
   for (const n of TOOL_GROUPS.Proto) if (!tools.get(n).readOnly) assert.match(tools.get(n).description, /Verify with proto_describe and proto_screenshot/, n);

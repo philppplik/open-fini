@@ -6435,5 +6435,9 @@
   "Thinking high": "Nachdenken: viel",
   "(this chat)": "(dieser Chat)",
   "Use the default mode in this chat": "In diesem Chat den Standardmodus nutzen",
-  "Pin this mode to this chat (then changes apply only here)": "Diesen Modus an diesen Chat heften (Änderungen gelten dann nur hier)"
+  "Pin this mode to this chat (then changes apply only here)": "Diesen Modus an diesen Chat heften (Änderungen gelten dann nur hier)",
+  "Added “{name}”. Assign it to pages in the Pages panel.": "„{name}“ hinzugefügt. Weise sie im Bedienfeld Seiten zu.",
+  "Delete “{name}” and everything on it?": "„{name}“ mit allem darauf löschen?",
+  "List Pages": "Seiten auflisten",
+  "Move Page": "Seite verschieben"
 }

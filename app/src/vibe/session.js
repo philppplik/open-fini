@@ -173,7 +173,9 @@ export class VibeSession extends Emitter {
     const d = this.app.doc;
     // the studio of the active tab (remembered per tab, core/tab-studio.js), so a tab switch changes the listed tools
     const context = d?.office ? d.office.kind || "document" : d ? this.app.docStudio?.(d) || this.app.studio : this.app.studio;
-    const listed = advertisedTools(TOOL_GROUPS, context, this.restrict ? [...this.restrict] : []);
+    // an app being planned or built needs its own tools, and they are named in its system prompt
+    const building = this.gate || this.declined || appMeta(d?.web) ? TOOL_GROUPS["App builder"] : [];
+    const listed = advertisedTools(TOOL_GROUPS, context, [...building, ...(this.restrict || [])]);
     const builtIn = new Set(Object.values(TOOL_GROUPS).flat());
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
     return (t) => listed.has(t.name) || !builtIn.has(t.name);
