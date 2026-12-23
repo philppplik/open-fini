@@ -49,6 +49,8 @@ export const METHOD_PERMISSIONS = {
   "document.readLayers": "document.read",
   "document.listTools": "document.read",
   "document.callTool": "", // decided per tool: read-only tools need document.read, all others document.write
+  "document.beginGroup": "document.write",
+  "document.endGroup": "document.write",
   "studio.current": "",
   "studio.list": "",
   "studio.set": "ui",

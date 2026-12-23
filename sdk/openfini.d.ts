@@ -280,6 +280,8 @@ export interface OpenFiniApi {
     /** Brings one of your panels (contributes.panels) to the front, switching studio when needed. */
     openPanel(id: string): Promise<void>;
     setStatus(text: string): Promise<void>;
+    /** Panels only, right after a click or key: copies text and resolves to whether it worked. Needs no permission. */
+    copyText(text: string): Promise<boolean>;
   };
 
   /**
@@ -294,6 +296,8 @@ export interface OpenFiniApi {
     listTools(): Promise<ToolInfo[]>;
     /** Calls a tool such as add_shape, add_text, set_style, apply_adjustment or insert_html. Arguments are validated against its schema. */
     callTool<T = any>(name: string, args?: Record<string, unknown>): Promise<T>;
+    /** Makes all document changes inside `fn` one undo step (panels; commands already are one). Needs "document.write". */
+    group<T>(label: string, fn: () => T | Promise<T>): Promise<T>;
     /**
      * Renders layers or a whole page to image data (needs "export"; pair it with "files" to save the result).
      * `ids` renders those layers on their own, cropped to their bounds; without `ids` the page is rendered.

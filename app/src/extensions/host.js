@@ -43,7 +43,6 @@ export class ExtensionHost extends Emitter {
     this.safeMode = false;
     this.toolMap = null;
     this._toolsPromise = null;
-    this._gen = 0;
     const throttled = (name, payload) => {
       for (const ext of this.exts.values()) {
         if (ext.state === "disabled" || !ext.subs.has(name) || ext.pendingEvents.has(name)) continue;
@@ -164,7 +163,6 @@ export class ExtensionHost extends Emitter {
     ext.registered = true;
     const { app } = this;
     const c = ext.manifest.contributes;
-    const gen = ++this._gen;
     const keys = new Map(c.keybindings.map((k) => [k.command, k]));
     for (const cmd of c.commands) {
       const full = `ext:${ext.id}:${cmd.id}`;
@@ -189,7 +187,7 @@ export class ExtensionHost extends Emitter {
       ext.unreg.push(() => app.commands.delete(full));
     }
     for (const p of c.panels) {
-      const pid = `ext:${ext.id}:${p.id}:${gen}`;
+      const pid = `ext:${ext.id}:${p.id}`; // the saved panel layout refers to it, so it stays the same
       registerPanel(pid, { title: p.title, icon: p.icon, ext: ext.id, create: () => this.#panel(ext, p) });
       const places = p.studios.map((s) => [s, p.location || (s === "code" ? "top" : "bottom")]);
       for (const [s, loc] of places) STUDIOS[s][loc].push(pid);
@@ -198,6 +196,7 @@ export class ExtensionHost extends Emitter {
       ext.panelIds.set(p.id, pid);
       ext.unreg.push(() => {
         delete PANELS[pid];
+        app.dock?.forget?.(pid);
         for (const [s, loc] of places) STUDIOS[s][loc] = STUDIOS[s][loc].filter((x) => x !== pid);
       });
     }
@@ -378,6 +377,7 @@ export class ExtensionHost extends Emitter {
     ext.frame?.destroy();
     ext.frame = null;
     for (const p of ext.panels) p.destroy();
+    this.#endGroup(ext);
     ext.panels.clear();
     ext.subs.clear();
     ext.declaredTools = null;
@@ -438,22 +438,59 @@ export class ExtensionHost extends Emitter {
   // ------------------------------------------------------------------ running things
 
   async #undoScope(ext, label, fn) {
-    const app = this.app;
-    const doc = app.doc;
-    if (ext.scope || !doc) return fn();
-    ext.scope = { doc };
-    const mark = historyMark(doc.history);
+    const end = this.#beginScope(ext, label);
     try {
       return await fn();
     } finally {
-      ext.scope = null;
-      if (app.doc === doc || app.docs.includes(doc)) {
-        if (mergeSince(doc.history, mark, label)) app.emit("render");
-      }
+      end?.();
     }
   }
 
-  async runCommand(id, cmdId, args) {
+  /** Starts folding history entries into one step; returns the function that ends it, or null inside an open scope. */
+  #beginScope(ext, label) {
+    const app = this.app;
+    const doc = app.doc;
+    if (ext.scope || !doc) return null;
+    const scope = (ext.scope = { doc });
+    const mark = historyMark(doc.history);
+    return () => {
+      if (ext.scope !== scope) return;
+      ext.scope = null;
+      if (app.docs.includes(doc) && mergeSince(doc.history, mark, label)) app.emit("render");
+    };
+  }
+
+  /**
+   * `document.group(label, fn)` of a panel: one undo step for several tool calls. The function runs in the sandbox, so
+   * the host only gets its start and end; a group that never ends is closed after a minute or with the frames.
+   */
+  #beginGroup(ext, label) {
+    const end = this.#beginScope(ext, `${ext.name}: ${label}`);
+    if (!end) return null; // inside a command or another group: already one step
+    const id = (ext.groupSeq = (ext.groupSeq || 0) + 1);
+    const timer = setTimeout(() => this.#endGroup(ext, id), 60_000);
+    ext.group = { id, end: () => (clearTimeout(timer), end()) };
+    return id;
+  }
+  #endGroup(ext, id = ext.group?.id) {
+    if (!ext.group || ext.group.id !== id) return;
+    const { end } = ext.group;
+    ext.group = null;
+    end();
+  }
+
+  /** The style and transform tools select what they changed (useful for the assistant); an extension keeps the selection. */
+  async #keepSelection(name, args, run) {
+    const { app } = this;
+    const doc = app.doc;
+    const before = app.selection.slice();
+    const res = await run();
+    const keeps = Array.isArray(args?.ids) && !/^select|^delete|^duplicate|group|boolean/.test(name);
+    if (keeps && before.length && app.doc === doc && before.every((n) => doc.find?.(n.id) === n) && before.some((n, i) => app.selection[i] !== n)) app.select(before);
+    return res;
+  }
+
+  async runCommand(id, cmdId, args, { strict = false } = {}) {
     const ext = this.exts.get(id);
     const cmd = ext?.manifest?.contributes.commands.find((c) => c.id === cmdId);
     if (!ext || !cmd) throw new Error(`Unknown extension command ${id}:${cmdId}`);
@@ -465,6 +502,7 @@ export class ExtensionHost extends Emitter {
       return res;
     } catch (err) {
       this.#log(ext, "error", `${cmd.title}: ${err.message}`);
+      if (strict) throw err; // the assistant gets the reason instead of a notification
       if (err.code !== "STOPPED") this.app.toast(`${ext.name}: ${err.message}`, "danger", 6000); // a stop has its own notification
       return null;
     }
@@ -487,7 +525,7 @@ export class ExtensionHost extends Emitter {
     const { validateSchema } = await import("../ai/agent.js");
     const errors = validateSchema(args, tool.inputSchema);
     if (errors.length) throw new RpcError("BAD_REQUEST", `Invalid arguments for ${name}: ${errors.slice(0, 3).join("; ")}`);
-    const run = () => tool.run(args, {});
+    const run = () => (ext ? this.#keepSelection(name, args, () => tool.run(args, {})) : tool.run(args, {}));
     return jsonSafe(ext ? await this.#undoScope(ext, `${ext.name}: ${name}`, run) : await run());
   }
 
@@ -577,6 +615,8 @@ export class ExtensionHost extends Emitter {
     H["document.readLayers"] = (p) => this.runTool("list_layers", v.obj(p));
     H["document.listTools"] = async () => [...(await this.#tools()).values()].filter((t) => classifyTool(t) !== "denied").map((t) => ({ name: t.name, description: t.description, readOnly: !!t.readOnly, inputSchema: t.inputSchema }));
     H["document.callTool"] = (p) => this.runTool(v.str(p.name, "name", { max: 64 }), v.obj(p.args, "args"), { ext });
+    H["document.beginGroup"] = (p) => this.#beginGroup(ext, v.str(p.label ?? "Edit", "label", { max: 80, min: 1 }));
+    H["document.endGroup"] = (p) => (this.#endGroup(ext, v.num(p.id, "id", { min: 0, max: 1e9 })), null);
     H["document.export"] = async (p) => (await import("./export-api.js")).exportForExtension(app, p);
     H["studio.current"] = () => app.studio;
     H["studio.list"] = () => STUDIO_IDS.map((id) => ({ id, label: STUDIOS[id].label }));
@@ -720,6 +760,7 @@ export class ExtensionHost extends Emitter {
     const doc = buildPanelDocument({ config: this.#config(ext, { panelId: p.id }), runtimeSrc: RUNTIME_SRC, html: dec.decode(ext.rec.files[p.html]), htmlPath: p.html, files: ext.rec.files });
     const sb = this.#sandbox(ext, doc, `${ext.name}: ${p.title}`, false);
     sb.frame.className = "of-extpanel__frame";
+    sb.frame.dataset.ext = ext.id;
     el.append(sb.frame);
     ext.panels.add(sb);
     return { el };
