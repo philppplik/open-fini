@@ -41,3 +41,4 @@ in place and are marked as such.
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Accepted |
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Proposed |
 | [0038](0038-installed-cli.md) | The desktop app installs `ofini` and `openfini` as one small Rust program with QuickJS, no Node.js needed | Accepted |
+| [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |

@@ -46,10 +46,10 @@ export function createLocalModels(vs) {
   let state = null;
   let more = false;
 
-  const head = () => [h("strong", t("Private AI on this device")), h("p.of-hint", t("Runs on your own computer: free, without an account, also offline. Nothing you write leaves the device."))];
+  const head = () => [h("strong", t("Private AI on this device")), h("p.of-hint", t("Runs on your own computer: free, without an account, also offline. Your chats are not sent to any AI provider."))];
   const say = (text, kind = "") => {
     status.className = `of-vstatus ${kind}`;
-    status.replaceChildren(text);
+    status.replaceChildren(...[text].flat());
   };
 
   if (!platform.isDesktop) {
@@ -203,6 +203,13 @@ export function createLocalModels(vs) {
     );
   }
 
+  /** Named before the first click: what else is fetched, from where, how large and under which license. */
+  function engineNote() {
+    const e = state.engine;
+    if (e.installed) return "";
+    return h("small", t("The first download also fetches the engine {name} {version} from GitHub ({license}, {size} MB).", { name: e.name, version: e.version, license: e.license, size: Math.round(e.size / 1e6) }), " ", link(t("Release"), e.page));
+  }
+
   function draw() {
     if (!state) return;
     if (!state.engine) return el.replaceChildren(...head(), h("p", t("There is no engine for this kind of computer yet.")));
@@ -210,7 +217,7 @@ export function createLocalModels(vs) {
     const main = ["small", "medium", "large"].map((p) => state.models.find((m) => m.purpose === p)).filter(Boolean);
     const extra = best && !main.some((m) => m.id === best) ? h("p.of-hint", t("This computer has little memory. The very small model under “More models and details” is the best fit.")) : null;
     if (extra) more = true;
-    el.replaceChildren(...head(), extra || "", h("div.of-local__cards", main.map((m) => card(m, m.id === best))), status, details());
+    el.replaceChildren(...head(), extra || "", h("div.of-local__cards", main.map((m) => card(m, m.id === best))), engineNote(), status, details());
   }
 
   async function refresh() {
@@ -219,6 +226,7 @@ export function createLocalModels(vs) {
   }
 
   el.append(...head(), h("div.of-vstatus", h("sl-spinner"), t(" Checking this computer…")));
+  vibeStore.on("change", (g) => (g === "settings" || g === "providers") && state && draw()); // which model is in use
   refresh().catch((e) => el.replaceChildren(...head(), h("p", e.message)));
   return el;
 }

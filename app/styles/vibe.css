@@ -232,6 +232,7 @@
 .of-local p { overflow-wrap: anywhere; }
 .of-local__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .of-local__card .of-vstatus { align-items: flex-start; }
+.of-local .of-vstatus > :first-child:not(:only-child) { flex: none; }
 .of-local__get { display: flex; flex-direction: column; gap: 6px; }
 .of-local__get progress { width: 100%; accent-color: var(--of-accent); }
 .of-local > .of-vstatus { flex-wrap: wrap; }

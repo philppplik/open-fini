@@ -16,7 +16,7 @@ export const LOCAL_BASE = "http://127.0.0.1/openfini";
 const MARGIN = 600 * 2 ** 20;
 const USEFUL_CONTEXT = 8192;
 
-export const gb = (n) => (n / 1e9).toLocaleString(undefined, { maximumFractionDigits: n < 1e9 ? 2 : 1 });
+export const gb = (n) => (n / 1e9).toLocaleString(globalThis.document?.documentElement?.lang || undefined, { maximumFractionDigits: n < 1e9 ? 2 : 1 });
 
 /** Memory a model needs with the smallest useful context. */
 export const memoryNeed = (m) => m.size + m.kvFixedBytes + m.kvBytesPerToken * USEFUL_CONTEXT + MARGIN;

@@ -143,8 +143,10 @@ mod os {
                 continue;
             };
             let name: Vec<u16> = name
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
                 .take_while(|c| *c != 0)
                 .collect();
             let memory = value(

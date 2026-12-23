@@ -18,7 +18,7 @@ import { setPanelSlot } from "../panels/slots.js";
 import { createCanvasPanel } from "./panel-canvas.js";
 import { createActivityPanel } from "./panel-activity.js";
 import { createRunLog } from "./run-log.js";
-import { openAiSettings, AI_TABS } from "./settings-ai.js";
+import { openAiSettings, openLocalModels, AI_TABS } from "./settings-ai.js";
 import { getChangeRecorder } from "./change-recorder.js";
 
 let instance = null;
@@ -148,7 +148,7 @@ export function vibeStudio(app) {
         head.addEventListener("click", async () => {
           if (row.id === "") {
             pop.remove();
-            vs.openTab("models");
+            openLocalModels(app);
             return;
           }
           if (row.id === null) {

@@ -252,7 +252,7 @@ fn context_follows_the_memory() {
         .unwrap();
     let n = context_for(coder, gb(6)).unwrap();
     assert!(
-        (MIN_CONTEXT..MAX_CONTEXT).contains(&n) && n % 1024 == 0,
+        (MIN_CONTEXT..MAX_CONTEXT).contains(&n) && n.is_multiple_of(1024),
         "{n}"
     );
     // a card that holds the whole model counts, a smaller one does not
