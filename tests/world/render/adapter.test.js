@@ -149,6 +149,15 @@ test("environments: generators, HDRI decoding, background modes", () => {
   assert.ok(top > below, "sky is brighter than the ground");
   const g = gradientImage([{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }], 8, 8);
   assert.ok(g.data[0] > 0.8 && g.data[(7 * 8) * 4] < 0.2, "white top, black bottom");
+  // the texture starts with the bottom row, and the sun stands where the light of the same angles comes from
+  const up = createEnvironment(THREE).apply(new THREE.Scene(), { type: "gradient", stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] }, {}).image;
+  assert.ok(up.data[0] < 0.2 && up.data[(up.height - 1) * up.width * 4] > 0.8, "ground first, sky last");
+  for (const [azimuth, u] of [[0, 0.25], [90, 0.5], [180, 0.75]]) {
+    const s = skyImage({ sun: [20, azimuth], turbidity: 2 }, 64, 32);
+    let best = 0;
+    for (let i = 0; i < s.data.length; i += 4) if (s.data[i] > s.data[best]) best = i;
+    assert.ok(Math.abs((((best / 4) % 64) + 0.5) / 64 - u) < 0.03, `sun at ${azimuth}°`);
+  }
   assert.ok(studioImage(32, 16).data.some((v) => v > 1), "the studio has bright softboxes");
   const hdr = writeHdr({ width: 8, height: 4, data: new Float32Array(8 * 4 * 4).fill(3) });
   const model = { media: { md1: { mime: "image/vnd.radiance", bytes: hdr } } };
