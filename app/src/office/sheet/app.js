@@ -74,14 +74,15 @@ export default {
       return { bytes, mime: format === "tsv" ? "text/tab-separated-values" : "text/csv", ext: format, notes: m.sheets.length > 1 || m.sheets.some((s) => s.charts.length) ? [NOTES.csv] : [] };
     }
     if (format === "pdf" || format === "png") {
-      const [{ sheetPages }, { measurer }, tk, { printOptions }] = await Promise.all([import("./render.js"), import("../../core/fonts.js"), import("../toolkit/export.js"), import("./depth.js")]);
+      const [{ sheetPages }, { measurer }, tk, { printOptions }, { notation }] = await Promise.all([import("./render.js"), import("../../core/fonts.js"), import("../toolkit/export.js"), import("./depth.js"), import("./notation.js")]);
+      const loc = notation();
       const sid = m.active;
       if (format === "pdf") {
         // each sheet prints with its page setup (paper, orientation, margins, print area, gridlines, fit to page)
-        const pages = m.sheets.flatMap((s) => sheetPages(m, s.id, calc, { measurer, ...printOptions(s) }));
+        const pages = m.sheets.flatMap((s) => sheetPages(m, s.id, calc, { measurer, loc, ...printOptions(s) }));
         return { bytes: await tk.displayListsToPdf(pages, { title: title || m.meta?.title || "" }), mime: "application/pdf", ext: "pdf" };
       }
-      const [pg] = sheetPages(m, sid, calc, { measurer, single: true });
+      const [pg] = sheetPages(m, sid, calc, { measurer, loc, single: true });
       const { renderToCanvas } = await import("../../engine/backends/canvas.js");
       const canvas = renderToCanvas(pg, { scale: 2, bg: "#ffffff", width: Math.min(16000, pg.width * 2), height: Math.min(16000, pg.height * 2) });
       return { bytes: await tk.canvasToPng(canvas), mime: "image/png", ext: "png", notes: ["PNG shows the active sheet."] };

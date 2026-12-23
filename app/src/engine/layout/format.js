@@ -89,6 +89,20 @@ function nf(opts) {
 
 const clampDec = (d, dflt) => (Number.isFinite(d) ? Math.max(0, Math.min(10, Math.round(d))) : dflt);
 
+let separators = null;
+/** Runs fn (synchronous) with the decimal and group separators of a language ({ dec, group }) in number formats. */
+export function withSeparators(sep, fn) {
+  const before = separators;
+  separators = sep && sep.dec !== '.' ? sep : null;
+  try {
+    return fn();
+  } finally {
+    separators = before;
+  }
+}
+/** Text of a number with "." and "," in the current separators. */
+export const localDigits = (s) => (separators ? s.replace(/[.,]/g, (c) => (c === '.' ? separators.dec : separators.group)) : s);
+
 /** Plain number text without float noise: `0.1 + 0.2` → `0.3`. */
 export function plainNumber(v) {
   if (!Number.isFinite(v)) return String(v);
@@ -139,6 +153,7 @@ export function formatNumber(v, fmt) {
     default:
       s = Number.isFinite(f.decimals) ? nf({ minimumFractionDigits: clampDec(f.decimals, 0), maximumFractionDigits: clampDec(f.decimals, 0), useGrouping: false }).format(val) : plainNumber(val);
   }
+  if (type !== 'date') s = localDigits(s);
   if (parens) s = `(${s})`;
   return `${f.prefix || ''}${s}${f.suffix || ''}`;
 }

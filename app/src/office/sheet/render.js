@@ -11,6 +11,7 @@ import { parseRange } from "../toolkit/selection.js";
 import { normalizeChart, matrixToData } from "../../engine/layout/chart-data.js";
 import { renderChart } from "../../engine/layout/chart-render.js";
 import { roundRectPath } from "../../engine/layout/chart-geometry.js";
+import { withSeparators } from "../../engine/layout/format.js";
 import { rcKey, isErr, toText } from "./formula.js";
 import { formatCode } from "./numfmt-code.js";
 import { cfStyle, usedRange, mergeAt, sheetByName, DEFAULT_COL, DEFAULT_ROW } from "./model.js";
@@ -39,8 +40,8 @@ export function cfStatsFor(sheet, calc) {
   };
 }
 
-/** Everything the grid and the exports need to draw one cell. */
-export function cellLook(sheet, calc, r, c, stats = null) {
+/** Everything the grid and the exports need to draw one cell. `loc` (notation.js) writes the text the local way; without it the text is canonical. */
+export function cellLook(sheet, calc, r, c, stats = null, loc = undefined) {
   const cell = sheet.cells[rcKey(r, c)];
   // spilled array results live in the engine, not in the cells, so empty cells ask it too
   const value = cell && cell.f === undefined && cell.v !== undefined ? cell.v : calc.get(sheet.id, r, c);
@@ -56,9 +57,9 @@ export function cellLook(sheet, calc, r, c, stats = null) {
   let text = "";
   let color = style?.color || null;
   const error = isErr(value);
-  if (error) text = value.code;
+  if (error) text = loc?.errors[value.code] || value.code;
   else if (value != null) {
-    const f = formatCode(value, style?.nf || "General");
+    const f = formatCode(value, style?.nf || "General", loc);
     text = f.text;
     if (f.color) color = f.color;
   }
@@ -67,7 +68,7 @@ export function cellLook(sheet, calc, r, c, stats = null) {
 }
 
 /** The chart definition with data from its range (header row = series names, first column = categories). */
-export function chartModel(model, sheet, chart, calc) {
+export function chartModel(model, sheet, chart, calc, loc) {
   const src = chart.sheet ? sheetByName(model, chart.sheet) || sheet : sheet;
   const g = parseRange(chart.range);
   const matrix = [];
@@ -77,7 +78,7 @@ export function chartModel(model, sheet, chart, calc) {
     for (let r = g.r0; r <= r1; r++) {
       const row = [];
       for (let c = g.c0; c <= c1; c++) {
-        const look = cellLook(src, calc, r, c);
+        const look = cellLook(src, calc, r, c, null, loc);
         row.push(typeof look.value === "number" && (r > g.r0 || c === g.c0) ? look.value : look.text);
       }
       matrix.push(row);
@@ -90,9 +91,9 @@ export function chartModel(model, sheet, chart, calc) {
 }
 
 /** Display-list items of a chart at (x, y). */
-export function chartItems(model, sheet, chart, calc, measurer, x, y) {
-  const ch = chartModel(model, sheet, chart, calc);
-  const { items } = renderChart(ch, ch.data, chart.w, chart.h, measurer);
+export function chartItems(model, sheet, chart, calc, measurer, x, y, loc) {
+  const ch = chartModel(model, sheet, chart, calc, loc);
+  const { items } = withSeparators(loc, () => renderChart(ch, ch.data, chart.w, chart.h, measurer));
   const box = { t: "path", d: roundRectPath(x, y, chart.w, chart.h, 0), rule: "nonzero", fill: { type: "solid", color: "#ffffff", alpha: 1 }, stroke: { paint: { type: "solid", color: "#c8ccd2", alpha: 1 }, width: 1, cap: "butt", join: "miter", miterLimit: 4, dash: null, dashOffset: 0 }, m: [1, 0, 0, 1, 0, 0] };
   return [box, ...items.map((it) => ({ ...it, m: [it.m[0], it.m[1], it.m[2], it.m[3], it.m[4] + x, it.m[5] + y] }))];
 }
@@ -124,7 +125,7 @@ export function sparkItems(model, sheet, calc, sp, box) {
  * to it (PNG). `fit` scales the range onto the paper: "page" (one page), "width" (all columns on one page width; rows
  * continue on further pages); it never enlarges.
  */
-export function sheetPages(model, sid, calc, { measurer, range = null, page = { w: 794, h: 1123 }, margin = 48, single = false, gridlines = true, fit = "none" } = {}) {
+export function sheetPages(model, sid, calc, { measurer, range = null, page = { w: 794, h: 1123 }, margin = 48, single = false, gridlines = true, fit = "none", loc } = {}) {
   const sheet = model.sheets.find((s) => s.id === sid);
   const used = usedRange(sheet);
   let g = range ? parseRange(range) || range : used;
@@ -211,7 +212,7 @@ export function sheetPages(model, sid, calc, { measurer, range = null, page = { 
           }
           const x = xs[c - c0];
           const y = ys[r - r0];
-          const look = cellLook(sheet, calc, r, c, stats);
+          const look = cellLook(sheet, calc, r, c, stats, loc);
           if (look.fill) items.push(rect(x, y, w, hh, look.fill));
           const sp = sheet.sparks?.length ? sparklineAt(sheet, r, c) : null;
           if (sp) items.push(...sparkItems(model, sheet, calc, sp, { x, y, w, h: hh }));
@@ -248,7 +249,7 @@ export function sheetPages(model, sid, calc, { measurer, range = null, page = { 
       if (runs.length) items.push({ t: "text", runs, m: [1, 0, 0, 1, 0, 0] });
       for (const ch of sheet.charts) {
         if (ch.r < r0 || ch.r > r1 || ch.c < c0 || ch.c > c1) continue;
-        items.push(...chartItems(model, sheet, ch, calc, measurer, xs[ch.c - c0], ys[ch.r - r0]));
+        items.push(...chartItems(model, sheet, ch, calc, measurer, xs[ch.c - c0], ys[ch.r - r0], loc));
       }
       const body = k !== 1 ? [{ t: "group", items, m: [k, 0, 0, k, margin, margin], opacity: 1, blend: "normal", clip: null, isolate: false }] : items;
       pages.push(single ? { width: Math.max(1, width), height: Math.max(1, height), items } : { width: page.w, height: page.h, items: body });
