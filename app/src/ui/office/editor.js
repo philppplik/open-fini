@@ -7,6 +7,7 @@ import * as D from "../../engine/office/design.js";
 import { addMedia, fitSize, sniffImage } from "../../engine/office/media.js";
 import { commitOffice } from "../../core/office.js";
 import { h } from "../../core/util.js";
+import { t } from "../../i18n/index.js";
 
 const PX = 96 / 72; // CSS px per point
 const GAP = 28; // px between pages in print layout
@@ -246,17 +247,17 @@ export class OfficeEditor {
 
   #renderBlock(b) {
     if (b.type === "paragraph") return this.#renderPara(b);
-    if (b.type === "pageBreak") return h("div.of-oed__pb", { contenteditable: "false", role: "separator", "aria-label": "Page break" }, h("span", "Page break"));
+    if (b.type === "pageBreak") return h("div.of-oed__pb", { contenteditable: "false", role: "separator", "aria-label": t("Page break") }, h("span", t("Page break")));
     if (b.type === "rule") return h("div.of-oed__hr", { contenteditable: "false", role: "separator" }, h("hr"));
     if (b.type === "table") return this.#renderTable(b);
-    if (b.type === "sectionBreak") return h("div.of-oed__pb.of-oed__sb", { contenteditable: "false", role: "separator", "aria-label": "Section break" }, h("span", `Section break (${b.start === "page" ? "next page" : "continuous"})${b.columns > 1 ? ` · ${b.columns} columns` : ""}`));
+    if (b.type === "sectionBreak") return h("div.of-oed__pb.of-oed__sb", { contenteditable: "false", role: "separator", "aria-label": t("Section break") }, h("span", `${t("Section break")} · ${b.start === "page" ? t("Next page") : t("Continuous")}${b.columns > 1 ? ` · ${t("{n, plural, one {# column} other {# columns}}", { n: b.columns })}` : ""}`));
     if (b.type === "toc") return this.#renderToc(b);
     return h("div");
   }
 
   #renderToc(b) {
     const entries = D.tocEntries(this.model, b.levels);
-    return h("div.of-oed__toc", { contenteditable: "false", role: "navigation", "aria-label": "Table of contents" },
+    return h("div.of-oed__toc", { contenteditable: "false", role: "navigation", "aria-label": t("Table of contents") },
       b.title ? h("div.of-oed__toc-title", b.title) : null,
       entries.length
         ? entries.map((e) => h("button.of-oed__toc-item", { type: "button", "data-target": String(e.path[0]), style: `padding-left:${pt((e.level - 1) * 18)}` }, h("span.of-oed__toc-text", e.text), h("span.of-oed__toc-pg")))

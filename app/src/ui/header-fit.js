@@ -70,6 +70,10 @@ export function installHeaderFit(app, header, { studioBar }) {
   };
   new ResizeObserver(schedule).observe(header);
   new MutationObserver(schedule).observe(actions, { childList: true });
+  // each kind of Office document brings its own menus; only a menu that comes or goes counts, not what this module hides
+  const shown = (cls) => !/(^|\s)hidden(\s|$)/.test(cls || "");
+  new MutationObserver((list) => list.some((m) => m.type === "childList" || shown(m.oldValue) !== shown(m.target.className)) && schedule())
+    .observe(menubar, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class"] });
   for (const ev of ["studio", "doc", "menuschanged", "officekind", "locale", "prefs", "quickactions"]) app.on(ev, schedule);
   schedule();
 }

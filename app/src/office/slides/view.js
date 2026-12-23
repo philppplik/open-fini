@@ -94,10 +94,10 @@ export class SlidesView {
   build() {
     const cmd = (icon, label, id, args) => button({ icon, label, onClick: () => this.run(id, args) });
     this.fonts = fontControls({ onFamily: (font) => this.run("slides.format", { style: { font } }), onSize: (size) => this.run("slides.format", { style: { size } }) });
-    this.textColor = colorPicker({ label: "Text color", value: "#000000", onPick: (color) => this.run("slides.format", { style: { color } }) });
-    this.fillColor = colorPicker({ label: "Fill color", value: null, allowNone: true, onPick: (fill) => this.run("slides.format", { fill }) });
-    this.lineColor = colorPicker({ label: "Outline color", value: null, allowNone: true, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
-    this.bgColor = colorPicker({ label: "Slide background", value: null, allowNone: true, onPick: (color) => this.run("slides.background", { color }) });
+    this.textColor = colorPicker({ label: "Text color", icon: "fonts", value: "#000000", onPick: (color) => this.run("slides.format", { style: { color } }) });
+    this.fillColor = colorPicker({ label: "Fill color", icon: "paint-bucket", value: null, allowNone: true, onPick: (fill) => this.run("slides.format", { fill }) });
+    this.lineColor = colorPicker({ label: "Outline color", icon: "border-style", value: null, allowNone: true, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
+    this.bgColor = colorPicker({ label: "Slide background", icon: "image-alt", value: null, allowNone: true, onPick: (color) => this.run("slides.background", { color }) });
     this.toggles = {
       bold: button({ icon: "type", label: "Bold", toggle: true, onClick: () => this.run("slides.bold") }),
       italic: button({ icon: "type-italic", label: "Italic", toggle: true, onClick: () => this.run("slides.italic") }),

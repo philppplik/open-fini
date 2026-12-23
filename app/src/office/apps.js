@@ -82,7 +82,6 @@ export function registerOfficeApp(m) {
     icon: "office",
     blurb: "",
     order: 100,
-    templates: [],
     aiNote: "",
     ...m,
     formats: Object.freeze(formats),

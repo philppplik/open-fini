@@ -60,6 +60,11 @@ export const IMPLICIT = [
   // engine and the Doctor checks (core/doctor/), which mark them with a local N_ (they cannot import the i18n runtime)
   { test: (p) => p === "ui/color-settings.js", re: new RegExp(String.raw`\bbutton\(\s*${STR}`, "g") },
   { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
+  // the menus of the Office apps: ["Title", "command command …"]
+  { test: (p) => p === "studios/office.js", re: new RegExp(String.raw`^\s*\[${STR},\s*"[\w.]+ `, "gm") },
+  // the word processor (ui/office/): toolbar groups and context-menu labels, literal toasts (translated by the toolkit, the menu service and app.toast)
+  { test: (p) => p === "ui/office/workspace.js" || p === "ui/office/context-menu.js", re: new RegExp(String.raw`\blabel:\s*${STR}`, "g") },
+  { test: (p) => p.startsWith("ui/office/") || p === "commands/office.js", re: new RegExp(String.raw`\.toast\(\s*${STR}`, "g") },
   // Office Suite apps: toolkit control and dialog texts, manifests, undo labels and model errors (translated by the
   // toolkit, openDialog, commitOffice callers and the apps' toasts)
   { test: (p) => p.startsWith("office/sheet/") || p.startsWith("office/toolkit/"), re: new RegExp(String.raw`\b(?:label|title|description|blurb):\s*${STR}`, "g") },

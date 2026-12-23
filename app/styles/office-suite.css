@@ -59,7 +59,7 @@
 .of-tk-ribbon__group:last-of-type { border-right: 0; }
 .of-tk-ribbon__group[hidden] { display: none; }
 .of-tk-ribbon__more { margin-left: auto; flex: none; }
-.of-tk-btn { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--of-radius-sm, 4px); background: transparent; color: var(--of-text); font: inherit; font-size: var(--of-fs-md); cursor: pointer; }
+.of-tk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--of-radius-sm, 4px); background: transparent; color: var(--of-text); font: inherit; font-size: var(--of-fs-md); cursor: pointer; }
 .of-tk-btn:hover { background: var(--of-hover); }
 .of-tk-btn[aria-pressed="true"] { background: var(--of-accent-soft); border-color: var(--of-border-soft); }
 .of-tk-btn:disabled { opacity: 0.45; cursor: default; }

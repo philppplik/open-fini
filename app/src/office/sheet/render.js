@@ -140,7 +140,7 @@ export function sheetPages(model, sid, calc, { measurer, range = null, page = { 
     if (!range) g = { r0: Math.min(g.r0, ch.r), c0: Math.min(g.c0, ch.c), r1: Math.max(g.r1, r - 1), c1: Math.max(g.c1, c - 1) };
   }
   if (!g) return [{ width: page.w, height: page.h, items: [] }];
-  g = { r0: 0, c0: 0, ...g, r0: range ? g.r0 : 0, c0: range ? g.c0 : 0 };
+  g = { ...g, r0: range ? g.r0 : 0, c0: range ? g.c0 : 0 };
   const hideR = collapsedIndexes(sheet, "row");
   const hideC = collapsedIndexes(sheet, "col");
   const colW = (c) => (hideC.has(c) ? 0 : sheet.cols[c] ?? DEFAULT_COL);

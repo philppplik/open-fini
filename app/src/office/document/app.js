@@ -69,7 +69,7 @@ export default {
     const ws = new OfficeWorkspace(app, doc);
     host.replaceChildren(ws.el);
     ws.kind = "document";
-    ws.destroy = () => ws.el.remove();
+    ws.destroy = () => (ws.toolbar.destroy(), ws.el.remove());
     ws.exportDialog = () => import("../../ui/office/dialogs.js").then((m) => m.exportOfficeDialog(app, ws));
     return ws;
   },

@@ -36,6 +36,9 @@ export function openOfficeModel(app, model, { kind = "document", name = "Untitle
   return doc;
 }
 
+/** The name of a new document. Whole phrases: languages differ in gender and capital letters. */
+const untitled = (m) => ({ document: t("Untitled document"), sheet: t("Untitled spreadsheet"), slides: t("Untitled presentation"), board: t("Untitled whiteboard") })[m.kind] || `${t("Untitled")}: ${t(m.label)}`;
+
 /** Creates a new document of an Office app kind from one of its templates. */
 export async function createOfficeDocument(app, kind = "document", opts = {}) {
   const { officeApp, loadOfficeApp } = await import("../../office/index.js");
@@ -43,7 +46,7 @@ export async function createOfficeDocument(app, kind = "document", opts = {}) {
   if (!m) throw new Error(t("No Office app is available for “{kind}”.", { kind }));
   const impl = await loadOfficeApp(kind);
   const tpl = m.templates.find((x) => x.id === opts.template);
-  const title = opts.title || (tpl && tpl.id !== "blank" ? t(tpl.label) : t("Untitled {app}", { app: t(m.label).toLowerCase() }));
+  const title = opts.title || (tpl && tpl.id !== "blank" ? t(tpl.label) : untitled(m));
   const model = await impl.create({ ...opts, title });
   return openOfficeModel(app, model, { kind, name: title, saved: false });
 }

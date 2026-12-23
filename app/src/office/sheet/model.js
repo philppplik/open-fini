@@ -175,6 +175,19 @@ export function parseInput(text) {
 }
 const validDate = (y, mo, d) => y >= 1900 && y <= 9999 && mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate();
 
+/**
+ * Typed or pasted text in a language that writes 1.234,50 → the notation parseInput reads (1,234.50). A comma is the
+ * decimal separator there: read the English way, "3,5" would be text and "1,500" one thousand five hundred. "3.5"
+ * stays 3.5, because cells show and edit numbers with a point.
+ */
+export function fromCommaDecimal(text) {
+  const m = /^(\s*[+-]?\s?)(\d{1,3}(?:\.\d{3})+|\d*)(?:,(\d+))?(\s?[€%]|[eE][+-]?\d+)?\s*$/.exec(String(text ?? ""));
+  if (!m || (!m[2] && !m[3])) return text;
+  const groups = m[2].split(".").length - 1;
+  if (m[3] === undefined && (groups < 1 || (groups === 1 && !/€/.test(m[4] || "")))) return m[4] ? text.replace(/\s+%/, "%") : text;
+  return `${m[1].trim()}${m[2].replace(/\./g, ",")}${m[3] === undefined ? "" : `.${m[3]}`}${(m[4] || "").trim()}`;
+}
+
 /** The text a cell shows in the editor (formula with "=", raw value otherwise). */
 export function editText(cell) {
   if (!cell) return "";
