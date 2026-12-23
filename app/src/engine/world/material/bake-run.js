@@ -56,14 +56,14 @@ export async function bakeImages(material, { maps, size, seam = 0, mesh = null, 
 
 const LABEL = { baseColor: "color", orm: "roughness-metal", normal: "normal", emissive: "emission", roughness: "roughness", metalness: "metalness", height: "height" };
 
-export async function bakeOps(model, materialId, { name, random, images = {}, ...options }) {
+export async function bakeOps(model, materialId, { name, random, images = {}, labels = LABEL, ...options }) {
   const material = model.materials[materialId];
   const png = await bakeImages(material, { ...options, images });
   const taken = { media: new Set(Object.keys(model.media)), textures: new Set(Object.keys(model.textures)) };
   const ops = [];
   const textures = {};
   for (const [map, bytes] of Object.entries(png)) {
-    const title = `${name} ${LABEL[map]}`;
+    const title = `${name} · ${labels[map]}`;
     const hash = `sha256-${await sha256(bytes)}`;
     let media = Object.values(model.media).find((x) => x.hash === hash)?.id || ops.find((o) => o.fields.hash === hash)?.id;
     if (!media) {

@@ -3,7 +3,7 @@
 //
 //   openBake(ws, materialId)
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 import { platform } from "../../platform/index.js";
 import { openDialog } from "../../ui/dialogs.js";
 import { zipSync } from "../../../vendor/fflate/fflate.js";
@@ -133,7 +133,7 @@ export async function openBake(ws, id) {
       if (!packed().length) throw new Error(t("Choose at least one image."));
       const name = t("{name} (baked)", { name: material.name });
       const now = ws.model();
-      const r = await bakeOps(now, id, { ...options, maps: packed(), name });
+      const r = await bakeOps(now, id, { ...options, maps: packed(), name, labels: { ...names, orm: t("Roughness and metallic") } });
       const ids = o.layout === "object" ? [object] : users(now, id);
       const ops = ids.flatMap((k) => now.nodes[k].mats.flatMap((m, slot) => (m === id ? [slot] : []))).length ? ids.map((k) => ({ op: "node.update", id: k, set: { mats: now.nodes[k].mats.map((m) => (m === id ? r.id : m)) } })) : assign(now, ws.selection, r.id);
       if (ws.model() !== now && !ws.model().materials[id]) throw new Error(t("The material was removed meanwhile."));
@@ -159,8 +159,8 @@ export async function openBake(ws, id) {
     body,
     buttons: [
       { label: "Cancel", onClick: (hide) => (stop ? stop.abort() : hide()) },
-      { label: "Save images…", onClick: save },
-      { label: "Bake to a material", variant: "primary", onClick: asMaterial },
+      { label: N_("Save images…"), onClick: save },
+      { label: N_("Bake to a material"), variant: "primary", onClick: asMaterial },
     ],
     onClose: () => stop?.abort(),
   });

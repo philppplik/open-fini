@@ -6383,5 +6383,8 @@
   "The texture could not be saved.": "Die Textur konnte nicht gespeichert werden.",
   "Turn this material into images": "Dieses Material in Bilder umwandeln",
   "Unmute nodes": "Nodes wieder einschalten",
-  "Updated the texture “{name}” in the scene.": "Die Textur „{name}“ wurde in der Szene aktualisiert."
+  "Updated the texture “{name}” in the scene.": "Die Textur „{name}“ wurde in der Szene aktualisiert.",
+  "Save images…": "Bilder speichern …",
+  "Bake to a material": "Als Material backen",
+  "Roughness and metallic": "Rauheit und Metall"
 }
