@@ -154,6 +154,7 @@ function clipItems(ui, data) {
     { label: "Detach Audio", hidden: !(c.type === "video" && c.link), run: () => ui.unlink([c.id]) },
     { label: "Pre-compose", icon: "collection", run: () => ui.precompose() },
     { label: "Open Composition", hidden: c.type !== "comp", run: () => ui.openCompClip(c.id) },
+    { label: "Edit in World", hidden: c.type !== "world", run: () => ui.editWorld(c.id) },
     "-",
     { label: "Rename…", disabled: !one, run: () => ui.rename(c.id) },
     { label: "Replace Media", hidden: !c.media || !one, disabled: !sameKind.length, items: sameKind.map((x) => ({ label: x.name, run: () => ui.replaceMedia(c.id, x.id) })), dynamic: true },

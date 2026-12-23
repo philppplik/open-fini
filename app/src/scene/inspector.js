@@ -10,6 +10,7 @@
 import { EASE_LABEL } from "./ease-labels.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
+import { linkBadge } from "../ui/link-badge.js";
 import * as M from "./model.js";
 import { valueAt, isTrack, EASING_PRESETS } from "./keyframes.js";
 import { EFFECTS, effectParams } from "./effects.js";
@@ -190,9 +191,24 @@ export function createInspector(ui) {
         check(N_("Enabled"), () => !clip().off, () => ui.toggleEnabled([id]), N_("Disabled clips are neither seen nor heard (Shift+E)")),
         c.link ? btn("Unlink", () => ui.unlink([id]), "link-45deg") : null)));
 
+    // a 3D scene: edit it, its camera, and where it came from
+    if (c.type === "world") {
+      const links = ui.worldLinks;
+      const facts = links?.facts(c.media);
+      const view = () => clip().view || {};
+      const problem = facts?.error || ui.store.problems().get(c.media);
+      out.push(section(N_("3D scene"),
+        h("div.of-scene-insp__btns", btn("Edit in World", () => ui.editWorld(id), "box")),
+        problem ? h("p.of-scene-insp__hint", { role: "alert" }, t("This 3D scene cannot be drawn: {message}", { message: problem })) : null,
+        facts?.cameras?.length ? row("Camera", select({ get: () => view().camera || "", set: (v) => links.setView(id, { camera: v || null }), options: [{ value: "", label: N_("As in the scene") }, ...facts.cameras.map((k) => ({ value: k.id, label: k.name }))], title: N_("Camera") })) : null,
+        facts?.scenes?.length > 1 ? row("Scene", select({ get: () => view().scene || facts.scene, set: (v) => links.setView(id, { scene: v, camera: null }), options: facts.scenes.map((k) => ({ value: k.id, label: k.name })), title: N_("Scene") })) : null,
+        check(N_("Transparent background"), () => view().transparent, (on) => links?.setView(id, { transparent: on }), N_("Show the clips below around the 3D objects")),
+        links ? linkBadge({ link: ui.model().links?.[c.media], state: links.stateOf(c.media), onUpdate: () => links.update(c.media), onOpen: () => links.openOriginal(c.media), onUnlink: () => links.unlink(c.media) }) : null));
+    }
+
     // time: speed, reverse, freeze, time remapping
     if (c.speed !== undefined) {
-      const timed = c.type === "video" || c.type === "comp";
+      const timed = M.TIMED_TYPES.includes(c.type);
       out.push(section(N_("Time"),
         c.remap === undefined ? row("Speed", num({ get: () => clip().speed, set: (v) => ui.commitSeq("Change Speed", M.setSpeed(ui.seqModel(), id, v)), min: 0.05, max: 20, step: 5, unit: "%", scale: 100 })) : null,
         timed ? check(N_("Time remapping"), () => clip().remap !== undefined, () => ui.toggleRemap(id), N_("Keyframe which moment of the source is shown: speed ramps, reverse, freezes")) : null,
@@ -298,7 +314,7 @@ export function createInspector(ui) {
         return row(name, select({ get: cur("mode"), set: (v) => set({ mode: v }), options: [{ value: "cycle", label: "Cycle" }, { value: "pingpong", label: "Ping-pong" }, { value: "offset", label: "Offset (continue)" }] }), del);
       });
       out.push(section(N_("Behaviors"), ...behRows, ...(behRows.length ? [] : [h("p.of-scene-insp__hint", t("Behaviors add motion without keyframes: wiggle, loop or spin."))]), addBeh));
-      if (c.type === "video" || c.type === "image") {
+      if (c.type === "video" || c.type === "image" || c.type === "world") {
         const cr = (path, label) => animRow(id, label, path, { min: 0, max: 0.99, step: 1, unit: "%", scale: 100 });
         out.push(section(N_("Crop"), cr("crop.l", "Left"), cr("crop.r", "Right"), cr("crop.t", "Top"), cr("crop.b", "Bottom")));
       }
@@ -484,7 +500,7 @@ export function createInspector(ui) {
     const keyState = c ? M.animatedPaths(c).map((p) => (M.propValue(c, p).kf.some((f) => Math.abs(f.t - local) < 0.5 / m.fps) ? "1" : "0")).join("") : "";
     const uniform = c && c.type !== "audio" ? JSON.stringify(c.sx) === JSON.stringify(c.sy) && !ui.state.splitScale?.has(c.id) : true;
     const key = c
-      ? `${c.id}|${c.type}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${M.animatedPaths(c).join()}|${keyState}`
+      ? `${c.id}|${c.type}|${c.media || ""}|${ui.model().links?.[c.media]?.version || ""}|${!!ui.model().links?.[c.media]?.doc}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${M.animatedPaths(c).join()}|${keyState}`
       : ids.length
         ? `multi${ids.join()}`
         : `seq|${ui.seq}|${m.name || ""}|${m.markers.map((k) => k.id + k.t + k.name).join()}|${m.width}x${m.height}|${M.duration(m)}`;
@@ -502,6 +518,10 @@ export function createInspector(ui) {
   return {
     el,
     render,
+    /** Builds the panel again (what it shows depends on more than the model: links, facts of 3D scenes). */
+    refresh() {
+      shape = "";
+    },
     focusText: (id) => el.querySelector(`textarea[data-scene-text="${id}"]`)?.focus(),
     reveal() {
       el.scrollTop = 0;
