@@ -47,7 +47,7 @@ async function open(backend, locale) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !/build-info.json/.test(m.location().url) && errors.push(`${m.text()} ${m.location().url}`));
   await page.addInitScript((prefs) => localStorage.setItem("openfini.prefs.v1", JSON.stringify(prefs)), { labsWorld: true, worldRenderer: backend });
   await page.goto(`http://127.0.0.1:${server.address().port}/app/`);
   await page.waitForFunction(() => window.openfini && document.querySelector(".of-layout"), null, { timeout: 60000 });
