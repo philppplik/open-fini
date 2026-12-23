@@ -39,8 +39,8 @@ Describe an app: *"Build an inventory app for a small workshop."* It takes three
 1. **Plan.** Vibe shows a short plan: what you will be able to do and what the app stores. Click a line to change it, `Enter`
    adds a step, `Backspace` in an empty one removes it. Nothing is created before you choose **Build it**. Small changes to
    an app you have go ahead without a plan.
-2. **Preview.** While Vibe works, the **Canvas** panel says in plain words what it is doing (*Step 2 of 4*) and shows the app
-   as its parts are finished. The preview is the real app: use it.
+2. **Preview.** While Vibe works, the line above the message box says in plain words what it is doing (*Step 2 of 4*), and the
+   **Canvas** panel shows the app as its parts are finished. The preview is the real app: use it.
 3. **Check.** When Vibe is done, OpenFini opens the app in the background with a copy of its data. Errors go back to the assistant by
    themselves, at most three times. **Stop** ends it at any moment, and **Undo this run** takes back the change and its repairs
    together. A problem that is left, or that appears later, is shown above the preview with **Fix it**.
@@ -113,11 +113,25 @@ keys, a page switcher, a **layers outline** (click to select, eye and lock toggl
 the composer, drag onto the composer), rings around the layers the AI touched in the last run plus **Touched by AI**
 chips, the before/after slider, **Open in …** (split button: Vector, Pixel, Layout, Code, Office), **Export…** and the
 document size, pages and layer count. Website projects show the live preview with Desktop / Tablet / Phone widths;
-apps fill the panel in their real size and have **Reload**. During a run a line at the top says what the assistant is doing.
+apps fill the panel in their real size and have **Reload**.
 Office Suite documents render with each app's own helpers (`office/preview.js`, loaded on first use): word-processor
 pages, the grid of a spreadsheet sheet, presentation slides and whiteboard pages; the page menu then lists pages,
 sheets, slides or board pages, and the preview follows edits live. The preview renders only while the panel is visible
 (a render skipped while it was hidden runs when it becomes visible), debounced and at most 1800 px on the long side.
+
+## Watching the assistant work
+
+During a run one line says in plain words what is happening: *Placing the headline on page 2*. In the Vibe Studio it stands above
+the message box, in the other studios in the small pill at the bottom, next to **Stop**.
+
+- **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
+  element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
+  their rings and slides get the frame.
+- **Follow** keeps that place in view. It moves the view only when the place is not visible, and lets go as soon as you pan, zoom,
+  click or edit. Switch it on again at any time; otherwise it is back with your next request.
+- Nothing is selected or changed by watching. With reduced motion the frames do not animate. Screen readers hear the line, but not
+  every change of it.
+- In the Code studio the frame needs the code editor on screen; the pure design view has none.
 
 ## Message toolbars
 
@@ -143,8 +157,8 @@ the AI pill). Right-click a chat to stop only that chat, pin the current model t
   interleave inside one step; `run_plan` keeps a whole plan together. The canvas follows the chat that is editing.
 - **Undo this run** works per chat and never takes back the work of another chat or your own: see
   [Undoing a run](#undoing-a-run).
-- **AI progress pill**: in every studio a small pill at the bottom says what the AI is doing ("AI is adding shapes…",
-  "2 AI tasks running", "AI needs your approval"), with a progress bar, Stop and a click that opens the chat. It is
+- **AI progress pill**: in every studio a small pill at the bottom says what the AI is doing
+  ([Watching the assistant work](#watching-the-assistant-work)), with a progress bar, **Follow**, Stop and a click that opens the chat. It is
   hidden while you are in Vibe Studio and only the open chat works.
 - Token usage per chat is shown under each answer and in Models ▸ Engine when the provider reports it.
 
@@ -210,6 +224,20 @@ in the bar after a quick action. **Redo this run** puts the last undone run back
   or that you edited, is left alone and named. If you have unsaved edits in a file, the assistant's change stays in the editor until you save.
 - **Not covered**: what a command changed on disk, Git commits, branches and pushes, and anything published. After `git_checkout`
   the files come back, the branch stays switched.
+
+## Undoing a single step
+
+Open **Steps** on the *Changed in this run* card. Each change of the run has its own **Undo**, and **Bring back** afterwards. Steps
+of older runs work too.
+
+- Everything that came later stays, your own edits included. The undo is a normal edit, so `Ctrl+Z` takes it back.
+- If something builds on the step, nothing changes and Vibe says what it is: *"Placing the headline" builds on this step.* If
+  only later steps of the assistant are in the way, **Undo both** takes them along. If you edited the same place, your edit stays
+  and the step cannot be undone alone.
+- **Undo this run** uses the same way when something came after the run: it goes completely, or not at all.
+- Vibe compares contents, not meaning. If you undo the step that added a function, check whether other code still calls it.
+- A step that only created a document has no undo of its own; close the document. Vibe remembers the latest 400 steps until you
+  close or reload OpenFini.
 
 ## Connecting a model
 
@@ -715,7 +743,8 @@ developer** (also in the Troubleshooting dialog). Format: [ai-logging.md](ai-log
 | Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, toolbars `message-actions.js` |
 | Change sets and diffs | pure `changes.js` (snapshots, layer/file/paragraph diffs, per-hunk revert), recorder `change-recorder.js` (hooked via `hub.changeProbe` in `VibeSession#wrap`), drawer `diff-view.js` |
 | Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after) |
-| AI progress pill | `app/src/ui/ai-pill.js`, wording in `app/src/ui/vibe/activity-label.js` |
+| Single steps | `app/src/vibe/checkpoints.js` with `step-ops.js` (pages, layers) and `merge.js` (other content, files), list `ui/vibe/step-list.js` ([ADR 0043](adr/0043-vibe-steps-and-live-view.md)) |
+| Live view | `ui/vibe/live-view.js` (line, marks, *Follow*), `now-text.js` (wording), `places.js`, one adapter per studio in `live-adapters.js`; lines `now-line.js` and `app/src/ui/ai-pill.js` |
 | Model routing | pure `app/src/ai/routing.js`; glue `vibe/routing-glue.js`, presets `vibe/route-presets.js`, tools `vibe/tools/routing.js`, editor `ui/vibe/panel-routes.js` ([ADR 0014](adr/0014-model-routing-fallback.md)) |
 | OpenCode | `app/src/ai/providers/opencode.js` (importer + experimental server adapter) |
 | MCP gateway | `scripts/mcp-gateway.mjs` |
