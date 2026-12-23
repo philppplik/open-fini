@@ -214,10 +214,14 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   async function around(s, id, call, fn) {
     // the bridge gives a call 30 seconds; a change must not happen after the agent was told that it failed
     let release;
+    const patience = new AbortController(); // not AbortSignal.timeout: the installed ofini program does not have it
+    const timer = setTimeout(() => patience.abort(), LOCK_WAIT_MS);
     try {
-      release = await (app.vibeHub?.lock || lock).acquire(chatOf(s), { signal: AbortSignal.timeout(LOCK_WAIT_MS), label: `${agentName(s)} · ${call.name}` });
+      release = await (app.vibeHub?.lock || lock).acquire(chatOf(s), { signal: patience.signal, label: `${agentName(s)} · ${call.name}` });
     } catch {
       throw new ToolError("OpenFini's assistant or another agent is changing something right now. Nothing was changed; try again in a moment.", { code: "busy", retry: true });
+    } finally {
+      clearTimeout(timer);
     }
     const doc = byId(id);
     try {

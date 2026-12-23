@@ -6,6 +6,7 @@ import { fakeApp } from "../vibe/helpers.js";
 import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
 import { OfficeProject } from "../../app/src/core/office.js";
+import { WriteLock } from "../../app/src/vibe/locks.js";
 import { createNode } from "../../app/src/core/nodes.js";
 
 // ------------------------------------------------------------------ the native side
@@ -206,6 +207,21 @@ test("undo takes back only what the agent did", async () => {
   r = await c.call("undo_my_changes", { steps: 5 });
   assert.equal(r.value.undone, 2);
   assert.equal(A.pages[0].root.children.length, 0);
+});
+
+test("a change waits for the assistant's turn", async () => {
+  const { app } = await setup("lock", { A: "write" });
+  const lock = new WriteLock();
+  app.vibeHub = { lock };
+  const c = await client("lock");
+  const release = await lock.acquire("chat");
+  let done = false;
+  const p = c.run("add_shape", RECT).then((r) => ((done = true), r));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(done, false);
+  release();
+  assert.ok((await p).ok);
+  assert.equal(lock.busy, false);
 });
 
 test("the person sees every step and can take it back; pause and block hold at once", async () => {

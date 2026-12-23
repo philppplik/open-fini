@@ -199,7 +199,7 @@ export function suiteProvider(core) {
     const cap = err?.capability || (typeof err?.toJSON === "function" ? err.toJSON() : null);
     const message = String(err?.message || err);
     if (cap?.code) return new ToolError(message, { ...cap, message: undefined, ok: false });
-    if (host.kind === "file" && /is not defined|\bwindow\b|OffscreenCanvas|Worker|Code studio did not|document\.|reading 'create/.test(message)) return new ToolError(`This tool needs the OpenFini window (${clip(message, 120)}). Without it, reading and most changes work; pictures and measuring do not.`, { code: "needs_window" });
+    if (err?.code === "OFINI_WINDOW_ONLY" || (host.kind === "file" && /is not defined|\bwindow\b|OffscreenCanvas|Worker|Code studio did not|document\.|reading 'create/.test(message))) return new ToolError(`This tool needs the OpenFini window (${clip(message, 120)}). Without it, reading and most changes work; pictures and measuring do not.`, { code: "needs_window" });
     return new ToolError(message, { code: "failed" });
   }
 

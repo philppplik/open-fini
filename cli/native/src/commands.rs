@@ -18,6 +18,7 @@ pub const COMMANDS: &[&str] = &[
     "proto",
     "world",
     "mcp",
+    "app",
     "setup",
     "version",
     "help",
