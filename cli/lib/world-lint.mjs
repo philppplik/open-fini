@@ -3,9 +3,11 @@
 // primitives) without applying modifiers.
 import { validate } from "../../app/src/engine/world/validate.js";
 import { bodyProblems } from "../../app/src/engine/world/format.js";
-import { pbrParams } from "../../app/src/engine/world/pbr.js";
+import { nodeType } from "../../app/src/engine/world/material/nodes/index.js";
 import { sceneList, walk } from "../../app/src/engine/world/tree.js";
 import { animatedTargets, cameraCuts, isAnimatable } from "../../app/src/engine/world/evaluate.js";
+import { createCpu } from "../../app/src/engine/world/material/cpu.js";
+import { imagesOf, lower } from "../../app/src/engine/world/material/graph.js";
 import { baseMesh } from "./world-model.mjs";
 
 const MiB = 1048576;
@@ -35,6 +37,7 @@ export const LINT_RULES = {
   "camera-range": { severity: "warning", summary: "Camera clip planes that clip or waste depth precision" },
   "no-camera": { severity: "note", summary: "A scene without a camera" },
   animation: { severity: "warning", summary: "Keys that move nothing, keys outside the timeline range, look-at targets, paths and cut cameras that are gone" },
+  material: { severity: "warning", summary: "Material graphs that ask for something that cannot be shown" },
   unused: { severity: "note", summary: "Meshes, materials, textures and images nothing uses" },
 };
 
@@ -76,7 +79,14 @@ export function meshProblems(m) {
   return { nonManifold, open, degenerate };
 }
 
-const usesTexture = (mat) => Object.values(mat?.graph?.nodes || {}).some((n) => n?.type?.startsWith("texture.") || Object.values(n?.in || {}).some((v) => v && typeof v === "object" && typeof v.tex === "string"));
+/** Does a material read the UV map? */
+const usesTexture = (mat) =>
+  Object.entries(mat?.graph?.nodes || {}).some(([id, n]) => {
+    const def = nodeType(n?.type);
+    if (!def) return false;
+    if (def.inputs.image) return (n.in?.projection || "uv") === "uv" && !mat.graph.links?.some((l) => l[2] === id && l[3] === "vector");
+    return Object.entries(def.inputs).some(([k, d]) => d.bind && (n.in?.[k]?.bind || d.def.bind) === "uv" && !mat.graph.links?.some((l) => l[2] === id && l[3] === k)) || (n.type === "input.coords" && mat.graph.links?.some((l) => l[0] === id && l[1] === "uv"));
+  });
 
 /**
  * Lints a model.
@@ -150,6 +160,18 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (drawCalls > P.drawCalls) add("draw-calls", "warning", `${drawCalls} draw calls exceed the ${profile} budget of ${P.drawCalls}.`);
 
   if (on.has("animation")) lintAnimation(model, add, name);
+  // material graphs: what the viewport would report
+  if (on.has("material"))
+    for (const [id, m] of Object.entries(model.materials || {})) {
+      const known = new Set(v.warnings.filter((w) => w.path?.startsWith(`materials.${id}.`)).map((w) => w.code));
+      const image = (t) => (model.media?.[model.textures?.[t]?.media]?.bytes ? { width: 1, height: 1, data: [255, 255, 255, 255] } : null);
+      for (const p of lower(createCpu({ count: 1, image }), m).problems) {
+        if (known.size && ["unknown-node", "unknown-output", "unknown-input", "type-mismatch"].includes(p.code)) continue; // the schema check says so
+        add("material", "warning", `The material “${m.name || id}”: ${p.message}`, { id, path: `materials.${id}.graph.nodes.${p.node}${p.socket ? `.in.${p.socket}` : ""}` });
+      }
+      const images = imagesOf(m).length;
+      if (images > 10) add("material", "warning", `The material “${m.name || id}” reads ${images} images; at most 10 work at once.`, { id, path: `materials.${id}` });
+    }
 
   // textures and size
   let texBytes = 0;
@@ -167,10 +189,8 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (on.has("unused")) {
     const usedTex = new Set();
     for (const m of Object.values(model.materials || {})) for (const g of Object.values(m.graph?.nodes || {})) for (const val of Object.values(g?.in || {})) if (val && typeof val === "object" && typeof val.tex === "string") usedTex.add(val.tex);
-    for (const m of Object.values(model.materials || {})) {
-      const t = pbrParams(m).baseColorTexture;
-      if (t) usedTex.add(t);
-    }
+    for (const m of Object.values(model.materials || {})) for (const t of imagesOf(m)) usedTex.add(t);
+    for (const n of Object.values(model.nodes || {})) for (const mod of n.mods || []) if (String(mod.texture).startsWith("material:")) usedMats.add(mod.texture.slice(9));
     for (const id of Object.keys(model.meshes || {})) if (!usedMeshes.has(id)) add("unused", "note", `The mesh “${model.meshes[id].name || id}” is not used by any node.`, { id, path: `meshes.${id}` });
     for (const id of Object.keys(model.materials || {})) if (!usedMats.has(id)) add("unused", "note", `The material “${model.materials[id].name || id}” is not used by any node.`, { id, path: `materials.${id}` });
     const mediaUsed = new Set();

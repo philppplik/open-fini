@@ -8,16 +8,18 @@
 // second render to the canvas would replace the pipeline's frame on WebGPU) and drawn after the scene otherwise.
 //
 // Public API
-//   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onLost?, onRestored?, onSafeMode? })
+//   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onChange? (an image arrived: draw again), onLost?, onRestored?, onSafeMode? })
 //     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId, { moving }), frame(camera?), frameViews(views), resize(w, h, dpr),
-//                 camera(), capture(options), stats(), dispose() }>
+//                 camera(), capture(options), problems(), stats(), dispose() }>
 import { loadThree } from "./three.js";
 import { createBackend } from "./backend.js";
 import { createSync } from "./sync.js";
+import { createTextures } from "./textures.js";
 import { createEnvironment } from "./env.js";
 import { createOverlay } from "./overlay.js";
 import { createPicker } from "./pick.js";
 import { capture } from "./capture.js";
+import { imagesOf } from "../../engine/world/material/graph.js";
 
 export async function createViewport(o) {
   const THREE = await loadThree();
@@ -27,7 +29,15 @@ export async function createViewport(o) {
   let pipeline = null;
   let pipelineCamera = null;
   let size = [o.canvas.width || 1, o.canvas.height || 1];
-  const sync = createSync(THREE, { geometry: o.geometry, live: o.live });
+  const textures = createTextures(THREE, {
+    onReady(id) {
+      if (!model) return;
+      sync.refreshTextures([id]);
+      sync.apply(model, sceneId);
+      o.onChange?.();
+    },
+  });
+  const sync = createSync(THREE, { geometry: o.geometry, live: o.live, texture: (id, m) => textures.get(m, id) });
   const env = createEnvironment(THREE);
   const overlay = createOverlay(THREE);
   scene.add(sync.root);
@@ -83,6 +93,7 @@ export async function createViewport(o) {
       model = next;
       sceneId = sid || Object.keys(next.scenes || {})[0];
       sync.apply(next, sceneId);
+      textures.sweep(next);
       const s = next.scenes?.[sceneId];
       backend.applySettings(next.renders?.[s?.render] || null);
       sync.setSettings(backend.settings);
@@ -143,13 +154,24 @@ export async function createViewport(o) {
     stats() {
       const sy = sync.stats();
       const en = env.stats();
-      return { ...sy, ...en, gpuBytes: sy.geometryBytes + en.textureBytes, backend: backend.info() };
+      return { ...sy, ...en, textures: en.textures + textures.stats().textures, gpuBytes: sy.geometryBytes + en.textureBytes + textures.stats().textureBytes, backend: backend.info() };
+    },
+    /** What materials could not show: { [materialId]: [{ node, socket?, code, message }] }; images still loading are left out. */
+    problems() {
+      const out = {};
+      for (const [id, list] of Object.entries(sync.problems())) {
+        const loading = imagesOf(model?.materials?.[id]).some((t) => textures.loading(t));
+        const rest = loading ? list.filter((p) => p.code !== "missing-image") : list;
+        if (rest.length) out[id] = rest;
+      }
+      return out;
     },
     dispose() {
       picker.dispose();
       overlay.dispose();
       sync.dispose();
       env.dispose();
+      textures.dispose();
       backend.dispose();
     },
   };

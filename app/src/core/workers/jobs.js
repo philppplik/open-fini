@@ -90,6 +90,12 @@ const JOBS = {
     const { evaluateJob } = await import("../../engine/world/mods/job.js");
     return evaluateJob(args);
   },
+  /** args: { material, size, images: { [textureId]: image } } → the preview ball of a World material */
+  async "world.ball"({ material, size, images = {} }) {
+    const { renderBall } = await import("../../engine/world/material/ball.js");
+    const r = renderBall(material, { size, image: (id) => images[id] || null });
+    return { r, transfer: [r.data.buffer] };
+  },
   /** args: { files: fflate zip input, level } → zip bytes */
   async "zip.compress"({ files, level = 6 }) {
     const { zipSync } = await import("../../../vendor/fflate/fflate.js");

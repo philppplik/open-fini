@@ -5,6 +5,7 @@
 //     enter(id) → ok / exit() / id / session (edit/session.js)
 //     changed()                         after every change of the document: undo, redo and collaboration restore the
 //                                       mesh and, where this session made the step, its selection
+//     assignMaterial(id, label, ops?) → ok      a material for the selected faces
 //     commit(mesh, sel, label) → ok     a new mesh body as ONE undo step for every object that shares the mesh
 //     screen(pane?) → edit/screen.js    the projected mesh of a pane, reused until view or mesh change
 //     click(p, e) / double(p, e) / loopAt(p, { add, ring }) / region(shape, { add, remove })      pointer selection
@@ -26,6 +27,7 @@ import { toMeshData } from "../../engine/world/mesh/ofwm.js";
 import { faceCenter, faceCount, meshHash, withPositions } from "../../engine/world/mesh/mesh.js";
 import { topology, edgeFaces } from "../../engine/world/mesh/halfedge.js";
 import { bsHas } from "../../engine/world/mesh/select.js";
+import { assignFaces } from "../../engine/world/material/edit.js";
 import { kernelMesh } from "../geometry.js";
 import { transformPoint, sub, len } from "../math.js";
 import { createSession } from "./session.js";
@@ -170,7 +172,7 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
       session.setMesh(mesh, k?.sel || null);
       show();
     },
-    commit(mesh, sel, label, { quiet = false } = {}) {
+    commit(mesh, sel, label, { quiet = false, ops = [] } = {}) {
       const model = ws.model();
       const n = node();
       if (!n || ws.readOnly || mesh === session.mesh) return false;
@@ -179,9 +181,18 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
       const create = meshCreate(mesh, n.name || "Mesh", taken);
       known.set(create.fields.body, { mesh, sel, mode: session.mode });
       const wasPrim = !!n.prim && !n.mesh;
-      const ok = !!ws.apply({ op: "batch", ops: replaceMesh(model, ids, create) }, label);
+      const ok = !!ws.apply({ op: "batch", ops: [...replaceMesh(model, ids, create), ...ops] }, label);
       if (ok && wasPrim && !quiet && !told.has(id)) told.add(id), ws.app.toast(t("“{name}” is now a free mesh: its size parameters are gone. Undo brings them back.", { name: n.name || t("Object") }), "primary", 5000);
       return ok;
+    },
+    /** Gives the selected faces a material (of the model, or one that `extra` operations create); one undo step. */
+    assignMaterial(materialId, label, extra = []) {
+      const faces = session.faces();
+      if (!faces.length) return ws.app.toast(t("Select one or more faces first."), "primary", 3000), false;
+      const r = assignFaces(ws.model(), [id, ...ids.filter((x) => x !== id)], session.mesh, faces, materialId);
+      if (!edit.commit(r.mesh, session.sel, label, { ops: [...extra, ...r.ops] })) return false;
+      adjust.hide();
+      return true;
     },
     commitMesh(mesh, sel, label) {
       if (!edit.commit(mesh, sel, label)) return edit.restore(), false;
@@ -392,7 +403,7 @@ export function createEditMode(ws, { elements = "v", onChange = () => {}, onExit
       return t("Vertices {v} · Edges {e} · Faces {f}", { v: part(c.v), e: part(c.e), f: part(c.f) });
     },
     menu() {
-      const tools = { v: ["world.mesh.extrude", "world.mesh.bevelVertices", "world.mesh.mergeCenter", "world.mesh.smooth", "world.mesh.dissolveVertices", "world.mesh.deleteVertices"], e: ["world.mesh.extrude", "world.mesh.bevel", "world.mesh.loopCut", "world.mesh.edgeSlide", "world.mesh.bridge", "world.mesh.fill", "world.mesh.subdivide", "world.mesh.dissolveEdges", "world.mesh.deleteEdges"], f: ["world.mesh.extrude", "world.mesh.inset", "world.mesh.subdivide", "world.mesh.duplicate", "world.mesh.separateSelected", "world.mesh.flipNormals", "world.mesh.shadeSmooth", "world.mesh.dissolveFaces", "world.mesh.deleteFaces"] }[session.mode];
+      const tools = { v: ["world.mesh.extrude", "world.mesh.bevelVertices", "world.mesh.mergeCenter", "world.mesh.smooth", "world.mesh.dissolveVertices", "world.mesh.deleteVertices"], e: ["world.mesh.extrude", "world.mesh.bevel", "world.mesh.loopCut", "world.mesh.edgeSlide", "world.mesh.bridge", "world.mesh.fill", "world.mesh.subdivide", "world.mesh.dissolveEdges", "world.mesh.deleteEdges"], f: ["world.mesh.extrude", "world.mesh.inset", "world.mesh.subdivide", "world.mesh.duplicate", "world.mesh.separateSelected", "world.mesh.flipNormals", "world.mesh.shadeSmooth", "world.material.show", "world.mesh.dissolveFaces", "world.mesh.deleteFaces"] }[session.mode];
       return [
         ...(session.empty ? ["world.mesh.loopCut", "world.mesh.knife"] : tools), "-",
         "world.edit.linked", "world.edit.loop", "world.edit.ring", "world.edit.more", "world.edit.less", "-",

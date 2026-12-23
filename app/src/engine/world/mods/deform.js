@@ -168,7 +168,7 @@ export async function displace(m, mod, ctx) {
     }
   }
   const values = await sampleTexture(mod.texture ?? null, { count: nv, positions, uvs: vertexUVs(m) }, ctx);
-  if (!values) return { mesh: m, warnings: [{ code: "displace-texture", message: `Displace: the texture “${mod.texture}” cannot be evaluated on the CPU yet.` }] };
+  if (!values) return { mesh: m, warnings: [{ code: "displace-texture", message: `Displace: the texture “${mod.texture}” does not exist.` }] };
   const dir = mod.dir || "normal";
   const out = new Float32Array(p.length);
   if (dir === "normal") {

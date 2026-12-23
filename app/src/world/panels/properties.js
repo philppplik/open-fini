@@ -1,15 +1,16 @@
 // The Properties panel of the World Studio (docs/concepts/world-studio.md §6.3): tabs for the active object —
 // Object (name, transform, relations, visibility, shadows), Data (primitive parameters, light, camera, mesh
 // statistics), Modifiers (the stack: add, toggle, reorder, remove; evaluated by the modifier engine when it is
-// present) and Material (the slot's material and its quick PBR fields). Every field commits one operation through the
+// present) and Material (world/material/panel.js). Every field commits one operation through the
 // workspace (one undo step); every value can be typed (§18).
 //
 //   createProperties(ws) → { el, render(force?) }
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
-import { field, primDefaults, lightDefaults, modDefaults, materialDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES, MOD_PARAMS, PRIM_PARAMS } from "../../engine/world/schema.js";
+import { field, primDefaults, lightDefaults, modDefaults, PRIM_KINDS, LIGHT_KINDS, MOD_TYPES, MOD_PARAMS, PRIM_PARAMS } from "../../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../../engine/world/ids.js";
 import { faceCount } from "../geometry.js";
+import { createMaterialPanel } from "../material/panel.js";
 import { NODE_TYPES } from "./outliner.js";
 import { section, numField, vecField, checkField, selectField, colorField, textField, button, note, empty, keepFocus, keyed } from "./form.js";
 import { MOD_ANIMATABLE } from "../../engine/world/evaluate.js";
@@ -44,6 +45,7 @@ export function createProperties(ws) {
   const body = h("div.of-world-props__body", { role: "tabpanel" });
   const el = h("div.of-world-props", tabs, body);
   const refresh = keepFocus(body);
+  const material = createMaterialPanel(ws);
   let shown = null; // [node object, tab, model maps] of the last render
 
   function setTab(id) {
@@ -53,7 +55,7 @@ export function createProperties(ws) {
   }
 
   function renderTabs(n) {
-    const list = TABS.filter((x) => n && (x.id !== "modifiers" && x.id !== "material" ? true : n.type === "mesh"));
+    const list = TABS.filter((x) => n && (x.id === "modifiers" ? n.type === "mesh" : x.id === "material" ? ["mesh", "instance", "shape3d"].includes(n.type) : true));
     if (!list.some((x) => x.id === tab)) tab = "object";
     tabs.replaceChildren(
       ...list.map((x, i) => {
@@ -75,7 +77,7 @@ export function createProperties(ws) {
     const id = ws.active;
     const n = id ? m.nodes[id] : null;
     // the diamonds follow the playhead and the document's keys
-    const key = [n, tab, m.materials, ws.selection.length, ws.readOnly, ws.project.model.nodes[id], ws.animation?.time];
+    const key = [n, tab, m.materials, ws.selection.length, ws.readOnly, ws.edit?.session?.sel, m.textures, ws.project.model.nodes[id], ws.project.model.materials, ws.animation?.time];
     if (!force && shown && key.every((v, i) => v === shown[i])) return;
     if (refresh(() => build(m, n))) shown = key;
   }
@@ -88,7 +90,7 @@ export function createProperties(ws) {
       return;
     }
     const lead = ws.selection.length > 1 ? note(t("{n} objects selected; the fields edit the active object, {name}.", { n: ws.selection.length, name: n.name || "" })) : null;
-    const content = tab === "data" ? dataTab(m, n) : tab === "modifiers" ? modifiersTab(m, n) : tab === "material" ? materialTab(m, n) : objectTab(m, n);
+    const content = tab === "data" ? dataTab(m, n) : tab === "modifiers" ? modifiersTab(m, n) : tab === "material" ? material.build(m, n, () => render(true)) : objectTab(m, n);
     body.replaceChildren(...[lead, ...content].filter(Boolean));
   }
 
@@ -251,7 +253,8 @@ export function createProperties(ws) {
     for (const [k, kind] of Object.entries(params)) {
       const label = t(MOD_LABELS[k] || k);
       const v = md[k];
-      if (Array.isArray(kind)) out.push(selectField(label, v, kind.map((x) => ({ value: x, label: t(MOD_CHOICES[x] || x) })), (x) => set({ [k]: x }), o));
+      if (k === "texture" || k === "density") out.push(selectField(k === "density" ? t("Density") : t("Height from"), v || "", heightOptions(m, v), (x) => set({ [k]: x || null }), o));
+      else if (Array.isArray(kind)) out.push(selectField(label, v, kind.map((x) => ({ value: x, label: t(MOD_CHOICES[x] || x) })), (x) => set({ [k]: x }), o));
       else if (kind === "bool") out.push(checkField(label, v !== false && v != null, (x) => set({ [k]: x }), o));
       else if (kind === "bool3") ["X", "Y", "Z"].forEach((a, i) => out.push(checkField(a, !!v?.[i], (x) => set({ [k]: [0, 1, 2].map((j) => (j === i ? x : !!v?.[j])) }), o)));
       else if (kind === "node?" || k === "with") out.push(selectField(label, v || "", [{ value: "", label: t("None") }, ...objectOptions(m, n, v)], (x) => set({ [k]: x || (k === "with" ? "" : null) }), o));
@@ -266,6 +269,13 @@ export function createProperties(ws) {
     return out;
   }
 
+  /** What a displacement can read: a built-in pattern, or a material (its height, its bump or its color). */
+  function heightOptions(m, current) {
+    const list = [{ value: "", label: t("Even everywhere") }, { value: "noise:4", label: t("Noise") }, { value: "checker:4", label: t("Checker") }, ...Object.values(m.materials).map((x) => ({ value: `material:${x.id}`, label: t("{name} material", { name: x.name || x.id }) }))];
+    if (current && !list.some((x) => x.value === current)) list.push({ value: current, label: current });
+    return list;
+  }
+
   /** The other objects of the scene for a select (never the node itself or something inside it). */
   function objectOptions(m, n, current) {
     const ids = [];
@@ -278,37 +288,12 @@ export function createProperties(ws) {
     return ids.map((id) => ({ value: id, label: m.nodes[id].name || id }));
   }
 
-  function materialTab(m, n) {
-    const mats = field(n, "mats");
-    const mid = mats[0] || "";
-    const mat = mid ? m.materials[mid] : null;
-    const options = [{ value: "", label: t("Default material") }, ...Object.values(m.materials).map((x) => ({ value: x.id, label: x.name || x.id }))];
-    const rows = [
-      selectField(t("Material"), mid, options, (v) => upd(n.id, { mats: v ? [v, ...mats.slice(1)] : mats.slice(1) }, t("Material")), { disabled: ro() }),
-      h("div.of-world-form__buttons", button(t("New material"), "plus-lg", () => newMaterial(m, n), { disabled: ro() })),
-    ];
-    if (mat) {
-      const outId = Object.keys(mat.graph?.nodes || {}).find((k) => String(mat.graph.nodes[k].type).startsWith("output."));
-      const inp = outId ? mat.graph.nodes[outId].in || {} : {};
-      const mkey = (el, ...inputs) => keyed(ws, el, "material", mat, inputs.map((k) => `${outId}.in.${k}`));
-      const set = (k, v) => ws.apply({ op: "material.update", id: mat.id, set: { [`graph.nodes.${outId}.in.${k}`]: v } }, t("Material"));
-      rows.push(
-        textField(t("Name"), mat.name, (v) => v.trim() && ws.apply({ op: "material.update", id: mat.id, set: { name: v.trim().slice(0, 200) } }, t("Rename material")), { disabled: ro() }),
-        typeof inp.baseColor === "string" ? mkey(colorField(t("Base color"), inp.baseColor, (v) => set("baseColor", v), { disabled: ro() }), "baseColor.0", "baseColor.1", "baseColor.2") : note(t("The base color comes from a node graph.")),
-        typeof inp.metallic === "number" ? mkey(numField(t("Metallic"), inp.metallic, (v) => set("metallic", v), { step: 0.05, min: 0, max: 1, disabled: ro() }), "metallic") : null,
-        typeof inp.roughness === "number" ? mkey(numField(t("Roughness"), inp.roughness, (v) => set("roughness", v), { step: 0.05, min: 0, max: 1, disabled: ro() }), "roughness") : null,
-      );
-    }
-    return [section(t("Material"), ...rows)];
-  }
-
-  function newMaterial(m, n) {
-    const id = newId(ID_PREFIX.material, new Set([...Object.keys(m.materials), ...Object.keys(m.nodes)]));
-    const mats = field(n, "mats");
-    ws.apply({ op: "batch", ops: [{ op: "material.create", id, fields: materialDefaults("pbr", { name: t("Material"), baseColor: "#cccccc" }) }, { op: "node.update", id: n.id, set: { mats: [id, ...mats.slice(1)] } }] }, t("New material"));
-  }
-
-  return { el, render };
+  return {
+    el,
+    render,
+    /** Opens a tab, for example from a command. */
+    show: (id) => ((tab = id), render(true)),
+  };
 }
 
 function swap(list, i, j) {
