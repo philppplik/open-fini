@@ -136,6 +136,7 @@ export function createMcpServerPanel(vs) {
       !desktop ? h("p.of-hint", t("Not available in the browser: a web page cannot open a port. Use the OpenFini desktop app, or run “ofini mcp --file work.ofini” in a terminal on a saved file.")) : sw,
       running ? h("p", { role: "status" }, t("Running at {url}", { url: status.url })) : null));
     if (!desktop) return;
+    const token = mod.mcpToken();
 
     // agents: who is connected, what it may do, what it did
     const clients = mod.mcpClients();
@@ -150,7 +151,6 @@ export function createMcpServerPanel(vs) {
         copyRow(t("Claude Code (through ofini)"), cfg.claudeCodeStdio), copyRow(t("Claude Code (HTTP)"), cfg.claudeCode), copyRow(t("Codex (~/.codex/config.toml, through ofini)"), cfg.codex), copyRow(t("Cursor (.cursor/mcp.json)"), cfg.cursor), copyRow(t("VS Code (.vscode/mcp.json)"), cfg.vscode));
     }
     // port and token
-    const token = mod.mcpToken();
     const port = h("sl-input", { size: "small", type: "number", min: "1024", max: "65535", label: t("Port"), "help-text": t("Empty: a random free port, chosen once and then kept."), value: status?.port ? String(status.port) : "" });
     port.addEventListener("sl-change", () => {
       const v = Number(port.value);

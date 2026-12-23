@@ -46,7 +46,7 @@ const TOOLS = [
   ["describe_tools", "Describe tools", "The full description and input schema of up to eight tools.", obj({ names: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 8, description: "Tool names" } }, ["names"])],
   ["run_read_tool", "Look with a tool", "Runs a tool that only looks (find_tools marks them “looks”). It never changes anything.", obj(RUN, ["tool"])],
   ["run_tool", "Run a tool", "Runs any tool on a document. A change is one undo step with your name and is refused when somebody else changed the document since you last looked. Some tools ask the person first; the call waits for the answer for up to 20 seconds, then repeat it.", obj({ ...RUN, version: VERSION }, ["tool"]), { readOnly: false }],
-  ["take_picture", "Take a picture", "Shows a document as a picture: a page, slide, sheet, design frame, video frame or 3D view. Look after every larger change.", obj({
+  ["take_picture", "Take a picture", "Shows a document as a picture: a page, slide, sheet, design frame, video frame or 3D view (not websites). Look after every larger change.", obj({
     document: DOC,
     page: { type: "integer", minimum: 1, description: "Page, slide or sheet, counted from 1" },
     id: { type: "string", description: "Proto: layer or frame id" },

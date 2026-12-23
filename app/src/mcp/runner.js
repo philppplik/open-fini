@@ -50,7 +50,6 @@ const PICTURE = {
   proto: ["proto_screenshot", (a) => ({ ...(a.id ? { id: a.id } : {}) })],
   world: ["world_screenshot", () => ({})],
   scene: ["scene_render_frame", () => ({})],
-  website: ["screenshot", (a) => ({ ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
   design: ["screenshot", (a) => ({ ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
   office: ["office_screenshot", (a) => ({ ...(a.page ? { page: a.page } : {}), ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
 };
@@ -194,7 +193,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   async function run(s, id, name, input) {
     const opened = [];
     const doc = id ? byId(id) : null;
-    if (doc?.web && kind === "app" && (STUDIO_OF[groupOf.get(name)] === "code" || name === "screenshot") && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
+    if (doc?.web && kind === "app" && STUDIO_OF[groupOf.get(name)] === "code" && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
     const t = toolsFor(s, doc, opened, name).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
     const out = await t.run(input, { id: `mcp${++seq}`, name });
@@ -345,6 +344,8 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
       outline: async (id, s) => (await run(s, id, OUTLINE[kindOf(byId(id))] || "office_describe", {})).out,
       async picture(id, s, a) {
         const doc = byId(id);
+        // no tool draws a website: its preview is a sandboxed frame that the app cannot read back
+        if (doc.web) throw new ToolError("OpenFini cannot take pictures of websites yet. Look with get_page_outline, inspect_element and measure_element, or open the files in a browser of your own.", { code: "unsupported" });
         const [name, args] = pictureOf(doc);
         return (await run(s, id, name, args(a))).out;
       },
