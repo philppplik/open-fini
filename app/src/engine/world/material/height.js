@@ -34,7 +34,7 @@ export const heightSource = (material) => probe(material).how;
 
 export function materialHeights(material, { count, positions, uvs }, { image } = {}) {
   const p = probe(material);
-  const graph = { graph: { nodes: p.nodes, links: p.links } };
+  const graph = { graph: { nodes: p.nodes, links: p.links }, ...(material.time ? { time: material.time } : {}) };
   const out = new Float32Array(count);
   for (let at = 0; at < count; at += BATCH) {
     const n = Math.min(BATCH, count - at);

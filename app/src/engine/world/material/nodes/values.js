@@ -24,6 +24,35 @@ export const INPUT = {
     view: true, // depends on the camera: cannot be baked
     run: (O, i, c) => ({ direction: () => c.geo("viewDir"), distance: () => c.geo("cameraDistance"), screen: () => c.geo("screen") }),
   },
+  /**
+   * Time that closes: all outputs are the same at the start and at the end of a loop (`seconds` with the help of `fade`),
+   * so an animation repeats without a jump. `length` 0 is the length of the timeline.
+   */
+  "input.time": {
+    group: "input",
+    time: true,
+    inputs: { amount: UNIT(1), speed: FLOAT(1, { min: 0, max: 100, soft: 5 }), length: FLOAT(0, { min: 0, max: 3600, soft: 20, unit: "s" }) },
+    outputs: { drift: "vec3", turns: "float", fade: "float", seconds: "float", before: "float" },
+    run(O, i, c) {
+      const own = i("length");
+      const span = O.max(O.select(O.lt(0, own), own, O.comp(c.time(), 1)), 1e-3);
+      const fade = O.fract(O.div(O.comp(c.time(), 0), span));
+      const way = O.mul(i("amount"), i("speed"), span); // how far it goes in one loop
+      const seconds = O.mul(fade, way);
+      const angle = O.mul(fade, Math.PI * 2);
+      const r = O.div(way, Math.PI * 2);
+      return {
+        fade,
+        seconds,
+        // the same movement one loop earlier: mix(at seconds, at before, fade) flows on and on without a jump
+        before: () => O.sub(seconds, way),
+        // once around a circle through the start
+        drift: () => O.vec(O.mul(r, O.sin(angle)), O.mul(r, O.sub(1, O.cos(angle))), 0),
+        // whole turns only: for what repeats after 1, such as waves
+        turns: () => O.mul(fade, O.ceil(O.sub(way, 1e-3))),
+      };
+    },
+  },
   "input.object": { group: "input", inputs: {}, outputs: { random: "float" }, run: (O, i, c) => ({ random: c.geo("random") }) },
   "input.vertexColor": {
     group: "input",

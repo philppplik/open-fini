@@ -11,6 +11,8 @@
 import { t, N_ } from "../i18n/index.js";
 import { isTrack, pasteKeys } from "../scene/keyframes.js";
 import { animatedTargets, readPath, setOps, writePaths } from "../engine/world/evaluate.js";
+import { nodeType } from "../engine/world/material/nodes/index.js";
+import { nodeName, socketName } from "./material/labels.js";
 import { keyAt, smooth } from "../engine/world/anim-presets.js";
 
 const NAMES = {
@@ -19,11 +21,18 @@ const NAMES = {
   "cam.fov": N_("Field of view"), "cam.size": N_("Size"), "cam.dof.focus": N_("Focus distance"), "cam.dof.fstop": N_("F-stop"),
   "emit.rate": N_("Rate"), "track.along": N_("Position on the path"), intensity: N_("Intensity"), rot: N_("Rotation"),
 };
-const INPUTS = { baseColor: N_("Base color"), metallic: N_("Metallic"), roughness: N_("Roughness"), emissive: N_("Emission color"), emissiveStrength: N_("Emission strength"), alpha: N_("Alpha"), ior: N_("Refraction index"), transmission: N_("Transmission"), clearcoat: N_("Clearcoat"), clearcoatRoughness: N_("Clearcoat roughness"), sheen: N_("Sheen"), specular: N_("Specular") };
 const MODS = { bevel: N_("Bevel"), solidify: N_("Solidify"), displace: N_("Displace"), decimate: N_("Decimate"), smooth: N_("Smooth"), wireframe: N_("Wireframe"), weld: N_("Weld") };
 const PARAMS = { amount: N_("Amount"), angle: N_("Angle"), profile: N_("Profile"), thickness: N_("Thickness"), offset: N_("Offset"), strength: N_("Strength"), mid: N_("Middle level"), ratio: N_("Ratio"), factor: N_("Factor"), distance: N_("Distance") };
 const AXES = ["X", "Y", "Z"];
 const RGB = [N_("Red"), N_("Green"), N_("Blue")];
+
+/** “Roughness” of the surface, “Noise › Scale” of a node behind it. */
+function inputLabel(entry, id, input) {
+  const node = entry?.graph?.nodes?.[id];
+  if (!node || String(node.type).startsWith("output.")) return socketName(input);
+  return `${nodeName(node)} › ${socketName(input)}`;
+}
+const isColor = (entry, id, input) => (nodeType(entry?.graph?.nodes?.[id]?.type)?.inputs[input]?.type || "color") === "color";
 
 export function pathLabel(kind, entry, path) {
   if (NAMES[path]) return t(NAMES[path]);
@@ -36,8 +45,8 @@ export function pathLabel(kind, entry, path) {
     const mod = entry?.mods?.find((x) => x.id === m[1]);
     return `${mod ? t(MODS[mod.type] || mod.type) : m[1]} › ${t(PARAMS[m[2]] || m[2])}`;
   }
-  m = /^[^.]+\.in\.([A-Za-z0-9_]+)(?:\.([012]))?$/.exec(path);
-  if (m) return `${t(INPUTS[m[1]] || m[1])}${m[2] === undefined ? "" : ` ${t(RGB[+m[2]])}`}`;
+  m = /^([^.]+)\.in\.([A-Za-z0-9_]+)(?:\.([0-3]))?$/.exec(path);
+  if (m) return `${inputLabel(entry, m[1], m[2])}${m[3] === undefined ? "" : ` ${isColor(entry, m[1], m[2]) ? t(RGB[+m[3]]) : "XYZW"[+m[3]]}`}`;
   return path;
 }
 
@@ -45,11 +54,11 @@ export const propLabel = (c, path) => pathLabel(c?.kind, c?.entry, path);
 
 /** "Location" for all three axes, else the label of the first path. */
 export function groupLabel(kind, entry, paths) {
-  const m = /^(.+)\.[012]$/.exec(paths[0]);
+  const m = /^(.+)\.[0-3]$/.exec(paths[0]);
   if (paths.length < 2 || !m) return pathLabel(kind, entry, paths[0]);
   if (NAMES[m[1]]) return t(NAMES[m[1]]);
-  const input = m[1].split(".in.")[1];
-  return t(INPUTS[input] || input || m[1]);
+  const [id, input] = m[1].split(".in.");
+  return input ? inputLabel(entry, id, input) : m[1];
 }
 
 const order = (path) => (path.startsWith("xf.") ? 0 : path === "visible" ? 1 : 2);

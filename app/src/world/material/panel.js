@@ -16,13 +16,15 @@ import { nodeType } from "../../engine/world/material/nodes/index.js";
 import { findPresets, materialSources, presetMaterial } from "../../engine/world/material/presets.js";
 import { IMAGE_SLOTS, assign, linkImage, pinned, setInput, setTiling, slotOf, tiling, unlink, users } from "../../engine/world/material/edit.js";
 import { linearToSrgb } from "../../engine/world/tonemap.js";
-import { section, selectField, checkField, textField, button, note } from "../panels/form.js";
+import { isMoving } from "../../engine/world/material/graph.js";
+import { animatedTargets, isAnimatable } from "../../engine/world/evaluate.js";
+import { section, selectField, checkField, textField, button, note, keyed } from "../panels/form.js";
 import { choiceName, nodeName, presetName, problemText, socketName } from "./labels.js";
 import { IMAGE_ACCEPT, importImage, isImageFile, thumb } from "./images.js";
 import { ballCanvas, presetBall } from "./thumbs.js";
 
 export const PRESET_TYPE = "application/x-ofini-material";
-const GROUPS = { basic: N_("Basic"), metal: N_("Metal"), glass: N_("Glass"), wood: N_("Wood"), stone: N_("Stone"), ground: N_("Ground and water"), built: N_("Built"), soft: N_("Fabric and leather"), special: N_("Special") };
+const GROUPS = { basic: N_("Basic"), metal: N_("Metal"), glass: N_("Glass"), wood: N_("Wood"), stone: N_("Stone"), ground: N_("Ground and water"), built: N_("Built"), soft: N_("Fabric and leather"), special: N_("Special"), moving: N_("Moving") };
 
 const editIds = (m) => new Set([...Object.keys(m.materials), ...Object.keys(m.nodes), ...Object.keys(m.meshes)]);
 const meshes = (ws) => ws.selection.filter((id) => ["mesh", "instance", "shape3d"].includes(ws.model().nodes[id]?.type));
@@ -57,7 +59,16 @@ export function applyPreset(ws, preset, targets = null, slot = 0) {
   const id = same?.id || newId(ID_PREFIX.material, editIds(m));
   const ok = give(ws, id, t("Material {name}", { name }), same ? [] : [{ op: "material.create", id, fields }], { targets, slot });
   if (ok) ws.announce(t("{name} material", { name }));
+  if (ok) showMovement(ws, fields);
   return ok;
+}
+
+/** A moving starter shows what it does, unless the person asked for less motion or something is animated already. */
+function showMovement(ws, material) {
+  if (!isMoving(material) || ws.animation.playing || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const m = ws.project.model;
+  if (animatedTargets(m).length || m.timeline?.markers?.length) return;
+  ws.animation.play();
 }
 
 export function newMaterial(ws, slot = 0, fields = null) {
@@ -197,6 +208,12 @@ export function createMaterialPanel(ws) {
     return h("button.of-world-slot__tex", { type: "button", class: has ? "is-set" : "", disabled: ro(), title: has ? t("Texture for {name}: {image}. Click to change it, or drop an image.", { name, image: m.textures[s.texture]?.name || t("missing") }) : t("Add a texture for {name}: click, or drop an image here", { name }), "aria-label": t("Texture for {name}", { name }), "aria-haspopup": "menu", onclick: choose }, has && s.texture ? thumb(m, s.texture, 40) : h("sl-icon", { name: has ? "exclamation-triangle" : "image" }));
   }
 
+  /** The diamond that sets a key, for values that can be animated. */
+  function diamond(el, mat, id, name, d) {
+    const paths = d.type === "float" ? [`${id}.in.${name}`] : [0, 1, 2, 3].map((c) => `${id}.in.${name}.${c}`);
+    const list = paths.filter((p) => isAnimatable("material", mat, p));
+    return list.length ? keyed(ws, el, "material", mat, list) : el;
+  }
   /** One input of the output node with its texture. */
   function value(m, mat, input, { label = socketName(input), tex = true } = {}) {
     const out = outputNode(mat);
@@ -210,7 +227,7 @@ export function createMaterialPanel(ws) {
     else if (d.type === "color") el = color(label, constant(d, out.in?.[input]), o);
     else el = slider(label, constant(d, out.in?.[input]), d, o);
     if (tex && IMAGE_SLOTS[input] && !ro()) dropZone(el, (f) => setImage(mat, input, f));
-    return el;
+    return diamond(el, mat, out.id, input, d);
   }
   /** The strength of a normal map sits in its node. */
   function strength(mat, s) {
@@ -245,8 +262,9 @@ export function createMaterialPanel(ws) {
     const label = name.length === 1 ? `${nodeName(node)} ${socketName(name)}` : socketName(name); // “Mix colors A”
     const o = { live: (v) => preview(mat.id, op(v)), done: (v) => commit(op(v), label), disabled: ro() };
     const v = constant(d, node.in?.[name]);
-    if (d.type === "color") return color(label, v, o);
-    if (d.type === "float" || d.type === "int") return slider(label, v, d, o);
+    if (nodeType(node.type).time && name === "amount") o.extra = h("button.of-world-slot__tex.is-set", { type: "button", title: t("Play or pause (Space)"), "aria-label": t("Play or pause (Space)"), onclick: () => ws.animation.toggle() }, h("sl-icon", { name: "anim-play" }));
+    if (d.type === "color") return diamond(color(label, v, o), mat, node.id, name, d);
+    if (d.type === "float" || d.type === "int") return diamond(slider(label, v, d, o), mat, node.id, name, d);
     if (d.type === "enum") return selectField(label, v, d.of.map((x) => ({ value: x, label: choiceName(x) })), (x) => commit(op(x), label), { disabled: ro() });
     if (d.type === "bool") return checkField(label, v, (x) => commit(op(x), label), { disabled: ro() });
     if (d.type === "gradient") return gradientRow(label, v, op, o);
@@ -348,7 +366,7 @@ export function createMaterialPanel(ws) {
   }
   function copy(m, n, mat) {
     const id = newId(ID_PREFIX.material, editIds(m));
-    const { id: _id, anim: _anim, ...rest } = structuredClone(mat);
+    const { id: _id, anim: _anim, time: _time, ...rest } = structuredClone(mat);
     ws.apply({ op: "batch", ops: [{ op: "material.create", id, fields: { ...rest, name: t("{name} copy", { name: mat.name }) } }, ...assign(m, [n.id], id, slot)] }, t("Copy material"));
   }
 

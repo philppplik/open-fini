@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCpu } from "../../../app/src/engine/world/material/cpu.js";
-import { constant, convertible, eachConstant, imagesOf, lower, outputType, structureKey } from "../../../app/src/engine/world/material/graph.js";
+import { constant, convertible, eachConstant, imagesOf, lower, outputType, isMoving, structureKey } from "../../../app/src/engine/world/material/graph.js";
 import { GROUPS, NODES, inputsOf } from "../../../app/src/engine/world/material/nodes/index.js";
 import { PRESETS, PRESET_TITLES, expandPresets, findPresets, materialSources, presetControls, presetMaterial, registerMaterialSource } from "../../../app/src/engine/world/material/presets.js";
 import { renderBall, renderFlat } from "../../../app/src/engine/world/material/ball.js";
@@ -133,7 +133,8 @@ test("starter materials are valid, complete and distinct", () => {
   for (const p of PRESETS) {
     assert.deepEqual(lower(createCpu({ count: 4 }), p.material).problems, [], p.id);
     doc.materials[`mt${looks.size}`] = { id: `mt${looks.size}`, ...presetMaterial(p.id, p.id) };
-    const b = renderBall(p.material, { size: 24 });
+    // moving ones a moment later: “Moving water” starts as “Water”
+    const b = renderBall(p.group === "moving" ? { ...p.material, time: [1.1, 4] } : p.material, { size: 24 });
     looks.add(b.data.join());
     assert.equal(b.data[3], 0, "transparent around the ball");
     assert.equal(b.data[(12 * 24 + 12) * 4 + 3], 255);
@@ -185,4 +186,35 @@ test("starter materials for scripts: names, search, controls and operations", ()
   doc = apply(doc, { op: "material.update", id: "mtoak", set: { [rings.path]: 12 } }).model;
   assert.equal(doc.materials.mtoak.graph.nodes.g2.in.rings, 12);
   assert.ok(validate(doc).ok);
+});
+
+test("time closes a loop, stands still without movement and only counts where it is used", () => {
+  const at = (preset, t, set = {}) => {
+    const m = { ...presetMaterial(preset), time: [t, 4] };
+    for (const n of Object.values(m.graph.nodes)) if (n.type === "input.time") Object.assign(n.in, set);
+    return renderBall(m, { size: 32 }).data;
+  };
+  const diff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  for (const { id } of PRESETS.filter((p) => p.group === "moving")) {
+    const start = at(id, 0);
+    assert.ok(diff(start, at(id, 1.7)) > 0.3, `${id} moves`);
+    assert.ok(diff(start, at(id, 4)) < 0.01, `${id} ends where it starts`);
+    assert.ok(diff(start, at(id, 3.999)) < 0.4, `${id} has no jump before the end`);
+    assert.ok(diff(at(id, 0, { length: 2 }), at(id, 2, { length: 2 })) < 0.01, `${id} with a loop of its own`);
+    assert.equal(diff(start, at(id, 1.7, { amount: 0 })), 0, `${id} without movement`);
+    assert.ok(presetControls(PRESETS.find((p) => p.id === id)).some((c) => c.name === "amount"), `${id} has the control`);
+    assert.ok(isMoving(presetMaterial(id)));
+  }
+  assert.deepEqual([at("water", 0), at("lava", 0)].map((x, i) => diff(x, at(["water", "lava"][i], 1.5))), [0, 0], "still until somebody moves them");
+  assert.equal(isMoving(presetMaterial("water")), false);
+  const loose = presetMaterial("waves");
+  loose.graph.links = [];
+  assert.equal(isMoving(loose), false, "a Time node that leads nowhere");
+});
+
+test("an animated constant belongs to one shader all along, even from and to its default", () => {
+  const m = (warp, anim) => ({ ...mat({ a: { type: "noise.fbm", in: { warp } } }, [["a", "value", "out", "roughness"]]), ...(anim ? { anim } : {}) });
+  assert.notEqual(structureKey(m(0)), structureKey(m(1)));
+  const anim = { "a.in.warp": { kf: [{ t: 0, v: 0 }, { t: 1, v: 1 }] } };
+  assert.equal(structureKey(m(0, anim)), structureKey(m(1, anim)));
 });

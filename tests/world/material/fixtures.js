@@ -21,6 +21,7 @@ const VARY = {
   "vector.combine": { x: "u", y: "v" },
   "util.switch": { a: "color" },
   "util.reroute": { value: "color" },
+  "input.time": { length: "len" },
 };
 const EXTRA = {
   "color.adjust": { hue: 40, saturation: 0.7, value: 1.1, contrast: 1.2, gamma: 1.3 },
@@ -37,6 +38,7 @@ const EXTRA = {
   "noise.fbm": { scale: 4, warp: 0.5, gain: 0.6 },
   "noise.white": { scale: 8 },
   "texture.gradient": { shape: "conic" },
+  "input.time": { speed: 0.25 },
   "texture.wave": { distortion: 1, shape: "rings", axis: "z" },
 };
 
@@ -50,13 +52,15 @@ export function probes() {
       vec: { id: "vec", type: "vector.mapping", in: { vector: UV, location: [0.1, 0, 0.3] } },
       color: { id: "color", type: "color.combine", in: { z: 0.6 } },
       kelvin: { id: "kelvin", type: "math.remap", in: { to: [1500, 9000] } },
+      len: { id: "len", type: "math.remap", in: { to: [1.7, 5] } },
       x: { id: "x", type, in: { ...input } },
+      pos: { id: "pos", type: "vector.calc", in: { op: "abs" } },
       out: { id: "out", type: "output.unlit", in: {} },
     };
-    const links = [["uv", "uv", "sep", "vector"], ["sep", "x", "color", "x"], ["sep", "y", "color", "y"], ["sep", "x", "kelvin", "x"], ["x", socket, "out", "baseColor"]];
-    const from = { u: ["sep", "x"], v: ["sep", "y"], vec: ["vec", "vector"], color: ["color", "color"], kelvin: ["kelvin", "value"] };
+    const links = [["uv", "uv", "sep", "vector"], ["sep", "x", "color", "x"], ["sep", "y", "color", "y"], ["sep", "x", "kelvin", "x"], ["sep", "x", "len", "x"], ...(type === "input.time" ? [["x", socket, "pos", "a"], ["pos", "vector", "out", "baseColor"]] : [["x", socket, "out", "baseColor"]])];
+    const from = { u: ["sep", "x"], v: ["sep", "y"], vec: ["vec", "vector"], color: ["color", "color"], kelvin: ["kelvin", "value"], len: ["len", "value"] };
     for (const [k, w] of Object.entries(VARY[type] || {})) links.push([...from[w], "x", k]);
-    list.push([name, { id: "mat", name, model: "unlit", graph: { nodes, links }, side: "double", blend: "opaque" }]);
+    list.push([name, { id: "mat", name, model: "unlit", graph: { nodes, links }, side: "double", blend: "opaque", ...(type === "input.time" ? { time: [1.3, 4] } : {}) }]);
   };
   for (const [type, def] of Object.entries(NODES)) {
     if (["output", "util"].includes(def.group) && type !== "util.switch" && type !== "util.reroute") continue;

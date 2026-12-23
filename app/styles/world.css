@@ -74,7 +74,7 @@
 /* the names get the room; the other buttons of a property show for the pointer and the keyboard */
 .of-world-tl .of-scene-tl__prop:not(:hover, :focus-within) .of-scene-tl__hbtn { width: 0; overflow: hidden; opacity: 0; }
 .of-world-tl__name { flex: 1 1 0; min-width: 0; height: 20px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-:is(.of-world-tl__name, .of-world-form__row .of-scene-insp__key, .of-world-tl .of-scene-insp__key):focus-visible { outline: 2px solid var(--of-accent); outline-offset: -1px; }
+:is(.of-world-tl__name, .of-world-form__row .of-scene-insp__key, .of-world-slot .of-scene-insp__key, .of-world-tl .of-scene-insp__key):focus-visible { outline: 2px solid var(--of-accent); outline-offset: -1px; }
 
 /* ---- outliner (fills its dock group: only the rows in view exist, so the list needs a height of its own) */
 .of-panel--slot:has(> .of-world-outliner) { height: 100%; }
@@ -137,6 +137,8 @@
 .of-world-mathead .of-world-form__row { grid-template-columns: 1fr; gap: 2px; margin-top: 0; }
 .of-world-form__button.is-wide { width: 100%; justify-content: center; }
 .of-world-slot { display: grid; grid-template-columns: minmax(64px, 1fr) minmax(0, 1.5fr) auto; align-items: center; gap: 8px; min-height: 28px; margin: 2px 0; border-radius: 6px; }
+.of-world-slot.is-keyed { grid-template-columns: minmax(60px, 1fr) minmax(0, 1.5fr) auto 18px; }
+.of-world-slot.is-keyed > .of-scene-insp__key { grid-column: 4; width: 18px; height: 24px; }
 .of-world-slot__label { overflow-wrap: anywhere; }
 .of-world-slot__value { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .of-world-slot__value .of-world-form__num { flex: 0 0 52px; }
