@@ -34,8 +34,8 @@ export function extensionTools(app) {
       const ext = h.get(a.extension);
       if (!ext?.valid || ext.state === "disabled") throw new Error(`“${a.extension}” is not installed or not enabled. Call list_extensions.`);
       if (!ext.manifest.contributes.commands.some((c) => c.id === a.command)) throw new Error(`“${a.extension}” has no command “${a.command}”.`);
-      await h.runCommand(a.extension, a.command, a.args);
-      return { ok: true };
+      const result = await h.runCommand(a.extension, a.command, a.args, { strict: true });
+      return { ok: true, ...(result == null ? {} : { result }) };
     }, { needsApproval: (a) => `Run the command “${a.command}” of the extension “${a.extension}”?` }),
 
     tool("install_extension_from_url", "Downloads an OpenFini extension package (.ofext, https only) and installs it. The user always sees the extension's permissions and must confirm in a dialog; you cannot approve for them.", {
