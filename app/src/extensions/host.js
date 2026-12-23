@@ -562,7 +562,6 @@ export class ExtensionHost extends Emitter {
       const pid = ext.panelIds?.get(id);
       if (!def || !pid) throw new RpcError("BAD_REQUEST", `The panel “${id}” is not declared in contributes.panels.`);
       if (!def.studios.includes(app.studio)) app.setStudio(def.studios[0]);
-      document.getElementById("app")?.classList.add("dock-open");
       app.dock?.reveal(pid);
       return null;
     };

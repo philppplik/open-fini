@@ -21,6 +21,7 @@
 /* ---- settings panes */
 .of-set__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .of-set__head h2 { margin: 0 0 4px; }
+@media (max-width: 720px) { .of-set__head { flex-wrap: wrap; justify-content: flex-start; padding-right: 32px; } .of-set__head .of-btn { white-space: nowrap; } } /* the close button sits in the corner */
 .of-set__resetsec { font-size: var(--of-fs-sm); }
 .of-set__reset { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: var(--of-radius-sm); color: var(--of-text-dim); }
 .of-set__reset:hover { background: var(--of-hover); color: var(--of-text); }

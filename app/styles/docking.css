@@ -109,24 +109,40 @@ body.of-dkwin > .of-dkgroup { flex: 1 1 0; display: flex; flex-direction: column
 :root[data-surface] .of-dkstrip { background: transparent; }
 :root[data-surface] .of-dkfloat, :root[data-surface] .of-dkflyout { backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); }
 
-/* narrow windows: the left dock slides in like the right one; bottom docks stay under the canvas */
+/* narrow windows (ui/docking/drawers.js): the left and right docks are drawers over the canvas; bottom docks stay under it.
+   Positioned inside the grid rows of the main area, so the drawers fit every studio's own rows. */
+.of-dktoggle, .of-dkscrim { display: none; }
 @media (max-width: 960px) {
-  .of-dockhost--left {
-    position: fixed;
-    left: 0;
-    top: calc(var(--of-bar-h) + var(--of-tabs-h) + var(--of-context-h));
-    bottom: var(--of-status-h);
-    width: var(--of-dockl-w, 0px);
+  .of-layout { position: relative; overflow: clip; }
+  .of-dock, .of-dockhost--left {
+    position: absolute;
+    grid-column: 1 / -1;
+    grid-row: 4 / 6;
+    top: 0;
+    bottom: 0;
+    width: min(var(--of-dock-w), 100% - 48px);
     z-index: 50;
-    transform: translateX(-100%);
-    transition: transform 0.18s ease;
+    visibility: hidden;
+    transition: transform 0.18s ease, visibility 0s 0.18s;
     box-shadow: var(--of-shadow);
   }
-  .dock-open .of-dockhost--left { transform: none; }
-  .of-dockhost--empty { display: none; }
+  .of-dock { right: 0; transform: translateX(100%); }
+  .of-dockhost--left { left: 0; width: min(var(--of-dockl-w, 0px), 100% - 48px); transform: translateX(-100%); }
+  .drawer-right > .of-dock, .drawer-left > .of-dockhost--left { transform: none; visibility: visible; transition-delay: 0s; }
+  .of-dockhost--empty, .of-dock--empty { display: none; }
+  .of-dkscrim { grid-column: 1 / -1; grid-row: 4 / 6; z-index: 49; background: rgb(0 0 0 / 0.32); }
+  :is(.drawer-left, .drawer-right) > .of-dkscrim { display: block; }
+  /* one button at each end of the document tabs */
+  .of-dktoggle { grid-row: 2; grid-column: 1 / -1; align-self: center; z-index: 2; }
+  .of-dktoggle--left { justify-self: start; margin-left: 6px; }
+  .of-dktoggle--right { justify-self: end; margin-right: 6px; }
+  .of-layout.has-dock-left:not(.no-doc) > .of-dktoggle--left, .of-layout.has-dock-right:not(.no-doc) > .of-dktoggle--right { display: inline-grid; }
+  .of-layout.has-dock-left:not(.no-doc) > .of-doctabs { padding-left: 40px; }
+  .of-layout.has-dock-right:not(.no-doc) > .of-doctabs { padding-right: 40px; }
+  .of-dktoggle[aria-expanded="true"] { background: var(--of-accent-soft); color: var(--of-text); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .of-dkdrop, .of-dockhost--left { transition: none; }
+  .of-dkdrop, .of-dock, .of-dockhost--left { transition: none; }
 }
 .of-reduce-motion .of-dkdrop { transition: none; }

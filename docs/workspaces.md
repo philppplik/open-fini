@@ -27,7 +27,15 @@ Drag the **empty end of a tab row** to move the whole group with all its tabs. A
 docks again when you drop it on a guide. Press **Escape** while dragging to cancel. Resize a floating group with its
 lower-right corner.
 
-### Tear a panel off into its own window
+### Narrow windows
+
+In windows up to 960 px wide the left and right docks are drawers over the canvas, so the canvas keeps the full width.
+The buttons at the left and right end of the document tabs open them; a button shows only when that side has panels. One
+drawer is open at a time. A click beside it, `Escape` and switching the document or studio close it. Commands that bring a
+panel to the front open its drawer. Docks collapsed to icons show their panels in the drawer; your arrangement is unchanged
+when the window gets wider again. The bottom dock stays below the canvas.
+
+## Tear a panel off into its own window
 
 Drag a panel's tab (or the empty end of a tab row, for the whole group) **out of the app window** and let go: the
 panel opens in a window of its own at that place, for example on a second monitor. *Open in Window* in the group menu

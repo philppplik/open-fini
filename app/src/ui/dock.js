@@ -43,5 +43,7 @@ export function createDock(app) {
     isOpen: (id) => !!engine?.isOpen(id),
     /** Collapses or expands a dock region ("left", "right", "bottom") to its icon strip; no flag toggles. */
     toggleRegion: (region, collapsed) => call("toggleRegion", region, collapsed),
+    /** Narrow windows: opens or closes the panel drawer. */
+    toggleDrawer: () => call("toggleDrawer"),
   };
 }

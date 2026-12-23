@@ -43,6 +43,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Narrow windows and phones** ([guide](docs/workspaces.md#narrow-windows)): in windows up to 960 px wide the main area of most studios shrank, at phone width to a strip of 10 pixels. It now keeps the full width, and the panels are drawers with one button at each end of the document tabs. The tools of the Scene timeline and of Proto, the Office menus and wide controls in the Settings wrap or move into a menu instead of being cut off.
+- **Vibe: the Chats, Canvas and Activity panels work before a document is open**; they were grayed out, including their *New document…* button.
 - **World Studio: skies, gradients and HDRI environments were upside down** and turned by 90 degrees against the sun; scenes are lit from above now, so a scene tuned to the old look may need less or more environment light.
 - World Studio: a scene whose camera follows a target opens looking at the target.
 - **World Studio: opening a 3D model without lights left the panels and the toolbar empty.** They show the scene again.

@@ -26,7 +26,8 @@ Honest limits:
 * The pointer size only enlarges the arrow and the crosshair over the canvas; other tool cursors keep their size.
 * Browsers and the operating system reserve some key combinations (for example `Ctrl+T`, `Ctrl+W` in a tab); the
   recorder cannot capture them. `Escape` cannot be bound on its own (it cancels recording).
-* The dock side applies to windows wider than 960 px; narrow windows always use the sliding dock on the right.
+* In windows up to 960 px wide the docks are drawers ([workspaces.md](workspaces.md#narrow-windows)); the dock side decides from
+  which side the panels slide in.
 * The default unit is the unit of new documents. Rulers always show pixels.
 * A studio-specific command wins over a general command with the same shortcut inside its studio (for example Code
   `Mod+Shift+P` over *Place*). The shortcut editor does not flag that pair, but it does warn when you assign it yourself.
