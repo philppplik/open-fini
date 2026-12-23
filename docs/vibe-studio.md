@@ -213,6 +213,9 @@ in the bar after a quick action. **Redo this run** puts the last undone run back
 
 ## Connecting a model
 
+The simplest way in the desktop app needs no account: [Private AI on this device](local-models.md) downloads a model and runs it on your
+computer.
+
 You are never locked in. Under **Models**, *Add* a connection and pick a preset, or enter any OpenAI-compatible base
 URL:
 

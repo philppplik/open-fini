@@ -14,6 +14,7 @@
 //   - Background chats never steal focus: their approvals/questions wait in session.pendingApprovals/pendingAsks,
 //     the list shows a badge, and SessionView re-emits them when the user switches to that chat.
 //   - Shared services are created once; a chat never owns the knowledge index or MCP clients.
+import { t } from "../i18n/index.js";
 import { Emitter } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { VibeSession } from "./session.js";
@@ -208,6 +209,7 @@ export class VibeHub extends Emitter {
     if (!id || id === "demo") return ai.createMockProvider({ delayMs: this.demoDelay ?? 0 });
     const rec = vibeStore.provider(id);
     if (!rec) throw new Error("The selected provider no longer exists. Pick another one in the model menu.");
+    if (rec.preset === "openfini-local") return (await import("../ai/local.js")).createLocalProvider({ onStart: () => this.app.toast?.(t("Starting the model on this device. The first answer takes a moment."), "primary", 5000) });
     this.app.network?.assert("ai", rec.baseUrl);
     if (vibeStore.locked) throw new Error("Your API keys are locked. Unlock them with your passphrase (Models tab).");
     const key = vibeStore.getKey(id);
