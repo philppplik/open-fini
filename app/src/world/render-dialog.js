@@ -2,7 +2,8 @@
 // world/render-out.js.
 //
 //   renderDialog(app, ws, { what: "video" | "still" })    asks, closes at once and renders beside the work
-//   startRender(app, { doc, model, what, options })       the progress card alone: percent, Cancel, then Save
+//   startRender(app, { doc, model, what, options, job })  the progress card alone: percent, Cancel, then Save; after a
+//                                                         failure it says what happened and continues where it stopped
 //   sendWithToast(app, o)                                 "Send to Scene" with its message and the way back
 // One render at a time; the scene is a snapshot, so editing goes on while it runs.
 import { h } from "../core/util.js";
@@ -11,6 +12,7 @@ import { platform } from "../platform/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { worldFacts } from "../scene/world-link.js";
 import { exportSupport } from "../scene/export.js";
+import { exportProblem } from "../scene/export-help.js";
 import { QUALITY, RENDER_PRESETS, renderPlan, renderName, renderStill, renderVideo, sendToScene, stillToPixel } from "./render-out.js";
 
 const N_ = (s) => s;
@@ -116,7 +118,7 @@ export async function renderDialog(app, ws, { what = "video" } = {}) {
 }
 
 /** Renders beside the work. Resolves with the result (null when cancelled or failed). */
-export async function startRender(app, { doc, model, what = "video", options = {} }) {
+export async function startRender(app, { doc, model, what = "video", options = {}, job = {} }) {
   if (running) throw new Error(t("Another render is running. Wait for it or cancel it."));
   const abort = new AbortController();
   running = abort;
@@ -134,12 +136,14 @@ export async function startRender(app, { doc, model, what = "video", options = {
   live.textContent = title.textContent;
   const began = performance.now();
   let shown = 0;
+  let first = null; // a continued render starts in the middle
   const onProgress = (p) => {
     const now = performance.now();
     if (now - shown < 200) return;
     shown = now;
+    first ??= p;
     bar.value = Math.round(p * 100);
-    const left = p > 0.03 ? ((now - began) / 1000) * (1 / p - 1) : null;
+    const left = p - first > 0.03 ? ((now - began) / 1000 / (p - first)) * (1 - p) : null;
     text.textContent = left === null ? `${Math.round(p * 100)} %` : t("{p} %, about {time} left", { p: Math.round(p * 100), time: left < 90 ? t("{n} s", { n: Math.max(1, Math.round(left)) }) : t("{n} min", { n: Math.round(left / 60) }) });
   };
   try {
@@ -148,7 +152,7 @@ export async function startRender(app, { doc, model, what = "video", options = {
       close();
       return { what };
     }
-    const res = what === "still" ? await renderStill(model, { ...options, signal: abort.signal }) : await renderVideo(model, { ...options, signal: abort.signal, onProgress });
+    const res = what === "still" ? await renderStill(model, { ...options, signal: abort.signal }) : await renderVideo(model, { ...options, signal: abort.signal, onProgress, job });
     bar.remove();
     title.textContent = t("“{name}” is ready", { name: doc.name });
     text.textContent = [`${res.width} × ${res.height}, ${Math.max(0.1, Math.round(res.bytes.length / 1e5) / 10)} MB`, ...res.notes.map((n) => t(n))].join(" · ");
@@ -158,15 +162,29 @@ export async function startRender(app, { doc, model, what = "video", options = {
         const done = await platform.saveFile({ suggestedName: renderName(doc, res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: res.ext.toUpperCase(), extensions: [res.ext] }] });
         if (done) close();
       } catch (err) {
-        if (err.name !== "AbortError") app.toast(t("Could not save: {message}", { message: err.message }), "danger", 6000);
+        if (err.name === "AbortError") return;
+        // the finished file stays here until it is saved
+        text.textContent = `${t("Could not save: {message}", { message: err.message })} ${t("It is still here: save it in another place.")}`;
+        text.setAttribute("role", "alert");
       }
     }, true);
     btns.replaceChildren(btn(t("Discard"), close), save);
     return res;
   } catch (err) {
-    close();
-    if (err.name === "AbortError") app.toast(t("Render cancelled."), "neutral", 2500);
-    else app.toast(t("The render failed: {message}", { message: err.message }), "danger", 8000);
+    if (err.name === "AbortError") {
+      close();
+      app.toast(t("Render cancelled."), "neutral", 2500);
+      return null;
+    }
+    console.warn("Render:", err);
+    const help = exportProblem(err, { ...job, support: err.code === "codec" ? await exportSupport() : {}, format: options.format });
+    title.textContent = t("“{name}” is not finished", { name: doc.name });
+    bar.hidden = help.next !== "continue";
+    text.textContent = help.text;
+    text.setAttribute("role", "alert");
+    const go = (o) => () => (running ? app.toast(t("Another render is running. Wait for it or cancel it."), "warning", 4000) : startRender(app, { doc, model, what, options: { ...options, ...o }, job }));
+    const label = { continue: t("Continue"), again: t("Try again"), format: help.format === "webm" ? t("Render as WebM") : t("Render as PNG pictures") }[help.next];
+    btns.replaceChildren(btn(t("Discard"), close), btn(label, go(help.format ? { format: help.format } : {}), true));
     return null;
   } finally {
     running = null;
