@@ -29,12 +29,12 @@
 //   findTarget(model, id) → { kind, entry } | null
 //   activeCamera(model, sceneId, t) / cameraCuts(model, sceneId?)
 //   pathSampler(node) → { closed, length, at(along) → { p, d } } | null
-//   frameCount(timeline) / frameTime(timeline, t)
+//   frameCount(timeline)
 import { valueAt } from "../../scene/keyframes.js";
 import { adoptIndex, composeMatrix, eulerToQuat, indexOf, localMatrix, multiply, transformPoint } from "./tree.js";
 import { hexToLinear, linearToSrgb } from "./tonemap.js";
 import { svgToPolylines } from "./mesh/shapes.js";
-import { outputNode, PBR_DEFAULTS } from "./pbr.js";
+import { PBR_DEFAULTS } from "./pbr.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -321,7 +321,7 @@ function basisQuat(x, y, z) {
 }
 
 /** The rotation whose −Z axis points along `dir` (what cameras and lights look along). */
-export function lookQuat(dir, up = [0, 1, 0]) {
+function lookQuat(dir, up = [0, 1, 0]) {
   const z = unit([-dir[0], -dir[1], -dir[2]]);
   if (!z) return null;
   const x = unit(cross(unit(up) || [0, 1, 0], z)) || unit(cross([0, 0, 1], z)) || [1, 0, 0];
@@ -476,11 +476,3 @@ function same(a, b) {
 
 /** The frames of the timeline, without the end frame (which repeats the start of a loop). */
 export const frameCount = (tl) => Math.max(1, Math.round(((tl?.end ?? 4) - (tl?.start ?? 0)) * (tl?.fps || 30)));
-/** t snapped to the frame grid. */
-export const frameTime = (tl, t) => {
-  const fps = tl?.fps || 30;
-  return Math.round(t * fps) / fps;
-};
-
-/** The output node id of a material: animation paths of plain PBR values are `<id>.in.<input>`. */
-export const outputId = (mat) => outputNode(mat)?.id ?? null;

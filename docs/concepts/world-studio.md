@@ -1236,6 +1236,8 @@ T1 + T2 ─> T7 ─┬─> T16
   and CLI use the same function. `world/keying.js` rewrites an edit of an animated property into a key at the playhead, so
   every tool and field works without knowing about animation. The rows and the graph editor are the Scene Studio's, fed by
   `world/anim-adapter.js`. The strip shows only when there is animation, Auto-key or the Animation workspace.
+  `engine/world/anim-ops.js ▸ applyScript` adds `anim.key`, `anim.orbit`, `anim.cut` and others for the CLI and the
+  assistant (T15); they expand to the operations above, so files and collaboration know nothing new.
 * Deviations: imported glTF animations are ordinary editable tracks with a marker per clip instead of read-only baked clips;
   skins and morph targets do not play. Paths are `shape3d` nodes only (no curve from Vector). Exposure and post passes have
   no tracks; there is no *Rotation mode* field.

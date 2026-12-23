@@ -6,11 +6,12 @@
 import { existsSync } from "node:fs";
 import { resolve, join, basename, dirname, extname, sep } from "node:path";
 import { strFromU8 } from "../../app/vendor/fflate/fflate.js";
-import { apply, applyAll, OpError } from "../../app/src/engine/world/ops.js";
+import { OpError } from "../../app/src/engine/world/ops.js";
+import { applyScript } from "../../app/src/engine/world/anim-ops.js";
 import { validate } from "../../app/src/engine/world/validate.js";
 import { stringify } from "../../app/src/engine/world/serialize.js";
 import { summarize, children, roots, sceneList } from "../../app/src/engine/world/tree.js";
-import { animatedTargets, cameraCuts, evaluateAt } from "../../app/src/engine/world/evaluate.js";
+import { animatablePaths, animatedTargets, cameraCuts, evaluateAt } from "../../app/src/engine/world/evaluate.js";
 import { pbrParams } from "../../app/src/engine/world/pbr.js";
 
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
@@ -245,7 +246,7 @@ async function cmdInspect(flags, args, ctx) {
     const src = n.type === "instance" ? model.nodes[n.of] || n : n;
     const mats = (n.mats?.length ? n.mats : src.mats || []).map((id) => model.materials?.[id]).filter(Boolean);
     const { body: _b, ...mesh } = model.meshes?.[src.mesh] || {};
-    const entry = { node: n, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
+    const entry = { node: n, animatable: { [n.id]: animatablePaths("node", n), ...Object.fromEntries(mats.map((m) => [m.id, animatablePaths("material", m)])) }, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
     if (flags.evaluated) {
       const r = await evaluatedMesh(model, src);
       entry.evaluated = r ? { ...meshStats(r.mesh), modifiers: r.mods, warnings: r.warnings.map((w) => w.message || w.code) } : null;
@@ -472,7 +473,7 @@ async function cmdApply(flags, args, ctx) {
   const opts = seed !== null ? { random: seededRandom(seed) } : {};
   let res;
   try {
-    res = ops.length === 1 ? apply(state.model, ops[0], opts) : applyAll(state.model, ops, opts);
+    res = applyScript(state.model, ops, opts);
   } catch (e) {
     if (e instanceof OpError) throw new CliError(`Operation failed (${e.code || "error"}): ${e.message}`, EXIT.PROBLEMS);
     throw e;
@@ -611,9 +612,9 @@ export const WORLD_COMMANDS = {
     summary: "Apply World operations from JSON as one all-or-nothing batch",
     usage: "ofini world apply <file> <ops.json|-> (--out <file> | --in-place | --dry-run) [--seed <n>]",
     flags: { ...IO, ...FORCE, out: { type: "string", short: "o", desc: "Write the changed scene here" }, "in-place": { type: "bool", desc: "Replace the scene file (atomically)" }, "dry-run": { type: "bool", short: "n", desc: "Check only; write nothing" }, ops: { type: "string", desc: "The operations as a JSON string instead of a file" }, seed: { type: "string", desc: "Seed for new ids (reproducible scripts)" } },
-    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
+    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "Animation: anim.key { id, t, set: { \"xf.p\": [x, y, z] }, ease? }, anim.unkey, anim.clear, anim.turntable, anim.orbit, anim.dolly, anim.followPath, anim.lookAt, anim.cut and anim.marker; `ofini world inspect` lists what each node can animate.", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
     run: cmdApply,
-    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini"],
+    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini", "ofini world apply scene.ofini --ops '{\"op\":\"anim.turntable\",\"ids\":[\"n1\"]}' --in-place"],
   },
   diff: { summary: "Structural diff of two scenes; exit code 1 when they differ", usage: "ofini world diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini world diff v1.ofini v2.ofini"] },
   render: {

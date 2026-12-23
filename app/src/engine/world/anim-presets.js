@@ -6,7 +6,8 @@
 //   smooth(before, after) → track           re-derives untouched automatic tangents after keys moved
 //   turntable(model, ids, o) / dolly(model, cameraId, o) / orbit(model, cameraId, o) / followPath(model, ids, o)
 //   lookAt(model, ids, targetId) / setCut(model, t, cameraId) / setMarkers(model, markers)
-//   newMarkerId(model)
+//   newMarkerId(model) / eulerXf(xf)
+//   `random` in the options is the source of new ids (reproducible scripts).
 //
 // Automatic easing: the first and last keys and turning points have flat tangents (the motion starts, turns and stops
 // softly); keys in between keep moving with a slope that never overshoots. A key set beside linear, held or named
@@ -61,7 +62,7 @@ export function keyAt(track, t, v) {
     fresh = { t, v };
     const before = old.filter((k) => k.t < t).at(-1) || old.find((k) => k.t > t);
     if (isNum(v)) {
-      if (!before || before.i || before.o) auto.add(fresh);
+      if (!before || before.o) auto.add(fresh);
       else if (before.e) fresh.e = before.e;
     }
     kf.push(fresh);
@@ -92,8 +93,8 @@ const range = (model) => {
 };
 const ramp = ([start, end], a, b, ease) => ({ kf: [{ t: start, v: a, ...(ease ? flat() : {}) }, { t: end, v: b, ...(ease ? flat() : {}) }] });
 const taken = (model) => new Set(["scenes", "nodes", "meshes", "materials", "shaders", "textures", "envs", "renders", "media"].flatMap((m) => Object.keys(model[m] || {})));
-const claim = (model, used, kind) => {
-  const id = newId(ID_PREFIX[kind], used);
+const claim = (used, kind, random) => {
+  const id = newId(ID_PREFIX[kind], used, random);
   used.add(id);
   return id;
 };
@@ -108,8 +109,7 @@ export function turntable(model, ids, { turns = 1, ease = false } = {}) {
     // a tilted object spins about the vertical through an order that applies Y last
     const tilted = xf.q || Math.abs(xf.r?.[0] || 0) > 1e-6 || Math.abs(xf.r?.[2] || 0) > 1e-6;
     if (tilted && (xf.q || !String(xf.ro || "XYZ").startsWith("Y"))) {
-      const { q, ...rest } = xf;
-      xf = { ...rest, r: yxz(q || eulerToQuat(xf.r, xf.ro)), ro: "YXZ" };
+      xf = eulerXf(xf);
       ops.push({ op: "node.update", id, set: { xf } });
     }
     const y = xf.r?.[1] || 0;
@@ -126,6 +126,11 @@ function yxz([x, y, z, w]) {
   const rx = Math.asin(Math.max(-1, Math.min(1, -m23)));
   if (Math.abs(m23) < 0.9999999) return [rx * D, Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)) * D, Math.atan2(2 * (x * y + w * z), 1 - 2 * (x * x + z * z)) * D];
   return [rx * D, Math.atan2(-2 * (x * z - w * y), 1 - 2 * (y * y + z * z)) * D, 0];
+}
+
+/** The same rotation as Euler angles that turn about Y last, without a quaternion. */
+export function eulerXf({ q, ...xf }) {
+  return { ...xf, r: yxz(q || eulerToQuat(xf.r, xf.ro)), ro: "YXZ" };
 }
 
 const position = (model, id) => worldMatrix(model, id).slice(12, 15);
@@ -175,17 +180,17 @@ function circlePath(center, from, name) {
  * The camera travels a circle around `target` (or a new target at `center`) once over the range and keeps looking at
  * it. Returns { ops, path, target }.
  */
-export function orbit(model, cameraId, { target = null, center = [0, 0, 0], names = {} } = {}) {
+export function orbit(model, cameraId, { target = null, center = [0, 0, 0], names = {}, random } = {}) {
   const n = model.nodes[cameraId];
   const used = taken(model);
   const ops = [];
   const mid = target ? position(model, target) : center;
   let aim = target;
   if (!aim) {
-    aim = claim(model, used, "node");
+    aim = claim(used, "node", random);
     ops.push({ op: "node.create", id: aim, type: "group", scene: n.scene, parent: null, fields: { name: names.target || "Camera target", xf: { ...nodeDefaults("group").xf, p: mid.slice() } } });
   }
-  const path = claim(model, used, "node");
+  const path = claim(used, "node", random);
   const { name, ...fields } = circlePath(mid, position(model, cameraId), names.path || "Camera path");
   ops.push({ op: "node.create", id: path, type: "shape3d", scene: n.scene, parent: null, fields: { name, ...fields } });
   ops.push(...follow(model, cameraId, { path, target: aim }));
@@ -204,13 +209,13 @@ function follow(model, id, { path, target = null, align = false }) {
  * Nodes travel along a `shape3d` path once over the range, one behind the other. Without `path` a circular guide
  * around `center` is made. Returns { ops, path }.
  */
-export function followPath(model, ids, { path = null, center = [0, 0, 0], names = {} } = {}) {
+export function followPath(model, ids, { path = null, center = [0, 0, 0], names = {}, random } = {}) {
   const list = ids.filter((id) => model.nodes[id] && id !== path);
   if (!list.length) return { ops: [], path };
   const ops = [];
   let rail = path;
   if (!rail) {
-    rail = claim(model, taken(model), "node");
+    rail = claim(taken(model), "node", random);
     const { name, ...fields } = circlePath(center, position(model, list[0]), names.path || "Path");
     ops.push({ op: "node.create", id: rail, type: "shape3d", scene: model.nodes[list[0]].scene, parent: null, fields: { name, ...fields } });
   }
@@ -231,15 +236,15 @@ export function lookAt(model, ids, target) {
   return ops;
 }
 
-export const newMarkerId = (model) => newId(ID_PREFIX.marker, new Set((model.timeline?.markers || []).map((m) => m.id)));
+export const newMarkerId = (model, random) => newId(ID_PREFIX.marker, new Set((model.timeline?.markers || []).map((m) => m.id)), random);
 
 export const setMarkers = (model, markers) => [{ op: "timeline.update", set: { markers: markers.slice().sort((a, b) => a.t - b.t) } }];
 
 /** From t on, the camera's scene shows this camera; a cut at the same time is replaced. */
-export function setCut(model, t, cameraId) {
+export function setCut(model, t, cameraId, random) {
   const cam = model.nodes[cameraId];
   const markers = (model.timeline?.markers || []).filter((m) => !(m.camera && Math.abs(m.t - t) < EPS && model.nodes[m.camera]?.scene === cam.scene));
-  return setMarkers(model, [...markers, { id: newMarkerId(model), t, name: cam.name || "Camera", camera: cameraId }]);
+  return setMarkers(model, [...markers, { id: newMarkerId(model, random), t, name: cam.name || "Camera", camera: cameraId }]);
 }
 
 /** Paths usable by Follow Path. */

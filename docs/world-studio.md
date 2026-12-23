@@ -240,6 +240,8 @@ loop are in *Scene ▸ Animation*. Nothing plays by itself.
 While a path or a target decides the position or rotation of an object, moving it by hand has no effect; change it under
 *Properties ▸ Object ▸ Relations*.
 
+All of this also works [from the command line](cli.md#world-scenes): `ofini world apply` sets keys, camera moves and cuts.
+
 **glTF** holds location, rotation and scale. Imported animations become ordinary keys, several clips one after another with
 a marker each. Exports write one animation for the whole range, or one per marker when there are markers; motion along a path and look-at are written as a key per
 frame. Animated lights, camera values, materials, modifiers and camera cuts have no place in glTF: the export message names

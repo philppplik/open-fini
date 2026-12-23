@@ -164,6 +164,11 @@ test("animation: info, tree, lint and render at a time", async () => {
   assert.deepEqual([info.animation.constrained, info.animation.cuts.length, info.animation.markers.length], [[cam], 1, 1]);
   assert.match((await ok("world", "info", "anim.ofini")).out, /1 channel on 1 target, 2 keyframes.*1 camera cut, 1 marker/);
   assert.match((await ok("world", "tree", "anim.ofini")).out, /animated xf\.p\.1/);
+  await ok("world", "apply", "anim.ofini", "--ops", JSON.stringify([{ op: "anim.key", id: box, t: 0, set: { "xf.s": [1, 1, 1] } }, { op: "anim.orbit", camera: cam, target: box }]), "-o", "orbit.ofini", "--seed", "1");
+  const orbit = JSON.parse((await ok("world", "inspect", "orbit.ofini", "--node", `${cam},${box}`)).out);
+  assert.ok(orbit[0].node.anim["track.along"] && orbit[1].node.anim["xf.s.2"]);
+  assert.ok(orbit[0].animatable[cam].includes("cam.fov"));
+  assert.equal((await ofini(["world", "apply", "anim.ofini", "--ops", JSON.stringify({ op: "anim.key", id: box, t: 0, set: { "cam.fov": 3 } }), "--dry-run"])).code, 1);
   const lint = await json("world", "lint", "anim.ofini", "--rules", "animation");
   assert.match(lint.findings[0].message, /outside the range/);
   await ok("world", "render", "anim.ofini", "--preview", "--size", "48", "-o", "at0.png");
