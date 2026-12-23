@@ -6,6 +6,11 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
+- Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
+- For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
+
 ### Fixed
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.
