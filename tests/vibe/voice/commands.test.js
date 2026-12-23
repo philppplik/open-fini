@@ -51,4 +51,14 @@ test("a single word from a radio is no command, a pressed button makes it one", 
   assert.equal(interpret("sun", context("en", "world", { always: true })).type, "assistant");
 });
 
+test("the assistant gets the sentence as it was said", () => {
+  assert.deepEqual(interpret("Frag den Assistenten, mach das Foto schöner bitte", context("de")), { type: "assistant", text: "mach das Foto schöner", request: true });
+  assert.equal(interpret("Schreib einen Slogan für die Bäckerei Müller!", context("de")).text, "Schreib einen Slogan für die Bäckerei Müller!");
+});
+
+test("the examples of the interface work, in both languages", () => {
+  for (const [lang, list] of [["en", ["open World Studio", "make the headline bigger", "undo that", "next page", "save", "stop dictation", "ask the assistant", "cancel"]], ["de", ["öffne World Studio", "mach die Überschrift größer", "mach das rückgängig", "nächste Seite", "speichern", "Diktat beenden", "frag den Assistenten", "abbrechen"]]])
+    for (const s of list) assert.equal(interpret(s, context(lang, "layout")).type, "run", s);
+});
+
 test("normalize folds umlauts, case and punctuation", () => assert.equal(normalize("Öffne, bitte: das „Größte“!"), "oeffne bitte das groesste"));

@@ -7,6 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Talk to OpenFini** ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app), [ADR 0044](docs/adr/0044-voice-control.md)): press *Talk* at the bottom of the window and say "open World Studio", "make the headline bigger", "undo that" or "stop", in German or English. These commands need no language model. Everything else goes to the assistant, which answers in short spoken sentences. "No, the other one" corrects it. Deleting, sharing and other risky actions wait until you name the thing or click; the microphone is off until you press it.
 - **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
 - **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
 

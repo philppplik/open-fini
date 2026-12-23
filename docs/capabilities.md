@@ -12,7 +12,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Pixel | 45 | 19 | 3 | 53 | 3 | 0 | 0 |
 | Layout | 50 | 20 | 9 | 54 | 10 | 0 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
-| Vibe | 10 | 37 | 22 | 37 | 2 | 0 | 0 |
+| Vibe | 13 | 37 | 22 | 37 | 2 | 0 | 0 |
 | Document | 95 | 28 | 6 | 37 | 8 | 0 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 0 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1088** | **441** | **153** | — | **105** | **32** | **73** |
+| **Total** | **1091** | **441** | **153** | — | **105** | **32** | **73** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -37,7 +37,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 22 of 441.
 * Assistant tools no skill names: 126 of 441.
 * Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1088. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1091. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -85,6 +85,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Vibe
 
 * Commands, vibe (10): `vibe.newChat`, `vibe.stop`, `vibe.stopAll`, `vibe.tabActivity`, `vibe.tabCanvas`, `vibe.tabKnowledge`, `vibe.tabModels`, `vibe.tabSkills`, `vibe.tabTools`, `vibe.undoRun`
+* Commands, voice (3): `voice.close`, `voice.dictate`, `voice.talk`
 * Assistant tools (37): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * Skills (2): `multi-agent-project-lead`, `studio-guide-vibe`
 * MCP tools (0): none

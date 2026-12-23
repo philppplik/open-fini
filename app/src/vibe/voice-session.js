@@ -6,11 +6,11 @@
 //   s.hear({ text, final, id })       from any recognizer; `id` is the same for all versions of one utterance
 //   s.personSpeaks()                  sound from the person began: the spoken answer falls silent at once
 //   s.stop() / s.confirm() / s.deny() / s.choose(i) / s.setMode("commands" | "dictation") / s.askAssistant()   also for clicks
-//   s.offer(request) / s.question(q)  an approval or a question of the assistant;  s.finished({ text, stopped })  its answer
+//   s.offer(request, text) / s.question(q)  an approval or a question of the assistant;  s.finished({ text, stopped })  its answer
 //   s.state → { mode, heard, final, say, tone, ask, choices, question, next, busy }      s.on("change")
 //
 //   io: { context() → ctx of voice-commands.js, perform(step) → { ok, say, tone?, revert?, needsClick? }, risk(step) → risk | null,
-//         assistant: { ready() → "" | reason, send(text, { correction }), stop(), running(), undo() → Promise<string> },
+//         assistant: { ready() → "" | reason, send(text, { correction }), stop(), running(), busy?() (any chat), undo() → Promise<string> },
 //         dictate(text | { newline | paragraph | undo }), speak(text), silence(), speaking() → boolean, loud() → boolean, now(), lang(),
 //         always() → boolean, answers() → boolean, t(text, params), micOff() }
 //
@@ -55,6 +55,15 @@ export class VoiceSession extends Emitter {
     this.spoken = normalize(text);
     this.io.speak(text)?.catch?.(() => {})?.finally?.(() => (this.spokeAt = this.io.now()));
   }
+  #busy() {
+    const a = this.io.assistant;
+    return a.busy ? a.busy() : a.running();
+  }
+  /** A sentence from outside, for example that a plan waits; `tone` "plan" offers the way there. */
+  note(text, tone = "") {
+    this.#say(text, tone);
+    this.#aloud(text);
+  }
   silence() {
     if (!this.io.speaking()) return;
     this.io.silence();
@@ -72,7 +81,8 @@ export class VoiceSession extends Emitter {
     if (!s) return this.queue;
     const now = this.io.now();
     if (!this.begun.has(id)) {
-      this.begun.set(id, { at: now, tainted: this.io.speaking() || now - this.spokeAt < ECHO_MS || this.io.loud() });
+      const own = this.io.speaking();
+      this.begun.set(id, { at: now, tainted: own || this.io.loud(), echo: own || now - this.spokeAt < ECHO_MS });
       if (this.begun.size > 20) this.begun.delete(this.begun.keys().next().value);
     }
     const since = this.begun.get(id);
@@ -81,7 +91,7 @@ export class VoiceSession extends Emitter {
     this.#set({ heard: s, final });
     if (!final) {
       // "stop" does not wait for the end of the sentence
-      if (!since.stopped && this.state.mode === "commands" && (this.io.assistant.running() || this.io.speaking()) && Object.values(LANGUAGES).some((L) => L.stop.test(normalize(s)))) {
+      if (!since.stopped && this.state.mode === "commands" && (this.#busy() || this.io.speaking()) && Object.values(LANGUAGES).some((L) => L.stop.test(normalize(s)))) {
         since.stopped = true;
         this.stop();
       }
@@ -95,7 +105,7 @@ export class VoiceSession extends Emitter {
 
   /** The app's own voice coming back through the microphone. */
   #echo(text, since) {
-    if (!since.tainted || !this.spoken) return false;
+    if (!since.echo || !this.spoken) return false;
     const words = normalize(text).split(" ");
     const own = new Set(this.spoken.split(" "));
     return words.length > 1 && words.filter((w) => own.has(w)).length / words.length >= 0.7;
@@ -109,7 +119,7 @@ export class VoiceSession extends Emitter {
       const done = await this.#answer(text, since);
       if (done) return;
     }
-    if (state.question && this.#reply(text)) return;
+    if (state.question && !since.tainted && this.#reply(text)) return;
     if (state.choices) {
       const i = this.#choice(text);
       if (i >= 0) return this.choose(i);
@@ -206,8 +216,8 @@ export class VoiceSession extends Emitter {
       return true;
     }
     if (last.result.revert) {
-      await last.result.revert();
-      this.#say(io.t(N_("Undone.")), "ok");
+      const why = await last.result.revert(); // a sentence when it cannot be taken back
+      this.#say(typeof why === "string" ? why : io.t(N_("Undone.")), typeof why === "string" ? "warn" : "ok");
       return true;
     }
     const r = await io.perform({ do: "undo" });
@@ -291,9 +301,9 @@ export class VoiceSession extends Emitter {
   }
 
   /** An approval of the assistant: { name, reason, resolve(ok) }. The same question as in the chat, answered once. */
-  offer(req) {
+  offer(req, text = req.reason || "") {
     const ask = makeAsk(approvalAsk(req), this.io.lang());
-    this.#ask({ ...ask, text: req.reason || "", request: req, stays: true }, async () => req.resolve(true), () => req.resolve(false));
+    this.#ask({ ...ask, text, request: req, stays: true }, async () => req.resolve(true), () => req.resolve(false));
   }
   /** The approval was answered somewhere else (in the chat). */
   settled(req) {
@@ -386,7 +396,7 @@ export class VoiceSession extends Emitter {
   /** The spoken answer, the run and every open question end. */
   stop() {
     this.silence();
-    const was = this.io.assistant.running();
+    const was = this.#busy();
     this.#set({ next: "", choices: null });
     if (this.state.ask) this.deny();
     if (was) this.io.assistant.stop();

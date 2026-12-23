@@ -172,7 +172,7 @@ const DE = {
   micOff: /^(?:(?:mach |schalte? )?(?:das |die )?(?:mikrofon|mikro|sprachsteuerung) (?:aus|ab|ausschalten|ausmachen|stumm|beenden)|hoer (?:mir )?nicht mehr zu|zuhoeren beenden|tschuess)$/,
   help: /^(?:hilfe|hilf mir|was kann ich sagen|was kann ich tun|was kannst du|zeig (?:mir )?(?:die )?(?:sprachbefehle|befehle))$/,
   ask: /^(?:frag (?:es|vibe|den assistenten)(?: das)?|(?:schick|gib) (?:es|das) (?:an )?(?:vibe|den assistenten|dem assistenten))$/,
-  askPrefix: /^(?:sag (?:dem assistenten|vibe) (?:er|es) soll|bitte den assistenten) (?<x>.+)$/,
+  askPrefix: /^(?:sag (?:dem assistenten|vibe) (?:er|es) soll|(?:bitte|frag) (?:den assistenten|vibe)(?: ob (?:er|es))?) (?<x>.+)$/,
   request: /^(?:mache?|erstelle?|gestalte?|entwirf|schreibe?|zeichne?|baue?|fuege?|aendere?|setze?|stelle?|finde?|suche?|uebersetze?|gib|zeige?|erklaere?|fasse?|pruefe?|korrigiere?|repariere?|verbessere?|ersetze?|entferne?|loesche?|verschiebe?|benenne?|ordne|schneide?|generiere?|schlage?|sage?|oeffne|bearbeite?|nimm|wende?|wandle?|exportiere?|berechne?|sortiere?|lasse?)\b/,
   newline: /^neue zeile$/,
   paragraph: /^neuer absatz$/,

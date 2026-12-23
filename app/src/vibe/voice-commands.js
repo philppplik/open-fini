@@ -46,6 +46,13 @@ export function nameKey(s, L = LANGUAGES.en) {
   return n.split(" ").map((w) => (L.numbers.indexOf(w) > 0 ? String(L.numbers.indexOf(w)) : stem(w))).sort().join(" "); // "heading one" is "Heading 1"
 }
 
+/** `part` of the sentence as it was said, with its capitals and umlauts. */
+function asSaid(raw, part) {
+  const words = String(raw).trim().split(/\s+/);
+  for (let i = 0; i < words.length; i++) for (let k = words.length; k > i; k--) if (normalize(words.slice(i, k).join(" ")) === part) return words.slice(i, k).join(" ");
+  return part;
+}
+
 /** The entries one of whose names is `text`. */
 function named(list, text, L) {
   if (!text || !list?.length) return [];
@@ -272,11 +279,11 @@ function inLanguage(raw, ctx, L) {
   if (!simple) {
     // only right after something was done by voice, and short: "No models are installed yet" is no correction
     const m = ctx.canFix && text.split(" ").length <= 8 && L.meant.exec(text);
-    if (m) return { type: "run", steps: [{ do: "fix", text: x(m) }] };
+    if (m) return { type: "run", steps: [{ do: "fix", text: asSaid(raw, x(m)) }] };
     if (L.question.test(text) || L.question.test(full)) return null;
   }
   const said = L.askPrefix.exec(text);
-  if (said) return { type: "assistant", text: said.groups.x, request: true };
+  if (said) return { type: "assistant", text: asSaid(raw, said.groups.x), request: true };
   if (text.split(" ").length > 14) return null;
   const r = one(text, ctx, L);
   if (r?.step) return { type: "run", steps: [r.step] };

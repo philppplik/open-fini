@@ -1,6 +1,6 @@
 {
-  "$comment": "Single steps and live view (ADR 0043: vibe/checkpoints.js, step-ops.js, merge.js, ui/vibe/live-*.js, now-text.js, places.js, step-list.js, German strings): shell 3579 -> 3596, total 4855 -> 4874, loaded on demand (measured: shell 3593.6, start-up 307.4, total 4871.9). Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
-  "shellJsGzipKiB": 3596,
+  "$comment": "Voice control (ADR 0044: vibe/voice-*.js, ui/voice-bar.js, German strings): shell 3596 -> 3628, total 4874 -> 4913, loaded with the first press of the microphone (measured: shell 3625.5, start-up 307.8, total 4910.0). Single steps and live view (ADR 0043: vibe/checkpoints.js, step-ops.js, merge.js, ui/vibe/live-*.js, now-text.js, places.js, step-list.js, German strings): shell 3579 -> 3596, total 4855 -> 4874, loaded on demand (measured: shell 3593.6, start-up 307.4, total 4871.9). Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
+  "shellJsGzipKiB": 3628,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4874
+  "totalGzipKiB": 4913
 }

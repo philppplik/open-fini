@@ -3,6 +3,7 @@
 //   riskOf({ step, command, names }) → null | { verb, object }      a fixed command; `names`: what it would hit
 //   approvalAsk(request) → { verb: "allow", object }                 an approval the assistant asks for (object "" = click only)
 //   dialogAsk(dialog) → { verb: "ok", ok, object }                   the main button of a question the app asks
+//                                                                verb "label": the name of the command is the sentence
 //   makeAsk(risk, lang) → { …risk, say }                             `say`: the sentence that confirms, "" when only a click does
 //   answers(text, ask, lang) → "yes" | "name" | "no" | null          "name": agreed, but without naming the thing
 //
@@ -16,8 +17,8 @@ import { normalize } from "./voice-commands.js";
 
 /** The verbs of a confirmation: how it is shown, and the beginnings of the words that count. */
 const VERBS = {
-  en: { delete: ["delete", /^(?:delet|remov|eras)/], share: ["share", /^shar/], send: ["send", /^sen[dt]/], leave: ["leave", /^leav/], publish: ["publish", /^publish/], overwrite: ["overwrite", /^(?:overwrit|replac)/], change: ["change", /^(?:chang|switch)/], run: ["run", /^(?:run|start|execut)/], reset: ["reset", /^reset/], allow: ["allow", /^(?:allow|approv)/] },
-  de: { delete: ["lösche", /^(?:loesch|entfern)/], share: ["teile", /^(?:teil|geteilt)/], send: ["sende", /^(?:send|schick)/], leave: ["verlasse", /^verlass/], publish: ["veröffentliche", /^veroeffentlich/], overwrite: ["überschreibe", /^(?:ueberschreib|ersetz)/], change: ["ändere", /^(?:aender|stell|umschalt)/], run: ["starte", /^(?:start|fuehr|ausfuehr)/], reset: ["setze zurück", /^(?:setz|zurueck)/], allow: ["erlaube", /^(?:erlaub|genehmig)/] },
+  en: { delete: ["delete", /^(?:delet|remov|eras|clear)/], share: ["share", /^shar/], send: ["send", /^sen[dt]/], leave: ["leave", /^leav/], publish: ["publish", /^publish/], overwrite: ["overwrite", /^(?:overwrit|replac)/], change: ["change", /^(?:chang|switch)/], run: ["run", /^(?:run|start|execut)/], reset: ["reset", /^reset/], allow: ["allow", /^(?:allow|approv)/], on: ["turn on", /^(?:turn|switch|enabl|activat)/] },
+  de: { delete: ["lösche", /^(?:loesch|entfern|leer)/], share: ["teile", /^(?:teil|geteilt)/], send: ["sende", /^(?:send|schick)/], leave: ["verlasse", /^verlass/], publish: ["veröffentliche", /^veroeffentlich/], overwrite: ["überschreibe", /^(?:ueberschreib|ersetz)/], change: ["ändere", /^(?:aender|stell|umschalt)/], run: ["starte", /^(?:start|fuehr|ausfuehr)/], reset: ["setze zurück", /^(?:setz|zurueck)/], allow: ["erlaube", /^(?:erlaub|genehmig)/], on: ["schalte ein", /^(?:schalt|aktivier|einschalt)/] },
 };
 
 /** Commands that delete, share, publish, replace, change settings or run foreign code, by id. Only what matches is asked for. */
@@ -28,7 +29,7 @@ const RISKY = [
   [/^collab\.(?:leave|stopSharing|resync)$/, "leave"],
   [/(?:^|\.)(?:publish\w*|upload\w*)$/, "publish"],
   [/^(?:code\.assetSaveBack|proto\.(?:refreshFromCode|syncCode))$/, "overwrite"],
-  [/^(?:security\.offline|view\.(?:theme|lowPower)|world\.keymap\.\w+)$/, "change"],
+  [/^(?:security\.offline|world\.keymap\.\w+)$/, "change"],
   [/^(?:ext|vscode)\.(?!manage$)|^proto\.plugins\.(?:runLast|dev)$/, "run"],
 ];
 const CLASSES = { destructive: "delete", external: "send", exec: "run" };
@@ -36,14 +37,16 @@ const CLASSES = { destructive: "delete", external: "send", exec: "run" };
 const ABOUT_SELECTION = /^(?:edit|world|slides|board|proto|scene|layer)\.(?:delete|rippleDelete)$/;
 
 export function riskOf({ step, command, names = [] }) {
+  if (step.do === "studio") return step.off ? { verb: "on", object: thingName(names) } : null; // a studio from Labs: a setting
   if (step.do === "object") return step.op === "delete" ? { verb: "delete", object: thingName(names) } : null;
   if (step.do !== "command" || !command) return null;
   const verb = CLASSES[command.access] || (command.foreign ? "run" : RISKY.find(([re]) => re.test(step.id))?.[1]);
   if (!verb) return null;
   // "Delete Page" needs the page, "Delete" what is selected, "Delete Columns" says it itself
   const label = strip(command.label);
-  const object = names.length && (ABOUT_SELECTION.test(step.id) || verb === "share" || verb === "leave" || /page$/i.test(step.id)) ? thingName(names) : verb === "delete" || verb === "reset" ? withoutVerb(label, verb) : label;
-  return { verb, object, label };
+  const object = names.length && (ABOUT_SELECTION.test(step.id) || verb === "share" || /page$/i.test(step.id)) ? thingName(names) : verb === "delete" || verb === "reset" ? withoutVerb(label, verb) : label;
+  // "Leave Room", "Run Last Plugin": the command itself is the sentence
+  return { verb: object === label && !["delete", "reset", "change"].includes(verb) && label.includes(" ") ? "label" : verb, object, label };
 }
 const strip = (s) => String(s || "").replace(/\([^)]*\)/g, " ").replace(/[…:]/g, " ").replace(/\s+/g, " ").trim();
 const thingName = (names) => (names.length === 1 ? strip(names[0]) : names.length ? String(names.length) : "");
@@ -61,7 +64,12 @@ function quoted(text) {
 }
 // a command line, a mouse click on the screen or new code cannot be judged by ear
 const CLICK_ONLY = /^(?:computer\w*|run_command|run_code|create_tool|create_extension|mcp_.*|ext_.*|install_\w+|run_extension_command)$/;
-export const approvalAsk = (req) => ({ verb: "allow", object: CLICK_ONLY.test(req?.name || "") ? "" : quoted(req?.reason) });
+export function approvalAsk(req) {
+  if (CLICK_ONLY.test(req?.name || "")) return { verb: "allow", object: "" };
+  const name = quoted(req?.reason);
+  // "Allow “add_shape”?" names a tool, not a thing
+  return { verb: "allow", object: name === req?.name ? strip(typeof req.input?.name === "string" ? req.input.name : "") : name };
+}
 export const dialogAsk = ({ title, message, ok }) => ({ verb: "ok", ok, object: quoted(message) || quoted(title) });
 
 const spokenName = (object) => {
@@ -71,6 +79,7 @@ const spokenName = (object) => {
 };
 
 export function makeAsk(risk, lang) {
+  if (risk.verb === "label") return { ...risk, name: normalize(risk.object), say: risk.object };
   const verb = risk.verb === "ok" ? risk.ok : (VERBS[lang] || VERBS.en)[risk.verb][0];
   const name = spokenName(risk.object);
   // shown as it is written, at most the first four words
@@ -100,6 +109,7 @@ export function answers(text, ask, lang) {
     if (L.yes.test(said)) return "name";
   }
   if (Object.values(LANGUAGES).some((L) => L.never.test(said))) return null;
+  if (ask.verb === "label") return close(said, ask.name) ? "yes" : null;
   const isVerb = (w) => (ask.verb === "ok" ? normalize(ask.ok).split(" ").includes(w) : Object.values(VERBS).some((v) => v[ask.verb][1].test(w)));
   const L = LANGUAGES[lang] || LANGUAGES.en;
   const bare = (s) => s.replace(/^(?:yes|ja|okay|ok) /, "").replace(L.article, "").trim();
@@ -111,7 +121,7 @@ export function answers(text, ask, lang) {
   const first = words.findIndex(isVerb);
   const last = words.findLastIndex(isVerb);
   const name = bare(ask.name).replace(/ /g, "");
-  const without = (i) => words.filter((_, k) => k !== i).join("").replace(/zurueck$/, "");
+  const without = (i) => words.filter((_, k) => k !== i).join("").replace(ask.verb === "on" ? /^on|(?:on|ein|an)$/ : /zurueck$/, "");
   if (name && [first, last].some((i) => close(without(i), name))) return "yes";
   return verbs === words.length ? "name" : null;
 }

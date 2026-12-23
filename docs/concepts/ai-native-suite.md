@@ -236,7 +236,7 @@ layers 1 and 2 and the same tools, so the realtime model gets the compact tool l
 **Risks.** False commands (undo, repeat-the-object rule), accents and German compound words (a test set of 100 spoken
 commands per language), battery (always listening only with VAD), WebView differences (audio capture on Linux: test first).
 
-**Tasks:** VC-1 to VC-6.
+**Tasks:** VC-1 to VC-6. VC-1 to VC-3 are built: [vibe-voice.md](../vibe-voice.md#hands-free-talking-to-the-app), [ADR 0044](../adr/0044-voice-control.md).
 
 ## 4. Local models made easy
 
