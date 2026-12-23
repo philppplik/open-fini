@@ -22,7 +22,7 @@ const out = (properties) => ({ type: "object", properties });
 const IDS = { ids: { type: "array", items: { type: "string" } } };
 const MADE = out({ ...IDS, objects: { type: "array", items: { type: "object" } } });
 
-/** A change: `plan(ctx, input)` works out { plan, result, select? }, the step commits it. */
+/** A change: `plan(ctx, input)` works out { plan, result, select?, look? }, the step commits it. */
 const change = (load, name) => ({
   access: "write",
   undo: "step",
@@ -31,8 +31,7 @@ const change = (load, name) => ({
     return { ...(await logic[name](ctx, input)), commit: scene.commit };
   },
   run(ctx, _input, r) {
-    r.commit(ctx, r.plan, { select: r.select });
-    if (r.look) ctx.after((app) => app.worldUI?.doc === ctx.doc && app.worldUI.lookThrough(r.look));
+    r.commit(ctx, r.plan, { select: r.select, look: r.look, lit: name === "planLight" });
     return r.result;
   },
 });

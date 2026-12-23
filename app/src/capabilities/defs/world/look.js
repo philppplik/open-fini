@@ -12,7 +12,6 @@ const RAD = Math.PI / 180;
 /** Direction to the sun as the sky draws it (world/render/env.js ▸ skyImage): azimuth 0 is −Z (north), 90 is +X. */
 const sunDir = ([elev, azim]) => [Math.cos(elev * RAD) * Math.sin(azim * RAD), Math.sin(elev * RAD), -Math.cos(elev * RAD) * Math.cos(azim * RAD)];
 
-const sky = (sun, turbidity, o = {}) => ({ type: "sky", sky: { sun, turbidity, ground: "#4a463e" }, intensity: 1, bg: "env", ...o });
 const steps = (list, o = {}) => ({ type: "gradient", stops: list.map(([at, c]) => ({ at, color: c })), intensity: 1, bg: "env", ...o });
 // dir: where the light comes from, seen from the front (x right, y up, z towards the viewer); power for a subject of 1 m
 const soft = (dir, c, power, size = 2) => ({ kind: "area", dir, color: c, power, size });
@@ -23,11 +22,11 @@ const LOOK = {
   studio: { says: "neutral studio with key, fill and rim light", env: steps([[0, "#1b1b1f"], [0.5, "#5a5a62"], [1, "#b9bcc6"]], { intensity: 0.6, bg: "color", color: "#d9dade" }), lights: [spot([3, 4, 3], "#fff4e6", 1500), soft([-4, 2, 3], "#e6eeff", 90), spot([-1.5, 3.5, -4], "#ffffff", 1000)] },
   product: { says: "bright, soft and almost shadowless, on a light background", env: steps([[0, "#c9ccd2"], [0.5, "#eceef2"], [1, "#ffffff"]], { intensity: 0.9, bg: "color", color: "#f1f2f4" }), lights: [soft([2.5, 4, 3], "#ffffff", 220, 3), soft([-4, 2.5, 2], "#ffffff", 90, 3), soft([0, 3, -4], "#ffffff", 120, 3)] },
   dramatic: { says: "one hard key light, a cold rim, dark background", env: { type: "color", color: "#0b0c10", intensity: 0.5, bg: "env" }, lights: [spot([3.4, 3.6, 1.6], "#ffe2c0", 2600, 26), spot([-3, 2.4, -3.6], "#7fa8ff", 2000, 30)] },
-  day: { says: "clear day with a high sun", env: sky([48, 145], 2.5), lights: [sun("#fff6e8", 3.4)] },
-  overcast: { says: "soft light from a gray sky", env: steps([[0, "#5b5c5c"], [0.5, "#b9c0c6"], [1, "#dfe4e8"]], { intensity: 1.1 }), lights: [sun("#eef3f8", 0.7)], sun: [70, 120], softSun: 6 },
-  "golden-hour": { says: "low warm sun with long shadows", env: sky([14, 118], 6, { intensity: 1.2 }), lights: [sun("#ffb066", 3.8)] },
-  sunset: { says: "red sun at the horizon", env: steps([[0, "#2a1f2b"], [0.49, "#4a2f3a"], [0.5, "#ff9a5a"], [0.6, "#e0708a"], [0.78, "#6a5aa0"], [1, "#2a3a72"]], { intensity: 0.9 }), lights: [sun("#ff8248", 2.8)], sun: [7, 110] },
-  night: { says: "dark blue night; add lamps for warmth", env: steps([[0, "#04060c"], [0.5, "#101a33"], [1, "#050916"]], { intensity: 0.8 }), lights: [sun("#8fb0ff", 0.35)], sun: [40, 210] },
+  day: { says: "clear day with a high sun", env: steps([[0, "#7fa3b5"], [0.49, "#c4dbe6"], [0.5, "#d3e8f3"], [0.58, "#a5d0ee"], [0.75, "#5a9ddb"], [1, "#2f6dbd"]], { intensity: 1 }), lights: [sun("#fff4e2", 3.6)], sun: [48, 145] },
+  overcast: { says: "soft light from a gray sky", env: steps([[0, "#6b6f70"], [0.49, "#b4bcc2"], [0.5, "#c2cad0"], [1, "#e2e7ea"]], { intensity: 1 }), lights: [sun("#eef3f8", 1.1)], sun: [70, 120], softSun: 6 },
+  "golden-hour": { says: "low warm sun with long shadows", env: steps([[0, "#6f5a52"], [0.49, "#dba57c"], [0.5, "#ffca90"], [0.57, "#f5b48c"], [0.7, "#bfa6b6"], [1, "#5b7db4"]], { intensity: 0.9 }), lights: [sun("#ffb066", 4.2)], sun: [16, 118] },
+  sunset: { says: "red sun at the horizon", env: steps([[0, "#33242f"], [0.49, "#c8704f"], [0.5, "#ff9a5a"], [0.58, "#e8788a"], [0.75, "#7a63a8"], [1, "#2f4080"]], { intensity: 1 }), lights: [sun("#ff8248", 3.6)], sun: [9, 118] },
+  night: { says: "dark blue night; add lamps for warmth", env: steps([[0, "#070b16"], [0.49, "#1a2a4c"], [0.5, "#22365f"], [1, "#0a1430"]], { intensity: 1 }), lights: [sun("#8fb0ff", 0.7)], sun: [40, 210] },
   moonlight: { says: "clear night with strong moonlight", env: steps([[0, "#060a14"], [0.5, "#22345c"], [1, "#0a1230"]], { intensity: 0.9 }), lights: [sun("#a9c4ff", 1.1)], sun: [38, 140] },
   neon: { says: "pink and cyan light in the dark", env: { type: "color", color: "#0a0714", intensity: 0.6, bg: "env" }, lights: [soft([-3.4, 2, 2.4], "#ff2fa0", 260), soft([3.4, 2, 2], "#1fd8ff", 260), soft([0, 3.4, -3.4], "#7a3cff", 200)] },
   clay: { says: "even light to judge shapes", env: steps([[0, "#8a8a8c"], [0.5, "#c8c8ca"], [1, "#ffffff"]], { intensity: 0.8, bg: "color", color: "#b9babd" }), lights: [sun("#ffffff", 1.6)], sun: [50, 140] },
@@ -91,10 +90,9 @@ export async function planLight(ctx, a) {
     if (old.length) plan.do({ op: "node.delete", ids: old.map((n) => n.id) });
     const left = lights();
     if (left.length) plan.note(`The scene keeps ${left.map(label).join(", ")}. Use replace: true to remove every other light.`);
-    const { sky: s, stops, color: bg, ...rest } = L.env;
-    const set = { type: L.env.type, name: a.look, intensity: rest.intensity, bg: rest.bg, blur: 0, rot: 0, ...(s && { sky: s }), ...(stops && { stops }), ...(bg && { color: bg }) };
-    if (a.sun && s) set.sky = { ...s, sun: a.sun };
-    plan.do({ op: "env.update", id: env, set, unset: ["media", ...(s ? [] : ["sky"]), ...(stops ? [] : ["stops"])].filter((k) => now()[k] !== undefined) }, "look");
+    const { stops, color: bg, ...rest } = L.env;
+    const set = { type: L.env.type, name: a.look, intensity: rest.intensity, bg: rest.bg, blur: 0, rot: 0, ...(stops && { stops }), ...(bg && { color: bg }) };
+    plan.do({ op: "env.update", id: env, set, unset: ["media", "sky", ...(stops ? [] : ["stops"])].filter((k) => now()[k] !== undefined) }, "look");
     L.lights.forEach((l, i) => {
       const base = lightDefaults(l.kind);
       const k = R / 0.87;
@@ -102,7 +100,7 @@ export async function planLight(ctx, a) {
       if (l.kind === "area" && i > 0) light.shadow = { ...light.shadow, on: false };
       if (L.softSun) light.shadow = { ...light.shadow, soft: L.softSun };
       const id = plan.do({ op: "node.create", type: "light", scene: plan.scene, parent: null, fields: { ...nodeDefaults("light"), name: l.kind === "dir" ? (/night|moon/.test(a.look) ? "Moon" : "Sun") : ["Key light", "Fill light", "Rim light"][i], tags: [RIG], light } }, "look")[0];
-      if (l.kind === "dir") placeSun(id, sunDir(a.sun || L.sun || L.env.sky?.sun || [45, 135]));
+      if (l.kind === "dir") placeSun(id, sunDir(a.sun || L.sun || [45, 135]));
       else {
         plan.update(id, { "xf.p": add(c, scale(l.dir, k)).map((v) => round(v)) });
         aim(plan, id, c, "look");

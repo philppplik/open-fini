@@ -466,6 +466,8 @@ export function createView(host, o) {
    * without a GPU. `model` is evaluated and may hold a camera of its own. The editor keeps its view and selection.
    */
   async function picture({ model, scene: sid, camera, width, height, samples = 8 }) {
+    // a scene that was just opened: the renderer needs a moment
+    for (let i = 0; i < 160 && !vp && view.mode !== "software" && !destroyed; i++) await new Promise((r) => setTimeout(r, 50));
     if (!vp || view.mode !== "gpu") return null;
     while (rendering) await new Promise((r) => setTimeout(r, 8));
     if (destroyed) return null;

@@ -116,7 +116,7 @@ export class Plan {
 const bodyBytes = (op) => op.ops.reduce((n, x) => n + (x.fields?.body?.length || 0), 0);
 
 /** Makes the plan part of the document. Runs inside the undo step the runtime has opened. */
-export function commit(ctx, plan, { select } = {}) {
+export function commit(ctx, plan, { select, look, lit } = {}) {
   const { prj, info, doc, model } = plan.w;
   if (info.readOnly) fail("not_allowed", "This scene is read-only (saved by a newer version, or damaged).");
   plan.notes.forEach(ctx.warn);
@@ -124,11 +124,14 @@ export function commit(ctx, plan, { select } = {}) {
   const step = plan.ops.length ? opStep(model, op) : null;
   if (!step) return false;
   doc._do({ redo: () => prj.set(step.redo(prj.model), { origin: "redo" }), undo: () => prj.set(step.undo(prj.model), { origin: "undo" }), meta: true, bytes: 256 + bodyBytes(op) });
+  const colored = plan.ops.some((o) => o.op.startsWith("material."));
   ctx.after((app) => {
     const ws = app.worldUI;
     if (ws?.doc !== doc) return;
+    if (lit || colored) ws.showLook?.(lit ? "rendered" : "material");
     if (select?.length) ws.select(select);
-    ws.bringIntoView?.(select?.length ? select : null);
+    if (look) ws.lookThrough?.(look);
+    else ws.bringIntoView?.(select?.length ? select : null);
   });
   return true;
 }

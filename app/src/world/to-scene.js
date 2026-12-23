@@ -4,6 +4,7 @@
 //
 //   toScene(app, ws, { still, start, end, width, fps, camera, signal }) → Promise<{ name, seconds, width, height, frames }>
 import { t } from "../i18n/index.js";
+import { commitOffice } from "../core/office.js";
 import { evaluateAt } from "../engine/world/evaluate.js";
 
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
@@ -35,7 +36,7 @@ export async function toScene(app, ws, { still = false, start, end, width = 1280
     return canvas;
   };
   const name = ws.doc.name || t("Scene");
-  const [{ exportScene, exportSupport }, { newScene }, S, R] = await Promise.all([import("../scene/export.js"), import("../scene/host.js"), import("../scene/model.js"), import("../scene/ai-runtime.js")]);
+  const [{ exportScene, exportSupport }, { newScene }, S, { probeMedia }] = await Promise.all([import("../scene/export.js"), import("../scene/host.js"), import("../scene/model.js"), import("../scene/media.js")]);
   let file;
   try {
     if (still) {
@@ -60,9 +61,10 @@ export async function toScene(app, ws, { still = false, start, end, width = 1280
   } finally {
     app.status("");
   }
+  const item = await probeMedia(file.bytes, file.name, file.mime);
+  const scene = S.addMedia(S.emptyScene({ title: name, width: size[0], height: size[1], fps: still ? 30 : rate }), { ...item, hasAudio: false });
   const doc = newScene(app, { title: name });
-  doc.office.model = S.emptyScene({ title: name, width: size[0], height: size[1], fps: still ? 30 : rate });
-  const target = await R.sceneTarget(app);
-  await R.importFiles(target, [file], { place: true, start: 0 });
+  commitOffice(doc, "Import Media", S.placeMedia(scene.model, scene.id, { start: 0 }).model);
+  doc.history.clear();
   return { name: doc.name, seconds: still ? 5 : to - from, width: w, height: h, frames: still ? 1 : Math.round((to - from) * rate) };
 }
