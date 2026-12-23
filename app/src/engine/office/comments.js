@@ -18,7 +18,7 @@
 import { normalizeThreads } from "../../collab/comments.js";
 import { cleanText, COLORS, LIMITS } from "../../collab/protocol.js";
 import { attr, child, esc, findAll, textOf } from "./xml.js";
-import { getBlock, insertRuns, isText, mergeRuns, paragraphs, paraLength, paraText, setBlock } from "./model.js";
+import { HF_KEYS, getBlock, insertRuns, isText, mergeRuns, paragraphs, paraLength, paraText, setBlock } from "./model.js";
 
 const START = "\uFDD0";
 const END = "\uFDD1";
@@ -199,5 +199,5 @@ export function unmarkComments(doc, comments) {
     c.anchor = { kind: "text", path: JSON.stringify(o.path), from: o.from, to, ...(quote ? { quote } : {}) };
   });
   const footnotes = Object.fromEntries(Object.entries(doc.footnotes || {}).map(([k, v]) => [k, bare(v)]));
-  return { ...doc, header: bare(doc.header || []), footer: bare(doc.footer || []), footnotes };
+  return { ...doc, ...Object.fromEntries(HF_KEYS.filter((k) => doc[k]).map((k) => [k, bare(doc[k])])), footnotes };
 }

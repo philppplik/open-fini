@@ -144,7 +144,7 @@ export function registerOfficeCommands(app) {
 
   // ---- document
   def("office.pageSetup", "Page Setup…", () => dlg().then((m) => m.pageSetupDialog(app, ws())), { icon: "file-earmark-text" });
-  def("office.headerFooter", "Header & Footer…", () => dlg().then((m) => m.headerFooterDialog(app, ws())));
+  def("office.headerFooter", "Header & Footer…", (_a, args) => dlg().then((m) => m.headerFooterDialog(app, ws(), args || {})));
   def("office.properties", "Document Properties…", () => dlg().then((m) => m.propertiesDialog(app, ws())), { icon: "info-circle" });
   def("office.wordCount", "Word Count…", () => dlg().then((m) => m.wordCountDialog(app, ws())), { icon: "123" });
   // every Office kind: the active app's own export dialog, or the suite's generic one (office/services/export.js)

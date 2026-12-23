@@ -5,7 +5,7 @@
 // A paragraph that is referred to carries a bookmark id (`bm`). A reference is { type: "field", field: "ref", to, show }
 // with show: "label" ("Figure 2"), "number" ("2", or the list number), "text" (heading or caption text), "full" (the
 // whole caption) or "page". Its text is computed when shown or exported, so it follows every edit.
-import { headingLevel, isText, listLabel, mergeRuns, para, paragraphs, paraText, setBlock, getBlock, uid } from "./model.js";
+import { HF_KEYS, headingLevel, isText, listLabel, mergeRuns, para, paragraphs, paraText, setBlock, getBlock, uid } from "./model.js";
 
 export const SHOWS = ["label", "number", "text", "full", "page"];
 /** What a reference to deleted text shows. */
@@ -227,7 +227,7 @@ export function settleRefs(model, marks) {
   };
   walk(model.blocks, fix(true));
   for (const list of Object.values(model.footnotes || {})) walk(list, fix(true));
-  for (const k of ["header", "footer"]) walk(model[k], fix(false));
+  for (const k of HF_KEYS) walk(model[k], fix(false));
   // bookmarks nothing refers to are not kept
   walk(model.blocks, (p) => p.bm && !used.has(p.bm) && delete p.bm);
   return { kept, flattened };

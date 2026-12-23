@@ -6179,7 +6179,6 @@
   "Untitled whiteboard": "Unbenanntes Whiteboard",
   "Update from selection": "Nach Auswahl aktualisieren",
   "Update Style": "Formatvorlage aktualisieren",
-  "Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}. The same header and footer appear on every page (different first or odd/even pages are not supported yet).": "{PAGE} steht für die Seitenzahl, {PAGES} für die Anzahl der Seiten und {DATE} für das Datum, zum Beispiel: Seite {PAGE} von {PAGES}. Kopf- und Fußzeile sind auf jeder Seite gleich (eine andere erste Seite oder gerade/ungerade Seiten werden noch nicht unterstützt).",
   "Web": "Web",
   "Web address (https://…, mailto:… or #heading). Leave empty to remove the link.": "Webadresse (https://…, mailto:… oder #überschrift). Leer lassen, um den Link zu entfernen.",
   "Web layout": "Weblayout",
@@ -6329,5 +6328,12 @@
   "The caption goes above the table. Its number updates itself.": "Die Beschriftung steht über der Tabelle. Ihre Nummer aktualisiert sich selbst.",
   "The caption goes below. Its number updates itself.": "Die Beschriftung steht darunter. Ihre Nummer aktualisiert sich selbst.",
   "The text this reference pointed to was deleted. Choose a new target.": "Der Text, auf den dieser Querverweis zeigte, wurde gelöscht. Wählen Sie ein neues Ziel.",
-  "Whole caption": "Ganze Beschriftung"
+  "Whole caption": "Ganze Beschriftung",
+  "Different first page": "Erste Seite anders",
+  "Different odd and even pages": "Gerade und ungerade Seiten unterschiedlich",
+  "First page": "Erste Seite",
+  "Odd pages": "Ungerade Seiten",
+  "Even pages": "Gerade Seiten",
+  "Other pages": "Übrige Seiten",
+  "Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}.": "Verwenden Sie {PAGE} für die Seitenzahl, {PAGES} für die Anzahl der Seiten und {DATE} für das Datum, zum Beispiel: Seite {PAGE} von {PAGES}."
 }

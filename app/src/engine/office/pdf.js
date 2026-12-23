@@ -6,7 +6,7 @@
 // as "?"), table rows do not split across pages, footnotes are printed as endnotes, links are not clickable.
 import { layoutStory, approxMeasurer } from "../layout/text-layout.js";
 import { createPDF } from "../backends/pdf.js";
-import { normalizeDoc, effectivePara, effectiveRun, tableGrid, isText, headingLevel, listLabel } from "./model.js";
+import { normalizeDoc, effectivePara, effectiveRun, tableGrid, isText, headerFor, headingLevel, listLabel } from "./model.js";
 import { usesPages } from "./refs.js";
 
 export { listLabel };
@@ -272,7 +272,8 @@ export function layoutPages(input, o = {}) {
   pages.forEach((page, k) => {
     items = page.items;
     const fields = { page: k + 1, pages: n };
-    for (const [kind, list] of [["header", doc.header], ["footer", doc.footer]]) {
+    for (const kind of ["header", "footer"]) {
+      const list = headerFor(doc, kind, k + 1);
       if (!list.length) continue;
       const laid = list.map((p) => layoutPara(p, cw, fields));
       const h = laid.reduce((a, L) => a + L.lines.reduce((s, l) => s + l.height, 0), 0);

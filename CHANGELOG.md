@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Different first page and odd/even headers and footers in Document**: in *Document ▸ Header & Footer…*, kept in Word, OpenDocument
+  and Rich Text files and in PDF exports.
 - **Captions and cross-references in Document** ([guide](docs/office-studio.md#editing)): numbered captions for pictures and tables, and
   references to headings, captions and numbered paragraphs that follow their target. Kept as fields in Word and OpenDocument files;
   the assistant can insert both. PDF exports now print page numbers in the table of contents.
@@ -28,6 +30,8 @@ All notable changes to OpenFini are documented here. The format follows
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Fixed
+- Word files with several sections show the header and footer in all of them, not only in the last one.
+- OpenDocument files keep the alignment and formatting of header and footer text.
 - **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
   Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
   and text, fill, border and background color have different icons. The word processor and its dialogs are translated.

@@ -1,7 +1,7 @@
 // OpenDocument Text (ODT, ISO/IEC 26300) reader and writer for the office document model. Pure (no DOM).
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
-import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight, paragraphs, uid } from "./model.js";
+import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight, pairHeaders, paragraphs, uid } from "./model.js";
 import { refIndex, refText, settleRefs } from "./refs.js";
 import { sniffImage, IMAGE_EXT, imageSize, fromBase64 } from "./media.js";
 import { createReport, plural } from "./report.js";
@@ -295,9 +295,20 @@ export function writeOdt(input, o = {}) {
   const decls = seqNames.length ? `<text:sequence-decls>${seqNames.map((n) => `<text:sequence-decl text:display-outline-level="0" text:name="${escAttr(n)}"/>`).join("")}</text:sequence-decls>` : "";
   const content = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:automatic-styles>${listStyles()}${auto.join("")}</office:automatic-styles><office:body><office:text>${decls}${body}</office:text></office:body></office:document-content>`;
   const pg = doc.page;
-  const hf = (tag, blocks) => (blocks.length ? `<style:${tag}>${blocks.map((p) => `<text:p text:style-name="${odfName(p.style)}">${inline(p.runs, true)}</text:p>`).join("")}</style:${tag}>` : "");
+  const hasHf = (kind) => ["", "First", "Even"].some((v) => doc[kind + v]?.length);
+  // ODF 1.3 master pages: style:header for all pages, header-left for even ones, header-first for the first
+  const hf = (kind) => {
+    if (!hasHf(kind)) return "";
+    const part = (tag, blocks) => (blocks ? `<style:${tag}>${blocks.map((p) => `<text:p text:style-name="${escAttr(paraStyle(p))}">${inline(p.runs, true)}</text:p>`).join("") || "<text:p/>"}</style:${tag}>` : "");
+    return part(kind, doc[kind]) + part(`${kind}-left`, doc[`${kind}Even`]) + part(`${kind}-first`, doc[`${kind}First`]);
+  };
+  // the formatting of header text is defined in styles.xml, next to the text
+  const own = auto.length;
+  for (const m of [textStyles, paraStyles, graphicStyles]) m.clear();
+  const headers = hf("header") + hf("footer");
+  const headerStyles = auto.slice(own).join("");
   const headerHeight = (m) => `<style:header-footer-properties fo:min-height="0pt" fo:margin-${m}="${pt(6)}"/>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:styles>${namedStyles(doc)}<style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"><style:paragraph-properties fo:margin-left="0pt" fo:text-indent="0pt"/><style:text-properties fo:font-size="10pt"/></style:style><text:notes-configuration text:note-class="footnote" style:num-format="1" text:start-value="0" text:footnotes-position="page" text:start-numbering-at="document"/></office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${pt(pg.width)}" fo:page-height="${pt(pg.height)}" style:print-orientation="${pg.orientation}" fo:margin-top="${pt(doc.header.length ? pg.margins.header : pg.margins.top)}" fo:margin-bottom="${pt(doc.footer.length ? pg.margins.footer : pg.margins.bottom)}" fo:margin-left="${pt(pg.margins.left)}" fo:margin-right="${pt(pg.margins.right)}">${pg.columns > 1 && !hasSections ? `<style:columns fo:column-count="${pg.columns}" fo:column-gap="${pt(pg.columnGap)}"/>` : ""}</style:page-layout-properties><style:header-style>${doc.header.length ? headerHeight("bottom").replace(pt(6), pt(Math.max(0, pg.margins.top - pg.margins.header - 14))) : ""}</style:header-style><style:footer-style>${doc.footer.length ? headerHeight("top").replace(pt(6), pt(Math.max(0, pg.margins.bottom - pg.margins.footer - 14))) : ""}</style:footer-style></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">${hf("header", doc.header)}${hf("footer", doc.footer)}</style:master-page></office:master-styles></office:document-styles>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:styles>${namedStyles(doc)}<style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"><style:paragraph-properties fo:margin-left="0pt" fo:text-indent="0pt"/><style:text-properties fo:font-size="10pt"/></style:style><text:notes-configuration text:note-class="footnote" style:num-format="1" text:start-value="0" text:footnotes-position="page" text:start-numbering-at="document"/></office:styles><office:automatic-styles>${headerStyles}<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${pt(pg.width)}" fo:page-height="${pt(pg.height)}" style:print-orientation="${pg.orientation}" fo:margin-top="${pt(hasHf("header") ? pg.margins.header : pg.margins.top)}" fo:margin-bottom="${pt(hasHf("footer") ? pg.margins.footer : pg.margins.bottom)}" fo:margin-left="${pt(pg.margins.left)}" fo:margin-right="${pt(pg.margins.right)}">${pg.columns > 1 && !hasSections ? `<style:columns fo:column-count="${pg.columns}" fo:column-gap="${pt(pg.columnGap)}"/>` : ""}</style:page-layout-properties><style:header-style>${hasHf("header") ? headerHeight("bottom").replace(pt(6), pt(Math.max(0, pg.margins.top - pg.margins.header - 14))) : ""}</style:header-style><style:footer-style>${hasHf("footer") ? headerHeight("top").replace(pt(6), pt(Math.max(0, pg.margins.bottom - pg.margins.footer - 14))) : ""}</style:footer-style></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">${headers}</style:master-page></office:master-styles></office:document-styles>`;
   const m = doc.meta;
   const meta = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${NSDECL} office:version="1.3"><office:meta><meta:generator>OpenFini</meta:generator><dc:title>${esc(m.title)}</dc:title><dc:subject>${esc(m.subject)}</dc:subject><dc:creator>${esc(m.author)}</dc:creator><meta:initial-creator>${esc(m.author)}</meta:initial-creator>${m.keywords ? m.keywords.split(/\s*,\s*/).filter(Boolean).map((k) => `<meta:keyword>${esc(k)}</meta:keyword>`).join("") : ""}<dc:language>${esc(m.lang || "en-US")}</dc:language>${/^\d{4}-/.test(m.created) ? `<meta:creation-date>${esc(m.created.replace(/Z$/, ""))}</meta:creation-date>` : ""}</office:meta></office:document-meta>`;
   const manifest = `<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${ODT_MIME}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>${pictures.map(([p, , mime]) => `<manifest:file-entry manifest:full-path="${escAttr(p)}" manifest:media-type="${mime}"/>`).join("")}</manifest:manifest>`;
@@ -562,9 +573,14 @@ export function readOdt(bytes, o = {}) {
         if (!el) continue;
         const saved = ctx.lookup;
         ctx.lookup = (f, n) => stylesAuto.get(`${f}:${n}`) || named.get(`${f}:${n}`);
-        model[kind] = readBody(el, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        const read = (x) => readBody(x, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        model[kind] = el.attrs["style:display"] === "false" ? [] : read(el);
+        for (const [tag, v] of [["left", "Even"], ["first", "First"]]) {
+          const own = child(master, `style:${kind}-${tag}`) || child(master, `loext:${kind}-${tag}`);
+          if (own && own.attrs["style:display"] !== "false") model[kind + v] = read(own);
+        }
         ctx.lookup = saved;
-        if (model[kind].length) {
+        if (model[kind].length || model[`${kind}First`]?.length || model[`${kind}Even`]?.length) {
           const edge = kind === "header" ? "top" : "bottom";
           page.margins[kind] = page.margins[edge];
           page.margins[edge] += 28;
@@ -572,7 +588,8 @@ export function readOdt(bytes, o = {}) {
       }
       model.page = page;
     }
-    if (findAll(stylesRoot, "style:header-first").length || findAll(stylesRoot, "style:header-left").length) report.flattened("Different first-page or left-page headers were replaced by the default header.");
+    pairHeaders(model);
+    if (model.headerFirst || model.headerEven) report.kept("Different headers and footers on the first page or on even pages.");
   }
 
   if (metaXml) {

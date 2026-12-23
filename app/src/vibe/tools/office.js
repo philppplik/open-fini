@@ -117,6 +117,7 @@ export function officeTools(app) {
     if (list[list.length - 1].type !== "paragraph") list.push(M.para(""));
     return { doc: { ...m, blocks: list }, at };
   };
+  const hfText = (list) => list.map((p) => p.runs.map((r) => (M.isText(r) ? r.text : r.type === "field" ? `{${r.field.toUpperCase()}}` : "")).join("")).join(" / ");
   const describe = (m, b, i, refs) => {
     if (b.type === "paragraph") {
       const lvl = M.headingLevel(m, b);
@@ -156,8 +157,10 @@ export function officeTools(app) {
         name: app.doc.name,
         title: m.meta.title,
         page: { size: m.page.size, orientation: m.page.orientation, widthPt: m.page.width, heightPt: m.page.height, marginsPt: m.page.margins },
-        header: m.header.map(M.paraText).join(" / "),
-        footer: m.footer.map((p) => p.runs.map((r) => (M.isText(r) ? r.text : r.type === "field" ? `{${r.field.toUpperCase()}}` : "")).join("")).join(" / "),
+        header: hfText(m.header),
+        footer: hfText(m.footer),
+        ...(m.headerFirst ? { firstPage: { header: hfText(m.headerFirst), footer: hfText(m.footerFirst) } } : {}),
+        ...(m.headerEven ? { evenPages: { header: hfText(m.headerEven), footer: hfText(m.footerEven) } } : {}),
         styles: Object.entries(m.styles).filter(([, s]) => s.type !== "character").map(([id, s]) => ({ id, name: s.name })),
         outline: M.outline(m).map((o) => ({ index: o.path[0], level: o.level, text: o.text })),
         stats: st,
@@ -310,7 +313,9 @@ export function officeTools(app) {
       footer: S.str("Footer text, e.g. \"Page {PAGE} of {PAGES}\" (empty string removes it)"),
       headerAlign: S.str("left | center | right", { enum: ["left", "center", "right"] }),
       footerAlign: S.str("left | center | right", { enum: ["left", "center", "right"] }),
-    }, [], async ({ size, orientation, margins, header, footer, headerAlign, footerAlign }) => {
+      firstPage: { type: "object", description: "Own header and footer on the first page, e.g. {\"header\":\"\",\"footer\":\"\"} for a clean title page. {\"same\":true} uses the usual ones again", properties: { header: S.str("Header text (default empty)"), footer: S.str("Footer text (default empty)"), same: S.bool("Same as the other pages") } },
+      evenPages: { type: "object", description: "Own header and footer on even pages (duplex printing); header and footer are then those of odd pages. {\"same\":true} switches it off", properties: { header: S.str("Header text (default: as on odd pages)"), footer: S.str("Footer text (default: as on odd pages)"), same: S.bool("Same as the other pages") } },
+    }, [], async ({ size, orientation, margins, header, footer, headerAlign, footerAlign, firstPage, evenPages }) => {
       const m = model();
       const page = { ...m.page, margins: { ...m.page.margins } };
       const orient = orientation || page.orientation;
@@ -326,6 +331,14 @@ export function officeTools(app) {
       const { fromFieldText } = await import("../../ui/office/dialogs.js");
       if (header !== undefined) next.header = header ? fromFieldText(header, headerAlign) : [];
       if (footer !== undefined) next.footer = footer ? fromFieldText(footer, footerAlign) : [];
+      for (const [v, o] of [["First", firstPage], ["Even", evenPages]]) {
+        if (!o) continue;
+        for (const [k, align] of [["header", headerAlign], ["footer", footerAlign]]) {
+          if (o.same) delete next[k + v];
+          else if (o[k] !== undefined) next[k + v] = o[k] ? fromFieldText(o[k], align) : [];
+          else next[k + v] = m[k + v] || (v === "Even" ? next[k] : []);
+        }
+      }
       await commit("Page Setup", next);
       return { size: page.size, orientation: page.orientation, marginsMm: Object.fromEntries(Object.entries(page.margins).map(([k, v]) => [k, Math.round((v / 72) * 25.4)])) };
     }),

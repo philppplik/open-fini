@@ -107,6 +107,10 @@
 .of-orefs__item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-orefs__item small { color: var(--of-text-dim); white-space: nowrap; }
 .of-orefs__item[aria-selected="true"] { background: var(--of-accent-soft); }
+.of-ohf__tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--of-border); }
+.of-ohf__tabs[hidden] { display: none; }
+.of-ohf__tab { border: 0; background: none; color: var(--of-text-dim); font: inherit; padding: 6px 12px; border-bottom: 2px solid transparent; cursor: pointer; }
+.of-ohf__tab[aria-selected="true"] { color: var(--of-text); border-bottom-color: var(--of-accent); }
 .of-ocaption { margin: 0; min-height: 1.4em; font-style: italic; overflow-wrap: anywhere; align-self: center; }
 .of-oed__pb { display: flex; align-items: center; gap: 8px; margin: 6pt 0; color: #8a8f99; font: 11px/1 var(--of-font); user-select: none; }
 .of-oed__pb::before, .of-oed__pb::after { content: ""; flex: 1; border-top: 1px dashed #c4c8d0; }

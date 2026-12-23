@@ -2,7 +2,7 @@
 // Clean-room implementation from the published ECMA-376 specification. Pure (no DOM).
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
-import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight, paragraphs, paraLength, paraText, runLength, sliceRuns, uid } from "./model.js";
+import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight, pairHeaders, paragraphs, paraLength, paraText, runLength, sliceRuns, uid } from "./model.js";
 import { refIndex, refText, settleRefs, MISSING } from "./refs.js";
 import { sniffImage, IMAGE_EXT, imageSize } from "./media.js";
 import { createReport, plural } from "./report.js";
@@ -320,6 +320,26 @@ export function writeDocx(input, o = {}) {
   const pg = doc.page;
   const colsXml = (n, gap) => `<w:cols w:space="${tw(gap)}"${n > 1 ? ` w:num="${n}"` : ""}/>`;
   let sec = { columns: pg.columns, columnGap: pg.columnGap, start: "page" };
+  // header / footer: the first section names them, later sections take them over
+  const hdr = (kind, type, blocks) => {
+    if (!blocks || (!blocks.length && type === "default")) return "";
+    const tag = kind === "header" ? "hdr" : "ftr";
+    const part = `${kind}${{ default: 1, first: 2, even: 3 }[type]}.xml`;
+    files.push([`word/${part}`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:${tag} ${nsDecl()}>${blocks.map((p) => paraXml(p)).join("") || "<w:p/>"}</w:${tag}>`]);
+    hfParts.push([part, kind]);
+    return `<w:${kind}Reference w:type="${type}" r:id="${addRel(kind, part)}"/>`;
+  };
+  const hfParts = [];
+  let firstSection = true;
+  const sectHead = () => {
+    if (!firstSection) return "";
+    return ["header", "footer"].map((k) => hdr(k, "even", doc[`${k}Even`]) + hdr(k, "default", doc[k]) + hdr(k, "first", doc[`${k}First`])).join("");
+  };
+  const sectXml = (s) => {
+    const x = `${sectHead()}${sectInner(s)}${firstSection && doc.headerFirst ? "<w:titlePg/>" : ""}`;
+    firstSection = false;
+    return x;
+  };
   const sectInner = (s) => `${s.start === "continuous" ? '<w:type w:val="continuous"/>' : ""}<w:pgSz w:w="${tw(pg.width)}" w:h="${tw(pg.height)}"${pg.orientation === "landscape" ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(pg.margins.top)}" w:right="${tw(pg.margins.right)}" w:bottom="${tw(pg.margins.bottom)}" w:left="${tw(pg.margins.left)}" w:header="${tw(pg.margins.header)}" w:footer="${tw(pg.margins.footer)}" w:gutter="0"/>${colsXml(s.columns, s.columnGap)}`;
   const tocXml = (b) => {
     // a real TOC field (Word refreshes the page numbers) with the current headings as its cached result
@@ -336,7 +356,7 @@ export function writeDocx(input, o = {}) {
   let body = "";
   for (const b of doc.blocks) {
     if (b.type === "sectionBreak") {
-      body += `<w:p><w:pPr><w:sectPr>${sectInner(sec)}</w:sectPr></w:pPr></w:p>`;
+      body += `<w:p><w:pPr><w:sectPr>${sectXml(sec)}</w:sectPr></w:pPr></w:p>`;
       sec = { columns: b.columns, columnGap: b.columnGap, start: b.start };
     } else if (b.type === "toc") body += tocXml(b);
     else if (b.type === "paragraph") body += paraXml(b);
@@ -345,15 +365,7 @@ export function writeDocx(input, o = {}) {
     else if (b.type === "rule") body += '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="808080"/></w:pBdr></w:pPr></w:p>';
   }
 
-  // header / footer
-  const hdr = (kind, blocks) => {
-    if (!blocks.length) return "";
-    const tag = kind === "header" ? "hdr" : "ftr";
-    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:${tag} ${nsDecl()}>${blocks.map((p) => paraXml(p)).join("")}</w:${tag}>`;
-    files.push([`word/${kind}1.xml`, xml]);
-    return `<w:${kind}Reference w:type="default" r:id="${addRel(kind, `${kind}1.xml`)}"/>`;
-  };
-  const sect = `<w:sectPr>${hdr("header", doc.header)}${hdr("footer", doc.footer)}${sectInner(sec)}<w:docGrid w:linePitch="360"/></w:sectPr>`;
+  const sect = `<w:sectPr>${sectXml(sec)}<w:docGrid w:linePitch="360"/></w:sectPr>`;
 
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${nsDecl()}><w:body>${body}${sect}</w:body></w:document>`;
 
@@ -409,8 +421,7 @@ export function writeDocx(input, o = {}) {
     '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>',
     numIds.size ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : "",
     footnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : "",
-    doc.header.length ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : "",
-    doc.footer.length ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : "",
+    ...hfParts.map(([part, kind]) => `<Override PartName="/word/${part}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`),
     nextComment ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : "",
     '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
     '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>',
@@ -422,7 +433,7 @@ export function writeDocx(input, o = {}) {
   const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(meta.title)}</dc:title><dc:subject>${esc(meta.subject)}</dc:subject><dc:creator>${esc(meta.author)}</dc:creator><cp:keywords>${esc(meta.keywords)}</cp:keywords><dc:language>${esc(meta.lang || "en-US")}</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${esc(/^\d{4}-/.test(meta.created) ? meta.created.replace(/\.\d+Z$/, "Z") : now)}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
   const app = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>OpenFini</Application></Properties>`;
-  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${NS.w}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/>${footnotes ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ""}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${NS.w}"><w:defaultTabStop w:val="720"/>${doc.headerEven ? "<w:evenAndOddHeaders/>" : ""}<w:characterSpacingControl w:val="doNotCompress"/>${footnotes ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ""}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
 
   return writeZip([
     ["[Content_Types].xml", ct],
@@ -797,19 +808,25 @@ export function readDocx(bytes, o = {}) {
       page.columnGap = first.columnGap;
     }
     model.page = page;
+    // a section without its own reference takes over the one of the section before
+    const chain = [...seq].reverse();
+    const settings = zipText(entries, [...rels.values()].find((r) => r.type === "settings")?.target || "word/settings.xml");
+    const wanted = { default: "", ...(on(child(seq[0] || sect, "titlePg")) ? { first: "First" } : {}), ...(settings && on(find(parseXml(settings), "evenAndOddHeaders")) ? { even: "Even" } : {}) };
     for (const kind of ["header", "footer"]) {
-      const refs = children(sect, `${kind}Reference`);
-      const ref = refs.find((r) => attr(r, "type") === "default") || refs[0];
-      if (refs.some((r) => attr(r, "type") === "first" || attr(r, "type") === "even")) report.flattened(`Different first-page or even-page ${kind}s were replaced by the default ${kind}.`);
-      const target = ref && ctx.rels.get(attr(ref, "id"))?.target;
-      const hx = target && zipText(entries, target);
-      if (!hx) continue;
-      const saved = ctx.rels;
-      ctx.rels = readRels(entries, target);
-      model[kind] = readBlocks(children(parseXml(hx))[0] || { children: [] }, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
-      ctx.rels = saved;
+      for (const [type, key] of Object.entries(wanted)) {
+        const ref = chain.map((s) => children(s, `${kind}Reference`).find((r) => (attr(r, "type") || "default") === type)).find(Boolean);
+        const target = ref && rels.get(attr(ref, "id"))?.target;
+        const hx = target && zipText(entries, target);
+        if (type !== "default") model[kind + key] = [];
+        if (!hx) continue;
+        ctx.rels = readRels(entries, target);
+        model[kind + key] = readBlocks(children(parseXml(hx))[0] || { children: [] }, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        ctx.rels = rels;
+      }
       if (model[kind].length) report.kept(`The ${kind} text${model[kind].some((p) => p.runs.some((r) => r.type === "field")) ? " with page numbers" : ""}.`);
     }
+    if (model.headerFirst || model.headerEven) report.kept("Different headers and footers on the first page or on even pages.");
+    pairHeaders(model);
   }
 
   settle();

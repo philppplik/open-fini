@@ -496,8 +496,7 @@ export class OfficeEditor {
     const sheets = [];
     for (let i = 0; i < pages; i++) {
       const sheet = h("div.of-oed__sheet", { style: `top:${i * P}px;width:${W}px;height:${Hh}px` });
-      if (this.model.header.length) sheet.append(this.#hf("header", i + 1, pages));
-      if (this.model.footer.length) sheet.append(this.#hf("footer", i + 1, pages));
+      for (const kind of ["header", "footer"]) if (M.headerFor(this.model, kind, i + 1).length) sheet.append(this.#hf(kind, i + 1, pages));
       sheets.push(sheet);
     }
     this.sheets.replaceChildren(...sheets);
@@ -558,12 +557,12 @@ export class OfficeEditor {
     const pg = this.model.page;
     const m = pg.margins;
     const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: `Double-click to edit the ${kind}`, style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
-    for (const p of this.model[kind]) {
+    for (const p of M.headerFor(this.model, kind, page)) {
       const pe = this.#renderPara(p);
       for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.title === "Page number" ? String(page) : f.title === "Number of pages" ? String(pages) : f.textContent;
       el.append(pe);
     }
-    el.addEventListener("dblclick", () => this.app.run("office.headerFooter"));
+    el.addEventListener("dblclick", () => this.app.run("office.headerFooter", { page }));
     return el;
   }
 

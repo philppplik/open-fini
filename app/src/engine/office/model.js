@@ -6,6 +6,8 @@
 // unchanged blocks with the old one, so undo can keep cheap snapshots and the editor re-renders only what changed.
 //
 //   OfficeDoc  = { type: "office-document", version, meta, page, header, footer, styles, blocks, footnotes, media,
+//                  headerFirst?, footerFirst?, headerEven?, footerEven?   (paragraphs like header and footer; each pair is
+//                  there when the first page / the even pages differ, see headerFor),
 //                  theme?: { id, fonts: { heading, body }, colors: { heading, accent, text } }, trackChanges?: true }
 //   Block      = Paragraph | Table | { type: "pageBreak" } | { type: "rule" }
 //              | { type: "sectionBreak", columns: 1-4, columnGap, start: "page"|"continuous" }  (starts a new section;
@@ -362,6 +364,7 @@ export function normalizeDoc(input) {
   delete ctx.marks;
   const hf = (list) => (Array.isArray(list) ? list.filter((b) => b?.type === "paragraph").slice(0, 20).map((b) => normParagraph(b, { ...ctx, footnotes: {} })) : []);
   const out = { type: "office-document", version: OFFICE_VERSION, meta, page, header: hf(d.header), footer: hf(d.footer), styles, blocks, footnotes, media };
+  for (const v of ["First", "Even"]) if (Array.isArray(d[`header${v}`]) || Array.isArray(d[`footer${v}`])) for (const k of ["header", "footer"]) out[k + v] = hf(d[k + v]);
   const th = d.theme;
   if (th && typeof th === "object" && /^[\w-]{1,32}$/.test(th.id || "")) {
     const font = (f) => (typeof f === "string" && f.trim() ? f.trim().replace(/["<>;{}]/g, "").slice(0, 64) : DEFAULT_FONT);
@@ -371,6 +374,30 @@ export function normalizeDoc(input) {
   }
   if (d.trackChanges) out.trackChanges = true;
   return out;
+}
+
+/** Every header and footer list a document can have. */
+export const HF_KEYS = ["header", "footer", "headerFirst", "footerFirst", "headerEven", "footerEven"];
+
+/** The header or footer (`kind`) of a page (1-based). */
+export function headerFor(doc, kind, page) {
+  if (page === 1 && doc[`${kind}First`]) return doc[`${kind}First`];
+  return (page % 2 === 0 && doc[`${kind}Even`]) || doc[kind];
+}
+
+/**
+ * Readers fill in the other half of a pair: a file can have an own first-page header but the usual footer there.
+ * Lists that hold only empty paragraphs become empty.
+ */
+export function pairHeaders(doc) {
+  for (const v of ["First", "Even"]) {
+    const [h, f] = [`header${v}`, `footer${v}`];
+    if (!doc[h] && !doc[f]) continue;
+    doc[h] ||= doc.header;
+    doc[f] ||= doc.footer;
+    for (const k of [h, f]) if (!doc[k].some((p) => p.runs.length)) doc[k] = [];
+  }
+  return doc;
 }
 
 // ------------------------------------------------------------------------------------------------ styles

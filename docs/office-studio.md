@@ -56,7 +56,8 @@ recognized and you get an honest explanation instead of a broken import (see [No
   when that moves, is renumbered or rewritten. `Mod+click` goes to the target, a double-click changes the reference;
   `[?]` marks one whose target was deleted.
 * **Header and footer**: *Document ▸ Header & Footer…* (or double-click the header area). `{PAGE}`, `{PAGES}` and
-  `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`.
+  `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`. *Different first page* and *Different odd and even
+  pages* add their own texts for those pages (leave the first page empty for a clean title page).
 * **Page setup**: size (A3, A4, A5, Letter, Legal or custom), orientation, margins, header and footer distance and
   columns of the first section (see *Sections and columns*).
 * **Find and replace**: `Mod+F` / `Mod+H`, with match case, whole words and regular expressions (`$1` groups in the
@@ -143,7 +144,7 @@ edit of that paragraph wins (you get a notice). Other members' carets are shown.
 
 | Format | Open | Save / export | What is kept | Simplified or not supported |
 | --- | --- | --- | --- | --- |
-| Word `.docx` (`.docm`; templates `.dotx`, `.dotm` open as a new untitled document) | yes | yes | text formatting, named paragraph styles with inheritance, theme fonts, lists (numbering definitions, levels, list styles), tables (grid widths, `gridSpan`, `vMerge`, shading, borders, header rows), inline and floating images (PNG, JPEG, GIF, SVG with PNG fallback), hyperlinks (also as fields), footnotes and endnotes (as footnotes), comments with replies, page breaks, header and footer (default) with page fields, page size, margins, columns, document properties | character styles become direct formatting; equations become plain text; images in front of or behind the text become inline; charts, SmartArt, shapes, EMF/WMF images and OLE objects are dropped; sections keep their columns but share one page size and margins; first/even page headers are replaced by the default one; macros are never run (`.docm` content is read as a document only) |
+| Word `.docx` (`.docm`; templates `.dotx`, `.dotm` open as a new untitled document) | yes | yes | text formatting, named paragraph styles with inheritance, theme fonts, lists (numbering definitions, levels, list styles), tables (grid widths, `gridSpan`, `vMerge`, shading, borders, header rows), inline and floating images (PNG, JPEG, GIF, SVG with PNG fallback), hyperlinks (also as fields), footnotes and endnotes (as footnotes), comments with replies, page breaks, headers and footers with page fields, also different ones on the first page and on even pages, page size, margins, columns, document properties | character styles become direct formatting; equations become plain text; images in front of or behind the text become inline; charts, SmartArt, shapes, EMF/WMF images and OLE objects are dropped; sections keep their columns but share one page size and margins; macros are never run (`.docm` content is read as a document only) |
 | OpenDocument `.odt` (`.fodt`; template `.ott` opens as a new untitled document) | yes | yes | the same set as DOCX: styles and automatic styles, nested lists with list styles, tables with spans and cell properties, frames with images, notes, links, page layout of the default master page, header and footer, metadata | sections keep their columns; indexes become plain paragraphs; text frames inside text frames become text; drawing shapes and embedded objects are dropped |
 | Rich Text `.rtf` | yes | yes | fonts, colors, sizes, bold / italic / underline / strike, sub / superscript, highlight, paragraph alignment, spacing, indents, styles (stylesheet), lists (`\pn` and `\ls`), tables with merged cells and shading, PNG/JPEG pictures, footnotes, hyperlinks and page fields, headers and footers, page size and margins, Unicode (`\uN`) | non-Windows-1252 code pages are read as Windows-1252; WMF/EMF pictures and nested tables are simplified; SVG images are written as PNG |
 | HTML `.html` | yes (sanitized) | yes | headings, paragraphs, inline formatting and colors, lists, tables with spans, `data:` images, links, footnote sections; exports clean semantic HTML with embedded CSS (`@page` size and margins) and data-URI images | scripts, styles, frames, forms, event handlers and `javascript:` links are removed; remote images are not downloaded |
@@ -176,8 +177,7 @@ shown as a toast with *Details*).
 | PowerPoint, Impress, Keynote (`.pptx`, `.ppt`, `.odp`, `.key`) | Opened by the Presentation app when this version includes it; otherwise export the slides as PDF and open the PDF (every slide becomes an editable page in the Layout studio). |
 | Excalidraw, tldraw (`.excalidraw`, `.tldraw`) | Opened by the Whiteboard app when this version includes it; otherwise export SVG/PNG from the tool. |
 
-Mail merge, drawing shapes, different first/even page headers and page borders are not
-supported yet.
+Mail merge, drawing shapes, page borders and a list of figures are not supported yet.
 
 ## How pages are drawn
 

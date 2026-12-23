@@ -172,7 +172,7 @@ export function officeFidelityNotes(model, id) {
   const hasImages = inl((r) => r.type === "image");
   const hasTables = blocks.some((b) => b.type === "table");
   const hasNotes = Object.keys(model.footnotes || {}).length > 0;
-  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0;
+  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0 || !!model.headerFirst || !!model.headerEven;
   const styled = inl((r) => r.b || r.i || r.u || r.color || r.font || r.size || r.link) || blocks.some((b) => b.type === "paragraph" && /^Heading|Title|Subtitle|Quote/.test(b.style || ""));
   if (id === "txt") {
     if (styled) notes.push("Formatting is not stored in plain text.");
