@@ -188,14 +188,19 @@ pub fn place(w: &Workspace, path: &str) -> Result<PathBuf, String> {
 
 // ------------------------------------------------------------------ versions
 
-/// Time and size: tells cheaply that a file was touched.
+/// Time and size: tells cheaply that a file was touched. On Unix also the file number: the clock of a file system ticks
+/// only every few milliseconds, and a file replaced within one tick can have the same size.
 fn stamp(m: &fs::Metadata) -> String {
     let t = m
         .modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_nanos());
-    format!("{t}-{}", m.len())
+    #[cfg(unix)]
+    let id = format!("-{}", std::os::unix::fs::MetadataExt::ino(m));
+    #[cfg(not(unix))]
+    let id = "";
+    format!("{t}-{}{id}", m.len())
 }
 
 pub fn hash(bytes: &[u8]) -> String {
