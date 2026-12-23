@@ -202,6 +202,43 @@ density.
 If a material contains something this version or this device cannot show, the panel says what and where, and the rest of
 the material still shows.
 
+### Editing as nodes
+
+*Edit as nodes* in the panel (also *Object ▸ Edit Material as Nodes*) opens the same material as a graph below the
+viewport. Nothing is converted: the sliders of the panel and the nodes change the same values, so you can go back and
+forth.
+
+* **Add**: *Add node*, Shift+A or Space, then type. Dragging a link into the empty area offers only nodes that fit, and
+  dropping a node on a link inserts it.
+* **Connect**: drag from an output to an input. Click a socket for a menu to connect, disconnect or offer the input in
+  the simple panel. Ctrl and a drag with the right button cuts links.
+* **Order**: drag nodes, select with a box, *Arrange* lays the graph out, a frame groups nodes under a name.
+* **Values**: drag a number sideways, or click and type. Every texture node shows its own picture.
+
+There are noise, Voronoi, wave, wood, marble, brick, checker, gradient and mesh gradient textures, color ramps (with the
+gradient editor of the other studios), mixing, levels, math, mapping, bump and normal maps. A link that would make a
+circle is refused with a reason.
+
+### Baking to images
+
+*Bake…* in the node editor, or *Object ▸ Bake Material…*, turns a material into images for games, other programs or
+painting:
+
+* *Repeating tile* makes a square that fits together on all sides; the preview shows it three by three. *Soften the
+  border* blends the edges of patterns that do not repeat by themselves. *For this object* uses the UV map of the object
+  and needs one without overlaps.
+* Choose the size (512 to 4096 pixels) and the images: base color, roughness, metallic, normal, emission and height.
+* *Bake to a material* makes a second material with the images and gives it to the objects; the one with the nodes
+  stays. *Save images…* writes PNG files, several of them as a ZIP.
+
+Nodes that depend on the camera, such as Fresnel, are baked as seen straight on. A tile of 1024 pixels takes a few
+seconds, 4096 pixels up to a minute.
+
+### Painting on a texture
+
+Click the image of a value, or open the menu of an image node, and choose *Edit in Pixel Studio*. *File ▸ Save* there
+writes the image back into the scene as one undo step.
+
 ## Modifiers
 
 A modifier changes the shape without touching the mesh. Add one under *Properties ▸ Modifiers*; the stack runs from top
@@ -275,7 +312,7 @@ each one that was left out. Animated skins and morph targets are not supported y
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
 images), STL and PLY. With the studio on, *File ▸ Open* accepts these types too. *File ▸ Export* writes GLB, glTF, OBJ,
-STL or PLY with modifiers applied. A message lists what a format cannot hold, for example an area light in glTF.
+STL or PLY with modifiers applied. Materials made of nodes are baked into images of 1024 pixels for glTF and OBJ. A message lists what a format cannot hold, for example an area light in glTF.
 
 ## Accessibility
 
@@ -288,6 +325,9 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
   selected edges thicker, so the selection does not depend on color.
 * In the timeline the rows are one slider: arrow keys move the playhead, which reads its frame; keys set or removed are
   announced. Nothing plays by itself; an animation plays only when you press Play.
+* The node editor works without a pointer: arrow keys go from node to node, Enter goes into a node and Escape back out,
+  Enter on a socket opens its connection menu, Alt and the arrow keys move, Space adds, M mutes, H collapses, F2 renames,
+  Delete deletes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate, Home shows everything.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 

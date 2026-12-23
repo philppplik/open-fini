@@ -17,6 +17,10 @@ import { pbrParams } from "../../app/src/engine/world/pbr.js";
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
 import { decimate } from "../../app/src/engine/world/mods/decimate.js";
 import { seededRandom } from "../../app/src/engine/world/ids.js";
+import { bakePlan, surface, uvOverlap } from "../../app/src/engine/world/material/bake.js";
+import { bakeForExport, bakeImages, needsBake } from "../../app/src/engine/world/material/bake-run.js";
+import { imagesOf } from "../../app/src/engine/world/material/graph.js";
+import { readPng } from "./png-read.mjs";
 import { FORMATS, exportModel, optimizeModel } from "../../app/src/engine/world/formats/index.js";
 import { UsageError } from "./args.mjs";
 import { table, bytes as fmtBytes, sev } from "./term.mjs";
@@ -26,7 +30,7 @@ import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, each
 import { endpointPath, readEndpoint } from "./mcp.mjs";
 import { readWorld, worldBytes, problemsOf, assertWritable, baseMesh, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
 import { LINT_RULES, PROFILES, lintModel, sarif } from "./world-lint.mjs";
-import { renderPreview, encodePng } from "./world-render.mjs";
+import { renderPreview } from "./world-render.mjs";
 
 /** Output formats of `world convert` besides `.ofini`. */
 export const MODEL_FORMATS = Object.keys(FORMATS);
@@ -64,7 +68,9 @@ async function writeScene(ctx, state, model, out, format, o = {}) {
   if (format === "ofini") return { written: [writeOutput(ctx, out, worldBytes(state, model, basename(withoutExt(out))), { force: o.force })], report: null };
   let res;
   try {
-    res = await exportModel(model, { format, name: out === "-" ? undefined : basename(withoutExt(out)), scene: o.scene, nodes: o.nodes, up: o.up, units: o.units, quantize: o.quantize });
+    const graphs = ["glb", "gltf", "obj"].includes(format) ? await bakeGraphs(model, o.scene) : { model, lines: [] };
+    res = await exportModel(graphs.model, { format, name: out === "-" ? undefined : basename(withoutExt(out)), scene: o.scene, nodes: o.nodes, up: o.up, units: o.units, quantize: o.quantize });
+    res.report.baked = [...graphs.lines, ...(res.report.baked || [])];
   } catch (e) {
     throw new CliError(`Export failed: ${e.detail || e.message}`, EXIT.PROBLEMS);
   }
@@ -93,6 +99,30 @@ function sayWritten(ctx, written, extra = []) {
   const { c } = ctx.out;
   ctx.out.result(written.map((w) => `${c.green("wrote")} ${w}`).join("\n"));
   if (extra.length && !ctx.out.quiet) ctx.out.print(extra.join("\n"));
+}
+
+/** The images of a material that this program can decode (PNG). */
+function decodeImages(model, material) {
+  const images = {};
+  const missing = [];
+  for (const id of imagesOf(material)) {
+    const tex = model.textures?.[id];
+    const bytes = model.media?.[tex?.media]?.bytes;
+    const img = bytes instanceof Uint8Array ? readPng(bytes) : null;
+    if (img) images[id] = { ...img, srgb: tex.color === "srgb", wrap: tex.wrap, filter: tex.filter };
+    else missing.push(id);
+  }
+  return { images, missing };
+}
+
+/** glTF and OBJ know images, not nodes: materials that need it are baked for the export. */
+async function bakeGraphs(model, scene) {
+  const { model: next, baked } = await bakeForExport(model, {
+    scene,
+    meshOf: async (node) => (await evaluatedMesh(model, node))?.mesh || null,
+    imagesFor: async (m, material) => decodeImages(m, material).images,
+  });
+  return { model: next, lines: baked.map((b) => `Material “${b.name}” as images (${b.size} pixels, ${b.layout === "object" ? "on the UV map of its object" : "as a repeating tile"}).`) };
 }
 
 async function applyBake(ctx, model) {
@@ -417,26 +447,39 @@ async function cmdBake(flags, args, ctx) {
   const all = Object.values(model.materials || {});
   const mat = model.materials?.[flags.material] || all.find((m) => (m.name || "").toLowerCase() === String(flags.material).toLowerCase());
   if (!mat) throw new UsageError(`No material “${flags.material}”. Materials: ${all.map((m) => `${m.name || m.id} (${m.id})`).join(", ") || "none"}.`);
-  const p = pbrParams(mat);
+  const seam = flags.seam !== undefined ? Number(flags.seam) : 0.12;
+  if (!(seam >= 0 && seam <= 0.5)) throw new UsageError("--seam needs a number from 0 to 0.5.");
   const dir = flags.out || `${withoutExt(args[0] === "-" ? "scene" : args[0])}-bake`;
   const base = safeFileName(mat.name, mat.id);
-  const solid = (rgb) => {
-    const data = new Uint8ClampedArray(size * size * 4);
-    for (let i = 0; i < data.length; i += 4) data.set([rgb[0], rgb[1], rgb[2], 255], i);
-    return encodePng(size, size, data);
-  };
-  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const gray = (v) => [v, v, v].map((x) => Math.round(x * 255));
-  const maps = [];
+  const plan = bakePlan(mat);
+  const p = pbrParams(mat);
   const skipped = [];
-  const image = p.baseColorTexture ? model.media?.[model.textures?.[p.baseColorTexture]?.media] : null;
-  if (image?.bytes) {
-    maps.push([`${base}-baseColor.${(image.mime.split("/")[1] || "bin").replace("jpeg", "jpg")}`, image.bytes]);
-    skipped.push("baseColor is an image texture: copied at its own size");
-  } else maps.push([`${base}-baseColor.png`, solid(hex(p.baseColor))]);
-  maps.push([`${base}-metallic.png`, solid(gray(p.metallic))], [`${base}-roughness.png`, solid(gray(p.roughness))]);
-  if (p.emissiveStrength > 0 && p.emissive !== "#000000") maps.push([`${base}-emissive.png`, solid(hex(p.emissive))]);
-  if (Object.keys(mat.graph?.nodes || {}).length > 1) skipped.push("other graph nodes are not evaluated yet: the maps hold the output node's constants");
+  let mesh = null;
+  if (flags.object) {
+    const node = Object.values(model.nodes).find((n) => n.id === flags.object || (n.name || "").toLowerCase() === String(flags.object).toLowerCase());
+    const slot = node?.mats?.indexOf(mat.id) ?? -1;
+    if (slot < 0) throw new UsageError(`No object “${flags.object}” with this material.`);
+    mesh = surface((await evaluatedMesh(model, node))?.mesh, slot);
+    if (!mesh) throw new CliError(`“${node.name}” has no UV map.`, EXIT.PROBLEMS);
+    if (uvOverlap(mesh) > 0.01) skipped.push(`the UV map of “${node.name}” overlaps or leaves the image: faces that share a place show the same pixels`);
+  }
+  const { images, missing } = decodeImages(model, mat);
+  const file = { baseColor: "baseColor", metalness: "metallic", roughness: "roughness", normal: "normal", emissive: "emissive", height: "height" };
+  let ids = ["baseColor", "metalness", "roughness"];
+  if (plan.linked.has("normal")) ids.push("normal");
+  if (plan.linked.has("emissive") || (p.emissiveStrength > 0 && p.emissive !== "#000000")) ids.push("emissive");
+  if (plan.linked.has("height")) ids.push("height");
+  const maps = [];
+  // an image that cannot be decoded here is still a usable base color map
+  const src = p.baseColorTexture ? model.media?.[model.textures?.[p.baseColorTexture]?.media] : null;
+  if (src?.bytes && missing.includes(p.baseColorTexture) && !needsBake(mat)) {
+    ids = ids.filter((m) => m !== "baseColor");
+    maps.push([`${base}-baseColor.${(src.mime.split("/")[1] || "bin").replace("jpeg", "jpg")}`, src.bytes]);
+    skipped.push("baseColor is an image texture that cannot be decoded here: copied at its own size");
+  } else for (const id of missing) skipped.push(`the image “${model.textures[id]?.name || id}” cannot be decoded here (PNG only) and was left out`);
+  for (const n of plan.notes) skipped.push(n.code === "view" ? `“${mat.graph.nodes[n.node].name || mat.graph.nodes[n.node].type}” depends on the camera: baked as seen straight on` : "its shading model has no maps: baked as a standard material");
+  const png = await bakeImages(mat, { maps: ids, size, seam: mesh ? 0 : seam, mesh, images });
+  maps.push(...ids.map((m) => [`${base}-${file[m]}.png`, png[m]]));
   if (!flags.force) for (const [n] of maps) if (existsSync(resolve(ctx.cwd, join(dir, n)))) throw new CliError(`${join(dir, n)} already exists. Use --force to overwrite it.`, EXIT.IO);
   const written = maps.map(([n, bytes]) => writeOutput(ctx, join(dir, n), bytes, { force: !!flags.force }));
   if (ctx.out.json) ctx.out.data({ file: args[0], material: mat.id, size, written, skipped });
@@ -607,7 +650,7 @@ export const WORLD_COMMANDS = {
   convert: { summary: "Convert between .ofini (World), GLB, glTF, OBJ, STL and PLY", usage: "ofini world convert <in> <out> [--up y|z] [--units m|cm|mm|in] [--apply-modifiers]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, "apply-modifiers": { type: "bool", desc: "Write meshes with their modifier stacks applied" } }, run: cmdConvert, examples: ["ofini world convert chair.glb chair.ofini", "ofini world convert scene.ofini part.stl --apply-modifiers"] },
   optimize: { summary: "Smaller models: merge duplicates, weld, prune, simplify, quantize; with a report", usage: "ofini world optimize <in> <out> [--simplify 0.5|--max-tris <n>] [--meshopt] [--quantize] [--texture-max 2048] [--webp|--avif]", flags: { ...IO, ...FORCE, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, simplify: { type: "string", desc: "Triangle ratio to keep, e.g. 0.5" }, "max-tris": { type: "string", desc: "Simplify to about this many triangles" }, meshopt: { type: "bool", desc: "Reorder for the vertex cache (skipped without the encoder)" }, quantize: { type: "bool", desc: "glTF and GLB: KHR_mesh_quantization" }, "texture-max": { type: "string", desc: "Largest image edge (needs an image codec: skipped headless)" }, webp: { type: "bool", desc: "Images as WebP (needs an image codec: skipped headless)" }, avif: { type: "bool", desc: "Images as AVIF (needs an image codec: skipped headless)" }, dedupe: { type: "bool", desc: "Merge equal meshes and materials (on by default)" }, prune: { type: "bool", desc: "Remove unused entries (on by default)" }, "no-dedupe": { type: "bool", desc: "Keep duplicates" }, "no-weld": { type: "bool", desc: "Keep duplicate vertices" }, "no-prune": { type: "bool", desc: "Keep unused entries" } }, run: cmdOptimize, examples: ["ofini world optimize scan.glb web.glb --max-tris 100000 --quantize"] },
   export: { summary: "Export a scene or some nodes to GLB, glTF, OBJ, STL or PLY", usage: "ofini world export <file...> --format glb|gltf|obj|stl|ply [--scene <s>] [--node <ids>] [--bake] [--out <path>]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: MODEL_FORMATS.join(", ") }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, node: { type: "string", desc: "Only these nodes and their children" }, bake: { type: "bool", desc: "Apply modifier stacks first" } }, run: cmdExport, examples: ["ofini world export scene.ofini --format glb", "ofini world export scene.ofini -t stl --node Box --bake -o box.stl"] },
-  bake: { summary: "Write a material's maps as images (the output node's constants and base color image)", usage: "ofini world bake <file> --material <id> [--size 2048] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
+  bake: { summary: "Bake a material's nodes into images: color, metal, roughness, normal, emission, height", usage: "ofini world bake <file> --material <id> [--size 2048] [--object <node>] [--seam 0.12] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, object: { type: "string", desc: "Bake on the UV map of this object instead of a repeating tile" }, seam: { type: "string", desc: "Part of the tile that crossfades to its other side, 0 to 0.5 (default 0.12)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
   apply: {
     summary: "Apply World operations from JSON as one all-or-nothing batch",
     usage: "ofini world apply <file> <ops.json|-> (--out <file> | --in-place | --dry-run) [--seed <n>]",

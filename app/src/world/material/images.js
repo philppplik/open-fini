@@ -6,6 +6,7 @@
 //   pixels(model, textureId, maxSide?) → Promise<image | null>           { width, height, data, srgb, wrap, filter }
 //   imagesFor(model, material, maxSide?) → Promise<{ [textureId]: image }>
 //   stackRunner(model()) → run(args)     the modifier job (world/evaluate.js), with the images its materials read
+//   bakeWorkers                          { rows, png } for bakeImages, bakeOps and bakeForExport
 //   thumb(model, textureId) → canvas     a small picture that fills in when it is decoded
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
@@ -57,6 +58,9 @@ export const stackRunner = (model) => async (args) => {
   const m = model();
   return runJob("world.evaluate", { ...args, images: Object.assign({}, ...(await Promise.all(Object.values(args.materials).map((x) => imagesFor(m, x, 1024))))) });
 };
+
+/** Baking in the worker pool (engine/world/material/bake-run.js). */
+export const bakeWorkers = { rows: (args) => runJob("world.bake", args), png: (args) => runJob("world.png", args) };
 
 export function thumb(model, id, size = 40) {
   const el = h("canvas", { width: size, height: size, "aria-hidden": "true" });

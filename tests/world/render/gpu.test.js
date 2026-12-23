@@ -128,6 +128,7 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(r.report.filter((x) => x.varies).length > r.report.length * 0.75, "the probes show something");
     assert.ok(r.lean.risesRight < r.lean.flat - 5 && r.lean.fallsRight > r.lean.flat + 5, JSON.stringify(r.lean));
     assert.ok(r.lean.risesDown > r.lean.flat + 5 && r.lean.risesUp < r.lean.flat - 5, JSON.stringify(r.lean));
+    assert.deepEqual(r.bakes.filter((b) => !(Math.max(b.baseColor, b.orm) < 1 && b.normal < 3)), [], "baked tiles match the CPU");
     assert.deepEqual(r.slider, { compiled: 0, changed: true });
     // chrome and glass only mirror their surroundings, which are black here
     const mirrors = ["chrome", "glass"];
