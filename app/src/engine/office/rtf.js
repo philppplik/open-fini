@@ -2,6 +2,7 @@
 // Supported: character formatting, font and color tables, paragraphs and their spacing/indents/alignment, named
 // styles, bulleted and numbered lists (\pn and \ls), tables with merged cells and shading, PNG/JPEG pictures, footnotes,
 // hyperlinks, page number fields, headers/footers, page size and margins, Unicode (\uN with fallback).
+import { fieldMark, splitFields } from "./merge.js";
 import { pairHeaders, createDocument, normalizeDoc, mergeRuns, tableGrid, resolveStyle, effectivePara, effectiveRun, normColor, safeHref, isText, PAGE_SIZES } from "./model.js";
 import { imageSize, sniffImage } from "./media.js";
 import { createReport, plural } from "./report.js";
@@ -101,7 +102,10 @@ export function writeRtf(input, o = {}) {
     for (const r of runs) {
       if (isText(r)) {
         const m = effectiveRun(doc, p, r);
-        const body = `{${charFmt(m)}${rtfEscape(r.text)}}`;
+        const body = splitFields(r.text, doc.mergeFields).map((s) => {
+          const x2 = `{${charFmt(m)}${rtfEscape(s.text)}}`;
+          return s.field ? `{\\field{\\*\\fldinst{${charFmt(m)} MERGEFIELD "${rtfEscape(s.field)}" }}{\\fldrslt ${x2}}}` : x2;
+        }).join("");
         x += r.link ? `{\\field{\\*\\fldinst HYPERLINK "${rtfEscape(r.link).replace(/"/g, "")}"}{\\fldrslt ${body}}}` : body;
       } else if (r.type === "break") x += "\\line ";
       else if (r.type === "field") x += `{\\field{\\*\\fldinst ${r.field === "page" ? "PAGE" : r.field === "pages" ? "NUMPAGES" : "DATE"}}{\\fldrslt 1}}`;
@@ -223,6 +227,7 @@ export function readRtf(input, o = {}) {
   let styleDef = null;
   let pict = null;
   let fld = null;
+  const mergeFields = new Set();
   let facing = false;
   let titlePage = false;
   let infoField = null;
@@ -252,6 +257,7 @@ export function readRtf(input, o = {}) {
     if (st.dest === "info") return void (infoField && (model.meta[infoField] += t));
     if (st.dest === "listtable") return;
     if (!["body", "fldrslt", "footnote", "header", "footer"].includes(st.dest)) return;
+    if (fld?.field === "merge" && st.dest === "fldrslt") fld.marks ||= curMarks();
     if (fld && st.dest === "fldrslt" && fld.field) return; // PAGE / NUMPAGES results are replaced by the field
     sink.runs.push({ text: t, ...curMarks() });
   };
@@ -391,7 +397,8 @@ export function readRtf(input, o = {}) {
       if (fr.special === "field") {
         if (fld?.field && sinkStack.length === fr.sinkDepth) {
           st = fr.st;
-          sink.runs.push({ type: "field", field: fld.field });
+          if (fld.field === "merge") sink.runs.push({ text: fieldMark(fld.name), ...(fld.marks || curMarks()) });
+          else sink.runs.push({ type: "field", field: fld.field });
           fld = fld.parent;
           continue;
         }
@@ -401,6 +408,12 @@ export function readRtf(input, o = {}) {
         const instr = fld.instr.trim();
         const k = instr.split(/\s+/)[0]?.toUpperCase();
         fld.field = k === "PAGE" ? "page" : k === "NUMPAGES" || k === "SECTIONPAGES" ? "pages" : k === "DATE" || k === "TIME" ? "date" : null;
+        const mf = /^MERGEFIELD\s+(?:"([^"]+)"|(\S+))/i.exec(instr);
+        if (mf) {
+          fld.field = "merge";
+          fld.name = (mf[1] || mf[2]).replace(/[«»]/g, "").trim();
+          mergeFields.add(fld.name);
+        }
         const h = /^HYPERLINK\s+"?([^"\s]+)"?/i.exec(instr);
         if (h) {
           fld.link = safeHref(h[1]);
@@ -980,6 +993,7 @@ export function readRtf(input, o = {}) {
   if (counts.tables) report.kept(`${plural(counts.tables, "table")}.`);
   if (counts.images) report.kept(`${plural(counts.images, "picture")}.`);
   if (Object.keys(model.footnotes).length) report.kept(`${plural(Object.keys(model.footnotes).length, "footnote")}.`);
+  if (mergeFields.size) model.mergeFields = [...mergeFields];
   return { doc: normalizeDoc(model), report };
 }
 

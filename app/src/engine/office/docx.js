@@ -1,5 +1,6 @@
 // Microsoft Word (DOCX, Office Open XML / ECMA-376) reader and writer for the office document model.
 // Clean-room implementation from the published ECMA-376 specification. Pure (no DOM).
+import { fieldMark, splitFields } from "./merge.js";
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
 import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight, pairHeaders, paragraphs, paraLength, paraText, runLength, sliceRuns, uid } from "./model.js";
@@ -146,7 +147,7 @@ export function writeDocx(input, o = {}) {
     const cx = Math.round(box.width * EMU);
     const cy = Math.round(h * EMU);
     const id = picId++;
-    const paras = box.paras.map((p) => `<w:p>${p.align ? `<w:pPr><w:jc w:val="${p.align === "justify" ? "both" : p.align}"/></w:pPr>` : ""}${p.runs.map((x) => textRunsXml(x.text, x)).join("")}</w:p>`).join("") || "<w:p/>";
+    const paras = box.paras.map((p) => `<w:p>${p.align ? `<w:pPr><w:jc w:val="${p.align === "justify" ? "both" : p.align}"/></w:pPr>` : ""}${p.runs.map((x) => textXml(x.text, x)).join("")}</w:p>`).join("") || "<w:p/>";
     const content = `<w:txbxContent>${paras}</w:txbxContent>`;
     const fill = box.fill ? `<a:solidFill><a:srgbClr val="${hex(box.fill)}"/></a:solidFill>` : "<a:noFill/>";
     const ln = box.border ? `<a:ln w="9525"><a:solidFill><a:srgbClr val="${hex(box.border)}"/></a:solidFill></a:ln>` : "<a:ln><a:noFill/></a:ln>";
@@ -265,9 +266,17 @@ export function writeDocx(input, o = {}) {
   let revId = 1;
   const revDate = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const rev = (who) => `w:id="${revId++}" w:author="${escAttr(who)}" w:date="${revDate}"`;
+  // merge fields (merge.js) become MERGEFIELD; every part of the field carries the formatting, like in Word
+  const textXml = (text, m, style, change) =>
+    splitFields(text, m.del ? null : doc.mergeFields).map((s) => {
+      if (!s.field) return textRunsXml(s.text, m, style, change);
+      const run = (body) => `<w:r>${rPrXml(m, { style, change })}${body}</w:r>`;
+      const char = (type) => run(`<w:fldChar w:fldCharType="${type}"/>`);
+      return `${char("begin")}${run(`<w:instrText xml:space="preserve"> MERGEFIELD ${/\s/.test(s.field) ? `"${esc(s.field)}"` : esc(s.field)} </w:instrText>`)}${char("separate")}${run(`<w:t xml:space="preserve">${esc(s.text)}</w:t>`)}${char("end")}`;
+    }).join("");
   const revisionXml = (r) => {
     const change = r.fmt ? `<w:rPrChange ${rev(r.fmt.author)}><w:rPr>${rPrXml(r.fmt.old).replace(/^<w:rPr>|<\/w:rPr>$/g, "")}</w:rPr></w:rPrChange>` : "";
-    let run = textRunsXml(r.text, r, r.link ? "Hyperlink" : undefined, change);
+    let run = textXml(r.text, r, r.link ? "Hyperlink" : undefined, change);
     if (!r.ins && !r.del) return run;
     if (r.del) run = run.replace(/<w:t xml:space="preserve">/g, '<w:delText xml:space="preserve">').replace(/<\/w:t>/g, "</w:delText>");
     if (r.del) run = `<w:del ${rev(r.del)}>${run}</w:del>`;
@@ -721,7 +730,7 @@ export function readDocx(bytes, o = {}) {
     fonts.minor = attr(child(find(t, "minorFont"), "latin"), "typeface") || fonts.minor;
     fonts.major = attr(child(find(t, "majorFont"), "latin"), "typeface") || fonts.major;
   }
-  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart, commentsSeen: new Set(), marks: new Map() };
+  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart, commentsSeen: new Set(), marks: new Map(), mergeFields: new Set() };
   const read = readComments(entries);
   ctx.comments = read.comments;
   ctx.commentIds = read.map;
@@ -852,6 +861,7 @@ export function readDocx(bytes, o = {}) {
   if (c.links) report.kept(`${plural(c.links, "link")}.`);
   if (Object.keys(ctx.footnotes).length) report.kept(`${plural(Object.keys(ctx.footnotes).length, "footnote")}.`);
   if (model.blocks.some((b) => b.type === "paragraph" && (b.pchg || b.pins || b.pdel || b.runs.some((r) => r.ins || r.del || r.fmt)))) report.kept("Tracked changes (insertions, deletions, format and paragraph changes with their authors; accept or reject them with Document ▸ Review Changes…).");
+  if (ctx.mergeFields.size) model.mergeFields = [...ctx.mergeFields];
   const doc = unmarkComments(normalizeDoc(model), ctx.comments);
   if (ctx.comments.length) report.kept(`${plural(ctx.comments.length, "comment")} with replies.`);
   return { doc, report, comments: ctx.comments };
@@ -989,7 +999,9 @@ function readParagraph(p, ctx) {
           const instr = String(attr(c, "instr") || "").trim();
           const f = fieldKind(instr);
           const own = f ? null : refField(instr);
+          const merge = mergeField(instr, ctx);
           if (f) push({ type: "field", field: f });
+          else if (merge) push({ text: merge, ...rPrToMarks(child(child(c, "r"), "rPr"), ctx), ...(link ? { link } : {}) });
           else if (own) push(own.field === "ref" ? { ...own, _text: textOf(c) } : own);
           else {
             const h = /^HYPERLINK\s+"([^"]+)"/i.exec(instr);
@@ -1097,6 +1109,14 @@ function refField(instr) {
   return { type: "field", field: "ref", _name: name, show: kind === "PAGEREF" ? "page" : /\\[rnw]\b/i.test(sw) ? "number" : undefined };
 }
 
+/** The name in a MERGEFIELD instruction, noted as a field of the document. */
+function mergeField(instr, ctx) {
+  const m = /^\s*MERGEFIELD\s+(?:"([^"]+)"|(\S+))/i.exec(instr);
+  const name = m && (m[1] || m[2]).replace(/[«»]/g, "").trim();
+  if (name) ctx.mergeFields.add(name);
+  return name ? fieldMark(name) : null;
+}
+
 function fieldKind(instr) {
   const k = instr.trim().split(/\s+/)[0]?.toUpperCase();
   if (k === "PAGE") return "page";
@@ -1156,7 +1176,12 @@ function readRun(r, ctx, link, state, push, pageBreak) {
           const f = fieldKind(state.instr);
           const h = /^\s*HYPERLINK\s+"([^"]+)"/i.exec(state.instr);
           state.fieldLink = h ? safeHref(h[1]) : null;
-          if (f) {
+          const merge = mergeField(state.instr, ctx);
+          state.field = "result";
+          if (merge) {
+            add(merge);
+            state.skip = true;
+          } else if (f) {
             push({ type: "field", field: f });
             state.skip = true;
           } else {
@@ -1167,8 +1192,11 @@ function readRun(r, ctx, link, state, push, pageBreak) {
               if (own.field === "ref") state.ref = own;
             }
           }
-          state.field = "result";
         } else if (t === "end") {
+          // a field without a stored result
+          const merge = state.field === "instr" && mergeField(state.instr, ctx);
+          state.field = null;
+          if (merge) add(merge);
           state.field = null;
           state.skip = false;
           state.ref = null;

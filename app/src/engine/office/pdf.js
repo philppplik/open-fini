@@ -320,7 +320,15 @@ export const pagesFor = (doc) => (usesPages(doc) ? { pageOf: documentPages(norma
  * @param {{ images?: object, title?: string }} [o]
  * @returns {Uint8Array}
  */
-export function exportPdf(doc, o = {}) {
+export const exportPdf = (doc, o = {}) => exportPdfs([doc], o);
+
+/** Several documents in one file (mail merge): each starts with its own page numbers and headers. */
+export function exportPdfs(docs, o = {}) {
+  const meta = docs[0].meta || {};
+  return createPDF(docs.flatMap((d) => pdfPages(d, o)), { pxPerInch: 72, title: o.title || meta.title || undefined, author: meta.author || undefined, subject: meta.subject || undefined, keywords: meta.keywords || undefined, creationDate: o.creationDate });
+}
+
+function pdfPages(doc, o) {
   const src = normalizeDoc(doc);
   doc = prepareForExport(src, "pdf").doc;
   if (src.blocks.some((b) => b.type === "toc") || usesPages(src)) {
@@ -328,7 +336,5 @@ export function exportPdf(doc, o = {}) {
     const known = documentPages(src, o);
     doc = prepareForExport(src, "pdf", { pages: known.blocks, pageOf: known.pageOf }).doc;
   }
-  const pages = layoutPages(doc, o);
-  const meta = doc.meta || {};
-  return createPDF(pages, { pxPerInch: 72, title: o.title || meta.title || undefined, author: meta.author || undefined, subject: meta.subject || undefined, keywords: meta.keywords || undefined, creationDate: o.creationDate });
+  return layoutPages(doc, o);
 }

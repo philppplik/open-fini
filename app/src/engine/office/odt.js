@@ -1,4 +1,5 @@
 // OpenDocument Text (ODT, ISO/IEC 26300) reader and writer for the office document model. Pure (no DOM).
+import { fieldMark, splitFields } from "./merge.js";
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
 import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight, pairHeaders, paragraphs, uid } from "./model.js";
@@ -168,7 +169,8 @@ export function writeOdt(input, o = {}) {
       } else if (isText(r)) {
         const { link, ...m } = r;
         const ts = textStyle(m);
-        piece = ts ? `<text:span text:style-name="${ts}">${odfText(r.text)}</text:span>` : odfText(r.text);
+        const body = splitFields(r.text, r.del ? null : doc.mergeFields).map((s) => (s.field ? `<text:database-display text:database-name="" text:table-name="" text:table-type="table" text:column-name="${escAttr(s.field)}">${odfText(s.text)}</text:database-display>` : odfText(s.text))).join("");
+        piece = ts ? `<text:span text:style-name="${ts}">${body}</text:span>` : body;
         if (link) piece = `<text:a xlink:type="simple" xlink:href="${escAttr(link)}">${piece}</text:a>`;
       } else if (r.type === "break") piece = "<text:line-break/>";
       else if (r.type === "field" && r.field === "seq") piece = seqXml(r, p);
@@ -534,7 +536,7 @@ export function readOdt(bytes, o = {}) {
   if (dflt) styles.Normal.run = { ...readTextProps(child(dflt, "style:text-properties")), ...styles.Normal.run };
   model.styles = styles;
 
-  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null, comments: [], commentNames: new Map(), marks: new Map() };
+  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null, comments: [], commentNames: new Map(), marks: new Map(), mergeFields: new Set() };
   const officeText = find(content, "office:text");
   if (!officeText) throw new Error("This OpenDocument file has no text body.");
   model.blocks = readBody(officeText, ctx);
@@ -622,6 +624,7 @@ export function readOdt(bytes, o = {}) {
   if (c.boxes) report.kept(`${plural(c.boxes, "text box", "text boxes")} with their formatting.`);
   if (Object.keys(ctx.footnotes).length) report.kept(`${plural(Object.keys(ctx.footnotes).length, "footnote")}.`);
   if (ctx.comments.length) report.kept(`${plural(ctx.comments.length, "comment")} with replies.`);
+  if (ctx.mergeFields.size) model.mergeFields = [...ctx.mergeFields];
   return { doc: unmarkComments(normalizeDoc(model), ctx.comments), report, comments: ctx.comments };
 }
 
@@ -792,6 +795,12 @@ function readInline(el, ctx, base, link = null) {
         const show = REF_SHOW[f] || (f === "text" ? (c.name === "text:sequence-ref" ? "full" : "text") : null);
         if (show && c.attrs["text:ref-name"]) out.push({ type: "field", field: "ref", _name: c.attrs["text:ref-name"], show, _text: textOf(c), _marks: base });
         else out.push({ text: textOf(c), ...base });
+        break;
+      }
+      case "text:database-display": {
+        const name = String(c.attrs["text:column-name"] || "").replace(/[«»]/g, "").trim();
+        if (name) ctx.mergeFields.add(name);
+        out.push({ text: name ? fieldMark(name) : textOf(c), ...base });
         break;
       }
       case "text:page-number":
