@@ -10,7 +10,7 @@ import { fitSubpath } from "../engine/vector/fit.js";
 import { addNodes, topLevelSelection } from "../core/ops.js";
 import { setMask, getMask, paintTarget, layerSpaceMask, commitPixelEdit, newPixelLayer, addLayerMask, removeLayerMask } from "../core/pixel.js";
 import { addEffectLayer, mergeDown, rasterizeToLayer, rasterizeNodes, flattenPage } from "../core/raster.js";
-import { promptDialog, openDialog, confirmDialog } from "../ui/dialogs.js";
+import { promptDialog, openDialog } from "../ui/dialogs.js";
 import { numField, selectField, switchField } from "../ui/controls.js";
 import { pageVisualBounds } from "../core/raster.js";
 
@@ -215,24 +215,6 @@ export function registerPixelCommands(app) {
   }, { enabled: (a) => a.activeNode?.type === "adjust" });
 
   // ------------------------------------------------------------------ document
-  def("doc.addPage", "Add Page", (a) => {
-    const p = a.doc.addPage({}, a.doc.pages.indexOf(a.page) + 1);
-    a.setActivePage(p);
-    a.cv?.fitPage(p);
-  }, { enabled: hasDoc, icon: "file-earmark-plus" });
-  def("doc.deletePage", "Delete Page", async (a) => {
-    if (a.doc.pages.length < 2) return a.toast("A document needs at least one page.", "warning");
-    if (!(await confirmDialog({ title: "Delete page", message: `Delete “${a.page.name}” and everything on it?`, ok: "Delete", danger: true }))) return;
-    const page = a.page;
-    const idx = a.doc.pages.indexOf(page);
-    a.doc.removePage(page);
-    a.setActivePage(a.doc.pages[Math.max(0, idx - 1)]);
-  }, { enabled: (a) => !!a.doc && a.doc.pages.length > 1 });
-  def("doc.addMaster", "Add Master Page", (a) => {
-    const m = a.doc.addMaster(`Master ${String.fromCharCode(65 + a.doc.masters.length)}`);
-    a.toast(`Added “${m.name}”. Assign it to pages in the Pages panel.`, "success");
-  }, { enabled: hasDoc });
-
   const transformAll = (label, build) => (a) => {
     const doc = a.doc;
     const page = a.page;

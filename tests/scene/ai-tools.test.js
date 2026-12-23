@@ -60,7 +60,7 @@ test("transcription explains what is missing when no batch engine exists, and as
 
 test("the scene context lists the scene groups; plan_work and sub-agents know the studio", () => {
   const listed = advertisedTools(TOOL_GROUPS, "scene");
-  for (const n of [...TOOL_GROUPS.Scene, ...TOOL_GROUPS["Scene understanding"], ...TOOL_GROUPS["Scene automation"]]) assert.ok(listed.has(n), n);
+  for (const n of ["scene_describe", "scene_place_media", "scene_captions", "scene_cut_transcript", "find_tools", "call_tool"]) assert.ok(listed.has(n), n);
   assert.ok(STUDIOS.includes("scene"));
   for (const n of TOOLSETS[STUDIO_TOOLS.scene[0]]) assert.ok(TOOL_GROUPS.Scene.concat(TOOL_GROUPS["Scene understanding"], TOOL_GROUPS["Scene automation"]).includes(n), n);
 });

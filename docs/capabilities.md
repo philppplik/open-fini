@@ -10,7 +10,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | --- | --: | --: | --: | --: | --: | --: | --: |
 | Vector | 15 | 4 | 0 | 38 | 6 | 0 | 0 |
 | Pixel | 45 | 19 | 3 | 53 | 3 | 0 | 0 |
-| Layout | 41 | 15 | 7 | 49 | 10 | 0 | 0 |
+| Layout | 41 | 18 | 8 | 52 | 10 | 0 | 6 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1061** | **413** | **145** | — | **95** | **32** | **43** |
+| **Total** | **1061** | **416** | **146** | — | **95** | **32** | **49** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -33,11 +33,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios without commands: none.
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
-* Studios without CLI commands of their own: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 413.
-* Assistant tools no skill names: 120 of 413.
+* Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
+* Assistant tools an external agent can call over MCP: 22 of 416.
+* Assistant tools no skill names: 123 of 416.
 * Size of all tool definitions together: about 90k tokens (4 characters per token, an estimate).
-* Commands and tools have no link in the code, so which commands lack a tool cannot be computed yet. The capability registry adds that link.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 4 of 1061. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -69,10 +69,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, layout (9): `layout.addFlowFrame`, `layout.autoflow`, `layout.dataMerge`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
 * Commands, text (4): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`, `text.outlines`
-* Assistant tools (15): `reorder_pages`, `add_page`, `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`
+* Assistant tools (18): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master`, `add_page`, `reorder_pages`
 * Skills (10): `social-post`, `poster-layout`, `brand-kit`, `report-with-charts`, `presentation-layout`, `print-brochure`, `social-campaign-kit`, `data-viz-report`, `design-document`, `studio-guide-layout`
 * MCP tools (0): none
-* CLI commands (0): none
+* CLI commands (6): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout master-create`
 
 ### Code
 
@@ -185,3 +185,109 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools (0): none
 * CLI commands (16): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `setup`, `version`, `help`, `completion`
+
+## Registry reference
+
+The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0039](adr/0039-capability-registry.md)).
+
+### List Pages (`layout.page.list`)
+
+Lists the pages with number, id, name, size, layer count and master page.
+
+* Access: read, reads only.
+* Where: tool `layout_page_list`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` | string or integer | Only these pages, e.g. page:1-10 |
+
+Examples:
+
+* Which pages are there: `ofini layout page-list file.ofini`
+
+### Add Page (`layout.page.create`)
+
+Adds pages after a page (default: the current or last page) with its size, margins and master page.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addPage`, tool `layout_page` with action `create`, tool `add_page` (older name)
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `after` | string or integer | Page the new ones follow, e.g. page:3; page:0 puts them first |
+| `count` | integer | Number of pages Default: `1` |
+| `name` | string | Page name (with a number behind it when there are several) |
+| `width` | number | Width in px |
+| `height` | number | Height in px |
+
+Examples:
+
+* Add a page: `ofini layout page-create file.ofini`
+* Add three pages at the start: `ofini layout page-create file.ofini --after page:0 --count 3`
+
+### Duplicate Page (`layout.page.duplicate`)
+
+Copies a page with everything on it; the copy follows the original and has its own texts.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.duplicatePage`, tool `layout_page` with action `duplicate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `page` (required) | string or integer | Page to copy, e.g. page:2 |
+
+Examples:
+
+* Copy page 1: `ofini layout page-duplicate file.ofini --page page:1`
+
+### Move Page (`layout.page.move`)
+
+Moves a page to another position; the pages in between shift.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `layout_page` with action `move`, tool `reorder_pages` (older name)
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `page` (required) | string or integer | Page to move, e.g. page:5 |
+| `to` (required) | integer | New position, 1 = first |
+
+Examples:
+
+* Put the last page first: `ofini layout page-move file.ofini --page page:last --to 1`
+
+### Delete Page (`layout.page.delete`)
+
+Deletes pages with everything on them. A document keeps at least one page.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.deletePage`, tool `layout_page` with action `delete`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages to delete, e.g. page:4 or page:4-6 |
+
+Examples:
+
+* Delete the last page: `ofini layout page-delete file.ofini --pages page:last`
+
+### Add Master Page (`layout.master.create`)
+
+Creates an empty master page in the size of the first page. What is on it appears on every page that uses it.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addMaster`, tool `layout_master`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `name` | string | Name, e.g. Chapter (default: the next free “Master A”) |
+
+Examples:
+
+* Create a master page called Chapter: `ofini layout master-create file.ofini --name Chapter`
