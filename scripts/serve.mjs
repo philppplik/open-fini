@@ -104,6 +104,12 @@ export function createServer({ root, spa = false, csp, notFound }) {
       if (absoluteRoot === join(projectRoot, "app")) {
         const m = /^\/extensions\/(catalog\.json|packages\/[\w.-]+\.ofext)$/.exec(new URL(req.url ?? "/", "http://localhost").pathname);
         if (m) file = join(projectRoot, "extensions", m[1]);
+        // the build writes build-info.json; without it the app would take itself for a very old version (and refuse
+        // extensions that need a newer one)
+        if (new URL(req.url ?? "/", "http://localhost").pathname === "/build-info.json") {
+          const { name, version } = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
+          return send(res, 200, req.method === "HEAD" ? "" : JSON.stringify({ name, version, buildId: `${version}-dev`, development: true }), { "Content-Type": MIME_TYPES[".json"] });
+        }
       }
 
       let info = await stat(file).catch(() => null);

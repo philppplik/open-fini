@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -73,6 +73,22 @@ describe("scripts/serve.mjs", () => {
       assert.notEqual(res.status, 200, `${path} must not succeed`);
       assert.ok(!res.body.includes("top secret"), `${path} must not leak`);
     }
+  });
+
+  it("describes the development build to the app, so extensions see the real version", async () => {
+    const app = createServer({ root: resolve(import.meta.dirname, "../../app") });
+    await new Promise((r) => app.listen(0, "127.0.0.1", r));
+    try {
+      const res = await raw(app.address().port, "/build-info.json");
+      assert.equal(res.status, 200);
+      const info = JSON.parse(res.body);
+      const pkg = JSON.parse(await readFile(resolve(import.meta.dirname, "../../package.json"), "utf8"));
+      assert.equal(info.version, pkg.version);
+      assert.equal(info.development, true, "the app must not offer updates in development");
+    } finally {
+      await new Promise((r) => app.close(r));
+    }
+    assert.equal((await raw(port, "/build-info.json")).status, 404, "other roots are served as they are");
   });
 
   it("resolveRequestPath maps URLs to files below the root only", () => {

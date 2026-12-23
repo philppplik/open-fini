@@ -37,7 +37,8 @@ export const MAX_COLS = 60;
 const STYLE_KEYS = ['bold', 'italic', 'underline', 'strike', 'color', 'size', 'family', 'align', 'valign', 'fill', 'fmt', 'pad', 'borders', 'lineHeight'];
 
 export const blankCell = () => ({ v: '' });
-const cloneJson = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+// keys that start with "_" are runtime state (a table on a page points to its page and parent)
+const cloneJson = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x, (k, v) => (k.charCodeAt(0) === 95 ? undefined : v))));
 
 /** A copy of `cell` without content or merge info (keeps formatting). */
 /** Removes tags until nothing changes, so nested fragments such as `<scr<b>ipt>` cannot reassemble into a tag. */

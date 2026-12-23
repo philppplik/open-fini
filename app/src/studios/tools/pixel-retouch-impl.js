@@ -72,7 +72,7 @@ class RetouchImpl extends PixelToolImpl {
     const t = this.t;
     const b = this.app.brush;
     const d = Math.max(3, Math.round(b.size / t.scale));
-    const pad = this.pad ?? 3;
+    const pad = typeof this.pad === "function" ? this.pad(d) : this.pad ?? 3;
     const W = t.canvas.width;
     const H = t.canvas.height;
     let rx = Math.floor(x - d / 2) - pad;
@@ -210,7 +210,8 @@ export class HealImpl extends SourceImpl {
 }
 
 export class SpotHealImpl extends RetouchImpl {
-  pad = 12;
+  // the engine looks for matching texture up to 4.8 radii away, and needs the whole patch there
+  pad = (d) => Math.ceil(d * 2.6);
   operate(img, cx, cy, _fall, d) {
     spotHeal(img, cx, cy, d / 2);
   }
