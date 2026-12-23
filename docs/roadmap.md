@@ -1,9 +1,14 @@
 # Roadmap
 
-OpenFini is at 1.2 (see [CHANGELOG.md](../CHANGELOG.md) for what each release shipped). This page is the short entry
+OpenFini is at 1.4.0-beta.1 (see [CHANGELOG.md](../CHANGELOG.md) for what each release shipped). This page is the short entry
 point: where the plan lives, what is known to be missing, and how to help. It is not a backlog of its own.
 
 ## What is planned
+
+**Start here:** [concepts/ai-native-suite.md](concepts/ai-native-suite.md) is the master plan for the next stretch. It puts
+all open work of the concepts below into one order (quick wins, then waves W0 to W5) and adds AI workflows, a live view of
+what the AI builds, hands-free voice, local models with one button, external agents, linked studios, games, 3D for films,
+Office depth and motion in Proto.
 
 The plan toward the next major release (2.0) is [concepts/roadmap-next-major.md](concepts/roadmap-next-major.md): themes,
 a prioritized list (R1 to R22) with one-pull-request tasks, and four release waves.
@@ -15,14 +20,14 @@ a prioritized list (R1 to R22) with one-pull-request tasks, and four release wav
 | 2 | 1.4 | Live boolean shapes, OpenType features and variable fonts, Office interop depth, optional local engines (captions, OCR, segmentation), a TypeScript worker and PTY terminal in the Code studio, canvas accessibility |
 | 3 | 2.0 | 16-bit tiled Pixel layers (a file format change), RAW decoding, footnotes and tagged PDF, tracking and stabilization in Scene, touch layouts |
 
-A new **Proto Studio** for interface design and prototyping (frames, components, variants, auto layout, prototype
-links) is designed separately: [concepts/proto-studio.md](concepts/proto-studio.md) (proposed, not built yet). The
+The **Proto Studio** for interface design and prototyping (frames, components, variants, auto layout, prototype
+links) is in Labs; its design is in [concepts/proto-studio.md](concepts/proto-studio.md). The
 2.0 plan only references it where items overlap, such as components, constraints and live booleans.
 
-A new **World Studio** for 3D (modeling with a modifier stack, sculpting basics, PBR materials with a node editor and
+The **World Studio** for 3D (modeling with a modifier stack, sculpting basics, PBR materials with a node editor and
 custom shaders, WebGPU rendering with a WebGL 2 fallback, animation on the Scene Studio's timeline, glTF first, 3D in
 the other studios, assistant, MCP and `ofini world`) is designed for the 1.4.x releases:
-[concepts/world-studio.md](concepts/world-studio.md) and [ADR 0035](adr/0035-world-studio.md) (proposed, not built yet).
+[concepts/world-studio.md](concepts/world-studio.md) and [ADR 0035](adr/0035-world-studio.md). A first part is in Labs.
 
 What comes after the World Studio is researched in two concepts: a per-studio gap analysis against the products
 people switch from, with priorities and sizes ([concepts/studio-gap-analysis.md](concepts/studio-gap-analysis.md),

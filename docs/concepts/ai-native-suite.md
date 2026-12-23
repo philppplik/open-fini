@@ -39,12 +39,12 @@ new surfaces below are thin, and a new function appears in all of them at once.
 | Seeing the AI build | A live *Now* line, the touched object highlighted on the canvas, before/after per step. Most data exists already in the activity log |
 | Voice | Skydive and Freefall are both real. In OpenFini, voice calls **app functions**, never the mouse, inside its own windows. Local speech by default, cloud realtime voice as an option |
 | Local models | Feasible. Fetch the `llama.cpp` server (14 to 29 MB) on demand and supervise it; one button per model that fits the device. Ollama stays as an alternative |
-| External agents | All studios through MCP and `ofini`, connected in one step, three permission profiles, a skill export and measured success |
+| External agents | All studios through MCP and `ofini`, connected in one step, four permission profiles, a skill export and measured success |
 | World to Scene, games | A World clip that stays linked to its scene; games as a web export with Rapier physics and four templates |
 | World depth | Path-traced stills with `three-gpu-pathtracer` behind a flag; character import, posing and retargeting before own rigging |
 | Office | First: nothing may disappear at a small window, and real files must survive. Then features by the table below |
 | Proto | Transparent page: a quick win. Motion timeline: reuse the keyframes Scene and World already share |
-| Rust | Only where measured. Pixel filters, video export, tracking, spell checking and speech; not the document models |
+| Rust | Only where a benchmark or a missing ability calls for it. Pixel filters, video export, tracking, spell checking and speech; not the document models |
 
 **What to build first** (details in the [wave plan](#wave-plan)):
 
@@ -335,15 +335,15 @@ What this plan adds is everything around those tools:
 | *Look* | Read shared documents, take screenshots, check | Everything else |
 | *Work with me* (default) | Edit shared documents with undo, create documents, export into a folder the person chose | Other files, network, publishing, deleting |
 | *Free in this project* | The same for all files of one project folder, run its tasks, without questions | Leaving the folder, publishing, sending, secrets, money |
-| *Free* | Everything the person can do in the app, after a clear warning, limited to a duration (1 hour, today, until switched off) | Never: secrets are not shown, profiles cannot be raised, logs cannot be switched off |
+| *Free* | Everything the person can do in the app, after a clear warning, limited to a duration (1 hour, today, until switched off) | Never asks for the task itself. The agent still cannot read secrets, raise its profile or switch off the log |
 
-An agent cannot change its own profile or confirm its own request, whatever text it reads.
+An agent cannot change its own profile or confirm its own request, whatever text it reads. The person can loosen each
+protection in a native dialog that says what it exposes, as decided for programs in
+[ADR 0037](../adr/0037-project-processes-and-trust.md).
 
 **Evals.** Twenty tasks across the studios, run by external agents through MCP and `ofini`, scored by checks on the resulting
 file: solved, number of calls, tokens, wrong calls, undo needed. Recordings run in CI; live runs before a release. They reuse
 the runner of V0.4. A tool that agents often call wrongly gets a better name or description first, not a longer manual.
-
-**Later, the other direction:** V3.4 lets OpenFini use an external coding agent inside Vibe.
 
 **Risks.** A page or document that tells an agent what to do: the *Free* profiles make this worse, so documents opened from
 outside keep their *untrusted* mark and the agent is told so. License notes for `llms.txt`
@@ -351,3 +351,573 @@ outside keep their *untrusted* mark and the agent is told so. License notes for 
 ([repository](https://github.com/agentskills/agentskills), Apache-2.0): we use the formats, not code.
 
 **Tasks:** AG-1 to AG-6.
+
+## 6. Studios working together, and games
+
+### One rule for all studios
+
+Today content moves between studios in several ways: copy, Proto to Code links, Pixel round trip for World textures
+([#217](https://github.com/philppplik/open-fini/pull/217)), workbook ranges in slides. The person has to know which one
+applies. We introduce **one linked object** (IX-1): a reference to a document or a part of it, a version, a cached picture or
+clip, and how to update it. Every studio shows the same small badge with *Update*, *Open the original*, *Unlink*.
+
+| From → to | Today | What we build | Order |
+| --- | --- | --- | --- |
+| World → Scene | Nothing; T17 planned | World clip: camera, range, resolution, transparency. Draft picture at once, final frames in the background, cached by content. Changed scene: badge and update of changed ranges | 1 |
+| World → Pixel, Layout, Presentation, Proto, website | Export by hand | Linked picture with a camera; the view can be turned in place. Turntable for slides; `<ofini-world>` for websites (T18) | 1 |
+| Vector, Pixel → World | Import, texture round trip | Logo to a 3D object that follows the logo | 2 |
+| Scene → Presentation, Code, Proto | Export by hand | Linked video with a poster picture | 2 |
+| Spreadsheet → Presentation, Document, Layout, Scene | Ranges in slides, data merge | Linked tables and charts; one video version per row (`versions-from-table`) | 2 |
+| Proto → Code → Proto | Code link; V4.2 planned | V4.2 | 3 |
+| Proto, Vector → Scene | Nothing | Animated frame as a clip with alpha (after MO-1) | 3 |
+| Brand colors and fonts → all | Separate palettes | A *brand* in the resource library (S2.9): change it once, see where it applies, update | 2 |
+
+*Send to…* in every studio offers only targets that fit the selection, and the assistant has one tool for the same thing:
+`suite_send { from, to, as: "linked" | "copy" }`. Skills that cross studios: `logo-to-3d-intro` (Vector, World, Scene),
+`product-launch-kit` (Pixel, World, Layout, Scene, website), `data-to-video-versions`, `scene-from-storyboard`,
+`3d-hero-for-website`, `deck-with-3d-model`.
+
+### Games: World plus Code
+
+**Exists.** World scenes with animation (#216), glTF export, web projects with a live preview, starters for small 2D games
+(`engine/web/tpl/starters-games.js`), T18 (World player) planned. **Missing:** behavior, physics, input, sound, a way
+to press *Play* in a scene.
+
+**What we build.** A game is a normal web project in the Code Studio with a scene file and a small readable runtime,
+not a closed engine. That way it can be published like any site, and a developer can continue in any editor.
+
+| Piece | Choice | License | Note |
+| --- | --- | --- | --- |
+| Rendering | three.js, the same material compiler as the studio | MIT | Already vendored |
+| Physics, collisions, character controller | [Rapier](https://github.com/dimforge/rapier) `@dimforge/rapier3d` 0.21.0 | Apache-2.0 | Rust compiled to WebAssembly, 5 MB unpacked for the package. The JavaScript bindings now live in the main repository. Downloaded with the first game, not part of the app start |
+| Path finding | [recast-navigation-js](https://github.com/isaac-mason/recast-navigation-js) | MIT | Only in the templates that need it |
+| Sound | Web Audio, own small mixer; [howler](https://github.com/goldfire/howler.js) not needed | — | Positions from the scene |
+| Objects and behaviors | Own small component list; [koota](https://github.com/pmndrs/koota) (ISC) if projects outgrow it | — | |
+| Rejected | [Bevy](https://github.com/bevyengine/bevy) (MIT or Apache-2.0), ammo.js | — | A second renderer and build chain; Rapier covers physics |
+
+| In the World Studio | In the exported project |
+| --- | --- |
+| *Play* starts the scene in the viewport with a fixed time step and stops where it began; nothing is saved | `game.js` (loop with 60 steps per second, pause, restart), `scene.glb`, `behaviors/*.js`, `input.js`, `ui.html` |
+| A *Behavior* card per object with ready blocks: solid, falls, can be collected, moves on a path, door, enemy follows, camera follows, starts a sound, finish | Each block is one readable file that can be edited |
+| Collision shapes chosen automatically (box, capsule, hull), visible as an overlay | The same shapes |
+| Controls named by action: move, jump, use | Keyboard, gamepad and touch from one list |
+
+**Templates:** collect and jump (third person), obstacle ball, top-down adventure, product explorer (no game, but the
+same technology). **Skills:** `game-from-idea`, `level-layout`, `game-feel` (camera, sound, feedback), `balance-and-playtest`
+(the assistant plays through a script and reports dead ends), `game-performance`, `game-publish`. **Tools:** `game_behavior`,
+`game_play` (start, send inputs, step, read state, screenshot), `game_check` (reachable goals, falls out of the world, frame
+time), `game_export`.
+
+**How it stays simple.** Someone says "a game where a fox collects acorns", gets a playable scene and changes it by
+sentence or by card. Code is one click away and never required.
+
+**Risks.** Endless scope: we do not promise multiplayer, consoles or large worlds. Behaviors are code: they run in the
+sandboxed preview frame, not in the app. Characters need the work of [WD-3](#world-in-depth-tasks).
+
+**Tasks:** IX-1 to IX-4, GM-1 to GM-4.
+
+## 7. World in depth
+
+**In place or in review:** WebGPU with WebGL 2 as fallback, physical materials, image-based light, shadows, 44 material nodes
+and 26 starter materials (#214), node editor and baking (#217), modeling (#211, #212), animation (#216). **Planned:** shader
+nodes (T9), post effects, particles and sky (T10), sculpting (T12), UV (T13), assistant tools (T15), renders to other
+studios (T17), player (T18). This section adds what films and games need beyond that.
+
+### Path tracing, light and reflections
+
+| Option | State (2026-12-23) | Verdict |
+| --- | --- | --- |
+| Ray tracing in the WebGPU standard | [Requested for years](https://github.com/gpuweb/gpuweb/issues/535); a [ray query proposal](https://github.com/gpuweb/gpuweb/pull/11056) was opened on 2026-10-13. Nothing to ship on | Watch |
+| [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.31 (2026-12-09, MIT) with `WebGPUPathTracer` | Runs as compute shaders on [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) (MIT). Traces three.js material graphs [with listed limits](https://github.com/gkjohnson/three-gpu-pathtracer/blob/main/src/webgpu/API.md): opacity graphs are wrong in shadows, strong emission converges slowly, positions are not displaced. Its README calls the WebGPU part not yet stable. 749 KB unpacked | **Use**, version pinned, behind *Final picture (preview)*, on demand |
+| Own path tracer in Rust on the processor | Runs anywhere, exact, slow; a second material system to keep equal | Only as a reference for tests, if differences cannot be explained otherwise |
+| Rust with `wgpu` and hardware ray query (desktop) | Experimental in [wgpu](https://github.com/gfx-rs/wgpu) (MIT or Apache-2.0); a second renderer beside three.js | Later, after a measured spike (RE-1) |
+| TextureCraft renderer (ArtCraft) | Path tracer and its own BVH in Rust (`crates/geom/src/bvh.rs`, `crates/render/src/trace/`) | Reference for that spike |
+
+**For the person** this is one choice in the render dialog: *Fast* (what you see) or *Best light* (path traced, with a
+progress bar and a usable preview after seconds). Before the render, unsupported material parts are baked (#217 can do it)
+or named. Without WebGPU, *Best light* says why it is missing.
+
+For real-time reflection and light we extend T10 rather than adding a system: reflection probes that place themselves in
+rooms, screen-space reflections and ambient occlusion from the post stack, light linking, portals for windows, IES light
+profiles as an import (S2.9), and *light by picture*: name a mood or give a reference and compare.
+
+### Characters and animation
+
+`three.js` can play skeletons and has a [retargeting helper](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/utils/SkeletonUtils.js);
+our document model stores skins but does not edit them. Order: **use** characters, then **pose**, then **build** them.
+
+| Step | Content | Source |
+| --- | --- | --- |
+| 1 · Play | Skins and morph targets play; clips on lanes with cross fade; also under Scene's frame-exact export | ArtCraft `CharacterAnimationManager.ts`: playhead-driven clip lanes, a good small model to port |
+| 2 · Pose | Pick a joint in the view and turn it; two-bone inverse kinematics for hands and feet; pose library | ArtCraft `KinHelpers/FKHelper.ts`, `PoseModeSelector.tsx` as ideas; own IK (published two-bone formula) |
+| 3 · Retarget | Map bone names to a standard human skeleton, preview, correct by hand; read BVH files | three.js helper as a start; own mapping |
+| 4 · Rig | Place markers on a human model, get skeleton and weights; repair weights by painting | Own. [UniRig](https://github.com/VAST-AI-Research/UniRig) (MIT) as an optional model for strong graphics cards |
+| 5 · Simulate | Rigid bodies baked to keys with Rapier; cloth and hair later | Rapier |
+
+**Material for it.** One or two own mannequins under CC0 with about 30 basic motions; they do not exist yet. Mixamo files
+may be used in a person's project, but not passed on as files (Adobe's own terms were read only in a forum summary), so
+we never ship them. ArtCraft's excluded character files stay excluded.
+
+### Shaders, simulation, content
+
+- **Shaders:** T9 as planned. Add 12 finished looks (toon, hologram, water, glass with dispersion, fresnel glow, dissolve,
+  holographic foil, snow on top, wet surface, force field, fur shells, print halftone) as editable graphs.
+- **Simulation:** T10 particles, then rigid bodies baked to keys, then simple cloth. No fluid simulation planned.
+- **20 new in-house materials** (QW-4), all procedural, tileable and made by us: brushed brass, hammered copper, corroded
+  steel, carbon fiber, terrazzo, travertine, slate, cracked clay, wet asphalt, cobblestone, moss on rock, oak planks,
+  walnut end grain, cork, linen, corduroy, quilted leather, woven rattan, frosted glass, iridescent foil. Compare the list
+  with the 26 in #214 before starting; replace doubles.
+- **Showcase** (WD-6): a small animated island built only with the World tools and `ofini`, as a `.ofini` file for the owner
+  to judge as a template. It is also the first real test of T15.
+
+### Skills and tools
+
+[World concept, section 10](world-studio.md#10-ai-vibe-tools) lists 25 tools and 10 skills;
+[suite tools](suite-tools-and-skills.md#world) adds 11 tools and 6 skills. New here:
+
+| New World tool | Actions |
+| --- | --- |
+| `world_look` | Set a complete look: light, sky, exposure, post effects, color; compare variants |
+| `world_character` | Import, play, blend, pose, retarget, look at |
+| `world_scatter` | Plants, stones, people on surfaces with density, slope and distance rules |
+| `world_simulate` | Drop, stack, collide; bake to keys |
+| `world_path_trace` | Test picture, final picture, noise and time estimate |
+| `world_shot` | Shot list with camera, length and movement; storyboard; send to Scene |
+| `world_critique` | Contact sheet with findings: scale, floating objects, dark parts, repeated textures, empty composition |
+
+| New World skill | Trigger |
+| --- | --- |
+| `stylized-environment` | "A cute island", "a neon street" |
+| `realistic-interior` | "Show my room with this sofa" |
+| `lighting-by-mood` | "Make it feel like early morning" |
+| `character-in-scene` | "A person walks through the hall" |
+| `camera-direction` | "Film it like a commercial" |
+| `scene-critique` | "Why does it look cheap?" |
+| `hero-material` | "Make it look like real brushed metal" |
+| `data-to-3d` | "Turn this table into a 3D chart" |
+| `packaging-mockup` | "My label on a bottle" |
+| `architecture-massing` | "A house from these measurements" |
+| `low-poly-asset-kit` | "Ten matching props for a game" |
+| `motion-graphics-3d` | "Our logo flies in, loops" |
+| `fix-imported-model` | "The model from the internet looks broken" |
+
+| New Scene skill (beyond the [six planned](suite-tools-and-skills.md#scene)) | Trigger |
+| --- | --- |
+| `interview-edit` | "Two cameras, one conversation" |
+| `music-video-cut` | "Cut it to the beat, faster at the end" |
+| `trailer-structure` | "Make a trailer from this" |
+| `tutorial-screen-recording` | "Clean up this screen recording" (zoom to clicks, waiting removed, chapters) |
+| `documentary-stills` | "Bring these old photos to life" |
+| `sound-design-basic` | "It sounds empty" (room tone, accents, music, ducking) |
+| `dialogue-clean-up` | "The voice is noisy and too quiet" |
+| `match-two-cameras` | "The shots look different" |
+| `subtitle-translate` | "German subtitles, short lines" |
+| `kinetic-typography` | "Animate the quote" |
+| `3d-shot-insert` | "Put the product from World into this video" |
+| `hook-and-retention` | "People stop watching after three seconds" |
+| `accessibility-video` | "Captions, audio description, no flashing" |
+| `storyboard-to-animatic` | "Turn these sketches into a rough film" |
+
+Scene tools to go with them: `scene_transcript_edit` (SC-8), `scene_reframe` (SC-9), `scene_match` (color of two clips),
+`scene_sync` (cameras by sound), `scene_world_clip` (T17), `scene_review` (black frames, flashes, clipped sound, text outside
+the safe area).
+
+**Tasks:** WD-1 to WD-7, SN-1 to SN-3.
+
+## 8. Office compared with LibreOffice
+
+**The license, plainly.** LibreOffice is under the [Mozilla Public License 2.0](https://www.libreoffice.org/licenses/), with
+older parts under other terms. That license works per file: code copied or translated from it stays under it. OpenFini is MIT
+and wants to stay in one license, so: **we may study how LibreOffice behaves, read its help, and use the installed program to
+check our files; we do not copy or translate its code, icons or templates.** Whoever implements a feature works from the ODF
+and OOXML standards and from observed behavior ([clean-room rules](../clean-room.md)).
+
+**State of LibreOffice:** [26.8](https://whatsnew.libreoffice.org/26.8/) (2026-08-26) brought better justified text,
+calculated fields in pivot tables, sections and mixed slide sizes in Impress, and editable table styles.
+
+### Where Office is weak today
+
+*Small windows.* The styles contain one rule for narrow windows in the shared Office frame: below 900 px the side panel
+**disappears** (`styles/office.css` line 71). Spreadsheet, Presentation and the ribbon have no width rules. So at laptop
+size with an open chat, functions are cut off or gone. This was read from the code, not tried in every window.
+
+*Real files.* Round trips with our own files are tested; files from Excel, Word, PowerPoint and LibreOffice are not (R4.2,
+R4.3). Until then, "opens your documents" is unproven.
+
+### Priorities
+
+P1 = a normal user meets it in the first week. "Has it": LibreOffice.
+
+| # | Studio | Missing or weak | P | Size | Task |
+| --- | --- | --- | --- | --- | --- |
+| 1 | All | Ribbon with overflow menu, side panel as a drawer, chat beside a usable document from 1024 px, touch at 768 px | P1 | M | QW-3, OF-1 |
+| 2 | All | Test with real files and with LibreOffice as a second reader | P1 | M | OF-2 (R4.2, R4.3, DO-1) |
+| 3 | Document, all | Spelling with suggestions, language per paragraph, hyphenation | P1 | L | OF-3 (LA-10) |
+| 4 | Document | PDF with embedded fonts (today Windows-1252 only) | P1 | M | OF-4 (R10.1, DO-6) |
+| 5 | Document | Different first and even pages, page borders, sections with own direction | P1 | M | OF-5 (DO-5) |
+| 6 | Document | Word comments and tracked changes survive a round trip | P1 | M | OF-5 |
+| 7 | Spreadsheet | Select several ranges, pictures, comments and formatted text in cells | P1 | L | OF-6 (SH-5) |
+| 8 | Spreadsheet | `LET`, `LAMBDA`, `A1#`, `INDIRECT`, `OFFSET` | P1 | M | OF-7 (SH-1) |
+| 9 | Spreadsheet | Number, date and list separators by language | P1 | M | OF-7 |
+| 10 | Presentation | Animations and media imported and exported; audio and video on slides | P1 | L | OF-8 (PR-5) |
+| 11 | Presentation | Several masters, sections, text that shrinks to fit | P1 | M | OF-8 (PR-2, R10.5) |
+| 12 | Presentation | Presenter view in its own window | P1 | S | QW-10 |
+| 13 | Document | Mail merge for letters, labels, envelopes from a sheet | P2 | M | OF-9 (DO-3) |
+| 14 | Document | Equations from and to Word (OMML); drawing shapes in text | P2 | L | OF-10 |
+| 15 | Spreadsheet | Pivot tables as real pivot parts, refresh, calculated fields | P2 | L | OF-11 (SH-3) |
+| 16 | Spreadsheet | Goal seek, solver, scenarios | P2 | M | OF-11 (SH-4) |
+| 17 | Spreadsheet | ODS: charts and conditional formats written | P2 | M | OF-2 (R10.4) |
+| 18 | Presentation | Morph transition | P2 | M | MO-1 matcher (PR-1) |
+| 19 | Whiteboard | Connectors that route around shapes, libraries, live cursors, present from frames | P1 | M | OF-12 (WB-1, 2, 4, 6) |
+| 20 | Draw (Vector) | Dimension lines, connectors, layers per page: covered by Vector and S4.4 | P2 | — | S4.4 |
+| 21 | All | Fill in, comment, sign and redact PDFs | P2 | L | OF-13 (DO-2) |
+| 22 | All | Macros: recorded steps become flows (FL-5); no Basic or VBA | P3 | — | FL-5 |
+
+**Not planned:** a database program like Base, running macros of foreign files, exact pagination equal to Word. Differences are
+listed after opening ("two things look different"), with a button that shows them.
+
+**How it stays simple.** The ribbon shows the common functions of the current object. Everything else is in search and in
+*More*. The assistant explains by doing: "add page numbers from page 3" is one request.
+
+**Tasks:** OF-1 to OF-13.
+
+## 9. Motion and transparency in Proto
+
+### Motion
+
+**Exists.** Interactions with triggers, smart animate between two frames, spring easing, a player, HTML export. **Missing:** a
+timeline inside a frame, keys, loops, export of motion.
+
+Figma opened Motion (help center article 39582753756695) as a beta on 2026-06-24: timeline, presets,
+export to CSS, React, MP4, WebM and animated SVG, and Lottie since 2026-09-30 (forum posts by Figma).
+
+| Piece | Decision |
+| --- | --- |
+| Model | Keys per layer and property in the frame, stored like World's (#216) and Scene's keys, one easing editor for all three |
+| Two levels | *Effects* first: appear, slide, bounce, pulse, press, loop, stagger a list; one click with a preview on hover. *Timeline* opens below for details, as in World |
+| Micro-interactions | Hover, press, focus, loading and success as ready states on components; `prefers-reduced-motion` gets a calm version automatically |
+| Smart animate | Same matcher by name for frames and slides (PR-1) |
+| Export | CSS and Web Animations in HTML and components; Lottie JSON and dotLottie; animated SVG; video and GIF through Scene. Before export a list says what a format cannot hold |
+| Lottie | Write our own exporter from the public format documentation; test with [lottie-web](https://github.com/airbnb/lottie-web) (MIT). ArtCraft's `craft-libs/crates/lottie` as a reference for import. GSAP is not used: no open source license in its repository |
+
+Assistant: `proto_motion` (preset, key, stagger, preview as a contact sheet, export); skills `micro-interactions`,
+`onboarding-motion`, `logo-loader`, `motion-tokens`, `motion-review` (too slow, too much, ignores reduced motion).
+
+### Truly transparent pages
+
+The page color exists and may already be empty in the file format (`engine/proto/schema.js`, `validate.js`), but the
+interface always falls back to `#f4f4f5` (`proto/panels/design.js` line 212, `proto/view.js` line 433) and screenshots to
+white (`proto/ai-runtime.js` line 108). QW-2:
+
+- Page color gets *Transparent*; the canvas shows a checkerboard with a subtle pattern (settable: dark, light).
+- PNG, WebP and SVG export have no background unless a frame has one; HTML export writes no page color. JPEG and PDF say that
+  they use white.
+- Contrast checks, plugins and assistant screenshots treat it as *unknown background* and say so instead of assuming white.
+- Accepted when an exported PNG has alpha 0 in the corners, the file survives save and reopen, and undo works.
+
+**Tasks:** QW-2, MO-1 to MO-3.
+
+## 10. ArtCraft as a source
+
+The [license verdict](studio-gap-analysis.md#artcraft-and-photocraft-what-openfini-may-reuse) stands: code since the change of
+license is under MIT or Apache-2.0. We choose MIT, name ArtCraft in the file header, in `THIRD_PARTY_NOTICES.md` and
+in the clean-room log, pin a commit, and take no names, logos, excluded assets, older code or services.
+**`craft-skills` has no license file: do not use it.**
+
+These repositories are young and change daily; read on 2026-12-22 and 23. Paths are inside
+[github.com/storytold](https://github.com/storytold). Descriptions come from their own package files; we have not run or
+tested any of it.
+
+| For | Repository and path (commit) | What it is | Verdict | Size |
+| --- | --- | --- | --- | --- |
+| Office, Layout | `craft-libs/crates/proof/src` (`8c27b5d5`) | Spelling, suggestions, hyphenation, reader for Hunspell dictionaries | **Port first**, as WebAssembly. Dictionaries have their own licenses, one check per language | M |
+| Scene | `filmcraft/crates/audio-dsp/src/loudness.rs`, `ducking.rs` (`323d3456`) | Loudness by BS.1770, ducking | Rewrite in JavaScript, use as a test reference: our measurement exists | S |
+| Scene | `filmcraft/crates/scopes/src`, `crates/color/src/lut.rs`, `log.rs` | Waveform, vectorscope; `.cube` and camera curves | Rewrite small; a shader is faster for scopes | M |
+| Scene | `effectcraft/crates/track/src` (`a7e99d34`): `klt.rs`, `stabilize.rs`, `plane.rs`, `roto.rs`, `camtrack.rs` | Point, plane and camera tracking, stabilization, roto brush | **Port** `klt`, `stabilize`, `plane` as WebAssembly; the camera solver later | L |
+| Scene | `craft-libs/crates/captions`, `crates/timeline` | Caption formats; OTIO, FCPXML, EDL | Port when professionals ask for the exchange | M |
+| Scene, Proto | `craft-libs/crates/lottie/src` | Lottie and dotLottie reading and writing | Rewrite the export in JavaScript (our model is JavaScript), compare results | M |
+| World | `artcraft/frontend/libs/components/pagescene/src/lib/engine/` (`9dc39b59`): `animation/CharacterAnimationManager.ts`, `KinHelpers/FKHelper.ts`, `cameraMath.ts`, `InfiniteGridHelper.ts` | Clip lanes, joint posing, camera math | **Port** the pure parts; rewrite the React interface | S each |
+| World | same, `editor/SelectionOutlinePass.ts`, `PostProcessingPipeline.ts` | Post effects for the older WebGL renderer | Rewrite in our node system (T10) | — |
+| World, Pixel | `texturecraft/crates/paint/src` (`a05b5548`): `raster.rs`, `stroke.rs`, `visibility.rs` | Painting on models across UV seams | Study for S4.6; port as WebAssembly if our own approach shows seams | L |
+| World | `texturecraft/crates/bake/src` | Normal, height, occlusion, curvature from detailed to simple meshes | **Port** for `world_bake` | L |
+| World | `materialcraft/crates/nodes`, `crates/eval` (`07dde418`) | Tileable noises, graph with a content cache | Idea of the cache for Flows; our nodes exist | S |
+| Spreadsheet | `gridcraft/crates/functions/src` (`05df6c8b`): `ets.rs`, `dynamic.rs`, `financial.rs` | Function library | Reference for tests; rewrite single missing functions | S each |
+| Document | `wordcraft/crates/layout/src` (`3b41137c`): `notes.rs`, `table_flow.rs`, `floats.rs` | Footnotes, tables across pages, floating pictures | Ideas and test cases. Our layout is HTML-based, so a port does not fit | — |
+| Presentation | `deckcraft/crates/anim/src/morph.rs` (`85ace087`) | Morph matching | Ideas; our Proto matcher exists | S |
+| Layout, print | `craft-libs/crates/prepress/src`, `crates/print/src/sheets.rs`, `crates/cms` | Ink plates, coverage, imposition, a CC0 profile made from FOGRA39 data | Reference for S4.1 and S4.2. The profile does not change the [decision](suite-tools-and-skills.md#open-questions) to bundle none | L |
+| Layout | `designcraft/crates/compose/src/grep.rs` (`d776df98`) | Styles by pattern | Rewrite small (LA-4) | S |
+| Pixel | `craft-libs/crates/raw/src/dng.rs` | DNG reading | Candidate for E4.2. Other camera formats: [clean-room rule 4](../clean-room.md) forbids private formats without a public specification | M |
+| AI | `craft-ai-integrations` (`145a4f1c`): `ai-core`, feature catalog | Models as data with size, checksum, license; consent before a download; provider described by a file | Same design for LM-2; write it ourselves (small) | — |
+| Flows | same, `craft-ai-comfyui` | Client for a ComfyUI server | Reference for one step type | S |
+
+**Rule for porting:** port when the algorithm is hard, has tests and stands alone. Rewrite when it is interface code, tied to
+their document model, or under 300 lines. The first port also sets the pattern: header, notice, golden tests, fuzzing for
+anything that reads files. Every port needs the engine base E2.1.
+
+## 11. Rust engines that pay off
+
+(The request once said "engines in react"; Rust is meant.) The [engine plan](optimization-native-engines.md) has the measured
+figures and the rule: move code only if a benchmark shows at least three times the speed, and never cross the border to
+Rust per frame.
+
+| Engine | Reason | Evidence | Verdict |
+| --- | --- | --- | --- |
+| Pixel filters, resampling | Live filters stutter | Measured: blur of 2 megapixels about 110 ms, goal 25 ms; live filter 133 ms, goal 33 to 50 | **Yes**, E2.1, E2.2 |
+| Content-aware fill | Blurry above 60,000 pixels | Known limit | **Yes**, E2.3 |
+| Video export and proxies | MP4 often missing on Linux; files over 4 GB fail | Known limits (SC-2) | **Yes**, E4.1 |
+| Tracking, stabilization | Not possible in time in JavaScript for long clips (*estimate*) | Existing Rust code to port | **Yes**, SN-3 |
+| Spelling | Large word lists with little memory | Existing Rust code to port | **Yes**, OF-3 |
+| Physics | Needed for games | Rapier is ready | **Yes**, as a finished package |
+| Speech and models | Separate native runtimes | [Section 4](#4-local-models-made-easy) | **Yes**, supervised, not our code |
+| Text shaping | OpenType, right-to-left | E2.4, X-4 | **Yes**, one engine for all studios |
+| World mesh kernel | Goal: change 100,000 points in 50 ms | Measure first (E5.3) | Only where missed |
+| Path tracing | Quality on the desktop | [Section 7](#path-tracing-light-and-reflections) | After the three.js route, spike RE-1 |
+| Spreadsheet calculation | Large workbooks block the window | Worker first (E1.3) | Not yet |
+| Document models, flows, interface | Shared with the PWA and `ofini`, easy to change | — | **No**, stays JavaScript |
+
+## 12. Professional presets and imports
+
+Decided and planned as **S2.9**, see [Resources people bring themselves](suite-tools-and-skills.md#resources-people-bring-themselves):
+all functions and presets for common jobs are built in; profiles, norm rule sets, swatches and templates can be imported by
+everyone. This plan adds only new kinds for that library: flows, looks and light setups, IES light profiles, `.cube` color
+tables, pose and motion clips, game behaviors, dictionaries.
+
+## Wave plan
+
+**Rules.** At most four tasks at once, one per lane, so that two agents rarely touch the same files. One task is one pull
+request. Every task keeps the budgets for visible controls ([UX rules](suite-tools-and-skills.md#ux-rules-that-keep-this-calm)),
+adds German texts, and is finished only when both halves work: reachable by asking, and by hand.
+
+| Lane | Files it owns | Shared files: rebase daily, one small change at a time |
+| --- | --- | --- |
+| **A · AI and Vibe** | `app/src/vibe/`, `ui/vibe/`, `ai/`, new `app/src/flows/` | `vibe/session.js`, `vibe/tools/index.js`, `ui/vibe/chat.js`: **only lane A**. `styles/vibe*.css` |
+| **B · Platform and agents** | `src-tauri/`, `cli/`, `engine/mcp/`, `capabilities/`, `ui/code/`, `engines/` | `src-tauri/src/lib.rs`, `Cargo.toml`, `cli/lib/main.mjs`: **only lane B** |
+| **C · 3D, film, games** | `app/src/world/`, `engine/world/`, `app/src/scene/`, new `engine/web/game/` | `scene/timeline.js` (Scene, World and Proto use it) |
+| **D · Design and Office** | `app/src/office/`, `app/src/proto/`, `engine/proto/`, `engine/layout/`, `engine/pixel/`, `engine/vector/` | `core/doc.js`, `engine/dl.js`: one task at a time |
+| All | — | `scripts/size-budget.json`, `i18n/locales/`, `CHANGELOG.md`, `docs/capabilities.md` (generated: run `npm run capabilities` again, never merge by hand) |
+
+### W0: land and polish
+
+**First merge what is open.** Every open branch gets harder to merge each day; four of them conflict today
+(#205, #208, #211, #215).
+
+| Order | Pull requests | Why |
+| --- | --- | --- |
+| 1 | #218 | Fixes that prevent lost work; brings the journey runner every later task uses |
+| 2 | #205, then #208 | The registry is the base of A and B; #208 is stacked on it |
+| 3 | #206, then #215 | The process host is the base of local models, voice and tasks |
+| 4 | #211 → #212 → #214 → #217, and #216 after #212 | The World stack. Look into the renderer hang in headless starts that #216 reports (3 to 4 of 12) before World leaves Labs |
+
+**Quick wins.** Each is under one day and most have no dependency. ★ = seen by everyone at once.
+
+| Id | Task | Lane | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| **QW-1** ★ | Message icons in Vibe always visible | A | — | `styles/vibe.css`, `vibe-ui.css`, `vibe-bubbles.css` | Visible without hover for both sides, light and dark, contrast 3:1 or better |
+| **QW-2** ★ | [Transparent pages](#truly-transparent-pages) in Proto | D | — | `proto/panels/design.js`, `proto/view.js`, `proto/ai-runtime.js`, `engine/proto/export*`, `engine/proto/lint.js` | See the list there |
+| **QW-3** ★ | Office: side panel as a drawer under 900 px, ribbon scrolls or folds | D | — | `styles/office*.css`, `office/toolkit/ui.js` | All commands reachable at 768, 1024 and 1280 px; journey with the chat open |
+| **QW-4** ★ | [20 new materials](#shaders-simulation-content) | C | #217 | `engine/world/material/presets.js` | Tile without a seam, same look on both backends within the test limit, searchable |
+| **QW-5** | Loudness: normalize and ducking (SC-7) | C | — | `scene/audio.js`, `scene/ai-auto.js` | Target −14 or −16 LUFS within 0.5; undo; assistant tool |
+| **QW-6** ★ | `ofini agent connect` and *Connect an agent* | B | — | new `cli/lib/agent.mjs`, `ui/vibe/settings-mcp-server.js` | Claude Code, Codex, Cursor, OpenCode; backup; undo; test call |
+| **QW-7** | `llms.txt`, `ofini skills export` | B | — | `site/build.mjs`, new `cli/lib/skills.mjs` | Generated in the build, valid Agent Skills folders |
+| **QW-8** ★ | The assistant can run app commands by id | A | #205 | `vibe/tools/system.js` | "Open the layers panel in split view" works; risky commands ask |
+| **QW-9** | Device check in the Doctor (LM-1) | B | — | new `src-tauri/src/device.rs`, `ui/` Doctor | RAM, graphics memory, disk on three systems; "unknown" instead of a guess; nothing leaves the device |
+| **QW-10** | Presenter view in its own window | D | — | `office/slides/present.js` | Two screens; falls back to today's view |
+| **QW-11** | Harmonize a layer with its background (PX-7) | D | — | `engine/pixel/adjustments.js` | As R11.4 |
+| **QW-12** | Present a whiteboard from its frames (WB-4) | D | — | `office/board/view.js` | Arrow keys, animated camera, reduced motion |
+| **QW-13** | Refresh the Pixel wiki page (PX-15) and known limits | D | — | `wiki/`, `docs/known-limits.md` | `npm run wiki:check` |
+
+### W1 to W5 at a glance
+
+| Wave | Goal a person can feel | A · AI and Vibe | B · Platform and agents | C · 3D, film, games | D · Design and Office |
+| --- | --- | --- | --- | --- | --- |
+| **W1** | "I ask for a 3D island and watch it grow. I can undo any step." | V0.1, LV-1, V0.4, LV-2 | S1.4, LM-2, LM-3, S2.4 | T15 (with S3.3), WD-6, T17, T10 | OF-1, OF-2, S1.3, OF-5 |
+| **W2** | "Private AI with one button. I talk, it does." | S2.3, VC-1, VC-2, VC-3, S2.2 | LM-4, E0.1, E2.1, VC-4, AG-1, S1.5, S1.6 | WD-1, T9, IX-1, SN-1, SN-2 | S1.7, S1.8, S2.6, S2.7, MO-1, OF-3 |
+| **W3** | "My recurring work runs by itself. Any agent can use everything." | FL-1, FL-2, FL-3, V0.2, V0.3 | S3.1, AG-2, AG-3, AG-4, LM-5, S2.5 rest | S2.8, T18, GM-1, GM-2, WD-2, WD-3 | OF-6, OF-7, MO-2, OF-4, OF-8 |
+| **W4** | "I make a game, a film with my 3D shots, an app." | FL-4, FL-5, LV-3, V1.1, V1.4, VC-5 | C0.1, C0.4, C1.1, C1.2, C1.4, S3.2, AG-5, E2.2, E2.3 | GM-3, GM-4, SN-3, T12, T13, WD-4 | S2.9, OF-9, OF-12, MO-3, S3.4, S3.5, IX-2 |
+| **W5** | "Professionals stay, because it goes deep." | V1.2, V1.3, V2.*, V3.*, VC-6, FL-6, LM-6 | C2.*, C3.*, E1.*, E3.*, E4.1, AG-6, LM-7, RE-1 | S2.11, T14, WD-5, WD-7, S4.5, S4.6, IX-3, IX-4 | S3.6 to S3.8, OF-10, OF-11, OF-13, S4.1 to S4.4, S4.7, gap items below |
+
+Within a cell the order is the order of work. A free lane takes the next task of its own cell, not one of another lane.
+T17 may start when #216 is in; WD-6 starts as soon as the first ten T15 tools work. S2.2 waits for S1.8, and S3.1 delivers
+studio by studio, Scene last (after S2.8).
+
+### New tasks
+
+**AI workflows**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| FL-1 | Flow format, checker, runner with cache, limits, approval and resume; `ofini flow run, check, list, log, resume` (command file through lane B) | L | #205 | new `engine/flows/`, new `cli/lib/flow.mjs`, new ADR | The example of [section 1](#what-we-build-flows) runs in the app and without a window with the same files as result; a changed input voids an approval; a run resumes after the process was ended |
+| FL-2 | List view, run view with previews and cost, templates | M | FL-1 | new `app/src/flows/`, `ui/vibe/` | Someone new runs *Product photos to posts* in under two minutes without help text |
+| FL-3 | *Turn this chat into a flow*; *Describe it* | M | FL-1, V0.1 | `vibe/tools/`, `flows/record.js` | Eight of ten recorded test chats become a flow that runs |
+| FL-4 | *Show as nodes* on the shared canvas | M | FL-2, #217 | `flows/canvas.js`, `ui/nodes/` | List and canvas edit the same file; everything by keyboard |
+| FL-5 | Recorder without a chat, *Repeat on many files* (is S4.8, X-2 and PX-6) | M | FL-1, S2.6 | `flows/record.js` | 50 pictures; one failure does not stop the others |
+| FL-6 | Triggers while the app runs (is V4.4), sharing, more templates | M | FL-2, owner decision | `flows/triggers.js` | Missed schedules are shown, not run in a burst; a shared flow arrives switched off |
+
+**Seeing the AI build**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| LV-1 | *Now* line and marks on the canvas, *Follow*; one adapter per studio | M | #205 | `ui/vibe/chat.js`, `ui/vibe/tool-format.js`, new `ui/ai-marks.js` | In all studios with a canvas; tool names never shown; calm with reduced motion |
+| LV-2 | Result card with before and after, undo of one step, *Continue by hand* | M | V0.1 | `ui/vibe/changes.js`, `undo-ui.js` | Undo of a middle step works or says which later step depends on it |
+| LV-3 | Growing preview for design, slides, 3D and video; variants to choose from | M | LV-1, T15 | `ui/vibe/preview-card.js` | First picture under 2 s after the first change; three variants cost at most three runs |
+
+**Voice**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| VC-1 | Fixed commands on the registry, German and English, dictation versus command | M | #205, S2.3 | new `vibe/voice-commands.js` | 100 spoken test commands per language as text; under 5 wrong runs per 100 |
+| VC-2 | Voice bar: heard, doing, stop, spoken confirmation | M | VC-1, LV-1 | `ui/vibe/panel-voice.js`, new `ui/voice-bar.js` | A risky action needs the object's name; Esc and "stop" end speech and run |
+| VC-3 | Interruption, short spoken answers, "no, the other one" | M | VC-2 | `vibe/speech*.js` | The voice falls silent within 200 ms after the person starts to speak |
+| VC-4 | Local speech pack: sherpa-onnx, VAD, recognition, one voice per language | L | LM-2, #206 | new `src-tauri/src/speech.rs`, `platform/engines.js` | Works without a network; German and English; a voice's license checked before it enters the catalog |
+| VC-5 | Speed measurement, spoken test set, numbers on controls | M | VC-3, VC-4 | `tests/vibe/voice/`, new `ui/voice-labels.js` | Goals of [section 3](#what-we-build-hands-free) measured on a reference device; a task done without hands |
+| VC-6 | Cloud realtime voice with the user's key | M | VC-3, S2.2, owner decision | `ai/providers/` | Cost visible while it runs; ends by itself after silence; same tools and approvals |
+
+**Local models** (LM-1 is QW-9)
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| LM-2 | Signed catalog, download with resume, checksum, move and delete; shared with R11.1 | M | QW-9 | new `src-tauri/src/packs.rs`, new `app/src/ai/catalog.js` | A changed byte is refused; continues after a restart; license shown before the download |
+| LM-3 | `llama.cpp` supervised: start, key, health, unload, fall back to the processor | L | LM-2, #206 | new `src-tauri/src/inference.rs`, `ai/providers/` | Chat with tools on Windows, macOS and Linux; no window freeze; a crash shows one sentence and restarts |
+| LM-4 | *Private AI on this device*: three cards, one button, speed test, honest text | M | LM-3 | `ui/vibe/panel-models.js` | From a fresh installation to the first answer with two clicks plus waiting |
+| LM-5 | Small jobs here, large ones in the cloud: routing by task with evals | M | LM-4, V0.4 | `ai/routing.js` | Default model chosen from eval results, written down |
+| LM-6 | Vision pack: cut out, select subject, depth (is R11.4, PX-9, PX-14) | L | LM-2 | `engine/pixel/selection.js`, `src-tauri/src/speech.rs` as pattern | Better than today's classical method on the test pictures |
+| LM-7 | PWA: speech and cut out with transformers.js | M | LM-2 | new worker | Works in Chromium offline; clear text where WebGPU is missing |
+
+**External agents**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| AG-1 | Four permission profiles with time limit, per agent; self-approval impossible | M | S1.4 | `engine/mcp/`, `ui/vibe/settings-mcp-server.js`, `docs/security.md` | Tests try to raise the profile through text, tools and files, and fail |
+| AG-2 | State with versions, `events.wait`, `ofini log --follow --json` | M | S1.4, S3.1 | `engine/mcp/providers/`, `cli/lib/` | An agent notices a manual change and does not overwrite it |
+| AG-3 | `screenshot` for every studio, checkpoints, `batch` | M | S3.1, V0.1 | as above | Same picture tool everywhere; a batch is one undo step |
+| AG-4 | 20 agent evals across the studios | M | V0.4, S3.1 | new `tests/agents/` | Recorded baseline; the worst five tools improved |
+| AG-5 | Agent guide per studio, generated examples, `AGENTS.md` for new projects | S | QW-7, S3.1 | `docs/`, `ai/packs/guides` | Every example runs in CI |
+| AG-6 | Extensions add capabilities, skills, flow steps and materials with their own permissions | L | S2.6 | `app/src/extensions/` | A sample extension appears in search, assistant, MCP and flows |
+
+**Working together and games**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| IX-1 | Linked object: model, badge, update, `suite_send`; first World to Scene and Pixel | L | T17 | new `core/links.js` | Change the scene, update the film; missing original keeps the last picture; undo |
+| IX-2 | Linked pictures in Layout, Presentation, Proto; tables and charts from Spreadsheet | M | IX-1 | `office/slides/sheet-link.js`, `engine/layout/` | Same badge and words everywhere |
+| IX-3 | Brand across studios | M | S2.9 | `app/src/resources/` | Change one color, see all uses, apply as one step per document |
+| IX-4 | The six skills across studios, each with an eval | M | IX-1, IX-2 | `ai/packs/` | Checked results from a one-line request |
+| GM-1 | Runtime: loop, input, components, sound; export as a web project | L | #216, T18 core | new `engine/web/game/` | A scene becomes a project that runs offline; runtime under 60 KB gzip without three.js and physics (goal) |
+| GM-2 | Rapier, collision shapes, character controller, *Play* in the studio | L | GM-1 | `engine/web/game/physics.js`, `world/play.js`, `scripts/vendor.mjs` | Same input gives the same path twice; stopping restores the scene exactly |
+| GM-3 | *Behavior* card, blocks, four templates | L | GM-2 | `world/panels/behavior.js` | A layperson builds *collect and jump* without code |
+| GM-4 | Game tools and skills, automatic play test | M | GM-3, T15 | `capabilities/defs/world/`, `ai/packs/` | "A game where a fox collects acorns" gives a winnable game in 8 of 10 runs |
+
+#### World in depth tasks
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| WD-1 | *Best light*: path-traced pictures on demand, limits named or baked before | M | #217 | new `world/render/pathtrace.js`, `scripts/vendor-three.mjs` | Reference scenes against known results; loads only when used; *Labs* until the library calls it stable |
+| WD-2 | Reflection probes, light linking, *light by picture*, 12 shader looks | M | T9, T10 | `world/render/` | Both backends |
+| WD-3 | Skins and morphs play, clip lanes, pose with IK, two own mannequins | L | #216 | `engine/world/`, new `world/panels/pose.js` | Imported character walks, looks at an object, exports to glTF and Scene |
+| WD-4 | Retarget, BVH import, 30 basic motions | L | WD-3 | `engine/world/retarget.js` | Test motions on three different skeletons; feet slide under a set limit |
+| WD-5 | Rig and weights for human models | L | WD-4, T12 | `engine/world/rig.js` | From a static model to a walking one with at most 15 markers |
+| WD-6 | Showcase island, made with tools and `ofini` only | S | first T15 tools, QW-4 | outside the repository until the owner decides | `.ofini` file with materials, shaders, light and animation; list of what was missing |
+| WD-7 | Rigid bodies baked to keys, simple cloth | L | GM-2 | `engine/world/simulate.js` | Same result twice; editable afterwards |
+
+**Scene, Proto, Office, engines**
+
+| Id | Task | Size | Depends | Files | Done when |
+| --- | --- | --- | --- | --- | --- |
+| SN-1 | The 14 new and 6 planned skills with checks | M | V0.4 | `ai/skills-scene.js` | Each skill has an eval; every Scene tool named by a skill |
+| SN-2 | Cut by transcript (SC-8), `.cube` and scopes (SC-5), reframe (SC-9), `scene_review` | L | VC-4 for own transcripts | `app/src/scene/` | Deleting a sentence closes the gap without a click in the sound |
+| SN-3 | Tracking and stabilization from ArtCraft (R16.3, R16.4, SC-3) | L | E2.1 | `engines/track/` | Text follows a point on test clips; notices and golden tests |
+| MO-1 | Motion model, effects, timeline, assistant tool (PT-5); shared matcher (PR-1) | L | #216 | `engine/proto/motion.js`, `proto/panels/`, `scene/timeline.js` | *Slide in* with one click; editable below; plays in the HTML export |
+| MO-2 | Export: CSS, Web Animations, animated SVG, Lottie, video | M | MO-1 | `engine/proto/export/` | Rendered result compared with the player; losses listed before |
+| MO-3 | States for components, reduced motion, five skills | M | MO-1 | `engine/proto/`, `ai/packs/proto.js` | A button with hover, press and loading from one sentence |
+| OF-1 | Office frame for all widths: ribbon overflow, drawer, touch sizes; replaces the parts of QW-3 that were provisional | M | QW-3 | `office/toolkit/ui.js`, `styles/office*.css` | Journeys at 768, 1024, 1280 px and at 200 % text size |
+| OF-2 | Real-file corpus, round trip with LibreOffice in CI, ODS charts | M | — | `tests/office/interop/`, `scripts/interop-check.mjs` | As R4.2, R4.3, R10.4; list of differences published |
+| OF-3 | Spelling, suggestions, languages, hyphenation; in all text studios | L | E2.1 | new `engines/proof/`, `ui/` | German and English; dictionary licenses recorded; typing stays under 16 ms per key |
+| OF-4 | Fonts embedded in PDF | M | — | `app/src/engine/office/` PDF writer | As R10.1 |
+| OF-5 | First and even headers, borders, Word comments and changes | M | OF-2 | `office/document/` | Corpus files keep them |
+| OF-6 | Several ranges, pictures, comments, formatted text in cells | L | — | `office/sheet/view.js`, `model.js`, `xlsx.js` | Round trip in XLSX and ODS |
+| OF-7 | `LET`, `LAMBDA`, `A1#`, `INDIRECT`, `OFFSET`; formats by language | M | OF-6 (same files) | `office/sheet/formula.js`, `numfmt-code.js` | As R10.2, R10.3; a German sheet shows 1.234,50 |
+| OF-8 | Media, animations, several masters, sections, fit text | L | OF-2 | `office/slides/` | Real PPTX with two masters and a video survives |
+| OF-9 | Mail merge | M | OF-6 | `office/document/`, `engine/layout/data-merge.js` | 100 letters from a sheet; labels |
+| OF-10 | Equations (OMML), shapes in text | L | OF-5 | `office/document/` | Word opens and edits them |
+| OF-11 | Real pivots, goal seek, solver | L | OF-7 | `office/sheet/depth*.js` | Excel refreshes our pivot |
+| OF-12 | Whiteboard: routed connectors, libraries, live cursors, Mermaid | M | — | `office/board/` | As WB-1, WB-2, WB-5, WB-6 |
+| OF-13 | PDF: comment, fill, sign, redact | L | OF-4 | new `engine/pdf/` | Redacted text is really gone from the file |
+| RE-1 | Spike: Rust path tracer with `wgpu` ray query against WD-1 | M | WD-1 | outside `app/` | Written comparison: speed, picture, size; then decide |
+
+### Open work of the other concepts
+
+Their texts keep the details; this table only gives them a place.
+
+| Source | In W1 to W4 | In W5 or later |
+| --- | --- | --- |
+| [Suite](suite-tools-and-skills.md#wave-plan) | S1.3 to S1.8, S2.2 to S2.9, S3.1 to S3.5. In review: S1.1 (#205), S1.2 (#208), first part of S2.5 (#218). Done: S2.1, S2.10 | S2.11, S3.6 to S3.8, S4.1 to S4.7. S4.8 is FL-5 |
+| [Vibe](vibe-studio-next.md#wave-plan) | V0.1 to V0.4, V1.1, V1.4 | V1.2, V1.3, V2.1 to V2.4, V3.1 to V3.4, V4.1 to V4.3. V4.4 is FL-6 |
+| [Code](code-studio-ide.md) | C0.1, C0.4, C1.1, C1.2, C1.4. In review: C0.2 (#215), C0.3 with the real terminal of C1.3 and trust per folder (#206) | C2.1 to C2.4, C3.1 to C3.4, C4.1 to C4.4 |
+| [Engines](optimization-native-engines.md#wave-plan) | E0.1, E2.1 to E2.3 | E0.2 to E0.4, E1.1 to E1.4, E2.4, E3.1 to E3.4, E4.1 to E4.4, E5.1 to E5.4 |
+| [World](world-studio.md#19-build-plan) | T9, T10, T12, T13, T15, T17, T18. In review: T6, T8, T11 | T14 |
+| [Gaps](studio-gap-analysis.md) | Named in the tasks above | X-3 version history first (also PT-1), then VI-2 generation layer with PX-8 and WO-3, VE-2 and VE-3, PX-1, LA-1 to LA-9, PX-2 with E5.1, PT-2, X-7. WO-4 is WD-1 |
+| [Roadmap 2.0](roadmap-next-major.md) | R4.1 to R4.3, R10, R11.4 | R13 to R15, R17 to R19, R21, R22. R1.2 and R1.3 (signing) need the owner |
+
+**If capacity is short,** cut in this order: OF-10, OF-11, WD-7, WD-5, S4.*, C4.*. Do not cut S1.4, V0.1, V0.4, OF-2 or
+the bug hunt: everything else stands on them.
+
+**Bug hunt runs all the time.** Every wave ends with one round per studio changed in it, using the
+[method](suite-tools-and-skills.md#bug-hunt) and journeys from #218. No new feature starts in a studio with an open bug that
+loses work.
+
+### Recommended order for visible benefit
+
+| # | Task | What people notice |
+| --- | --- | --- |
+| 1 | Merge the open pull requests | World with modeling, materials and animation; master pages; folders on disk |
+| 2 | QW-1, QW-2, QW-3, QW-4 | Wishes and annoyances of today are gone |
+| 3 | V0.1 + LV-1 | You see what the AI does and can take back each step |
+| 4 | T15 + WD-6 | 3D scenes by asking |
+| 5 | LM-2 to LM-4 | Free, private AI with one button |
+| 6 | T17 + IX-1 | 3D shots in films, updated with a click |
+| 7 | OF-1 + OF-2 | Office works on a laptop and with real files |
+| 8 | VC-1 to VC-4 | Talking instead of clicking |
+| 9 | S1.4, S3.1, QW-6, AG-1 | Any agent in all studios, in one step |
+| 10 | FL-1 to FL-3 | Repeated work becomes a button |
+
+## Risks
+
+| Risk | Answer |
+| --- | --- |
+| Too many functions, crowded interface | Budget check (S2.4) in CI; new functions start in search and in the assistant, not in a toolbar |
+| Many half-finished things | At most four tasks; a wave ends only with its round of bugs fixed; Labs flags until acceptance |
+| The assistant gets worse with more tools | S2.2 before the large tool sets become default; evals decide |
+| An agent or a flow does harm | Registry risk levels, undo, approval tied to parameters, limits for money and time, secrets never in the context |
+| Dependencies that change weekly (llama.cpp, path tracer, ArtCraft) | Pinned versions with checksums, thin adapters, updates only with a test run |
+| Licenses | A row in `THIRD_PARTY_NOTICES.md` and the clean-room log per item; model weights and voices are checked one by one |
+| Download and start size | Everything new loads on demand; budgets in `scripts/size-budget.json` |
+
+## Decisions for the owner
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | May finished pull requests be merged in the order of W0? | Yes, soon |
+| 2 | World tools (T15) before the rest of the registry waves S2? | Yes, built on the registry from the start, so nothing is done twice |
+| 3 | Download engines and models from GitHub and Hugging Face, or from an own mirror? | Original sources with our signed checksums; mirror only the engine files if a source fails |
+| 4 | May flows run while the app is closed? | Not at first. Later through the system's scheduler and `ofini`, switched on per flow |
+| 5 | Cloud realtime voice? | Yes as an option with the user's own key; local stays the default |
+| 6 | How free may the *Free* agent profile be? | As in the table: time limit by default; the person can loosen the rest in a native dialog, an agent never can |
+| 7 | First code from ArtCraft: spelling, then tracking? | Yes, with one review of notices and origin before the first merge |
+| 8 | Path tracer that is "not yet stable"? | Yes, in Labs, with a pinned version |
+| 9 | Which models do the evals use, and who pays? | One large cloud model, one small, one local; a fixed monthly limit |
+| 10 | When do Proto and World leave Labs? | Proto after MO-1 and a bug round; World after T15 and the renderer hang is explained |
+| 11 | Who makes the mannequins and motions? | Own work under CC0, made in World; no Mixamo files |
+
+## Not verified
+
+- Quality and speed of any local model with our tools. No model was run; memory statements are estimates.
+- Speed figures of OpenAI, Freefall, OpenSky, Kyutai and TextureCraft are their own.
+- Whether Skydive will get a public API or come to private users in the EU. Its documentation names neither.
+- Licenses of single Pocket TTS voices and of Qwen3-ASR; quality of German voices and of recognition with accents.
+- Office at small sizes: read from the styles, not tried on devices.
+- WebGPU in WebKitGTK: no release note mentions it; no explicit statement found.
+- Mixamo terms: read in a forum summary of Adobe's answers, not in the contract.
+- Release notes in the LibreOffice wiki were not reachable; the "what's new" page was used.
+- Zapier's approval step and Figma's Lottie export: read in search results and forum posts.
+- ArtCraft code: names, descriptions, sizes and licenses were read; nothing was built, tested or searched for foreign code.
+- Connecting Cursor and Codex by hand is still an open check in [mcp-server.md](../mcp-server.md).

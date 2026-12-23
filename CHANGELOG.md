@@ -18,6 +18,11 @@ All notable changes to OpenFini are documented here. The format follows
 - **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 - **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.
 
+### Docs
+- A master plan for the next stretch: AI workflows, a live view of what the AI builds, hands-free voice, local models,
+  external agents, linked studios and games, 3D for films, Office compared with LibreOffice, motion in Proto, and one
+  wave plan over all open work ([docs/concepts/ai-native-suite.md](docs/concepts/ai-native-suite.md)).
+
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
 
 ### Added
