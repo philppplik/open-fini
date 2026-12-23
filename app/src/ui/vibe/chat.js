@@ -7,6 +7,7 @@ import { ta, tspan } from "../../i18n/dom.js";
 import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
 import { vibeStore } from "../../vibe/store.js";
+import { platform } from "../../platform/index.js";
 import { showContextMenu } from "../menus.js";
 import { createToolCards } from "./tool-cards.js";
 import { markEl } from "./logo.js";
@@ -383,6 +384,8 @@ export function createChat(vs) {
       h("div.of-vempty__logo", markEl()),
       h("h1", "What do you want to make?"),
       h("p", "Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites with your studios, and you can undo everything in one click."),
+      // no AI is connected yet: the way without an account comes first
+      platform.isDesktop && !vibeStore.settings.activeProvider ? h("button.of-btn.of-btn--primary.of-vempty__local", { type: "button", onclick: () => vs.openTab("models") }, iconEl("shield-lock"), t("Set up private AI on this device")) : null,
       grid,
       h("button.of-btn.of-vempty__more", { type: "button", onclick: () => { round++; draw(); } }, iconEl("shuffle"), t("More ideas")),
     );

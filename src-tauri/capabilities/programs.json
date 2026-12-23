@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "programs",
-  "description": "Programs of a project (src/proc_cmds.rs, src/workspace.rs, docs/security.md): the main window and its pop-out windows may ask for workspace folders and trust, open terminals, run commands and change the settings for them. The native side checks the calling window, the folder, the trust and the approval on every call; trust and looser settings need an answer in a native dialog. The Collaboration window has none of this.",
+  "description": "Programs of a project (src/proc_cmds.rs, src/workspace.rs, docs/security.md): the main window and its pop-out windows may ask for workspace folders and trust, open terminals, run commands and change the settings for them. The native side checks the calling window, the folder, the trust and the approval on every call; trust and looser settings need an answer in a native dialog. They may also download, delete and ask the local models of the built-in catalog (src/inference.rs, docs/local-models.md). The Collaboration window has none of this.",
   "windows": [
     "main",
     "popout-*"
@@ -26,6 +26,13 @@
     "allow-proc-policy-set",
     "allow-proc-approvals-clear",
     "allow-proc-log",
-    "allow-proc-log-clear"
+    "allow-proc-log-clear",
+    "allow-local-ai-state",
+    "allow-local-ai-download",
+    "allow-local-ai-delete",
+    "allow-local-ai-folder",
+    "allow-local-ai-processor",
+    "allow-local-ai-stop",
+    "allow-local-ai-chat"
   ]
 }

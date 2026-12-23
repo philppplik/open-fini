@@ -188,9 +188,28 @@ fn run(req: OllamaRequest, on_event: &Channel<serde_json::Value>) -> NetResult<(
     }
     let addrs = resolve(&t, &kind).map_err(NetError::Msg)?;
     let idle = Duration::from_millis(req.timeout_ms.unwrap_or(300_000).clamp(1_000, 900_000));
+    let job = req.job.clone().unwrap_or_default();
+    exchange(&t, &addrs, &method, &headers, &body, idle, &job, &|v| {
+        let _ = on_event.send(v);
+    })
+}
+
+/// Sends one checked request and passes the answer on as `head`, `chunk` (base64) and `end` events. Also used for the
+/// engine of local models (inference.rs). An empty `job` cannot be cancelled.
+#[allow(clippy::too_many_arguments)]
+pub fn exchange(
+    t: &Target,
+    addrs: &[SocketAddr],
+    method: &str,
+    headers: &[(String, String)],
+    body: &str,
+    idle: Duration,
+    job: &str,
+    send: &dyn Fn(serde_json::Value),
+) -> NetResult<()> {
     let mut last = None;
     let mut tcp = None;
-    for a in &addrs {
+    for a in addrs {
         match TcpStream::connect_timeout(a, CONNECT_TIMEOUT) {
             Ok(s) => {
                 tcp = Some(s);
@@ -228,7 +247,7 @@ fn run(req: OllamaRequest, on_event: &Channel<serde_json::Value>) -> NetResult<(
         "{method} {} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: {USER_AGENT}\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
         t.path
     );
-    for (k, v) in &headers {
+    for (k, v) in headers {
         head.push_str(&format!("{k}: {v}\r\n"));
     }
     if method != "GET" || !body.is_empty() {
@@ -239,19 +258,15 @@ fn run(req: OllamaRequest, on_event: &Channel<serde_json::Value>) -> NetResult<(
     conn.write_all(body.as_bytes())?;
     conn.flush()?;
 
-    let job = req.job.clone().unwrap_or_default();
     let mut buf = Vec::new();
     let mut chunk = [0u8; 16 * 1024];
     let mut got_head = false;
     let mut dechunk: Option<Dechunker> = None;
     let mut last_data = Instant::now();
     let mut total = 0usize;
-    let send = |v: serde_json::Value| {
-        let _ = on_event.send(v);
-    };
     loop {
         if !job.is_empty() {
-            netio::check_cancel(&job)?;
+            netio::check_cancel(job)?;
         }
         let n = match conn.read(&mut chunk) {
             Ok(0) => break,
