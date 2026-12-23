@@ -15,6 +15,13 @@ All notable changes to OpenFini are documented here. The format follows
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Fixed
+- **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
+  Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
+  and text, fill, border and background color have different icons. The word processor and its dialogs are translated.
+- **Spreadsheet: numbers with a decimal comma** (3,5 or 1.234,50) typed or pasted in languages that write them this way are numbers.
+  Before, they became text and were missing in sums, and 1,500 became 1500.
+- **Command palette in Office Studio**: it opens in Spreadsheet, Presentation and Whiteboard again and lists only commands that work there.
+- **Panel tabs that do not fit** show their icon instead of being cut off.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
   closing right after typing in Code asks first; a document of the last session that cannot be read moves to
   *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
