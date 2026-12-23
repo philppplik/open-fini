@@ -21,12 +21,13 @@ const PX = 96 / 72;
 const KIND_OF_FORMAT = { document: "document", spreadsheet: "sheet", presentation: "slides", whiteboard: "board" };
 
 /** Opens an Office model as a new OpenFini document in the Office Studio. */
-export function openOfficeModel(app, model, { kind = "document", name = "Untitled", report = null, saved = true } = {}) {
+export function openOfficeModel(app, model, { kind = "document", name = "Untitled", report = null, saved = true, comments = [] } = {}) {
   const page = model?.page;
   const w = page?.width ? Math.round(page.width * PX) : 1280;
   const hgt = page?.height ? Math.round(page.height * PX) : 720;
   const doc = new Doc({ name, studio: "office", width: w, height: hgt, pages: 1 });
   doc.office = new OfficeProject(model, kind);
+  doc.comments = comments;
   if (report) attachReport(doc, report);
   doc.history.clear();
   doc.saved = saved;
@@ -76,7 +77,7 @@ export async function openOfficeFile(app, file) {
   }
   const base = file.name.replace(/\.[^.]+$/, "") || t("Document");
   const asNew = !!(res.asNew || hit.format.template);
-  const doc = openOfficeModel(app, res.model, { kind: hit.app.kind, name: asNew ? t("{name} (new)", { name: base }) : base, report, saved: !asNew });
+  const doc = openOfficeModel(app, res.model, { kind: hit.app.kind, name: asNew ? t("{name} (new)", { name: base }) : base, report, saved: !asNew, comments: res.comments?.length ? (await import("../../engine/office/comments.js")).threadsFromFile(res.comments) : [] });
   // other kinds record their save-back target here; the word processor keeps core/source-format.js describeSource
   if (!asNew && hit.app.kind !== "document") {
     const ext = (/\.([^./\\]+)$/.exec(file.name)?.[1] || "").toLowerCase();

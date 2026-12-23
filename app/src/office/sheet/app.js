@@ -32,7 +32,8 @@ export function describe(model) {
 }
 
 const NOTES = {
-  csv: "CSV keeps the values of the active sheet only (no styles, formulas, other sheets or charts).",
+  csv: "CSV keeps the values of the active sheet only (no styles, formulas, comments, other sheets or charts).",
+  odsComments: "Replies to comments are saved as part of the comment text: OpenDocument spreadsheets have no replies.",
   ods: "Charts and conditional formatting are not written to OpenDocument files yet.",
 };
 
@@ -48,30 +49,32 @@ export default {
     const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
     let model;
     let traits;
+    const comments = [];
     if (zip && ext !== "ods" && ext !== "ots" && ext !== "fods") {
       const { entries } = (await import("../../engine/office/zip.js")).readZip(bytes, { want: (n) => n === "mimetype" });
-      if (entries.mimetype) model = (await import("./ods.js")).readOds(bytes, { report });
-      else model = (await import("./xlsx.js")).readXlsx(bytes, { report });
-    } else if (zip || ext === "fods" || /^\s*<\?xml/.test(new TextDecoder().decode(bytes.subarray(0, 64)))) model = (await import("./ods.js")).readOds(bytes, { report });
+      if (entries.mimetype) model = (await import("./ods.js")).readOds(bytes, { report, comments });
+      else model = (await import("./xlsx.js")).readXlsx(bytes, { report, comments });
+    } else if (zip || ext === "fods" || /^\s*<\?xml/.test(new TextDecoder().decode(bytes.subarray(0, 64)))) model = (await import("./ods.js")).readOds(bytes, { report, comments });
     else if (ext === "xls" || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) throw new Error("Excel 97-2003 (.xls) files cannot be opened. Save the file as .xlsx in Excel or LibreOffice first.");
     else {
       model = (await import("./csv.js")).readDelimitedSheet(bytes, name, (traits = {}));
       report?.kept?.("Values and formulas of one sheet");
     }
-    return { model, traits, asNew: ext === "xltx" || ext === "ots" };
+    return { model, traits, comments, asNew: ext === "xltx" || ext === "ots" };
   },
 
-  async save(model, format, { title = "", doc = null, source = null } = {}) {
+  async save(model, format, { title = "", doc = null, source = null, comments = [] } = {}) {
     const m = normalizeWorkbook(model);
     const calc = doc ? calcFor(doc) : createCalc(m);
-    if (format === "xlsx") return { bytes: (await import("./xlsx.js")).writeXlsx(m, { calc, title }), mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx" };
+    if (format === "xlsx") return { bytes: (await import("./xlsx.js")).writeXlsx(m, { calc, title, comments }), mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx" };
     if (format === "ods") {
       const notes = m.sheets.some((s) => s.charts.length || s.cf.length) ? [NOTES.ods] : [];
-      return { bytes: (await import("./ods.js")).writeOds(m, { calc, title }), mime: "application/vnd.oasis.opendocument.spreadsheet", ext: "ods", notes };
+      if (comments.some((c) => c.replies?.length)) notes.push(NOTES.odsComments);
+      return { bytes: (await import("./ods.js")).writeOds(m, { calc, title, comments }), mime: "application/vnd.oasis.opendocument.spreadsheet", ext: "ods", notes };
     }
     if (format === "csv" || format === "tsv") {
       const bytes = (await import("./csv.js")).writeDelimitedSheet(m, { calc, sep: format === "tsv" ? "\t" : ",", source });
-      return { bytes, mime: format === "tsv" ? "text/tab-separated-values" : "text/csv", ext: format, notes: m.sheets.length > 1 || m.sheets.some((s) => s.charts.length) ? [NOTES.csv] : [] };
+      return { bytes, mime: format === "tsv" ? "text/tab-separated-values" : "text/csv", ext: format, notes: m.sheets.length > 1 || m.sheets.some((s) => s.charts.length) || comments.length ? [NOTES.csv] : [] };
     }
     if (format === "pdf" || format === "png") {
       const [{ sheetPages }, { measurer }, tk, { printOptions }, { notation }] = await Promise.all([import("./render.js"), import("../../core/fonts.js"), import("../toolkit/export.js"), import("./depth.js"), import("./notation.js")]);

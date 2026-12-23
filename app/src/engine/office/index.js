@@ -12,6 +12,7 @@ import { isZip, readZip } from "./zip.js";
 import { createReport } from "./report.js";
 import { prepareForExport } from "./design.js";
 import { normalizeDoc } from "./model.js";
+import { markComments } from "./comments.js";
 
 /**
  * @typedef {{ id: string, kind: "document"|"spreadsheet"|"presentation"|"whiteboard"|"cloud"|"legacy", label: string, ext: string[],
@@ -146,7 +147,7 @@ export function officeGuidance(format, { name = "", bytes = null } = {}) {
  * @param {string} name
  * @param {Uint8Array} bytes
  * @param {{ report?: object, format?: string }} [o]
- * @returns {{ doc: object, report: object, format: OfficeFormat }}
+ * @returns {{ doc: object, report: object, format: OfficeFormat, comments: object[] }}   comments: engine/office/comments.js
  */
 export function importOffice(name, bytes, o = {}) {
   const format = o.format ? FORMATS.find((f) => f.id === o.format) : detectOfficeFormat(name, bytes);
@@ -174,20 +175,24 @@ export function importOffice(name, bytes, o = {}) {
       res = readText(text(), { report, name });
   }
   if (!res.doc.meta.title) res.doc.meta.title = String(name).replace(/\.[^.]+$/, "");
-  return { doc: res.doc, report, format };
+  return { doc: res.doc, report, format, comments: res.comments || [] };
 }
 
 /**
  * Exports to a format other than PDF (PDF needs the layout engine: see pdf.js).
  * Design features the format cannot store (tracked changes, TOC, sections, text boxes) are converted first and
  * explained in `notes` (design.js ▸ prepareForExport).
+ * `o.comments` are the document's comments (comments.js ▸ commentsForFile).
  * @returns {{ bytes: Uint8Array, mime: string, ext: string, notes: string[] }}
  */
 export function exportOffice(doc, id, o = {}) {
   const f = FORMATS.find((x) => x.id === id && x.write);
   if (!f || id === "pdf") throw new Error(`Cannot export to ${id} here.`);
-  const prep = prepareForExport(doc.version && Array.isArray(doc.blocks) && doc.page ? doc : normalizeDoc(doc), id);
+  const full = doc.version && Array.isArray(doc.blocks) && doc.page ? doc : normalizeDoc(doc);
+  const prep = prepareForExport(id === "docx" || id === "odt" ? markComments(full, o.comments) : full, id);
   doc = prep.doc;
+  const comments = o.comments || [];
+  if (comments.length && id !== "docx" && id !== "odt") prep.notes.push("Comments are only kept in Word and OpenDocument files.");
   const enc = (s) => new TextEncoder().encode(s);
   let bytes;
   switch (id) {

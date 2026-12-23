@@ -152,8 +152,8 @@ export function commitOffice(doc, label, next, { coalesce = null, sel = null, se
       doc._do({
         // while the document is edited together (ui/collab/live.js), `prj.rebase` applies only this step on top of
         // the current model, so Undo/Redo keep the edits other people made in between
-        redo: () => prj.set(prj.rebase && prj.model !== before ? prj.rebase(prj.model, before, next) : next, { sel, origin: "redo", label }),
-        undo: () => prj.set(prj.rebase && prj.model !== next ? prj.rebase(prj.model, next, before) : before, { sel: selBefore, origin: "undo", label }),
+        redo: () => prj.set(prj.rebase && prj.model !== before ? prj.rebase(prj.model, before, next) : next, { sel, origin: "redo", label, step: [before, next] }),
+        undo: () => prj.set(prj.rebase && prj.model !== next ? prj.rebase(prj.model, next, before) : before, { sel: selBefore, origin: "undo", label, step: [next, before] }),
         meta: true,
         bytes: 256,
       }),

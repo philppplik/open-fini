@@ -11,6 +11,8 @@ import { readZip, writeZip, text as zipText } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { sniffImage, imageSize } from "../../engine/office/media.js";
 import { normalizeDeck, newId, spanSegments } from "./model.js";
+import { addOdfComment, odfAnnotations } from "../../engine/office/comments.js";
+import { anchorAt, placeOf } from "./comments.js";
 import { odfChartXml, readOdfChart } from "./chart-xml.js";
 
 const UNIT = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, pt: 96 / 72, pc: 16, px: 1 };
@@ -31,7 +33,7 @@ const ALIGN = { start: "left", left: "left", center: "center", end: "right", rig
  * @param {Uint8Array} bytes
  * @param {{ report?: any, flat?: boolean }} [o]
  */
-export function readOdp(bytes, { report, flat = false } = {}) {
+export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
   let content, styles, meta;
   let entries = {};
   if (flat || !(bytes?.[0] === 0x50 && bytes[1] === 0x4b)) {
@@ -270,6 +272,11 @@ export function readOdp(bytes, { report, flat = false } = {}) {
   }
   const title = find(meta, "dc:title");
   const deck = normalizeDeck({ size, theme, meta: { title: title ? title.children.join("") : "" }, slides, media });
+  children(pres, "draw:page").forEach((page, i) => {
+    const names = new Map();
+    for (const el of children(page, "annotation")) addOdfComment(el, comments, names, anchorAt(deck, i, len(attr(el, "svg:x")), len(attr(el, "svg:y"))));
+  });
+  if (comments.length) report?.kept(`${comments.length} comment${comments.length === 1 ? "" : "s"} with replies`);
   report?.kept(`${deck.slides.length} slides with text, shapes, pictures, tables, backgrounds and speaker notes`);
   report?.flattened("Text formatting was reduced to one style per text box.");
   return deck;
@@ -284,7 +291,7 @@ const MEDIA_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
 const TALIGN = { left: "start", center: "center", right: "end", justify: "justify" };
 
 /** Writes a deck as an OpenDocument presentation (.odp). */
-export function writeOdp(deck, { title = "" } = {}) {
+export function writeOdp(deck, { title = "", comments = [] } = {}) {
   const t = deck.theme;
   const auto = [];
   const fillImages = [];
@@ -367,6 +374,7 @@ export function writeOdp(deck, { title = "" } = {}) {
     return `<draw:frame draw:style-name="${graphic(e)}"${cls ? ` presentation:class="${cls}" presentation:user-transformed="true"` : ""} ${placement(e)}><draw:text-box>${paras(e)}</draw:text-box></draw:frame>`;
   };
 
+  const notesOf = (i) => comments.map((c, k) => [placeOf(deck, c.anchor), c, k]).filter(([at]) => at.slide === i).map(([at, c, k]) => odfAnnotations(c, `c${k}`, ` svg:x="${cm(at.x)}" svg:y="${cm(at.y)}"`)).join("");
   const pages = deck.slides.map((s, i) => {
     let fill = "";
     if (s.background?.color) fill = ` draw:fill="solid" draw:fill-color="${s.background.color}"`;
@@ -378,7 +386,7 @@ export function writeOdp(deck, { title = "" } = {}) {
     const tr = s.transition.type === "fade" ? ` smil:type="fade" smil:subtype="crossfade" smil:dur="${s.transition.duration}s"` : s.transition.type === "slide" ? ` smil:type="pushWipe" smil:subtype="fromRight" smil:dur="${s.transition.duration}s"` : "";
     const dp = style("drawing-page", `<style:drawing-page-properties presentation:background-visible="true" presentation:background-objects-visible="true"${fill}${tr}${s.hidden ? ' presentation:visibility="hidden"' : ""}/>`);
     const notes = s.notes ? `<presentation:notes><draw:frame presentation:class="notes" svg:x="2cm" svg:y="14cm" svg:width="17cm" svg:height="12cm"><draw:text-box>${paras({ text: s.notes, style: { size: 12, align: "left", bullets: false } })}</draw:text-box></draw:frame></presentation:notes>` : "";
-    return `<draw:page draw:name="page${i + 1}" draw:style-name="${dp}" draw:master-page-name="Default">${s.elements.map(element).join("")}${notes}</draw:page>`;
+    return `<draw:page draw:name="page${i + 1}" draw:style-name="${dp}" draw:master-page-name="Default">${s.elements.map(element).join("")}${notesOf(i)}${notes}</draw:page>`;
   });
   const listStyle = `<text:list-style style:name="L1">${Array.from({ length: 9 }, (_, i) => `<text:list-level-style-bullet text:level="${i + 1}" text:bullet-char="${["•", "–", "»"][i % 3]}"><style:list-level-properties text:space-before="${(i * 1.27).toFixed(2)}cm" text:min-label-width="0.6cm"/></text:list-level-style-bullet>`).join("")}</text:list-style>`;
   const contentXml = `${HEAD}<office:document-content ${NS}><office:automatic-styles>${auto.join("")}${listStyle}</office:automatic-styles><office:body><office:presentation>${pages.join("")}</office:presentation></office:body></office:document-content>`;
