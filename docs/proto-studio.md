@@ -162,6 +162,11 @@ ZIP file, then run its commands from *Plugins ▸ Plugins…* or *Run Last Plugi
 network only for the domains their manifest lists and you allow, and every batch of changes is one undo step. Which
 parts of Figma's plugin API work is listed in [figma-plugins.md](figma-plugins.md).
 
+## Icons and other assets
+
+The *Assets* panel (*Insert ▸ Assets…*) also searches icons (included, Iconify, extensions) and places them as vectors in the color of the
+neighboring text, also in auto layout: see [assets.md](assets.md).
+
 ## Selecting and editing on the canvas
 
 | Action | How |
@@ -252,7 +257,8 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
   variable bindings, styles and modes add their sections ([below](#components-and-instances)). The *Prototype* tab
   next to *Design* switches to Prototype mode ([Prototypes](#prototypes)).
 * **Assets** (left, a tab next to Layers): the components and component sets of the design with previews, and the
-  styles; search by name. Drag a component onto the canvas to insert an instance.
+  styles; search by name. Drag a component onto the canvas to insert an instance. Below them come
+  [icons from other sources](assets.md), found with the same search.
 * **Variables** (bottom): the variables of a collection as a table ([below](#variables-modes-and-styles)).
 * **Code** (right, a tab next to Design; dockable anywhere): the code of the selection, or of the page when nothing is
   selected, in the chosen format, updated as you edit. Pick a file of the export, copy it, or download every file as a

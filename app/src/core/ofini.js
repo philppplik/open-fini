@@ -13,6 +13,7 @@ import { OfficeProject } from "./office.js";
 import { walk } from "./nodes.js";
 import { migrateDocumentJson } from "./ofini-migrate.js";
 import { dlState, buildPageDL, ensureMeshEngine, ensureGradientEngine, gradientExtras } from "../engine/dl.js";
+import { loadPixelEngine } from "../engine/pixel/registry.js";
 import { renderToCanvas } from "../engine/backends/canvas.js";
 
 export const OFINI_MIME = "application/vnd.openfini+zip";
@@ -132,10 +133,12 @@ export async function loadOfini(bytes) {
   const jobs = [];
   const meshes = [];
   let extras = false;
+  let effects = false;
   doc.walkAll(
     (n) => {
       if (n.fill?.type === "mesh") meshes.push(n);
       if (gradientExtras(n.fill) || gradientExtras(n.stroke?.fill)) extras = true;
+      if (n.type === "adjust") effects = true;
       if (n.type === "pixel") jobs.push(loadPixels(doc, n, entries));
       if (n.mask) walk(n.mask, (m) => m.type === "pixel" && jobs.push(loadPixels(doc, m, entries)));
     },
@@ -143,6 +146,8 @@ export async function loadOfini(bytes) {
   );
   // gradients with steps, midpoints, repeat or another blend space: load the model so the first paint is right
   if (extras) jobs.push(ensureGradientEngine().catch(() => {}));
+  // adjustment and live filter layers: the renderer is synchronous, so the pixel engine must be there before the first paint
+  if (effects) jobs.push(loadPixelEngine().catch(() => {}));
   await Promise.all(jobs);
   // mesh gradients: load the rasterizer and sanitize the grids (an unusable grid becomes no fill)
   if (meshes.length) {

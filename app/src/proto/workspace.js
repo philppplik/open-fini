@@ -737,6 +737,7 @@ export function mountProto(host, doc, app) {
       destroyed = true;
       api.gradientHandles?.destroy();
       api.comments?.destroy();
+      assets?.destroy();
       offChange();
       view.destroy();
     },
@@ -769,7 +770,7 @@ export function mountProto(host, doc, app) {
     setPanelSlot(app, "proto-pages", { el: pages.el, show: () => pages.render() });
     setPanelSlot(app, "proto-layers", { el: layers.el, show: () => layers.render() });
     setPanelSlot(app, "proto-inspector", { el: inspector.el, show: () => inspector.render() });
-    setPanelSlot(app, "proto-assets", { el: assets.el, show: () => assets.render(true) });
+    setPanelSlot(app, "proto-assets", { el: assets.el, show: () => assets.show() });
     setPanelSlot(app, "proto-variables", { el: variables.el, show: () => variables.render(true) });
     setPanelSlot(app, "proto-code", { el: code.el, show: () => code.render() });
   }

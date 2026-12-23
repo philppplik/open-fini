@@ -9,12 +9,8 @@
  * @typedef {{ x: number, y: number, width: number, height: number }} Rect
  */
 
-/** Luma weight of red (Rec. 601, applied to gamma-encoded sRGB values). */
-export const LUMA_R = 0.299;
-/** Luma weight of green (Rec. 601, applied to gamma-encoded sRGB values). */
-export const LUMA_G = 0.587;
-/** Luma weight of blue (Rec. 601, applied to gamma-encoded sRGB values). */
-export const LUMA_B = 0.114;
+import { LUMA_R, LUMA_G, LUMA_B } from "./luma.js";
+export { LUMA_R, LUMA_G, LUMA_B };
 
 /**
  * Clamps `v` into [lo, hi].

@@ -104,6 +104,41 @@ export const journeys = [
       j.equal(await sizes(), before, "renaming a document leaves the page sizes and margins alone");
     },
   },
+  ...["spot-heal", "object-eraser"].map((tool) => ({
+    name: `retouch-${tool}`,
+    options: { studio: "pixel" },
+    async run(j) {
+      await installState(j);
+      await j.eval(async (id) => {
+        const app = window.openfini;
+        app.newDoc({ name: "Speck", width: 400, height: 300 });
+        await app.run("layer.newPixel");
+        const node = app.selection[0];
+        const ctx = app.doc.getPixels(node).getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 400, 300);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(197, 147, 6, 6);
+        app.doc.touch(node);
+        app.brush.size = 24;
+        window.dark = () => {
+          const d = app.doc.getPixels(node).getContext("2d").getImageData(190, 140, 20, 20).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] < 200) n++;
+          return n;
+        };
+        // the drag starts and ends before the code of the tool can have loaded
+        app.setTool(id);
+        const at = (x) => ({ x, y: 150, buttons: 1, button: 0, pressure: 0.5, shift: false, alt: false, ctrl: false, mod: false });
+        app.tool.pointerDown(at(196));
+        for (const x of [198, 200, 202, 204]) app.tool.pointerMove(at(x));
+        app.tool.pointerUp(at(204));
+      }, tool);
+      await j.until(() => window.dark() === 0, "the speck to go", 8000);
+      await j.key("Mod+Z");
+      j.equal(await j.eval(() => window.dark()), 36, "undo brings it back");
+    },
+  })),
   // Ctrl+Z and Ctrl+Y work in every studio with a document of its own, straight after a command
   ...[["document", "office.insertRule"], ["sheet", "sheet.addSheet"], ["slides", "slides.newSlide"], ["board", "board.addPage"], ["scene", "scene.addVideoTrack"], ["proto", "proto.addPhoneFrame"]].map(([kind, command]) => ({
     name: `undo-keys-${kind}`,

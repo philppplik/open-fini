@@ -42,7 +42,7 @@ We measured it by importing every candidate module in plain Node 20+ and running
    detection, wildcards expanded by the tool (cmd.exe and PowerShell do not), `-` for standard input and output,
    documented exit codes (0 ok, 1 problems, 2 usage, 3 file, 4 unsupported, 5 internal, 130 interrupted), no
    overwriting without `--force`. Tables and colors are written by hand (`cli/lib/term.mjs`).
-6. **Desktop.** The desktop app does not install the command. The app bundle contains the built web assets, not the
+6. **Desktop.** (Replaced by [ADR 0038](0038-installed-cli.md): the desktop app now installs the command.) The desktop app does not install the command. The app bundle contains the built web assets, not the
    engine modules as files and no Node.js, so a launcher script on PATH would have nothing to run; bundling Node would
    add tens of megabytes. Users install from the repository (docs/cli.md). The Tauri route of ADR 0024
    (`openfini --cli …` running the JS in a hidden web view) stays open and would reuse `cli/lib/main.mjs` unchanged;

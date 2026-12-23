@@ -7,7 +7,12 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`ofini` and `openfini` in the terminal with every installer** ([guide](docs/cli.md#install), [ADR 0038](docs/adr/0038-installed-cli.md)): the desktop packages now bring the command line tool as one small program that needs no Node.js. Windows setup and MSI put it on the PATH and remove it again, `.deb` and `.rpm` install it in `/usr/bin`, and macOS and the AppImage offer it under *Help ▸ Command Line Tool…*. *Settings ▸ Command line* and `ofini setup` show, repair and remove it. Setup snippets for `ofini mcp` in Claude Code, Codex, Cursor and OpenCode are in [mcp-server.md](docs/mcp-server.md#set-up-your-agent).
+- **Assets panel with icons, licenses and credits** ([guide](docs/assets.md)): search icons and place them as editable vectors in the color of the text or fill, by keyboard, click or drag, in Vector, Pixel, Layout and Proto, where they follow the design's own components and styles in the same panel. Works offline with the included icons; Iconify (over 200,000 open icons) can be turned on once, with the server address and what is sent in view, or with your own server. License and author show before you place an icon and stay with it; *File ▸ Credits…* writes the credits as text or HTML, and the export dialog and design checks say when one is needed. The assistant can search and place assets, and extensions can add sources (permission `assets`, example `icon-source`).
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
+
+### Changed
+- **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Fixed
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
@@ -21,6 +26,9 @@ All notable changes to OpenFini are documented here. The format follows
 - *Document Setup* changes only what you edited, not the size and margins of every page. New pages of a transparent document are transparent.
 - *Flow Table Across Pages* works again; *Data Merge* fills table fields whose names start or end with "s"; dialogs with one
   field answer Enter from the first moment.
+- **Spot Healing** removes spots with brushes of every size (it did nothing with all but the smallest), and the first drag with *Patch* and *Object Eraser* counts even while the tool is still loading.
+- **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
+- **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.
 
 ### Docs
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.

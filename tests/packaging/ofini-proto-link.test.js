@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main } from "../../cli/lib/main.mjs";
+import { main } from "./_ofini-runner.js";
 
 const KIT = readFileSync(new URL("../proto/fixtures/codegen/kit.json", import.meta.url), "utf8");
 let dir;

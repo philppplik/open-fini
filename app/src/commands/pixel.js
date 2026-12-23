@@ -1,13 +1,14 @@
 // Pixel-studio commands: selection operations, layers and masks, adjustments/filters, document operations, tracing.
 import { h, clone } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
-import { createNode, solid, worldMatrix, localBounds } from "../core/nodes.js";
+import { createNode, solid } from "../core/nodes.js";
 import { createCanvas, ctx2d } from "../core/doc.js";
-import { mul, translate, scale as scaleM, rotate, apply, ident } from "../core/math.js";
-import { Mask, listEffects, getEffect } from "../engine/pixel/index.js";
+import { mul, translate } from "../core/math.js";
+import { loadPixelEngine, pixelEngineNow } from "../engine/pixel/registry.js";
+import { effectMenu } from "../engine/pixel/effects-catalog.js";
 import { fitSubpath } from "../engine/vector/fit.js";
 import { addNodes, topLevelSelection } from "../core/ops.js";
-import { setMask, getMask, paintTarget, layerSpaceMask, commitPixelEdit, newPixelLayer, addLayerMask, removeLayerMask, maskCanvas } from "../core/pixel.js";
+import { setMask, getMask, paintTarget, layerSpaceMask, commitPixelEdit, newPixelLayer, addLayerMask, removeLayerMask } from "../core/pixel.js";
 import { addEffectLayer, mergeDown, rasterizeToLayer, rasterizeNodes, flattenPage } from "../core/raster.js";
 import { promptDialog, openDialog, confirmDialog } from "../ui/dialogs.js";
 import { numField, selectField, switchField } from "../ui/controls.js";
@@ -15,6 +16,14 @@ import { pageVisualBounds } from "../core/raster.js";
 
 const hasDoc = (a) => !!a.doc;
 const hasMask = (a) => !!a.state?.pixelMask;
+
+/** Runs `fn(engine)` right away when the pixel engine is loaded, otherwise once it is (if the document is still active). */
+function withEngine(a, fn) {
+  const px = pixelEngineNow();
+  if (px) return fn(px);
+  const doc = a.doc;
+  return loadPixelEngine().then((m) => (a.doc === doc ? fn(m) : undefined));
+}
 
 async function askNumber(title, label, value, { min = 0, max = 500 } = {}) {
   const v = await promptDialog({ title, label, value: String(value), type: "number" });
@@ -27,22 +36,22 @@ export function registerPixelCommands(app) {
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, ...extra });
 
   // ------------------------------------------------------------------ selection
-  def("select.all", "Select All", (a) => {
+  def("select.all", "Select All", (a) => withEngine(a, ({ Mask }) => {
     const p = a.page;
     setMask(a, Mask.full(Math.round(p.w), Math.round(p.h)), "Select All");
-  }, { enabled: hasDoc });
+  }), { enabled: hasDoc });
   def("select.none", "Deselect", (a) => {
     a.state.lastMask = a.state.pixelMask ? a.state.pixelMask.clone() : a.state.lastMask;
     setMask(a, null, "Deselect");
   }, { enabled: hasMask });
   def("select.reselect", "Reselect", (a) => a.state.lastMask && setMask(a, a.state.lastMask.clone(), "Reselect"), { enabled: (a) => !!a.state?.lastMask && !a.state.pixelMask });
-  def("select.invert", "Invert Selection", (a) => {
+  def("select.invert", "Invert Selection", (a) => withEngine(a, ({ Mask }) => {
     const m = getMask(a);
     const p = a.page;
     const next = m ? m.clone() : Mask.empty(Math.round(p.w), Math.round(p.h));
     next.invert();
     setMask(a, next, "Invert Selection");
-  }, { shortcut: "Mod+Shift+I", enabled: hasDoc });
+  }), { shortcut: "Mod+Shift+I", enabled: hasDoc });
   const refine = (id, label, op, askLabel, def0) =>
     def(id, label, async (a) => {
       const v = await askNumber(label, askLabel, def0, { min: 0, max: 300 });
@@ -187,16 +196,8 @@ export function registerPixelCommands(app) {
   def("layer.flatten", "Flatten Document", (a) => flattenPage(a), { enabled: hasDoc });
 
   // ------------------------------------------------------------------ adjustments, live filters, develop
-  const group = (kind) => {
-    const byCat = new Map();
-    for (const e of listEffects().filter((x) => x.kind === kind)) {
-      if (!byCat.has(e.category)) byCat.set(e.category, []);
-      byCat.get(e.category).push(e);
-    }
-    return byCat;
-  };
   const items = (kind) => {
-    const cats = group(kind);
+    const cats = effectMenu(kind);
     if (cats.size <= 1) return [...cats.values()].flat().map((e) => ({ label: e.label, run: () => addEffectLayer(app, e.kind, e.id) }));
     return [...cats].map(([cat, list]) => ({ label: cat, items: list.map((e) => ({ label: e.label, run: () => addEffectLayer(app, e.kind, e.id) })) }));
   };
@@ -205,7 +206,7 @@ export function registerPixelCommands(app) {
   app.menuProviders.livefilters = () => items("filter");
   app.menuProviders.filters = () => [
     ...items("filter"),
-    { label: "Develop", items: listEffects().filter((e) => e.kind === "develop").map((e) => ({ label: e.label, run: () => addEffectLayer(app, e.kind, e.id) })) },
+    { label: "Develop", items: items("develop") },
   ];
 
   def("layer.mergeEffects", "Apply Effects to Layer", (a) => {
@@ -395,5 +396,3 @@ async function runTrace(app, target, st) {
   addNodes(app, group, { label: "Trace Image" });
   app.toast(`Traced into ${group.children.length} shapes.`, "success");
 }
-
-export { getEffect, localBounds, worldMatrix, rotate, apply, ident, maskCanvas };

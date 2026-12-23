@@ -1,0 +1,42 @@
+/* Assets panel (src/assets/panel.js) and its dialogs. The dock scrolls the panel; search and details stay in view. */
+.of-panel:has(> .of-assets) { min-height: 100%; display: grid; }
+.of-assets { position: relative; display: flex; flex-direction: column; min-height: 100%; font-size: var(--of-fs-sm); }
+.of-assets__bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; padding: 8px; background: var(--of-bg-panel); }
+.of-assets__search, .of-assets__url { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--of-border); border-radius: var(--of-radius); background: var(--of-bg-input); color: var(--of-text); font: inherit; box-sizing: border-box; }
+.of-assets__more { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--of-radius); background: transparent; color: var(--of-text-dim); font-size: 14px; cursor: pointer; }
+.of-assets__more:hover { background: var(--of-hover); color: var(--of-text); }
+.of-assets__more.active { color: var(--of-accent); }
+.of-assets :is(input, button):focus-visible, .of-assets__dialog :is(input, button):focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.of-assets__results { flex: 1 1 auto; padding: 0 8px 12px; transition: opacity 0.15s 0.2s; }
+.of-assets.is-busy .of-assets__results { opacity: 0.7; }
+.of-assets__head { margin: 8px 0 4px; font-size: var(--of-fs-xs); font-weight: 600; color: var(--of-text-dim); }
+.of-assets__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 2px; }
+.of-assets__item { display: grid; place-items: center; height: 44px; border-radius: var(--of-radius); cursor: grab; outline: none; scroll-margin: 48px 0 var(--of-assets-detail, 84px); }
+.of-assets__item:hover { background: var(--of-hover); }
+.of-assets__item[aria-selected="true"] { background: var(--of-accent-soft); }
+.of-assets__item:focus-visible { box-shadow: inset 0 0 0 2px var(--of-accent); }
+.of-assets__pic { display: grid; place-items: center; width: 24px; height: 24px; color: var(--of-text-faint); }
+.of-assets__pic.is-mono { background: var(--of-text); mask: center / contain no-repeat; }
+.of-assets__pic img { pointer-events: none; max-width: 32px; max-height: 32px; }
+.of-assets__note { margin: 8px 0; color: var(--of-text-dim); line-height: 1.45; }
+.of-assets__link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+.of-assets__grid + .of-assets__link { margin: 6px 0; color: var(--of-text-dim); }
+.of-assets__offer { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 8px; border: 1px dashed var(--of-border); border-radius: var(--of-radius); background: transparent; color: var(--of-text-dim); font: inherit; text-align: left; cursor: pointer; }
+.of-assets__offer:hover { color: var(--of-text); background: var(--of-hover); }
+.of-assets__detail { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 8px; line-height: 1.35; background: var(--of-bg-panel); border-top: 1px solid var(--of-border-soft); }
+.of-assets__detail[hidden], .of-assets__field[hidden] { display: none; }
+.of-assets__detail > :is(.of-assets__by, .of-assets__license) { grid-column: 1 / -1; }
+.of-assets__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-assets__by, .of-assets__license { font-size: var(--of-fs-xs); color: var(--of-text-dim); }
+.of-assets__license { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.of-assets__license:is(.is-credit, .is-share, .is-check) { color: var(--of-text); }
+.of-assets__license:is(.is-credit, .is-share, .is-check) > :first-child { font-weight: 600; }
+.of-assets__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.of-assets__dialog { display: grid; gap: 10px; line-height: 1.5; }
+.of-assets__dialog p { margin: 0; }
+.of-assets__field { display: grid; gap: 4px; }
+.of-assets__error { color: var(--of-danger); }
+.of-assets__error:empty { display: none; }
+.of-assets__source { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--of-border-soft); }
+.of-assets__credits { display: grid; gap: 8px; max-height: 50vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.of-assets__credits li { display: grid; }
