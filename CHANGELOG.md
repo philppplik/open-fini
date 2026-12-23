@@ -6,6 +6,11 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.3] — Security update for LaTeX projects
+
+### Fixed
+- **Security: compiling a LaTeX project no longer runs its settings file.** latexmk runs a `latexmkrc` in the project as a program, so a project from somebody else could start code on your computer. The desktop app now ignores such files ([user guide](docs/latex.md)).
+
 ## [1.3.2] — Your work stays safe
 
 ### Fixed
