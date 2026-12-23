@@ -20,9 +20,9 @@ const sun = (c, power) => ({ kind: "dir", color: c, power });
 
 const LOOK = {
   studio: { says: "neutral studio with key, fill and rim light", env: steps([[0, "#1b1b1f"], [0.5, "#5a5a62"], [1, "#b9bcc6"]], { intensity: 0.6, bg: "color", color: "#d9dade" }), lights: [spot([3, 4, 3], "#fff4e6", 1500), soft([-4, 2, 3], "#e6eeff", 90), spot([-1.5, 3.5, -4], "#ffffff", 1000)] },
-  product: { says: "bright, soft and almost shadowless, on a light background", env: steps([[0, "#c9ccd2"], [0.5, "#eceef2"], [1, "#ffffff"]], { intensity: 0.9, bg: "color", color: "#f1f2f4" }), lights: [soft([2.5, 4, 3], "#ffffff", 220, 3), soft([-4, 2.5, 2], "#ffffff", 90, 3), soft([0, 3, -4], "#ffffff", 120, 3)] },
+  product: { says: "bright, soft and almost shadowless, on a light background", env: steps([[0, "#c9ccd2"], [0.5, "#eceef2"], [1, "#ffffff"]], { intensity: 0.6, bg: "color", color: "#f1f2f4" }), lights: [soft([2.5, 4, 3], "#ffffff", 480, 3), soft([-4, 2.5, 2], "#ffffff", 90, 3), soft([0, 3, -4], "#ffffff", 120, 3)] },
   dramatic: { says: "one hard key light, a cold rim, dark background", env: { type: "color", color: "#0b0c10", intensity: 0.5, bg: "env" }, lights: [spot([3.4, 3.6, 1.6], "#ffe2c0", 2600, 26), spot([-3, 2.4, -3.6], "#7fa8ff", 2000, 30)] },
-  day: { says: "clear day with a high sun", env: steps([[0, "#7fa3b5"], [0.49, "#c4dbe6"], [0.5, "#d3e8f3"], [0.58, "#a5d0ee"], [0.75, "#5a9ddb"], [1, "#2f6dbd"]], { intensity: 1 }), lights: [sun("#fff4e2", 3.6)], sun: [48, 145] },
+  day: { says: "clear day with a high sun", env: steps([[0, "#7fa3b5"], [0.49, "#c4dbe6"], [0.5, "#d3e8f3"], [0.58, "#a5d0ee"], [0.75, "#5a9ddb"], [1, "#2f6dbd"]], { intensity: 0.8 }), lights: [sun("#fff4e2", 5)], sun: [48, 145] },
   overcast: { says: "soft light from a gray sky", env: steps([[0, "#6b6f70"], [0.49, "#b4bcc2"], [0.5, "#c2cad0"], [1, "#e2e7ea"]], { intensity: 1 }), lights: [sun("#eef3f8", 1.1)], sun: [70, 120], softSun: 6 },
   "golden-hour": { says: "low warm sun with long shadows", env: steps([[0, "#6f5a52"], [0.49, "#dba57c"], [0.5, "#ffca90"], [0.57, "#f5b48c"], [0.7, "#bfa6b6"], [1, "#5b7db4"]], { intensity: 0.9 }), lights: [sun("#ffb066", 4.2)], sun: [16, 118] },
   sunset: { says: "red sun at the horizon", env: steps([[0, "#33242f"], [0.49, "#c8704f"], [0.5, "#ff9a5a"], [0.58, "#e8788a"], [0.75, "#7a63a8"], [1, "#2f4080"]], { intensity: 1 }), lights: [sun("#ff8248", 3.6)], sun: [9, 118] },
@@ -96,7 +96,7 @@ export async function planLight(ctx, a) {
     L.lights.forEach((l, i) => {
       const base = lightDefaults(l.kind);
       const k = R / 0.87;
-      const light = { ...base, color: l.color, power: l.kind === "dir" ? l.power : round(l.power * k * k, 2), ...(l.size && { size: [round(l.size * k, 3), round(l.size * k, 3)] }), ...(l.cone && { cone: l.cone, penumbra: 0.6 }) };
+      const light = { ...base, color: l.color, power: l.kind === "dir" ? l.power : round(l.power * k * k, 3), ...(l.kind === "area" && { unit: "lm" }), ...(l.size && { size: [round(l.size * k, 3), round(l.size * k, 3)] }), ...(l.cone && { cone: l.cone, penumbra: 0.6 }) };
       if (l.kind === "area" && i > 0) light.shadow = { ...light.shadow, on: false };
       if (L.softSun) light.shadow = { ...light.shadow, soft: L.softSun };
       const id = plan.do({ op: "node.create", type: "light", scene: plan.scene, parent: null, fields: { ...nodeDefaults("light"), name: l.kind === "dir" ? (/night|moon/.test(a.look) ? "Moon" : "Sun") : ["Key light", "Fill light", "Rim light"][i], tags: [RIG], light } }, "look")[0];

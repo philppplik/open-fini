@@ -339,11 +339,13 @@ export async function applyFields(plan, shapes, id, f, path) {
   if (f.target !== undefined && f.target !== null) aim(plan, id, pointOf(plan, await shapes.load(plan.model, listed(plan.model, plan.scene).map((x) => x.id)), f.target, `${path}.target`), `${path}.target`);
 }
 
+/** A new light. Soft lights count in lumens like lamps, not in watts. */
+const lamp = (kind) => ({ ...lightDefaults(kind), ...(kind === "area" && { unit: "lm", power: 800 }) });
 function lightFields(plan, id, f, path) {
   const L = plan.node(id).light;
   if (f.kind !== undefined && f.kind !== L.kind) {
     if (!LIGHT_KINDS.includes(f.kind)) bad(`${path}.kind`, `is one of ${LIGHT_KINDS.join(", ")} (dir is the sun).`);
-    plan.update(id, { light: { ...lightDefaults(f.kind), color: L.color } }, path);
+    plan.update(id, { light: { ...lamp(f.kind), color: L.color } }, path);
   }
   const set = {};
   if (f.color !== undefined) set["light.color"] = color(f.color, `${path}.color`);
@@ -433,7 +435,7 @@ async function build(plan, shapes, spec, parent, path, budget) {
     const kind = type === "sun" ? "dir" : type === "spot" ? "spot" : common.kind || "point";
     if (!LIGHT_KINDS.includes(kind)) bad(`${path}.kind`, `is one of ${LIGHT_KINDS.join(", ")} (dir is the sun).`);
     delete common.kind;
-    id = make("light", { ...fields, light: lightDefaults(kind) });
+    id = make("light", { ...fields, light: lamp(kind) });
     if (type === "sun") common.position ??= [4, 8, 5];
     if (["dir", "spot", "area"].includes(kind)) common.target ??= [0, 0, 0];
   }
