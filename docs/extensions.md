@@ -92,8 +92,9 @@ While offline mode is on (*Settings ▸ Security and privacy*), extensions canno
   origin (`network:https://api.example.com`, or `https://*.example.com`); the host fetches with no cookies, no redirects,
   a 5 MB response cap and a 30 s timeout, and refuses while offline mode is on.
 - **Documents go through the Vibe tool layer.** `openfini.document.callTool` runs the same tools the assistant uses
-  (validated against their schemas), read-only tools need `document.read`, all others `document.write`. Tools that use
-  the network (image generation), the assistant's internals and the extension tools themselves are not available. Every
+  (validated against their schemas), read-only tools need `document.read`, all others `document.write`. Only tools that
+  read or change open documents are available, from a list in `permissions.js`: programs, files, network, clipboard,
+  settings, the assistant's internals and tools that run other tools are closed, also when a new one is added. Every
   extension command, import, tool call and `document.group` is folded into **one undo step**. Tools that change given
   layers leave the person's selection as it was.
 - **Watchdog** (`app/src/extensions/watchdog.js`, [ADR 0019](adr/0019-extension-workers-watchdog.md)). Every frame is
