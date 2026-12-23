@@ -7,7 +7,7 @@ import * as THREE from "../../../app/vendor/three/three.webgpu.js";
 import { createSync, lightIntensity } from "../../../app/src/world/render/sync.js";
 import { createMaterialCache } from "../../../app/src/world/render/materials.js";
 import { createEnvironment, envImage, skyImage, gradientImage, studioImage } from "../../../app/src/world/render/env.js";
-import { chooseBackend, probe, tierSettings, toneMappingOf, RENDERER_PREFS } from "../../../app/src/world/render/backend.js";
+import { chooseBackend, probe, within, tierSettings, toneMappingOf, RENDERER_PREFS } from "../../../app/src/world/render/backend.js";
 import { encodeId, decodeId } from "../../../app/src/world/render/pick.js";
 import { accumulate, halton, jitterSequence } from "../../../app/src/world/render/capture.js";
 import { arrowLines, circlePoints, createOverlay, frustumLines, gridLines } from "../../../app/src/world/render/overlay.js";
@@ -15,6 +15,8 @@ import * as ops from "../../../app/src/engine/world/ops.js";
 import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument, materialDefaults } from "../../../app/src/engine/world/schema.js";
 import { writeHdr } from "../../../app/src/engine/world/formats/hdr.js";
+import { evaluateAt } from "../../../app/src/engine/world/evaluate.js";
+import { presetMaterial } from "../../../app/src/engine/world/material/presets.js";
 import { CUBE } from "../fixtures/cube.js";
 
 function doc() {
@@ -147,6 +149,15 @@ test("environments: generators, HDRI decoding, background modes", () => {
   assert.ok(top > below, "sky is brighter than the ground");
   const g = gradientImage([{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }], 8, 8);
   assert.ok(g.data[0] > 0.8 && g.data[(7 * 8) * 4] < 0.2, "white top, black bottom");
+  // the texture starts with the bottom row, and the sun stands where the light of the same angles comes from
+  const up = createEnvironment(THREE).apply(new THREE.Scene(), { type: "gradient", stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] }, {}).image;
+  assert.ok(up.data[0] < 0.2 && up.data[(up.height - 1) * up.width * 4] > 0.8, "ground first, sky last");
+  for (const [azimuth, u] of [[0, 0.25], [90, 0.5], [180, 0.75]]) {
+    const s = skyImage({ sun: [20, azimuth], turbidity: 2 }, 64, 32);
+    let best = 0;
+    for (let i = 0; i < s.data.length; i += 4) if (s.data[i] > s.data[best]) best = i;
+    assert.ok(Math.abs((((best / 4) % 64) + 0.5) / 64 - u) < 0.03, `sun at ${azimuth}°`);
+  }
   assert.ok(studioImage(32, 16).data.some((v) => v > 1), "the studio has bright softboxes");
   const hdr = writeHdr({ width: 8, height: 4, data: new Float32Array(8 * 4 * 4).fill(3) });
   const model = { media: { md1: { mime: "image/vnd.radiance", bytes: hdr } } };
@@ -226,4 +237,44 @@ test("picking ids, capture jitter and accumulation, overlay primitives", () => {
   ov.addGizmo("ring", 0xff0000);
   ov.dispose();
   assert.equal(ov.scene.children.length, 1, "only the axes group remains");
+});
+
+test("animation changes uniforms: no frame of a moving or animated material makes a new one", () => {
+  const { m, s } = doc();
+  const track = (a, b) => ({ kf: [{ t: 0, v: a }, { t: 1, v: b }, { t: 2, v: a }] });
+  const out = (x) => Object.values(x.graph.nodes).find((n) => n.type.startsWith("output.")).id;
+  // a coat, a sheen and an anisotropy that leave 0, a color, a noise that starts to warp, and time
+  const plain = { id: "mt1", ...materialDefaults("pbr", { baseColor: "#ff0000" }) };
+  const o = out(plain);
+  plain.anim = { [`${o}.in.clearcoat`]: track(0, 1), [`${o}.in.roughness`]: track(1, 0), [`${o}.in.baseColor.1`]: track(0, 1), [`${o}.in.sheenColor.0`]: track(0, 1), [`${o}.in.anisotropy`]: track(0, 1), [`${o}.in.transmission`]: track(0, 0.5) };
+  const waves = { id: "mt2", ...presetMaterial("waves", "Waves") };
+  waves.anim = { "g2.in.warp": track(0.5, 0), "g2.in.scale": track(3, 6) };
+  const model = { ...m, materials: { mt1: plain, mt2: waves } };
+  const sync = createSync(THREE);
+  sync.apply(evaluateAt(model, 0), s);
+  const [a, b] = [sync.objectFor("n1").material, sync.objectFor("i1").material];
+  assert.ok(a.isMeshPhysicalNodeMaterial, "the coat is part of the shader before it shows");
+  const compiled = sync.stats().compiled;
+  const versions = [a.version, b.version];
+  const looks = new Set();
+  for (let f = 0; f <= 60; f++) {
+    const now = evaluateAt(model, (f / 60) * 2);
+    sync.apply(now, s);
+    looks.add(JSON.stringify([a.clearcoatNode.value, a.roughness, a.color.getHex(), a.sheenNode.value]));
+  }
+  assert.equal(sync.stats().compiled, compiled, "nothing is built again");
+  assert.deepEqual([sync.objectFor("n1").material, sync.objectFor("i1").material], [a, b]);
+  assert.deepEqual([a.version, b.version], versions, "and three.js is not asked to look at the shader again");
+  assert.ok(looks.size > 25, `the values move, ${looks.size}`);
+});
+
+test("a graphics driver that never answers does not hold up the start: WebGL 2 is used", async () => {
+  const gl = { getExtension: () => null, getParameter: () => "x" };
+  const env = { navigator: { gpu: { requestAdapter: () => new Promise(() => {}) } }, document: { createElement: () => ({ getContext: () => gl }) } };
+  const caps = await probe(env, { adapterLimit: 20 });
+  assert.equal(caps.webgpu, null);
+  assert.equal(chooseBackend("auto", caps), "webgl2");
+  await assert.rejects(within(new Promise(() => {}), 10), { code: "timeout" });
+  await assert.rejects(within(Promise.reject(new Error("lost")), 1000), /lost/);
+  assert.equal(await within(Promise.resolve(3), 1000), 3);
 });

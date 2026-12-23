@@ -6,15 +6,25 @@
 import { existsSync } from "node:fs";
 import { resolve, join, basename, dirname, extname, sep } from "node:path";
 import { strFromU8 } from "../../app/vendor/fflate/fflate.js";
-import { apply, applyAll, OpError } from "../../app/src/engine/world/ops.js";
+import { OpError, apply, applyAll } from "../../app/src/engine/world/ops.js";
+import { applyScript } from "../../app/src/engine/world/anim-ops.js";
 import { validate } from "../../app/src/engine/world/validate.js";
 import { stringify } from "../../app/src/engine/world/serialize.js";
 import { summarize, children, roots, sceneList } from "../../app/src/engine/world/tree.js";
+import { animatablePaths, animatedTargets, cameraCuts, evaluateAt } from "../../app/src/engine/world/evaluate.js";
 import { pbrParams } from "../../app/src/engine/world/pbr.js";
 
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
 import { decimate } from "../../app/src/engine/world/mods/decimate.js";
 import { seededRandom } from "../../app/src/engine/world/ids.js";
+import { bakePlan, surface, uvOverlap } from "../../app/src/engine/world/material/bake.js";
+import { bakeForExport, bakeImages, needsBake } from "../../app/src/engine/world/material/bake-run.js";
+import { PRESETS, expandPresets, findPresets, presetControls, presetMaterial } from "../../app/src/engine/world/material/presets.js";
+import { assign } from "../../app/src/engine/world/material/edit.js";
+import { renderBall } from "../../app/src/engine/world/material/ball.js";
+import { mapPng } from "../../app/src/engine/world/material/bake-run.js";
+import { imagesOf } from "../../app/src/engine/world/material/graph.js";
+import { readPng } from "./png-read.mjs";
 import { FORMATS, exportModel, optimizeModel } from "../../app/src/engine/world/formats/index.js";
 import { UsageError } from "./args.mjs";
 import { table, bytes as fmtBytes, sev } from "./term.mjs";
@@ -22,9 +32,11 @@ import { expandAll } from "./glob.mjs";
 import { CliError, EXIT } from "./project.mjs";
 import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { endpointPath, readEndpoint } from "./mcp.mjs";
+import { Doc } from "../../app/src/core/doc.js";
+import { OfficeProject } from "../../app/src/core/office.js";
 import { readWorld, worldBytes, problemsOf, assertWritable, baseMesh, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
-import { LINT_RULES, PROFILES, lintModel, sarif } from "./world-lint.mjs";
-import { renderPreview, encodePng } from "./world-render.mjs";
+import { LINT_RULES, PROFILES, lintModel, sarif } from "../../app/src/engine/world/lint.js";
+import { renderPreview } from "./world-render.mjs";
 
 /** Output formats of `world convert` besides `.ofini`. */
 export const MODEL_FORMATS = Object.keys(FORMATS);
@@ -35,6 +47,25 @@ const triCount = (counts) => Math.max(0, (counts?.c || 0) - 2 * (counts?.f || 0)
 async function open(ctx, path, flags = {}) {
   const input = readInput(ctx, path, { name: flags.name });
   return { input, state: await readWorld(input, flags) };
+}
+
+/** A scene as a document for the capabilities (capability-cli.mjs): { doc, state, input }. */
+export async function openWorld(ctx, path, changes) {
+  const { input, state } = await open(ctx, path);
+  if (changes) assertWritable(state);
+  const doc = new Doc({ name: withoutExt(basename(input.name || "scene")), studio: "world", width: 100, height: 100, pages: 1 });
+  doc.office = new OfficeProject(state.model, "world");
+  return { doc, state, input };
+}
+
+/** Stores the changed document of openWorld(): the written path. */
+export async function saveWorld(ctx, { doc, state, input }, flags) {
+  const { model } = doc.office;
+  if (flags["in-place"]) {
+    if (state.source !== "ofini") throw new UsageError("--in-place needs an .ofini scene; use --out.");
+    return replaceFile(ctx, input.path, worldBytes(state, model));
+  }
+  return (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force })).written[0];
 }
 
 // ------------------------------------------------------------------------------------------------ writing
@@ -62,7 +93,9 @@ async function writeScene(ctx, state, model, out, format, o = {}) {
   if (format === "ofini") return { written: [writeOutput(ctx, out, worldBytes(state, model, basename(withoutExt(out))), { force: o.force })], report: null };
   let res;
   try {
-    res = await exportModel(model, { format, name: out === "-" ? undefined : basename(withoutExt(out)), scene: o.scene, nodes: o.nodes, up: o.up, units: o.units, quantize: o.quantize });
+    const graphs = ["glb", "gltf", "obj"].includes(format) ? await bakeGraphs(model, o.scene) : { model, lines: [] };
+    res = await exportModel(graphs.model, { format, name: out === "-" ? undefined : basename(withoutExt(out)), scene: o.scene, nodes: o.nodes, up: o.up, units: o.units, quantize: o.quantize });
+    res.report.baked = [...graphs.lines, ...(res.report.baked || [])];
   } catch (e) {
     throw new CliError(`Export failed: ${e.detail || e.message}`, EXIT.PROBLEMS);
   }
@@ -91,6 +124,30 @@ function sayWritten(ctx, written, extra = []) {
   const { c } = ctx.out;
   ctx.out.result(written.map((w) => `${c.green("wrote")} ${w}`).join("\n"));
   if (extra.length && !ctx.out.quiet) ctx.out.print(extra.join("\n"));
+}
+
+/** The images of a material that this program can decode (PNG). */
+function decodeImages(model, material) {
+  const images = {};
+  const missing = [];
+  for (const id of imagesOf(material)) {
+    const tex = model.textures?.[id];
+    const bytes = model.media?.[tex?.media]?.bytes;
+    const img = bytes instanceof Uint8Array ? readPng(bytes) : null;
+    if (img) images[id] = { ...img, srgb: tex.color === "srgb", wrap: tex.wrap, filter: tex.filter };
+    else missing.push(id);
+  }
+  return { images, missing };
+}
+
+/** glTF and OBJ know images, not nodes: materials that need it are baked for the export. */
+async function bakeGraphs(model, scene) {
+  const { model: next, baked } = await bakeForExport(model, {
+    scene,
+    meshOf: async (node) => (await evaluatedMesh(model, node))?.mesh || null,
+    imagesFor: async (m, material) => decodeImages(m, material).images,
+  });
+  return { model: next, lines: baked.map((b) => `Material “${b.name}” as images (${b.size} pixels, ${b.layout === "object" ? "on the UV map of its object" : "as a repeating tile"}).${b.moves ? " It moves; the images show the start of the timeline." : ""}`) };
 }
 
 async function applyBake(ctx, model) {
@@ -130,7 +187,14 @@ function sceneInfo(state) {
   return {
     title: model.meta?.title || "", format: state.format, schema: model.schema, scenes, nodes: s.nodes, byType: s.byType, meshes, triangles,
     materials: Object.values(model.materials || {}).map((m) => ({ id: m.id, name: m.name || "", model: m.model })),
-    textures, animation: { channels: s.channels, keyframes: s.keyframes, seconds: s.channels ? (model.timeline?.end ?? 0) - (model.timeline?.start ?? 0) : 0 },
+    textures,
+    animation: {
+      channels: s.channels, keyframes: s.keyframes, seconds: s.channels ? (model.timeline?.end ?? 0) - (model.timeline?.start ?? 0) : 0, fps: model.timeline?.fps ?? 30,
+      targets: animatedTargets(model).map((x) => ({ kind: x.kind, id: x.id, name: x.entry.name || "", paths: x.paths })),
+      constrained: Object.values(model.nodes).filter((n) => n.track?.target || n.track?.path).map((n) => n.id),
+      cuts: cameraCuts(model).map(({ t, camera }) => ({ t, camera })),
+      markers: (model.timeline?.markers || []).filter((k) => !k.camera).map(({ t, name }) => ({ t, name: name || "" })),
+    },
     extensions: [...extensions].sort(), memory, errors: state.load.errors.length, warnings: state.load.warnings.length,
   };
 }
@@ -144,7 +208,14 @@ function infoText(c, file, i) {
   rows.push(["triangles", String(i.triangles)]);
   rows.push(["materials", i.materials.length ? names(i.materials, (m) => m.name || m.id) : "0"]);
   rows.push(["textures", i.textures.length ? names(i.textures, (t) => `${t.name || t.id}${t.width ? c.dim(` ${t.width}×${t.height}`) : ""}`) : "0"]);
-  rows.push(["animation", i.animation.channels ? `${plural(i.animation.channels, "channel")}, ${plural(i.animation.keyframes, "keyframe")}, ${fmt(i.animation.seconds)} s` : "none"]);
+  const a = i.animation;
+  const anim = [
+    a.channels ? `${plural(a.channels, "channel")} on ${plural(a.targets.length, "target")}, ${plural(a.keyframes, "keyframe")}, ${fmt(a.seconds)} s at ${a.fps} fps` : null,
+    a.constrained.length ? `${plural(a.constrained.length, "node")} on a path or looking at a target` : null,
+    a.cuts.length ? plural(a.cuts.length, "camera cut") : null,
+    a.markers.length ? plural(a.markers.length, "marker") : null,
+  ].filter(Boolean);
+  rows.push(["animation", anim.join(", ") || "none"]);
   if (i.extensions.length) rows.push(["extensions", i.extensions.join(", ")]);
   rows.push(["memory", `about ${fmtBytes(i.memory.meshes + i.memory.textures)} (meshes ${fmtBytes(i.memory.meshes)}, textures ${fmtBytes(i.memory.textures)})`]);
   rows.push(["health", `${i.errors ? c.red(plural(i.errors, "error")) : c.green("no errors")}${i.warnings ? `, ${c.yellow(plural(i.warnings, "warning"))}` : ""}`]);
@@ -180,7 +251,9 @@ function describeNode(model, n) {
   if (n.cam) parts.push(n.cam.kind === "ortho" ? "ortho" : `fov ${fmt(n.cam.fov)}`);
   if (n.mats?.length) parts.push(`mats ${n.mats.map((id) => model.materials?.[id]?.name || id).join(", ")}`);
   if (n.mods?.length) parts.push(`mods ${n.mods.map((d) => (d.on === false ? `(${d.type})` : d.type)).join(", ")}`);
-  if (n.anim && Object.keys(n.anim).length) parts.push("animated");
+  if (n.anim && Object.keys(n.anim).length) parts.push(`animated ${Object.keys(n.anim).join(", ")}`);
+  if (n.track?.path) parts.push(`on path ${n.track.path}`);
+  if (n.track?.target) parts.push(`looks at ${n.track.target}`);
   if (n.visible === false) parts.push("hidden");
   return parts.join("  ");
 }
@@ -228,7 +301,7 @@ async function cmdInspect(flags, args, ctx) {
     const src = n.type === "instance" ? model.nodes[n.of] || n : n;
     const mats = (n.mats?.length ? n.mats : src.mats || []).map((id) => model.materials?.[id]).filter(Boolean);
     const { body: _b, ...mesh } = model.meshes?.[src.mesh] || {};
-    const entry = { node: n, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
+    const entry = { node: n, animatable: { [n.id]: animatablePaths("node", n), ...Object.fromEntries(mats.map((m) => [m.id, animatablePaths("material", m)])) }, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
     if (flags.evaluated) {
       const r = await evaluatedMesh(model, src);
       entry.evaluated = r ? { ...meshStats(r.mesh), modifiers: r.mods, warnings: r.warnings.map((w) => w.message || w.code) } : null;
@@ -395,30 +468,45 @@ async function cmdBake(flags, args, ctx) {
   const size = flags.size !== undefined ? Number(flags.size) : 2048;
   if (!(Number.isInteger(size) && size >= 1 && size <= 8192)) throw new UsageError("--size needs a whole number from 1 to 8192.");
   const { state } = await open(ctx, args[0], flags);
-  const { model } = state;
+  const time = flags.time !== undefined ? Number(flags.time) : (state.model.timeline?.start ?? 0);
+  if (!(time >= 0)) throw new UsageError("--time needs seconds, 0 or more.");
+  const model = evaluateAt(state.model, time);
   const all = Object.values(model.materials || {});
   const mat = model.materials?.[flags.material] || all.find((m) => (m.name || "").toLowerCase() === String(flags.material).toLowerCase());
   if (!mat) throw new UsageError(`No material “${flags.material}”. Materials: ${all.map((m) => `${m.name || m.id} (${m.id})`).join(", ") || "none"}.`);
-  const p = pbrParams(mat);
+  const seam = flags.seam !== undefined ? Number(flags.seam) : 0.12;
+  if (!(seam >= 0 && seam <= 0.5)) throw new UsageError("--seam needs a number from 0 to 0.5.");
   const dir = flags.out || `${withoutExt(args[0] === "-" ? "scene" : args[0])}-bake`;
   const base = safeFileName(mat.name, mat.id);
-  const solid = (rgb) => {
-    const data = new Uint8ClampedArray(size * size * 4);
-    for (let i = 0; i < data.length; i += 4) data.set([rgb[0], rgb[1], rgb[2], 255], i);
-    return encodePng(size, size, data);
-  };
-  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const gray = (v) => [v, v, v].map((x) => Math.round(x * 255));
-  const maps = [];
+  const plan = bakePlan(mat);
+  const p = pbrParams(mat);
   const skipped = [];
-  const image = p.baseColorTexture ? model.media?.[model.textures?.[p.baseColorTexture]?.media] : null;
-  if (image?.bytes) {
-    maps.push([`${base}-baseColor.${(image.mime.split("/")[1] || "bin").replace("jpeg", "jpg")}`, image.bytes]);
-    skipped.push("baseColor is an image texture: copied at its own size");
-  } else maps.push([`${base}-baseColor.png`, solid(hex(p.baseColor))]);
-  maps.push([`${base}-metallic.png`, solid(gray(p.metallic))], [`${base}-roughness.png`, solid(gray(p.roughness))]);
-  if (p.emissiveStrength > 0) maps.push([`${base}-emissive.png`, solid(hex(p.emissive))]);
-  if (Object.keys(mat.graph?.nodes || {}).length > 1) skipped.push("other graph nodes are not evaluated yet: the maps hold the output node's constants");
+  let mesh = null;
+  if (flags.object) {
+    const node = Object.values(model.nodes).find((n) => n.id === flags.object || (n.name || "").toLowerCase() === String(flags.object).toLowerCase());
+    const slot = node?.mats?.indexOf(mat.id) ?? -1;
+    if (slot < 0) throw new UsageError(`No object “${flags.object}” with this material.`);
+    mesh = surface((await evaluatedMesh(model, node))?.mesh, slot);
+    if (!mesh) throw new CliError(`“${node.name}” has no UV map.`, EXIT.PROBLEMS);
+    if (uvOverlap(mesh) > 0.01) skipped.push(`the UV map of “${node.name}” overlaps or leaves the image: faces that share a place show the same pixels`);
+  }
+  const { images, missing } = decodeImages(model, mat);
+  const file = { baseColor: "baseColor", metalness: "metallic", roughness: "roughness", normal: "normal", emissive: "emissive", height: "height" };
+  let ids = ["baseColor", "metalness", "roughness"];
+  if (plan.linked.has("normal")) ids.push("normal");
+  if (plan.linked.has("emissive") || (p.emissiveStrength > 0 && p.emissive !== "#000000")) ids.push("emissive");
+  if (plan.linked.has("height")) ids.push("height");
+  const maps = [];
+  // an image that cannot be decoded here is still a usable base color map
+  const src = p.baseColorTexture ? model.media?.[model.textures?.[p.baseColorTexture]?.media] : null;
+  if (src?.bytes && missing.includes(p.baseColorTexture) && !needsBake(mat)) {
+    ids = ids.filter((m) => m !== "baseColor");
+    maps.push([`${base}-baseColor.${(src.mime.split("/")[1] || "bin").replace("jpeg", "jpg")}`, src.bytes]);
+    skipped.push("baseColor is an image texture that cannot be decoded here: copied at its own size");
+  } else for (const id of missing) skipped.push(`the image “${model.textures[id]?.name || id}” cannot be decoded here (PNG only) and was left out`);
+  for (const n of plan.notes) skipped.push(n.code === "time" ? `the material moves: the images show it at ${time} s (--time chooses another moment)` : n.code === "view" ? `“${mat.graph.nodes[n.node].name || mat.graph.nodes[n.node].type}” depends on the camera: baked as seen straight on` : "its shading model has no maps: baked as a standard material");
+  const png = await bakeImages(mat, { maps: ids, size, seam: mesh ? 0 : seam, mesh, images });
+  maps.push(...ids.map((m) => [`${base}-${file[m]}.png`, png[m]]));
   if (!flags.force) for (const [n] of maps) if (existsSync(resolve(ctx.cwd, join(dir, n)))) throw new CliError(`${join(dir, n)} already exists. Use --force to overwrite it.`, EXIT.IO);
   const written = maps.map(([n, bytes]) => writeOutput(ctx, join(dir, n), bytes, { force: !!flags.force }));
   if (ctx.out.json) ctx.out.data({ file: args[0], material: mat.id, size, written, skipped });
@@ -426,6 +514,61 @@ async function cmdBake(flags, args, ctx) {
     for (const s of skipped) ctx.out.warn(s);
     sayWritten(ctx, written);
   }
+  return 0;
+}
+
+// ------------------------------------------------------------------------------------------------ materials
+
+/** One picture with a preview ball per starter material, eight in a row. */
+function presetSheet(list, cell = 160) {
+  const cols = Math.min(8, list.length);
+  const [width, height] = [cols * cell, Math.ceil(list.length / cols) * cell];
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) (data[i] = data[i + 1] = data[i + 2] = 48), (data[i + 3] = 255);
+  list.forEach((p, n) => {
+    const size = cell - 12;
+    const ball = renderBall(p.material, { size }).data;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const s = (y * size + x) * 4;
+        const d = ((Math.floor(n / cols) * cell + 6 + y) * width + (n % cols) * cell + 6 + x) * 4;
+        for (let k = 0; k < 3; k++) data[d + k] += ((ball[s + k] - data[d + k]) * ball[s + 3]) / 255;
+      }
+  });
+  return mapPng({ data, width, height, color: "rgb" });
+}
+
+async function cmdMaterials(flags, args, ctx) {
+  if (args.length && !flags.add) throw new UsageError("With a scene, --add <id> names the starter material to put into it.");
+  if (!flags.add) {
+    const list = findPresets(flags.search || "", flags.group || "");
+    if (!list.length) throw new CliError(`No starter material fits. Groups: ${[...new Set(PRESETS.map((p) => p.group))].join(", ")}.`, EXIT.PROBLEMS);
+    const written = flags.preview ? writeOutput(ctx, flags.preview, presetSheet(list), { force: !!flags.force }) : null;
+    if (written === "-") return 0;
+    if (ctx.out.json) ctx.out.data({ materials: list.map((p) => ({ id: p.id, name: p.name, group: p.group, tags: p.tags ? p.tags.split(" ") : [], controls: presetControls(p) })), ...(written ? { written } : {}) });
+    else {
+      ctx.out.print(table(["id", "name", "group", "tags"], list.map((p) => [p.id, p.name, p.group, ctx.out.c.dim(p.tags)])));
+      if (written) sayWritten(ctx, [written], [ctx.out.c.dim("  in the order of the list, eight in a row")]);
+    }
+    return 0;
+  }
+  needArgs(args, 1, "file");
+  if (flags["in-place"] ? flags.out : !flags.out) throw new UsageError("Choose where the changed scene goes: --out <file> or --in-place.");
+  const fields = presetMaterial(flags.add, flags["material-name"]);
+  if (!fields) throw new UsageError(`No starter material “${flags.add}”. List them with: ofini world materials`);
+  const { input, state } = await open(ctx, args[0], flags);
+  assertWritable(state);
+  if (flags["in-place"] && (input.path === "-" || state.source !== "ofini")) throw new UsageError("--in-place needs an .ofini scene; use --out.");
+  const made = apply(state.model, { op: "material.create", fields });
+  const id = made.ids[0];
+  const nodes = flags.to ? findNodes(made.model, flags.to).map((n) => n.id) : [];
+  const ops = assign(made.model, nodes, id);
+  if (nodes.length && !ops.length) throw new UsageError(`“${flags.to}” cannot have a material.`);
+  const model = ops.length ? applyAll(made.model, ops).model : made.model;
+  const written = flags["in-place"] ? replaceFile(ctx, input.path, worldBytes(state, model)) : (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force })).written[0];
+  if (written === "-") return 0;
+  if (ctx.out.json) ctx.out.data({ file: args[0], material: id, preset: flags.add, assigned: ops.map((o) => o.id), written });
+  else ctx.out.result(`${ctx.out.c.green("wrote")} ${written}: ${fields.name} (${id})${ops.length ? ` on ${plural(ops.length, "object")}` : ""}`);
   return 0;
 }
 
@@ -448,14 +591,19 @@ async function cmdApply(flags, args, ctx) {
   } catch (e) {
     throw new CliError(`The operations are not valid JSON (${e.message}).`, EXIT.PROBLEMS);
   }
-  const ops = Array.isArray(json) ? json : isObj(json) && Array.isArray(json.ops) && json.op !== "batch" ? json.ops : isObj(json) ? [json] : null;
+  let ops = Array.isArray(json) ? json : isObj(json) && Array.isArray(json.ops) && json.op !== "batch" ? json.ops : isObj(json) ? [json] : null;
   if (!ops || !ops.length) throw new CliError("Expected an operation object, an array of operations or { \"ops\": [...] }.", EXIT.PROBLEMS);
+  try {
+    ops = expandPresets(ops);
+  } catch (e) {
+    throw new CliError(e.message, EXIT.PROBLEMS);
+  }
   const seed = flags.seed !== undefined ? Number(flags.seed) : null;
   if (seed !== null && !Number.isInteger(seed)) throw new UsageError("--seed needs an integer.");
   const opts = seed !== null ? { random: seededRandom(seed) } : {};
   let res;
   try {
-    res = ops.length === 1 ? apply(state.model, ops[0], opts) : applyAll(state.model, ops, opts);
+    res = applyScript(state.model, ops, opts);
   } catch (e) {
     if (e instanceof OpError) throw new CliError(`Operation failed (${e.code || "error"}): ${e.message}`, EXIT.PROBLEMS);
     throw e;
@@ -544,8 +692,10 @@ async function cmdRender(flags, args, ctx) {
       EXIT.UNSUPPORTED,
     );
   }
+  const time = flags.time !== undefined ? Number(flags.time) : null;
+  if (time !== null && !(Number.isFinite(time) && time >= 0)) throw new UsageError("--time takes seconds (0 or more).");
   const { state } = await open(ctx, args[0], flags);
-  const { model } = state;
+  const model = evaluateAt(state.model, time ?? state.model.timeline?.start ?? 0);
   const scene = findScene(model, flags.scene);
   const camera = flags.camera ? findNodes(model, flags.camera).find((n) => n.type === "camera") : null;
   if (flags.camera && !camera) throw new UsageError(`“${flags.camera}” is not a camera.`);
@@ -587,20 +737,28 @@ export const WORLD_COMMANDS = {
   convert: { summary: "Convert between .ofini (World), GLB, glTF, OBJ, STL and PLY", usage: "ofini world convert <in> <out> [--up y|z] [--units m|cm|mm|in] [--apply-modifiers]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, "apply-modifiers": { type: "bool", desc: "Write meshes with their modifier stacks applied" } }, run: cmdConvert, examples: ["ofini world convert chair.glb chair.ofini", "ofini world convert scene.ofini part.stl --apply-modifiers"] },
   optimize: { summary: "Smaller models: merge duplicates, weld, prune, simplify, quantize; with a report", usage: "ofini world optimize <in> <out> [--simplify 0.5|--max-tris <n>] [--meshopt] [--quantize] [--texture-max 2048] [--webp|--avif]", flags: { ...IO, ...FORCE, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, simplify: { type: "string", desc: "Triangle ratio to keep, e.g. 0.5" }, "max-tris": { type: "string", desc: "Simplify to about this many triangles" }, meshopt: { type: "bool", desc: "Reorder for the vertex cache (skipped without the encoder)" }, quantize: { type: "bool", desc: "glTF and GLB: KHR_mesh_quantization" }, "texture-max": { type: "string", desc: "Largest image edge (needs an image codec: skipped headless)" }, webp: { type: "bool", desc: "Images as WebP (needs an image codec: skipped headless)" }, avif: { type: "bool", desc: "Images as AVIF (needs an image codec: skipped headless)" }, dedupe: { type: "bool", desc: "Merge equal meshes and materials (on by default)" }, prune: { type: "bool", desc: "Remove unused entries (on by default)" }, "no-dedupe": { type: "bool", desc: "Keep duplicates" }, "no-weld": { type: "bool", desc: "Keep duplicate vertices" }, "no-prune": { type: "bool", desc: "Keep unused entries" } }, run: cmdOptimize, examples: ["ofini world optimize scan.glb web.glb --max-tris 100000 --quantize"] },
   export: { summary: "Export a scene or some nodes to GLB, glTF, OBJ, STL or PLY", usage: "ofini world export <file...> --format glb|gltf|obj|stl|ply [--scene <s>] [--node <ids>] [--bake] [--out <path>]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: MODEL_FORMATS.join(", ") }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, node: { type: "string", desc: "Only these nodes and their children" }, bake: { type: "bool", desc: "Apply modifier stacks first" } }, run: cmdExport, examples: ["ofini world export scene.ofini --format glb", "ofini world export scene.ofini -t stl --node Box --bake -o box.stl"] },
-  bake: { summary: "Write a material's maps as images (the output node's constants and base color image)", usage: "ofini world bake <file> --material <id> [--size 2048] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
+  bake: { summary: "Bake a material's nodes into images: color, metal, roughness, normal, emission, height", usage: "ofini world bake <file> --material <id> [--size 2048] [--object <node>] [--seam 0.12] [--time <s>] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, object: { type: "string", desc: "Bake on the UV map of this object instead of a repeating tile" }, seam: { type: "string", desc: "Part of the tile that crossfades to its other side, 0 to 0.5 (default 0.12)" }, time: { type: "string", desc: "Moment of a moving material in seconds (default: the start of the timeline)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
+  materials: {
+    summary: "Starter materials: list, search, preview, or put one into a scene",
+    usage: "ofini world materials [--search <words>] [--group <g>] [--preview <png>] | <file> --add <id> [--to <nodes>] (--out <file> | --in-place)",
+    flags: { ...IO, ...FORCE, search: { type: "string", desc: "Words to look for in names, groups and tags" }, group: { type: "string", desc: [...new Set(PRESETS.map((p) => p.group))].join(", ") }, preview: { type: "string", desc: "Write a PNG with a picture of every listed material" }, add: { type: "string", desc: "Id of the starter material to add to the scene" }, to: { type: "string", desc: "Objects that get it (ids or names, comma-separated)" }, "material-name": { type: "string", desc: "Name of the new material" }, out: { type: "string", short: "o", desc: "Write the changed scene here" }, "in-place": { type: "bool", desc: "Replace the scene file (atomically)" } },
+    details: ["The ids are stable. In `ofini world apply`, { \"op\": \"material.create\", \"id\": \"mtoak\", \"preset\": \"oak\" } does the same.", "--json lists the controls of each material with their path for material.update."],
+    run: cmdMaterials,
+    examples: ["ofini world materials --search metal", "ofini world materials --preview materials.png", "ofini world materials scene.ofini --add oak --to Floor --in-place"],
+  },
   apply: {
     summary: "Apply World operations from JSON as one all-or-nothing batch",
     usage: "ofini world apply <file> <ops.json|-> (--out <file> | --in-place | --dry-run) [--seed <n>]",
     flags: { ...IO, ...FORCE, out: { type: "string", short: "o", desc: "Write the changed scene here" }, "in-place": { type: "bool", desc: "Replace the scene file (atomically)" }, "dry-run": { type: "bool", short: "n", desc: "Check only; write nothing" }, ops: { type: "string", desc: "The operations as a JSON string instead of a file" }, seed: { type: "string", desc: "Seed for new ids (reproducible scripts)" } },
-    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
+    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "Animation: anim.key { id, t, set: { \"xf.p\": [x, y, z] }, ease? }, anim.unkey, anim.clear, anim.turntable, anim.orbit, anim.dolly, anim.followPath, anim.lookAt, anim.cut and anim.marker; `ofini world inspect` lists what each node can animate.", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
     run: cmdApply,
-    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini"],
+    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini", "ofini world apply scene.ofini --ops '{\"op\":\"anim.turntable\",\"ids\":[\"n1\"]}' --in-place"],
   },
   diff: { summary: "Structural diff of two scenes; exit code 1 when they differ", usage: "ofini world diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini world diff v1.ofini v2.ofini"] },
   render: {
     summary: "Render to PNG: --preview is the software rasterizer (approximate)",
-    usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--turntable <n>] [--out <file|folder>]",
-    flags: { ...IO, ...FORCE, preview: { type: "bool", desc: "Software render, works without the app" }, camera: { type: "string", desc: "Camera node (default: the scene's camera)" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, size: { type: "string", desc: "WIDTHxHEIGHT (default 1024x1024)" }, turntable: { type: "string", desc: "Number of frames of one turn around the vertical axis" }, out: { type: "string", short: "o", desc: "PNG file, folder for a turntable, or -" }, background: { type: "string", desc: "Background color, e.g. #ffffff" }, transparent: { type: "bool", desc: "No background" }, edges: { type: "bool", desc: "Draw polygon edges" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
+    usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--time <s>] [--turntable <n>] [--out <file|folder>]",
+    flags: { ...IO, ...FORCE, preview: { type: "bool", desc: "Software render, works without the app" }, camera: { type: "string", desc: "Camera node (default: the scene's camera)" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, size: { type: "string", desc: "WIDTHxHEIGHT (default 1024x1024)" }, time: { type: "string", desc: "Seconds on the timeline (default: its start)" }, turntable: { type: "string", desc: "Number of frames of one turn around the vertical axis" }, out: { type: "string", short: "o", desc: "PNG file, folder for a turntable, or -" }, background: { type: "string", desc: "Background color, e.g. #ffffff" }, transparent: { type: "bool", desc: "No background" }, edges: { type: "bool", desc: "Draw polygon edges" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
     details: ["Without --preview the render needs the running desktop app (exit code 4 otherwise)."],
     run: cmdRender,
     examples: ["ofini world render scene.ofini --preview", "ofini world render chair.glb --preview --size 512x512 --turntable 36 -o frames/"],

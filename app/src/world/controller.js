@@ -3,8 +3,10 @@
 // viewport; tests drive it with a plain model (tests/world/controller.test.js). Tools, panels, commands, the assistant
 // and collaboration change the model only through `run` (engine/world/ops.js).
 //
-//   createController({ model, commit, emit?, scene? }) → controller
-//     model()                 the current World model
+//   createController({ model, source?, rewrite?, commit, emit?, scene? }) → controller
+//     model()                 the World model as it is seen (evaluated at the playhead)
+//     source()                the document's model that operations change (default: model)
+//     rewrite(op)             what an operation means for the source (world/keying.js; default: itself)
 //     commit(step, label)     records a step (opStep) as one undo step and applies `step.after`
 //     emit(event, detail)     "selection" | "scene" | "mode"
 //
@@ -14,7 +16,7 @@
 //   order() → node ids of the scene in outliner order (pre-order)
 //   selectAll() / selectNone() / invert() / selectParent() / selectChildren() / cycle(dir, { wrap }) → moved?
 //   mode / setMode(m) → ok      MODES ("sculpt" arrives with a later task); the workspace runs edit mode (world/edit/mode.js)
-//   run(op, label) → ops.js result | null
+//   run(op, label, { raw }) → ops.js result | null    `raw`: without `rewrite`
 //   add(type, fields, { parent?, at? }) / deleteSelection() / duplicateSelection({ linked })
 //   group() / parentTo(parentId) / clearParent() / setHidden(ids, hidden) / unhideAll() / rename(id, name)
 //
@@ -26,50 +28,15 @@ import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { reparentOps } from "./transform.js";
 import { boundsOf } from "./geometry.js";
 import { add, scale, invert, transformPoint } from "./math.js";
+import { opStep } from "../engine/world/step.js";
+
+export { opStep };
 
 export const MODES = Object.freeze(["object", "edit", "sculpt"]);
 /** Modes this version can enter (sculpting is task T12). */
 export const AVAILABLE_MODES = Object.freeze(["object", "edit"]);
 
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
-
-/** One operation as an undo step (see the header). Returns null for a no-op; throws the OpError of a failing op. */
-export function opStep(model, op, { apply = applyOp, random } = {}) {
-  const res = apply(model, op, random ? { random } : {});
-  if (res.model === model) return null;
-  if (op?.op === "node.update" && same(model.nodes[op.id], res.model.nodes[op.id])) return null;
-  const before = model;
-  const after = res.model;
-  let again = op;
-  const replay = (cur, o) => {
-    try {
-      return apply(cur, o);
-    } catch {
-      return null;
-    }
-  };
-  return {
-    op,
-    inverse: res.inverse,
-    before,
-    after,
-    result: res,
-    redo(cur) {
-      if (cur === before) return after;
-      const r = replay(cur, again);
-      return r ? r.model : cur;
-    },
-    undo(cur) {
-      if (cur === after) return before;
-      const r = replay(cur, res.inverse);
-      if (!r) return cur;
-      again = r.inverse;
-      return r.model;
-    },
-  };
-}
-
-export function createController({ model, commit, emit = () => {}, scene = null }) {
+export function createController({ model, source = model, rewrite = (op) => op, commit, emit = () => {}, scene = null }) {
   let sel = [];
   let sceneId = scene;
   let mode = "object";
@@ -185,8 +152,10 @@ export function createController({ model, commit, emit = () => {}, scene = null 
       return true;
     },
     /** Applies an operation as one undo step. Returns the ops.js result, or null when nothing changed. */
-    run(op, label) {
-      const step = opStep(model(), op);
+    run(op, label, { raw = false } = {}) {
+      const real = raw ? op : rewrite(op);
+      if (real?.op === "batch" && !real.ops?.length) return null;
+      const step = opStep(source(), real);
       if (!step) return null;
       commit(step, label);
       return step.result;

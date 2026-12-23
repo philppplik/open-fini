@@ -39,9 +39,10 @@ const findThread = (threads, id) => threads.find((t) => t.id === id) || null;
 
 /**
  * Applies one comment op. `sender` is the member who sent it (or me for local ops).
+ * `canEdit`: the sender may edit the document (then comments follow cells that this member moves).
  * @returns {boolean} whether anything changed
  */
-export function applyCommentOp(threads, op, { sender, isHost = false } = {}) {
+export function applyCommentOp(threads, op, { sender, isHost = false, canEdit = false } = {}) {
   switch (op.op) {
     case "add": {
       const t = op.thread;
@@ -94,9 +95,9 @@ export function applyCommentOp(threads, op, { sender, isHost = false } = {}) {
       return true;
     }
     case "reanchor": {
-      // dragging a pin to another place: only the thread's author or the host
+      // dragging a pin: the thread's author or the host; whoever may edit the document moves comments with its cells
       const t = findThread(threads, op.threadId);
-      if (!t || !op.anchor || (t.author !== sender && !isHost)) return false;
+      if (!t || !op.anchor || (t.author !== sender && !isHost && !(canEdit && t.anchor.kind === "item"))) return false;
       t.anchor = structuredCloneSafe(op.anchor);
       return true;
     }

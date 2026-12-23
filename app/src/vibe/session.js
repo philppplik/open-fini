@@ -168,15 +168,22 @@ export class VibeSession extends Emitter {
     return { system, tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), memory: mem.selected, considered: mem.considered, skills: (this.ctx?.skills || []).map((x) => x.name), last: this.lastContext || null };
   }
 
+  #building() {
+    return this.gate || this.declined || !!appMeta(this.app.doc?.web);
+  }
+
+  /** What is open: the studio of the active tab (remembered per tab, core/tab-studio.js) or the kind of an Office file. */
+  #context() {
+    const d = this.app.doc;
+    // an app that is planned or built has its own tools, whatever is open now
+    if (this.#building()) return "app";
+    return d?.office ? d.office.kind || "document" : d ? this.app.docStudio?.(d) || this.app.studio : this.app.studio;
+  }
+
   /** Compact tool list (settings.compactTools): which tools are listed for the model; null lists all. */
   #advertise(s) {
     if (!s.compactTools) return null;
-    const d = this.app.doc;
-    // the studio of the active tab (remembered per tab, core/tab-studio.js), so a tab switch changes the listed tools
-    const context = d?.office ? d.office.kind || "document" : d ? this.app.docStudio?.(d) || this.app.studio : this.app.studio;
-    // an app being planned or built needs its own tools, and they are named in its system prompt
-    const building = this.gate || this.declined || appMeta(d?.web) ? TOOL_GROUPS["App builder"] : [];
-    const listed = advertisedTools(TOOL_GROUPS, context, [...building, ...(this.restrict || [])]);
+    const listed = advertisedTools(TOOL_GROUPS, this.#context(), this.restrict ? [...this.restrict] : []);
     const builtIn = new Set(Object.values(TOOL_GROUPS).flat());
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
     return (t) => listed.has(t.name) || !builtIn.has(t.name);
@@ -192,16 +199,21 @@ export class VibeSession extends Emitter {
     return `\n[The full result has ${text.length} characters and is stored as “${key}”. Read more with read_result {"id":"${key}","offset":0} or {"id":"${key}","search":"…"}.]`;
   }
 
-  #systemPrompt(ai, s, memory) {
+  #appPrompts() {
+    return [this.gate ? PLAN_PROMPT : this.declined ? PLAN_AGAIN : "", this.#building() ? APP_PROMPT : ""];
+  }
+
+  #systemPrompt(ai, s, memory, small = null) {
     const app = this.app;
     const target = app.doc;
     return ai.buildSystemPrompt({
+      compact: !!small,
       studio: app.studio,
       doc: target ? { name: target.name, pages: target.pages.length, page: app.page && { width: Math.round(app.page.w), height: Math.round(app.page.h) }, website: !!target.web, office: officeSummary(target), selection: app.selection?.length ? app.selection.slice(0, 20).map((n) => ({ id: n.id, type: n.type, name: n.name || undefined })) : undefined, attachments: this.attachments.length ? this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") : undefined } : this.attachments.length ? { attachments: this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") } : null,
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
-      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, this.gate ? PLAN_PROMPT : this.declined ? PLAN_AGAIN : "", this.gate || this.declined || appMeta(target?.web) ? APP_PROMPT : "", s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
+      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
   }
@@ -522,7 +534,9 @@ export class VibeSession extends Emitter {
     // computer use is on: the rules for it (screen text is untrusted, no secrets) go into the system prompt
     this.computerPrompt = s.computerUse?.enabled && computerAvailable() ? (await import("./computer-policy.js")).COMPUTER_PROMPT : "";
     const mem = await this.#memoryFor(text).catch(() => ({ selected: [], considered: 0 }));
-    const system = this.#systemPrompt(ai, s, mem.selected);
+    // a model on this device gets short instructions and as many tools as its memory allows (ai/local.js)
+    const small = vibeStore.provider(providerId)?.preset === "openfini-local" ? (await import("../ai/local.js")).planFor(tools, this.#context(), await (await this.providerFor(providerId)).contextOf(model), TOOL_GROUPS, this.#appPrompts().join("").length) : null;
+    const system = this.#systemPrompt(ai, s, mem.selected, small);
     this.lastContext = { memory: mem.selected.map((m) => m.id), systemChars: system.length, tools: tools.length, time: Date.now() };
     vibeStore.noteMemoryUse(this.lastContext.memory).catch(() => {});
 
@@ -603,7 +617,8 @@ export class VibeSession extends Emitter {
         signal: this.abortCtl.signal,
         onEvent: emitEvent,
         approve,
-        advertise: this.#advertise(s),
+        advertise: small ? (x) => small.names.has(x.name) || !!this.restrict?.has(x.name) : this.#advertise(s),
+        ...(small ? { contextBudget: small.history, maxResultChars: small.result } : {}),
         onTruncated: (x) => this.#storeResult(x),
       });
       // a run that ends while agents still work: stop them (their result could not be reported anymore)

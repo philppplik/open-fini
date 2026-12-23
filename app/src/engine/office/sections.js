@@ -3,6 +3,7 @@
 // restructure the outline, tables as text rows, an outline → slides plan, and an accessibility check. Used by the
 // Vibe tools in vibe/tools/office-semantic.js; covered by tests/office/sections.test.js.
 import { headingLevel, paraText, para, resolveStyle } from "./model.js";
+import { shownText } from "./refs.js";
 
 const clean = (s) => String(s ?? "").replace(/￼/g, "").replace(/\s+/g, " ").trim();
 const norm = (s) => clean(s).toLowerCase().replace(/^[\d.)\s]+/, "").replace(/[.:]+$/, "");
@@ -110,7 +111,7 @@ export function listTables(doc) {
   doc.blocks.forEach((b, i) => {
     if (b.type !== "table") return;
     const prev = doc.blocks[i - 1];
-    out.push({ index: i, rows: b.rows.length, columns: b.cols.length, header: !!b.rows[0]?.header, caption: prev?.type === "paragraph" && !prev.list ? clean(paraText(prev)).slice(0, 120) : "" });
+    out.push({ index: i, rows: b.rows.length, columns: b.cols.length, header: !!b.rows[0]?.header, caption: prev?.type === "paragraph" && !prev.list ? clean(shownText(doc, [i - 1])).slice(0, 120) : "" });
   });
   return out;
 }

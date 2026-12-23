@@ -25,7 +25,8 @@
 //   node.delete     { ids }                                    with subtrees; refused while an instance shows one
 //   node.duplicate  { ids, linked?, offset?: [dx, dy, dz] }    copies (or linked duplicates: instances, Alt+D) right
 //                                                              after each source
-//   anim.set        { id, path, track: { kf } | null }         one animation channel of a node or a material
+//   anim.set        { id, path, track: { kf } | null }         one animation channel of a node, a material
+//                                                              or an environment
 // Scenes
 //   scene.create    { id?, fields?, index?|before?|after? }    scene.update { id, set?, unset? } (name, env, camera, render)
 //   scene.move      { id, index?|before?|after? }              scene.delete { id }  (with its nodes; never the last scene)
@@ -513,7 +514,9 @@ function createOp(d, op) {
       if (!S.NODE_TYPES.includes(spec.type)) throw new OpError("type", `Unknown node type “${spec.type}”.`);
       const id = spec.id != null ? d.claim(spec.id) : d.newIdFor("node");
       const fields = fieldsCheck(spec.fields, S.UPDATABLE_FIELDS, "node");
-      d.put({ ...S.nodeDefaults(spec.type), ...fields, id, type: spec.type, scene, parent: parentId, ord: ordKey });
+      const def = S.nodeDefaults(spec.type);
+      if (fields.mesh) delete def.prim; // the default box is for a mesh without a shape of its own
+      d.put({ ...def, ...fields, id, type: spec.type, scene, parent: parentId, ord: ordKey });
       ids.push(id);
       const kids = spec.children ?? [];
       if (!Array.isArray(kids)) throw new OpError("bad-op", "`children` must be a list.");
@@ -555,15 +558,15 @@ function animSetOp(d, op) {
   if (op.track !== null && !isPlain(op.track)) throw new OpError("bad-op", "`track` must be { kf: [...] } or null.");
   return d.record(() => {
     const node = d.node(op.id);
-    const mat = node ? null : d.entry("material", op.id);
-    const target = node || mat;
-    if (!target) throw new OpError("not-found", `No node or material “${op.id}”.`);
+    const kind = node ? null : d.entry("material", op.id) ? "material" : "env";
+    const target = node || d.entry(kind, op.id);
+    if (!target) throw new OpError("not-found", `No node, material or environment “${op.id}”.`);
     const anim = { ...(isPlain(target.anim) ? target.anim : {}) };
     if (op.track === null) delete anim[op.path];
     else anim[op.path] = clone(op.track);
     const next = { ...target, anim };
     if (node) d.put(next);
-    else d.putEntry("material", next);
+    else d.putEntry(kind, next);
     return [op.id];
   });
 }
@@ -612,7 +615,7 @@ function remap(n, map) {
     });
   if (isPlain(n.cam?.dof) && typeof n.cam.dof.target === "string") n.cam = { ...n.cam, dof: { ...n.cam.dof, target: m(n.cam.dof.target) } };
   if (isPlain(n.emit)) for (const k of ["from", "sprite"]) if (typeof n.emit[k] === "string") n.emit = { ...n.emit, [k]: m(n.emit[k]) };
-  if (isPlain(n.track) && typeof n.track.target === "string") n.track = { ...n.track, target: m(n.track.target) };
+  if (isPlain(n.track)) for (const k of ["target", "path"]) if (typeof n.track[k] === "string") n.track = { ...n.track, [k]: m(n.track[k]) };
   return n;
 }
 

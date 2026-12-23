@@ -88,7 +88,7 @@ export async function scatter(m, mod, ctx) {
   const warnings = [];
   if (mod.density) {
     const d = await sampleDensity(mod.density, { count: want, positions: pts, uvs: null }, ctx);
-    if (!d) warnings.push({ code: "scatter-density", message: `Scatter: the density texture “${mod.density}” cannot be evaluated on the CPU yet.` });
+    if (!d) warnings.push({ code: "scatter-density", message: `Scatter: the density texture “${mod.density}” does not exist.` });
     else {
       keep = [];
       for (let k = 0; k < want && keep.length < count; k++) if (extra[k * 3 + 2] < d[k]) keep.push(k);

@@ -11,7 +11,10 @@ import { zipSync } from "../../vendor/fflate/fflate.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { downloadName } from "../core/util.js";
-import { runJob } from "../core/workers/index.js";
+import { bakeForExport } from "../engine/world/material/bake-run.js";
+import { fromMeshData } from "../engine/world/mesh/ofwm.js";
+import { kernelMesh } from "./geometry.js";
+import { bakeWorkers, imagesFor, stackRunner } from "./material/images.js";
 import { importFile, exportModel, isWorldFile, FORMATS, IMPORT_EXTENSIONS, SIDECAR_EXTENSIONS } from "../engine/world/formats/index.js";
 import { importOps } from "../engine/world/formats/import.js";
 import { evaluateAll } from "./evaluate.js";
@@ -64,20 +67,28 @@ export async function readModel(app, file, files = [file]) {
   return { model, name: stem(file.name) };
 }
 
-export async function exportScene(app, ws, format) {
+/** Returns the name of the file, or null when nobody chose one. `strict`: throws instead of telling the person. */
+export async function exportScene(app, ws, format, { strict = false } = {}) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
-    const { model, meshes, warnings } = await evaluateAll(ws.model(), (args) => runJob("world.evaluate", args));
+    const { model: flat, meshes, warnings } = await evaluateAll(ws.project.model, stackRunner(() => ws.project.model));
+    // glTF and OBJ know images, not nodes
+    const { model, baked } = ["glb", "gltf", "obj"].includes(format) ? await bakeForExport(flat, { scene: ws.scene, meshOf: (n) => (meshes.has(n.id) ? fromMeshData(meshes.get(n.id)) : kernelMesh(n, flat)), imagesFor: (m, mat) => imagesFor(m, mat, 2048), ...bakeWorkers, whole: ws.view.bake, onProgress: (p) => app.status(t("Baking materials… {n} %", { n: Math.round(p * 100) })) }) : { model: flat, baked: [] };
+    for (const b of baked) warnings.push(b.layout === "object" ? t("The nodes of “{name}” were baked into images of {n} pixels.", { name: b.name, n: b.size }) : t("The nodes of “{name}” were baked into a repeating image of {n} pixels.", { name: b.name, n: b.size }));
+    for (const b of baked) if (b.moves) warnings.push(t("“{name}” moves here; the file shows it as it is at the start of the timeline.", { name: b.name }));
     const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
     const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
     const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;
     const res = await platform.saveFile({ suggestedName: downloadName(name, ext), bytes, mime: files.length > 1 ? "application/zip" : files[0].mime, filters: [{ name: files.length > 1 ? t("ZIP archive") : FORMATS[format].label, extensions: [ext] }] });
-    if (!res) return;
+    if (!res) return null;
     app.toast(t("Exported as {name}", { name: res.name }), "success", 2500);
     tell(app, res.name, { ...report, warnings: [...warnings, ...(report.warnings || [])] });
+    return res.name;
   } catch (err) {
+    if (strict) throw err;
     app.toast(t("The scene could not be exported: {message}", { message: err.message }), "danger", 7000);
+    return null;
   } finally {
     app.status("");
   }

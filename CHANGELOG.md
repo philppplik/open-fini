@@ -9,12 +9,49 @@ All notable changes to OpenFini are documented here. The format follows
 ### Added
 - **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
 - **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
+
+## [1.4.0-beta.2] — Apps, private AI, World materials and animation
+
+If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that
+could get lost while saving and closing, and graphics memory that grew with every change in the World Studio.
+
+### Added
+- **Private AI on this device** ([user guide](docs/local-models.md), [ADR 0042](docs/adr/0042-local-models.md)): desktop app. One click downloads a language model that fits your computer and starts it: free, without an account, also offline. Cards say in plain words what fits; downloads continue after an interruption, are checked against a built-in checksum and can be deleted or kept in another folder. The model is a normal choice in the model menu, for chat and tools.
 - **Build apps in the Vibe Studio** ([user guide](docs/vibe-studio.md#building-apps), [ADR 0041](docs/adr/0041-vibe-app-builder.md)): describe an app, edit the short plan, choose *Build it*. The Canvas panel says what the assistant is doing and shows the app as it grows. Simple apps run in the preview, also in the browser version, and keep their data in a SQLite file inside the project, without an account. Larger ones use React, Vite and a small Node.js server in a folder on your computer (desktop app); every program asks before it starts.
 - **Errors in apps are fixed automatically**: OpenFini opens the finished app with a copy of its data and sends errors back to the assistant, at most three times and within a token limit. *Stop* ends it, one undo takes back the change with its repairs, and your data stays.
-- **Opened folders are edited on disk** ([user guide](docs/code-studio.md#folders-on-disk), [ADR 0040](docs/adr/0040-folders-on-disk.md)): Code and Vibe studios, in the desktop app and in browsers that can write to folders. *Save* writes the files, so a build in the terminal sees your edits, and changes made by Git or other programs appear by themselves. If a file changed on both sides, you compare and choose. The assistant's edits, their undo and checkpoints work on the folder too. *Save to a Folder…* turns a project inside a document into a folder. Other browsers open a copy as before and say so.
-- **A page opened alone shows complete** ([user guide](docs/code-studio.md#a-single-page-and-its-linked-files)): its styles, scripts, images and fonts load too, from the web and, in the desktop app, from the disk. The Explorer lists them as *Linked files*.
+- **Proto Studio: transparent canvas and picture export (Labs)** ([user guide](docs/proto-studio.md#export-pictures)): one click beside the background color makes the canvas really transparent, in PNG, WebP, SVG, HTML and prototype exports; new *Export image…* for the selection or the whole page (PNG, WebP, SVG, JPG, PDF); also for the assistant and with `ofini proto page --background transparent`. *File ▸ Export* no longer saves an empty page in Proto.
+- **Mail merge in Document** ([guide](docs/office-studio.md#editing)): a letter for every row of a spreadsheet or CSV file, with a preview
+  of each letter, as one PDF, one document or separate files. Fields are kept in Word, OpenDocument and Rich Text files. Vibe has the tool
+  `office_mail_merge` and the skill `mail-merge-letters`.
+- **Different first page and odd/even headers and footers in Document**: in *Document ▸ Header & Footer…*, kept in Word, OpenDocument
+  and Rich Text files and in PDF exports.
+- **Captions and cross-references in Document** ([guide](docs/office-studio.md#editing)): numbered captions for pictures and tables, and
+  references to headings, captions and numbered paragraphs that follow their target. Kept as fields in Word and OpenDocument files;
+  the assistant can insert both. PDF exports now print page numbers in the table of contents.
+- **Animations in Presentation** ([guide](docs/office-slides.md#animations)): entrance, emphasis, exit and motion paths for every object,
+  also paragraph by paragraph, on click, with or after the previous one. They play in the slide show, stand still with reduced motion,
+  are kept in PowerPoint and OpenDocument files, and the assistant can set them.
+- **Comments in Document, Spreadsheet and Presentation** ([guide](docs/collaboration.md#comments-in-office-documents)): on text, cells and
+  objects, with replies, in a panel that is only there while something is open. They follow edits, survive DOCX, ODT, XLSX, ODS, PPTX and
+  ODP files, sync in a room, and the assistant can read, answer and resolve them.
+- **Spreadsheets in your language** ([guide](docs/office-sheet.md#numbers-dates-and-functions-in-your-language)): with a German interface
+  cells, formula bar, charts and dialogs show and read 3,5, 28.10.2026 and =SUMME(A1;B1). English formulas still work, files stay the
+  same, and *Settings ▸ General ▸ Number and function language* overrides it.
+- **Office templates in German**, and German texts for all confirmation dialogs, among them closing and quitting with unsaved changes.
+- **World Studio: the assistant builds 3D scenes (Labs, task T15 of 1.4.0)** ([user guide](docs/world-studio.md#the-assistant)): “Build me a small island with a lighthouse” grows step by step in the view, each step one undo. 15 tools read, create, arrange, model, paint, light, film and animate, look at rendered pictures and check the result; generators for terrain, rocks, trees, bushes and clouds; eight skills whose examples a test runs; `world_to_scene` sends the animation to the Scene Studio; the same functions as `ofini world object-create` and others.
+- **World Studio: finished scenes open as a picture**, in camera view with rendered shading. While the studio is switched off, a World scene or Proto design shows a card with one button that turns the studio on and opens it.
+- **World Studio: Aurora Isle, a scene to explore (Labs)** ([user guide](docs/world-studio.md)): an animated island at dusk as a template, on
+  the start screen and as `ofini new world --template aurora-isle`. It is built when you open it and adds only a few KB to the app.
+- **World Studio: materials that move (Labs, tasks T8 and T11 of 1.4.0)** ([user guide](docs/world-studio.md#moving-materials)): water and lava have a *Movement* slider, and eight new starters move from the start: moving water, flowing lava, clouds, fire, waving cloth, ripples, northern lights and plasma. They follow the timeline and close as a loop without a jump; the *Time* node brings this to your own graphs, and with *Displace* a flag really waves. All numbers and colors of a material, also inside its nodes, can have keys; playing never compiles a shader. Baking and exports write one moment and say so (`ofini world bake --time`).
+- **World Studio: 38 more starter materials (Labs, task T8 of 1.4.0, part 3)** ([user guide](docs/world-studio.md#materials)): oak, walnut, parquet, bark, granite, black marble, slate, cobblestone, sand, soil, grass, moss, snow, ice, water, stainless steel, copper with patina, hammered gold, plaster, asphalt, mosaic, denim, velvet, knitted wool, snakeskin and more, all calculated and without image files. The gallery has groups and a search. `ofini world materials` lists, previews and assigns them, and `ofini world apply` takes them as `preset`.
+- **World Studio: node editor and baking (Labs, task T8 of 1.4.0, part 2)** ([user guide](docs/world-studio.md#editing-as-nodes)): *Edit as nodes* opens a material as a graph below the viewport, with search, live pictures in the nodes, frames, copy and paste, and full keyboard control; the simple panel keeps working on the same material. *Bake…* turns a material into images (base color, roughness, metallic, normal, emission, height) up to 4096 pixels, as a repeating tile with a preview or for the UV map of an object. *Edit in Pixel Studio* opens a texture, and saving writes it back into the scene. glTF and OBJ exports and `ofini world bake` include node materials.
+- **World Studio: materials (Labs, task T8 of 1.4.0, part 1)** ([user guide](docs/world-studio.md#materials)): *Properties ▸ Material* has a live preview, sliders for base color, metal, roughness, relief, opacity, glass and glow, an image for every value by drop or choice, and 26 calculated starter materials (wood, marble, bricks, rust, glass and more) that you click or drag onto objects. Selected faces can have their own material. Materials are node graphs with 44 node types that look the same on WebGPU, WebGL 2 and in software; the *Displace* and *Scatter* modifiers can read them, and `ofini world lint` checks them.
+- **Layout: complete master pages** ([user guide](docs/studios.md#layout-studio)): *New master page…* starts with header, footer and page number on the pages you choose. Masters can be based on another one, have a left and a right side, be made from a page, duplicated, dragged onto pages or applied to a range. Change, hide, restore or detach a single master item on one page (`Mod+Shift`+click): only the change is the page's own, the rest keeps following the master. Running headers show the document name or the current heading. The assistant (`layout_master`), MCP definitions and `ofini layout master-…` do the same, "header, footer and page number on all inner pages" in one call. Documents that use the new options are format version 5.
 - **Capability registry** ([ADR 0039](docs/adr/0039-capability-registry.md), [reference](docs/capabilities.md#registry-reference)): a function is defined once, and its command, palette entry, assistant tool, MCP tool definition, `ofini` command and docs are derived from it, with one undo step, a dry run and errors that say how to repair the call. Layout's page functions are the first: the assistant can now list, add, copy, move and delete pages by reference (`layout_page`, `page:3-8`), and `ofini layout page-…` does the same without a window. `add_page` and `reorder_pages` work as before.
 - **The command palette finds commands by other words**, for example “parent page” for master pages.
+- **Opened folders are edited on disk** ([user guide](docs/code-studio.md#folders-on-disk), [ADR 0040](docs/adr/0040-folders-on-disk.md)): Code and Vibe studios, in the desktop app and in browsers that can write to folders. *Save* writes the files, so a build in the terminal sees your edits, and changes made by Git or other programs appear by themselves. If a file changed on both sides, you compare and choose. The assistant's edits, their undo and checkpoints work on the folder too. *Save to a Folder…* turns a project inside a document into a folder. Other browsers open a copy as before and say so.
+- **A page opened alone shows complete** ([user guide](docs/code-studio.md#a-single-page-and-its-linked-files)): its styles, scripts, images and fonts load too, from the web and, in the desktop app, from the disk. The Explorer lists them as *Linked files*.
+- **World Studio: animation (Labs, task T11 of 1.4.0)** ([user guide](docs/world-studio.md#animation)): a diamond beside each property, I or *Auto-key* set keys for objects, lights, cameras, modifiers, materials and the environment. A slim timeline appears with the first key, with play, scrubbing, easing and the Scene Studio's graph editor. *Animate* has turntable, camera orbit and dolly, follow path, look at and camera cuts. glTF animations import and export; `ofini world` lists and checks animation, renders at a `--time`, and sets keys, camera moves and cuts [without a window](docs/cli.md#world-scenes) (`anim.key`, `anim.orbit`, `anim.cut`, …).
 - **World Studio: mesh tools (Labs, task T6 of 1.4.0, part 2)** ([user guide](docs/world-studio.md#changing-the-mesh)): move, rotate and scale vertices, edges and faces with axes, typed values, the normal orientation and proportional editing; extrude, inset, bevel, loop cut, edge slide and knife with a live preview; fill, bridge, merge, dissolve, delete, subdivide, smooth, normals, seams, separate, join and more in the new *Mesh* menu. *Adjust last step* changes the options afterwards. Moves snap to vertices, edges and faces, also in object mode, and the workplane can lie on a face.
 - **World Studio: edit mode selection and views (Labs, task T6 of 1.4.0, part 1)** ([user guide](docs/world-studio.md#edit-mode)): *Edit mesh* (Enter, or Tab after a click) opens the vertices, edges and faces of a mesh. Select by click, box, lasso, painted circle, edge loop, edge ring, connected part, grow and shrink, by trait and with the keyboard; X-Ray selects through. The viewport gets four views, local view, axes to click and drag, a face orientation, statistics and normals overlay, *Look Through Selected Camera*, and *Align Camera to View* in scenes without a camera.
 - **A real terminal in the Code studio** ([user guide](docs/code-studio.md#terminal)): desktop app. Your own shell (PowerShell, Command Prompt, Git Bash, WSL, zsh, bash, fish) in the project folder, with tabs, search, copy and paste, clickable links and file references, and a link for every server that comes up. The console without a shell stays available.
@@ -31,10 +68,35 @@ All notable changes to OpenFini are documented here. The format follows
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Docs
+- A master plan for the next stretch: AI workflows, a live view of what the AI builds, hands-free voice, local models,
+  external agents, linked studios and games, 3D for films, Office compared with LibreOffice, motion in Proto, and one
+  wave plan over all open work ([docs/concepts/ai-native-suite.md](docs/concepts/ai-native-suite.md)).
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
 - **Icons in Vibe chats are always visible**: copy, edit, rating and *More* under messages, *Copy* on code blocks and the Stop square appeared only under the mouse. The start page and the approval modes are translated into German.
+- **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
+- Word files with several sections show the header and footer in all of them, not only in the last one.
+- OpenDocument files keep the alignment and formatting of header and footer text.
+- **Comments**: a thread with a deleted message no longer disappears when the document is reopened; a sent reply no longer stays in the
+  reply field; Ctrl+Alt+M works in Office Studio.
+- **Spreadsheet**: 1,500 typed in German became 1500 and 3,5 became text. Editing a date or percent cell shows the date or percentage, not
+  46323 or 0.5; text that starts with an apostrophe keeps it.
+- Page number and date fields survive saving and opening an HTML document.
+- **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
+  Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
+  and text, fill, border and background color have different icons. The word processor and its dialogs are translated.
+- **Command palette in Office Studio**: it opens in Spreadsheet, Presentation and Whiteboard again and lists only commands that work there.
+- **Panel tabs that do not fit** show their icon instead of being cut off.
+- **Narrow windows and phones** ([guide](docs/workspaces.md#narrow-windows)): in windows up to 960 px wide the main area of most studios shrank, at phone width to a strip of 10 pixels. It now keeps the full width, and the panels are drawers with one button at each end of the document tabs. The tools of the Scene timeline and of Proto, the Office menus and wide controls in the Settings wrap or move into a menu instead of being cut off.
+- **Vibe: the Chats, Canvas and Activity panels work before a document is open**; they were grayed out, including their *New document…* button.
+- **World Studio: skies, gradients and HDRI environments were upside down** and turned by 90 degrees against the sun; scenes are lit from above now, so a scene tuned to the old look may need less or more environment light.
+- World Studio: a scene whose camera follows a target opens looking at the target.
+- **World Studio: opening a 3D model without lights left the panels and the toolbar empty.** They show the scene again.
+- **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
+  rendered films slowed down until the scene stopped.
+- **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.
+- **Layout: undo after deleting a master page** brings the master back; before, the pages referred to a master that no longer existed. The *Facing pages* switch can be undone too. Exporting single layers of a page keeps its page number.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
   closing right after typing in Code asks first; a document of the last session that cannot be read moves to
@@ -103,6 +165,28 @@ All notable changes to OpenFini are documented here. The format follows
 - The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
+
+## [1.3.2] — Your work stays safe
+
+### Fixed
+- **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
+  closing right after typing in Code asks first; a document of the last session that cannot be read moves to
+  *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
+- **Text and CSV files keep their form**: files in the old Windows encoding or UTF-16 open with correct umlauts and are saved
+  back in that encoding; CSV files keep their separator, leading zeros and long numbers.
+- **Numbers with a decimal comma**: in languages that write 3,5, typed and pasted numbers in Spreadsheet are read that way; until now `1,500` became 1500 and `3,5` stayed text.
+- **Undo**: Ctrl+Z works in Scene Studio; filling a selection, page number fields and *Fit to Frame* on several clips are one step.
+- **Copy and paste between documents** brings pixel layers, images and text styles along.
+- **Save**: Ctrl+S works while the cursor is in a field; in the browser, *Save* writes to the same file again without asking.
+- *Document Setup* changes only what you edited, not the size and margins of every page. New pages of a transparent document are transparent.
+- *Flow Table Across Pages* works again; *Data Merge* fills table fields whose names start or end with "s"; dialogs with one
+  field answer Enter from the first moment.
+- **Spot Healing** removes spots with brushes of every size (it did nothing with all but the smallest), and the first drag with *Patch* and *Object Eraser* counts even while the tool is still loading.
+
+## [1.3.1] — Doctor keeps your texts
+
+### Fixed
+- **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 

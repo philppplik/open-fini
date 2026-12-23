@@ -44,7 +44,7 @@ export const IMPLICIT = [
   { test: (p) => p === "ui/titlebar.js", re: new RegExp(String.raw`const label = on \? ${STR} : ${STR}`, "g") },
   // dialogs, import/export and the context menus: property texts and literal toasts (translated centrally by the helpers
   // in ui/controls.js, ui/dialogs.js, ui/menus.js and the toast listener in ui/shell.js)
-  { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/context-menu/providers.js", "ui/dialogs.js", "ui/color-settings.js"].includes(p), re: new RegExp(String.raw`\b(?:label|title|hint|placeholder|message|ok|cancel):\s*${STR}`, "g") },
+  { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/context-menu/providers.js", "ui/dialogs.js", "ui/color-settings.js", "ui/master-dialogs.js", "ui/master-canvas.js", "ui/panels/layout.js"].includes(p), re: new RegExp(String.raw`\b(?:label|title|hint|placeholder|message|ok|cancel):\s*${STR}`, "g") },
   { test: (p) => ["ui/export-dialog.js", "ui/import-dialogs.js", "ui/dialogs.js"].includes(p) || p === "commands/file.js" || p === "commands/edit.js", re: new RegExp(String.raw`\.toast\(\s*${STR}`, "g") },
   { test: (p) => p === "ui/dialogs.js", re: new RegExp(String.raw`\["((?:[^"\\\n]|\\.)*)",\s*[\d.]+,\s*[\d.]+,\s*"(?:px|mm|in)"`, "g") },
   { test: (p) => p === "ui/dialogs.js", re: new RegExp(String.raw`^\s{2}(Screen|Print|Photo|Social|Icon):`, "gm") },
@@ -60,6 +60,13 @@ export const IMPLICIT = [
   // engine and the Doctor checks (core/doctor/), which mark them with a local N_ (they cannot import the i18n runtime)
   { test: (p) => p === "ui/color-settings.js", re: new RegExp(String.raw`\bbutton\(\s*${STR}`, "g") },
   { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
+  // confirmation dialogs with literal texts on one line (confirmDialog and the dialog buttons translate them)
+  { test: () => true, re: new RegExp(String.raw`(?<=confirmDialog\(\{[^\n]*)\b(?:title|message|ok|extra):\s*${STR}`, "g") },
+  // the menus of the Office apps: ["Title", "command command …"]
+  { test: (p) => p === "studios/office.js", re: new RegExp(String.raw`^\s*\[${STR},\s*"[\w.]+ `, "gm") },
+  // the word processor (ui/office/): toolbar groups and context-menu labels, literal toasts (translated by the toolkit, the menu service and app.toast)
+  { test: (p) => p === "ui/office/workspace.js" || p === "ui/office/context-menu.js", re: new RegExp(String.raw`\blabel:\s*${STR}`, "g") },
+  { test: (p) => p.startsWith("ui/office/") || p === "commands/office.js", re: new RegExp(String.raw`\.toast\(\s*${STR}`, "g") },
   // Office Suite apps: toolkit control and dialog texts, manifests, undo labels and model errors (translated by the
   // toolkit, openDialog, commitOffice callers and the apps' toasts)
   { test: (p) => p.startsWith("office/sheet/") || p.startsWith("office/toolkit/"), re: new RegExp(String.raw`\b(?:label|title|description|blurb):\s*${STR}`, "g") },

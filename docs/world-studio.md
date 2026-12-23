@@ -11,11 +11,17 @@ Turn it on with *Settings ▸ Labs ▸ World Studio*. It then appears in the *Mo
 
 ## Start
 
-The start screen offers three ways in:
+The start screen offers four ways in:
 
 * **Studio scene**: ground, camera, three lights, an environment and a rounded box.
+* **Aurora Isle**: a small island at dusk with a village, a lighthouse, moving water, northern lights and a camera flight
+  (24 seconds, seamless). Press Play, look through its four cameras in the Outliner, and take apart what you like: it is made
+  only of meshes, materials and keys you can edit.
 * **Empty scene**: a camera and a light.
 * **Open a 3D model**: a GLB, glTF, OBJ, STL or PLY file as a new scene.
+
+A finished scene, one with objects, light and a camera, opens in *Camera view* with *Rendered* shading. What you choose after
+that stays for the session.
 
 ## The viewport
 
@@ -170,13 +176,91 @@ Grid and workplane belong to the current view and are not saved with the scene.
   materials.
 * **Scene**: the scene shown, environment (color, gradient, sky or an HDRI file: `.hdr` or `.exr`), active camera, tone
   mapping, output size and statistics.
-* **Assets**: shapes, lights and cameras to add with a click, and the materials and meshes of the document.
+* **Assets**: shapes, lights and cameras to add with a click, and the starter materials.
 
 Shapes stay parametric: change the radius or the segments of a torus at any time. Applying a transform or an origin
 turns the shape into a plain mesh.
 
 Panels dock like in the other studios. Seven layouts are ready under *Window ▸ Workspace*: Essentials, Modeling,
 Shading, Animation, Sculpting, UV and Render. Some prepare for tools that arrive with later tasks.
+
+## Materials
+
+Select an object and open *Properties ▸ Material* (also *Object ▸ Material…* and the context menu).
+
+* **Starter materials**: 72 ready ones in groups: basic, metal, glass, wood, stone, ground and water, built, fabric and
+  leather, special, moving. Search by name or by a word such as *floor* or *winter*. Click one to give it to the selection, or
+  drag it from here or from *Assets* onto an object. They are calculated patterns, so they stay sharp at any distance and
+  need no image files. Most are measured in meters and fit objects of about one meter; tiles, bricks, parquet and mosaic
+  follow the UV map.
+* **Surface**: base color, metallic, roughness, relief, opacity, glass and glow, with a preview ball and the viewport
+  following every slider. Letting go is one undo step. *More* has coat, sheen, refraction and transparency options.
+* **Images**: drop an image onto a value, or click the button at its end to choose a file or a texture of the document.
+  *Image repeats* sets how often the images of a material repeat.
+* **Pattern**: the controls a starter material offers, for example the colors and the number of tiles, or the gradient
+  of the wood.
+
+An object can have several materials. In [edit mode](#edit-mode) select faces, then click a starter material, *New for the
+faces* or *Assign to faces*. The panel follows the material of the active face. If several objects share a material, the
+panel says so, and *Make its own copy* separates one.
+
+A material can also shape an object: the *Displace* modifier reads its height under *Height from*, and *Scatter* its
+density.
+
+If a material contains something this version or this device cannot show, the panel says what and where, and the rest of
+the material still shows.
+
+### Moving materials
+
+*Water* and *Lava* have a **Movement** slider from 0 (still) to 1. The group *Moving* has starters that move from the
+start: moving water, flowing lava, clouds, fire, waving cloth, ripples, northern lights and plasma.
+
+* They follow the [timeline](#animation), so scrubbing, playing and stills show the same moment. The movement always closes: at the
+  end of the timeline a material looks as it did at its start, and the animation repeats without a jump.
+* Clicking one in an unanimated scene plays it once it is there, except when your system asks for reduced motion. The button beside *Movement* and
+  Space play and pause.
+* For a real flag give a finely divided *Grid* the material *Waving cloth* and a *Displace* modifier that reads it under *Height from*.
+* In the node editor the **Time** node does this. *Drift* goes once around a circle and suits noise (connect it to the *Location* of a *Mapping*
+  node), *Turns* counts whole turns for waves, *Seconds* runs on. For something that flows in one direction, calculate it once with
+  *Seconds* and once with *One loop earlier* and mix both by *Progress of the loop*. *Length* 0 takes the length of the timeline.
+* Images cannot move: baking and exports to glTF and OBJ write one moment and say so.
+
+### Editing as nodes
+
+*Edit as nodes* in the panel (also *Object ▸ Edit Material as Nodes*) opens the same material as a graph below the
+viewport. Nothing is converted: the sliders of the panel and the nodes change the same values, so you can go back and
+forth.
+
+* **Add**: *Add node*, Shift+A or Space, then type. Dragging a link into the empty area offers only nodes that fit, and
+  dropping a node on a link inserts it.
+* **Connect**: drag from an output to an input. Click a socket for a menu to connect, disconnect or offer the input in
+  the simple panel. Ctrl and a drag with the right button cuts links.
+* **Order**: drag nodes, select with a box, *Arrange* lays the graph out, a frame groups nodes under a name.
+* **Values**: drag a number sideways, or click and type. Every texture node shows its own picture.
+
+There are noise, Voronoi, wave, wood, marble, brick, checker, gradient and mesh gradient textures, color ramps (with the
+gradient editor of the other studios), mixing, levels, math, mapping, bump and normal maps. A link that would make a
+circle is refused with a reason.
+
+### Baking to images
+
+*Bake…* in the node editor, or *Object ▸ Bake Material…*, turns a material into images for games, other programs or
+painting:
+
+* *Repeating tile* makes a square that fits together on all sides; the preview shows it three by three. *Soften the
+  border* blends the edges of patterns that do not repeat by themselves. *For this object* uses the UV map of the object
+  and needs one without overlaps.
+* Choose the size (512 to 4096 pixels) and the images: base color, roughness, metallic, normal, emission and height.
+* *Bake to a material* makes a second material with the images and gives it to the objects; the one with the nodes
+  stays. *Save images…* writes PNG files, several of them as a ZIP.
+
+Nodes that depend on the camera, such as Fresnel, are baked as seen straight on. A tile of 1024 pixels takes a few
+seconds, 4096 pixels up to a minute.
+
+### Painting on a texture
+
+Click the image of a value, or open the menu of an image node, and choose *Edit in Pixel Studio*. *File ▸ Save* there
+writes the image back into the scene as one undo step.
 
 ## Modifiers
 
@@ -189,11 +273,85 @@ Subdivision and similar modifiers have one level for the viewport and one for re
 another one's modifier (a cutter, a mirror object, a scattered object) takes part with its own shape, *without* its own
 modifiers.
 
+## Animation
+
+Move the playhead, press **I**, move the playhead again, change something. That is the whole workflow: once a property has
+a key, every change to it writes the key at the playhead.
+
+| Set keys | How |
+| --- | --- |
+| One property | the **diamond** beside it in Properties or Scene: hollow = no key here, filled = a key at the playhead; click again to remove it |
+| Location, rotation and scale of the selection | **I**, or *Set key* in the timeline |
+| Everything you change | **Auto-key** in the timeline, a switch that stays red while it is on |
+
+Keys work for location, rotation, scale and visibility of every object, for light and camera values, for continuous amounts of
+modifiers (a bevel's width, not the number of copies), for the numbers and colors of materials (also inside the node graph, beside the controls of a starter), and for the environment.
+
+The **timeline** below the viewport appears with the first key, with a moving material, with Auto-key or in the *Animation* workspace, and can be
+opened and closed at any time (*View ▸ Timeline*). It lists the animated objects; selected objects open their
+properties. Drag keys to move them, drag a frame to select several, right-click for more.
+
+| Key | Timeline and viewport |
+| --- | --- |
+| Space | Play or pause |
+| I | Set keys for location, rotation and scale |
+| Shift+J / Shift+K | Previous / next key |
+
+| Key | Only in the timeline |
+| --- | --- |
+| Left / Right, with Shift | One frame / ten frames |
+| Home / End | Start / end |
+| Alt+Left / Alt+Right | Move the selected keys by a frame |
+| Ctrl+C, Ctrl+V, Ctrl+A, Delete | Copy, paste at the playhead, select all, delete |
+| F9 | Easy ease |
+| U | Show or hide the property rows |
+| M | Marker |
+
+New keys ease in and out. Select keys to change that with the *Easing* menu; the curve button opens the **graph editor**,
+the same one as in the [Scene Studio](scene-studio.md#graph-editor), for speed and influence. Start, end, frame rate and
+loop are in *Scene ▸ Animation*. Nothing plays by itself.
+
+**Ready-made motion** is in the *Animate* menu, also in the timeline:
+
+* *Turntable* turns the selection once over the range, as a seamless loop.
+* *Orbit Camera* and *Dolly Camera* move the active camera around or toward the selection.
+* *Follow Path* moves an object or camera along a path. Without a path you get a circle to edit; it shows as a dashed line
+  and does not render. *Position on the path* is an ordinary property with keys.
+* *Look at Active Object* keeps the other selected objects or cameras turned to the active one.
+* *Cut to Camera* switches to a camera at the playhead. Cuts are markers: drag them to change the time. The camera view
+  follows the cuts.
+
+While a path or a target decides the position or rotation of an object, moving it by hand has no effect; change it under
+*Properties ▸ Object ▸ Relations*.
+
+All of this also works [from the command line](cli.md#world-scenes): `ofini world apply` sets keys, camera moves and cuts.
+
+**glTF** holds location, rotation and scale. Imported animations become ordinary keys, several clips one after another with
+a marker each. Exports write one animation for the whole range, or one per marker when there are markers; motion along a path and look-at are written as a key per
+frame. Animated lights, camera values, materials, modifiers and camera cuts have no place in glTF: the export message names
+each one that was left out. Animated skins and morph targets are not supported yet.
+
+## The assistant
+
+Say what you want in [Vibe](vibe-studio.md#world-studio-tools): “Build me a small island with a lighthouse”. The scene grows
+step by step in front of you, and each step is one *Undo*. The assistant
+
+* reads the scene, makes objects in real sizes and puts them on the ground or on each other;
+* generates terrain, rocks, trees, bushes and clouds, and spreads, aligns, mirrors and stacks objects;
+* edits meshes: extrude, inset, bevel, cut, join and more;
+* finds and changes materials, sets a complete light (day, golden hour, night, studio, product and others), places cameras
+  that fit the subject, and makes things move;
+* looks at rendered pictures and checks for floating or hidden objects before it says that it is done;
+* sends the animation to the Scene Studio as a video clip, and exports files after asking you.
+
+The view switches from gray shapes to materials and light when there is something to see. If you choose another shading, it
+stays. The same functions work without a window: `ofini world object-create` and others ([command line](cli.md#world-scenes)).
+
 ## Import and export
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
 images), STL and PLY. With the studio on, *File ▸ Open* accepts these types too. *File ▸ Export* writes GLB, glTF, OBJ,
-STL or PLY with modifiers applied. A message lists what a format cannot hold, for example an area light in glTF.
+STL or PLY with modifiers applied. Materials made of nodes are baked into images of 1024 pixels for glTF and OBJ. A message lists what a format cannot hold, for example an area light in glTF.
 
 ## Accessibility
 
@@ -204,6 +362,12 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
   Delete deletes.
 * In edit mode Page Down and Page Up step through the elements and read their position; selected vertices are larger and
   selected edges thicker, so the selection does not depend on color.
+* In the timeline the rows are one slider: arrow keys move the playhead, which reads its frame; keys set or removed are
+  announced. Nothing plays by itself when a file opens. An animation plays when you press Play; choosing a moving starter material
+  also plays it, unless the system asks for reduced motion.
+* The node editor works without a pointer: arrow keys go from node to node, Enter goes into a node and Escape back out,
+  Enter on a socket opens its connection menu, Alt and the arrow keys move, Space adds, M mutes, H collapses, F2 renames,
+  Delete deletes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate, Home shows everything.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 
@@ -212,8 +376,13 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
 * A mesh has no loose edges: *Fill* closes gaps between existing edges but makes no face from single vertices. The knife
   needs lines that cross faces completely. On a mesh of 100,000 triangles tools follow the pointer smoothly, but starting
   or finishing one takes a few tenths of a second.
-* No material graph, animation, sculpting or UV editor, and
+* A material reads at most ten different images at once. Images over 4096 pixels are shown smaller.
+* The exposure and post-processing have no keys, and paths come from the *Follow Path* circle or from files, not from the
+  Vector Studio yet. Applying a transform and *Set Origin* skip animated objects.
+* No sculpting or UV editor, and
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
-* Without the Labs switch a World file shows a note instead of the scene, and its content is kept.
+* If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
+  *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
+* Without the Labs switch a World file shows a card with the button *Turn on World Studio*. The file is not changed.

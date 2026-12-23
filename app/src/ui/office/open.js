@@ -13,7 +13,7 @@ import { OfficeProject } from "../../core/office.js";
 import { ImportReport, attachReport } from "../../core/import-report.js";
 import { addRecent } from "../../core/storage.js";
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, locale } from "../../i18n/index.js";
 import { openDialog } from "../dialogs.js";
 
 const PX = 96 / 72;
@@ -21,12 +21,13 @@ const PX = 96 / 72;
 const KIND_OF_FORMAT = { document: "document", spreadsheet: "sheet", presentation: "slides", whiteboard: "board" };
 
 /** Opens an Office model as a new OpenFini document in the Office Studio. */
-export function openOfficeModel(app, model, { kind = "document", name = "Untitled", report = null, saved = true } = {}) {
+export function openOfficeModel(app, model, { kind = "document", name = "Untitled", report = null, saved = true, comments = [] } = {}) {
   const page = model?.page;
   const w = page?.width ? Math.round(page.width * PX) : 1280;
   const hgt = page?.height ? Math.round(page.height * PX) : 720;
   const doc = new Doc({ name, studio: "office", width: w, height: hgt, pages: 1 });
   doc.office = new OfficeProject(model, kind);
+  doc.comments = comments;
   if (report) attachReport(doc, report);
   doc.history.clear();
   doc.saved = saved;
@@ -36,6 +37,9 @@ export function openOfficeModel(app, model, { kind = "document", name = "Untitle
   return doc;
 }
 
+/** The name of a new document. Whole phrases: languages differ in gender and capital letters. */
+const untitled = (m) => ({ document: t("Untitled document"), sheet: t("Untitled spreadsheet"), slides: t("Untitled presentation"), board: t("Untitled whiteboard") })[m.kind] || `${t("Untitled")}: ${t(m.label)}`;
+
 /** Creates a new document of an Office app kind from one of its templates. */
 export async function createOfficeDocument(app, kind = "document", opts = {}) {
   const { officeApp, loadOfficeApp } = await import("../../office/index.js");
@@ -43,8 +47,9 @@ export async function createOfficeDocument(app, kind = "document", opts = {}) {
   if (!m) throw new Error(t("No Office app is available for “{kind}”.", { kind }));
   const impl = await loadOfficeApp(kind);
   const tpl = m.templates.find((x) => x.id === opts.template);
-  const title = opts.title || (tpl && tpl.id !== "blank" ? t(tpl.label) : t("Untitled {app}", { app: t(m.label).toLowerCase() }));
-  const model = await impl.create({ ...opts, title });
+  const title = opts.title || (tpl && tpl.id !== "blank" ? t(tpl.label) : untitled(m));
+  let model = await impl.create({ ...opts, title });
+  if (tpl && tpl.id !== "blank") model = await (await import("../../office/template-language.js")).localizeTemplate(model, locale());
   return openOfficeModel(app, model, { kind, name: title, saved: false });
 }
 
@@ -72,7 +77,7 @@ export async function openOfficeFile(app, file) {
   }
   const base = file.name.replace(/\.[^.]+$/, "") || t("Document");
   const asNew = !!(res.asNew || hit.format.template);
-  const doc = openOfficeModel(app, res.model, { kind: hit.app.kind, name: asNew ? t("{name} (new)", { name: base }) : base, report, saved: !asNew });
+  const doc = openOfficeModel(app, res.model, { kind: hit.app.kind, name: asNew ? t("{name} (new)", { name: base }) : base, report, saved: !asNew, comments: res.comments?.length ? (await import("../../engine/office/comments.js")).threadsFromFile(res.comments) : [] });
   // other kinds record their save-back target here; the word processor keeps core/source-format.js describeSource
   if (!asNew && hit.app.kind !== "document") {
     const ext = (/\.([^./\\]+)$/.exec(file.name)?.[1] || "").toLowerCase();

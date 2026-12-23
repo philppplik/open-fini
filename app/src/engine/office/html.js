@@ -45,7 +45,7 @@ function runCss(m) {
  * Writes a document as HTML.
  * @param {object} input office document model
  * @param {{ standalone?: boolean, fragment?: boolean, title?: string }} [o] `fragment` returns only the body content
- *   (for the clipboard)
+ *   (for the clipboard; `seqs` are then the caption numbers in order and `refText` the text of a cross-reference)
  * @returns {string}
  */
 export function writeHtml(input, o = {}) {
@@ -69,7 +69,9 @@ export function writeHtml(input, o = {}) {
       else if (r.type === "image") {
         const m = doc.media[r.media];
         if (m?.bytes) x += `<img src="${dataUri(m.mime, m.bytes)}" alt="${escA(r.alt || "")}" width="${Math.round(r.width / 0.75)}" height="${Math.round(r.height / 0.75)}" style="width:${r2(r.width)}pt;height:${r2(r.height)}pt">`;
-      } else if (r.type === "field") x += `<span class="field" data-field="${r.field}">${r.field === "date" ? new Date().toISOString().slice(0, 10) : "1"}</span>`;
+      } else if (r.field === "seq") x += `<span data-field="seq" data-seq="${escA(r.seq)}">${o.seqs?.shift() ?? ""}</span>`;
+      else if (r.field === "ref") x += `<span data-field="ref" data-ref="${escA(r.to)}" data-show="${r.show}">${escT(o.refText?.(r) ?? "")}</span>`;
+      else if (r.type === "field") x += `<span class="field" data-field="${r.field}">${r.field === "date" ? new Date().toISOString().slice(0, 10) : "1"}</span>`;
       else if (r.type === "footnote" && !noNotes) {
         if (!fnOrder.has(r.id)) fnOrder.set(r.id, fnOrder.size + 1);
         const n = fnOrder.get(r.id);
@@ -78,7 +80,7 @@ export function writeHtml(input, o = {}) {
     }
     return x;
   };
-  const cls = (p) => (p.style && p.style !== "Normal" ? ` class="s-${escA(p.style)}"` : "");
+  const cls = (p) => `${p.style && p.style !== "Normal" ? ` class="s-${escA(p.style)}"` : ""}${o.fragment && p.bm ? ` data-bm="${escA(p.bm)}"` : ""}`;
   const pTag = (p, tag = null) => {
     const lvl = headingLevel(doc, p);
     const t = tag || (lvl ? `h${Math.min(6, lvl)}` : "p");
@@ -339,6 +341,9 @@ function blockProps(el) {
   return p;
 }
 
+/** Our own clipboard format names the paragraphs cross-references point at. */
+const bookmark = (el) => (getAttr(el, "data-bm") ? { bm: getAttr(el, "data-bm") } : {});
+
 function classStyle(el, model) {
   for (const c of (getAttr(el, "class") || "").split(/\s+/)) {
     const m = /^s-([\w-]+)$/.exec(c);
@@ -397,7 +402,7 @@ function walkBlocks(el, ctx, out, inh) {
         const r = [];
         walkInline(c, ctx, blockMarks(c), r, {});
         const props = blockProps(c);
-        out.push({ type: "paragraph", style, runs: trimRuns(mergeRuns(r)), ...(Object.keys(props).length ? { props } : {}) });
+        out.push({ type: "paragraph", style, runs: trimRuns(mergeRuns(r)), ...(Object.keys(props).length ? { props } : {}), ...bookmark(c) });
         break;
       }
       case "p":
@@ -414,7 +419,7 @@ function walkBlocks(el, ctx, out, inh) {
         const r = [];
         walkInline(c, ctx, blockMarks(c), r, {});
         const props = blockProps(c);
-        const p = { type: "paragraph", style: classStyle(c, ctx.model) || inh.style, runs: trimRuns(mergeRuns(r)) };
+        const p = { type: "paragraph", style: classStyle(c, ctx.model) || inh.style, runs: trimRuns(mergeRuns(r)), ...bookmark(c) };
         if (Object.keys(props).length) p.props = props;
         if (inh.list) p.list = { ...inh.list };
         out.push(p);
@@ -507,7 +512,7 @@ function walkListItem(li, ctx, out, list) {
     const t = trimRuns(mergeRuns(runs));
     runs = [];
     if (!t.length && !force) return;
-    out.push({ type: "paragraph", style: "List", runs: t, list: { ...list } });
+    out.push({ type: "paragraph", style: "List", runs: t, list: { ...list }, ...(emitted ? {} : bookmark(li)) });
     ctx.counts.lists++;
     emitted = true;
   };
@@ -593,6 +598,19 @@ function walkInline(el, ctx, marks, runs, opt) {
     }
     if (c.depth > MAX_DEPTH) {
       runs.push({ text: elementText(ctx.parsed, c).replace(/\s+/g, " "), ...marks });
+      continue;
+    }
+    const field = tag === "span" ? getAttr(c, "data-field") : null;
+    if (field === "page" || field === "pages" || field === "date") {
+      runs.push({ type: "field", field }); // our own export writes the current value into the span
+      continue;
+    }
+    if (field === "seq") {
+      runs.push({ type: "field", field, seq: getAttr(c, "data-seq") });
+      continue;
+    }
+    if (field === "ref") {
+      runs.push({ type: "field", field, to: getAttr(c, "data-ref"), show: getAttr(c, "data-show") });
       continue;
     }
     let m = { ...marks };

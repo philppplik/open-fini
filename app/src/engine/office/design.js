@@ -4,6 +4,7 @@
 // top of model.js: the editor, the design UI (ui/office/design-ui.js), the codecs and the Vibe tools
 // (vibe/tools/office-design.js) share it. Loaded with the Document app, never at start-up.
 import * as M from "./model.js";
+import { brokenRefs, flattenRefs, MISSING } from "./refs.js";
 
 // ------------------------------------------------------------------------------------------------ themes
 
@@ -354,8 +355,13 @@ import { revisions, acceptAll } from "./track.js";
  * sections as page breaks and text boxes as indented paragraphs (with their formatting) after their paragraph.
  * Returns { doc, notes }.
  */
-export function prepareForExport(doc, format) {
+export function prepareForExport(doc, format, { pages, pageOf } = {}) {
   const notes = [];
+  const from = new Map(); // index in the result → index in the given document
+  const broken = brokenRefs(doc).length;
+  if (broken) notes.push(`${broken === 1 ? "One cross-reference points" : `${broken} cross-references point`} to text that was deleted and shows ${MISSING}.`);
+  // Word and OpenDocument files store captions and references as fields
+  if (format !== "docx" && format !== "odt") doc = flattenRefs(doc, { pageOf });
   const native = format === "docx";
   const frames = native || format === "odt";
   if (!native && revisions(doc).length) {
@@ -365,8 +371,9 @@ export function prepareForExport(doc, format) {
   const blocks = [];
   let boxes = 0;
   let cols = false;
-  for (const b of doc.blocks) {
-    if (b.type === "toc" && !native) blocks.push(...tocParagraphs(doc, b));
+  for (const [i, b] of doc.blocks.entries()) {
+    from.set(blocks.length, i);
+    if (b.type === "toc" && !native) blocks.push(...tocParagraphs(doc, b, pages));
     else if (b.type === "sectionBreak" && !frames) {
       if (b.columns > 1) cols = true;
       if (b.start === "page") blocks.push({ type: "pageBreak" });
@@ -379,5 +386,5 @@ export function prepareForExport(doc, format) {
   }
   if (boxes) notes.push("Text boxes were written as indented paragraphs after their anchor paragraph.");
   if (cols || (!frames && doc.page.columns > 1)) notes.push("Multi-column sections are only kept in Word and OpenDocument files.");
-  return { doc: { ...doc, blocks }, notes };
+  return { doc: { ...doc, blocks }, notes, from };
 }

@@ -57,6 +57,10 @@ const VIEW = [
   { key: "/", action: "view.local" },
   { code: "KeyQ", mod: true, alt: true, action: "view.quad" },
   { code: "Numpad0", mod: true, action: "view.lookThrough" },
+  { key: " ", action: "anim.play" },
+  { key: "i", action: "anim.key" },
+  { key: "j", shift: true, action: "anim.prevKey" },
+  { key: "k", shift: true, action: "anim.nextKey" },
 ];
 
 const EDIT = [
@@ -194,7 +198,7 @@ export function resolveKey(keymap, e, mode = "object") {
   return null;
 }
 
-const NAMES = { "`": "`", Numpad0: "Numpad 0", NumpadDecimal: "Numpad .", NumpadAdd: "Numpad +", NumpadSubtract: "Numpad −", PageDown: "Page Down", PageUp: "Page Up" };
+const NAMES = { " ": "Space", "`": "`", Numpad0: "Numpad 0", NumpadDecimal: "Numpad .", NumpadAdd: "Numpad +", NumpadSubtract: "Numpad −", PageDown: "Page Down", PageUp: "Page Up" };
 /** A readable key name ("Shift+D", "Numpad 7"). */
 export function describeKey(b) {
   const k = b.code ? NAMES[b.code] || b.code.replace(/^Numpad(\d)$/, "Numpad $1").replace(/^Key/, "") : NAMES[b.key] || (b.key.length === 1 ? b.key.toUpperCase() : b.key);

@@ -190,7 +190,7 @@ export function protoTools(app, ctx = {}) {
       return { ok: true, changed: !!res, roots: result.roots, created: ops.filter((o) => o.op === "node.create").length, exact: !!probe, report: result.report.toJSON() };
     }),
 
-    tool("proto_update", "Changes fields of layers as one undo step. set takes the proto_create shorthands (w, h, layout, gap, pad, align, justify, fill, stroke, radius, shadow, text, size, weight, color, name, tag, opacity, visible…) and dotted paths (\"layout.gap\", \"text.style.size\", \"fills.0.color\"); layout keys merge into the existing layout. unset removes fields; bind maps field paths to variable names (null unbinds and keeps the value).", {
+    tool("proto_update", "Changes fields of layers as one undo step. A page id takes set: { name?, background? } with a color or \"transparent\" (a really transparent canvas, kept in PNG, WebP, SVG and HTML exports). set takes the proto_create shorthands (w, h, layout, gap, pad, align, justify, fill, stroke, radius, shadow, text, size, weight, color, name, tag, opacity, visible…) and dotted paths (\"layout.gap\", \"text.style.size\", \"fills.0.color\"); layout keys merge into the existing layout. unset removes fields; bind maps field paths to variable names (null unbinds and keeps the value).", {
       updates: ARR("One entry per layer", OBJ("{ id, set?, unset?, bind? }", { properties: { id: ID(), set: OBJ("Fields to set"), unset: ARR("Fields to remove", { type: "string" }), bind: OBJ("Field path → variable name or id, or null") }, required: ["id"] })),
     }, ["updates"], (a) => edit(app, "Update layers", async (m, t, A) => ({ ops: A.updateOps(m, a.updates), result: { ids: a.updates.map((u) => u.id) } }))),
 

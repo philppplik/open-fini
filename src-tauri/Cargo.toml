@@ -1,6 +1,6 @@
 [package]
 name = "openfini"
-version = "1.4.0-beta.1"
+version = "1.4.0-beta.2"
 description = "OpenFini - a lightweight, open-source creative suite (desktop shell)"
 authors = ["OpenFini contributors"]
 license = "MIT"
@@ -71,10 +71,15 @@ windows-sys = { version = "0.61", features = [
   "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp",
   "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation",
 ] }
+# Unpacks the engine of local models (src/packs.rs); llama.cpp publishes a .zip for Windows, .tar.gz elsewhere.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # The process host on Linux and macOS (src/proc/unix.rs): sessions, signals and pseudo terminals. Already in the tree.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# Unpack the engine of local models (src/packs.rs). Already in the tree through the updater.
+tar = "0.4"
+flate2 = "1"
 
 # Tuned for a tiny native binary. Build time is traded for size.
 [profile.release]

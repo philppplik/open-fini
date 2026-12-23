@@ -51,13 +51,32 @@ cancels.
 * **Pins** are numbered (creation order) and use the author's color. They follow zoom, pan, page position and the layer
   they were placed on. Click, `Enter` or hover opens the thread popover: replies, resolve/reopen, edit and delete of your
   own messages, "Open in Comments". Drag a pin to re-anchor it (thread author or host; a new `reanchor` comment op). In
-  the Code and Office editors the commented range is highlighted and a pin sits at its start.
+  the Code editor the commented range is highlighted and a pin sits at its start.
 * **Comment mode** (command *Comment Mode*, status bar button): click anywhere on the canvas or editor to place a comment;
   `C` or `Esc` leaves it. The status bar button next to the zoom shows the number of open comments and hides/shows all
   pins and highlights (command *Show or Hide All Comments*, preference `collabPins`).
 * **Keyboard**: pins are buttons (Tab); `]` and `[` move to the next/previous comment while a pin or popover has focus;
   focus returns to the pin when a popover closes; popovers are non-modal dialogs with an accessible name.
 * A comment needs the *Commenter* or *Editor* role when you are in a room; Viewers see pins but cannot add.
+
+### Comments in Office documents
+
+Document, Spreadsheet and Presentation show their comments beside the page: the panel appears with the first open comment
+when the window is wide enough, and closes when everything is resolved. Its close button and *View ▸ Comments* override
+that for the open document. Texts are highlighted with a pin in the page margin, cells get a corner, objects a pin.
+
+* `Ctrl+Alt+M` comments the selection, or answers when the cell or object already has an open comment.
+  `Ctrl+Alt+PageDown` / `PageUp` go to the next and previous comment in reading order.
+* Comments follow their text while it is edited, and their cell when rows or columns are inserted or deleted or the cell
+  is cut and pasted; undo brings them back. Sorting does not move them.
+* **Files**: DOCX and ODT keep author, time, replies and the resolved state. XLSX does too, and writes notes for older
+  programs. ODS has no replies: they become part of the text. ODP keeps everything; PPTX comments are written in the
+  format every PowerPoint version reads, which has no resolved state. A comment over several paragraphs is attached to its part in the first.
+* The assistant reads, writes, answers and resolves them (`list_comments`, `add_comment`, `reply_comment`, `resolve_comment`).
+* Without a room you can delete every thread, also those that came with a file.
+
+Code: `engine/office/comments.js` (file form), `office/sheet/xlsx-comments.js`, `office/slides/comments.js`,
+`collab/office-follow.js` with `ui/collab/office-anchors.js` (following), `office/comment-places.js` (order, labels).
 
 ### Anchoring model per studio
 

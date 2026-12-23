@@ -14,6 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Mac runners are scarce: they build the command line and the process host only for changes that can affect them there
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cli: ${{ steps.lists.outputs.cli }}
+      host: ${{ steps.lists.outputs.host }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Choose the runners
+        id: lists
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # on a pull request HEAD is the merge commit and its first parent the base; every other run is complete
+          touches() { [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -qE "$1"; }
+          cli='{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-11-arm","target":"aarch64-pc-windows-msvc"},{"os":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"},{"os":"ubuntu-22.04-arm","target":"aarch64-unknown-linux-gnu"}'
+          host='"windows-latest"'
+          if touches '^(\.github/workflows/ci\.yml|cli/|scripts/ofini-bin\.mjs|package(-lock)?\.json)'; then cli="$cli"',{"os":"macos-latest","target":"aarch64-apple-darwin"}'; fi
+          if touches '^(\.github/workflows/ci\.yml|src-tauri/)'; then host="$host"',"macos-latest"'; fi
+          echo "cli=[$cli]" >> "$GITHUB_OUTPUT"
+          echo "host=[$host]" >> "$GITHUB_OUTPUT"
+
   web:
     name: Web / PWA (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -46,6 +75,10 @@ jobs:
       - name: Check build size
         run: npm run check:size
 
+      - name: Check the layout in narrow windows
+        if: matrix.os == 'ubuntu-latest' # has Chrome
+        run: npm run check:layout
+
       - name: Upload the web build
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7
@@ -59,17 +92,13 @@ jobs:
   # that a runner can also run, and held to the command line's own tests
   cli:
     name: CLI program (${{ matrix.target }})
+    needs: scope
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
-          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
-          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+        include: ${{ fromJSON(needs.scope.outputs.cli) }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -221,12 +250,13 @@ jobs:
   # job objects and pseudo consoles exist only on Windows, sessions and lsof parsing only on macOS
   programs:
     name: Process host (${{ matrix.os }})
+    needs: scope
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.scope.outputs.host) }}
     steps:
       - name: Check out
         uses: actions/checkout@v7

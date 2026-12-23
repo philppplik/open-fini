@@ -117,7 +117,7 @@ export async function createFileHost({ path, write = false, cwd = process.cwd() 
     },
     revision: () => model(),
     async screenshot(docId, a) {
-      const { renderSvg } = await import("./proto-svg.mjs");
+      const { renderSvg } = await import("../../app/src/engine/proto/svg.js");
       const m = model();
       const nodeId = a.id || Object.values(m.nodes).find((n) => n.parent == null)?.id;
       if (!nodeId || !m.nodes[nodeId]) throw new Error(a.id ? `There is no layer “${a.id}”.` : "The design is empty.");

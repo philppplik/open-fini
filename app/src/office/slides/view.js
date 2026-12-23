@@ -3,8 +3,12 @@
 // app.js ▸ mount(); the instance becomes app.officeUI. Every change goes through commitOffice (undo, collaboration);
 // ribbon buttons and keys run the slides.* commands (commands/office-slides.js), which call the methods below.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
+import { anchorLabel } from "../comment-places.js";
+import * as A from "./anim.js";
+import { createPlayer } from "./anim-player.js";
+import { createAnimPanel, drawAnimMarks, EFFECT_LABELS, KIND_LABELS, PATH_LABELS } from "./anim-panel.js";
 import { officeItemAnchor } from "../../collab/anchors.js";
 import { setPanelSlot } from "../../ui/panels/slots.js";
 import { ribbon, button, colorPicker, fontControls, dragGesture, officeContextMenu, openDialog } from "../toolkit/ui.js";
@@ -49,10 +53,12 @@ const DESIGN_ITEMS = [{ value: "pitch", label: "Midnight bar" }, { value: "repor
 let clipboard = null; // { elements, media } copied elements (shared between decks of this window)
 
 function menuButton({ icon, label, items, onPick }) {
-  const menu = h("sl-menu", ...items.map((it) => (it === "-" ? h("sl-divider") : h("sl-menu-item", { value: it.value }, it.icon ? h("sl-icon", { slot: "prefix", name: it.icon }) : null, t(it.label)))));
+  const menu = h("sl-menu", ...items.map((it) => (it === "-" ? h("sl-divider") : it.heading ? h("div.of-sl-menu-head", { role: "presentation" }, t(it.heading)) : h("sl-menu-item", { value: it.value }, it.icon ? h("sl-icon", { slot: "prefix", name: it.icon }) : null, t(it.label)))));
   menu.addEventListener("sl-select", (e) => onPick(e.detail.item.value));
   return h("sl-dropdown", { hoist: true }, h("button.of-tk-btn", { slot: "trigger", type: "button", "aria-label": t(label), "data-tip": t(label) }, h("sl-icon", { name: icon, "aria-hidden": "true" }), h("sl-icon.of-sl-caret", { name: "chevron-down", "aria-hidden": "true" })), menu);
 }
+
+const ANIM_ITEMS = [{ value: "none", label: "No animation" }, ...["in", "emphasis", "out"].flatMap((kind) => ["-", { heading: KIND_LABELS[kind] }, ...Object.entries(EFFECT_LABELS[kind]).map(([id, label]) => ({ value: `${kind}:${id}`, label }))]), "-", { heading: KIND_LABELS.path }, ...Object.entries(PATH_LABELS).map(([id, label]) => ({ value: `path:${id}`, label }))];
 
 export class SlidesView {
   constructor(host, doc, app) {
@@ -94,15 +100,16 @@ export class SlidesView {
   build() {
     const cmd = (icon, label, id, args) => button({ icon, label, onClick: () => this.run(id, args) });
     this.fonts = fontControls({ onFamily: (font) => this.run("slides.format", { style: { font } }), onSize: (size) => this.run("slides.format", { style: { size } }) });
-    this.textColor = colorPicker({ label: "Text color", value: "#000000", onPick: (color) => this.run("slides.format", { style: { color } }) });
-    this.fillColor = colorPicker({ label: "Fill color", value: null, allowNone: true, onPick: (fill) => this.run("slides.format", { fill }) });
-    this.lineColor = colorPicker({ label: "Outline color", value: null, allowNone: true, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
-    this.bgColor = colorPicker({ label: "Slide background", value: null, allowNone: true, onPick: (color) => this.run("slides.background", { color }) });
+    this.textColor = colorPicker({ label: "Text color", icon: "fonts", value: "#000000", onPick: (color) => this.run("slides.format", { style: { color } }) });
+    this.fillColor = colorPicker({ label: "Fill color", icon: "paint-bucket", value: null, allowNone: true, onPick: (fill) => this.run("slides.format", { fill }) });
+    this.lineColor = colorPicker({ label: "Outline color", icon: "border-style", value: null, allowNone: true, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
+    this.bgColor = colorPicker({ label: "Slide background", icon: "image-alt", value: null, allowNone: true, onPick: (color) => this.run("slides.background", { color }) });
     this.toggles = {
       bold: button({ icon: "type", label: "Bold", toggle: true, onClick: () => this.run("slides.bold") }),
       italic: button({ icon: "type-italic", label: "Italic", toggle: true, onClick: () => this.run("slides.italic") }),
       underline: button({ icon: "type-underline", label: "Underline", toggle: true, onClick: () => this.run("slides.underline") }),
       bullets: button({ icon: "list-ul", label: "Bullets", toggle: true, onClick: () => this.run("slides.bullets") }),
+      anims: button({ icon: "list-ol", label: "Animations panel", toggle: true, onClick: () => this.run("slides.animations") }),
       sorter: button({ icon: "grid-3x3-gap", label: "Slide sorter", toggle: true, onClick: () => this.run("slides.sorter") }),
     };
     this.toggles.bold.querySelector("sl-icon")?.replaceWith(h("b", { "aria-hidden": "true" }, "B"));
@@ -140,6 +147,10 @@ export class SlidesView {
         menuButton({ icon: "layout-wtf", label: "Edit master", items: [{ value: M.MASTER_ID, label: "Slide master" }, "-", ...M.LAYOUTS.map((l) => ({ value: M.LAYOUT_PREFIX + l.id, label: l.name }))], onPick: (target) => this.run("slides.editMaster", { target }) }),
         menuButton({ icon: "collection", label: "Transition", items: [{ value: "none", label: "No transition" }, { value: "fade", label: "Fade" }, { value: "slide", label: "Slide in" }], onPick: (type) => this.run("slides.transition", { type }) }),
       ] },
+      { id: "animate", label: "Animations", items: [
+        menuButton({ icon: "stars", label: "Animate", items: ANIM_ITEMS, onPick: (what) => this.run("slides.animate", { what }) }),
+        this.toggles.anims,
+      ] },
       { id: "show", label: "Slide show", items: [cmd("play-btn", "Present from the beginning", "slides.present"), cmd("play-circle", "Present from this slide", "slides.presentCurrent"), cmd("display", "Presenter view", "slides.presenterView"), this.toggles.sorter] },
     ]);
 
@@ -149,7 +160,8 @@ export class SlidesView {
     this.bannerText = h("span");
     this.banner = h("div.of-sl-banner", { hidden: true, role: "status" }, h("sl-icon", { name: "layout-wtf", "aria-hidden": "true" }), this.bannerText, h("sl-button", { size: "small", onclick: () => this.run("slides.closeMaster") }, t("Close master view")));
     this.main = h("div.of-sl-main", this.banner, this.stage, this.notes);
-    this.split = { el: this.main }; // the slide thumbnails are a dockable panel (slides-thumbs, docs/workspaces.md)
+    this.row = h("div.of-sl-row", this.main); // the Animations panel opens beside the canvas
+    this.split = { el: this.row }; // the slide thumbnails are a dockable panel (slides-thumbs, docs/workspaces.md)
     this.sorter = h("div.of-sl-sorter", { role: "listbox", "aria-label": t("Slide sorter"), hidden: true, tabindex: "0" });
     this.live = h("div.of-sl-sr", { "aria-live": "polite" });
     this.el = h("div.of-sl", this.ribbon, this.split.el, this.sorter, this.live);
@@ -169,6 +181,8 @@ export class SlidesView {
   // ------------------------------------------------------------------ rendering
 
   refresh() {
+    this.animPlayer?.destroy();
+    this.animPlayer = null;
     const deck = this.deck;
     if (!M.slideById(deck, this.cur)) this.cur = deck.slides[Math.min(deck.slides.length - 1, Math.max(0, this.lastIndex || 0))]?.id;
     this.lastIndex = M.slideIndex(deck, this.cur);
@@ -183,6 +197,8 @@ export class SlidesView {
     this.banner.hidden = !pseudo;
     if (pseudo) this.bannerText.textContent = this.cur === M.MASTER_ID ? t("Editing the slide master: shapes, pictures and text here appear on every slide.") : t("Editing the layout “{name}”: move or resize its placeholders; slides with this layout follow.", { name: t(M.layoutOf(this.cur.slice(M.LAYOUT_PREFIX.length)).name) });
     this.syncControls();
+    this.anims?.refresh();
+    if (this.anims) this.drawSelection();
     this.app.emit("officestatus");
   }
 
@@ -244,6 +260,7 @@ export class SlidesView {
       }
       return box;
     }));
+    if (this.anims && !this.editing) drawAnimMarks(this, this.overlay, this.anims.current);
     for (const n of this.canvas.querySelectorAll(".of-sl-el")) n.classList.toggle("is-selected", this.sel.has(n.dataset.id));
   }
 
@@ -288,6 +305,8 @@ export class SlidesView {
     this.lastTextSel = null;
     if (!add) this.sel.clear();
     for (const id of ids) this.sel.add(id);
+    this.stopPreview();
+    this.anims?.follow();
     this.drawSelection();
     this.syncControls();
     this.app.emit("officestatus");
@@ -373,6 +392,7 @@ export class SlidesView {
   wireStage() {
     const st = this.stage;
     st.addEventListener("pointerdown", (ev) => {
+      if (this.animPlayer) return this.stopPreview(); // a click ends the preview
       if (ev.button !== 0 || this.editing?.node.contains(ev.target)) return;
       if (this.editing) this.finishEditing();
       const handle = ev.target.closest?.(".of-sl-handle");
@@ -581,6 +601,7 @@ export class SlidesView {
       this.lastTextSel = r && r.end > r.start ? { id, slide: this.slide.id, ...r } : null;
     }, { once: true });
     target.addEventListener("keydown", (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.altKey) return; // app shortcuts such as comments
       ev.stopPropagation();
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -717,6 +738,7 @@ export class SlidesView {
   onKey(ev) {
     if (this.editing) return;
     const mod = ev.ctrlKey || ev.metaKey;
+    if (mod && ev.altKey) return; // app shortcuts such as comments
     const k = ev.key;
     const nudge = ev.shiftKey ? 10 : 1;
     const arrows = { ArrowLeft: [-nudge, 0], ArrowRight: [nudge, 0], ArrowUp: [0, -nudge], ArrowDown: [0, nudge] };
@@ -976,6 +998,64 @@ export class SlidesView {
     (on ? this.sorter : this.stage).focus();
   }
 
+  // ------------------------------------------------------------------ animations (anim.js, anim-panel.js)
+
+  setAnims(label, anims, opts) {
+    this.commit(label, M.updateSlide(this.deck, this.slide.id, { anims }), opts);
+  }
+
+  /** `what`: "in:fade", "path:arc" … for every selected object, or "none". The first object starts on click. */
+  animate(what) {
+    const ids = this.slide.elements.filter((e) => this.sel.has(e.id)).map((e) => e.id);
+    if (!ids.length || M.isPseudo(this.cur)) return this.app.toast(t("Select an object first."), "primary", 2500);
+    const old = this.slide.anims || [];
+    if (what === "none") return this.setAnims(N_("Remove Animation"), old.filter((a) => !ids.includes(a.el)));
+    const [kind, name] = what.split(":");
+    const add = ids.map((el, i) => A.makeAnim(kind, kind === "path" ? "path" : name, el, { ...(i ? { start: "with" } : {}), ...(kind === "path" ? { path: A.PATHS[name] } : {}) }));
+    const known = new Set(old.map((a) => a.id));
+    this.setAnims(N_("Add Animation"), [...old, ...add]);
+    const fresh = (this.slide.anims || []).filter((a) => !known.has(a.id));
+    this.previewAnims(fresh.map((a) => a.id));
+  }
+
+  toggleAnimations(on = !this.anims) {
+    if (on === !!this.anims) return;
+    if (on) {
+      if (this.host.parentElement?.classList.contains("has-comments")) this.showComments?.(null, { toggle: true }); // one panel at a time
+      this.anims = createAnimPanel(this);
+      this.row.append(this.anims.el);
+      this.anims.refresh();
+      this.anims.focus();
+    } else {
+      this.anims.el.remove();
+      this.anims = null;
+      this.stage.focus();
+    }
+    this.toggles.anims.setAttribute("aria-pressed", String(on));
+    this.fit();
+    this.drawSelection();
+  }
+
+  /** Plays the animations of the slide on the canvas, step after step (`ids`: only these). */
+  previewAnims(ids = null) {
+    this.finishEditing();
+    this.renderStage();
+    const anims = A.animsOf(this.slide).filter((a) => !ids || ids.includes(a.id));
+    if (!anims.length) return;
+    this.canvas.classList.add("is-playing");
+    const reduce = !!matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const player = createPlayer(this.canvas, { ...this.slide, anims }, this.deck.size, { reduce, onDone: () => (this.previewTimer = setTimeout(() => this.animPlayer === player && (player.next() || this.stopPreview()), 400)) });
+    this.animPlayer = player;
+    if (!player.start() && !player.next()) this.stopPreview();
+  }
+  stopPreview() {
+    if (!this.animPlayer) return;
+    clearTimeout(this.previewTimer);
+    this.animPlayer.destroy();
+    this.animPlayer = null;
+    this.renderStage();
+  }
+
   // ------------------------------------------------------------------ suite contract
 
   activate() {
@@ -1026,6 +1106,20 @@ export class SlidesView {
     const e = this.selected[0];
     if (e) return officeItemAnchor({ item: `obj:${s.id}/${e.id}`, label: (e.text || (e.type === "image" ? t("Picture") : e.type)).slice(0, 80) });
     return officeItemAnchor({ item: `slide:${s.id}`, label: M.slideTitle(s) || t("Slide {n}", { n: M.slideIndex(this.deck, s.id) + 1 }) });
+  }
+
+  anchorLabel(a) {
+    return anchorLabel(a, this.deck, { slide: (n) => t("Slide {n}", { n }) });
+  }
+
+  /** Where a comment is on screen: the corner of its object, or of the slide (ui/collab/overlay.js). */
+  anchorRects(a) {
+    const m = /^(?:slide:|obj:)([^/]+)(?:\/(.+))?$/.exec(a?.item || "");
+    if (!m || m[1] !== this.slide?.id || this.mode === "sorter" || !this.frame?.isConnected) return null;
+    const f = this.frame.getBoundingClientRect();
+    if (!f.width) return null;
+    const e = m[2] && this.slide.elements.find((x) => x.id === m[2]);
+    return { rects: [], pin: e ? { x: f.left + (e.x + e.w) * this.scale, y: f.top + Math.max(24, e.y * this.scale + 8) } : { x: f.left + 12, y: f.top + 24 } };
   }
 
   revealAnchor(a) {

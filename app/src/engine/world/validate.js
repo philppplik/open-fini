@@ -20,6 +20,9 @@
 //   topProblems(model, "meta"|"timeline") → Problem[]
 //   hardReferences(model) → [{ path, map, id }]                    references that must resolve (ops.js ▸ in-use)
 //   isColor(v) / isHash(v)
+import { convertible, linkable } from "./material/graph.js";
+import { nodeType } from "./material/nodes/index.js";
+import { normalizeMesh } from "../paint/mesh-gradient.js";
 import { isKey } from "../../collab/fractional.js";
 import { isId } from "./ids.js";
 import { indexOf } from "./tree.js";
@@ -149,7 +152,12 @@ function track(C, path, t) {
     if (!obj(C, p, k)) return;
     num(C, `${p}.t`, k.t);
     if (!(finite(k.v) || typeof k.v === "boolean")) C.r.err(`${p}.v`, "number", "Expected a number (or true/false for a held value).");
-    if (k.e !== undefined) str(C, `${p}.e`, k.e, { max: 64 });
+    // an easing name or a cubic-bezier; tangents are [speed, influence] (scene/keyframes.js)
+    if (Array.isArray(k.e)) vecN(C, `${p}.e`, k.e, 4);
+    else if (k.e !== undefined) str(C, `${p}.e`, k.e, { max: 64 });
+    if (k.i !== undefined) vecN(C, `${p}.i`, k.i, 2);
+    if (k.o !== undefined) vecN(C, `${p}.o`, k.o, 2);
+    if (k.b !== undefined) bool(C, `${p}.b`, k.b);
     if (finite(k.t)) {
       if (k.t <= last) C.r.err(`${p}.t`, "kf-order", "Keyframes must be in increasing time order.");
       last = k.t;
@@ -397,6 +405,9 @@ function nodeChecks(C, n, key = n?.id) {
   if (n.track !== undefined && n.track !== null && obj(C, `${p}.track`, n.track)) {
     softNode(C, `${p}.track.target`, n.track.target);
     if (n.track.up !== undefined) vecN(C, `${p}.track.up`, n.track.up, 3);
+    softNode(C, `${p}.track.path`, n.track.path);
+    num(C, `${p}.track.along`, n.track.along, { optional: true });
+    bool(C, `${p}.track.align`, n.track.align, { optional: true });
   }
   if (n.tags !== undefined && list(C, `${p}.tags`, n.tags, 64)) n.tags.forEach((t, i) => str(C, `${p}.tags[${i}]`, t, { max: 64 }));
   str(C, `${p}.note`, n.note, { max: C.limits.noteLength, optional: true });
@@ -468,6 +479,17 @@ function meshChecks(C, m, key) {
   if (m.body !== undefined && m.body !== null && !(m.body instanceof Uint8Array && m.body.length === m.size)) C.r.err(`${p}.body`, "body-size", "The mesh body does not match its size.");
 }
 
+function gradientValue(C, path, g) {
+  if (!list(C, `${path}.stops`, g.stops, 64)) return;
+  if (!g.stops.length) C.r.err(`${path}.stops`, "gradient", "A gradient needs at least one stop.");
+  g.stops.forEach((s, i) => {
+    if (!obj(C, `${path}.stops[${i}]`, s)) return;
+    num(C, `${path}.stops[${i}].o`, s.o, { min: 0, max: 1 });
+    color(C, `${path}.stops[${i}].color`, s.color);
+    num(C, `${path}.stops[${i}].alpha`, s.alpha, { min: 0, max: 1, optional: true });
+  });
+}
+
 function graphValue(C, path, v, depth = 0) {
   if (finite(v) || typeof v === "boolean" || v === null) return;
   if (typeof v === "string") return str(C, path, v, { max: 4096 });
@@ -476,8 +498,15 @@ function graphValue(C, path, v, depth = 0) {
     return v.forEach((x, i) => graphValue(C, `${path}[${i}]`, x, depth + 1));
   }
   if (isObj(v) && Object.keys(v).length === 1 && typeof v.tex === "string") return ref(C, `${path}.tex`, v.tex, "textures", "texture");
+  if (isObj(v) && Object.keys(v).length === 1 && isObj(v.gradient)) return gradientValue(C, `${path}.gradient`, v.gradient);
+  if (isObj(v) && Object.keys(v).length === 1 && isObj(v.mesh)) {
+    const n = Array.isArray(v.mesh.points) ? v.mesh.points.length : 0;
+    if (!normalizeMesh(v.mesh)) return C.r.err(`${path}.mesh`, "gradient", "Expected a mesh gradient with rows, cols and one point per crossing.");
+    if (n > 256) C.r.err(`${path}.mesh`, "limit", "A mesh gradient in a material can have at most 256 points.");
+    return;
+  }
   if (isObj(v) && Object.keys(v).length === 1 && typeof v.bind === "string") return str(C, `${path}.bind`, v.bind, { max: 64 });
-  C.r.err(path, "value", "Expected a number, color, text, list, { tex } or { bind }.");
+  C.r.err(path, "value", "Expected a number, color, text, list, { tex }, { gradient }, { mesh } or { bind }.");
 }
 
 function materialChecks(C, m, key) {
@@ -505,6 +534,9 @@ function materialChecks(C, m, key) {
     if (typeof gn.type !== "string" || !GRAPH_TYPE_RE.test(gn.type)) C.r.err(`${gp}.type`, "graph-type", "Expected a node type such as “output.pbr” or “noise.fbm”.");
     else if (gn.type.startsWith("output.")) outputs++;
     else if (gn.type.startsWith("custom.")) ref(C, `${gp}.type`, gn.type.slice(7), "shaders", "shader");
+    if (gn.name !== undefined) str(C, `${gp}.name`, gn.name, { max: C.limits.nameLength });
+    for (const k of ["off", "min"]) bool(C, `${gp}.${k}`, gn[k], { optional: true });
+    if (gn.show !== undefined && list(C, `${gp}.show`, gn.show, 32)) gn.show.forEach((x, i) => (typeof x === "string" && SOCKET_RE.test(x)) || C.r.err(`${gp}.show[${i}]`, "socket", "Expected an input name."));
     if (gn.at !== undefined) vecN(C, `${gp}.at`, gn.at, 2);
     if (gn.in !== undefined && obj(C, `${gp}.in`, gn.in)) for (const [k, v] of Object.entries(gn.in)) graphValue(C, `${gp}.in.${k}`, v);
   }
@@ -524,6 +556,20 @@ function materialChecks(C, m, key) {
     inputs.add(`${to}.${ts}`);
     if (!edges.has(from)) edges.set(from, []);
     edges.get(from).push(to);
+  });
+  // what the graph asks for and this version cannot do; the material still shows, so these are warnings
+  const custom = (id) => String(g.nodes[id]?.type).startsWith("custom.");
+  for (const id of ids) {
+    const type = g.nodes[id]?.type;
+    if (typeof type === "string" && GRAPH_TYPE_RE.test(type) && !custom(id) && !nodeType(type)) C.r.warn(`${p}.graph.nodes.${id}.type`, "graph-node", `This version does not know the node type “${type}”; its links are ignored.`);
+  }
+  g.links.forEach((l, i) => {
+    if (!Array.isArray(l) || !own(g.nodes, l[0]) || !own(g.nodes, l[2])) return;
+    const [a, b] = [nodeType(g.nodes[l[0]]?.type), nodeType(g.nodes[l[2]]?.type)];
+    const input = b && own(b.inputs, l[3]) ? b.inputs[l[3]] : null;
+    if (a && !own(a.outputs, l[1])) C.r.warn(`${p}.graph.links[${i}]`, "graph-socket", `A “${g.nodes[l[0]].type}” node has no output “${l[1]}”; the link is ignored.`);
+    else if (b && (!input || !linkable(input))) C.r.warn(`${p}.graph.links[${i}]`, "graph-socket", `A “${g.nodes[l[2]].type}” node has no input “${l[3]}” to link; the link is ignored.`);
+    else if (a && b && a.outputs[l[1]] !== "any" && !convertible(a.outputs[l[1]], input.type)) C.r.warn(`${p}.graph.links[${i}]`, "graph-link", `“${l[1]}” (${a.outputs[l[1]]}) does not fit “${l[3]}” (${input.type}); the link is ignored.`);
   });
   // cycles
   const state = new Map();
@@ -609,6 +655,7 @@ function envChecks(C, e, key) {
   oneOf(C, `${p}.bg`, e.bg, S.ENV_BG, { optional: true });
   num(C, `${p}.blur`, e.blur, { min: 0, max: 1, optional: true });
   color(C, `${p}.color`, e.color, { optional: true });
+  anim(C, `${p}.anim`, e.anim);
   if (e.sky !== undefined) obj(C, `${p}.sky`, e.sky);
   if (e.stops !== undefined && list(C, `${p}.stops`, e.stops, 16))
     e.stops.forEach((s, i) => {
@@ -681,6 +728,8 @@ function timeline(C) {
       if (!obj(C, `timeline.markers[${i}]`, k)) return;
       num(C, `timeline.markers[${i}].t`, k.t);
       str(C, `timeline.markers[${i}].name`, k.name, { max: C.limits.nameLength });
+      str(C, `timeline.markers[${i}].id`, k.id, { max: 64, optional: true });
+      softNode(C, `timeline.markers[${i}].camera`, k.camera);
     });
 }
 

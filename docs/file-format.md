@@ -1,4 +1,4 @@
-# The `.ofini` file format (versions 1 to 3)
+# The `.ofini` file format (versions 1 to 5)
 
 An OpenFini document is a **ZIP archive** (MIME type `application/vnd.openfini+zip`). Everything is plain
 JSON plus the original image bytes, so documents can be inspected and repaired with standard tools.
@@ -43,6 +43,20 @@ the theme's grid color) and `opacity`; `type` is one of square, rect, isometric,
 hex, polar ([grids.md](grids.md)). Missing fields take their defaults, so older files open with a square grid. A page's
 `guides` may carry angled guides next to `h` and `v`: `"a": [{ "x": 0, "y": 300, "angle": 45 }]` (page coordinates,
 degrees counter-clockwise); older readers ignore them.
+
+### Master pages
+
+A page names its master in `masterId`; on a master, `masterId` names the master it is based on. Optional fields (format
+version 5, `engine/layout/masters.js`):
+
+* master `"spread": true`: `w` is twice the page width; the left half is for left pages (even numbers), the right half for right pages;
+* page or master `"overridden": ["n_…"]`: master items that are not drawn from the master here, because they were changed or hidden;
+* node `"fromMaster": { "item": "n_…", "dx": 0, "own": ["fill"] }`: this item stands for master item `item`. It is stored
+  complete; the properties in `own` belong to the page (`"story"`: its text), all others are kept equal to the master item
+  (`dx`: horizontal shift from master to page).
+
+Text runs with `attrs.field` show a value per page: `pageNumber`, `pageCount`, `date`, `docName`, `pageName`, `heading` or
+`heading:<paragraph style id>`.
 
 ### `source` (display only)
 
@@ -251,6 +265,13 @@ conventions). Binary data lives in parts next to `document.json`:
   `instance` (`of`, a linked duplicate), `camera`, `light`, `text3d`, `shape3d`, `particles`, `ref` (`doc` and the
   referenced scene in `sceneRef`), `light-probe`. Rotations are Euler degrees in `xf.r` applied in the order `xf.ro`
   (three.js semantics); a quaternion in `xf.q` (from glTF) wins until the rotation is edited.
+* **Animation**: `anim` on a node, material or environment maps a path to a track `{ "kf": [{ "t", "v", "e"?, "i"?, "o"? }] }`
+  with the semantics of a Scene keyframe (seconds; one track per component, such as `xf.p.0`, `light.power`,
+  `mods.<id>.amount`, `g1.in.roughness`). The stored constant stays and applies where a track is missing. `track` on a node
+  is a constraint: `target` (look at this node) and `path` (a `shape3d` node) with `along` (the
+  position on it, 0 to 1) and `align` (face along it). A timeline marker
+  with `camera` cuts to that camera. `engine/world/evaluate.js ▸ evaluateAt(model, time)` returns the model at a time;
+  a frame depends only on the model and the time.
 * **Primitives**: `prim` is `{ "kind", …parameters }`; a missing parameter has its default from the table below. The names
   are the ones the mesh kernel generates from (`engine/world/prim-params.js` is the single table for the studio, the CLI
   and validation). An unknown parameter is an error with its path (`nodes.n1.prim.segs`); a value outside the range the
@@ -349,7 +370,17 @@ and `exportModel(model, { format, … })` the files and the export report `{ war
   import in their rest pose and are reported. Exports triangulate faces, split vertices where corner attributes differ,
   share the vertex data between the glTF meshes of nodes with different materials and generate parametric primitives
   and shapes with the kernel (modifiers are applied once the modifier stack exists; until then the report says so).
-* **Materials** become a graph with one `output.pbr` (or `output.unlit`) node whose constants are glTF's factors
+* **Material graphs** (`materials.<id>.graph`): `nodes` by id (`{ id, type, at, in, name, off, min, show }`: position on the
+  node canvas, constants of the inputs, own name, muted, collapsed, inputs offered in the simple panel) and `links` as
+  `[fromNode, fromOutput, toNode, toInput]`. One node is the output: `output.pbr`, `.unlit`, `.toon` or `.matcap`. Other
+  types: `texture.` (`image`, `normal`, `gradient`, `meshGradient`, `checker`, `bricks`, `wave`, `wood`, `marble`), `noise.`
+  (`fbm`, `voronoi`, `white`), `normal.` (`bump`, `mix`), `color.` (`mix`, `ramp`, `adjust`, `invert`, `levels`, `blackbody`,
+  `separate`, `combine`), `math.` (`calc`, `remap`), `vector.` (`mapping`, `calc`, `measure`, `separate`, `combine`), `input.`
+  (`value`, `color`, `vector`, `coords`, `view`, `object`, `vertexColor`, `facing`) and `util.` (`switch`, `reroute`,
+  `frame`). Inputs, ranges and defaults are in `engine/world/material/nodes/`. Gradients are
+  `{ gradient: { stops, … } }` (the shared gradient model) and `{ mesh }` values. Unknown nodes and sockets are kept and reported as
+  warnings; their links have no effect. A displace or scatter modifier refers to a material as `material:<id>`.
+* **Materials of glTF files** become a graph with one `output.pbr` (or `output.unlit`) node whose constants are glTF's factors
   (`baseColor`, `alpha`, `metallic`, `roughness`, `emissive`, `emissiveStrength`, `normalScale`, `occlusionStrength`,
   `ior`, `transmission`, `thickness`, `attenuationColor`, `attenuationDistance`, `clearcoat`, `clearcoatRoughness`,
   `sheenColor`, `sheenRoughness`, `specular`, `specularColor`, `iridescence`, `iridescenceIor`,
@@ -363,8 +394,8 @@ and `exportModel(model, { format, … })` the files and the export report `{ war
   outer half angle and `penumbra` is 1 − inner / outer. Area and hemisphere lights are not exported (reported).
 * **Animations** become keyframe tracks (`xf.p.n`, `xf.r.n`, `xf.s.n`): linear keys stay keys, `STEP` becomes `hold`,
   cubic splines are sampled on the timeline's frame grid, and rotations become Euler tracks with keys at most 10° apart.
-  Several glTF animations are placed one after another with a timeline marker each; export writes one animation for
-  the whole range or, with `clips: "markers"`, one per marker range.
+  Several glTF animations are placed one after another with a timeline marker each; export writes one animation per
+  marker range, or one for the whole range without markers or with `clips: "whole"`.
 
 **Safety and limits.** Readers check every count, offset, stride and index before allocating; an accessor without data
 cannot be larger than the file; the caps of the model (§3.6) apply to vertices, faces, nodes, textures (8192 × 8192
@@ -428,6 +459,8 @@ the device (IndexedDB keys `versions.index`, `versions.data.<id>`, `versions.thu
   Documents whose gradients use the optional fields (steps, repeats, midpoints, easing, blend spaces) are 4; earlier
   versions would draw those gradients plain. Version 3 → 4 tidies gradient stops (missing positions and opacities are
   filled in, stops are sorted).
+  Documents with two-sided masters, masters based on others, or changed master items are 5; earlier versions would draw
+  changed items twice. Files with plain masters keep their version.
 * **Changing the format** (checklist): bump `FORMAT_VERSION`, add the step to `MIGRATIONS`, add a frozen sample of the old `document.json` to the tests (the version 1 sample is there already), describe the change here. Never rename zip entries without a migration that is told about the entries.
 
 ## Compatibility

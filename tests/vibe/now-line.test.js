@@ -31,6 +31,9 @@ test("what is placed or changed, by its name and page", () => {
   assert.equal(doing({ name: "set_style", input: { ids: [node.id], fill: "#f00" } }, doc, one), "Working on the look of “Logo” on page 2");
   assert.equal(doing({ name: "delete_layers", input: { ids: ["a", "b"] } }, doc), "Removing 2 objects");
   assert.equal(doing({ name: "call_tool", input: { name: "slides_set_text", args: { slide: 3 } } }), "Changing a slide on slide 3".replace("a slide", "a text"));
+  assert.equal(doing({ name: "world_create", input: { objects: [{ type: "box", name: "Tower" }] } }), "Placing “Tower”");
+  assert.equal(doing({ name: "world_edit", input: { objects: ["Ball", "Cube"] } }), "Changing 2 objects");
+  assert.equal(doing({ name: "world_light", input: {} }), "Setting up the light");
   assert.equal(doing({ name: "mcp_github__create_issue", input: {} }), "Using a connected service");
   assert.equal(nameOf(doc, node.id), "Logo");
   assert.deepEqual(pageOf(doc, node.id), { kind: "page", n: 2 });

@@ -3263,9 +3263,10 @@ dependencies = [
 
 [[package]]
 name = "openfini"
-version = "1.4.0-beta.1"
+version = "1.4.0-beta.2"
 dependencies = [
  "enigo",
+ "flate2",
  "ignore",
  "image",
  "libc",
@@ -3274,6 +3275,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
@@ -3287,6 +3289,7 @@ dependencies = [
  "trash",
  "windows-sys 0.61.2",
  "xcap",
+ "zip",
 ]
 
 [[package]]
@@ -6677,6 +6680,7 @@ checksum = "a9534624d547e3f516ecde0ed9a70d37788f01d340efcfdd03bf3ea8e163c1d0"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",

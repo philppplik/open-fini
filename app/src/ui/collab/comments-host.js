@@ -20,6 +20,7 @@ import { log } from "../../core/log.js";
 import { applyCommentOp, newThread, normalizeThreads } from "../../collab/comments.js";
 import { cleanText, parseMentions, COLORS, LIMITS, canDo } from "../../collab/protocol.js";
 import { randomB64u } from "../../collab/crypto.js";
+import { followOffice } from "./office-anchors.js";
 
 const AUTHOR_KEY = "openfini.collab.author";
 
@@ -69,6 +70,10 @@ export class CommentsHost {
   isMine(id) {
     return this.room ? this.room.isMine(id) : id === this.authorId;
   }
+  /** Whether every thread may be deleted here: the host of a room, or anybody outside of one. */
+  owns() {
+    return this.session ? !!this.session.isHost : true;
+  }
   profile() {
     if (this.room) return this.room.profile();
     const nick = this.app.prefs.collabNick || t("Guest");
@@ -84,6 +89,7 @@ export class CommentsHost {
     if (!this._normalized.has(doc)) {
       doc.comments = normalizeThreads(doc.comments);
       this._normalized.add(doc);
+      if (doc.office) followOffice(this, doc);
     }
     return doc.comments;
   }
@@ -141,7 +147,8 @@ export class CommentsHost {
   /** Applies a local comment op, marks the document modified and sends it to the room (when there is one). */
   commentOp(doc, op) {
     const threads = this.threads(doc);
-    if (!applyCommentOp(threads, op, { sender: this.myId, isHost: !!this.session?.isHost })) return false;
+    // without a room the document is this device's own: threads that came with a file can be deleted too
+    if (!applyCommentOp(threads, op, { sender: this.myId, isHost: this.owns(), canEdit: true })) return false;
     this.dirty(doc);
     const s = this.session;
     if (s?.state === "open" && canDo(s.myRole, "comment")) s.comment(doc.id, op).catch((e) => log.warn("collab", e.message));
@@ -159,8 +166,8 @@ export class CommentsHost {
   }
 
   /** Applies an op received from the room. Returns whether anything changed. */
-  applyRemote(doc, op, sender, isHost) {
-    if (!applyCommentOp(this.threads(doc), op, { sender, isHost })) return false;
+  applyRemote(doc, op, sender, isHost, canEdit = false) {
+    if (!applyCommentOp(this.threads(doc), op, { sender, isHost, canEdit })) return false;
     this.dirty(doc);
     return true;
   }
@@ -230,6 +237,14 @@ export class CommentsHost {
           /* best effort */
         }
       }, 120);
+    }
+    else if (a.kind === "text" || a.kind === "item") {
+      if (app.studio !== "office") app.setStudio("office");
+      const show = (tries = 0) => {
+        if (app.officeUI?.doc === doc) app.officeUI.revealAnchor?.(a);
+        else if (tries < 20) setTimeout(() => show(tries + 1), 50);
+      };
+      show();
     }
     app.requestOverlay();
   }

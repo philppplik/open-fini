@@ -11,6 +11,7 @@
 //   orbit(cam, dYaw, dPitch) / pan(cam, dx, dy, height) / zoom(cam, steps) / flyMove(cam, [f, r, u]) / flyLook(cam, dYaw, dPitch)
 //   viewPreset(cam, name, { ortho }) → cam   names: front, back, right, left, top, bottom
 //   camFromLens(lens, bounds) → cam       the editor camera that looks from a lens (without its roll)
+//   readyToShow(model) → boolean          a finished scene: opens in camera view with rendered shading
 //   opposite(cam) → cam                   frame(cam, bounds, aspect) → cam
 //   project(lens, point, w, h) → { x, y, depth, visible }      ray(lens, sx, sy, w, h) → { origin, dir }
 //   worldPerPixel(lens, point, h) → meters per screen pixel at the depth of `point`
@@ -22,6 +23,13 @@ const MIN_DIST = 0.01;
 const MAX_DIST = 100000;
 
 export const defaultCamera = () => ({ target: [0, 0.4, 0], yaw: 35, pitch: 22, dist: 6.5, fov: 40, ortho: false, auto: false });
+
+/** Whether the first scene has something to see, a camera and light: then it opens in camera view, rendered. */
+export function readyToShow(model) {
+  const [sid, sc] = Object.entries(model.scenes || {})[0] || [];
+  const all = Object.values(model.nodes || {}).filter((n) => n.scene === sid && n.visible !== false);
+  return all.some((n) => n.id === sc.camera && n.type === "camera") && all.some((n) => n.type === "light") && all.some((n) => n.type === "mesh");
+}
 
 const clampPitch = (p) => Math.max(-90, Math.min(90, p));
 const wrap = (y) => ((((y + 180) % 360) + 360) % 360) - 180;

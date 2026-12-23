@@ -5,6 +5,13 @@
 .of-suite__bar { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 8px; border-bottom: 1px solid var(--of-border-soft); background: var(--of-bg-panel); overflow-x: auto; scrollbar-width: none; }
 .of-suite__body { position: relative; flex: 1; min-height: 0; }
 .of-suite__app { position: absolute; inset: 0; }
+/* comments beside the document (office/host.js): only while there are open comments, or when asked for */
+.of-suite__comments { position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: 264px; display: flex; flex-direction: column; background: var(--of-bg-panel); border-left: 1px solid var(--of-border-soft); }
+.of-suite__comments > header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 0 10px; font-weight: 600; font-size: var(--of-fs-md); color: var(--of-text); }
+.of-suite__comments > .of-cpanel { flex: 1; min-height: 0; height: auto; }
+.of-suite__body.has-comments > .of-suite__app { right: 264px; }
+.of-suite__body.has-comments.is-narrow > .of-suite__app { right: 0; }
+.of-suite__body.is-narrow > .of-suite__comments { box-shadow: 0 0 16px rgba(0, 0, 0, 0.25); }
 .of-suite__home, .of-suite__kind {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--of-radius-sm, 4px);
   background: transparent; color: var(--of-text-dim); font: inherit; font-size: var(--of-fs-md); cursor: pointer; white-space: nowrap;
@@ -59,7 +66,7 @@
 .of-tk-ribbon__group:last-of-type { border-right: 0; }
 .of-tk-ribbon__group[hidden] { display: none; }
 .of-tk-ribbon__more { margin-left: auto; flex: none; }
-.of-tk-btn { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--of-radius-sm, 4px); background: transparent; color: var(--of-text); font: inherit; font-size: var(--of-fs-md); cursor: pointer; }
+.of-tk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--of-radius-sm, 4px); background: transparent; color: var(--of-text); font: inherit; font-size: var(--of-fs-md); cursor: pointer; }
 .of-tk-btn:hover { background: var(--of-hover); }
 .of-tk-btn[aria-pressed="true"] { background: var(--of-accent-soft); border-color: var(--of-border-soft); }
 .of-tk-btn:disabled { opacity: 0.45; cursor: default; }

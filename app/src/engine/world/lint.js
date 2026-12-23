@@ -1,11 +1,14 @@
-// `ofini world lint` (docs/concepts/world-studio.md §10 ▸ world_lint, §12): findings about a scene with budgets per
+// Findings about a scene for `ofini world lint` and the assistant (docs/concepts/world-studio.md §10, §12), with budgets per
 // profile, as text, JSON or SARIF. Pure functions of the model; mesh geometry is read from the bodies (or built from
 // primitives) without applying modifiers.
-import { validate } from "../../app/src/engine/world/validate.js";
-import { bodyProblems } from "../../app/src/engine/world/format.js";
-import { pbrParams } from "../../app/src/engine/world/pbr.js";
-import { sceneList, walk } from "../../app/src/engine/world/tree.js";
-import { baseMesh } from "./world-model.mjs";
+import { validate } from "./validate.js";
+import { bodyProblems } from "./format.js";
+import { nodeType } from "./material/nodes/index.js";
+import { sceneList, walk } from "./tree.js";
+import { createCpu } from "./material/cpu.js";
+import { imagesOf, isMoving, lower } from "./material/graph.js";
+import { animatedTargets, cameraCuts, isAnimatable } from "./evaluate.js";
+import { baseMesh } from "./scene-mesh.js";
 
 const MiB = 1048576;
 
@@ -33,6 +36,8 @@ export const LINT_RULES = {
   "light-no-shadow": { severity: "note", summary: "Directional and spot lights without shadows" },
   "camera-range": { severity: "warning", summary: "Camera clip planes that clip or waste depth precision" },
   "no-camera": { severity: "note", summary: "A scene without a camera" },
+  material: { severity: "warning", summary: "Material graphs that ask for something that cannot be shown" },
+  animation: { severity: "warning", summary: "Keys that move nothing, keys outside the timeline range, look-at targets, paths and cut cameras that are gone, materials whose loop does not fit the timeline" },
   unused: { severity: "note", summary: "Meshes, materials, textures and images nothing uses" },
 };
 
@@ -74,7 +79,14 @@ export function meshProblems(m) {
   return { nonManifold, open, degenerate };
 }
 
-const usesTexture = (mat) => Object.values(mat?.graph?.nodes || {}).some((n) => n?.type?.startsWith("texture.") || Object.values(n?.in || {}).some((v) => v && typeof v === "object" && typeof v.tex === "string"));
+/** Does a material read the UV map? */
+const usesTexture = (mat) =>
+  Object.entries(mat?.graph?.nodes || {}).some(([id, n]) => {
+    const def = nodeType(n?.type);
+    if (!def) return false;
+    if (def.inputs.image) return (n.in?.projection || "uv") === "uv" && !mat.graph.links?.some((l) => l[2] === id && l[3] === "vector");
+    return Object.entries(def.inputs).some(([k, d]) => d.bind && (n.in?.[k]?.bind || d.def.bind) === "uv" && !mat.graph.links?.some((l) => l[2] === id && l[3] === k)) || (n.type === "input.coords" && mat.graph.links?.some((l) => l[0] === id && l[1] === "uv"));
+  });
 
 /**
  * Lints a model.
@@ -147,6 +159,20 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (triangles > P.triangles) add("triangle-budget", "warning", `${triangles.toLocaleString("en-US")} triangles exceed the ${profile} budget of ${P.triangles.toLocaleString("en-US")}.`);
   if (drawCalls > P.drawCalls) add("draw-calls", "warning", `${drawCalls} draw calls exceed the ${profile} budget of ${P.drawCalls}.`);
 
+  if (on.has("animation")) lintAnimation(model, add, name);
+  // material graphs: what the viewport would report
+  if (on.has("material"))
+    for (const [id, m] of Object.entries(model.materials || {})) {
+      const known = new Set(v.warnings.filter((w) => w.path?.startsWith(`materials.${id}.`)).map((w) => w.code));
+      const image = (t) => (model.media?.[model.textures?.[t]?.media]?.bytes ? { width: 1, height: 1, data: [255, 255, 255, 255] } : null);
+      for (const p of lower(createCpu({ count: 1, image }), m).problems) {
+        if (known.size && ["unknown-node", "unknown-output", "unknown-input", "type-mismatch"].includes(p.code)) continue; // the schema check says so
+        add("material", "warning", `The material “${m.name || id}”: ${p.message}`, { id, path: `materials.${id}.graph.nodes.${p.node}${p.socket ? `.in.${p.socket}` : ""}` });
+      }
+      const images = imagesOf(m).length;
+      if (images > 10) add("material", "warning", `The material “${m.name || id}” reads ${images} images; at most 10 work at once.`, { id, path: `materials.${id}` });
+    }
+
   // textures and size
   let texBytes = 0;
   for (const [id, md] of Object.entries(model.media || {})) {
@@ -163,10 +189,8 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (on.has("unused")) {
     const usedTex = new Set();
     for (const m of Object.values(model.materials || {})) for (const g of Object.values(m.graph?.nodes || {})) for (const val of Object.values(g?.in || {})) if (val && typeof val === "object" && typeof val.tex === "string") usedTex.add(val.tex);
-    for (const m of Object.values(model.materials || {})) {
-      const t = pbrParams(m).baseColorTexture;
-      if (t) usedTex.add(t);
-    }
+    for (const m of Object.values(model.materials || {})) for (const t of imagesOf(m)) usedTex.add(t);
+    for (const n of Object.values(model.nodes || {})) for (const mod of n.mods || []) if (String(mod.texture).startsWith("material:")) usedMats.add(mod.texture.slice(9));
     for (const id of Object.keys(model.meshes || {})) if (!usedMeshes.has(id)) add("unused", "note", `The mesh “${model.meshes[id].name || id}” is not used by any node.`, { id, path: `meshes.${id}` });
     for (const id of Object.keys(model.materials || {})) if (!usedMats.has(id)) add("unused", "note", `The material “${model.materials[id].name || id}” is not used by any node.`, { id, path: `materials.${id}` });
     const mediaUsed = new Set();
@@ -176,6 +200,31 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
     for (const id of Object.keys(model.media || {})) if (!mediaUsed.has(id)) add("unused", "note", `The image “${model.media[id].name || id}” is not used by any texture.`, { id, path: `media.${id}` });
   }
   return sort(out);
+}
+
+function lintAnimation(model, add, name) {
+  const { start = 0, end = 4 } = model.timeline || {};
+  const maps = { node: "nodes", material: "materials", env: "envs" };
+  for (const { kind, id, entry, paths } of animatedTargets(model)) {
+    const dead = paths.filter((p) => !isAnimatable(kind, entry, p));
+    if (dead.length) add("animation", "warning", `${name(entry)} has keys for ${dead.join(", ")}, which it does not have or which cannot be animated.`, { id, path: `${maps[kind]}.${id}.anim` });
+    const late = paths.filter((p) => entry.anim[p].kf.some((k) => k.t < start - 1e-6 || k.t > end + 1e-6));
+    if (late.length) add("animation", "note", `${name(entry)} has keys outside the range of the timeline (${start} to ${end} s): ${late.join(", ")}.`, { id, path: `${maps[kind]}.${id}.anim` });
+  }
+  // a loop of its own that the timeline cuts off jumps when the animation repeats
+  for (const [id, m] of Object.entries(model.materials || {})) {
+    if (!isMoving(m) || model.timeline?.loop === false) continue;
+    for (const [gid, g] of Object.entries(m.graph.nodes)) {
+      const n = g.type === "input.time" ? g.in?.length : 0;
+      if (n > 0 && Math.abs((end - start) / n - Math.round((end - start) / n)) * n > 1e-3) add("animation", "note", `The material ${name(m)} repeats every ${n} s, which does not fit into the timeline of ${end - start} s: it jumps when the animation starts over. A length of 0 follows the timeline.`, { id, path: `materials.${id}.graph.nodes.${gid}.in.length` });
+    }
+  }
+  for (const n of Object.values(model.nodes)) {
+    if (n.track?.target && !model.nodes[n.track.target]) add("animation", "warning", `${name(n)} looks at an object that is gone.`, { id: n.id, path: `nodes.${n.id}.track.target` });
+    if (n.track?.path && model.nodes[n.track.path]?.type !== "shape3d") add("animation", "warning", `${name(n)} follows a path that is gone.`, { id: n.id, path: `nodes.${n.id}.track.path` });
+  }
+  const cuts = new Set(cameraCuts(model).map((c) => c.id));
+  (model.timeline?.markers || []).forEach((k, i) => k.camera && !cuts.has(k.id) && add("animation", "warning", `The camera cut at ${k.t} s names a camera that is gone.`, { path: `timeline.markers.${i}` }));
 }
 
 const rank = { error: 0, warning: 1, note: 2 };

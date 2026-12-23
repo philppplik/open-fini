@@ -81,8 +81,8 @@ export function mountBoard(host, doc, app) {
     toolButtons.set(d.id, b);
     return b;
   };
-  const strokePick = colorPicker({ label: N_("Stroke color"), value: style.stroke, onPick: (c) => applyStyle({ stroke: c || "#1e1e1e" }) });
-  const fillPick = colorPicker({ label: N_("Fill color"), value: null, allowNone: true, onPick: (c) => applyStyle({ fill: c || null }) });
+  const strokePick = colorPicker({ label: N_("Stroke color"), icon: "pencil", value: style.stroke, onPick: (c) => applyStyle({ stroke: c || "#1e1e1e" }) });
+  const fillPick = colorPicker({ label: N_("Fill color"), icon: "paint-bucket", value: null, allowNone: true, onPick: (c) => applyStyle({ fill: c || null }) });
   const widthSel = h("select.of-tk-input.of-board__select", { "aria-label": t("Stroke width"), "data-tip": t("Stroke width") }, [1, 2, 4, 8].map((w) => h("option", { value: String(w) }, t("{n} px", { n: w }))));
   widthSel.value = "2";
   widthSel.addEventListener("change", () => applyStyle({ width: +widthSel.value }));

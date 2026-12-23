@@ -243,7 +243,7 @@ fake DOM, including a fuzz test that every patched edit gives exactly the new do
 
 Right-click an image in **Assets** or the **Explorer**: *Open in Pixel Studio* (PNG, JPEG, WebP, ICO) or *Open in Vector Studio* (SVG)
 opens it as its own document, linked to the project file (`ui/code/asset-edit.js`). **File ▸ Save** (`Mod+S`) in that document
-writes the image back into the project in its own format at the document's page size; *Save Back to Website and Return*
+writes the image back into the project in its own format at the document's page size; *Save Back and Return*
 (command `code.assetSaveBack`) also returns to the Code studio. The preview, the Assets pane and exports use the new file at once,
 and the website document is marked as changed (save it as usual). *Save As* still writes an `.ofini` copy.
 

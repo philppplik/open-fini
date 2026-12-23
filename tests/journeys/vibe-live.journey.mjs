@@ -126,8 +126,6 @@ export const journeys = [
       await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
       await j.eval(fakeModel);
       await j.eval(() => window.openfini.setStudio("vibe"));
-      // the shell gives the right panels a column of their own in narrow windows (a fix is on its way): out of the way here
-      if (size) await j.eval(() => document.head.append(Object.assign(document.createElement("style"), { textContent: ".of-dock { position: fixed !important; }" })));
       await j.until(() => document.querySelector(".of-composer"), "the chat");
       await j.eval((a) => window.vibe.send(a), [rect("One", 0, 0), rect("Two", 100, 0), rect("Three", 200, 0)]);
       for (let i = 1; i <= 3; i++) {
@@ -188,7 +186,7 @@ export const journeys = [
     },
   })),
   {
-    name: "vibe-live-world", // no tools for 3D yet: the step is made by hand, during a run
+    name: "vibe-live-world",
     options: { prefs: { labsWorld: true } },
     async run(j) {
       await installState(j);
@@ -197,22 +195,24 @@ export const journeys = [
       });
       await j.until(() => !!window.openfini.worldUI?.view, "the World studio");
       await j.eval(fakeModel);
-      await j.eval(() => window.vibe.send([]));
-      await j.until(() => window.vibe.hub.live && document.querySelector(".of-aipill:not(.hidden)"), "the run");
-      await j.eval(() => {
-        const { doc, worldUI } = window.openfini;
-        const { hub } = window.vibe;
-        const rec = hub.steps.begin({ chat: hub.active.id, run: hub.active.runId, name: "x", input: {} });
-        doc.history.tag = rec.tag;
-        const id = worldUI.addPrimitive("box");
-        const n = Object.values(worldUI.model().nodes).at(-1);
-        worldUI.run({ op: "node.update", id: typeof id === "string" ? id : n.id, set: { "xf.p": [80, 0, 0] } }, "Move");
-        doc.history.tag = null;
-        rec.end();
-      });
-      await j.until(markSeen, "the mark around the far cube");
+      await j.eval((a) => window.vibe.send(a), [["world_create", { objects: [{ type: "box", name: "Tower", size: [2, 6, 2], position: [80, 3, 0] }] }], ["world_create", { objects: [{ type: "sphere", name: "Ball", radius: 1, position: [-60, 1, 0] }] }]]);
+      await next(j);
+      await done(j, 1);
+      await j.until(() => document.querySelector(".of-aipill__text")?.textContent === "Placing “Tower”", "the sentence");
+      await j.until(markSeen, "the mark around the far tower");
       await j.shot("world");
+      await next(j);
+      await done(j, 2);
+      await j.until(markSeen, "the mark around the ball");
       await finish(j);
+      const left = await j.eval(async () => {
+        const { hub } = window.vibe;
+        const s = hub.active;
+        const r = await s.undoStep(s.stepsOf(s.runs.at(-1).run)[0]);
+        const names = Object.values(window.openfini.worldUI.model().nodes).map((n) => n.name);
+        return [r.undone, names.includes("Tower"), names.includes("Ball")].join();
+      });
+      j.equal(left, "1,false,true", "the first step goes alone");
     },
   },
   {

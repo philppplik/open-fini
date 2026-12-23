@@ -241,6 +241,9 @@ of older runs work too.
 
 ## Connecting a model
 
+The simplest way in the desktop app needs no account: [Private AI on this device](local-models.md) downloads a model and runs it on your
+computer.
+
 You are never locked in. Under **Models**, *Add* a connection and pick a preset, or enter any OpenAI-compatible base
 URL:
 
@@ -431,7 +434,7 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   wrote, not the layer steps it undid: use Redo for those.
 - **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
   normally carries the definition of every tool. With the compact list, at most
-  12 core tools, 20 tools for what is open (the studio or Office app of the active document), the tools of an active
+  12 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build), the tools of an active
   skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
   `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no
@@ -511,6 +514,9 @@ edit is one undo step.
 | `office_insert_section_break` | Section break with 1-4 columns, continuous or next page |
 | `office_insert_text_box` | Floating text box anchored to a paragraph: plain text or formatted paragraphs (bold, italic, underline, color, size, alignment), wrap left, right or in line, fill, border |
 | `office_insert_toc` | Generated table of contents after the title |
+| `office_insert_caption` | Numbered caption above a table or below a picture |
+| `office_mail_merge` | Checks the fields of a letter against a spreadsheet or rows and creates one letter per row in a new document |
+| `office_insert_reference` | Cross-reference to a heading, caption or numbered paragraph that follows its target |
 | `office_track_changes` | Track changes on/off, list, accept or reject (all, by id, author or kind: insertions, deletions, format and paragraph changes, splits, joins). While tracking is on, every Vibe edit of a text document is tracked, authored *Vibe (AI)* |
 
 ### Scene Studio tools
@@ -539,6 +545,18 @@ the design engine. Details: [proto-studio.md](proto-studio.md#assistant).
 
 Skills (pack `proto`): `proto-screen-from-brief`, `proto-screen-from-screenshot`, `proto-component-variants`,
 `proto-tokens-dark-mode`, `proto-handoff`, `proto-design-audit`; studio guide `studio-guide-proto`.
+
+### World Studio tools
+
+Group **World** (15 tools, Labs) builds 3D scenes in the World Studio while you watch. Each change is one undo step, and the
+assistant looks at rendered pictures of its work. Details: [world-studio.md](world-studio.md#the-assistant).
+
+| Group | Tools |
+| --- | --- |
+| World | `world_describe`, `world_screenshot`, `world_lint`, `world_materials`, `world_new`, `world_create`, `world_edit`, `world_arrange`, `world_mesh`, `world_material`, `world_light`, `world_camera`, `world_animate`, `world_to_scene`, `world_export` |
+
+Skills (pack `world`): `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`,
+`world-camera-animation`, `world-game-assets`, `world-to-scene`; studio guide `studio-guide-world`.
 
 ## Permissions
 
@@ -610,7 +628,7 @@ instructions. The assistant sees only the catalog and loads a skill when a task 
 skills cost almost no context. 35 are built in, including workflow skills for design systems, responsive sites from a
 brief, photo compositing, icon sets, presentations, print brochures, social campaign kits, mobile UI mockups, data
 reports, code refactoring, SEO, accessibility fixes, localization, brands from a logo, CSS animation and
-`multi-agent-project-lead` (how to split work across sub-agents), plus eleven Office skills (`write-report`,
+`multi-agent-project-lead` (how to split work across sub-agents), plus the Office skills (`write-report`, `mail-merge-letters`,
 `polish-document`, `build-budget-sheet`, `make-pitch-deck`, `clean-data`, `brainstorm-to-board`,
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `analyze-sheet-data`,
 `design-document`), each with a *Watch out* and a

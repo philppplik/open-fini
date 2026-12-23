@@ -155,7 +155,7 @@ export function renderModules(caps) {
   const rows = (list) => list.map((x) => `  ${JSON.stringify(x)},`).join("\n");
   const commands = caps.filter((c) => c.surfaces.command).map((c) => {
     const { id, when = "doc", icon } = c.surfaces.command;
-    return [id, c.id, c.label, when, ...(icon ? [icon] : [])];
+    return [id, c.id, c.surfaces.command.label || c.label, when, ...(icon ? [icon] : [])];
   });
   const catalog = caps.map((c) => ({ id: c.id, label: c.label, summary: c.summary, keywords: c.keywords.join(", ").toLowerCase(), access: c.access, ...(c.surfaces.command && { command: c.surfaces.command.id }), ...(c.surfaces.tool && { tool: c.surfaces.tool }) }));
   return {

@@ -140,6 +140,21 @@ test("nothing is created before the plan is approved; the edited plan is what ge
   assert.match(JSON.stringify(seen[2].messages), /Sort by due date/, "the model gets the edited version");
 });
 
+test("the compact tool list shows the App builder and the Code tools while an app is planned", async () => {
+  const { s, seen, send } = setup();
+  s.on("propose", (p) => p.resolve(null));
+  vibeStore.settings.compactTools = true;
+  try {
+    await send("Draw a circle", "Done.");
+    await send("Build a to-do app", [PLAN], "What should be different?");
+  } finally {
+    vibeStore.settings.compactTools = false;
+  }
+  const names = (r) => new Set(r.tools.map((t) => t.name));
+  assert.equal(names(seen[0]).has("propose_plan"), false);
+  for (const n of ["propose_plan", "create_app", "check_app", "write_file"]) assert.ok(names(seen[1]).has(n), n);
+});
+
 test("a declined plan creates nothing, and an app still needs a new plan; other work goes on", async () => {
   const { app, s, errors, send } = setup();
   s.on("propose", (p) => p.resolve(null));

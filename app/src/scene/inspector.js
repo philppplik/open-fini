@@ -7,6 +7,7 @@
 //   createInspector(ui) → { el, render(), focusText(id), reveal() }      `ui` = the workspace (scene/view.js)
 // Invariant: render() never steals focus from a field the user is typing in (the panel is rebuilt only when the
 // selection or the clip's structure changes; values and keyframe states update in place).
+import { EASE_LABEL } from "./ease-labels.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import * as M from "./model.js";
@@ -511,6 +512,5 @@ export function createInspector(ui) {
 
 const ANIM_LABEL = { none: N_("None"), fade: N_("Fade"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), pop: N_("Pop"), typewriter: N_("Typewriter"), chars: N_("Letter by letter"), words: N_("Word by word"), blur: N_("Blur") };
 export const TRANS_LABEL = { fade: N_("Fade"), dissolve: N_("Cross dissolve"), "dip-black": N_("Dip to black"), "dip-white": N_("Dip to white"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "wipe-left": N_("Wipe left"), "wipe-right": N_("Wipe right"), "wipe-up": N_("Wipe up"), "wipe-down": N_("Wipe down"), zoom: N_("Zoom"), blur: N_("Blur") };
-export const EASE_LABEL = { linear: N_("Linear"), easyEase: N_("Easy ease"), easyEaseIn: N_("Easy ease in"), easyEaseOut: N_("Easy ease out"), ease: N_("Ease"), easeIn: N_("Ease in"), easeOut: N_("Ease out"), easeInOut: N_("Ease in and out"), back: N_("Overshoot"), bounce: N_("Bounce"), elastic: N_("Elastic"), hold: N_("Hold") };
 const BEH_LABEL = { wiggle: N_("Wiggle"), loop: N_("Loop"), spin: N_("Spin") };
 const BLEND_LABEL = { normal: N_("Normal"), multiply: N_("Multiply"), screen: N_("Screen"), overlay: N_("Overlay"), darken: N_("Darken"), lighten: N_("Lighten"), "color-dodge": N_("Color dodge"), "color-burn": N_("Color burn"), "hard-light": N_("Hard light"), "soft-light": N_("Soft light"), difference: N_("Difference"), exclusion: N_("Exclusion"), hue: N_("Hue"), saturation: N_("Saturation"), color: N_("Color"), luminosity: N_("Luminosity"), lighter: N_("Add") };

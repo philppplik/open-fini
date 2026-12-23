@@ -2,7 +2,8 @@
 // the start screen when the active document is not a scene. Mounted by ui/shell.js on studio and document changes
 // (lazy: nothing of the World Studio is start-up code except its registration in studios/world.js).
 //
-// Public API: syncWorld(app, area), newWorld(app, { starter, title }), openModelFile(app, file) (a GLB, glTF, OBJ, STL
+// Public API: syncWorld(app, area), newWorld(app, { starter, title }), newIsle(app) (the showcase template, built on
+// demand), openModelFile(app, file) (a GLB, glTF, OBJ, STL
 // or PLY file as a new scene), isWorld(doc)
 // App state it owns: app.worldUI (the workspace of the active scene, or null). Emits "worldstatus".
 // Invariants: one workspace per document, created on first activation and destroyed when the document closes; a
@@ -35,9 +36,17 @@ export function newWorld(app, { starter = "studio", title = "" } = {}) {
   return openModel(app, starterModel({ starter, title: name, created: new Date().toISOString() }), name);
 }
 
-function openModel(app, model, name) {
+/** Opens a new copy of the Aurora Isle template through its camera, with light and materials. */
+export async function newIsle(app) {
+  const { auroraIsle } = await import("./templates/aurora-isle.js");
+  const name = t("Aurora Isle");
+  return openModel(app, auroraIsle({ title: name, created: new Date().toISOString() }), name, { shading: "rendered", cameraView: true });
+}
+
+function openModel(app, model, name, view) {
   const doc = new Doc({ name, studio: "world", width: 1920, height: 1080, pages: 1 });
   doc.office = new OfficeProject(model, KIND);
+  if (view) doc.office.view.world = view;
   doc.history.clear();
   doc.saved = false;
   app.setStudio("world");
@@ -59,6 +68,22 @@ async function chooseModel(app) {
   for (const f of files || []) await openModelFile(app, f).catch((err) => app.toast(err.message, "danger", 7000));
 }
 
+async function openIsle(app, button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  app.toast(t("Building the island…"), "primary", 2500);
+  await new Promise((r) => setTimeout(r, 60)); // paint the message: building takes about a second
+  try {
+    await newIsle(app);
+  } catch (err) {
+    app.toast(err.message, "danger", 7000);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+
 function startScreen(app) {
   const card = (icon, label, text, run, id) => h("button.of-world-start__card", { type: "button", dataset: { starter: id }, onclick: run }, h("sl-icon", { name: icon }), h("b", label), h("span", text));
   const scenes = app.docs.filter(isWorld);
@@ -69,6 +94,7 @@ function startScreen(app) {
     h(
       "div.of-world-start__grid",
       card("box", t("Studio scene"), t("Ground, camera, three lights and a box to start from."), () => newWorld(app, { starter: "studio" }), "studio"),
+      card("tree", t("Aurora Isle"), t("A small island at dusk, with moving water, light and a camera flight. Look around, then take it apart."), (e) => openIsle(app, e.currentTarget), "aurora-isle"),
       card("file-earmark", t("Empty scene"), t("A camera and a light."), () => newWorld(app, { starter: "empty" }), "empty"),
       card("folder2-open", t("Open a 3D model"), t("GLB, glTF, OBJ, STL or PLY."), () => chooseModel(app), "model"),
     ),

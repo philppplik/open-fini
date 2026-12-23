@@ -28,13 +28,13 @@ const FILES = [
 const SENTENCES = [
   [/^create_app$/, N_("Setting up the app")],
   [/^create_website$/, N_("Setting up the website")],
-  [/^(new_document|office_new|office_new_document|scene_new|proto_new)$/, N_("Setting up the document")],
+  [/^(new_document|office_new|office_new_document|scene_new|proto_new|world_new)$/, N_("Setting up the document")],
   [/^run_app$/, N_("Getting the app to run")],
   [/^check_app$/, N_("Checking the app")],
   [/^(update_plan|propose_plan)$/, N_("Planning the next step")],
   [/^(ask_user)$/, N_("Waiting for your answer")],
   [/^(run_plan|run_script|batch|apply_patch|edit_pixels|data_merge|proto_app)$/, MANY],
-  [/screenshot|^scene_render_frame|^(visual_diff|compare_|lint_|preflight|check_|fix_design|proto_(lint|a11y|critique|fix))/, CHECKING],
+  [/screenshot|^scene_render_frame|^(visual_diff|compare_|lint_|preflight|check_|fix_design|world_lint|proto_(lint|a11y|critique|fix))/, CHECKING],
   [/^(web_search|fetch_page|scrape_page|crawl_site|search_assets)$/, N_("Searching the web")],
   [/^(spawn_agent|wait_agent|list_agents|plan_work|work_task|blackboard|cancel_agent)$/, N_("Working on several parts at once")],
   [/^(mcp|ext)_|^run_extension_command$/, N_("Using a connected service")],
@@ -45,19 +45,22 @@ const SENTENCES = [
   [/comment/, N_("Working on the comments")],
   [/^(post_chat_message|share_document)$/, N_("Working with your team")],
   [/^(create_markdown_document|find_replace)$|^office_(insert_blocks|rewrite_section|replace_text)$/, N_("Writing the text")],
-  [/_to_(slides|sheet|document)$/, N_("Setting up the document")],
+  [/_to_(slides|sheet|document|scene)$/, N_("Setting up the document")],
   [/^(calculate|convert_units|date_calc|evaluate|run_code)$/, N_("Calculating")],
-  [/^(read|list|get|find|search|describe|query|inspect|measure|analyze|extract|preview|rag|recall|select|checkpoint$|make_palette|type_scale|column_grid|encode|decode|clipboard|file_search|computer_info|render_|convert_latex|run_doctor|local_(read|list)|latex_(outline|fix)|auto_correct|office_(find|read|list|describe|formats|check|design_info)|layout_page_list|(sheet|slides|board|scene|proto)_(describe|read|search|get|transcript|catalog|list|show|detect|sample|index|to_code|chart_data|responsive$))/, LOOKING],
+  [/^(read|list|get|find|search|describe|query|inspect|measure|analyze|extract|preview|rag|recall|select|checkpoint$|make_palette|type_scale|column_grid|encode|decode|clipboard|file_search|computer_info|render_|convert_latex|run_doctor|local_(read|list)|latex_(outline|fix)|auto_correct|office_(find|read|list|describe|formats|check|design_info)|layout_page_list|(sheet|slides|board|scene|proto|world)_(describe|materials|read|search|get|transcript|catalog|list|show|detect|sample|index|to_code|chart_data|responsive$))/, LOOKING],
   [/^(generate_image|generate_asset|edit_image)$/, N_("Creating a picture")],
   [/^(apply_adjustment|crop_image|resize_image|rotate_image|trim_edges|remove_background|content_aware_fill|patch_area|straighten_horizon)/, N_("Working on the picture")],
   [/^(sheet_set_formula)$/, N_("Adding a formula")],
   [/^(sheet_write_range|sheet_paste_special)$/, N_("Filling in cells")],
   [/^(sheet_(format|add_rule|format_table|page_setup|group|set_validation))/, N_("Formatting cells")],
   [/^(sheet_(pivot|refresh_pivots|define_name))/, N_("Summing up the data")],
-  [/^(office_(set_|apply_|update_|table_style)|slides_(apply_|edit_|format_|set_footer|set_transition)|set_style|set_element_style|proto_(styles|variables|tokens|restyle|design_system)|convert_colors|set_color_mode)/, LOOK],
-  [/^(align_layers|distribute_layers|grid_layout|snap_layers|reorder_|transform_layers|transform_layer_3d|board_arrange|proto_move|slides_reorder|office_move_section|scene_move_clips)/, MOVE],
+  [/^(office_(set_|apply_|update_|table_style)|slides_(apply_|edit_|format_|set_footer|set_transition)|set_style|set_element_style|world_material$|proto_(styles|variables|tokens|restyle|design_system)|convert_colors|set_color_mode)/, LOOK],
+  [/^(align_layers|distribute_layers|grid_layout|snap_layers|reorder_|transform_layers|transform_layer_3d|board_arrange|proto_move|world_arrange|slides_reorder|office_move_section|scene_move_clips)/, MOVE],
   [/^scene_(split|trim|cut|remove_|speed|set_speed|highlight|beat_cuts|clip_time)/, N_("Cutting the video")],
   [/^scene_(keyframe|animate|behavior|set_easing|parent|stagger)/, N_("Animating {what}")],
+  [/^world_animate$/, N_("Animating {what}")],
+  [/^world_light$/, N_("Setting up the light")],
+  [/^world_camera$/, N_("Setting up the camera")],
   [/^scene_(audio|analyze_audio|transcribe|set_transcript)/, N_("Working on the sound")],
   [/export|^latex_compile/, N_("Saving a file")],
   [/(^|_)(delete|remove)(_|$)/, REMOVE],
@@ -94,6 +97,10 @@ const short = (s) => (s.length > 32 ? `${s.slice(0, 31)}…` : s);
 function object(name, input, doc, whole) {
   const ids = Array.isArray(input.ids) ? input.ids : [input.id, input.node, input.element].filter((x) => typeof x === "string");
   if (ids.length > 1) return t("{n, plural, one {# object} other {# objects}}", { n: ids.length });
+  // 3D tools: names, or the objects to make
+  const objects = [].concat(input.objects ?? []).map((o) => (typeof o === "string" ? o : o?.name)).filter((s) => typeof s === "string" && s.trim());
+  if (objects.length > 1) return t("{n, plural, one {# object} other {# objects}}", { n: objects.length });
+  if (objects.length) return quoted(short(objects[0].trim()));
   const own = ids.length ? nameOf(doc, ids[0]) : "";
   if (own) return quoted(own);
   if (typeof input.name === "string" && input.name.trim()) return quoted(short(input.name.trim()));

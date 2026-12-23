@@ -17,13 +17,14 @@ guide: [wiki ▸ Presentation App](../wiki/Presentation-App.md).
 | DOM rendering (canvas, thumbnails, show) | `app/src/office/slides/slide-dom.js` |
 | Editor UI | `app/src/office/slides/view.js` |
 | Slide show and presenter view | `app/src/office/slides/present.js` |
+| Object animations: model, player, panel, file parts | `app/src/office/slides/anim.js`, `anim-player.js`, `anim-panel.js`, `anim-io.js` |
 | Charts from spreadsheet ranges (lazy) | `app/src/office/slides/sheet-link.js` |
 | Native chart parts (PowerPoint `c:chartSpace`, OpenDocument chart objects) | `app/src/office/slides/chart-xml.js` |
 | Commands and context menus | `app/src/commands/office-slides.js` (registered when the app first loads) |
 | Menus | `app/src/studios/office.js` (`officeKinds: ["slides"]`) |
 | Vibe tools | `app/src/vibe/tools/office-slides.js` (group **Presentation**) |
 | Styles | `app/styles/office-slides.css` (linked at runtime by `view.js`) |
-| Tests | `tests/office/slides.test.js`, `tests/office/slides-depth.test.js` |
+| Tests | `tests/office/slides.test.js`, `tests/office/slides-depth.test.js`, `tests/office/slides-anim.test.js`, `tests/journeys/slide-animations.journey.mjs` |
 
 Everything is lazy. Start-up only gains the five menu rows; the commands, the context-menu providers and the stylesheet
 are added the first time a deck is shown.
@@ -100,7 +101,7 @@ spans; the formatting that covers most characters becomes the box style), list l
 charts (PowerPoint chart parts and OpenDocument chart objects: type, title, categories, series names and cached
 values) and PowerPoint footer placeholders (the deck footer: footer text, slide numbers, fixed date or date field).
 The import report lists what was simplified (custom shapes, gradients, cropping, groups) and dropped (SmartArt,
-embedded objects other than charts, media, animations, comments, EMF/WMF pictures).
+embedded objects other than charts, media, EMF/WMF pictures).
 
 Write: a minimal valid package (one master, six layouts with the deck's edited boxes, theme, notes master, notes slides,
 media), so PowerPoint, Impress, Keynote and Google Slides open it. `exportDeck` prepares the deck first: master
@@ -144,7 +145,24 @@ size limits, no entity expansion, no path traversal).
   after reopening it).
 * Speaker notes below the canvas (typing coalesces into one undo step per slide).
 * Comments: `commentAnchor()` names the selected element (`obj:<slide>/<element>`) or the slide (`slide:<id>`);
-  `revealAnchor` jumps there.
+  `revealAnchor` jumps there. They are kept in PPTX and ODP files
+  ([guide](collaboration.md#comments-in-office-documents)).
+
+## Animations
+
+Select an object and choose *Animate* in the toolbar (or the context menu): entrance, emphasis, exit or motion path. It
+plays once on the canvas and starts with a click in the show. *Animations Panel* (toolbar, *Slide* menu) shows the
+playing order and, for the chosen one, effect, start (on click, with or after the previous one), direction, duration,
+delay, size or angle. *Paragraph by paragraph* brings a text in line by line. Drag rows, or `Alt+↑`/`Alt+↓`, to reorder;
+`Delete` removes; `Enter` plays the slide. Numbers on the canvas show the click of each object; drag the end of a motion
+path to bend it (`Shift` keeps it level).
+
+In the show, `←` takes back one step, and going back to a slide shows it as it was left. With reduced motion every step
+shows its end at once.
+
+**Files**: PPTX and ODP keep effect, order, start, timing, direction, paragraphs and paths. Effects without an equivalent
+become the closest simple one; repeats, triggers on other objects and media actions are left out (the import report says
+so). In a room every animation is its own record (`anim:<slide>/<id>`).
 
 ## Slide show
 
@@ -165,7 +183,7 @@ records (`blob:<id>/<i>`, collab/office-sync.js) and appear for the others once 
 
 Tools (group **Presentation**): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`,
 `slides_add_shape`, `slides_add_image` (attachment or data URI), `slides_apply_layout`, `slides_apply_theme`,
-`slides_reorder`, `slides_set_notes`, `slides_set_transition`, `slides_format_text` (mixed formatting, including font
+`slides_reorder`, `slides_set_notes`, `slides_set_transition`, `slides_animate`, `slides_format_text` (mixed formatting, including font
 and size, by matched text or offsets), `slides_set_footer` (with `autoDate` and `dateFormat`), `slides_edit_master` (add/remove/clear master graphics, hide/show them per slide),
 `slides_edit_layout` (move or resize a layout placeholder, or reset), `slides_apply_design`, `slides_insert_chart` (from
 an open spreadsheet range) and `slides_refresh_charts`. `slides_describe` with slide `@master` returns the master,
@@ -176,7 +194,9 @@ footer and edited layouts. Slides are numbered from 1 or addressed by id; each c
 
 * No text autofit; numbered lists are not modeled (bullets only).
 * Charts in PowerPoint and OpenDocument files carry no embedded workbook; linked charts follow their spreadsheet only
-  while both are open. No SmartArt, animations, audio or video.
+  while both are open. No SmartArt, audio or video.
+* Animations do not repeat, start with a click on another object, or run per word or letter. PDF and PNG show every
+  object in its place.
 * One master per deck (a model with a master per slide group would touch every renderer and codec); layouts can be
   edited but not added.
 

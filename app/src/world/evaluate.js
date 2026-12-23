@@ -5,7 +5,7 @@
 //     resolve(node, model) → MeshData | null   the geometry to draw now: without modifiers the base; with modifiers
 //                                              the last finished result (the base until the first one is there)
 //     changed(model) → ids                     nodes whose stack depends on other nodes (cutters, mirror and array
-//                                              objects) or on their own place and is out of date
+//                                              objects), on a material (displace) or on their own place and is out of date
 //     warnings(node) → [{ index, message }]    notes of the last evaluation
 //     cutters(model) → Set of ids              boolean cutters the viewport hides (`hideCutter`)
 //     setLive(ids, mesh, data)                 the mesh being edited: stands for the base mesh of these nodes until
@@ -21,6 +21,8 @@ import { concatMeshes, faceCount } from "../engine/world/mesh/mesh.js";
 import { transformMesh } from "../engine/world/mods/common.js";
 import { meshBounds } from "../engine/world/mesh-body.js";
 import { worldMatrix } from "../engine/world/tree.js";
+import { imagesOf } from "../engine/world/material/graph.js";
+import { materialRefs } from "../engine/world/material/height.js";
 import { kernelMesh as kernelOf, nodeGeometry, setEvaluated } from "./geometry.js";
 import { invert, multiply } from "./math.js";
 
@@ -55,6 +57,14 @@ function request(node, model, mode = "view", kernelMesh = kernelOf) {
   if (usesWorld(node, mode)) {
     args.matrix = Array.from(W);
     sig.push(args.matrix.join(","));
+  }
+  // displace and scatter can read a material (material:<id>); the runner adds the pixels of its images
+  const used = materialRefs(activeMods(node, mode)).map((id) => model.materials?.[id]).filter(Boolean);
+  if (used.length) {
+    const images = used.flatMap(imagesOf).map((id) => model.textures?.[id]);
+    args.materials = Object.fromEntries(used.map((m) => [m.id, m]));
+    args.textureKey = JSON.stringify([used.map((m) => [m.graph, m.time]), images.map((x) => [x, model.media?.[x?.media]?.hash])]);
+    sig.push(args.textureKey);
   }
   if (refs.size && inv) {
     args.refs = {};
@@ -169,7 +179,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
           states.delete(id);
           continue;
         }
-        if (!stackRefs(n, model).size && !usesWorld(n)) continue;
+        if (!stackRefs(n, model).size && !usesWorld(n) && !materialRefs(n.mods).length) continue;
         const { sig } = request(n, model, "view", kernelMesh);
         if (!sameSig(sig, st.next?.sig || st.running || st.sig)) out.push(id);
       }

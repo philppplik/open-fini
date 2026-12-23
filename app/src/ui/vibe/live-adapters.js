@@ -160,7 +160,7 @@ const world = {
   reveal(app, place) {
     const ui = app.worldUI;
     const ids = (place.ids || []).filter((id) => ui.model().nodes[id]);
-    const b = ids.length && !ui.cameraView && ui.boundsOf(ids);
+    const b = ids.length && ui.boundsOf(ids); // leaves the camera view, as orbiting does; the camera of the scene stays
     if (b) ui.setCamera(frame(ui.camera, b, ui.pane.w / Math.max(1, ui.pane.h)));
   },
   camera: (app) => [`${app.worldUI.scene}/${app.worldUI.view.size.w}`, JSON.stringify(app.worldUI.camera)],

@@ -2,11 +2,14 @@
 // single source of truth: every edit is intercepted (beforeinput, keyboard, clipboard, drag and drop, IME composition
 // end), applied to the model as one undoable transaction of the document history, and the changed blocks re-render.
 // Pages are an approximation: block heights are measured and blocks that do not fit are pushed to the next page.
+import { addFields, fieldMark, splitFields } from "../../engine/office/merge.js";
 import * as M from "../../engine/office/model.js";
 import * as D from "../../engine/office/design.js";
+import * as R from "../../engine/office/refs.js";
 import { addMedia, fitSize, sniffImage } from "../../engine/office/media.js";
 import { commitOffice } from "../../core/office.js";
 import { h } from "../../core/util.js";
+import { t } from "../../i18n/index.js";
 
 const PX = 96 / 72; // CSS px per point
 const GAP = 28; // px between pages in print layout
@@ -107,8 +110,23 @@ export class OfficeEditor {
     this.render();
   }
 
+  /** What is shown: the document, or one letter of a mail merge while its preview is on. */
   get model() {
-    return this.prj.model;
+    return this.preview || this.prj.model;
+  }
+
+  /** Shows `fn(model)` instead of the document until called with null. A preview cannot be edited. */
+  setPreview(fn) {
+    if (!fn && !this.previewFn) return;
+    this.previewFn = fn;
+    this.#updatePreview();
+    this.flow.contentEditable = String(!fn);
+    this.sel = this.#clampSel(this.sel);
+    this.render();
+    this.#notify("model");
+  }
+  #updatePreview() {
+    this.preview = this.previewFn ? { ...this.previewFn(this.prj.model), preview: true } : null;
   }
   get view() {
     return this.prj.view;
@@ -138,12 +156,14 @@ export class OfficeEditor {
       if (s) this.setSelection(s);
       return;
     }
+    if (next.preview) return this.app.toast(t("This is a preview. Turn it off to edit the document."), "warning");
     this.pending = null;
     commitOffice(this.doc, label, next, { coalesce, sel: s, selBefore: this.sel });
   }
 
   /** Called by the workspace for every model change (edit, undo, redo, Vibe). */
   modelChanged(info = {}) {
+    this.#updatePreview();
     if (info.sel) this.sel = this.#clampSel(info.sel);
     else this.sel = this.#clampSel(this.sel);
     this.render();
@@ -181,8 +201,9 @@ export class OfficeEditor {
 
   render() {
     const m = this.model;
-    if (this.stylesFor !== m.styles) {
+    if (this.stylesFor !== m.styles || this.fieldsFor !== m.mergeFields) {
       this.stylesFor = m.styles;
+      this.fieldsFor = m.mergeFields;
       this.styleEl.textContent = stylesCss(m, ".of-oed__pages");
       this.cache = new WeakMap(); // style changes can turn paragraphs into headings
     }
@@ -226,8 +247,34 @@ export class OfficeEditor {
       fn.textContent = String(++n);
       order.push(fn.dataset.fn);
     }
+    this.#fillRefs();
     this.#renderNotes(order);
     this.#applyLayout();
+  }
+
+  /** Caption numbers and cross-references: computed for the whole document, so they follow every edit. */
+  #fillRefs() {
+    const seqs = this.flow.querySelectorAll("[data-seq]");
+    const refs = this.flow.querySelectorAll("[data-ref]");
+    const notes = Object.values(this.model.footnotes).some((l) => l.some((p) => p.runs.some((r) => r.field === "ref")));
+    this.refs = seqs.length || refs.length || notes ? R.refIndex(this.model) : null;
+    if (!this.refs) return;
+    const nums = [...this.refs.seqs.values()].flat();
+    seqs.forEach((el, k) => (el.textContent = String(nums[k] ?? "")));
+    for (const el of refs) {
+      const target = this.refs.byId.get(el.dataset.ref);
+      el.classList.toggle("is-missing", !target);
+      el.title = target ? t("Cross-reference to “{text}” (Ctrl+click to go there, double-click to change)", { text: target.full.slice(0, 80) }) : "";
+      if (el.dataset.show !== "page" || !target) el.textContent = R.refText({ to: el.dataset.ref, show: el.dataset.show }, this.refs);
+    }
+  }
+
+  /** The page of a paragraph in the current layout. */
+  pageOf(path) {
+    const el = this.paraEl(path);
+    if (!el || this.view.layout === "web") return 0;
+    const P = this.model.page.height * PX + GAP;
+    return Math.floor((el.getBoundingClientRect().top - this.pagesEl.getBoundingClientRect().top) / (this.view.zoom || 1) / P) + 1;
   }
 
   #label(el, p, counters) {
@@ -246,17 +293,17 @@ export class OfficeEditor {
 
   #renderBlock(b) {
     if (b.type === "paragraph") return this.#renderPara(b);
-    if (b.type === "pageBreak") return h("div.of-oed__pb", { contenteditable: "false", role: "separator", "aria-label": "Page break" }, h("span", "Page break"));
+    if (b.type === "pageBreak") return h("div.of-oed__pb", { contenteditable: "false", role: "separator", "aria-label": t("Page break") }, h("span", t("Page break")));
     if (b.type === "rule") return h("div.of-oed__hr", { contenteditable: "false", role: "separator" }, h("hr"));
     if (b.type === "table") return this.#renderTable(b);
-    if (b.type === "sectionBreak") return h("div.of-oed__pb.of-oed__sb", { contenteditable: "false", role: "separator", "aria-label": "Section break" }, h("span", `Section break (${b.start === "page" ? "next page" : "continuous"})${b.columns > 1 ? ` · ${b.columns} columns` : ""}`));
+    if (b.type === "sectionBreak") return h("div.of-oed__pb.of-oed__sb", { contenteditable: "false", role: "separator", "aria-label": t("Section break") }, h("span", `${t("Section break")} · ${b.start === "page" ? t("Next page") : t("Continuous")}${b.columns > 1 ? ` · ${t("{n, plural, one {# column} other {# columns}}", { n: b.columns })}` : ""}`));
     if (b.type === "toc") return this.#renderToc(b);
     return h("div");
   }
 
   #renderToc(b) {
     const entries = D.tocEntries(this.model, b.levels);
-    return h("div.of-oed__toc", { contenteditable: "false", role: "navigation", "aria-label": "Table of contents" },
+    return h("div.of-oed__toc", { contenteditable: "false", role: "navigation", "aria-label": t("Table of contents") },
       b.title ? h("div.of-oed__toc-title", b.title) : null,
       entries.length
         ? entries.map((e) => h("button.of-oed__toc-item", { type: "button", "data-target": String(e.path[0]), style: `padding-left:${pt((e.level - 1) * 18)}` }, h("span.of-oed__toc-text", e.text), h("span.of-oed__toc-pg")))
@@ -299,7 +346,7 @@ export class OfficeEditor {
         s.classList.add("of-oed__fmt");
         s.title = `Formatted by ${r.fmt.author}`;
       }
-      s.textContent = r.text;
+      for (const x of splitFields(r.text, this.model.mergeFields)) s.append(x.field ? h("span.of-oed__merge", { title: t("Mail merge field") }, x.text) : x.text);
       return s;
     }
     if (r.type === "break") return h("br", { "data-br": "" });
@@ -318,6 +365,8 @@ export class OfficeEditor {
       return box;
     }
     if (r.type === "footnote") return h("sup.of-oed__fn", { "data-obj": "", "data-fn": r.id, contenteditable: "false", title: "Footnote (double-click to edit)" }, "#");
+    if (r.field === "seq") return h("span.of-oed__field.of-oed__seq", { "data-obj": "", "data-seq": r.seq, contenteditable: "false", title: t("Caption number (updates itself)") }, "#");
+    if (r.field === "ref") return h("span.of-oed__field.of-oed__ref", { "data-obj": "", "data-ref": r.to, "data-show": r.show, contenteditable: "false" }, "#");
     if (r.type === "field") return h("span.of-oed__field", { "data-obj": "", contenteditable: "false", title: r.field === "page" ? "Page number" : r.field === "pages" ? "Number of pages" : "Date" }, r.field === "date" ? new Date().toLocaleDateString("en-US") : "#");
     return h("span");
   }
@@ -378,7 +427,7 @@ export class OfficeEditor {
     this.notes.hidden = false;
     const list = h("ol");
     order.forEach((id) => {
-      const text = (fns[id] || []).map((p) => M.paraText(p).replace(/\uFFFC/g, "")).join(" ");
+      const text = (fns[id] || []).map((p) => this.#fieldText([p])).join(" ");
       const li = h("li", h("button.of-oed__noteedit", { type: "button", title: "Edit footnote", onclick: () => this.editFootnote(id) }, text || "(empty footnote)"));
       list.append(li);
     });
@@ -466,8 +515,7 @@ export class OfficeEditor {
     const sheets = [];
     for (let i = 0; i < pages; i++) {
       const sheet = h("div.of-oed__sheet", { style: `top:${i * P}px;width:${W}px;height:${Hh}px` });
-      if (this.model.header.length) sheet.append(this.#hf("header", i + 1, pages));
-      if (this.model.footer.length) sheet.append(this.#hf("footer", i + 1, pages));
+      for (const kind of ["header", "footer"]) if (M.headerFor(this.model, kind, i + 1).length) sheet.append(this.#hf(kind, i + 1, pages));
       sheets.push(sheet);
     }
     this.sheets.replaceChildren(...sheets);
@@ -478,6 +526,10 @@ export class OfficeEditor {
     }
     const totalH = pages * P - GAP;
     this.pagesEl.style.cssText = `width:${W}px;height:${totalH}px;transform:scale(${z})`;
+    for (const el of this.flow.querySelectorAll('[data-ref][data-show="page"]')) {
+      const target = this.refs?.byId.get(el.dataset.ref);
+      if (target) el.textContent = String(this.pageOf(target.path));
+    }
     this.zoomBox.style.cssText = `width:${W * z}px;height:${totalH * z}px`;
     this.#notify("layout");
   }
@@ -524,12 +576,12 @@ export class OfficeEditor {
     const pg = this.model.page;
     const m = pg.margins;
     const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: `Double-click to edit the ${kind}`, style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
-    for (const p of this.model[kind]) {
+    for (const p of M.headerFor(this.model, kind, page)) {
       const pe = this.#renderPara(p);
       for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.title === "Page number" ? String(page) : f.title === "Number of pages" ? String(pages) : f.textContent;
       el.append(pe);
     }
-    el.addEventListener("dblclick", () => this.app.run("office.headerFooter"));
+    el.addEventListener("dblclick", () => this.app.run("office.headerFooter", { page }));
     return el;
   }
 
@@ -754,6 +806,12 @@ export class OfficeEditor {
         const path = [Number(toc.dataset.target)];
         return this.setSelection({ anchor: { path, offset: 0 }, focus: { path, offset: 0 } });
       }
+      const ref = e.target.closest?.(".of-oed__ref");
+      if (ref && (e.ctrlKey || e.metaKey)) {
+        const target = this.refs?.byId.get(ref.dataset.ref);
+        if (target) this.setSelection({ anchor: { path: target.path, offset: 0 }, focus: { path: target.path, offset: 0 } });
+        return;
+      }
       const a = e.target.closest?.("a.of-oed__link");
       if (a && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -761,8 +819,8 @@ export class OfficeEditor {
       } else if (a) e.preventDefault();
     });
     f.addEventListener("mousedown", (e) => {
-      const img = e.target.closest?.(".of-oed__img, .of-oed__tbox");
-      if (img) {
+      const img = e.target.closest?.(".of-oed__img, .of-oed__tbox, .of-oed__ref");
+      if (img && !(img.classList.contains("of-oed__ref") && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         this.#selectAtom(img);
       }
@@ -770,6 +828,11 @@ export class OfficeEditor {
     f.addEventListener("dblclick", (e) => {
       const fn = e.target.closest?.("[data-fn]");
       if (fn) return this.editFootnote(fn.dataset.fn);
+      const ref = e.target.closest?.(".of-oed__ref");
+      if (ref) {
+        this.#selectAtom(ref);
+        return this.app.run("office.insertCrossReference");
+      }
       const box = e.target.closest?.(".of-oed__tbox");
       if (box) {
         this.#selectAtom(box);
@@ -944,6 +1007,11 @@ export class OfficeEditor {
     return author ? D.trackDiff(this.model, next, author) : next;
   }
 
+  /** An edit made outside the editor (dialogs), as tracked changes while tracking is on. */
+  trackedEdit(next) {
+    return this.#tracked(next);
+  }
+
   /** Typed text is an insertion of the current author while tracking, and never inherits a neighbor's revision. */
   #trackMarks(marks) {
     const { ins: _i, del: _d, ...rest } = marks || {};
@@ -976,6 +1044,25 @@ export class OfficeEditor {
     }
     const r = M.insertInline(m, pos, items);
     this.commit(r.doc, { label, sel: r.pos });
+  }
+
+  /** Inserts a cross-reference to the paragraph at `path` (it gets a bookmark), replacing the selection. */
+  insertReference(path, show) {
+    let { doc: m, bm } = R.ensureBookmark(this.model, path);
+    let pos = this.sel.focus;
+    if (!this.collapsed) ({ doc: m, pos } = M.deleteRange(m, ...this.range));
+    const r = M.insertInline(m, pos, [{ type: "field", field: "ref", to: bm, show }]);
+    this.commit(r.doc, { label: "Cross-Reference", sel: r.pos });
+  }
+
+  /** Inserts a mail merge field at the caret (engine/office/merge.js), replacing the selection. */
+  insertMergeField(name) {
+    let m = this.model;
+    let pos = this.sel.focus;
+    if (!this.collapsed) ({ doc: m, pos } = M.deleteRange(m, ...this.range));
+    const marks = this.#trackMarks(M.marksAt(M.getBlock(m, pos.path)?.runs || [], pos.offset));
+    const r = M.insertText(m, pos, fieldMark(name), marks);
+    this.commit(addFields(r.doc, [name]), { label: "Insert Field", sel: r.pos });
   }
 
   splitParagraph() {
@@ -1318,8 +1405,15 @@ export class OfficeEditor {
     return { ...this.model, blocks: blocks.length ? blocks : [M.para("")] };
   }
 
+  /** Paragraphs as text, with caption numbers and references as they are shown. */
+  #fieldText(paras) {
+    const x = this.refs;
+    const runs = (p) => p.runs.map((r) => (x && r.field === "seq" ? { text: String(x.byRun.get(r) ?? "") } : x && r.field === "ref" ? { text: R.refText(r, x, (t) => this.pageOf(t.path)) } : r));
+    return paras.map((p) => M.paraText({ runs: runs(p) }).replace(/\uFFFC/g, "")).join("\n");
+  }
+
   selectedText() {
-    return M.documentText(this.selectionDoc());
+    return this.#fieldText(this.selectionDoc().blocks);
   }
 
   async #copy(e, cut) {
@@ -1328,10 +1422,12 @@ export class OfficeEditor {
     e.preventDefault();
     const sd = this.selectionDoc();
     const { writeHtml } = await import("../../engine/office/html.js").catch(() => ({}));
-    const text = M.documentText(sd).replace(/\uFFFC/g, "");
+    const text = this.#fieldText(sd.blocks);
+    const seqs = sd.blocks.flatMap((p) => p.runs.filter((r) => r.field === "seq").map((r) => this.refs?.byRun.get(r)));
+    const refText = (r) => (this.refs ? R.refText(r, this.refs, (x) => this.pageOf(x.path)) : "");
     try {
       e.clipboardData?.setData("text/plain", text);
-      if (writeHtml) e.clipboardData?.setData("text/html", writeHtml(sd, { fragment: true }));
+      if (writeHtml) e.clipboardData?.setData("text/html", writeHtml(sd, { fragment: true, seqs, refText }));
     } catch {
       /* clipboard not available */
     }
@@ -1376,25 +1472,29 @@ export class OfficeEditor {
       m.footnotes[nid] = f;
     }
     const fixRuns = (runs) => runs.map((r) => (r.type === "image" ? { ...r, media: mediaMap.get(r.media) || r.media } : r.type === "footnote" ? { ...r, id: fnMap.get(r.id) || r.id } : r));
-    const blocks = frag.blocks.map((b) => (b.type === "paragraph" ? { ...b, runs: fixRuns(b.runs) } : b.type === "table" ? { ...b, rows: b.rows.map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, blocks: c.blocks.map((p) => ({ ...p, runs: fixRuns(p.runs) })) })) })) } : b));
+    let blocks = frag.blocks.map((b) => (b.type === "paragraph" ? { ...b, runs: fixRuns(b.runs) } : b.type === "table" ? { ...b, rows: b.rows.map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, blocks: c.blocks.map((p) => ({ ...p, runs: fixRuns(p.runs) })) })) })) } : b));
     while (blocks.length > 1 && blocks[blocks.length - 1].type === "paragraph" && !blocks[blocks.length - 1].runs.length) blocks.pop();
     let pos = this.sel.focus;
     if (!this.collapsed) {
       const [a, b] = this.range;
       ({ doc: m, pos } = M.deleteRange(m, a, b));
     }
+    ({ doc: m, blocks } = R.pasteMarks(m, blocks));
     const inCell = pos.path.length > 1;
     if (blocks.every((b) => b.type === "paragraph") || inCell) {
       const paras = blocks.flatMap((b) => (b.type === "paragraph" ? [b] : b.type === "table" ? b.rows.flatMap((r) => r.cells.flatMap((c) => c.blocks)) : []));
       if (paras.length === 1) {
+        const empty = !M.getBlock(m, pos.path).runs.length;
         const r = M.insertInline(m, pos, paras[0].runs);
+        // cut text pasted on an empty line brings its bookmark along
+        if (empty && paras[0].bm) r.doc = M.setBlock(r.doc, pos.path, { ...M.getBlock(r.doc, pos.path), bm: paras[0].bm });
         return this.commit(r.doc, { label, sel: r.pos });
       }
       // first paragraph joins the caret paragraph, the rest follow with their own style
       const p = M.getBlock(m, pos.path);
       const head = M.sliceRuns(p.runs, 0, pos.offset);
       const tail = M.sliceRuns(p.runs, pos.offset, Infinity);
-      const list = paras.map((q, k) => (k === 0 ? { ...p, runs: M.mergeRuns([...head, ...q.runs]) } : q));
+      const list = paras.map((q, k) => (k === 0 ? { ...p, runs: M.mergeRuns([...head, ...q.runs]), ...(!p.runs.length && q.bm ? { bm: q.bm } : {}) } : q));
       const last = list[list.length - 1];
       const lastLen = M.paraLength(last);
       list[list.length - 1] = { ...last, runs: M.mergeRuns([...last.runs, ...tail]) };

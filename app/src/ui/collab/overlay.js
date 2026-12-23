@@ -199,13 +199,16 @@ export function installOverlay(app, c) {
       const nums = pinNumbers(all);
       for (const th of filterThreads(all, { status: "open" })) {
         const g = markGeometry(app, th.anchor);
-        if (g) list.push({ th, n: nums.get(th.id), ...g });
+        if (!g) continue;
+        // comments at the same place stand side by side
+        while (g.pin && list.some((x) => x.pin && Math.abs(x.pin.x - g.pin.x) < 8 && Math.abs(x.pin.y - g.pin.y) < 8)) g.pin = { ...g.pin, x: g.pin.x + (g.corner ? -14 : g.pin.step || 24) };
+        list.push({ th, n: nums.get(th.id), ...g });
       }
     }
     const used = [];
-    for (const { th, n, rects, pin } of list) {
+    for (const { th, n, rects, pin, corner } of list) {
       for (const r of rects) used.push({ rect: r, th });
-      if (pin) used.push({ pin, th, n });
+      if (pin) used.push({ pin, th, n, corner });
     }
     used.forEach((u, i) => {
       let el = marks.children[i];
@@ -220,7 +223,8 @@ export function installOverlay(app, c) {
       }
       if (wantPin) {
         ui.refreshPin(el, u.th, u.n);
-        el.style.transform = `translate(${Math.round(u.pin.x) - 11}px, ${Math.round(u.pin.y) - 24}px)`;
+        el.classList.toggle("of-cpin--corner", !!u.corner);
+        el.style.transform = u.corner ? `translate(${Math.round(u.pin.x) - 14}px, ${Math.round(u.pin.y)}px)` : `translate(${Math.round(u.pin.x) - 11}px, ${Math.round(u.pin.y) - 24}px)`;
       } else {
         el.style.cssText = `--of-collab-color:${u.th.color || "#888888"};transform:translate(${Math.round(u.rect.left)}px,${Math.round(u.rect.top)}px);width:${Math.max(4, Math.round(u.rect.width))}px;height:${Math.round(u.rect.height)}px`;
       }
@@ -259,6 +263,7 @@ function markGeometry(app, a) {
       if (!r0 || r0.top < box.top || r0.bottom > box.bottom) return rects.length ? { rects, pin: null } : null;
       return { rects, pin: { x: box.left + 14, y: r0.top + 12 } };
     }
+    if (a.kind === "item" && app.studio === "office") return app.officeUI?.doc === app.doc ? app.officeUI.anchorRects?.(a) || null : null;
     if (a.kind === "text" && app.studio === "office") {
       const ed = app.officeUI?.editor;
       if (!ed || app.officeUI.doc !== app.doc) return null;
@@ -274,7 +279,14 @@ function markGeometry(app, a) {
       const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).slice(0, 40).map((r) => ({ left: r.left, top: r.top, width: r.width, height: r.height }));
       const r0 = rects[0] || (p1[0].nodeType === 1 ? p1[0].getBoundingClientRect() : p1[0].parentElement?.getBoundingClientRect());
       if (!r0 || (!r0.height && !r0.width && !r0.top)) return null;
-      return { rects: a.to > a.from ? rects : [], pin: { x: r0.left, y: r0.top } };
+      // only what is inside the scrolled page area: nothing may lie over the toolbar or the side panels
+      const view = app.officeUI.scroller?.getBoundingClientRect();
+      const inside = (x, y) => !view || (x >= view.left && x <= view.right && y >= view.top && y <= view.bottom);
+      const shown = a.to > a.from ? rects.filter((r) => inside(r.left, r.top) && inside(r.left + r.width, r.top + r.height)) : [];
+      // the pin stands in the page margin beside its line, so it covers no text
+      const edge = view ? view.left + app.officeUI.scroller.clientWidth - 14 : Infinity;
+      const pin = inside(view ? view.left : r0.left, r0.top + r0.height / 2) ? { x: Math.min(ed.flow.getBoundingClientRect().right + 22, edge), y: r0.top + r0.height / 2 + 12, step: -24 } : null;
+      return shown.length || pin ? { rects: shown, pin } : null;
     }
   } catch {
     return null;

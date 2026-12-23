@@ -2,7 +2,7 @@
 # Node.js (docs/adr/0038-installed-cli.md). Built by scripts/ofini-bin.mjs, which makes the bundle first.
 [package]
 name = "ofini"
-version = "1.4.0-beta.1"
+version = "1.4.0-beta.2"
 description = "OpenFini command line tool"
 authors = ["OpenFini contributors"]
 license = "MIT"

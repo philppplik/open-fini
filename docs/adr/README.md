@@ -39,8 +39,10 @@ in place and are marked as such.
 | [0034](0034-proto-studio.md) | Proto Studio: UI design and prototyping on a real HTML and CSS canvas, one operation layer for editor, Vibe, MCP and CLI | Proposed |
 | [0035](0035-world-studio.md) | World Studio: 3D on a pure scene and mesh model with one operation layer, rendered through a pinned three.js (WebGPU with a WebGL 2 fallback) behind our own adapter | Proposed |
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Accepted |
+| [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Proposed |
 | [0038](0038-installed-cli.md) | The desktop app installs `ofini` and `openfini` as one small Rust program with QuickJS, no Node.js needed | Accepted |
 | [0039](0039-capability-registry.md) | One capability registry: commands, assistant tools, MCP, `ofini` and docs derived from one definition | Accepted |
 | [0040](0040-folders-on-disk.md) | Opened folders are edited on disk: explicit save, versions on every write, conflicts as a choice, path checks in Rust; a single page loads its linked files | Accepted |
 | [0041](0041-vibe-app-builder.md) | Apps in the Vibe Studio: an approved plan before any change, SQLite data as a project file, errors repaired within limits in the same run | Accepted |
+| [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |
 | [0043](0043-vibe-steps-and-live-view.md) | Undo of single assistant steps as new edits with named blockers; a live line, marks and *Follow* through small studio adapters | Accepted |

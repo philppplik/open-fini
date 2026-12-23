@@ -6,9 +6,12 @@
 //   mountWorld(host, doc, app) → ws
 // The instance is the API for commands (commands/world.js), the tools, the panels and, later, the assistant and
 // collaboration:
-//   model() / scene / setScene(id)            the World model (immutable, engine/world/) and the scene shown
-//   run(op, label) / apply(op, label)         one operation (engine/world/ops.js) as one undo step (apply shows a
-//                                             notice instead of throwing) / preview(op | null) without recording it
+//   model() / scene / setScene(id)            the World model as shown: evaluated at the playhead (the document's own
+//                                             is project.model) and the scene shown
+//   run(op, label) / apply(op, label, o)      one operation (engine/world/ops.js) as one undo step (apply shows a
+//                                             notice instead of throwing) / preview(op | null) without recording it;
+//                                             values as seen in model(), animated ones become keys (world/keying.js),
+//                                             { raw: true }: the operation is about the document's own values
 //   selection / active / select(ids, o) / clear() / controller
 //   camera / setCamera(cam) / lens(size) / cameraView / lookThrough(id) / frameAll() / frameSelected() / view
 //   tool / setTool(id) / space / setSpace(s) / pivot / setPivot(p) / snap / setSnap(o) / setGridSnap(fn) / cursor
@@ -20,6 +23,7 @@
 //                                             [{ index, x, y, w, h, lens, cameraView, fixed }]
 //   overlays / setOverlay(name) / localView / isolated(id) / shape / setShape(s) / brush / statistics()
 //   snapper / prop / setProp(o) / toggleSnapTarget(id) / startTool(o) / menu(items) / joinSelection()
+//   animation                                 time, playback, keys and ready-made motion (world/animation.js)
 //   describe() → the screen reader summary of the scene and the selection / statusText()
 //   on(event, fn) → off   "selection", "change", "camera", "tool", "shading"
 //   readOnly / activate() / deactivate() / destroy()
@@ -29,27 +33,33 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { openContextMenu } from "../ui/context-menu/service.js";
-import { OfficeProject } from "../core/office.js";
-import { loadModel, storeModel } from "../engine/world/format.js";
+import { ensureWorld } from "../engine/world/project.js";
 import { apply as applyOp } from "../engine/world/ops.js";
 import { worldMatrix, summarize, children } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { sha256 } from "../engine/world/mesh-body.js";
+import { evaluateAt, cameraCuts } from "../engine/world/evaluate.js";
 import { createController } from "./controller.js";
+import { createAnimation } from "./animation.js";
+import { keyedOp } from "./keying.js";
 import { createView } from "./view.js";
 import { createTools } from "./tools.js";
 import { resolveKey, keysFor } from "./keymap.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
 import * as G from "./grid.js";
+import { boxCorners } from "../engine/world/math.js";
 import { boundsOf, sceneBounds, faceCount, meshCounts } from "./geometry.js";
 import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
+import { applyPreset, PRESET_TYPE } from "./material/panel.js";
 import { createScenePanel } from "./panels/scene.js";
 import { createAssetsPanel } from "./panels/assets.js";
 import { isWorldFile } from "../engine/world/formats/index.js";
 import { WORLD_MENU_ITEMS } from "./menus.js";
+
+export { ensureWorld };
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
@@ -61,31 +71,12 @@ const bodyBytes = (op) => (op?.ops || [op]).reduce((n, x) => n + (x?.fields?.bod
 const reducedMotion = () => document.documentElement.classList.contains("of-reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (v) => (Math.round(v * 100) / 100).toString();
 
-/**
- * Reads the World model of a document once (older schemas migrate; a newer or invalid model opens read-only) and makes
- * saving canonical. Returns the load result ({ readOnly, newer, errors, notes }).
- */
-export function ensureWorld(prj) {
-  if (prj.worldInfo && !prj.model?._raw) return prj.worldInfo;
-  const res = loadModel(prj.model);
-  prj.model = res.model;
-  prj.worldInfo = { readOnly: res.readOnly, newer: res.newer, errors: res.errors, notes: res.notes };
-  prj.manifest = function manifest() {
-    const live = this.model;
-    this.model = storeModel(live);
-    try {
-      return OfficeProject.prototype.manifest.call(this);
-    } finally {
-      this.model = live;
-    }
-  };
-  return prj.worldInfo;
-}
-
 export function mountWorld(host, doc, app) {
   const prj = doc.office;
   const info = ensureWorld(prj);
-  const state = (prj.view.world ||= { cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false });
+  const finished = !prj.view.world && C.readyToShow(prj.model); // a finished scene opens as its picture, not as gray shapes
+  // an opener may have chosen only a part of the view (host.js), such as the shading
+  const state = (prj.view.world = Object.assign({ cam: null, shading: finished ? "rendered" : "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: finished }, prj.view.world));
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
   state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
   state.shape ||= "box";
@@ -104,11 +95,26 @@ export function mountWorld(host, doc, app) {
   let edit = null; // edit mode while it runs
   let snapper = null; // world/edit/snap.js, once snapping to elements is on
   let editor = null; // world/edit/mode.js, once loaded
+  let nodes = null; // the node editor (world/material/editor.js) while it is open
+  let shown = null; // the shading the assistant turned on (showLook)
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
+
+  // ------------------------------------------------------------------------------------------- time
+  state.time ??= prj.model.timeline?.start ?? 0;
+  /** The document at the playhead. */
+  const seen = () => evaluateAt(prj.model, state.time);
+  const rewrite = (op) => keyedOp(prj.model, seen(), op, { t: state.time, auto: !!state.autoKey, start: prj.model.timeline?.start ?? 0 });
+  /** The camera of the camera view: the one looked through, else the active one (cuts included). */
+  const cameraId = (m = api.model()) => {
+    const id = state.through && m.nodes[state.through] ? state.through : m.scenes[ctl.scene]?.camera;
+    return id && m.nodes[id] ? id : null;
+  };
 
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
-    model: () => prj.model,
+    model: seen,
+    source: () => prj.model,
+    rewrite,
     scene: state.scene || null,
     emit: (ev, d) => {
       if (ev === "scene") state.scene = d;
@@ -139,11 +145,13 @@ export function mountWorld(host, doc, app) {
   const live = h("div.of-sr-only", { "aria-live": "polite", role: "status" });
   const stage = h("div.of-world__stage", { tabIndex: 0, role: "application", "aria-roledescription": t("3D viewport"), "aria-label": t("3D viewport"), "aria-describedby": describeEl.id }, hud, wayBack);
   const bar = h("div.of-world__bar", { role: "toolbar", "aria-label": t("Viewport tools") });
-  const root = h("div.of-world", banner, bar, stage, describeEl, live);
+  const strip = h("div.of-world__timeline", { hidden: true });
+  const root = h("div.of-world", banner, bar, stage, strip, describeEl, live);
   host.replaceChildren(root);
 
   const view = createView(stage, {
-    model: () => preview || prj.model,
+    model: () => preview || seen(),
+    moving: () => !!animation?.moving,
     scene: () => ctl.scene,
     grid: () => state.grid,
     panes: (size) => api.panes(size),
@@ -159,9 +167,19 @@ export function mountWorld(host, doc, app) {
     },
     // the counts of the status bar and the statistics come from the renderer, so they follow the frame that drew a change
     onSynced: () => updateStatus(),
+    onProblems: () => (active && properties.render(true), nodes?.render()),
     onEvaluated: () => {
       if (active) properties.render(true);
       updateStatus();
+    },
+    onStartFailed: () => {
+      view.setBadge("");
+      updateStatus();
+    },
+    onRestart: () => view.setBadge(t("Loading the 3D renderer…")),
+    onUseWebGL: () => {
+      app.setPref("worldRenderer", "webgl2"); // Settings ▸ Labs ▸ Renderer
+      view.setBadge(t("Loading the 3D renderer…"));
     },
     onError: (err) => {
       view.setBadge(t("Software preview (approximate): this device has no WebGPU or WebGL 2, so the scene is read-only."));
@@ -176,6 +194,7 @@ export function mountWorld(host, doc, app) {
   });
   if (view.mode === "loading") view.setBadge(t("Loading the 3D renderer…"));
   let tools = null;
+  let animation = null;
 
   function render() {
     if (destroyed) return;
@@ -201,6 +220,7 @@ export function mountWorld(host, doc, app) {
     if (!edit) return;
     view.drawOverlay();
     if (what === "mode") renderBar();
+    if (what !== "mode") panels(); // the material of the selected faces
     if (what !== "mesh") announce(what === "mode" ? `${{ v: t("Vertices"), e: t("Edges"), f: t("Faces") }[edit.session.mode]}. ${edit.announceSelection()}` : edit.announceSelection());
     describeEl.textContent = api.describe();
     updateStatus();
@@ -229,7 +249,8 @@ export function mountWorld(host, doc, app) {
     if (active) outliner.revealSelection();
     describeEl.textContent = api.describe();
     const n = ctl.selection.length;
-    const m = prj.model;
+    const m = seen();
+    animation?.selectionChanged();
     announce(n === 1 ? describeNode(m, ctl.selection[0]) : n ? t("{n} objects selected", { n }) : t("Nothing selected"));
     app.emit("commands");
     updateStatus();
@@ -241,6 +262,7 @@ export function mountWorld(host, doc, app) {
     ctl.prune();
     if (local && ![...local.ids].some((id) => prj.model.nodes[id])) setLocal(null);
     render();
+    animation.changed();
     describeEl.textContent = api.describe();
     emit("change", prj.model);
     updateStatus();
@@ -377,6 +399,41 @@ export function mountWorld(host, doc, app) {
     if (action !== "select.next" && action !== "select.previous") api.action(action);
   }
 
+  // ------------------------------------------------------------------------------------------- node editor
+  /** The material the panel shows, or the first of the selection. */
+  const selectedMaterial = () => ctl.selection.map((id) => prj.model.nodes[id]?.mats?.[properties.materialSlot] || prj.model.nodes[id]?.mats?.find(Boolean)).find(Boolean);
+  function closeNodes() {
+    if (!nodes) return;
+    api.preview(null);
+    nodes.splitter.remove();
+    nodes.destroy();
+    nodes = null;
+    stage.focus({ preventScroll: true });
+  }
+  function splitter(el) {
+    const set = (part) => {
+      state.nodesPart = Math.min(0.85, Math.max(0.2, part));
+      el.style.flexBasis = `${Math.round(state.nodesPart * 100)}%`;
+      line.setAttribute("aria-valuenow", String(Math.round(state.nodesPart * 100)));
+    };
+    const line = h("div.of-world__split", { role: "separator", tabIndex: 0, "aria-orientation": "horizontal", "aria-label": t("Height of the node editor"), "aria-valuemin": "20", "aria-valuemax": "85" });
+    line.addEventListener("pointerdown", (e) => {
+      line.setPointerCapture(e.pointerId);
+      const r = root.getBoundingClientRect();
+      const move = (m) => set((r.bottom - m.clientY) / r.height);
+      line.addEventListener("pointermove", move);
+      line.addEventListener("lostpointercapture", () => line.removeEventListener("pointermove", move), { once: true });
+    });
+    line.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      e.stopPropagation();
+      set(state.nodesPart + (e.key === "ArrowUp" ? 0.05 : -0.05));
+    });
+    set(state.nodesPart || 0.5);
+    return line;
+  }
+
   const onPointer = () => (byPointer = true);
   const onTab = (e) => e.key === "Tab" && e.target !== stage && (byPointer = false);
   document.addEventListener("pointerdown", onPointer, true);
@@ -384,9 +441,20 @@ export function mountWorld(host, doc, app) {
 
   // ------------------------------------------------------------------------------------------- dropped model files
   stage.addEventListener("dragover", (e) => {
-    if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault();
+    const types = [...(e.dataTransfer?.types || [])];
+    if (types.includes("Files") || (types.includes(PRESET_TYPE) && !info.readOnly)) e.preventDefault();
   });
   stage.addEventListener("drop", (e) => {
+    const preset = e.dataTransfer?.getData(PRESET_TYPE);
+    if (preset) {
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+      api.setPaneAt(x, y);
+      const hit = view.pick(x - api.pane.x, y - api.pane.y, api.pane);
+      if (hit?.id && applyPreset(api, preset, [hit.id])) ctl.select([hit.id]);
+      return;
+    }
     const files = [...(e.dataTransfer?.files || [])];
     if (info.readOnly || !files.some((f) => isWorldFile(f.name))) return; // other files open as documents (ui/open-folder.js)
     e.preventDefault();
@@ -406,7 +474,8 @@ export function mountWorld(host, doc, app) {
     lastWorkspace = name;
     if (name === "Shading" || name === "Render") api.setShading("rendered");
     if (name === "Modeling" || name === "Sculpting" || name === "UV") api.setShading("solid");
-    if ((name === "Render" || name === "Animation") && !api.cameraView && prj.model.scenes[ctl.scene]?.camera) api.toggleCameraView();
+    if ((name === "Render" || name === "Animation") && !api.cameraView && cameraId()) api.toggleCameraView();
+    animation.changed();
   });
 
   // ------------------------------------------------------------------------------------------- camera
@@ -443,10 +512,11 @@ export function mountWorld(host, doc, app) {
   }
   if (!state.cam) {
     // start where the scene camera looks from; without one, frame everything
-    const cid = prj.model.scenes[ctl.scene]?.camera;
-    const b = sceneBounds(prj.model, ctl.scene);
-    if (cid && prj.model.nodes[cid]) state.cam = C.camFromLens(C.lensFromMatrix(worldMatrix(prj.model, cid), prj.model.nodes[cid].cam), b);
-    else state.cam = C.frame(C.defaultCamera(), b, 1.6);
+    // (posed as the viewport shows it: keys, paths and targets of the camera count)
+    const now = seen();
+    const cid = now.scenes[ctl.scene]?.camera;
+    const b = sceneBounds(now, ctl.scene);
+    state.cam = now.nodes[cid]?.cam ? C.camFromLens(C.lensFromMatrix(worldMatrix(now, cid), now.nodes[cid].cam), b) : C.frame(C.defaultCamera(), b, 1.6);
   }
 
   // ------------------------------------------------------------------------------------------- helpers
@@ -467,7 +537,7 @@ export function mountWorld(host, doc, app) {
   const cursorAt = () => state.cursor.slice();
   const cursorAtSelection = () => {
     if (edit) return edit.center();
-    const pts = ctl.selection.map((id) => worldMatrix(prj.model, id)).map((m) => [m[12], m[13], m[14]]);
+    const pts = ctl.selection.map((id) => worldMatrix(seen(), id)).map((m) => [m[12], m[13], m[14]]);
     return pts.reduce((s, p) => s.map((v, i) => v + p[i] / pts.length), [0, 0, 0]);
   };
 
@@ -487,7 +557,7 @@ export function mountWorld(host, doc, app) {
       const visit = (id) => (all.add(id), children(prj.model, id).forEach(visit));
       ids.forEach(visit);
       local = { ids: all, cam: state.cam };
-      look((c) => C.frame(c, boundsOf(prj.model, ids), view.size.w / view.size.h));
+      look((c) => C.frame(c, boundsOf(seen(), ids), view.size.w / view.size.h));
     }
     announce(local ? t("Local view: only the selection shows") : t("All objects show"));
     renderWayBack();
@@ -562,7 +632,7 @@ export function mountWorld(host, doc, app) {
     "view.ortho": () => ((state.pane = 1), setCam({ ...state.cam, ortho: !state.cam.ortho, auto: false })),
     "view.local": () => setLocal(local || !ctl.selection.length ? null : ctl.selection),
     "view.quad": () => !info.noGpu && setQuad(!state.quad),
-    "view.lookThrough": () => api.lookThrough(prj.model.nodes[ctl.active]?.type === "camera" ? ctl.active : prj.model.scenes[ctl.scene]?.camera),
+    "view.lookThrough": () => api.lookThrough(prj.model.nodes[ctl.active]?.type === "camera" ? ctl.active : cameraId()),
     "view.camera": () => api.toggleCameraView(),
     "view.alignCamera": () => api.alignCamera(),
     "view.fly": () => tools.startFly(),
@@ -582,6 +652,10 @@ export function mountWorld(host, doc, app) {
     "mode.object": () => api.setMode("object"),
     "snap.toggle": () => api.setSnap({ on: !state.snap.on }),
     "cursor.reset": () => api.setCursor([0, 0, 0]),
+    "anim.play": () => animation.toggle(),
+    "anim.key": () => animation.keySelection(),
+    "anim.prevKey": () => animation.goKey(-1),
+    "anim.nextKey": () => animation.goKey(1),
   };
 
   const turn = (yaw, pitch) => ((state.pane = 1), setCam(C.orbit(state.cam, yaw, pitch)));
@@ -605,8 +679,11 @@ export function mountWorld(host, doc, app) {
     get readOnly() {
       return info.readOnly;
     },
-    model: () => preview || prj.model,
-    boundsOf: (ids) => boundsOf(prj.model, ids),
+    model: () => preview || seen(),
+    get animation() {
+      return animation;
+    },
+    boundsOf: (ids) => boundsOf(preview || seen(), ids),
     get scene() {
       return ctl.scene;
     },
@@ -628,14 +705,15 @@ export function mountWorld(host, doc, app) {
     clear: () => ctl.clear(),
     selectAll: () => ctl.selectAll(),
     run: (op, label) => ctl.run(op, label),
-    apply(op, label) {
+    apply(op, label, o) {
       if (!op) {
         if (preview) api.preview(null);
         return null;
       }
       if (info.readOnly) return null;
-      const res = guard(() => ctl.run(op, label));
+      const res = guard(() => ctl.run(op, label, o));
       if (!res && preview) api.preview(null);
+      if (!res && !o?.raw && ctl.selection.some((id) => prj.model.nodes[id]?.track)) announceBound(op);
       return res;
     },
     preview(op) {
@@ -647,8 +725,9 @@ export function mountWorld(host, doc, app) {
         return null;
       }
       try {
-        const res = applyOp(prj.model, op);
-        preview = res.model;
+        const moving = seen() !== prj.model;
+        const res = applyOp(prj.model, moving ? rewrite(op) : op);
+        preview = moving ? evaluateAt(res.model, state.time) : res.model;
         view.render();
         return res;
       } catch {
@@ -734,12 +813,12 @@ export function mountWorld(host, doc, app) {
     },
     setCamera: (cam) => setCam(cam),
     get cameraView() {
-      return !!state.cameraView && !!prj.model.scenes[ctl.scene]?.camera && !!prj.model.nodes[prj.model.scenes[ctl.scene].camera];
+      return !!state.cameraView && !!cameraId();
     },
     lens() {
       const m = api.model();
       if (api.cameraView) {
-        const id = m.scenes[ctl.scene].camera;
+        const id = cameraId(m);
         return C.lensFromMatrix(worldMatrix(m, id), m.nodes[id].cam);
       }
       return C.lensOf(state.cam);
@@ -747,28 +826,31 @@ export function mountWorld(host, doc, app) {
     toggleCameraView() {
       if (info.noGpu) return;
       state.pane = 1;
-      if (!prj.model.scenes[ctl.scene]?.camera) return app.toast(t("The scene has no active camera. Select a camera and choose Make Active Camera in its properties."), "warning", 5000);
+      state.through = null;
+      if (!cameraId()) return app.toast(t("The scene has no active camera. Select a camera and choose Make Active Camera in its properties."), "warning", 5000);
       state.cameraView = !state.cameraView;
       renderBar();
       view.render();
       announce(state.cameraView ? t("Camera view") : t("Editor view"));
     },
     lookThrough(id) {
-      const m = prj.model;
+      const m = seen();
       if (!id) return api.toggleCameraView(); // says what is missing
       state.pane = 1;
-      if (m.scenes[ctl.scene]?.camera !== id && editable()) api.apply({ op: "scene.update", id: ctl.scene, set: { camera: id } }, t("Active camera"));
+      // with cuts the timeline decides which camera is active: only the view changes
+      if (cameraCuts(prj.model, ctl.scene).length) state.through = id;
+      else if (m.scenes[ctl.scene]?.camera !== id && editable()) api.apply({ op: "scene.update", id: ctl.scene, set: { camera: id } }, t("Active camera"));
       state.cameraView = true;
       renderBar();
       view.render();
     },
     /** Moves the active scene camera to the editor view (Ctrl+Alt+Numpad 0); a scene without one gets a camera. */
     alignCamera() {
-      const m = prj.model;
+      const m = seen();
       if (!editable()) return;
       state.pane = 1;
-      let id = m.scenes[ctl.scene]?.camera;
-      if (!id || !m.nodes[id]) {
+      let id = cameraId(m);
+      if (!id) {
         id = newId(ID_PREFIX.node, new Set(Object.keys(m.nodes)));
         const fields = { ...nodeDefaults("camera"), name: t("Camera"), xf: C.cameraXf(C.lensOf(state.cam)) };
         api.apply({ op: "batch", ops: [{ op: "node.create", id, type: "camera", scene: ctl.scene, fields }, { op: "scene.update", id: ctl.scene, set: { camera: id } }] }, t("Align camera to view"));
@@ -783,13 +865,31 @@ export function mountWorld(host, doc, app) {
       state.cameraView = true;
       renderBar();
     },
+    /** Exports for the assistant: the file name, or null when the person chose none. */
+    exportAs: async (format) => (await import("./files.js")).exportScene(app, api, format, { strict: true }),
+    /** Renders into a new Scene Studio document (to-scene.js). */
+    toScene: async (o) => (await import("./to-scene.js")).toScene(app, api, o),
+    /** A rendered picture for the assistant (view.js ▸ picture). */
+    picture: (o) => view.picture(o),
+    /** Shows what changed when it lies outside the view (the assistant builds while a person watches). */
+    bringIntoView(ids) {
+      if (state.cameraView || ctl.mode === "edit") return;
+      const all = sceneBounds(seen(), ctl.scene);
+      const b = ids?.length ? boundsOf(seen(), ids) : all;
+      if (!b || !all) return;
+      const { w, h } = api.pane;
+      const l = C.lensOf(state.cam);
+      const p = boxCorners(b).map((q) => C.project(l, q, w, h));
+      if (p.every((q) => q.depth > 0 && q.x >= 0 && q.y >= 0 && q.x <= w && q.y <= h)) return;
+      frameBounds(all);
+    },
     frameAll() {
-      const b = sceneBounds(prj.model, ctl.scene);
+      const b = sceneBounds(seen(), ctl.scene);
       frameBounds(b || [[-1, -1, -1], [1, 1, 1]]);
     },
     frameSelected() {
       if (!ctl.selection.length) return api.frameAll();
-      frameBounds(edit?.bounds() || boundsOf(prj.model, ctl.selection));
+      frameBounds(edit?.bounds() || boundsOf(seen(), ctl.selection));
     },
     // tools and options
     get tool() {
@@ -857,7 +957,7 @@ export function mountWorld(host, doc, app) {
       if (!editable() || ctl.selection.length < 2) return;
       const { joinOps } = await import("./edit/objects.js");
       const n = ctl.selection.length;
-      const { op, skipped } = guard(() => joinOps(prj.model, ctl.selection, ctl.active, ctl.scene)) || {};
+      const { op, skipped } = guard(() => joinOps(seen(), ctl.selection, ctl.active, ctl.scene)) || {};
       if (!op) return app.toast(t("Select two or more meshes to join them into the active one."), "primary", 4000);
       if (!api.apply(op, t("Join"))) return;
       announce(t("Joined {n} objects", { n }));
@@ -910,6 +1010,14 @@ export function mountWorld(host, doc, app) {
       view.render();
       emit("shading", state.shading);
       app.emit("commands");
+    },
+    /** The assistant gave the scene materials or light: a plain gray view would hide them. The person's choice stays. */
+    showLook(m) {
+      if (state.shading !== "solid" && state.shading !== shown) return;
+      if (state.shading === "solid" && shown) return;
+      if (state.shading === m || (shown === "rendered" && m === "material")) return;
+      api.setShading(m);
+      shown = state.shading === m ? m : null;
     },
     get xray() {
       return state.xray;
@@ -984,10 +1092,41 @@ export function mountWorld(host, doc, app) {
       app.status(text || "");
     },
     announce,
+    /** Properties ▸ Material in front, for the selected objects or faces. */
+    showMaterial() {
+      app.dock?.showPanel("world-properties");
+      properties.show("material");
+      properties.el.querySelector('[data-tab="material"]')?.focus({ preventScroll: true });
+    },
+    /** The node editor below the viewport, for a material: at a node, or adding one that feeds `input`. */
+    async openNodes(materialId, node = null, input = null) {
+      materialId ||= selectedMaterial();
+      if (!prj.model.materials[materialId]) return app.toast(t("Give the object a material first."), "primary", 3000);
+      if (!nodes) {
+        const { createMaterialEditor } = await import("./material/editor.js");
+        if (nodes || destroyed) return;
+        nodes = createMaterialEditor(api, { onClose: closeNodes });
+        nodes.splitter = splitter(nodes.el);
+        stage.after(nodes.splitter, nodes.el);
+        if (state.shading === "solid" || state.shading === "wireframe") api.setShading("material");
+      }
+      nodes.open(materialId, { node, input });
+    },
+    closeNodes,
+    async bakeMaterial(id = nodes?.material || selectedMaterial()) {
+      if (!prj.model.materials[id]) return app.toast(t("Give the object a material first."), "primary", 3000);
+      (await import("./material/bake-dialog.js")).openBake(api, id);
+    },
+    async editTexture(id) {
+      (await import("./material/pixel.js")).editTexture(api, id);
+    },
+    get nodes() {
+      return nodes;
+    },
     contextMenu(x, y) {
       if (edit) return openContextMenu(app, { kind: "world-edit", x, y, base: edit.menu() });
       const items = ctl.selection.length
-        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
+        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.material.show", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
         : ["world.addMenu", "-", "world.selectAll", "world.view.frameAll", "world.cursorReset", "world.unhideAll"];
       openContextMenu(app, { kind: "world-viewport", x, y, base: items });
     },
@@ -1031,17 +1170,17 @@ export function mountWorld(host, doc, app) {
       const m = prj.model;
       const list = ids.filter((id) => m.nodes[id] && id !== parentId && (m.nodes[id].parent || null) !== (parentId || null));
       if (!list.length) return null;
-      return guard(() => ctl.run(T.reparentOps(m, list, parentId || null, ctl.scene), parentId ? t("Set parent") : t("Clear parent")));
+      return guard(() => ctl.run(T.reparentOps(seen(), list, parentId || null, ctl.scene), parentId ? t("Set parent") : t("Clear parent")));
     },
     applyTransform(what) {
       if (!editable() || !ctl.selection.length) return;
-      const { op, skipped } = T.applyTransformOps(prj.model, ctl.selection, what);
+      const { op, skipped } = T.applyTransformOps(prj.model, unmoved(ctl.selection), what);
       if (op) api.apply(op, t("Apply transform"));
       if (skipped.length) app.toast(t("Apply Transform works on meshes without children; {n, plural, one {# object was} other {# objects were}} left as they are.", { n: skipped.length }), "warning", 5000);
     },
     setOrigin(to) {
       if (!editable() || !ctl.selection.length) return;
-      const { op, skipped } = T.originOps(prj.model, ctl.selection, to, state.cursor);
+      const { op, skipped } = T.originOps(prj.model, unmoved(ctl.selection), to, state.cursor);
       if (op) api.apply(op, t("Set origin"));
       if (skipped.some((s) => s.why !== "none")) app.toast(t("Set Origin works on meshes; other objects were left as they are."), "warning", 4000);
     },
@@ -1110,7 +1249,7 @@ export function mountWorld(host, doc, app) {
     },
     describe() {
       if (edit) return edit.describe();
-      const m = prj.model;
+      const m = seen();
       const s = summarize(m);
       const scene = m.scenes[ctl.scene];
       const sel = ctl.selection;
@@ -1139,6 +1278,7 @@ export function mountWorld(host, doc, app) {
     activate() {
       active = true;
       publishPanels();
+      animation.changed();
       renderBar();
       render();
       panels(true);
@@ -1147,16 +1287,19 @@ export function mountWorld(host, doc, app) {
     },
     deactivate() {
       active = false;
+      animation.pause();
       tools?.cancel();
       app.statusItems?.delete("world-stats");
       app.emit("statusitems");
     },
     destroy() {
       destroyed = true;
+      nodes?.destroy();
       cancelAnimationFrame(anim);
       document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("keydown", onTab, true);
       tools?.cancel();
+      animation.destroy();
       offChange();
       offLayout?.();
       offPrefs?.();
@@ -1175,7 +1318,30 @@ export function mountWorld(host, doc, app) {
     }, 120);
   }
 
+  /** Moving something that a path or a look-at target holds changes nothing: say why. */
+  function announceBound(op) {
+    if (/"xf/.test(JSON.stringify(op))) app.toast(t("The path or the look-at target of this object decides its position or rotation. Change them under Object ▸ Relations."), "primary", 5000);
+  }
+  /** Objects whose keys would no longer fit after their transform is baked into the mesh stay as they are. */
+  function unmoved(ids) {
+    const free = ids.filter((id) => !prj.model.nodes[id]?.track && !Object.keys(prj.model.nodes[id]?.anim || {}).some((p) => p.startsWith("xf.")));
+    if (free.length < ids.length) app.toast(t("Animated objects were left as they are."), "warning", 4000);
+    return free;
+  }
+
   tools = createTools(api, stage);
+  animation = createAnimation(api, {
+    state,
+    strip,
+    showing: () => app.customize?.baseWorkspace?.("world") === "Animation",
+    /** The playhead moved: "play" draws only, "scrub" also the fields, "rest" everything. */
+    moved(how) {
+      preview = null;
+      view.render();
+      if (how === "rest") panels(), (describeEl.textContent = api.describe());
+      else if (how === "scrub") properties.render(false);
+    },
+  });
   const outliner = createOutliner(api);
   const properties = createProperties(api);
   const scenePanel = createScenePanel(api);
