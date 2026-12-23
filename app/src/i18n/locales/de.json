@@ -6539,5 +6539,9 @@
   "Play or pause (Space)": "Abspielen oder anhalten (Leertaste)",
   "“{name}” moves here; the file shows it as it is at the start of the timeline.": "„{name}“ bewegt sich hier; die Datei zeigt es so, wie es am Anfang der Zeitleiste ist.",
   "The material moves. The images show it as it is now, at {s} s; move the playhead for another moment.": "Das Material bewegt sich. Die Bilder zeigen es, wie es jetzt ist, bei {s} s; für einen anderen Moment den Abspielkopf bewegen.",
-  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife."
+  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife.",
+  "Added “{name}”. Assign it to pages in the Pages panel.": "„{name}“ hinzugefügt. Weise sie im Bedienfeld Seiten zu.",
+  "Delete “{name}” and everything on it?": "„{name}“ mit allem darauf löschen?",
+  "List Pages": "Seiten auflisten",
+  "Move Page": "Seite verschieben"
 }

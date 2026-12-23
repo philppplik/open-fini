@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runAgent } from "../../app/src/ai/agent.js";
-import { advertisedTools, pageText, CORE_GROUPS } from "../../app/src/vibe/script-lib.js";
+import { advertisedTools, pageText, searchTools, CORE_TOOLS, STUDIO_TOOLSETS } from "../../app/src/vibe/script-lib.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "../../app/src/vibe/tools/index.js";
 import { SCRIPT_BLOCKED } from "../../app/src/vibe/tools/script.js";
 import { ONCE_ONLY_TOOLS } from "../../app/src/vibe/web-hosts.js";
@@ -18,7 +18,7 @@ function setup(policy) {
   return { app, ctx, by, run: (name, args) => by.get(name).run(args, {}) };
 }
 
-test("compact tool list: core groups plus the groups of what is open", () => {
+test("compact tool list: core tools plus the set of what is open", () => {
   const vec = advertisedTools(TOOL_GROUPS, "vector");
   for (const n of ["find_tools", "call_tool", "run_script", "ask_user", "add_shape", "describe_page", "lint_design", "new_document"]) assert.ok(vec.has(n), n);
   for (const n of ["sheet_write_range", "git_commit", "web_search", "slides_add_slide", "write_file"]) assert.ok(!vec.has(n), n);
@@ -27,9 +27,23 @@ test("compact tool list: core groups plus the groups of what is open", () => {
   assert.ok(!sheet.has("add_shape"));
   assert.ok(advertisedTools(TOOL_GROUPS, "code").has("preview_interact"));
   assert.deepEqual([...advertisedTools(TOOL_GROUPS, "vibe")].sort(), [...vec].sort(), "an unknown context falls back to the vector set");
-  for (const g of CORE_GROUPS) assert.ok(TOOL_GROUPS[g], `core group ${g} exists`);
-  const all = Object.values(TOOL_GROUPS).flat().length;
-  assert.ok(vec.size < all / 2, `compact lists ${vec.size} of ${all} tools`);
+});
+
+test("compact tool list: every name exists and every studio stays inside the budget", () => {
+  const { by } = setup();
+  assert.ok(CORE_TOOLS.length <= 12);
+  for (const [studio, list] of Object.entries(STUDIO_TOOLSETS)) {
+    assert.ok(list.length <= 20, `${studio}: ${list.length} tools`);
+    for (const n of [...CORE_TOOLS, ...list]) assert.ok(by.has(n), `${studio}: ${n}`);
+    // 4 characters per token, as docs/capabilities.md estimates
+    const tokens = [...advertisedTools(TOOL_GROUPS, studio)].reduce((sum, n) => sum + JSON.stringify({ name: n, description: by.get(n).description, input_schema: by.get(n).inputSchema }).length, 0) / 4;
+    assert.ok(tokens <= 12000, `${studio}: about ${Math.round(tokens)} tokens`);
+  }
+});
+
+test("tool search finds a capability by the words of other programs", () => {
+  const { by } = setup();
+  assert.equal(searchTools([...by.values()], "parent page", { groups: TOOL_GROUPS })[0].tool.name, "layout_master");
 });
 
 test("runAgent: advertise hides tools from the request but keeps them callable", async () => {

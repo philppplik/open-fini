@@ -52,7 +52,7 @@ const normShortcut = (s) => String(s || "").toLowerCase().replace(/\bmod\b|\bctr
 
 /**
  * Ranks command entries for the palette.
- * @param {{id:string,label:string,shortcut?:string,studios?:string[]}[]} entries
+ * @param {{id:string,label:string,shortcut?:string,studios?:string[],keywords?:string}[]} entries
  * @param {string} query
  * @param {{studio?:string, recent?:string[], limit?:number}} [opts] `recent` lists command ids, most recent first
  * @returns {Array<{id:string,label:string,shortcut?:string,section:string,score:number,recent:boolean}>}
@@ -70,7 +70,8 @@ export function rankCommands(entries, query, { studio = "", recent = [], limit =
       const byId = fuzzyScore(q, idWords(e.id));
       const bySection = fuzzyScore(q, `${sectionOf(e.id)} ${e.label}`);
       const byShortcut = e.shortcut && normShortcut(e.shortcut).includes(normShortcut(q)) && q.length > 1 ? 40 : -1;
-      const best = Math.max(byLabel, byId * 0.6, bySection * 0.8, byShortcut);
+      const byKeyword = e.keywords?.includes(q.toLowerCase()) ? 100 : -1; // other words for it, from the capability catalog
+      const best = Math.max(byLabel, byId * 0.6, bySection * 0.8, byShortcut, byKeyword);
       if (best < 0) continue;
       score = best;
     }

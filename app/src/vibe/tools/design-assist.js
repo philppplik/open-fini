@@ -13,6 +13,7 @@ import { exportRaster } from "../../core/io.js";
 import * as DM from "../../engine/layout/data-merge.js";
 import { resultValue } from "../query.js";
 import { pageFacts } from "./power.js";
+import { duplicatePage } from "../../capabilities/defs/layout/page-ops.js";
 
 /** pageFacts plus what the linter needs: text color and alt text. */
 function lintInput(app, pg) {
@@ -208,12 +209,7 @@ export function designAssistTools(app, ctx) {
       const used = new Set();
       let at = doc.pages.indexOf(tpl);
       for (const [i, rec] of records.entries()) {
-        // the Duplicate Page command copies the active page (with independent text stories) right after it
-        app.setActivePage?.(tpl);
-        const known = new Set(doc.pages);
-        app.run("doc.duplicatePage");
-        const np = doc.pages.find((p) => !known.has(p));
-        if (!np) throw new Error("The page could not be duplicated.");
+        const np = duplicatePage(doc, tpl); // independent text stories, right after the template
         // keep the copies in record order
         at++;
         if (doc.pages.indexOf(np) !== at) doc.movePage(np, at);

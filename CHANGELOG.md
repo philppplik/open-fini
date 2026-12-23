@@ -23,6 +23,10 @@ All notable changes to OpenFini are documented here. The format follows
 ### Fixed
 - **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
+- **Capability registry** ([ADR 0039](docs/adr/0039-capability-registry.md), [reference](docs/capabilities.md#registry-reference)): a function is defined once, and its command, palette entry, assistant tool, MCP tool definition, `ofini` command and docs are derived from it, with one undo step, a dry run and errors that say how to repair the call. Layout's page functions are the first: the assistant can now list, add, copy, move and delete pages by reference (`layout_page`, `page:3-8`), and `ofini layout page-…` does the same without a window. `add_page` and `reorder_pages` work as before.
+- **The command palette finds commands by other words**, for example “parent page” for master pages.
+- **The compact tool list of the assistant is much smaller** ([guide](docs/vibe-studio.md)): at most 12 core tools and 20 for the open studio, under 12,000 tokens per request; the rest through `find_tools`. It is still off by default.
+- Adding a page in the middle no longer places it on top of the next page; moving a page with the assistant rearranges the pasteboard, as dragging it does.
 
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors
 

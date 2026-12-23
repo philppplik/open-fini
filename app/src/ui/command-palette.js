@@ -113,6 +113,14 @@ export function openCommandPalette(app, initial = "") {
   document.body.append(back);
   open = { close };
   refresh();
+  // synonyms ("parent page" finds master pages) come from the generated capability catalog
+  import("../capabilities/catalog.gen.js").then(({ CATALOG }) => {
+    for (const c of CATALOG) {
+      const e = c.command && entries.find((x) => x.id === c.command);
+      if (e) e.keywords = c.keywords;
+    }
+    if (input.value) refresh();
+  }, () => {});
   input.focus();
   input.select();
 }
