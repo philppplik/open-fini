@@ -72,4 +72,30 @@ export const journeys = [
       j.equal(await j.eval(() => Object.values(window.openfini.protoUI.model().nodes).filter((n) => n.type !== "frame").length), 0, "one undo removes all of it");
     },
   },
+  {
+    // Umlauts in an SVG or a web page saved by an older Windows program arrived as question marks.
+    name: "proto-import-old-encodings",
+    options: { ...options, lang: "de" },
+    async run(j) {
+      await installState(j);
+      const got = await j.eval(async () => {
+        const app = window.openfini;
+        const bytes = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+        const svg = '<?xml version="1.0" encoding="ISO-8859-1"?><svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><text x="5" y="20">Grüße</text></svg>';
+        const { newProto } = await import("/src/proto/host.js");
+        newProto(app, { starter: "blank", title: "Import" });
+        await new Promise((r) => setTimeout(r, 600));
+        const { importFiles } = await import("/src/proto/paste.js");
+        await importFiles(app.protoUI, app, [
+          { name: "a.svg", bytes: bytes(svg) },
+          { name: "b.html", bytes: bytes('<html><head><meta charset="iso-8859-1"></head><body><h1>Schöne Grüße</h1></body></html>') },
+        ]);
+        const proto = Object.values(app.protoUI.model().nodes).filter((n) => n.type === "text").map((n) => n.text.runs.map((r) => r.t).join(""));
+        await app.openFile({ name: "c.svg", bytes: bytes(svg) });
+        return { proto, vector: (await import("/src/core/io.js")).exportSvg(app, app.doc.pages[0]).svg.includes("Grüße") };
+      });
+      j.equal(got.proto.sort(), ["Grüße", "Schöne Grüße"], "the texts in Proto");
+      j.ok(got.vector, "the text of the SVG opened in Vector");
+    },
+  },
 ];

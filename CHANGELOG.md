@@ -47,6 +47,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **Vibe: chats keep their messages.** Starting to edit a message, then writing in another chat cut that chat off; a retry that could not start dropped the old answer. The list of chats no longer ends at 80, and two OpenFini windows no longer remove each other's chats from it.
 - Proto: layers copied to another design arrive with their components, variables, styles and images. Before, pasting was refused as soon as a layer used one of them, and a pasted component lost the connection between its properties and its layers.
 - Ctrl+S (⌘S) saves while you type a text on the Proto canvas and in multi-line fields of the panels, with what you just typed.
+- Umlauts and accents survive when an SVG or web page saved in an older Windows encoding is imported into Proto or opened as a drawing.
 
 ### Security
 - **You decide where programs may run** ([security](docs/security.md#programs-and-the-terminal), [ADR 0037](docs/adr/0037-project-processes-and-trust.md)): desktop app. Nothing in a folder starts before you trust it in a native dialog. *Settings ▸ Security and privacy ▸ Programs and terminal* lists trusted folders and what runs, sets when the assistant has to ask (every time by default), which environment variables programs get, whether servers may be reached from your network, and keeps a log. Each control can be loosened and says what that exposes; the assistant cannot change them. An approval holds only while the command and the script behind it are unchanged.

@@ -17,6 +17,7 @@
 // Proto layers keep their media: the payload carries the bytes of the images its layers use (up to 16 MiB in all).
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
+import { textOf } from "../core/text-encoding.js";
 import { attachReport } from "../core/import-report.js";
 import * as E from "./tools/edit.js";
 import { isContainer, field } from "../engine/proto/schema.js";
@@ -289,7 +290,7 @@ export async function importFiles(ws, app, files, { at = null } = {}) {
       let probe = null;
       if (fmt === "html") {
         const { probeHtml } = await import("./html-probe.js");
-        probe = await probeHtml(new TextDecoder().decode(f.bytes), { width: 1280 });
+        probe = await probeHtml(textOf(f.bytes), { width: 1280 });
       }
       result = fmt === "image" ? I.importImage(ws.model(), { bytes: f.bytes, mime: f.mime, name: f.name }) : I.importInto(ws.model(), { name: f.name, bytes: f.bytes, probe, allowFig });
     } catch (err) {
