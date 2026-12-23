@@ -383,7 +383,7 @@ close OpenFini.
 
 **Frames with WebGL 2 are checked.** Some graphics drivers leave holes in a frame, mostly right after a camera cut. On
 the ones known for it, OpenFini clears the picture in a way that avoids the fault. On all others a few frames are drawn a
-second time and compared, for at most 4 % more work. If they differ, the rest is drawn the safe way, and a note asks you to
+second time and compared, for at most 3 % more work. If they differ, the rest is drawn the safe way, and a note asks you to
 look at the first frames.
 
 ## Import and export

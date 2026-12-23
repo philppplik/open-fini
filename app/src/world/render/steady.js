@@ -27,7 +27,7 @@ import { createOffline } from "./offline.js";
 const N_ = (s) => s;
 const AGAIN = 2;
 const ANSWER = 90000; // ms without a sign of life
-export const LOOK = 0.04;
+export const LOOK = 0.025;
 const PARTS = [1, 2, 4];
 export const STEP_NOTES = {
   simple: N_("The faster graphics mode stopped, so the compatible one was used."),
