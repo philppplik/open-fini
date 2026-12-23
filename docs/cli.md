@@ -209,18 +209,18 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 
 | Command | What it does |
 | --- | --- |
-| `ofini world info <file...>` | Scenes and bounds, nodes by type, meshes, triangles, materials, textures, animation, extensions, memory estimate |
+| `ofini world info <file...>` | Scenes and bounds, nodes by type, meshes, triangles, materials, textures, animation (animated objects, camera cuts, markers), extensions, memory estimate |
 | `ofini world tree <file> [--scene] [--node] [--depth]` | The outline: id, type, name, transform, mesh, materials, modifiers |
 | `ofini world inspect <file> --node <ids> [--evaluated]` | JSON of nodes, their materials and mesh entries; `--evaluated` adds the statistics after the modifier stack |
 | `ofini world validate <file...> [--strict]` | Schema, references, limits and mesh bodies against their hashes; exit code 1 on errors |
-| `ofini world lint <file...> [--rules] [--format text\|json\|sarif] [--profile web\|print\|realtime]` | Mesh, material, texture and budget checks; exit code 1 on errors (`--strict`: warnings too) |
+| `ofini world lint <file...> [--rules] [--format text\|json\|sarif] [--profile web\|print\|realtime]` | Mesh, material, texture, animation and budget checks; exit code 1 on errors (`--strict`: warnings too) |
 | `ofini world convert <in> <out> [--up y\|z] [--units m\|cm\|mm\|in] [--apply-modifiers]` | Between `.ofini`, GLB, glTF, OBJ, STL and PLY; `--up` and `--units` set the OBJ, STL and PLY output |
 | `ofini world optimize <in> <out> [--simplify 0.5\|--max-tris N] [--quantize]` | Merges duplicates, welds, prunes, simplifies (meshoptimizer) and prints a before and after report |
 | `ofini world export <file...> --format glb\|gltf\|obj\|stl\|ply [--scene] [--node] [--bake]` | Export with the export report; `--bake` applies modifier stacks |
 | `ofini world bake <file> --material <id> [--size 2048] [--out dir]` | Base color, metallic, roughness and emissive maps of a material |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
-| `ofini world render <file> --preview [--camera] [--size WxH] [--turntable N] [--out]` | PNG from the software rasterizer (approximate) |
+| `ofini world render <file> --preview [--camera] [--size WxH] [--time S] [--turntable N] [--out]` | PNG from the software rasterizer (approximate); `--time` shows the animation at that second |
 
 Current limits:
 
@@ -231,8 +231,25 @@ Current limits:
 * `bake` writes the constants of the material's output node and copies a base color image; other graph nodes are not
   evaluated. USDZ is not supported.
 
+**Animation without a window.** `ofini world apply` also takes these operations; each is written out as ordinary keys, so
+the scene opens in the studio like one made by hand. Times are seconds.
+
+| Operation | What it does |
+| --- | --- |
+| `anim.key { id, t, set, ease? }` | Keys of a node, material or environment: `"set": { "xf.p": [0, 1, 0], "light.color": "#ffcc88", "light.power": 800 }`. Without `ease` the motion starts and stops softly; `ease` is `linear`, `hold`, `easeInOut`, `back`, `bounce`, `elastic`, … or a cubic-bezier, for the way to the next key |
+| `anim.unkey { id, t, paths? }`, `anim.clear { ids, paths? }` | Remove the keys at a time, or whole tracks |
+| `anim.turntable { ids, turns?, ease? }` | One or more turns over the range |
+| `anim.orbit { camera, target? }`, `anim.dolly { camera, amount? }` | The camera circles a node, or moves in |
+| `anim.followPath { ids, path? }`, `anim.lookAt { ids, target }` | Travel along a `shape3d` node (or a new circle); keep facing a node |
+| `anim.cut { t, camera }`, `anim.marker { t, name }` | Camera cut; a marker, which starts a new clip in a glTF export |
+| `timeline.update { set: { fps, start, end, loop } }` | The range |
+
+`ofini world inspect --node <id>` lists under `animatable` what a node and its materials can animate, `lint` finds keys
+that do nothing, and `render --preview --time <s>` shows a moment.
+
 ```sh
 ofini new world shot.ofini --template product
+ofini world apply shot.ofini --ops '[{"op":"anim.key","id":"nsubj","t":0,"set":{"xf.p.1":0.6}},{"op":"anim.key","id":"nsubj","t":2,"set":{"xf.p.1":1.2}}]' --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations

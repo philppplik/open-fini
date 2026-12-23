@@ -37,6 +37,14 @@ export const WORLD_MENU_ITEMS = [
     ],
   },
   {
+    label: "Animate",
+    items: [
+      "world.anim.play", "world.anim.key", { label: "Set Key For", items: ["world.anim.key.location", "world.anim.key.rotation", "world.anim.key.scale"] }, "world.anim.auto", "world.anim.nextKey", "world.anim.prevKey", "-",
+      "world.anim.turntable", "world.anim.orbit", "world.anim.dolly", "world.anim.followPath", "world.anim.lookAt", "-",
+      "world.anim.cut", "world.anim.marker", "-", "world.anim.clear", "-", "world.anim.timeline",
+    ],
+  },
+  {
     label: "Mesh",
     items: [
       "world.transform.move", "world.transform.rotate", "world.transform.scale", "-",
@@ -61,7 +69,7 @@ export const WORLD_MENU_ITEMS = [
       { label: "Viewpoint", items: ["world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "world.view.opposite"] },
       "world.view.ortho",
       { label: "Camera", items: ["world.view.camera", "world.view.lookThrough", "world.view.alignCamera"] },
-      "world.view.fly", "-",
+      "world.view.fly", "world.anim.timeline", "-",
       { label: "Shading", items: ["world.shading.wireframe", "world.shading.solid", "world.shading.material", "world.shading.rendered", "-", "world.shading.xray"] },
       { label: "Overlays", items: ["world.grid.toggle", "world.overlay.stats", "world.overlay.orientation", "world.overlay.normals", "world.overlay.marks"] },
       { label: "Grid", items: ["world.grid.toggle", "-", "world.grid.square", "world.grid.rect", "world.grid.isometric", "world.grid.dimetric", "world.grid.axonometric", "world.grid.triangular", "world.grid.hex", "world.grid.polar"] },

@@ -9,7 +9,7 @@
 //
 // Public API
 //   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onLost?, onRestored?, onSafeMode? })
-//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId), frame(camera?), frameViews(views), resize(w, h, dpr),
+//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId, { moving }), frame(camera?), frameViews(views), resize(w, h, dpr),
 //                 camera(), capture(options), stats(), dispose() }>
 import { loadThree } from "./three.js";
 import { createBackend } from "./backend.js";
@@ -77,7 +77,9 @@ export async function createViewport(o) {
     scene,
     overlay,
     picker,
-    update(next, sid) {
+    /** `moving`: a frame of a playing or scrubbed animation; the pipeline and its history stay unless the camera cuts. */
+    update(next, sid, { moving = false } = {}) {
+      const cut = model?.scenes?.[sceneId]?.camera !== next.scenes?.[sid || sceneId]?.camera;
       model = next;
       sceneId = sid || Object.keys(next.scenes || {})[0];
       sync.apply(next, sceneId);
@@ -85,7 +87,7 @@ export async function createViewport(o) {
       backend.applySettings(next.renders?.[s?.render] || null);
       sync.setSettings(backend.settings);
       env.apply(scene, next.envs?.[s?.env] || null, next);
-      pipelineCamera = null; // settings or camera may have changed
+      if (!moving || cut) pipelineCamera = null; // settings or camera may have changed
     },
     camera() {
       return sync.camera(size[0] / size[1]) || ((fallbackCamera.aspect = size[0] / size[1]), fallbackCamera.updateProjectionMatrix(), fallbackCamera);

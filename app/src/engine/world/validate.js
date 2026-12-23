@@ -149,7 +149,12 @@ function track(C, path, t) {
     if (!obj(C, p, k)) return;
     num(C, `${p}.t`, k.t);
     if (!(finite(k.v) || typeof k.v === "boolean")) C.r.err(`${p}.v`, "number", "Expected a number (or true/false for a held value).");
-    if (k.e !== undefined) str(C, `${p}.e`, k.e, { max: 64 });
+    // an easing name or a cubic-bezier; tangents are [speed, influence] (scene/keyframes.js)
+    if (Array.isArray(k.e)) vecN(C, `${p}.e`, k.e, 4);
+    else if (k.e !== undefined) str(C, `${p}.e`, k.e, { max: 64 });
+    if (k.i !== undefined) vecN(C, `${p}.i`, k.i, 2);
+    if (k.o !== undefined) vecN(C, `${p}.o`, k.o, 2);
+    if (k.b !== undefined) bool(C, `${p}.b`, k.b);
     if (finite(k.t)) {
       if (k.t <= last) C.r.err(`${p}.t`, "kf-order", "Keyframes must be in increasing time order.");
       last = k.t;
@@ -397,6 +402,9 @@ function nodeChecks(C, n, key = n?.id) {
   if (n.track !== undefined && n.track !== null && obj(C, `${p}.track`, n.track)) {
     softNode(C, `${p}.track.target`, n.track.target);
     if (n.track.up !== undefined) vecN(C, `${p}.track.up`, n.track.up, 3);
+    softNode(C, `${p}.track.path`, n.track.path);
+    num(C, `${p}.track.along`, n.track.along, { optional: true });
+    bool(C, `${p}.track.align`, n.track.align, { optional: true });
   }
   if (n.tags !== undefined && list(C, `${p}.tags`, n.tags, 64)) n.tags.forEach((t, i) => str(C, `${p}.tags[${i}]`, t, { max: 64 }));
   str(C, `${p}.note`, n.note, { max: C.limits.noteLength, optional: true });
@@ -609,6 +617,7 @@ function envChecks(C, e, key) {
   oneOf(C, `${p}.bg`, e.bg, S.ENV_BG, { optional: true });
   num(C, `${p}.blur`, e.blur, { min: 0, max: 1, optional: true });
   color(C, `${p}.color`, e.color, { optional: true });
+  anim(C, `${p}.anim`, e.anim);
   if (e.sky !== undefined) obj(C, `${p}.sky`, e.sky);
   if (e.stops !== undefined && list(C, `${p}.stops`, e.stops, 16))
     e.stops.forEach((s, i) => {
@@ -681,6 +690,8 @@ function timeline(C) {
       if (!obj(C, `timeline.markers[${i}]`, k)) return;
       num(C, `timeline.markers[${i}].t`, k.t);
       str(C, `timeline.markers[${i}].name`, k.name, { max: C.limits.nameLength });
+      str(C, `timeline.markers[${i}].id`, k.id, { max: 64, optional: true });
+      softNode(C, `timeline.markers[${i}].camera`, k.camera);
     });
 }
 

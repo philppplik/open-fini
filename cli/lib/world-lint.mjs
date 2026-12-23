@@ -5,6 +5,7 @@ import { validate } from "../../app/src/engine/world/validate.js";
 import { bodyProblems } from "../../app/src/engine/world/format.js";
 import { pbrParams } from "../../app/src/engine/world/pbr.js";
 import { sceneList, walk } from "../../app/src/engine/world/tree.js";
+import { animatedTargets, cameraCuts, isAnimatable } from "../../app/src/engine/world/evaluate.js";
 import { baseMesh } from "./world-model.mjs";
 
 const MiB = 1048576;
@@ -33,6 +34,7 @@ export const LINT_RULES = {
   "light-no-shadow": { severity: "note", summary: "Directional and spot lights without shadows" },
   "camera-range": { severity: "warning", summary: "Camera clip planes that clip or waste depth precision" },
   "no-camera": { severity: "note", summary: "A scene without a camera" },
+  animation: { severity: "warning", summary: "Keys that move nothing, keys outside the timeline range, look-at targets, paths and cut cameras that are gone" },
   unused: { severity: "note", summary: "Meshes, materials, textures and images nothing uses" },
 };
 
@@ -147,6 +149,8 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (triangles > P.triangles) add("triangle-budget", "warning", `${triangles.toLocaleString("en-US")} triangles exceed the ${profile} budget of ${P.triangles.toLocaleString("en-US")}.`);
   if (drawCalls > P.drawCalls) add("draw-calls", "warning", `${drawCalls} draw calls exceed the ${profile} budget of ${P.drawCalls}.`);
 
+  if (on.has("animation")) lintAnimation(model, add, name);
+
   // textures and size
   let texBytes = 0;
   for (const [id, md] of Object.entries(model.media || {})) {
@@ -176,6 +180,23 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
     for (const id of Object.keys(model.media || {})) if (!mediaUsed.has(id)) add("unused", "note", `The image “${model.media[id].name || id}” is not used by any texture.`, { id, path: `media.${id}` });
   }
   return sort(out);
+}
+
+function lintAnimation(model, add, name) {
+  const { start = 0, end = 4 } = model.timeline || {};
+  const maps = { node: "nodes", material: "materials", env: "envs" };
+  for (const { kind, id, entry, paths } of animatedTargets(model)) {
+    const dead = paths.filter((p) => !isAnimatable(kind, entry, p));
+    if (dead.length) add("animation", "warning", `${name(entry)} has keys for ${dead.join(", ")}, which it does not have or which cannot be animated.`, { id, path: `${maps[kind]}.${id}.anim` });
+    const late = paths.filter((p) => entry.anim[p].kf.some((k) => k.t < start - 1e-6 || k.t > end + 1e-6));
+    if (late.length) add("animation", "note", `${name(entry)} has keys outside the range of the timeline (${start} to ${end} s): ${late.join(", ")}.`, { id, path: `${maps[kind]}.${id}.anim` });
+  }
+  for (const n of Object.values(model.nodes)) {
+    if (n.track?.target && !model.nodes[n.track.target]) add("animation", "warning", `${name(n)} looks at an object that is gone.`, { id: n.id, path: `nodes.${n.id}.track.target` });
+    if (n.track?.path && model.nodes[n.track.path]?.type !== "shape3d") add("animation", "warning", `${name(n)} follows a path that is gone.`, { id: n.id, path: `nodes.${n.id}.track.path` });
+  }
+  const cuts = new Set(cameraCuts(model).map((c) => c.id));
+  (model.timeline?.markers || []).forEach((k, i) => k.camera && !cuts.has(k.id) && add("animation", "warning", `The camera cut at ${k.t} s names a camera that is gone.`, { path: `timeline.markers.${i}` }));
 }
 
 const rank = { error: 0, warning: 1, note: 2 };

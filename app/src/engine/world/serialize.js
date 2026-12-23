@@ -82,7 +82,7 @@ export function canonical(model) {
     if (k === "nodes") return byId(v, node);
     if (ENTRY[k]) return byId(v, ENTRY[k]);
     if (k === "meta" && isPlain(v)) return ordered(v, META_FIELDS);
-    if (k === "timeline" && isPlain(v)) return ordered(v, TIMELINE_FIELDS, (x, tk) => (tk === "markers" && Array.isArray(x) ? x.map((m) => (isPlain(m) ? ordered(m, ["id", "t", "name"]) : sortDeep(m))) : sortDeep(x)));
+    if (k === "timeline" && isPlain(v)) return ordered(v, TIMELINE_FIELDS, (x, tk) => (tk === "markers" && Array.isArray(x) ? x.map((m) => (isPlain(m) ? ordered(m, ["id", "t", "name", "camera"]) : sortDeep(m))) : sortDeep(x)));
     return sortDeep(v);
   });
 }
