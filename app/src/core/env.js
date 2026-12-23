@@ -9,7 +9,7 @@ import { kvEntries } from "./storage.js";
 
 let buildInfoPromise = null;
 
-/** The build's build-info.json (null in development builds). Cached. */
+/** The build's build-info.json (from the dev server: `development: true`; null when it is missing). Cached. */
 export function buildInfo() {
   buildInfoPromise ||= fetch("./build-info.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return buildInfoPromise;
@@ -119,6 +119,7 @@ export async function collectSecurityStatus(app) {
     network: { offline: !!app.prefs.offlineMode, desktop: !!platform.isDesktop, updateChecks: !platform.isDesktop && "serviceWorker" in navigator && !!navigator.serviceWorker.controller },
     csp: { desktop: !!platform.isDesktop, header },
     storage: { appLock: hasLockRecord, persisted: await safe(() => navigator.storage.persisted()) },
+    programs: platform.isDesktop ? await safe(async () => (await window.__TAURI__.core.invoke("proc_policy")).policy, null) : null,
     protectedMode: !!app.prefs.protectedMode,
     safeMode: !!app.safeMode,
     confirmExternal: app.prefs.confirmExternal !== false,

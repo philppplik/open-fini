@@ -24,11 +24,11 @@ export function createBottomPanel(ws) {
 
   function renderHead(kind) {
     const p = panes[kind];
+    if (kind === "terminal") return term?.head(p.count, p.actions);
     empty(p.actions);
     const n = kind === "problems" ? ws.problemCount() : kind === "console" ? ws.consoleLines.filter((l) => l.level === "error").length : 0;
     p.count.textContent = n ? (kind === "problems" ? t("{n} problems", { n }) : t("{n} errors", { n })) : "";
     if (kind === "console") p.actions.append(iconButton({ icon: "trash3", label: "Clear console", onClick: () => ws.clearConsole() }));
-    if (kind === "terminal") p.actions.append(iconButton({ icon: "trash3", label: "Clear terminal", onClick: () => term?.clear() }));
   }
 
   function renderBody(kind) {
@@ -53,7 +53,8 @@ export function createBottomPanel(ws) {
     }
   }
   async function showTerminal() {
-    if (!term) term = (await import("./terminal.js")).createTerminal(ws);
+    const { createTerminal } = await import("./terminal.js");
+    term ||= createTerminal(ws, { onHead: () => renderHead("terminal") });
     if (!panes.terminal.body.contains(term.el)) panes.terminal.body.append(term.el);
     term.show();
   }

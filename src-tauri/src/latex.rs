@@ -3,18 +3,18 @@
 //! argument list: non-interactive, stop on the first error, shell escape off (`-no-shell-escape`,
 //! tectonic `--untrusted`, `shell_escape=f`), file access restricted to the build folder
 //! (`openout_any=p`, `openin_any=p`). The project's files are written to a fresh temporary folder,
-//! the run is killed after a timeout, and the folder is removed afterwards. Mirrors `engineArgs` in
+//! the run is ended after a timeout together with everything it started (`proc::run_to_end`), and the folder is removed afterwards. Mirrors `engineArgs` in
 //! `app/src/engine/web/latex-tools.js`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Serialize;
 
 use crate::preview_server::{random_token, safe_path, PutFile};
+use crate::proc;
 use crate::wire::{b64_decode, b64_encode};
 
 pub const ENGINES: [&str; 5] = ["latexmk", "pdflatex", "xelatex", "lualatex", "tectonic"];
@@ -106,29 +106,17 @@ fn run(engine: &str, main: &str, dir: &Path, timeout: Duration) -> Result<Compil
     let exe = which(engine).ok_or_else(|| format!("{engine} was not found on this computer."))?;
     let out = fs::File::create(dir.join(".openfini-output.txt")).map_err(|e| e.to_string())?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    let mut child = Command::new(exe)
-        .args(&args)
+    let mut cmd = Command::new(exe);
+    cmd.args(&args)
         .current_dir(dir)
         .env("openout_any", "p")
         .env("openin_any", "p")
         .env("shell_escape", "f")
         .stdin(Stdio::null())
         .stdout(out)
-        .stderr(err)
-        .spawn()
+        .stderr(err);
+    let (code, timed_out) = proc::run_to_end(&mut cmd, timeout)
         .map_err(|e| format!("Could not start {engine}: {e}"))?;
-    let start = Instant::now();
-    let (code, timed_out) = loop {
-        if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
-            break (st.code(), false);
-        }
-        if start.elapsed() > timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            break (None, true);
-        }
-        thread::sleep(Duration::from_millis(100));
-    };
     let stem = main.strip_suffix(".tex").unwrap_or(main);
     let log = fs::read(dir.join(format!("{stem}.log")))
         .or_else(|_| fs::read(dir.join(".openfini-output.txt")))

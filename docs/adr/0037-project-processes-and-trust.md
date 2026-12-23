@@ -1,9 +1,9 @@
 # ADR 0037: Folder workspaces, project trust and a supervised process host
 
-- Status: Proposed
+- Status: Accepted (2026-12-21, by the project owner, with the amendment below)
 - Date: 2026-12-21
 - Concepts: [vibe-studio-next.md](../concepts/vibe-studio-next.md), [code-studio-ide.md](../concepts/code-studio-ide.md)
-- Would amend: [ADR 0025](0025-code-studio-terminal.md) (console without a shell or PTY) and
+- Amends: [ADR 0025](0025-code-studio-terminal.md) (console without a shell or PTY) and
   [ADR 0012](0012-vscode-extensions.md) (no language servers or debuggers)
 - Number 0036 is reserved for "native engines" ([optimization concept](../concepts/optimization-native-engines.md#wave-plan))
 
@@ -38,6 +38,25 @@ feature with its own way to start programs would create several security models.
 7. **No bundled tool chains.** Node.js, language servers, debug adapters and `git` are found on the computer or
    installed on request with source, version, license and hash shown.
 8. **The browser build starts nothing.** It shows what needs the desktop app.
+
+## Amendment on acceptance (2026-12-21)
+
+Projects may run a real shell and development servers. The protections are the default, and **the person can loosen or switch off
+each of them**:
+
+- trust per folder; approval of the assistant's commands (every time, once per command, unless on a list, never); the environment
+  allow list; servers on this computer only; the log of programs;
+- every loosened control says in one plain sentence what it exposes, and loosening is confirmed in a native dialog;
+- the settings belong to Rust. The assistant has no tool for them, cannot give trust and cannot type into a person's terminal.
+
+As built in task C0.3 (`proc.rs`, `proc_cmds.rs`, `proc_policy.rs`, `workspace.rs`; [security.md](../security.md#programs-and-the-terminal)):
+
+- ConPTY, job objects and Unix terminals are called directly, not through `process-wrap` and `portable-pty` as the concept suggested: a
+  program must be in its job before it runs, also in a terminal, and `portable-pty` prefers a `conpty.dll` from the library search path.
+- Origins are *person*, *agent* and *OpenFini itself* (tunnels). *Task* and *tool service* follow with the tasks that need them.
+- "Servers on this computer only" is enforced by watching the ports of a program: it is stopped within about a second after it opened one to
+  the network. A person's own terminal shows a warning instead. A sandbox is not part of this step.
+- Editing files on disk (point 1) is task C0.2. It builds on `workspace.rs`.
 
 ## Consequences
 

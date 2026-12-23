@@ -235,7 +235,7 @@ export function relayHelpDialog(app) {
 /**
  * Optional internet tunnel for the built-in relay (desktop app): offered only when cloudflared, ngrok or tailscale is
  * installed, started only after an explicit confirmation, and shows the public URL with a warning. The CLI's argv is
- * fixed on the Rust side (src-tauri/src/cmd.rs ▸ tunnel_args); content stays end-to-end encrypted, the tunnel provider
+ * fixed on the Rust side (src-tauri/src/tunnel.rs ▸ tunnel_args); content stays end-to-end encrypted, the tunnel provider
  * sees what the relay sees (IP addresses, room ids, timing and sizes). Returns { url, stop } or null.
  */
 export async function startTunnel(app, port) {
@@ -251,14 +251,15 @@ export async function startTunnel(app, port) {
   const ok = await confirmDialog({ title: t("Share the relay over the internet?"), message: t("This starts {kind} and makes the relay on port {port} reachable from the internet through {kind}'s servers. Anyone with an invite code can then join; room content stays end-to-end encrypted, but {kind} and the relay see IP addresses, room ids, timing and sizes. Stop it when you are done.", { kind, port }), ok: t("Start tunnel"), danger: true });
   if (!ok) return null;
   const { tunnelUrl } = await import("../../vibe/terminal-policy.js");
-  let id = null;
+  const { startProgram } = await import("../../platform/programs.js");
+  let run = null;
+  let over = false;
   let text = "";
   return new Promise((resolve) => {
-    let unlisten = () => {};
     const timer = setTimeout(() => finish(null, t("The tunnel did not report a public address within 30 seconds.")), 30000);
     const stop = () => {
-      unlisten();
-      if (id != null) tauri.core.invoke("cmd_kill", { id });
+      over = true;
+      run?.stop();
     };
     function finish(url, error) {
       clearTimeout(timer);
@@ -269,16 +270,18 @@ export async function startTunnel(app, port) {
       }
       resolve({ url: url.replace(/^https:/, "wss:").replace(/\/?$/, "/"), stop });
     }
-    tauri.event.listen("openfini://cmd", (e) => {
-      const p = e.payload || {};
-      if (p.id !== id) return;
-      if (p.kind === "exit") return finish(null, t("The tunnel stopped."));
-      text += p.data;
-      const url = tunnelUrl(kind, text);
-      if (url) finish(url);
-    }).then((u) => {
-      unlisten = u;
-      return tauri.core.invoke("tunnel_start", { kind, port });
-    }).then((x) => (id = x)).catch((err) => finish(null, String(err?.message || err)));
+    startProgram("tunnel_start", { kind, port }, {
+      stopCommand: "tunnel_stop",
+      onData(_, chunk) {
+        if (over) return;
+        text += chunk;
+        const url = tunnelUrl(kind, text);
+        if (url) finish(url);
+      },
+    }).then((r) => {
+      run = r;
+      if (over) return r.stop(); // the 30 seconds passed while it was starting
+      r.done.then(() => over || finish(null, t("The tunnel stopped.")));
+    }).catch((err) => finish(null, String(err?.message || err)));
   });
 }

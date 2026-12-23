@@ -130,3 +130,9 @@ sl-dialog.of-dlg-760 { --width: min(760px, 94vw); }
 /* MCP server indicator (proto/mcp-host.js): shown in the status bar while the Proto Studio's MCP server runs */
 .of-mcpdot { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; color: var(--of-text); font: 600 11px var(--of-font); cursor: pointer; background: var(--of-active); border: 1px solid var(--of-border); }
 .of-mcpdot:hover, .of-mcpdot:focus-visible { border-color: var(--of-accent); }
+/* Settings ▸ Security and privacy ▸ Programs and terminal (ui/settings-programs.js) */
+.of-prog__warn { color: #e0a030; }
+.of-prog__list { padding: 10px 0; }
+.of-prog__item { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.of-prog__item code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--of-mono); }
+.of-prog__more > summary { padding: 10px 0; cursor: pointer; }

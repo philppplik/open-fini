@@ -170,6 +170,11 @@ export async function exportDialog(app, preset = {}) {
     }
   }
 
+  // a quiet line when a placed asset needs a visible credit (assets/credits.js)
+  import("../assets/credits.js").then((m) => {
+    const n = m.creditProblems(m.collectCredits(app.doc)).length;
+    if (n) info.after(h("p.of-hint", t("{n, plural, one {# placed asset needs} other {# placed assets need}} a credit or a look at the license: File ▸ Credits.", { n })));
+  }).catch(() => {});
   renderPresets();
   render();
 

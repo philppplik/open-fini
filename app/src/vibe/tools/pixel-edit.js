@@ -1,7 +1,7 @@
 // Vibe "Image editing" tools: native photo edits without image generation. The work (one history step, worker pool)
 // is in studios/tools/native-edit-ops.js, loaded on first call; edit names and defaults: engine/pixel/native-edit-list.js.
 import { tool, S, requireDoc } from "./helpers.js";
-import { Mask } from "../../core/pixel.js";
+import { Mask } from "../../engine/pixel/index.js";
 
 const EDITS = ["remove_background", "auto_white_balance", "auto_levels", "auto_contrast", "color_replace", "sharpen", "denoise", "vignette", "tilt_shift", "upscale"];
 const run = async (app, fn, ...args) => {

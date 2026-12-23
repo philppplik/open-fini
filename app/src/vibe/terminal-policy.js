@@ -1,9 +1,10 @@
-// Policy of the assistant's run_command tool (desktop app only, off by default, every call approved). Pure: decides
-// whether an argv may run and where; the Rust side (src-tauri/src/cmd.rs) runs it without a shell and enforces the
+// Policy of the assistant's run_command tool (desktop app only, off by default). Pure: decides
+// whether an argv may run and where; the Rust side (src-tauri/src/proc_cmds.rs) runs it without a shell and enforces the
 // working directory, time limit and output cap again. Docs: docs/security.md ▸ Terminal access.
 //
 // Public API
 //   DEFAULT_TERMINAL()  normalizeTerminal(t)  programName(argv0) → "git"
+//   isInside(dir, root) → boolean (text only; the desktop app checks the real folders)
 //   checkCommand(argv, policy) → null | reason      resolveCwd(cwd, roots) → absolute path (throws outside the roots)
 //   parseArgv(text) → string[]   (UI helper for the user's own console: quotes, no expansion, no operators)
 //   tunnelUrl(kind, text) → public URL printed by cloudflared / ngrok / tailscale, or ""
@@ -44,6 +45,13 @@ export function checkCommand(argv, policy) {
 
 const norm = (p) => String(p).replace(/\\/g, "/").replace(/\/+$/, "");
 
+/** True when `dir` is `root` or below it. Windows paths compare without case. */
+export function isInside(dir, root) {
+  const [d, r] = [norm(dir), norm(root)];
+  const eq = /^[a-z]:/i.test(d) ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
+  return eq(d, r) || eq(d.slice(0, r.length + 1), `${r}/`);
+}
+
 /** Resolves `cwd` (absolute, or relative to the first root) and checks it lies inside one of `roots`. */
 export function resolveCwd(cwd, roots) {
   const rs = (roots || []).map(norm).filter(Boolean);
@@ -56,9 +64,7 @@ export function resolveCwd(cwd, roots) {
     else if (seg !== "." && seg !== "") parts.push(seg);
   }
   const out = (abs.startsWith("/") ? "/" : "") + parts.join("/");
-  const ci = /^[a-z]:/i.test(out);
-  const eq = (a, b) => (ci ? a.toLowerCase() === b.toLowerCase() : a === b);
-  if (!rs.some((r) => eq(out, r) || eq(out.slice(0, r.length + 1), `${r}/`))) throw new Error(`“${cwd}” is outside the opened folders.`);
+  if (!rs.some((r) => isInside(out, r))) throw new Error(`“${cwd}” is outside the opened folders.`);
   return out;
 }
 
