@@ -17,16 +17,17 @@
 //   `id` is stable across calls for the same problem ("<rule>:<layer key>[:<path>]"), so a client can lint, show the
 //   report and fix a chosen subset. `node` is the layer key (a layer inside an instance is "<instance>/<source>").
 // Rules (RULES): contrast, touch-target, unbound-color, unbound-spacing, off-grid, detached-style, inactive-override,
-//   detached-instance, empty-frame, naming, overflow-text, unused-token.
+//   detached-instance, empty-frame, naming, overflow-text, unused-token, license-credit.
 import { createResolver, walkResolved } from "./resolve.js";
 import { layout } from "./layout.js";
 import { textStyleOf } from "./css.js";
 import { field } from "./schema.js";
+import { collectCredits, creditProblems, licenseLabel } from "../../assets/credits.js";
 import { pageList, indexOf, ancestors } from "./tree.js";
 import { overridePaths } from "./components.js";
 import { bindingsIn, canBind, isBinding, variableValue } from "./variables.js";
 
-export const RULES = Object.freeze(["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token"]);
+export const RULES = Object.freeze(["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token", "license-credit"]);
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
@@ -343,6 +344,14 @@ export function lint(model, { page = null, ids = null, rules = null, measurer = 
     for (const [vid, v] of Object.entries(items)) for (const [, a] of bindingsIn([v?.values, v?.ext])) if (a !== vid) used.add(a);
     for (const [vid, v] of Object.entries(items)) if (!used.has(vid)) add("unused-token", "info", vid, `The variable “${v?.name}” is not used by any layer, style or variable.`, { label: "Delete the variable", ops: [{ op: "var.delete", ids: [vid] }], safe: false });
     for (const [sid, s] of Object.entries(styles)) if (!usedStyles.has(sid)) add("unused-token", "info", sid, `The style “${s?.name}” is not used by any layer.`, { label: "Delete the style", ops: [{ op: "style.delete", ids: [sid] }], safe: false });
+  }
+
+  // placed assets whose license asks for a credit or a closer look (whole document, once per asset)
+  if (on("license-credit") && !ids) {
+    for (const { credit: c, message } of creditProblems(collectCredits({ office: { kind: "proto", model } }))) {
+      const at = Object.values(nodes).find((n) => isObj(n) && Array.isArray(n.credits) && n.credits.some((x) => x?.name === c.name && x?.set === c.set));
+      if (at) add("license-credit", "info", at.id, `“${c.name}”${c.set ? ` (${c.set})` : ""}, ${licenseLabel(c)}: ${message}`);
+    }
   }
 
   const counts = { error: 0, warning: 0, info: 0 };

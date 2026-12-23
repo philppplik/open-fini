@@ -10,6 +10,7 @@ import { renderTable } from "./layout/table-render.js";
 import { normalizeChart, resolveData, describeChart } from "./layout/chart-data.js";
 import { renderChart } from "./layout/chart-render.js";
 import { createCanvas } from "../core/doc.js";
+import { loadPixelEngine } from "./pixel/registry.js";
 
 /** Bump when something outside a node changes what it draws (an asset finishes decoding, ...). */
 export const dlState = { version: 0 };
@@ -90,9 +91,9 @@ export function ensureGradientEngine() {
 let gradientRaster = null;
 let gradientRasterLoad = null;
 const loadGradientRaster = () => (gradientRasterLoad ||= import("./paint/gradient-raster.js").then((m) => (gradientRaster = m)));
-/** Loads every on-demand paint engine (mesh rasterizer, gradient model, conic images for SVG) before an export renders. */
+/** Loads every on-demand paint engine (mesh rasterizer, gradient model, conic images for SVG, pixel effects) before an export renders. */
 export function ensurePaintEngines() {
-  return Promise.all([ensureMeshEngine(), ensureGradientEngine(), loadGradientRaster()]);
+  return Promise.all([ensureMeshEngine(), ensureGradientEngine(), loadGradientRaster(), loadPixelEngine()]);
 }
 /**
  * A conic paint as a PNG image for the SVG backend's `conicImage` option: { href, x, y, w, h } or null (before

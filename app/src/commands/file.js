@@ -335,6 +335,7 @@ export function registerFileCommands(app) {
   // troubleshooting and security (docs/troubleshooting.md, docs/security.md)
   def("help.troubleshoot", "Troubleshooting…", async (a, o) => (await import("../ui/diagnostics-dialog.js")).troubleshootingDialog(a, o?.tab), { shortcut: "Mod+Shift+F1", icon: "bug" });
   def("help.doctor", "Doctor…", async (a) => (await import("../ui/doctor-dialog.js")).doctorDialog(a), { icon: "activity" });
+  def("help.commandLine", "Command Line Tool…", (a) => a.run("settings.open", { section: "commandline" }), { icon: "terminal", enabled: () => platform.isDesktop, desktopOnly: true });
   def("help.copyReport", "Copy Diagnostic Report", async (a) => (await import("../ui/diagnostics-dialog.js")).copyReport(a));
   def("help.saveBundle", "Save Diagnostic Bundle…", async (a) => (await import("../ui/diagnostics-dialog.js")).saveBundle(a));
   def("help.safeMode", "Restart in Safe Mode…", async (a) => {

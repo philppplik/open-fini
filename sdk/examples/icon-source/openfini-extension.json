@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schema/openfini-extension.schema.json",
+  "id": "openfini-examples.icon-source",
+  "name": "Icon Source",
+  "version": "1.0.0",
+  "description": "Assets panel: adds a small icon set of its own, with author and license, as a source you can search.",
+  "engines": {
+    "openfini": ">=1.3.0"
+  },
+  "main": "main.js",
+  "activationEvents": [
+    "onAssets"
+  ],
+  "permissions": [
+    "assets"
+  ]
+}
