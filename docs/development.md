@@ -84,6 +84,8 @@ Rules that explain most of the code:
 * Pure modules get unit tests with synthetic fixtures; parsers get hostile-input tests (truncation, huge sizes, bad offsets).
 * UI changes need a manual check in Chromium (the repo ships a dev server: `npm start`, or `node scripts/serve.mjs --port N`). The app
   is exposed as `window.openfini` for scripting (`setStudio`, `run(commandId)`, `prefs`, `doc`, `toast`, `emit/on`).
+* `npm run check:layout` opens every studio at 390, 600, 768 and 1024 px in headless Chromium and fails when the main area
+  gets too narrow, a drawer does not open or a control sits outside the window. Run it after layout changes.
 * `npm run build && npm run check:size` must pass; CI runs tests on Linux, macOS and Windows plus the Rust build.
 * The Demo (mock) Vibe provider makes AI features testable without keys; extend `app/src/ai/providers/mock.js` when you add tools.
 * `ofini` (`cli/ofini.mjs`; `npm link` or `npm run ofini -- <command>`) inspects, validates, repairs, converts and exports documents without the app, for CI and bug reports: [cli.md](cli.md), architecture in [ADR 0032](adr/0032-ofini-cli.md). It imports the app's pure modules, so keep `core/`, `engine/` and the Office apps' `create` / `open` / `save` free of DOM access at import time; `tests/packaging/ofini-cli.test.js` runs every command in plain Node.

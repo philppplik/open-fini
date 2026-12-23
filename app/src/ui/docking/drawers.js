@@ -2,6 +2,7 @@
 // at each end of the document tabs opens the drawer of that side; only one is open at a time. A click beside it, Escape
 // and switching the studio or the document close it.
 import { h } from "../../core/util.js";
+import { N_ } from "../../i18n/index.js";
 import { iconButton } from "../controls.js";
 
 const SIDES = ["left", "right"];
@@ -11,8 +12,8 @@ export function createDrawers(app, layout, { onChange }) {
   let open = null; // the side whose drawer is open
   let used = {}; // side -> has panels
   const buttons = {
-    left: iconButton({ icon: "layout-sidebar-inset", label: "Left panels", cls: "of-dktoggle of-dktoggle--left", onClick: () => toggle("left") }),
-    right: iconButton({ icon: "layout-sidebar-inset-reverse", label: "Right panels", cls: "of-dktoggle of-dktoggle--right", onClick: () => toggle("right") }),
+    left: iconButton({ icon: "layout-sidebar-inset", label: N_("Left panels"), cls: "of-dktoggle of-dktoggle--left", onClick: () => toggle("left") }),
+    right: iconButton({ icon: "layout-sidebar-inset-reverse", label: N_("Right panels"), cls: "of-dktoggle of-dktoggle--right", onClick: () => toggle("right") }),
   };
   const scrim = h("div.of-dkscrim", { "aria-hidden": "true" });
   scrim.addEventListener("pointerdown", () => set(null));

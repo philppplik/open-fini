@@ -70,6 +70,6 @@ export function installHeaderFit(app, header, { studioBar }) {
   };
   new ResizeObserver(schedule).observe(header);
   new MutationObserver(schedule).observe(actions, { childList: true });
-  for (const ev of ["studio", "doc", "menuschanged", "locale", "prefs", "quickactions"]) app.on(ev, schedule);
+  for (const ev of ["studio", "doc", "menuschanged", "officekind", "locale", "prefs", "quickactions"]) app.on(ev, schedule);
   schedule();
 }

@@ -986,7 +986,9 @@ sl-dialog.of-settings::part(body) { padding: 0; display: flex; min-height: 0; ov
 .of-set__swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--of-border); }
 .of-set__swatch[aria-pressed="true"] { border-color: var(--of-bg-panel); box-shadow: 0 0 0 2px var(--of-text); }
 .of-set__empty { padding: 30px 0; color: var(--of-text-dim); text-align: center; }
-@media (max-width: 720px) { .of-set { flex-direction: column; } .of-set__nav { width: auto; border-right: 0; border-bottom: 1px solid var(--of-border-soft); padding: 0 8px 8px; } .of-set__tabs { display: none; } .of-set__pick { display: block; } .of-set__search { margin: 8px 4px 0; position: static; } }
+@media (max-width: 720px) { .of-set { flex-direction: column; } .of-set__nav { width: auto; border-right: 0; border-bottom: 1px solid var(--of-border-soft); padding: 0 8px 8px; } .of-set__tabs { display: none; } .of-set__pick { display: block; } .of-set__search { margin: 8px 4px 0; position: static; }
+  /* a wide control moves below its label, a switch stays beside it */
+  .of-set__body { padding: 16px; } .of-set__row { flex-wrap: wrap; gap: 8px 16px; } .of-set__row > :first-child:not(:only-child) { flex: 1 1 150px; min-width: 0; } .of-set__ctl { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; } .of-set .of-seg { flex-wrap: wrap; } }
 
 .of-dropveil { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; background: color-mix(in srgb, var(--of-bg-app) 70%, transparent); backdrop-filter: blur(3px); pointer-events: none; }
 .of-dropveil > div { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 34px 54px; border-radius: 18px; border: 2px dashed var(--of-accent); background: var(--of-bg-panel); box-shadow: var(--of-shadow); }

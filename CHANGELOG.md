@@ -15,6 +15,8 @@ All notable changes to OpenFini are documented here. The format follows
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Fixed
+- **Narrow windows and phones** ([guide](docs/workspaces.md#narrow-windows)): in windows up to 960 px wide the main area of most studios shrank, at phone width to a strip of 10 pixels. It now keeps the full width, and the panels are drawers with one button at each end of the document tabs. The tools of the Scene timeline and of Proto, the Office menus and wide controls in the Settings wrap or move into a menu instead of being cut off.
+- **Vibe: the Chats, Canvas and Activity panels work before a document is open**; they were grayed out, including their *New document…* button.
 - **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 - **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.
 

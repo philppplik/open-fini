@@ -137,8 +137,8 @@ body.of-dkwin > .of-dkgroup { flex: 1 1 0; display: flex; flex-direction: column
   .of-dktoggle--left { justify-self: start; margin-left: 6px; }
   .of-dktoggle--right { justify-self: end; margin-right: 6px; }
   .of-layout.has-dock-left:not(.no-doc) > .of-dktoggle--left, .of-layout.has-dock-right:not(.no-doc) > .of-dktoggle--right { display: inline-grid; }
-  .of-layout.has-dock-left > .of-doctabs { padding-left: 40px; }
-  .of-layout.has-dock-right > .of-doctabs { padding-right: 40px; }
+  .of-layout.has-dock-left:not(.no-doc) > .of-doctabs { padding-left: 40px; }
+  .of-layout.has-dock-right:not(.no-doc) > .of-doctabs { padding-right: 40px; }
   .of-dktoggle[aria-expanded="true"] { background: var(--of-accent-soft); color: var(--of-text); }
 }
 
