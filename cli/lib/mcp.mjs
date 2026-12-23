@@ -1,4 +1,4 @@
-// `ofini mcp`: OpenFini's MCP server over stdio (docs/mcp-server.md, ADR 0043).
+// `ofini mcp`: OpenFini's MCP server over stdio (docs/mcp-server.md, ADR 0045).
 //
 //   ofini mcp                         relays to the running desktop app (Streamable HTTP on 127.0.0.1, address and
 //                                     token from the endpoint file the app writes while its server runs)

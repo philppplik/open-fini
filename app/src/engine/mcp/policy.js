@@ -1,4 +1,4 @@
-// What an external agent may do (docs/mcp-server.md ▸ Permissions, ADR 0043). Pure data and one decision function, so
+// What an external agent may do (docs/mcp-server.md ▸ Permissions, ADR 0045). Pure data and one decision function, so
 // the rules can be read and tested in one place. The person chooses a profile per agent; nothing here can be changed
 // by an agent, and no tool leads to this file's state.
 //

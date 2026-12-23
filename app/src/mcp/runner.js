@@ -1,5 +1,5 @@
 // What an external agent reaches beyond the proto_* tools: the assistant's tools of every studio, run for one document
-// (docs/mcp-server.md, ADR 0043). It builds `host.suite` and `host.around` for engine/mcp/providers/suite.js, for the app
+// (docs/mcp-server.md, ADR 0045). It builds `host.suite` and `host.around` for engine/mcp/providers/suite.js, for the app
 // (src/mcp/host.js) and for one file without a window (cli/lib/mcp-file.mjs). No DOM.
 //
 //   createRunner({ app, documents(s), onOpen(s, doc), kind }) → { suite, around, activity }

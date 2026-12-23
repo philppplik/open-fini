@@ -1,4 +1,4 @@
-# ADR 0043: External agents work in every studio through a few tools and permission profiles
+# ADR 0045: External agents work in every studio through a few tools and permission profiles
 
 - Status: Proposed
 - Date: 2026-12-23

@@ -1,4 +1,4 @@
-// OpenFini's MCP server inside the desktop app (docs/mcp-server.md, ADR 0043): the document host of
+// OpenFini's MCP server inside the desktop app (docs/mcp-server.md, ADR 0045): the document host of
 // engine/mcp/server.js for every studio, and the bridge to the native HTTP transport (src-tauri/src/mcp_server.rs).
 // Loaded only when the server is turned on (Settings ▸ Artificial intelligence ▸ MCP server) or that page is opened.
 //

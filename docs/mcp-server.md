@@ -2,7 +2,7 @@
 
 Claude Code, Cursor, Codex and other agents can work in the documents you have open in OpenFini, in every studio, through the
 [Model Context Protocol](https://modelcontextprotocol.io) (specification 2025-11-25). You decide which documents an agent may use
-and what it may do there. Decisions and reasons: [ADR 0043](adr/0043-agents-in-every-studio.md). For agents themselves there is a
+and what it may do there. Decisions and reasons: [ADR 0045](adr/0045-agents-in-every-studio.md). For agents themselves there is a
 [short guide](agent-guide.md).
 
 The server is **off by default**.

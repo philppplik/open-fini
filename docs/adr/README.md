@@ -45,4 +45,4 @@ in place and are marked as such.
 | [0040](0040-folders-on-disk.md) | Opened folders are edited on disk: explicit save, versions on every write, conflicts as a choice, path checks in Rust; a single page loads its linked files | Accepted |
 | [0041](0041-vibe-app-builder.md) | Apps in the Vibe Studio: an approved plan before any change, SQLite data as a project file, errors repaired within limits in the same run | Accepted |
 | [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |
-| [0043](0043-agents-in-every-studio.md) | External agents work in every studio through a few tools, one policy table and permission profiles | Proposed |
+| [0045](0045-agents-in-every-studio.md) | External agents work in every studio through a few tools, one policy table and permission profiles | Proposed |

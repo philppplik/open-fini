@@ -1,4 +1,4 @@
-// OpenFini's MCP server (docs/mcp-server.md, ADR 0043): a transport-neutral JSON-RPC handler for the Model Context
+// OpenFini's MCP server (docs/mcp-server.md, ADR 0045): a transport-neutral JSON-RPC handler for the Model Context
 // Protocol 2025-11-25 that lets external agents (Claude Code, Cursor, Codex …) work in the open documents of every
 // studio. Pure: no DOM, no network, no file system. The transports (src-tauri/src/mcp_server.rs + src/mcp/host.js on
 // the desktop, cli/lib/mcp.mjs over stdio) only move messages; what the protocol means happens here, so one
