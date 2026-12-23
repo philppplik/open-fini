@@ -13,7 +13,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Layout | 50 | 20 | 9 | 54 | 10 | 0 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
-| Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
+| Document | 94 | 27 | 6 | 36 | 7 | 0 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 0 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 0 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1084** | **434** | **151** | — | **104** | **32** | **72** |
+| **Total** | **1086** | **436** | **151** | — | **104** | **32** | **72** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -34,10 +34,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 434.
-* Assistant tools no skill names: 122 of 434.
-* Size of all tool definitions together: about 98k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1084. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 22 of 436.
+* Assistant tools no skill names: 122 of 436.
+* Size of all tool definitions together: about 99k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1086. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -92,8 +92,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Document
 
-* Commands, office (92): `office.acceptAll`, `office.alignCenter`, `office.alignLeft`, `office.alignRight`, `office.bold`, `office.bullets`, `office.cellShading`, `office.clearFormatting`, `office.colLeft`, `office.colRight`, `office.copy`, `office.cut`, `office.darkPage`, `office.deleteCol`, `office.deleteRow`, `office.deleteTable`, `office.design`, `office.distributeColumns`, `office.editTextBox`, `office.export`, `office.exportDocx`, `office.exportHtml`, `office.exportMd`, `office.exportOdt`, `office.exportPdf`, `office.exportRtf`, `office.exportTxt`, `office.find`, `office.fitTable`, `office.headerFooter`, `office.headerRow`, `office.heading1`, `office.heading2`, `office.heading3`, `office.home`, `office.imageProperties`, `office.importReport`, `office.indent`, `office.insertDate`, `office.insertFootnote`, `office.insertImage`, `office.insertLink`, `office.insertPageBreak`, `office.insertPageNumber`, `office.insertRule`, `office.insertSectionBreak`, `office.insertTable`, `office.insertTextBox`, `office.insertToc`, `office.italic`, `office.justify`, `office.mergeCells`, `office.normal`, `office.numbering`, `office.openLink`, `office.outdent`, `office.pageSetup`, `office.paragraph`, `office.paste`, `office.pastePlain`, `office.printLayout`, `office.properties`, `office.rejectAll`, `office.removeHighlight`, `office.removeLink`, `office.replace`, `office.review`, `office.rowAbove`, `office.rowBelow`, `office.selectAll`, `office.showOutline`, `office.showStyles`, `office.sortAsc`, `office.sortDesc`, `office.spellcheck`, `office.splitCell`, `office.strike`, `office.styles`, `office.subscript`, `office.superscript`, `office.tableBorders`, `office.tableStyles`, `office.totalRow`, `office.trackChanges`, `office.underline`, `office.updateStyle`, `office.webLayout`, `office.wordCount`, `office.zoom100`, `office.zoomIn`, `office.zoomOut`, `office.zoomWidth`
-* Assistant tools (25): `office_new_document`, `office_read_document`, `office_find`, `office_insert_blocks`, `office_replace_text`, `office_set_style`, `office_apply_format`, `office_insert_table`, `office_set_page_setup`, `office_export`, `office_list_sections`, `office_read_section`, `office_rewrite_section`, `office_move_section`, `office_check_accessibility`, `office_apply_design`, `office_update_style`, `office_table_style`, `office_insert_section_break`, `office_insert_text_box`, `office_insert_toc`, `office_track_changes`, `office_design_info`, `office_table_edit`, `office_insert_styled_table`
+* Commands, office (94): `office.acceptAll`, `office.alignCenter`, `office.alignLeft`, `office.alignRight`, `office.bold`, `office.bullets`, `office.cellShading`, `office.clearFormatting`, `office.colLeft`, `office.colRight`, `office.copy`, `office.cut`, `office.darkPage`, `office.deleteCol`, `office.deleteRow`, `office.deleteTable`, `office.design`, `office.distributeColumns`, `office.editTextBox`, `office.export`, `office.exportDocx`, `office.exportHtml`, `office.exportMd`, `office.exportOdt`, `office.exportPdf`, `office.exportRtf`, `office.exportTxt`, `office.find`, `office.fitTable`, `office.headerFooter`, `office.headerRow`, `office.heading1`, `office.heading2`, `office.heading3`, `office.home`, `office.imageProperties`, `office.importReport`, `office.indent`, `office.insertCaption`, `office.insertCrossReference`, `office.insertDate`, `office.insertFootnote`, `office.insertImage`, `office.insertLink`, `office.insertPageBreak`, `office.insertPageNumber`, `office.insertRule`, `office.insertSectionBreak`, `office.insertTable`, `office.insertTextBox`, `office.insertToc`, `office.italic`, `office.justify`, `office.mergeCells`, `office.normal`, `office.numbering`, `office.openLink`, `office.outdent`, `office.pageSetup`, `office.paragraph`, `office.paste`, `office.pastePlain`, `office.printLayout`, `office.properties`, `office.rejectAll`, `office.removeHighlight`, `office.removeLink`, `office.replace`, `office.review`, `office.rowAbove`, `office.rowBelow`, `office.selectAll`, `office.showOutline`, `office.showStyles`, `office.sortAsc`, `office.sortDesc`, `office.spellcheck`, `office.splitCell`, `office.strike`, `office.styles`, `office.subscript`, `office.superscript`, `office.tableBorders`, `office.tableStyles`, `office.totalRow`, `office.trackChanges`, `office.underline`, `office.updateStyle`, `office.webLayout`, `office.wordCount`, `office.zoom100`, `office.zoomIn`, `office.zoomOut`, `office.zoomWidth`
+* Assistant tools (27): `office_new_document`, `office_read_document`, `office_find`, `office_insert_blocks`, `office_replace_text`, `office_set_style`, `office_apply_format`, `office_insert_table`, `office_set_page_setup`, `office_export`, `office_list_sections`, `office_read_section`, `office_rewrite_section`, `office_move_section`, `office_check_accessibility`, `office_apply_design`, `office_update_style`, `office_table_style`, `office_insert_section_break`, `office_insert_text_box`, `office_insert_toc`, `office_insert_caption`, `office_insert_reference`, `office_track_changes`, `office_design_info`, `office_table_edit`, `office_insert_styled_table`
 * Skills (7): `write-business-document`, `write-report`, `polish-document`, `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `studio-guide-document`
 * MCP tools (0): none
 * CLI commands (0): none

@@ -7,6 +7,11 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Different first page and odd/even headers and footers in Document**: in *Document ▸ Header & Footer…*, kept in Word, OpenDocument
+  and Rich Text files and in PDF exports.
+- **Captions and cross-references in Document** ([guide](docs/office-studio.md#editing)): numbered captions for pictures and tables, and
+  references to headings, captions and numbered paragraphs that follow their target. Kept as fields in Word and OpenDocument files;
+  the assistant can insert both. PDF exports now print page numbers in the table of contents.
 - **Animations in Presentation** ([guide](docs/office-slides.md#animations)): entrance, emphasis, exit and motion paths for every object,
   also paragraph by paragraph, on click, with or after the previous one. They play in the slide show, stand still with reduced motion,
   are kept in PowerPoint and OpenDocument files, and the assistant can set them.
@@ -53,6 +58,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- Word files with several sections show the header and footer in all of them, not only in the last one.
+- OpenDocument files keep the alignment and formatting of header and footer text.
 - **Comments**: a thread with a deleted message no longer disappears when the document is reopened; a sent reply no longer stays in the
   reply field; Ctrl+Alt+M works in Office Studio.
 - **Spreadsheet**: 1,500 typed in German became 1500 and 3,5 became text. Editing a date or percent cell shows the date or percentage, not

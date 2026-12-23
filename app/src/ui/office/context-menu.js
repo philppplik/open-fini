@@ -16,6 +16,7 @@ function register() {
       const ed = ctx.data.editor;
       const items = ["office.cut", "office.copy", "office.paste", "office.pastePlain", "-", "office.insertLink"];
       if (ed.linkAt()) items.push("office.openLink", "office.removeLink");
+      items.push("office.insertCrossReference");
       items.push({ label: "Paragraph", items: ["office.bullets", "office.numbering", "office.indent", "office.outdent", "-", "office.paragraph", "office.clearFormatting"] });
       return items;
     },
@@ -24,13 +25,13 @@ function register() {
     id: "office.table",
     priority: 45,
     matches: (ctx) => isOffice(ctx) && !!ctx.data.editor.tableContext(),
-    items: () => [{ label: "Table", icon: "table", items: ["office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", "office.mergeCells", "office.splitCell", "office.headerRow", "office.cellShading", "office.tableBorders"] }],
+    items: () => [{ label: "Table", icon: "table", items: ["office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", "office.mergeCells", "office.splitCell", "office.headerRow", "office.cellShading", "office.tableBorders", "-", "office.insertCaption"] }],
   });
   registerContextProvider({
     id: "office.image",
     priority: 45,
     matches: (ctx) => isOffice(ctx) && !!ctx.data.editor.el.querySelector(".of-oed__img.is-selected"),
-    items: () => ["office.imageProperties"],
+    items: () => ["office.imageProperties", "office.insertCaption"],
   });
   registerContextProvider({
     id: "office.ai",

@@ -49,8 +49,15 @@ recognized and you get an honest explanation instead of a broken import (see [No
   float right with the text flowing around it).
 * **Footnotes**: *Insert ▸ Footnote…*; the notes are listed at the end of the document in the editor, double-click a
   number to edit it. DOCX and ODT exports write real footnotes.
+* **Captions**: *Insert ▸ Caption…* (or right-click a picture or table) adds "Figure 1: …" below a picture or above a
+  table. Every label counts for itself; *Other label…* takes any word. Numbers update themselves.
+* **Cross-references**: *Insert ▸ Cross-Reference…* lists the headings, captions and numbered paragraphs; type to filter,
+  `Enter` inserts. A reference shows label and number, the text, the whole caption or the page, and follows its target
+  when that moves, is renumbered or rewritten. `Mod+click` goes to the target, a double-click changes the reference;
+  `[?]` marks one whose target was deleted.
 * **Header and footer**: *Document ▸ Header & Footer…* (or double-click the header area). `{PAGE}`, `{PAGES}` and
-  `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`.
+  `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`. *Different first page* and *Different odd and even
+  pages* add their own texts for those pages (leave the first page empty for a clean title page).
 * **Page setup**: size (A3, A4, A5, Letter, Legal or custom), orientation, margins, header and footer distance and
   columns of the first section (see *Sections and columns*).
 * **Find and replace**: `Mod+F` / `Mod+H`, with match case, whole words and regular expressions (`$1` groups in the
@@ -97,7 +104,8 @@ dialogs in `ui/office/design-ui.js`; every action is one undo step.
 | --- | --- | --- | --- |
 | Themes, style sets, table styles | kept (as styles and cell formatting) | kept | kept |
 | Sections with columns | kept (section properties per section, continuous or next page) | kept (`text:section` with `style:columns`; a *next page* section starts with a page break) | one column; a *next page* section becomes a page break |
-| Table of contents | a real TOC field (Word refreshes page numbers) with the current entries | plain paragraphs | plain paragraphs |
+| Table of contents | a real TOC field (Word refreshes page numbers) with the current entries | plain paragraphs | plain paragraphs (PDF: with page numbers) |
+| Captions, cross-references | `SEQ`, `REF` and `PAGEREF` fields, read back (references to other bookmarks keep their stored text) | `text:sequence`, `text:sequence-ref` and `text:bookmark-ref`, read back | their current text |
 | Text boxes | floating text boxes (`wps:wsp` in `wp:anchor` with square wrapping, VML fallback), formatting kept, read back | floating frames (`draw:frame` with `draw:text-box`), read back | indented paragraphs with their formatting after the anchor paragraph |
 | Wrapped images | floating (`wp:anchor`, left or right, square wrapping), read back | floating frames (left or right), read back | inline |
 | Tracked changes | kept: insertions and deletions (`w:ins` / `w:del`), format changes (`w:rPrChange`), paragraph changes (`w:pPrChange`), inserted and deleted paragraph marks; read back from Word files too | accepted on export | accepted on export |
@@ -136,7 +144,7 @@ edit of that paragraph wins (you get a notice). Other members' carets are shown.
 
 | Format | Open | Save / export | What is kept | Simplified or not supported |
 | --- | --- | --- | --- | --- |
-| Word `.docx` (`.docm`; templates `.dotx`, `.dotm` open as a new untitled document) | yes | yes | text formatting, named paragraph styles with inheritance, theme fonts, lists (numbering definitions, levels, list styles), tables (grid widths, `gridSpan`, `vMerge`, shading, borders, header rows), inline and floating images (PNG, JPEG, GIF, SVG with PNG fallback), hyperlinks (also as fields), footnotes and endnotes (as footnotes), comments with replies, page breaks, header and footer (default) with page fields, page size, margins, columns, document properties | character styles become direct formatting; equations become plain text; images in front of or behind the text become inline; charts, SmartArt, shapes, EMF/WMF images and OLE objects are dropped; sections keep their columns but share one page size and margins; first/even page headers are replaced by the default one; macros are never run (`.docm` content is read as a document only) |
+| Word `.docx` (`.docm`; templates `.dotx`, `.dotm` open as a new untitled document) | yes | yes | text formatting, named paragraph styles with inheritance, theme fonts, lists (numbering definitions, levels, list styles), tables (grid widths, `gridSpan`, `vMerge`, shading, borders, header rows), inline and floating images (PNG, JPEG, GIF, SVG with PNG fallback), hyperlinks (also as fields), footnotes and endnotes (as footnotes), comments with replies, page breaks, headers and footers with page fields, also different ones on the first page and on even pages, page size, margins, columns, document properties | character styles become direct formatting; equations become plain text; images in front of or behind the text become inline; charts, SmartArt, shapes, EMF/WMF images and OLE objects are dropped; sections keep their columns but share one page size and margins; macros are never run (`.docm` content is read as a document only) |
 | OpenDocument `.odt` (`.fodt`; template `.ott` opens as a new untitled document) | yes | yes | the same set as DOCX: styles and automatic styles, nested lists with list styles, tables with spans and cell properties, frames with images, notes, links, page layout of the default master page, header and footer, metadata | sections keep their columns; indexes become plain paragraphs; text frames inside text frames become text; drawing shapes and embedded objects are dropped |
 | Rich Text `.rtf` | yes | yes | fonts, colors, sizes, bold / italic / underline / strike, sub / superscript, highlight, paragraph alignment, spacing, indents, styles (stylesheet), lists (`\pn` and `\ls`), tables with merged cells and shading, PNG/JPEG pictures, footnotes, hyperlinks and page fields, headers and footers, page size and margins, Unicode (`\uN`) | non-Windows-1252 code pages are read as Windows-1252; WMF/EMF pictures and nested tables are simplified; SVG images are written as PNG |
 | HTML `.html` | yes (sanitized) | yes | headings, paragraphs, inline formatting and colors, lists, tables with spans, `data:` images, links, footnote sections; exports clean semantic HTML with embedded CSS (`@page` size and margins) and data-URI images | scripts, styles, frames, forms, event handlers and `javascript:` links are removed; remote images are not downloaded |
@@ -169,8 +177,7 @@ shown as a toast with *Details*).
 | PowerPoint, Impress, Keynote (`.pptx`, `.ppt`, `.odp`, `.key`) | Opened by the Presentation app when this version includes it; otherwise export the slides as PDF and open the PDF (every slide becomes an editable page in the Layout studio). |
 | Excalidraw, tldraw (`.excalidraw`, `.tldraw`) | Opened by the Whiteboard app when this version includes it; otherwise export SVG/PNG from the tool. |
 
-Mail merge, drawing shapes, different first/even page headers and page borders are not
-supported yet.
+Mail merge, drawing shapes, page borders and a list of figures are not supported yet.
 
 ## How pages are drawn
 
@@ -188,7 +195,7 @@ covers letters, reports, proposals, memos and resumes. Semantic tools work by he
 `office_read_section`, `office_rewrite_section`, `office_move_section`), `office_check_accessibility` checks the
 document, and cross-app tools turn tables into a spreadsheet, a spreadsheet range into a table and the outline into
 slides ([vibe-studio.md](vibe-studio.md#office-semantic-and-cross-app-tools)). Design and review tools apply themes and
-style sets, table styles, sections, text boxes, a table of contents, sort and total tables and handle tracked changes
+style sets, table styles, sections, text boxes, a table of contents, captions and cross-references, sort and total tables and handle tracked changes
 ([vibe-studio.md](vibe-studio.md#office-design-and-review-tools)); skills: `write-report`, `polish-document`,
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `design-document`. With AI enabled, the editor's right-click menu has *AI ▸
 Improve writing, Fix spelling and grammar, Summarize, Translate…, Change tone…* for the selection (or the whole
@@ -199,6 +206,7 @@ document).
 | Part | Files |
 | --- | --- |
 | Model, styles, editing operations, find/replace, tables | `app/src/engine/office/model.js` |
+| Captions, cross-references | `app/src/engine/office/refs.js`, `app/src/ui/office/refs-ui.js` |
 | DOCX / ODT / RTF / HTML / Markdown and text codecs, routing | `app/src/engine/office/{docx,odt,rtf,html,markdown,index}.js` |
 | PDF layout and export | `app/src/engine/office/pdf.js` (uses `engine/layout/` and `engine/backends/pdf.js`) |
 | ZIP limits, XML parser, images, import report | `app/src/engine/office/{zip,xml,media,report}.js` |

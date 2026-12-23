@@ -43,7 +43,7 @@ export const OFFICE_MENUS = [
     label: "Insert",
     studios: ["office"],
     officeKinds: ["document"],
-    items: ["collab.addCommentHere", "-", "office.insertImage", "office.insertTable", "office.insertLink", "-", "office.insertTextBox", "-", "office.insertPageBreak", "office.insertSectionBreak", "office.insertRule", "office.insertFootnote", "office.insertToc", "-", "office.insertPageNumber", "office.insertDate"],
+    items: ["collab.addCommentHere", "-", "office.insertImage", "office.insertTable", "office.insertLink", "-", "office.insertTextBox", "-", "office.insertPageBreak", "office.insertSectionBreak", "office.insertRule", "office.insertFootnote", "office.insertCaption", "office.insertCrossReference", "office.insertToc", "-", "office.insertPageNumber", "office.insertDate"],
   },
   {
     label: "Format",

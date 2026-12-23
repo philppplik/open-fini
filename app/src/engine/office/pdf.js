@@ -6,7 +6,8 @@
 // as "?"), table rows do not split across pages, footnotes are printed as endnotes, links are not clickable.
 import { layoutStory, approxMeasurer } from "../layout/text-layout.js";
 import { createPDF } from "../backends/pdf.js";
-import { normalizeDoc, effectivePara, effectiveRun, tableGrid, isText, headingLevel, listLabel } from "./model.js";
+import { normalizeDoc, effectivePara, effectiveRun, tableGrid, isText, headerFor, headingLevel, listLabel } from "./model.js";
+import { usesPages } from "./refs.js";
 
 export { listLabel };
 import { imageSize } from "./media.js";
@@ -42,6 +43,8 @@ export function layoutPages(input, o = {}) {
   const measure = { measure: approxMeasurer.measure, metrics: approxMeasurer.metrics };
   const notes = [];
   const counters = new Map();
+  let cur = ""; // the block (and table row) being placed; `o.pageAt` learns the page it starts on
+  const mark = (at = cur) => at && o.pageAt && !o.pageAt.has(at) && o.pageAt.set(at, pages.length);
 
   const imageFor = (id) => {
     const m = doc.media[id];
@@ -137,6 +140,7 @@ export function layoutPages(input, o = {}) {
     let first = true;
     for (const line of L.lines) {
       if (y + line.height > bottom && y > top) newPage();
+      if (first) mark();
       const dy = y - line.y;
       emitLine(line, x0, dy, L.hl);
       if (first && L.label) {
@@ -228,6 +232,8 @@ export function layoutPages(input, o = {}) {
         // repeat header rows on the new page
         if (!row.header) t.rows.forEach((hr, k) => hr.header && drawRow(k));
       }
+      mark();
+      mark(`${cur}.${r}`);
       drawRow(r);
     });
     y += 6;
@@ -235,6 +241,7 @@ export function layoutPages(input, o = {}) {
 
   for (let i = 0; i < doc.blocks.length; i++) {
     const b = doc.blocks[i];
+    cur = String(i);
     if (b.type === "paragraph") placePara(b, M.left, cw, { keepNext: !!effectivePara(doc, b).keepWithNext || headingLevel(doc, b) > 0 });
     else if (b.type === "table") placeTable(b);
     else if (b.type === "pageBreak") newPage();
@@ -244,6 +251,7 @@ export function layoutPages(input, o = {}) {
       y += 10;
     }
   }
+  cur = "";
   // footnotes as endnotes
   if (notes.length) {
     y += 12;
@@ -264,7 +272,8 @@ export function layoutPages(input, o = {}) {
   pages.forEach((page, k) => {
     items = page.items;
     const fields = { page: k + 1, pages: n };
-    for (const [kind, list] of [["header", doc.header], ["footer", doc.footer]]) {
+    for (const kind of ["header", "footer"]) {
+      const list = headerFor(doc, kind, k + 1);
       if (!list.length) continue;
       const laid = list.map((p) => layoutPara(p, cw, fields));
       const h = laid.reduce((a, L) => a + L.lines.reduce((s, l) => s + l.height, 0), 0);
@@ -284,6 +293,27 @@ function effRunAttrs(doc, p) {
   return { fontFamily: m.font || "Calibri", fontSize: m.size || 11, fontWeight: m.b ? 700 : 400, fontStyle: m.i ? "italic" : "normal", color: m.color || "#000000" };
 }
 
+/** The page of every top-level block (1-based) as this layout breaks them: { blocks: Map(index → page), pageOf(target) }. */
+export function documentPages(src, o = {}) {
+  // placeholders of a usual width, so the second layout breaks the same way
+  const guess = new Map(src.blocks.map((_, i) => [i, 10]));
+  const prep = prepareForExport(src, "pdf", { pages: guess, pageOf: () => 10 });
+  const pageAt = new Map();
+  layoutPages(prep.doc, { ...o, pageAt });
+  const blocks = new Map();
+  const rows = new Map();
+  for (const [at, page] of pageAt) {
+    const [n, r] = at.split(".").map(Number);
+    if (!prep.from.has(n)) continue;
+    if (r === undefined) blocks.set(prep.from.get(n), page);
+    else rows.set(`${prep.from.get(n)}.${r}`, page);
+  }
+  return { blocks, pageOf: (t) => rows.get(`${t.path[0]}.${t.path[1]}`) || blocks.get(t.path[0]) };
+}
+
+/** For the writers of other formats: `pageOf` for documents that show page numbers of other places, else nothing. */
+export const pagesFor = (doc) => (usesPages(doc) ? { pageOf: documentPages(normalizeDoc(doc)).pageOf } : {});
+
 /**
  * Exports a document as PDF.
  * @param {object} doc office model
@@ -291,7 +321,13 @@ function effRunAttrs(doc, p) {
  * @returns {Uint8Array}
  */
 export function exportPdf(doc, o = {}) {
-  doc = prepareForExport(normalizeDoc(doc), "pdf").doc;
+  const src = normalizeDoc(doc);
+  doc = prepareForExport(src, "pdf").doc;
+  if (src.blocks.some((b) => b.type === "toc") || usesPages(src)) {
+    // page numbers in the text: lay out once to learn them, then again with them (the contents grow no lines)
+    const known = documentPages(src, o);
+    doc = prepareForExport(src, "pdf", { pages: known.blocks, pageOf: known.pageOf }).doc;
+  }
   const pages = layoutPages(doc, o);
   const meta = doc.meta || {};
   return createPDF(pages, { pxPerInch: 72, title: o.title || meta.title || undefined, author: meta.author || undefined, subject: meta.subject || undefined, keywords: meta.keywords || undefined, creationDate: o.creationDate });

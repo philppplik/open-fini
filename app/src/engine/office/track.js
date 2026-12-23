@@ -121,6 +121,7 @@ function joinNext(doc, path) {
   const q = list[i + 1];
   if (!q || q.type !== "paragraph") return M.setBlock(doc, path, without(p, "pins", "pdel"));
   const merged = { ...without(p, "pins", "pdel"), runs: M.mergeRuns([...p.runs, ...q.runs]), ...(q.pins ? { pins: q.pins } : {}), ...(q.pdel ? { pdel: q.pdel } : {}) };
+  M.carryMark(merged, p, q);
   return M.updateContainer(doc, path, (l) => [...l.slice(0, i), merged, ...l.slice(i + 2)]);
 }
 

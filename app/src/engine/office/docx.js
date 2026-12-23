@@ -2,7 +2,8 @@
 // Clean-room implementation from the published ECMA-376 specification. Pure (no DOM).
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
-import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight } from "./model.js";
+import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight, pairHeaders, paragraphs, paraLength, paraText, runLength, sliceRuns, uid } from "./model.js";
+import { refIndex, refText, settleRefs, MISSING } from "./refs.js";
 import { sniffImage, IMAGE_EXT, imageSize } from "./media.js";
 import { createReport, plural } from "./report.js";
 import { marker, splitMarkers, unmarkComments, isoTime, parseTime } from "./comments.js";
@@ -28,7 +29,7 @@ const HIGHLIGHT = { yellow: "#ffff00", green: "#00ff00", cyan: "#00ffff", magent
 
 // =============================================================================================== writer
 
-const STYLE_NAMES = { Normal: "Normal", Title: "Title", Subtitle: "Subtitle", Quote: "Quote", List: "List Paragraph", Code: "Code" };
+const STYLE_NAMES = { Normal: "Normal", Title: "Title", Subtitle: "Subtitle", Quote: "Quote", List: "List Paragraph", Code: "Code", Caption: "caption" };
 const wordStyleName = (id, s) => (/^Heading[1-9]$/.test(id) ? `heading ${id.slice(7)}` : STYLE_NAMES[id] || s.name || id);
 const sid = (id) => String(id).replace(/[^\w-]/g, "") || "Normal";
 
@@ -166,7 +167,54 @@ export function writeDocx(input, o = {}) {
   };
 
   const footnoteIds = new Map();
-  const fieldXml = (f) => {
+  // captions and cross-references (engine/office/refs.js): SEQ fields, and REF / PAGEREF fields to hidden bookmarks.
+  // Word stores what a reference shows as the range of its bookmark, so a caption gets one bookmark per use.
+  const refs = refIndex(doc);
+  const refMarks = new Map(); // bookmark id → Map(part → number)
+  let refCount = 0;
+  const refPart = (r) => (refs.byId.get(r.to)?.kind === "caption" ? (r.show === "page" ? "label" : r.show) : "full");
+  for (const list of [[...paragraphs(doc)].map((x) => x.para), ...Object.values(doc.footnotes)])
+    for (const p of list)
+      for (const r of p.runs) {
+        if (r.type !== "field" || r.field !== "ref" || !refs.byId.has(r.to)) continue;
+        if (!refMarks.has(r.to)) refMarks.set(r.to, new Map());
+        const parts = refMarks.get(r.to);
+        if (!parts.has(refPart(r))) parts.set(refPart(r), ++refCount);
+      }
+  const refName = (n) => `_Ref${100000000 + n}`;
+  const complexField = (instr, text, dirty = false) => `<w:r><w:fldChar w:fldCharType="begin"${dirty ? ' w:dirty="true"' : ""}/></w:r><w:r><w:instrText xml:space="preserve"> ${esc(instr)} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const refXml = (r) => {
+    const n = refMarks.get(r.to)?.get(refPart(r));
+    const text = refText(r, refs, o.pageOf);
+    if (!n) return `<w:r><w:t>${esc(text)}</w:t></w:r>`;
+    if (r.show === "page") return complexField(`PAGEREF ${refName(n)} \\h`, text === MISSING ? "1" : text, true);
+    return complexField(`REF ${refName(n)}${r.show === "number" && refPart(r) === "full" ? " \\r" : ""} \\h`, text);
+  };
+  /** The runs of a paragraph others refer to, with its bookmarks as { type: "raw", xml }. */
+  const markedRuns = (p) => {
+    const parts = p.bm && refMarks.get(p.bm);
+    if (!parts) return p.runs;
+    const len = paraLength(p);
+    const seq = p.runs.findIndex((r) => r.type === "field" && r.field === "seq");
+    const at = seq < 0 ? 0 : p.runs.slice(0, seq).reduce((n, r) => n + runLength(r), 0);
+    const cuts = [];
+    for (const [part, n] of parts) {
+      const range = part === "label" ? [0, at + 1] : part === "number" ? [at, at + 1] : part === "text" ? [at + 1 + /^[\s:.\u2013\u2014-]*/.exec(paraText(p).slice(at + 1))[0].length, len] : [0, len];
+      cuts.push([range[0], `<w:bookmarkStart w:id="${n}" w:name="${refName(n)}"/>`], [range[1], `<w:bookmarkEnd w:id="${n}"/>`]);
+    }
+    const out = [];
+    let last = 0;
+    for (const [pos, xml] of cuts.sort((a, b) => a[0] - b[0])) {
+      if (pos > last) out.push(...sliceRuns(p.runs, last, pos));
+      out.push({ type: "raw", xml });
+      last = Math.max(last, pos);
+    }
+    return [...out, ...sliceRuns(p.runs, last, Infinity)];
+  };
+  const fieldXml = (r) => {
+    const f = r.field;
+    if (f === "seq") return complexField(`SEQ ${/\s/.test(r.seq) ? `"${r.seq}"` : r.seq} \\* ARABIC`, String(refs.byRun.get(r) ?? 1));
+    if (f === "ref") return refXml(r);
     const instr = f === "page" ? " PAGE " : f === "pages" ? " NUMPAGES " : ' DATE \\@ "yyyy-MM-dd" ';
     return `<w:fldSimple w:instr="${escAttr(instr)}"><w:r><w:t>${f === "date" ? "" : "1"}</w:t></w:r></w:fldSimple>`;
   };
@@ -196,7 +244,8 @@ export function writeDocx(input, o = {}) {
       else if (r.type === "break") piece = "<w:r><w:br/></w:r>";
       else if (r.type === "image") piece = imageXml(r);
       else if (r.type === "textbox") piece = textboxXml(r);
-      else if (r.type === "field") piece = fieldXml(r.field);
+      else if (r.type === "field") piece = fieldXml(r);
+      else if (r.type === "raw") piece = r.xml;
       else if (r.type === "footnote") {
         if (!footnoteIds.has(r.id)) footnoteIds.set(r.id, footnoteIds.size + 1);
         piece = `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${footnoteIds.get(r.id)}"/></w:r>`;
@@ -233,7 +282,7 @@ export function writeDocx(input, o = {}) {
       const old = pPrXml(o.props, { style: o.style, numId: o.list ? numFor(o.list) : 0, level: o.list?.level }).replace(/^<w:pPr>|<\/w:pPr>$/g, "");
       tail += `<w:pPrChange ${rev(o.author)}><w:pPr>${old}</w:pPr></w:pPrChange>`;
     }
-    return `<w:p>${pPrXml(p.props, { style: p.style, numId, level: p.list?.level, inner: extraInner, tail })}${inlineXml(p.runs)}</w:p>`;
+    return `<w:p>${pPrXml(p.props, { style: p.style, numId, level: p.list?.level, inner: extraInner, tail })}${inlineXml(markedRuns(p))}</w:p>`;
   };
   const tableXml = (t) => {
     const b = t.borders;
@@ -271,6 +320,26 @@ export function writeDocx(input, o = {}) {
   const pg = doc.page;
   const colsXml = (n, gap) => `<w:cols w:space="${tw(gap)}"${n > 1 ? ` w:num="${n}"` : ""}/>`;
   let sec = { columns: pg.columns, columnGap: pg.columnGap, start: "page" };
+  // header / footer: the first section names them, later sections take them over
+  const hdr = (kind, type, blocks) => {
+    if (!blocks || (!blocks.length && type === "default")) return "";
+    const tag = kind === "header" ? "hdr" : "ftr";
+    const part = `${kind}${{ default: 1, first: 2, even: 3 }[type]}.xml`;
+    files.push([`word/${part}`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:${tag} ${nsDecl()}>${blocks.map((p) => paraXml(p)).join("") || "<w:p/>"}</w:${tag}>`]);
+    hfParts.push([part, kind]);
+    return `<w:${kind}Reference w:type="${type}" r:id="${addRel(kind, part)}"/>`;
+  };
+  const hfParts = [];
+  let firstSection = true;
+  const sectHead = () => {
+    if (!firstSection) return "";
+    return ["header", "footer"].map((k) => hdr(k, "even", doc[`${k}Even`]) + hdr(k, "default", doc[k]) + hdr(k, "first", doc[`${k}First`])).join("");
+  };
+  const sectXml = (s) => {
+    const x = `${sectHead()}${sectInner(s)}${firstSection && doc.headerFirst ? "<w:titlePg/>" : ""}`;
+    firstSection = false;
+    return x;
+  };
   const sectInner = (s) => `${s.start === "continuous" ? '<w:type w:val="continuous"/>' : ""}<w:pgSz w:w="${tw(pg.width)}" w:h="${tw(pg.height)}"${pg.orientation === "landscape" ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(pg.margins.top)}" w:right="${tw(pg.margins.right)}" w:bottom="${tw(pg.margins.bottom)}" w:left="${tw(pg.margins.left)}" w:header="${tw(pg.margins.header)}" w:footer="${tw(pg.margins.footer)}" w:gutter="0"/>${colsXml(s.columns, s.columnGap)}`;
   const tocXml = (b) => {
     // a real TOC field (Word refreshes the page numbers) with the current headings as its cached result
@@ -287,7 +356,7 @@ export function writeDocx(input, o = {}) {
   let body = "";
   for (const b of doc.blocks) {
     if (b.type === "sectionBreak") {
-      body += `<w:p><w:pPr><w:sectPr>${sectInner(sec)}</w:sectPr></w:pPr></w:p>`;
+      body += `<w:p><w:pPr><w:sectPr>${sectXml(sec)}</w:sectPr></w:pPr></w:p>`;
       sec = { columns: b.columns, columnGap: b.columnGap, start: b.start };
     } else if (b.type === "toc") body += tocXml(b);
     else if (b.type === "paragraph") body += paraXml(b);
@@ -296,15 +365,7 @@ export function writeDocx(input, o = {}) {
     else if (b.type === "rule") body += '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="808080"/></w:pBdr></w:pPr></w:p>';
   }
 
-  // header / footer
-  const hdr = (kind, blocks) => {
-    if (!blocks.length) return "";
-    const tag = kind === "header" ? "hdr" : "ftr";
-    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:${tag} ${nsDecl()}>${blocks.map((p) => paraXml(p)).join("")}</w:${tag}>`;
-    files.push([`word/${kind}1.xml`, xml]);
-    return `<w:${kind}Reference w:type="default" r:id="${addRel(kind, `${kind}1.xml`)}"/>`;
-  };
-  const sect = `<w:sectPr>${hdr("header", doc.header)}${hdr("footer", doc.footer)}${sectInner(sec)}<w:docGrid w:linePitch="360"/></w:sectPr>`;
+  const sect = `<w:sectPr>${sectXml(sec)}<w:docGrid w:linePitch="360"/></w:sectPr>`;
 
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${nsDecl()}><w:body>${body}${sect}</w:body></w:document>`;
 
@@ -360,8 +421,7 @@ export function writeDocx(input, o = {}) {
     '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>',
     numIds.size ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : "",
     footnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : "",
-    doc.header.length ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : "",
-    doc.footer.length ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : "",
+    ...hfParts.map(([part, kind]) => `<Override PartName="/word/${part}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`),
     nextComment ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : "",
     '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
     '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>',
@@ -373,7 +433,7 @@ export function writeDocx(input, o = {}) {
   const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(meta.title)}</dc:title><dc:subject>${esc(meta.subject)}</dc:subject><dc:creator>${esc(meta.author)}</dc:creator><cp:keywords>${esc(meta.keywords)}</cp:keywords><dc:language>${esc(meta.lang || "en-US")}</dc:language><dcterms:created xsi:type="dcterms:W3CDTF">${esc(/^\d{4}-/.test(meta.created) ? meta.created.replace(/\.\d+Z$/, "Z") : now)}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
   const app = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>OpenFini</Application></Properties>`;
-  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${NS.w}"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/>${footnotes ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ""}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${NS.w}"><w:defaultTabStop w:val="720"/>${doc.headerEven ? "<w:evenAndOddHeaders/>" : ""}<w:characterSpacingControl w:val="doNotCompress"/>${footnotes ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ""}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
 
   return writeZip([
     ["[Content_Types].xml", ct],
@@ -557,7 +617,7 @@ function pPrToProps(pPr) {
   return p;
 }
 
-const STYLE_MAP = { normal: "Normal", title: "Title", subtitle: "Subtitle", quote: "Quote", "intense quote": "Quote", "list paragraph": "List", "html preformatted": "Code", "plain text": "Code" };
+const STYLE_MAP = { normal: "Normal", title: "Title", subtitle: "Subtitle", quote: "Quote", "intense quote": "Quote", "list paragraph": "List", "html preformatted": "Code", "plain text": "Code", caption: "Caption" };
 
 function readStyles(xml, ctx) {
   const styles = defaultStyles();
@@ -661,7 +721,7 @@ export function readDocx(bytes, o = {}) {
     fonts.minor = attr(child(find(t, "minorFont"), "latin"), "typeface") || fonts.minor;
     fonts.major = attr(child(find(t, "majorFont"), "latin"), "typeface") || fonts.major;
   }
-  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart, commentsSeen: new Set() };
+  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart, commentsSeen: new Set(), marks: new Map() };
   const read = readComments(entries);
   ctx.comments = read.comments;
   ctx.commentIds = read.map;
@@ -700,6 +760,13 @@ export function readDocx(bytes, o = {}) {
   model.blocks = readBlocks(body, ctx);
   model.footnotes = ctx.footnotes;
   model.media = ctx.media;
+
+  // (headers are read below and hold no cross-references of their own)
+  const settle = () => {
+    const r = settleRefs(model, ctx.marks);
+    if (r.kept) report.kept(`${plural(r.kept, "cross-reference")}.`);
+    if (r.flattened) report.flattened("Cross-references to places OpenFini does not number were kept as plain text.");
+  };
 
   // sections: paragraph-level sectPr end a section; each becomes a sectionBreak that starts the NEXT section with
   // that section's columns and start type (design.js ▸ sectionsOf). Page size and margins come from the last section.
@@ -741,20 +808,28 @@ export function readDocx(bytes, o = {}) {
       page.columnGap = first.columnGap;
     }
     model.page = page;
+    // a section without its own reference takes over the one of the section before
+    const chain = [...seq].reverse();
+    const settings = zipText(entries, [...rels.values()].find((r) => r.type === "settings")?.target || "word/settings.xml");
+    const wanted = { default: "", ...(on(child(seq[0] || sect, "titlePg")) ? { first: "First" } : {}), ...(settings && on(find(parseXml(settings), "evenAndOddHeaders")) ? { even: "Even" } : {}) };
     for (const kind of ["header", "footer"]) {
-      const refs = children(sect, `${kind}Reference`);
-      const ref = refs.find((r) => attr(r, "type") === "default") || refs[0];
-      if (refs.some((r) => attr(r, "type") === "first" || attr(r, "type") === "even")) report.flattened(`Different first-page or even-page ${kind}s were replaced by the default ${kind}.`);
-      const target = ref && ctx.rels.get(attr(ref, "id"))?.target;
-      const hx = target && zipText(entries, target);
-      if (!hx) continue;
-      const saved = ctx.rels;
-      ctx.rels = readRels(entries, target);
-      model[kind] = readBlocks(children(parseXml(hx))[0] || { children: [] }, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
-      ctx.rels = saved;
+      for (const [type, key] of Object.entries(wanted)) {
+        const ref = chain.map((s) => children(s, `${kind}Reference`).find((r) => (attr(r, "type") || "default") === type)).find(Boolean);
+        const target = ref && rels.get(attr(ref, "id"))?.target;
+        const hx = target && zipText(entries, target);
+        if (type !== "default") model[kind + key] = [];
+        if (!hx) continue;
+        ctx.rels = readRels(entries, target);
+        model[kind + key] = readBlocks(children(parseXml(hx))[0] || { children: [] }, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        ctx.rels = rels;
+      }
       if (model[kind].length) report.kept(`The ${kind} text${model[kind].some((p) => p.runs.some((r) => r.type === "field")) ? " with page numbers" : ""}.`);
     }
+    if (model.headerFirst || model.headerEven) report.kept("Different headers and footers on the first page or on even pages.");
+    pairHeaders(model);
   }
+
+  settle();
 
   // properties
   const core = zipText(entries, "docProps/core.xml");
@@ -887,7 +962,8 @@ function readParagraph(p, ctx) {
   if (find(pPr, "pBdr") && !find(p, "t") && !find(p, "drawing")) return [{ type: "rule" }];
 
   const blocks = [];
-  const state = { field: null, instr: "", link: null, skip: false };
+  const state = { field: null, instr: "", link: null, skip: false, ref: null };
+  const marks = new Map(); // bookmark id → { name, from, to }
   const push = (r) => para.runs.push(state.rev && isText(r) ? { ...r, ...state.rev } : r);
   const pageBreak = () => {
     blocks.push({ ...para, runs: mergeRuns(para.runs) }, { type: "pageBreak" });
@@ -912,7 +988,9 @@ function readParagraph(p, ctx) {
         case "fldSimple": {
           const instr = String(attr(c, "instr") || "").trim();
           const f = fieldKind(instr);
+          const own = f ? null : refField(instr);
           if (f) push({ type: "field", field: f });
+          else if (own) push(own.field === "ref" ? { ...own, _text: textOf(c) } : own);
           else {
             const h = /^HYPERLINK\s+"([^"]+)"/i.exec(instr);
             walk(c, h ? safeHref(h[1]) || link : link);
@@ -934,6 +1012,14 @@ function readParagraph(p, ctx) {
           if (m) para.runs.push({ text: m });
           break;
         }
+        case "bookmarkStart":
+          if (!/^_(Toc|GoBack)/.test(attr(c, "name") || "")) marks.set(attr(c, "id"), { name: attr(c, "name"), from: paraLength(para) });
+          break;
+        case "bookmarkEnd": {
+          const b = marks.get(attr(c, "id"));
+          if (b) b.to = paraLength(para);
+          break;
+        }
         case "smartTag":
         case "customXml":
         case "sdtContent":
@@ -951,6 +1037,7 @@ function readParagraph(p, ctx) {
     }
   };
   walk(p, null);
+  if (marks.size && !ctx.inBox) nameMarks(para, marks, ctx);
   para.runs = mergeRuns(para.runs);
   // tracked paragraph mark (inserted by a split, deleted by a join) and paragraph property change
   const mark = child(pPr, "rPr");
@@ -979,6 +1066,37 @@ function readParagraph(p, ctx) {
   return blocks;
 }
 
+/** Remembers which part of the paragraph each bookmark covers (settleRefs matches the references to them). */
+function nameMarks(para, marks, ctx) {
+  const seq = para.runs.findIndex((r) => r.type === "field" && r.field === "seq");
+  const at = seq < 0 ? -1 : para.runs.slice(0, seq).reduce((n, r) => n + runLength(r), 0);
+  const len = paraLength(para);
+  for (const { name, from, to = len } of marks.values()) {
+    if (!name || from > len) continue;
+    para.bm ||= uid("b");
+    const whole = from === 0 && to >= len;
+    let part = {};
+    if (at < 0) part = whole ? {} : { partial: true };
+    else if (from > at) part = { show: "text" };
+    else if (to <= at) part = { partial: true };
+    else part = { show: to === at + 1 ? (from === at && at > 0 ? "number" : "label") : "full" };
+    ctx.marks.set(name, { bm: para.bm, ...part });
+  }
+}
+
+/** SEQ, REF and PAGEREF instructions as model fields (null: keep the stored text). */
+function refField(instr) {
+  const m = /^\s*(SEQ|REF|PAGEREF)\s+(?:"([^"]+)"|(\S+))(.*)$/is.exec(instr);
+  if (!m) return null;
+  const kind = m[1].toUpperCase();
+  const name = m[2] || m[3];
+  const sw = m[4];
+  // counters that restart, repeat, hide or use letters stay text
+  if (kind === "SEQ") return /\\[rchsn]\b/i.test(sw) || /\\\*\s*(?!ARABIC|MERGEFORMAT)\w/i.test(sw) ? null : { type: "field", field: "seq", seq: name };
+  if (/^_Toc/.test(name) || /\\p\b/i.test(sw)) return null;
+  return { type: "field", field: "ref", _name: name, show: kind === "PAGEREF" ? "page" : /\\[rnw]\b/i.test(sw) ? "number" : undefined };
+}
+
 function fieldKind(instr) {
   const k = instr.trim().split(/\s+/)[0]?.toUpperCase();
   if (k === "PAGE") return "page";
@@ -994,6 +1112,10 @@ function readRun(r, ctx, link, state, push, pageBreak) {
   const chg = child(child(r, "rPr"), "rPrChange");
   if (chg && !ctx.inBox) marks.fmt = { author: String(attr(chg, "author") || "Unknown").slice(0, 100), old: rPrToMarks(child(chg, "rPr"), ctx) };
   const add = (text) => {
+    if (state.ref && text) {
+      state.ref._text = (state.ref._text || "") + text;
+      state.ref._marks ||= marks;
+    }
     if (state.skip || !text || state.field === "instr") return;
     push({ text, ...marks, ...(!link && state.fieldLink ? { link: state.fieldLink } : {}) });
   };
@@ -1037,11 +1159,19 @@ function readRun(r, ctx, link, state, push, pageBreak) {
           if (f) {
             push({ type: "field", field: f });
             state.skip = true;
+          } else {
+            const own = refField(state.instr);
+            if (own) {
+              push(own);
+              state.skip = true;
+              if (own.field === "ref") state.ref = own;
+            }
           }
           state.field = "result";
         } else if (t === "end") {
           state.field = null;
           state.skip = false;
+          state.ref = null;
           state.fieldLink = null;
         }
         break;
