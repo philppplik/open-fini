@@ -6278,5 +6278,6 @@
   "{tool}: move the pointer or type a value. Enter keeps, Escape cancels.": "{tool}: Zeiger bewegen oder Wert eingeben. Eingabe übernimmt, Esc bricht ab.",
   "Left panels": "Linke Bedienfelder",
   "Right panels": "Rechte Bedienfelder",
-  "“{name}” was deleted.": "„{name}“ wurde gelöscht."
+  "“{name}” was deleted.": "„{name}“ wurde gelöscht.",
+  "Some images were too large for the clipboard and are missing here. Copy them within one window, or place them again.": "Einige Bilder waren zu groß für die Zwischenablage und fehlen hier. Kopiere sie innerhalb eines Fensters oder platziere sie noch einmal."
 }

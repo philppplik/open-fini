@@ -742,7 +742,7 @@ function remapActions(list, map) {
 }
 
 /** Rewrites the references of a copied node that point into the copied set. */
-function remap(n, map) {
+export function remap(n, map) {
   const m = (id) => (typeof id === "string" && map.has(id) ? map.get(id) : id);
   if (typeof n.of === "string" && map.has(n.of)) {
     n.of = m(n.of);
