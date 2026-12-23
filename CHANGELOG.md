@@ -7,6 +7,9 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Captions and cross-references in Document** ([guide](docs/office-studio.md#editing)): numbered captions for pictures and tables, and
+  references to headings, captions and numbered paragraphs that follow their target. Kept as fields in Word and OpenDocument files;
+  the assistant can insert both. PDF exports now print page numbers in the table of contents.
 - **Animations in Presentation** ([guide](docs/office-slides.md#animations)): entrance, emphasis, exit and motion paths for every object,
   also paragraph by paragraph, on click, with or after the previous one. They play in the slide show, stand still with reduced motion,
   are kept in PowerPoint and OpenDocument files, and the assistant can set them.

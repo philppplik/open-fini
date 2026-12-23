@@ -49,6 +49,12 @@ recognized and you get an honest explanation instead of a broken import (see [No
   float right with the text flowing around it).
 * **Footnotes**: *Insert ▸ Footnote…*; the notes are listed at the end of the document in the editor, double-click a
   number to edit it. DOCX and ODT exports write real footnotes.
+* **Captions**: *Insert ▸ Caption…* (or right-click a picture or table) adds "Figure 1: …" below a picture or above a
+  table. Every label counts for itself; *Other label…* takes any word. Numbers update themselves.
+* **Cross-references**: *Insert ▸ Cross-Reference…* lists the headings, captions and numbered paragraphs; type to filter,
+  `Enter` inserts. A reference shows label and number, the text, the whole caption or the page, and follows its target
+  when that moves, is renumbered or rewritten. `Mod+click` goes to the target, a double-click changes the reference;
+  `[?]` marks one whose target was deleted.
 * **Header and footer**: *Document ▸ Header & Footer…* (or double-click the header area). `{PAGE}`, `{PAGES}` and
   `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`.
 * **Page setup**: size (A3, A4, A5, Letter, Legal or custom), orientation, margins, header and footer distance and
@@ -97,7 +103,8 @@ dialogs in `ui/office/design-ui.js`; every action is one undo step.
 | --- | --- | --- | --- |
 | Themes, style sets, table styles | kept (as styles and cell formatting) | kept | kept |
 | Sections with columns | kept (section properties per section, continuous or next page) | kept (`text:section` with `style:columns`; a *next page* section starts with a page break) | one column; a *next page* section becomes a page break |
-| Table of contents | a real TOC field (Word refreshes page numbers) with the current entries | plain paragraphs | plain paragraphs |
+| Table of contents | a real TOC field (Word refreshes page numbers) with the current entries | plain paragraphs | plain paragraphs (PDF: with page numbers) |
+| Captions, cross-references | `SEQ`, `REF` and `PAGEREF` fields, read back (references to other bookmarks keep their stored text) | `text:sequence`, `text:sequence-ref` and `text:bookmark-ref`, read back | their current text |
 | Text boxes | floating text boxes (`wps:wsp` in `wp:anchor` with square wrapping, VML fallback), formatting kept, read back | floating frames (`draw:frame` with `draw:text-box`), read back | indented paragraphs with their formatting after the anchor paragraph |
 | Wrapped images | floating (`wp:anchor`, left or right, square wrapping), read back | floating frames (left or right), read back | inline |
 | Tracked changes | kept: insertions and deletions (`w:ins` / `w:del`), format changes (`w:rPrChange`), paragraph changes (`w:pPrChange`), inserted and deleted paragraph marks; read back from Word files too | accepted on export | accepted on export |
@@ -188,7 +195,7 @@ covers letters, reports, proposals, memos and resumes. Semantic tools work by he
 `office_read_section`, `office_rewrite_section`, `office_move_section`), `office_check_accessibility` checks the
 document, and cross-app tools turn tables into a spreadsheet, a spreadsheet range into a table and the outline into
 slides ([vibe-studio.md](vibe-studio.md#office-semantic-and-cross-app-tools)). Design and review tools apply themes and
-style sets, table styles, sections, text boxes, a table of contents, sort and total tables and handle tracked changes
+style sets, table styles, sections, text boxes, a table of contents, captions and cross-references, sort and total tables and handle tracked changes
 ([vibe-studio.md](vibe-studio.md#office-design-and-review-tools)); skills: `write-report`, `polish-document`,
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `design-document`. With AI enabled, the editor's right-click menu has *AI ▸
 Improve writing, Fix spelling and grammar, Summarize, Translate…, Change tone…* for the selection (or the whole
@@ -199,6 +206,7 @@ document).
 | Part | Files |
 | --- | --- |
 | Model, styles, editing operations, find/replace, tables | `app/src/engine/office/model.js` |
+| Captions, cross-references | `app/src/engine/office/refs.js`, `app/src/ui/office/refs-ui.js` |
 | DOCX / ODT / RTF / HTML / Markdown and text codecs, routing | `app/src/engine/office/{docx,odt,rtf,html,markdown,index}.js` |
 | PDF layout and export | `app/src/engine/office/pdf.js` (uses `engine/layout/` and `engine/backends/pdf.js`) |
 | ZIP limits, XML parser, images, import report | `app/src/engine/office/{zip,xml,media,report}.js` |

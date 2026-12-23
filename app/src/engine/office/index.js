@@ -189,7 +189,7 @@ export function exportOffice(doc, id, o = {}) {
   const f = FORMATS.find((x) => x.id === id && x.write);
   if (!f || id === "pdf") throw new Error(`Cannot export to ${id} here.`);
   const full = doc.version && Array.isArray(doc.blocks) && doc.page ? doc : normalizeDoc(doc);
-  const prep = prepareForExport(id === "docx" || id === "odt" ? markComments(full, o.comments) : full, id);
+  const prep = prepareForExport(id === "docx" || id === "odt" ? markComments(full, o.comments) : full, id, { pageOf: o.pageOf });
   doc = prep.doc;
   const comments = o.comments || [];
   if (comments.length && id !== "docx" && id !== "odt") prep.notes.push("Comments are only kept in Word and OpenDocument files.");

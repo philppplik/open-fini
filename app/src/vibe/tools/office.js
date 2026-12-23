@@ -2,6 +2,7 @@
 // Every change is one undoable step of the document history (core/office.js commitOffice).
 import { tool, S } from "./helpers.js";
 import * as M from "../../engine/office/model.js";
+import { refIndex, shownText } from "../../engine/office/refs.js";
 import { commitOffice } from "../../core/office.js";
 
 const MARK_PROPS = {
@@ -116,11 +117,11 @@ export function officeTools(app) {
     if (list[list.length - 1].type !== "paragraph") list.push(M.para(""));
     return { doc: { ...m, blocks: list }, at };
   };
-  const describe = (m, b, i) => {
+  const describe = (m, b, i, refs) => {
     if (b.type === "paragraph") {
       const lvl = M.headingLevel(m, b);
       const kind = lvl ? `heading ${lvl}` : b.list ? `${b.list.kind} level ${b.list.level}` : b.style === "Normal" ? "paragraph" : `paragraph (${m.styles[b.style]?.name || b.style})`;
-      return { index: i, kind, style: b.style, text: M.paraText(b).replace(/\uFFFC/g, "[object]").slice(0, 600) };
+      return { index: i, kind, style: b.style, text: shownText(m, [i], refs, "[object]").slice(0, 600) };
     }
     if (b.type === "sectionBreak") return { index: i, kind: "section break", columns: b.columns, start: b.start };
     if (b.type === "toc") return { index: i, kind: "table of contents", levels: b.levels };
@@ -149,7 +150,8 @@ export function officeTools(app) {
     }, [], ({ from = 0, maxBlocks = 300 }) => {
       const m = model();
       const st = M.stats(m);
-      const blocks = m.blocks.slice(from, from + Math.max(1, Math.min(2000, maxBlocks))).map((b, k) => describe(m, b, from + k));
+      const refs = refIndex(m);
+      const blocks = m.blocks.slice(from, from + Math.max(1, Math.min(2000, maxBlocks))).map((b, k) => describe(m, b, from + k, refs));
       return {
         name: app.doc.name,
         title: m.meta.title,

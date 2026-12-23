@@ -13,6 +13,7 @@
 //              | { type: "toc", levels: 1-6, title }                                           (generated table of contents)
 //   Paragraph  = { type: "paragraph", style, props?, list?: { kind: "bullet"|"number", level, id? }, runs: Inline[],
 //                  pchg?: { author, style, props?, list? }   (tracked paragraph change: the properties before it)
+//                  bm?: id   (bookmark: cross-references point at it, engine/office/refs.js)
 //                  pins?: author, pdel?: author }             (tracked paragraph mark: inserted by a split / deleted by a join)
 //   Table      = { type: "table", cols: number[], rows: [{ header?, cells: [{ blocks: Paragraph[], colspan?, rowspan?, shading?, vAlign? }] }], borders,
 //                  design?: { style, header, banded, firstCol, total } }   (table style gallery, engine/office/design.js)
@@ -20,6 +21,8 @@
 //                  fmt?: { author, old: marks } }   (tracked format change: the formatting before it)
 //              | { type: "break" } | { type: "image", media, width, height, alt?, wrap?: "left"|"right" } | { type: "footnote", id }
 //              | { type: "field", field: "page"|"pages"|"date" }
+//              | { type: "field", field: "seq", seq: "Figure" }                       (caption number, engine/office/refs.js)
+//              | { type: "field", field: "ref", to: bm, show: "label"|"number"|"text"|"full"|"page" }  (cross-reference)
 //              | { type: "textbox", text, paras: [{ runs: [{ text, b?, i?, u?, color?, size?, font? }], align? }], width,
 //                  wrap: "left"|"right"|"none", fill?, border? }  (floating text box; `text` is the plain text of `paras`)
 // `ins` / `del` / `fmt` and the paragraph keys `pchg` / `pins` / `pdel` mark tracked changes (the author's name);
@@ -45,13 +48,13 @@ export const FORMAT_KEYS = ["b", "i", "u", "s", "va", "color", "highlight", "fon
 export const ATOM_BLOCKS = ["pageBreak", "rule", "sectionBreak", "toc"];
 export const PARA_KEYS = ["align", "spaceBefore", "spaceAfter", "lineHeight", "indentLeft", "indentRight", "indentFirst", "keepWithNext", "pageBreakBefore"];
 export const ALIGNS = ["left", "center", "right", "justify"];
-export const BUILTIN_STYLE_IDS = ["Normal", "Title", "Subtitle", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "Quote", "Code", "List"];
+export const BUILTIN_STYLE_IDS = ["Normal", "Title", "Subtitle", "Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "Quote", "Code", "List", "Caption"];
 export const DEFAULT_FONT = "Calibri";
 
 const H_SIZE = [20, 16, 14, 12, 11, 11];
 const H_BEFORE = [20, 16, 14, 12, 10, 10];
 
-/** The built-in named styles (Normal, Title, Subtitle, Heading 1-6, Quote, Code, List). */
+/** The built-in named styles (Normal, Title, Subtitle, Heading 1-6, Quote, Code, List, Caption). */
 export function defaultStyles() {
   const s = {
     Normal: { name: "Normal", type: "paragraph", para: { spaceAfter: 8, lineHeight: 1.15 }, run: { font: DEFAULT_FONT, size: 11, color: "#000000" } },
@@ -60,6 +63,7 @@ export function defaultStyles() {
     Quote: { name: "Quote", type: "paragraph", basedOn: "Normal", para: { indentLeft: 36, indentRight: 36, spaceBefore: 6, spaceAfter: 10 }, run: { i: true, color: "#404040" } },
     Code: { name: "Code", type: "paragraph", basedOn: "Normal", para: { spaceAfter: 0, lineHeight: 1 }, run: { font: "Consolas", size: 10 } },
     List: { name: "List Paragraph", type: "paragraph", basedOn: "Normal", para: { spaceAfter: 2 } },
+    Caption: { name: "Caption", type: "paragraph", basedOn: "Normal", next: "Normal", para: { spaceAfter: 10 }, run: { i: true, size: 9, color: "#44546a" } },
   };
   for (let n = 1; n <= 6; n++) {
     s[`Heading${n}`] = { name: `Heading ${n}`, type: "paragraph", basedOn: "Normal", next: "Normal", outline: n, para: { spaceBefore: H_BEFORE[n - 1], spaceAfter: 4, keepWithNext: true }, run: { size: H_SIZE[n - 1], b: n <= 4, i: n === 6, color: n <= 2 ? "#1f3864" : "#2f5496" } };
@@ -212,6 +216,7 @@ export function normParaProps(p) {
   return o;
 }
 
+const BM = /^[\w.-]{1,64}$/;
 function normInline(r, media, footnotes) {
   if (!r || typeof r !== "object") return null;
   if (r.type === "break") return { type: "break" };
@@ -228,6 +233,8 @@ function normInline(r, media, footnotes) {
     return { type: "textbox", text: boxText(paras).slice(0, 5000), paras, width: clampNum(r.width, 36, 1000, 180), wrap: ["left", "right", "none"].includes(r.wrap) ? r.wrap : "right", ...(fill ? { fill } : {}), ...(border ? { border } : {}) };
   }
   if (r.type === "footnote") return footnotes[r.id] ? { type: "footnote", id: str(r.id, 64) } : null;
+  if (r.type === "field" && r.field === "seq") return { type: "field", field: "seq", seq: str(r.seq, 40).replace(/["\\\s]+/g, " ").trim() || "Figure" };
+  if (r.type === "field" && r.field === "ref") return BM.test(r.to || "") ? { type: "field", field: "ref", to: r.to, show: ["label", "number", "text", "full", "page"].includes(r.show) ? r.show : "text" } : null;
   if (r.type === "field") return ["page", "pages", "date"].includes(r.field) ? { type: "field", field: r.field } : null;
   const text = str(r.text).replace(/[\r\n\u2028\u2029]+/g, " ").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFC]/g, "");
   if (!text) return null;
@@ -245,6 +252,10 @@ export function normParagraph(p, ctx) {
     if (n) out.runs.push(n);
   }
   out.runs = mergeRuns(out.runs);
+  if (typeof p?.bm === "string" && BM.test(p.bm) && ctx.marks && !ctx.marks.has(p.bm)) {
+    ctx.marks.add(p.bm); // an id names one paragraph
+    out.bm = p.bm;
+  }
   const who = (v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 100) : null);
   if (who(p?.pins)) out.pins = who(p.pins);
   if (who(p?.pdel)) out.pdel = who(p.pdel);
@@ -317,6 +328,7 @@ export function normalizeDoc(input) {
   const fnIn = d.footnotes && typeof d.footnotes === "object" ? d.footnotes : {};
   for (const id of Object.keys(fnIn)) if (/^[\w.-]{1,64}$/.test(id)) footnotes[id] = [];
   for (const id of Object.keys(footnotes)) footnotes[id] = (Array.isArray(fnIn[id]) ? fnIn[id] : []).filter((b) => b?.type === "paragraph").slice(0, 200).map((b) => normParagraph(b, { ...ctx, footnotes: {} }));
+  ctx.marks = new Set(); // bookmarks belong to the body
   const blocks = [];
   for (const b of Array.isArray(d.blocks) ? d.blocks : []) {
     if (blocks.length >= 200000) break;
@@ -347,6 +359,7 @@ export function normalizeDoc(input) {
   for (const k of ["top", "right", "bottom", "left", "header", "footer"]) page.margins[k] = clampNum(m[k], 0, 1440, base.page.margins[k]);
   const meta = { ...base.meta };
   for (const k of Object.keys(meta)) if (d.meta && typeof d.meta[k] === "string") meta[k] = str(d.meta[k], 2000);
+  delete ctx.marks;
   const hf = (list) => (Array.isArray(list) ? list.filter((b) => b?.type === "paragraph").slice(0, 20).map((b) => normParagraph(b, { ...ctx, footnotes: {} })) : []);
   const out = { type: "office-document", version: OFFICE_VERSION, meta, page, header: hf(d.header), footer: hf(d.footer), styles, blocks, footnotes, media };
   const th = d.theme;
@@ -639,6 +652,7 @@ export function deleteRange(doc, from, to) {
   const i = from.path[from.path.length - 1];
   const j = to.path[to.path.length - 1];
   const merged = { ...pf, runs: mergeRuns([...sliceRuns(pf.runs, 0, from.offset), ...sliceRuns(pt.runs, to.offset, Infinity)]) };
+  carryMark(merged, { ...pf, runs: sliceRuns(pf.runs, 0, from.offset) }, pt);
   doc = updateContainer(doc, from.path, (list) => [...list.slice(0, i), merged, ...list.slice(j + 1)]);
   return { doc, pos: from };
 }
@@ -667,6 +681,8 @@ export function insertText(doc, pos, text, marks = {}) {
   const tail = sliceRuns(p.runs, pos.offset, Infinity);
   const i = pos.path[pos.path.length - 1];
   const made = lines.map((l, k) => ({ ...p, ...(k > 0 ? { props: p.props } : {}), runs: mergeRuns([...(k === 0 ? head : []), ...toRuns(l)]) }));
+  // the bookmark stays with the text it was on
+  if (p.bm) made.forEach((q, k) => k !== (pos.offset === 0 && tail.length ? made.length - 1 : 0) && delete q.bm);
   const last = made[made.length - 1];
   const lastLen = paraLength(last);
   made[made.length - 1] = { ...last, runs: mergeRuns([...last.runs, ...tail]) };
@@ -697,9 +713,21 @@ export function splitParagraph(doc, pos) {
   if (p.props && nextStyle === p.style) b.props = { ...p.props };
   if (b.props) delete b.props.pageBreakBefore;
   if (p.list) b.list = { ...p.list };
+  if (p.bm && pos.offset === 0 && len) {
+    b.bm = p.bm; // Enter in front of a heading moves the heading
+    delete a.bm;
+  }
   const i = pos.path[pos.path.length - 1];
   doc = updateContainer(doc, pos.path, (list) => [...list.slice(0, i), a, b, ...list.slice(i + 1)]);
   return { doc, pos: { path: pos.path.slice(0, -1).concat(i + 1), offset: 0 } };
+}
+
+/** Two paragraphs became one: it keeps the bookmark of the first that had one; an empty paragraph keeps none. */
+export function carryMark(merged, a, b) {
+  const bm = paraLength(a) ? a.bm || b?.bm : b?.bm;
+  if (bm && paraLength(merged)) merged.bm = bm;
+  else delete merged.bm;
+  return merged;
 }
 
 /** Joins the paragraph at `path` with the previous paragraph of the same container (Backspace at the start). */
@@ -731,6 +759,7 @@ export function joinBackward(doc, path) {
   const off = paraLength(prev);
   const merged = { ...prev, runs: mergeRuns([...prev.runs, ...p.runs]) };
   if (!off && !prev.list) merged.style = p.style;
+  carryMark(merged, prev, p);
   doc = updateContainer(doc, path, (l) => [...l.slice(0, i - 1), merged, ...l.slice(i + 1)]);
   return { doc, pos: { path: path.slice(0, -1).concat(i - 1), offset: off } };
 }

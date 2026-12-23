@@ -695,7 +695,8 @@ export async function exportOffice(app, ws, format) {
       const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
       const { exportOffice: write } = await import("../../engine/office/index.js");
       const { commentsForFile } = await import("../../engine/office/comments.js");
-      const out = write(model, format, { svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
+      const { pagesFor } = await import("../../engine/office/pdf.js");
+      const out = write(model, format, { ...pagesFor(model), svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
       bytes = out.bytes;
       mime = out.mime;
       ext = out.ext;

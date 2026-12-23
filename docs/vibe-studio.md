@@ -448,6 +448,8 @@ edit is one undo step.
 | `office_insert_section_break` | Section break with 1-4 columns, continuous or next page |
 | `office_insert_text_box` | Floating text box anchored to a paragraph: plain text or formatted paragraphs (bold, italic, underline, color, size, alignment), wrap left, right or in line, fill, border |
 | `office_insert_toc` | Generated table of contents after the title |
+| `office_insert_caption` | Numbered caption above a table or below a picture |
+| `office_insert_reference` | Cross-reference to a heading, caption or numbered paragraph that follows its target |
 | `office_track_changes` | Track changes on/off, list, accept or reject (all, by id, author or kind: insertions, deletions, format and paragraph changes, splits, joins). While tracking is on, every Vibe edit of a text document is tracked, authored *Vibe (AI)* |
 
 ### Scene Studio tools

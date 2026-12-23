@@ -99,6 +99,9 @@ export function registerOfficeCommands(app) {
   def("office.editTextBox", "Edit Text Box…", () => des().then((m) => m.textBoxDialog(app, ws(), { edit: true })));
   def("office.insertSectionBreak", "Section Break (Columns)…", () => des().then((m) => m.sectionBreakDialog(app, ws())), { icon: "layout-three-columns" });
   def("office.insertToc", "Table of Contents", () => des().then((m) => m.insertToc(app, ws())), { icon: "list-ol" });
+  const refsUi = () => import("../ui/office/refs-ui.js");
+  def("office.insertCaption", "Caption…", () => refsUi().then((m) => m.captionDialog(app, ws())), { icon: "card-text" });
+  def("office.insertCrossReference", "Cross-Reference…", () => refsUi().then((m) => m.crossReferenceDialog(app, ws())), { icon: "link" });
   def("office.trackChanges", "Track Changes", () => des().then((m) => m.toggleTrackChanges(app, ws())), { checked: (a) => !!a.officeUI?.prj?.model?.trackChanges });
   def("office.review", "Review Changes…", () => des().then((m) => m.reviewDialog(app, ws())), { icon: "check-square" });
   def("office.acceptAll", "Accept All Changes", () => des().then((m) => m.resolveAll(app, ws(), true)));
