@@ -49,10 +49,7 @@ export class GitService extends Emitter {
     const web = this.web;
     return {
       paths: () => [...web.files.keys()],
-      get: (p) => {
-        const f = web.files.get(p);
-        return f ? (typeof f.text === "string" ? f.text : f.bytes) : null;
-      },
+      get: (p) => web.fileText(p) ?? web.files.get(p)?.bytes ?? null,
     };
   }
   get io() {
@@ -196,7 +193,7 @@ export class GitService extends Emitter {
       const h = this.repo.headFlat().get(path);
       if (!h) return null;
       const t = this._text(h.oid);
-      return typeof t === "string" ? t : null;
+      return typeof t === "string" ? t.replace(/\r\n?/g, "\n") : null;
     } catch {
       return null;
     }

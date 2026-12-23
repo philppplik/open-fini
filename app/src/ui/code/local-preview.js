@@ -8,6 +8,7 @@
 //   overlay and live reload. The web build opens the page in a new tab inside a sandboxed frame.
 // - Preview File…: shows Markdown, SVG, images, PDF, JSON, CSV, text or HTML files that are not part of the project.
 import { h } from "../../core/util.js";
+import { decodeText } from "../../core/text-encoding.js";
 import { t } from "../../i18n/index.js";
 import { buildPreview, diffStamps, isTextPath, mimeOf, renderMarkdown, standaloneKind, csvToHtml, jsonToHtml, rewriteRefs, fetchShimCode, escapeText, escapeHtmlAll, validPort, buildDocumentPage, normalizePath } from "../../engine/web/index.js";
 import { invokeNet, nativeNetAvailable, bytesToBase64 } from "../../platform/native-net.js";
@@ -105,7 +106,7 @@ export class LocalPreview {
         const path = this.#toProject(rel);
         if (!path || !normalizePath(path)) continue;
         const bytes = await this.#read(rel, files);
-        const text = isTextPath(path) ? new TextDecoder().decode(bytes) : null;
+        const text = isTextPath(path) ? decodeText(bytes).text : null;
         if (this.web.has(path) && text != null && this.web.text(path) !== this.synced.get(path)) {
           if (!this.warned.has(path)) this.app.toast(t("“{path}” changed on disk. Your unsaved edits were kept.", { path }), "warning", 5000);
           this.warned.add(path);
@@ -113,7 +114,7 @@ export class LocalPreview {
         }
         if (text != null && this.web.has(path)) this.web.setText(path, text, "disk");
         else this.web.put(path, bytes);
-        if (text != null) this.synced.set(path, text);
+        if (text != null) this.synced.set(path, this.web.text(path));
         n++;
       }
       for (const rel of removed) {

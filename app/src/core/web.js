@@ -3,6 +3,7 @@
 // through this class, so there is exactly one source of truth.
 import { Emitter, debounce } from "./util.js";
 import { strToU8, strFromU8 } from "../../vendor/fflate/fflate.js";
+import { detectEol, decodeBytes } from "./text-encoding.js";
 import { normalizePath, mimeOf, isTextPath, uniquePath, dirname, basename } from "../engine/web/paths.js";
 
 export const DEFAULT_WEB_SETTINGS = () => ({
@@ -36,6 +37,26 @@ export function starterContent(path) {
   if (ext === "json") return "{}\n";
   if (ext === "svg") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">\n</svg>\n`;
   return "";
+}
+
+/**
+ * The text part of a file: the editor, the parser and the preview count "\n" line ends, so every text in a project has
+ * them. A file with Windows line ends remembers that (`eol`) and is written back with them.
+ */
+function textPart(text) {
+  const eol = detectEol(text);
+  if (eol === "lf" || eol === "none") return { text };
+  return { text: text.replace(/\r\n?/g, "\n"), ...(eol === "crlf" ? { eol } : {}) };
+}
+const fileText = (f) => (f.eol === "crlf" ? f.text.replace(/\n/g, "\r\n") : f.text);
+const textBytes = (f) => strToU8(fileText(f));
+
+/** Text of a file from outside. Projects are UTF-8, so a page or stylesheet in an old encoding must not name that one. */
+function importedText(path, bytes) {
+  const { text, encoding } = decodeBytes(bytes);
+  if (encoding === "utf-8") return text;
+  if (/\.html?$/i.test(path)) return text.replace(/(<meta\b[^>]*\bcharset\s*=\s*["']?)[\w-]+/i, "$1utf-8");
+  return /\.css$/i.test(path) ? text.replace(/^@charset\s+"[^"]*"/i, '@charset "utf-8"') : text;
 }
 
 export class WebProject extends Emitter {
@@ -80,10 +101,15 @@ export class WebProject extends Emitter {
   text(path) {
     return this.get(path)?.text ?? null;
   }
+  /** The text with the line ends the file has outside the project, or null (Source Control compares this one). */
+  fileText(path) {
+    const f = this.get(path);
+    return typeof f?.text === "string" ? fileText(f) : null;
+  }
   bytes(path) {
     const f = this.get(path);
     if (!f) return null;
-    return f.bytes ?? (typeof f.text === "string" ? strToU8(f.text) : null);
+    return f.bytes ?? (typeof f.text === "string" ? textBytes(f) : null);
   }
   /** HTML files (the project's pages), entry first. */
   pages() {
@@ -115,6 +141,7 @@ export class WebProject extends Emitter {
   setText(path, text, origin = "api", by = undefined) {
     const f = this.get(path);
     if (!f || typeof f.text !== "string") throw new Error(`“${path}” is not a text file.`);
+    if (text.includes("\r")) text = text.replace(/\r\n?/g, "\n");
     if (f.text === text) return false;
     f.text = text;
     this.#touch("text", { path: f.path, origin, ...(by ? { by } : {}) });
@@ -128,25 +155,28 @@ export class WebProject extends Emitter {
     if (this.files.has(path) || [...this.files.keys()].some((p) => p.startsWith(`${path}/`))) throw new Error(`“${path}” already exists.`);
     if ([...this.files.keys()].some((p) => path.startsWith(`${p}/`))) throw new Error(`“${path}” is inside a file.`);
     const m = mime || mimeOf(path);
-    const f = typeof content === "string" && isTextPath(path) ? { path, mime: m, text: content } : { path, mime: m, bytes: typeof content === "string" ? strToU8(content) : content };
+    const f = typeof content === "string" && isTextPath(path) ? { path, mime: m, ...textPart(content) } : { path, mime: m, bytes: typeof content === "string" ? strToU8(content) : content };
     this.files.set(path, f);
     this.#touch("tree", { kind: "add", path, ...(by ? { by } : {}) });
     return f;
   }
 
-  /** Adds or replaces a file (used by uploads and drops). Text files are decoded as UTF-8. */
+  /** Adds or replaces a file (used by uploads and drops). Text files may be in any encoding core/text-encoding.js reads. */
   put(path, bytes, { mime } = {}) {
     path = normalizePath(path);
     const ex = this.files.get(path);
     if (ex) {
-      if (typeof ex.text === "string") this.setText(path, strFromU8(bytes), "api");
-      else {
+      if (typeof ex.text === "string") {
+        const { text, eol } = textPart(importedText(path, bytes));
+        ex.eol = eol;
+        this.setText(path, text, "api");
+      } else {
         ex.bytes = bytes;
         this.#touch("tree", { kind: "replace", path });
       }
       return ex;
     }
-    return this.create(path, isTextPath(path) ? strFromU8(bytes) : bytes, { mime });
+    return this.create(path, isTextPath(path) ? importedText(path, bytes) : bytes, { mime });
   }
 
   /** Picks a free path next to `path` (a-2.css …) and adds the file. */
@@ -251,7 +281,7 @@ export class WebProject extends Emitter {
   /** Archive entries: { "web/files/<path>": Uint8Array } */
   entries() {
     const out = {};
-    for (const [p, f] of this.files) out[`web/files/${p}`] = f.bytes ?? strToU8(f.text);
+    for (const [p, f] of this.files) out[`web/files/${p}`] = f.bytes ?? textBytes(f);
     return out;
   }
 
@@ -267,7 +297,7 @@ export class WebProject extends Emitter {
     for (const f of manifest?.files || []) {
       const bytes = readFile(f.path);
       if (!bytes) continue;
-      web.files.set(f.path, f.binary ? { path: f.path, mime: f.mime, bytes } : { path: f.path, mime: f.mime, text: strFromU8(bytes) });
+      web.files.set(f.path, f.binary ? { path: f.path, mime: f.mime, bytes } : { path: f.path, mime: f.mime, ...textPart(strFromU8(bytes)) });
     }
     if (!web.files.has(web.entry)) web.entry = web.pages()[0] || web.entry;
     return web;
@@ -278,7 +308,7 @@ export class WebProject extends Emitter {
     const web = new WebProject({ entry, settings });
     for (const [path, content] of Object.entries(files)) {
       const p = normalizePath(path);
-      web.files.set(p, typeof content === "string" ? { path: p, mime: mimeOf(p), text: content } : { path: p, mime: mimeOf(p), bytes: content });
+      web.files.set(p, typeof content === "string" ? { path: p, mime: mimeOf(p), ...textPart(content) } : { path: p, mime: mimeOf(p), bytes: content });
     }
     if (!web.files.has(web.entry)) web.entry = web.pages()[0] || web.entry;
     return web;
