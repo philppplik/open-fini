@@ -198,7 +198,7 @@ const stagePoint = (ws, w) => {
 function announce(app, report) {
   if (!report) return;
   if (app.doc) attachReport(app.doc, report);
-  if (report.attention) app.toast(t("Imported: {summary}.", { summary: report.summary() }), "primary", 6000, { label: t("Details"), run: () => app.run("file.importReport") });
+  if (report.attention) app.toast(t("Imported: {summary}.", { summary: report.localSummary() }), "primary", 6000, { label: t("Details"), run: () => app.run("file.importReport") });
 }
 
 /** Runs an import result as one undo step and selects what it created. */
