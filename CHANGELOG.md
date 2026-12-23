@@ -16,7 +16,8 @@ All notable changes to OpenFini are documented here. The format follows
 - The PDF import dialog and the import report follow the language of the app.
 - Icons that were missing: headings 4 to 6 in the Code Studio elements, the Proto plugin commands and one entry of *What's New*.
 - Office: Ctrl+K opens the command palette in spreadsheets, slides and whiteboards; there it did nothing, because it is *Link* in text documents.
-- Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off.
+- Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
+- German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
 
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 

@@ -322,7 +322,7 @@
   "Actual": "Ist",
   "Actual Size": "Tatsächliche Größe",
   "Actual Size (100%)": "Tatsächliche Größe (100 %)",
-  "Add": "Addieren",
+  "Add": "Hinzufügen",
   "Add Comment Here…": "Hier kommentieren…",
   "Add Layer Mask": "Ebenenmaske hinzufügen",
   "Add Master Page": "Musterseite hinzufügen",
@@ -7434,5 +7434,9 @@
   "Text only": "Nur Text",
   "That password was not correct. Enter the password to open this PDF:": "Das Passwort war nicht richtig. Gib das Passwort ein, um dieses PDF zu öffnen:",
   "The pages are inserted after the current page of this document.": "Die Seiten werden nach der aktuellen Seite dieses Dokuments eingefügt.",
-  "This PDF is password protected. Enter the password to open it:": "Dieses PDF ist passwortgeschützt. Gib das Passwort ein, um es zu öffnen:"
+  "This PDF is password protected. Enter the password to open it:": "Dieses PDF ist passwortgeschützt. Gib das Passwort ein, um es zu öffnen:",
+  "Solid color": "Farbfläche",
+  "Linear dodge (add)": "Linear abwedeln (addieren)",
+  "Add values": "Addieren",
+  "Subtract values": "Subtrahieren"
 }

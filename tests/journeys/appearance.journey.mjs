@@ -47,7 +47,12 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = '<!doctype html>\n<html><head><title>T</title></head><body>\n<h1 class="x">Hello</h1>\n</body></html>\n';
 
 const areas = {
-  drawing: { studio: "vector", make: (j) => j.eval(pageDesignFixture, "vector") },
+  drawing: {
+    studio: "vector",
+    make: (j) => j.eval(pageDesignFixture, "vector"),
+    // the icon of a layer has the color of the layer, which may be the color of the panel
+    also: async (j) => j.ok(await j.eval(() => getComputedStyle(document.querySelector(".of-thumb.icon sl-icon")).filter.startsWith("drop-shadow")), "layer icons have an outline"),
+  },
   code: {
     studio: "code",
     tabs: ["Navigator", "Settings", "Add"],
@@ -59,7 +64,12 @@ const areas = {
   },
   scene: { studio: "scene", make: (j) => j.eval(officeFixture, "scene") },
   slides: { studio: "office", make: (j) => j.eval(officeFixture, "slides") },
-  proto: { studio: "proto", make: (j) => j.eval(officeFixture, "proto") },
+  proto: { studio: "proto", make: (j) => j.eval(officeFixture, "proto"), also: async (j) => j.ok(await j.eval(() => parseFloat(getComputedStyle(document.querySelector(".of-proto-design__sec + .of-proto-design__note")).marginLeft)) >= 8, "the hint keeps a distance to the edge") },
+  vibe: {
+    studio: "vibe",
+    make: (j) => j.eval(settle, 1500),
+    also: async (j) => j.equal(await j.eval(() => [...document.querySelectorAll(".of-vside__body")].map((e) => getComputedStyle(e).backgroundColor)).then((l) => l.filter((c) => c !== "rgba(0, 0, 0, 0)")), [], "panels have one background from top to bottom"),
+  },
 };
 
 export const journeys = Object.entries(areas).flatMap(([name, area]) => ["light", "dark"].map((theme) => ({
@@ -70,6 +80,7 @@ export const journeys = Object.entries(areas).flatMap(([name, area]) => ["light"
     await area.make(j);
     await j.eval(settle, 400);
     j.equal(await j.eval(unreadable), [], "unreadable at first");
+    if (area.also) await area.also(j);
     for (const tab of area.tabs || []) {
       await j.click(`text=${tab}`);
       await j.eval(settle, 400);

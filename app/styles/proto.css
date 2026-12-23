@@ -125,6 +125,7 @@
 .of-proto-design__stack { display: grid; gap: 6px; flex: 1 1 120px; }
 .of-proto-design__label { color: var(--of-text-dim); margin-top: 2px; }
 .of-proto-design__note { margin: 0; color: var(--of-text-dim); }
+.of-proto-design__sec + .of-proto-design__note { margin: 10px; }
 .of-proto-design__muted { color: var(--of-text-dim); align-self: center; }
 .of-proto-design__field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .of-proto-design__field > span, .of-proto-design__optf > span { color: var(--of-text-dim); white-space: nowrap; }

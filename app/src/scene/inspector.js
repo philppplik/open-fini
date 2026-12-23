@@ -244,7 +244,7 @@ export function createInspector(ui) {
         c.shape.kind === "rect" ? animRow(id, "Corner radius", "shape.radius", { min: 0, max: 8000 }) : null,
         c.shape.kind === "polygon" || c.shape.kind === "star" ? row("Points", num({ get: sh("points"), set: setS("points"), min: 3, max: 64 })) : null));
     }
-    if (c.type === "solid") out.push(section(N_("Solid"), row("Color", color({ get: () => clip().color, set: (v) => upd({ color: v }, "Change Color") }))));
+    if (c.type === "solid") out.push(section(N_("Solid color"), row("Color", color({ get: () => clip().color, set: (v) => upd({ color: v }, "Change Color") }))));
     if (c.type === "comp") {
       out.push(section(N_("Composition"),
         h("div.of-scene-insp__btns", btn("Open composition", () => ui.openCompClip(id), "box-arrow-in-down-right")),
@@ -513,4 +513,4 @@ export function createInspector(ui) {
 const ANIM_LABEL = { none: N_("None"), fade: N_("Fade"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), pop: N_("Pop"), typewriter: N_("Typewriter"), chars: N_("Letter by letter"), words: N_("Word by word"), blur: N_("Blur") };
 export const TRANS_LABEL = { fade: N_("Fade"), dissolve: N_("Cross dissolve"), "dip-black": N_("Dip to black"), "dip-white": N_("Dip to white"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "wipe-left": N_("Wipe left"), "wipe-right": N_("Wipe right"), "wipe-up": N_("Wipe up"), "wipe-down": N_("Wipe down"), zoom: N_("Zoom"), blur: N_("Blur") };
 const BEH_LABEL = { wiggle: N_("Wiggle"), loop: N_("Loop"), spin: N_("Spin") };
-const BLEND_LABEL = { normal: N_("Normal"), multiply: N_("Multiply"), screen: N_("Screen"), overlay: N_("Overlay"), darken: N_("Darken"), lighten: N_("Lighten"), "color-dodge": N_("Color dodge"), "color-burn": N_("Color burn"), "hard-light": N_("Hard light"), "soft-light": N_("Soft light"), difference: N_("Difference"), exclusion: N_("Exclusion"), hue: N_("Hue"), saturation: N_("Saturation"), color: N_("Color"), luminosity: N_("Luminosity"), lighter: N_("Add") };
+const BLEND_LABEL = { normal: N_("Normal"), multiply: N_("Multiply"), screen: N_("Screen"), overlay: N_("Overlay"), darken: N_("Darken"), lighten: N_("Lighten"), "color-dodge": N_("Color dodge"), "color-burn": N_("Color burn"), "hard-light": N_("Hard light"), "soft-light": N_("Soft light"), difference: N_("Difference"), exclusion: N_("Exclusion"), hue: N_("Hue"), saturation: N_("Saturation"), color: N_("Color"), luminosity: N_("Luminosity"), lighter: N_("Linear dodge (add)") };

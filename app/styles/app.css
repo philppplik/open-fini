@@ -736,6 +736,7 @@ sl-dropdown[open] > .of-menubtn {
 .of-layer__twist sl-icon { font-size: 10px; }
 .of-thumb { width: 26px; height: 26px; border-radius: 4px; background: repeating-conic-gradient(#6b6b73 0% 25%, #8a8a93 0% 50%) 0 0 / 8px 8px; flex: none; display: grid; place-items: center; overflow: hidden; }
 .of-thumb.icon { background: var(--of-bg-input); font-size: var(--of-fs-lg); color: var(--of-text-dim); border: 1px solid var(--of-border-soft); }
+.of-thumb.icon sl-icon { filter: drop-shadow(0 0 0.7px var(--of-text)); } /* a black layer in dark mode, a white one in light mode */
 .of-layer__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--of-fs-md); }
 .of-layer__rename { flex: 1; min-width: 0; height: 22px; background: var(--of-bg-input); border: 1px solid var(--of-accent); border-radius: 4px; padding: 0 6px; -webkit-user-select: text; user-select: text; }
 .of-layer__badge { color: var(--of-text-faint); font-size: var(--of-fs-sm); flex: none; }
