@@ -103,7 +103,9 @@ export function exportSection(ws, { sec, ids }) {
   dl.addEventListener("click", run(() => downloadCode(ws, { format, ids })));
   const show = h("button.of-proto-code__btn", { type: "button" }, h("sl-icon", { name: "code-slash" }), t("Show code"));
   show.addEventListener("click", () => ws.app?.emit?.("revealpanel", "proto-code"));
-  return sec(t("Export"), [h("label.of-proto-design__field.is-wide", h("span", t("Format")), pick), h("div.of-proto-code__actions", dl, show), h("p.of-proto-design__note", t("Exports the selected layers, or the page, as code with their components, variables and images."))]);
+  const pic = h("button.of-proto-code__btn", { type: "button" }, h("sl-icon", { name: "image" }), t("Export image…"));
+  pic.addEventListener("click", () => ws.app?.run?.("proto.exportImage"));
+  return sec(t("Export"), [h("div.of-proto-code__actions", pic), h("label.of-proto-design__field.is-wide", h("span", t("Format")), pick), h("div.of-proto-code__actions", dl, show), h("p.of-proto-design__note", t("Exports the selected layers, or the page, as code with their components, variables and images."))]);
 }
 
 export function createCodePanel(ws) {
