@@ -16,11 +16,15 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio: animation (Labs, task T11 of 1.4.0)** ([user guide](docs/world-studio.md#animation)): a diamond beside each property, I or *Auto-key* set keys for objects, lights, cameras, modifiers, materials and the environment. A slim timeline appears with the first key, with play, scrubbing, easing and the Scene Studio's graph editor. *Animate* has turntable, camera orbit and dolly, follow path, look at and camera cuts. glTF animations import and export; `ofini world` lists and checks animation, renders at a `--time`, and sets keys, camera moves and cuts [without a window](docs/cli.md#world-scenes) (`anim.key`, `anim.orbit`, `anim.cut`, …).
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
 
+- **World Studio: Aurora Isle, a scene to explore (Labs)** ([user guide](docs/world-studio.md)): an animated island at dusk as a template, on
+  the start screen and as `ofini new world --template aurora-isle`. It is built when you open it and adds only a few KB to the app.
+
 ### Changed
 - **World Studio: mesh edits store large meshes faster**: the built-in SHA-256 is several times faster, and a mesh that only moved keeps its edge index.
 - **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
 
 ### Fixed
+- **World Studio: opening a 3D model without lights left the panels and the toolbar empty.** They show the scene again.
 - **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
   rendered films slowed down until the scene stopped.
 - **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.
