@@ -58,7 +58,8 @@ export default {
     const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
     const { exportOffice } = await import("../../engine/office/index.js");
     const { officeFidelityNotes } = await import("../../core/source-format.js");
-    const out = exportOffice(model, format, { svgFallbacks, comments, title: model.meta?.title || title });
+    const { pagesFor } = await import("../../engine/office/pdf.js");
+    const out = exportOffice(model, format, { ...pagesFor(model), svgFallbacks, comments, title: model.meta?.title || title });
     return { ...out, notes: [...officeFidelityNotes(model, format), ...(out.notes || [])] };
   },
 

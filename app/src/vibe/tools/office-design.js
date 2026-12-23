@@ -122,6 +122,46 @@ export function officeDesignTools(app) {
       return { inserted: true, at, levels: toc.levels, entries: D.tocEntries(m, toc.levels).map((e) => `${"  ".repeat(e.level - 1)}${e.text}`) };
     }),
 
+    tool("office_insert_caption", "Adds a numbered caption to the block at `index` of the active text document: below a picture or paragraph, above a table (index = the table's block index). Numbers count per label in reading order and update themselves. Watch out: pass only the caption text, never the label or number (label Figure, text \"Sales by region\" gives \"Figure 2: Sales by region\"); use the label the document already uses, in its language.", {
+      index: S.num("Block index of the picture's paragraph or the table"),
+      text: S.str("Caption text without label and number"),
+      label: S.str("Label, e.g. Figure, Table, Equation, Abbildung (default: Table for tables, otherwise Figure)"),
+    }, ["index"], async ({ index, text = "", label }) => {
+      const { m, commit } = await textDoc();
+      const R = await import("../../engine/office/refs.js");
+      const b = blockAt(m, index);
+      if (b.type !== "paragraph" && b.type !== "table") throw new Error(`Block ${index} is a ${b.type}; captions belong to pictures, paragraphs and tables.`);
+      const table = b.type === "table";
+      const used = R.usedLabels(m);
+      const r = R.insertCaption(m, [index], label || used.find((l) => /^tab/i.test(l) === table) || (table ? "Table" : "Figure"), text);
+      commit("Insert Caption", r.doc);
+      return { at: r.pos.path[0], caption: R.shownText(r.doc, r.pos.path) };
+    }),
+
+    tool("office_insert_reference", "Inserts a cross-reference to a heading, a caption or a numbered paragraph into the paragraph at block `index`, at the end or right after the words `after`. The reference follows its target: numbers, texts and pages update themselves. Without `target` it lists what can be referred to. Watch out: never type \"see Figure 2\" as plain text; write \"see \" and insert the reference after it.", {
+      index: S.num("Block index of the paragraph that gets the reference"),
+      target: S.num("Block index of the heading, caption or numbered paragraph to refer to"),
+      show: S.str("label (\"Figure 2\"), number, text (heading or caption text), full (whole caption) or page; default: label for captions, number for numbered paragraphs, text for headings", { enum: ["label", "number", "text", "full", "page"] }),
+      after: S.str("Words in the paragraph the reference follows (default: its end)"),
+    }, [], async ({ index, target, show, after }) => {
+      const { m, M, commit } = await textDoc();
+      const R = await import("../../engine/office/refs.js");
+      const targets = R.refTargets(m).filter((x) => x.path.length === 1);
+      const list = targets.map((x) => ({ index: x.path[0], kind: x.kind, text: x.full.slice(0, 120), ...(x.number ? { number: x.number } : {}) }));
+      if (!Number.isInteger(target)) return { targets: list };
+      const to = targets.find((x) => x.path[0] === target);
+      if (!to) throw new Error(`Block ${target} is not a heading, caption or numbered paragraph. Possible targets: ${list.slice(0, 40).map((x) => `${x.index} “${x.text}”`).join(", ") || "none"}.`);
+      const p = blockAt(m, index, "paragraph");
+      const kinds = R.showsFor(to);
+      if (show && !kinds.includes(show)) throw new Error(`This ${to.kind} can be shown as ${kinds.join(", ")}.`);
+      const at = after ? M.paraText(p).indexOf(after) : M.paraLength(p);
+      if (at < 0) throw new Error(`The paragraph does not contain “${after}”.`);
+      const { doc, bm } = R.ensureBookmark(m, to.path);
+      const r = M.insertInline(doc, { path: [index], offset: after ? at + after.length : at }, [{ type: "field", field: "ref", to: bm, show: show || kinds[0] }]);
+      commit("Cross-Reference", r.doc);
+      return { paragraph: R.shownText(r.doc, [index]) };
+    }),
+
     tool("office_track_changes", "Tracked changes of the active text document. action: on / off (record later edits as insertions, deletions, format changes, paragraph changes, splits and joins), list (every change with id, kind, author and text), accept or reject (all, or filtered by ids from list, author or kind). While tracking is on, Vibe's own edits are tracked too, authored Vibe (AI). Watch out: list before accepting so you do not accept changes the user wanted to review, and accepting or rejecting cannot be told apart from an edit after saving.", {
       action: S.str("on, off, list, accept or reject", { enum: ["on", "off", "list", "accept", "reject"] }),
       ids: { type: "array", items: { type: "number" }, description: "Change ids from action list (default: all)" },

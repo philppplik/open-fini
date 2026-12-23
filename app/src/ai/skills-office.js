@@ -6,7 +6,7 @@
 const WRITE_REPORT = `---
 name: write-report
 description: Write a structured report in the Office Document app - title, executive summary, sections with headings, data tables (optionally from an open spreadsheet), page numbers - and optionally a matching slide deck.
-allowed-tools: office_new_document, office_read_document, office_list_sections, office_read_section, office_insert_blocks, office_rewrite_section, office_insert_table, office_sheet_to_document, office_set_page_setup, office_set_style, office_insert_toc, office_table_style, office_document_to_slides, office_list_documents, office_export, ask_user, search_knowledge
+allowed-tools: office_new_document, office_read_document, office_list_sections, office_read_section, office_insert_blocks, office_rewrite_section, office_insert_table, office_sheet_to_document, office_set_page_setup, office_set_style, office_insert_toc, office_insert_caption, office_insert_reference, office_table_style, office_document_to_slides, office_list_documents, office_export, ask_user, search_knowledge
 tags: [office, writing, report]
 when-to-use: report, status report, analysis, white paper, findings, quarterly review
 ---
@@ -17,7 +17,7 @@ when-to-use: report, status report, analysis, white paper, findings, quarterly r
 2. office_new_document with template report (or office_read_document when one is open).
 3. Write the skeleton first with office_insert_blocks markdown: # Title, then ## Executive summary, ## Background, ## Findings, ## Recommendations, ## Next steps.
 4. Fill each section with office_rewrite_section (body only). Executive summary: 3 to 5 sentences with the main conclusion first.
-5. Data: when a spreadsheet is open (office_list_documents), insert its range with office_sheet_to_document after the matching heading; otherwise office_insert_table.
+5. Data: when a spreadsheet is open (office_list_documents), insert its range with office_sheet_to_document after the matching heading; otherwise office_insert_table. Give tables and pictures a caption with office_insert_caption and point to them in the text with office_insert_reference (never type "Figure 2" by hand).
 6. office_set_page_setup footer "Page {PAGE} of {PAGES}", header with the report name; office_insert_toc after the title when the report has more than three sections.
 7. Offer office_document_to_slides for a briefing deck and office_export to docx or pdf.
 

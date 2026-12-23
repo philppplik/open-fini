@@ -1,7 +1,8 @@
 // OpenDocument Text (ODT, ISO/IEC 26300) reader and writer for the office document model. Pure (no DOM).
 import { readZip, text as zipText, writeZip } from "./zip.js";
 import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } from "./xml.js";
-import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight } from "./model.js";
+import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight, pairHeaders, paragraphs, uid } from "./model.js";
+import { refIndex, refText, settleRefs } from "./refs.js";
 import { sniffImage, IMAGE_EXT, imageSize, fromBase64 } from "./media.js";
 import { createReport, plural } from "./report.js";
 import { addOdfComment, marker, odfAnnotations, splitMarkers, unmarkComments } from "./comments.js";
@@ -46,7 +47,7 @@ export function lengthPt(s) {
 }
 
 // model style id <-> ODF style name
-const TO_ODF = { Normal: "Standard", Title: "Title", Subtitle: "Subtitle", Quote: "Quotations", Code: "Preformatted_20_Text", List: "List_20_Paragraph" };
+const TO_ODF = { Normal: "Standard", Title: "Title", Subtitle: "Subtitle", Quote: "Quotations", Code: "Preformatted_20_Text", List: "List_20_Paragraph", Caption: "Caption" };
 const DISPLAY = { Standard: "Default Paragraph Style", Quotations: "Quotations", Preformatted_20_Text: "Preformatted Text", List_20_Paragraph: "List Paragraph" };
 const odfName = (id) => (/^Heading[1-9]$/.test(id) ? `Heading_20_${id.slice(7)}` : TO_ODF[id] || String(id).replace(/[^\w-]/g, "_"));
 
@@ -144,7 +145,20 @@ export function writeOdt(input, o = {}) {
     return graphicStyles.get(key);
   };
   const footnoteNo = new Map();
-  const inline = (runs, inNote = false) => {
+  // captions and cross-references (engine/office/refs.js): text:sequence with a ref-name, bookmarks around the others
+  const refs = refIndex(doc);
+  const referred = new Set();
+  for (const list of [[...paragraphs(doc)].map((x) => x.para), ...Object.values(doc.footnotes)]) for (const p of list) for (const r of p.runs) if (r.type === "field" && r.field === "ref" && refs.byId.has(r.to)) referred.add(r.to);
+  const seqXml = (r, p) => `<text:sequence${p?.bm && referred.has(p.bm) && p.runs.find((x) => x.field === "seq") === r ? ` text:ref-name="${escAttr(p.bm)}"` : ""} text:name="${escAttr(r.seq)}" text:formula="ooow:${escAttr(r.seq)}+1" style:num-format="1">${refs.byRun.get(r) ?? 1}</text:sequence>`;
+  const refXml = (r) => {
+    const t = refs.byId.get(r.to);
+    const text = esc(refText(r, refs, o.pageOf));
+    if (!t) return text;
+    const cap = t.kind === "caption";
+    const fmt = r.show === "page" ? "page" : cap ? { label: "category-and-value", number: "value", text: "caption", full: "text" }[r.show] : r.show === "number" ? "number" : "text";
+    return cap ? `<text:sequence-ref text:reference-format="${fmt}" text:ref-name="${escAttr(r.to)}">${text}</text:sequence-ref>` : `<text:bookmark-ref text:reference-format="${fmt}" text:ref-name="${escAttr(r.to)}">${text}</text:bookmark-ref>`;
+  };
+  const inline = (runs, inNote = false, p = null) => {
     let x = "";
     for (const r of splitMarkers(runs)) {
       let piece = "";
@@ -157,6 +171,8 @@ export function writeOdt(input, o = {}) {
         piece = ts ? `<text:span text:style-name="${ts}">${odfText(r.text)}</text:span>` : odfText(r.text);
         if (link) piece = `<text:a xlink:type="simple" xlink:href="${escAttr(link)}">${piece}</text:a>`;
       } else if (r.type === "break") piece = "<text:line-break/>";
+      else if (r.type === "field" && r.field === "seq") piece = seqXml(r, p);
+      else if (r.type === "field" && r.field === "ref") piece = refXml(r);
       else if (r.type === "field") piece = r.field === "page" ? '<text:page-number text:select-page="current">1</text:page-number>' : r.field === "pages" ? "<text:page-count>1</text:page-count>" : '<text:date style:data-style-name="N1"/>';
       else if (r.type === "image") {
         const m = doc.media[r.media];
@@ -188,7 +204,9 @@ export function writeOdt(input, o = {}) {
   const paraXml = (p, extra = "") => {
     const level = p.list ? 0 : resolveStyle(doc, p.style).outline;
     const sn = escAttr(paraStyle(p, extra));
-    return level ? `<text:h text:style-name="${sn}" text:outline-level="${level}">${inline(p.runs)}</text:h>` : `<text:p text:style-name="${sn}">${inline(p.runs)}</text:p>`;
+    let body = inline(p.runs, false, p);
+    if (p.bm && referred.has(p.bm) && refs.byId.get(p.bm).kind !== "caption") body = `<text:bookmark-start text:name="${escAttr(p.bm)}"/>${body}<text:bookmark-end text:name="${escAttr(p.bm)}"/>`;
+    return level ? `<text:h text:style-name="${sn}" text:outline-level="${level}">${body}</text:h>` : `<text:p text:style-name="${sn}">${body}</text:p>`;
   };
   const tableXml = (t, n) => {
     const total = t.cols.reduce((a, c) => a + c, 0);
@@ -273,11 +291,24 @@ export function writeOdt(input, o = {}) {
   }
   if (inSection) body += "</text:section>";
 
-  const content = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:automatic-styles>${listStyles()}${auto.join("")}</office:automatic-styles><office:body><office:text>${body}</office:text></office:body></office:document-content>`;
+  const seqNames = [...new Set(refs.targets.filter((t) => t.kind === "caption").map((t) => t.seq))];
+  const decls = seqNames.length ? `<text:sequence-decls>${seqNames.map((n) => `<text:sequence-decl text:display-outline-level="0" text:name="${escAttr(n)}"/>`).join("")}</text:sequence-decls>` : "";
+  const content = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:automatic-styles>${listStyles()}${auto.join("")}</office:automatic-styles><office:body><office:text>${decls}${body}</office:text></office:body></office:document-content>`;
   const pg = doc.page;
-  const hf = (tag, blocks) => (blocks.length ? `<style:${tag}>${blocks.map((p) => `<text:p text:style-name="${odfName(p.style)}">${inline(p.runs, true)}</text:p>`).join("")}</style:${tag}>` : "");
+  const hasHf = (kind) => ["", "First", "Even"].some((v) => doc[kind + v]?.length);
+  // ODF 1.3 master pages: style:header for all pages, header-left for even ones, header-first for the first
+  const hf = (kind) => {
+    if (!hasHf(kind)) return "";
+    const part = (tag, blocks) => (blocks ? `<style:${tag}>${blocks.map((p) => `<text:p text:style-name="${escAttr(paraStyle(p))}">${inline(p.runs, true)}</text:p>`).join("") || "<text:p/>"}</style:${tag}>` : "");
+    return part(kind, doc[kind]) + part(`${kind}-left`, doc[`${kind}Even`]) + part(`${kind}-first`, doc[`${kind}First`]);
+  };
+  // the formatting of header text is defined in styles.xml, next to the text
+  const own = auto.length;
+  for (const m of [textStyles, paraStyles, graphicStyles]) m.clear();
+  const headers = hf("header") + hf("footer");
+  const headerStyles = auto.slice(own).join("");
   const headerHeight = (m) => `<style:header-footer-properties fo:min-height="0pt" fo:margin-${m}="${pt(6)}"/>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:styles>${namedStyles(doc)}<style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"><style:paragraph-properties fo:margin-left="0pt" fo:text-indent="0pt"/><style:text-properties fo:font-size="10pt"/></style:style><text:notes-configuration text:note-class="footnote" style:num-format="1" text:start-value="0" text:footnotes-position="page" text:start-numbering-at="document"/></office:styles><office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${pt(pg.width)}" fo:page-height="${pt(pg.height)}" style:print-orientation="${pg.orientation}" fo:margin-top="${pt(doc.header.length ? pg.margins.header : pg.margins.top)}" fo:margin-bottom="${pt(doc.footer.length ? pg.margins.footer : pg.margins.bottom)}" fo:margin-left="${pt(pg.margins.left)}" fo:margin-right="${pt(pg.margins.right)}">${pg.columns > 1 && !hasSections ? `<style:columns fo:column-count="${pg.columns}" fo:column-gap="${pt(pg.columnGap)}"/>` : ""}</style:page-layout-properties><style:header-style>${doc.header.length ? headerHeight("bottom").replace(pt(6), pt(Math.max(0, pg.margins.top - pg.margins.header - 14))) : ""}</style:header-style><style:footer-style>${doc.footer.length ? headerHeight("top").replace(pt(6), pt(Math.max(0, pg.margins.bottom - pg.margins.footer - 14))) : ""}</style:footer-style></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">${hf("header", doc.header)}${hf("footer", doc.footer)}</style:master-page></office:master-styles></office:document-styles>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-styles ${NSDECL} office:version="1.3"><office:font-face-decls>${fontDecls(doc)}</office:font-face-decls><office:styles>${namedStyles(doc)}<style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"><style:paragraph-properties fo:margin-left="0pt" fo:text-indent="0pt"/><style:text-properties fo:font-size="10pt"/></style:style><text:notes-configuration text:note-class="footnote" style:num-format="1" text:start-value="0" text:footnotes-position="page" text:start-numbering-at="document"/></office:styles><office:automatic-styles>${headerStyles}<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${pt(pg.width)}" fo:page-height="${pt(pg.height)}" style:print-orientation="${pg.orientation}" fo:margin-top="${pt(hasHf("header") ? pg.margins.header : pg.margins.top)}" fo:margin-bottom="${pt(hasHf("footer") ? pg.margins.footer : pg.margins.bottom)}" fo:margin-left="${pt(pg.margins.left)}" fo:margin-right="${pt(pg.margins.right)}">${pg.columns > 1 && !hasSections ? `<style:columns fo:column-count="${pg.columns}" fo:column-gap="${pt(pg.columnGap)}"/>` : ""}</style:page-layout-properties><style:header-style>${hasHf("header") ? headerHeight("bottom").replace(pt(6), pt(Math.max(0, pg.margins.top - pg.margins.header - 14))) : ""}</style:header-style><style:footer-style>${hasHf("footer") ? headerHeight("top").replace(pt(6), pt(Math.max(0, pg.margins.bottom - pg.margins.footer - 14))) : ""}</style:footer-style></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">${headers}</style:master-page></office:master-styles></office:document-styles>`;
   const m = doc.meta;
   const meta = `<?xml version="1.0" encoding="UTF-8"?>\n<office:document-meta ${NSDECL} office:version="1.3"><office:meta><meta:generator>OpenFini</meta:generator><dc:title>${esc(m.title)}</dc:title><dc:subject>${esc(m.subject)}</dc:subject><dc:creator>${esc(m.author)}</dc:creator><meta:initial-creator>${esc(m.author)}</meta:initial-creator>${m.keywords ? m.keywords.split(/\s*,\s*/).filter(Boolean).map((k) => `<meta:keyword>${esc(k)}</meta:keyword>`).join("") : ""}<dc:language>${esc(m.lang || "en-US")}</dc:language>${/^\d{4}-/.test(m.created) ? `<meta:creation-date>${esc(m.created.replace(/Z$/, ""))}</meta:creation-date>` : ""}</office:meta></office:document-meta>`;
   const manifest = `<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${ODT_MIME}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>${pictures.map(([p, , mime]) => `<manifest:file-entry manifest:full-path="${escAttr(p)}" manifest:media-type="${mime}"/>`).join("")}</manifest:manifest>`;
@@ -503,7 +534,7 @@ export function readOdt(bytes, o = {}) {
   if (dflt) styles.Normal.run = { ...readTextProps(child(dflt, "style:text-properties")), ...styles.Normal.run };
   model.styles = styles;
 
-  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null, comments: [], commentNames: new Map() };
+  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null, comments: [], commentNames: new Map(), marks: new Map() };
   const officeText = find(content, "office:text");
   if (!officeText) throw new Error("This OpenDocument file has no text body.");
   model.blocks = readBody(officeText, ctx);
@@ -542,9 +573,14 @@ export function readOdt(bytes, o = {}) {
         if (!el) continue;
         const saved = ctx.lookup;
         ctx.lookup = (f, n) => stylesAuto.get(`${f}:${n}`) || named.get(`${f}:${n}`);
-        model[kind] = readBody(el, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        const read = (x) => readBody(x, ctx).filter((b) => b.type === "paragraph").slice(0, 20);
+        model[kind] = el.attrs["style:display"] === "false" ? [] : read(el);
+        for (const [tag, v] of [["left", "Even"], ["first", "First"]]) {
+          const own = child(master, `style:${kind}-${tag}`) || child(master, `loext:${kind}-${tag}`);
+          if (own && own.attrs["style:display"] !== "false") model[kind + v] = read(own);
+        }
         ctx.lookup = saved;
-        if (model[kind].length) {
+        if (model[kind].length || model[`${kind}First`]?.length || model[`${kind}Even`]?.length) {
           const edge = kind === "header" ? "top" : "bottom";
           page.margins[kind] = page.margins[edge];
           page.margins[edge] += 28;
@@ -552,7 +588,8 @@ export function readOdt(bytes, o = {}) {
       }
       model.page = page;
     }
-    if (findAll(stylesRoot, "style:header-first").length || findAll(stylesRoot, "style:header-left").length) report.flattened("Different first-page or left-page headers were replaced by the default header.");
+    pairHeaders(model);
+    if (model.headerFirst || model.headerEven) report.kept("Different headers and footers on the first page or on even pages.");
   }
 
   if (metaXml) {
@@ -574,6 +611,9 @@ export function readOdt(bytes, o = {}) {
   if (model.blocks.some((b) => b.type === "sectionBreak")) report.kept("Sections with their columns.");
   model.media = ctx.media;
   model.footnotes = ctx.footnotes;
+  const settled = settleRefs(model, ctx.marks);
+  if (settled.kept) report.kept(`${plural(settled.kept, "cross-reference")}.`);
+  if (settled.flattened) report.flattened("Cross-references to places OpenFini does not number were kept as plain text.");
   const c = ctx.counts;
   report.kept(`${plural(model.blocks.filter((b) => b.type === "paragraph").length, "paragraph")}, text formatting and named styles.`);
   if (c.lists) report.kept(`${plural(c.lists, "list paragraph")}.`);
@@ -655,12 +695,42 @@ function readBody(parent, ctx, listCtx = null) {
   return out;
 }
 
+/** Bookmarks and caption numbers of a paragraph: what cross-references can point at (refs.js ▸ settleRefs). */
+function nameMarks(el, p, ctx) {
+  if (ctx.inBox) return;
+  const seq = find(el, "text:sequence");
+  const set = (name, part) => {
+    if (!name || /^_*(Toc|RefHeading___Toc)/.test(name)) return;
+    p.bm ||= uid("b");
+    ctx.marks.set(name, { bm: p.bm, ...part });
+  };
+  if (seq) set(seq.attrs["text:ref-name"], {});
+  const kids = el.children.filter((c) => typeof c !== "string" || c.trim());
+  const edge = (list, tag) => {
+    const names = new Set();
+    for (const c of list) {
+      if (typeof c === "string" || !/^text:bookmark/.test(c.name)) break;
+      if (c.name === tag) names.add(c.attrs["text:name"]);
+    }
+    return names;
+  };
+  const starts = edge(kids, "text:bookmark-start");
+  const ends = edge([...kids].reverse(), "text:bookmark-end");
+  for (const c of [...findAll(el, "text:bookmark-start"), ...findAll(el, "text:bookmark")]) {
+    const n = c.attrs["text:name"];
+    set(n, starts.has(n) && ends.has(n) ? {} : { partial: true });
+  }
+}
+
+const REF_SHOW = { page: "page", "category-and-value": "label", value: "number", caption: "text", number: "number", "number-no-superior": "number", "number-all-superior": "number" };
+
 function readPara(el, ctx, listCtx) {
   const { style: sid, props, marks } = resolveParaStyle(ctx, el.attrs["text:style-name"]);
   let style = sid;
   if (el.name === "text:h" && !/^Heading/.test(style)) style = `Heading${Math.min(6, Math.max(1, Number(el.attrs["text:outline-level"] || 1)))}`;
   const { _breakAfter, _list, _rule, ...pp } = props;
   const p = { type: "paragraph", style, runs: mergeRuns(readInline(el, ctx, marks)) };
+  nameMarks(el, p, ctx);
   const before = [];
   const after = [];
   if (pp.pageBreakBefore) {
@@ -712,6 +782,18 @@ function readInline(el, ctx, base, link = null) {
       case "text:line-break":
         out.push({ type: "break" });
         break;
+      case "text:sequence":
+        if ((c.attrs["style:num-format"] || "1") === "1" && c.attrs["text:name"] && /^(ooow:)?\S+\+1$/.test(c.attrs["text:formula"] || "x+1")) out.push({ type: "field", field: "seq", seq: c.attrs["text:name"] });
+        else out.push({ text: textOf(c), ...base });
+        break;
+      case "text:sequence-ref":
+      case "text:bookmark-ref": {
+        const f = c.attrs["text:reference-format"] || "text";
+        const show = REF_SHOW[f] || (f === "text" ? (c.name === "text:sequence-ref" ? "full" : "text") : null);
+        if (show && c.attrs["text:ref-name"]) out.push({ type: "field", field: "ref", _name: c.attrs["text:ref-name"], show, _text: textOf(c), _marks: base });
+        else out.push({ text: textOf(c), ...base });
+        break;
+      }
       case "text:page-number":
         out.push({ type: "field", field: "page" });
         break;

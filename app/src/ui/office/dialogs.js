@@ -335,24 +335,68 @@ const fromFieldText = (s, align) =>
     })
     .filter((p) => p.runs.length);
 
-export function headerFooterDialog(app, ws) {
+/** Header and footer of all pages; own ones for the first page and for even pages appear once switched on. */
+export function headerFooterDialog(app, ws, { page = 0 } = {}) {
   const m = ws.prj.model;
-  const ht = h("textarea.of-oinput", { rows: 2, "aria-label": t("Header text") }, toFieldText(m.header));
-  const ft = h("textarea.of-oinput", { rows: 2, "aria-label": t("Footer text") }, toFieldText(m.footer));
   const alignOf = (paras) => paras[0]?.props?.align || "left";
-  const ha = sel([["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], alignOf(m.header));
-  const fa = sel([["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], alignOf(m.footer));
-  const body = h("div.of-oform",
-    field(t("Header"), ht), field(t("Header alignment"), ha),
-    field(t("Footer"), ft), field(t("Footer alignment"), fa),
-    h("p.of-hint", t("Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}. The same header and footer appear on every page (different first or odd/even pages are not supported yet).")));
+  // one pair of fields per kind of page; a text nobody touched keeps its formatting and pictures
+  const pair = (v) => Object.fromEntries(["header", "footer"].map((k) => {
+    const list = m[k + v] || (v === "Even" ? m[k] : []);
+    const text = h("textarea.of-oinput", { rows: 2, "aria-label": k === "header" ? t("Header text") : t("Footer text") }, toFieldText(list));
+    const align = sel([["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], alignOf(list));
+    const before = [text.value, align.value];
+    return [k, { text, align, get: () => (text.value === before[0] && align.value === before[1] ? list : fromFieldText(text.value, align.value)) }];
+  }));
+  const parts = { "": pair(""), First: pair("First"), Even: pair("Even") };
+  const first = check(t("Different first page"), !!m.headerFirst);
+  const even = check(t("Different odd and even pages"), !!m.headerEven);
+  const tabs = h("div.of-ohf__tabs", { role: "tablist", "aria-label": t("Pages") });
+  const fields = h("div.of-oform", { role: "tabpanel" });
+  let cur = page === 1 && m.headerFirst ? "First" : page && page % 2 === 0 && m.headerEven ? "Even" : "";
+  const render = () => {
+    const names = [["First", t("First page"), first.get()], ["", even.get() ? t("Odd pages") : first.get() ? t("Other pages") : t("All pages"), true], ["Even", t("Even pages"), even.get()]].filter((x) => x[2]);
+    if (!names.some((x) => x[0] === cur)) cur = "";
+    tabs.hidden = names.length < 2;
+    tabs.replaceChildren(...names.map(([v, label]) => {
+      const b = h("button.of-ohf__tab", { type: "button", role: "tab", "aria-selected": String(v === cur), tabindex: v === cur ? "0" : "-1" }, label);
+      b.addEventListener("click", () => ((cur = v), render(), tabs.querySelector('[aria-selected="true"]').focus()));
+      return b;
+    }));
+    const p = parts[cur];
+    fields.replaceChildren(field(t("Header"), p.header.text), field(t("Header alignment"), p.header.align), field(t("Footer"), p.footer.text), field(t("Footer alignment"), p.footer.align));
+  };
+  tabs.addEventListener("keydown", (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const list = [...tabs.children];
+    list[(list.findIndex((b) => b.getAttribute("aria-selected") === "true") + d + list.length) % list.length].click();
+  });
+  // switching one on shows its fields at once
+  first.el.addEventListener("change", () => ((cur = first.get() ? "First" : ""), render()));
+  even.el.addEventListener("change", () => ((cur = even.get() ? "Even" : ""), render()));
+  render();
   openDialog({
     title: t("Header & Footer"),
-    body,
+    body: h("div.of-oform", h("div.of-orow", first.el, even.el), tabs, fields,
+      h("p.of-hint", t("Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}."))),
     width: 560,
     buttons: [
       { label: t("Cancel"), onClick: (c) => c() },
-      { label: t("Apply"), variant: "primary", onClick: (c) => (ws.editor.commit({ ...ws.prj.model, header: fromFieldText(ht.value, ha.value), footer: fromFieldText(ft.value, fa.value) }, { label: t("Header & Footer") }), c()) },
+      {
+        label: t("Apply"),
+        variant: "primary",
+        onClick: (c) => {
+          const next = { ...ws.prj.model };
+          for (const [v, on] of [["", true], ["First", first.get()], ["Even", even.get()]])
+            for (const k of ["header", "footer"]) {
+              if (on) next[k + v] = parts[v][k].get();
+              else delete next[k + v];
+            }
+          ws.editor.commit(next, { label: t("Header & Footer") });
+          c();
+        },
+      },
     ],
   });
 }
@@ -695,7 +739,8 @@ export async function exportOffice(app, ws, format) {
       const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
       const { exportOffice: write } = await import("../../engine/office/index.js");
       const { commentsForFile } = await import("../../engine/office/comments.js");
-      const out = write(model, format, { svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
+      const { pagesFor } = await import("../../engine/office/pdf.js");
+      const out = write(model, format, { ...pagesFor(model), svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
       bytes = out.bytes;
       mime = out.mime;
       ext = out.ext;
