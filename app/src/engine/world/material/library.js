@@ -224,7 +224,7 @@ export const LIBRARY = [
     n: ["noise.fbm", { vector: "@p.vector", scale: 2.2, octaves: 6, warp: 0.35 }, ["scale"]], c: colors("@n.value", [0.42, "#3f7fc4"], [0.56, "#a9c9e8"], [0.7, "#ffffff"]),
     p: ["vector.mapping", { vector: { bind: "object" }, location: "@t.drift", scale: [1, 1.6, 1] }], ...time(0.5, 0.35),
   }), "moving animated sky weather"],
-  ["fire", "moving", build({ baseColor: "#000000", roughness: 1, specular: 0, emissive: "@c.color", emissiveStrength: 2.2, alpha: "@a.value" }, {
+  ["fire", "moving", build({ baseColor: "#000000", roughness: 1, specular: 0, emissive: "@c.color", emissiveStrength: 1.3, alpha: "@a.value" }, {
     ...rising(4.5, { octaves: 5, warp: 0.4 }),
     xyz: ["input.coords", {}], y: ["vector.separate", { vector: "@xyz.object" }], cool: levels("@y.y", -0.5, 0.5, 0.2, -0.3), heat: calc("add", "@n.value", "@cool.value"),
     c: colors("@heat.value", [0.38, "#1a0200"], [0.5, "#c42002"], [0.64, "#ff7a12"], [0.8, "#ffd66b"]), a: levels("@heat.value", 0.36, 0.52), ...time(0.5, 1.6),

@@ -15,7 +15,7 @@ import * as KO from "../../scene/keyops.js";
 import { timecode, parseTime } from "../../scene/model.js";
 import { EASING_PRESETS, valueAt } from "../../scene/keyframes.js";
 import { EASE_LABEL } from "../../scene/ease-labels.js";
-import { animatedTargets } from "../../engine/world/evaluate.js";
+import { animatedTargets, isAnimated } from "../../engine/world/evaluate.js";
 import { unkeyAt } from "../../engine/world/anim-presets.js";
 import { sequenceOf, sequenceOps, PROPS } from "../anim-adapter.js";
 import { NODE_TYPES } from "./outliner.js";
@@ -259,7 +259,7 @@ export function createWorldTimeline(ws, anim) {
 
   // ------------------------------------------------------------------------------------------- body
   const rows = createTimeline(ui);
-  const hint = h("p.of-world-tl__hint", t("No keys yet. Move the playhead, then use the diamond beside a property, press I, or turn on Auto-key."));
+  const hint = h("p.of-world-tl__hint");
   const body = h("div.of-world-tl__body", { tabIndex: 0, role: "slider", "aria-label": t("Playhead"), "aria-describedby": "of-world-tl-help" }, rows.el);
   const help = h("span.of-sr-only", { id: "of-world-tl-help" }, t("Left and right arrows move by a frame, with Shift by ten. Shift+J and Shift+K go to the previous and next key. Space plays."));
   const grip = h("div.of-world-tl__grip", { "aria-hidden": "true" });
@@ -350,7 +350,8 @@ export function createWorldTimeline(ws, anim) {
       for (const [key, v] of Object.entries({ valuemin: Math.round(a * fps), valuemax: Math.round(b * fps), valuenow: Math.round(S.t * fps), valuetext: t("Frame {n} of {end}", { n: Math.round(S.t * fps), end: Math.round(b * fps) }) })) body.setAttribute(`aria-${key}`, String(v));
     }
     hint.hidden = m.tracks.length > 0 || !!graph;
-    let need = 38 + 8; // ruler and scroll bar
+    if (!hint.hidden) hint.textContent = isAnimated(ws.project.model) ? t("A material moves here; Play shows it. The length of the animation is the length of its loop.") : t("No keys yet. Move the playhead, then use the diamond beside a property, press I, or turn on Auto-key.");
+    let need = 38 + 8 + (hint.hidden ? 0 : hint.offsetHeight); // ruler and scroll bar
     for (const k of m.tracks) need += 24 + (S.twirl.has(k.id) ? PROPS.animatedPaths(m.clips[k.id]).length * 22 : 0);
     area.style.height = `${height || (graph ? 240 : Math.min(190, need))}px`;
     if (graph) return graph.draw();

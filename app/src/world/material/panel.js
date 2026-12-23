@@ -262,7 +262,7 @@ export function createMaterialPanel(ws) {
     const label = name.length === 1 ? `${nodeName(node)} ${socketName(name)}` : socketName(name); // “Mix colors A”
     const o = { live: (v) => preview(mat.id, op(v)), done: (v) => commit(op(v), label), disabled: ro() };
     const v = constant(d, node.in?.[name]);
-    if (nodeType(node.type).time && name === "amount") o.extra = h("button.of-world-slot__tex.is-set", { type: "button", title: t("Play or pause (Space)"), "aria-label": t("Play or pause (Space)"), onclick: () => ws.animation.toggle() }, h("sl-icon", { name: "anim-play" }));
+    if (nodeType(node.type).time && name === "amount") o.extra = h("button.of-world-slot__tex.is-set", { type: "button", title: t("Play or pause (Space)"), "aria-label": t("Play or pause (Space)"), onclick: () => ws.animation.toggle() }, h("sl-icon", { name: "anim-play", library: "of" }));
     if (d.type === "color") return diamond(color(label, v, o), mat, node.id, name, d);
     if (d.type === "float" || d.type === "int") return diamond(slider(label, v, d, o), mat, node.id, name, d);
     if (d.type === "enum") return selectField(label, v, d.of.map((x) => ({ value: x, label: choiceName(x) })), (x) => commit(op(x), label), { disabled: ro() });

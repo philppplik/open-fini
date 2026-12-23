@@ -206,7 +206,8 @@ Current limits:
 * `--texture-max`, `--webp`, `--avif` and `--meshopt` are reported as skipped: there is no headless image codec or
   meshopt encoder.
 * `bake` and exports to glTF and OBJ evaluate material nodes on the CPU (about 5 to 20 seconds for a tile of 1024 pixels);
-  nodes that depend on the camera are baked as seen straight on. Image textures are read from PNG files only. USDZ is not
+  nodes that depend on the camera are baked as seen straight on. A moving material is baked at one moment: `bake --time <s>`
+  chooses it, exports take the start of the timeline. Image textures are read from PNG files only. USDZ is not
   supported.
 
 In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:

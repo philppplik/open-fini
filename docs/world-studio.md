@@ -182,8 +182,8 @@ Shading, Animation, Sculpting, UV and Render. Some prepare for tools that arrive
 
 Select an object and open *Properties ▸ Material* (also *Object ▸ Material…* and the context menu).
 
-* **Starter materials**: 64 ready ones in groups: basic, metal, glass, wood, stone, ground and water, built, fabric and
-  leather, special. Search by name or by a word such as *floor* or *winter*. Click one to give it to the selection, or
+* **Starter materials**: 72 ready ones in groups: basic, metal, glass, wood, stone, ground and water, built, fabric and
+  leather, special, moving. Search by name or by a word such as *floor* or *winter*. Click one to give it to the selection, or
   drag it from here or from *Assets* onto an object. They are calculated patterns, so they stay sharp at any distance and
   need no image files. Most are measured in meters and fit objects of about one meter; tiles, bricks, parquet and mosaic
   follow the UV map.
@@ -203,6 +203,21 @@ density.
 
 If a material contains something this version or this device cannot show, the panel says what and where, and the rest of
 the material still shows.
+
+### Moving materials
+
+*Water* and *Lava* have a **Movement** slider from 0 (still) to 1. The group *Moving* has starters that move from the
+start: moving water, flowing lava, clouds, fire, waving cloth, ripples, northern lights and plasma.
+
+* They follow the [timeline](#animation), so scrubbing, playing and stills show the same moment. The movement always closes: at the
+  end of the timeline a material looks as it did at its start, and the animation repeats without a jump.
+* Clicking one in an unanimated scene plays it once it is there, except when your system asks for reduced motion. The button beside *Movement* and
+  Space play and pause.
+* For a real flag give a finely divided *Grid* the material *Waving cloth* and a *Displace* modifier that reads it under *Height from*.
+* In the node editor the **Time** node does this. *Drift* goes once around a circle and suits noise (connect it to the *Location* of a *Mapping*
+  node), *Turns* counts whole turns for waves, *Seconds* runs on. For something that flows in one direction, calculate it once with
+  *Seconds* and once with *One loop earlier* and mix both by *Progress of the loop*. *Length* 0 takes the length of the timeline.
+* Images cannot move: baking and exports to glTF and OBJ write one moment and say so.
 
 ### Editing as nodes
 
@@ -264,9 +279,9 @@ a key, every change to it writes the key at the playhead.
 | Everything you change | **Auto-key** in the timeline, a switch that stays red while it is on |
 
 Keys work for location, rotation, scale and visibility of every object, for light and camera values, for continuous amounts of
-modifiers (a bevel's width, not the number of copies), for material constants, and for the environment.
+modifiers (a bevel's width, not the number of copies), for the numbers and colors of materials (also inside the node graph, beside the controls of a starter), and for the environment.
 
-The **timeline** below the viewport appears with the first key, with Auto-key or in the *Animation* workspace, and can be
+The **timeline** below the viewport appears with the first key, with a moving material, with Auto-key or in the *Animation* workspace, and can be
 opened and closed at any time (*View ▸ Timeline*). It lists the animated objects; selected objects open their
 properties. Drag keys to move them, drag a frame to select several, right-click for more.
 
@@ -329,7 +344,8 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
   Enter on a socket opens its connection menu, Alt and the arrow keys move, Space adds, M mutes, H collapses, F2 renames,
   Delete deletes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate, Home shows everything.
 * In the timeline the rows are one slider: arrow keys move the playhead, which reads its frame; keys set or removed are
-  announced. Nothing plays by itself; an animation plays only when you press Play.
+  announced. Nothing plays by itself when a file opens. An animation plays when you press Play; choosing a moving starter material
+  also plays it, unless the system asks for reduced motion.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 
