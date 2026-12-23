@@ -20,6 +20,9 @@ const FIX = {
 };
 const FLOATS = /cloud|bird|balloon|sun|moon|star|plane|drone|rocket|ufo|fly|float|hang|lamp|wolke|vogel|mond|stern/i;
 
+/** Something that grows from nothing (motion reveal) may be tiny at this moment. */
+const growing = (model, n) => subtree(model, [n.id]).some((id) => Object.keys(model.nodes[id].anim || {}).some((k) => k.startsWith("xf.s")));
+
 export async function check(ctx, a) {
   const w = worldOf(ctx);
   const model = evaluateAt(w.model, w.time);
@@ -42,7 +45,7 @@ export async function check(ctx, a) {
     for (const { n, b } of tops) {
       if (only && !only.has(n.id)) continue;
       const own = Math.hypot(...b[1].map((v, i) => v - b[0][i]));
-      if (own < size / 2000) add("tiny", "warning", `${label(n)} is only ${round(own, 5)} m large, in a scene of ${round(size, 1)} m.`, { object: n.id, fix: "Sizes are in meters; set size with world_edit." });
+      if (own < size / 2000 && !growing(model, n)) add("tiny", "warning", `${label(n)} is only ${round(own, 5)} m large, in a scene of ${round(size, 1)} m.`, { object: n.id, fix: "Sizes are in meters; set size with world_edit." });
       const others = tops.filter((x) => x.n !== n);
       if (n.type === "group" || Object.keys(n.anim || {}).length || n.track || FLOATS.test(n.name || "") || !others.length) continue;
       const touch = others.some((x) => [0, 1, 2].every((i) => x.b[0][i] <= b[1][i] + tol && x.b[1][i] >= b[0][i] - tol));

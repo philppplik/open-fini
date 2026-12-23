@@ -102,7 +102,9 @@ const DO = {
     const sharp = new Set(Q.selectedEdges(m, Q.sharpEdges(m, s.angle ?? 30)));
     const edges = Q.selectedEdges(m, sel).filter((e) => sharp.has(e));
     if (!edges.length) throw new Error("there is no sharp edge to round here");
-    return runOp("bevel", m, Q.selectEdges(m, edges), { amount: s.amount ?? 0.02, segments: s.segments ?? 2, profile: 0.5 });
+    const r = runOp("bevel", m, Q.selectEdges(m, edges), { amount: s.amount ?? 0.02, segments: s.segments ?? 2, profile: 0.5 });
+    // rounded rims leave a flat sliver without area at every vertex: close them
+    return runOp("merge-by-distance", r.mesh, r.selection, { distance: 1e-7 });
   },
   subdivide: (m, sel, s) => runOp("subdivide", m, sel, { cuts: s.count ?? 1 }),
   smooth(m, sel, s) {

@@ -853,6 +853,8 @@ export function mountWorld(host, doc, app) {
     },
     /** Exports for the assistant: the file name, or null when the person chose none. */
     exportAs: async (format) => (await import("./files.js")).exportScene(app, api, format, { strict: true }),
+    /** Renders into a new Scene Studio document (to-scene.js). */
+    toScene: async (o) => (await import("./to-scene.js")).toScene(app, api, o),
     /** A rendered picture for the assistant (view.js ▸ picture). */
     picture: (o) => view.picture(o),
     /** Shows what changed when it lies outside the view (the assistant builds while a person watches). */

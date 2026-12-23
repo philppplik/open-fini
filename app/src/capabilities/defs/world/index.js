@@ -341,6 +341,33 @@ export default [
     ...change(() => import("./animate.js"), "planAnimate"),
   },
   {
+    id: "world.scene.convert",
+    label: "Send to Scene Studio",
+    summary: "Renders the animation (or one moment with still) through the camera and opens it as a clip in a new Scene Studio project, ready for titles, sound, cuts and video export. The clip is a copy. Finish the World scene first; rendering takes a while.",
+    keywords: ["video", "movie", "clip", "mp4", "render", "film", "scene studio"],
+    input: schema({ still: B("One picture instead of a video"), start: N("Seconds, default the start of the timeline", 0), end: N("Seconds, default its end", 0), width: { type: "integer", minimum: 128, maximum: 3840, default: 1280, description: "Pixels; the height follows the picture format" }, fps: N("Frames per second, default the timeline's", 1, 60), camera: S("Another camera than the active one") }),
+    output: out({ seconds: { type: "number" }, frames: { type: "integer" } }),
+    access: "write",
+    undo: "none",
+    undoReason: "It opens a new document; close it to undo",
+    headless: false,
+    headlessReason: "rendering needs the graphics card",
+    surfaces: { tool: "world_to_scene", toolTitle: "Send the 3D animation to Scene Studio" },
+    examples: [{ says: "I want to put music under it", input: {} }],
+    async run(ctx, { camera, ...a }) {
+      const { nodeOf, worldOf } = await import("./scene.js");
+      const w = worldOf(ctx);
+      if (!w.ws?.toScene) throw new CapabilityError("needs_window", "The scene is not shown. Ask the person to switch to it in World Studio.");
+      let r;
+      try {
+        r = await w.ws.toScene({ ...a, ...(camera && { camera: nodeOf(w, camera, "camera") }), signal: ctx.signal });
+      } catch (e) {
+        throw new CapabilityError("failed", e.message);
+      }
+      return { summary: `Opened “${r.name}” in Scene Studio with ${a.still ? "the picture" : `${r.seconds} s of video`} on its timeline.`, ...r, next: "The scene_ tools work on it now: scene_describe first." };
+    },
+  },
+  {
     id: "world.scene.export",
     label: "Export the Scene",
     summary: "Saves the 3D scene as a file the person chooses a place for: glb (web, games, other 3D programs), gltf, obj, stl (3D printing) or ply. The World document itself stays open.",
