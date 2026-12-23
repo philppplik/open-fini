@@ -136,7 +136,7 @@ export const journeys = [{
         const { unzipSync } = await import("/vendor/fflate/fflate.js");
         const files = unzipSync(window.saved.bytes);
         const docx = Object.keys(files).find((n) => n.endsWith("Müller.docx"));
-        return { name: window.saved.suggestedName, names: Object.keys(files), text: docx ? new TextDecoder().decode(unzipSync(files[docx])["word/document.xml"]).replace(/<[^>]+>/g, "") : null };
+        return { name: window.saved.suggestedName, names: Object.keys(files), text: docx ? new DOMParser().parseFromString(new TextDecoder().decode(unzipSync(files[docx])["word/document.xml"]), "text/xml").documentElement.textContent : null };
       });
       j.ok(zip.name.endsWith(".zip"), zip.name);
       j.equal(zip.names.slice(0, 3), [`Müller.${ext}`, `Müller 2.${ext}`, `A B Größe.${ext}`], "one file per letter");
