@@ -78,3 +78,23 @@ for (const fmt of ["docx", "odt", "rtf"]) {
     assert.ok(G.matchField(doc.mergeFields, "Name") >= 0 && !doc.mergeFields.includes("hello"));
   });
 }
+
+test("the assistant checks the fields and refuses to create letters with missing data", async () => {
+  const { officeDesignTools } = await import("../../app/src/vibe/tools/office-design.js");
+  const { Doc } = await import("../../app/src/core/doc.js");
+  const { OfficeProject } = await import("../../app/src/core/office.js");
+  const doc = new Doc({ name: "x", studio: "office", width: 10, height: 10, pages: 1 });
+  doc.office = new OfficeProject(M.normalizeDoc({ ...M.createDocument(), mergeFields: ["Old"], blocks: [M.para("Dear «name», «Old»")] }), "document");
+  const run = (a) => officeDesignTools({ doc, docs: [doc] }).find((x) => x.name === "office_mail_merge").run(a);
+  const rows = [{ Name: "Ada" }, { Name: "", City: "Rome" }];
+  assert.deepEqual(await run({ action: "check", rows }), { columns: ["Name", "City"], letters: 2, fields: ["name", "Old"], missingInData: ["Old"], emptyValues: { name: 1 } });
+  await assert.rejects(async () => run({ action: "create", rows }), /Not in the data: Old/);
+  await assert.rejects(async () => run({ action: "check" }), /Open spreadsheets: none/);
+});
+
+test("300 letters are quick", () => {
+  const start = performance.now();
+  const docs = Array.from({ length: 300 }, () => G.mergeDoc(letter(), table.headers, table.records[0]));
+  assert.ok(exportPdfs(docs).length > 1000);
+  assert.ok(performance.now() - start < 20000);
+});

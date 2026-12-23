@@ -2,6 +2,7 @@
 // single source of truth: every edit is intercepted (beforeinput, keyboard, clipboard, drag and drop, IME composition
 // end), applied to the model as one undoable transaction of the document history, and the changed blocks re-render.
 // Pages are an approximation: block heights are measured and blocks that do not fit are pushed to the next page.
+import { addFields, fieldMark, splitFields } from "../../engine/office/merge.js";
 import * as M from "../../engine/office/model.js";
 import * as D from "../../engine/office/design.js";
 import * as R from "../../engine/office/refs.js";
@@ -109,8 +110,23 @@ export class OfficeEditor {
     this.render();
   }
 
+  /** What is shown: the document, or one letter of a mail merge while its preview is on. */
   get model() {
-    return this.prj.model;
+    return this.preview || this.prj.model;
+  }
+
+  /** Shows `fn(model)` instead of the document until called with null. A preview cannot be edited. */
+  setPreview(fn) {
+    if (!fn && !this.previewFn) return;
+    this.previewFn = fn;
+    this.#updatePreview();
+    this.flow.contentEditable = String(!fn);
+    this.sel = this.#clampSel(this.sel);
+    this.render();
+    this.#notify("model");
+  }
+  #updatePreview() {
+    this.preview = this.previewFn ? { ...this.previewFn(this.prj.model), preview: true } : null;
   }
   get view() {
     return this.prj.view;
@@ -140,12 +156,14 @@ export class OfficeEditor {
       if (s) this.setSelection(s);
       return;
     }
+    if (next.preview) return this.app.toast(t("This is a preview. Turn it off to edit the document."), "warning");
     this.pending = null;
     commitOffice(this.doc, label, next, { coalesce, sel: s, selBefore: this.sel });
   }
 
   /** Called by the workspace for every model change (edit, undo, redo, Vibe). */
   modelChanged(info = {}) {
+    this.#updatePreview();
     if (info.sel) this.sel = this.#clampSel(info.sel);
     else this.sel = this.#clampSel(this.sel);
     this.render();
@@ -183,8 +201,9 @@ export class OfficeEditor {
 
   render() {
     const m = this.model;
-    if (this.stylesFor !== m.styles) {
+    if (this.stylesFor !== m.styles || this.fieldsFor !== m.mergeFields) {
       this.stylesFor = m.styles;
+      this.fieldsFor = m.mergeFields;
       this.styleEl.textContent = stylesCss(m, ".of-oed__pages");
       this.cache = new WeakMap(); // style changes can turn paragraphs into headings
     }
@@ -327,7 +346,7 @@ export class OfficeEditor {
         s.classList.add("of-oed__fmt");
         s.title = `Formatted by ${r.fmt.author}`;
       }
-      s.textContent = r.text;
+      for (const x of splitFields(r.text, this.model.mergeFields)) s.append(x.field ? h("span.of-oed__merge", { title: t("Mail merge field") }, x.text) : x.text);
       return s;
     }
     if (r.type === "break") return h("br", { "data-br": "" });
@@ -1034,6 +1053,16 @@ export class OfficeEditor {
     if (!this.collapsed) ({ doc: m, pos } = M.deleteRange(m, ...this.range));
     const r = M.insertInline(m, pos, [{ type: "field", field: "ref", to: bm, show }]);
     this.commit(r.doc, { label: "Cross-Reference", sel: r.pos });
+  }
+
+  /** Inserts a mail merge field at the caret (engine/office/merge.js), replacing the selection. */
+  insertMergeField(name) {
+    let m = this.model;
+    let pos = this.sel.focus;
+    if (!this.collapsed) ({ doc: m, pos } = M.deleteRange(m, ...this.range));
+    const marks = this.#trackMarks(M.marksAt(M.getBlock(m, pos.path)?.runs || [], pos.offset));
+    const r = M.insertText(m, pos, fieldMark(name), marks);
+    this.commit(addFields(r.doc, [name]), { label: "Insert Field", sel: r.pos });
   }
 
   splitParagraph() {

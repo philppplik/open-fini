@@ -67,7 +67,7 @@ export const OFFICE_MENUS = [
     label: "Document",
     studios: ["office"],
     officeKinds: ["document"],
-    items: ["office.pageSetup", "office.headerFooter", "office.properties", "office.wordCount", "-", "office.trackChanges", "office.review", "office.acceptAll", "office.rejectAll", "-", "office.export", { label: "Export As", items: ["office.exportDocx", "office.exportOdt", "office.exportRtf", "office.exportPdf", "office.exportHtml", "office.exportMd", "office.exportTxt"] }, "office.importReport"],
+    items: ["office.pageSetup", "office.headerFooter", "office.properties", "office.wordCount", "-", "office.mailMerge", "-", "office.trackChanges", "office.review", "office.acceptAll", "office.rejectAll", "-", "office.export", { label: "Export As", items: ["office.exportDocx", "office.exportOdt", "office.exportRtf", "office.exportPdf", "office.exportHtml", "office.exportMd", "office.exportTxt"] }, "office.importReport"],
   },
   // Presentation app (office/slides): commands register when the app first loads (commands/office-slides.js)
   { label: "Edit", studios: ["office"], officeKinds: ["slides"], items: ["edit.undo", "edit.redo", "-", "slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.selectAll", "-", "edit.preferences"] },

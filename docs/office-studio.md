@@ -55,6 +55,10 @@ recognized and you get an honest explanation instead of a broken import (see [No
   `Enter` inserts. A reference shows label and number, the text, the whole caption or the page, and follows its target
   when that moves, is renumbered or rewritten. `Mod+click` goes to the target, a double-click changes the reference;
   `[?]` marks one whose target was deleted.
+* **Mail merge**: *Document ▸ Mail Merge…* opens a bar. Choose an open spreadsheet or a file (Excel, OpenDocument, CSV),
+  put the cursor where a value belongs and pick a field; `«Name»` can also be typed. *Preview* shows the real letters.
+  *Finish…* makes one PDF, one new document, or a ZIP with a PDF or Word file per letter. Lines with only empty fields
+  disappear, and values look as formatted in the sheet. The data is never saved in the document.
 * **Header and footer**: *Document ▸ Header & Footer…* (or double-click the header area). `{PAGE}`, `{PAGES}` and
   `{DATE}` become fields, for example `Page {PAGE} of {PAGES}`. *Different first page* and *Different odd and even
   pages* add their own texts for those pages (leave the first page empty for a clean title page).
@@ -106,6 +110,7 @@ dialogs in `ui/office/design-ui.js`; every action is one undo step.
 | Sections with columns | kept (section properties per section, continuous or next page) | kept (`text:section` with `style:columns`; a *next page* section starts with a page break) | one column; a *next page* section becomes a page break |
 | Table of contents | a real TOC field (Word refreshes page numbers) with the current entries | plain paragraphs | plain paragraphs (PDF: with page numbers) |
 | Captions, cross-references | `SEQ`, `REF` and `PAGEREF` fields, read back (references to other bookmarks keep their stored text) | `text:sequence`, `text:sequence-ref` and `text:bookmark-ref`, read back | their current text |
+| Mail merge fields | `MERGEFIELD`, read back | `text:database-display`, read back | RTF: `MERGEFIELD`, read back; others: `«Name»` as text |
 | Text boxes | floating text boxes (`wps:wsp` in `wp:anchor` with square wrapping, VML fallback), formatting kept, read back | floating frames (`draw:frame` with `draw:text-box`), read back | indented paragraphs with their formatting after the anchor paragraph |
 | Wrapped images | floating (`wp:anchor`, left or right, square wrapping), read back | floating frames (left or right), read back | inline |
 | Tracked changes | kept: insertions and deletions (`w:ins` / `w:del`), format changes (`w:rPrChange`), paragraph changes (`w:pPrChange`), inserted and deleted paragraph marks; read back from Word files too | accepted on export | accepted on export |
@@ -177,7 +182,7 @@ shown as a toast with *Details*).
 | PowerPoint, Impress, Keynote (`.pptx`, `.ppt`, `.odp`, `.key`) | Opened by the Presentation app when this version includes it; otherwise export the slides as PDF and open the PDF (every slide becomes an editable page in the Layout studio). |
 | Excalidraw, tldraw (`.excalidraw`, `.tldraw`) | Opened by the Whiteboard app when this version includes it; otherwise export SVG/PNG from the tool. |
 
-Mail merge, drawing shapes, page borders and a list of figures are not supported yet.
+Label sheets and conditions in mail merge, drawing shapes, page borders and a list of figures are not supported yet.
 
 ## How pages are drawn
 
@@ -196,7 +201,7 @@ covers letters, reports, proposals, memos and resumes. Semantic tools work by he
 document, and cross-app tools turn tables into a spreadsheet, a spreadsheet range into a table and the outline into
 slides ([vibe-studio.md](vibe-studio.md#office-semantic-and-cross-app-tools)). Design and review tools apply themes and
 style sets, table styles, sections, text boxes, a table of contents, captions and cross-references, sort and total tables and handle tracked changes
-([vibe-studio.md](vibe-studio.md#office-design-and-review-tools)); skills: `write-report`, `polish-document`,
+([vibe-studio.md](vibe-studio.md#office-design-and-review-tools)); skills: `write-report`, `mail-merge-letters`, `polish-document`,
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `design-document`. With AI enabled, the editor's right-click menu has *AI ▸
 Improve writing, Fix spelling and grammar, Summarize, Translate…, Change tone…* for the selection (or the whole
 document).
@@ -207,6 +212,7 @@ document).
 | --- | --- |
 | Model, styles, editing operations, find/replace, tables | `app/src/engine/office/model.js` |
 | Captions, cross-references | `app/src/engine/office/refs.js`, `app/src/ui/office/refs-ui.js` |
+| Mail merge | `app/src/engine/office/merge.js`, `app/src/ui/office/merge-ui.js` |
 | DOCX / ODT / RTF / HTML / Markdown and text codecs, routing | `app/src/engine/office/{docx,odt,rtf,html,markdown,index}.js` |
 | PDF layout and export | `app/src/engine/office/pdf.js` (uses `engine/layout/` and `engine/backends/pdf.js`) |
 | ZIP limits, XML parser, images, import report | `app/src/engine/office/{zip,xml,media,report}.js` |

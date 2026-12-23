@@ -63,7 +63,7 @@ The editor is one editable column on top of page sheets; a block that does not f
 
 ## Limits
 
-Comments, tracked changes, mail merge, tables of contents, multiple sections, text boxes and floating objects are out of scope for this phase.
+Label sheets and conditions in mail merge, drawing shapes, page borders and lists of figures are not supported yet.
 
 ## Vibe
 

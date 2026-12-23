@@ -449,6 +449,7 @@ edit is one undo step.
 | `office_insert_text_box` | Floating text box anchored to a paragraph: plain text or formatted paragraphs (bold, italic, underline, color, size, alignment), wrap left, right or in line, fill, border |
 | `office_insert_toc` | Generated table of contents after the title |
 | `office_insert_caption` | Numbered caption above a table or below a picture |
+| `office_mail_merge` | Checks the fields of a letter against a spreadsheet or rows and creates one letter per row in a new document |
 | `office_insert_reference` | Cross-reference to a heading, caption or numbered paragraph that follows its target |
 | `office_track_changes` | Track changes on/off, list, accept or reject (all, by id, author or kind: insertions, deletions, format and paragraph changes, splits, joins). While tracking is on, every Vibe edit of a text document is tracked, authored *Vibe (AI)* |
 
@@ -549,7 +550,7 @@ instructions. The assistant sees only the catalog and loads a skill when a task 
 skills cost almost no context. 35 are built in, including workflow skills for design systems, responsive sites from a
 brief, photo compositing, icon sets, presentations, print brochures, social campaign kits, mobile UI mockups, data
 reports, code refactoring, SEO, accessibility fixes, localization, brands from a logo, CSS animation and
-`multi-agent-project-lead` (how to split work across sub-agents), plus eleven Office skills (`write-report`,
+`multi-agent-project-lead` (how to split work across sub-agents), plus the Office skills (`write-report`, `mail-merge-letters`,
 `polish-document`, `build-budget-sheet`, `make-pitch-deck`, `clean-data`, `brainstorm-to-board`,
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `analyze-sheet-data`,
 `design-document`), each with a *Watch out* and a

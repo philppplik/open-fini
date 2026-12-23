@@ -401,5 +401,35 @@ when-to-use: explain how something works, visual explanation, teach a concept, s
 ## Verify
 Take a screenshot of the result and look at it as the reader will. Then: board_describe for each page: every shape on the overview has a sub-board card or is self-explanatory, nothing overlaps.`;
 
-export const OFFICE_SKILLS = [WRITE_REPORT, POLISH, BUDGET, PITCH, CLEAN_DATA, BRAINSTORM, A11Y_DOC, TRANSLATE, MEETING, ANALYZE_SHEET, BOARD_MATH, BOARD_DATA, BOARD_DIAGRAM, BOARD_EXPLAINER, DESIGN_DOC];
+const MAIL_MERGE = `---
+name: mail-merge-letters
+description: Write one letter and turn it into a personal copy for every row of an address list - invitations, notices, certificates - from an open spreadsheet or a list in the chat, checked before it is created.
+allowed-tools: office_list_documents, office_new_document, office_read_document, office_insert_blocks, office_replace_text, office_mail_merge, office_export, ask_user
+tags: [office, writing, letters]
+when-to-use: mail merge, serial letter, form letter, letters to all customers, invitations, certificates, address list
+---
+# Letters from an address list
+
+## Workflow
+1. office_list_documents: find the spreadsheet with the addresses. None open: ask for the list (ask_user) and pass it as rows. Never invent people or addresses.
+2. office_new_document template letter, or office_read_document when the letter is open.
+3. Write fields as «Column name», spelled as in the first row of the data: address block, greeting, and values in the text. Remove sample names of the template.
+4. office_mail_merge action check: missingInData must be empty. emptyValues tells how many rows lack a value; a line with only empty fields disappears, but "Dear «Title» «Name»" needs a wording that also works without the title.
+5. Tell the user the number of letters, then office_mail_merge action create. It opens a new document with all letters.
+6. Offer office_export to pdf for printing. For one file per letter or more than 500 letters point the user to Document ▸ Mail Merge ▸ Finish.
+
+## Good letters
+- Address block: one paragraph with a line for each part ("«First name» «Name»", "«Street»", "«Postal code» «City»"); empty lines close up by themselves.
+- Prefer one neutral greeting ("Hello «First name» «Name»,") to guessing a form of address from a first name.
+- Keep every fixed fact (date, place, deadline, contact) in the text and only what differs per person in fields.
+- Amounts and dates appear as formatted in the spreadsheet; change the number format there, not in the letter.
+
+## Watch out
+- Fields use the characters « and », not << or {{ }}.
+- The original letter stays the master: fix mistakes there and create the letters again.
+
+## Verify
+Take a screenshot of the new document and look at it as the reader will. Then office_read_document: the first and last letter have the right name and address, no «field» is left.`;
+
+export const OFFICE_SKILLS = [WRITE_REPORT, MAIL_MERGE, POLISH, BUDGET, PITCH, CLEAN_DATA, BRAINSTORM, A11Y_DOC, TRANSLATE, MEETING, ANALYZE_SHEET, BOARD_MATH, BOARD_DATA, BOARD_DIAGRAM, BOARD_EXPLAINER, DESIGN_DOC];
 
