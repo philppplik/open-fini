@@ -248,7 +248,19 @@ export function createDocking(app, hosts) {
       tools.push(more);
     }
     const body = h("div.of-dock__body", { role: "tabpanel", id: bodyId, "aria-labelledby": `of-dktab-${g.active}` }, inst(g.active).el);
-    return h("section.of-dock__area.of-dkgroup", { "data-group": g.id, class: `${L.maximized === g.id ? "is-max" : ""}${ctx.win ? " is-win" : ""}` }, h("div.of-dock__tabs", tabs, ...tools), body);
+    return h("section.of-dock__area.of-dkgroup", { "data-group": g.id, class: `${L.maximized === g.id ? "is-max" : ""}${ctx.win ? " is-win" : ""}` }, fitTabs(h("div.of-dock__tabs", tabs, ...tools)), body);
+  }
+
+  /** Tabs that do not fit show only their icon (the last ones first, never the front tab); the name stays as the tooltip. */
+  function fitTabs(row) {
+    const tabs = row.firstElementChild; // scrolls when even the icons do not fit
+    const list = [...tabs.querySelectorAll(".of-dock__tab")];
+    const fit = () => {
+      for (const b of list) b.classList.remove("is-icon");
+      for (let i = list.length - 1; i >= 0 && tabs.scrollWidth > tabs.clientWidth + 1; i--) if (!list[i].classList.contains("active")) list[i].classList.add("is-icon");
+    };
+    if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(tabs);
+    return row;
   }
 
   function select(pid) {
