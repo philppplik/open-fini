@@ -51,8 +51,9 @@ export async function produceSource(app, doc, decision) {
       const { exportOffice } = await import("../engine/office/index.js");
       let svgFallbacks = {};
       if (s.officeId === "docx" || s.officeId === "rtf") svgFallbacks = await (await import("../ui/office/dialogs.js")).rasterize(model.media);
-      const out = exportOffice(model, s.officeId, { svgFallbacks, title: model.meta?.title || baseOf(s.name) });
-      return { bytes: out.bytes, notes: officeFidelityNotes(model, s.officeId) };
+      const comments = (await import("../engine/office/comments.js")).commentsForFile(doc.comments);
+      const out = exportOffice(model, s.officeId, { svgFallbacks, comments, title: model.meta?.title || baseOf(s.name) });
+      return { bytes: out.bytes, notes: [...officeFidelityNotes(model, s.officeId), ...out.notes] };
     }
     case "vector": {
       const { exportSvg } = await import("../core/io.js");

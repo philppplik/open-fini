@@ -22,9 +22,10 @@ export async function renderOfficeFile(doc, formatId, { source = null } = {}) {
   if (!kind) throw new Error(t("The active document is not an Office document."));
   const format = exportFormats(kind).find((f) => f.id === formatId);
   if (!format) throw new Error(t("{app} documents cannot be exported as “{format}”.", { app: officeApp(kind)?.label || kind, format: formatId }));
+  const { commentsForFile } = await import("../../engine/office/comments.js");
   const impl = await loadOfficeApp(kind);
   if (typeof impl.save !== "function") throw new Error(t("This app cannot export files."));
-  const out = await impl.save(doc.office.model, formatId, { title: doc.name, doc, source });
+  const out = await impl.save(doc.office.model, formatId, { title: doc.name, doc, source, comments: commentsForFile(doc.comments) });
   return { mime: format.mime || "application/octet-stream", ext: format.ext[0], notes: [], ...out };
 }
 

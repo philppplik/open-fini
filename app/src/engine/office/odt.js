@@ -4,6 +4,7 @@ import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } 
 import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, PAGE_SIZES, normColor, safeHref, isText, resolveStyle, boxHeight } from "./model.js";
 import { sniffImage, IMAGE_EXT, imageSize, fromBase64 } from "./media.js";
 import { createReport, plural } from "./report.js";
+import { addOdfComment, marker, odfAnnotations, splitMarkers, unmarkComments } from "./comments.js";
 
 export const ODT_MIME = "application/vnd.oasis.opendocument.text";
 
@@ -98,7 +99,7 @@ const NUMFMT = ["1", "a", "i"];
  * @param {object} input office document model
  * @returns {Uint8Array}
  */
-export function writeOdt(input) {
+export function writeOdt(input, o = {}) {
   const doc = normalizeDoc(input);
   const auto = []; // automatic styles of content.xml
   const textStyles = new Map();
@@ -145,9 +146,12 @@ export function writeOdt(input) {
   const footnoteNo = new Map();
   const inline = (runs, inNote = false) => {
     let x = "";
-    for (const r of runs) {
+    for (const r of splitMarkers(runs)) {
       let piece = "";
-      if (isText(r)) {
+      if (r.type === "cstart" || r.type === "cend") {
+        const c = o.comments?.[r.n];
+        if (c) piece = r.type === "cstart" ? odfAnnotations(c, `c${r.n}`) : [c, ...(c.replies || [])].map((_, k) => `<office:annotation-end office:name="c${r.n}${k ? `-${k}` : ""}"/>`).join("");
+      } else if (isText(r)) {
         const { link, ...m } = r;
         const ts = textStyle(m);
         piece = ts ? `<text:span text:style-name="${ts}">${odfText(r.text)}</text:span>` : odfText(r.text);
@@ -499,7 +503,7 @@ export function readOdt(bytes, o = {}) {
   if (dflt) styles.Normal.run = { ...readTextProps(child(dflt, "style:text-properties")), ...styles.Normal.run };
   model.styles = styles;
 
-  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null };
+  const ctx = { report, lookup, idOf, entries, media: {}, mediaByHref: new Map(), footnotes: {}, counts: { images: 0, tables: 0, lists: 0, links: 0 }, listId: 0, lastListId: null, comments: [], commentNames: new Map() };
   const officeText = find(content, "office:text");
   if (!officeText) throw new Error("This OpenDocument file has no text body.");
   model.blocks = readBody(officeText, ctx);
@@ -577,7 +581,8 @@ export function readOdt(bytes, o = {}) {
   if (c.images) report.kept(`${plural(c.images, "image")}.`);
   if (c.boxes) report.kept(`${plural(c.boxes, "text box", "text boxes")} with their formatting.`);
   if (Object.keys(ctx.footnotes).length) report.kept(`${plural(Object.keys(ctx.footnotes).length, "footnote")}.`);
-  return { doc: normalizeDoc(model), report };
+  if (ctx.comments.length) report.kept(`${plural(ctx.comments.length, "comment")} with replies.`);
+  return { doc: unmarkComments(normalizeDoc(model), ctx.comments), report, comments: ctx.comments };
 }
 
 function resolveParaStyle(ctx, name) {
@@ -756,11 +761,17 @@ function readInline(el, ctx, base, link = null) {
       case "text:bookmark-start":
       case "text:bookmark-end":
       case "text:soft-page-break":
-      case "office:annotation-end":
         break;
-      case "office:annotation":
-        ctx.report.dropped("Comments (Office Studio does not support comments yet).");
+      case "office:annotation": {
+        const n = ctx.inBox ? null : addOdfComment(c, ctx.comments, ctx.commentNames);
+        if (n !== null) out.push({ text: marker(n) });
         break;
+      }
+      case "office:annotation-end": {
+        const n = ctx.commentNames.get(c.attrs["office:name"]);
+        if (n?.root && !ctx.inBox) out.push({ text: marker(n.n, true) });
+        break;
+      }
       case "text:tracked-changes":
         ctx.report.dropped("Tracked changes (the current text is shown).");
         break;

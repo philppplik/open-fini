@@ -5,6 +5,7 @@
 // Public API
 //   readXlsx(bytes, { report }) → workbook model          (also .xlsm / .xltx; macros are dropped)
 //   writeXlsx(model, { calc, title }) → Uint8Array          calc = createCalc(model) for the cached formula values
+import { commentsOf, readPeople, readXlsxComments, xlsxCommentWriter } from "./xlsx-comments.js";
 import { readZip, writeZip, strFromU8 } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, textOf, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { parseRange, formatRange, colIndex } from "../toolkit/selection.js";
@@ -111,7 +112,7 @@ function readStyles(text) {
 
 const fromXlFormula = (f) => String(f).replace(/_xlfn\.|_xlws\./gi, "");
 
-export function readXlsx(bytes, { report = null } = {}) {
+export function readXlsx(bytes, { report = null, comments = [] } = {}) {
   const { entries, problems, ok } = readZip(bytes, { want: (n) => n.startsWith("xl/") || n === "[Content_Types].xml" || n.startsWith("docProps/") });
   for (const p of problems) report?.note?.(p);
   if (!ok || !entries["xl/workbook.xml"]) throw new Error("This file is not an Excel workbook (xl/workbook.xml is missing).");
@@ -143,6 +144,7 @@ export function readXlsx(bytes, { report = null } = {}) {
     }
   }
   if (scoped) report?.flattened?.("Names that belong to one sheet became workbook names.");
+  const people = readPeople(Object.keys(entries), txt);
   const sheets = [];
   const nameOf = new Map();
   let active = 0;
@@ -160,6 +162,7 @@ export function readXlsx(bytes, { report = null } = {}) {
     const sheet = readSheet(txt(path), { name, id: `s${sheets.length + 1}`, pos: sheets.length + 1, shared, styles, date1904, report });
     readDrawing(sheet, path, entries, txt, report);
     readTables(sheet, path, txt);
+    comments.push(...readXlsxComments({ sheet, rels: parseRels(txt(relsOf(path))), resolve: (target) => resolvePath(path, target), txt, people }));
     const area = printAreas.get(i);
     if (area) {
       const g = parseRange(area.replace(/^.*!/, "").replace(/\$/g, "").split(",")[0]);
@@ -170,6 +173,7 @@ export function readXlsx(bytes, { report = null } = {}) {
   });
   if (!sheets.length) sheets.push(newSheet("Sheet1", "s1", 1));
   restorePivots(sheets, pivotDefs);
+  if (comments.length) report?.kept?.(`${comments.length} comment${comments.length === 1 ? "" : "s"} with replies.`);
   const title = textOf(find(parseXml(txt("docProps/core.xml") || ""), "title")) || "";
   report?.kept?.(`${sheets.length} sheet${sheets.length === 1 ? "" : "s"}, values, formulas, number formats, fonts, fills, borders, alignment, merged cells, column widths, row heights, frozen panes, named ranges, tables, data validation, groups, page setup, sparklines`);
   return normalizeWorkbook({ ...newWorkbook(), sheets, active: sheets[Math.min(active, sheets.length - 1)].id, meta: { title }, ...(Object.keys(names).length ? { names } : {}) });
@@ -581,7 +585,7 @@ const quoteName = (n) => (/^[A-Za-z_][\w.]*$/.test(n) && !/^[A-Za-z]{1,3}\d+$/.t
 const absRange = (sheet, g) => `${quoteName(sheet)}!$${rcKey(g.r0, g.c0).replace(/(\d+)$/, "$$$1")}${g.r0 === g.r1 && g.c0 === g.c1 ? "" : `:$${rcKey(g.r1, g.c1).replace(/(\d+)$/, "$$$1")}`}`;
 
 /** Writes a workbook as .xlsx bytes. `calc` (optional) provides cached formula results. */
-export function writeXlsx(model, { calc = null, title = "" } = {}) {
+export function writeXlsx(model, { calc = null, title = "", comments = [] } = {}) {
   const wb = normalizeWorkbook(model);
   const st = styleTable();
   const strings = [];
@@ -601,6 +605,7 @@ export function writeXlsx(model, { calc = null, title = "" } = {}) {
   let chartNo = 0;
   let tableNo = 0;
   let dynamic = false;
+  const notes = xlsxCommentWriter();
   wb.sheets.forEach((s, i) => {
     const n = i + 1;
     const path = `xl/worksheets/sheet${n}.xml`;
@@ -802,8 +807,14 @@ export function writeXlsx(model, { calc = null, title = "" } = {}) {
       files.push([dPath, `${XML}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${R_NS}">${anchors.join("")}</xdr:wsDr>`]);
       files.push([`xl/drawings/_rels/drawing${dn}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${dRels.join("")}</Relationships>`]);
     }
+    const own = notes.sheet(n, commentsOf(comments, s, i === 0));
+    if (own) {
+      sheetRels.push(...own.rels);
+      files.push(...own.files);
+      ct.push(...own.ct);
+    }
     if (sheetRels.length) files.push([`xl/worksheets/_rels/sheet${n}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetRels.join("")}</Relationships>`]);
-    files.push([path, `${XML}<worksheet xmlns="${MAIN_NS}" xmlns:r="${R_NS}">${sheetPr}${dim}${views}${fmtPr}${cols}<sheetData>${rowXml.join("")}</sheetData>${af}${merges}${cf}${dvXml}${pageXml}${drawing}${tablePartsXml}${extLst}</worksheet>`]);
+    files.push([path, `${XML}<worksheet xmlns="${MAIN_NS}" xmlns:r="${R_NS}">${sheetPr}${dim}${views}${fmtPr}${cols}<sheetData>${rowXml.join("")}</sheetData>${af}${merges}${cf}${dvXml}${pageXml}${drawing}${own?.legacy || ""}${tablePartsXml}${extLst}</worksheet>`]);
     sheetEntries.push(`<sheet name="${escAttr(s.name)}" sheetId="${n}" r:id="rId${n}"/>`);
   });
   const nSheets = wb.sheets.length;
@@ -816,7 +827,12 @@ export function writeXlsx(model, { calc = null, title = "" } = {}) {
     ct.push('<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>');
     files.push(["xl/metadata.xml", `${XML}<metadata xmlns="${MAIN_NS}" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst><ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>`]);
   }
-  const wbRels = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wb.sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL("worksheet")}" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${nSheets + 1}" Type="${REL("styles")}" Target="styles.xml"/><Relationship Id="rId${nSheets + 2}" Type="${REL("sharedStrings")}" Target="sharedStrings.xml"/>${dynamic ? `<Relationship Id="rId${nSheets + 3}" Type="${REL("sheetMetadata")}" Target="metadata.xml"/>` : ""}</Relationships>`;
+  const persons = notes.workbook();
+  if (persons) {
+    files.push(...persons.files);
+    ct.push(...persons.ct);
+  }
+  const wbRels = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wb.sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL("worksheet")}" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${nSheets + 1}" Type="${REL("styles")}" Target="styles.xml"/><Relationship Id="rId${nSheets + 2}" Type="${REL("sharedStrings")}" Target="sharedStrings.xml"/>${dynamic ? `<Relationship Id="rId${nSheets + 3}" Type="${REL("sheetMetadata")}" Target="metadata.xml"/>` : ""}${persons?.rel || ""}</Relationships>`;
   const sst = `${XML}<sst xmlns="${MAIN_NS}" count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join("")}</sst>`;
   const docTitle = title || wb.meta?.title || "";
   const core = `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(docTitle)}</dc:title><dc:creator>OpenFini</dc:creator></cp:coreProperties>`;

@@ -156,7 +156,9 @@ export async function openInput(bytes, name) {
   }
   const model = res.model || res;
   const title = name.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "");
-  return { doc: wrapOffice(model, hit.app.kind, title), entries: {}, notes: [], newer: false, imported: hit.format?.label || hit.app.label };
+  const doc = wrapOffice(model, hit.app.kind, title);
+  if (res.comments?.length) doc.comments = (await import("../../app/src/engine/office/comments.js")).threadsFromFile(res.comments);
+  return { doc, entries: {}, notes: [], newer: false, imported: hit.format?.label || hit.app.label };
 }
 
 function hasDocumentJson(bytes) {
