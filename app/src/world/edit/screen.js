@@ -10,7 +10,7 @@
 //   createScreen({ mesh, matrix, lens, w, h }) → screen
 //     screen.x, .y                     vertex positions in pixels (NaN behind the camera)
 //     screen.vertexAt(px, py, { through, radius, skip }) → vertex | -1
-//     screen.edgeAt(px, py, { through, radius }) → edge | -1       (edge ids of the half-edge index)
+//     screen.edgeAt(px, py, { through, radius, skip }) → edge | -1       (edge ids of the half-edge index)
 //     screen.faceAt(px, py) → face | -1
 //     screen.region(shape, mode, { through }) → indices            mode "v" | "e" | "f"
 //     screen.vertexVisible(v) / screen.edgePoint(edge, px, py) → { t, d }   the nearest point of an edge on screen
@@ -260,10 +260,10 @@ export function createScreen({ mesh, matrix: W, lens: l, w, h }) {
       for (const [, v] of list) if (through || vertexVisible(v)) return v;
       return -1;
     },
-    edgeAt(px, py, { through = false, radius = 12 } = {}) {
+    edgeAt(px, py, { through = false, radius = 12, skip = null } = {}) {
       const list = [];
       for (let e = 0; e < t.ne; e++) {
-        if (!edgeSegment(e)) continue;
+        if (!edgeSegment(e) || skip?.(e)) continue;
         if (Math.min(seg[0], seg[3]) - radius > px || Math.max(seg[0], seg[3]) + radius < px || Math.min(seg[1], seg[4]) - radius > py || Math.max(seg[1], seg[4]) + radius < py) continue;
         const k = nearestOn(px, py);
         const q = at(k);

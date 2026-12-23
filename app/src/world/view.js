@@ -301,9 +301,10 @@ export function createView(host, o) {
   function editMoved(positions, mesh) {
     if (!edit) return;
     edit.mesh = mesh;
+    edit.data.positions = positions; // for a mesh the renderer has not drawn yet
     evaluator.setLive(edit.ids, mesh, edit.data);
     vp?.sync.moveGeometry(edit.data, positions);
-    cage?.setPositions(positions);
+    if (cageMesh === edit.data) cage?.setPositions(positions);
     if (edit.modified) for (const id of edit.ids) stale.add(id);
     render();
   }

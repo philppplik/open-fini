@@ -10,12 +10,13 @@
 //     tools.paint(ctx, size)       the overlay (called by the view)
 //     tools.key(e) → true          keys while a modal transform or fly mode runs (consumed)
 //     tools.startModal(mode)       G / R / S ("move" | "rotate" | "scale")
+//     tools.startTool(o)           a modal tool of edit mode: { driver } (edit/tools.js) or { session, mode, … }
 //     tools.startFly() / tools.busy / tools.cancel()
 import { t } from "../i18n/index.js";
 import { walk, worldMatrix } from "../engine/world/tree.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
-import { localBounds } from "./geometry.js";
+import { localBounds, kernelMesh } from "./geometry.js";
 import * as G from "./grid.js";
 import { rectRegion, lassoRegion, circleRegion } from "./edit/regions.js";
 import { navHit, paintNav } from "./nav-gizmo.js";
@@ -72,12 +73,21 @@ export function createTools(ws, stage) {
 
   // ------------------------------------------------------------------------------------------- gizmo geometry
 
+  /** A transform of the selected objects, or null. */
+  function sessionOf(mode) {
+    const s = T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
+    return s.items.length ? s : null;
+  }
+  const begin = (mode) => (editing() ? ws.edit.elements(mode) : sessionOf(mode));
+
   function gizmo() {
     const tool = ws.tool;
-    if (editing() || !["move", "rotate", "scale"].includes(tool) || !ws.selection.length || modal || ws.readOnly) return null;
-    const model = ws.model();
-    const session = T.beginTransform(model, ws.selection, { mode: tool, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
-    if (!session.items.length) return null;
+    if (!["move", "rotate", "scale"].includes(tool) || !ws.selection.length || modal || ws.readOnly) return null;
+    let session = editing() ? ws.edit.handles(tool) : sessionOf(tool);
+    if (!session) return null;
+    // elements keep their session while they move: the handles follow
+    const moved = session.elements && drag?.st?.delta?.move;
+    if (moved) session = { ...session, pivot: add(session.pivot, moved) };
     const { w, h } = size();
     const l = lens();
     const ps = C.project(l, session.pivot, w, h);
@@ -230,9 +240,17 @@ export function createTools(ws, stage) {
     const { w, h } = size();
     const l = lens();
     const vec = T.constraintVectors(st.session, st.constraint);
-    const snap = snapOn(e) ? { step: ws.snap[st.mode], snapPoint: ws.snapPoint } : null;
+    const snap = snapOn(e) && (st.mode !== "move" || ws.snap.to.includes("grid")) ? { step: ws.snap[st.mode], snapPoint: ws.snapPoint } : null;
+    st.hit = null;
     if (st.typed != null && T.parseTyped(st.typed) != null) return T.typedDelta(st.session, st.mode, T.parseTyped(st.typed), st.constraint, l);
     const ps = C.project(l, st.session.pivot, w, h);
+    if (st.mode === "move" && snapOn(e)) {
+      st.hit = snapTarget(st, p);
+      if (st.hit) {
+        const d = sub(st.hit.point, st.anchor);
+        return { move: vec.axis ? scale(vec.axis, dot(d, vec.axis)) : vec.plane ? sub(d, scale(vec.plane, dot(d, vec.plane))) : d };
+      }
+    }
     if (st.mode === "move") return T.moveDelta(l, w, h, st.session.pivot, st.start, p, { ...vec, snap });
     if (st.mode === "rotate") {
       st.angle += T.screenAngle(ps, st.last || st.start, p);
@@ -242,25 +260,61 @@ export function createTools(ws, stage) {
     return T.scaleDelta(ps, st.start, p, { ...vec, snap });
   }
 
+  /**
+   * A vertex, edge or face under the pointer to move to (edit/snap.js). The point that lands on it is the corner the
+   * move was started at, else the pivot.
+   */
+  function snapTarget(st, p) {
+    const kinds = ["vertex", "edge", "face"].filter((k) => ws.snap.to.includes(k));
+    if (!kinds.length || !ws.snapper) return null;
+    const q = ws.pane;
+    if (!st.targets) {
+      const model = ws.model();
+      const own = st.session.elements ? [{ id: st.session.id, mesh: st.session.mesh, matrix: worldMatrix(model, st.session.id) }] : [];
+      const moving = new Set(st.session.elements ? [st.session.id] : []);
+      const others = [];
+      const carried = new Set(st.session.elements ? [] : st.session.items.map((it) => it.id));
+      walk(model, ws.scene, (n) => {
+        if (n.visible === false) return false;
+        if (carried.has(n.parent)) carried.add(n.id);
+        if (n.type !== "mesh" || moving.has(n.id) || ws.isolated(n.id)) return;
+        const mesh = kernelMesh(n, model);
+        if (mesh) (carried.has(n.id) ? own : others).push({ id: n.id, mesh, matrix: worldMatrix(model, n.id) });
+      });
+      const grab = own.map((x) => (st.session.elements ? { ...x, skip: (v) => !st.session.selected(v) } : x));
+      st.anchor = ws.snapper.find(st.start, { pane: q, targets: grab, kinds: ["vertex"], through: true })?.point || st.session.pivot;
+      st.targets = st.session.elements ? [...own.map((x) => ({ ...x, skip: st.session.moving })), ...others] : others;
+    }
+    return ws.snapper.find(p, { pane: q, targets: st.targets, kinds });
+  }
+
   function describeDelta(st, d) {
-    const axis = st.constraint ? `${st.constraint.plane ? t("plane without {axis}", { axis: st.constraint.axis.toUpperCase() }) : st.constraint.axis.toUpperCase()}${st.constraint.space === "local" ? ` (${t("local")})` : ""}` : "";
+    const space = { local: t("local"), normal: t("normal") }[st.constraint?.space];
+    const axis = st.constraint ? `${st.constraint.plane ? t("plane without {axis}", { axis: st.constraint.axis.toUpperCase() }) : st.constraint.axis.toUpperCase()}${space ? ` (${space})` : ""}` : "";
+    const prop = st.session.elements && ws.prop.on ? ` · ${t("Proportional: radius {r} m (wheel or Page Up / Down)", { r: fmt(ws.prop.radius) })}` : "";
+    const hit = st.hit ? ` · ${{ vertex: t("to a corner"), edge: t("to an edge"), middle: t("to the middle of an edge"), face: t("to a face") }[st.hit.kind]}` : "";
+    const more = prop + hit;
     const typed = st.typed != null ? ` [${st.typed || "…"}]` : "";
-    if (d.move) return `${t("Move")} ${axis} ${d.move.map(fmt).join(", ")} m${typed}`;
-    if (d.rotate) return `${t("Rotate")} ${axis} ${fmt(d.rotate.deg)}°${typed}`;
-    return `${t("Scale")} ${axis} ${d.scale.map(fmt).join(", ")}${typed}`;
+    if (d.move) return `${st.label || t("Move")} ${axis} ${d.move.map(fmt).join(", ")} m${typed}${more}`;
+    if (d.rotate) return `${t("Rotate")} ${axis} ${fmt(d.rotate.deg)}°${typed}${more}`;
+    return `${t("Scale")} ${axis} ${d.scale.map(fmt).join(", ")}${typed}${more}`;
   }
 
   function updateSession(st, p, e) {
     const d = deltaFor(st, p, e);
     st.delta = d;
-    ws.preview(T.transformOps(st.session, d));
+    if (st.session.elements) st.session.preview(d);
+    else ws.preview(T.transformOps(st.session, d));
     ws.setHud(describeDelta(st, d));
   }
 
   function finishSession(st, commit) {
     ws.setHud("");
-    if (commit && st.delta) {
-      const label = st.mode === "move" ? t("Move") : st.mode === "rotate" ? t("Rotate") : t("Scale");
+    const label = st.mode === "move" ? t("Move") : st.mode === "rotate" ? t("Rotate") : t("Scale");
+    if (st.session.elements) {
+      if (commit && st.delta) st.session.commit(st.delta, label);
+      else st.session.cancel();
+    } else if (commit && st.delta) {
       const res = ws.apply(T.transformOps(st.session, st.delta), label);
       if (res) ws.announce(t("{action}: {n, plural, one {# object} other {# objects}}", { action: label, n: st.session.items.length }));
     } else ws.preview(null);
@@ -274,15 +328,50 @@ export function createTools(ws, stage) {
 
   /** G / R / S: a modal transform that follows the pointer until a click, Enter, Escape or a right click. */
   function startModal(mode) {
-    if (!editable() || editing() || !ws.selection.length || modal || fly) return false;
-    const session = T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
-    if (!session.items.length) return false;
+    if (!editable() || modal || fly || !ws.selection.length) return false;
+    const session = begin(mode);
+    return !!session && startTool({ session, mode });
+  }
+
+  /**
+   * Runs a modal tool: { session, mode, constraint?, label? } (a transform) or { driver } (edit/tools.js). One that
+   * was started from a menu or a button has no pointer yet: it counts from where the pointer enters the viewport.
+   */
+  function startTool(o) {
+    if (!editable() || modal || fly) return false;
     const { w, h } = size();
     const start = pointer || { x: w / 2 + 60, y: h / 2 };
     takeFocus();
-    modal = { session, mode, start, last: start, angle: 0, typed: null, constraint: null, delta: null };
+    modal = { mode: null, start, fresh: !pointer, last: start, angle: 0, typed: null, constraint: null, delta: null, ...o };
     stage.classList.add("is-modal");
-    updateSession(modal, start, null);
+    follow(start, null);
+    if (modal.driver) ws.announce(modal.driver.text(null)); // the line in the corner is for the eye only
+    else ws.announce(t("{tool}: move the pointer or type a value. Enter keeps, Escape cancels.", { tool: modal.label || { move: t("Move"), rotate: t("Rotate"), scale: t("Scale") }[modal.mode] }));
+    return true;
+  }
+
+  /** Brings the modal tool to a pointer position, a typed value or a changed option. */
+  function follow(p, e) {
+    const d = modal.driver;
+    if (!d) return updateSession(modal, p, e);
+    d.update({ p, start: modal.start, fresh: modal.fresh, typed: modal.typed != null ? T.parseTyped(modal.typed) : null, e });
+    ws.setHud(d.text(modal.typed));
+  }
+  const refresh = (e) => follow(pointer || modal.start, e);
+
+  function arrive(p) {
+    if (!modal.fresh) return;
+    Object.assign(modal, { fresh: false, start: p, last: p });
+  }
+
+  /** The wheel, Page Up and Page Down: the second option of a tool or the radius of proportional editing. */
+  function turnOption(dir, e) {
+    if (modal.driver?.wheel(dir)) refresh(e);
+    else if (modal.session?.elements && ws.prop.on) {
+      ws.setProp({ radius: Math.max(0.01, Math.round(ws.prop.radius * (dir > 0 ? 1.1 : 1 / 1.1) * 1000) / 1000) });
+      modal.session.setProp(ws.prop);
+      refresh(e);
+    } else return false;
     return true;
   }
 
@@ -291,8 +380,18 @@ export function createTools(ws, stage) {
     const st = modal;
     modal = null;
     stage.classList.remove("is-modal");
-    finishSession(st, commit);
+    if (st.driver) {
+      ws.setHud("");
+      st.driver.finish(commit);
+    } else finishSession(st, commit);
     ws.view.drawOverlay();
+  }
+
+  /** What a click or Enter does in a tool with more than one part. */
+  function advance(what, p) {
+    if (what === "done") return endModal(true);
+    if (what === "restart") Object.assign(modal, { start: p, last: p, typed: null });
+    refresh(null);
   }
 
   // ------------------------------------------------------------------------------------------- fly mode
@@ -342,7 +441,18 @@ export function createTools(ws, stage) {
     }
     if (modal) {
       e.preventDefault();
-      return endModal(e.button === 0);
+      const touch = modal.fresh || e.pointerType === "touch";
+      arrive(p);
+      if (e.button !== 0) return endModal(e.button === 2 && !!modal.driver?.rightKeeps);
+      const what = modal.driver?.down(p, e) || "done";
+      if (what !== "done") return advance(what, p);
+      // started from a button and pressed right away, or a finger: the press drags and its end confirms
+      if (touch) {
+        modal.pressed = true;
+        stage.setPointerCapture(e.pointerId);
+        return follow(p, e);
+      }
+      return endModal(true);
     }
     const orbitBtn = e.button === 1 || (e.button === 0 && e.altKey);
     if (orbitBtn) {
@@ -370,7 +480,9 @@ export function createTools(ws, stage) {
           return e.preventDefault();
         }
         const hit = editing() ? null : pickAt(p);
-        if (hit && ws.tool === "move" && editable() && !e.shiftKey && !(e.ctrlKey || e.metaKey)) drag = { kind: "object", start: p, hit };
+        const el = editing() && ws.tool === "move" && editable() && !e.shiftKey && !(e.ctrlKey || e.metaKey) ? ws.edit.at(p) : -1;
+        if (el >= 0) drag = { kind: "element", start: p, el };
+        else if (hit && ws.tool === "move" && editable() && !e.shiftKey && !(e.ctrlKey || e.metaKey)) drag = { kind: "object", start: p, hit };
         else drag = { kind: "click", start: p, hit, e };
       }
     } else return;
@@ -385,7 +497,10 @@ export function createTools(ws, stage) {
       return;
     }
     pointer = p;
-    if (modal) return updateSession(modal, p, e);
+    if (modal) {
+      arrive(p);
+      return follow(p, e);
+    }
     if (!drag) {
       const nav = hoverNavAt(p);
       if (nav?.view !== hoverNav?.view || !nav !== !hoverNav || (ws.shape === "circle" && ws.tool === "select")) {
@@ -413,6 +528,10 @@ export function createTools(ws, stage) {
       const session = T.beginTransform(ws.model(), ws.selection, { mode: "move", pivot: ws.pivot, cursor: ws.cursor, active: ws.active });
       drag = { kind: "gizmo", st: { session, mode: "move", start: drag.start, last: drag.start, angle: 0, typed: null, constraint: null, delta: null } };
       updateSession(drag.st, p, e);
+    } else if (drag.kind === "element" && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_PX) {
+      if (!ws.edit.isSelected(drag.el)) ws.edit.session.pick(drag.el);
+      drag = { kind: "gizmo", st: { session: begin("move"), mode: "move", start: drag.start, last: drag.start, angle: 0, typed: null, constraint: null, delta: null } };
+      updateSession(drag.st, p, e);
     } else if (drag.kind === "click" && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > DRAG_PX) {
       drag = { kind: "marquee", start: drag.start };
     }
@@ -425,6 +544,10 @@ export function createTools(ws, stage) {
   });
 
   const endDrag = (e) => {
+    if (modal?.pressed) {
+      if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+      return endModal(true);
+    }
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -441,7 +564,7 @@ export function createTools(ws, stage) {
     } else if (d.left && editing()) {
       // Alt+click (without a drag): an edge loop, with Ctrl a ring
       if (Math.hypot(p.x - d.start.x, p.y - d.start.y) <= DRAG_PX) ws.edit.loopAt(p, { add: e.shiftKey, ring: e.ctrlKey || e.metaKey });
-    } else if (d.kind === "click" && editing()) {
+    } else if ((d.kind === "click" || d.kind === "element") && editing()) {
       ws.edit.click(p, mods(e));
     } else if (d.kind === "click" || d.kind === "object") {
       const id = d.hit?.id || null;
@@ -466,6 +589,7 @@ export function createTools(ws, stage) {
   };
   stage.addEventListener("pointerup", endDrag);
   stage.addEventListener("pointercancel", (e) => {
+    if (modal?.pressed) endModal(false);
     if (drag?.kind === "gizmo") finishSession(drag.st, false);
     marquee = null;
     drag = null;
@@ -497,6 +621,7 @@ export function createTools(ws, stage) {
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * k;
       const dy = e.deltaY * k;
+      if (modal && dy && !(e.ctrlKey || e.metaKey) && turnOption(dy < 0 ? 1 : -1, e)) return;
       if (e.ctrlKey || e.metaKey) ws.setCamera(C.zoom(ws.camera, dy * 0.01)); // pinch
       else if (e.shiftKey) ws.setCamera(C.pan(ws.camera, -dx || -dy, dx ? -dy : 0, size().h));
       else if (dx || (e.deltaMode === 0 && !Number.isInteger(dy))) ws.setCamera(ws.pane.fixed ? C.pan(ws.camera, -dx, -dy, size().h) : C.orbit(ws.camera, dx * 0.25, -dy * 0.25)); // two-finger scroll
@@ -518,30 +643,41 @@ export function createTools(ws, stage) {
     }
     if (!modal || e.type !== "keydown") return false;
     const k = e.key;
-    if (k === "Escape") endModal(false);
-    else if (k === "Enter" || k === "NumpadEnter") endModal(true);
+    if (k === "Escape" || ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z")) endModal(false);
+    else if (k === "Enter" || k === "NumpadEnter") advance(modal.driver?.enter?.() || "done", pointer || modal.start);
+    else if (k === "PageUp" || k === "PageDown") turnOption(k === "PageUp" ? 1 : -1, e);
+    else if (modal.driver && !/^[0-9.-]$/.test(k) && modal.driver.key(e)) refresh(e);
+    else if (modal.driver && /^[a-z]$/i.test(k)) return true;
+    else if (k === "o" && modal.session.elements) {
+      ws.setProp({ on: !ws.prop.on });
+      modal.session.setProp(ws.prop);
+      refresh(e);
+    }
     else if (/^[xyz]$/i.test(k)) {
-      modal.constraint = T.nextConstraint(modal.constraint, k, e.shiftKey);
-      updateSession(modal, pointer || modal.start, e);
+      modal.constraint = T.nextConstraint(modal.constraint, k, e.shiftKey, ws.space === "normal" ? "normal" : "local");
+      refresh(e);
     } else if (/^[0-9.]$/.test(k)) {
       modal.typed = (modal.typed || "") + k;
-      updateSession(modal, pointer || modal.start, e);
+      refresh(e);
     } else if (k === "-") {
       modal.typed = modal.typed?.startsWith("-") ? modal.typed.slice(1) : `-${modal.typed || ""}`;
-      updateSession(modal, pointer || modal.start, e);
+      refresh(e);
     } else if (k === "Backspace") {
       modal.typed = modal.typed ? modal.typed.slice(0, -1) : null;
       if (modal.typed === "") modal.typed = null;
-      updateSession(modal, pointer || modal.start, e);
+      refresh(e);
     } else if ((k === "g" || k === "r" || k === "s") && !e.ctrlKey && !e.metaKey) {
       // switch the mode in place, like Blender
       const mode = k === "g" ? "move" : k === "r" ? "rotate" : "scale";
-      if (mode !== modal.mode) {
-        ws.preview(null);
-        modal = { ...modal, session: T.beginTransform(ws.model(), ws.selection, { mode, pivot: ws.pivot, cursor: ws.cursor, active: ws.active }), mode, angle: 0, last: pointer || modal.start, start: pointer || modal.start, typed: null };
+      if (mode === "move" && modal.mode === "move" && editing() && !modal.label && ws.edit.can("edgeSlide")) {
+        endModal(false); // G G slides edges
+        ws.edit.start("edgeSlide");
+      } else if (mode !== modal.mode) {
+        if (!modal.session.elements) ws.preview(null);
+        modal = { ...modal, session: modal.session.elements ? modal.session.again(mode) : begin(mode), mode, constraint: modal.constraint?.start ? null : modal.constraint, targets: null, angle: 0, last: pointer || modal.start, start: pointer || modal.start, typed: null };
         updateSession(modal, pointer || modal.start, e);
       }
-    } else if (k === "Control" || k === "Meta") updateSession(modal, pointer || modal.start, e);
+    } else if (k === "Control" || k === "Meta") refresh(e);
     return true;
   }
 
@@ -772,6 +908,32 @@ export function createTools(ws, stage) {
       }
     }
 
+    const st = modal || drag?.st;
+    if (modal?.driver) modal.driver.paint(ctx, q);
+    if (st?.session?.elements && ws.prop.on) {
+      // proportional editing: how far it reaches
+      const c = st.session.pivot;
+      const o = proj(st.delta?.move ? add(c, st.delta.move) : c);
+      if (o.visible) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, ws.prop.radius / C.worldPerPixel(l, c, h), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    if (st?.hit && q.index === ws.pane.index) {
+      const { x, y, kind } = st.hit;
+      ctx.strokeStyle = ACTIVE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (kind === "vertex") ctx.rect(x - 7, y - 7, 14, 14);
+      else if (kind === "middle") (ctx.moveTo(x, y - 9), ctx.lineTo(x + 8, y + 6), ctx.lineTo(x - 8, y + 6), ctx.closePath());
+      else ctx.arc(x, y, 7, 0, Math.PI * 2);
+      if (kind === "face") (ctx.moveTo(x + 2, y), ctx.arc(x, y, 2, 0, Math.PI * 2));
+      ctx.stroke();
+    }
+
     // box selection
     if (marquee && q.index === ws.pane.index) {
       ctx.fillStyle = "rgba(62, 142, 247, 0.12)";
@@ -847,6 +1009,7 @@ export function createTools(ws, stage) {
     paint,
     key,
     startModal,
+    startTool,
     startFly,
     get busy() {
       return !!(modal || fly || drag);
