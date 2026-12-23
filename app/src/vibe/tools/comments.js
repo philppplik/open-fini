@@ -27,8 +27,14 @@ export async function commentEnv(app, doc) {
   const pages = [...doc.pages, ...(doc.masters || [])];
   const lineOf = (text, off) => text.slice(0, off).split("\n").length;
   const board = doc.office?.kind === "board" ? await import("../../office/board/comments.js") : null;
+  const places = ["sheet", "slides"].includes(doc.office?.kind) ? await import("../../office/comment-places.js") : null;
+  const calc = doc.office?.kind === "sheet" ? (await import("../../office/sheet/app.js")).calcFor(doc) : null;
+  const value = calc && ((sid, ref) => {
+    const v = calc.value(sid, ref);
+    return v && typeof v === "object" ? v.code || String(v) : v;
+  });
   return {
-    officeItem: board ? (a) => board.describeBoardAnchor(a, doc.office.model) : undefined,
+    officeItem: board ? (a) => board.describeBoardAnchor(a, doc.office.model) : places ? (a) => places.describeAnchor(a, doc.office.model, value) : undefined,
     findNode: (id) => doc.find(id) || null,
     protoModel: doc.office?.kind === "proto" ? () => doc.office.model : undefined,
     pageName: (id) => pages.find((p) => p.id === id)?.name ?? null,
@@ -116,8 +122,8 @@ export function commentTools(app) {
       layer_id: S.str("Optional layer id from list_layers to anchor the comment to"),
       at: {
         type: "object",
-        description: "Optional precise anchor: page coordinates (x, y; together with layer_id the pin follows that layer), a code line/range (path, line, end_line) or an Office paragraph (block_index, from, to)",
-        properties: { x: S.num("Page x (px) of the pin"), y: S.num("Page y (px) of the pin"), page_id: S.str("Optional page id (default: the current page)"), path: S.str("Code studio: file path"), line: S.num("Code studio: 1-based line"), end_line: S.num("Code studio: last line of a range"), block_index: S.num("Office: paragraph (block) index from office_read_document"), from: S.num("Office: start offset in the paragraph"), to: S.num("Office: end offset in the paragraph") },
+        description: "Optional precise anchor: page coordinates (x, y; together with layer_id the pin follows that layer), a code line/range (path, line, end_line) an Office paragraph (block_index, from, to), a spreadsheet cell (cell) or a slide or its object (slide, element_id)",
+        properties: { x: S.num("Page x (px) of the pin"), y: S.num("Page y (px) of the pin"), page_id: S.str("Optional page id (default: the current page)"), path: S.str("Code studio: file path"), line: S.num("Code studio: 1-based line"), end_line: S.num("Code studio: last line of a range"), block_index: S.num("Office: paragraph (block) index from office_read_document"), from: S.num("Office: start offset in the paragraph"), to: S.num("Office: end offset in the paragraph"), cell: S.str("Spreadsheet: a cell such as B3 or Sheet1!B3"), slide: S.num("Presentation: 1-based slide number"), element_id: S.str("Presentation: object id on the slide") },
         additionalProperties: false,
       },
     }, ["text"], async (a) => {
@@ -134,6 +140,8 @@ export function commentTools(app) {
         if (src == null) throw new Error(`There is no text file “${at.path}” in the project. Call list_files.`);
         const first = src.split("\n")[Math.min(at.line, src.split("\n").length) - 1] || "";
         anchor = codeAnchor({ path: at.path, from: { line: at.line, col: 0 }, to: at.end_line ? { line: at.end_line, col: 1e6 } : null, quote: at.end_line ? "" : first.trim() });
+      } else if (["sheet", "slides"].includes(doc.office?.kind) && (at.cell || at.slide || at.element_id)) {
+        anchor = (await import("../../office/comment-places.js")).itemAnchor(doc.office.model, { cell: at.cell, slide: at.slide, element: at.element_id });
       } else if (Number.isInteger(at.block_index) && doc.office) {
         const M = await import("../../engine/office/model.js");
         const b = M.getBlock(doc.office.model, [at.block_index]);

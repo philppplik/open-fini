@@ -842,7 +842,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
     const jump = btn(th.where, () => c.jumpToThread(th.id), { cls: "of-collab-link", ic: "crosshair", title: t("Show where this comment is in the main window") });
     const res = btn(th.resolved ? t("Reopen") : t("Resolve"), () => c.setResolved(th.id, !th.resolved), { ic: th.resolved ? "arrow-counterclockwise" : "check2-circle" });
     const head = h("div.of-thread__head", jump, res);
-    if (c.isMine(th.author) || c.session?.isHost) head.append(btn("", async () => (await confirmDialog({ title: "Delete comment thread", message: "Delete this whole thread with all replies?", ok: "Delete", danger: true })) && c.dropThread(th.id), { ic: "trash3", title: t("Delete thread") }));
+    if (c.isMine(th.author) || c.owns()) head.append(btn("", async () => (await confirmDialog({ title: "Delete comment thread", message: "Delete this whole thread with all replies?", ok: "Delete", danger: true })) && c.dropThread(th.id), { ic: "trash3", title: t("Delete thread") }));
     card.append(head);
     if (th.anchor.quote && th.anchor.kind !== "node" && th.anchor.kind !== "page") card.append(h("blockquote.of-thread__quote", th.anchor.quote));
     for (const m of th.messages) {

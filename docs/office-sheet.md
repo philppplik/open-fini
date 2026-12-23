@@ -33,7 +33,8 @@ is registered when the Office suite loads, the implementation when the first spr
   edit, Delete removes it. Charts are drawn by the Layout studio's chart engine (`engine/layout/chart-render.js`).
 * **Sheets**: tabs at the bottom (`+` adds, double-click renames, drag reorders, right-click for duplicate / delete).
 * **Status bar**: sum, average and count of the selection.
-* **Comments and Edit together**: Collaboration ▸ Add comment anchors to the active cell (`cell:<sheet id>!B3`);
+* **Comments and Edit together**: *Insert ▸ Add Comment Here…* (`Ctrl+Alt+M`) comments the active cell
+  ([guide](collaboration.md#comments-in-office-documents));
   live editing merges per cell (see Collaboration below).
 
 ## Numbers, dates and functions in your language
@@ -158,7 +159,7 @@ convert with `fmtToCode` (`office/sheet/numfmt-code.js`, which also renders code
 
 | Format | Read | Write | Notes |
 | --- | --- | --- | --- |
-| XLSX / XLSM / XLTX | values, shared / inline strings, formulas (shared formulas expanded, `_xlfn.` / `_xlws.` prefixes), dynamic arrays, cached values, number formats, fonts, fills, borders, alignment, wrap, merges, column widths, row heights, hidden rows / columns, frozen panes, autofilter range, conditional formats (cellIs, containsText, blanks, 2-color scales), charts, 1904 dates, defined names, print areas, tables (`xl/tables`), data validation (list, decimal, whole, text length), outline groups, page setup, sparklines (`x14`) | everything the model has, with cached results; a table whose header cells are not unique text is written as formatted cells | macros, pictures, shapes, legacy array-formula semantics, filter criteria, comments, sheet-scoped names (they become workbook names) and other validation kinds are reported in the import report |
+| XLSX / XLSM / XLTX | values, shared / inline strings, formulas (shared formulas expanded, `_xlfn.` / `_xlws.` prefixes), dynamic arrays, cached values, number formats, fonts, fills, borders, alignment, wrap, merges, column widths, row heights, hidden rows / columns, frozen panes, autofilter range, conditional formats (cellIs, containsText, blanks, 2-color scales), charts, 1904 dates, defined names, print areas, tables (`xl/tables`), data validation (list, decimal, whole, text length), outline groups, page setup, sparklines (`x14`) | everything the model has, with cached results, and comments; a table whose header cells are not unique text is written as formatted cells | macros, pictures, shapes, legacy array-formula semantics, filter criteria, sheet-scoped names (they become workbook names) and other validation kinds are reported in the import report |
 | ODS / FODS / OTS | values, OpenFormula (`of:=SUM([.A1:.B2])`), styles, data styles, merges, sizes, frozen panes and active sheet (settings.xml), named ranges and expressions, content validations, row and column groups, page layouts and print ranges, matrix formulas, sparklines (`calcext`), OpenFini tables | the same; tables are database ranges named `OpenFiniTable_…` with their look written into the cell styles (taken out again on reading) | charts and conditional formats are not written yet (the export says so) |
 | CSV / TSV | separator sniffing (comma, semicolon, tab), typed input parsing | active sheet values (dates formatted) | lossy |
 | PDF | – | every sheet, A4 pages (columns that do not fit continue on further pages), charts | via `toolkit/export.js` |
@@ -216,5 +217,5 @@ can end up in the shifted position of the old address.
 
 Spill references (`A1#`), LET / LAMBDA, INDIRECT / OFFSET, real pivot-table parts in XLSX (pivot tables are written
 as values; their definition travels as a hidden name `_OpenFini_Pivot_<n>` and is refreshed only in OpenFini), pictures,
-cell comments from files, rich text inside a cell, more than one selection range, charts and conditional formats in
+rich text inside a cell, more than one selection range, charts and conditional formats in
 ODS output, legacy `.xls`. Local notation exists for English and German.

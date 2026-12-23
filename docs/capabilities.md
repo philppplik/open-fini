@@ -22,8 +22,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | World | 103 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
-| Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **949** | **413** | **145** | — | **95** | **32** | **43** |
+| Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
+| **Total** | **951** | **413** | **145** | — | **95** | **32** | **43** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -173,7 +173,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Whole app
 
 * Commands, collab (18): `collab.addComment`, `collab.addCommentHere`, `collab.chat`, `collab.commentMode`, `collab.comments`, `collab.leave`, `collab.open`, `collab.profile`, `collab.relayHelp`, `collab.resync`, `collab.saveVersion`, `collab.share`, `collab.shareCopy`, `collab.shareDocument`, `collab.shareLive`, `collab.stopSharing`, `collab.toggleComments`, `collab.versions`
-* Commands, comments (1): `comments.panel`
+* Commands, comments (3): `comments.next`, `comments.panel`, `comments.previous`
 * Commands, ext (1): `ext.manage`
 * Commands, file (30): `file.clearRecent`, `file.close`, `file.docSetup`, `file.export`, `file.exportJPG`, `file.exportOra`, `file.exportPDF`, `file.exportPNG`, `file.exportPalette.aco`, `file.exportPalette.ase`, `file.exportPalette.gpl`, `file.exportSVG`, `file.exportWEBP`, `file.extractPages`, `file.importPalette`, `file.importReport`, `file.insertPdf`, `file.lock`, `file.new`, `file.open`, `file.openFolder`, `file.openRecent`, `file.pasteSystem`, `file.place`, `file.placeFiles`, `file.preflight`, `file.save`, `file.saveAll`, `file.saveAs`, `file.saveAsOfini`
 * Commands, help (21): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`

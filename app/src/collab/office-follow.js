@@ -76,7 +76,8 @@ export function mapTextAnchor(before, after, anchor) {
   const a = flatten(A, pre, A.length - suf);
   const b = flatten(B, pre, B.length - suf);
   const k = a.list.findIndex((x) => x.path.join() === path.join());
-  if (k < 0 || !b.list.length) return anchor;
+  if (k < 0) return anchor;
+  if (!b.list.length) return B.length ? place([Math.min(pre, B.length - 1)], 0, 0) : anchor; // the paragraph is gone: the one that follows
   const own = a.list[k];
   const same = b.list.find((x) => x.para === own.para); // moved, but not edited
   if (same) return place(same.path, from0, to0);

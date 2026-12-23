@@ -7,6 +7,8 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
 import { officeItemAnchor } from "../../collab/anchors.js";
+import { moveCellComments } from "../../ui/collab/office-anchors.js";
+import { anchorLabel } from "../comment-places.js";
 import { ribbon, button, formulaBar, colorPicker, fontControls, numberFormatMenu, zoomControl, officeContextMenu } from "../toolkit/ui.js";
 import { createAxis } from "../toolkit/virtual.js";
 import { colName, parseRange, formatRange, normRange, parseRef } from "../toolkit/selection.js";
@@ -1253,6 +1255,7 @@ export class SheetView {
         return this.select(this.sel.r, 0, e.shiftKey);
       case "PageDown":
       case "PageUp": {
+        if (e.altKey && (e.ctrlKey || e.metaKey)) return; // next and previous comment
         handled();
         const n = Math.max(1, Math.floor((this.vh - this.HH) / M.DEFAULT_ROW) - 1);
         return this.select(Math.max(0, this.sel.r + (key === "PageDown" ? n : -n)), this.sel.c, e.shiftKey);
@@ -1335,11 +1338,15 @@ export class SheetView {
     const internal = clipboard && clipboard.text.replace(/\r\n/g, "\n") === String(text).replace(/\r\n/g, "\n");
     let h0;
     let w0;
+    let moved = null;
     if (internal) {
       const cb = clipboard;
       h0 = cb.block.length;
       w0 = cb.block[0]?.length || 0;
-      if (cb.cut && cb.doc === this.doc && M.sheetById(next, cb.sid)) next = M.clearRange(next, cb.sid, cb.range, { all: true });
+      if (cb.cut && cb.doc === this.doc && M.sheetById(next, cb.sid)) {
+        next = M.clearRange(next, cb.sid, cb.range, { all: true });
+        moved = { sid: cb.sid, range: cb.range, to: { sid: this.sid, r: at.r, c: at.c } };
+      }
       next = M.pasteBlock(next, this.sid, at.r, at.c, cb.block, { from: cb.from, values });
       if (cb.cut) clipboard = null;
     } else {
@@ -1360,6 +1367,7 @@ export class SheetView {
       if (bad.length) return this.app.toast(t("Nothing was pasted: {cells} break data validation. {message}", { cells: bad.map((b) => b.cell).join(", "), message: bad[0].message }), "warning", 6000);
     }
     this.commit(values ? "Paste Values" : "Paste", next);
+    if (moved) moveCellComments(this.app, this.doc, moved);
     if (h0 && w0) {
       this.anchor = { r: at.r, c: at.c };
       this.select(at.r + h0 - 1, at.c + w0 - 1, true, false);
@@ -1448,6 +1456,7 @@ export class SheetView {
     const n = axis === "row" ? Math.min(1000, g.r1 >= MAX_ROWS - 1 ? 1 : g.r1 - g.r0 + 1) : Math.min(100, g.c1 >= MAX_COLS - 1 ? 1 : g.c1 - g.c0 + 1);
     const at = axis === "row" ? (after ? g.r1 + 1 : g.r0) : after ? g.c1 + 1 : g.c0;
     this.commit(axis === "row" ? "Insert Rows" : "Insert Columns", M.shiftAxis(this.model, this.sid, axis, at, n));
+    moveCellComments(this.app, this.doc, { sid: this.sid, axis, at, n });
   }
 
   remove(axis) {
@@ -1455,6 +1464,7 @@ export class SheetView {
     const at = axis === "row" ? g.r0 : g.c0;
     const n = axis === "row" ? g.r1 - g.r0 + 1 : g.c1 - g.c0 + 1;
     this.commit(axis === "row" ? "Delete Rows" : "Delete Columns", M.shiftAxis(this.model, this.sid, axis, at, -n));
+    moveCellComments(this.app, this.doc, { sid: this.sid, axis, at, n: -n });
     this.select(this.range.r0, this.range.c0, false, false);
   }
 
@@ -1680,6 +1690,26 @@ export class SheetView {
 
   commentAnchor() {
     return officeItemAnchor({ item: `cell:${this.sid}!${this.a1}`, label: `${this.sheet.name}!${this.a1}` });
+  }
+
+  anchorLabel(a) {
+    return anchorLabel(a, this.model);
+  }
+
+  /** Where a comment is on screen: the corner of its cell (ui/collab/overlay.js). */
+  anchorRects(a) {
+    const m = /^cell:(.+)!([A-Z]{1,3}\d+)$/.exec(a?.item || "");
+    if (!m || m[1] !== this.sheet.id) return null;
+    const { r, c } = keyRC(m[2]);
+    const b = this.cellRect(r, c);
+    const g = this.gridEl.getBoundingClientRect();
+    if (!g.width || !b.w || !b.h) return null;
+    const frozenW = this.HW + (c < this.fc ? 0 : this.cols.offsetOf(this.fc));
+    const frozenH = this.HH + (r < this.fr ? 0 : this.rows.offsetOf(this.fr));
+    if (b.x + b.w <= frozenW + 1 || b.y < frozenH - 1) return null;
+    const x = g.left + (b.x + b.w) * this.zoom;
+    const y = g.top + b.y * this.zoom;
+    return x > g.left + this.scroller.clientWidth + 1 || y > g.top + this.scroller.clientHeight - 8 ? null : { rects: [], pin: { x, y }, corner: true };
   }
 
   revealAnchor(anchor) {

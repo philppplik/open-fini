@@ -40,7 +40,12 @@ export function createCommentsPanel(app) {
     count.textContent = "";
     add.disabled = !doc;
     if (!doc) return list.replaceChildren(h("p.of-collab-empty", t("Open a document to see and add comments.")));
-    const shown = filterThreads(threads, { status });
+    let shown = filterThreads(threads, { status });
+    if (doc.office?.model && ["document", "sheet", "slides"].includes(doc.office.kind)) {
+      const { sortByPlace } = await import("../../office/comment-places.js");
+      if (app.doc !== doc) return;
+      shown = sortByPlace(shown, doc.office.model);
+    }
     if (!shown.length) return list.replaceChildren(h("p.of-collab-empty", status === "open" ? t("No open comments. Select something and choose Add comment, or press Shift+C and click where it belongs.") : t("Nothing here.")));
     const ui = await host.commentUI();
     const nums = pinNumbers(threads);
@@ -50,7 +55,7 @@ export function createCommentsPanel(app) {
   function row(doc, th, n, ui) {
     const go = h("button.of-cpanel__open", { type: "button", "aria-label": t("Show comment {n}: {text}", { n, text: threadTitle(th) }) },
       h("span.of-cpop__num", { style: `background:${th.color || "#888888"}` }, String(n || "")),
-      h("span.of-cpanel__text", h("strong", th.nick || t("Unknown author")), th.ai ? h("span.of-ai-badge", { title: t("Written by the AI assistant") }, "AI") : null, h("span.of-cpanel__where", ui.anchorText(doc, th.anchor)), h("span.of-cpanel__title", threadTitle(th)), h("time", fmt(th.ts)), th.messages.length > 1 ? h("span.of-cpanel__replies", t("{n} replies", { n: th.messages.length - 1 })) : null));
+      h("span.of-cpanel__text", h("strong", th.nick || t("Unknown author")), th.ai ? h("span.of-ai-badge", { title: t("Written by the AI assistant") }, "AI") : null, h("span.of-cpanel__where", ui.anchorText(doc, th.anchor)), h("span.of-cpanel__title", threadTitle(th)), h("time", fmt(th.ts)), th.messages.length > 1 ? h("span.of-cpanel__replies", t("{n, plural, one {# reply} other {# replies}}", { n: th.messages.length - 1 })) : null));
     go.addEventListener("click", () => {
       host.reveal(doc, th);
       setTimeout(() => ui.openThread(th.id, { focus: true }), 160);

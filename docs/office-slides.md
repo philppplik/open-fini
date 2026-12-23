@@ -100,7 +100,7 @@ spans; the formatting that covers most characters becomes the box style), list l
 charts (PowerPoint chart parts and OpenDocument chart objects: type, title, categories, series names and cached
 values) and PowerPoint footer placeholders (the deck footer: footer text, slide numbers, fixed date or date field).
 The import report lists what was simplified (custom shapes, gradients, cropping, groups) and dropped (SmartArt,
-embedded objects other than charts, media, animations, comments, EMF/WMF pictures).
+embedded objects other than charts, media, animations, EMF/WMF pictures).
 
 Write: a minimal valid package (one master, six layouts with the deck's edited boxes, theme, notes master, notes slides,
 media), so PowerPoint, Impress, Keynote and Google Slides open it. `exportDeck` prepares the deck first: master
@@ -144,7 +144,8 @@ size limits, no entity expansion, no path traversal).
   after reopening it).
 * Speaker notes below the canvas (typing coalesces into one undo step per slide).
 * Comments: `commentAnchor()` names the selected element (`obj:<slide>/<element>`) or the slide (`slide:<id>`);
-  `revealAnchor` jumps there.
+  `revealAnchor` jumps there. They are kept in PPTX and ODP files
+  ([guide](collaboration.md#comments-in-office-documents)).
 
 ## Slide show
 
