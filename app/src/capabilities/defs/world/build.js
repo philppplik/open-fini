@@ -1,14 +1,14 @@
 // Objects and materials from short specs: the logic of world_create, world_edit and world_material. Pure.
 // Everything works on a Plan (scene.js); one vocabulary of fields serves new objects and changes to old ones.
 import { CapabilityError } from "../../errors.js";
-import { bad, commit, fail, label, listed, nodeOf, nodesOf, Plan, plural, pointOf, round, shapesOf, topmost, vec, worldOf } from "./scene.js";
+import { bad, fail, label, listed, nodeOf, nodesOf, Plan, plural, pointOf, round, shapesOf, topmost, worldOf } from "./scene.js";
 import { LIGHT_KINDS, MOD_PARAMS, MOD_TYPES, modDefaults, nodeDefaults, lightDefaults, primDefaults, primProblem, PRIM_KINDS, PRIM_PARAMS, materialDefaults } from "../../../engine/world/schema.js";
 import { children, isInside, subtree, worldMatrix } from "../../../engine/world/tree.js";
-import { composeMatrix, cross, eulerToQuat, multiply, norm, quatFromMatrix, quatMul, quatToEuler, sub } from "../../../engine/world/math.js";
+import { composeMatrix, cross, eulerToQuat, multiply, norm, quatFromMatrix, sub } from "../../../engine/world/math.js";
 import { meshEntrySync } from "../../../engine/world/mesh-body.js";
 import { meshToBody } from "../../../engine/world/mesh/ofwm.js";
 import { primitive } from "../../../engine/world/mesh/prims.js";
-import { bounds as meshBounds, faceCount } from "../../../engine/world/mesh/mesh.js";
+import { faceCount } from "../../../engine/world/mesh/mesh.js";
 import { extrudeShape, lathe, svgToOutlines, sweepShape } from "../../../engine/world/mesh/shapes.js";
 import { runOp } from "../../../engine/world/mesh/ops/index.js";
 import { selectAll, sharpEdges } from "../../../engine/world/mesh/select.js";
@@ -120,7 +120,6 @@ export function meshFor(plan, mesh, name, path) {
 }
 
 const points = (v, n, path) => (Array.isArray(v) && v.length >= 2 && v.every((p) => Array.isArray(p) && p.length === n && p.every(num)) ? v : bad(path, `needs a list of at least two points with ${n} numbers.`));
-const PI = Math.PI;
 /** Shapes made from a path. */
 const DRAWN = {
   extrude: {
@@ -618,5 +617,3 @@ export function listMaterials(ctx, a) {
   const shown = hits.slice(0, a.search || a.group ? 40 : 100);
   return { summary: `${plural(hits.length, "starter material")}, ${plural(own.length, "material")} in the scene.`, starters: shown.map((p) => ({ preset: p.id, name: p.name, group: p.group, ...((a.search || a.group) && { settings: presetControls(p).map((c) => `${c.name}=${JSON.stringify(c.value)}`).join(" ") }), ...(isMoving(p.material) && { moves: true }) })), scene: own, ...(note && { note }) };
 }
-
-export { commit, vec, meshBounds, PI, quatToEuler, quatMul };

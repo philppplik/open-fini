@@ -4,7 +4,7 @@ import { bad, fail, label, nodesOf, Plan, plural, pointOf, round, shapesOf, topm
 import { aim, duplicateAsNodes, LIMITS, meshFor, report, standOn } from "./build.js";
 import { children, subtree, worldMatrix } from "../../../engine/world/tree.js";
 import { nodeDefaults } from "../../../engine/world/schema.js";
-import { axisAngleMatrix, composeMatrix, cross, decompose, dot, eulerToQuat, multiply, norm, quatFromMatrix, quatMul } from "../../../engine/world/math.js";
+import { axisAngleMatrix, composeMatrix, cross, decompose, dot, eulerToQuat, norm, quatFromMatrix, quatMul } from "../../../engine/world/math.js";
 import { baseMesh } from "../../../engine/world/scene-mesh.js";
 import { runOp } from "../../../engine/world/mesh/ops/index.js";
 import { rng, selectAll } from "../../../engine/world/mesh/select.js";
@@ -253,7 +253,7 @@ async function scatter(plan, S, ids, a) {
 
 export async function planArrange(ctx, a) {
   const plan = new Plan(worldOf(ctx));
-  const ids = topmost(plan.model, nodesOf(plan, a.objects)).filter((id, _, all) => all.length);
+  const ids = topmost(plan.model, nodesOf(plan, a.objects));
   // the order the caller gave, not that of the tree
   const order = nodesOf(plan, a.objects).filter((id) => ids.includes(id));
   const S = await shapesOf(plan.model, plan.scene);
@@ -285,4 +285,3 @@ function measure(plan, S, ids, model = plan.model) {
   }
   return S.bounds(ids, model);
 }
-export { multiply };

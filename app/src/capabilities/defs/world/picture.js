@@ -99,4 +99,3 @@ function backdrop(model, scene) {
   if (e?.type === "gradient" && e.stops?.length) return [...e.stops].sort((p, q) => Math.abs(p.at - 0.55) - Math.abs(q.at - 0.55))[0].color;
   return "#8a8c92";
 }
-

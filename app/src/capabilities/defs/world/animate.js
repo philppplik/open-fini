@@ -1,8 +1,7 @@
 // Movement: the logic of world_animate. Pure. Ready-made motions write ordinary keys, so a person finds them in the
 // timeline and can change them there. The timeline repeats, so every motion that can ends where it starts.
 import { bad, label, listed, nodeOf, nodesOf, Plan, plural, pointOf, round, shapesOf, worldOf } from "./scene.js";
-import { aim, standOn } from "./build.js";
-import { hexToLinear } from "../../../engine/world/tonemap.js";
+import { aim } from "./build.js";
 import { subtree, worldMatrix } from "../../../engine/world/tree.js";
 import { eulerXf } from "../../../engine/world/anim-presets.js";
 import { MOTIONS } from "./words.js";
@@ -203,4 +202,3 @@ export async function planAnimate(ctx, a) {
   const loops = tl().loop !== false && !["keys", "path", "dolly", "reveal"].includes(a.motion);
   return { plan, select: ids, result: { summary: `${said}: ${ids.slice(0, 4).map((id) => label(plan.node(id))).join(", ")}${ids.length > 4 ? ` and ${ids.length - 4} more` : ""}, ${round(t0)} to ${round(t1)} s.`, ids, timeline: { start: tl().start, end: tl().end, fps: tl().fps, loop: tl().loop !== false }, ...(loops && { seamless: true }) } };
 }
-export { standOn, hexToLinear };

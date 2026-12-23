@@ -1,9 +1,9 @@
 // Light, sky and camera: the logic of world_light and world_camera. Pure. Looks are recipes that scale with the
 // subject, so a ring and a harbor are lit alike.
 import { bad, fail, label, listed, nodeOf, nodesOf, Plan, pointOf, round, shapesOf, worldOf } from "./scene.js";
-import { aim, color, report } from "./build.js";
-import { ENV_BG, entryDefaults, lightDefaults, nodeDefaults, renderDefaults, TONE_MAPPINGS } from "../../../engine/world/schema.js";
-import { subtree, worldMatrix } from "../../../engine/world/tree.js";
+import { aim, color } from "./build.js";
+import { ENV_BG, entryDefaults, lightDefaults, nodeDefaults, renderDefaults } from "../../../engine/world/schema.js";
+import { worldMatrix } from "../../../engine/world/tree.js";
 import { boxCorners, dot, norm, scale, sub, add, unionBounds } from "../../../engine/world/math.js";
 
 /** Lights made by a look; the next look replaces them. */
@@ -136,7 +136,6 @@ export async function planLight(ctx, a) {
   }
   return { plan, result: { summary: said.length ? `Set the light: ${said.join(", ")}.` : "Nothing had to change.", lights: lights().map((n) => ({ id: n.id, name: n.name, kind: n.light.kind, color: n.light.color, power: round(n.light.power), unit: n.light.unit })) } };
 }
-export { TONE_MAPPINGS };
 
 // ------------------------------------------------------------------------------------------------ camera
 
@@ -239,4 +238,3 @@ export async function planCamera(ctx, a) {
   if (!plan.ops.length) fail("invalid_input", "Say what the camera should do: view, fit, position and target, fov, lens, focus.");
   return { plan, result: { summary: `${fresh ? "Added" : "Moved"} the camera ${label(n())}.`, id, position: m.slice(12, 15).map((v) => round(v)), fov: round(n().cam.fov, 1), kind: n().cam.kind, active: sc().camera === id }, look: a.lookThrough ? id : null };
 }
-export { report, subtree };
