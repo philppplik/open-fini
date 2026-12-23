@@ -19,11 +19,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 91 | 34 | 8 | 34 | 15 | 32 | 15 |
-| World | 201 | 0 | 0 | 0 | 0 | 0 | 12 |
+| World | 201 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **1044** | **410** | **143** | — | **95** | **32** | **42** |
+| **Total** | **1044** | **410** | **143** | — | **95** | **32** | **43** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -144,7 +144,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools (0): none
 * Skills (0): none
 * MCP tools (0): none
-* CLI commands (12): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world apply`, `world diff`, `world render`
+* CLI commands (13): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world render`
 
 ### Shared: Vector, Pixel, Layout
 

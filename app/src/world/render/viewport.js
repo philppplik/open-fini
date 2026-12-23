@@ -30,6 +30,8 @@ export async function createViewport(o) {
   let sceneId = null;
   let pipeline = null;
   let pipelineCamera = null;
+  let scenePass = null;
+  let warm = 0; // how many shaders were compiled when the last frame was drawn
   let size = [o.canvas.width || 1, o.canvas.height || 1];
   const textures = createTextures(THREE, {
     onReady(id) {
@@ -65,11 +67,12 @@ export async function createViewport(o) {
   const picker = createPicker(THREE, () => backend.renderer);
 
   function makePipeline(camera) {
+    scenePass = null;
     const s = backend.settings;
     if (s.aa !== "taa" && s.aa !== "fxaa") return null;
     const { TSL } = THREE;
     const p = new THREE.RenderPipeline(backend.renderer);
-    const scenePass = TSL.pass(scene, camera);
+    scenePass = TSL.pass(scene, camera);
     // the overlay is composited inside the pipeline: a separate render to the canvas after it would replace the frame
     const overlayPass = TSL.pass(overlay.scene, camera);
     const over = (base) => TSL.mix(base, TSL.vec4(overlayPass.rgb, 1), overlayPass.a);
@@ -110,6 +113,17 @@ export async function createViewport(o) {
         pipeline?.dispose?.();
         pipeline = makePipeline(camera);
         pipelineCamera = camera;
+      }
+      const shaders = sync.stats().compiled;
+      if (shaders !== warm) {
+        // new shaders are built beside the running app; the last picture stays until they are ready
+        warm = shaders;
+        try {
+          await (pipeline && scenePass ? scenePass.compileAsync(r) : r.compileAsync(scene, camera));
+        } catch {
+          /* the frame itself compiles what is missing and reports problems */
+        }
+        if (backend.renderer !== r) return;
       }
       if (pipeline) pipeline.render();
       else {

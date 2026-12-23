@@ -193,6 +193,8 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 | `ofini world optimize <in> <out> [--simplify 0.5\|--max-tris N] [--quantize]` | Merges duplicates, welds, prunes, simplifies (meshoptimizer) and prints a before and after report |
 | `ofini world export <file...> --format glb\|gltf\|obj\|stl\|ply [--scene] [--node] [--bake]` | Export with the export report; `--bake` applies modifier stacks |
 | `ofini world bake <file> --material <id> [--size 2048] [--object id] [--seam 0.12] [--out dir]` | Base color, metallic, roughness, normal, emissive and height maps of a material and its nodes, as a repeating tile or, with `--object`, for the UV map of one object |
+| `ofini world materials [--search] [--group] [--preview out.png]` | The starter materials of World Studio with their stable ids; `--json` adds the controls with their paths, `--preview` writes a picture of each |
+| `ofini world materials <file> --add <id> [--to nodes] (--out \| --in-place)` | Puts a starter material into a scene and gives it to objects |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
 | `ofini world render <file> --preview [--camera] [--size WxH] [--turntable N] [--out]` | PNG from the software rasterizer (approximate) |
@@ -207,8 +209,18 @@ Current limits:
   nodes that depend on the camera are baked as seen straight on. Image textures are read from PNG files only. USDZ is not
   supported.
 
+In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:
+
+```json
+[
+  { "op": "material.create", "id": "mtfloor", "preset": "parquet" },
+  { "op": "node.update", "id": "nfloor", "set": { "mats": ["mtfloor"] } }
+]
+```
+
 ```sh
 ofini new world shot.ofini --template product
+ofini world materials shot.ofini --add oak --to Product --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
