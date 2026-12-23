@@ -16,6 +16,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
 
 ### Fixed
+- **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 
 ## [1.4.0-beta.1] — World Studio preview, gradients, grids and vectors

@@ -163,7 +163,7 @@ export function createView(host, o) {
       { role: "alert", onpointerdown: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
       h("b", t("The 3D view did not start")),
       h("p", err?.code === "timeout" ? t("The graphics driver does not answer. Your scene is safe and can be saved.") : t("The renderer reported a problem. Your scene is safe and can be saved.")),
-      h("p.of-world__fail-detail", err?.message || String(err)),
+      err?.code === "timeout" ? null : h("p.of-world__fail-detail", err?.message || String(err)),
       h("div", button(t("Try again"), true, () => (o.onRestart?.(), start(preference))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
     );
     host.append(failure);
