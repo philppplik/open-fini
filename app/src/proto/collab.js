@@ -47,7 +47,7 @@ export const GROUPS = Object.freeze({
   lay: Object.freeze(["layout", "clip", "scroll", "sticky", "guides", "grids"]),
   look: Object.freeze(["fills", "strokes", "radius", "effects", "opacity", "blend", "style"]),
   text: Object.freeze(["text", "d", "rule", "net", "shape", "bool", "alt"]),
-  comp: Object.freeze(["props", "variant", "bind", "of", "over", "code"]),
+  comp: Object.freeze(["props", "variant", "bind", "of", "over", "code", "credits"]),
   proto: Object.freeze(["proto", "tag", "a11y", "modes"]),
 });
 const KNOWN = new Set(["id", ...STRUCT, ...Object.values(GROUPS).flat()]);

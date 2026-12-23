@@ -119,6 +119,17 @@ test("ods: OpenFormula conversion", () => {
   assert.equal(fromOdfFormula(toOdfFormula("SUM('My sheet'!A1:B2)")), "SUM('My sheet'!A1:'My sheet'!B2)".replace(":'My sheet'!", ":"));
 });
 
+test("csv: a file opened and saved again keeps its codes, separator, encoding and line endings", () => {
+  const text = 'PLZ;Größe;Konto;Satz;Tag\n01234;1.5;12345678901234567890;50%;03.04.2025\n00;"a; b";4111111111111111;2.5%;\n';
+  const bytes = Uint8Array.from(text, (ch) => ch.charCodeAt(0)); // Windows-1252, like Excel's "CSV"
+  const traits = {};
+  const m = readDelimitedSheet(bytes, "orte.csv", traits);
+  assert.equal(m.sheets[0].cells.B1.v, "Größe");
+  assert.equal(m.sheets[0].cells.A2.v, "01234", "a postal code stays text");
+  assert.equal(m.sheets[0].cells.B2.v, 1.5, "an amount is a number");
+  assert.deepEqual([...writeDelimitedSheet(m, { calc: createCalc(m), source: traits })], [...bytes]);
+});
+
 test("csv / tsv: read with separator sniffing and number parsing, write computed values", () => {
   const m = readDelimitedSheet(new TextEncoder().encode('name;amount\n"a; b";1.5\nc;=2*3\n'), "x.csv");
   const c = m.sheets[0].cells;

@@ -6,7 +6,7 @@
 // matched EXACTLY to sigma^2/3 (fractional radius support, no integer-radius jumps). The 3-fold
 // box convolution is within ~1-2 % of a true Gaussian. Image edges are replicated.
 
-import { LUMA_R, LUMA_G, LUMA_B } from "./image.js";
+import { LUMA_R, LUMA_G, LUMA_B } from "./luma.js";
 
 /**
  * Returns the box shape (2k+1 full-weight taps plus two edge taps of weight f) whose variance equals `v`.

@@ -638,7 +638,7 @@ export function componentOps(kit) {
       const n = needType(d, op.id, ["instance"], "an instance");
       if (typeof op.path !== "string" || !op.path) throw new OpError("path", "`path` is a path of layer ids such as “n31/n22”.");
       const cur = { ...(isObj(n.over?.[op.path]) ? n.over[op.path] : {}) };
-      const allowed = UPDATABLE_FIELDS.filter((f) => f !== "bind" && f !== "code");
+      const allowed = UPDATABLE_FIELDS.filter((f) => f !== "bind" && f !== "code" && f !== "credits");
       for (const [k, v] of Object.entries(isObj(op.set) ? op.set : {})) {
         if (!allowed.includes(k)) throw new OpError("field", `“${k}” cannot be overridden.`);
         if (v === undefined) delete cur[k];

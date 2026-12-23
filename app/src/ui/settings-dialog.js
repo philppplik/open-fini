@@ -330,6 +330,19 @@ export function settingsSections(app) {
         return host;
       },
     },
+    ...(platform.isDesktop ? [{
+      id: "commandline",
+      label: "Command line",
+      icon: "terminal",
+      lead: "Use OpenFini from a terminal and with coding agents: the commands ofini and openfini.",
+      keywords: "cli command line terminal shell ofini openfini path install repair remove agent mcp claude codex cursor opencode",
+      groups: [],
+      custom: () => {
+        const host = h("div");
+        import("./cli-tool.js").then((m) => host.replaceChildren(m.cliPane(app)));
+        return host;
+      },
+    }] : []),
     {
       id: "about",
       label: "About",

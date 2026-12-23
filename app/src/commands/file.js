@@ -1,6 +1,5 @@
 // File and document commands: new, open, save, export, place, paste, close, document setup.
-import { confirmDialog, openDialog, toPx, fromPx, UNITS } from "../ui/dialogs.js";
-import { numField, selectField } from "../ui/controls.js";
+import { confirmDialog, openDialog } from "../ui/dialogs.js";
 import { h, downloadName } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
@@ -88,6 +87,7 @@ export function registerFileCommands(app) {
       if (doc.formatNotes?.length) app.toast(doc.formatNotes.join(" "), doc.formatNewer ? "warning" : "primary", doc.formatNewer ? 12000 : 6000);
       if (!doc.name || doc.name === "Untitled") doc.name = file.name.replace(/\.ofini$/i, "");
       doc.path = file.path || null;
+      if (file.handle) doc.handle = file.handle; // File System Access: Save writes back to this file
       doc.saved = true;
       ofiniDocs.add(doc);
       markUntrusted(app.prefs, doc); // protected mode: website scripts stay off in the preview until enabled
@@ -147,7 +147,7 @@ export function registerFileCommands(app) {
 
   // One save per document at a time: a second trigger while the first is still waiting for its file dialog
   // (key auto-repeat, shortcut plus click) joins it instead of opening another dialog.
-  const save = singleFlight(saveDoc, (a) => a.doc);
+  const save = singleFlight(async (a, forceDialog) => a.doc?.saving(() => saveDoc(a, forceDialog)), (a) => a.doc);
   async function saveDoc(a, forceDialog) {
     const doc = a.doc;
     if (!doc) return;
@@ -173,11 +173,14 @@ export function registerFileCommands(app) {
     const bytes = await saveOfini(doc);
     let res;
     if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, bytes);
-    else res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
+    // browser: write to the file it was opened from or last saved to; ask again when that is not allowed any more
+    else if (doc.handle && !forceDialog) res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
+    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
     if (!res) return;
     if (res.path) doc.path = res.path;
+    if (res.handle) doc.handle = res.handle;
     doc.name = res.name.replace(/\.ofini$/i, "") || doc.name;
-    doc.saved = true;
+    doc.written();
     if (doc.source && doc.source.kind !== "image" && doc.source.kind !== "foreign") doc.source = null; // it is an .ofini document now
     a.emit("saved");
     a.emit("docchange", {});
@@ -186,7 +189,7 @@ export function registerFileCommands(app) {
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {
     const doc = a.doc;
-    if (doc) await writeOfini(a, doc, true);
+    if (doc) await doc.saving(() => writeOfini(a, doc, true));
   }, { enabled: (a) => !!a.doc?.source });
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
@@ -323,7 +326,7 @@ export function registerFileCommands(app) {
   });
   def("file.close", "Close", (a, doc) => closeDoc(a, doc), { shortcut: "Mod+W", enabled: hasDoc });
 
-  def("file.docSetup", "Document Setup…", (a) => documentSetupDialog(a), { enabled: hasDoc });
+  def("file.docSetup", "Document Setup…", (a) => import("../ui/document-setup.js").then((m) => m.documentSetupDialog(a)), { enabled: hasDoc });
 
   // ---- help
   def("help.shortcuts", "Keyboard Shortcuts", (a) => a.emit("dialog", { id: "shortcuts" }), { shortcut: "Mod+/" });
@@ -336,6 +339,7 @@ export function registerFileCommands(app) {
   // troubleshooting and security (docs/troubleshooting.md, docs/security.md)
   def("help.troubleshoot", "Troubleshooting…", async (a, o) => (await import("../ui/diagnostics-dialog.js")).troubleshootingDialog(a, o?.tab), { shortcut: "Mod+Shift+F1", icon: "bug" });
   def("help.doctor", "Doctor…", async (a) => (await import("../ui/doctor-dialog.js")).doctorDialog(a), { icon: "activity" });
+  def("help.commandLine", "Command Line Tool…", (a) => a.run("settings.open", { section: "commandline" }), { icon: "terminal", enabled: () => platform.isDesktop, desktopOnly: true });
   def("help.copyReport", "Copy Diagnostic Report", async (a) => (await import("../ui/diagnostics-dialog.js")).copyReport(a));
   def("help.saveBundle", "Save Diagnostic Bundle…", async (a) => (await import("../ui/diagnostics-dialog.js")).saveBundle(a));
   def("help.safeMode", "Restart in Safe Mode…", async (a) => {
@@ -360,24 +364,32 @@ export function registerFileCommands(app) {
 
   // ---- autosave + restore
   let saveTimer = 0;
+  let hadDocs = false; // closing the last document empties the stored session too
   const schedule = () => {
     if (!app.prefs.autosave) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(autosave, Math.max(1, Number(app.prefs.autosaveSeconds) || 4) * 1000);
   };
   async function autosave() {
-    if (!app.docs.length) return;
+    if (!app.docs.length && !hadDocs) return; // nothing was open yet: keep the session of the last start
     try {
       const entries = [];
-      for (const d of app.docs) entries.push({ name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
-      await saveSession(entries, app.docs.indexOf(app.doc), app.sessionKey); // pop-out windows use their own key
+      let last = null;
+      for (const d of app.docs) entries.push(await sessionEntry(d).catch(async (err) => {
+        // one document that cannot be written must not cost the others their backup: keep its last good copy
+        log.warn("storage", "Autosave of one document failed", err);
+        last ??= (await loadSession(app.sessionKey))?.docs || [];
+        return last.find((e) => e.id === d.id);
+      }));
+      await saveSession(entries.filter(Boolean), Math.max(0, app.docs.indexOf(app.doc)), app.sessionKey); // pop-out windows use their own key
     } catch (err) {
       log.warn("storage", "Autosave failed", err);
     }
   }
+  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
   app.autosaveNow = autosave;
   app.on("docchange", schedule);
-  app.on("docs", schedule);
+  app.on("docs", () => ((hadDocs ||= app.docs.length > 0), schedule()));
   app.on("tabstudio", schedule); // a tab remembers another studio: keep it for session restore
   app.restoreSession = async () => {
     if (app.popout) return false; // a pop-out gets its document by handoff, never the main session
@@ -396,8 +408,12 @@ export function registerFileCommands(app) {
         app.restoreTabStudio(doc, e.tabStudio); // the studio this tab was last used in (core/tab-studio.js)
         app.openDoc(doc, { activate: false });
         n++;
-      } catch {
-        /* skip a corrupt entry */
+      } catch (err) {
+        // the next autosave replaces the session: keep the damaged copy where Doctor can repair it
+        log.warn("storage", "A document of the last session could not be restored", err);
+        if (!e?.bytes) continue;
+        app.emit("recents", await addRecent({ name: `${e.name || "Untitled"}.ofini`, bytes: e.bytes }));
+        app.toast(t("“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.", { name: e.name || "Untitled" }), "warning", 12000);
       }
     }
     if (n) {
@@ -408,54 +424,4 @@ export function registerFileCommands(app) {
     }
     return n > 0;
   };
-}
-
-function documentSetupDialog(app) {
-  const doc = app.doc;
-  const page = app.page;
-  const st = { name: doc.name, unit: "px", w: page.w, h: page.h, dpi: doc.dpi, bleed: page.bleed || 0, mt: page.margins.top, mr: page.margins.right, mb: page.margins.bottom, ml: page.margins.left, cols: page.columns, gutter: page.gutter };
-  const name = h("sl-input", { value: st.name, label: "Name", size: "small" });
-  name.addEventListener("sl-input", () => (st.name = name.value));
-  const unit = selectField({ label: "Unit", value: "px", options: UNITS, onChange: (u) => { st.unit = u; fw.set(fromPx(st.w, u, st.dpi)); fh.set(fromPx(st.h, u, st.dpi)); } });
-  const fw = numField({ label: "Width", value: st.w, min: 1, precision: 2, wide: true, onChange: (v) => (st.w = toPx(v, st.unit, st.dpi)) });
-  const fh = numField({ label: "Height", value: st.h, min: 1, precision: 2, wide: true, onChange: (v) => (st.h = toPx(v, st.unit, st.dpi)) });
-  const dpi = numField({ label: "DPI", value: st.dpi, min: 1, max: 2400, precision: 0, wide: true, onChange: (v) => (st.dpi = v) });
-  const bleed = numField({ label: "Bleed", value: st.bleed, min: 0, precision: 1, unit: "px", wide: true, onChange: (v) => (st.bleed = v) });
-  const m = (label, key) => numField({ label, value: st[key], min: 0, precision: 1, unit: "px", onChange: (v) => (st[key] = v) });
-  const cols = numField({ label: "Columns", value: st.cols, min: 1, max: 24, precision: 0, wide: true, onChange: (v) => (st.cols = Math.round(v)) });
-  const gutter = numField({ label: "Gutter", value: st.gutter, min: 0, precision: 1, unit: "px", wide: true, onChange: (v) => (st.gutter = v) });
-  const body = h(
-    "div.of-form",
-    name,
-    h("div.of-row", fw.el, fh.el),
-    h("div.of-row", unit.el, dpi.el),
-    bleed.el,
-    h("div.of-form__group", "Margins (all pages)"),
-    h("div.of-row", m("Top", "mt").el, m("Bottom", "mb").el),
-    h("div.of-row", m("Left", "ml").el, m("Right", "mr").el),
-    h("div.of-row", cols.el, gutter.el),
-  );
-  openDialog({
-    title: "Document Setup",
-    body,
-    width: 480,
-    buttons: [
-      { label: "Cancel", onClick: (c) => c() },
-      {
-        label: "Apply",
-        variant: "primary",
-        onClick: (close) => {
-          doc.tx("Document Setup", () => {
-            doc.set(doc, { name: st.name, dpi: st.dpi });
-            for (const p of doc.pages) {
-              doc.set(p, { w: Math.round(st.w), h: Math.round(st.h), bleed: st.bleed, margins: { top: st.mt, right: st.mr, bottom: st.mb, left: st.ml }, columns: st.cols, gutter: st.gutter });
-            }
-          });
-          app.emit("saved");
-          app.cv?.fitPage();
-          close();
-        },
-      },
-    ],
-  });
 }

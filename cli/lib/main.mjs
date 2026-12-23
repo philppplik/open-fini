@@ -17,9 +17,12 @@ import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFil
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
 import { WORLD_COMMANDS, WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
+import { SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const VERSION = (() => {
+  // the installed program carries its version (scripts/lib/cli-bundle.mjs); it has no package.json next to it
+  if (globalThis.__OFINI_VERSION__) return globalThis.__OFINI_VERSION__;
   try {
     return JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
   } catch {
@@ -126,13 +129,19 @@ function fixMode(v) {
   return ids;
 }
 
+/** What runs the commands: Node.js, or the engine inside the installed program (cli/native). */
+const RUNTIME = process.versions.node ? `Node ${process.versions.node}` : `QuickJS ${process.versions.quickjs}`;
+
 function nodeEnvironment(ctx) {
-  const major = Number(process.versions.node.split(".")[0]);
   const rows = [];
   const add = (severity, code, message) => rows.push({ severity, code, message });
-  add(major >= 20 ? "ok" : "error", "node", `Node.js ${process.versions.node}${major >= 20 ? "" : " (ofini needs Node 20 or later)"}`);
+  if (process.versions.node) {
+    const old = Number(process.versions.node.split(".")[0]) < 20;
+    add(old ? "error" : "ok", "node", `Node.js ${process.versions.node}${old ? " (ofini needs Node 20 or later)" : ""}`);
+  } else add("ok", "runtime", `Installed program with ${RUNTIME} (no Node.js needed)`);
+  rows.push(...installationRows(installation()));
   add("ok", "engine", `OpenFini engine ${VERSION}, document format ${FORMAT_VERSION}`);
-  add("ok", "measure", "Text layout uses the PDF base-14 font metrics (no canvas in Node)");
+  add("ok", "measure", "Text layout uses the PDF base-14 font metrics (no canvas on the command line)");
   try {
     const probe = join(ctx.io.tmpdir || process.env.TMPDIR || process.env.TEMP || ctx.cwd, `.ofini-doctor-${process.pid}`);
     writeFileSync(probe, "ok");
@@ -542,9 +551,9 @@ async function cmdDiff(flags, args, ctx) {
 // ------------------------------------------------------------------------------------------------ version, help, completion
 
 async function cmdVersion(flags, args, ctx) {
-  const v = { ofini: VERSION, format: FORMAT_VERSION, node: process.versions.node, platform: `${process.platform}-${process.arch}` };
+  const v = { ofini: VERSION, format: FORMAT_VERSION, ...(process.versions.node ? { node: process.versions.node } : { quickjs: process.versions.quickjs }), platform: `${process.platform}-${process.arch}` };
   if (ctx.out.json) ctx.out.data(v);
-  else ctx.out.result(`ofini ${VERSION} (document format ${FORMAT_VERSION}, Node ${process.versions.node}, ${v.platform})`);
+  else ctx.out.result(`ofini ${VERSION} (document format ${FORMAT_VERSION}, ${RUNTIME}, ${v.platform})`);
   return 0;
 }
 
@@ -568,6 +577,7 @@ export const COMMANDS = {
   proto: { summary: PROTO_SUMMARY, usage: "ofini proto <command> [options] <file...>", flags: {}, subcommands: PROTO_COMMANDS, run: null, examples: ["ofini proto tree app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto lint 'designs/*.ofini' --format sarif > lint.sarif", "ofini proto help render"] },
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
+  setup: { ...SETUP_COMMAND, run: cmdSetup },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },
   help: { summary: "Help for a command", usage: "ofini help [command]", flags: {}, run: cmdHelp, examples: ["ofini help doctor"] },
   completion: { summary: "Print a shell completion script", usage: "ofini completion <bash|zsh|fish|powershell>", flags: {}, run: cmdCompletion, examples: ["ofini completion bash >> ~/.bashrc", "ofini completion powershell | Out-String | Invoke-Expression"] },
@@ -716,7 +726,8 @@ export async function main(argv, io = {}) {
       out.error(e.message);
       return e.code;
     }
-    out.error(`internal error: ${e?.stack || e}`);
+    // QuickJS leaves the message out of the stack
+    out.error(`internal error: ${e?.stack && !e.stack.includes(e.message) ? `${e.name}: ${e.message}\n` : ""}${e?.stack || e}`);
     out.hint("Please report this at https://github.com/philppplik/open-fini/issues with the command you ran.");
     return EXIT.INTERNAL;
   }

@@ -1,5 +1,6 @@
 // Opening whole project folders (File ▸ Open Folder…, or dropping a folder anywhere on the window) and the
 // window-wide "drop to open" handling for files.
+import { textOf } from "../core/text-encoding.js";
 import { h } from "../core/util.js";
 import { markUntrusted } from "../core/security.js";
 import { pickDocumentEntry } from "../core/text-docs.js";
@@ -82,7 +83,7 @@ async function openAsWebsite(app, entries, name) {
       const path = normalizePath(e.path);
       if (!path) continue;
       const bytes = new Uint8Array(await e.file.arrayBuffer());
-      files[path] = isTextPath(path) ? new TextDecoder().decode(bytes) : bytes;
+      files[path] = isTextPath(path) ? textOf(bytes) : bytes;
     }
     const doc = new Doc({ name, width: 1280, height: 800, studio: "code" });
     ensureWeb(doc, files);
@@ -118,9 +119,9 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
     const result = await platform.readFolder(path, {
       onProgress: ({ files, bytes }) => app.status(t("Reading folder {name}: {files} files, {mb} MB…", { name, files, mb: (bytes / 1048576).toFixed(1) })),
     });
-    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickFolder) {
+    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickWorkspace) {
       app.status("");
-      const picked = await platform.pickFolder({ defaultPath: path });
+      const picked = await platform.pickWorkspace({ defaultPath: path });
       return picked ? openFolderPath(app, picked, { allowPrompt: false }) : undefined;
     }
     if (!result.files.length && result.stats.unreadable) return app.toast(t("Could not read the folder “{name}”.", { name }), "danger", 6000);
@@ -146,8 +147,8 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
 /** File ▸ Open Folder… (desktop: the native dialog and a read by path; web: the directory picker). */
 export async function openFolderDialog(app) {
   const { platform } = await import("../platform/index.js");
-  if (platform.isDesktop && platform.pickFolder && platform.readFolder) {
-    const folder = await platform.pickFolder();
+  if (platform.isDesktop && platform.pickWorkspace && platform.readFolder) {
+    const folder = await platform.pickWorkspace();
     return folder ? openFolderPath(app, folder, { allowPrompt: false }) : undefined;
   }
   if (typeof window.showDirectoryPicker === "function") {

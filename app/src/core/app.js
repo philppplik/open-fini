@@ -105,6 +105,7 @@ const defaultPrefs = () => ({
   appLock: false, // mirror of the lock record; the lock itself is in storage (ui/app-lock.js)
   appLockIdleMinutes: 10, // 0 = never lock on idle
   appLockOnHide: false, // lock when the window is hidden or minimized
+  terminalShell: "", // the shell of the last new terminal ("" = the first one found, "console" = without a shell)
   protectedMode: true, // website projects from files/folders open with preview scripts off until enabled
   verboseLogging: false, // also record debug-level log entries
   logRetentionDays: 14, // keep logs across sessions for this many days (0 = this session only)

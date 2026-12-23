@@ -101,7 +101,12 @@ directory picker (File System Access) and cannot register a right-click item.
 
 ```
 openfini [--help] [--version] [FILE...]
+openfini <command> [...]        the command line tool, same as ofini <command>
 ```
+
+What a terminal finds under the names `ofini` and `openfini`, per package, is described in
+[cli.md](cli.md#install) and [ADR 0038](adr/0038-installed-cli.md). On Windows both are the console program in
+`<install folder>\bin`; the rest of this section is about the app's own program.
 
 `--help` and `--version` are answered before a window exists. On Windows the release build has no console of its own, so it
 attaches to the console of the shell that started it (output cannot be piped from that build). `--new-window` is not
@@ -125,6 +130,8 @@ both read-only.
 
 ## Limits and what was not verified
 
+- **Command line tool.** `.github/workflows/installed-cli.yml` installs the real packages on CI runners (NSIS, MSI, macOS app,
+  `.deb`, AppImage), uses both commands and removes them. The password dialog on macOS and the `.rpm` are not covered.
 - **Not compiled here.** There is no Rust toolchain on the development machine, so `src-tauri/src/cli.rs` and `lib.rs` were
   written without `cargo check`. CI (`ci.yml`, `release.yml`) is the first compile; the unit tests in `cli.rs` run with
   `cargo test`.

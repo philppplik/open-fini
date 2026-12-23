@@ -29,8 +29,10 @@ export class Cdp {
     this.ws = new WebSocket(url);
     this.id = 0;
     this.pending = new Map();
+    this.listeners = new Map(); // session id → Set of (method, params) => void
     this.ws.addEventListener("message", (ev) => {
       const msg = JSON.parse(ev.data);
+      if (msg.method) for (const fn of this.listeners.get(msg.sessionId) || []) fn(msg.method, msg.params);
       const p = msg.id && this.pending.get(msg.id);
       if (!p) return;
       this.pending.delete(msg.id);
@@ -49,19 +51,25 @@ export class Cdp {
     this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject, method }));
   }
+  /** Calls `fn(method, params)` for every protocol event of a session. */
+  listen(sessionId, fn) {
+    if (!this.listeners.has(sessionId)) this.listeners.set(sessionId, new Set());
+    this.listeners.get(sessionId).add(fn);
+  }
   close() {
     this.ws.close();
   }
 }
 
-export async function launchBrowser() {
+/** @param {string[]} [extraArgs] more command-line switches for the browser */
+export async function launchBrowser(extraArgs = []) {
   const exe = BROWSERS.find((p) => existsSync(p));
   if (!exe) throw new Error("No Chrome, Edge or Chromium found. Set CHROME_PATH to the browser executable.");
   const profile = await mkdtemp(join(tmpdir(), "ofini-shots-"));
   const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
     "--no-default-browser-check", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb",
     // Ubuntu 24.04 runners forbid the unprivileged user namespaces Chrome's sandbox needs; the pages are our own
-    ...(process.platform === "linux" ? ["--no-sandbox"] : []), "about:blank"], { stdio: "ignore" });
+    ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...extraArgs, "about:blank"], { stdio: "ignore" });
   const portFile = join(profile, "DevToolsActivePort");
   for (let i = 0; i < 300 && !existsSync(portFile); i++) await sleep(100);
   if (!existsSync(portFile)) throw new Error(`${exe} did not start (no DevToolsActivePort after 30 s)`);
@@ -87,7 +95,7 @@ export async function newPage(cdp) {
   const s = (method, params) => cdp.send(method, params, sessionId);
   await s("Page.enable");
   await s("Runtime.enable");
-  return { s, close: () => cdp.send("Target.disposeBrowserContext", { browserContextId }) };
+  return { s, targetId, on: (fn) => cdp.listen(sessionId, fn), close: () => cdp.send("Target.disposeBrowserContext", { browserContextId }) };
 }
 
 export async function evaluate(s, expression) {

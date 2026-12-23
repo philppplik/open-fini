@@ -62,5 +62,5 @@ export { parseFont } from './sfnt.js';
 export { std14Name, std14Metrics, std14TextWidth, std14Widths, winAnsiCode, STD14_FONTS } from './std14.js';
 
 // data merge / table of contents --------------------------------------------------------------------------------------
-export { parseCSV, parseDelimited, detectDelimiter, mergeFields, listFields } from './data-merge.js';
+export { parseCSV, parseDelimited, detectDelimiter, mergeFields, listFields, listTextFields, mergeText } from './data-merge.js';
 export { buildTOC } from './toc.js';

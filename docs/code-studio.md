@@ -243,23 +243,29 @@ Code: `ui/code/proto-link.js`; the sync engine is `engine/proto/link.js` and `en
 
 #### Terminal
 
-The **Terminal** tab of the bottom panel (*Show Terminal*, `Mod+Alt+T`) is a console for the project folder in the **desktop app**
-(decision: [ADR 0025](adr/0025-code-studio-terminal.md); security: [security.md](security.md#terminal-in-the-code-studio)):
+The **Terminal** tab of the bottom panel (*Show Terminal*, `Mod+Alt+T`) opens your own shell in the project folder, in the **desktop app**
+(decision: [ADR 0037](adr/0037-project-processes-and-trust.md); security: [security.md](security.md#programs-and-the-terminal)). The browser
+version explains that the desktop app is needed.
 
-* It works for projects opened from a folder with *File ▸ Open Folder* in this session; commands run in that folder. Otherwise the
-  tab shows *Open Folder…*. The browser version explains that the desktop app is needed.
-* **One line = one program with arguments**, no shell: `npm test`, `git status`, `npx eslint .`. Quotes group arguments; pipes,
-  redirects, `&&`, variables and wildcards are refused. Programs get no keyboard input (no prompts, REPLs or editors) and no TTY
-  (color codes are removed).
-* The **allow list, deny list and deny patterns, time limit and output cap** of *Settings ▸ Artificial intelligence ▸ Terminal*
-  apply (shells are never run). The assistant's on/off switch does not: you start every command yourself, and the assistant cannot
-  use this console.
-* Built in: `cd` (relative, `~`, never outside the project folder), `pwd`, `clear` / `cls` (or `Ctrl+L`), `history`, `help`.
-  `Up` / `Down` recall earlier lines (kept in memory only). **Stop** or `Ctrl+C` ends the running program; one program runs at a time.
-* Programs see the files on disk, not unsaved edits of the project.
+* It works for projects opened from a folder with *File ▸ Open Folder* in this session. The first time, *Start terminal…* asks whether
+  programs may run in this folder; after that the terminal opens by itself.
+* **+** offers the shells found on the computer: PowerShell, Windows PowerShell, Command Prompt, Git Bash and WSL on Windows; your login
+  shell, zsh, bash and fish on macOS and Linux. The last choice is the default. Tabs appear with the second terminal. Closing one ends
+  everything that was started in it.
+* **Copy** with `Ctrl+C` while text is selected (or `Ctrl+Shift+C`), **paste** with `Ctrl+V` on Windows or `Ctrl+Shift+V`; on macOS `Cmd+C` and `Cmd+V`.
+  **Search** with the magnifier, `Ctrl+Shift+F` or `Cmd+F`. Web links open in the browser; references such as `src/app.js:12:3` open the file at that line.
+* When a program opens a port, `localhost:5173` appears in the header: click it to open the page. It turns yellow with a warning when other
+  devices in your network can reach it.
+* **Console (no shell)**, also under **+**: one line = one program with arguments, such as `npm test`. Quotes group arguments; pipes, redirects,
+  `&&`, variables and wildcards are refused. Programs get no keyboard input. The allow list, deny list and deny patterns of
+  *Settings ▸ Artificial intelligence ▸ Terminal* apply. Built in: `cd` (never outside the project folder), `pwd`, `clear` (or `Ctrl+L`), `history`,
+  `help`. `Up` / `Down` recall earlier lines. **Stop** or `Ctrl+C` ends the program and everything it started; there is no time limit.
+* Programs see the files on disk, not unsaved edits of the project. Terminals get a [filtered environment](security.md#programs-and-the-terminal): if a
+  tool misses a variable, add its name in the settings.
 
-Code: `ui/code/terminal.js` (UI), `ui/code/terminal-model.js` (pure: line planning, history, escape removal; tests in
-`tests/ui/code-terminal.test.js`), running through `cmd_run` / `cmd_kill` (`src-tauri/src/cmd.rs`).
+Code: `ui/code/terminal.js` (tabs, header, trust), `terminal-view.js` (xterm.js), `terminal-console.js`, `terminal-model.js` (pure),
+`platform/programs.js` (client of the process host, `src-tauri/src/proc.rs`). Tests: `tests/ui/code-terminal.test.js`, `tests/ui/programs.test.js`,
+`src-tauri/src/proc/tests.rs`.
 
 ### Formatting
 
@@ -556,5 +562,5 @@ checks and a confirmation. Details, storage format and honest limits: [git-and-p
 ## Limitations
 
 See [known-limits.md](known-limits.md) and the [roadmap](roadmap.md). In short: no CMS, symbols/components, interactions editor, multi-page
-shared layouts (partials) or real-time collaboration; no stash/rebase in Source Control; no language servers; the terminal is a console without a shell or TTY; the visual designer
+shared layouts (partials) or real-time collaboration; no stash/rebase in Source Control; no language servers; the terminal needs the desktop app; the visual designer
 edits one page at a time.

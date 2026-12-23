@@ -132,7 +132,7 @@ test("unused-token: variables and styles nobody uses", () => {
 });
 
 test("lint covers every rule, scopes to layers and pages, and is stable", () => {
-  assert.equal(RULES.length, 12);
+  assert.equal(RULES.length, 13);
   const m = run(run(base(), frame("f1", {}, [text("t1", "Faint", { color: "#eeeeee" })])), frame("f2", { x: 500 }, [text("t2", "Faint", { color: "#eeeeee" })]));
   assert.equal(rules(m, "contrast").length, 2);
   assert.deepEqual(rules(m, "contrast", { ids: ["f2"] }).map((i) => i.node), ["t2"]);

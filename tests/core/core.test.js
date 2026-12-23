@@ -168,6 +168,31 @@ test("duplicate, delete, copy/paste produce independent nodes", () => {
   assert.equal(doc.pages[0].root.children.length, 2);
 });
 
+test("copies pasted into another document bring their images and text styles", () => {
+  const { app, doc } = makeApp();
+  doc.setStyles({ paragraph: { ps1: { name: "Lead" }, ps2: { name: "Unused" } }, character: {} });
+  const asset = doc.addAsset({ name: "photo.png", mime: "image/png", w: 4, h: 4, bytes: new Uint8Array([1, 2, 3]) });
+  const sid = doc.createStory({ paragraphs: [{ runs: [{ text: "Hi" }], styleId: "ps1" }] });
+  ops.addNodes(app, [createNode("image", { assetId: asset, w: 4, h: 4 }), createNode("text", { storyId: sid })]);
+  ops.copySelection(app);
+  app.closeDoc(doc);
+  const other = new Doc({ name: "Other" });
+  app.openDoc(other);
+  ops.pasteClipboard(app);
+  const [image, text] = other.pages[0].root.children;
+  assert.deepEqual([...other.assets[image.assetId].bytes], [1, 2, 3]);
+  assert.equal(other.stories[text.storyId].story.paragraphs[0].styleId, "ps1");
+  assert.deepEqual(Object.keys(other.styles.paragraph), ["ps1"]);
+  other.undo();
+  assert.deepEqual([other.pages[0].root.children.length, Object.keys(other.assets).length, Object.keys(other.styles.paragraph).length], [0, 0, 0]);
+});
+
+test("a page added to a transparent document is transparent", () => {
+  const doc = new Doc({ bg: null });
+  assert.equal(doc.addPage().bg, null);
+  assert.equal(new Doc({}).addPage().bg, "#ffffff");
+});
+
 test("convert to curves and boolean ops on shapes", async () => {
   const { app, doc } = makeApp();
   const a = rect(0, 0, 100, 100);

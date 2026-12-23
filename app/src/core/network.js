@@ -14,6 +14,7 @@ export const NETWORK_KINDS = Object.freeze({
   extension: "Extension network access",
   cdn: "Remote scripts, fonts and images in website previews",
   update: "Update checks",
+  assets: "Asset sources (icon servers)",
   oauth: "Sign-in with a provider (OAuth)",
   collab: "Collaboration rooms (relay servers)",
   other: "Other network access",

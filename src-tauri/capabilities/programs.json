@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "programs",
+  "description": "Programs of a project (src/proc_cmds.rs, src/workspace.rs, docs/security.md): the main window and its pop-out windows may ask for workspace folders and trust, open terminals, run commands and change the settings for them. The native side checks the calling window, the folder, the trust and the approval on every call; trust and looser settings need an answer in a native dialog. The Collaboration window has none of this.",
+  "windows": [
+    "main",
+    "popout-*"
+  ],
+  "permissions": [
+    "allow-workspace-pick",
+    "allow-workspace-find",
+    "allow-workspace-trusted",
+    "allow-workspace-trust",
+    "allow-workspace-untrust",
+    "allow-proc-shells",
+    "allow-proc-terminal",
+    "allow-proc-run",
+    "allow-proc-write",
+    "allow-proc-resize",
+    "allow-proc-ack",
+    "allow-proc-stop",
+    "allow-proc-list",
+    "allow-proc-describe",
+    "allow-proc-run-described",
+    "allow-proc-policy",
+    "allow-proc-policy-set",
+    "allow-proc-approvals-clear",
+    "allow-proc-log",
+    "allow-proc-log-clear"
+  ]
+}
