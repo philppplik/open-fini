@@ -423,17 +423,21 @@ export class VibeSession extends Emitter {
     return blocks;
   }
 
-  async send(text, files = []) {
+  /**
+   * `keep` (retry, edit and resend): the start of the transcript the conversation continues from. The rest is dropped only
+   * once the message is really sent: a request that cannot start (no model, locked keys, too many chats) loses nothing.
+   */
+  async send(text, files = [], keep = null) {
     if (this.running || this.starting) return;
     this.starting = true; // set synchronously: the hub must not reuse this chat while send() is still preparing
     try {
-      return await this.#send(text, files);
+      return await this.#send(text, files, keep);
     } finally {
       this.starting = false;
     }
   }
 
-  async #send(text, files) {
+  async #send(text, files, keep) {
     const app = this.app;
     const s = this.settings();
     const ai = await this.hub.ai();
@@ -453,6 +457,10 @@ export class VibeSession extends Emitter {
     if (doc && !this.pinnedDoc) this.pinnedDoc = doc;
     const userBlocks = [...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
     const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks };
+    if (keep) {
+      this.chat.messages = keep;
+      this.emit("chat");
+    }
     this.chat.messages.push(userMsg);
     if (this.chat.title === "New chat") this.chat.title = text.split("\n\n[Vibe context]\n")[0].replace(/\s+/g, " ").slice(0, 48) || "New chat";
     this.chat.model = model;

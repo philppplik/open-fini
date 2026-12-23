@@ -42,10 +42,8 @@ export function registerVibeContext(vs) {
           label: role === "user" ? "Retry from this message" : "Retry this answer", icon: "arrow-repeat", disabled: busy || !plan,
           title: plan || !m ? undefined : "Messages with attachments cannot be sent again.",
           run: async () => {
-            session.chat.messages = plan.keep;
-            save();
             try {
-              await session.send(plan.text);
+              await session.send(plan.text, [], plan.keep);
             } catch (err) {
               app.toast(err.message || "The request failed.", "danger", 5000);
             }
