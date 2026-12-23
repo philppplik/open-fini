@@ -120,6 +120,8 @@ export function pageCheckUndo(id, press) {
     }
     await quiet(doc);
     let pressed = false;
+    // the first dialog of a session opens a moment later, when its element has loaded
+    for (let i = 0; i < 80 && !dialog() && document.querySelector("sl-dialog"); i++) await new Promise((ok) => setTimeout(ok, 25));
     const dlg = dialog();
     if (dlg) {
       const main = press && dlg.querySelector('[slot="footer"] sl-button[variant="primary"], [slot="footer"] sl-button[variant="danger"]');
