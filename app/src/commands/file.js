@@ -273,7 +273,7 @@ export function registerFileCommands(app) {
     const d = doc && doc.pages ? doc : a.doc;
     if (!d) return;
     if (!d.saved && app.prefs.confirmClose !== false) {
-      const r = await confirmDialog({ title: "Close document", message: `“${d.name}” has unsaved changes.`, ok: "Save", extra: "Don’t Save", cancel: "Cancel" });
+      const r = await confirmDialog({ title: "Close document", message: t("“{name}” has unsaved changes.", { name: d.name }), ok: "Save", extra: "Don’t Save", cancel: "Cancel" });
       if (r === false) return;
       if (r === true) {
         a.activateDoc(d, { followStudio: false });
@@ -293,8 +293,8 @@ export function registerFileCommands(app) {
     const names = unsaved.map((d) => `“${d.name}”`);
     const message =
       unsaved.length === 1
-        ? `${names[0]} has unsaved changes. Save it before quitting?`
-        : `${unsaved.length} documents have unsaved changes: ${names.slice(0, 6).join(", ")}${names.length > 6 ? `, and ${names.length - 6} more` : ""}. Save them before quitting?`;
+        ? t("{name} has unsaved changes. Save it before quitting?", { name: names[0] })
+        : t("{n} documents have unsaved changes: {names}. Save them before quitting?", { n: unsaved.length, names: names.length > 6 ? t("{names}, and {n} more", { names: names.slice(0, 6).join(", "), n: names.length - 6 }) : names.join(", ") });
     const r = await confirmDialog({ title: "Unsaved changes", message, ok: unsaved.length === 1 ? "Save" : "Save All", extra: "Discard", cancel: "Cancel" });
     if (r === false) return false;
     if (r === "extra") return true; // discard: the autosaved copies on this device are not touched

@@ -7,6 +7,10 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Spreadsheets in your language** ([guide](docs/office-sheet.md#numbers-dates-and-functions-in-your-language)): with a German interface
+  cells, formula bar, charts and dialogs show and read 3,5, 28.10.2026 and =SUMME(A1;B1). English formulas still work, files stay the
+  same, and *Settings ▸ General ▸ Number and function language* overrides it.
+- **Office templates in German**, and German texts for all confirmation dialogs, among them closing and quitting with unsaved changes.
 - **World Studio: the assistant builds 3D scenes (Labs, task T15 of 1.4.0)** ([user guide](docs/world-studio.md#the-assistant)): “Build me a small island with a lighthouse” grows step by step in the view, each step one undo. 15 tools read, create, arrange, model, paint, light, film and animate, look at rendered pictures and check the result; generators for terrain, rocks, trees, bushes and clouds; eight skills whose examples a test runs; `world_to_scene` sends the animation to the Scene Studio; the same functions as `ofini world object-create` and others.
 - **World Studio: finished scenes open as a picture**, in camera view with rendered shading. While the studio is switched off, a World scene or Proto design shows a card with one button that turns the studio on and opens it.
 - **World Studio: Aurora Isle, a scene to explore (Labs)** ([user guide](docs/world-studio.md)): an animated island at dusk as a template, on
@@ -43,11 +47,12 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Spreadsheet**: 1,500 typed in German became 1500 and 3,5 became text. Editing a date or percent cell shows the date or percentage, not
+  46323 or 0.5; text that starts with an apostrophe keeps it.
+- Page number and date fields survive saving and opening an HTML document.
 - **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
   Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
   and text, fill, border and background color have different icons. The word processor and its dialogs are translated.
-- **Spreadsheet: numbers with a decimal comma** (3,5 or 1.234,50) typed or pasted in languages that write them this way are numbers.
-  Before, they became text and were missing in sums, and 1,500 became 1500.
 - **Command palette in Office Studio**: it opens in Spreadsheet, Presentation and Whiteboard again and lists only commands that work there.
 - **Panel tabs that do not fit** show their icon instead of being cut off.
 - **Narrow windows and phones** ([guide](docs/workspaces.md#narrow-windows)): in windows up to 960 px wide the main area of most studios shrank, at phone width to a strip of 10 pixels. It now keeps the full width, and the panels are drawers with one button at each end of the document tabs. The tools of the Scene timeline and of Proto, the Office menus and wide controls in the Settings wrap or move into a menu instead of being cut off.

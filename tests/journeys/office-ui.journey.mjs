@@ -118,18 +118,44 @@ export const journeys = [
     },
   },
   {
-    name: "office-sheet-comma-decimals",
+    name: "office-sheet-local-numbers",
     options,
     async run(j) {
       await installState(j);
       await j.eval(officeFixture, "sheet");
-      for (const text of ["3,5", "1.234,50", "1,500", "2.5", "50 %", "Text, mehr", "=SUM(A1:A4)"]) {
+      for (const text of ["3,5", "1.234,50", "1,500", "50 %", "28.10.2026", "Text, mehr", "=SUMME(A1:A3;1,5)", "=WENN(A1>3,4;WAHR;FALSCH)"]) {
         await j.key("F2");
         await j.type(text);
         await j.key("Enter");
       }
-      const cells = await j.eval(() => Object.values(window.openfini.doc.office.model.sheets[0].cells).map((c) => c.v ?? `=${c.f}`));
-      j.equal(cells, [3.5, 1234.5, 1.5, 2.5, 0.5, "Text, mehr", "=SUM(A1:A4)"], "typed values");
+      const cells = () => j.eval(() => Object.values(window.openfini.doc.office.model.sheets[0].cells).map((c) => c.v ?? `=${c.f}`));
+      const stored = [3.5, 1234.5, 1.5, 0.5, 46323, "Text, mehr", "=SUM(A1:A3,1.5)", "=IF(A1>3.4,TRUE,FALSE)"];
+      j.equal(await cells(), stored, "stored values");
+      const bar = (a1) => j.eval((ref) => {
+        const v = window.openfini.officeUI;
+        v.goTo(ref);
+        return [v.bar.input.value, v.live.textContent];
+      }, a1);
+      j.equal(await bar("A1"), ["3,5", "A1: 3,5"], "a number");
+      j.equal(await bar("A5"), ["28.10.2026", "A5: 28.10.2026"], "a date");
+      j.equal(await bar("A7"), ["=SUMME(A1:A3;1,5)", "A7: 1241 (=SUMME(A1:A3;1,5))"], "a formula");
+      // open and close the editor of every cell: nothing may change
+      for (let r = 1; r <= stored.length; r++) {
+        await bar(`A${r}`);
+        await j.key("F2");
+        await j.key("Enter");
+      }
+      j.equal(await cells(), stored, "stored values after editing without a change");
+      await j.eval(() => window.openfini.setPref("sheetLanguage", "en"));
+      await j.settle();
+      j.equal((await bar("A7"))[0], "=SUM(A1:A3,1.5)", "with English notation");
+      await j.eval(() => window.openfini.setPref("sheetLanguage", "auto"));
+      await bar("A1:B3");
+      await j.eval(() => window.openfini.officeUI.chartDialog());
+      await j.until(() => !!document.querySelector("sl-dialog[open]"), "the chart dialog");
+      await j.eval(() => document.querySelector("sl-dialog[open] sl-button[variant=primary]").click());
+      await j.settle();
+      await j.shot("sheet");
     },
   },
   {

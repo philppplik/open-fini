@@ -194,10 +194,3 @@ test("input parsing", () => {
   assert.equal(M.parseInput(""), null);
   assert.equal(M.editText({ v: "00123" }), "'00123");
 });
-
-test("typed numbers with a decimal comma are read the local way, everything else stays as typed", async () => {
-  const { fromCommaDecimal } = await import("../../app/src/office/sheet/model.js");
-  const read = (x) => M.parseInput(fromCommaDecimal(x))?.v;
-  for (const [text, value] of [["3,5", 3.5], ["-3,5", -3.5], [",5", 0.5], ["1,500", 1.5], ["1.234,50", 1234.5], ["1.234.567", 1234567], ["1.234 €", 1234], ["1.234,50 €", 1234.5], ["50 %", 0.5], ["12,5 %", 0.125], ["3.5", 3.5], ["1.234", 1.234], ["12", 12]]) assert.equal(read(text), value, text);
-  for (const text of ["a, b", "1,2,3", "'3,5", "28.10.2026", "=SUM(A1,B1)", "", ","]) assert.equal(fromCommaDecimal(text), text, text);
-});

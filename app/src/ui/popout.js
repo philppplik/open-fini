@@ -148,7 +148,7 @@ export async function popoutCollab({ onClosed = () => {} } = {}) {
 /** Hands one document to a new window. mode "move" closes it here once the new window has it. */
 export async function popoutDoc(app, doc, { mode = "move", studio } = {}) {
   if (!doc) return false;
-  if (mode === "move" && !doc.saved && !(await confirmDialog({ title: "Move to new window", message: `“${doc.name}” has unsaved changes. They move with the document: the whole current state is handed over.`, ok: "Move" }))) return false;
+  if (mode === "move" && !doc.saved && !(await confirmDialog({ title: "Move to new window", message: t("“{name}” has unsaved changes. They move with the document: the whole current state is handed over.", { name: doc.name }), ok: "Move" }))) return false;
   const id = newId();
   const pid = newId();
   const target = studio || docStudio(doc);
