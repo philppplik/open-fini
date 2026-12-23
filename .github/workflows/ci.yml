@@ -217,3 +217,49 @@ jobs:
       - name: Unit tests
         working-directory: src-tauri
         run: cargo test --lib
+
+  # job objects and pseudo consoles exist only on Windows, sessions and lsof parsing only on macOS
+  programs:
+    name: Process host (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Rust
+        # dtolnay/rust-toolchain v1, pinned to a commit
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+
+      - name: Cache Rust build
+        # Swatinem/rust-cache v2, pinned to a commit
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Check
+        working-directory: src-tauri
+        run: cargo check --all-targets
+
+      - name: Process host, policy and workspace tests
+        working-directory: src-tauri
+        run: cargo test --lib -- proc workspace tunnel latex

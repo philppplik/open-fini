@@ -30,9 +30,9 @@ export function openTerminalPanel({ title, kill }) {
       pre.append(span);
       if (atEnd) pre.scrollTop = pre.scrollHeight;
     },
-    exit(code, timedOut, error) {
+    exit(code, reason, error) {
       stop.disabled = true;
-      status.textContent = error ? t("Failed: {error}", { error }) : timedOut ? t("Stopped after the time limit") : code == null ? t("Stopped") : t("Exit code {code}", { code });
+      status.textContent = error ? t("Failed: {error}", { error }) : reason === "timeout" ? t("Stopped after the time limit") : reason === "exposed" ? t("Stopped: it was reachable from other devices") : reason === "stopped" || code == null ? t("Stopped") : t("Exit code {code}", { code });
     },
     el: panel,
   };

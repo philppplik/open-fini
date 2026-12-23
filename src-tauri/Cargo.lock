@@ -3094,9 +3094,11 @@ version = "1.4.0-beta.1"
 dependencies = [
  "enigo",
  "image",
+ "libc",
  "native-tls",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",

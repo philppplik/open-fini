@@ -119,9 +119,9 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
     const result = await platform.readFolder(path, {
       onProgress: ({ files, bytes }) => app.status(t("Reading folder {name}: {files} files, {mb} MB…", { name, files, mb: (bytes / 1048576).toFixed(1) })),
     });
-    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickFolder) {
+    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickWorkspace) {
       app.status("");
-      const picked = await platform.pickFolder({ defaultPath: path });
+      const picked = await platform.pickWorkspace({ defaultPath: path });
       return picked ? openFolderPath(app, picked, { allowPrompt: false }) : undefined;
     }
     if (!result.files.length && result.stats.unreadable) return app.toast(t("Could not read the folder “{name}”.", { name }), "danger", 6000);
@@ -147,8 +147,8 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
 /** File ▸ Open Folder… (desktop: the native dialog and a read by path; web: the directory picker). */
 export async function openFolderDialog(app) {
   const { platform } = await import("../platform/index.js");
-  if (platform.isDesktop && platform.pickFolder && platform.readFolder) {
-    const folder = await platform.pickFolder();
+  if (platform.isDesktop && platform.pickWorkspace && platform.readFolder) {
+    const folder = await platform.pickWorkspace();
     return folder ? openFolderPath(app, folder, { allowPrompt: false }) : undefined;
   }
   if (typeof window.showDirectoryPicker === "function") {

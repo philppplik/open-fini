@@ -119,6 +119,7 @@ export async function collectSecurityStatus(app) {
     network: { offline: !!app.prefs.offlineMode, desktop: !!platform.isDesktop, updateChecks: !platform.isDesktop && "serviceWorker" in navigator && !!navigator.serviceWorker.controller },
     csp: { desktop: !!platform.isDesktop, header },
     storage: { appLock: hasLockRecord, persisted: await safe(() => navigator.storage.persisted()) },
+    programs: platform.isDesktop ? await safe(async () => (await window.__TAURI__.core.invoke("proc_policy")).policy, null) : null,
     protectedMode: !!app.prefs.protectedMode,
     safeMode: !!app.safeMode,
     confirmExternal: app.prefs.confirmExternal !== false,
