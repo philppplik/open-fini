@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Private AI on this device picks the better chip** ([user guide](docs/local-models.md#what-to-expect)): computers whose graphics chip shares the main memory start the model on the processor, which is ready much sooner and about as fast. Switching the graphics chip on measures both and keeps the faster one, a long start is announced, and the speed test is more accurate.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that

@@ -3,9 +3,10 @@
 //   node scripts/local-models.mjs --check
 //       reads sizes, checksums, licenses and the header of every file at its source (metadata only, a few hundred KB)
 //       and compares them with the catalog. Run it after every change of the catalog.
-//   node scripts/local-models.mjs --run --engine <llama-server> --model <file.gguf> [--ctx 8192]
+//   node scripts/local-models.mjs --run --engine <llama-server> --model <file.gguf> [--ctx 8192] [--graphics]
 //       starts a llama.cpp server that is already on this computer with the start parameters of the catalog and proves
 //       the key, streaming, tool calling and the answer to a request that is too long. Downloads nothing.
+//       Uses the processor; --graphics uses the graphics chip.
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -116,16 +117,17 @@ const freePort = () => new Promise((ok) => {
   });
 });
 
-async function run({ engine, model, ctx }) {
+async function run({ engine, model, ctx, graphics }) {
   const { args, cpuArgs } = catalog().engine;
+  const { localBody } = await import("../app/src/ai/local.js"); // the same request as the app sends (no thinking)
   const port = await freePort();
   const key = randomBytes(16).toString("hex");
   const fill = { "{model}": model, "{id}": "local", "{port}": String(port), "{ctx}": String(ctx) };
-  const child = spawn(engine, [...args.map((a) => fill[a] ?? a), ...cpuArgs], { env: { SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, HOME: process.env.HOME, LLAMA_API_KEY: key }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(engine, [...args.map((a) => fill[a] ?? a), ...(graphics ? [] : cpuArgs)], { env: { SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, HOME: process.env.HOME, LLAMA_API_KEY: key }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   for (const s of [child.stdout, child.stderr]) s.on("data", (d) => (log = (log + d).slice(-4000)));
   const base = `http://127.0.0.1:${port}`;
-  const post = (body, k = key) => fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", ...(k ? { Authorization: `Bearer ${k}` } : {}) }, body: JSON.stringify({ model: "local", ...body }) });
+  const post = (body, k = key) => fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", ...(k ? { Authorization: `Bearer ${k}` } : {}) }, body: localBody(JSON.stringify({ model: "local", ...body })) });
   let failed = 0;
   const report = (name, ok, more = "") => {
     if (!ok) failed++;
@@ -148,7 +150,7 @@ async function run({ engine, model, ctx }) {
     report("gives other websites no access", foreign.headers.get("access-control-allow-origin") !== "https://example.com" && foreign.headers.get("access-control-allow-origin") !== "*", String(foreign.headers.get("access-control-allow-origin")));
 
     const { createOpenAIProvider } = await import("../app/src/ai/providers/openai.js");
-    const p = createOpenAIProvider({ baseUrl: `${base}/v1`, apiKey: key, name: "local" });
+    const p = createOpenAIProvider({ baseUrl: `${base}/v1`, apiKey: key, name: "local", fetch: (url, init) => fetch(url, { ...init, body: localBody(init.body) }) });
     const talk = async (req) => {
       const out = { text: "", calls: [], parts: 0 };
       for await (const ev of p.stream({ model: "local", maxTokens: 256, ...req })) {
@@ -175,8 +177,8 @@ async function run({ engine, model, ctx }) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
-  const { values: o } = parseArgs({ options: { check: { type: "boolean" }, run: { type: "boolean" }, engine: { type: "string" }, model: { type: "string" }, ctx: { type: "string", default: "8192" } } });
+  const { values: o } = parseArgs({ options: { check: { type: "boolean" }, run: { type: "boolean" }, engine: { type: "string" }, model: { type: "string" }, ctx: { type: "string", default: "8192" }, graphics: { type: "boolean" } } });
   if (o.check) process.exitCode = await check();
   else if (o.run && o.engine && o.model) process.exitCode = await run({ ...o, ctx: Number(o.ctx) });
-  else console.log("node scripts/local-models.mjs --check | --run --engine <llama-server> --model <file.gguf> [--ctx 8192]");
+  else console.log("node scripts/local-models.mjs --check | --run --engine <llama-server> --model <file.gguf> [--ctx 8192] [--graphics]");
 }

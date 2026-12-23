@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createLocalProvider, localBody, localError, planFor, recommend, verdict, LOCAL_BASE } from "../../app/src/ai/local.js";
+import { createLocalProvider, keepGraphics, localBody, localError, planFor, recommend, verdict, LOCAL_BASE } from "../../app/src/ai/local.js";
 import { runAgent } from "../../app/src/ai/agent.js";
 import { buildSystemPrompt } from "../../app/src/ai/skills.js";
 import { createNetwork } from "../../app/src/core/network.js";
@@ -88,6 +88,26 @@ test("a task that is too large and native errors come back as sentences, without
   const e = await runAgent({ provider: createLocalProvider({ core: low }), model: "m", messages: user, tools: [] });
   assert.match(e.error, /Not enough free memory for this model: it needs 6 GB, 2 GB are free/);
   assert.equal(low.calls.length, 1);
+});
+
+test("the speed test writes a fixed number of tokens after a short first answer; a slow start is announced", async () => {
+  let n = 0;
+  const c = core(async (a) => {
+    a.onEvent.onmessage({ type: "starting" });
+    await new Promise((r) => setTimeout(r, n++ ? 0 : 60));
+    return [{ type: "head", status: 200, contentType: "application/json" }, data(JSON.stringify({ choices: [{ message: { content: "x" } }], timings: { predicted_per_second: n === 1 ? 3 : 40 } })), { type: "end" }];
+  });
+  const seen = [];
+  assert.equal(await createLocalProvider({ core: c, onStart: (slow) => seen.push(slow), slow: 0.02 }).trial("m"), 40);
+  assert.deepEqual(seen, [false, true, false]);
+  const sent = c.calls.map(([, a]) => JSON.parse(a.body));
+  assert.deepEqual(sent.map((b) => [b.max_tokens, b.ignore_eos]), [[4, true], [64, true]]);
+});
+
+test("the graphics chip has to be clearly faster to be kept", () => {
+  assert.equal(keepGraphics(39.5, 61.9), false);
+  assert.equal(keepGraphics(48, 45), false);
+  assert.equal(keepGraphics(120, 45), true);
 });
 
 test("stop cancels the native job", async () => {

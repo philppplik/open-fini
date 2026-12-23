@@ -14,7 +14,7 @@ Decision: [ADR 0042](adr/0042-local-models.md).
 A download can be canceled and continues later where it stopped, also after a restart. OpenFini checks the free space first.
 
 *More models and details* holds a very small model, one for code, what OpenFini knows about this computer, another folder for new downloads
-(models in the earlier folder are still found), *Use only the processor*, *Free the memory now* and deleting the engine. *Delete* on a card
+(models in the earlier folder are still found), *Use only the processor* (see below), *Free the memory now* and deleting the engine. *Delete* on a card
 removes a model.
 
 The model appears in the model menu of the chat as *This device*. [Ollama, LM Studio](vibe-studio.md#connecting-a-model) and online
@@ -27,6 +27,9 @@ providers work as before.
 - They see text only, no pictures.
 - The first answer takes longer because the model is loaded into the memory. After ten minutes without a request it is unloaded.
 - After the download OpenFini shows the speed it just measured on your computer. It makes no promises about speed before that.
+- Computers whose graphics chip shares the main memory use the processor, because it starts faster and is about as fast there. Clear *Use only
+  the processor* to try the graphics chip: OpenFini measures both, shows the result and keeps the faster one.
+- The very first start can take a minute or two; OpenFini tells you when it takes longer than usual.
 - The model gets between 8,192 and 32,768 tokens to work with, depending on the memory that is free when it starts.
 
 ## The models
@@ -53,7 +56,7 @@ Sources, exact versions and checksums are in `src-tauri/local-models.json`.
 | Message | What helps |
 | --- | --- |
 | Not enough free memory | Close other programs, or take a smaller model. |
-| The graphics chip did not work with the engine | Nothing to do: OpenFini uses the processor. After a driver update switch *Use only the processor* on and off. |
+| The graphics chip did not work with the engine | Nothing to do: OpenFini uses the processor. After a driver update clear *Use only the processor* to try again. |
 | The downloaded file was not the expected one | The file was deleted. Try again later. |
 | There is no engine for this kind of computer yet | Macs with an Intel processor: use [Ollama](vibe-studio.md#ollama-setup) or an online provider. |
 
@@ -70,5 +73,5 @@ Sources, exact versions and checksums are in `src-tauri/local-models.json`.
 
 `node scripts/local-models.mjs --check` compares every value of the catalog with its source (it reads file headers, no models).
 `node scripts/local-models.mjs --run --engine <llama-server> --model <file.gguf>` starts an engine you have with the arguments of the
-catalog and checks the key, streaming, a tool call and a request that is too long. Run both when you change the catalog. The test
+catalog on the processor (`--graphics`: on the graphics chip) and checks the key, streaming, a tool call and a request that is too long. Run both when you change the catalog. The test
 `real_engine` in `src-tauri/src/inference/tests.rs` does the same through the native side of the app.

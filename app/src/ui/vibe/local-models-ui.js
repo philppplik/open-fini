@@ -6,7 +6,7 @@ import { t, N_ } from "../../i18n/index.js";
 import { platform } from "../../platform/index.js";
 import { invokeNet, onNetProgress } from "../../platform/native-net.js";
 import { vibeStore } from "../../vibe/store.js";
-import { createLocalProvider, gb, localError, LOCAL_BASE, LOCAL_PRESET, memoryNeed, recommend, verdict } from "../../ai/local.js";
+import { createLocalProvider, gb, keepGraphics, localError, LOCAL_BASE, LOCAL_PRESET, memoryNeed, recommend, slowStart, verdict } from "../../ai/local.js";
 import { confirmDialog } from "../dialogs.js";
 import { iconEl } from "../toolbox.js";
 import { openLink } from "../links.js";
@@ -45,6 +45,7 @@ export function createLocalModels(vs) {
   const status = h("div.of-vstatus", { role: "status" });
   let state = null;
   let more = false;
+  let testing = null; // AbortController of a running speed test
 
   const head = () => [h("strong", t("Private AI on this device")), h("p.of-hint", t("Runs on your own computer: free, without an account, also offline. Your chats are not sent to any AI provider."))];
   const say = (text, kind = "") => {
@@ -66,18 +67,51 @@ export function createLocalModels(vs) {
     await vibeStore.saveSettings({ activeProvider: rec.id, model: m.id });
   }
 
-  async function trial(m) {
-    say([h("sl-spinner"), ` ${t("Starting the model…")}`]);
-    const { speed } = await createLocalProvider().trial(m.id);
-    const n = speed >= 10 ? Math.round(speed) : Math.round(speed * 10) / 10;
+  const waiting = (text, ctl) => say([h("sl-spinner"), h("span", text), h("button.of-btn", { type: "button", onclick: () => ctl.abort() }, t("Cancel"))]);
+  const rate = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+
+  /** Starts the model and measures it. With `compare` on the graphics chip and on the processor; the faster one stays. */
+  async function trial(m, compare = false) {
+    const ctl = (testing = new AbortController());
+    draw();
+    const test = (text) => {
+      waiting(text, ctl);
+      return createLocalProvider({ onStart: (slow) => slow && waiting(slowStart(), ctl) }).trial(m.id, { signal: ctl.signal });
+    };
+    let speed;
+    let text;
+    try {
+      if (compare) {
+        const graphics = await test(t("Testing the graphics chip…"));
+        const used = (await call("local_ai_state")).running?.processor === false;
+        if (used) {
+          await call("local_ai_processor", { on: true });
+          const processor = await test(t("Testing the processor…"));
+          const keep = keepGraphics(graphics, processor);
+          if (keep) await call("local_ai_processor", { on: false });
+          speed = keep ? graphics : processor;
+          const n = { a: rate(graphics), b: rate(processor) };
+          text = keep ? t("Graphics chip: {a} tokens per second, processor: {b}. OpenFini uses the graphics chip.", n) : t("Graphics chip: {a} tokens per second, processor: {b}. OpenFini stays with the processor, which also starts faster.", n);
+        } else speed = graphics;
+      } else speed = await test(t("Starting the model…"));
+    } catch (e) {
+      // never leave a choice behind that was not tested
+      if (compare) await call("local_ai_processor", { on: true }).catch(() => {});
+      if (!ctl.signal.aborted) throw e;
+      return say(compare ? t("Canceled. OpenFini uses the processor.") : t("Canceled."));
+    } finally {
+      testing = null;
+      await refresh();
+    }
     say(
       [
         iconEl("check-circle-fill"),
-        h("span", speed ? t("{name} is ready. Measured on this device: {n} tokens per second.", { name: m.name, n }) : t("{name} is ready.", { name: m.name }), speed && speed < 5 ? ` ${t("That is slow; a smaller model answers faster.")}` : ""),
+        h("span", text || (speed ? t("{name} is ready. Measured on this device: {n} tokens per second.", { name: m.name, n: rate(speed) }) : t("{name} is ready.", { name: m.name })), speed && speed < 5 ? ` ${t("That is slow; a smaller model answers faster.")}` : ""),
         h("button.of-btn.of-btn--primary", { type: "button", onclick: () => startChat() }, t("Start chatting")),
       ],
       "ok",
     );
+    return true;
   }
 
   async function startChat() {
@@ -104,8 +138,7 @@ export function createLocalModels(vs) {
       job = null;
       await use(m);
       await refresh();
-      await trial(m);
-      app.toast(t("{name} is ready.", { name: m.name }), "success", 4000);
+      if (await trial(m, state.compare)) app.toast(t("{name} is ready.", { name: m.name }), "success", 4000);
     } catch (e) {
       job = null;
       await refresh();
@@ -133,7 +166,7 @@ export function createLocalModels(vs) {
     const active = provider() && vibeStore.settings.activeProvider === provider().id && vibeStore.settings.model === m.id;
     const [cls, icon, label] = FIT[fit];
     const need = gb((state.engine.installed ? 0 : state.engine.size) + m.size - m.partial);
-    const b = (text, onclick, primary) => h("button.of-btn", { type: "button", class: primary ? "of-btn--primary" : "", disabled: !!job, onclick }, text);
+    const b = (text, onclick, primary) => h("button.of-btn", { type: "button", class: primary ? "of-btn--primary" : "", disabled: !!job || !!testing, onclick }, text);
     const run = (fn) => async () => {
       try {
         await fn();
@@ -179,8 +212,13 @@ export function createLocalModels(vs) {
         say(err.message, "bad");
       }
     };
-    const cpu = h("input", { type: "checkbox", checked: state.processor });
-    cpu.addEventListener("change", run("local_ai_processor", { on: !state.processor }));
+    const cpu = h("input", { type: "checkbox", checked: state.processor, disabled: !!job || !!testing });
+    cpu.addEventListener("change", async () => {
+      await run("local_ai_processor", { on: cpu.checked })();
+      // switched on by the person: compare at once when there is a model to compare with
+      const m = state.compare && (state.models.find((x) => x.installed && x.id === vibeStore.settings.model) || state.models.find((x) => x.installed));
+      if (m) await trial(m, true).catch((e) => say(e.message, "bad"));
+    });
     const gpus = d.gpus.map((g) => (g.memory ? `${g.name} (${gb(g.memory)} GB)` : g.name)).join(", ");
     return h(
       "details.of-vgroup",
@@ -190,8 +228,8 @@ export function createLocalModels(vs) {
       h("p.of-hint", t("This computer: {memory} GB of memory, {free} GB free now. Graphics: {gpus}. Free space for models: {disk} GB. These values stay on the device.", { memory: gb(d.memory), free: gb(d.memoryFree), gpus: gpus || t("unknown"), disk: state.diskFree == null ? "?" : gb(state.diskFree) })),
       h("p.of-hint", t("The engine is {name} {version} ({license}, {size} MB) from its official GitHub release. It answers only to OpenFini on this computer, stops after ten idle minutes and ends with the app. Every download is compared with a checksum built into OpenFini.", { name: e.name, version: e.version, license: e.license, size: Math.round(e.size / 1e6) }), " ", link(t("Release"), e.page)),
       h("p.of-hint", t("Local models are smaller than the ones of online providers: long documents, large websites and tasks with many steps can be too much for them. They cannot see images.")),
-      state.failed && !state.processor ? h("p.of-hint", t("The graphics chip did not work with the engine, so OpenFini uses the processor. Switch the option below on and off to try again.")) : null,
-      h("label.of-vrow", cpu, h("span", t("Use only the processor (slower, helps with graphics driver problems)"))),
+      state.failed ? h("p.of-hint", t("The graphics chip did not work with the engine, so OpenFini uses the processor. Clear the option below to try again.")) : null,
+      e.variant === "cpu" ? null : h("label.of-vrow", cpu, h("span", t("Use only the processor. When you clear this, OpenFini tests both and keeps the faster one."))),
       h("p.of-hint", t("Models are kept in {folder}", { folder: state.folder })),
       h(
         "div.of-vrow",
