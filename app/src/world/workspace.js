@@ -93,7 +93,8 @@ export function ensureWorld(prj) {
 export function mountWorld(host, doc, app) {
   const prj = doc.office;
   const info = ensureWorld(prj);
-  const state = (prj.view.world ||= { cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false });
+  // an opener may have chosen only a part of the view (host.js), such as the shading
+  const state = (prj.view.world = Object.assign({ cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false }, prj.view.world));
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
   state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
   state.shape ||= "box";

@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **World Studio: Aurora Isle, a scene to explore (Labs)** ([user guide](docs/world-studio.md)): an animated island at dusk as a template, on
+  the start screen and as `ofini new world --template aurora-isle`. It is built when you open it and adds only a few KB to the app.
 - **World Studio: materials that move (Labs, tasks T8 and T11 of 1.4.0)** ([user guide](docs/world-studio.md#moving-materials)): water and lava have a *Movement* slider, and eight new starters move from the start: moving water, flowing lava, clouds, fire, waving cloth, ripples, northern lights and plasma. They follow the timeline and close as a loop without a jump; the *Time* node brings this to your own graphs, and with *Displace* a flag really waves. All numbers and colors of a material, also inside its nodes, can have keys; playing never compiles a shader. Baking and exports write one moment and say so (`ofini world bake --time`).
 - **World Studio: 38 more starter materials (Labs, task T8 of 1.4.0, part 3)** ([user guide](docs/world-studio.md#materials)): oak, walnut, parquet, bark, granite, black marble, slate, cobblestone, sand, soil, grass, moss, snow, ice, water, stainless steel, copper with patina, hammered gold, plaster, asphalt, mosaic, denim, velvet, knitted wool, snakeskin and more, all calculated and without image files. The gallery has groups and a search. `ofini world materials` lists, previews and assigns them, and `ofini world apply` takes them as `preset`.
 - **World Studio: node editor and baking (Labs, task T8 of 1.4.0, part 2)** ([user guide](docs/world-studio.md#editing-as-nodes)): *Edit as nodes* opens a material as a graph below the viewport, with search, live pictures in the nodes, frames, copy and paste, and full keyboard control; the simple panel keeps working on the same material. *Bake…* turns a material into images (base color, roughness, metallic, normal, emission, height) up to 4096 pixels, as a repeating tile with a preview or for the UV map of an object. *Edit in Pixel Studio* opens a texture, and saving writes it back into the scene. glTF and OBJ exports and `ofini world bake` include node materials.
@@ -36,6 +38,7 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **World Studio: opening a 3D model without lights left the panels and the toolbar empty.** They show the scene again.
 - **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
   rendered films slowed down until the scene stopped.
 - **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.

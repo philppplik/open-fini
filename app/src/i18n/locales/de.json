@@ -6845,5 +6845,8 @@
   "Play or pause (Space)": "Abspielen oder anhalten (Leertaste)",
   "“{name}” moves here; the file shows it as it is at the start of the timeline.": "„{name}“ bewegt sich hier; die Datei zeigt es so, wie es am Anfang der Zeitleiste ist.",
   "The material moves. The images show it as it is now, at {s} s; move the playhead for another moment.": "Das Material bewegt sich. Die Bilder zeigen es, wie es jetzt ist, bei {s} s; für einen anderen Moment den Abspielkopf bewegen.",
-  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife."
+  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife.",
+  "Aurora Isle": "Aurora Isle",
+  "A small island at dusk, with moving water, light and a camera flight. Look around, then take it apart.": "Eine kleine Insel in der Dämmerung mit bewegtem Wasser, Licht und Kameraflug. Schau dich um und nimm sie dann auseinander.",
+  "Building the island…": "Die Insel wird gebaut …"
 }

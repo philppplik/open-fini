@@ -11,9 +11,12 @@ Turn it on with *Settings ▸ Labs ▸ World Studio*. It then appears in the *Mo
 
 ## Start
 
-The start screen offers three ways in:
+The start screen offers four ways in:
 
 * **Studio scene**: ground, camera, three lights, an environment and a rounded box.
+* **Aurora Isle**: a small island at dusk with a village, a lighthouse, moving water, northern lights and a camera flight
+  (24 seconds, seamless). Press Play, look through its four cameras in the Outliner, and take apart what you like: it is made
+  only of meshes, materials and keys you can edit.
 * **Empty scene**: a camera and a light.
 * **Open a 3D model**: a GLB, glTF, OBJ, STL or PLY file as a new scene.
 
