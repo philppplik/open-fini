@@ -1,4 +1,5 @@
-// SVG render of Proto layers without a browser (`ofini proto render` and `assets`; docs/concepts/proto-studio.md §4.4).
+// SVG render of Proto layers without a browser (`ofini proto render` and `assets`, and SVG pictures in the app:
+// proto/export-image.js; docs/concepts/proto-studio.md §4.4).
 //
 // The layer is resolved (engine/proto/resolve.js: instances, variables in the chosen modes, styles) and laid out by the
 // pure solver (engine/proto/layout.js) inside its top-level frame, so fill and hug sizes come out as on the canvas;
@@ -13,12 +14,13 @@
 //       key    a layer id, or an instance-inner key such as "n5/n22"
 //       opts   { modes?: { collectionId: modeId }, measurer?, media?: "embed"|"link"|"none", scale?: number,
 //                background?: string|null }   modes are set on the top-level layer (they win over its own choice)
-import { createResolver } from "../../app/src/engine/proto/resolve.js";
-import { layout } from "../../app/src/engine/proto/layout.js";
-import { textStyleOf, fontStack, hexAlpha } from "../../app/src/engine/proto/css.js";
-import { field } from "../../app/src/engine/proto/schema.js";
-import { ancestors } from "../../app/src/engine/proto/tree.js";
-import { withModes } from "./proto-model.mjs";
+//   renderSvgSheet(model, [{ id, x, y }], { w, h, background?, title?, scale?, … }) → { svg, notes }   several layers on one sheet
+//   withModes(model, topId, modes) → model
+import { createResolver } from "./resolve.js";
+import { layout } from "./layout.js";
+import { textStyleOf, fontStack, hexAlpha } from "./css.js";
+import { field } from "./schema.js";
+import { ancestors } from "./tree.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -57,7 +59,9 @@ function radiiOf(node) {
 }
 
 function bytesToBase64(bytes) {
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 class Painter {
@@ -69,7 +73,7 @@ class Painter {
     this.seq = 0;
   }
   id(prefix) {
-    return `ofp-${prefix}${++this.seq}`;
+    return `ofp-${this.opts.idPrefix || ""}${prefix}${++this.seq}`;
   }
   note(s) {
     this.notes.add(s);
@@ -302,6 +306,16 @@ class Painter {
   }
 }
 
+/**
+ * The model with `modes` set on a top-level layer, so a --mode choice wins over the mode the layer itself picks
+ * (layers deeper inside that pick their own mode keep it, as on the canvas). The input is not changed.
+ */
+export function withModes(model, topId, modes) {
+  const n = model.nodes?.[topId];
+  if (!modes || !Object.keys(modes).length || !isObj(n)) return model;
+  return { ...model, nodes: { ...model.nodes, [topId]: { ...n, modes: { ...(isObj(n.modes) ? n.modes : {}), ...modes } } } };
+}
+
 /** Finds the resolved node with a key in a resolved tree. */
 function findKey(root, key) {
   const stack = [root];
@@ -350,4 +364,29 @@ export function renderSvg(model, key, opts = {}) {
     "",
   ].join("\n");
   return { svg, width: w * scale, height: h * scale, approximate: true, notes: [...P.notes], warnings: resolver.warnings.slice() };
+}
+
+/**
+ * Several layers of a page as one SVG document: each at its place on a sheet of w × h px.
+ * @param {object} model
+ * @param {{ id: string, x: number, y: number }[]} parts
+ * @param {{ w: number, h: number, background?: string|null, title?: string, scale?: number, measurer?: object }} opts
+ */
+export function renderSvgSheet(model, parts, { w, h, background = null, title = "", scale = 1, ...opts }) {
+  const notes = new Set();
+  const inner = parts.map((p, i) => {
+    const r = renderSvg(model, p.id, { ...opts, idPrefix: `${i}-` });
+    for (const n of r.notes) notes.add(n);
+    return r.svg.trim().replace("<svg ", `<svg x="${f(p.x)}" y="${f(p.y)}" overflow="visible" `);
+  });
+  const bg = background ? paint("fill", background) : null;
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w * scale)}" height="${f(h * scale)}" viewBox="0 0 ${f(w)} ${f(h)}">`,
+    title ? `<title>${esc(title)}</title>` : "",
+    bg ? `<rect width="${f(w)}" height="${f(h)}" ${bg}/>` : "",
+    ...inner,
+    "</svg>",
+    "",
+  ].join("\n");
+  return { svg, notes: [...notes] };
 }

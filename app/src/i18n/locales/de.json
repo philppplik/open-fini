@@ -7235,5 +7235,14 @@
   "{name} (letters)": "{name} (Briefe)",
   "Letters": "Briefe",
   "Mail merge field": "Serienbrieffeld",
-  "This is a preview. Turn it off to edit the document.": "Das ist eine Vorschau. Schalten Sie sie aus, um das Dokument zu bearbeiten."
+  "This is a preview. Turn it off to edit the document.": "Das ist eine Vorschau. Schalten Sie sie aus, um das Dokument zu bearbeiten.",
+  "Content": "Inhalt",
+  "Export image…": "Bild exportieren…",
+  "Export Image…": "Bild exportieren…",
+  "JPG has no transparency: transparent parts become white.": "JPG kennt keine Transparenz: Durchsichtiges wird weiß.",
+  "The PDF gets no background where the design is transparent: viewers and printers show white paper.": "Wo das Design durchsichtig ist, bekommt das PDF keinen Hintergrund: Auf dem Bildschirm und im Druck erscheint weißes Papier.",
+  "There is nothing to export: the page has no visible layers.": "Es gibt nichts zu exportieren: Die Seite hat keine sichtbaren Ebenen.",
+  "Transparent parts stay transparent.": "Durchsichtiges bleibt durchsichtig.",
+  "Whole page": "Ganze Seite",
+  "Export image": "Bild exportieren"
 }

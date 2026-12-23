@@ -7,6 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Proto Studio: transparent canvas and picture export (Labs)** ([user guide](docs/proto-studio.md#export-pictures)): one click beside the background color makes the canvas really transparent, in PNG, WebP, SVG, HTML and prototype exports; new *Export image…* for the selection or the whole page (PNG, WebP, SVG, JPG, PDF); also for the assistant and with `ofini proto page --background transparent`. *File ▸ Export* no longer saves an empty page in Proto.
 - **Mail merge in Document** ([guide](docs/office-studio.md#editing)): a letter for every row of a spreadsheet or CSV file, with a preview
   of each letter, as one PDF, one document or separate files. Fields are kept in Word, OpenDocument and Rich Text files. Vibe has the tool
   `office_mail_merge` and the skill `mail-merge-letters`.

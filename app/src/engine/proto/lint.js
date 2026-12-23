@@ -18,6 +18,7 @@
 //   report and fix a chosen subset. `node` is the layer key (a layer inside an instance is "<instance>/<source>").
 // Rules (RULES): contrast, touch-target, unbound-color, unbound-spacing, off-grid, detached-style, inactive-override,
 //   detached-instance, empty-frame, naming, overflow-text, unused-token, license-credit.
+import { isTranslucent } from "./page-bg.js";
 import { createResolver, walkResolved } from "./resolve.js";
 import { layout } from "./layout.js";
 import { textStyleOf } from "./css.js";
@@ -190,7 +191,9 @@ export function lint(model, { page = null, ids = null, rules = null, measurer = 
   for (const pid of pages) {
     const pg = model.pages?.[pid];
     if (!pg) continue;
-    const pageBg = rgba(isBinding(pg.bg) ? res.value(pg.bg, {}) : pg.bg) || [255, 255, 255, 1];
+    // on a (partly) transparent canvas nobody knows what is behind the text: no contrast finding
+    const pageHex = isBinding(pg.bg) ? res.value(pg.bg, {}) : pg.bg;
+    const pageBg = isTranslucent(pageHex) ? null : rgba(pageHex) || [255, 255, 255, 1];
     for (const root of res.page(pid)) {
       if (within && !hasAny(root, within)) continue;
       let boxes = null;

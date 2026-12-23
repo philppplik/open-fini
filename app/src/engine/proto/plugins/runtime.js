@@ -395,13 +395,16 @@ export function figmaRuntime(env) {
       then({ kind: "select", ids: selection.slice() });
     }
     get backgrounds() {
-      return Object.freeze([{ type: "SOLID", color: rgbOf(parseHex(M.pages[this.id]?.bg || "#f4f4f5")), opacity: 1, visible: true, blendMode: "NORMAL" }]);
+      const c = parseHex(M.pages[this.id]?.bg || "#f4f4f5");
+      return Object.freeze([{ type: "SOLID", color: rgbOf(c), opacity: c.a, visible: true, blendMode: "NORMAL" }]);
     }
     set backgrounds(list) {
       const p = list?.[0];
       if (p?.type !== "SOLID") throw new Error("A page background must be one solid paint.");
-      M.pages[this.id] = { ...M.pages[this.id], bg: toHex(p.color) };
-      write({ op: "page.update", id: this.id, set: { bg: toHex(p.color) } });
+      const alpha = p.visible === false ? 0 : (p.opacity ?? 1);
+      const bg = toHex(p.color) + (alpha < 1 ? hex2(alpha) : "");
+      M.pages[this.id] = { ...M.pages[this.id], bg };
+      write({ op: "page.update", id: this.id, set: { bg } });
     }
     async loadAsync() {}
     remove() {
