@@ -73,6 +73,7 @@ export class SessionView extends Emitter {
   redoLastRun() { return this.session.redoLastRun(); }
   stepsOf(run) { return this.session.stepsOf(run); }
   undoStep(step, o) { return this.session.undoStep(step, o); }
+  undoRunAlone() { return this.session.undoRunAlone(); }
   get lastUndo() { return this.session.lastUndo; }
   get undone() { return this.session.undone; }
   runExpired(rec) { return this.session.runExpired(rec); }

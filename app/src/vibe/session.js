@@ -544,6 +544,7 @@ export class VibeSession extends Emitter {
     const emitEvent = (ev) => {
       runLog?.event(ev);
       if (LIVE_TYPES.has(ev.type)) this.live.push(ev);
+      const was = this.activity;
       if (ev.type === "route_fallback") {
         this.activity = "route_fallback";
         this.emit("notice", { kind: "info", text: ev.text });
@@ -554,7 +555,7 @@ export class VibeSession extends Emitter {
         this.usage.input += ev.input || 0;
         this.usage.output += ev.output || 0;
       }
-      if (ev.type === "tool_start" || ev.type === "step" || ev.type === "agent_status") this.hub.sessionActivity(this, ev);
+      if (ev.type === "tool_start" || ev.type === "step" || ev.type === "agent_status" || (this.activity !== was && (ev.type === "thinking" || ev.type === "text"))) this.hub.sessionActivity(this, ev);
       this.emit("event", ev);
     };
 
@@ -828,13 +829,39 @@ export class VibeSession extends Emitter {
    * this step, nothing happens and `blockers` says which. `withLater` also takes back the assistant's steps that need it.
    * @returns {Promise<{undone:number, blockers:object[]}>}
    */
-  async undoStep(step, { redo = false, withLater = false } = {}) {
+  undoStep(step, { redo = false, withLater = false } = {}) {
+    const { steps } = this.hub;
+    return this.#undoSteps(step.run, [step], () => (redo ? steps.bringBack(step) : steps.undo(step, { withLater })));
+  }
+
+  /**
+   * Takes back the latest run although something came after it, step by step from the newest: the later work stays.
+   * All or nothing. For the case where undoLastRun() cannot (the document history only goes back from its end).
+   */
+  undoRunAlone() {
+    const rec = this.runs.at(-1);
+    const { steps } = this.hub;
+    const list = rec ? this.stepsOf(rec.run).filter((s) => steps.state(s) === "done").reverse() : [];
+    if (!list.length) return Promise.resolve({ undone: 0, blockers: [] });
+    return this.#undoSteps(rec.run, list, async () => {
+      const done = [];
+      let r = null;
+      for (const step of list) {
+        r = await steps.undo(step);
+        if (r.undone) done.push(step);
+        else if (r.blockers.length) break;
+      }
+      if (!r.blockers.length && !this.#remaining(rec.run).edits) return { undone: done.length, blockers: [] };
+      for (const step of done.reverse()) await steps.bringBack(step);
+      return { undone: 0, blockers: r.blockers };
+    });
+  }
+
+  async #undoSteps(at, list, run) {
     if (this.running) throw new Error(t("Wait until the current request has finished (or stop it) before undoing."));
-    const { steps, lock } = this.hub;
-    const release = await lock.acquire(`${this.id}:step-undo`, { label: `${this.chat.title.slice(0, 30)} · undo step` });
+    const release = await this.hub.lock.acquire(`${this.id}:step-undo`, { label: `${this.chat.title.slice(0, 30)} · undo step` });
     try {
-      const docs = step.parts.map((p) => p.doc).filter((d) => d.web?.disk && this.app.docs.includes(d));
-      const run = () => (redo ? steps.bringBack(step) : steps.undo(step, { withLater }));
+      const docs = [...new Set(list.flatMap((s) => s.parts.map((p) => p.doc)))].filter((d) => d.web?.disk && this.app.docs.includes(d));
       if (!docs.length) return await run();
       await Promise.all(docs.map((d) => d.web.sync())); // a change made outside counts as somebody else's
       let r = null;
@@ -843,7 +870,6 @@ export class VibeSession extends Emitter {
     } finally {
       release();
       // the run's own record shrinks and grows with its steps
-      const at = step.run;
       if (this.#remaining(at).edits) this.#recordRun({ id: at, title: this.runs.find((r) => r.run === at)?.title || this.titles.get(at) || "" });
       else this.runs = this.runs.filter((r) => r.run !== at);
       this.emit("runs", this.runs);

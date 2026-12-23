@@ -12,6 +12,7 @@ import { Checkpoints } from "../../app/src/vibe/checkpoints.js";
 import { createDocument, para } from "../../app/src/engine/office/model.js";
 import { starterModel } from "../../app/src/proto/host.js";
 import { apply } from "../../app/src/engine/proto/ops.js";
+import { undoRuns } from "../../app/src/ui/vibe/undo-ui.js";
 import { fakeApp, layers, codeUI } from "./helpers.js";
 
 /** A hub whose model plays one tool call per turn. A call can be a function that returns [name, input]. */
@@ -104,6 +105,27 @@ test("the person's edits stay: independent ones do not matter, the same property
   doc.set(byName(app, "A"), { fill: { type: "solid", color: "#00ff00" } }, "Mine");
   assert.deepEqual((await s.undoStep(red)).blockers.map((x) => x.by), ["user"]);
   assert.equal(fill(app, "A"), "#00ff00");
+});
+
+test("a step of an older run goes alone; the latest run can still be undone as a whole", async () => {
+  const { app, s, ask } = setup();
+  const [a] = await ask(rect(0, "A"), rect(50, "B"));
+  await ask(rect(100, "C"), rect(150, "D"));
+  assert.equal((await s.undoStep(a)).undone, 1);
+  assert.deepEqual(names(app), ["B", "C", "D"]);
+  s.app.doc.set(byName(app, "B"), { opacity: 0.4 }, "Mine");
+  const said = [];
+  app.toast = (m) => said.push(m);
+  assert.equal(await undoRuns(app, s), 2, said.join());
+  assert.deepEqual(names(app), ["B"]);
+  assert.equal(byName(app, "B").opacity, 0.4, "the person's edit stays");
+  assert.deepEqual(said, ["Undid 2 changes (1 run)."]);
+  assert.equal(s.runs.length, 1);
+  // a run with an edit of the person in it is not undone in half
+  await ask(rect(0, "E"), rect(50, "F"));
+  s.app.doc.set(byName(app, "E"), { opacity: 0.3 }, "Mine");
+  assert.equal((await s.undoRunAlone()).undone, 0);
+  assert.deepEqual(names(app), ["B", "E", "F"]);
 });
 
 test("grouping, deleting and the state after Ctrl+Z", async () => {

@@ -6048,6 +6048,7 @@
   "Underline": "Underline",
   "Undo": "Undo",
   "Undo {scope}": "Undo {scope}",
+  "Undo AI step": "Undo AI step",
   "Undo back to here": "Undo back to here",
   "Undo both": "Undo both",
   "Undo for AI runs that change code": "Undo for AI runs that change code",

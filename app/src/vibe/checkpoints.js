@@ -1,6 +1,6 @@
 // One checkpoint per change of the assistant: every tool call that changed something is a step that can be taken back on
 // its own, also when later steps or edits of the person came after it. One log per hub (hub.steps). No DOM.
-// See docs/adr/0042-vibe-steps-and-live-view.md.
+// See docs/adr/0043-vibe-steps-and-live-view.md.
 //
 // Public API
 //   const rec = steps.begin({ chat, run, task?, call, name, input })   around one call, under the hub's write lock
@@ -24,6 +24,7 @@
 import { Emitter, uid } from "../core/util.js";
 import { commitOffice } from "../core/office.js";
 import { dangling, live, pointsTo, same, without } from "./merge.js";
+import { N_ } from "../i18n/index.js";
 import { builds, footprint, invert } from "./step-ops.js";
 
 const LIMIT = 400;
@@ -209,7 +210,7 @@ export class Checkpoints extends Emitter {
       for (const { doc, model, ops } of plan.parts) {
         doc.history.tag = rec.tag;
         try {
-          const label = "Undo AI step";
+          const label = N_("Undo AI step");
           if (model) commitOffice(doc, label, model);
           else if (ops) doc.tx(label, () => ops.forEach((op) => invert(doc, op)));
         } finally {
