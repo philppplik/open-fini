@@ -192,7 +192,10 @@ export class Doc extends Emitter {
     this.emit("change", { nodes: t.touched, structure: t.structure, meta: t.meta, label: t.label });
   }
 
-  /** Executes (unless `execute:false`) and records a reversible op inside the active transaction. */
+  /**
+   * Executes (unless `execute:false`) and records a reversible op inside the active transaction. `op.what` names what it
+   * changed ([kind, …], read by vibe/step-ops.js), so a step can be undone out of order.
+   */
   _do(op, { execute = true, label = "Edit" } = {}) {
     const run = () => {
       const t = this._tx;
@@ -235,6 +238,7 @@ export class Doc extends Emitter {
           },
           touched: texts,
           meta: true,
+          what: ["styles"],
         },
         { label },
       ),
@@ -321,6 +325,7 @@ export class Doc extends Emitter {
     return {
       redo: () => assign(next),
       undo: () => assign(prev),
+      what: ["set", target, prev],
       touched: isNode ? [target] : [],
       meta: !isNode,
       bytes,
@@ -370,6 +375,7 @@ export class Doc extends Emitter {
         this.#indexSubtree(node, page, parent, false);
         this.touch(parent);
       },
+      what: ["insert", node, parent],
       touched: [parent, node],
       structure: true,
     };
@@ -383,6 +389,7 @@ export class Doc extends Emitter {
     const index = parent.children.indexOf(node);
     const page = node._page;
     const op = {
+      what: ["remove", node, parent, parent.children[index - 1]],
       redo: () => {
         const i = parent.children.indexOf(node);
         if (i >= 0) parent.children.splice(i, 1);
@@ -431,6 +438,7 @@ export class Doc extends Emitter {
         this.touch(from);
         this.touch(parent);
       },
+      what: ["move", node, parent, from, from.children[fromIndex - 1]],
       touched: [from, parent, node],
       structure: true,
     };
@@ -461,6 +469,7 @@ export class Doc extends Emitter {
       touched: [node],
       structure: true,
     };
+    op.what = ["mask", node, mask, prev];
     this._do(op, { label: mask ? "Add Mask" : "Remove Mask" });
   }
 
@@ -474,6 +483,7 @@ export class Doc extends Emitter {
           if (i >= 0) arr.splice(i, 1);
         },
         meta: true,
+        what: ["list", item, 1],
       },
       { label },
     );
@@ -491,6 +501,7 @@ export class Doc extends Emitter {
         },
         undo: () => arr.splice(index, 0, item),
         meta: true,
+        what: ["list", item],
       },
       { label },
     );
@@ -528,6 +539,7 @@ export class Doc extends Emitter {
         touched: [page.root],
         structure: true,
         meta: true,
+        what: ["page", page, 1],
       },
       { label: "Add Page" },
     );
@@ -552,6 +564,7 @@ export class Doc extends Emitter {
         touched: [page.root],
         structure: true,
         meta: true,
+        what: ["page", page],
       },
       { label: "Delete Page" },
     );
@@ -573,6 +586,7 @@ export class Doc extends Emitter {
         },
         structure: true,
         meta: true,
+        what: ["pages"],
       },
       { label: "Move Page" },
     );
@@ -594,6 +608,7 @@ export class Doc extends Emitter {
         },
         structure: true,
         meta: true,
+        what: ["page", m, 1],
       },
       { label: "Add Master" },
     );
@@ -605,7 +620,7 @@ export class Doc extends Emitter {
   /** Creates a story (rich text content shared by one or more linked text frames). */
   createStory(story, id = uid("s")) {
     const entry = { id, story };
-    this._do({ redo: () => (this.stories[id] = entry), undo: () => delete this.stories[id], meta: true }, { label: "New Story" });
+    this._do({ redo: () => (this.stories[id] = entry), undo: () => delete this.stories[id], meta: true, what: ["story", id, entry] }, { label: "New Story" });
     return id;
   }
 
@@ -628,6 +643,7 @@ export class Doc extends Emitter {
               for (const f of frames) this.touch(f);
             },
             touched: frames,
+            what: ["story", id],
             bytes: 128,
           },
           { label },
@@ -656,6 +672,7 @@ export class Doc extends Emitter {
             for (const f of frames) this.touch(f);
           },
           touched: frames,
+          what: ["story", `${id}:defaults`],
         },
         { label },
       ),
@@ -674,7 +691,7 @@ export class Doc extends Emitter {
 
   addAsset(asset) {
     const id = asset.id || uid("a");
-    this._do({ redo: () => (this.assets[id] = { ...asset, id }), undo: () => delete this.assets[id], meta: true }, { label: "Add Asset" });
+    this._do({ redo: () => (this.assets[id] = { ...asset, id }), undo: () => delete this.assets[id], meta: true, what: ["asset", id] }, { label: "Add Asset" });
     return id;
   }
 
@@ -707,6 +724,7 @@ export class Doc extends Emitter {
         this.touch(node);
       },
       touched: [node],
+      what: ["pixels", node, [x, y, before.width, before.height]],
       bytes: before.data.length + after.data.length,
     };
     this.tx(label, () => this._do(op, { execute: false }), { coalesce: null });
@@ -730,6 +748,7 @@ export class Doc extends Emitter {
         this.touch(node);
       },
       touched: [node],
+      what: ["pixels", node, null, props],
       bytes: old ? old.width * old.height * 4 : 0,
     };
     this.tx(label, () => this._do(op, { label }));
