@@ -174,6 +174,7 @@ export const STUDIO_TOOLSETS = {
   board: ["office_describe", "office_screenshot", "board_describe", "board_add_shape", "board_add_sticky", "board_add_text", "board_add_connector", "board_update", "board_delete", "board_arrange", "board_page", "board_import", "board_export", "board_add_table", "board_edit_table", "board_add_chart", "board_add_plot", "board_add_math", "board_add_diagram", "board_draw"],
   scene: ["scene_describe", "scene_import_media", "scene_place_media", "scene_add_layer", "scene_move_clips", "scene_trim_clip", "scene_split", "scene_delete_clips", "scene_set_speed", "scene_update_clips", "scene_transition", "scene_keyframes", "scene_effect", "scene_audio", "scene_captions", "scene_transcript", "scene_cut_transcript", "scene_title", "scene_render_frame", "scene_export"],
   proto: ["proto_describe", "proto_get_node", "proto_search", "proto_screenshot", "proto_create", "proto_write_html", "proto_update", "proto_move", "proto_delete", "proto_duplicate", "proto_component", "proto_variables", "proto_styles", "proto_tokens", "proto_interaction", "proto_design_system", "proto_responsive", "proto_to_code", "proto_lint", "proto_fix"],
+  world: ["world_describe", "world_screenshot", "world_lint", "world_materials", "world_new", "world_create", "world_edit", "world_arrange", "world_mesh", "world_material", "world_light", "world_camera", "world_animate", "world_to_scene", "world_export"],
 };
 
 /**
