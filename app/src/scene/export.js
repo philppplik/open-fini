@@ -3,7 +3,7 @@
 // the device and no helper program is needed.
 //
 //   exportSupport() → Promise<{ mp4, webm, aac, opus, gif, wav, frames, reason }>     what this browser can encode
-//   exportScene(store, model, { format, scale, fps, bitrate, audioBitrate, range, onProgress, signal }) → { bytes, mime, ext, notes }
+//   exportScene(store, model, { samples, transparent (png, frames: keep the background empty), format, scale, fps, bitrate, audioBitrate, range, onProgress, signal }) → { bytes, mime, ext, notes }
 //     format: "mp4" (H.264 + AAC, or Opus where AAC cannot be encoded) | "webm" (VP9 or VP8 + Opus) | "gif" |
 //             "frames" (PNG sequence in a ZIP) | "wav" (sound only) | "png" (the frame at range.in)
 // Invariants: the export never changes the document; `signal` aborts between frames and releases the encoders; a
@@ -140,7 +140,9 @@ const silent = (buffer) => {
 
 export async function exportScene(store, model, opts = {}) {
   try {
-    return await exportFrames(store, model, opts);
+    const res = await exportFrames(store, model, opts);
+    if (store.problems?.().size) res.notes.push(N_("A 3D scene could not be drawn; the export shows its last picture, or nothing where there is none."));
+    return res;
   } finally {
     store.releaseReaders?.(); // the decoders hold a file's frames; they reopen on the next export
   }
@@ -156,12 +158,14 @@ async function exportFrames(store, model, opts) {
   // referenced media that is offline (scene/media-refs.js) renders like a missing source: say so instead of a silent gap
   if (Object.values(model.media || {}).some((x) => typeof x.path === "string" && x.path && !x.bytes?.length)) notes.push(N_("Some linked media files are offline; their clips are missing from the export. Relink them in the Media panel."));
   const renderer = createExactRenderer(store, { fast: opts.fast !== false });
+  const look = { samples: opts.samples, signal, ...(opts.transparent && (format === "png" || format === "frames") ? { background: false } : {}) };
   const frameCount = Math.max(1, Math.round((to - from) * fps));
   const frameAt = async (i) => {
     const t = from + i / fps;
     try {
-      return await renderer.render(model, t, { scale: opts.renderScale || scale, gpu: opts.gpu });
+      return await renderer.render(model, t, { scale: opts.renderScale || scale, gpu: opts.gpu, ...look });
     } catch (err) {
+      if (err.name === "AbortError") throw err;
       throw new Error(`Frame at ${t.toFixed(2)} s could not be rendered: ${err.message}`);
     }
   };
@@ -185,7 +189,7 @@ async function exportFrames(store, model, opts) {
     let gif = null;
     for (let i = 0; i < n; i++) {
       aborted(signal);
-      const cv = await renderer.render(model, from + i / gfps, { scale });
+      const cv = await renderer.render(model, from + i / gfps, { scale, ...look });
       gif ||= createGifEncoder(cv.width, cv.height, { fps: gfps });
       gif.add(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data);
       onProgress((i + 1) / n);
@@ -237,8 +241,9 @@ async function exportFrames(store, model, opts) {
       const t = from + i / fps;
       let cv;
       try {
-        cv = await renderer.render(model, t, { scale: renderScale, gpu: opts.gpu });
+        cv = await renderer.render(model, t, { scale: renderScale, gpu: opts.gpu, ...look });
       } catch (err) {
+        if (err.name === "AbortError") throw err;
         throw new Error(`Frame at ${t.toFixed(2)} s could not be rendered: ${err.message}`);
       }
       // the canvas may be one pixel off the even encoder size: VideoFrame scales it

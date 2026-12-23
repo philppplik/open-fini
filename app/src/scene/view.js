@@ -93,7 +93,7 @@ export function mountScene(host, doc, app) {
     dirty = true;
     if (!raf && !destroyed) raf = requestAnimationFrame(tick);
   };
-  const store = createMediaStore(rootModel, () => requestDraw());
+  const store = createMediaStore(rootModel, () => requestDraw(), { preference: () => app.prefs.worldRenderer || "auto" });
   const audio = createAudioEngine(store);
 
   // Referenced media (scene/media-refs.js): on the desktop, imported video and sound files stay where they are and

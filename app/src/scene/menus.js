@@ -74,7 +74,7 @@ function clipItems(ui, data) {
   if (!c) return [];
   const one = ids.length === 1;
   const audio = ids.every((id) => m.clips[id]?.type === "audio");
-  const timed = ids.some((id) => ["video", "comp"].includes(m.clips[id]?.type));
+  const timed = ids.some((id) => M.TIMED_TYPES.includes(m.clips[id]?.type));
   const speedy = ids.some((id) => m.clips[id]?.speed !== undefined);
   const visual = ids.some((id) => m.clips[id] && m.clips[id].type !== "audio");
   const linked = ids.some((id) => m.clips[id]?.link);
@@ -136,7 +136,7 @@ function clipItems(ui, data) {
         { label: "Show Keyframes", shortcut: "U", run: () => ui.toggleTwirl(ids) },
       ],
     },
-    { label: "Add Markers at Beats", hidden: !c.media || c.type === "image", run: () => ui.beatMarkers(c.id) },
+    { label: "Add Markers at Beats", hidden: !c.media || c.type === "image" || c.type === "world", run: () => ui.beatMarkers(c.id) },
     { label: "Add Effect", icon: "stars", items: effectItems(ui, audio, ids) },
     {
       label: "Add Transition",
