@@ -46,6 +46,8 @@ import { platform as webPlatform } from "./web.js";
  *   Resolves with an unsubscribe function once the subscription is active.
  * @property {(options?: { defaultPath?: string }) => Promise<string | null>} [pickFolder]
  *   Desktop only: the native folder dialog; resolves with a folder path or null.
+ * @property {(options?: { defaultPath?: string }) => Promise<string | null>} [pickWorkspace]
+ *   Desktop only: like pickFolder for a project folder, where programs can be allowed later.
  * @property {(path: string, options?: object) => Promise<{ name: string, files: { path: string, bytes: Uint8Array }[], stats: object }>} [readFolder]
  *   Desktop only: reads a folder into memory with ignore rules and size caps (platform/folder-scan.js).
  *   onOpenFiles may also deliver `{ isDir: true, name, path }` items (no bytes) for folders the OS opened.

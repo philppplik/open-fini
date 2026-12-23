@@ -1,11 +1,14 @@
 // The Code studio terminal's logic, without DOM or I/O (unit tested in tests/ui/code-terminal.test.js). The UI is
-// ./terminal.js; programs run through the desktop app's run-without-a-shell command (src-tauri/src/cmd.rs) under the
-// policy of vibe/terminal-policy.js. Docs: docs/code-studio.md ▸ "Terminal", decision: docs/adr/0025-code-studio-terminal.md.
+// ./terminal-console.js (and ./terminal.js for links and shells); programs run in the desktop app's process host
+// (src-tauri/src/proc_cmds.rs) under the lists of vibe/terminal-policy.js. Docs: docs/code-studio.md ▸ "Terminal", decision: docs/adr/0025-code-studio-terminal.md.
 //
 // Public API
 //   planLine(text, { cwd, root, policy }) -> Plan   what one typed line does (never runs anything)
 //   createHistory(max)                    -> { push, prev, next, list }   shell-like Up/Down history
 //   stripAnsi(text)                       -> text without color and cursor escape sequences
+//   findFileLinks(line)                   -> [{ index, length, path, line, col }]  "src/a.js:12:3" in program output
+//   pickShell(shells, wanted)             -> the wanted shell, else the first one
+//   needsPasteQuestion(text, bracketed)   -> true when pasting would run commands right away
 //   displayPath(abs, root)                -> "~/src" style path relative to the project folder
 // Plan
 //   { kind: "none" } | { kind: "clear" } | { kind: "pwd" } | { kind: "help" } | { kind: "history" }
@@ -96,6 +99,20 @@ const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z
 export function stripAnsi(text) {
   return String(text).replace(ANSI, "");
 }
+
+/** File references with a line number in one line of output, as compilers and test runners print them. */
+export function findFileLinks(line) {
+  const out = [];
+  for (const m of String(line).matchAll(/(?<![\w:/\\.-])((?:[a-z]:)?[\w@./\\-]*[\w-]\.[a-z]\w{0,9})(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))/gi)) {
+    out.push({ index: m.index, length: m[0].length, path: m[1].replace(/\\/g, "/"), line: Number(m[2] || m[4]), col: Number(m[3] || m[5] || 1) });
+  }
+  return out;
+}
+
+export const pickShell = (shells, wanted) => shells.find((s) => s.id === wanted) || shells[0] || null;
+
+/** Without bracketed paste a shell runs every pasted line at once, including one hidden at the end of copied text. */
+export const needsPasteQuestion = (text, bracketed) => !bracketed && /[\r\n]/.test(String(text));
 
 /** "~" for the project folder, "~/sub/dir" inside it, the absolute path otherwise. */
 export function displayPath(abs, root) {

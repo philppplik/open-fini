@@ -20,6 +20,7 @@ You do not need any of this to work on the web app. `npm start` is enough for th
 | `linux/` | `openfini.desktop` (Exec with `%F`, MIME list), `openfini-mime.xml` (shared-mime-info) and the MIME icon, installed by `.deb`, `.rpm` and AppImage. |
 | `windows/open-with.nsh` | NSIS hook: "Open with" registration for non-owned types, document icon. |
 | `Info.plist`, `tauri.macos.conf.json` | macOS: document type icon for `.ofini` / `.ofext`. |
+| `capabilities/programs.json`, `src/proc.rs`, `src/proc/`, `src/proc_cmds.rs`, `src/proc_policy.rs`, `src/workspace.rs` | The process host for terminals and commands, its settings, and folder trust (docs/security.md, ADR 0037). |
 | `src/cli.rs` | `--help`, `--version`, argument and `file://` URL parsing (with unit tests). |
 
 The frontend is built with `npm run build` into `../dist` and embedded (compressed) in the

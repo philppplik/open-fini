@@ -285,6 +285,13 @@ function collabStatus(app, rerender) {
 
 // ------------------------------------------------------------------ the section
 
+/** A place for a block whose module loads when the section is shown. */
+function lazyBlock(load) {
+  const host = h("div");
+  load().then((el) => host.replaceChildren(el)).catch((err) => log.warn("security", "Could not load a settings block", err));
+  return host;
+}
+
 /** The "Security and privacy" settings section. */
 export function securitySection(app) {
   return {
@@ -302,6 +309,7 @@ export function securitySection(app) {
           { type: "info", label: "Telemetry", text: "OpenFini collects no analytics or crash reports and has no accounts. Logs stay on this device." },
         ],
       },
+      { title: N_("Programs and terminal"), items: [custom(N_("Programs and terminal"), "terminal shell trust trusted folders assistant commands approval environment variables dev server log", (a) => lazyBlock(() => import("./settings-programs.js").then((m) => m.programSettings(a))))] },
       { title: "Collaboration", items: [custom("Collaboration rooms", "collaboration room relay encrypted invite members leave", (a, rerender) => collabStatus(a, rerender))] },
       { title: "App lock", items: [custom("App lock passphrase encrypt idle", "passphrase lock screen idle minutes hidden encrypt session recent files", (a, rerender) => lockControls(a, rerender))] },
       {
