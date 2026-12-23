@@ -101,7 +101,7 @@ export const WHATS_NEW = [
       { icon: "easel", title: "Better slides and whiteboards", text: "Slide masters, footers, charts from spreadsheet data and themes. Whiteboards gain tables, charts, graphs, formulas and diagram generators." },
       { icon: "braces", title: "Code studio upgrades", text: "More starters, syntax color themes, color and path popovers, a JavaScript beautifier, minify and safe zip opening." },
       { icon: "sliders", title: "Pro export options", text: "Choose quality, resolution, color, bleed, marks, page ranges and more per format, and save your own presets." },
-      { icon: "brain", title: "Vibe remembers you", text: "Memory across chats, a context overview, sub-threads, voice chat, and optional access to folders you choose." },
+      { icon: "stars", title: "Vibe remembers you", text: "Memory across chats, a context overview, sub-threads, voice chat, and optional access to folders you choose." },
     ],
   },
   {
