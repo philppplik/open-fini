@@ -111,7 +111,7 @@ export async function renderDialog(app, ws, { what = "video" } = {}) {
     title: video ? N_("Render Animation") : N_("Render Picture"),
     body,
     width: 480,
-    buttons: [{ label: "Cancel", onClick: (close) => close() }, ...(video ? [] : [{ label: "Open in Pixel", onClick: go("pixel") }]), { label: "Render", variant: "primary", onClick: go(what) }],
+    buttons: [{ label: "Cancel", onClick: (close) => close() }, ...(video ? [] : [{ label: N_("Open in Pixel"), onClick: go("pixel") }]), { label: "Render", variant: "primary", onClick: go(what) }],
   });
 }
 

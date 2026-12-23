@@ -283,3 +283,21 @@ test("moving materials: the moment of a bake, a loop that does not fit, a previe
   await ok("world", "apply", "moving.ofini", "--ops", JSON.stringify({ op: "material.update", id: material, set: { [`graph.nodes.${time}.in.length`]: 3 } }), "--in-place");
   assert.match((await json("world", "lint", "moving.ofini", "--rules", "animation")).findings[0].message, /repeats every 3 s/);
 });
+
+test("world send: a new film, an update of the same scene, a second clip, a copy", async () => {
+  await ok("new", "world", "send.ofini", "--template", "turntable");
+  const send = async (...a) => JSON.parse((await ok("world", "send", "send.ofini", "--to", "film.ofini", "--json", ...a)).out);
+  const first = await send();
+  assert.deepEqual([first.created, first.updated, first.start, first.linked], [true, false, 0, true]);
+  await ok("world", "apply", "send.ofini", "--ops", JSON.stringify({ op: "node.create", type: "mesh", id: "nmore", fields: { name: "More" } }), "--in-place");
+  const again = await send();
+  assert.deepEqual([again.created, again.updated, again.clip], [false, true, first.clip]);
+  const more = await send("--start", "10", "--from", "0", "--until", "1", "--transparent");
+  assert.deepEqual([more.updated, more.start, more.duration, more.transparent], [false, 10, 1, true]);
+  assert.equal(more.media, first.media);
+  const copy = await send("--copy", "--out", "other.ofini");
+  assert.equal(copy.linked, false);
+  assert.equal(existsSync(join(dir, "other.ofini")), true);
+  assert.equal((await ofini(["world", "send", "send.ofini", "--to", "film.ofini", "--camera", "nope"])).code, 2);
+  assert.notEqual((await ofini(["world", "send", "send.ofini", "--to", "send.ofini"])).code, 0);
+});

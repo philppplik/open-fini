@@ -9,14 +9,18 @@
 //   packWorld(model, { id, name }) → Promise<bytes>          unpackWorld(bytes) → Promise<{ model, id, name }>
 //   worldVersion(model) → Promise<string>                    equal content, equal version
 //   worldFacts(model, scene?) → { w, h, fps, duration, loop, still, cameras: [{ id, name }], scenes, transparent }
+//   renderPlan(model, { width, height, fps, from, to, samples, transparent, camera, scene, time }) → the same, complete
+//                                                            and within limits, plus frames and view
 //   worldTime(model, s) → time on the World timeline of source second s (loops go round, others hold their end)
 //   addWorld(scene, item, { start, track, view, dur }) → { model, media, clip }      one step: media, link, clip
+//   sendWorld(scene, item, { original, view, from, dur, start, again }) → { model, media, clip, updated }   "Send to Scene":
+//                                                            a film that shows this scene already gets its new version
 //   replaceWorld(scene, mediaId, item) → model                Update: every clip keeps its place, length and look
 //   item = { bytes, name, version, facts, link: { doc, path, poster } }
 import { Doc } from "../core/doc.js";
 import { OfficeProject } from "../core/office.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
-import { versionOf, withLink } from "../core/links.js";
+import { isOriginal, versionOf, withLink } from "../core/links.js";
 import { loadModel, storeModel } from "../engine/world/format.js";
 import { isAnimated } from "../engine/world/evaluate.js";
 import * as M from "./model.js";
@@ -66,6 +70,33 @@ export function worldFacts(model, scene = null) {
   };
 }
 
+const GOOD = 16;
+const clean = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Number.isFinite(+v) && v !== null && v !== "" ? +v : d));
+
+/** Sizes, times and look of a render, complete and within limits (pure). */
+export function renderPlan(model, o = {}) {
+  const f = worldFacts(model, o.scene);
+  const { start = 0 } = model.timeline || {};
+  const end = start + f.duration;
+  const fps = clean(o.fps, 1, 120, f.fps);
+  let from = clean(o.from, start, end, start);
+  let to = clean(o.to, start, end, end);
+  if (to < from) [from, to] = [to, from];
+  if (o.camera && !f.cameras.some((c) => c.id === o.camera)) throw new Error(`There is no camera “${o.camera}”. Cameras: ${f.cameras.map((c) => `${c.id} (${c.name})`).join(", ") || "none"}.`);
+  return {
+    width: Math.round(clean(o.width, 16, 8192, f.w)),
+    height: Math.round(clean(o.height, 16, 8192, f.h)),
+    fps,
+    from,
+    to: Math.max(to, from + 1 / fps),
+    frames: Math.max(1, Math.round((to - from) * fps)),
+    samples: Math.round(clean(o.samples, 1, 256, GOOD)),
+    transparent: o.transparent ?? f.transparent,
+    view: { scene: f.scene, camera: o.camera || null, transparent: o.transparent ?? f.transparent },
+    time: clean(o.time, start, end, start),
+  };
+}
+
 export function worldTime(model, s) {
   const { start = 0, end = 4, loop = true } = model.timeline || {};
   const dur = Math.max(1e-3, end - start);
@@ -95,6 +126,20 @@ export function addWorld(m, item, { start = null, track = null, view = {}, dur =
   const length = dur ?? (item.facts.still ? 5 : item.facts.duration);
   const c = M.addClip(next, { type: "world", media, name: item.name, start: at, dur: length, track: track || undefined, view: { camera: null, scene: null, transparent: item.facts.transparent, ...view } });
   return { model: c.model, media, clip: c.id };
+}
+
+/**
+ * What *Send to Scene* does to a film. `original`: { id, path, office } of the World document when the clip is linked;
+ * `from`: seconds into the scene; `start`: where on the timeline (null: the end); `again`: a second clip on purpose.
+ */
+export function sendWorld(m, item, { original = null, view = {}, from = 0, dur = null, start = null, again = false } = {}) {
+  const known = original && Object.values(m.media).find((x) => x.kind === "world" && isOriginal(m.links?.[x.id], original));
+  const used = known && Object.values(m.clips).find((c) => c.media === known.id);
+  const fresh = known && m.links[known.id].version !== item.version ? replaceWorld(m, known.id, item) : m;
+  if (used && !again) return { model: fresh, media: known.id, clip: used.id, updated: true };
+  const res = addWorld(fresh, item, { start, view, dur, reuse: known?.id || null });
+  const { [res.clip]: c } = res.model.clips;
+  return { ...res, model: from > 0 ? { ...res.model, clips: { ...res.model.clips, [c.id]: { ...c, in: from } } } : res.model, updated: false };
 }
 
 /** A newer version of a scene for every clip that shows it. */

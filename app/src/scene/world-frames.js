@@ -241,9 +241,17 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
     return cv;
   }
 
-  function source(media, time, clip) {
+  /** Playback runs between frames; drafts exist for whole frames of the film. */
+  function onFrame(time, c) {
+    if (!c?.dur || !c.speed || c.remap !== undefined) return time;
+    const fps = getModel().fps || 30;
+    return sourceTime(c, Math.floor(((time - c.in) / c.speed) * fps + 0.01) / fps);
+  }
+
+  function source(media, at, clip) {
     const md = getModel().media[media];
     if (!md) return null;
+    const time = onFrame(at, clip);
     const sc = now(media);
     const id = clip?.id || media;
     if (sc?.error) return sign(md, t("This 3D scene cannot be read"), poster(media));

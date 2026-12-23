@@ -22,9 +22,9 @@ import * as M from "../scene/model.js";
 import { exportScene } from "../scene/export.js";
 import { createMediaStore } from "../scene/media.js";
 import { frameCanvas, withRenderer } from "../scene/world-frames.js";
-import { addWorld, replaceWorld, worldFacts, worldItem } from "../scene/world-link.js";
-import { isOriginal } from "../core/links.js";
+import { renderPlan, sendWorld, worldFacts, worldItem } from "../scene/world-link.js";
 
+export { renderPlan };
 const N_ = (s) => s;
 export const RENDER_PRESETS = [
   { id: "scene", label: N_("As set in the scene") },
@@ -38,33 +38,6 @@ export const QUALITY = [
   { id: "good", label: N_("Good"), samples: 16 },
   { id: "best", label: N_("Best"), samples: 64 },
 ];
-const GOOD = 16;
-const clean = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Number.isFinite(+v) && v !== null && v !== "" ? +v : d));
-
-/** Sizes, times and look of a render, complete and within limits (pure). */
-export function renderPlan(model, o = {}) {
-  const f = worldFacts(model, o.scene);
-  const { start = 0 } = model.timeline || {};
-  const end = start + f.duration;
-  const fps = clean(o.fps, 1, 120, f.fps);
-  let from = clean(o.from, start, end, start);
-  let to = clean(o.to, start, end, end);
-  if (to < from) [from, to] = [to, from];
-  if (o.camera && !f.cameras.some((c) => c.id === o.camera)) throw new Error(`There is no camera “${o.camera}”. Cameras: ${f.cameras.map((c) => `${c.id} (${c.name})`).join(", ") || "none"}.`);
-  return {
-    width: Math.round(clean(o.width, 16, 8192, f.w)),
-    height: Math.round(clean(o.height, 16, 8192, f.h)),
-    fps,
-    from,
-    to: Math.max(to, from + 1 / fps),
-    frames: Math.max(1, Math.round((to - from) * fps)),
-    samples: Math.round(clean(o.samples, 1, 256, GOOD)),
-    transparent: o.transparent ?? f.transparent,
-    view: { scene: f.scene, camera: o.camera || null, transparent: o.transparent ?? f.transparent },
-    time: clean(o.time, start, end, start),
-  };
-}
-
 /** The film with one clip a video is exported from (pure). */
 export function renderFilm(model, plan) {
   const { start = 0 } = model.timeline || {};
@@ -178,33 +151,19 @@ export async function sendToScene(app, { doc = app.doc, model = doc.office.model
   const item = await worldItem(model, { id: doc.id, path: doc.path || null, name: doc.name, poster, linked });
   const facts = item.facts;
   let target = film === "new" ? null : film || films(app)[0] || null;
-  const placed = { view: plan.view, dur: facts.still && from === null && to === null ? null : plan.to - plan.from };
-  const range = (m, id) => (plan.from > (model.timeline?.start || 0) ? { ...m, clips: { ...m.clips, [id]: { ...m.clips[id], in: plan.from - (model.timeline?.start || 0) } } } : m);
+  const o = { original: linked ? doc : null, view: plan.view, from: plan.from - (model.timeline?.start || 0), dur: facts.still && from === null && to === null ? null : plan.to - plan.from, again: again || start !== null };
   let res;
-  let created = false;
-  let updated = false;
-  if (!target) {
-    created = true;
-    const base = M.emptyScene({ width: facts.w, height: facts.h, fps: facts.fps, title: doc.name });
-    res = addWorld(base, item, { ...placed, start: 0 });
+  const created = !target;
+  if (created) {
+    res = sendWorld(M.emptyScene({ width: facts.w, height: facts.h, fps: facts.fps, title: doc.name }), item, { ...o, start: 0 });
     const { newScene } = await import("../scene/host.js");
-    target = newScene(app, { title: t("{name}, film", { name: doc.name }), model: range(res.model, res.clip) });
+    target = newScene(app, { title: t("{name}, film", { name: doc.name }), model: res.model });
   } else {
     const prj = target.office;
     if (prj.model?._raw || prj.model?.version !== M.SCENE_VERSION) prj.model = M.normalizeScene(prj.model || {});
-    const m = prj.model;
-    const known = linked && Object.values(m.media).find((x) => x.kind === "world" && isOriginal(m.links?.[x.id], doc));
-    const used = known && Object.values(m.clips).find((c) => c.media === known.id);
-    if (known && used && !again && start === null) {
-      updated = true;
-      res = { model: m.links[known.id].version === item.version ? m : replaceWorld(m, known.id, item), media: known.id, clip: used.id };
-    } else {
-      const at = start ?? (prj.view.scene?.seq && prj.view.scene.seq !== "main" ? null : prj.view.scene?.t ?? null);
-      const fresh = known && m.links[known.id].version !== item.version ? replaceWorld(m, known.id, item) : m;
-      res = addWorld(fresh, item, { ...placed, start: at, reuse: known?.id || null });
-      res.model = range(res.model, res.clip);
-    }
-    commitOffice(target, updated ? t("Update 3D Scene") : t("Add 3D Scene"), res.model);
+    const v = prj.view.scene;
+    res = sendWorld(prj.model, item, { ...o, start: start ?? (v?.seq && v.seq !== "main" ? null : v?.t ?? null) });
+    if (res.model !== prj.model) commitOffice(target, res.updated ? t("Update 3D Scene") : t("Add 3D Scene"), res.model);
   }
   lastFilm.set(app, target);
   if (show) {
@@ -213,7 +172,7 @@ export async function sendToScene(app, { doc = app.doc, model = doc.office.model
     for (let i = 0; i < 40 && app.sceneUI?.doc !== target; i++) await new Promise((r) => setTimeout(r, 50));
     if (app.sceneUI?.doc === target) (app.sceneUI.openSequence?.("main"), app.sceneUI.select([res.clip]));
   }
-  return { film: target, media: res.media, clip: res.clip, created, updated };
+  return { film: target, media: res.media, clip: res.clip, created, updated: res.updated };
 }
 
 export const renderName = (doc, ext) => downloadName(doc.name || t("Scene"), ext);

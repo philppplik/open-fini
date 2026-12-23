@@ -500,7 +500,7 @@ export function createInspector(ui) {
     const keyState = c ? M.animatedPaths(c).map((p) => (M.propValue(c, p).kf.some((f) => Math.abs(f.t - local) < 0.5 / m.fps) ? "1" : "0")).join("") : "";
     const uniform = c && c.type !== "audio" ? JSON.stringify(c.sx) === JSON.stringify(c.sy) && !ui.state.splitScale?.has(c.id) : true;
     const key = c
-      ? `${c.id}|${c.type}|${c.media || ""}|${ui.model().links?.[c.media]?.version || ""}|${!!ui.model().links?.[c.media]?.doc}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${M.animatedPaths(c).join()}|${keyState}`
+      ? `${c.id}|${c.type}|${c.media || ""}|${ui.model().links?.[c.media]?.version || ""}|${c.type === "world" ? ui.store.problems().get(c.media) || "" : ""}|${!!ui.model().links?.[c.media]?.doc}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${M.animatedPaths(c).join()}|${keyState}`
       : ids.length
         ? `multi${ids.join()}`
         : `seq|${ui.seq}|${m.name || ""}|${m.markers.map((k) => k.id + k.t + k.name).join()}|${m.width}x${m.height}|${M.duration(m)}`;

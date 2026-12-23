@@ -554,6 +554,57 @@ async function cmdMaterials(flags, args, ctx) {
 
 // ------------------------------------------------------------------------------------------------ apply
 
+/** The clip renders on export in the app; here the scene is packed, linked and placed (scene/world-link.js). */
+async function cmdSend(flags, args, ctx) {
+  needArgs(args, 1, "scene");
+  if (!flags.to) throw new UsageError("Name the film with --to <film.ofini>.");
+  const { input, state } = await open(ctx, args[0], flags);
+  assertWritable(state);
+  const [L, M, { loadOfini, saveOfini }, { Doc }, { OfficeProject }] = await Promise.all([import("../../app/src/scene/world-link.js"), import("../../app/src/scene/model.js"), import("../../app/src/core/ofini.js"), import("../../app/src/core/doc.js"), import("../../app/src/core/office.js")]);
+  const name = state.source === "ofini" && state.doc.name ? state.doc.name : basename(withoutExt(state.name));
+  const linked = !flags.copy && state.source === "ofini" && input.path !== "-";
+  const original = linked ? { id: state.doc.id, path: resolve(ctx.cwd, input.path), office: { kind: "world" } } : null;
+  const second = (k) => {
+    if (flags[k] === undefined) return null;
+    const v = Number(flags[k]);
+    if (!Number.isFinite(v) || v < 0) throw new UsageError(`--${k} takes seconds.`);
+    return v;
+  };
+  const cameras = L.worldFacts(state.model).cameras;
+  const camera = flags.camera ? cameras.find((c) => c.id === flags.camera || c.name.toLowerCase() === String(flags.camera).toLowerCase())?.id || flags.camera : null;
+  let plan;
+  try {
+    plan = L.renderPlan(state.model, { from: second("from"), to: second("until"), camera, transparent: flags.transparent || undefined });
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  const item = await L.worldItem(state.model, { id: original?.id, path: original?.path, name, linked });
+  const exists = existsSync(resolve(ctx.cwd, flags.to));
+  let doc;
+  if (exists) {
+    doc = await loadOfini(readInput(ctx, flags.to).bytes);
+    if (doc.office?.kind !== "scene") throw new CliError(`${flags.to} is not a film of the Scene Studio.`, EXIT.PROBLEMS);
+  } else {
+    const title = basename(withoutExt(flags.to));
+    doc = new Doc({ name: title, studio: "scene", width: item.facts.w, height: item.facts.h, pages: 1 });
+    doc.office = new OfficeProject(M.emptyScene({ width: item.facts.w, height: item.facts.h, fps: item.facts.fps, title }), "scene");
+  }
+  const film = exists ? M.normalizeScene(doc.office.model) : doc.office.model;
+  const start = second("start");
+  const whole = flags.from === undefined && flags.until === undefined;
+  const r = L.sendWorld(film, item, { original, view: plan.view, from: plan.from - (state.model.timeline?.start || 0), dur: item.facts.still && whole ? null : plan.to - plan.from, start, again: start !== null });
+  doc.office.model = r.model;
+  const bytes = await saveOfini(doc);
+  const out = flags.out || flags.to;
+  const written = out === flags.to && exists ? (replaceFile(ctx, out, bytes), out) : writeOutput(ctx, out, bytes, { force: !!flags.force });
+  if (written === "-") return EXIT.OK;
+  const c = r.model.clips[r.clip];
+  const report = { film: written, created: !exists, updated: r.updated, clip: r.clip, media: r.media, start: c.start, duration: c.dur, camera: c.view.camera, transparent: c.view.transparent, linked };
+  if (ctx.out.json) ctx.out.data(report);
+  else sayWritten(ctx, [written], [`  ${r.updated ? "Updated" : "Added"} “${name}” at ${fmt(c.start)} s for ${fmt(c.dur)} s (clip ${r.clip}${linked ? ", linked" : ""}).`]);
+  return EXIT.OK;
+}
+
 async function cmdApply(flags, args, ctx) {
   needArgs(args, 1, "file");
   if (!flags.ops && args.length < 2) throw new UsageError("Give the operations as a JSON file, - for standard input, or --ops '<json>'.");
@@ -735,6 +786,14 @@ export const WORLD_COMMANDS = {
     examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini", "ofini world apply scene.ofini --ops '{\"op\":\"anim.turntable\",\"ids\":[\"n1\"]}' --in-place"],
   },
   diff: { summary: "Structural diff of two scenes; exit code 1 when they differ", usage: "ofini world diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini world diff v1.ofini v2.ofini"] },
+  send: {
+    summary: "Put a scene on the timeline of a film (Scene Studio) as a linked clip, or update it there",
+    usage: "ofini world send <scene> --to <film.ofini> [--camera <id>] [--transparent] [--from <s>] [--until <s>] [--start <s>] [--copy] [--out <file>]",
+    flags: { ...IO, ...FORCE, to: { type: "string", desc: "The film; a new one is created when the file does not exist" }, camera: { type: "string", desc: "Camera id or name (default: the scene's camera with its cuts)" }, transparent: { type: "bool", desc: "No background, to put it over other clips" }, from: { type: "string", desc: "First second of the scene's timeline" }, until: { type: "string", desc: "Last second of the scene's timeline" }, start: { type: "string", desc: "Second of the film where it starts (adds a further clip)" }, copy: { type: "bool", desc: "An independent copy without a link" }, out: { type: "string", short: "o", desc: "Write the film here instead of changing it" } },
+    details: ["A film that shows this scene already gets its new version; clips keep their place, length and look."],
+    run: cmdSend,
+    examples: ["ofini world send shoe.ofini --to film.ofini", "ofini world send logo.ofini --to film.ofini --transparent --start 2"],
+  },
   render: {
     summary: "Render to PNG: --preview is the software rasterizer (approximate)",
     usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--time <s>] [--turntable <n>] [--out <file|folder>]",
