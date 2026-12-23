@@ -23,7 +23,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 /** Tools a script may never call: nested code, user prompts and orchestration. */
 export const SCRIPT_BLOCKED = new Set(["run_script", "call_tool", "run_plan", "evaluate", "run_code", "create_tool", "create_skill", "ask_user", "spawn_agent", "wait_agent", "cancel_agent", "plan_work", "work_task"]);
 /** Groups whose write tools record everything in the document history, so a dry run can revert them exactly. */
-export const DRY_RUN_GROUPS = ["Layers and vector", "Tables and charts", "Power tools", "Scripting and checks", "Design checks and assets"];
+export const DRY_RUN_GROUPS = ["Layers and vector", "Pages and master pages", "Tables and charts", "Power tools", "Scripting and checks", "Design checks and assets"];
 const DRY_RUN_BLOCKED = new Set(["add_page", "reorder_pages", "import_svg", "generate_asset", "data_merge"]);
 
 function b64(bytes) {

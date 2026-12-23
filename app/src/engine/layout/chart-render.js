@@ -6,7 +6,7 @@
  */
 
 import { CHART_TYPES, paletteOf, sortData } from './chart-data.js';
-import { formatValue, plainNumber } from './format.js';
+import { formatValue, plainNumber, localDigits } from './format.js';
 import { niceTicks, logTicks, makeScale, stackSeries, pieAngles, arcPath, roundRectPath, circlePath, linePathData, smoothPathData, radarPoint, readableOn } from './chart-geometry.js';
 
 const IDM = [1, 0, 0, 1, 0, 0];
@@ -472,7 +472,7 @@ function drawPie(P, chart, data, area, fs, th, pal) {
       if (s.frac < 0.05) continue;
       const a = (s.a0 + s.a1) / 2;
       const r = inner ? (inner + R) / 2 : R * 0.65;
-      const text = o.numFmt && o.numFmt.type !== 'auto' ? formatValue(s.value, o.numFmt) : `${(s.frac * 100).toFixed(s.frac < 0.1 ? 1 : 0)}%`;
+      const text = o.numFmt && o.numFmt.type !== 'auto' ? formatValue(s.value, o.numFmt) : `${localDigits((s.frac * 100).toFixed(s.frac < 0.1 ? 1 : 0))}%`;
       P.text(text, cx + Math.cos(a) * r, cy + Math.sin(a) * r + size * 0.35, { size, weight: 700, color: readableOn(pal[s.index % pal.length]), anchor: 'middle' });
     }
   }
@@ -581,7 +581,7 @@ function renderSingle(P, chart, data, W, H, fs, th, colorOf) {
     if (prev != null && prev !== 0 && last != null) {
       const pct = ((last - prev) / Math.abs(prev)) * 100;
       const up = pct >= 0;
-      const dt = `${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
+      const dt = `${up ? '+' : '−'}${localDigits(Math.abs(pct).toFixed(1))}%`;
       const w = P.text(dt, pad, baseY + fs * 1.5, { size: fs, weight: 700, color: up ? th.pos : th.neg });
       P.text('vs. previous', pad + w + fs * 0.5, baseY + fs * 1.5, { size: fs * 0.9, color: th.muted });
     }

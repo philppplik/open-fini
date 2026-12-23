@@ -1196,6 +1196,30 @@ T1 + T2 ─> T7 ─┬─> T16
   (7.6), the material editor panel with preview ball and node search, the Properties material tab over the graph,
   GPU baking in the app (7.5), `displace` modifier hook to the CPU evaluator, glTF import/export mapping of graphs
   (bake when needed, when T7 is merged).
+* As built, part 1 (graphs, compiler, simple panel): every node is written once against a small algebra
+  (`engine/world/material/nodes/`), which runs on the CPU in batches (`material/cpu.js`) and as TSL
+  (`world/render/tsl.js`), so the two cannot drift apart; `tests/world/render/gpu-materials.js` compares them on both
+  backends. Constants are uniforms, so a slider compiles nothing. The Properties tab (`world/material/panel.js`) is the
+  first level: values, images, starter materials and the inputs a material offers (`show`). `material/edit.js` holds the
+  edits as operations, `material/height.js` feeds displace and scatter (`material:<id>`). Preview balls are drawn on the
+  CPU in the worker pool. Not built: ambient occlusion, environment and blue noise nodes, and node groups. `registerMaterialSource` is the seam for
+  the asset library (S2.11).
+* As built, part 2 (nodes, baking): `app/src/ui/nodes/` is a generic node canvas (pure model plus view) without knowledge
+  of materials; `world/material/editor.js` gives it the material schema. It is a split below the viewport instead of a
+  dockable tab. Baking has one reference on the CPU (`engine/world/material/bake.js`, also for `ofini world bake` and for
+  UV layouts) and a fast way for tiles on the GPU (`world/render/bake.js`); `gpu-materials.js` compares both. Measured in
+  the browser (Adreno 7xx, wood with three maps): CPU pool 17 s, GPU 4 s for 1024 pixels; GPU 14 s for 2048 and 41 s for
+  4096. Exports bake at 1024 pixels. Images go to Pixel Studio and back through `doc.assetLink.save`.
+* As built, part 3 (library): `material/library.js` adds 38 materials (64 in all) with stable ids, tags and a search, for
+  the gallery and for `ofini world materials`; `expandPresets` writes `material.create { preset }` out for scripts. New
+  shaders are built with `compileAsync` before the frame that needs them: 38 new materials at once block the window for
+  0.4 s at most instead of 21 s.
+* As built, part 4 (movement, with T11): `evaluateAt` gives materials that move `time: [seconds, length of the timeline]`,
+  which exists only in evaluated models, so the viewport, the displace modifier, baking, previews and the CLI see the same moment.
+  The Time node offers only outputs that close as a loop. Time and animated constants change uniforms; an animated input counts as used, so that a
+  coat fading in from 0 keeps its shader. Measured: 60 frames of a lava with two animated values build no material; a frame takes 4.1 ms on WebGPU and
+  3.2 ms on WebGL 2 (tiny target, median), and five moving materials with a displaced flag play at 60 frames per second in
+  the browser on both. `library.js` has eight moving starters (72 materials in all).
 * Files: `app/src/engine/world/material/**`, `app/src/world/render/materials.js`, `app/src/ui/nodes/**`,
   `app/src/world/panels/material-editor.js`, `tests/world/material/*.test.js`, `tests/ui/nodes.test.js` (pure graph
   editing model), `docs/world-studio.md`.
@@ -1232,6 +1256,15 @@ T1 + T2 ─> T7 ─┬─> T16
   as an adapter interface needs, with Scene's tests green), stopwatch and diamond controls in Properties, auto-key,
   playback, markers, turntable / orbit / dolly / follow-path / look-at helpers, glTF animation clips (read-only baked
   clips; export of channels per marker range when T7 is merged).
+* As built: `evaluateAt(model, time)` applies tracks, then path and look-at constraints, then camera cuts; viewport, export
+  and CLI use the same function. `world/keying.js` rewrites an edit of an animated property into a key at the playhead, so
+  every tool and field works without knowing about animation. The rows and the graph editor are the Scene Studio's, fed by
+  `world/anim-adapter.js`. The strip shows only when there is animation, Auto-key or the Animation workspace.
+  `engine/world/anim-ops.js ▸ applyScript` adds `anim.key`, `anim.orbit`, `anim.cut` and others for the CLI and the
+  assistant (T15); they expand to the operations above, so files and collaboration know nothing new.
+* Deviations: imported glTF animations are ordinary editable tracks with a marker per clip instead of read-only baked clips;
+  skins and morph targets do not play. Paths are `shape3d` nodes only (no curve from Vector). Exposure and post passes have
+  no tracks; there is no *Rotation mode* field.
 * Files: `app/src/engine/world/evaluate.js`, `app/src/world/anim-adapter.js`, `app/src/world/panels/timeline.js`,
   `app/src/scene/{timeline,graph}.js` (adapter seam), `tests/world/evaluate.test.js`, `tests/scene/*` (unchanged and
   green), `docs/world-studio.md`, `docs/scene-studio.md`.
@@ -1268,6 +1301,10 @@ T1 + T2 ─> T7 ─┬─> T16
   of a 1 M-vertex mesh sends ≤ 2 chunks.
 
 **T15 · Vibe tools, skills, scene understanding and MCP world tools** — L — deps: T3, T5, T8 (soft: T7, T11)
+* Status: built, in review. Deviations: the definitions live in the capability registry (ADR 0039,
+  `app/src/capabilities/defs/world/`), so Vibe, `ofini` and the MCP adapter share them; 15 tools with a few actions instead of
+  25; the skills are `app/src/ai/packs/world.js`. The running MCP server still serves only Proto until it reads the registry.
+  Open: 3D text (T18), a World clip that follows its scene (T17; `world_to_scene` sends a rendered copy).
 * Scope: `vibe/tools/world.js` (static definitions of section 10), `world/ai-ops.js` and `ai-runtime.js` (spec
   parsing for `world_create`, rule-based selections for `world_mesh_edit`, multi-view contact sheets, pick, measure,
   stats, lint in `engine/world/lint.js`), procedural generators (`engine/world/procedural/`: scatter, terrain, rocks,

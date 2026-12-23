@@ -167,6 +167,9 @@ export function openPlayer(ws, o = {}) {
   let lastPresence = "";
   function syncBar() {
     const state = core.state;
+    const clear = core.clearColor();
+    viewport.classList.toggle("is-clear", !!clear); // a checkerboard behind a transparent canvas, on screen only
+    viewport.style.setProperty("--of-proto-page", clear || "");
     const fl = flows();
     flowSel.replaceChildren(h("option", { value: "", selected: !state.flow }, t("Current frame")), ...fl.map((f) => h("option", { value: f.id, selected: f.id === state.flow }, pageList(model()).length > 1 ? `${f.pageName} ▸ ${f.name}` : f.name)));
     backBtn.disabled = !canBack(state);

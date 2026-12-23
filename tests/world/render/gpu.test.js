@@ -20,7 +20,8 @@ async function loadPlaywright() {
   try {
     const base = process.env.OPENFINI_PLAYWRIGHT ? join(process.env.OPENFINI_PLAYWRIGHT, "package.json") : join(root, "package.json");
     const path = createRequire(base).resolve("playwright");
-    return await import(pathToFileURL(path).href);
+    const m = await import(pathToFileURL(path).href);
+    return m.chromium ? m : m.default; // CommonJS builds only have a default export
   } catch {
     return null;
   }
@@ -47,7 +48,7 @@ async function render(backend, extra = "") {
   const page = await browser.newPage();
   try {
     await page.goto(`${origin}/tests/world/render/gpu-page.html?backend=${backend}${extra}`);
-    await page.waitForFunction(() => window.__result, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__result, null, { timeout: 180000 });
     return await page.evaluate(() => window.__result);
   } finally {
     await page.close();
@@ -86,6 +87,7 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(center[0] > center[1] + 30, `the red cube is in the middle, got ${center}`);
     assert.ok(r.depthCenter > 2 && r.depthCenter < 6, `depth pass in meters, got ${r.depthCenter}`);
     assert.ok(r.ids.includes("n1"));
+    assert.ok(r.held[1] <= r.held[0], `textures on the graphics card grow with every edit: ${r.held}`);
     results[backend] = r;
     const ref = join(here, "ref", `fixture-${backend}.json`);
     if (process.env.OPENFINI_UPDATE_REFS === "1") {
@@ -112,5 +114,27 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.equal(r.restored, 1);
     assert.equal(r.objectsAfterLoss, r.stats.objects);
     assert.deepEqual(r.errors.filter((e) => !/Device Lost|context lost/i.test(e)), []);
+  });
+}
+
+for (const backend of ["webgpu", "webgl2"]) {
+  test(`material nodes on ${backend} match the CPU`, { skip }, async (t) => {
+    const r = await render(backend, "&materials=1");
+    if (r.error === "no-gpu" || (r.backend && r.backend !== backend)) return t.skip(`${backend} is not available here`);
+    assert.equal(r.error, undefined, r.error);
+    assert.deepEqual(r.errors, []);
+    // hard edges (cells, checkers) may fall on another pixel; everything else is within a few steps of 255
+    const off = r.report.filter((x) => x.mean > 2.5 || x.bad > 0.03 || x.problems.length);
+    assert.deepEqual(off, []);
+    assert.ok(r.report.filter((x) => x.varies).length > r.report.length * 0.75, "the probes show something");
+    assert.ok(r.lean.risesRight < r.lean.flat - 5 && r.lean.fallsRight > r.lean.flat + 5, JSON.stringify(r.lean));
+    assert.ok(r.lean.risesDown > r.lean.flat + 5 && r.lean.risesUp < r.lean.flat - 5, JSON.stringify(r.lean));
+    assert.deepEqual(r.bakes.filter((b) => !(Math.max(b.baseColor, b.orm) < 1 && b.normal < 3)), [], "baked tiles match the CPU");
+    assert.deepEqual(r.slider, { compiled: 0, changed: true });
+    assert.deepEqual({ compiled: r.playing.compiled, changed: r.playing.changed }, { compiled: 0, changed: true }, "playing builds no material");
+    t.diagnostic(`a frame of a moving material: ${r.playing.median.toFixed(1)} ms, worst ${r.playing.worst.toFixed(1)} ms`);
+    // chrome and glass only mirror their surroundings, which are black here
+    const mirrors = ["chrome", "glass"];
+    assert.deepEqual(r.presets.filter((p) => p.problems.length || (!mirrors.includes(p.id) && !(p.light > 2))), []);
   });
 }

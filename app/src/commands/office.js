@@ -2,13 +2,12 @@
 const S = ["office"];
 
 export function registerOfficeCommands(app) {
-  const live = (a) => a.studio === "office" && !!a.officeUI?.editor;
-  // the commands of the word processor; spreadsheets, slides and whiteboards register their own
-  const writing = (a) => live(a) && a.doc?.office?.kind === "document" && !!a.officeUI.editor.tableContext;
+  // the other Office apps have an `editor` too (the cell editor of a sheet): only the word processor takes these commands
+  const live = (a) => a.studio === "office" && a.doc?.office?.kind === "document" && !!a.officeUI?.editor;
   const ws = () => app.officeUI;
   const ed = () => app.officeUI?.editor;
   const dlg = () => import("../ui/office/dialogs.js");
-  const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: S, enabled: writing, ...extra });
+  const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: S, enabled: live, ...extra });
   const then = (fn) => (a) => {
     fn(a);
     ed()?.focus();
@@ -74,12 +73,12 @@ export function registerOfficeCommands(app) {
     for (const f of files) ed().insertImage(f.bytes, f.name);
   }, { icon: "image" });
   def("office.insertTable", "Table…", () => {
-    const anchor = ws().toolbar.querySelector('[aria-label="Insert table"]') || ws().toolbar;
+    const anchor = ws().tableBtn.offsetParent ? ws().tableBtn : ws().toolbar;
     dlg().then((m) => m.tablePicker(app, anchor, (r, c) => ed().insertTable(r, c)));
   }, { icon: "table" });
   def("office.insertLink", "Link…", () => dlg().then((m) => m.linkDialog(app, ws())), { shortcut: "Mod+K", icon: "link-45deg" });
-  def("office.openLink", "Open Link", () => import("../ui/links.js").then((m) => m.openLink(ed().linkAt(), { app })), { enabled: (a) => writing(a) && !!a.officeUI.editor.linkAt() });
-  def("office.removeLink", "Remove Link", then(() => ed().setLink(null)), { enabled: (a) => writing(a) && !!a.officeUI.editor.linkAt() });
+  def("office.openLink", "Open Link", () => import("../ui/links.js").then((m) => m.openLink(ed().linkAt(), { app })), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });
+  def("office.removeLink", "Remove Link", then(() => ed().setLink(null)), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });
   def("office.insertPageBreak", "Page Break", then(() => ed().insertPageBreak()), { shortcut: "Mod+Enter" });
   def("office.insertRule", "Horizontal Line", then(() => ed().insertRule()), { icon: "hr" });
   def("office.insertFootnote", "Footnote…", async () => {
@@ -100,13 +99,17 @@ export function registerOfficeCommands(app) {
   def("office.editTextBox", "Edit Text Box…", () => des().then((m) => m.textBoxDialog(app, ws(), { edit: true })));
   def("office.insertSectionBreak", "Section Break (Columns)…", () => des().then((m) => m.sectionBreakDialog(app, ws())), { icon: "layout-three-columns" });
   def("office.insertToc", "Table of Contents", () => des().then((m) => m.insertToc(app, ws())), { icon: "list-ol" });
+  const refsUi = () => import("../ui/office/refs-ui.js");
+  def("office.insertCaption", "Caption…", () => refsUi().then((m) => m.captionDialog(app, ws())), { icon: "card-text" });
+  def("office.insertCrossReference", "Cross-Reference…", () => refsUi().then((m) => m.crossReferenceDialog(app, ws())), { icon: "link" });
+  def("office.mailMerge", "Mail Merge…", () => import("../ui/office/merge-ui.js").then((m) => m.toggleMergeBar(app, ws())), { icon: "envelope", checked: (a) => !!a.officeUI?.merge });
   def("office.trackChanges", "Track Changes", () => des().then((m) => m.toggleTrackChanges(app, ws())), { checked: (a) => !!a.officeUI?.prj?.model?.trackChanges });
   def("office.review", "Review Changes…", () => des().then((m) => m.reviewDialog(app, ws())), { icon: "check-square" });
   def("office.acceptAll", "Accept All Changes", () => des().then((m) => m.resolveAll(app, ws(), true)));
   def("office.rejectAll", "Reject All Changes", () => des().then((m) => m.resolveAll(app, ws(), false)));
 
   // ---- tables
-  const inTable = (a) => writing(a) && !!a.officeUI.editor.tableContext();
+  const inTable = (a) => live(a) && !!a.officeUI.editor.tableContext();
   const t = (id, label, op, extra = {}) => def(id, label, then(() => ed().tableOp(op)), { enabled: inTable, ...extra });
   t("office.rowAbove", "Insert Row Above", "rowAbove");
   t("office.rowBelow", "Insert Row Below", "rowBelow");
@@ -117,7 +120,7 @@ export function registerOfficeCommands(app) {
   t("office.deleteTable", "Delete Table", "deleteTable");
   t("office.mergeCells", "Merge Cells", "merge");
   t("office.splitCell", "Split Cell", "split");
-  t("office.headerRow", "Header Row", "header", { checked: (a) => !!a.officeUI?.editor?.tableContext?.()?.t.rows[0].header });
+  t("office.headerRow", "Header Row", "header", { checked: (a) => !!a.officeUI?.editor?.tableContext()?.t.rows[0].header });
   def("office.cellShading", "Cell Shading…", () => dlg().then((m) => m.shadingDialog(app, ws())), { enabled: inTable });
   def("office.tableBorders", "Borders…", () => dlg().then((m) => m.bordersDialog(app, ws())), { enabled: inTable });
   const tact = (op) => () => import("../ui/office/design-ui.js").then((m) => m.tableAction(app, ws(), op));
@@ -129,20 +132,20 @@ export function registerOfficeCommands(app) {
   def("office.tableStyles", "Table Styles…", () => import("../ui/office/design-ui.js").then((m) => m.tableStylesDialog(app, ws())), { enabled: inTable, icon: "table" });
 
   // ---- view
-  def("office.printLayout", "Print Layout", () => (ed().setLayout("print"), ws().refreshToolbar()), { checked: (a) => a.officeUI?.prj?.view?.layout !== "web" });
-  def("office.webLayout", "Web Layout", () => (ed().setLayout("web"), ws().refreshToolbar()), { checked: (a) => a.officeUI?.prj?.view?.layout === "web" });
+  def("office.printLayout", "Print Layout", () => (ed().setLayout("print"), ws().refreshToolbar()), { checked: (a) => a.officeUI?.prj.view.layout !== "web" });
+  def("office.webLayout", "Web Layout", () => (ed().setLayout("web"), ws().refreshToolbar()), { checked: (a) => a.officeUI?.prj.view.layout === "web" });
   def("office.zoomIn", "Zoom In", () => (ed().setZoom((ws().prj.view.zoom || 1) * 1.2), ws().refreshToolbar()), { shortcut: "Mod+=", icon: "zoom-in" });
   def("office.zoomOut", "Zoom Out", () => (ed().setZoom((ws().prj.view.zoom || 1) / 1.2), ws().refreshToolbar()), { shortcut: "Mod+-", icon: "zoom-out" });
   def("office.zoom100", "Actual Size", () => (ed().setZoom(1), ws().refreshToolbar()), { shortcut: "Mod+0" });
   def("office.zoomWidth", "Fit Page Width", () => (ed().zoomToWidth(), ws().refreshToolbar()));
   def("office.showOutline", "Outline", () => ws().showPanel("outline"));
   def("office.showStyles", "Styles Panel", () => ws().showPanel("styles"));
-  def("office.spellcheck", "Check Spelling as You Type", (a) => (a.setPref("officeSpellcheck", a.prefs.officeSpellcheck === false), ed()?.relayout()), { checked: (a) => a.prefs.officeSpellcheck !== false, enabled: () => true });
-  def("office.darkPage", "Dark Page in Dark Mode", (a) => (a.setPref("officeDarkPage", !a.prefs.officeDarkPage), ed()?.relayout()), { checked: (a) => !!a.prefs.officeDarkPage, enabled: () => true });
+  def("office.spellcheck", "Check Spelling as You Type", (a) => (a.setPref("officeSpellcheck", a.prefs.officeSpellcheck === false), ed()?.relayout()), { checked: (a) => a.prefs.officeSpellcheck !== false });
+  def("office.darkPage", "Dark Page in Dark Mode", (a) => (a.setPref("officeDarkPage", !a.prefs.officeDarkPage), ed()?.relayout()), { checked: (a) => !!a.prefs.officeDarkPage });
 
   // ---- document
   def("office.pageSetup", "Page Setup…", () => dlg().then((m) => m.pageSetupDialog(app, ws())), { icon: "file-earmark-text" });
-  def("office.headerFooter", "Header & Footer…", () => dlg().then((m) => m.headerFooterDialog(app, ws())));
+  def("office.headerFooter", "Header & Footer…", (_a, args) => dlg().then((m) => m.headerFooterDialog(app, ws(), args || {})));
   def("office.properties", "Document Properties…", () => dlg().then((m) => m.propertiesDialog(app, ws())), { icon: "info-circle" });
   def("office.wordCount", "Word Count…", () => dlg().then((m) => m.wordCountDialog(app, ws())), { icon: "123" });
   // every Office kind: the active app's own export dialog, or the suite's generic one (office/services/export.js)
@@ -151,5 +154,5 @@ export function registerOfficeCommands(app) {
   for (const [f, label] of [["docx", "Word (.docx)"], ["odt", "OpenDocument (.odt)"], ["rtf", "Rich Text (.rtf)"], ["pdf", "PDF (.pdf)"], ["html", "Web Page (.html)"], ["md", "Markdown (.md)"], ["txt", "Plain Text (.txt)"]]) {
     def(`office.export${f[0].toUpperCase()}${f.slice(1)}`, label, () => dlg().then((m) => m.exportOffice(app, ws(), f)));
   }
-  def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => live(a) && !!a.doc?.importReport });
+  def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => a.studio === "office" && !!a.doc?.importReport });
 }

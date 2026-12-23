@@ -65,6 +65,7 @@ const defaultPrefs = () => ({
   codeFontSize: 13,
   codeFormatOnSave: false,
   codeFormatOnPaste: false, // re-format pasted CSS/JSON/HTML blocks
+  sheetLanguage: "auto", // spreadsheets: separators, dates and function names: auto (app language) | en | de
   codeUseTabs: false, // indent with tabs when formatting
   codeLineWidth: 100, // wrap width of the HTML formatter
   codeQuoteStyle: "keep", // attribute quotes: keep | double | single
@@ -86,6 +87,11 @@ const defaultPrefs = () => ({
   codeMeasurePpi: 96, // pixels per inch behind mm / cm / in / pt (96 = CSS reference)
   codeMeasureDpr: false, // count device pixels (CSS px x device pixel ratio) for physical units
   codeViewportSizes: [], // saved preview sizes [{ name, w, h }]
+  codeDiskFolders: true, // edit opened folders on disk (off: a copy inside the document)
+  codeAutoSave: false, // write files of a folder on disk by itself shortly after typing
+  codeShowAllFiles: false, // also list what .gitignore names, node_modules and build output
+  codeLinkedFiles: true, // a page opened alone loads its styles, scripts, images and fonts
+  codeLinkedWeb: true, // ... also from the web (https)
   codePreviewPort: 0, // local preview server port (0 = 5520 or any free port)
   codePreviewLan: false, // let other devices in the network open the local preview (opt-in, warned)
   codePreviewSpa: false, // serve the entry page for unknown extension-less paths (single-page apps)
@@ -97,6 +103,7 @@ const defaultPrefs = () => ({
   // security and AI
   confirmExternal: true,
   aiEnabled: false,
+  aiReadSecrets: false, // the assistant may read .env and key files of opened folders
   updateCheckAuto: false, // check GitHub for a newer release at start-up (once a day); off by default
   updateAutoDownload: false, // desktop: also download (not install) a found update in the background
   updateLastCheck: 0,

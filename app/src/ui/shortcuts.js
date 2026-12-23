@@ -29,8 +29,8 @@ export function installShortcuts(app) {
   // Code and Vibe have no canvas selection and undo in their own editors: only these general commands apply there.
   const generalInCode = /^(file|studio|help|vibe)\.|^edit\.(preferences)$|^view\.(theme|lowPower)$/;
   // the other workspace studios (Office, Proto, Scene, World): undo/redo are the app's, their edits live in doc history
-  const generalInOffice = /^(file|studio|help|vibe)\.|^edit\.(preferences|undo|redo)$|^view\.(theme|lowPower)$/;
-  const inFields = /^file\.(save|saveAs|saveAll|open)$/;
+  const generalInOffice = /^(file|studio|help|vibe|comments)\.|^collab\.addCommentHere$|^edit\.(preferences|undo|redo)$|^view\.(theme|lowPower)$/;
+  const inFields = /^file\.(save|saveAs|saveAll|open)$|^collab\.addCommentHere$|^comments\./;
   const workspaceStudio = (s) => !!STUDIOS[s]?.workspace; // Code, Vibe, Office and later workspace studios
   rebuild();
   app.on("commands", rebuild);
@@ -46,7 +46,7 @@ export function installShortcuts(app) {
   function fromField(ev) {
     const key = normalize(ev);
     const c = (isMac ? ev.metaKey : ev.ctrlKey) && table.find((x) => inFields.test(x.id) && x.key === key && x.mod && x.alt === ev.altKey && x.shift === ev.shiftKey);
-    if (!c) return false;
+    if (!c || (!c.id.startsWith("file.") && ev.target.closest?.(".of-cpop"))) return false; // a comment being written stays open
     ev.preventDefault();
     const field = ev.target;
     if (/(INPUT|TEXTAREA)$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value

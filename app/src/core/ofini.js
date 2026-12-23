@@ -12,6 +12,7 @@ import { WebProject, attachWeb } from "./web.js";
 import { OfficeProject } from "./office.js";
 import { walk } from "./nodes.js";
 import { migrateDocumentJson } from "./ofini-migrate.js";
+import { usesOverrides, loadMasterSync } from "../engine/layout/masters.js";
 import { dlState, buildPageDL, ensureMeshEngine, ensureGradientEngine, gradientExtras } from "../engine/dl.js";
 import { loadPixelEngine } from "../engine/pixel/registry.js";
 import { renderToCanvas } from "../engine/backends/canvas.js";
@@ -36,12 +37,15 @@ async function bytesToCanvas(bytes, mime = "image/png") {
  * Serializes a document to .ofini bytes. `embedMedia`: referenced Scene media (core/office.js) is written into the
  * file and its paths dropped, for copies that leave this computer (sharing, sending).
  */
-export async function saveOfini(doc, { embedMedia = false } = {}) {
+export async function saveOfini(doc, { embedMedia = false, session = false } = {}) {
+  await doc.web?.prepare?.(session); // a folder on disk: reads the files that are not in memory yet
   const files = { mimetype: [strToU8(OFINI_MIME), { level: 0 }] };
   let officeEntries = null;
   if (doc.office) doc.office.saving = { base: doc.path ? String(doc.path).replace(/[\\/][^\\/]*$/, "") || null : null, embed: !!embedMedia };
   try {
+    if (doc.web) doc.web.session = session; // a copy for this device keeps only the unsaved files of a folder
     files["document.json"] = strToU8(JSON.stringify(doc.toJSON()));
+    if (doc.web) for (const [name, bytes] of Object.entries(doc.web.entries())) files[name] = [bytes, { level: bytes.length > 512 ? 6 : 0 }];
     officeEntries = doc.office ? doc.office.entries() : null;
   } finally {
     if (doc.office) doc.office.saving = null;
@@ -68,8 +72,8 @@ export async function saveOfini(doc, { embedMedia = false } = {}) {
     },
     { masters: true },
   );
+  if (usesOverrides(doc)) jobs.push(loadMasterSync()); // changed master items follow their master from the first edit on
   await Promise.all(jobs);
-  if (doc.web) for (const [name, bytes] of Object.entries(doc.web.entries())) files[name] = [bytes, { level: bytes.length > 512 ? 6 : 0 }];
   if (doc.web?.gitFiles) for (const [name, bytes] of Object.entries(doc.web.gitEntries())) files[name] = [bytes, { level: 0 }]; // history travels with the file; objects are already zlib-compressed
   if (officeEntries) for (const [name, bytes] of Object.entries(officeEntries)) files[name] = [bytes, { level: 0 }]; // Office Studio images
   try {
@@ -93,7 +97,7 @@ export async function saveOfini(doc, { embedMedia = false } = {}) {
 export const OFINI_LIMITS = { entries: 100000, entry: 1024 * 1048576, total: 2048 * 1048576 };
 
 /** Loads a document from .ofini bytes. */
-export async function loadOfini(bytes) {
+export async function loadOfini(bytes, { session = false } = {}) {
   let entries;
   // zip bomb guard: fflate allocates what each entry header declares, so cap entries and declared sizes up front
   let total = 0, count = 0;
@@ -156,6 +160,7 @@ export async function loadOfini(bytes) {
   }
   if (json.web) {
     doc.web = WebProject.fromManifest(json.web, (path) => entries[`web/files/${path}`]);
+    if (!session) delete doc.web.settings.disk; // only this device's own copies may name a folder
     attachWeb(doc);
     const git = new Map();
     for (const [name, bytes] of Object.entries(entries)) if (name.startsWith("web/git/")) git.set(name.slice(8), bytes);

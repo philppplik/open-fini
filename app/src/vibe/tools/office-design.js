@@ -122,6 +122,87 @@ export function officeDesignTools(app) {
       return { inserted: true, at, levels: toc.levels, entries: D.tocEntries(m, toc.levels).map((e) => `${"  ".repeat(e.level - 1)}${e.text}`) };
     }),
 
+    tool("office_insert_caption", "Adds a numbered caption to the block at `index` of the active text document: below a picture or paragraph, above a table (index = the table's block index). Numbers count per label in reading order and update themselves. Watch out: pass only the caption text, never the label or number (label Figure, text \"Sales by region\" gives \"Figure 2: Sales by region\"); use the label the document already uses, in its language.", {
+      index: S.num("Block index of the picture's paragraph or the table"),
+      text: S.str("Caption text without label and number"),
+      label: S.str("Label, e.g. Figure, Table, Equation, Abbildung (default: Table for tables, otherwise Figure)"),
+    }, ["index"], async ({ index, text = "", label }) => {
+      const { m, commit } = await textDoc();
+      const R = await import("../../engine/office/refs.js");
+      const b = blockAt(m, index);
+      if (b.type !== "paragraph" && b.type !== "table") throw new Error(`Block ${index} is a ${b.type}; captions belong to pictures, paragraphs and tables.`);
+      const table = b.type === "table";
+      const used = R.usedLabels(m);
+      const r = R.insertCaption(m, [index], label || used.find((l) => /^tab/i.test(l) === table) || (table ? "Table" : "Figure"), text);
+      commit("Insert Caption", r.doc);
+      return { at: r.pos.path[0], caption: R.shownText(r.doc, r.pos.path) };
+    }),
+
+    tool("office_insert_reference", "Inserts a cross-reference to a heading, a caption or a numbered paragraph into the paragraph at block `index`, at the end or right after the words `after`. The reference follows its target: numbers, texts and pages update themselves. Without `target` it lists what can be referred to. Watch out: never type \"see Figure 2\" as plain text; write \"see \" and insert the reference after it.", {
+      index: S.num("Block index of the paragraph that gets the reference"),
+      target: S.num("Block index of the heading, caption or numbered paragraph to refer to"),
+      show: S.str("label (\"Figure 2\"), number, text (heading or caption text), full (whole caption) or page; default: label for captions, number for numbered paragraphs, text for headings", { enum: ["label", "number", "text", "full", "page"] }),
+      after: S.str("Words in the paragraph the reference follows (default: its end)"),
+    }, [], async ({ index, target, show, after }) => {
+      const { m, M, commit } = await textDoc();
+      const R = await import("../../engine/office/refs.js");
+      const targets = R.refTargets(m).filter((x) => x.path.length === 1);
+      const list = targets.map((x) => ({ index: x.path[0], kind: x.kind, text: x.full.slice(0, 120), ...(x.number ? { number: x.number } : {}) }));
+      if (!Number.isInteger(target)) return { targets: list };
+      const to = targets.find((x) => x.path[0] === target);
+      if (!to) throw new Error(`Block ${target} is not a heading, caption or numbered paragraph. Possible targets: ${list.slice(0, 40).map((x) => `${x.index} “${x.text}”`).join(", ") || "none"}.`);
+      const p = blockAt(m, index, "paragraph");
+      const kinds = R.showsFor(to);
+      if (show && !kinds.includes(show)) throw new Error(`This ${to.kind} can be shown as ${kinds.join(", ")}.`);
+      const at = after ? M.paraText(p).indexOf(after) : M.paraLength(p);
+      if (at < 0) throw new Error(`The paragraph does not contain “${after}”.`);
+      const { doc, bm } = R.ensureBookmark(m, to.path);
+      const r = M.insertInline(doc, { path: [index], offset: after ? at + after.length : at }, [{ type: "field", field: "ref", to: bm, show: show || kinds[0] }]);
+      commit("Cross-Reference", r.doc);
+      return { paragraph: R.shownText(r.doc, [index]) };
+    }),
+
+    tool("office_mail_merge", "Mail merge: turns the active text document into one letter per row of a table. Write fields as «Column name» in the text first (office_insert_blocks, office_replace_text), e.g. \"Dear «First name» «Name»,\". action check reports the fields, fields missing in the data and rows with empty values; create opens all letters as one NEW document, each on its own page (then office_export for PDF). Data: an open spreadsheet (first row = column names) or rows. Watch out: run check first and fix missing fields; the letter itself stays unchanged; headers and footers in the new document are those of the first letter.", {
+      action: S.str("check or create", { enum: ["check", "create"] }),
+      spreadsheet: S.str("Name of the open spreadsheet with the data (office_list_documents)"),
+      sheet: S.str("Sheet name (default: the active sheet)"),
+      rows: { type: "array", items: { type: "object" }, description: "Data instead of a spreadsheet, e.g. [{\"First name\":\"Ada\",\"Name\":\"Lovelace\"}]" },
+      from: S.num("First row to use, counted from 1 without the header (default 1)"),
+      to: S.num("Last row to use (default: all)"),
+    }, ["action"], async ({ action, spreadsheet, sheet, rows, from = 1, to }) => {
+      const { m, commit } = await textDoc();
+      const [G, ui] = await Promise.all([import("../../engine/office/merge.js"), import("../../ui/office/merge-ui.js")]);
+      const d = app.doc;
+      let data;
+      if (rows?.length) {
+        const cols = [...new Set(rows.flatMap((r) => Object.keys(r || {})))];
+        data = G.tableFrom([cols, ...rows.map((r) => cols.map((c) => String(r?.[c] ?? "")))]);
+      } else {
+        const all = app.docs.filter((x) => x.office?.kind === "sheet");
+        const src = all.find((x) => x.name === spreadsheet) || all.find((x) => x.name.toLowerCase() === String(spreadsheet || "").toLowerCase()) || (!spreadsheet && all.length === 1 ? all[0] : null);
+        if (!src) throw new Error(`Pass rows or the name of an open spreadsheet. Open spreadsheets: ${all.map((x) => x.name).join(", ") || "none"}.`);
+        const { sheetByName } = await import("../../office/sheet/model.js");
+        const sh = sheet ? sheetByName(src.office.model, sheet) : null;
+        if (sheet && !sh) throw new Error(`No sheet “${sheet}”. Sheets: ${src.office.model.sheets.map((s) => s.name).join(", ")}.`);
+        data = await ui.sheetTable(src, sh?.id);
+      }
+      if (!data.records.length) throw new Error("The data has no rows below the column names.");
+      const next = G.addFields(m, G.fieldsIn(m, data.headers));
+      const fields = G.fieldsIn(next);
+      const missing = fields.filter((f) => G.matchField(data.headers, f) < 0);
+      const list = data.records.slice(Math.max(0, Math.round(from) - 1), to ? Math.round(to) : undefined);
+      const empty = Object.fromEntries(fields.filter((f) => !missing.includes(f)).map((f) => [f, list.filter((r) => !r[G.matchField(data.headers, f)]).length]).filter(([, n]) => n));
+      const info = { columns: data.headers, letters: list.length, fields, missingInData: missing, emptyValues: empty };
+      if (action === "check") return info;
+      if (!fields.length) throw new Error(`The text has no fields. Write them as «Column name»; columns: ${data.headers.join(", ")}.`);
+      if (missing.length) throw new Error(`Not in the data: ${missing.join(", ")}. Columns: ${data.headers.join(", ")}.`);
+      if (!list.length) throw new Error("No rows between from and to.");
+      if (list.length > 500) throw new Error("At most 500 letters at a time; use from and to, or Document ▸ Mail Merge for one PDF.");
+      if (next !== m) commit("Mail Merge", next);
+      const made = await ui.lettersDocument(app, null, list.map((r) => G.mergeDoc(next, data.headers, r)), `${d.name} (letters)`);
+      return { ...info, document: made.name };
+    }),
+
     tool("office_track_changes", "Tracked changes of the active text document. action: on / off (record later edits as insertions, deletions, format changes, paragraph changes, splits and joins), list (every change with id, kind, author and text), accept or reject (all, or filtered by ids from list, author or kind). While tracking is on, Vibe's own edits are tracked too, authored Vibe (AI). Watch out: list before accepting so you do not accept changes the user wanted to review, and accepting or rejecting cannot be told apart from an edit after saving.", {
       action: S.str("on, off, list, accept or reject", { enum: ["on", "off", "list", "accept", "reject"] }),
       ids: { type: "array", items: { type: "number" }, description: "Change ids from action list (default: all)" },

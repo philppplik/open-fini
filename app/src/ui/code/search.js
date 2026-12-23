@@ -50,12 +50,18 @@ export function createSearchPanel(ws) {
   };
 
   let hits = []; // { path, line, col, from, to, text }
-  function search() {
+  let ticket = 0;
+  /** False when a newer search took over while files of a folder on disk were read. */
+  async function search() {
     const re = rx();
+    const mine = ++ticket;
     hits = [];
-    if (!re) return;
+    if (!re) return true;
+    const found = [];
+    const texts = web.disk && (await web.peekAll(() => mine === ticket));
+    if (mine !== ticket) return false;
     outer: for (const path of web.paths) {
-      const text = web.text(path);
+      const text = texts ? texts.get(path) : web.text(path);
       if (text == null) continue;
       re.lastIndex = 0;
       let m;
@@ -69,10 +75,12 @@ export function createSearchPanel(ws) {
         const line = lineOf(lineStarts, m.index);
         const ls = lineStarts[line];
         const le = text.indexOf("\n", ls);
-        hits.push({ path, line: line + 1, col: m.index - ls + 1, from: m.index, to: m.index + m[0].length, text: text.slice(ls, le < 0 ? text.length : le), start: m.index - ls });
-        if (hits.length >= MAX_RESULTS) break outer;
+        found.push({ path, line: line + 1, col: m.index - ls + 1, from: m.index, to: m.index + m[0].length, text: text.slice(ls, le < 0 ? text.length : le), start: m.index - ls });
+        if (found.length >= MAX_RESULTS) break outer;
       }
     }
+    hits = found;
+    return true;
   }
 
   function render() {
@@ -107,8 +115,7 @@ export function createSearchPanel(ws) {
 
   const run = debounce(() => {
     state.query = find.value;
-    search();
-    render();
+    search().then((done) => done && render());
   }, 200);
   find.addEventListener("input", run);
   find.addEventListener("keydown", (e) => {
@@ -126,10 +133,12 @@ export function createSearchPanel(ws) {
     const files = new Set(hits.map((x) => x.path));
     const ok = await confirmDialog({ title: "Replace in files", message: `Replace ${hits.length} match${hits.length === 1 ? "" : "es"} in ${files.size} file${files.size === 1 ? "" : "s"} with “${state.replace}”?`, ok: "Replace all" });
     if (!ok) return;
+    await web.load?.([...files]);
     const replacement = state.regex ? state.replace : state.replace.replace(/\$/g, "$$$$");
     ws.step(() => {
       for (const path of files) {
         const old = web.text(path);
+        if (old == null) continue;
         re.lastIndex = 0;
         const next = old.replace(re, replacement);
         if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });

@@ -6,6 +6,7 @@ import { t, N_ } from "../../i18n/index.js";
 import { openDialog } from "../toolkit/ui.js";
 import { formatRange } from "../toolkit/selection.js";
 import * as D from "./depth.js";
+import { numberText, localValueText, inputToCanonical } from "./notation.js";
 import { cellLook, sheetPages } from "./render.js";
 import { rcKey } from "./formula.js";
 
@@ -17,6 +18,8 @@ const check = (label, on = false) => {
   return { box, el: h("label.of-sheet__check", box, h("span", t(label))) };
 };
 const sel = (view) => formatRange(view.clampRange(view.range));
+/** "3,5" typed in a dialog → "3.5"; text stays. */
+const localToPlain = (text, loc) => (/^\s*[+-]?[\d.]*,?\d+\s*$/.test(text) ? inputToCanonical(text, loc).replace(/,/g, "") : text);
 /** Runs a model change and reports its error as a toast instead of closing the dialog. */
 const attempt = (view, close, label, fn) => {
   try {
@@ -78,9 +81,9 @@ export function validationDialog(view) {
   const rule = D.validationAt(view.sheet, view.sel.r, view.sel.c);
   const rangeIn = input(rule?.range || sel(view), { "aria-label": t("Apply to range") });
   const type = select([["list", N_("List of values")], ["number", N_("Number")], ["integer", N_("Whole number")], ["textLength", N_("Text length")]], rule?.type || "list");
-  const items = input(rule?.list?.join(", ") || rule?.source || "", { placeholder: t("Red, Green, Blue or Sheet1!A1:A10"), "aria-label": t("Items or source range") });
-  const min = input(rule?.min ?? "", { "aria-label": t("Minimum"), inputmode: "decimal" });
-  const max = input(rule?.max ?? "", { "aria-label": t("Maximum"), inputmode: "decimal" });
+  const items = input(rule?.list?.map((x) => localValueText(x, view.loc)).join(`${view.loc.list} `) || rule?.source || "", { placeholder: t("Red, Green, Blue or Sheet1!A1:A10"), "aria-label": t("Items or source range") });
+  const min = input(numberText(rule?.min ?? "", view.loc), { "aria-label": t("Minimum"), inputmode: "decimal" });
+  const max = input(numberText(rule?.max ?? "", view.loc), { "aria-label": t("Maximum"), inputmode: "decimal" });
   const msg = input(rule?.message || "", { "aria-label": t("Error message") });
   const blank = check(N_("Allow blank cells"), rule ? rule.allowBlank !== false : true);
   const sync = () => {
@@ -105,7 +108,7 @@ export function validationDialog(view) {
             return D.addValidation(view.model, view.sid, {
               range: rangeIn.value,
               type: type.value,
-              ...(type.value === "list" ? (isRange ? { source: text.includes("!") ? text : `${view.sheet.name}!${text}` } : { list: text.split(/\s*[,;]\s*/).filter(Boolean) }) : { min: min.value, max: max.value }),
+              ...(type.value === "list" ? (isRange ? { source: text.includes("!") ? text : `${view.sheet.name}!${text}` } : { list: text.split(view.loc.list === ";" && text.includes(";") ? /\s*;\s*/ : /\s*[,;]\s*/).filter(Boolean).map((x) => localToPlain(x, view.loc)) }) : { min: localToPlain(min.value, view.loc), max: localToPlain(max.value, view.loc) }),
               allowBlank: blank.box.checked,
               message: msg.value.trim(),
             });
@@ -120,12 +123,12 @@ export function validationDialog(view) {
 export function listPicker(view) {
   const s = view.sheet;
   const rule = D.validationAt(s, view.sel.r, view.sel.c);
-  const items = D.listItems(view.model, s, rule, (sid, r, c) => view.calc.get(sid, r, c));
+  const items = D.listItems(view.model, s, rule, (sid, r, c) => view.calc.get(sid, r, c)).map((x) => localValueText(x, view.loc));
   if (!items.length) return view.app.toast(t("The list of this cell is empty."), "warning", 3000);
   view.listEl?.remove();
   const b = view.cellRect(view.sel.r, view.sel.c);
   const z = view.zoom;
-  const current = cellLook(s, view.calc, view.sel.r, view.sel.c).text;
+  const current = cellLook(s, view.calc, view.sel.r, view.sel.c, null, view.loc).text;
   const close = () => {
     menu.remove();
     view.listEl = null;
@@ -245,7 +248,7 @@ export async function printSheet(view) {
   const [{ measurer }, { renderToCanvas }] = await Promise.all([import("../../core/fonts.js"), import("../../engine/backends/canvas.js")]);
   const s = view.sheet;
   const opts = D.printOptions(s);
-  const pages = sheetPages(view.model, s.id, view.calc, { measurer, ...opts });
+  const pages = sheetPages(view.model, s.id, view.calc, { measurer, loc: view.loc, ...opts });
   const urls = pages.map((pg) => renderToCanvas(pg, { scale: 2, bg: "#ffffff", width: Math.round(pg.width * 2), height: Math.round(pg.height * 2) }).toDataURL("image/png"));
   const frame = h("iframe", { title: t("Print"), "aria-hidden": "true", style: "position:fixed;right:0;bottom:0;width:0;height:0;border:0" });
   document.body.append(frame);

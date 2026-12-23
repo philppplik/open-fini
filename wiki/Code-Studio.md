@@ -6,6 +6,8 @@ The Code studio builds websites inside an OpenFini document. It combines a real 
 
 - **New website:** *File ▸ New*, choose Code. Pick Blank, Landing page, Portfolio, Blog, Documentation or Link in bio, or a framework starter ([[Frameworks and Libraries]]).
 - **Open files or a folder:** Markdown, LaTeX, JSON, YAML and other text files open as one-file projects; folders keep their structure ([[Markdown and LaTeX]]).
+- **Folders on disk:** *File ▸ Open Folder* edits the files themselves (desktop app, Chrome, Edge). *Save* writes them, changes by Git or other programs appear, and if both sides changed you compare and choose. Other browsers open a copy.
+- **A single page:** an `.html` file opened alone also loads its styles, scripts, images and fonts, listed as *Linked files*.
 - **Import:** *Import a folder…* or *Import files…* on the start screen, or drag a folder onto the Explorer.
 - The project is stored inside the `.ofini` file (`web/files/…`), next to your design pages, so one file holds the artwork and the site.
 
@@ -31,7 +33,7 @@ Select on the canvas or in the Navigator (`Alt`-click selects the parent). Selec
 
 ### Editing assets in a design studio
 
-Right-click a PNG, JPEG or WebP image in Assets or the Explorer and choose *Open in Pixel Studio*, or an SVG and choose *Open in Vector Studio*. The image opens as its own document; *File ▸ Save* (`Mod+S`) writes it back into the project file in the same format, and *Save Back to Website and Return* also switches back to the Code studio. SVG is rewritten from the drawing, so comments and scripts in it are not kept.
+Right-click a PNG, JPEG or WebP image in Assets or the Explorer and choose *Open in Pixel Studio*, or an SVG and choose *Open in Vector Studio*. The image opens as its own document; *File ▸ Save* (`Mod+S`) writes it back into the project file in the same format, and *Save Back and Return* also switches back to the Code studio. SVG is rewritten from the drawing, so comments and scripts in it are not kept.
 
 ### Terminal
 

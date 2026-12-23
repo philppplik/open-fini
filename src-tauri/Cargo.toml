@@ -1,6 +1,6 @@
 [package]
 name = "openfini"
-version = "1.4.0-beta.1"
+version = "1.4.0-beta.2"
 description = "OpenFini - a lightweight, open-source creative suite (desktop shell)"
 authors = ["OpenFini contributors"]
 license = "MIT"
@@ -37,6 +37,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The hash an approval of a command is bound to (src/proc_policy.rs); already in the tree through tauri.
 sha2 = "0.11"
+# Project folders on disk (src/workspace_files.rs, workspace_watch.rs): walking with .gitignore rules (Unlicense OR MIT),
+# change notifications of the operating system (CC0-1.0). Deleted files go to the trash: `trash` (MIT) below, Windows itself.
+ignore = "0.4"
+notify = "8"
 
 # Desktop only: a second launch hands its arguments to the running instance.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
@@ -56,17 +60,26 @@ enigo = { version = "0.6", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tauri-plugin-global-shortcut = "2"
 
+[target.'cfg(not(windows))'.dependencies]
+trash = "5"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_Security",
+  # Win32_Storage_FileSystem: replacing a file with its permissions (src/workspace_files.rs)
   # the process host (src/proc/windows.rs): job objects, pseudo consoles, listening ports, installed shells
   "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp",
-  "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation",
+  "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation",
 ] }
+# Unpacks the engine of local models (src/packs.rs); llama.cpp publishes a .zip for Windows, .tar.gz elsewhere.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # The process host on Linux and macOS (src/proc/unix.rs): sessions, signals and pseudo terminals. Already in the tree.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# Unpack the engine of local models (src/packs.rs). Already in the tree through the updater.
+tar = "0.4"
+flate2 = "1"
 
 # Tuned for a tiny native binary. Build time is traded for size.
 [profile.release]

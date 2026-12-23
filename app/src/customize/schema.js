@@ -195,6 +195,11 @@ export const SETTINGS = [
   { key: "codeMeasurePpi", section: "code", type: "integer", min: 20, max: 1000, label: "Measure tool pixels per inch (96 = CSS reference)", check: int(20, 1000) },
   { key: "codeMeasureDpr", section: "code", type: "boolean", label: "Measure tool counts device pixels", check: bool },
   { key: "codeViewportSizes", section: "code", type: "json", label: "Saved preview sizes", check: (v) => Array.isArray(v) && v.length <= 12 && v.every((s) => s && typeof s.name === "string" && Number.isFinite(s.w) && Number.isFinite(s.h)) },
+  { key: "codeDiskFolders", section: "code", type: "boolean", label: "Edit opened folders on disk", check: bool },
+  { key: "codeAutoSave", section: "code", type: "boolean", label: "Save files of a folder automatically", check: bool },
+  { key: "codeShowAllFiles", section: "code", type: "boolean", label: "List ignored files, packages and build output", check: bool },
+  { key: "codeLinkedFiles", section: "code", type: "boolean", label: "Load the linked files of a single page", userOnly: true, check: bool },
+  { key: "codeLinkedWeb", section: "code", type: "boolean", label: "Load linked files from the web", userOnly: true, check: bool },
   { key: "codePreviewPort", section: "code", type: "integer", min: 0, max: 65535, label: "Local preview server port (0 = 5520 or any free port; otherwise 1024 to 65535)", check: (v) => v === 0 || (Number.isInteger(v) && v >= 1024 && v <= 65535) },
   { key: "codePreviewSpa", section: "code", type: "boolean", label: "Local preview: single-page app fallback", check: bool },
   // userOnly: these change what leaves the device, so profiles never carry them and the assistant cannot set them

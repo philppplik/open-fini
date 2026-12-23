@@ -61,6 +61,7 @@ export class GitService extends Emitter {
 
   async init({ branch = "main" } = {}) {
     await this.ready();
+    if (this.web.disk) throw new Error("This project is a folder on disk. Use Git in the terminal there; Source Control works on projects inside a document.");
     if (this.exists) throw new Error("This project already has a Git repository.");
     this.web.gitFiles = new Map();
     this.repo = this.G.GitRepo.init(this.web.gitFiles, { branch, onChange: () => this.web._dirtySoon() });

@@ -67,7 +67,8 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
-| `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
+| `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
+| `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
 | `ofini version` | Version, document format, JavaScript engine and platform |
@@ -140,6 +141,24 @@ templates), `scene` (the Scene Studio's templates) and `proto` (`blank`, `deskto
 with a 390 × 844 frame; `--size` makes one frame of any size). `ofini new --list` prints every template id. New
 projects have no preview image; the app adds one when it saves them.
 
+## Layouts
+
+`ofini layout <command> <file.ofini>` changes pages with the same functions as the app and the assistant (the capability
+registry, [reference with every option](capabilities.md#registry-reference)). `ofini layout page create` and
+`ofini layout page-create` are the same. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+
+```bash
+ofini layout page-list book.ofini --json
+ofini layout page-create book.ofini --after page:last --count 4 --in-place
+ofini layout page-delete book.ofini --pages page:5-6 --dry-run
+ofini layout master-create book.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner --in-place
+ofini layout master-item-override book.ofini --pages page:3 --items Header --text "Contents" --in-place
+```
+
+Pages are named by reference: `page:3`, `page:3-8`, `page:5-`, `page:odd`, `page:even`, `page:inner` (all but the first and
+last), `page:last`, `all`, an id, or a list with exceptions such as `all,!page:1`. With `--json` an error is an object with a
+`code`, the `candidates` that exist and an example call.
+
 ## Proto designs
 
 `ofini proto <command>` works with Proto Studio designs (Labs) through the same engine modules as the app
@@ -155,7 +174,7 @@ proto <command>` lists every option.
 | `ofini proto inspect <file> --node <ids> [--resolved] [--css]` | Full JSON of layers (also instance-inner keys such as `n5/n22`), the resolved layer, its CSS declarations and its solver box |
 | `ofini proto validate <file...> [--strict]` | Schema, references and limits; exit code 1 on errors (and on a newer schema) |
 | `ofini proto lint <file...> [--rules] [--format text\|json\|sarif] [--fix]` | Design lint (below); exit code 1 on errors (`--strict`: warnings too); `--fix` writes `<name>.fixed.ofini` (or `--out`, `--in-place`) |
-| `ofini proto render <file> [--node \| --page] [--out]` | SVG of layers (default: the top-level layers of the first page, one file each) through the pure layout solver; `--mode`, `--scale`, `--background`, `--media embed\|link\|none` |
+| `ofini proto render <file> [--node \| --page] [--out]` | SVG of layers (default: the top-level layers of the first page, one file each; `--background page` puts the page's color behind them, nothing when it is transparent) through the pure layout solver; `--mode`, `--scale`, `--background`, `--media embed\|link\|none` |
 | `ofini proto assets <file> [--node] [--out dir]` | Vector layers (or the chosen layers) as SVG and embedded media as files, into `<name>-assets` |
 | `ofini proto tokens <file> [--format dtcg\|css\|tailwind\|swift\|json] [--mode]` | Design tokens: DTCG 2025.10 (default), CSS custom properties, Tailwind v4 `@theme`, Swift, or plain values per variable name (`json`) |
 | `ofini proto export <file> [--format html\|react\|react-tailwind\|tailwind\|swiftui] [--node \| --page] [--out dir\|-]` | Code export ([user guide](proto-studio.md#code-export)) into `<name>-<format>` (default html): pages, components, variables and images; `--js` for JavaScript React, `--data-ids` marks elements with layer ids, `--keep-wrappers`, `--mode`; `-o -` prints the text files. `--format prototype-html` writes one offline HTML file that plays the prototype ([user guide](proto-studio.md#export-as-an-html-prototype)) to `<name>.prototype.html` (or `-o file.html`, `-o folder/`, `-o -`); `--flow <id or name>` picks the starting flow, `--node` a starting frame |
@@ -164,6 +183,7 @@ proto <command>` lists every option.
 | `ofini proto diff <a> <b>` | Structural diff: pages, layers (with the changed fields), collections, variables, styles, media; exit code 1 when they differ |
 | `ofini proto import <file\|->` | A new design from HTML (static CSS cascade, approximate), SVG, a Sketch file, a Penpot export or an image (`--from` forces the format; `-o` the output, default `<name>.ofini`; `--width` the HTML viewport); `--into <design>` adds the import to a design instead (with `--out`, `--in-place` or `--dry-run`; Sketch and Penpot pages become pages, `--one-page` puts them side by side). Prints the import report. Figma `.fig` files (Labs: read only, best effort) need `--from fig`; without it they exit 4 |
 | `ofini proto link <design> <project-folder>` | The Code studio link against a folder: syncs the DTCG tokens file both ways (`--tokens`, default `tokens/tokens.json`, three-way per token with the state stored in the design; `--prefer design\|file` decides tokens changed on both sides) and writes `tokens.css` and the linked layers (`--node`, default every top-level frame and component) as code between guarded markers into `--dir` (default `proto`) in `--format`. Code outside the markers is never changed; regions edited by hand are kept, conflicts exit 1 unless `--overwrite`. The design keeps the link and sync state: `--in-place`, `--out`, `--dry-run`, or `--status` (report only) |
+| `ofini proto page <file> [--page] [--background transparent\|#rrggbb] [--rename]` | Sets a page's background ([transparent](proto-studio.md#transparent-canvas) or a color) or name; needs `--out`, `--in-place` or `--dry-run` |
 | `ofini proto apply <file> <ops.json\|->` | Applies operations (one object, an array or `{ "ops": [...] }`; also `--ops '<json>'`) as one all-or-nothing batch; needs `--out`, `--in-place` or `--dry-run`; `--seed` makes new ids reproducible |
 
 `--mode Theme=dark,Density=compact` picks variable modes by collection and mode name (or id); for `render`, `inspect`
@@ -209,18 +229,20 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 
 | Command | What it does |
 | --- | --- |
-| `ofini world info <file...>` | Scenes and bounds, nodes by type, meshes, triangles, materials, textures, animation, extensions, memory estimate |
+| `ofini world info <file...>` | Scenes and bounds, nodes by type, meshes, triangles, materials, textures, animation (animated objects, camera cuts, markers), extensions, memory estimate |
 | `ofini world tree <file> [--scene] [--node] [--depth]` | The outline: id, type, name, transform, mesh, materials, modifiers |
 | `ofini world inspect <file> --node <ids> [--evaluated]` | JSON of nodes, their materials and mesh entries; `--evaluated` adds the statistics after the modifier stack |
 | `ofini world validate <file...> [--strict]` | Schema, references, limits and mesh bodies against their hashes; exit code 1 on errors |
-| `ofini world lint <file...> [--rules] [--format text\|json\|sarif] [--profile web\|print\|realtime]` | Mesh, material, texture and budget checks; exit code 1 on errors (`--strict`: warnings too) |
+| `ofini world lint <file...> [--rules] [--format text\|json\|sarif] [--profile web\|print\|realtime]` | Mesh, material, texture, animation and budget checks; exit code 1 on errors (`--strict`: warnings too) |
 | `ofini world convert <in> <out> [--up y\|z] [--units m\|cm\|mm\|in] [--apply-modifiers]` | Between `.ofini`, GLB, glTF, OBJ, STL and PLY; `--up` and `--units` set the OBJ, STL and PLY output |
 | `ofini world optimize <in> <out> [--simplify 0.5\|--max-tris N] [--quantize]` | Merges duplicates, welds, prunes, simplifies (meshoptimizer) and prints a before and after report |
 | `ofini world export <file...> --format glb\|gltf\|obj\|stl\|ply [--scene] [--node] [--bake]` | Export with the export report; `--bake` applies modifier stacks |
-| `ofini world bake <file> --material <id> [--size 2048] [--out dir]` | Base color, metallic, roughness and emissive maps of a material |
+| `ofini world bake <file> --material <id> [--size 2048] [--object id] [--seam 0.12] [--out dir]` | Base color, metallic, roughness, normal, emissive and height maps of a material and its nodes, as a repeating tile or, with `--object`, for the UV map of one object |
+| `ofini world materials [--search] [--group] [--preview out.png]` | The starter materials of World Studio with their stable ids; `--json` adds the controls with their paths, `--preview` writes a picture of each |
+| `ofini world materials <file> --add <id> [--to nodes] (--out \| --in-place)` | Puts a starter material into a scene and gives it to objects |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
-| `ofini world render <file> --preview [--camera] [--size WxH] [--turntable N] [--out]` | PNG from the software rasterizer (approximate) |
+| `ofini world render <file> --preview [--camera] [--size WxH] [--time S] [--turntable N] [--out]` | PNG from the software rasterizer (approximate); `--time` shows the animation at that second |
 
 Current limits:
 
@@ -228,11 +250,55 @@ Current limits:
   preview has no shadows, image lighting or textures.
 * `--texture-max`, `--webp`, `--avif` and `--meshopt` are reported as skipped: there is no headless image codec or
   meshopt encoder.
-* `bake` writes the constants of the material's output node and copies a base color image; other graph nodes are not
-  evaluated. USDZ is not supported.
+* `bake` and exports to glTF and OBJ evaluate material nodes on the CPU (about 5 to 20 seconds for a tile of 1024 pixels);
+  nodes that depend on the camera are baked as seen straight on. A moving material is baked at one moment: `bake --time <s>`
+  chooses it, exports take the start of the timeline. Image textures are read from PNG files only. USDZ is not
+  supported.
+
+**Building scenes.** These commands are the functions of the app's assistant, from the same definitions (the capability
+registry, [reference with every option](capabilities.md#registry-reference)): `scene-get`, `object-create`, `object-update`,
+`object-duplicate`, `object-move`, `object-delete`, `arrangement-apply`, `mesh-update`, `material-apply`, `light-update`,
+`camera-update` and `animation-apply`. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+Errors name the wrong part and what to write instead; `--json` gives them as an object.
+
+```bash
+ofini new world isle.ofini --template empty
+ofini world object-create isle.ofini --objects '[{"type":"terrain","name":"Island","shape":"island"},{"type":"tree","name":"Tree","on":"Island"}]' --in-place
+ofini world arrangement-apply isle.ofini --objects Tree --layout scatter --on Island --count 20 --in-place
+ofini world light-update isle.ofini --look golden-hour --in-place
+ofini world camera-update isle.ofini --view hero --in-place
+ofini world render isle.ofini --preview
+```
+
+In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:
+
+```json
+[
+  { "op": "material.create", "id": "mtfloor", "preset": "parquet" },
+  { "op": "node.update", "id": "nfloor", "set": { "mats": ["mtfloor"] } }
+]
+```
+
+**Animation without a window.** `ofini world apply` also takes these operations; each is written out as ordinary keys, so
+the scene opens in the studio like one made by hand. Times are seconds.
+
+| Operation | What it does |
+| --- | --- |
+| `anim.key { id, t, set, ease? }` | Keys of a node, material or environment: `"set": { "xf.p": [0, 1, 0], "light.color": "#ffcc88", "light.power": 800 }`. Without `ease` the motion starts and stops softly; `ease` is `linear`, `hold`, `easeInOut`, `back`, `bounce`, `elastic`, … or a cubic-bezier, for the way to the next key |
+| `anim.unkey { id, t, paths? }`, `anim.clear { ids, paths? }` | Remove the keys at a time, or whole tracks |
+| `anim.turntable { ids, turns?, ease? }` | One or more turns over the range |
+| `anim.orbit { camera, target? }`, `anim.dolly { camera, amount? }` | The camera circles a node, or moves in |
+| `anim.followPath { ids, path? }`, `anim.lookAt { ids, target }` | Travel along a `shape3d` node (or a new circle); keep facing a node |
+| `anim.cut { t, camera }`, `anim.marker { t, name }` | Camera cut; a marker, which starts a new clip in a glTF export |
+| `timeline.update { set: { fps, start, end, loop } }` | The range |
+
+`ofini world inspect --node <id>` lists under `animatable` what a node and its materials can animate, `lint` finds keys
+that do nothing, and `render --preview --time <s>` shows a moment.
 
 ```sh
 ofini new world shot.ofini --template product
+ofini world apply shot.ofini --ops '[{"op":"anim.key","id":"nsubj","t":0,"set":{"xf.p.1":0.6}},{"op":"anim.key","id":"nsubj","t":2,"set":{"xf.p.1":1.2}}]' --in-place
+ofini world materials shot.ofini --add oak --to Product --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations

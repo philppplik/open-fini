@@ -94,6 +94,11 @@ export class CodeEditors extends Emitter {
       if (ev.kind === "remove") for (const p of ev.paths) this.close(p, true);
       else if (ev.kind === "rename") for (const [from, to] of ev.pairs) this.#renamed(from, to);
     });
+    let marks = "";
+    web.on("state", () => {
+      const now = [...web.dirtySet].join("\n"); // unsaved files of a folder on disk have a dot on their tab
+      if (now !== marks) (marks = now), this.#renderTabs();
+    });
     registerCodeContext(this);
     this.offContrib = app.on("editor-contrib", () => this.refreshContributions());
     this.#renderTabs();
@@ -444,6 +449,7 @@ export class CodeEditors extends Emitter {
   }
 
   #activate(path) {
+    if (this.web.disk && !this.web.isLoaded(path)) this.web.load([path]).then(() => this.active === path && this.web.isLoaded(path) && this.#activate(path));
     if (!this.web.isText(path)) {
       this.active = path;
       this.#showMedia(path);
@@ -568,7 +574,7 @@ export class CodeEditors extends Emitter {
       const dup = names.filter((n) => n === names[i]).length > 1;
       const tab = h(
         "div.of-etab",
-        { role: "tab", class: path === this.active ? "active" : "", "aria-selected": String(path === this.active), title: path, draggable: "true" },
+        { role: "tab", class: `${path === this.active ? "active" : ""} ${this.web.dirtySet?.has(path) ? "dirty" : ""}`, "aria-selected": String(path === this.active), title: path, draggable: "true" },
         fileIcon(path),
         h("span.of-etab__name", names[i], dup ? h("small", ` ${path.split("/").slice(-2, -1)[0] || ""}`) : null),
         h("button.of-etab__close", { type: "button", "aria-label": `Close ${path}`, onclick: (e) => {
@@ -834,7 +840,8 @@ export class CodeEditors extends Emitter {
     this.placeholder.classList.add("hidden");
     this.media.classList.remove("hidden");
     const mime = f.mime || "";
-    const size = f.bytes ? f.bytes.length : f.text.length;
+    if (!f.bytes) return void this.media.append(h("p.of-hint", this.web.get(path).failed ? t("This file is too large to show here or cannot be read.") : t("Loading…")));
+    const size = f.bytes.length;
     const meta = h("div.of-media__meta", h("strong", path.split("/").pop()), h("span", mime), h("span", formatBytes(size)));
     this.mediaUrl = URL.createObjectURL(new Blob([f.bytes], { type: mime }));
     let body;

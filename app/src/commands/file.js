@@ -95,19 +95,6 @@ export function registerFileCommands(app) {
       app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage());
-      // a Proto design while the Labs switch is off: say how to open it (studios/proto.js)
-      if (doc.office?.kind === "proto" && !app.prefs.labsProto) {
-        app.toast(t("This is a Proto Studio design. Turn on Settings ▸ Labs ▸ Proto Studio to edit it."), "warning", 12000, {
-          label: t("Turn on"),
-          run: () => (app.setPref("labsProto", true), app.setStudio("proto", { user: true })),
-        });
-      }
-      if (doc.office?.kind === "world" && !app.prefs.labsWorld) {
-        app.toast(t("This is a World Studio scene. Turn on Settings ▸ Labs ▸ World Studio to edit it."), "warning", 12000, {
-          label: t("Turn on"),
-          run: () => (app.setPref("labsWorld", true), app.setStudio("world", { user: true })),
-        });
-      }
       addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r));
       return doc;
     }
@@ -119,6 +106,8 @@ export function registerFileCommands(app) {
     throw new Error(`“${file.name}” is not a file OpenFini can open.`);
   }
   app.openFile = openFile;
+  // a World scene or Proto design while its Labs switch is off: a card says how to open it
+  app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
     const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true });
@@ -190,7 +179,7 @@ export function registerFileCommands(app) {
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {
     const doc = a.doc;
-    if (doc) await doc.saving(() => writeOfini(a, doc, true));
+    if (doc) await (doc.web?.disk ? save(a, true) : writeOfini(a, doc, true));
   }, { enabled: (a) => !!a.doc?.source });
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
@@ -209,9 +198,9 @@ export function registerFileCommands(app) {
 
   // The export dialog (and its zip, slices, website and publish tabs) loads on first use, not at start-up.
   const exportUI = () => import("../ui/export-dialog.js");
-  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export.glb") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
+  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export.glb") : a.studio === "proto" && a.protoUI ? a.run("proto.exportImage") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
   for (const [fmt, label] of [["png", N_("Export as PNG")], ["jpeg", N_("Export as JPEG")], ["webp", N_("Export as WebP")], ["svg", N_("Export as SVG")], ["pdf", N_("Export as PDF")]]) {
-    def(`file.export${fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}`, label, (a) => exportUI().then((m) => m.runExport(a, { format: fmt, scope: "page", scale: 1, quality: 0.9, transparent: false, bleed: false, marks: false, rasterDpi: 200 })).catch((e) => a.toast(e.message, "danger", 6000)), { enabled: hasDoc });
+    def(`file.export${fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}`, label, (a) => a.studio === "proto" && a.protoUI ? a.run("proto.exportImage", fmt === "jpeg" ? "jpg" : fmt) : exportUI().then((m) => m.runExport(a, { format: fmt, scope: "page", scale: 1, quality: 0.9, transparent: false, bleed: false, marks: false, rasterDpi: 200 })).catch((e) => a.toast(e.message, "danger", 6000)), { enabled: hasDoc });
   }
 
   def("file.openFolder", "Open Folder…", async (a) => (await import("../ui/open-folder.js")).openFolderDialog(a), { shortcut: "Mod+Shift+O", icon: "folder-symlink" });
@@ -285,7 +274,7 @@ export function registerFileCommands(app) {
     const d = doc && doc.pages ? doc : a.doc;
     if (!d) return;
     if (!d.saved && app.prefs.confirmClose !== false) {
-      const r = await confirmDialog({ title: "Close document", message: `“${d.name}” has unsaved changes.`, ok: "Save", extra: "Don’t Save", cancel: "Cancel" });
+      const r = await confirmDialog({ title: "Close document", message: t("“{name}” has unsaved changes.", { name: d.name }), ok: "Save", extra: "Don’t Save", cancel: "Cancel" });
       if (r === false) return;
       if (r === true) {
         a.activateDoc(d, { followStudio: false });
@@ -305,8 +294,8 @@ export function registerFileCommands(app) {
     const names = unsaved.map((d) => `“${d.name}”`);
     const message =
       unsaved.length === 1
-        ? `${names[0]} has unsaved changes. Save it before quitting?`
-        : `${unsaved.length} documents have unsaved changes: ${names.slice(0, 6).join(", ")}${names.length > 6 ? `, and ${names.length - 6} more` : ""}. Save them before quitting?`;
+        ? t("{name} has unsaved changes. Save it before quitting?", { name: names[0] })
+        : t("{n} documents have unsaved changes: {names}. Save them before quitting?", { n: unsaved.length, names: names.length > 6 ? t("{names}, and {n} more", { names: names.slice(0, 6).join(", "), n: names.length - 6 }) : names.join(", ") });
     const r = await confirmDialog({ title: "Unsaved changes", message, ok: unsaved.length === 1 ? "Save" : "Save All", extra: "Discard", cancel: "Cancel" });
     if (r === false) return false;
     if (r === "extra") return true; // discard: the autosaved copies on this device are not touched
@@ -387,7 +376,7 @@ export function registerFileCommands(app) {
       log.warn("storage", "Autosave failed", err);
     }
   }
-  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
+  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d, { session: true }) });
   app.autosaveNow = autosave;
   app.on("docchange", schedule);
   app.on("docs", () => ((hadDocs ||= app.docs.length > 0), schedule()));
@@ -401,11 +390,12 @@ export function registerFileCommands(app) {
     for (const [i, e] of s.docs.entries()) {
       app.launch?.progress("documents", i / s.docs.length);
       try {
-        const doc = await loadOfini(e.bytes);
+        const doc = await loadOfini(e.bytes, { session: true });
         doc.path = e.path;
         doc.saved = e.saved;
         if (e.source && typeof e.source.name === "string" && typeof e.source.kind === "string") doc.source = { ...e.source }; // the file location survives a restart; bytes and handles do not
         if (e.untrusted) doc.untrusted = true; // still protected: the user has not enabled its scripts
+        if (doc.web?.settings.disk) await (await import("./save-source.js")).reconnectFolder(app, doc);
         app.restoreTabStudio(doc, e.tabStudio); // the studio this tab was last used in (core/tab-studio.js)
         app.openDoc(doc, { activate: false });
         n++;

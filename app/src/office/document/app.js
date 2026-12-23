@@ -41,14 +41,14 @@ export default {
     const { importOffice } = await import("../../engine/office/index.js");
     const res = importOffice(name, bytes, { report });
     const asNew = /\.(dotx|dotm|ott)$/i.test(name);
-    return { model: res.doc, format: res.format, asNew };
+    return { model: res.doc, format: res.format, asNew, comments: res.comments };
   },
 
   /**
    * Writes the model in a format id of the manifest ("docx", "odt", "rtf", "html", "md", "txt", "pdf").
    * @returns {Promise<{ bytes: Uint8Array, mime: string, ext: string, notes?: string[] }>}
    */
-  async save(model, format, { title = "" } = {}) {
+  async save(model, format, { title = "", comments = [] } = {}) {
     const { rasterize } = await import("../../ui/office/dialogs.js");
     if (format === "pdf") {
       const images = await rasterize(model.media, { rgba: true });
@@ -58,7 +58,8 @@ export default {
     const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
     const { exportOffice } = await import("../../engine/office/index.js");
     const { officeFidelityNotes } = await import("../../core/source-format.js");
-    const out = exportOffice(model, format, { svgFallbacks, title: model.meta?.title || title });
+    const { pagesFor } = await import("../../engine/office/pdf.js");
+    const out = exportOffice(model, format, { ...pagesFor(model), svgFallbacks, comments, title: model.meta?.title || title });
     return { ...out, notes: [...officeFidelityNotes(model, format), ...(out.notes || [])] };
   },
 
@@ -69,7 +70,7 @@ export default {
     const ws = new OfficeWorkspace(app, doc);
     host.replaceChildren(ws.el);
     ws.kind = "document";
-    ws.destroy = () => ws.el.remove();
+    ws.destroy = () => (ws.merge?.close(), ws.toolbar.destroy(), ws.el.remove());
     ws.exportDialog = () => import("../../ui/office/dialogs.js").then((m) => m.exportOfficeDialog(app, ws));
     return ws;
   },

@@ -36,7 +36,7 @@ function capture(doc) {
     out.truncated = s.truncated;
   }
   if (doc.web?.files) {
-    for (const [path, f] of doc.web.files) out.files.set(path, typeof f.text === "string" ? f.text : { binary: true, size: f.bytes?.length || 0, rev: f.bytes });
+    for (const [path, f] of doc.web.files) out.files.set(path, typeof f.text === "string" ? f.text : { binary: true, size: f.bytes?.length || 0, rev: f.bytes, unread: !f.bytes });
   }
   if (doc.office?.model) out.office = { paras: officeParagraphs(doc.office.model), model: doc.office.model };
   return out;
@@ -81,7 +81,7 @@ export function getChangeRecorder(app, hub) {
           const next = capture(target);
           const raw = {
             layers: touchedOnly(base.layers, next.layers, sameLayer),
-            files: touchedOnly(base.files, next.files, (a, b) => a === b || (typeof a === "object" && typeof b === "object" && a.rev === b.rev)),
+            files: touchedOnly(base.files, next.files, (a, b) => a === b || a?.unread || b?.unread || (typeof a === "object" && typeof b === "object" && a.rev === b.rev)),
             office: base.office && next.office && base.office.model !== next.office.model ? { before: base.office.paras, after: next.office.paras, model: base.office.model } : null,
           };
           const set = computeSet(raw);

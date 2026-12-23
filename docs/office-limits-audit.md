@@ -28,7 +28,7 @@ When a limit is closed, it is removed from the *Known limits* section of the app
 | *Fit to one page* resizes the page instead of scaling | the PDF writer sized the page to the print area | scale the content onto the chosen paper (A4 or Letter), keeping orientation and margins | medium | S | closed |
 | Validation ignores paste and tool writes | only the cell editor checked input | check pasted and tool-written values, reject or report violations | medium | S | closed |
 | Spill references (`A1#`), LET / LAMBDA, INDIRECT / OFFSET | the dependency graph needs static references; LAMBDA needs closures | `A1#` and LET are small; INDIRECT / OFFSET need dynamic dependencies (volatile handling) | medium | M | open |
-| Pictures, cell comments from files, rich text in a cell | the cell model has one value and one style | pictures as floating objects like charts; comments into the suite's comments; rich text needs runs per cell | medium | L | open |
+| Pictures, rich text in a cell | the cell model has one value and one style | pictures as floating objects like charts; rich text needs runs per cell | medium | L | open |
 | One selection range | the selection model | multi-range selection in the view and the commands | low | M | open |
 | Charts and conditional formats not in ODS output | ODS charts are embedded chart objects | write `office:chart` objects and `calcext:conditional-formats` | medium | M | open |
 | Legacy `.xls` | BIFF8 is a large binary format | convert first (dialog) | low | L | by design |
@@ -45,7 +45,7 @@ When a limit is closed, it is removed from the *Known limits* section of the app
 | Vibe edits are not tracked | tools write directly | when track changes is on, tool writes become revisions authored *Vibe (AI)* | medium | S | closed |
 | ODT has no columns | the ODT writer wrote one column | `text:section` with `style:columns` | medium | S | closed |
 | PDF uses standard fonts (no characters outside Windows-1252) | the document PDF path uses the base-14 fonts | embed added fonts through the Layout engine's font embedding | high | M | open |
-| Comments in Word files, mail merge, drawing shapes, first / even page headers, page borders | not modeled | one by one; comments map to the suite's comments | medium | L | open |
+| Drawing shapes, page borders | not modeled | one by one | medium | L | open |
 | Equations become plain text | no OMML model | read OMML into the TeX subset of the whiteboard | low | L | open |
 
 ## Presentation
@@ -58,7 +58,7 @@ When a limit is closed, it is removed from the *Known limits* section of the app
 | No automatic date field | the footer date was text | a `{date}` field with a format, updated when shown and written as `datetime` fields | medium | S | closed |
 | Charts are snapshots | the deck does not depend on the sheet | refresh linked charts when the source spreadsheet changes while both are open | medium | S | closed |
 | Charts written as tables to PPTX / ODP | no chart part writer | PPTX `c:chartSpace` parts with cached values (bar, line, pie, area, scatter); ODP embedded `office:chart` objects | high | M | closed |
-| No text autofit, SmartArt, animations, audio or video | not modeled | autofit is M; the rest is L | medium | L | open |
+| No text autofit, SmartArt, audio or video | not modeled | autofit is M; the rest is L | medium | L | open |
 | Picture cropping, gradients and custom geometry simplified on import | not modeled | cropping (`srcRect`) is S, gradients M, custom geometry L | medium | M | open |
 | PDF text uses the standard fonts | shared PDF path | see Document | medium | M | open |
 | Presenter view shares the window | one window | a second window through the multi-window layer | low | M | open |

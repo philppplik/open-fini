@@ -135,7 +135,7 @@ export const ENTRY_KINDS = Object.freeze({
   material: Object.freeze({ map: "materials", fields: Object.freeze(["id", "name", "model", "graph", "side", "blend", "alphaCutoff", "shadow", "anim"]) }),
   shader: Object.freeze({ map: "shaders", fields: Object.freeze(["id", "name", "kind", "inputs", "outputs", "wgsl", "glsl", "fallback"]) }),
   texture: Object.freeze({ map: "textures", fields: Object.freeze(["id", "name", "media", "color", "wrap", "filter", "mip"]) }),
-  env: Object.freeze({ map: "envs", fields: Object.freeze(["id", "name", "type", "media", "intensity", "rot", "bg", "blur", "color", "sky", "stops"]) }),
+  env: Object.freeze({ map: "envs", fields: Object.freeze(["id", "name", "type", "media", "intensity", "rot", "bg", "blur", "color", "sky", "stops", "anim"]) }),
   render: Object.freeze({ map: "renders", fields: Object.freeze(["id", "name", "tier", "size", "aspect", "samples", "tone", "exposure", "bg", "transparent", "post", "shadows", "ao", "ssr", "motionBlur", "dof"]) }),
   media: Object.freeze({ map: "media", fields: Object.freeze(["id", "mime", "name", "size", "hash", "w", "h"]) }),
 });

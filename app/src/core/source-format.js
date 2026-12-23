@@ -126,6 +126,8 @@ export function canSaveAsSource(doc, { enabled = true } = {}) {
       const why = vectorBlocker(doc);
       return why ? lost(why) : yes();
     }
+    case "folder":
+      return yes();
     case "image":
     case "foreign":
       return none(`Saving over a .${s.format} file would flatten the document and lose layers or data, so it is saved as .ofini. Use Save As to export a copy as .${s.format}.`);
@@ -172,7 +174,7 @@ export function officeFidelityNotes(model, id) {
   const hasImages = inl((r) => r.type === "image");
   const hasTables = blocks.some((b) => b.type === "table");
   const hasNotes = Object.keys(model.footnotes || {}).length > 0;
-  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0;
+  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0 || !!model.headerFirst || !!model.headerEven;
   const styled = inl((r) => r.b || r.i || r.u || r.color || r.font || r.size || r.link) || blocks.some((b) => b.type === "paragraph" && /^Heading|Title|Subtitle|Quote/.test(b.style || ""));
   if (id === "txt") {
     if (styled) notes.push("Formatting is not stored in plain text.");

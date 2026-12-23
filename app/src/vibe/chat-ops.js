@@ -6,7 +6,10 @@ const blocksOf = (m) => (typeof m.content === "string" ? [{ type: "text", text: 
 
 /** A user message that only carries tool results (not something the person typed). */
 export const isToolResultOnly = (m) => m.role === "user" && Array.isArray(m.content) && m.content.length > 0 && m.content.every((b) => b.type === "tool_result");
-export const isRealUser = (m) => m.role === "user" && !isToolResultOnly(m);
+/** Starts the message with an app's errors that OpenFini sends by itself (vibe/feedback.js): part of the turn before it. */
+export const CHECK_MARK = "[Vibe check]";
+export const isCheck = (m) => m.role === "user" && messageText(m).startsWith(CHECK_MARK);
+export const isRealUser = (m) => m.role === "user" && !isToolResultOnly(m) && !isCheck(m);
 
 /** [start, end) of the turn that contains message `i`. */
 export function turnBounds(messages, i) {

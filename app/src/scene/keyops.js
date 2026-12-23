@@ -4,8 +4,15 @@
 //
 // A selection is a list of keys { id (clip id), path (property path, scene/model.js ▸ propValue), t (clip-local
 // seconds of the keyframe) }. Keys that no longer exist are ignored.
+//
+// Other studios use these editors with their own data: a sequence and its clips may carry `props`, an object with
+// Scene's property functions (animatedPaths, propValue, setProp, setKeyframe, editKeyframes, pasteKeyframes and
+// propLabel) for its own paths (world/anim-adapter.js). Without it scene/model.js is used.
 import * as M from "./model.js";
 import { isTrack, valueAt, applyEasing, removeKeys, normalizeValue, EASINGS } from "./keyframes.js";
+
+/** The property functions of a sequence or clip (see the header). */
+export const propsOf = (x) => x?.props || M;
 
 const EPS = 1e-4;
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
@@ -25,24 +32,26 @@ const indicesOf = (track, times) => track.kf.map((k, i) => (times.some((t) => Ma
 
 // Applies fn(track, idx, clip) → track to every (clip, path) of the selection that is animated.
 function eachTrack(m, sel, fn) {
+  const P = propsOf(m);
   let next = m;
   for (const g of groupKeys(sel).values()) {
     const c = next.clips[g.id];
     if (!c) continue;
-    const v = M.propValue(c, g.path);
+    const v = P.propValue(c, g.path);
     if (!isTrack(v)) continue;
     const idx = indicesOf(v, g.times);
     if (!idx.length) continue;
-    next = M.editKeyframes(next, g.id, g.path, (tr) => fn(tr, idx, c));
+    next = P.editKeyframes(next, g.id, g.path, (tr) => fn(tr, idx, c));
   }
   return next;
 }
 
 /** Every keyframe of a clip (all animated paths), or of one path. */
 export function keysOfClip(c, path = null) {
+  const P = propsOf(c);
   const out = [];
-  for (const p of path ? [path] : M.animatedPaths(c)) {
-    const v = M.propValue(c, p);
+  for (const p of path ? [path] : P.animatedPaths(c)) {
+    const v = P.propValue(c, p);
     if (isTrack(v)) for (const k of v.kf) out.push({ id: c.id, path: p, t: k.t });
   }
   return out;
@@ -68,13 +77,14 @@ export const setKeyValue = (m, sel, value) =>
  * tangent speeds are divided by the factor so curves keep their shape. Returns { model, sel } with the new times.
  */
 export function retimeKeys(m, sel, { dt = 0, factor = 1, pivot = 0 } = {}) {
+  const P = propsOf(m);
   let next = m;
   const out = [];
   const f = Number.isFinite(factor) ? factor : 1;
   for (const g of groupKeys(sel).values()) {
     const c = next.clips[g.id];
     if (!c) continue;
-    const v = M.propValue(c, g.path);
+    const v = P.propValue(c, g.path);
     if (!isTrack(v)) continue;
     const idx = new Set(indicesOf(v, g.times));
     if (!idx.size) continue;
@@ -98,7 +108,7 @@ export function retimeKeys(m, sel, { dt = 0, factor = 1, pivot = 0 } = {}) {
       else uniq.push(k);
     }
     const kf = [...still.filter((k) => !uniq.some((x) => Math.abs(x.t - k.t) < EPS)), ...uniq].sort((a, b) => a.t - b.t);
-    next = M.editKeyframes(next, g.id, g.path, () => ({ kf }));
+    next = P.editKeyframes(next, g.id, g.path, () => ({ kf }));
     for (const k of uniq) out.push({ id: g.id, path: g.path, t: k.t });
   }
   return { model: next, sel: out };
@@ -145,12 +155,13 @@ export function reverseKeys(m, sel) {
  * (all properties keep their timing to each other).
  */
 export function copyKeySel(m, sel) {
+  const P = propsOf(m);
   const groups = [...groupKeys(sel).values()];
   let t0 = Infinity;
   const items = [];
   for (const g of groups) {
     const c = m.clips[g.id];
-    const v = c && M.propValue(c, g.path);
+    const v = c && P.propValue(c, g.path);
     if (!isTrack(v)) continue;
     const keys = indicesOf(v, g.times).map((i) => ({ ...v.kf[i], t: c.start + v.kf[i].t }));
     if (!keys.length) continue;
@@ -168,15 +179,16 @@ export function copyKeySel(m, sel) {
 export function pasteKeySel(m, id, clip, at) {
   const c = m.clips[id];
   if (!c || !clip?.items?.length) return { model: m, sel: [] };
+  const P = propsOf(m);
   let next = m;
   const sel = [];
   for (const it of clip.items) {
     const path = matchPath(c, it.path, it.type);
     if (!path) continue;
-    if (it.keys.some((k) => typeof k.v !== typeof valueAt(M.propValue(c, path), 0))) continue; // a color into a number
+    if (it.keys.some((k) => typeof k.v !== typeof valueAt(P.propValue(c, path), 0))) continue; // a color into a number
     const before = next;
     try {
-      next = M.pasteKeyframes(next, id, path, it.keys, at);
+      next = P.pasteKeyframes(next, id, path, it.keys, at);
     } catch {
       continue;
     }
@@ -190,7 +202,8 @@ export function pasteKeySel(m, id, clip, at) {
 // A copied path on another clip: the same path, or for an effect parameter the first effect of the same type
 // (the type is part of the clipboard entry: { path, type }).
 function matchPath(c, path, type = null) {
-  if (M.propValue(c, path) !== undefined) return path;
+  const P = propsOf(c);
+  if (P.propValue(c, path) !== undefined) return path;
   const fx = /^fx:([\w-]+):([\w-]+)$/.exec(path);
   if (!fx || !type) return null;
   const e = c.effects.find((x) => x.type === type);
@@ -209,11 +222,12 @@ export function keyTimesOf(c, path = null) {
  * off (all keyframes removed; the value at `t` stays).
  */
 export function toggleAnimation(m, id, path, t) {
+  const P = propsOf(m);
   const c = m.clips[id];
   if (!c) return m;
-  const v = M.propValue(c, path);
+  const v = P.propValue(c, path);
   if (v === undefined) return m;
   const local = Math.max(0, Math.min(c.dur, t - c.start));
-  if (isTrack(v)) return M.setProp(m, id, path, valueAt(v, local));
-  return M.setKeyframe(m, id, path, t, v);
+  if (isTrack(v)) return P.setProp(m, id, path, valueAt(v, local));
+  return P.setKeyframe(m, id, path, t, v);
 }

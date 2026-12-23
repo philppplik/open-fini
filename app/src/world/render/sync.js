@@ -22,6 +22,7 @@
 //   lightIntensity(light) → the three.js intensity of a model light (physical units, glTF's KHR_lights_punctual)
 import { readBody } from "../../engine/world/mesh-body.js";
 import { drawable, refreshDrawable } from "../../engine/world/drawable.js";
+import { imagesOf, objectRandom } from "../../engine/world/material/graph.js";
 import { createMaterialCache } from "./materials.js";
 
 const RAD = Math.PI / 180;
@@ -57,7 +58,7 @@ export function createSync(THREE, o = {}) {
   const bodies = new WeakMap(); // body bytes → MeshData
   const resolved = new WeakMap(); // MeshData from the resolver → key
   let resolvedSeq = 0;
-  const mats = createMaterialCache(THREE, { texture: o.texture });
+  const mats = createMaterialCache(THREE, { texture: o.texture ? (id) => o.texture(id, model) : undefined });
   let model = null;
   let sceneId = null;
   let settings = o.settings || { shadows: { res: 2048, cascades: 1, kind: "pcf", soft: 1 } };
@@ -139,6 +140,7 @@ export function createSync(THREE, o = {}) {
         obj = new THREE.Group();
     }
     obj.userData.worldId = node.id;
+    obj.userData.random = objectRandom(node.id);
     obj.matrixAutoUpdate = true;
     return obj;
   }
@@ -272,9 +274,26 @@ export function createSync(THREE, o = {}) {
     recs.delete(id);
   }
 
+  /** Materials that read one of these textures are built again at the next `apply`. */
+  function refreshTextures(ids) {
+    if (!ids.length) return;
+    const uses = (entry) => imagesOf(entry).some((id) => ids.includes(id));
+    mats.forget(uses);
+    for (const rec of recs.values())
+      if (rec.matEntries?.some((e) => e && uses(e))) {
+        rec.matEntries = null;
+        rec.stale = true;
+      }
+  }
+
   /** Projects a model revision of one scene. */
   function apply(next, sid) {
+    const before = model;
     model = next;
+    if (before && (before.textures !== next.textures || before.media !== next.media)) {
+      const same = (id) => before.textures?.[id] === next.textures?.[id] && before.media?.[next.textures?.[id]?.media] === next.media?.[next.textures?.[id]?.media];
+      refreshTextures([...new Set([...Object.keys(before.textures || {}), ...Object.keys(next.textures || {})])].filter((id) => !same(id)));
+    }
     sceneId = sid || Object.keys(next.scenes || {})[0];
     const nodes = isObj(next.nodes) ? next.nodes : {};
     const live = new Set();
@@ -334,6 +353,9 @@ export function createSync(THREE, o = {}) {
       const set = new Set(ids);
       for (const [id, rec] of recs) if (set.has(id) || (rec.node?.type === "instance" && set.has(rec.node.of))) rec.stale = true;
     },
+    refreshTextures,
+    /** What the materials of the scene could not show: { [materialId]: problem[] } */
+    problems: () => mats.problems(),
     setSettings(s) {
       settings = s;
       for (const rec of recs.values()) if (rec.node.type === "light") updateLight(rec.obj, rec.node.light || {});
@@ -367,7 +389,7 @@ export function createSync(THREE, o = {}) {
       let triangles = 0;
       for (const g of geoms.values()) geometryBytes += g.bytes;
       for (const rec of recs.values()) if (rec.geomKey && rec.obj.visible) triangles += geoms.get(rec.geomKey)?.triangles || 0;
-      return { objects: recs.size, geometries: geoms.size, geometryBytes, materials: mats.size, triangles };
+      return { objects: recs.size, geometries: geoms.size, geometryBytes, materials: mats.size, compiled: mats.compiled, triangles };
     },
     dispose() {
       for (const id of [...recs.keys()]) remove(id);

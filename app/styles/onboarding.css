@@ -90,3 +90,9 @@ html.of-whatsthis, html.of-whatsthis * { cursor: help !important; }
 /* ---- UX polish */
 /* menu items with and without an icon line up */
 sl-menu-item::part(prefix) { min-width: 20px; justify-content: center; }
+
+/* ---- a document whose Labs studio is switched off (ui/labs-card.js) */
+.of-labscard { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: var(--of-bg-app); text-align: center; }
+.of-labscard > sl-icon { font-size: 40px; color: var(--of-text-dim); }
+.of-labscard h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.of-labscard p { max-width: 42ch; margin: 0 0 6px; color: var(--of-text-dim); line-height: 1.5; }

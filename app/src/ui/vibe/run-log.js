@@ -1,6 +1,7 @@
 // Feeds a Timeline from a VibeSession's public events. Created once per Vibe Studio (before the chat and the side
 // panels) so the log keeps recording while the Activity tab is closed.
 import { Timeline } from "./timeline.js";
+import { isCheck } from "../../vibe/chat-ops.js";
 
 const textOf = (m) => {
   if (typeof m.content === "string") return m.content;
@@ -13,7 +14,7 @@ export function createRunLog(session) {
   const known = new WeakSet();
 
   session.on("chat", () => timeline.clear());
-  session.on("message", (m) => timeline.startRun(textOf(m)));
+  session.on("message", (m) => isCheck(m) || timeline.startRun(textOf(m))); // a repair belongs to its run
   session.on("event", (ev) => {
     // sub-agent tool calls appear as child entries ("↳ role: tool") of the parent's run
     if (ev.type === "agent_event") {

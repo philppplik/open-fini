@@ -17,6 +17,7 @@ export const NETWORK_KINDS = Object.freeze({
   assets: "Asset sources (icon servers)",
   oauth: "Sign-in with a provider (OAuth)",
   collab: "Collaboration rooms (relay servers)",
+  models: "Downloads of AI models",
   other: "Other network access",
 });
 

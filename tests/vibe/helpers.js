@@ -1,5 +1,7 @@
 // Test helpers for the Vibe engine: a minimal App stand-in with real Doc objects (no DOM, no canvas).
 import { Doc } from "../../app/src/core/doc.js";
+import { applyChanges } from "../../app/src/engine/web/edit.js";
+import { updateReferences } from "../../app/src/ui/code/refs.js";
 
 export function fakeApp({ doc = true } = {}) {
   const listeners = new Map();
@@ -75,3 +77,23 @@ export const layers = (app) => {
   app.doc.walkAll((n) => n.type !== "group" || n.name !== "Root" ? out.push(n) : null);
   return out.filter((n) => n._parent);
 };
+
+/** The part of the Code studio workspace the file tools use, over whichever document is active. */
+export function codeUI(app) {
+  const make = (doc) => ({
+    built: true, doc, web: doc.web, page: "index.html", selection: null,
+    showPage(p) { this.page = p; },
+    openFile() {},
+    afterRename(pairs) { updateReferences(this, pairs); },
+    editors: {
+      active: null,
+      applyChanges(path, changes) {
+        const next = applyChanges(doc.web.text(path), changes);
+        doc.web.setText(path, next, "visual");
+        return true;
+      },
+    },
+  });
+  const all = new Map();
+  Object.defineProperty(app, "codeUI", { get: () => (app.doc?.web ? all.get(app.doc) || all.set(app.doc, make(app.doc)).get(app.doc) : null) });
+}

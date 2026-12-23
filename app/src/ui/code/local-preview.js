@@ -48,6 +48,7 @@ export class LocalPreview {
     this.pending = new Set();
     this.attach(localSources.get(this.web));
     this.offText = this.web.on("text", ({ path }) => this.#queuePush(path));
+    this.offState = this.web.on("state", () => this.#queuePush(...this.web.dirtySet, ...(this.pushed || [])));
     this.offTree = this.web.on("tree", ({ path, paths }) => (paths || [path]).forEach((p) => p && this.#queuePush(p)));
   }
 
@@ -55,6 +56,7 @@ export class LocalPreview {
   attach(source) {
     if (!source || this.source) return;
     this.source = source;
+    if (this.web.disk) return; // the project itself follows the folder (core/web-disk.js)
     this.timer = setInterval(() => this.tick(), source.kind === "path" ? 1500 : 2000);
     this.tick();
   }
@@ -131,9 +133,9 @@ export class LocalPreview {
 
   // ------------------------------------------------------------ local server (desktop)
 
-  #queuePush(path) {
+  #queuePush(...paths) {
     if (!this.server) return;
-    this.pending.add(path);
+    for (const p of paths) this.pending.add(p);
     clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => this.#push().catch((err) => console.warn("OpenFini: preview push", err)), 250);
   }
@@ -147,8 +149,13 @@ export class LocalPreview {
         remove.push(p);
         continue;
       }
+      // a folder on disk is served from there; only unsaved texts come from memory
+      if (this.web.disk && !this.web.isDirty(p)) {
+        remove.push(p);
+        continue;
+      }
       const text = this.web.isText(p) ? this.web.text(p) : null;
-      if (this.diskPath && text != null && text === this.synced.get(p)) remove.push(p);
+      if (!this.web.disk && this.diskPath && text != null && text === this.synced.get(p)) remove.push(p);
       else if (this.diskPath && text == null) continue;
       else files.push({ path: p, data: bytesToBase64(text != null ? new TextEncoder().encode(text) : this.web.bytes(p)) });
     }
@@ -158,6 +165,7 @@ export class LocalPreview {
   async #push() {
     const paths = [...this.pending];
     this.pending.clear();
+    this.pushed = this.web.disk && [...this.web.dirtySet]; // once saved, the server reads them from disk again
     if (paths.length) await invokeNet("preview_server_put", this.#overlayFor(paths));
   }
 
@@ -194,6 +202,7 @@ export class LocalPreview {
       this.app.toast(st.lan ? t("Preview running at {url} (also reachable from your network).", { url }) : t("Preview running at {url}", { url }), "success", 5000);
       return url;
     }
+    await this.web.prepare?.(); // a folder on disk: every file has to be read
     // web build: a new tab with the page in a sandboxed frame (it cannot reach OpenFini's storage)
     const res = buildPreview(this.web.source, page, { makeScriptUrl: (code) => scriptUrl(code), makeAssetUrl: toDataUrl, annotate: false });
     const table = {};
@@ -218,6 +227,7 @@ export class LocalPreview {
     clearTimeout(this.pushTimer);
     this.offText?.();
     this.offTree?.();
+    this.offState?.();
     this.stopServer();
   }
 }

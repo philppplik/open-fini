@@ -33,6 +33,9 @@ export function registerWorldCommands(app) {
   def("world.selectChildren", "Select Children", act("select.children"), { enabled: hasSel });
   def("world.rename", "Rename", act("object.rename"), { icon: "input-cursor-text", enabled: hasSel });
 
+  def("world.material.show", "Material…", () => ws().showMaterial(), { icon: "circle-half", enabled: hasSel });
+  def("world.material.nodes", "Edit Material as Nodes", () => (ws().nodes ? ws().closeNodes() : ws().openNodes()), { icon: "diagram-3", enabled: (a) => !!ws()?.nodes || hasSel(a), checked: () => !!ws()?.nodes });
+
   // edit mode (world/edit/mode.js): the element mode and the selection of vertices, edges and faces
   def("world.edit.toggle", "Edit Mesh", act("mode.edit"), { icon: "of:mesh-vertex", enabled: canEdit, checked: editing });
   def("world.edit.done", "Leave Edit Mode", act("mode.object"), { icon: "check-lg", enabled: editing });
@@ -49,6 +52,7 @@ export function registerWorldCommands(app) {
   def("world.edit.boundary", "Select Open Edges", act("edit.boundary"), { enabled: editing });
   def("world.edit.sharp", "Select Sharp Edges", act("edit.sharp"), { enabled: editing });
   def("world.edit.nonManifold", "Select Non-Manifold", act("edit.nonManifold"), { enabled: editing });
+  def("world.material.bake", "Bake Material…", () => ws().bakeMaterial(), { icon: "images", enabled: (a) => !!ws()?.nodes || hasSel(a) });
   def("world.edit.material", "Select Same Material", act("edit.material"), some);
   def("world.edit.normal", "Select Same Direction", act("edit.normal"), some);
   def("world.edit.checker", "Checker Deselect", act("edit.checker"), some);
@@ -252,6 +256,27 @@ export function registerWorldCommands(app) {
   def("world.workplane.ground", "Workplane: Ground (XZ)", () => ws().workplaneAligned("xz"));
   def("world.workplane.front", "Workplane: Front (XY)", () => ws().workplaneAligned("xy"));
   def("world.workplane.side", "Workplane: Side (YZ)", () => ws().workplaneAligned("yz"));
+
+  // animation (world/animation.js)
+  const an = () => ws().animation;
+  const live = (a) => (object(a) || editing(a));
+  def("world.anim.play", "Play or Pause", act("anim.play"), { icon: "of:anim-play", enabled: live });
+  def("world.anim.key", "Set Key", act("anim.key"), { icon: "diamond", enabled: hasSel });
+  def("world.anim.key.location", "Set Location Key", () => an().keySelection("xf.p"), { enabled: hasSel });
+  def("world.anim.key.rotation", "Set Rotation Key", () => an().keySelection("xf.r"), { enabled: hasSel });
+  def("world.anim.key.scale", "Set Scale Key", () => an().keySelection("xf.s"), { enabled: hasSel });
+  def("world.anim.auto", "Auto-Key", () => an().setAuto(!an().auto), { icon: "of:anim-auto", enabled: editable, checked: (a) => on(a) && !!a.worldUI.animation?.auto });
+  def("world.anim.nextKey", "Next Key", act("anim.nextKey"));
+  def("world.anim.prevKey", "Previous Key", act("anim.prevKey"));
+  def("world.anim.turntable", "Turntable", () => an().turntable(), { icon: "arrow-repeat", enabled: hasSel });
+  def("world.anim.orbit", "Orbit Camera", () => an().orbit(), { icon: "camera-reels", enabled: adding });
+  def("world.anim.dolly", "Dolly Camera", () => an().dolly(), { enabled: adding });
+  def("world.anim.followPath", "Follow Path", () => an().followPath(), { enabled: hasSel });
+  def("world.anim.lookAt", "Look at Active Object", () => an().lookAt(), { icon: "eye", enabled: multi });
+  def("world.anim.cut", "Cut to Camera", () => an().cut(), { icon: "scissors", enabled: adding });
+  def("world.anim.marker", "Add Timeline Marker", () => an().addMarker(), { icon: "bookmark", enabled: editable });
+  def("world.anim.clear", "Remove Animation", () => an().clear(), { icon: "x-circle", enabled: hasSel });
+  def("world.anim.timeline", "Timeline", () => an().setOpen(!an().open), { icon: "film", checked: (a) => on(a) && !!a.worldUI.animation?.open });
 
   // keymaps
   const keymap = (k) => ({ enabled: () => true, checked: (a) => (a.prefs.worldKeymap || "blender") === k });

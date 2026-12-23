@@ -26,9 +26,9 @@ export function decodeEnvImage(media) {
   throw new Error(`Environment images must be Radiance HDR or OpenEXR, not ${media.mime}.`);
 }
 
-/** Direction of an equirectangular pixel center (+Y up, u = 0.5 looks down −Z, as three.js maps it). */
+/** Direction of an equirectangular pixel center (+Y up, u = 0.5 is +X and 0.25 is −Z, as three.js maps it: equirectUV). */
 function dir(x, y, w, h) {
-  const phi = ((x + 0.5) / w) * 2 * Math.PI - Math.PI / 2;
+  const phi = ((x + 0.5) / w) * 2 * Math.PI - Math.PI;
   const theta = ((y + 0.5) / h) * Math.PI;
   return [Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)];
 }
@@ -122,6 +122,14 @@ export function envImage(entry, model) {
   }
 }
 
+/** The rows of an RGBA float image in reverse order. */
+export function bottomUp({ data, width, height }) {
+  const out = new Float32Array(data.length);
+  const n = width * 4;
+  for (let y = 0; y < height; y++) out.set(data.subarray(y * n, (y + 1) * n), (height - 1 - y) * n);
+  return out;
+}
+
 /**
  * Applies environments to a three.js scene; the texture is rebuilt only when the entry (or its media) changed.
  * @param {any} THREE
@@ -144,7 +152,8 @@ export function createEnvironment(THREE) {
         } catch {
           img = studioImage(); // a broken HDRI never blocks the viewport; the inspector reports the error
         }
-        texture = new THREE.DataTexture(img.data, img.width, img.height, THREE.RGBAFormat, THREE.FloatType);
+        // images start with the top row, textures with the bottom one (flipY does not work the same on both backends)
+        texture = new THREE.DataTexture(bottomUp(img), img.width, img.height, THREE.RGBAFormat, THREE.FloatType);
         texture.mapping = THREE.EquirectangularReflectionMapping;
         texture.colorSpace = THREE.LinearSRGBColorSpace;
         texture.minFilter = texture.magFilter = THREE.LinearFilter;

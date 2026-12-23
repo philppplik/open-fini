@@ -23,6 +23,7 @@ import { SHAPE_PARAMS, normShape } from "../../engine/vector/shapes.js";
 import { parseTracks, formatTracks } from "../tools/math.js";
 import { TYPE_LABELS, ICONS } from "./layers.js";
 import { exportSection } from "./code.js";
+import { clearOf, isClear, pageColor, solidOf } from "../../engine/proto/page-bg.js";
 import * as P from "./model.js";
 import { bindable, menuPopover } from "./binding.js";
 import { promptDialog } from "../../ui/dialogs.js";
@@ -202,6 +203,21 @@ export function createDesignPanel(ws) {
       .join(";");
   }
 
+  /** The canvas color with a switch for a transparent canvas; the switch remembers the color. */
+  function pageBackground(m, p) {
+    const c = pageColor(m, p.id);
+    const set = (bg) => apply({ op: "page.update", id: p.id, set: { bg } }, t("Page background"));
+    const el = color({ label: t("Background"), value: c, fld: "page.bg", onCommit: set });
+    el.classList.add("has-switch");
+    el.append(iconBtn("transparency", t("Transparent background"), () => set(isClear(c) ? solidOf(c) : clearOf(c)), { pressed: isClear(c), field: "page.transparent" }));
+    return el;
+  }
+  const pictureButton = (label) => {
+    const b = h("button.of-proto-code__btn", { type: "button", dataset: { field: "export-image" } }, h("sl-icon", { name: "image" }), label);
+    b.addEventListener("click", () => ws.app?.run?.("proto.exportImage"));
+    return b;
+  };
+
   function pageSections(m) {
     const p = m.pages[ws.page];
     if (!p) return [];
@@ -209,7 +225,8 @@ export function createDesignPanel(ws) {
       sec(t("Page"), [
         grid(text({ label: t("Name"), value: p.name, fld: "page.name", wide: true, onCommit: (v) => v.trim() && apply({ op: "page.update", id: p.id, set: { name: v.trim().slice(0, 256) } }, t("Rename page")) })),
         h("div.of-proto-design__label", t("Background")),
-        color({ label: t("Background"), value: p.bg || "#f4f4f5", fld: "page.bg", onCommit: (v) => apply({ op: "page.update", id: p.id, set: { bg: v } }, t("Page background")) }),
+        pageBackground(m, p),
+        pictureButton(t("Export image…")),
       ]),
       modeSection(m, null),
       note(t("Select a layer to edit its position, size, layout, fills, strokes, effects and text.")),

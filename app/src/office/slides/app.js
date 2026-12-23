@@ -46,22 +46,23 @@ export default {
     const ext = extOf(name);
     const isZip = bytes?.[0] === 0x50 && bytes[1] === 0x4b;
     let model;
-    if (ext === "fodp" || (!isZip && /^\s*</.test(new TextDecoder().decode(bytes.subarray(0, 64))))) model = (await import("./odp.js")).readOdp(bytes, { report, flat: true });
+    const comments = [];
+    if (ext === "fodp" || (!isZip && /^\s*</.test(new TextDecoder().decode(bytes.subarray(0, 64))))) model = (await import("./odp.js")).readOdp(bytes, { report, flat: true, comments });
     else {
       // content first: an ODF package has a "mimetype" entry, everything else (and OLE .ppt for its message) is PowerPoint
       const { readZip } = await import("../../engine/office/zip.js");
       const isOdf = isZip && /opendocument/.test(new TextDecoder().decode(readZip(bytes, { want: (n) => n === "mimetype" }).entries.mimetype || new Uint8Array()));
-      model = !isOdf ? (await import("./pptx.js")).readPptx(bytes, { report }) : (await import("./odp.js")).readOdp(bytes, { report });
+      model = !isOdf ? (await import("./pptx.js")).readPptx(bytes, { report, comments }) : (await import("./odp.js")).readOdp(bytes, { report, comments });
     }
     if (!model.meta.title) model.meta.title = String(name || "").replace(/\.[^.]+$/, "");
-    return { model, asNew: ext === "potx" || ext === "otp" };
+    return { model, comments, asNew: ext === "potx" || ext === "otp" };
   },
 
   /** Writes "pptx", "odp", "pdf" or "png" (a ZIP with one PNG per slide). */
-  async save(model, format, { title = "" } = {}) {
+  async save(model, format, { title = "", comments = [] } = {}) {
     const deck = M.pruneMedia(model.version === M.SLIDES_VERSION ? model : M.normalizeDeck(model));
-    if (format === "pptx") return { bytes: (await import("./pptx.js")).writePptx(M.exportDeck(deck), { title }), mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ext: "pptx", notes: fidelityNotes(deck, "pptx") };
-    if (format === "odp") return { bytes: (await import("./odp.js")).writeOdp(M.exportDeck(deck), { title }),
+    if (format === "pptx") return { bytes: (await import("./pptx.js")).writePptx(M.exportDeck(deck), { title, comments }), mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ext: "pptx", notes: [...fidelityNotes(deck, "pptx"), ...(comments.some((c) => c.resolved) ? ["Resolved comments are saved as open comments: this PowerPoint format has no resolved state."] : [])] };
+    if (format === "odp") return { bytes: (await import("./odp.js")).writeOdp(M.exportDeck(deck), { title, comments }),
  mime: "application/vnd.oasis.opendocument.presentation", ext: "odp", notes: fidelityNotes(deck, "odp") };
     const R = await import("./render.js");
     if (format === "pdf") return { bytes: await R.deckToPdf(deck, { title: deck.meta.title || title }), mime: "application/pdf", ext: "pdf" };

@@ -3,9 +3,14 @@ import { h, empty, clone, uid, frameScheduler, debounce } from "../../core/util.
 import { buildPageDL } from "../../engine/dl.js";
 import { renderToCanvas } from "../../engine/backends/canvas.js";
 import { iconButton, button, selectField, switchField, section } from "../controls.js";
-import { promptDialog, confirmDialog } from "../dialogs.js";
+import { promptDialog } from "../dialogs.js";
+import { openContextMenu } from "../context-menu/service.js";
+import { initMasterCanvas } from "../master-canvas.js";
+import { t } from "../../i18n/index.js";
 import { currentFormat, textTargets } from "../../studios/tools/text.js";
 import * as T from "../../engine/layout/text-model.js";
+
+const N_ = (s) => s; // marks texts for the i18n catalog
 
 // ------------------------------------------------------------------ pages
 
@@ -13,11 +18,7 @@ export function createPagesPanel(app) {
   const grid = h("div.of-pages__grid");
   const mastersBox = h("div.of-pages__masters");
   const masterSel = h("div.of-pages__assign");
-  const facing = switchField({ label: "Facing pages", value: false, onChange: (v) => {
-    app.doc.settings.facing = v;
-    app.doc.relayoutPages(v);
-    app.cv?.fitAll();
-  } });
+  const facing = switchField({ label: "Facing pages", value: false, onChange: (v) => app.run("layout.facingPages", { facing: v }).then(() => app.cv?.fitAll()) });
   const bar = h(
     "div.of-pages__bar",
     iconButton({ icon: "file-earmark-plus", label: "Add page after the current page", onClick: () => app.run("doc.addPage") }),
@@ -26,8 +27,63 @@ export function createPagesPanel(app) {
     h("span.grow"),
     iconButton({ icon: "layout-sidebar", label: "Fit all pages", onClick: () => app.cv?.fitAll() }),
   );
-  const el = h("div.of-panel.of-pages", bar, grid, section("Masters", h("div", mastersBox, masterSel, button("New master page", () => app.run("doc.addMaster"))), { open: true }), h("div.of-pages__foot", facing.el));
+  const el = h("div.of-panel.of-pages", bar, grid, section(t("Master pages"), h("div", mastersBox, masterSel, button(N_("New master page…"), () => app.run("doc.addMaster"))), { open: true }), h("div.of-pages__foot", facing.el));
   let dragPage = null;
+  let dragMaster = null; // a master row dropped on a page applies it
+  if (!app._masterCanvas) initMasterCanvas(app), (app._masterCanvas = true);
+
+  const open = (page) => {
+    app.setActivePage(page);
+    app.cv?.fitPage(page);
+  };
+  /** Click, Enter, right-click and the menu key for a page or a master in the list. */
+  function interactive(el, page, menu) {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.addEventListener("click", (e) => !e.target.closest("button, sl-icon-button") && open(page));
+    el.addEventListener("keydown", (e) => {
+      if (e.target !== el || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      open(page);
+    });
+    const show = (x, y, event) => openContextMenu(app, { kind: "layout-page", x, y, event, data: { page }, base: menu() });
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const b = el.getBoundingClientRect();
+      show(e.clientX || b.left + 12, e.clientY || b.top + 12, e);
+    });
+    return show;
+  }
+
+  function pageMenu(page) {
+    const { doc } = app;
+    const at = (id, args) => () => {
+      app.setActivePage(page);
+      return app.run(id, args);
+    };
+    return [
+      { label: "Master Page", icon: "file-earmark-text", items: [
+        { label: "None", checked: !page.masterId, run: () => app.run("layout.applyMaster", { master: "none", pages: page.id }) },
+        ...doc.masters.map((m) => ({ label: m.name, checked: m.id === page.masterId, run: () => app.run("layout.applyMaster", { master: m.id, pages: page.id }) })),
+        "-",
+        { label: "New Master from This Page…", run: at("doc.addMaster", { from: page.id }) },
+      ] },
+      ...(page.masterId ? [{ label: "Edit Master Items on This Page", icon: "pencil", run: at("layout.overrideMasterItems") }] : []),
+      ...(page.overridden?.length ? [{ label: "Restore Master Items", icon: "arrow-counterclockwise", run: () => app.run("layout.restoreMasterItems", { pages: page.id }) }] : []),
+      "-",
+      { label: "Duplicate Page", icon: "files", run: at("doc.duplicatePage") },
+      { label: "Delete Page", icon: "trash3", disabled: doc.pages.length < 2, run: at("doc.deletePage") },
+    ];
+  }
+  const masterMenu = (m) => [
+    { label: "Edit Master Page", icon: "pencil", run: () => open(m) },
+    { label: "Apply to Pages…", icon: "file-earmark-check", run: () => app.run("layout.applyMaster", { master: m.id }) },
+    { label: "Options…", icon: "sliders", run: () => app.run("layout.masterOptions", { master: m.id }) },
+    { label: "Duplicate", icon: "files", run: () => app.run("layout.duplicateMaster", { master: m.id }) },
+    "-",
+    { label: "Delete…", icon: "trash3", run: () => app.run("layout.deleteMaster", { master: m.id }) },
+  ];
 
   function thumb(page) {
     const maxW = 92;
@@ -51,13 +107,15 @@ export function createPagesPanel(app) {
     doc.pages.forEach((page, i) => {
       const master = doc.masters.find((m) => m.id === page.masterId);
       const card = h("div.of-pagethumb", { class: page === cur ? "active" : "", draggable: true, title: page.name }, thumb(page), h("span.of-pagethumb__label", `${i + 1}${master ? ` · ${master.name}` : ""}`));
-      card.addEventListener("click", () => {
-        app.setActivePage(page);
-        app.cv?.fitPage(page);
+      interactive(card, page, () => pageMenu(page));
+      card.setAttribute("aria-label", master ? t("Page {n}, master page {name}", { n: i + 1, name: master.name }) : t("Page {n}", { n: i + 1 }));
+      if (page === cur) card.setAttribute("aria-current", "page");
+      card.addEventListener("dragstart", () => {
+        dragPage = page;
+        dragMaster = null;
       });
-      card.addEventListener("dragstart", () => (dragPage = page));
       card.addEventListener("dragover", (e) => {
-        if (dragPage && dragPage !== page) {
+        if (dragMaster || (dragPage && dragPage !== page)) {
           e.preventDefault();
           card.classList.add("drop");
         }
@@ -66,7 +124,8 @@ export function createPagesPanel(app) {
       card.addEventListener("drop", (e) => {
         e.preventDefault();
         card.classList.remove("drop");
-        if (dragPage && dragPage !== page) {
+        if (dragMaster) app.run("layout.applyMaster", { master: dragMaster.id, pages: page.id });
+        else if (dragPage && dragPage !== page) {
           doc.tx("Reorder Pages", () => {
             doc.movePage(dragPage, doc.pages.indexOf(page));
             doc.relayoutPages(doc.settings.facing);
@@ -77,26 +136,21 @@ export function createPagesPanel(app) {
       grid.append(card);
     });
     for (const m of doc.masters) {
-      const row = h("div.of-masterrow", { class: m === cur ? "active" : "" }, h("sl-icon", { name: "file-earmark-text" }), h("span", m.name), h("span.grow"));
-      row.append(
-        iconButton({ icon: "pencil", label: "Edit master page", onClick: () => {
-          app.setActivePage(m);
-          app.cv?.fitPage(m);
-        } }),
-        iconButton({ icon: "trash3", label: "Delete master page", onClick: async () => {
-          if (!(await confirmDialog({ title: "Delete master", message: `Delete “${m.name}”?`, ok: "Delete", danger: true }))) return;
-          doc.tx("Delete Master", () => {
-            for (const p of doc.pages) if (p.masterId === m.id) doc.set(p, { masterId: null });
-            doc.masters.splice(doc.masters.indexOf(m), 1);
-          });
-          if (app.page === m) app.setActivePage(doc.pages[0]);
-          render();
-        } }),
-      );
+      const row = h("div.of-masterrow", { class: m === cur ? "active" : "", draggable: true, title: t("Click to edit, drag onto a page to apply") }, h("sl-icon", { name: m.spread ? "layout-split" : "file-earmark-text" }), h("span", m.name), h("span.grow"));
+      const show = interactive(row, m, () => masterMenu(m));
+      row.addEventListener("dragstart", () => {
+        dragMaster = m;
+        dragPage = null;
+      });
+      row.addEventListener("dragend", () => (dragMaster = null));
+      row.append(iconButton({ icon: "three-dots", label: "Master page menu", onClick: (e) => {
+        const b = (e?.currentTarget || row).getBoundingClientRect();
+        show(b.left, b.bottom, e);
+      } }));
       mastersBox.append(row);
     }
     if (doc.masters.includes(cur)) {
-      masterSel.append(h("p.of-hint", `Editing master “${cur.name}”. Items placed here appear on every page that uses it. Use a page-number field from the Text menu to number pages automatically.`), button("Done editing master", () => {
+      masterSel.append(h("p.of-hint", t("Editing master “{name}”. Items placed here appear on every page that uses it. Use a page-number field from the Text menu to number pages automatically.", { name: cur.name })), button(N_("Done editing master"), () => {
         app.setActivePage(doc.pages[0]);
         app.cv?.fitPage(doc.pages[0]);
       }, { variant: "primary" }));
@@ -105,7 +159,7 @@ export function createPagesPanel(app) {
         label: "Master for this page",
         value: cur.masterId || "",
         options: [{ value: "", label: "None" }, ...doc.masters.map((m) => ({ value: m.id, label: m.name }))],
-        onChange: (v) => doc.set(cur, { masterId: v || null }, "Apply Master"),
+        onChange: (v) => (v || null) !== (cur.masterId || null) && app.run("layout.applyMaster", { master: v || "none", pages: cur.id }),
       });
       masterSel.append(f.el);
     }

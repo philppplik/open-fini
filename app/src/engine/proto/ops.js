@@ -68,6 +68,7 @@
 //   flow.create         { start, page?, id?, name?, description? } / flow.update { page, id, set } / flow.delete { page, id }
 //
 // Options: apply(model, op, { random }) — the random source for new ids (tests pass ids.js ▸ seededRandom).
+import { DEFAULT_PAGE_BG, TRANSPARENT } from "./page-bg.js";
 import { keysBetween, isKey } from "../../collab/fractional.js";
 import { newId, isId, ID_PREFIX } from "./ids.js";
 import { indexOf, adoptIndex, parentKey, pageKey, pageList } from "./tree.js";
@@ -888,15 +889,19 @@ function pageCreateOp(d, op) {
     } catch {
       throw new OpError("position", "Pages share an order key; move a page first.");
     }
-    page = S.newPage({ id, name: op.name ?? `Page ${list.length + 1}`, ord, bg: op.bg ?? "#f4f4f5" });
+    page = S.newPage({ id, name: op.name ?? `Page ${list.length + 1}`, ord, bg: pageBg(op.bg) ?? DEFAULT_PAGE_BG });
   }
   d.putPage(page);
   return { inverse: { op: "page.delete", id: page.id }, ids: [page.id] };
 }
 
+/** Operations may say "transparent"; files hold a color with alpha 0 (page-bg.js). */
+const pageBg = (v) => (v === "transparent" ? TRANSPARENT : v);
+
 function pageUpdateOp(d, op) {
   const p = d.needPage(op.id);
-  const { next, inv } = patch(p, op.set, op.unset, S.PAGE_UPDATABLE, "page");
+  const set = isPlain(op.set) && "bg" in op.set ? { ...op.set, bg: pageBg(op.set.bg) } : op.set;
+  const { next, inv } = patch(p, set, op.unset, S.PAGE_UPDATABLE, "page");
   if (next !== p) d.putPage(next);
   return { inverse: { op: "page.update", id: p.id, set: inv.set, unset: inv.unset }, ids: [p.id] };
 }

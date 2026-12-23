@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "project-files",
+  "description": "Files of a project folder on disk (src/workspace_files.rs, src/workspace_watch.rs) and the files a single web page loads (src/linked.rs): the main window and its pop-out windows, by workspace id and relative path. The native side checks the window, the folder and the path on every call (docs/security.md, ADR 0040).",
+  "windows": [
+    "main",
+    "popout-*"
+  ],
+  "permissions": [
+    "allow-workspace-list",
+    "allow-workspace-read",
+    "allow-workspace-stat",
+    "allow-workspace-write",
+    "allow-workspace-mkdir",
+    "allow-workspace-rename",
+    "allow-workspace-remove",
+    "allow-workspace-watch",
+    "allow-workspace-unwatch",
+    "allow-linked-open",
+    "allow-linked-read",
+    "allow-linked-close"
+  ]
+}

@@ -6,6 +6,8 @@
 //   readOds(bytes, { report }) → workbook model
 //   writeOds(model, { calc, title }) → Uint8Array
 //   fromOdfFormula(text) / toOdfFormula(formula)
+import { addOdfComment, isoTime } from "../../engine/office/comments.js";
+import { commentsOf } from "./xlsx-comments.js";
 import { readZip, writeZip, strFromU8, isZip } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, textOf, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { parseRange, formatRange } from "../toolkit/selection.js";
@@ -217,7 +219,7 @@ function dataStyleCode(el) {
   return code || "General";
 }
 
-export function readOds(bytes, { report = null } = {}) {
+export function readOds(bytes, { report = null, comments = [] } = {}) {
   let content;
   let styles = null;
   let settings = null;
@@ -239,7 +241,7 @@ export function readOds(bytes, { report = null } = {}) {
   const st = readStyles([styles, content]);
   const body = find(content, "spreadsheet");
   if (!body) throw new Error("This file is not an OpenDocument spreadsheet.");
-  const ctx = { validations: readValidations(body, report), pages: readPages(content, styles) };
+  const ctx = { validations: readValidations(body, report), pages: readPages(content, styles), comments };
   const sheets = [];
   for (const table of children(body, "table")) sheets.push(readTable(table, st, sheets.length, report, ctx));
   if (!sheets.length) sheets.push(newSheet("Sheet1", "s1", 1));
@@ -278,6 +280,7 @@ export function readOds(bytes, { report = null } = {}) {
       if (fr.r || fr.c) sh.freeze = fr;
     }
   }
+  if (comments.length) report?.kept?.(`${comments.length} cell comment${comments.length === 1 ? "" : "s"}.`);
   const title = meta ? textOf(find(meta, "title")) : "";
   report?.kept?.(`${sheets.length} sheet${sheets.length === 1 ? "" : "s"}, values, formulas, number formats, fonts, fills, borders, alignment, merged cells, column widths, row heights`);
   const active = sheets.find((s) => s.name === activeName) || sheets[0];
@@ -425,7 +428,6 @@ function readTable(table, st, index, report, ctx = null) {
     }
     return out;
   };
-  let annotations = 0;
   for (const row of rowsOf(table)) {
     const repeat = Math.min(Number(attr(row, "table:number-rows-repeated")) || 1, LIMIT_ROWS - r);
     const cellsEls = children(row).filter((x) => x.local === "table-cell" || x.local === "covered-table-cell");
@@ -444,7 +446,8 @@ function readTable(table, st, index, report, ctx = null) {
         }
         const style = st.cells.get(attr(cel, "table:style-name")) || null;
         let cell = readCell(cel, style);
-        if (find(cel, "annotation")) annotations++;
+        const note = child(cel, "annotation");
+        if (note && ctx && k === 0) addOdfComment(note, ctx.comments, new Map(), { kind: "item", item: `cell:${s.id}!${rcKey(r, cc)}`, quote: `${s.name}!${rcKey(r, cc)}` });
         const vn = attr(cel, "table:content-validation-name");
         if (vn) {
           const b = valCells.get(vn);
@@ -470,7 +473,6 @@ function readTable(table, st, index, report, ctx = null) {
     r += repeat;
     if (r >= LIMIT_ROWS) break;
   }
-  if (annotations) report?.dropped?.("Cell comments (annotations).");
   if (!ctx) return s;
   for (const [name, rule] of ctx.validations) {
     const g = valCells.get(name);
@@ -576,7 +578,7 @@ function dataStyleXml(name, code) {
   return `<number:number-style style:name="${name}">${numEl}</number:number-style>`;
 }
 
-export function writeOds(model, { calc = null, title = "" } = {}) {
+export function writeOds(model, { calc = null, title = "", comments = [] } = {}) {
   const wb = normalizeWorkbook(model);
   const auto = [];
   const dataStyles = [];
@@ -686,6 +688,21 @@ export function writeOds(model, { calc = null, title = "" } = {}) {
     const rowWrap = wrapper(rowGroups, "table-row-group");
     const colWrap = wrapper(colGroups, "table-column-group");
     for (const t of s.tables || []) dbTables.push({ s, t, n: dbTables.length + 1 });
+    // Calc has one annotation per cell and no replies: the messages of a cell are written into one text
+    const noteAt = new Map();
+    for (const { ref, comment } of commentsOf(comments, s, s === wb.sheets[0])) noteAt.set(ref, [...(noteAt.get(ref) || []), comment]);
+    const noteXml = (k) => {
+      const list = noteAt.get(k);
+      if (!list) return "";
+      const [first, ...rest] = list.flatMap((c) => [c, ...(c.replies || [])]);
+      const text = [first.text, ...rest.map((m) => `${m.author || "?"}: ${m.text}`)].join("\n");
+      return `<office:annotation><dc:creator>${esc(first.author || "")}</dc:creator><dc:date>${isoTime(first.ts)}</dc:date>${text.split("\n").map((x) => `<text:p>${esc(x)}</text:p>`).join("")}</office:annotation>`;
+    };
+    for (const k of noteAt.keys()) {
+      const { r, c } = keyRC(k);
+      rows = Math.max(rows, r + 1);
+      cols = Math.max(cols, c + 1);
+    }
     const spans = new Map();
     const covered = new Set();
     for (const m of s.merges) {
@@ -715,6 +732,11 @@ export function writeOds(model, { calc = null, title = "" } = {}) {
         const g = spans.get(k);
         const vn = valAt.get(k);
         const span = (g ? ` table:number-columns-spanned="${g.c1 - g.c0 + 1}" table:number-rows-spanned="${g.r1 - g.r0 + 1}"` : "") + (vn ? ` table:content-validation-name="${vn}"` : "");
+        const note = noteXml(k);
+        if (!cell && note) {
+          cellsXml.push(`<table:table-cell${span}>${note}</table:table-cell>`);
+          continue;
+        }
         if (!cell) {
           cellsXml.push(span ? `<table:table-cell${span}/>` : "<table:table-cell/>");
           continue;
@@ -741,7 +763,7 @@ export function writeOds(model, { calc = null, title = "" } = {}) {
         else if (v != null && v !== "") val = ' office:value-type="string"';
         else val = "";
         const textP = v != null && v !== "" ? `<text:p>${esc(typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : String(v))}</text:p>` : "";
-        cellsXml.push(`<table:table-cell${sa}${fx}${val}${span}>${textP}</table:table-cell>`);
+        cellsXml.push(`<table:table-cell${sa}${fx}${val}${span}>${note}${textP}</table:table-cell>`);
       }
       // trim trailing empty cells
       while (cellsXml.length > 1 && cellsXml[cellsXml.length - 1] === "<table:table-cell/>") cellsXml.pop();

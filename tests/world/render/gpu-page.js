@@ -1,6 +1,6 @@
 // Test page of the GPU render regression suite (gpu.test.js drives it through Playwright). Renders a fixed fixture
 // scene with the real adapter on the backend named in the query (?backend=webgpu|webgl2), captures it, optionally
-// simulates a device or context loss (?loss=1) and reports through window.__result.
+// simulates a device or context loss (?loss=1), or compares the material nodes with the CPU (?materials=1) and reports through window.__result.
 import { createViewport } from "../../../app/src/world/render/viewport.js";
 import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument, materialDefaults } from "../../../app/src/engine/world/schema.js";
@@ -45,6 +45,15 @@ async function run() {
   await vp.frame();
   const shot = await vp.capture({ width: 96, height: 96, samples: 4, passes: ["beauty", "depth", "id"] });
   const result = { backend: vp.backend.kind, info: vp.backend.info(), stats: vp.stats(), beauty: [...shot.beauty], depthCenter: shot.depth[48 * 96 + 48], ids: shot.ids };
+  // edits must not leave render targets of replaced pipelines on the graphics card
+  const memory = () => vp.backend.renderer.info.memory.textures;
+  const held = [];
+  for (let i = 0; i < 12; i++) {
+    vp.update({ ...model, renders: Object.fromEntries(Object.entries(model.renders || {}).map(([id, r]) => [id, { ...r, tone: i % 2 ? "aces" : "agx" }])) }, scene);
+    await vp.frame();
+    if (i === 3 || i === 11) held.push(memory());
+  }
+  result.held = held;
   if (q.get("loss")) {
     await vp.backend.simulateLoss();
     for (let i = 0; i < 100 && !restored; i++) await new Promise((r) => setTimeout(r, 50));
@@ -56,6 +65,7 @@ async function run() {
   window.__result = result;
 }
 
-run().catch((err) => {
+const page = q.get("materials") ? import("./gpu-materials.js").then((m) => m.run(q, errors)) : run();
+page.catch((err) => {
   window.__result = { error: String(err?.code || err?.message || err), errors };
 });

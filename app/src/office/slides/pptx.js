@@ -3,7 +3,7 @@
 // slides, text boxes and placeholders (with layout/master position inheritance), basic shapes, pictures, tables,
 // solid backgrounds and picture backgrounds, speaker notes, fade/push transitions, hidden slides, the theme's colors
 // and fonts, mixed run formatting (spans), list levels, charts (chart-xml.js) and footer placeholders (the deck footer
-// with its date field) are read; SmartArt, media, animations and comments are dropped. Everything simplified or
+// with its date field) are read; comments (comments.js) are read; SmartArt, media and animations are dropped. Everything simplified or
 // dropped is listed in the import report.
 //
 // Public API
@@ -13,6 +13,8 @@ import { readZip, writeZip, text as zipText } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { sniffImage, imageSize } from "../../engine/office/media.js";
 import { normalizeDeck, layoutOf, layoutPh, newId, spanSegments } from "./model.js";
+import { pptxTiming, readPptxAnims } from "./anim-io.js";
+import { pptxCommentFiles, readPptxComments } from "./comments.js";
 import { pptxChartXml, readPptxChart } from "./chart-xml.js";
 
 
@@ -92,7 +94,7 @@ const PRST = { rect: "rect", roundRect: "roundRect", ellipse: "ellipse", triangl
  * @param {Uint8Array} bytes
  * @param {{ report?: import("../../core/import-report.js").ImportReport }} [o]
  */
-export function readPptx(bytes, { report } = {}) {
+export function readPptx(bytes, { report, comments = [] } = {}) {
   if (bytes?.[0] === 0xd0 && bytes[1] === 0xcf) throw new Error("This is a PowerPoint 97-2003 file (.ppt). Save it as .pptx in PowerPoint, Impress or Google Slides first.");
   const { entries, problems, ok } = readZip(bytes);
   if (!ok) throw new Error(problems[problems.length - 1] || "The file is not a PowerPoint package.");
@@ -192,6 +194,8 @@ export function readPptx(bytes, { report } = {}) {
   };
 
   const slides = [];
+  const slidePaths = [];
+  let animated = 0;
   const footer = {}; // date, autoDate, dateFormat, text, number from the slides' footer placeholders (first one wins)
   const sldIds = children(find(pres, "sldIdLst"), "sldId");
   for (const sid of sldIds) {
@@ -224,13 +228,18 @@ export function readPptx(bytes, { report } = {}) {
       transition = { type: kind === "fade" || kind === "dissolve" ? "fade" : kind ? "slide" : "none", duration: Number.isFinite(dur) && dur > 0 ? dur : spd };
       if (kind && !["fade", "push", "wipe", "cover", "pull", "split", "dissolve"].includes(kind)) report?.flattened("Some slide transitions became a simple slide-in.");
     }
-    if (findAll(doc, "timing").length) report?.dropped("Animations were left out (slide transitions are kept).");
+    for (const e of elements) e.id = newId();
+    const anims = readPptxAnims(doc, { target: (sp) => elements.filter((e) => e.sp.includes(sp)).map((e) => e.id), size, report });
+    animated += anims.length;
     const bg = backgroundOf(doc, path) || L.bg || Mst.bg;
-    slides.push({ id: newId("s"), layout: LAYOUT_TYPE[L.type] || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
+    slidePaths.push(path);
+    slides.push({ id: newId("s"), layout: LAYOUT_TYPE[L.type] || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, anims, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
   }
-  if (Object.keys(entries).some((k) => k.startsWith("ppt/comments/") || k.startsWith("ppt/comments"))) report?.dropped("PowerPoint comments were left out.");
   const core = xml("docProps/core.xml");
   const deck = normalizeDeck({ size, theme, meta: { title: (find(core, "title") && textOfEl(find(core, "title"))) || "" }, slides, media, master: { footer } });
+  comments.push(...readPptxComments({ deck, slidePaths, relsOf: rels, xml }));
+  if (comments.length) report?.kept(`${comments.length} comment${comments.length === 1 ? "" : "s"} with replies`);
+  if (animated) report?.kept("Object animations with their order and timing");
   if (Object.keys(footer).length) report?.kept("Footer, date and slide numbers (as the deck's footer)");
   report?.kept(`${deck.slides.length} slides with text, shapes, pictures, tables, backgrounds and speaker notes`);
   return deck;
@@ -250,6 +259,7 @@ function readTree(tree, ctx, map) {
   if (!tree) return out;
   const place = (box) => (map ? map(box) : box);
   for (const n of children(tree)) {
+    const before = out.length;
     try {
       if (n.local === "sp" || n.local === "cxnSp") {
         const e = readShape(n, ctx, place);
@@ -289,6 +299,9 @@ function readTree(tree, ctx, map) {
     } catch {
       ctx.report?.dropped("An object that could not be read was left out.");
     }
+    // the file's shape ids (own and groups'), which animations refer to
+    const id = attr(find(n, "cNvPr"), "id");
+    for (const e of out.slice(before)) e.sp = [...(e.sp || []), id];
   }
   return out;
 }
@@ -500,7 +513,7 @@ function shapeXml(e, n, relFor, chartFor = () => null) {
 }
 
 /** Writes a deck as a PowerPoint package (.pptx). */
-export function writePptx(deck, { title = "" } = {}) {
+export function writePptx(deck, { title = "", comments = [] } = {}) {
   const files = [];
   const ct = [];
   const usedLayouts = LAYOUT_XML_TYPE;
@@ -529,6 +542,9 @@ export function writePptx(deck, { title = "" } = {}) {
   ct.push(["/ppt/notesMasters/notesMaster1.xml", `${CT}.notesMaster+xml`]);
 
   // slides
+  const notes = pptxCommentFiles(deck, comments);
+  files.push(...notes.files);
+  ct.push(...notes.ct);
   let charts = 0;
   deck.slides.forEach((s, i) => {
     const n = i + 1;
@@ -554,20 +570,21 @@ export function writePptx(deck, { title = "" } = {}) {
     };
     const shapes = s.elements.map((e, k) => shapeXml(e, k + 2, relFor, chartFor)).join("");
     const tr = s.transition.type === "fade" ? `<p:transition spd="med"><p:fade/></p:transition>` : s.transition.type === "slide" ? `<p:transition spd="med"><p:push dir="l"/></p:transition>` : "";
-    files.push([`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${s.hidden ? ' show="0"' : ""}><p:cSld>${bg}<p:spTree>${GRP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${tr}</p:sld>`]);
+    files.push([`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${s.hidden ? ' show="0"' : ""}><p:cSld>${bg}<p:spTree>${GRP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${tr}${pptxTiming(s, { spid: (id) => s.elements.findIndex((e) => e.id === id) + 2, size: deck.size })}</p:sld>`]);
     if (s.notes) {
       rel.push([`rId${rel.length + 2}`, "notesSlide", `../notesSlides/notesSlide${n}.xml`]);
       files.push([`ppt/notesSlides/notesSlide${n}.xml`, `${HEAD}<p:notes ${NS}><p:cSld><p:spTree>${GRP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/>${txBody(s.notes, { size: 12, align: "left", valign: "top" })}</p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`]);
       files.push([`ppt/notesSlides/_rels/notesSlide${n}.xml.rels`, relsXml([["rId1", "notesMaster", "../notesMasters/notesMaster1.xml"], ["rId2", "slide", `../slides/slide${n}.xml`]])]);
       ct.push([`/ppt/notesSlides/notesSlide${n}.xml`, `${CT}.notesSlide+xml`]);
     }
+    if (notes.bySlide.has(i)) rel.push([`rId${rel.length + 2}`, "comments", notes.bySlide.get(i)]);
     files.push([`ppt/slides/_rels/slide${n}.xml.rels`, relsXml(rel)]);
     ct.push([`/ppt/slides/slide${n}.xml`, `${CT}.slide+xml`]);
   });
   for (const [id, p] of Object.entries(mediaPath)) files.push([`ppt/${p}`, deck.media[id].bytes]);
 
   const nS = deck.slides.length;
-  const presRels = [["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "theme", "theme/theme1.xml"], ["rId3", "notesMaster", "notesMasters/notesMaster1.xml"], ["rId4", "presProps", "presProps.xml"], ["rId5", "viewProps", "viewProps.xml"], ["rId6", "tableStyles", "tableStyles.xml"], ...deck.slides.map((_, i) => [`rId${i + 7}`, "slide", `slides/slide${i + 1}.xml`])];
+  const presRels = [["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "theme", "theme/theme1.xml"], ["rId3", "notesMaster", "notesMasters/notesMaster1.xml"], ["rId4", "presProps", "presProps.xml"], ["rId5", "viewProps", "viewProps.xml"], ["rId6", "tableStyles", "tableStyles.xml"], ...deck.slides.map((_, i) => [`rId${i + 7}`, "slide", `slides/slide${i + 1}.xml`]), ...(notes.authors ? [[`rId${deck.slides.length + 7}`, "commentAuthors", "commentAuthors.xml"]] : [])];
   files.push(["ppt/presentation.xml", `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 7}"/>`).join("")}</p:sldIdLst><p:sldSz cx="${emu(deck.size.w)}" cy="${emu(deck.size.h)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`]);
   files.push(["ppt/_rels/presentation.xml.rels", relsXml(presRels)]);
   files.push(["ppt/presProps.xml", `${HEAD}<p:presentationPr ${NS}/>`], ["ppt/viewProps.xml", `${HEAD}<p:viewPr ${NS}/>`], ["ppt/tableStyles.xml", `${HEAD}<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>`]);

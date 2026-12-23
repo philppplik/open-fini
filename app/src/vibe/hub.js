@@ -14,6 +14,7 @@
 //   - Background chats never steal focus: their approvals/questions wait in session.pendingApprovals/pendingAsks,
 //     the list shows a badge, and SessionView re-emits them when the user switches to that chat.
 //   - Shared services are created once; a chat never owns the knowledge index or MCP clients.
+import { t } from "../i18n/index.js";
 import { Emitter } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { VibeSession } from "./session.js";
@@ -21,7 +22,7 @@ import { WriteLock } from "./locks.js";
 import { FileJournal } from "./file-journal.js";
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
-const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs"];
+const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs", "propose", "plan-answer", "fix"];
 const MAX_IDLE_SESSIONS = 24;
 
 /**
@@ -45,6 +46,8 @@ export class SessionView extends Emitter {
     for (const ev of session.live) this.emit("event", ev);
     for (const q of session.pendingAsks) this.emit("ask", q);
     for (const r of session.pendingApprovals) this.emit("approval", r);
+    if (session.pendingPlan) this.emit("propose", session.pendingPlan);
+    if (session.fixing) this.emit("fix", session.fixing);
     this.emit("status", session.running ? "running" : "idle");
     this.emit("runs", session.runs);
   }
@@ -52,6 +55,7 @@ export class SessionView extends Emitter {
   get chat() { return this.session.chat; }
   get running() { return this.session.running; }
   get plan() { return this.session.plan; }
+  get fixing() { return this.session.fixing; }
   get runs() { return this.session.runs; }
   get ctx() { return this.session.ctx; }
   get attachments() { return this.session.attachments; }
@@ -92,6 +96,7 @@ export class VibeHub extends Emitter {
     this.files.on("expired", () => {
       for (const s of this.sessions.values()) s.emit("runs", s.runs);
     });
+    this.checkApp = null; // (doc, signal) -> { problems, note? }: set by the Vibe Studio (ui/vibe/app-check.js)
     this.mcp = new Map(); // server id -> { client, tools, error }
     this.knowledge = null;
     this.projectSig = new Map();
@@ -204,6 +209,7 @@ export class VibeHub extends Emitter {
     if (!id || id === "demo") return ai.createMockProvider({ delayMs: this.demoDelay ?? 0 });
     const rec = vibeStore.provider(id);
     if (!rec) throw new Error("The selected provider no longer exists. Pick another one in the model menu.");
+    if (rec.preset === "openfini-local") return (await import("../ai/local.js")).createLocalProvider({ onStart: () => this.app.toast?.(t("Starting the model on this device. The first answer takes a moment."), "primary", 5000) });
     this.app.network?.assert("ai", rec.baseUrl);
     if (vibeStore.locked) throw new Error("Your API keys are locked. Unlock them with your passphrase (Models tab).");
     const key = vibeStore.getKey(id);

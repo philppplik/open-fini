@@ -17,6 +17,7 @@
 //   contentOps(model, ids, { kind?, values?, seed? }) → { ops, filled }
 // Checking
 //   responsive(model, id, { widths?, measurer? }) → [{ width, height, overflow, clipped }]
+import { isClear, pageColor } from "../engine/proto/page-bg.js";
 import { NODE_TYPES, UPDATABLE_FIELDS, field, isContainer } from "../engine/proto/schema.js";
 import { newId, isId } from "../engine/proto/ids.js";
 import { indexOf, pageList, pageKey, ancestors } from "../engine/proto/tree.js";
@@ -401,6 +402,13 @@ export function updateOps(model, updates) {
   const ops = [];
   for (const u of updates || []) {
     const node = model.nodes[u?.id];
+    if (!node && model.pages?.[u?.id]) {
+      const { name, background, bg = background, ...rest } = u.set || {};
+      if (Object.keys(rest).length || u.unset?.length || u.bind) throw new Error("On a page only name and background can be set.");
+      const set = { ...(name !== undefined ? { name: String(name) } : {}), ...(bg !== undefined ? { bg: color(bg) } : {}) };
+      if (Object.keys(set).length) ops.push({ op: "page.update", id: u.id, set });
+      continue;
+    }
     if (!node) throw new Error(`There is no layer “${u?.id}”. Call proto_describe for the ids.`);
     const set = setOf(model, node, u.set);
     const unset = Array.isArray(u.unset) ? u.unset : [];
@@ -525,7 +533,7 @@ export function describe(model, { page = null, root = null, depth = 6, maxLines 
   const styles = Object.entries(model.styles || {}).slice(0, 100).map(([sid, s]) => `${sid} ${s.kind} ${JSON.stringify(s.name)}`);
   return {
     title: model.meta?.title || "",
-    pages: pages.map((p) => `${p.id} ${JSON.stringify(p.name)} ${ix.get(pageKey(p.id)).length} top-level layers${p.id === pg ? " (shown)" : ""}`),
+    pages: pages.map((p) => `${p.id} ${JSON.stringify(p.name)} ${ix.get(pageKey(p.id)).length} top-level layers${isClear(pageColor(model, p.id)) ? ", transparent background" : `, background ${pageColor(model, p.id)}`}${p.id === pg ? " (shown)" : ""}`),
     page: pg,
     lines,
     components,

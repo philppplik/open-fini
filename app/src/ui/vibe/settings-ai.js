@@ -5,6 +5,7 @@
 // Public API
 //   aiSettingsPanels(app, tab?) → HTMLElement   (tab: "models" | "tools" | "web" | "terminal" | "files" | "computer" | "mcp" | "skills" | "knowledge" | "memory" | "voice" | "logging")
 //   AI_TABS                                     the sub-tabs (id, icon, label)
+//   openLocalModels(app)                        … at "Private AI on this device"
 //   openAiSettings(app, tab)                    opens Settings at Artificial intelligence ▸ tab
 // Invariants: one panel instance per tab and app (they subscribe to vibeStore once); remounting just moves the element.
 import { h } from "../../core/util.js";
@@ -48,6 +49,16 @@ const cache = new WeakMap(); // app → { panels: Map, tab, vs }
 /** Opens Settings ▸ Artificial intelligence at one sub-tab. */
 export function openAiSettings(app, tab = "models") {
   app.emit("dialog", { id: "preferences", section: "ai", tab });
+}
+
+/** Opens the settings at "Private AI on this device" (local-models-ui.js), the first card below the sub-navigation. */
+export async function openLocalModels(app) {
+  openAiSettings(app, "models");
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    const card = document.querySelector("sl-dialog.of-settings[open] .of-local__cards")?.closest(".of-local");
+    if (card) return card.scrollIntoView({ block: "start" });
+  }
 }
 
 /** Resolves once Vibe Studio's chat exists (opening the studio when needed). */

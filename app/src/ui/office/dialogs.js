@@ -1,5 +1,6 @@
 // Dialogs of the Office Studio: new document (page presets and templates), page setup, header & footer, link, table
 // picker and borders, paragraph, styles, image properties, document properties, word count and export.
+import { t, N_, locale, formatNumber } from "../../i18n/index.js";
 import { h, downloadName } from "../../core/util.js";
 import * as M from "../../engine/office/model.js";
 import * as D from "../../engine/office/design.js";
@@ -10,7 +11,7 @@ const field = (label, input) => h("label.of-ofield", h("span", label), input);
 const num = (value, { min = 0, max = 2000, step = 0.1 } = {}) => h("input.of-oinput", { type: "number", value: String(Math.round(value * 100) / 100), min, max, step });
 const text = (value = "", attrs = {}) => h("input.of-oinput", { type: "text", value, ...attrs });
 const sel = (options, value) => {
-  const s = h("select.of-oinput", options.map(([v, t]) => h("option", { value: v }, t)));
+  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, label)));
   s.value = value;
   return s;
 };
@@ -24,17 +25,17 @@ const UNITS = { mm: 72 / 25.4, cm: 72 / 2.54, in: 72, pt: 1 };
 // ------------------------------------------------------------------------------------------------ new document
 
 const TEMPLATES = [
-  { id: "blank", label: "Blank document", hint: "An empty page" },
-  { id: "letter", label: "Letter", hint: "Sender, recipient, date, subject and signature" },
-  { id: "report", label: "Report", hint: "Title, summary, headings and a table" },
-  { id: "invoice", label: "Invoice", hint: "Sender, customer, items table and totals" },
-  { id: "memo", label: "Memo", hint: "To, from, date, subject and body" },
-  { id: "meeting", label: "Meeting notes", hint: "Attendees, agenda, decisions and action items" },
-  { id: "resume", label: "Resume", hint: "Name, contact line and sections" },
-  { id: "newsletter", label: "Newsletter", hint: "Masthead, two columns, a text box and a styled table" },
-  { id: "proposal", label: "Project proposal", hint: "Cover, table of contents, sections and a budget table" },
-  { id: "paper", label: "Academic paper", hint: "Abstract, table of contents, numbered sections, results table, references" },
-  { id: "flyer", label: "Event flyer", hint: "Big title, details box and three columns" },
+  { id: "blank", label: N_("Blank document"), hint: N_("An empty page") },
+  { id: "letter", label: N_("Letter"), hint: N_("Sender, recipient, date, subject and signature") },
+  { id: "report", label: N_("Report"), hint: N_("Title, summary, headings and a table") },
+  { id: "invoice", label: N_("Invoice"), hint: N_("Sender, customer, items table and totals") },
+  { id: "memo", label: N_("Memo"), hint: N_("To, from, date, subject and body") },
+  { id: "meeting", label: N_("Meeting notes"), hint: N_("Attendees, agenda, decisions and action items") },
+  { id: "resume", label: N_("Resume"), hint: N_("Name, contact line and sections") },
+  { id: "newsletter", label: N_("Newsletter"), hint: N_("Masthead, two columns, a text box and a styled table") },
+  { id: "proposal", label: N_("Project proposal"), hint: N_("Cover, table of contents, sections and a budget table") },
+  { id: "paper", label: N_("Academic paper"), hint: N_("Abstract, table of contents, numbered sections, results table, references") },
+  { id: "flyer", label: N_("Event flyer"), hint: N_("Big title, details box and three columns") },
 ];
 
 export function templateModel(id, size, orientation) {
@@ -191,8 +192,9 @@ function designedTemplate(id, d) {
 }
 
 export function newOfficeDocumentDialog(app) {
-  const st = { size: "A4", orientation: "portrait", template: "blank", name: "Untitled document" };
-  const sizes = h("div.of-onew__sizes", { role: "radiogroup", "aria-label": "Page size" });
+  const untitled = t("Untitled document");
+  const st = { size: "A4", orientation: "portrait", template: "blank", name: untitled };
+  const sizes = h("div.of-onew__sizes", { role: "radiogroup", "aria-label": t("Page size") });
   const renderSizes = () =>
     sizes.replaceChildren(
       ...["A4", "Letter", "Legal", "A5"].map((k) => {
@@ -206,40 +208,41 @@ export function newOfficeDocumentDialog(app) {
       }),
     );
   renderSizes();
-  const templates = h("div.of-onew__templates", { role: "radiogroup", "aria-label": "Template" });
+  const templates = h("div.of-onew__templates", { role: "radiogroup", "aria-label": t("Template") });
   const renderTemplates = () =>
     templates.replaceChildren(
-      ...TEMPLATES.map((t) => {
-        const b = h("button.of-preset", { type: "button", role: "radio", "aria-checked": String(st.template === t.id), class: st.template === t.id ? "active" : "" }, h("strong", t.label), h("span", t.hint));
+      ...TEMPLATES.map((tpl) => {
+        const b = h("button.of-preset", { type: "button", role: "radio", "aria-checked": String(st.template === tpl.id), class: st.template === tpl.id ? "active" : "" }, h("strong", t(tpl.label)), h("span", t(tpl.hint)));
         b.addEventListener("click", () => {
-          st.template = t.id;
-          if (st.name.startsWith("Untitled") || TEMPLATES.some((x) => x.label === st.name)) name.value = st.name = t.id === "blank" ? "Untitled document" : t.label;
+          st.template = tpl.id;
+          if (st.name === untitled || TEMPLATES.some((x) => t(x.label) === st.name)) name.value = st.name = tpl.id === "blank" ? untitled : t(tpl.label);
           renderTemplates();
         });
         return b;
       }),
     );
   renderTemplates();
-  const orient = sel([["portrait", "Portrait"], ["landscape", "Landscape"]], "portrait");
+  const orient = sel([["portrait", t("Portrait")], ["landscape", t("Landscape")]], "portrait");
   orient.addEventListener("change", () => (st.orientation = orient.value));
-  const name = text(st.name, { "aria-label": "Name" });
+  const name = text(st.name, { "aria-label": t("Name") });
   name.addEventListener("input", () => (st.name = name.value));
-  const other = h("button.of-linkbtn", { type: "button" }, "Other document types (design, photo, layout, website)…");
-  const body = h("div.of-onew", field("Name", name), h("h3.of-onew__h", "Template"), templates, h("h3.of-onew__h", "Page size"), sizes, field("Orientation", orient), other);
+  const other = h("button.of-linkbtn", { type: "button" }, t("Other document types (design, photo, layout, website)…"));
+  const body = h("div.of-onew", field(t("Name"), name), h("h3.of-onew__h", t("Template")), templates, h("h3.of-onew__h", t("Page size")), sizes, field(t("Orientation"), orient), other);
   const { close } = openDialog({
-    title: "New Document",
+    title: t("New Document"),
     body,
     width: 640,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
+      { label: t("Cancel"), onClick: (c) => c() },
       {
-        label: "Create",
+        label: t("Create"),
         variant: "primary",
-        onClick: (c) => {
+        onClick: async (c) => {
           c();
-          const model = templateModel(st.template, st.size, st.orientation);
+          let model = templateModel(st.template, st.size, st.orientation);
+          if (st.template !== "blank") model = await (await import("../../office/template-language.js")).localizeTemplate(model, locale());
           model.meta.title = st.name || "";
-          openOfficeModel(app, model, { name: st.name || "Untitled document" });
+          openOfficeModel(app, model, { name: st.name || untitled });
         },
       },
     ],
@@ -257,13 +260,13 @@ export function pageSetupDialog(app, ws) {
   const pg = m.page;
   let unit = "mm";
   const conv = (v) => v / UNITS[unit];
-  const size = sel([...Object.entries(M.PAGE_SIZES).map(([k, p]) => [k, p.label]), ["custom", "Custom"]], pg.size);
-  const orient = sel([["portrait", "Portrait"], ["landscape", "Landscape"]], pg.orientation);
-  const unitSel = sel([["mm", "Millimeters"], ["cm", "Centimeters"], ["in", "Inches"], ["pt", "Points"]], unit);
+  const size = sel([...Object.entries(M.PAGE_SIZES).map(([k, p]) => [k, p.label]), ["custom", t("Custom")]], pg.size);
+  const orient = sel([["portrait", t("Portrait")], ["landscape", t("Landscape")]], pg.orientation);
+  const unitSel = sel([["mm", t("Millimeters")], ["cm", t("Centimeters")], ["in", t("Inches")], ["pt", t("Points")]], unit);
   const w = num(conv(pg.width));
   const hgt = num(conv(pg.height));
   const mg = Object.fromEntries(["top", "bottom", "left", "right", "header", "footer"].map((k) => [k, num(conv(pg.margins[k]))]));
-  const cols = sel([["1", "One column"], ["2", "Two columns"], ["3", "Three columns"]], String(pg.columns || 1));
+  const cols = sel([["1", t("One column")], ["2", t("Two columns")], ["3", t("Three columns")]], String(pg.columns || 1));
   const read = () => ({ w: Number(w.value) * UNITS[unit], h: Number(hgt.value) * UNITS[unit], m: Object.fromEntries(Object.entries(mg).map(([k, i]) => [k, Number(i.value) * UNITS[unit]])) });
   unitSel.addEventListener("change", () => {
     const cur = read();
@@ -284,29 +287,29 @@ export function pageSetupDialog(app, ws) {
     if (size.value === "custom") [w.value, hgt.value] = [hgt.value, w.value];
     else applySize();
   });
-  const note = h("p.of-hint", "Columns are stored in DOCX/ODT files and used by Word and LibreOffice; the editor and the PDF export show one column.");
+  const note = h("p.of-hint", t("Columns are stored in DOCX/ODT files and used by Word and LibreOffice; the editor and the PDF export show one column."));
   const body = h("div.of-oform",
-    h("div.of-orow", field("Paper size", size), field("Orientation", orient), field("Units", unitSel)),
-    h("div.of-orow", field("Width", w), field("Height", hgt)),
-    h("h3.of-onew__h", "Margins"),
-    h("div.of-orow", field("Top", mg.top), field("Bottom", mg.bottom), field("Left", mg.left), field("Right", mg.right)),
-    h("div.of-orow", field("Header distance", mg.header), field("Footer distance", mg.footer), field("Columns", cols)),
+    h("div.of-orow", field(t("Paper size"), size), field(t("Orientation"), orient), field(t("Units"), unitSel)),
+    h("div.of-orow", field(t("Width"), w), field(t("Height"), hgt)),
+    h("h3.of-onew__h", t("Margins")),
+    h("div.of-orow", field(t("Top"), mg.top), field(t("Bottom"), mg.bottom), field(t("Left"), mg.left), field(t("Right"), mg.right)),
+    h("div.of-orow", field(t("Header distance"), mg.header), field(t("Footer distance"), mg.footer), field(t("Columns"), cols)),
     note);
   openDialog({
-    title: "Page Setup",
+    title: t("Page Setup"),
     body,
     width: 600,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
+      { label: t("Cancel"), onClick: (c) => c() },
       {
-        label: "Apply",
+        label: t("Apply"),
         variant: "primary",
         onClick: (c) => {
           const v = read();
-          if (!(v.w >= 72 && v.h >= 72)) return app.toast("The page must be at least 1 inch (25.4 mm) wide and high.", "warning");
-          if (v.m.left + v.m.right > v.w - 36 || v.m.top + v.m.bottom > v.h - 36) return app.toast("The margins leave no room for text.", "warning");
+          if (!(v.w >= 72 && v.h >= 72)) return app.toast(t("The page must be at least 1 inch (25.4 mm) wide and high."), "warning");
+          if (v.m.left + v.m.right > v.w - 36 || v.m.top + v.m.bottom > v.h - 36) return app.toast(t("The margins leave no room for text."), "warning");
           const page = { ...pg, size: size.value, orientation: v.w > v.h ? "landscape" : "portrait", width: v.w, height: v.h, margins: v.m, columns: Number(cols.value) };
-          ws.editor.commit({ ...ws.prj.model, page }, { label: "Page Setup" });
+          ws.editor.commit({ ...ws.prj.model, page }, { label: t("Page Setup") });
           c();
         },
       },
@@ -332,24 +335,68 @@ const fromFieldText = (s, align) =>
     })
     .filter((p) => p.runs.length);
 
-export function headerFooterDialog(app, ws) {
+/** Header and footer of all pages; own ones for the first page and for even pages appear once switched on. */
+export function headerFooterDialog(app, ws, { page = 0 } = {}) {
   const m = ws.prj.model;
-  const ht = h("textarea.of-oinput", { rows: 2, "aria-label": "Header text" }, toFieldText(m.header));
-  const ft = h("textarea.of-oinput", { rows: 2, "aria-label": "Footer text" }, toFieldText(m.footer));
   const alignOf = (paras) => paras[0]?.props?.align || "left";
-  const ha = sel([["left", "Left"], ["center", "Center"], ["right", "Right"]], alignOf(m.header));
-  const fa = sel([["left", "Left"], ["center", "Center"], ["right", "Right"]], alignOf(m.footer));
-  const body = h("div.of-oform",
-    field("Header", ht), field("Header alignment", ha),
-    field("Footer", ft), field("Footer alignment", fa),
-    h("p.of-hint", "Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}. The same header and footer appear on every page (different first or odd/even pages are not supported yet)."));
+  // one pair of fields per kind of page; a text nobody touched keeps its formatting and pictures
+  const pair = (v) => Object.fromEntries(["header", "footer"].map((k) => {
+    const list = m[k + v] || (v === "Even" ? m[k] : []);
+    const text = h("textarea.of-oinput", { rows: 2, "aria-label": k === "header" ? t("Header text") : t("Footer text") }, toFieldText(list));
+    const align = sel([["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], alignOf(list));
+    const before = [text.value, align.value];
+    return [k, { text, align, get: () => (text.value === before[0] && align.value === before[1] ? list : fromFieldText(text.value, align.value)) }];
+  }));
+  const parts = { "": pair(""), First: pair("First"), Even: pair("Even") };
+  const first = check(t("Different first page"), !!m.headerFirst);
+  const even = check(t("Different odd and even pages"), !!m.headerEven);
+  const tabs = h("div.of-ohf__tabs", { role: "tablist", "aria-label": t("Pages") });
+  const fields = h("div.of-oform", { role: "tabpanel" });
+  let cur = page === 1 && m.headerFirst ? "First" : page && page % 2 === 0 && m.headerEven ? "Even" : "";
+  const render = () => {
+    const names = [["First", t("First page"), first.get()], ["", even.get() ? t("Odd pages") : first.get() ? t("Other pages") : t("All pages"), true], ["Even", t("Even pages"), even.get()]].filter((x) => x[2]);
+    if (!names.some((x) => x[0] === cur)) cur = "";
+    tabs.hidden = names.length < 2;
+    tabs.replaceChildren(...names.map(([v, label]) => {
+      const b = h("button.of-ohf__tab", { type: "button", role: "tab", "aria-selected": String(v === cur), tabindex: v === cur ? "0" : "-1" }, label);
+      b.addEventListener("click", () => ((cur = v), render(), tabs.querySelector('[aria-selected="true"]').focus()));
+      return b;
+    }));
+    const p = parts[cur];
+    fields.replaceChildren(field(t("Header"), p.header.text), field(t("Header alignment"), p.header.align), field(t("Footer"), p.footer.text), field(t("Footer alignment"), p.footer.align));
+  };
+  tabs.addEventListener("keydown", (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const list = [...tabs.children];
+    list[(list.findIndex((b) => b.getAttribute("aria-selected") === "true") + d + list.length) % list.length].click();
+  });
+  // switching one on shows its fields at once
+  first.el.addEventListener("change", () => ((cur = first.get() ? "First" : ""), render()));
+  even.el.addEventListener("change", () => ((cur = even.get() ? "Even" : ""), render()));
+  render();
   openDialog({
-    title: "Header & Footer",
-    body,
+    title: t("Header & Footer"),
+    body: h("div.of-oform", h("div.of-orow", first.el, even.el), tabs, fields,
+      h("p.of-hint", t("Use {PAGE} for the page number, {PAGES} for the number of pages and {DATE} for the date, for example: Page {PAGE} of {PAGES}."))),
     width: 560,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
-      { label: "Apply", variant: "primary", onClick: (c) => (ws.editor.commit({ ...ws.prj.model, header: fromFieldText(ht.value, ha.value), footer: fromFieldText(ft.value, fa.value) }, { label: "Header & Footer" }), c()) },
+      { label: t("Cancel"), onClick: (c) => c() },
+      {
+        label: t("Apply"),
+        variant: "primary",
+        onClick: (c) => {
+          const next = { ...ws.prj.model };
+          for (const [v, on] of [["", true], ["First", first.get()], ["Even", even.get()]])
+            for (const k of ["header", "footer"]) {
+              if (on) next[k + v] = parts[v][k].get();
+              else delete next[k + v];
+            }
+          ws.editor.commit(next, { label: t("Header & Footer") });
+          c();
+        },
+      },
     ],
   });
 }
@@ -360,10 +407,10 @@ export { fromFieldText };
 
 export async function linkDialog(app, ws) {
   const cur = ws.editor.linkAt();
-  const v = await promptDialog({ title: cur ? "Edit link" : "Insert link", label: "Web address (https://…, mailto:… or #heading). Leave empty to remove the link.", value: cur || "https://", ok: "Apply" });
+  const v = await promptDialog({ title: cur ? t("Edit link") : t("Insert link"), label: t("Web address (https://…, mailto:… or #heading). Leave empty to remove the link."), value: cur || "https://", ok: t("Apply") });
   if (v === null) return;
   const href = v.trim() && v.trim() !== "https://" ? M.safeHref(/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(v.trim()) ? `https://${v.trim()}` : v.trim()) : null;
-  if (v.trim() && v.trim() !== "https://" && !href) return app.toast("Only web (https), email (mailto) and phone (tel) links are allowed.", "warning");
+  if (v.trim() && v.trim() !== "https://" && !href) return app.toast(t("Only web (https), email (mailto) and phone (tel) links are allowed."), "warning");
   ws.editor.setLink(href);
   ws.editor.focus();
 }
@@ -375,25 +422,25 @@ export function tablePicker(app, anchor, onPick) {
   const N = 10;
   let hr = 0;
   let hc = 0;
-  const label = h("div.of-otable-pop__label", "Insert table");
-  const grid = h("div.of-otable-pop__grid", { role: "grid", "aria-label": "Table size" });
+  const label = h("div.of-otable-pop__label", t("Insert table"));
+  const grid = h("div.of-otable-pop__grid", { role: "grid", "aria-label": t("Table size") });
   const cells = [];
   for (let r = 0; r < N; r++)
     for (let c = 0; c < N; c++) {
-      const b = h("button.of-otable-pop__cell", { type: "button", role: "gridcell", tabindex: r === 0 && c === 0 ? "0" : "-1", "aria-label": `${r + 1} by ${c + 1} table` });
+      const b = h("button.of-otable-pop__cell", { type: "button", role: "gridcell", tabindex: r === 0 && c === 0 ? "0" : "-1", "aria-label": t("{rows} by {cols} table", { rows: r + 1, cols: c + 1 }) });
       b.addEventListener("mouseenter", () => mark(r, c));
       b.addEventListener("focus", () => mark(r, c));
       b.addEventListener("click", () => pick(r, c));
       cells.push(b);
       grid.append(b);
     }
-  const custom = h("button.of-linkbtn", { type: "button" }, "Custom size…");
-  const pop = h("div.of-otable-pop", { role: "dialog", "aria-label": "Insert table" }, label, grid, custom);
+  const custom = h("button.of-linkbtn", { type: "button" }, t("Custom size…"));
+  const pop = h("div.of-otable-pop", { role: "dialog", "aria-label": t("Insert table") }, label, grid, custom);
   function mark(r, c) {
     hr = r;
     hc = c;
     cells.forEach((b, i) => b.classList.toggle("on", Math.floor(i / N) <= r && i % N <= c));
-    label.textContent = `${r + 1} × ${c + 1} table`;
+    label.textContent = t("{rows} × {cols} table", { rows: r + 1, cols: c + 1 });
   }
   function done() {
     pop.remove();
@@ -415,7 +462,7 @@ export function tablePicker(app, anchor, onPick) {
   });
   custom.addEventListener("click", async () => {
     done();
-    const v = await promptDialog({ title: "Insert table", label: "Rows × columns (for example 4 x 3)", value: "4 x 3", ok: "Insert" });
+    const v = await promptDialog({ title: t("Insert table"), label: t("Rows × columns (for example 4 x 3)"), value: "4 x 3", ok: t("Insert") });
     const m = v && /(\d+)\s*[x×*,]\s*(\d+)/i.exec(v);
     if (m) onPick(Math.min(200, Math.max(1, +m[1])), Math.min(40, Math.max(1, +m[2])));
   });
@@ -430,33 +477,33 @@ export function tablePicker(app, anchor, onPick) {
 
 export function bordersDialog(app, ws) {
   const ctx = ws.editor.tableContext();
-  if (!ctx) return app.toast("Put the caret in a table first.", "warning");
+  if (!ctx) return app.toast(t("Put the caret in a table first."), "warning");
   const b = ctx.t.borders;
-  const style = sel([["single", "Solid lines"], ["none", "No borders"]], b.style);
+  const style = sel([["single", t("Solid lines")], ["none", t("No borders")]], b.style);
   const width = num(b.width, { min: 0.25, max: 6, step: 0.25 });
   const color = h("input.of-oinput", { type: "color", value: b.color });
   openDialog({
-    title: "Table Borders",
-    body: h("div.of-oform", h("div.of-orow", field("Borders", style), field("Width (pt)", width), field("Color", color))),
+    title: t("Table Borders"),
+    body: h("div.of-oform", h("div.of-orow", field(t("Borders"), style), field(t("Width (pt)"), width), field(t("Color"), color))),
     width: 460,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
-      { label: "Apply", variant: "primary", onClick: (c) => (ws.editor.tableOp("borders", { style: style.value, width: Number(width.value) || 0.5, color: color.value }), c()) },
+      { label: t("Cancel"), onClick: (c) => c() },
+      { label: t("Apply"), variant: "primary", onClick: (c) => (ws.editor.tableOp("borders", { style: style.value, width: Number(width.value) || 0.5, color: color.value }), c()) },
     ],
   });
 }
 
 export function shadingDialog(app, ws) {
-  if (!ws.editor.tableContext()) return app.toast("Put the caret in a table first.", "warning");
+  if (!ws.editor.tableContext()) return app.toast(t("Put the caret in a table first."), "warning");
   const color = h("input.of-oinput", { type: "color", value: "#fff2cc" });
   openDialog({
-    title: "Cell Shading",
-    body: h("div.of-oform", field("Fill color of the selected cells", color)),
+    title: t("Cell Shading"),
+    body: h("div.of-oform", field(t("Fill color of the selected cells"), color)),
     width: 420,
     buttons: [
-      { label: "No fill", onClick: (c) => (ws.editor.tableOp("shading", null), c()) },
-      { label: "Cancel", onClick: (c) => c() },
-      { label: "Apply", variant: "primary", onClick: (c) => (ws.editor.tableOp("shading", color.value), c()) },
+      { label: t("No fill"), onClick: (c) => (ws.editor.tableOp("shading", null), c()) },
+      { label: t("Cancel"), onClick: (c) => c() },
+      { label: t("Apply"), variant: "primary", onClick: (c) => (ws.editor.tableOp("shading", color.value), c()) },
     ],
   });
 }
@@ -468,23 +515,23 @@ export function paragraphDialog(app, ws) {
   const p = ed.currentPara();
   if (!p) return;
   const pp = M.effectivePara(ws.prj.model, p);
-  const align = sel([["left", "Left"], ["center", "Center"], ["right", "Right"], ["justify", "Justified"]], pp.align || "left");
+  const align = sel([["left", t("Left")], ["center", t("Center")], ["right", t("Right")], ["justify", t("Justified")]], pp.align || "left");
   const before = num(pp.spaceBefore || 0);
   const after = num(pp.spaceAfter || 0);
   const line = num(pp.lineHeight || 1.15, { min: 0.5, max: 10, step: 0.05 });
   const left = num(pp.indentLeft || 0, { min: -500 });
   const right = num(pp.indentRight || 0, { min: -500 });
   const first = num(pp.indentFirst || 0, { min: -500 });
-  const keep = check("Keep with next paragraph", pp.keepWithNext);
-  const brk = check("Page break before", pp.pageBreakBefore);
+  const keep = check(t("Keep with next paragraph"), pp.keepWithNext);
+  const brk = check(t("Page break before"), pp.pageBreakBefore);
   openDialog({
-    title: "Paragraph",
-    body: h("div.of-oform", h("div.of-orow", field("Alignment", align), field("Line spacing (×)", line)), h("div.of-orow", field("Space before (pt)", before), field("Space after (pt)", after)), h("div.of-orow", field("Indent left (pt)", left), field("Indent right (pt)", right), field("First line (pt, negative = hanging)", first)), keep.el, brk.el),
+    title: t("Paragraph"),
+    body: h("div.of-oform", h("div.of-orow", field(t("Alignment"), align), field(t("Line spacing (×)"), line)), h("div.of-orow", field(t("Space before (pt)"), before), field(t("Space after (pt)"), after)), h("div.of-orow", field(t("Indent left (pt)"), left), field(t("Indent right (pt)"), right), field(t("First line (pt, negative = hanging)"), first)), keep.el, brk.el),
     width: 560,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
+      { label: t("Cancel"), onClick: (c) => c() },
       {
-        label: "Apply",
+        label: t("Apply"),
         variant: "primary",
         onClick: (c) => {
           ed.setParagraph({ align: align.value, spaceBefore: Number(before.value), spaceAfter: Number(after.value), lineHeight: Number(line.value), indentLeft: Number(left.value) || null, indentRight: Number(right.value) || null, indentFirst: Number(first.value) || null, keepWithNext: keep.get() || null, pageBreakBefore: brk.get() || null });
@@ -504,38 +551,38 @@ export function styleDialog(app, ws, id) {
   const st = M.resolveStyle(m, base);
   const own = isNew ? { para: {}, run: {} } : m.styles[id];
   const marks = isNew ? ed.activeMarks()._own || {} : {};
-  const name = text(isNew ? "" : own.name || id, { "aria-label": "Style name" });
+  const name = text(isNew ? "" : own.name || id, { "aria-label": t("Style name") });
   const parentIds = Object.keys(m.styles).filter((k) => k !== id && m.styles[k].type !== "character");
   const basedOn = sel([["", "(none)"], ...parentIds.map((k) => [k, m.styles[k].name || k])], isNew ? base : own.basedOn || "");
   const nextSel = sel([["", "(same style)"], ...parentIds.map((k) => [k, m.styles[k].name || k])], isNew ? "" : own.next || "");
   const font = text((isNew ? marks.font : own.run?.font) || "", { list: "of-office-fonts", placeholder: st.run.font || "inherit" });
   const size = num((isNew ? marks.size : own.run?.size) || st.run.size || 11, { min: 1, max: 400, step: 0.5 });
   const color = h("input.of-oinput", { type: "color", value: (isNew ? marks.color : own.run?.color) || st.run.color || "#000000" });
-  const bold = check("Bold", isNew ? marks.b ?? st.run.b : own.run?.b ?? st.run.b);
-  const ital = check("Italic", isNew ? marks.i ?? st.run.i : own.run?.i ?? st.run.i);
-  const align = sel([["", "(inherit)"], ["left", "Left"], ["center", "Center"], ["right", "Right"], ["justify", "Justified"]], own.para?.align || "");
+  const bold = check(t("Bold"), isNew ? marks.b ?? st.run.b : own.run?.b ?? st.run.b);
+  const ital = check(t("Italic"), isNew ? marks.i ?? st.run.i : own.run?.i ?? st.run.i);
+  const align = sel([["", "(inherit)"], ["left", t("Left")], ["center", t("Center")], ["right", t("Right")], ["justify", t("Justified")]], own.para?.align || "");
   const before = num(own.para?.spaceBefore ?? st.para.spaceBefore ?? 0);
   const after = num(own.para?.spaceAfter ?? st.para.spaceAfter ?? 0);
   const line = num(own.para?.lineHeight ?? st.para.lineHeight ?? 1.15, { min: 0.5, max: 10, step: 0.05 });
-  const outline = sel([["0", "Body text"], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), `Level ${n} (outline)`])], String(own.outline || 0));
+  const outline = sel([["0", t("Body text")], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), t("Level {n} (outline)", { n })])], String(own.outline || 0));
   openDialog({
-    title: isNew ? "New Style" : `Modify Style: ${own.name || id}`,
+    title: isNew ? t("New Style") : t("Modify Style: {name}", { name: own.name || id }),
     body: h("div.of-oform",
-      h("div.of-orow", field("Name", name), field("Based on", basedOn), field("Next paragraph", nextSel)),
-      h("div.of-orow", field("Font", font), field("Size (pt)", size), field("Color", color)),
+      h("div.of-orow", field(t("Name"), name), field(t("Based on"), basedOn), field(t("Next paragraph"), nextSel)),
+      h("div.of-orow", field(t("Font"), font), field(t("Size (pt)"), size), field(t("Color"), color)),
       h("div.of-orow", bold.el, ital.el),
-      h("div.of-orow", field("Alignment", align), field("Space before (pt)", before), field("Space after (pt)", after), field("Line spacing", line)),
-      field("Outline level", outline),
-      h("p.of-hint", "Changes apply to every paragraph with this style. Styles are saved in DOCX, ODT and RTF files.")),
+      h("div.of-orow", field(t("Alignment"), align), field(t("Space before (pt)"), before), field(t("Space after (pt)"), after), field(t("Line spacing"), line)),
+      field(t("Outline level"), outline),
+      h("p.of-hint", t("Changes apply to every paragraph with this style. Styles are saved in DOCX, ODT and RTF files."))),
     width: 640,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
+      { label: t("Cancel"), onClick: (c) => c() },
       {
-        label: isNew ? "Create" : "Apply",
+        label: isNew ? t("Create") : t("Apply"),
         variant: "primary",
         onClick: (c) => {
           const nm = name.value.trim();
-          if (!nm) return app.toast("Enter a style name.", "warning");
+          if (!nm) return app.toast(t("Enter a style name."), "warning");
           const sid = isNew ? M.styleIdFor(m, nm) : id;
           const run = { ...(own.run || {}), size: Number(size.value) || undefined, color: color.value, b: bold.get() || undefined, i: ital.get() || undefined };
           if (font.value.trim()) run.font = font.value.trim();
@@ -566,24 +613,24 @@ export function imagePropertiesDialog(app, ws) {
   const [a, b] = ed.range;
   const p = M.getBlock(ws.prj.model, a.path);
   const r = p && M.samePath(a.path, b.path) && b.offset - a.offset === 1 ? M.sliceRuns(p.runs, a.offset, b.offset)[0] : null;
-  if (r?.type !== "image") return app.toast("Click an image first.", "warning");
+  if (r?.type !== "image") return app.toast(t("Click an image first."), "warning");
   const media = ws.prj.model.media[r.media];
   const ratio = r.height / r.width;
   const w = num(r.width, { min: 4, max: 2000, step: 1 });
   const hh = num(r.height, { min: 4, max: 2000, step: 1 });
-  const lock = check("Keep proportions", true);
+  const lock = check(t("Keep proportions"), true);
   w.addEventListener("input", () => lock.get() && (hh.value = String(Math.round(Number(w.value) * ratio * 10) / 10)));
   hh.addEventListener("input", () => lock.get() && (w.value = String(Math.round((Number(hh.value) / ratio) * 10) / 10)));
-  const alt = h("textarea.of-oinput", { rows: 2, "aria-label": "Alternative text" }, r.alt || "");
-  const wrap = sel([["", "In line with text"], ["left", "Float left, text wraps right"], ["right", "Float right, text wraps left"]], r.wrap || "");
+  const alt = h("textarea.of-oinput", { rows: 2, "aria-label": t("Alternative text") }, r.alt || "");
+  const wrap = sel([["", t("In line with text")], ["left", t("Float left, text wraps right")], ["right", t("Float right, text wraps left")]], r.wrap || "");
   openDialog({
-    title: "Image",
-    body: h("div.of-oform", h("p.of-hint", `${media?.name || r.media} · ${media?.w || "?"} × ${media?.h || "?"} px`), h("div.of-orow", field("Width (pt)", w), field("Height (pt)", hh)), lock.el, field("Text wrapping", wrap), field("Alternative text (read by screen readers, kept in DOCX/ODT/HTML)", alt)),
+    title: t("Image"),
+    body: h("div.of-oform", h("p.of-hint", `${media?.name || r.media} · ${media?.w || "?"} × ${media?.h || "?"} px`), h("div.of-orow", field(t("Width (pt)"), w), field(t("Height (pt)"), hh)), lock.el, field(t("Text wrapping"), wrap), field(t("Alternative text (read by screen readers, kept in DOCX/ODT/HTML)"), alt)),
     width: 520,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
+      { label: t("Cancel"), onClick: (c) => c() },
       {
-        label: "Apply",
+        label: t("Apply"),
         variant: "primary",
         onClick: (c) => {
           const nr = { ...r, width: Math.max(4, Number(w.value) || r.width), height: Math.max(4, Number(hh.value) || r.height) };
@@ -592,7 +639,7 @@ export function imagePropertiesDialog(app, ws) {
           if (wrap.value) nr.wrap = wrap.value;
           else delete nr.wrap;
           const runs = [...M.sliceRuns(p.runs, 0, a.offset), nr, ...M.sliceRuns(p.runs, b.offset, Infinity)];
-          ed.commit(M.setBlock(ws.prj.model, a.path, { ...p, runs }), { label: "Image Properties", sel: ed.sel });
+          ed.commit(M.setBlock(ws.prj.model, a.path, { ...p, runs }), { label: t("Image Properties"), sel: ed.sel });
           c();
         },
       },
@@ -604,12 +651,12 @@ export function propertiesDialog(app, ws) {
   const meta = ws.prj.model.meta;
   const inputs = Object.fromEntries(["title", "author", "subject", "keywords", "lang"].map((k) => [k, text(meta[k] || "")]));
   openDialog({
-    title: "Document Properties",
-    body: h("div.of-oform", field("Title", inputs.title), field("Author", inputs.author), field("Subject", inputs.subject), field("Keywords (comma separated)", inputs.keywords), field("Language (for example en-US)", inputs.lang)),
+    title: t("Document Properties"),
+    body: h("div.of-oform", field(t("Title"), inputs.title), field(t("Author"), inputs.author), field(t("Subject"), inputs.subject), field(t("Keywords (comma separated)"), inputs.keywords), field(t("Language (for example en-US)"), inputs.lang)),
     width: 520,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
-      { label: "Apply", variant: "primary", onClick: (c) => (ws.editor.commit({ ...ws.prj.model, meta: { ...meta, ...Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()])) } }, { label: "Document Properties" }), c()) },
+      { label: t("Cancel"), onClick: (c) => c() },
+      { label: t("Apply"), variant: "primary", onClick: (c) => (ws.editor.commit({ ...ws.prj.model, meta: { ...meta, ...Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()])) } }, { label: t("Document Properties") }), c()) },
     ],
   });
 }
@@ -617,34 +664,34 @@ export function propertiesDialog(app, ws) {
 export function wordCountDialog(app, ws) {
   const s = M.stats(ws.prj.model);
   const selText = ws.editor.collapsed ? "" : ws.editor.selectedText();
-  const rows = [["Pages (approximate)", ws.editor.pages], ["Words", s.words], ["Characters (with spaces)", s.chars], ["Characters (no spaces)", s.charsNoSpaces], ["Paragraphs", s.paragraphs]];
-  if (selText) rows.push(["Words in the selection", (selText.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu) || []).length]);
-  openDialog({ title: "Word Count", body: h("table.of-otable-stats", rows.map(([k, v]) => h("tr", h("th", { scope: "row" }, k), h("td", Number(v).toLocaleString("en-US"))))), width: 420, buttons: [{ label: "Close", variant: "primary", onClick: (c) => c() }] });
+  const rows = [[t("Pages (approximate)"), ws.editor.pages], [t("Words"), s.words], [t("Characters (with spaces)"), s.chars], [t("Characters (no spaces)"), s.charsNoSpaces], [t("Paragraphs"), s.paragraphs]];
+  if (selText) rows.push([t("Words in the selection"), (selText.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu) || []).length]);
+  openDialog({ title: t("Word Count"), body: h("table.of-otable-stats", rows.map(([k, v]) => h("tr", h("th", { scope: "row" }, k), h("td", formatNumber(Number(v)))))), width: 420, buttons: [{ label: t("Close"), variant: "primary", onClick: (c) => c() }] });
 }
 
 // ------------------------------------------------------------------------------------------------ export
 
 const EXPORT_INFO = {
-  docx: "Microsoft Word. Opens in Word, LibreOffice, Google Docs and Pages.",
-  odt: "OpenDocument Text (LibreOffice, Collabora, Word).",
-  pdf: "For printing and sharing. Uses standard PDF fonts (Helvetica, Times, Courier); links are not clickable.",
-  rtf: "Rich Text for older word processors. SVG images are converted to PNG.",
-  html: "A web page with embedded images and styles.",
-  md: "Markdown for wikis and docs sites. Colors, fonts and page setup are not kept.",
-  txt: "Plain text only.",
+  docx: N_("Microsoft Word. Opens in Word, LibreOffice, Google Docs and Pages."),
+  odt: N_("OpenDocument Text (LibreOffice, Collabora, Word)."),
+  pdf: N_("For printing and sharing. Uses standard PDF fonts (Helvetica, Times, Courier); links are not clickable."),
+  rtf: N_("Rich Text for older word processors. SVG images are converted to PNG."),
+  html: N_("A web page with embedded images and styles."),
+  md: N_("Markdown for wikis and docs sites. Colors, fonts and page setup are not kept."),
+  txt: N_("Plain text only."),
 };
 
 export function exportOfficeDialog(app, ws, preset = "docx") {
-  const fmt = sel([["docx", "Word document (.docx)"], ["odt", "OpenDocument text (.odt)"], ["pdf", "PDF (.pdf)"], ["rtf", "Rich Text (.rtf)"], ["html", "Web page (.html)"], ["md", "Markdown (.md)"], ["txt", "Plain text (.txt)"]], preset);
-  const info = h("p.of-hint", EXPORT_INFO[preset]);
-  fmt.addEventListener("change", () => (info.textContent = EXPORT_INFO[fmt.value]));
+  const fmt = sel([["docx", t("Word document (.docx)")], ["odt", t("OpenDocument text (.odt)")], ["pdf", t("PDF (.pdf)")], ["rtf", t("Rich Text (.rtf)")], ["html", t("Web page (.html)")], ["md", t("Markdown (.md)")], ["txt", t("Plain text (.txt)")]], preset);
+  const info = h("p.of-hint", t(EXPORT_INFO[preset]));
+  fmt.addEventListener("change", () => (info.textContent = t(EXPORT_INFO[fmt.value])));
   openDialog({
-    title: "Export Document",
-    body: h("div.of-oform", field("Format", fmt), info, h("p.of-hint", "The OpenFini document (.ofini, File ▸ Save) keeps everything; exports are copies in other formats.")),
+    title: t("Export Document"),
+    body: h("div.of-oform", field(t("Format"), fmt), info, h("p.of-hint", t("The OpenFini document (.ofini, File ▸ Save) keeps everything; exports are copies in other formats."))),
     width: 500,
     buttons: [
-      { label: "Cancel", onClick: (c) => c() },
-      { label: "Export…", variant: "primary", onClick: (c) => (c(), exportOffice(app, ws, fmt.value)) },
+      { label: t("Cancel"), onClick: (c) => c() },
+      { label: t("Export…"), variant: "primary", onClick: (c) => (c(), exportOffice(app, ws, fmt.value)) },
     ],
   });
 }
@@ -678,7 +725,7 @@ export async function exportOffice(app, ws, format) {
   const { platform } = await import("../../platform/index.js");
   const model = ws.prj.model;
   const base = (ws.doc.name || "Document").replace(/\.(docx|odt|rtf|html?|md|txt|pdf)$/i, "");
-  app.status(`Exporting ${format.toUpperCase()}…`);
+  app.status(t("Exporting {format}…", { format: format.toUpperCase() }));
   try {
     let bytes;
     let mime;
@@ -691,13 +738,15 @@ export async function exportOffice(app, ws, format) {
     } else {
       const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
       const { exportOffice: write } = await import("../../engine/office/index.js");
-      const out = write(model, format, { svgFallbacks, title: model.meta.title || base });
+      const { commentsForFile } = await import("../../engine/office/comments.js");
+      const { pagesFor } = await import("../../engine/office/pdf.js");
+      const out = write(model, format, { ...pagesFor(model), svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
       bytes = out.bytes;
       mime = out.mime;
       ext = out.ext;
     }
     const res = await platform.saveFile({ suggestedName: downloadName(base, ext), bytes, mime, filters: [{ name: format.toUpperCase(), extensions: [ext] }] });
-    if (res) app.toast(`Exported ${res.name}`, "success", 2200);
+    if (res) app.toast(t("Exported {name}.", { name: res.name }), "success", 2200);
     return res;
   } finally {
     app.status("");

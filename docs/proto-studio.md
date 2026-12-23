@@ -253,7 +253,8 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
   height, letter spacing, alignment, case, decoration, color, auto width / auto height / fixed size, maximum lines);
   *Accessibility and code* (HTML element, role, accessible name); *Export* (a code format, *Export code…* saves a ZIP
   of the selection or the page, *Show code* opens the Code panel). Drag a field's
-  label to scrub a value. With nothing selected the panel shows the page's name and background. Components, instances,
+  label to scrub a value. With nothing selected the panel shows the page's name and background (the button beside the color makes the canvas
+  [transparent](#transparent-canvas)). Components, instances,
   variable bindings, styles and modes add their sections ([below](#components-and-instances)). The *Prototype* tab
   next to *Design* switches to Prototype mode ([Prototypes](#prototypes)).
 * **Assets** (left, a tab next to Layers): the components and component sets of the design with previews, and the
@@ -433,6 +434,37 @@ the **Comment** tool (C) and click a layer or an empty spot, or *Studio ▸ Add 
 numbered pin marks the place; it follows its layer when the layer moves or resizes, and stays where it was when the layer
 is deleted. Click a pin to read and answer the thread; drag it to another place (your own comments, or as the host).
 *Show where* in the Comments panel selects the layer and shows it.
+
+## Export pictures
+
+*File ▸ Export…* (also *Export as PNG* and its neighbors, and *Export image…* in the Design panel) saves the selected
+layers as one picture, or the whole page, at 0.5× to 4×. What shows on the canvas is in the picture: a page and a frame
+without a fill have the canvas color behind them, a filled frame its own.
+
+| Format | Transparent parts |
+| --- | --- |
+| PNG, WebP, SVG | Stay transparent |
+| JPG | Become white: the format has no transparency |
+| PDF | No background is drawn: viewers and printers show white paper. The page is a picture, not vectors |
+
+SVG comes from the layout solver, as with `ofini proto render`: no inner shadows and no background blur. The longest side
+of a pixel picture is limited to 16,384 px.
+
+### Transparent canvas
+
+Select nothing and press the button beside *Background* in the Design panel. The canvas then has no color at all. The
+checkerboard in the editor and in the preview only shows this; it is never exported. Press the button again and the
+former color returns. A color with an alpha value works too.
+
+* **Pictures** keep the transparency as in the table above.
+* **HTML and code exports** contain no background rule for the canvas. An **exported prototype** is see-through where the
+  design is, for example over the page that embeds it.
+* **Assistant and coding agents**: `proto_update` with the page's id and `set: { "background": "transparent" }`.
+* **Terminal**: `ofini proto page app.ofini --background transparent --in-place` ([CLI](cli.md#proto-designs)).
+
+The file stores a color with alpha 0, so older versions of OpenFini open it and existing files do not change. The
+design lint (`proto_lint`, `ofini proto lint`) skips the contrast check for text directly on a transparent canvas:
+nobody knows what will be behind it.
 
 ## Code export
 

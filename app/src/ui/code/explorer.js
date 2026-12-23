@@ -3,6 +3,7 @@ import { h, empty, formatBytes } from "../../core/util.js";
 import { dirname, basename, sanitizeFileName } from "../../engine/web/index.js";
 import { iconButton } from "../controls.js";
 import { promptDialog, confirmDialog } from "../dialogs.js";
+import { showContextMenu } from "../menus.js";
 import { openContextMenu } from "../context-menu/index.js";
 import { platform } from "../../platform/index.js";
 import { fileIcon } from "./util.js";
@@ -57,7 +58,21 @@ export function createExplorer(ws) {
     };
     add(tree, 0);
     if (!tree.length) list.append(h("div.of-empty", "This project has no files yet."));
-    info.textContent = `${web.files.size} file${web.files.size === 1 ? "" : "s"} · ${formatBytes(web.totalBytes())}`;
+    const sum = `${web.files.size} file${web.files.size === 1 ? "" : "s"} · ${formatBytes(web.totalBytes())}`;
+    // where the files are, with what can be done about it (disk-folder.js)
+    const home = web.disk ? { icon: "laptop", label: t("On disk"), title: t("You edit the files of “{folder}” itself. Save writes them.", { folder: web.disk.root || web.disk.name }) } : web.settings.disk ? { icon: "exclamation-triangle", label: t("Folder not connected"), title: t("Only your unsaved files are here. Connect the folder to go on.") } : ws.doc.source?.kind === "text" ? null : { icon: "file-earmark-zip", label: t("Copy in this document"), title: t("Changes stay in this document. No folder on disk is changed.") };
+    empty(info);
+    info.append(h("span", sum));
+    if (home) {
+      const b = h("button.of-side__home", { type: "button", title: home.title }, h("sl-icon", { name: home.icon, "aria-hidden": "true" }), home.label);
+      b.addEventListener("click", async () => {
+        const r = b.getBoundingClientRect();
+        const items = (await import("./disk-folder.js")).folderMenu(ws);
+        showContextMenu(app, r.left, r.top, items);
+      });
+      info.append(b);
+    }
+    ws.linked?.render(list);
   }
 
   function row(n, depth) {
@@ -164,7 +179,7 @@ export function createExplorer(ws) {
     const dir = file ? dirname(n.path) : n.path;
     items.push({ label: "New file…", icon: "file-earmark-plus", run: () => newFile(dir) }, { label: "New folder…", icon: "folder-plus", run: () => newFolder(dir) }, { label: "Upload here…", icon: "upload", run: () => upload(dir) });
     items.push("-", { label: "Rename", icon: "pencil", run: () => startRename(n.path) });
-    if (file) items.push({ label: "Duplicate", icon: "files", run: () => ws.openFile(web.duplicate(n.path).path) }, { label: "Download", icon: "download", run: () => download(n.path) });
+    if (file) items.push({ label: "Duplicate", icon: "files", run: async () => (await web.load?.([n.path]), ws.openFile(web.duplicate(n.path).path)) }, { label: "Download", icon: "download", run: () => download(n.path) });
     items.push({ label: "Copy path", icon: "link-45deg", run: () => navigator.clipboard?.writeText(n.path) }, "-", { label: "Delete", icon: "trash3", run: () => remove(n) });
     return items;
   }
@@ -173,6 +188,7 @@ export function createExplorer(ws) {
 
   /** A CSV / TSV file of the project as a spreadsheet document (a copy: File ▸ Save As writes it where you choose). */
   async function openInSpreadsheet(path) {
+    await web.load?.([path]);
     const bytes = web.bytes(path);
     if (!bytes) return;
     try {
@@ -239,7 +255,8 @@ export function createExplorer(ws) {
 
   async function remove(n) {
     const count = n.type === "dir" ? [...web.files.keys()].filter((p) => p.startsWith(`${n.path}/`)).length : 1;
-    const ok = await confirmDialog({ title: n.type === "dir" ? "Delete folder" : "Delete file", message: n.type === "dir" ? `Delete “${n.path}” and the ${count} file${count === 1 ? "" : "s"} inside it?` : `Delete “${n.path}”?`, ok: "Delete", danger: true });
+    const where = !web.disk ? "" : ` ${web.disk.trash ? t("It goes to the trash of this computer.") : t("A browser has no trash: it is deleted from the disk for good.")}`;
+    const ok = await confirmDialog({ title: n.type === "dir" ? "Delete folder" : "Delete file", message: n.type === "dir" ? `Delete “${n.path}” and the ${count} file${count === 1 ? "" : "s"} inside it?` + where : `Delete “${n.path}”?` + where, ok: "Delete", danger: true });
     if (!ok) return;
     ws.removeFile(n.path);
     if (selected === n.path) selected = null;
@@ -272,6 +289,7 @@ export function createExplorer(ws) {
   }
 
   async function download(path) {
+    await web.load?.([path]);
     const bytes = web.bytes(path);
     const f = web.get(path);
     if (bytes) await platform.saveFile({ suggestedName: basename(path), bytes, mime: f.mime, filters: [] });
