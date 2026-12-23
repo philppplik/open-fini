@@ -11,7 +11,7 @@ import { seededRandom } from "../../app/src/engine/world/ids.js";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} ≠ ${b}`);
 function doc() {
-  const m = emptyDocument({ random: seededRandom(5) });
+  const m = emptyDocument({ created: "2026-01-01T00:00:00Z", random: seededRandom(5) });
   const scene = Object.keys(m.scenes)[0];
   return applyScript(m, [
     { op: "node.create", id: "box", type: "mesh", scene, fields: { ...nodeDefaults("mesh"), name: "Box" } },
