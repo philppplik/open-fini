@@ -12,7 +12,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Pixel | 45 | 19 | 3 | 50 | 3 | 0 | 0 |
 | Layout | 41 | 15 | 7 | 46 | 10 | 0 | 0 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
-| Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
+| Vibe | 10 | 37 | 22 | 37 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 0 | 0 |
 | Presentation | 60 | 18 | 1 | 27 | 2 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 77 | 68 | 43 | — | 18 | 0 | 15 |
-| **Total** | **946** | **410** | **143** | — | **95** | **32** | **42** |
+| **Total** | **946** | **414** | **145** | — | **95** | **32** | **42** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -34,9 +34,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 410.
-* Assistant tools no skill names: 117 of 410.
-* Size of all tool definitions together: about 89k tokens (4 characters per token, an estimate).
+* Assistant tools an external agent can call over MCP: 22 of 414.
+* Assistant tools no skill names: 121 of 414.
+* Size of all tool definitions together: about 90k tokens (4 characters per token, an estimate).
 * Commands and tools have no link in the code, so which commands lack a tool cannot be computed yet. The capability registry adds that link.
 
 ## Items per studio
@@ -85,7 +85,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Vibe
 
 * Commands, vibe (10): `vibe.newChat`, `vibe.stop`, `vibe.stopAll`, `vibe.tabActivity`, `vibe.tabCanvas`, `vibe.tabKnowledge`, `vibe.tabModels`, `vibe.tabSkills`, `vibe.tabTools`, `vibe.undoRun`
-* Assistant tools (33): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`
+* Assistant tools (37): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * Skills (2): `multi-agent-project-lead`, `studio-guide-vibe`
 * MCP tools (0): none
 * CLI commands (0): none

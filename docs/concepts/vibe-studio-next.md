@@ -465,6 +465,22 @@ Every task is **one pull request** with tests and docs, at most 4 in parallel. `
 V1.2 and V1.1 both touch the preview pipeline; the bridge message names are agreed in the first of the two. **Suggested order
 with the Code plan:** V0 beside C0, then V1 beside C1, V2 after C1, V3 beside C3. Keep the total at 4 open tasks across both plans.
 
+### Status
+
+*2026-12-23, [ADR 0041](../adr/0041-vibe-app-builder.md), user guide: [Building apps](../vibe-studio.md#building-apps).* The first slice follows
+the way of a person (prompt, plan, build, run, repair, data), so it takes parts of later waves and leaves parts of V0 open.
+
+| Task | Done | Open |
+| --- | --- | --- |
+| V0.1 | Undo for code runs (came with an earlier change) | Checkpoints that survive a restart, chat position |
+| V0.2 | Gate, editable card, `.openfini/plan.md` | Hand-over of large plans to `plan_work` |
+| V0.3 | Collector, fingerprints, limits for rounds, tokens and repeats; also the output of the dev server | — |
+| V0.4 | — | Five briefs with scores |
+| V1.2 | SQLite worker, preview bridge, export adapter | Table viewer, live data in rooms |
+| V2.1 | Install, start, stop, output; opens in the browser | Preview inside OpenFini through the proxy |
+| V2.4 | Template with React, Vite, a Node server and SQLite | Sign-in, stranger test |
+| V3.4 | The seam `vibe/agent-driver.js` | The protocol client |
+
 ### Where this plan deviates from earlier ones
 
 * The gap analysis puts the terminal (R12.2) in wave G4 (1.6). The process host has to come first, right after World,
