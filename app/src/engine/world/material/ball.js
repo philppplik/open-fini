@@ -167,7 +167,7 @@ export function renderFlat(material, { id, socket, size = 64, image } = {}) {
   for (let i = 0; i < n; i++) (u[i] = ((i % size) + 0.5) / size), (w[i] = (Math.floor(i / size) + 0.5) / size);
   const O = createCpu({ count: n, image, detail: 1 / 256, geo: { uv: [u, w], position: [u.map((x) => x - 0.5), w.map((y) => 0.5 - y), 0.5], dPdu: [1, 0, 0], dPdv: [0, -1, 0] } });
   // the node's output takes the place of the material's
-  const probe = { model: "unlit", graph: { nodes: { ...material.graph.nodes }, links: [...(material.graph.links || [])] } };
+  const probe = { ...(material.time ? { time: material.time } : {}), model: "unlit", graph: { nodes: { ...material.graph.nodes }, links: [...(material.graph.links || [])] } };
   for (const [k, node] of Object.entries(probe.graph.nodes)) if (node.type?.startsWith("output.")) delete probe.graph.nodes[k];
   probe.graph.nodes["_probe"] = { id: "_probe", type: type === "normal" ? "output.pbr" : "output.unlit", in: {} };
   probe.graph.links.push([id, socket, "_probe", type === "normal" ? "normal" : "baseColor"]);

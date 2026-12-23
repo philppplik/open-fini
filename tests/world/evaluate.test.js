@@ -59,7 +59,7 @@ test("what can be animated: continuous values yes, counts and linked inputs no",
   for (const p of ["cam.fov", "cam.dof.focus", "cam.dof.fstop"]) assert.ok(isAnimatable("node", m.nodes[cam], p), p);
   const mat = m.materials.mt1;
   assert.equal(readPath("material", mat, "g1.in.roughness"), 0.5);
-  assert.equal(readPath("material", mat, "g1.in.emissiveStrength"), 0, "an omitted input has its default");
+  assert.equal(readPath("material", mat, "g1.in.emissiveStrength"), 1, "an omitted input has its default");
   assert.ok(near(readPath("material", mat, "g1.in.baseColor.0"), 0.6038, 1e-3), "colors are linear");
   assert.equal(readPath("material", { ...mat, graph: { ...mat.graph, links: [["g2", "out", "g1", "roughness"]] } }, "g1.in.roughness"), undefined);
 });

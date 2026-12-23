@@ -30,7 +30,7 @@ const fbm = (scale, octaves = 5, more = {}, show) => ["noise.fbm", { scale, octa
 const cells = (scale, more = {}, show = ["scale"]) => ["noise.voronoi", { scale, ...more }, show];
 const colors = (value, ...stops) => ["color.ramp", { value, ramp: ramp(...stops) }, ["ramp"]];
 const levels = (value, low, high, outLow = 0, outHigh = 1) => ["color.levels", { value, low, high, outLow, outHigh }];
-const calc = (op, a, b, c) => ["math.calc", { op, a, b, ...(c === undefined ? {} : { c }) }];
+const calc = (op, a, b, c) => ["math.calc", { op, a, ...(b === undefined ? {} : { b }), ...(c === undefined ? {} : { c }) }];
 const mix = (a, b, factor, blend = "mix") => ["color.mix", { a, b, factor, blend }];
 const bump = (height, distance, strength = 1) => ["normal.bump", { height, distance, strength }, ["strength"]];
 const stretch = (x, y, z, bind = "object") => ["vector.mapping", { vector: { bind }, scale: [x, y, z] }];
@@ -40,6 +40,31 @@ const warped = (scale, amount) => ({
   wm: ["vector.calc", { op: "multiply", a: "@wn.color", b: [amount, amount, amount] }],
   wp: ["vector.calc", { op: "add", a: "@wc.object", b: "@wm.vector" }],
   wc: ["input.coords", {}],
+});
+
+/** The “Movement” control (0 stands still); `t` comes last, so that the ids of the other nodes stay. */
+const time = (amount, speed) => ({ t: ["input.time", { amount, speed }, ["amount"]] });
+const along = (location) => ["vector.mapping", { vector: { bind: "object" }, location }];
+
+const water = (amount) =>
+  build({ baseColor: "#1f7f94", roughness: 0.04, normal: "@b.normal", transmission: 0.55, ior: 1.33, thickness: 0.4, attenuationColor: "#2f9db0", attenuationDistance: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.02 }, {
+    a: ["noise.fbm", { vector: "@p.vector", scale: 3.2, octaves: 3, warp: 0.5 }, ["scale"]], r: ["noise.fbm", { vector: "@q.vector", scale: 8, octaves: 3, style: "ridged", seed: 3 }], h: calc("multiply-add", "@r.value", 0.22, "@a.value"), b: bump("@h.value", 0.045, 0.8),
+    p: along("@t.drift"), o: ["vector.calc", { op: "multiply", a: "@t.drift", b: [-0.6, 0.6, 1] }], q: along("@o.vector"), ...time(amount, 0.5),
+  });
+
+const lava = (amount) =>
+  build({ baseColor: "#1a1412", roughness: 0.9, emissive: "@g3.color", emissiveStrength: 6, normal: "@g4.normal" }, {
+    g2: ["noise.fbm", { vector: "@p.vector", scale: 3, octaves: 6, style: "ridged", warp: 0.5 }, ["scale"]], g3: colors("@g2.value", [0.55, "#000000"], [0.75, "#c22a04"], [0.95, "#ffc861"]), g4: ["normal.bump", { height: "@g2.value", strength: -1, distance: 0.04 }],
+    p: along("@t.drift"), ...time(amount, 0.22),
+  });
+
+/** Noise that rises without a jump: two copies, one loop apart, blended over the loop. */
+const rising = (scale, more) => ({
+  up: calc("multiply", "@t.seconds", -1), up2: calc("multiply", "@t.before", -1),
+  v1: ["vector.combine", { y: "@up.value" }], v2: ["vector.combine", { y: "@up2.value" }],
+  s1: ["vector.mapping", { vector: { bind: "object" }, location: "@v1.vector", scale: [1, 0.55, 1] }], s2: ["vector.mapping", { vector: { bind: "object" }, location: "@v2.vector", scale: [1, 0.55, 1] }],
+  n1: ["noise.fbm", { vector: "@s1.vector", scale, ...more }, ["scale"]], n2: ["noise.fbm", { vector: "@s2.vector", scale, ...more }],
+  n: calc("mix", "@n1.value", "@n2.value", "@t.fade"),
 });
 
 export const LIBRARY = [
@@ -118,9 +143,7 @@ export const LIBRARY = [
   ["ice", "ground", build({ baseColor: "@c.color", roughness: "@r.value", normal: "@b.normal", transmission: 0.45, ior: 1.31, thickness: 0.3, attenuationColor: "#8fd0ea", attenuationDistance: 0.6, clearcoat: 0.6, clearcoatRoughness: 0.05 }, {
     ...warped(3, 0.18), v: cells(2.6, { vector: "@wp.vector" }), k: levels("@v.edge", 0, 0.035, 1, 0), n: fbm(4, 6, { style: "ridged", warp: 0.6 }), nl: levels("@n.value", 0.6, 1, 0, 0.55), f: calc("max", "@k.value", "@nl.value"), c: mix("#8cc7e0", "#f5fcff", "@f.value"), r: levels("@f.value", 0, 1, 0.06, 0.45), b: bump("@n.value", 0.012, 0.6),
   }), "frozen winter cracks glacier"],
-  ["water", "ground", build({ baseColor: "#1f7f94", roughness: 0.04, normal: "@b.normal", transmission: 0.55, ior: 1.33, thickness: 0.4, attenuationColor: "#2f9db0", attenuationDistance: 0.8, clearcoat: 0.6, clearcoatRoughness: 0.02 }, {
-    a: fbm(3.2, 3, { warp: 0.5 }, ["scale"]), r: fbm(8, 3, { style: "ridged", seed: 3 }), h: calc("multiply-add", "@r.value", 0.22, "@a.value"), b: bump("@h.value", 0.045, 0.8),
-  }), "sea ocean pool lake waves"],
+  ["water", "ground", water(0), "sea ocean pool lake waves"],
 
   // ---------------------------------------------------------------- metal
   ["steel", "metal", build({ baseColor: "#b9bdc2", metallic: 1, roughness: "@r.value", normal: "@b.normal" }, {
@@ -192,4 +215,34 @@ export const LIBRARY = [
   ["pearl", "special", build({ baseColor: "@c.color", metallic: 0.15, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.7, iridescenceIor: 1.5, iridescenceThicknessMin: 180, iridescenceThicknessMax: 420, sheenColor: "#ffdff0", sheenRoughness: 0.4 }, {
     n: fbm(2, 3, { warp: 0.8 }), c: colors("@n.value", [0.3, "#f1e2e6"], [0.55, "#f8f4ec"], [0.8, "#dfe9f1"]),
   }), "nacre shell jewelry iridescent"],
+  ["lava", "special", lava(0), "magma volcano fire hot"],
+
+  // ---------------------------------------------------------------- moving: they follow the timeline and close as a loop
+  ["waves", "moving", water(0.5), "moving animated water sea ocean pool lake"],
+  ["lavaflow", "moving", lava(0.5), "moving animated magma volcano hot"],
+  ["clouds", "moving", build({ baseColor: "@c.color", roughness: 1, specular: 0 }, {
+    n: ["noise.fbm", { vector: "@p.vector", scale: 2.2, octaves: 6, warp: 0.35 }, ["scale"]], c: colors("@n.value", [0.42, "#3f7fc4"], [0.56, "#a9c9e8"], [0.7, "#ffffff"]),
+    p: ["vector.mapping", { vector: { bind: "object" }, location: "@t.drift", scale: [1, 1.6, 1] }], ...time(0.5, 0.35),
+  }), "moving animated sky weather"],
+  ["fire", "moving", build({ baseColor: "#000000", roughness: 1, specular: 0, emissive: "@c.color", emissiveStrength: 1.3, alpha: "@a.value" }, {
+    ...rising(4.5, { octaves: 5, warp: 0.4 }),
+    xyz: ["input.coords", {}], y: ["vector.separate", { vector: "@xyz.object" }], cool: levels("@y.y", -0.5, 0.5, 0.2, -0.3), heat: calc("add", "@n.value", "@cool.value"),
+    c: colors("@heat.value", [0.38, "#1a0200"], [0.5, "#c42002"], [0.64, "#ff7a12"], [0.8, "#ffd66b"]), a: levels("@heat.value", 0.36, 0.52), ...time(0.5, 1.6),
+  }, { blend: "blend", side: "double" }), "moving animated flame burning campfire"],
+  ["flag", "moving", build({ baseColor: "#c8243c", roughness: 0.8, sheenColor: "#ff9aa8", sheenRoughness: 0.5, normal: "@b.normal", height: "@h.value" }, {
+    w: ["texture.wave", { vector: "@p.vector", scale: 1.6, axis: "diagonal" }, ["scale"]], xyz: ["input.coords", {}], x: ["vector.separate", { vector: "@xyz.object" }], loose: levels("@x.x", -0.5, 0.6, 0.15, 1),
+    mid: calc("subtract", "@w.value", 0.5), h0: calc("multiply", "@mid.value", "@loose.value"), h: calc("add", "@h0.value", 0.5), b: bump("@h.value", 0.12),
+    p: ["vector.mapping", { vector: { bind: "object" }, location: "@shift.vector" }], back: calc("multiply", "@t.turns", -1.08253), shift: ["vector.combine", { x: "@back.value" }], ...time(0.5, 2),
+  }, { side: "double" }), "moving animated cloth banner wind waving fabric"],
+  ["ripples", "moving", build({ baseColor: "#15607a", roughness: 0.03, normal: "@b.normal", clearcoat: 1, clearcoatRoughness: 0.02 }, {
+    xyz: ["input.coords", {}], ground: ["vector.calc", { op: "multiply", a: "@xyz.object", b: [1, 0, 1] }], far: ["vector.measure", { a: "@ground.vector" }], k: ["math.calc", { op: "multiply", a: "@far.length", b: 8 }, ["b"]], run: calc("subtract", "@k.value", "@t.turns"), angle: calc("multiply", "@run.value", 6.283185), s: calc("sin", "@angle.value"),
+    fade: levels("@far.length", 0, 0.9, 1, 0), h: calc("multiply", "@s.value", "@fade.value"), b: bump("@h.value", 0.012), ...time(0.5, 2),
+  }), "moving animated water drop rings rain pond"],
+  ["aurora", "moving", build({ baseColor: "#03060d", roughness: 0.5, emissive: "@c.color", emissiveStrength: 2.2 }, {
+    p: ["vector.mapping", { vector: { bind: "object" }, location: "@t.drift", scale: [1.6, 0.16, 1.6] }], n: ["noise.fbm", { vector: "@p.vector", scale: 2.4, octaves: 5, style: "ridged", warp: 0.8 }, ["scale"]],
+    c: colors("@n.value", [0.6, "#000000"], [0.76, "#0a7d5c"], [0.88, "#3df09c"], [1, "#a066ff"]), ...time(0.5, 0.4),
+  }), "moving animated northern lights night sky glow"],
+  ["plasma", "moving", build({ baseColor: "#07040f", roughness: 0.2, emissive: "@c.color", emissiveStrength: 3.5, clearcoat: 1, clearcoatRoughness: 0.05 }, {
+    p: along("@t.drift"), n: ["noise.fbm", { vector: "@p.vector", scale: 2.6, octaves: 5, style: "ridged", warp: 1.4 }, ["scale"]], c: colors("@n.value", [0.6, "#06010f"], [0.78, "#6a21ff"], [0.9, "#3fd0ff"], [1, "#ffffff"]), ...time(0.5, 0.5),
+  }), "moving animated energy magic electric portal shield"],
 ];

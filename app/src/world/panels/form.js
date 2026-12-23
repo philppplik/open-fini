@@ -118,7 +118,7 @@ export const empty = (text) => h("div.of-empty", text || t("Nothing to show here
 export function keyed(ws, rowEl, kind, entry, paths) {
   if (!rowEl || ws.readOnly || !ws.animation) return rowEl;
   const state = ws.animation.keyState(kind, entry, paths);
-  const name = (rowEl.querySelector("label, .of-world-form__label")?.textContent || "").replace(/ \([^)]*\)$/, "");
+  const name = (rowEl.querySelector("label, .of-world-form__label, .of-world-slot__label")?.textContent || "").replace(/ \([^)]*\)$/, "");
   const label = state === "key" ? t("Remove key: {name}", { name }) : t("Set key: {name}", { name });
   const b = h("button.of-scene-insp__key", { type: "button", title: label, "aria-label": label, "aria-pressed": String(state === "key"), dataset: { state }, onclick: () => ws.animation.toggleKey(kind, entry.id, paths) }, h("span"));
   rowEl.classList.add("is-keyed");

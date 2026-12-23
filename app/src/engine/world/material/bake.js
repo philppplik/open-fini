@@ -10,7 +10,8 @@
 //
 // Public API
 //   MAPS                          baseColor | roughness | metalness | normal | orm | emissive | height
-//   bakePlan(material) → { linked: Set of maps that a node drives, notes: [{ code: "view" | "model", node? }] }
+//   bakePlan(material) → { linked: Set of maps that a node drives, notes: [{ code: "view" | "time" | "model", node? }] }
+//                          view: baked as seen straight on; time: the images hold one moment
 //   bakeRows(material, { map ids, size, from, to, seam?, mesh?, image?, uv? }) → { rows: { [map]: RGBA bytes }, cover: Uint8Array | null }
 //   composeTile(material, options, tiles) / inputsOfMaps(maps) / isWide(input)    for the GPU baker
 //   surface(kernelMesh, slot) → { tris, … } for `mesh` (plain typed arrays, can be posted to a worker)
@@ -22,7 +23,7 @@ import { linearToSrgb } from "../tonemap.js";
 import { cornerNormals } from "../mesh/normals.js";
 import { triangulateFaceLocal } from "../mesh/triangulate.js";
 import { BATCH, createCpu } from "./cpu.js";
-import { graphLinks, lower, outputNode } from "./graph.js";
+import { graphLinks, isMoving, lower, outputNode } from "./graph.js";
 import { nodeType } from "./nodes/index.js";
 
 export const MAPS = Object.freeze({
@@ -81,8 +82,11 @@ export function bakePlan(material) {
     seen.add(id);
     const node = material.graph.nodes[id];
     if (nodeType(node.type)?.view && !node.off) notes.push({ code: "view", node: id });
+    if (nodeType(node.type)?.time && isMoving(material)) notes.push({ code: "time", node: id });
     for (const [key, from] of links) if (key.startsWith(`${id}.`)) queue.push(from[0]);
   }
+  // keys inside the graph stop too; those of plain values of the output do not concern the images
+  if (Object.keys(material.anim || {}).some((p) => seen.has(p.split(".")[0]) && !p.startsWith(`${out.id}.`)) && !notes.some((n) => n.code === "time")) notes.push({ code: "time" });
   return { linked, notes };
 }
 
@@ -361,6 +365,6 @@ export function bakedMaterial(material, textures, { name = material.name, image 
   if (textures.emissive) add("g5", "texture.image", textures.emissive, [["color", "emissive"]]);
   for (const [, , , to] of wires) delete inputs[to];
   if (textures.normal) delete inputs.normal;
-  const { id: _id, graph: _g, anim: _a, gltfExtensions: _x, ...rest } = material;
+  const { id: _id, graph: _g, anim: _a, time: _t, gltfExtensions: _x, ...rest } = material;
   return { ...rest, name, model: "pbr", graph: { nodes, links: wires } };
 }

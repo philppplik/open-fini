@@ -1202,7 +1202,7 @@ T1 + T2 ─> T7 ─┬─> T16
   backends. Constants are uniforms, so a slider compiles nothing. The Properties tab (`world/material/panel.js`) is the
   first level: values, images, starter materials and the inputs a material offers (`show`). `material/edit.js` holds the
   edits as operations, `material/height.js` feeds displace and scatter (`material:<id>`). Preview balls are drawn on the
-  CPU in the worker pool. Not built: ambient occlusion, environment, blue noise and time nodes, and node groups. `registerMaterialSource` is the seam for
+  CPU in the worker pool. Not built: ambient occlusion, environment and blue noise nodes, and node groups. `registerMaterialSource` is the seam for
   the asset library (S2.11).
 * As built, part 2 (nodes, baking): `app/src/ui/nodes/` is a generic node canvas (pure model plus view) without knowledge
   of materials; `world/material/editor.js` gives it the material schema. It is a split below the viewport instead of a
@@ -1214,6 +1214,12 @@ T1 + T2 ─> T7 ─┬─> T16
   the gallery and for `ofini world materials`; `expandPresets` writes `material.create { preset }` out for scripts. New
   shaders are built with `compileAsync` before the frame that needs them: 38 new materials at once block the window for
   0.4 s at most instead of 21 s.
+* As built, part 4 (movement, with T11): `evaluateAt` gives materials that move `time: [seconds, length of the timeline]`,
+  which exists only in evaluated models, so the viewport, the displace modifier, baking, previews and the CLI see the same moment.
+  The Time node offers only outputs that close as a loop. Time and animated constants change uniforms; an animated input counts as used, so that a
+  coat fading in from 0 keeps its shader. Measured: 60 frames of a lava with two animated values build no material; a frame takes 4.1 ms on WebGPU and
+  3.2 ms on WebGL 2 (tiny target, median), and five moving materials with a displaced flag play at 60 frames per second in
+  the browser on both. `library.js` has eight moving starters (72 materials in all).
 * Files: `app/src/engine/world/material/**`, `app/src/world/render/materials.js`, `app/src/ui/nodes/**`,
   `app/src/world/panels/material-editor.js`, `tests/world/material/*.test.js`, `tests/ui/nodes.test.js` (pure graph
   editing model), `docs/world-studio.md`.

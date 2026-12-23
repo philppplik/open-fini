@@ -165,14 +165,6 @@ const LIST = [
   ],
   ["glow", "special", make({ baseColor: "#101014", roughness: 0.6, emissive: "#38e1ff", emissiveStrength: 4 })],
   [
-    "lava",
-    "special",
-    make(
-      { baseColor: "#1a1412", roughness: 0.9, emissiveStrength: 6 },
-      { nodes: { g2: ["noise.fbm", 0.6, 0.4, { scale: 3, octaves: 6, style: "ridged", warp: 0.5 }, ["scale"]], g3: ["color.ramp", 2, 0.4, { ramp: ramp([0.55, "#000000"], [0.75, "#c22a04"], [0.95, "#ffc861"]) }, ["ramp"]], g4: ["normal.bump", 2, 1.6, { strength: -1, distance: 0.04 }] }, links: [["g2", "value", "g3", "value"], ["g3", "color", "g1", "emissive"], ["g2", "value", "g4", "height"], ["g4", "normal", "g1", "normal"]] }
-    ),
-  ],
-  [
     "hologram",
     "special",
     make(
@@ -186,8 +178,9 @@ const LIST = [
 /** English names, for places without the app's language (command line, scripts); labels.js has the same for people. */
 export const PRESET_TITLES = Object.freeze({
   plastic: "Plastic", rubber: "Rubber", ceramic: "Ceramic", wax: "Wax", chrome: "Chrome", gold: "Gold", copper: "Copper", brushed: "Brushed metal", carpaint: "Car paint", rust: "Rusty metal", glass: "Glass", frosted: "Frosted glass", wood: "Wood", marble: "Marble", stone: "Stone", concrete: "Concrete", bricks: "Bricks", tiles: "Tiles", checker: "Checker", terrazzo: "Terrazzo", fabric: "Fabric", leather: "Leather", glow: "Glow", lava: "Lava", hologram: "Hologram", toon: "Toon", oak: "Oak", walnut: "Walnut", parquet: "Parquet", bark: "Bark", cork: "Cork", granite: "Granite", blackmarble: "Black marble", onyx: "Green onyx", slate: "Slate", sandstone: "Sandstone", cobblestone: "Cobblestone", gravel: "Gravel", sand: "Sand", soil: "Soil", grass: "Grass", moss: "Moss", snow: "Snow", ice: "Ice", water: "Water", steel: "Stainless steel", galvanized: "Galvanized steel", patina: "Copper with patina", hammered: "Hammered gold", bronze: "Old bronze", wornpaint: "Worn paint", plaster: "Plaster", whitebrick: "White bricks", asphalt: "Asphalt", wetconcrete: "Wet concrete", mosaic: "Mosaic", crackle: "Crackle glaze", denim: "Denim", velvet: "Velvet", knit: "Knitted wool", carpet: "Carpet", snakeskin: "Snakeskin", galaxy: "Galaxy", pearl: "Pearl",
+  waves: "Moving water", lavaflow: "Flowing lava", clouds: "Clouds", fire: "Fire", flag: "Waving cloth", ripples: "Ripples", aurora: "Northern lights", plasma: "Plasma",
 });
-const GROUP_ORDER = ["basic", "metal", "glass", "wood", "stone", "ground", "built", "soft", "special"];
+const GROUP_ORDER = ["basic", "metal", "glass", "wood", "stone", "ground", "built", "soft", "special", "moving"];
 export const PRESETS = Object.freeze(
   [...LIST, ...LIBRARY]
     .map(([id, group, material, tags = ""]) => Object.freeze({ id, group, name: PRESET_TITLES[id], material, tags }))

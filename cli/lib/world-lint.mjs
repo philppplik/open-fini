@@ -5,9 +5,9 @@ import { validate } from "../../app/src/engine/world/validate.js";
 import { bodyProblems } from "../../app/src/engine/world/format.js";
 import { nodeType } from "../../app/src/engine/world/material/nodes/index.js";
 import { sceneList, walk } from "../../app/src/engine/world/tree.js";
-import { animatedTargets, cameraCuts, isAnimatable } from "../../app/src/engine/world/evaluate.js";
 import { createCpu } from "../../app/src/engine/world/material/cpu.js";
-import { imagesOf, lower } from "../../app/src/engine/world/material/graph.js";
+import { imagesOf, isMoving, lower } from "../../app/src/engine/world/material/graph.js";
+import { animatedTargets, cameraCuts, isAnimatable } from "../../app/src/engine/world/evaluate.js";
 import { baseMesh } from "./world-model.mjs";
 
 const MiB = 1048576;
@@ -36,8 +36,8 @@ export const LINT_RULES = {
   "light-no-shadow": { severity: "note", summary: "Directional and spot lights without shadows" },
   "camera-range": { severity: "warning", summary: "Camera clip planes that clip or waste depth precision" },
   "no-camera": { severity: "note", summary: "A scene without a camera" },
-  animation: { severity: "warning", summary: "Keys that move nothing, keys outside the timeline range, look-at targets, paths and cut cameras that are gone" },
   material: { severity: "warning", summary: "Material graphs that ask for something that cannot be shown" },
+  animation: { severity: "warning", summary: "Keys that move nothing, keys outside the timeline range, look-at targets, paths and cut cameras that are gone, materials whose loop does not fit the timeline" },
   unused: { severity: "note", summary: "Meshes, materials, textures and images nothing uses" },
 };
 
@@ -210,6 +210,14 @@ function lintAnimation(model, add, name) {
     if (dead.length) add("animation", "warning", `${name(entry)} has keys for ${dead.join(", ")}, which it does not have or which cannot be animated.`, { id, path: `${maps[kind]}.${id}.anim` });
     const late = paths.filter((p) => entry.anim[p].kf.some((k) => k.t < start - 1e-6 || k.t > end + 1e-6));
     if (late.length) add("animation", "note", `${name(entry)} has keys outside the range of the timeline (${start} to ${end} s): ${late.join(", ")}.`, { id, path: `${maps[kind]}.${id}.anim` });
+  }
+  // a loop of its own that the timeline cuts off jumps when the animation repeats
+  for (const [id, m] of Object.entries(model.materials || {})) {
+    if (!isMoving(m) || model.timeline?.loop === false) continue;
+    for (const [gid, g] of Object.entries(m.graph.nodes)) {
+      const n = g.type === "input.time" ? g.in?.length : 0;
+      if (n > 0 && Math.abs((end - start) / n - Math.round((end - start) / n)) * n > 1e-3) add("animation", "note", `The material ${name(m)} repeats every ${n} s, which does not fit into the timeline of ${end - start} s: it jumps when the animation starts over. A length of 0 follows the timeline.`, { id, path: `materials.${id}.graph.nodes.${gid}.in.length` });
+    }
   }
   for (const n of Object.values(model.nodes)) {
     if (n.track?.target && !model.nodes[n.track.target]) add("animation", "warning", `${name(n)} looks at an object that is gone.`, { id: n.id, path: `nodes.${n.id}.track.target` });

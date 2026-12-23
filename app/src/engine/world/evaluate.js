@@ -4,7 +4,7 @@
 // Scene property with the same keyframes agree at every frame. `anim` maps scalar paths to tracks:
 //   node      xf.p|r|s.0..2 · visible · light.power|cone|penumbra|range|color.0..2 · cam.fov|size|dof.focus|dof.fstop ·
 //             emit.rate · track.along · mods.<modifier id>.<parameter> (MOD_ANIMATABLE)
-//   material  <graph node id>.in.<input> (numbers) and <graph node id>.in.<input>.0..2 (colors, linear)
+//   material  <graph node id>.in.<input> (numbers) and <graph node id>.in.<input>.0..3 (vectors, colors: linear)
 //   env       intensity · rot
 // Colors animate per channel in linear space. Rotation animates Euler channels; a node with an animated rotation
 // ignores its quaternion `xf.q`.
@@ -15,6 +15,9 @@
 // picking, exports and the software renderer all see plain transforms.
 //
 // Timeline markers with `camera` are cuts: from the marker on, the camera's scene shows that camera.
+//
+// Materials that move by themselves (a Time node) get `time: [seconds since the start, length of the timeline]`, which
+// the graph reads (material/graph.js ▸ timeOf). It exists only in evaluated models, never in a document.
 //
 // Evaluated models share everything that did not change with the source (and with the previous frame), so renderers
 // that compare identities touch only what moved.
@@ -34,7 +37,8 @@ import { valueAt } from "../../scene/keyframes.js";
 import { adoptIndex, composeMatrix, eulerToQuat, indexOf, localMatrix, multiply, transformPoint } from "./tree.js";
 import { hexToLinear, linearToSrgb } from "./tonemap.js";
 import { svgToPolylines } from "./mesh/shapes.js";
-import { PBR_DEFAULTS } from "./pbr.js";
+import { constant, isMoving } from "./material/graph.js";
+import { nodeType } from "./material/nodes/index.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -54,7 +58,7 @@ export const MOD_ANIMATABLE = Object.freeze({
 
 const XF_DEFAULT = { p: 0, r: 0, s: 1 };
 const NODE_PATH = /^(?:(xf)\.([prs])\.([012])|(visible)|light\.(power|cone|penumbra|range)|light\.color\.([012])|cam\.(fov|size)|cam\.dof\.(focus|fstop)|emit\.(rate)|track\.(along)|mods\.([^.]+)\.([A-Za-z]+))$/;
-const MAT_PATH = /^([^.]+)\.in\.([A-Za-z0-9_]+)(?:\.([012]))?$/;
+const MAT_PATH = /^([^.]+)\.in\.([A-Za-z0-9_]+)(?:\.([0-3]))?$/;
 
 /** Limits of a value, so an overshooting curve never produces an invalid model. */
 const RANGE = { "light.power": [0, 1e9], "light.cone": [0.1, 90], "light.penumbra": [0, 1], "light.range": [0, 1e9], "cam.fov": [1, 179], "cam.size": [1e-4, 1e9], "cam.dof.focus": [0.001, 1e9], "cam.dof.fstop": [0.1, 128], "emit.rate": [0, 1e9], intensity: [0, 1e6] };
@@ -64,10 +68,14 @@ const clamp = (v, r) => (r ? Math.min(r[1], Math.max(r[0], v)) : v);
 const toHex = (rgb) => `#${rgb.map((c) => Math.round(Math.min(1, Math.max(0, linearToSrgb(Math.max(0, c)))) * 255).toString(16).padStart(2, "0")).join("")}`;
 
 const linked = (mat, gid, input) => Array.isArray(mat?.graph?.links) && mat.graph.links.some((l) => Array.isArray(l) && l[2] === gid && l[3] === input);
+const CONTINUOUS = new Set(["float", "color", "vec2", "vec3", "vec4"]);
+/** The value of an input that can change smoothly: a number, or the numbers of a vector or color (linear). */
 const constantIn = (mat, gid, input) => {
   const g = own(mat?.graph?.nodes, gid);
-  const v = own(g?.in, input);
-  return v !== undefined ? v : typeof g?.type === "string" && g.type.startsWith("output.") ? PBR_DEFAULTS[input] : undefined;
+  const d = own(nodeType(g?.type)?.inputs, input);
+  if (!d || d.static || d.link || !CONTINUOUS.has(d.type)) return undefined;
+  const v = constant(d, own(g.in, input));
+  return finite(v) || Array.isArray(v) ? v : undefined;
 };
 
 /**
@@ -81,8 +89,7 @@ export function readPath(kind, e, path) {
     const m = MAT_PATH.exec(path);
     if (!m || linked(e, m[1], m[2])) return undefined;
     const v = constantIn(e, m[1], m[2]);
-    if (m[3] !== undefined) return typeof v === "string" && HEX.test(v) ? hexToLinear(v)[+m[3]] : undefined;
-    return finite(v) ? v : undefined;
+    return m[3] === undefined ? (finite(v) ? v : undefined) : Array.isArray(v) ? v[+m[3]] : undefined;
   }
   const m = NODE_PATH.exec(path);
   if (!m) return undefined;
@@ -117,8 +124,11 @@ export function animatablePaths(kind, e) {
   else if (kind === "node") list = [...NODE_PATHS, ...(Array.isArray(e?.mods) ? e.mods.flatMap((m) => (MOD_ANIMATABLE[m?.type] || []).map((k) => `mods.${m.id}.${k}`)) : [])];
   else
     for (const [gid, g] of Object.entries(isObj(e?.graph?.nodes) ? e.graph.nodes : {})) {
-      const known = typeof g?.type === "string" && g.type.startsWith("output.") ? Object.keys(PBR_DEFAULTS) : [];
-      for (const k of new Set([...Object.keys(isObj(g?.in) ? g.in : {}), ...known])) list.push(`${gid}.in.${k}`, `${gid}.in.${k}.0`, `${gid}.in.${k}.1`, `${gid}.in.${k}.2`);
+      for (const k of Object.keys(nodeType(g?.type)?.inputs || {})) {
+        const v = constantIn(e, gid, k);
+        if (Array.isArray(v)) list.push(...v.map((_, c) => `${gid}.in.${k}.${c}`));
+        else if (v !== undefined) list.push(`${gid}.in.${k}`);
+      }
     }
   return list.filter((p) => isAnimatable(kind, e, p));
 }
@@ -132,7 +142,7 @@ export function writePaths(kind, e, values) {
   }
   if (kind === "material") {
     let nodes = null;
-    const colors = new Map();
+    const vectors = new Map();
     const inputs = (gid) => {
       if (!nodes) nodes = { ...e.graph.nodes };
       if (nodes[gid] === e.graph.nodes[gid]) nodes[gid] = { ...nodes[gid], in: { ...nodes[gid].in } };
@@ -144,14 +154,15 @@ export function writePaths(kind, e, values) {
       if (m[3] === undefined) inputs(m[1])[m[2]] = v;
       else {
         const key = `${m[1]}.${m[2]}`;
-        if (!colors.has(key)) {
+        if (!vectors.has(key)) {
           const c = constantIn(e, m[1], m[2]);
-          colors.set(key, { gid: m[1], input: m[2], rgb: hexToLinear(HEX.test(c) ? c : "#ffffff") });
+          if (!Array.isArray(c)) continue;
+          vectors.set(key, { gid: m[1], input: m[2], v: c.slice(), color: nodeType(e.graph.nodes[m[1]].type).inputs[m[2]].type === "color" });
         }
-        colors.get(key).rgb[+m[3]] = v;
+        if (+m[3] < vectors.get(key).v.length) vectors.get(key).v[+m[3]] = v;
       }
     }
-    for (const c of colors.values()) inputs(c.gid)[c.input] = toHex(c.rgb);
+    for (const c of vectors.values()) inputs(c.gid)[c.input] = c.color ? toHex(c.v) : c.v;
     if (nodes) out.graph = { ...e.graph, nodes };
     return out;
   }
@@ -412,7 +423,8 @@ function planOf(model) {
   }
   const bound = Object.keys(isObj(model?.nodes) ? model.nodes : {}).filter((id) => constrained(model, model.nodes[id]));
   const cuts = cameraCuts(model);
-  plan = { targets, bound, cuts, prev: null, idle: !targets.length && !bound.length && !cuts.length };
+  const movers = Object.values(isObj(model?.materials) ? model.materials : {}).filter(isMoving).map((m) => m.id);
+  plan = { targets, bound, cuts, movers, prev: null, idle: !targets.length && !bound.length && !cuts.length && !movers.length };
   plans.set(model, plan);
   return plan;
 }
@@ -420,7 +432,7 @@ function planOf(model) {
 /** True when the picture depends on time or on constraints. */
 export const isAnimated = (model) => {
   const p = planOf(model);
-  return p.targets.length > 0 || p.cuts.length > 0;
+  return p.targets.length > 0 || p.cuts.length > 0 || p.movers.length > 0;
 };
 
 /** The model at time t (seconds). */
@@ -436,6 +448,8 @@ export function evaluateAt(model, t) {
     x.out = writePaths(x.kind, x.entry, Object.fromEntries(x.paths.map((p, i) => [p, now[i]])));
     changed = true;
   }
+  if (plan.movers.length && plan.t !== t) changed = true;
+  plan.t = t;
   const cams = {};
   for (const c of plan.cuts) if (c.t <= t + 1e-6) cams[c.scene] = c.camera;
   const camKey = JSON.stringify(cams);
@@ -457,6 +471,12 @@ export function evaluateAt(model, t) {
   for (const [kind, map] of [["material", "materials"], ["env", "envs"]]) {
     const list = plan.targets.filter((x) => x.kind === kind);
     if (list.length) next[map] = { ...model[map], ...Object.fromEntries(list.map((x) => [x.id, x.out])) };
+  }
+  if (plan.movers.length) {
+    const start = model.timeline?.start ?? 0;
+    const time = [t - start, Math.max(1e-3, (model.timeline?.end ?? 4) - start)];
+    next.materials = { ...next.materials };
+    for (const id of plan.movers) next.materials[id] = { ...next.materials[id], time };
   }
   if (Object.keys(cams).length) {
     next.scenes = { ...model.scenes };

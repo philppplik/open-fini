@@ -5,6 +5,7 @@ import { writeBody } from "../../../app/src/engine/world/mesh-body.js";
 import { emptyDocument } from "../../../app/src/engine/world/schema.js";
 import { createCpu } from "../../../app/src/engine/world/material/cpu.js";
 import { lower } from "../../../app/src/engine/world/material/graph.js";
+import { evaluateAt } from "../../../app/src/engine/world/evaluate.js";
 import { linearToSrgb } from "../../../app/src/engine/world/tonemap.js";
 import { PRESETS, presetMaterial } from "../../../app/src/engine/world/material/presets.js";
 import { bakeRows } from "../../../app/src/engine/world/material/bake.js";
@@ -89,6 +90,29 @@ export async function run(q, errors) {
   const second = (await vp.capture({ width: S, height: S, samples: 1 })).beauty;
   const slider = { compiled: vp.stats().compiled - before, changed: first.some((v, i) => v !== second[i]) };
 
+  // a second of a moving material with animated constants: how much is built, and how long a frame takes
+  const moves = { ...presetMaterial("lavaflow", "lavaflow"), id: "mat" };
+  const outId = Object.values(moves.graph.nodes).find((n) => n.type === "output.pbr").id;
+  moves.anim = { [`${outId}.in.clearcoat`]: { kf: [{ t: 0, v: 0 }, { t: 1, v: 1 }] }, "g2.in.scale": { kf: [{ t: 0, v: 3 }, { t: 1, v: 5 }] } };
+  const mv = scene(moves, right);
+  mv.model.materials.mat = moves;
+  vp.update(evaluateAt(mv.model, 0), mv.scene);
+  await vp.capture({ width: S, height: S, samples: 1 });
+  vp.frame();
+  const built = vp.stats().compiled;
+  const still = (await vp.capture({ width: S, height: S, samples: 1 })).beauty;
+  const times = [];
+  for (let f = 1; f <= 60; f++) {
+    await new Promise(requestAnimationFrame);
+    const t0 = performance.now();
+    vp.update(evaluateAt(mv.model, f / 60), mv.scene, { moving: true });
+    vp.frame();
+    times.push(performance.now() - t0);
+  }
+  const later = (await vp.capture({ width: S, height: S, samples: 1 })).beauty;
+  times.sort((x, y) => x - y);
+  const playing = { compiled: vp.stats().compiled - built, median: times[30], worst: times[59], changed: still.some((v, i) => v !== later[i]) };
+
   const presets = [];
   for (const p of PRESETS) {
     const t0 = performance.now();
@@ -104,5 +128,5 @@ export async function run(q, errors) {
     const cpu = bakeRows(material, o);
     bakes.push({ id, ...Object.fromEntries(o.maps.map((k) => [k, gpu ? gpu.rows[k].reduce((a, v, i) => a + Math.abs(v - cpu.rows[k][i]), 0) / gpu.rows[k].length : Infinity])) });
   }
-  window.__result = { backend: vp.backend.kind, report, lean, slider, presets, bakes, errors };
+  window.__result = { backend: vp.backend.kind, report, lean, slider, playing, presets, bakes, errors };
 }

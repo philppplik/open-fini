@@ -63,7 +63,7 @@ function request(node, model, mode = "view", kernelMesh = kernelOf) {
   if (used.length) {
     const images = used.flatMap(imagesOf).map((id) => model.textures?.[id]);
     args.materials = Object.fromEntries(used.map((m) => [m.id, m]));
-    args.textureKey = JSON.stringify([used.map((m) => m.graph), images.map((x) => [x, model.media?.[x?.media]?.hash])]);
+    args.textureKey = JSON.stringify([used.map((m) => [m.graph, m.time]), images.map((x) => [x, model.media?.[x?.media]?.hash])]);
     sig.push(args.textureKey);
   }
   if (refs.size && inv) {
