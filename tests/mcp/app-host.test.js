@@ -109,6 +109,7 @@ test("the tools of the assistant see only the shared documents, also through scr
     all.push(await c.run(tool, input));
   }
   for (const r of all) assert.ok(!r.text.includes(B.id), r.text);
+  assert.match(all.at(-1).text, /not allowed/, "a step of a plan follows the same rules");
 });
 
 test("an agent cannot reach settings, keys, shell, files or its own permissions", async () => {

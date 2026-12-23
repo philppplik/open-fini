@@ -69,7 +69,8 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
-| `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
+| `ofini app <command>` | Works in the documents of the running desktop app: `list`, `state`, `find`, `describe`, `run`, `picture`, `log` ([below](#working-in-the-running-app)) |
+| `ofini mcp [--file <file> [--write]] [--studio <list>]` | MCP server for agents over stdio: relays to the desktop app, or serves one file without it ([below](#mcp-server)) |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
 | `ofini version` | Version, document format, JavaScript engine and platform |
 | `ofini help [command]` | Help, options and examples of a command |
@@ -306,23 +307,44 @@ ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotation
 
 ## MCP server
 
-`ofini mcp` is the Proto Studio's [MCP server](mcp-server.md) over stdio, for agents that start servers as programs
+`ofini mcp` is OpenFini's [MCP server](mcp-server.md) over stdio, for agents that start servers as programs
 (Claude Code, Cursor, VS Code, Codex). Standard output carries only JSON-RPC messages (one per line); notes go to
 standard error.
 
 | Form | What it does |
 | --- | --- |
 | `ofini mcp` | Relays to the running desktop app (its server must be on in *Settings ▸ Artificial intelligence ▸ MCP server*); address and token come from the app's endpoint file (`--endpoint <file>` or `OFINI_MCP_ENDPOINT` to point elsewhere). Without a running server it explains this on standard error and exits with code 4 |
-| `ofini mcp --file <design>` | Serves one design headless, read-only (an `.ofini` file, a `document.json` or a bare model) |
-| `ofini mcp --file <design> --write` | … and lets the client change it: each successful write call is validated and written back atomically |
+| `ofini mcp --file <file>` | Serves one file without the app, read-only (`.ofini` of any kind; also a Proto `document.json` or bare model, and other files `ofini` can open) |
+| `ofini mcp --file <file> --write` | … and lets the agent change it: each change is written back at once (`.ofini` files) |
+| `--studio <list>` | Lists every tool of these studios, for example `layout,world`; otherwise the agent finds them by search |
 
 ```sh
-claude mcp add openfini -- ofini mcp                                   # Claude Code: the app's open designs
+claude mcp add openfini -- ofini mcp                                   # Claude Code: the app's open documents
 codex mcp add openfini -- ofini mcp                                    # Codex
 claude mcp add openfini-app -- ofini mcp --file app.ofini --write      # one file, no app needed
 ```
 
 Cursor, OpenCode, VS Code and the configuration files: [mcp-server.md](mcp-server.md#set-up-your-agent).
+
+## Working in the running app
+
+`ofini app` reads and changes the documents that are open in the desktop app. The app's MCP server must be on (*Settings ▸ Artificial intelligence ▸
+MCP server*). The app asks you before a document is used for the first time; a command waits up to five minutes for your answer. The commands have the
+[permissions](mcp-server.md#permissions) of an agent named `ofini`, or of the name you give with `--as`.
+
+```sh
+ofini app list                                     # open documents, version, permission
+ofini app state                                    # outline, selection, recent changes
+ofini app find add a chart --studio sheet          # tools by plain words
+ofini app describe add_shape                       # inputs of a tool
+ofini app run add_shape '{"type":"rect","x":10,"y":10,"w":80,"h":40}'
+ofini app run world_light - < light.json           # input from standard input, no quoting
+ofini app picture -o now.png                       # a picture of the document in front
+ofini app log                                      # what was done under this name
+```
+
+`--doc <id>` picks a document, `--if-version <n>` refuses a change when the document has moved on, `--json` prints one JSON value. Exit code 1 means
+refused or failed, 4 that the app does not share its documents.
 
 ## Examples
 

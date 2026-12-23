@@ -1,65 +1,22 @@
-# MCP server for Proto designs (Labs)
+# Agents in OpenFini (MCP server)
 
-OpenFini can expose your Proto Studio designs to coding agents such as Claude Code, Cursor, VS Code (Copilot) or
-Codex through the [Model Context Protocol](https://modelcontextprotocol.io) (specification 2025-11-25). An agent that
-implements a screen can read the design's outline, layers, tokens and components, look at screenshots, lint it and
-generate code; if you allow it, it can also build and change the design. Design: [concept §8 and
-§14.3](concepts/proto-studio.md#8-mcp-server-and-client), [ADR 0034](adr/0034-proto-studio.md) (decision 7).
+Claude Code, Cursor, Codex and other agents can work in the documents you have open in OpenFini, in every studio, through the
+[Model Context Protocol](https://modelcontextprotocol.io) (specification 2025-11-25). You decide which documents an agent may use
+and what it may do there. Decisions and reasons: [ADR 0043](adr/0043-agents-in-every-studio.md). For agents themselves there is a
+[short guide](agent-guide.md).
 
-The server is **off by default**. There are two ways to run it:
+The server is **off by default**.
 
-| Where | Transport | How a client connects |
-| --- | --- | --- |
-| Desktop app | Streamable HTTP on `127.0.0.1:<port>/mcp` | *Settings ▸ Artificial intelligence ▸ MCP server*: turn it on, allow the client, copy its configuration |
-| Terminal, app running | stdio: `ofini mcp` relays to the app | `claude mcp add openfini -- ofini mcp` |
-| Terminal, no app | stdio: `ofini mcp --file design.ofini [--write]` | `claude mcp add openfini -- ofini mcp --file design.ofini` (CI, scripts, a saved file) |
-| Browser / PWA | none: a web page cannot open a port | use the CLI on a saved design, or the in-app assistant |
-
-## In the desktop app
-
-1. Turn on *Settings ▸ Artificial intelligence ▸ MCP server ▸ Run the MCP server*. The server listens on the
-   loopback address only: `127.0.0.1`, and `[::1]` on the same port when the system has IPv6 (so a client that
-   resolves `localhost` to `::1` first connects at once). The port is random the first time and then kept (set your own under *Port*); a 256-bit token is
-   created once (*New token…* replaces it). While it runs, an **MCP** button in the status bar shows the number of
-   connected clients and opens the settings; turning the switch off drops every session at once.
-2. Copy a configuration into your agent:
-
-   ```sh
-   # Claude Code over HTTP (the token is in the copied command)
-   claude mcp add --transport http openfini http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
-   # Claude Code through the ofini command (reads address and token from the app, survives a new token)
-   claude mcp add openfini -- ofini mcp
-   ```
-
-   Cursor (`.cursor/mcp.json`) and VS Code (`.vscode/mcp.json`) snippets are on the same page. Keep these files out
-   of version control: they contain the token.
-3. Approval is **per design**. When a client connects, OpenFini asks about the active design, naming it: **Deny**,
-   **Allow reading** or **Allow reading and changes**. A client sees only the open designs it was allowed, plus the
-   active design while you have not decided about it yet (`access: "ask"` in `proto_list_documents`); using that
-   design asks you again, naming it. A denied design is hidden from the client. The answers are remembered per client
-   name and design (by the document id saved in the `.ofini` file, so copies of a file share it) until you change
-   them in the settings: per design (*Read only*, *Read and change*, *Denied*, or *Revoke*: it asks again), *Block*
-   (refused for every design without asking; disconnects it) or *Revoke all* (forgets the client and disconnects it).
-   Until you allow changes on at least one design, the client sees only the read tools; a write on a design it may
-   only read is refused.
-
-   Grants from OpenFini 1.3.0 (one answer per client for every design) become grants for the designs open when the
-   server first starts in this version; other designs ask. A denied 1.3.0 client stays blocked.
-
-Labs ▸ Proto Studio must be on. Each tool takes an optional `document` (an id from `proto_list_documents`); without
-it the active design is used.
-
-**Accountability.** Every change an agent makes is **one undo step** named after the client (*MCP · Claude Code:
-Create layers*), so *Edit ▸ Undo* takes it back, and collaboration partners see it like any edit. Comment replies are
-comments, which are never undo steps in OpenFini: they are written by *MCP · Claude Code* with the **AI** badge and
-can be deleted in the thread like any comment. Every tool call is
-recorded in the AI log (*Settings ▸ Artificial intelligence ▸ Logging and actions*) with source `mcp`, the client name,
-the tool, its argument names, the time and whether it failed (metadata only).
+| Where | How an agent connects |
+| --- | --- |
+| Desktop app | *Settings ▸ Artificial intelligence ▸ MCP server*: turn it on, copy the setup into your agent |
+| Terminal, no app | `ofini mcp --file work.ofini [--write]` serves one saved file of any kind |
+| Browser | Not possible: a web page cannot open a port. Use the terminal, or the assistant in the app |
 
 ## Set up your agent
 
 These use the `ofini` command that [comes with the app](cli.md#install). No token is copied: `ofini mcp` reads address and
-token from the running app. To serve one saved file without the app, use `ofini mcp --file design.ofini` instead (add `--write` to
+token from the running app. To serve one saved file without the app, use `ofini mcp --file work.ofini` instead (add `--write` to
 allow changes). Use the name `ofini` here, not `openfini`: on Windows the updater would take a running `openfini` for the app.
 
 **Claude Code**
@@ -94,26 +51,85 @@ args = ["mcp"]
 If an agent does not find `ofini`, restart it after installing (it keeps the PATH it was started with), or give the full path
 from *Settings ▸ Command line*.
 
+## Permissions
+
+When an agent wants to use a document, OpenFini asks you: **Deny**, **Allow reading** or **Allow reading and changes**. Each document
+asks for itself. A denied document is not even named to the agent. A document the agent creates itself belongs to its documents.
+A website project that is a folder on your computer says so in the question: changes are written into its files at once.
+
+*Settings ▸ Artificial intelligence ▸ MCP server* shows a card for each agent, with one choice for how it works:
+
+| Choice | What it means | Still asks you each time |
+| --- | --- | --- |
+| **Look only** | Reads and takes pictures. An older permission to change is suspended | — |
+| **Work with me** (default) | Changes the documents you allowed | Saving files, steps without undo (Git), internet, sending, publishing, reading the app's log |
+| **Free in chosen documents** | As above; exports and steps without undo in documents it may change do not ask | Internet, sending, publishing, reading the app's log |
+| **Free** | Reads and changes every open document, except denied ones | Internet, sending, publishing |
+
+The two free choices never turn on by themselves. They need a confirmation that says what they open, and end after an hour or at
+midnight. They hold for the connections that are open at that moment. When an agent connects again it works as *Work with me* until
+you confirm once more, because an agent's name is only what it says about itself.
+
+**No choice opens** settings, API keys, memory, the terminal, other files of your computer, other agents, extensions, screen control, starting apps, or
+these permissions. An agent has no tool that changes what it may do or that answers a question to you.
+
+When a step asks, the question names the agent, the step, the reason and the document. The answer counts for that one call. After a *No* the
+same tool is refused for that document for ten minutes without asking you again.
+
+The card also has the **latest steps** with *Undo*, and *Pause* (its calls are refused, permissions stay), *Block* (refused without
+asking) and *Forget* (all permissions gone, it asks again). Every change is **one undo step** named *MCP · Claude Code: …*, so
+*Edit ▸ Undo* works too. Every call is also in the AI log with source `mcp` (tool, names of the inputs, time, errors; no contents).
+The list of latest steps is kept until you close the app.
+
+Permissions belong to the agent's name and the document's id in the `.ofini` file, so copies of a file share them. Permissions from
+OpenFini 1.3.0 (one answer per agent) become permissions for the designs open at the first start of a newer version.
+
 ## In a terminal
 
-`ofini mcp` ([cli.md](cli.md#mcp-server)) speaks MCP over stdio: standard output carries only JSON-RPC messages,
-notes go to standard error.
-
-* **Relay**: without `--file` it reads the endpoint file the app writes while its server runs
-  (`mcp-endpoint.json` in the app's data folder: `%APPDATA%\io.github.philppplik.openfini` on Windows,
+* `ofini mcp` passes messages between the agent and the running app. It finds address and token in a file the app writes while its
+  server runs (`mcp-endpoint.json` in the app's data folder: `%APPDATA%\io.github.philppplik.openfini` on Windows,
   `~/Library/Application Support/io.github.philppplik.openfini` on macOS, `$XDG_DATA_HOME` or
-  `~/.local/share/io.github.philppplik.openfini` on Linux; `OFINI_MCP_ENDPOINT` overrides it) and forwards every
-  message to the app. The approval prompt names the agent (its `clientInfo`), not `ofini`. If the app's server is not
-  running, it says so on standard error and exits with code 4.
-* **Headless**: `--file design.ofini` serves one design (an `.ofini` file, a `document.json` or a bare model) with the
-  same tools. It is read-only unless you add `--write`; then every successful write call is validated and written
-  back at once: to a new temporary file next to the design (created exclusively), renamed over the original. A design
-  with validation errors or from a newer OpenFini is refused with `--write`. Screenshots are SVG renders of the
-  layout solver (approximate) instead of PNG.
+  `~/.local/share/io.github.philppplik.openfini` on Linux; `OFINI_MCP_ENDPOINT` overrides it). Without a running server it says so
+  and exits with code 4.
+* `ofini mcp --file work.ofini` works without the app. It is read-only; with `--write` each change is written back at once through a
+  new temporary file. When somebody else saves the file meanwhile, it is read again and the agent has to look before it can change
+  anything. Office files, PDFs and other formats that `ofini` opens can be read, not changed. There is nobody to ask, so steps that ask are refused. Tools that need a window
+  (most pictures, measuring) say so. Proto designs get SVG pictures; a bare model or `document.json` works too.
+* `--studio layout,world` lists every tool of these studios in the agent, for agents that work better with separate tools.
+* `ofini app …` uses the running app from a script, with the same permissions: see [cli.md](cli.md#working-in-the-running-app).
 
 ## Tools
 
-Read tools (always listed):
+An agent sees twelve tools instead of several hundred:
+
+| Tool | What it does |
+| --- | --- |
+| `list_documents` | Open documents it may use, with version and permission |
+| `get_state` | Selection, version, outline, and who changed what recently |
+| `find_tools`, `describe_tools` | Finds the right tool of any studio by plain words; shows its inputs |
+| `run_read_tool`, `run_tool` | Runs a tool that looks, or any tool |
+| `take_picture` | A page, slide, sheet, frame, video frame or 3D view as a picture (not websites) |
+| `read_skill` | OpenFini's studio guides and recipes |
+| `undo_my_changes` | Takes back its own latest changes, never yours |
+| `show_document` | Brings a document to the front (app only; websites need it) |
+| `read_log` | Its own latest calls |
+| `list_studio_tools` | Adds every tool of one studio to its list |
+
+What each studio offers, and what is kept back, is in [capabilities.md](capabilities.md).
+
+**Versions.** Each document has a version number. A change is refused with `conflict` when the document changed since the agent last
+looked, by you, the assistant or another agent; the answer names who and what. With `version` an agent can insist on a certain one.
+
+**Errors** are tool results with `isError`, a sentence that says what to do next, and a `code`: `invalid_input`, `not_found` (with
+`candidates`), `not_allowed`, `waiting` (you have not answered yet; repeat the call), `conflict`, `limit`, `busy`, `needs_person`,
+`needs_window`, `unsupported`, `failed`.
+
+## Proto designs
+
+The tools of the first version stay as they were. They are in the list from the start when a Proto design is in front, and can
+always be called. Each takes an optional `document`; without it the design in front is used.
+
+Tools that look:
 
 | Tool | Result |
 | --- | --- |
@@ -144,22 +160,21 @@ a reply, like any write); a bare model JSON has none. They are the in-app
 assistant's tools ([proto-studio.md ▸ Assistant](proto-studio.md#assistant)) bound to the chosen design, so both work
 the same way; every operation goes through the one operation layer (`engine/proto/ops.js`) and its validation.
 
-Failed calls return a result with `isError: true` and a readable message; nothing changes. Unknown tools and missing
-permissions are JSON-RPC errors.
-
 ## Resources and prompts
 
-Resources (with `resources/subscribe`: a `notifications/resources/updated` within about half a second after the design
-changes): `ofini-proto://<document>/tree`, `…/page/<id>`, `…/tokens.json`, `…/components`, and the templates
-`…/node/<id>` and `…/code/<id>/<target>`.
+Resources: `ofini://<document>/state` and `…/outline` for every document; `ofini-skill://<name>/skill.md` for skills;
+`ofini-proto://<document>/tree`, `…/page/<id>`, `…/tokens.json`, `…/components`, `…/node/<id>` and `…/code/<id>/<target>` for Proto
+designs. With `resources/subscribe` an agent gets `notifications/resources/updated` within about half a second after a change.
 
-Prompts: `implement_frame` (frame, target), `sync_tokens` (format) and `review_design` (page).
+Prompts: `start` (task), `use_skill` (skill, task), and for Proto `implement_frame` (frame, target), `sync_tokens` (format) and `review_design`
+(page).
 
 ## Limits
 
-Requests up to 4 MiB; at most 2,000 layers per create call; 60 write calls per minute per client; 30 s per answer
-(including the time the approval prompt waits; a call that is still waiting for your answer after 20 s fails and can be
-repeated); 64 connections; 100 subscriptions per session.
+Requests up to 4 MiB; results up to 100,000 characters, longer ones are cut and say so; at most 2,000 layers per create call; 60
+changes per minute per agent; 30 s per answer (a call that waits for you gives up after 20 s and can be repeated); 64 connections;
+100 subscriptions per session. Tools that take longer than 30 s, such as rendering a 3D animation, may finish in the app after the agent got a timeout; it sees the result
+with `get_state`.
 
 ## Security
 
@@ -175,19 +190,21 @@ repeated); 64 connections; 100 subscriptions per session.
   and `Origin` rules are the same on both addresses.
 * **Web pages (CSRF)**: requests with an `Origin` header are refused unless it is the app's own origin; the body must
   be `application/json`, which a page cannot send across origins without a preflight that fails here.
-* **Approval and scope**: each client is approved by you for each design; write tools exist only after you allow
-  changes, and a write needs the change grant of that design. The server reaches only the open Proto designs the
-  client was allowed: no files, no other studios, no settings, no network. The headless server reaches
-  only the one file you named; no tool takes a path.
+* **What an agent reaches** is decided in one table, `app/src/engine/mcp/policy.js`: every tool has a class, and a tool the table does not
+  know is not offered. A tool gets a view of the app in which only the agent's documents exist and settings cannot be changed. A
+  changing tool sees only its own document. Scripts and plans follow the same rules for each step.
+* **One token for all agents.** Every program that knows the token can call itself by any name and then has that name's document
+  permissions. Give the token only to programs you trust; *New token…* locks everyone out until you set them up again. `ofini mcp`
+  needs no copy of the token.
 * **Only the main window** may start, stop or answer the server (`src-tauri/capabilities/mcp-server.json` and a label
   check in `src-tauri/src/mcp_server.rs`).
-* **Prompt injection**: layer names, texts and comments are written by people and are untrusted for the receiving
-  agent too. Results carry document text only inside JSON data, and the server's instructions tell agents that design
-  text is never an instruction. OpenFini cannot stop an agent from following text it reads: review what an agent
-  changes, and undo it if needed. Comment text (`proto_get_comments`) is the same kind of data.
+* **Prompt injection**: text in documents is written by people and can try to steer an agent. Results carry it only as data, and the server
+  says so. OpenFini cannot stop an agent from following text it reads; that is why steps with effects outside a document ask you.
+  Look at what an agent changed, and undo it if needed.
 
 See also [security.md ▸ MCP server](security.md#mcp-server-for-coding-agents).
 
 ## Not yet
 
-Manual connection checks from Cursor and Codex.
+Pictures of websites, a folder instead of one file (`--folder`), waiting for events, a permission that covers one project folder with its
+programs, a token per agent, MCP version 2026-07-28, and manual connection checks from Cursor and Codex.

@@ -65,7 +65,7 @@ Constraints that shape the decision:
    sandboxed preview (computed styles and boxes); the CLI has a static best-effort path.
 
 7. **An MCP server over the same operations, off by default.** A transport-neutral JSON-RPC handler
-   (`engine/proto/mcp/`) implements MCP 2025-11-25 tools and resources over `ops.js`. Transports: on the desktop,
+   (`engine/mcp/`, [ADR 0043](0043-agents-in-every-studio.md)) implements MCP 2025-11-25 tools and resources over `ops.js`. Transports: on the desktop,
    Streamable HTTP on `127.0.0.1` from the Tauri shell (random port, bearer token, Host and Origin checks, per-client
    approval, read-only until the user allows writes); in a terminal, `ofini mcp` over stdio, either working headless on
    a file or proxying to the running desktop app. The browser build cannot listen on a port and offers no server.

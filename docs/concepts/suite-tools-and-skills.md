@@ -957,7 +957,7 @@ tasks. A task starts when its dependencies are merged.
 | **S1.1** M | Registry: definition, validator, references, errors, adapters for command, tool and docs; an ADR | — | new `app/src/capabilities/`, new ADR, `scripts/capabilities.mjs`, `tests/architecture/guardrails.test.js` | One sample capability runs as command and tool; its page is generated; start-up does not grow |
 | **S1.2** L | Master pages in the model: undoable delete and facing switch, spreads, based-on, overrides, detach, ranges | — | `core/doc.js`, `engine/dl.js`, new `engine/layout/masters.js`, `core/ofini-migrate.js` | Bugs 1 and 2 have tests; old files look the same; an override survives a change of the master |
 | **S1.3** M | Preflight rule engine: rules, profiles, object links, safe fixes, SARIF | — | `engine/color/preflight.js`, new `engine/preflight/`, `core/color-doc.js` | Each rule has a fixture that fails and one that passes; today's eight results do not change |
-| **S1.4** M | MCP server without Proto assumptions; providers per studio; stable tool list | — | `engine/proto/mcp/` to `engine/mcp/`, `proto/mcp-host.js`, `cli/lib/mcp.mjs` | All Proto MCP tests pass with the same tool names; a grant for one document opens no other |
+| **S1.4** M (built, [ADR 0043](../adr/0043-agents-in-every-studio.md)) | MCP server without Proto assumptions; providers per studio; stable tool list | — | `engine/proto/mcp/` to `engine/mcp/`, `proto/mcp-host.js`, `cli/lib/mcp.mjs` | All Proto MCP tests pass with the same tool names; a grant for one document opens no other |
 | **S1.5** M | Layout capabilities: masters, pages, print setup, preflight, text styles | S1.1 to S1.3 | new `capabilities/defs/layout/`, `vibe/tools/index.js` | Every example passes its run, undo and dry-run test |
 | **S1.6** M | `ofini layout …` and `ofini mcp --file book.ofini` for Layout | S1.4, S1.5 | `cli/lib/main.mjs`, new `cli/lib/capability-cli.mjs`, `docs/cli.md`, `docs/mcp-server.md` | The proof below works without a window |
 | **S1.7** M | Interface: Pages panel with masters by drag, override on click with a key; preflight panel that jumps to the object | S1.2, S1.3 | `ui/panels/layout.js`, new `ui/panels/preflight.js` | A person repeats the proof with the mouse; the control count does not grow |
@@ -990,7 +990,7 @@ same document, every change must be one undo step, and a second preflight must s
 
 | Task | Content | Depends on | Files | Done when |
 | --- | --- | --- | --- | --- |
-| **S3.1** M | MCP resources and prompts for all studios, `--folder`, hidden-instruction corpus | S1.6, S2.6 to S2.8 | `engine/mcp/providers/`, `cli/lib/mcp.mjs` | An external agent reads and changes one document of every kind the CLI loads |
+| **S3.1** M (state and resources built; open: `--folder`) | MCP resources and prompts for all studios, `--folder`, hidden-instruction corpus | S1.6, S2.6 to S2.8 | `engine/mcp/providers/`, `cli/lib/mcp.mjs` | An external agent reads and changes one document of every kind the CLI loads |
 | **S3.2** M | MCP version 2026-07-28 beside 2025-11-25 | S1.4 | `engine/mcp/`, `src-tauri/src/mcp_server.rs` | Recorded conversations of both versions pass |
 | **S3.3** M | World capabilities instead of a separate tool set | S1.1, World T15 | `capabilities/defs/world/` | T15's tools come from the registry |
 | **S3.4** M | Layout text: baseline grid, wrap, pattern styles, overset | S1.5 | `engine/layout/`, `ui/panels/` | Tools and controls use the same definitions |

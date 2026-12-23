@@ -112,7 +112,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     const sc = await scopeOf(s);
     if (sc === "deny") throw new RpcError(ERR.DENIED, `The OpenFini user did not allow this client. They can change that in ${SETTINGS_PATH}.`);
     if (host.paused?.(s)) throw new RpcError(ERR.DENIED, `The OpenFini user paused this client. Stop here and tell them; they can continue it in ${SETTINGS_PATH}.`);
-    if (!sc) throw new RpcError(ERR.DENIED, "Waiting for the OpenFini user to allow this client in the app. Ask them to answer the prompt, then try again.");
+    if (!sc) throw new RpcError(ERR.DENIED, "Waiting for the OpenFini user to allow this client in the app. Ask them to answer the prompt, then try again.", { code: "waiting" });
     await host.refresh?.();
     if (need === "write" && sc !== "write") throw new RpcError(ERR.DENIED, `This client may only read. The OpenFini user can allow changes in ${SETTINGS_PATH}.`);
     return sc;
@@ -128,7 +128,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     const what = `the ${known?.kind && known.kind !== "proto" ? "document" : "design"} “${known?.title || doc}”`;
     const sc = await patient(Promise.resolve(host.docAccess(s, doc)).catch(() => "deny"));
     if (sc === "deny") throw new RpcError(ERR.DENIED, `The OpenFini user did not allow this client to use ${what}.`);
-    if (!sc) throw new RpcError(ERR.DENIED, `Waiting for the OpenFini user to allow this client to use ${what}. Ask them to answer the prompt, then try again.`);
+    if (!sc) throw new RpcError(ERR.DENIED, `Waiting for the OpenFini user to allow this client to use ${what}. Ask them to answer the prompt, then try again.`, { code: "waiting" });
     if (need === "write" && sc !== "write") throw new RpcError(ERR.DENIED, `This client may only read ${what}. The OpenFini user can allow changes in ${SETTINGS_PATH}.`);
     return sc;
   }
@@ -229,7 +229,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     } catch (err) {
       if (err instanceof RpcError && !p.guarded) throw err;
       error = String(err?.message || err);
-      const more = err instanceof RpcError ? { code: "not_allowed" } : err?.more;
+      const more = err instanceof RpcError ? { code: err.data?.code || "not_allowed" } : err?.more;
       return { content: [{ type: "text", text: error }], ...(more ? { structuredContent: { ok: false, message: error, ...more } } : {}), isError: true };
     } finally {
       try {

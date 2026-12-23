@@ -7451,5 +7451,6 @@
   "Until the time is over, “{name}” saves files and takes steps that cannot be undone in the documents you allowed, without asking you. Text inside a document can try to steer an agent.": "Bis die Zeit um ist, speichert „{name}“ Dateien und macht Schritte, die sich nicht zurücknehmen lassen, in den erlaubten Dokumenten, ohne dich zu fragen. Text in einem Dokument kann versuchen, einen Agenten zu lenken.",
   "What {name} may do": "Was {name} darf",
   "Work with me": "Mit mir arbeiten",
-  "This project is a folder on your computer. Changes are written into its files at once.": "Dieses Projekt ist ein Ordner auf deinem Computer. Änderungen werden sofort in seine Dateien geschrieben."
+  "This project is a folder on your computer. Changes are written into its files at once.": "Dieses Projekt ist ein Ordner auf deinem Computer. Änderungen werden sofort in seine Dateien geschrieben.",
+  "Open now": "Gerade geöffnet"
 }

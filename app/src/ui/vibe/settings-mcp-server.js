@@ -68,7 +68,7 @@ export function createMcpServerPanel(vs) {
     for (const d of c.docs) {
       const sel = h("select.of-select", { "aria-label": t("Access of {name} to {document}", { name: c.name, document: d.title }), disabled: c.blocked || undefined }, ...SCOPES.map(([v, l]) => h("option", { value: v, selected: v === d.scope || undefined }, t(l))));
       sel.addEventListener("change", () => mod.setDocScope(app, c.name, d.id, sel.value).then(render, fail));
-      docs.append(h("div.of-vmem__item", { role: "listitem" }, iconEl("file-earmark"), h("div.of-vmem__text", h("span", d.title), h("small", d.open ? t("Open") : t("Not open"))),
+      docs.append(h("div.of-vmem__item", { role: "listitem" }, iconEl("file-earmark"), h("div.of-vmem__text", h("span", d.title), h("small", d.open ? t("Open now") : t("Not open"))),
         h("div.of-vmem__acts", sel, act("x-lg", t("Revoke"), t("Forget the answer for this document: the agent asks again when it uses it."), () => mod.setDocScope(app, c.name, d.id, null)))));
     }
     if (!c.docs.length) docs.append(h("p.of-hint", c.blocked ? t("Blocked for every document.") : t("No document allowed yet. OpenFini asks you when the agent uses one.")));
@@ -97,6 +97,17 @@ export function createMcpServerPanel(vs) {
   }
   const openSteps = new Set();
 
+  /** Paints again after a change, at most twice a second and never under an open choice of the person. */
+  let timer = null;
+  function later() {
+    timer ||= setTimeout(() => {
+      timer = null;
+      if (!el.isConnected) return;
+      if (el.contains(document.activeElement) && document.activeElement.matches("select, input, sl-input")) later();
+      else render().catch(fail);
+    }, 500);
+  }
+
   /** Sets a profile. The two free ones say what they mean and need a time and a confirmation. */
   async function choose(mod, c, profile, until = 0) {
     if (!WARNING[profile]) return mod.setProfile(app, c.name, profile);
@@ -122,7 +133,7 @@ export function createMcpServerPanel(vs) {
 
   async function render() {
     const mod = await load();
-    off ||= mod.onMcpChange(() => el.isConnected && render());
+    off ||= mod.onMcpChange(later);
     const desktop = mod.mcpAvailable();
     const status = desktop ? await mod.mcpStatus() : null;
     const running = !!status && mod.mcpRunning();
