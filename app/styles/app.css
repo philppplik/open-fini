@@ -850,19 +850,8 @@ sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
 @media (max-width: 960px) {
   :root { --of-dock-w: 288px; }
   .of-dock-toggle { display: inline-grid; }
+  /* the docks are drawers over the canvas: styles/docking.css */
   .of-layout { grid-template-columns: var(--of-tools-w) minmax(0, 1fr); grid-template-areas: "header header" "tabs tabs" "context context" "tools canvas" "tools dockb" "status status"; }
-  .of-dock {
-    position: fixed;
-    right: 0;
-    top: calc(var(--of-bar-h) + var(--of-tabs-h) + var(--of-context-h));
-    bottom: var(--of-status-h);
-    width: var(--of-dock-w);
-    z-index: 50;
-    transform: translateX(100%);
-    transition: transform 0.18s ease;
-    box-shadow: var(--of-shadow);
-  }
-  .dock-open .of-dock { transform: none; }
   .of-status__range { display: none; }
   .of-newdoc__cols { grid-template-columns: 1fr; }
 }
