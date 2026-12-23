@@ -62,6 +62,7 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
 - Word files with several sections show the header and footer in all of them, not only in the last one.
 - OpenDocument files keep the alignment and formatting of header and footer text.
 - **Comments**: a thread with a deleted message no longer disappears when the document is reopened; a sent reply no longer stays in the

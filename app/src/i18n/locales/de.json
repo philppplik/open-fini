@@ -7244,5 +7244,9 @@
   "There is nothing to export: the page has no visible layers.": "Es gibt nichts zu exportieren: Die Seite hat keine sichtbaren Ebenen.",
   "Transparent parts stay transparent.": "Durchsichtiges bleibt durchsichtig.",
   "Whole page": "Ganze Seite",
-  "Export image": "Bild exportieren"
+  "Export image": "Bild exportieren",
+  "The 3D view did not start": "Die 3D-Ansicht ist nicht gestartet",
+  "The graphics driver does not answer. Your scene is safe and can be saved.": "Der Grafiktreiber antwortet nicht. Deine Szene ist sicher und lässt sich speichern.",
+  "The renderer reported a problem. Your scene is safe and can be saved.": "Der Renderer meldet ein Problem. Deine Szene ist sicher und lässt sich speichern.",
+  "Use WebGL 2": "WebGL 2 verwenden"
 }
