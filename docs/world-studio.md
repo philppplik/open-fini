@@ -170,13 +170,37 @@ Grid and workplane belong to the current view and are not saved with the scene.
   materials.
 * **Scene**: the scene shown, environment (color, gradient, sky or an HDRI file: `.hdr` or `.exr`), active camera, tone
   mapping, output size and statistics.
-* **Assets**: shapes, lights and cameras to add with a click, and the materials and meshes of the document.
+* **Assets**: shapes, lights and cameras to add with a click, and the starter materials.
 
 Shapes stay parametric: change the radius or the segments of a torus at any time. Applying a transform or an origin
 turns the shape into a plain mesh.
 
 Panels dock like in the other studios. Seven layouts are ready under *Window ▸ Workspace*: Essentials, Modeling,
 Shading, Animation, Sculpting, UV and Render. Some prepare for tools that arrive with later tasks.
+
+## Materials
+
+Select an object and open *Properties ▸ Material* (also *Object ▸ Material…* and the context menu).
+
+* **Starter materials**: 26 ready ones, from plastic, metal and glass to wood, marble, bricks and rust. Click one to give
+  it to the selection, or drag it from here or from *Assets* onto an object. They are calculated patterns, so they stay
+  sharp at any distance and need no image files.
+* **Surface**: base color, metallic, roughness, relief, opacity, glass and glow, with a preview ball and the viewport
+  following every slider. Letting go is one undo step. *More* has coat, sheen, refraction and transparency options.
+* **Images**: drop an image onto a value, or click the button at its end to choose a file or a texture of the document.
+  *Image repeats* sets how often the images of a material repeat.
+* **Pattern**: the controls a starter material offers, for example the colors and the number of tiles, or the gradient
+  of the wood.
+
+An object can have several materials. In [edit mode](#edit-mode) select faces, then click a starter material, *New for the
+faces* or *Assign to faces*. The panel follows the material of the active face. If several objects share a material, the
+panel says so, and *Make its own copy* separates one.
+
+A material can also shape an object: the *Displace* modifier reads its height under *Height from*, and *Scatter* its
+density.
+
+If a material contains something this version or this device cannot show, the panel says what and where, and the rest of
+the material still shows.
 
 ## Modifiers
 
@@ -272,9 +296,10 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
 * A mesh has no loose edges: *Fill* closes gaps between existing edges but makes no face from single vertices. The knife
   needs lines that cross faces completely. On a mesh of 100,000 triangles tools follow the pointer smoothly, but starting
   or finishing one takes a few tenths of a second.
+* A material reads at most ten different images at once. Images over 4096 pixels are shown smaller.
 * The exposure and post-processing have no keys, and paths come from the *Follow Path* circle or from files, not from the
   Vector Studio yet. Applying a transform and *Set Origin* skip animated objects.
-* No material graph, sculpting or UV editor, and
+* No sculpting or UV editor, and
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.

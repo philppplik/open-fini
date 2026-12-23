@@ -370,7 +370,17 @@ and `exportModel(model, { format, … })` the files and the export report `{ war
   import in their rest pose and are reported. Exports triangulate faces, split vertices where corner attributes differ,
   share the vertex data between the glTF meshes of nodes with different materials and generate parametric primitives
   and shapes with the kernel (modifiers are applied once the modifier stack exists; until then the report says so).
-* **Materials** become a graph with one `output.pbr` (or `output.unlit`) node whose constants are glTF's factors
+* **Material graphs** (`materials.<id>.graph`): `nodes` by id (`{ id, type, at, in, name, off, min, show }`: position on the
+  node canvas, constants of the inputs, own name, muted, collapsed, inputs offered in the simple panel) and `links` as
+  `[fromNode, fromOutput, toNode, toInput]`. One node is the output: `output.pbr`, `.unlit`, `.toon` or `.matcap`. Other
+  types: `texture.` (`image`, `normal`, `gradient`, `meshGradient`, `checker`, `bricks`, `wave`, `wood`, `marble`), `noise.`
+  (`fbm`, `voronoi`, `white`), `normal.` (`bump`, `mix`), `color.` (`mix`, `ramp`, `adjust`, `invert`, `levels`, `blackbody`,
+  `separate`, `combine`), `math.` (`calc`, `remap`), `vector.` (`mapping`, `calc`, `measure`, `separate`, `combine`), `input.`
+  (`value`, `color`, `vector`, `coords`, `view`, `object`, `vertexColor`, `facing`) and `util.` (`switch`, `reroute`,
+  `frame`). Inputs, ranges and defaults are in `engine/world/material/nodes/`. Gradients are
+  `{ gradient: { stops, … } }` (the shared gradient model) and `{ mesh }` values. Unknown nodes and sockets are kept and reported as
+  warnings; their links have no effect. A displace or scatter modifier refers to a material as `material:<id>`.
+* **Materials of glTF files** become a graph with one `output.pbr` (or `output.unlit`) node whose constants are glTF's factors
   (`baseColor`, `alpha`, `metallic`, `roughness`, `emissive`, `emissiveStrength`, `normalScale`, `occlusionStrength`,
   `ior`, `transmission`, `thickness`, `attenuationColor`, `attenuationDistance`, `clearcoat`, `clearcoatRoughness`,
   `sheenColor`, `sheenRoughness`, `specular`, `specularColor`, `iridescence`, `iridescenceIor`,
