@@ -8,7 +8,7 @@
 
 .of-world-host, .of-world { position: absolute; inset: 0; }
 .of-world { --of-world-bg: #2b2b30; display: flex; flex-direction: column; min-width: 0; background: var(--of-bg-app); color: var(--of-text); }
-.of-world__banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--of-warning, #f59e0b) 16%, transparent); font-size: var(--of-fs-sm); }
+.of-world__banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--of-warn) 16%, transparent); font-size: var(--of-fs-sm); }
 
 /* ---- toolbar */
 .of-world__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; border-bottom: 1px solid var(--of-border); background: var(--of-bg-panel, var(--of-bg-app)); }
@@ -91,7 +91,7 @@
 .of-world-form__axis .is-x { color: #e5484d; font-weight: 600; }
 .of-world-form__axis .is-y { color: #30a46c; font-weight: 600; }
 .of-world-form__axis .is-z { color: #3e8ef7; font-weight: 600; }
-.of-world-form__note { margin: 4px 0; color: var(--of-text-muted, var(--of-text)); }
+.of-world-form__note { margin: 4px 0; color: var(--of-text-dim); }
 .of-world-form__buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .of-world-form__button, .of-world-form__icon { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: 1px solid var(--of-border); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .of-world-form__icon { justify-content: center; width: 24px; height: 24px; padding: 0; border-color: transparent; }
@@ -113,7 +113,7 @@
 /* ---- start screen */
 .of-world-start { position: absolute; inset: 0; overflow: auto; padding: 48px max(24px, 8vw); background: var(--of-bg-app); color: var(--of-text); }
 .of-world-start h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 22px; }
-.of-world-start p { margin: 0 0 24px; max-width: 640px; color: var(--of-text-muted, var(--of-text)); }
+.of-world-start p { margin: 0 0 24px; max-width: 640px; color: var(--of-text-dim); }
 .of-world-start__badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--of-accent) 18%, transparent); color: var(--of-accent); font-size: var(--of-fs-sm); font-weight: 600; }
 .of-world-start__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; max-width: 760px; }
 .of-world-start__card { display: grid; gap: 6px; justify-items: start; padding: 16px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }

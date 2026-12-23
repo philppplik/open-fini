@@ -178,7 +178,7 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-ailog__row { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr 0.6fr 0.6fr; gap: 8px; padding: 4px 6px; text-align: start; font-size: var(--of-fs-sm); background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; }
 .of-ailog__row:hover, .of-ailog__row:focus-visible { background: var(--of-hover, rgba(127, 127, 127, 0.12)); }
 .of-ailog__row[data-status="error"] { color: var(--of-danger, #d33); }
-.of-ailog__detail { max-height: 260px; overflow: auto; font-size: var(--of-fs-xs); padding: 8px; border-radius: 6px; background: var(--of-surface-2, rgba(127, 127, 127, 0.08)); white-space: pre-wrap; }
+.of-ailog__detail { max-height: 260px; overflow: auto; font-size: var(--of-fs-xs); padding: 8px; border-radius: 6px; background: var(--of-bg-input); white-space: pre-wrap; }
 
 /* Memory panel (panel-memory.js) */
 .of-vmem__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -224,5 +224,5 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-vthreadbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--of-fs-sm); color: var(--of-text-dim); border-bottom: 1px solid var(--of-border-soft); }
 .of-vthreadbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Settings ▸ Artificial intelligence ▸ MCP server (ui/vibe/settings-mcp-server.js) */
-.of-mcp__code { margin: 0; padding: 8px; border-radius: 6px; background: var(--of-bg-input, var(--of-bg)); font: 12px/1.4 var(--of-font-mono, monospace); white-space: pre-wrap; word-break: break-all; user-select: text; }
-.of-mcp__token { font: 12px var(--of-font-mono, monospace); }
+.of-mcp__code { margin: 0; padding: 8px; border-radius: 6px; background: var(--of-bg-input); font: 12px/1.4 var(--of-mono); white-space: pre-wrap; word-break: break-all; user-select: text; }
+.of-mcp__token { font: 12px var(--of-mono); }
