@@ -27,6 +27,7 @@ import * as M from "./model.js";
 const DIR = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 const FIELDS = "input, select, textarea, [contenteditable]";
 const INNER = "button, input, select, textarea, summary, [tabindex]";
+let searches = 0; // makes the ids of the search lists unique
 
 export function createNodeCanvas(host) {
   const { schema } = host;
@@ -671,7 +672,7 @@ export function createNodeCanvas(host) {
       .library()
       .map((g) => ({ label: g.label, items: g.items.filter((it) => !end || M.socketFor(graph, schema, { ...it.make(), id: " new" }, end)) }))
       .filter((g) => g.items.length);
-    const uid = `of-nodes-${Math.random().toString(36).slice(2, 8)}`;
+    const uid = `of-nodes-${++searches}`;
     const list = h("div.of-nodes__results", { role: "listbox", id: uid, "aria-label": t("Nodes") });
     const input = h("input", { type: "text", placeholder: t("Search nodes"), "aria-label": t("Search nodes"), role: "combobox", "aria-expanded": "true", "aria-controls": uid, "aria-autocomplete": "list" });
     let rows = [];
