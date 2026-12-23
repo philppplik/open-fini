@@ -14,6 +14,7 @@
 //     tools.startFly() / tools.busy / tools.cancel()
 import { t } from "../i18n/index.js";
 import { walk, worldMatrix } from "../engine/world/tree.js";
+import { pathSampler } from "../engine/world/evaluate.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
 import { localBounds, kernelMesh } from "./geometry.js";
@@ -130,6 +131,16 @@ export function createTools(ws, stage) {
     return best;
   }
 
+  /** Paths that only guide (render off: Animate ▸ Orbit Camera, Follow Path) have no surface: their screen points. */
+  function guide(model, n) {
+    const s = n.type === "shape3d" && n.render === false ? pathSampler(n) : null;
+    if (!s) return null;
+    const m = worldMatrix(model, n.id);
+    const { w, h } = size();
+    const count = Math.min(96, Math.max(2, s.points.length));
+    return Array.from({ length: count }, (_, i) => C.project(lens(), transformPoint(m, s.points[Math.round((i * (s.points.length - 1)) / (count - 1))]), w, h));
+  }
+
   // ------------------------------------------------------------------------------------------- picking
 
   /** Lights, cameras and empties have no surface: they are picked at their screen position. */
@@ -141,6 +152,12 @@ export function createTools(ws, stage) {
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
       if (ws.isolated(n.id)) return;
+      const rail = guide(model, n);
+      if (rail) {
+        const d = distPoly(p, rail);
+        if (d < HIT_PX && (!best || d < best.d)) best = { d, id: n.id };
+        return;
+      }
       if (n.type !== "light" && n.type !== "camera" && n.type !== "group" && !ws.view.hiddenCutters().has(n.id)) return;
       if (n.type === "camera" && pane().cameraView && model.scenes[ws.scene]?.camera === n.id) return;
       const m = worldMatrix(model, n.id);
@@ -745,6 +762,15 @@ export function createTools(ws, stage) {
     ctx.lineWidth = 1.25;
     walk(model, ws.scene, (n) => {
       if (n.visible === false) return false;
+      const rail = cameraView ? null : guide(model, n);
+      if (rail) {
+        ctx.strokeStyle = sel.has(n.id) ? (ws.active === n.id ? ACTIVE : SEL) : "rgba(124, 196, 255, 0.9)";
+        ctx.setLineDash(sel.has(n.id) ? [] : [6, 4]);
+        ctx.beginPath();
+        for (let i = 1; i < rail.length; i++) line(ctx, rail[i - 1], rail[i]);
+        ctx.stroke();
+        return;
+      }
       if (n.type !== "light" && n.type !== "camera" && n.type !== "group") return;
       if (n.type === "camera" && cameraView && sceneCam === n.id) return;
       const m = worldMatrix(model, n.id);
@@ -806,7 +832,7 @@ export function createTools(ws, stage) {
     // selection: oriented bounds, solid for the active object, dashed for the rest (not color alone)
     for (const id of editing() ? [] : ws.selection) {
       const n = model.nodes[id];
-      if (!n || n.visible === false || ws.isolated(id) || n.type === "light" || n.type === "camera" || n.type === "group") continue;
+      if (!n || n.visible === false || ws.isolated(id) || n.type === "light" || n.type === "camera" || n.type === "group" || guide(model, n)) continue;
       const b = localBounds(model, id);
       if (!b) continue;
       const m = worldMatrix(model, id);

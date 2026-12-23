@@ -317,7 +317,7 @@ export function summarize(model) {
     byType[n.type] = (byType[n.type] || 0) + 1;
     countAnim(n.anim);
   }
-  for (const m of Object.values(obj(model?.materials))) countAnim(m?.anim);
+  for (const m of [...Object.values(obj(model?.materials)), ...Object.values(obj(model?.envs))]) countAnim(m?.anim);
   const meshes = Object.values(obj(model?.meshes)).filter(isObj);
   return {
     schema: model?.schema ?? null,

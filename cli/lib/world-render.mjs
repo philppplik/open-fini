@@ -52,11 +52,12 @@ export async function renderPreview(model, o) {
   const bounds = sceneBounds(b.model, o.scene);
   const center = bounds ? bounds.min.map((v, i) => (v + bounds.max[i]) / 2) : [0, 0, 0];
   const frames = o.frames || 1;
+  const hidden = new Set(Object.values(model.nodes).filter((n) => n.render === false).map((n) => n.id)); // guides and paths
   const images = [];
   let stats = { triangles: 0, meshes: 0 };
   for (let i = 0; i < frames; i++) {
     const scene = frames > 1 ? turned(b.model, o.scene, center, (360 * i) / frames) : b.model;
-    const r = rasterize(scene, { width: o.width, height: o.height, scene: o.scene, camera: o.camera, geometry, edges: o.edges, ...(o.background !== undefined ? { background: o.background } : {}) });
+    const r = rasterize(scene, { width: o.width, height: o.height, scene: o.scene, camera: o.camera, geometry, hidden, edges: o.edges, ...(o.background !== undefined ? { background: o.background } : {}) });
     stats = { triangles: r.triangles, meshes: r.meshes };
     images.push(encodePng(r.width, r.height, r.data));
   }

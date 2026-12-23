@@ -33,7 +33,7 @@ export const WORLD_STUDIO = {
 
 /** Menus of the World Studio (merged into ui/menus.js MENUS). Only their names are start-up code: world/menus.js fills
  *  the items when the studio first shows. `mode`: the menu shows only in that mode (ui/menubar-select.js). */
-export const WORLD_MENUS = [["Edit"], ["Add", "object"], ["Select"], ["Object", "object"], ["Mesh", "edit"], ["View"]].map(([label, mode]) => ({ label, mode, studios: ["world"], items: [] }));
+export const WORLD_MENUS = [["Edit"], ["Add", "object"], ["Select"], ["Object", "object"], ["Mesh", "edit"], ["Animate"], ["View"]].map(([label, mode]) => ({ label, mode, studios: ["world"], items: [] }));
 
 /**
  * Registers the World Studio while the Labs switch is on (now, and when it is turned on later).

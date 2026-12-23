@@ -1250,6 +1250,15 @@ T1 + T2 ─> T7 ─┬─> T16
   as an adapter interface needs, with Scene's tests green), stopwatch and diamond controls in Properties, auto-key,
   playback, markers, turntable / orbit / dolly / follow-path / look-at helpers, glTF animation clips (read-only baked
   clips; export of channels per marker range when T7 is merged).
+* As built: `evaluateAt(model, time)` applies tracks, then path and look-at constraints, then camera cuts; viewport, export
+  and CLI use the same function. `world/keying.js` rewrites an edit of an animated property into a key at the playhead, so
+  every tool and field works without knowing about animation. The rows and the graph editor are the Scene Studio's, fed by
+  `world/anim-adapter.js`. The strip shows only when there is animation, Auto-key or the Animation workspace.
+  `engine/world/anim-ops.js ▸ applyScript` adds `anim.key`, `anim.orbit`, `anim.cut` and others for the CLI and the
+  assistant (T15); they expand to the operations above, so files and collaboration know nothing new.
+* Deviations: imported glTF animations are ordinary editable tracks with a marker per clip instead of read-only baked clips;
+  skins and morph targets do not play. Paths are `shape3d` nodes only (no curve from Vector). Exposure and post passes have
+  no tracks; there is no *Rotation mode* field.
 * Files: `app/src/engine/world/evaluate.js`, `app/src/world/anim-adapter.js`, `app/src/world/panels/timeline.js`,
   `app/src/scene/{timeline,graph}.js` (adapter seam), `tests/world/evaluate.test.js`, `tests/scene/*` (unchanged and
   green), `docs/world-studio.md`, `docs/scene-studio.md`.

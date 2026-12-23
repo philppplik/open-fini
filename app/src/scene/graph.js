@@ -4,7 +4,8 @@
 //
 //   createGraphEditor(ui) → { el, draw(), fit(selection?), destroy() }
 // `ui` is the workspace (scene/view.js): seqModel(), commitSeq(label, next), selection(), state { t, snap },
-// seek(t), requestDraw(), focus(). Every gesture edits a draft and commits ONE undo step on release.
+// seek(t), requestDraw(), focus(); sequences with other properties than clips have carry `props` (scene/keyops.js ▸
+// propsOf) and their messages come from `ui.graphText`. Every gesture edits a draft and commits ONE undo step on release.
 // Mouse (After Effects / DaVinci habits): click a keyframe to select it (Shift / Ctrl adds), drag to move it in time
 // and value (Shift = one axis; snaps to frames and, with snapping on, to the playhead and other keyframes), drag a
 // handle to shape the curve (Alt = break the tangents), drag empty space to box-select, double-click a curve to add
@@ -16,10 +17,17 @@ import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import * as M from "./model.js";
 import * as K from "./keyframes.js";
-import { EASE_LABEL } from "./inspector.js";
+import { EASE_LABEL } from "./ease-labels.js";
+import { propsOf } from "./keyops.js";
 import { propLabel } from "./props.js";
 
 const COLORS = ["#ff6b6b", "#4fc3f7", "#9ccc65", "#ffca28", "#ce93d8", "#ff8a65", "#4db6ac", "#f48fb1", "#90a4ae", "#c5e1a5"];
+const SCENE_TEXT = {
+  none: N_("Select a clip."),
+  noKeys: N_("This clip has no keyframes. Use the diamond next to a property in Properties to animate it."),
+  noNumbers: N_("No animated number properties on this clip."),
+  noClip: N_("Select a clip with keyframes to see its curves."),
+};
 const RULER = 20;
 const HIT = 7;
 let clipboard = null; // { [path]: keys (times relative to the first copied keyframe) }, shared by all scenes
@@ -51,15 +59,17 @@ export function createGraphEditor(ui) {
 
   // ------------------------------------------------------------------------------------------- data
   const seq = () => draft || ui.seqModel();
+  const P = () => propsOf(ui.seqModel());
+  const text = ui.graphText || SCENE_TEXT;
   const clipId = () => ui.selection()[0] || null;
   const clip = () => (clipId() ? seq().clips[clipId()] || null : null);
   const kkey = (path, k) => `${path}|${Math.round(k.t * 1e4)}`;
-  const trackOf = (c, path) => M.propValue(c, path);
-  const labelOf = (c, path) => propLabel(c, path);
+  const trackOf = (c, path) => P().propValue(c, path);
+  const labelOf = (c, path) => (c.props?.propLabel || propLabel)(c, path);
   function curves() {
     const c = clip();
     if (!c) return [];
-    return M.animatedPaths(c).map((path, i) => {
+    return P().animatedPaths(c).map((path, i) => {
       const track = trackOf(c, path);
       return { path, track, color: COLORS[i % COLORS.length], numeric: track.kf.every((k) => typeof k.v === "number"), visible: !hidden.has(path) };
     });
@@ -240,8 +250,8 @@ export function createGraphEditor(ui) {
     const key = (c ? c.id : "") + list.map((cv) => cv.path + cv.visible).join();
     if (key === propsKey) return;
     propsKey = key;
-    if (!c) return props.replaceChildren(h("p.of-scene-insp__hint", { style: "padding:6px 8px" }, t("Select a clip.")));
-    if (!list.length) return props.replaceChildren(h("p.of-scene-insp__hint", { style: "padding:6px 8px" }, t("This clip has no keyframes. Use the diamond next to a property in Properties to animate it.")));
+    if (!c) return props.replaceChildren(h("p.of-scene-insp__hint", { style: "padding:6px 8px" }, t(text.none)));
+    if (!list.length) return props.replaceChildren(h("p.of-scene-insp__hint", { style: "padding:6px 8px" }, t(text.noKeys)));
     props.replaceChildren(...list.map((cv) => {
       const cb = h("input", { type: "checkbox", "aria-label": t("Show") });
       cb.checked = cv.visible;
@@ -269,7 +279,7 @@ export function createGraphEditor(ui) {
     const c = clip();
     if (!c) return;
     let m = ui.seqModel();
-    for (const [path, idx] of selection()) m = M.editKeyframes(m, c.id, path, (tr) => fn(tr, idx, path));
+    for (const [path, idx] of selection()) m = P().editKeyframes(m, c.id, path, (tr) => fn(tr, idx, path));
     commitDraft(label, m);
     ui.requestDraw();
   }
@@ -290,7 +300,7 @@ export function createGraphEditor(ui) {
       const tr = trackOf(cur, path);
       const next = K.removeKeys(tr, idx);
       // removing every keyframe leaves a constant (the property is no longer animated)
-      m = K.isTrack(next) ? M.editKeyframes(m, c.id, path, () => next) : M.setProp(m, c.id, path, next);
+      m = K.isTrack(next) ? P().editKeyframes(m, c.id, path, () => next) : P().setProp(m, c.id, path, next);
     }
     sel = new Set();
     commitDraft("Remove Keyframes", m);
@@ -308,16 +318,16 @@ export function createGraphEditor(ui) {
     if (o.time !== undefined) {
       const local = Math.max(0, Math.min(c.dur, M.snapT(m, o.time) - c.start));
       const r = K.moveKeys(tr, [i], local - k.t, 0);
-      m = M.editKeyframes(m, c.id, path, () => r.track);
+      m = P().editKeyframes(m, c.id, path, () => r.track);
       sel = new Set([kkey(path, r.track.kf[r.idx[0]])]);
-    } else if (o.value !== undefined) m = M.editKeyframes(m, c.id, path, (x) => K.moveKeys(x, [i], 0, o.value - k.v).track);
+    } else if (o.value !== undefined) m = P().editKeyframes(m, c.id, path, (x) => K.moveKeys(x, [i], 0, o.value - k.v).track);
     else {
       const tg = K.tangentsOf(tr, i) || {};
       const side = o.inS !== undefined || o.inF !== undefined ? "in" : "out";
       const cur = tg[side];
       if (!cur) return;
       const g = [o[`${side}S`] ?? cur[0], (o[`${side}F`] ?? cur[1] * 100) / 100];
-      m = M.editKeyframes(m, c.id, path, (x) => K.setTangents(x, i, { [side]: g }));
+      m = P().editKeyframes(m, c.id, path, (x) => K.setTangents(x, i, { [side]: g }));
     }
     commitDraft("Change Keyframe", m);
   }
@@ -342,7 +352,7 @@ export function createGraphEditor(ui) {
     // one copied property pastes into the one selected property even when the names differ (x → y, …)
     const target = paths.length === 1 && selection().size === 1 ? [...selection().keys()][0] : null;
     try {
-      for (const path of paths) m = M.pasteKeyframes(m, c.id, target || path, clipboard[path], S.t);
+      for (const path of paths) m = P().pasteKeyframes(m, c.id, target || path, clipboard[path], S.t);
     } catch (err) {
       return ui.toast(err.message);
     }
@@ -357,7 +367,7 @@ export function createGraphEditor(ui) {
     for (const [path, idx] of selection()) {
       const dv = view.mode === "value" ? units * unitsPerNorm(rg, path) * (view.normalize ? 0.01 : 1) : 0;
       const dt = frames / m.fps;
-      m = M.editKeyframes(m, c.id, path, (tr) => {
+      m = P().editKeyframes(m, c.id, path, (tr) => {
         const r = K.moveKeys(tr, idx, dt, dv);
         for (const j of r.idx) moved.add(kkey(path, r.track.kf[j]));
         return r.track;
@@ -423,7 +433,7 @@ export function createGraphEditor(ui) {
       ctx.fillStyle = col.text;
       ctx.font = "12px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(c ? t("No animated number properties on this clip.") : t("Select a clip with keyframes to see its curves."), W / 2, H / 2);
+      ctx.fillText(c ? t(text.noNumbers) : t(text.noClip), W / 2, H / 2);
       ctx.textAlign = "start";
     } else {
       const rg = ranges();
@@ -608,7 +618,7 @@ export function createGraphEditor(ui) {
         const f = Math.max(0.001, Math.min(1, dtp / span));
         const v = denorm(rg, target.path, yn(y));
         const s = view.mode === "speed" ? v : target.side === "out" ? (v - k.v) / dtp : (k.v - v) / dtp;
-        draft = M.editKeyframes(m0, c.id, target.path, (tr) => K.setTangents(tr, target.i, { [target.side]: [s, f], ...(ev.altKey ? { broken: true } : {}) }));
+        draft = P().editKeyframes(m0, c.id, target.path, (tr) => K.setTangents(tr, target.i, { [target.side]: [s, f], ...(ev.altKey ? { broken: true } : {}) }));
       };
       return;
     }
@@ -643,7 +653,7 @@ export function createGraphEditor(ui) {
         const nowSel = new Set();
         for (const [path, idx] of s) {
           const dv = (-dy / view.vpx) * unitsPerNorm(rg, path);
-          next = M.editKeyframes(next, c.id, path, (tr) => {
+          next = P().editKeyframes(next, c.id, path, (tr) => {
             const r = K.moveKeys(tr, idx, dt, dv);
             for (const j of r.idx) nowSel.add(kkey(path, r.track.kf[j]));
             return r.track;
@@ -689,7 +699,7 @@ export function createGraphEditor(ui) {
       if (d < 24 && (!best || d < best.d)) best = { d, cv, v };
     }
     if (!best) return;
-    commitDraft("Add Keyframe", M.setKeyframe(ui.seqModel(), c.id, best.cv.path, T, best.v));
+    commitDraft("Add Keyframe", P().setKeyframe(ui.seqModel(), c.id, best.cv.path, T, best.v));
     sel = new Set([`${best.cv.path}|${Math.round((T - c.start) * 1e4)}`]);
   });
 

@@ -71,7 +71,7 @@ export async function exportScene(app, ws, format) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
-    const { model: flat, meshes, warnings } = await evaluateAll(ws.model(), stackRunner(ws.model));
+    const { model: flat, meshes, warnings } = await evaluateAll(ws.project.model, stackRunner(() => ws.project.model));
     // glTF and OBJ know images, not nodes
     const { model, baked } = ["glb", "gltf", "obj"].includes(format) ? await bakeForExport(flat, { scene: ws.scene, meshOf: (n) => (meshes.has(n.id) ? fromMeshData(meshes.get(n.id)) : kernelMesh(n, flat)), imagesFor: (m, mat) => imagesFor(m, mat, 2048), ...bakeWorkers, whole: ws.view.bake, onProgress: (p) => app.status(t("Baking materials… {n} %", { n: Math.round(p * 100) })) }) : { model: flat, baked: [] };
     for (const b of baked) warnings.push(b.layout === "object" ? t("The nodes of “{name}” were baked into images of {n} pixels.", { name: b.name, n: b.size }) : t("The nodes of “{name}” were baked into a repeating image of {n} pixels.", { name: b.name, n: b.size }));

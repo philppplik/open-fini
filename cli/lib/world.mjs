@@ -6,10 +6,13 @@
 import { existsSync } from "node:fs";
 import { resolve, join, basename, dirname, extname, sep } from "node:path";
 import { strFromU8 } from "../../app/vendor/fflate/fflate.js";
-import { apply, applyAll, OpError } from "../../app/src/engine/world/ops.js";
+import { OpError } from "../../app/src/engine/world/ops.js";
+import { apply, applyAll } from "../../app/src/engine/world/ops.js";
+import { applyScript } from "../../app/src/engine/world/anim-ops.js";
 import { validate } from "../../app/src/engine/world/validate.js";
 import { stringify } from "../../app/src/engine/world/serialize.js";
 import { summarize, children, roots, sceneList } from "../../app/src/engine/world/tree.js";
+import { animatablePaths, animatedTargets, cameraCuts, evaluateAt } from "../../app/src/engine/world/evaluate.js";
 import { pbrParams } from "../../app/src/engine/world/pbr.js";
 
 import { toMeshData, fromMeshData } from "../../app/src/engine/world/mesh/ofwm.js";
@@ -164,7 +167,14 @@ function sceneInfo(state) {
   return {
     title: model.meta?.title || "", format: state.format, schema: model.schema, scenes, nodes: s.nodes, byType: s.byType, meshes, triangles,
     materials: Object.values(model.materials || {}).map((m) => ({ id: m.id, name: m.name || "", model: m.model })),
-    textures, animation: { channels: s.channels, keyframes: s.keyframes, seconds: s.channels ? (model.timeline?.end ?? 0) - (model.timeline?.start ?? 0) : 0 },
+    textures,
+    animation: {
+      channels: s.channels, keyframes: s.keyframes, seconds: s.channels ? (model.timeline?.end ?? 0) - (model.timeline?.start ?? 0) : 0, fps: model.timeline?.fps ?? 30,
+      targets: animatedTargets(model).map((x) => ({ kind: x.kind, id: x.id, name: x.entry.name || "", paths: x.paths })),
+      constrained: Object.values(model.nodes).filter((n) => n.track?.target || n.track?.path).map((n) => n.id),
+      cuts: cameraCuts(model).map(({ t, camera }) => ({ t, camera })),
+      markers: (model.timeline?.markers || []).filter((k) => !k.camera).map(({ t, name }) => ({ t, name: name || "" })),
+    },
     extensions: [...extensions].sort(), memory, errors: state.load.errors.length, warnings: state.load.warnings.length,
   };
 }
@@ -178,7 +188,14 @@ function infoText(c, file, i) {
   rows.push(["triangles", String(i.triangles)]);
   rows.push(["materials", i.materials.length ? names(i.materials, (m) => m.name || m.id) : "0"]);
   rows.push(["textures", i.textures.length ? names(i.textures, (t) => `${t.name || t.id}${t.width ? c.dim(` ${t.width}×${t.height}`) : ""}`) : "0"]);
-  rows.push(["animation", i.animation.channels ? `${plural(i.animation.channels, "channel")}, ${plural(i.animation.keyframes, "keyframe")}, ${fmt(i.animation.seconds)} s` : "none"]);
+  const a = i.animation;
+  const anim = [
+    a.channels ? `${plural(a.channels, "channel")} on ${plural(a.targets.length, "target")}, ${plural(a.keyframes, "keyframe")}, ${fmt(a.seconds)} s at ${a.fps} fps` : null,
+    a.constrained.length ? `${plural(a.constrained.length, "node")} on a path or looking at a target` : null,
+    a.cuts.length ? plural(a.cuts.length, "camera cut") : null,
+    a.markers.length ? plural(a.markers.length, "marker") : null,
+  ].filter(Boolean);
+  rows.push(["animation", anim.join(", ") || "none"]);
   if (i.extensions.length) rows.push(["extensions", i.extensions.join(", ")]);
   rows.push(["memory", `about ${fmtBytes(i.memory.meshes + i.memory.textures)} (meshes ${fmtBytes(i.memory.meshes)}, textures ${fmtBytes(i.memory.textures)})`]);
   rows.push(["health", `${i.errors ? c.red(plural(i.errors, "error")) : c.green("no errors")}${i.warnings ? `, ${c.yellow(plural(i.warnings, "warning"))}` : ""}`]);
@@ -214,7 +231,9 @@ function describeNode(model, n) {
   if (n.cam) parts.push(n.cam.kind === "ortho" ? "ortho" : `fov ${fmt(n.cam.fov)}`);
   if (n.mats?.length) parts.push(`mats ${n.mats.map((id) => model.materials?.[id]?.name || id).join(", ")}`);
   if (n.mods?.length) parts.push(`mods ${n.mods.map((d) => (d.on === false ? `(${d.type})` : d.type)).join(", ")}`);
-  if (n.anim && Object.keys(n.anim).length) parts.push("animated");
+  if (n.anim && Object.keys(n.anim).length) parts.push(`animated ${Object.keys(n.anim).join(", ")}`);
+  if (n.track?.path) parts.push(`on path ${n.track.path}`);
+  if (n.track?.target) parts.push(`looks at ${n.track.target}`);
   if (n.visible === false) parts.push("hidden");
   return parts.join("  ");
 }
@@ -262,7 +281,7 @@ async function cmdInspect(flags, args, ctx) {
     const src = n.type === "instance" ? model.nodes[n.of] || n : n;
     const mats = (n.mats?.length ? n.mats : src.mats || []).map((id) => model.materials?.[id]).filter(Boolean);
     const { body: _b, ...mesh } = model.meshes?.[src.mesh] || {};
-    const entry = { node: n, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
+    const entry = { node: n, animatable: { [n.id]: animatablePaths("node", n), ...Object.fromEntries(mats.map((m) => [m.id, animatablePaths("material", m)])) }, ...(mats.length ? { materials: mats } : {}), ...(src.mesh ? { mesh } : {}) };
     if (flags.evaluated) {
       const r = await evaluatedMesh(model, src);
       entry.evaluated = r ? { ...meshStats(r.mesh), modifiers: r.mods, warnings: r.warnings.map((w) => w.message || w.code) } : null;
@@ -562,7 +581,7 @@ async function cmdApply(flags, args, ctx) {
   const opts = seed !== null ? { random: seededRandom(seed) } : {};
   let res;
   try {
-    res = ops.length === 1 ? apply(state.model, ops[0], opts) : applyAll(state.model, ops, opts);
+    res = applyScript(state.model, ops, opts);
   } catch (e) {
     if (e instanceof OpError) throw new CliError(`Operation failed (${e.code || "error"}): ${e.message}`, EXIT.PROBLEMS);
     throw e;
@@ -651,8 +670,10 @@ async function cmdRender(flags, args, ctx) {
       EXIT.UNSUPPORTED,
     );
   }
+  const time = flags.time !== undefined ? Number(flags.time) : null;
+  if (time !== null && !(Number.isFinite(time) && time >= 0)) throw new UsageError("--time takes seconds (0 or more).");
   const { state } = await open(ctx, args[0], flags);
-  const { model } = state;
+  const model = evaluateAt(state.model, time ?? state.model.timeline?.start ?? 0);
   const scene = findScene(model, flags.scene);
   const camera = flags.camera ? findNodes(model, flags.camera).find((n) => n.type === "camera") : null;
   if (flags.camera && !camera) throw new UsageError(`“${flags.camera}” is not a camera.`);
@@ -707,15 +728,15 @@ export const WORLD_COMMANDS = {
     summary: "Apply World operations from JSON as one all-or-nothing batch",
     usage: "ofini world apply <file> <ops.json|-> (--out <file> | --in-place | --dry-run) [--seed <n>]",
     flags: { ...IO, ...FORCE, out: { type: "string", short: "o", desc: "Write the changed scene here" }, "in-place": { type: "bool", desc: "Replace the scene file (atomically)" }, "dry-run": { type: "bool", short: "n", desc: "Check only; write nothing" }, ops: { type: "string", desc: "The operations as a JSON string instead of a file" }, seed: { type: "string", desc: "Seed for new ids (reproducible scripts)" } },
-    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
+    details: ["Operations are the engine's (node.create, node.update, node.move, node.delete, material.create, scene.update, …).", "Animation: anim.key { id, t, set: { \"xf.p\": [x, y, z] }, ease? }, anim.unkey, anim.clear, anim.turntable, anim.orbit, anim.dolly, anim.followPath, anim.lookAt, anim.cut and anim.marker; `ofini world inspect` lists what each node can animate.", "One object, an array, or { \"ops\": [...] }; several run as one batch."],
     run: cmdApply,
-    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini"],
+    examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini", "ofini world apply scene.ofini --ops '{\"op\":\"anim.turntable\",\"ids\":[\"n1\"]}' --in-place"],
   },
   diff: { summary: "Structural diff of two scenes; exit code 1 when they differ", usage: "ofini world diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini world diff v1.ofini v2.ofini"] },
   render: {
     summary: "Render to PNG: --preview is the software rasterizer (approximate)",
-    usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--turntable <n>] [--out <file|folder>]",
-    flags: { ...IO, ...FORCE, preview: { type: "bool", desc: "Software render, works without the app" }, camera: { type: "string", desc: "Camera node (default: the scene's camera)" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, size: { type: "string", desc: "WIDTHxHEIGHT (default 1024x1024)" }, turntable: { type: "string", desc: "Number of frames of one turn around the vertical axis" }, out: { type: "string", short: "o", desc: "PNG file, folder for a turntable, or -" }, background: { type: "string", desc: "Background color, e.g. #ffffff" }, transparent: { type: "bool", desc: "No background" }, edges: { type: "bool", desc: "Draw polygon edges" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
+    usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--time <s>] [--turntable <n>] [--out <file|folder>]",
+    flags: { ...IO, ...FORCE, preview: { type: "bool", desc: "Software render, works without the app" }, camera: { type: "string", desc: "Camera node (default: the scene's camera)" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, size: { type: "string", desc: "WIDTHxHEIGHT (default 1024x1024)" }, time: { type: "string", desc: "Seconds on the timeline (default: its start)" }, turntable: { type: "string", desc: "Number of frames of one turn around the vertical axis" }, out: { type: "string", short: "o", desc: "PNG file, folder for a turntable, or -" }, background: { type: "string", desc: "Background color, e.g. #ffffff" }, transparent: { type: "bool", desc: "No background" }, edges: { type: "bool", desc: "Draw polygon edges" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
     details: ["Without --preview the render needs the running desktop app (exit code 4 otherwise)."],
     run: cmdRender,
     examples: ["ofini world render scene.ofini --preview", "ofini world render chair.glb --preview --size 512x512 --turntable 36 -o frames/"],

@@ -247,6 +247,13 @@ conventions). Binary data lives in parts next to `document.json`:
   `instance` (`of`, a linked duplicate), `camera`, `light`, `text3d`, `shape3d`, `particles`, `ref` (`doc` and the
   referenced scene in `sceneRef`), `light-probe`. Rotations are Euler degrees in `xf.r` applied in the order `xf.ro`
   (three.js semantics); a quaternion in `xf.q` (from glTF) wins until the rotation is edited.
+* **Animation**: `anim` on a node, material or environment maps a path to a track `{ "kf": [{ "t", "v", "e"?, "i"?, "o"? }] }`
+  with the semantics of a Scene keyframe (seconds; one track per component, such as `xf.p.0`, `light.power`,
+  `mods.<id>.amount`, `g1.in.roughness`). The stored constant stays and applies where a track is missing. `track` on a node
+  is a constraint: `target` (look at this node) and `path` (a `shape3d` node) with `along` (the
+  position on it, 0 to 1) and `align` (face along it). A timeline marker
+  with `camera` cuts to that camera. `engine/world/evaluate.js ▸ evaluateAt(model, time)` returns the model at a time;
+  a frame depends only on the model and the time.
 * **Primitives**: `prim` is `{ "kind", …parameters }`; a missing parameter has its default from the table below. The names
   are the ones the mesh kernel generates from (`engine/world/prim-params.js` is the single table for the studio, the CLI
   and validation). An unknown parameter is an error with its path (`nodes.n1.prim.segs`); a value outside the range the
@@ -369,8 +376,8 @@ and `exportModel(model, { format, … })` the files and the export report `{ war
   outer half angle and `penumbra` is 1 − inner / outer. Area and hemisphere lights are not exported (reported).
 * **Animations** become keyframe tracks (`xf.p.n`, `xf.r.n`, `xf.s.n`): linear keys stay keys, `STEP` becomes `hold`,
   cubic splines are sampled on the timeline's frame grid, and rotations become Euler tracks with keys at most 10° apart.
-  Several glTF animations are placed one after another with a timeline marker each; export writes one animation for
-  the whole range or, with `clips: "markers"`, one per marker range.
+  Several glTF animations are placed one after another with a timeline marker each; export writes one animation per
+  marker range, or one for the whole range without markers or with `clips: "whole"`.
 
 **Safety and limits.** Readers check every count, offset, stride and index before allocating; an accessor without data
 cannot be larger than the file; the caps of the model (§3.6) apply to vertices, faces, nodes, textures (8192 × 8192

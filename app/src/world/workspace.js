@@ -6,9 +6,12 @@
 //   mountWorld(host, doc, app) → ws
 // The instance is the API for commands (commands/world.js), the tools, the panels and, later, the assistant and
 // collaboration:
-//   model() / scene / setScene(id)            the World model (immutable, engine/world/) and the scene shown
-//   run(op, label) / apply(op, label)         one operation (engine/world/ops.js) as one undo step (apply shows a
-//                                             notice instead of throwing) / preview(op | null) without recording it
+//   model() / scene / setScene(id)            the World model as shown: evaluated at the playhead (the document's own
+//                                             is project.model) and the scene shown
+//   run(op, label) / apply(op, label, o)      one operation (engine/world/ops.js) as one undo step (apply shows a
+//                                             notice instead of throwing) / preview(op | null) without recording it;
+//                                             values as seen in model(), animated ones become keys (world/keying.js),
+//                                             { raw: true }: the operation is about the document's own values
 //   selection / active / select(ids, o) / clear() / controller
 //   camera / setCamera(cam) / lens(size) / cameraView / lookThrough(id) / frameAll() / frameSelected() / view
 //   tool / setTool(id) / space / setSpace(s) / pivot / setPivot(p) / snap / setSnap(o) / setGridSnap(fn) / cursor
@@ -20,6 +23,7 @@
 //                                             [{ index, x, y, w, h, lens, cameraView, fixed }]
 //   overlays / setOverlay(name) / localView / isolated(id) / shape / setShape(s) / brush / statistics()
 //   snapper / prop / setProp(o) / toggleSnapTarget(id) / startTool(o) / menu(items) / joinSelection()
+//   animation                                 time, playback, keys and ready-made motion (world/animation.js)
 //   describe() → the screen reader summary of the scene and the selection / statusText()
 //   on(event, fn) → off   "selection", "change", "camera", "tool", "shading"
 //   readOnly / activate() / deactivate() / destroy()
@@ -36,7 +40,10 @@ import { worldMatrix, summarize, children } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { sha256 } from "../engine/world/mesh-body.js";
+import { evaluateAt, cameraCuts } from "../engine/world/evaluate.js";
 import { createController } from "./controller.js";
+import { createAnimation } from "./animation.js";
+import { keyedOp } from "./keying.js";
 import { createView } from "./view.js";
 import { createTools } from "./tools.js";
 import { resolveKey, keysFor } from "./keymap.js";
@@ -108,9 +115,22 @@ export function mountWorld(host, doc, app) {
   let nodes = null; // the node editor (world/material/editor.js) while it is open
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
+  // ------------------------------------------------------------------------------------------- time
+  state.time ??= prj.model.timeline?.start ?? 0;
+  /** The document at the playhead. */
+  const seen = () => evaluateAt(prj.model, state.time);
+  const rewrite = (op) => keyedOp(prj.model, seen(), op, { t: state.time, auto: !!state.autoKey, start: prj.model.timeline?.start ?? 0 });
+  /** The camera of the camera view: the one looked through, else the active one (cuts included). */
+  const cameraId = (m = api.model()) => {
+    const id = state.through && m.nodes[state.through] ? state.through : m.scenes[ctl.scene]?.camera;
+    return id && m.nodes[id] ? id : null;
+  };
+
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
-    model: () => prj.model,
+    model: seen,
+    source: () => prj.model,
+    rewrite,
     scene: state.scene || null,
     emit: (ev, d) => {
       if (ev === "scene") state.scene = d;
@@ -141,11 +161,13 @@ export function mountWorld(host, doc, app) {
   const live = h("div.of-sr-only", { "aria-live": "polite", role: "status" });
   const stage = h("div.of-world__stage", { tabIndex: 0, role: "application", "aria-roledescription": t("3D viewport"), "aria-label": t("3D viewport"), "aria-describedby": describeEl.id }, hud, wayBack);
   const bar = h("div.of-world__bar", { role: "toolbar", "aria-label": t("Viewport tools") });
-  const root = h("div.of-world", banner, bar, stage, describeEl, live);
+  const strip = h("div.of-world__timeline", { hidden: true });
+  const root = h("div.of-world", banner, bar, stage, strip, describeEl, live);
   host.replaceChildren(root);
 
   const view = createView(stage, {
-    model: () => preview || prj.model,
+    model: () => preview || seen(),
+    moving: () => !!animation?.moving,
     scene: () => ctl.scene,
     grid: () => state.grid,
     panes: (size) => api.panes(size),
@@ -179,6 +201,7 @@ export function mountWorld(host, doc, app) {
   });
   if (view.mode === "loading") view.setBadge(t("Loading the 3D renderer…"));
   let tools = null;
+  let animation = null;
 
   function render() {
     if (destroyed) return;
@@ -233,7 +256,8 @@ export function mountWorld(host, doc, app) {
     if (active) outliner.revealSelection();
     describeEl.textContent = api.describe();
     const n = ctl.selection.length;
-    const m = prj.model;
+    const m = seen();
+    animation?.selectionChanged();
     announce(n === 1 ? describeNode(m, ctl.selection[0]) : n ? t("{n} objects selected", { n }) : t("Nothing selected"));
     app.emit("commands");
     updateStatus();
@@ -245,6 +269,7 @@ export function mountWorld(host, doc, app) {
     ctl.prune();
     if (local && ![...local.ids].some((id) => prj.model.nodes[id])) setLocal(null);
     render();
+    animation.changed();
     describeEl.textContent = api.describe();
     emit("change", prj.model);
     updateStatus();
@@ -456,7 +481,8 @@ export function mountWorld(host, doc, app) {
     lastWorkspace = name;
     if (name === "Shading" || name === "Render") api.setShading("rendered");
     if (name === "Modeling" || name === "Sculpting" || name === "UV") api.setShading("solid");
-    if ((name === "Render" || name === "Animation") && !api.cameraView && prj.model.scenes[ctl.scene]?.camera) api.toggleCameraView();
+    if ((name === "Render" || name === "Animation") && !api.cameraView && cameraId()) api.toggleCameraView();
+    animation.changed();
   });
 
   // ------------------------------------------------------------------------------------------- camera
@@ -517,7 +543,7 @@ export function mountWorld(host, doc, app) {
   const cursorAt = () => state.cursor.slice();
   const cursorAtSelection = () => {
     if (edit) return edit.center();
-    const pts = ctl.selection.map((id) => worldMatrix(prj.model, id)).map((m) => [m[12], m[13], m[14]]);
+    const pts = ctl.selection.map((id) => worldMatrix(seen(), id)).map((m) => [m[12], m[13], m[14]]);
     return pts.reduce((s, p) => s.map((v, i) => v + p[i] / pts.length), [0, 0, 0]);
   };
 
@@ -537,7 +563,7 @@ export function mountWorld(host, doc, app) {
       const visit = (id) => (all.add(id), children(prj.model, id).forEach(visit));
       ids.forEach(visit);
       local = { ids: all, cam: state.cam };
-      look((c) => C.frame(c, boundsOf(prj.model, ids), view.size.w / view.size.h));
+      look((c) => C.frame(c, boundsOf(seen(), ids), view.size.w / view.size.h));
     }
     announce(local ? t("Local view: only the selection shows") : t("All objects show"));
     renderWayBack();
@@ -612,7 +638,7 @@ export function mountWorld(host, doc, app) {
     "view.ortho": () => ((state.pane = 1), setCam({ ...state.cam, ortho: !state.cam.ortho, auto: false })),
     "view.local": () => setLocal(local || !ctl.selection.length ? null : ctl.selection),
     "view.quad": () => !info.noGpu && setQuad(!state.quad),
-    "view.lookThrough": () => api.lookThrough(prj.model.nodes[ctl.active]?.type === "camera" ? ctl.active : prj.model.scenes[ctl.scene]?.camera),
+    "view.lookThrough": () => api.lookThrough(prj.model.nodes[ctl.active]?.type === "camera" ? ctl.active : cameraId()),
     "view.camera": () => api.toggleCameraView(),
     "view.alignCamera": () => api.alignCamera(),
     "view.fly": () => tools.startFly(),
@@ -632,6 +658,10 @@ export function mountWorld(host, doc, app) {
     "mode.object": () => api.setMode("object"),
     "snap.toggle": () => api.setSnap({ on: !state.snap.on }),
     "cursor.reset": () => api.setCursor([0, 0, 0]),
+    "anim.play": () => animation.toggle(),
+    "anim.key": () => animation.keySelection(),
+    "anim.prevKey": () => animation.goKey(-1),
+    "anim.nextKey": () => animation.goKey(1),
   };
 
   const turn = (yaw, pitch) => ((state.pane = 1), setCam(C.orbit(state.cam, yaw, pitch)));
@@ -655,7 +685,10 @@ export function mountWorld(host, doc, app) {
     get readOnly() {
       return info.readOnly;
     },
-    model: () => preview || prj.model,
+    model: () => preview || seen(),
+    get animation() {
+      return animation;
+    },
     get scene() {
       return ctl.scene;
     },
@@ -677,14 +710,15 @@ export function mountWorld(host, doc, app) {
     clear: () => ctl.clear(),
     selectAll: () => ctl.selectAll(),
     run: (op, label) => ctl.run(op, label),
-    apply(op, label) {
+    apply(op, label, o) {
       if (!op) {
         if (preview) api.preview(null);
         return null;
       }
       if (info.readOnly) return null;
-      const res = guard(() => ctl.run(op, label));
+      const res = guard(() => ctl.run(op, label, o));
       if (!res && preview) api.preview(null);
+      if (!res && !o?.raw && ctl.selection.some((id) => prj.model.nodes[id]?.track)) announceBound(op);
       return res;
     },
     preview(op) {
@@ -696,8 +730,9 @@ export function mountWorld(host, doc, app) {
         return null;
       }
       try {
-        const res = applyOp(prj.model, op);
-        preview = res.model;
+        const moving = seen() !== prj.model;
+        const res = applyOp(prj.model, moving ? rewrite(op) : op);
+        preview = moving ? evaluateAt(res.model, state.time) : res.model;
         view.render();
         return res;
       } catch {
@@ -783,12 +818,12 @@ export function mountWorld(host, doc, app) {
     },
     setCamera: (cam) => setCam(cam),
     get cameraView() {
-      return !!state.cameraView && !!prj.model.scenes[ctl.scene]?.camera && !!prj.model.nodes[prj.model.scenes[ctl.scene].camera];
+      return !!state.cameraView && !!cameraId();
     },
     lens() {
       const m = api.model();
       if (api.cameraView) {
-        const id = m.scenes[ctl.scene].camera;
+        const id = cameraId(m);
         return C.lensFromMatrix(worldMatrix(m, id), m.nodes[id].cam);
       }
       return C.lensOf(state.cam);
@@ -796,28 +831,31 @@ export function mountWorld(host, doc, app) {
     toggleCameraView() {
       if (info.noGpu) return;
       state.pane = 1;
-      if (!prj.model.scenes[ctl.scene]?.camera) return app.toast(t("The scene has no active camera. Select a camera and choose Make Active Camera in its properties."), "warning", 5000);
+      state.through = null;
+      if (!cameraId()) return app.toast(t("The scene has no active camera. Select a camera and choose Make Active Camera in its properties."), "warning", 5000);
       state.cameraView = !state.cameraView;
       renderBar();
       view.render();
       announce(state.cameraView ? t("Camera view") : t("Editor view"));
     },
     lookThrough(id) {
-      const m = prj.model;
+      const m = seen();
       if (!id) return api.toggleCameraView(); // says what is missing
       state.pane = 1;
-      if (m.scenes[ctl.scene]?.camera !== id && editable()) api.apply({ op: "scene.update", id: ctl.scene, set: { camera: id } }, t("Active camera"));
+      // with cuts the timeline decides which camera is active: only the view changes
+      if (cameraCuts(prj.model, ctl.scene).length) state.through = id;
+      else if (m.scenes[ctl.scene]?.camera !== id && editable()) api.apply({ op: "scene.update", id: ctl.scene, set: { camera: id } }, t("Active camera"));
       state.cameraView = true;
       renderBar();
       view.render();
     },
     /** Moves the active scene camera to the editor view (Ctrl+Alt+Numpad 0); a scene without one gets a camera. */
     alignCamera() {
-      const m = prj.model;
+      const m = seen();
       if (!editable()) return;
       state.pane = 1;
-      let id = m.scenes[ctl.scene]?.camera;
-      if (!id || !m.nodes[id]) {
+      let id = cameraId(m);
+      if (!id) {
         id = newId(ID_PREFIX.node, new Set(Object.keys(m.nodes)));
         const fields = { ...nodeDefaults("camera"), name: t("Camera"), xf: C.cameraXf(C.lensOf(state.cam)) };
         api.apply({ op: "batch", ops: [{ op: "node.create", id, type: "camera", scene: ctl.scene, fields }, { op: "scene.update", id: ctl.scene, set: { camera: id } }] }, t("Align camera to view"));
@@ -833,12 +871,12 @@ export function mountWorld(host, doc, app) {
       renderBar();
     },
     frameAll() {
-      const b = sceneBounds(prj.model, ctl.scene);
+      const b = sceneBounds(seen(), ctl.scene);
       frameBounds(b || [[-1, -1, -1], [1, 1, 1]]);
     },
     frameSelected() {
       if (!ctl.selection.length) return api.frameAll();
-      frameBounds(edit?.bounds() || boundsOf(prj.model, ctl.selection));
+      frameBounds(edit?.bounds() || boundsOf(seen(), ctl.selection));
     },
     // tools and options
     get tool() {
@@ -906,7 +944,7 @@ export function mountWorld(host, doc, app) {
       if (!editable() || ctl.selection.length < 2) return;
       const { joinOps } = await import("./edit/objects.js");
       const n = ctl.selection.length;
-      const { op, skipped } = guard(() => joinOps(prj.model, ctl.selection, ctl.active, ctl.scene)) || {};
+      const { op, skipped } = guard(() => joinOps(seen(), ctl.selection, ctl.active, ctl.scene)) || {};
       if (!op) return app.toast(t("Select two or more meshes to join them into the active one."), "primary", 4000);
       if (!api.apply(op, t("Join"))) return;
       announce(t("Joined {n} objects", { n }));
@@ -1111,17 +1149,17 @@ export function mountWorld(host, doc, app) {
       const m = prj.model;
       const list = ids.filter((id) => m.nodes[id] && id !== parentId && (m.nodes[id].parent || null) !== (parentId || null));
       if (!list.length) return null;
-      return guard(() => ctl.run(T.reparentOps(m, list, parentId || null, ctl.scene), parentId ? t("Set parent") : t("Clear parent")));
+      return guard(() => ctl.run(T.reparentOps(seen(), list, parentId || null, ctl.scene), parentId ? t("Set parent") : t("Clear parent")));
     },
     applyTransform(what) {
       if (!editable() || !ctl.selection.length) return;
-      const { op, skipped } = T.applyTransformOps(prj.model, ctl.selection, what);
+      const { op, skipped } = T.applyTransformOps(prj.model, unmoved(ctl.selection), what);
       if (op) api.apply(op, t("Apply transform"));
       if (skipped.length) app.toast(t("Apply Transform works on meshes without children; {n, plural, one {# object was} other {# objects were}} left as they are.", { n: skipped.length }), "warning", 5000);
     },
     setOrigin(to) {
       if (!editable() || !ctl.selection.length) return;
-      const { op, skipped } = T.originOps(prj.model, ctl.selection, to, state.cursor);
+      const { op, skipped } = T.originOps(prj.model, unmoved(ctl.selection), to, state.cursor);
       if (op) api.apply(op, t("Set origin"));
       if (skipped.some((s) => s.why !== "none")) app.toast(t("Set Origin works on meshes; other objects were left as they are."), "warning", 4000);
     },
@@ -1190,7 +1228,7 @@ export function mountWorld(host, doc, app) {
     },
     describe() {
       if (edit) return edit.describe();
-      const m = prj.model;
+      const m = seen();
       const s = summarize(m);
       const scene = m.scenes[ctl.scene];
       const sel = ctl.selection;
@@ -1219,6 +1257,7 @@ export function mountWorld(host, doc, app) {
     activate() {
       active = true;
       publishPanels();
+      animation.changed();
       renderBar();
       render();
       panels(true);
@@ -1227,6 +1266,7 @@ export function mountWorld(host, doc, app) {
     },
     deactivate() {
       active = false;
+      animation.pause();
       tools?.cancel();
       app.statusItems?.delete("world-stats");
       app.emit("statusitems");
@@ -1238,6 +1278,7 @@ export function mountWorld(host, doc, app) {
       document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("keydown", onTab, true);
       tools?.cancel();
+      animation.destroy();
       offChange();
       offLayout?.();
       offPrefs?.();
@@ -1256,7 +1297,30 @@ export function mountWorld(host, doc, app) {
     }, 120);
   }
 
+  /** Moving something that a path or a look-at target holds changes nothing: say why. */
+  function announceBound(op) {
+    if (/"xf/.test(JSON.stringify(op))) app.toast(t("The path or the look-at target of this object decides its position or rotation. Change them under Object ▸ Relations."), "primary", 5000);
+  }
+  /** Objects whose keys would no longer fit after their transform is baked into the mesh stay as they are. */
+  function unmoved(ids) {
+    const free = ids.filter((id) => !prj.model.nodes[id]?.track && !Object.keys(prj.model.nodes[id]?.anim || {}).some((p) => p.startsWith("xf.")));
+    if (free.length < ids.length) app.toast(t("Animated objects were left as they are."), "warning", 4000);
+    return free;
+  }
+
   tools = createTools(api, stage);
+  animation = createAnimation(api, {
+    state,
+    strip,
+    showing: () => app.customize?.baseWorkspace?.("world") === "Animation",
+    /** The playhead moved: "play" draws only, "scrub" also the fields, "rest" everything. */
+    moved(how) {
+      preview = null;
+      view.render();
+      if (how === "rest") panels(), (describeEl.textContent = api.describe());
+      else if (how === "scrub") properties.render(false);
+    },
+  });
   const outliner = createOutliner(api);
   const properties = createProperties(api);
   const scenePanel = createScenePanel(api);

@@ -170,6 +170,42 @@ function assertSarif(s) {
   }
 }
 
+test("animation: info, tree, lint and render at a time", async () => {
+  await ok("new", "world", "anim.ofini", "--template", "studio");
+  const m0 = JSON.parse((await ok("world", "tree", "anim.ofini", "--json")).out);
+  const find = (list, type) => list.map((n) => (n.type === type ? n : find(n.children || [], type))).find((n) => n?.id);
+  const roots = m0.scenes.flatMap((s) => s.nodes || s.children);
+  const box = find(roots, "mesh").id;
+  const cam = find(roots, "camera").id;
+  const ops = [
+    { op: "anim.set", id: box, path: "xf.p.1", track: { kf: [{ t: 0, v: 0 }, { t: 9, v: 3 }] } },
+    { op: "node.update", id: cam, set: { track: { target: box } } },
+    { op: "timeline.update", set: { markers: [{ id: "k1", t: 0, name: "Cut", camera: cam }, { id: "k2", t: 1, name: "Beat" }] } },
+  ];
+  await ok("world", "apply", "anim.ofini", "--ops", JSON.stringify(ops), "--in-place");
+  const info = await json("world", "info", "anim.ofini");
+  assert.deepEqual(info.animation.targets.map((x) => [x.id, x.paths]), [[box, ["xf.p.1"]]]);
+  assert.deepEqual([info.animation.constrained, info.animation.cuts.length, info.animation.markers.length], [[cam], 1, 1]);
+  assert.match((await ok("world", "info", "anim.ofini")).out, /1 channel on 1 target, 2 keyframes.*1 camera cut, 1 marker/);
+  assert.match((await ok("world", "tree", "anim.ofini")).out, /animated xf\.p\.1/);
+  await ok("world", "apply", "anim.ofini", "--ops", JSON.stringify([{ op: "anim.key", id: box, t: 0, set: { "xf.s": [1, 1, 1] } }, { op: "anim.orbit", camera: cam, target: box }]), "-o", "orbit.ofini", "--seed", "1");
+  const orbit = JSON.parse((await ok("world", "inspect", "orbit.ofini", "--node", `${cam},${box}`)).out);
+  assert.ok(orbit[0].node.anim["track.along"] && orbit[1].node.anim["xf.s.2"]);
+  assert.ok(orbit[0].animatable[cam].includes("cam.fov"));
+  // the guide of the camera path is not part of the picture
+  await ok("world", "render", "orbit.ofini", "--preview", "--size", "48", "--camera", cam, "-o", "guide.png");
+  await ok("world", "apply", "orbit.ofini", "--ops", JSON.stringify({ op: "node.update", id: orbit[0].node.track.path, set: { visible: false } }), "-o", "bare.ofini");
+  await ok("world", "render", "bare.ofini", "--preview", "--size", "48", "--camera", cam, "-o", "bare.png");
+  assert.deepEqual(readFileSync(p("guide.png")), readFileSync(p("bare.png")));
+  assert.equal((await ofini(["world", "apply", "anim.ofini", "--ops", JSON.stringify({ op: "anim.key", id: box, t: 0, set: { "cam.fov": 3 } }), "--dry-run"])).code, 1);
+  const lint = await json("world", "lint", "anim.ofini", "--rules", "animation");
+  assert.match(lint.findings[0].message, /outside the range/);
+  await ok("world", "render", "anim.ofini", "--preview", "--size", "48", "-o", "at0.png");
+  await ok("world", "render", "anim.ofini", "--preview", "--size", "48", "--time", "4", "-o", "at4.png");
+  assert.notDeepEqual(readFileSync(p("at0.png")), readFileSync(p("at4.png")));
+  assert.equal((await ofini(["world", "render", "anim.ofini", "--preview", "--time", "soon"])).code, 2);
+});
+
 test("lint: profiles, rules, exit codes and SARIF", async () => {
   await ok("new", "world", "lint.ofini", "--template", "studio");
   const sarif = JSON.parse((await ok("world", "lint", "lint.ofini", "--format", "sarif")).out);
