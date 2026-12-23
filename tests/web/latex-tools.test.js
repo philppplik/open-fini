@@ -47,7 +47,7 @@ test("compile log parsing", () => {
 
 test("engine arguments are allow-listed and never enable shell escape", () => {
   assert.deepEqual(engineArgs("pdflatex", "main.tex"), ["-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-no-shell-escape", "main.tex"]);
-  assert.equal(engineArgs("latexmk", "a/b.tex")[0], "-pdf");
+  assert.deepEqual(engineArgs("latexmk", "a/b.tex").slice(0, 2), ["-norc", "-pdf"]);
   assert.ok(engineArgs("tectonic", "main.tex").includes("--untrusted"));
   assert.throws(() => engineArgs("bash", "main.tex"));
   for (const bad of ["-shell-escape.tex", "../x.tex", "/etc/x.tex", "a;rm -rf.tex", "main.txt", "a/../../b.tex", "x$(y).tex"]) {

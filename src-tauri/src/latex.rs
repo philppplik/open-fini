@@ -1,6 +1,6 @@
 //! Compiling LaTeX with a TeX engine installed on this computer (pdflatex, xelatex, lualatex, latexmk,
 //! tectonic). The engine is looked up on PATH and started directly (never through a shell) with a fixed
-//! argument list: non-interactive, stop on the first error, shell escape off (`-no-shell-escape`,
+//! argument list: non-interactive, stop on the first error, no settings files of latexmk (`-norc`), shell escape off (`-no-shell-escape`,
 //! tectonic `--untrusted`, `shell_escape=f`), file access restricted to the build folder
 //! (`openout_any=p`, `openin_any=p`). The project's files are written to a fresh temporary folder,
 //! the run is ended after a timeout together with everything it started (`proc::run_to_end`), and the folder is removed afterwards. Mirrors `engineArgs` in
@@ -47,7 +47,9 @@ pub fn engine_args(engine: &str, main: &str) -> Option<Vec<String>> {
             .iter()
             .map(|s| s.to_string())
             .collect(),
-        "latexmk" => std::iter::once("-pdf")
+        // -norc comes first: a latexmkrc of the project is Perl code that latexmk would run
+        "latexmk" => ["-norc", "-pdf"]
+            .into_iter()
             .chain(common)
             .map(String::from)
             .collect(),
@@ -89,9 +91,19 @@ pub struct CompileResult {
     pdf: Option<String>,
 }
 
+/// Settings files that latexmk runs as code. They are not needed to compile, so they never reach the build folder.
+fn is_rc(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| ["latexmkrc", ".latexmkrc"].contains(&n.to_lowercase().as_str()))
+}
+
 fn write_files(dir: &Path, files: Vec<PutFile>) -> Result<(), String> {
     for f in files {
         let rel = safe_path(&f.path).ok_or_else(|| format!("Unsafe path {}", f.path))?;
+        if is_rc(Path::new(&rel)) {
+            continue;
+        }
         let target = dir.join(&rel);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -174,7 +186,12 @@ mod tests {
                 "main.tex"
             ]
         );
-        assert_eq!(engine_args("latexmk", "a/b.tex").unwrap()[0], "-pdf");
+        assert_eq!(
+            engine_args("latexmk", "a/b.tex").unwrap()[..2],
+            ["-norc", "-pdf"]
+        );
+        assert!(is_rc(Path::new("sub/.LatexmkRC")) && is_rc(Path::new("latexmkrc")));
+        assert!(!is_rc(Path::new("main.tex")));
         assert!(engine_args("tectonic", "main.tex")
             .unwrap()
             .contains(&"--untrusted".to_string()));
