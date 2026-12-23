@@ -18,7 +18,9 @@ import { createTextures } from "./textures.js";
 import { createEnvironment } from "./env.js";
 import { createOverlay } from "./overlay.js";
 import { createPicker } from "./pick.js";
+import { bakeTile } from "./bake.js";
 import { capture } from "./capture.js";
+import { MAX_TEXTURES } from "./materials.js";
 import { imagesOf } from "../../engine/world/material/graph.js";
 
 export async function createViewport(o) {
@@ -150,6 +152,15 @@ export async function createViewport(o) {
     capture(opts = {}) {
       const s = backend.settings;
       return capture(THREE, backend.renderer, scene, opts.camera || api.camera(), { tone: s.tone, exposure: s.exposure, transparent: s.transparent, samples: s.tier === "quality" ? s.samples : 64, ...opts });
+    },
+    /** A tile of baked maps (bake.js), or null when the CPU has to do it. */
+    async bake(entry, options) {
+      const ids = imagesOf(entry);
+      if (!backend.renderer || ids.length > MAX_TEXTURES) return null;
+      ids.forEach((id) => textures.get(model, id));
+      for (let i = 0; i < 100 && ids.some((id) => textures.loading(id)); i++) await new Promise((r) => setTimeout(r, 50));
+      if (ids.some((id) => !textures.get(model, id))) return null;
+      return bakeTile(THREE, backend.renderer, entry, options, (id) => textures.get(model, id));
     },
     stats() {
       const sy = sync.stats();

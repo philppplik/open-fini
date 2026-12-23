@@ -18,6 +18,7 @@
 //     view.stats() → { triangles, objects, gpuBytes, backend } | null
 //     view.warnings(node)          notes of the modifier evaluation (world/evaluate.js)
 //     view.materialProblems(id)    what a material could not show: [{ node, socket?, code, message }]
+//     view.bake(options) → Promise   maps of a material as a tile, on the GPU (render/bake.js) | null
 //     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
 //     view.destroy()
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
@@ -25,6 +26,7 @@
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import * as G from "./grid.js";
+import { bakePlan } from "../engine/world/material/bake.js";
 import { stackRunner } from "./material/images.js";
 import { createEvaluator } from "./evaluate.js";
 
@@ -59,7 +61,7 @@ export function createView(host, o) {
       o.onEvaluated?.(id);
     },
   });
-  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, capture, destroy, setBadge };
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, bake, capture, destroy, setBadge };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -456,6 +458,11 @@ export function createView(host, o) {
   function capture(opts = {}) {
     if (!vp) return Promise.reject(new Error(t("The viewport is not ready.")));
     return vp.capture({ camera: frameCamera(panes()[0], 4), ...opts });
+  }
+
+  /** Tiles of baked maps on the GPU, one after the other; null: not possible here. */
+  function bake({ material, ...options }) {
+    return vp && view.mode === "gpu" && !bakePlan(material).notes.length ? vp.bake(material, options) : Promise.resolve(null);
   }
 
   function destroy() {

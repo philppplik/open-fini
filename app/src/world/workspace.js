@@ -112,6 +112,7 @@ export function mountWorld(host, doc, app) {
   let edit = null; // edit mode while it runs
   let snapper = null; // world/edit/snap.js, once snapping to elements is on
   let editor = null; // world/edit/mode.js, once loaded
+  let nodes = null; // the node editor (world/material/editor.js) while it is open
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
   // ------------------------------------------------------------------------------------------- time
@@ -182,7 +183,7 @@ export function mountWorld(host, doc, app) {
     },
     // the counts of the status bar and the statistics come from the renderer, so they follow the frame that drew a change
     onSynced: () => updateStatus(),
-    onProblems: () => active && properties.render(true),
+    onProblems: () => (active && properties.render(true), nodes?.render()),
     onEvaluated: () => {
       if (active) properties.render(true);
       updateStatus();
@@ -403,6 +404,41 @@ export function mountWorld(host, doc, app) {
     e.preventDefault();
     e.stopPropagation();
     if (action !== "select.next" && action !== "select.previous") api.action(action);
+  }
+
+  // ------------------------------------------------------------------------------------------- node editor
+  /** The material the panel shows, or the first of the selection. */
+  const selectedMaterial = () => ctl.selection.map((id) => prj.model.nodes[id]?.mats?.[properties.materialSlot] || prj.model.nodes[id]?.mats?.find(Boolean)).find(Boolean);
+  function closeNodes() {
+    if (!nodes) return;
+    api.preview(null);
+    nodes.splitter.remove();
+    nodes.destroy();
+    nodes = null;
+    stage.focus({ preventScroll: true });
+  }
+  function splitter(el) {
+    const set = (part) => {
+      state.nodesPart = Math.min(0.85, Math.max(0.2, part));
+      el.style.flexBasis = `${Math.round(state.nodesPart * 100)}%`;
+      line.setAttribute("aria-valuenow", String(Math.round(state.nodesPart * 100)));
+    };
+    const line = h("div.of-world__split", { role: "separator", tabIndex: 0, "aria-orientation": "horizontal", "aria-label": t("Height of the node editor"), "aria-valuemin": "20", "aria-valuemax": "85" });
+    line.addEventListener("pointerdown", (e) => {
+      line.setPointerCapture(e.pointerId);
+      const r = root.getBoundingClientRect();
+      const move = (m) => set((r.bottom - m.clientY) / r.height);
+      line.addEventListener("pointermove", move);
+      line.addEventListener("lostpointercapture", () => line.removeEventListener("pointermove", move), { once: true });
+    });
+    line.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      e.stopPropagation();
+      set(state.nodesPart + (e.key === "ArrowUp" ? 0.05 : -0.05));
+    });
+    set(state.nodesPart || 0.5);
+    return line;
   }
 
   const onPointer = () => (byPointer = true);
@@ -1041,6 +1077,31 @@ export function mountWorld(host, doc, app) {
       properties.show("material");
       properties.el.querySelector('[data-tab="material"]')?.focus({ preventScroll: true });
     },
+    /** The node editor below the viewport, for a material: at a node, or adding one that feeds `input`. */
+    async openNodes(materialId, node = null, input = null) {
+      materialId ||= selectedMaterial();
+      if (!prj.model.materials[materialId]) return app.toast(t("Give the object a material first."), "primary", 3000);
+      if (!nodes) {
+        const { createMaterialEditor } = await import("./material/editor.js");
+        if (nodes || destroyed) return;
+        nodes = createMaterialEditor(api, { onClose: closeNodes });
+        nodes.splitter = splitter(nodes.el);
+        stage.after(nodes.splitter, nodes.el);
+        if (state.shading === "solid" || state.shading === "wireframe") api.setShading("material");
+      }
+      nodes.open(materialId, { node, input });
+    },
+    closeNodes,
+    async bakeMaterial(id = nodes?.material || selectedMaterial()) {
+      if (!prj.model.materials[id]) return app.toast(t("Give the object a material first."), "primary", 3000);
+      (await import("./material/bake-dialog.js")).openBake(api, id);
+    },
+    async editTexture(id) {
+      (await import("./material/pixel.js")).editTexture(api, id);
+    },
+    get nodes() {
+      return nodes;
+    },
     contextMenu(x, y) {
       if (edit) return openContextMenu(app, { kind: "world-edit", x, y, base: edit.menu() });
       const items = ctl.selection.length
@@ -1212,6 +1273,7 @@ export function mountWorld(host, doc, app) {
     },
     destroy() {
       destroyed = true;
+      nodes?.destroy();
       cancelAnimationFrame(anim);
       document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("keydown", onTab, true);

@@ -14,8 +14,8 @@
 
 /** nodes: { id: [type, column, row, in?, show?] }; links as in the model. Columns run from left to right. */
 function make(out, { nodes = {}, links = [], model = "pbr", ...rest } = {}) {
-  const all = { g1: { id: "g1", type: `output.${model}`, at: [900, 120], in: out } };
-  for (const [id, [type, col, row, input = {}, show]] of Object.entries(nodes)) all[id] = { id, type, at: [col * 240, row * 200], in: input, ...(show ? { show } : {}) };
+  const all = { g1: { id: "g1", type: `output.${model}`, in: out } };
+  for (const [id, [type, col, row, input = {}, show]] of Object.entries(nodes)) all[id] = { id, type, in: input, ...(show ? { show } : {}) };
   return { name: "", model, graph: { nodes: all, links }, side: "front", blend: "opaque", alphaCutoff: 0.5, shadow: "opaque", ...rest };
 }
 const ramp = (...stops) => ({ gradient: { stops: stops.map(([o, color]) => ({ o, color, alpha: 1 })) } });
