@@ -12,7 +12,7 @@ import { platform } from "../platform/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { worldFacts } from "../scene/world-link.js";
 import { exportSupport } from "../scene/export.js";
-import { exportProblem } from "../scene/export-help.js";
+import { exportProblem, saveProblem } from "../scene/export-help.js";
 import { QUALITY, RENDER_PRESETS, renderPlan, renderName, renderStill, renderVideo, sendToScene, stillToPixel } from "./render-out.js";
 
 const N_ = (s) => s;
@@ -164,7 +164,7 @@ export async function startRender(app, { doc, model, what = "video", options = {
       } catch (err) {
         if (err.name === "AbortError") return;
         // the finished file stays here until it is saved
-        text.textContent = `${t("Could not save: {message}", { message: err.message })} ${t("It is still here: save it in another place.")}`;
+        text.textContent = `${saveProblem(err)} ${t("The finished file is still here: save it in another place.")}`;
         text.setAttribute("role", "alert");
       }
     }, true);

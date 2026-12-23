@@ -362,6 +362,30 @@ progress with *Cancel*, and you can keep working: the render uses the scene as i
 done, *Save…* asks for the file. Videos and GIFs have no transparency; for that choose PNG images, or send the scene to a
 film. *Quality* sets how many samples are averaged per frame: more make edges and soft shadows smoother.
 
+### When something goes wrong
+
+A graphics card can stop, run out of memory or refuse a scene. The scene itself is never touched by that: it stays open,
+can be edited in the panels and saved. The studio first helps itself, then asks.
+
+| What happens | What the studio does by itself | What you see if that is not enough |
+| --- | --- | --- |
+| The 3D view does not start or stops | starts it again, then with WebGL 2 | a card in the view with *Try again* |
+| The view runs out of graphics memory, or stops twice within a minute | draws the view less sharp | a short note; renders keep their full quality |
+| The graphics card stops during a render | draws the frame again with a new start | the card says how many frames are finished; *Continue* goes on from there |
+| A picture is too large for the graphics memory | draws it in 4, then 16 parts, then with WebGL 2 | the card, with *Try again* or *Continue* |
+| This device cannot write the video format | nothing | a button for a format that works here: WebM or PNG pictures |
+| Writing the video stops | goes on from the last complete part, twice at most | the card, with *Continue* |
+| The disk is full or saving fails | keeps the finished file | *Save…* again, in another place |
+
+A render keeps its size and number of samples in all of this. A picture drawn in parts can differ from one drawn at once
+by rounding in a few pixels at edges. Finished frames are kept until you discard the card, close the export dialog or
+close OpenFini.
+
+**Frames with WebGL 2 are checked.** Some graphics drivers leave holes in a frame, mostly right after a camera cut. On
+the ones known for it, OpenFini clears the picture in a way that avoids the fault. On all others a few frames are drawn a
+second time and compared, for at most 4 % more work. If they differ, the rest is drawn the safe way, and a note asks you to
+look at the first frames.
+
 ## Import and export
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
@@ -398,6 +422,6 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
 * No sculpting or UV editor. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
-* If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
-  *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
+* If the graphics driver does not answer, it can take up to 30 seconds until the viewport says so, because WebGL 2 is
+  tried first ([When something goes wrong](#when-something-goes-wrong)).
 * Without the Labs switch a World file shows a card with the button *Turn on World Studio*. The file is not changed.

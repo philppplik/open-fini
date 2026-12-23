@@ -308,6 +308,11 @@ about 12 times real time (seeking: about 2 times). Other files (fragmented MP4, 
 seeked as before. Decoded frames can differ slightly in color from the preview player in Chromium (its color
 conversion), never in which frame is shown.
 
+If an export stops, the dialog says why and how many frames are finished; *Export* goes on from there while the dialog
+is open and the film and settings are the same. A finished file that was not saved is kept too. More on graphics
+problems: [World Studio ▸ When something goes wrong](world-studio.md#when-something-goes-wrong). In code,
+`options.job` (an object of the caller) holds the finished frames; pass it again to continue.
+
 `scene/export.js ▸ exportScene(store, model, options)` is the programmatic entry; `scene/mux.js` writes the
 containers (MP4: `ftyp`, `mdat`, `moov` with one sample per chunk; WebM: clusters at key frames plus cues).
 

@@ -5,9 +5,12 @@
 //
 //   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), moving(), isolated(id),
 //                      overlay(ctx, size), preference, onReady, onSynced, onProblems, onEvaluated, onError,
-//                      onStartFailed(error), onRestart(), onUseWebGL() }) → view
+//                      wanted() (the chosen renderer now), onStartFailed(error), onRestart(), onUseWebGL(), onNote(text) }) → view
 //     view.size                    { w, h } of the whole viewport in CSS pixels; `panes(size)` of the workspace splits it
 //                                  into one or four views: [{ x, y, w, h, lens, cameraView }]
+// When the renderer fails, at the start or later, the view first helps itself: a new renderer of the same kind, then
+// WebGL 2 instead of WebGPU for this session, and with little graphics memory a coarser picture. Only then it asks
+// (`fail`). `onNote` gets a sentence for the person when one of these steps changed something they can notice.
 //     view.ready / view.mode       "gpu" | "software" (no WebGPU and no WebGL 2) | "loading" | "error" (the renderer did
 //                                  not start; the viewport says so and offers another try, the document stays editable)
 //     view.restart(preference)     starts the renderer again on a new canvas
@@ -36,6 +39,8 @@ import { createEvaluator } from "./evaluate.js";
 import { within } from "./render/backend.js";
 
 const START_LIMIT = 15000; // ms; a start takes well under a second, or a few on a slow device
+const FRAME_LIMIT = 45000; // ms for one frame, with all the shaders of a new scene
+const CALM = 60000; // ms without a fault until the automatic steps are available again
 const TAA_SETTLE = 24; // frames rendered after a change so temporal anti-aliasing converges
 
 export function createView(host, o) {
@@ -52,11 +57,18 @@ export function createView(host, o) {
   let destroyed = false;
   let attempt = 0;
   let failure = null;
+  let worked = false; // a renderer has drawn here before
+  let helped = []; // automatic steps since the last calm time: "again", "webgl2"
+  let faultAt = -Infinity;
+  let faults = 0; // frames in a row that failed
+  let coarse = 0; // the picture at 1, 1/2, 1/4 of its resolution
+  let began = 0; // when the frame being drawn began
   let overrides = null;
   let lastShading = null;
   let lastModel = null;
   let lastScene = null;
   let rendering = false;
+  let serial = 0; // counts the renderers, so a late frame of an old one changes nothing
   let hiddenCutters = new Set();
   const stale = new Set();
   const evaluator = createEvaluator({
@@ -86,7 +98,7 @@ export function createView(host, o) {
     size.dpr = Math.min(2, window.devicePixelRatio || 1);
     ov.width = Math.round(size.w * size.dpr);
     ov.height = Math.round(size.h * size.dpr);
-    vp?.resize(size.w, size.h, size.dpr);
+    vp?.resize(size.w, size.h, size.dpr / 2 ** coarse);
     if (view.mode === "software") gl.width = gl.height = 0;
     render();
   }
@@ -97,21 +109,22 @@ export function createView(host, o) {
   async function start(preference) {
     const mine = ++attempt;
     const current = () => mine === attempt && !destroyed;
-    if (failure || vp) reset();
+    if (mine > 1) reset();
     view.mode = "loading";
     try {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
       if (!current()) return;
-      const made = createViewport({ canvas: gl, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => (tellProblems(), render()), onRestored: () => (dropCage(), render()), onFailed: (err) => current() && fail(err, preference) });
+      const made = createViewport({ canvas: gl, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => (tellProblems(), render()), onRestored: () => ((gl.style.visibility = ""), dropCage(), render()), onLost: () => current() && lost(), onTrouble: (e) => current() && trouble(e), onFailed: (err) => current() && help(err, preference) });
+      running = preference;
       // an answer after the limit still counts, unless another try has started
       made.then((late) => (current() ? view.mode === "error" && use(late) : late.dispose())).catch(() => {});
       const next = await within(made, START_LIMIT);
       if (current()) use(next);
     } catch (err) {
       if (!current()) return;
-      if (err?.code !== "no-gpu") return fail(err, preference);
+      if (err?.code !== "no-gpu") return help(err, preference);
       view.mode = "software";
       gl.hidden = true;
       view.error = err;
@@ -120,9 +133,57 @@ export function createView(host, o) {
     }
   }
 
+  let running = "auto"; // the preference of the renderer in use
+  const wanted = () => o.wanted?.() || o.preference || "auto"; // what the person chose
+
+  /** Takes the next automatic step after a failure, or asks. */
+  function help(err, preference) {
+    const now = performance.now();
+    if (now - faultAt > CALM) helped = [];
+    faultAt = now;
+    faults = 0;
+    if (!helped.includes("again") && !["timeout", "webgpu"].includes(err?.code)) {
+      console.warn("World Studio, starting the renderer again:", err?.message || err);
+      helped.push("again");
+      o.onRestart?.();
+      return void start(preference);
+    }
+    if (preference !== "webgl2" && !helped.includes("webgl2")) {
+      console.warn("World Studio, going on with WebGL 2:", err?.message || err);
+      helped.push("again", "webgl2");
+      o.onRestart?.();
+      return void start("webgl2").then(() => view.mode === "gpu" && err?.code !== "webgpu" && o.onNote?.(t("The 3D view had a problem and goes on in the compatible graphics mode. Your scene is unchanged.")));
+    }
+    fail(err, preference);
+  }
+
+  /** The device was lost and comes back by itself (backend.js). A second time soon after: less work for it. */
+  function lost() {
+    if (performance.now() - faultAt < CALM) coarser();
+    faultAt = performance.now();
+    gl.style.visibility = "hidden"; // browsers show a lost canvas white
+  }
+
+  let refused = false;
+  function trouble(e) {
+    if (e.kind === "memory") return coarser();
+    if (refused) return;
+    refused = true;
+    o.onNote?.(t("A part of the scene could not be drawn. Your scene is unchanged."), running === "webgl2" ? null : { label: t("Use WebGL 2"), run: () => (o.onUseWebGL?.(), start("webgl2")) });
+  }
+
+  function coarser() {
+    if (coarse >= 2) return;
+    const told = coarse++ > 0;
+    vp?.resize(size.w, size.h, size.dpr / 2 ** coarse);
+    render();
+    if (!told) o.onNote?.(t("The graphics card is at its limit, so the 3D view is drawn less sharp. Renders keep their full quality."));
+  }
+
   function use(next) {
     failure?.remove();
     failure = null;
+    worked = true;
     vp = next;
     // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
     vp.overlay.scene.visible = false;
@@ -147,6 +208,8 @@ export function createView(host, o) {
     failure = null;
     release();
     rendering = false; // a frame of a dead renderer may never finish
+    serial++;
+    refused = false;
     grids.length = 0;
     cams = [];
     lastModel = lastScene = lastShading = null;
@@ -165,10 +228,9 @@ export function createView(host, o) {
     failure = h(
       "div.of-world__fail",
       { role: "alert", onpointerdown: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
-      h("b", t("The 3D view did not start")),
+      h("b", worked ? t("The 3D view stopped") : t("The 3D view did not start")),
       h("p", err?.code === "timeout" ? t("The graphics driver does not answer. Your scene is safe and can be saved.") : t("The renderer reported a problem. Your scene is safe and can be saved.")),
-      err?.code === "timeout" ? null : h("p.of-world__fail-detail", err?.message || String(err)),
-      h("div", button(t("Try again"), true, () => (o.onRestart?.(), start(preference))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
+      h("div", button(t("Try again"), true, () => ((helped = []), (coarse = 0), o.onRestart?.(), start(wanted()))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
     );
     host.append(failure);
     o.onStartFailed?.(err);
@@ -401,6 +463,10 @@ export function createView(host, o) {
     raf = 0;
     if (destroyed) return;
     if (rendering) {
+      if (began && performance.now() - began > FRAME_LIMIT) {
+        began = 0;
+        return void help(Object.assign(new Error("The renderer does not finish its frame."), { code: "timeout" }), running);
+      }
       raf = requestAnimationFrame(tick);
       return;
     }
@@ -408,6 +474,8 @@ export function createView(host, o) {
     const sid = o.scene();
     if (view.mode === "gpu" && vp && model) {
       rendering = true;
+      began = performance.now();
+      const mine = serial;
       try {
         const shading = [o.shading(), !!o.xray?.(), !!o.faceOrientation?.(), o.isolated?.key?.()].join();
         if (model !== lastModel) for (const id of evaluator.changed(model)) stale.add(id);
@@ -435,11 +503,19 @@ export function createView(host, o) {
           prepare(list[0], 0);
           await vp.frame(frameCamera(list[0], 0));
         }
+        faults = 0;
       } catch (err) {
+        if (mine !== serial) return; // a renderer that is gone
         console.error(err);
+        if (++faults >= 3) return void help(err, running);
+        frames = Math.max(frames, 2);
       } finally {
-        rendering = false;
+        if (mine === serial) {
+          rendering = false;
+          began = 0;
+        }
       }
+      if (mine !== serial) return;
     } else if (view.mode === "software" && model) softwareFrame(model, sid);
     drawOverlay();
     frames--;
