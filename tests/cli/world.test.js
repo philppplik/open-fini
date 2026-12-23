@@ -168,6 +168,11 @@ test("animation: info, tree, lint and render at a time", async () => {
   const orbit = JSON.parse((await ok("world", "inspect", "orbit.ofini", "--node", `${cam},${box}`)).out);
   assert.ok(orbit[0].node.anim["track.along"] && orbit[1].node.anim["xf.s.2"]);
   assert.ok(orbit[0].animatable[cam].includes("cam.fov"));
+  // the guide of the camera path is not part of the picture
+  await ok("world", "render", "orbit.ofini", "--preview", "--size", "48", "--camera", cam, "-o", "guide.png");
+  await ok("world", "apply", "orbit.ofini", "--ops", JSON.stringify({ op: "node.update", id: orbit[0].node.track.path, set: { visible: false } }), "-o", "bare.ofini");
+  await ok("world", "render", "bare.ofini", "--preview", "--size", "48", "--camera", cam, "-o", "bare.png");
+  assert.deepEqual(readFileSync(p("guide.png")), readFileSync(p("bare.png")));
   assert.equal((await ofini(["world", "apply", "anim.ofini", "--ops", JSON.stringify({ op: "anim.key", id: box, t: 0, set: { "cam.fov": 3 } }), "--dry-run"])).code, 1);
   const lint = await json("world", "lint", "anim.ofini", "--rules", "animation");
   assert.match(lint.findings[0].message, /outside the range/);

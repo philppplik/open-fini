@@ -224,7 +224,7 @@ that do nothing, and `render --preview --time <s>` shows a moment.
 
 ```sh
 ofini new world shot.ofini --template product
-ofini world apply shot.ofini --ops '[{"op":"anim.key","id":"n1","t":0,"set":{"xf.p.1":0}},{"op":"anim.key","id":"n1","t":2,"set":{"xf.p.1":1}}]' --in-place
+ofini world apply shot.ofini --ops '[{"op":"anim.key","id":"nsubj","t":0,"set":{"xf.p.1":0.6}},{"op":"anim.key","id":"nsubj","t":2,"set":{"xf.p.1":1.2}}]' --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
