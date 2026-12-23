@@ -505,6 +505,7 @@ export class VibeSession extends Emitter {
     this.running = true;
     this.live = [];
     this.runId = uid("run");
+    this.plan = []; // the checklist of an earlier request says nothing about this one
     this.lastRun = { id: this.runId, title: text.slice(0, 40) };
     this.#dropRedo();
     this.abortCtl = new AbortController();

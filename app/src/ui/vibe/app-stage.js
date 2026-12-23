@@ -2,8 +2,10 @@
 //   simple app: the live preview with the project's data; problems it reports appear in one line with "Fix it"
 //   Node app:   its state, Start or Stop, and "Open in browser"; the output is one level deeper
 //
-//   createAppStage(vs, site) -> { strip, card, render(doc), reload(), leave() }
-//     render(doc) shows the app of `doc`; the caller hides `site` when `card` is shown (render returns "site" or "card")
+//   createAppStage(vs, wrap, size) -> { strip, card, render(doc), reload(), leave() }
+//     render(doc) shows the app of `doc` in `wrap`; the caller hides it when `card` is shown (render returns "site" or
+//     "card"). `size()` gives the frames their size. A new version loads behind the old one and takes its place when it
+//     is there, so the preview never goes blank while the assistant builds.
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
@@ -14,7 +16,7 @@ import { appDocument, watchFrame, FRAME_SANDBOX } from "./app-check.js";
 
 const where = (p) => (p.file ? `${p.file}${p.line ? `:${p.line}` : ""}: ` : "");
 
-export function createAppStage(vs, site) {
+export function createAppStage(vs, wrap, size) {
   const { app, session } = vs;
   const strip = h("div.of-vapp.hidden", { role: "status" });
   const card = h("div.of-vappcard.hidden");
@@ -25,11 +27,35 @@ export function createAppStage(vs, site) {
   let logOpen = false;
   let timer = 0;
 
-  watchFrame(site, (p) => {
-    if (!doc || problems.length > 40) return;
-    problems = dedupe([...problems, p]);
-    paintSoon();
-  });
+  let live = null; // { frame, off } on screen
+  const drop = (x) => (x?.off(), x?.frame.remove());
+
+  /** Loads a version of the page and swaps it in. */
+  async function show(html, first) {
+    const { web } = doc;
+    const frame = h("iframe.of-vcv__site", { sandbox: FRAME_SANDBOX, title: t("App preview"), referrerpolicy: "no-referrer" });
+    let found = first;
+    let ready;
+    const loaded = new Promise((r) => (ready = r));
+    const next = { frame, off: watchFrame(frame, (p) => {
+      if (found.length > 40) return;
+      found = dedupe([...found, p]);
+      if (live !== next) return;
+      problems = found;
+      paintSoon();
+    }, (m) => m.kind === "ready" && ready()) };
+    if (live) frame.classList.add("waiting");
+    wrap.append(frame);
+    size();
+    if (usesData(web)) (await import("../../appdata/host.js")).serveFrame(frame, web);
+    frame.srcdoc = html;
+    if (live) await Promise.race([loaded, new Promise((r) => setTimeout(r, 1500))]);
+    if (doc?.web !== web) return drop(next);
+    drop(live);
+    live = next;
+    frame.classList.remove("waiting");
+    problems = found;
+  }
   const paintSoon = () => {
     clearTimeout(timer);
     timer = setTimeout(paint, 300);
@@ -106,6 +132,8 @@ export function createAppStage(vs, site) {
     reload: () => ((shown = ""), doc && (problems = [])),
     async render(next) {
       if (doc !== next) {
+        drop(live);
+        live = null;
         problems = [];
         shown = "";
         server = null;
@@ -116,6 +144,8 @@ export function createAppStage(vs, site) {
       const node = appMeta(web)?.kind === "node";
       card.classList.toggle("hidden", !node);
       if (node) {
+        drop(live);
+        live = null;
         await renderServer(next);
         return "card";
       }
@@ -123,22 +153,20 @@ export function createAppStage(vs, site) {
       const page = appDocument(app, doc);
       const key = page.html;
       if (key !== shown) {
-        problems = page.problems;
-        site.setAttribute("sandbox", FRAME_SANDBOX);
-        if (usesData(web)) (await import("../../appdata/host.js")).serveFrame(site, web);
         shown = key;
-        site.srcdoc = page.html;
+        await show(page.html, page.problems);
       }
       paint();
       return "site";
     },
     leave() {
+      drop(live);
+      live = null;
       doc = null;
       server = null;
       shown = "";
       strip.classList.add("hidden");
       card.classList.add("hidden");
-      site.setAttribute("sandbox", "allow-scripts");
     },
   };
 }

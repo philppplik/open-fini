@@ -61,6 +61,7 @@ export const PLAN_AGAIN = "# Plan\nThe user did not approve your last plan. When
 
 export const APP_PROMPT = `# Building apps
 - Start a new app with create_app (it brings a working template). Then replace the parts with write_file and edit_file. Never start from an empty page.
+- The user watches the preview while you work. Call update_plan with the steps of the plan when you start and whenever you begin the next one, and build one step after the other so that the app works after each.
 - Simple app: index.html, style.css, app.js (an ES module) and data.js. No build step, no packages, no external requests unless the user wants them.
 - Store data with data.js: import { db } from "./data.js"; db.run, db.get, db.all and db.transaction (SQLite). Create tables with CREATE TABLE IF NOT EXISTS at start. Pass values as parameters (?). Do not edit data.js. localStorage and cookies do not work in the preview.
 - When the structure of a table changes, keep the user's data: ALTER TABLE, never DROP TABLE.

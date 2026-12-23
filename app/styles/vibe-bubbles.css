@@ -103,7 +103,6 @@
 .of-bubprev .of-vmsg { display: flex; gap: 10px; }
 .of-bubprev .of-vmsg--user { justify-content: flex-end; }
 .of-bubprev .of-vmsg__body { display: flex; flex-direction: column; gap: 2px; }
-.of-bubprev .of-vmsg__actions { opacity: 1; }
 .of-bubprev__warn { margin: 6px 0 0; font-size: var(--of-fs-sm); color: var(--of-warning, var(--of-text-dim)); }
 .of-bubset { display: grid; gap: 10px; }
 .of-bubset__row { display: grid; grid-template-columns: minmax(120px, 190px) 1fr; gap: 10px; align-items: center; }

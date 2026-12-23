@@ -9,7 +9,7 @@
 // Performance invariants: the page is rendered only when the panel is visible, debounced (350 ms) after a change,
 // at a bounded resolution (longest side ≤ MAX_RENDER px); nothing runs while idle (no animation loops).
 import { h, empty, debounce } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { showContextMenu } from "../menus.js";
 import { scriptsBlocked } from "../../core/security.js";
@@ -17,6 +17,7 @@ import { withOfflinePreviewCsp } from "../../core/network.js";
 import { exportRaster } from "../../core/io.js";
 import { layerIcon } from "./layer-icons.js";
 import { layerBounds } from "./composer-mentions.js";
+import { createNowLine } from "./now-line.js";
 import { appMeta } from "../../appdata/module.js";
 
 const MAX_RENDER = 1800;
@@ -46,7 +47,7 @@ export function createCanvasPanel(vs) {
   const outlineBtn = btn("layers", "Show the layers outline", () => toggleOutline(), { "aria-pressed": "true" });
   const openMain = h("button.of-btn.of-btn--sm.of-vcv__open", { type: "button" });
   const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("Open in another studio") }, iconEl("chevron-down"));
-  const reloadBtn = btn("arrow-clockwise", "Reload the app", () => { apps?.reload(); scheduleRender(); }, { hidden: "" });
+  const reloadBtn = btn("arrow-clockwise", N_("Reload the app"), () => { apps?.reload(); scheduleRender(); }, { hidden: "" });
   const exportBtn = btn("download", "Export…", () => app.run("file.export"));
   const deviceBar = h("div.of-vcv__devices", { role: "group", "aria-label": t("Preview size") });
   const toolbar = h("div.of-vcv__bar", { role: "toolbar", "aria-label": t("Canvas") }, pageSel, h("span.of-vcv__group", zoomOut, zoomMenu, zoomIn), deviceBar, reloadBtn, compareBtn, outlineBtn, h("span.of-vcv__spacer"), h("span.of-vcv__split", openMain, openMore), exportBtn);
@@ -65,7 +66,7 @@ export function createCanvasPanel(vs) {
   const outline = h("div.of-vcv__outline", { role: "tree", "aria-label": t("Layers") });
   const outlineWrap = h("section.of-vcv__outwrap", h("h3", t("Layers")), outline);
   const emptyEl = h("div.of-vcv__empty");
-  const el = h("div.of-vcv", toolbar, stage, touched, info, outlineWrap, emptyEl);
+  const el = h("div.of-vcv", createNowLine(session), toolbar, stage, touched, info, outlineWrap, emptyEl);
 
   let apps = null; // the app builder's part (app-stage.js), once an app was shown
   let url = null;
@@ -196,16 +197,18 @@ export function createCanvasPanel(vs) {
         if (appMeta(doc.web)) {
           await doc.web.load?.([...doc.web.files.keys()].filter((p) => !p.startsWith("data/")));
           if (!apps) {
-            apps = (await import("./app-stage.js")).createAppStage(vs, site);
+            apps = (await import("./app-stage.js")).createAppStage(vs, siteWrap, sizeSite);
             stage.before(apps.strip);
             stage.append(apps.card);
           }
           if (app.doc !== doc) return void (again = true);
+          site.classList.add("hidden");
           siteWrap.classList.toggle("hidden", (await apps.render(doc)) === "card");
           sizeSite();
           return;
         }
         apps?.leave();
+        site.classList.remove("hidden");
         const [{ buildPreview }, { toDataUrl }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js")]);
         const entry = doc.web.settings?.page && doc.web.has(doc.web.settings.page) ? doc.web.settings.page : doc.web.entry;
         // a folder on disk: contents arrive when the page asks for them, then this is drawn again
@@ -264,9 +267,7 @@ export function createCanvasPanel(vs) {
     // an app fills the panel in its real size until a device is chosen
     const w = device ? DEVICES.find((d) => d[0] === device)[2] : isApp() ? Math.max(320, Math.round(r.width - 8)) : 1280;
     const k = Math.min(1, (r.width - 8) / w);
-    site.style.width = `${w}px`;
-    site.style.height = `${Math.max(200, (r.height - 8) / k)}px`;
-    site.style.transform = `scale(${k})`;
+    for (const f of siteWrap.children) Object.assign(f.style, { width: `${w}px`, height: `${Math.max(200, (r.height - 8) / k)}px`, transform: `scale(${k})` });
   }
 
   // ---- chrome: page list, studio buttons, info, outline, empty state
@@ -320,6 +321,7 @@ export function createCanvasPanel(vs) {
   });
 
   function paintEmpty() {
+    if (session.running) return emptyEl.replaceChildren(iconEl("easel"), h("p", t("What Vibe builds appears here.")));
     const ideas = [
       ["Build a to-do app", "Build a to-do app with due dates: overdue tasks on top, tick them off, filter by open and done."],
       ["Design a logo", "Design a clean logo for a coffee roaster called “Ember & Oak” with three color variations."],
@@ -500,6 +502,7 @@ export function createCanvasPanel(vs) {
     ringsFresh = true;
     if (visible()) paintOutlineSoon();
   });
+  session.on("status", () => !app.doc && visible() && paintChrome());
   session.on("event", (e) => e.type === "tool_end" && visible() && scheduleRender());
 
   const api = {

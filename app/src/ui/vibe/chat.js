@@ -434,8 +434,8 @@ export function createChat(vs) {
     return h(
       "div.of-vempty",
       h("div.of-vempty__logo", markEl()),
-      h("h1", "What do you want to make?"),
-      h("p", "Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites and apps with your studios, and you can undo everything in one click."),
+      h("h1", t("What do you want to make?")),
+      h("p", t("Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites and apps with your studios, and you can undo everything in one click.")),
       grid,
       h("button.of-btn.of-vempty__more", { type: "button", onclick: () => { round++; draw(); } }, iconEl("shuffle"), t("More ideas")),
     );
@@ -463,8 +463,7 @@ export function createChat(vs) {
   const paintSend = () => {
     const running = session.running;
     const can = running || !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
-    // running: the OpenFini mark pulses; hovering or focusing the button shows the stop square
-    sendBtn.replaceChildren(...(running ? [markEl("of-composer__mark"), iconEl("stop-fill")] : [iconEl("arrow-up")]));
+    sendBtn.replaceChildren(iconEl(running ? "stop-fill" : "arrow-up")); // Stop is always visible during a run
     sendBtn.classList.toggle("running", running);
     sendBtn.classList.toggle("idle", !can);
     sendBtn.setAttribute("aria-disabled", String(!can));
@@ -821,15 +820,16 @@ export function createChat(vs) {
   mic.after(voiceBtn);
   paintVoice();
   // ------------------------------------------------------------ pills
-  const MODES = { careful: "Ask for every change", balanced: "Ask for risky steps", auto: "Auto-apply" };
+  const MODES = { careful: N_("Ask for every change"), balanced: N_("Ask for risky steps"), auto: N_("Auto-apply") };
+  const THINKING = { off: N_("Thinking off"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high") };
   function paintPills() {
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
     modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${p?.label || "Provider"} · ${s.model.split("/").pop()}` : "Demo (offline)"}${ov.model ? " (this chat)" : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
-    modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${MODES[s.approval]}${ov.approval ? " (this chat)" : ""}`));
+    modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${t(MODES[s.approval])}${ov.approval ? ` ${t("(this chat)")}` : ""}`));
     paintVoice();
-    thinkPill.replaceChildren(iconEl("lightbulb"), h("span", s.reasoning === "off" ? "Thinking off" : `Thinking ${s.reasoning}`));
+    thinkPill.replaceChildren(iconEl("lightbulb"), h("span", t(THINKING[s.reasoning] || THINKING.off)));
     paintSend();
   }
   modelPill.addEventListener("click", () => vs.openModelPicker(modelPill));
@@ -838,8 +838,8 @@ export function createChat(vs) {
     const own = session.overrides?.approval;
     const toggle = (key, label) => ({ label, checked: vibeStore.settings[key] !== false, run: () => vibeStore.saveSettings({ [key]: vibeStore.settings[key] === false }) });
     showContextMenu(app, r.left, r.top - 230, [
-      ...Object.entries(MODES).map(([k, v]) => ({ label: v, checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
-      { label: own ? "Use the default mode in this chat" : "Pin this mode to this chat (then changes apply only here)", run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
+      ...Object.entries(MODES).map(([k, v]) => ({ label: t(v), checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
+      { label: own ? t("Use the default mode in this chat") : t("Pin this mode to this chat (then changes apply only here)"), run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
       "-",
       toggle("planApps", t("Show a plan before building an app")),
       toggle("autoFix", t("Fix errors in apps automatically")),
