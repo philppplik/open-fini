@@ -12,15 +12,16 @@
 // Primitives, text, shapes and nodes with modifiers need the kernel's evaluated mesh: pass `geometry(node, model) →
 // MeshData | null` (world/evaluate.js in the studio; without it such nodes are empty groups, and mesh bodies show
 // without their modifiers). `invalidate(ids)` makes the next `apply` ask the resolver again, for results that arrive
-// later. Instances share the geometry of the node they show.
+// later. `live(node) → MeshData | null` replaces a node's stored mesh while it is edited. Instances share the geometry of the node they show.
 //
 // Public API
-//   createSync(THREE, { geometry?, texture?, settings? }) → {
+//   createSync(THREE, { geometry?, live?, texture?, settings? }) → {
 //     root: THREE.Group, apply(model, sceneId), rebuild(model, sceneId), invalidate(ids), objectFor(id), idOf(object),
+//     moveGeometry(mesh, positions)   new vertex positions for a MeshData of the resolver, in place (dragging)
 //     camera(aspect) → THREE.Camera | null (the scene camera), stats(), dispose() }
 //   lightIntensity(light) → the three.js intensity of a model light (physical units, glTF's KHR_lights_punctual)
 import { readBody } from "../../engine/world/mesh-body.js";
-import { drawable } from "../../engine/world/drawable.js";
+import { drawable, refreshDrawable } from "../../engine/world/drawable.js";
 import { createMaterialCache } from "./materials.js";
 
 const RAD = Math.PI / 180;
@@ -46,7 +47,7 @@ export function lightIntensity(light) {
 
 /**
  * @param {any} THREE
- * @param {{ geometry?: (node: object, model: object) => object|null, texture?: (id: string) => any, settings?: object }} [o]
+ * @param {{ geometry?: (node: object, model: object) => object|null, live?: (node: object) => object|null, texture?: (id: string) => any, settings?: object }} [o]
  */
 export function createSync(THREE, o = {}) {
   const root = new THREE.Group();
@@ -68,6 +69,8 @@ export function createSync(THREE, o = {}) {
       const e = resolvedData(o.geometry(node, model));
       if (e) return e;
     }
+    const live = o.live?.(node);
+    if (live) return resolvedData(live);
     if (typeof node.mesh === "string") {
       const entry = model.meshes?.[node.mesh];
       if (entry?.body instanceof Uint8Array) {
@@ -100,7 +103,7 @@ export function createSync(THREE, o = {}) {
       for (const gr of d.groups) geometry.addGroup(gr.start, gr.count, gr.mat);
       geometry.computeBoundingSphere();
       const bytes = d.positions.byteLength + d.normals.byteLength + (d.uvs?.byteLength || 0) + (d.colors?.byteLength || 0) + d.index.byteLength;
-      g = { geometry, refs: 0, bytes, triangles: d.triangles, groups: d.groups.length ? Math.max(...d.groups.map((x) => x.mat)) + 1 : 1 };
+      g = { geometry, drawable: d, refs: 0, bytes, triangles: d.triangles, groups: d.groups.length ? Math.max(...d.groups.map((x) => x.mat)) + 1 : 1 };
       geoms.set(src.key, g);
     }
     g.refs++;
@@ -334,6 +337,13 @@ export function createSync(THREE, o = {}) {
     setSettings(s) {
       settings = s;
       for (const rec of recs.values()) if (rec.node.type === "light") updateLight(rec.obj, rec.node.light || {});
+    },
+    moveGeometry(mesh, positions) {
+      const g = geoms.get(resolved.get(mesh));
+      if (!g) return;
+      refreshDrawable(g.drawable, mesh, positions);
+      g.geometry.attributes.position.needsUpdate = g.geometry.attributes.normal.needsUpdate = true;
+      g.geometry.computeBoundingSphere();
     },
     objectFor: (id) => recs.get(id)?.obj || null,
     idOf(object) {

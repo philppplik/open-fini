@@ -22,7 +22,9 @@ import { add, sub, scale, dot, norm, len, linear, applyLinear, invert, IDENTITY,
 import { boundsOf, primMeshData, bodyMeshData, localBounds } from "./geometry.js";
 import { project, worldPerPixel, ray } from "./camera.js";
 
-export const SNAP_DEFAULTS = Object.freeze({ on: false, move: 0.25, rotate: 15, scale: 0.1 });
+export const SNAP_DEFAULTS = Object.freeze({ on: false, move: 0.25, rotate: 15, scale: 0.1, to: Object.freeze(["grid"]) });
+/** What moves snap to: the grid or its increments, and elements of the meshes on screen (world/edit/snap.js). */
+export const SNAP_TARGETS = Object.freeze(["grid", "vertex", "edge", "face"]);
 export const PIVOTS = Object.freeze(["median", "individual", "active", "cursor", "bounds"]);
 export const AXES = Object.freeze({ x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] });
 
@@ -64,8 +66,9 @@ export function beginTransform(model, ids, { mode = "move", pivot = "median", cu
   return { mode, items, pivot: center, pivotMode: PIVOTS.includes(pivot) ? pivot : "median", active: act?.id || null };
 }
 
-/** Unit axes of a constraint space: the world axes, or the active item's own axes ("local"). */
+/** Unit axes of a constraint space: the world axes, axes the session brings (mesh elements: "normal"), or the active item's own axes ("local"). */
 export function axesOf(session, space = "global") {
+  if (session.axes?.[space]) return session.axes[space];
   const it = session.items.find((x) => x.id === session.active);
   if (space !== "local" || !it) return [AXES.x, AXES.y, AXES.z];
   return linear(it.W).map(norm);
@@ -206,14 +209,15 @@ export function constrainedFactors(k, axis = null, plane = null, basis = null) {
 // ------------------------------------------------------------------------------------------- constraints and typing
 
 /**
- * The next constraint after pressing X, Y or Z (Shift: the plane without that axis): global, then local, then none.
+ * The next constraint after pressing X, Y or Z (Shift: the plane without that axis): global, then local (or `own`),
+ * then none. `cur.start` marks a constraint the tool began with (extrude: along the normal).
  * @param {{ axis: string, space: string, plane: boolean } | null} cur
  */
-export function nextConstraint(cur, key, shift = false) {
+export function nextConstraint(cur, key, shift = false, own = "local") {
   const axis = String(key).toLowerCase();
   if (!AXES[axis]) return cur;
-  if (!cur || cur.axis !== axis || cur.plane !== shift) return { axis, space: "global", plane: shift };
-  if (cur.space === "global") return { axis, space: "local", plane: shift };
+  if (!cur || cur.axis !== axis || cur.plane !== shift || cur.start) return { axis, space: "global", plane: shift };
+  if (cur.space === "global") return { axis, space: own, plane: shift };
   return null;
 }
 

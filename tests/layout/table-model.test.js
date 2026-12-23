@@ -123,7 +123,11 @@ test("pagination repeats header rows and keeps merged rows together", () => {
   assert.ok(chunks.length >= 3);
   assert.equal(chunks[0].from, 0);
   assert.equal(chunks[chunks.length - 1].to, 8);
+  // a table on a page points back to it: runtime fields must neither break the copy nor end up in it
+  t._page = { root: { children: [t] } };
+  t._parent = t._page.root;
   const s = M.sliceRows(t, chunks[1].from, chunks[1].to);
+  assert.equal("_page" in s, false);
   assert.equal(s.headerRows, 1);
   assert.equal(s.cells[0][0].v, "Column 1");
   const tm = M.createTable({ rows: 5, cols: 1, headerRows: 1 });

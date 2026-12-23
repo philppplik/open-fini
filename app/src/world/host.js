@@ -15,6 +15,8 @@ import { OfficeProject } from "../core/office.js";
 import { starterModel } from "./template.js";
 import { mountWorld, clearWorldPanels } from "./workspace.js";
 import { registerWorldCommands } from "../commands/world.js";
+import { fillWorldMenus } from "./menus.js";
+import { WORLD_MENUS } from "../studios/world.js";
 import { platform } from "../platform/index.js";
 import { IMPORT_EXTENSIONS } from "../engine/world/formats/index.js";
 
@@ -87,6 +89,7 @@ export async function syncWorld(app, into = area) {
   if (!commands) {
     commands = true;
     registerWorldCommands(app);
+    fillWorldMenus(WORLD_MENUS);
   }
   for (const doc of [...live]) {
     if (app.docs.includes(doc)) continue;

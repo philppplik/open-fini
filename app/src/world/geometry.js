@@ -12,6 +12,7 @@
 //   kernelMesh(node, model) → kernel mesh | null (cached; the base mesh modifiers start from, evaluate.js)
 //   setEvaluated(node, { data, bounds }) / evaluatedOf(node)   the result of a modifier stack, used for bounds and counts
 //   localBounds(model, id) / worldBounds(model, id) / boundsOf(model, ids) / sceneBounds(model, sceneId)
+//   meshCounts(model, id) → { v, f, t }
 //   faceCount(model, id) → faces of the node's geometry (statistics, descriptions)
 import { primitive } from "../engine/world/mesh/prims.js";
 import { toMeshData, meshFromBody } from "../engine/world/mesh/ofwm.js";
@@ -139,6 +140,14 @@ export function sceneBounds(model, sceneId) {
   };
   for (const id of ids) visit(id);
   return unionBounds(list);
+}
+
+/** { v, f, t }: vertices, faces and triangles of a node's shown geometry (the statistics overlay). */
+export function meshCounts(model, id) {
+  const n = model?.nodes?.[id];
+  if (n?.type === "instance" && typeof n.of === "string" && n.of !== id) return meshCounts(model, n.of);
+  const d = n?.type === "mesh" ? evaluatedOf(n)?.data || nodeGeometry(n, model) : null;
+  return d ? { v: d.positions.length / 3, f: d.faceSizes.length, t: d.corners.length - 2 * d.faceSizes.length } : { v: 0, f: 0, t: 0 };
 }
 
 /** Number of faces drawn for a node (0 for nodes without geometry). */

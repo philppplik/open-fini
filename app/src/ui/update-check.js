@@ -76,7 +76,8 @@ export async function checkForUpdatesCommand(app) {
 /** Start-up hook: checks at most once a day, only when automatic checks are on (off by default). Never opens a modal:
  *  a quiet toast says an update is available (or, with background download, ready) and offers to open the dialog. */
 export async function maybeAutoCheck(app) {
-  const dev = !(await buildInfo())?.version;
+  const info = await buildInfo();
+  const dev = !info?.version || !!info.development;
   if (!shouldAutoCheck({ auto: app.prefs.updateCheckAuto, lastCheck: app.prefs.updateLastCheck, offline: !!app.prefs.offlineMode, safeMode: app.safeMode, dev })) return;
   const open = async () => (await import("./update-dialog.js")).showUpdateDialog(app, { noCheck: true });
   const s = await checkNow(app);
