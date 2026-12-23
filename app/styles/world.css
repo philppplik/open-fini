@@ -242,6 +242,7 @@
 .of-world-bake select { height: 28px; padding: 0 6px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-app); color: inherit; font: inherit; }
 .of-world-bake__maps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
 .of-world-bake__maps label { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.of-world-bake [hidden] { display: none; }
 .of-world-bake__status { min-height: 1.4em; margin: 8px 0 0; }
 @media (max-width: 640px) { .of-world-bake { grid-template-columns: 1fr; } }
 

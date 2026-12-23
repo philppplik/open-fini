@@ -1205,6 +1205,12 @@ T1 + T2 ─> T7 ─┬─> T16
   CPU in the worker pool. Not built: ambient occlusion, environment, blue noise and time nodes, node groups, and the
   asynchronous compile (a change of the structure can cost one short pause). `registerMaterialSource` is the seam for
   the asset library (S2.11).
+* As built, part 2 (nodes, baking): `app/src/ui/nodes/` is a generic node canvas (pure model plus view) without knowledge
+  of materials; `world/material/editor.js` gives it the material schema. It is a split below the viewport instead of a
+  dockable tab. Baking has one reference on the CPU (`engine/world/material/bake.js`, also for `ofini world bake` and for
+  UV layouts) and a fast way for tiles on the GPU (`world/render/bake.js`); `gpu-materials.js` compares both. Measured in
+  the browser (Adreno 7xx, wood with three maps): CPU pool 17 s, GPU 4 s for 1024 pixels; GPU 14 s for 2048 and 41 s for
+  4096. Exports bake at 1024 pixels. Images go to Pixel Studio and back through `doc.assetLink.save`.
 * Files: `app/src/engine/world/material/**`, `app/src/world/render/materials.js`, `app/src/ui/nodes/**`,
   `app/src/world/panels/material-editor.js`, `tests/world/material/*.test.js`, `tests/ui/nodes.test.js` (pure graph
   editing model), `docs/world-studio.md`.

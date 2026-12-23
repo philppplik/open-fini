@@ -52,6 +52,7 @@ export function registerWorldCommands(app) {
   def("world.edit.boundary", "Select Open Edges", act("edit.boundary"), { enabled: editing });
   def("world.edit.sharp", "Select Sharp Edges", act("edit.sharp"), { enabled: editing });
   def("world.edit.nonManifold", "Select Non-Manifold", act("edit.nonManifold"), { enabled: editing });
+  def("world.material.bake", "Bake Material…", () => ws().bakeMaterial(), { icon: "images", enabled: (a) => !!ws()?.nodes || hasSel(a) });
   def("world.edit.material", "Select Same Material", act("edit.material"), some);
   def("world.edit.normal", "Select Same Direction", act("edit.normal"), some);
   def("world.edit.checker", "Checker Deselect", act("edit.checker"), some);

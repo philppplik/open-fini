@@ -192,7 +192,7 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 | `ofini world convert <in> <out> [--up y\|z] [--units m\|cm\|mm\|in] [--apply-modifiers]` | Between `.ofini`, GLB, glTF, OBJ, STL and PLY; `--up` and `--units` set the OBJ, STL and PLY output |
 | `ofini world optimize <in> <out> [--simplify 0.5\|--max-tris N] [--quantize]` | Merges duplicates, welds, prunes, simplifies (meshoptimizer) and prints a before and after report |
 | `ofini world export <file...> --format glb\|gltf\|obj\|stl\|ply [--scene] [--node] [--bake]` | Export with the export report; `--bake` applies modifier stacks |
-| `ofini world bake <file> --material <id> [--size 2048] [--out dir]` | Base color, metallic, roughness and emissive maps of a material |
+| `ofini world bake <file> --material <id> [--size 2048] [--object id] [--seam 0.12] [--out dir]` | Base color, metallic, roughness, normal, emissive and height maps of a material and its nodes, as a repeating tile or, with `--object`, for the UV map of one object |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
 | `ofini world render <file> --preview [--camera] [--size WxH] [--turntable N] [--out]` | PNG from the software rasterizer (approximate) |
@@ -203,8 +203,9 @@ Current limits:
   preview has no shadows, image lighting or textures.
 * `--texture-max`, `--webp`, `--avif` and `--meshopt` are reported as skipped: there is no headless image codec or
   meshopt encoder.
-* `bake` writes the constants of the material's output node and copies a base color image; other graph nodes are not
-  evaluated. USDZ is not supported.
+* `bake` and exports to glTF and OBJ evaluate material nodes on the CPU (about 5 to 20 seconds for a tile of 1024 pixels);
+  nodes that depend on the camera are baked as seen straight on. Image textures are read from PNG files only. USDZ is not
+  supported.
 
 ```sh
 ofini new world shot.ofini --template product

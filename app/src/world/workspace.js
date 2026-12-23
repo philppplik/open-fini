@@ -382,6 +382,8 @@ export function mountWorld(host, doc, app) {
   }
 
   // ------------------------------------------------------------------------------------------- node editor
+  /** The material the panel shows, or the first of the selection. */
+  const selectedMaterial = () => ctl.selection.map((id) => prj.model.nodes[id]?.mats?.[properties.materialSlot] || prj.model.nodes[id]?.mats?.find(Boolean)).find(Boolean);
   function closeNodes() {
     if (!nodes) return;
     api.preview(null);
@@ -1039,7 +1041,7 @@ export function mountWorld(host, doc, app) {
     },
     /** The node editor below the viewport, for a material: at a node, or adding one that feeds `input`. */
     async openNodes(materialId, node = null, input = null) {
-      materialId ||= ctl.selection.map((id) => prj.model.nodes[id]?.mats?.[properties.materialSlot] || prj.model.nodes[id]?.mats?.find(Boolean)).find(Boolean);
+      materialId ||= selectedMaterial();
       if (!prj.model.materials[materialId]) return app.toast(t("Give the object a material first."), "primary", 3000);
       if (!nodes) {
         const { createMaterialEditor } = await import("./material/editor.js");
@@ -1052,7 +1054,8 @@ export function mountWorld(host, doc, app) {
       nodes.open(materialId, { node, input });
     },
     closeNodes,
-    async bakeMaterial(id) {
+    async bakeMaterial(id = nodes?.material || selectedMaterial()) {
+      if (!prj.model.materials[id]) return app.toast(t("Give the object a material first."), "primary", 3000);
       (await import("./material/bake-dialog.js")).openBake(api, id);
     },
     async editTexture(id) {

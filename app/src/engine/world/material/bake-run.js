@@ -26,9 +26,10 @@ const directRows = ({ material, images = {}, ...options }) => bakeRows(material,
 
 export async function bakeImages(material, { maps, size, seam = 0, mesh = null, images = {}, rows = directRows, whole = null, png = mapPng, onProgress = () => {}, signal = null } = {}) {
   // the GPU takes large parts at once; what it cannot do (null) goes to `rows`
-  const quick = whole && !mesh ? await whole({ material, maps, size, from: 0, to: Math.min(size, 1024), seam }).catch(() => null) : null;
+  const part = Math.max(256, Math.floor(2 ** 20 / 2 / size)); // rows per drawing: short enough for the window to stay alive
+  const quick = whole && !mesh ? await whole({ material, maps, size, from: 0, to: Math.min(size, part), seam }).catch(() => null) : null;
   signal?.throwIfAborted();
-  const band = quick ? 1024 : Math.max(16, Math.ceil(size / 24));
+  const band = quick ? part : Math.max(16, Math.ceil(size / 24));
   const parts = [];
   for (let from = 0; from < size; from += band) parts.push([from, Math.min(size, from + band)]);
   const data = Object.fromEntries(maps.map((m) => [m, new Uint8ClampedArray(size * size * 4)]));

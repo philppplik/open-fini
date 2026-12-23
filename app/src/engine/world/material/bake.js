@@ -348,17 +348,17 @@ export function bakedMaterial(material, textures, { name = material.name, image 
     const k = key.slice(out.id.length + 1);
     if (key.startsWith(`${out.id}.`) && defs[k] && !has.has(k) && k !== "height" && defs[k].type !== "normal") inputs[k] = average(material, k, image);
   }
-  const nodes = { g1: { id: "g1", type: "output.pbr", at: [420, 60], in: inputs } };
+  const nodes = { g1: { id: "g1", type: "output.pbr", in: inputs } };
   const wires = [];
-  const add = (id, y, type, tex, to) => {
-    nodes[id] = { id, type, at: [100, y], in: { image: { tex } } };
+  const add = (id, type, tex, to) => {
+    nodes[id] = { id, type, in: { image: { tex } } };
     for (const [socket, input] of to) wires.push([id, socket, "g1", input]);
   };
   const clear = (material.blend || "opaque") !== "opaque";
-  if (textures.baseColor) add("g2", 0, "texture.image", textures.baseColor, [["color", "baseColor"], ...(clear ? [["alpha", "alpha"]] : [])]);
-  if (textures.orm) add("g3", 170, "texture.image", textures.orm, [["g", "roughness"], ["b", "metallic"], ...(links.has(`${out.id}.occlusion`) ? [["r", "occlusion"]] : [])]);
-  if (textures.normal) add("g4", 340, "texture.normal", textures.normal, [["normal", "normal"]]);
-  if (textures.emissive) add("g5", 510, "texture.image", textures.emissive, [["color", "emissive"]]);
+  if (textures.baseColor) add("g2", "texture.image", textures.baseColor, [["color", "baseColor"], ...(clear ? [["alpha", "alpha"]] : [])]);
+  if (textures.orm) add("g3", "texture.image", textures.orm, [["g", "roughness"], ["b", "metallic"], ...(links.has(`${out.id}.occlusion`) ? [["r", "occlusion"]] : [])]);
+  if (textures.normal) add("g4", "texture.normal", textures.normal, [["normal", "normal"]]);
+  if (textures.emissive) add("g5", "texture.image", textures.emissive, [["color", "emissive"]]);
   for (const [, , , to] of wires) delete inputs[to];
   if (textures.normal) delete inputs.normal;
   const { id: _id, graph: _g, anim: _a, gltfExtensions: _x, ...rest } = material;
