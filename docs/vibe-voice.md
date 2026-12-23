@@ -18,7 +18,7 @@ intelligence ▸ Voice*. User guide: [vibe-studio.md](vibe-studio.md).
 
 ## Hands-free: talking to the app
 
-Press **Talk** at the bottom of the window (`Ctrl+Alt+Space`, `Cmd+Option+Space` on a Mac) and speak. A bar shows what was heard,
+Press **Talk** at the bottom of the window (`Ctrl+Alt+V`, `Cmd+Option+V` on a Mac) and speak. A bar shows what was heard,
 what is being done, and *Stop*. The microphone is off until you press it, and goes off again after one sentence. The first time, the
 bar says where speech is turned into text and waits for *Start listening*. While it listens, the microphone button is filled and pulses.
 

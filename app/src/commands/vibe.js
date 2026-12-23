@@ -8,7 +8,7 @@ export function registerVibeCommands(app) {
   def("vibe.stop", "Stop", () => vibe().session.abort(), { shortcut: "Escape", enabled: (a) => live(a) && a.vibe.session.running });
   // voice control (vibe/voice-control.js, loaded on first use; docs/vibe-voice.md)
   const voice = (opts) => (a) => import("../vibe/voice-control.js").then((m) => m.openVoice(a, opts));
-  app.registerCommand("voice.talk", { label: "Talk to OpenFini", icon: "mic", shortcut: "Mod+Alt+Space", run: voice() });
+  app.registerCommand("voice.talk", { label: "Talk to OpenFini", icon: "mic", shortcut: "Mod+Alt+V", run: voice() });
   app.registerCommand("voice.dictate", { label: "Dictate into a Text Field", icon: "input-cursor-text", run: voice({ dictate: true }) });
   app.registerCommand("voice.close", { label: "Close Voice Control", icon: "mic-mute", enabled: (a) => !!a.voice, run: (a) => a.voice.close() });
   // global kill switch: every chat, quick action and sub-agent (works in every studio)
