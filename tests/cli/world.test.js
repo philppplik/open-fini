@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { main, COMMANDS } from "../../cli/lib/main.mjs";
+import { main, COMMANDS } from "../packaging/_ofini-runner.js";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { WORLD_COMMANDS } from "../../cli/lib/world.mjs";
 import { LINT_RULES } from "../../cli/lib/world-lint.mjs";

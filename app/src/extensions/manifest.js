@@ -6,7 +6,7 @@ export const MANIFEST_FILE = "openfini-extension.json";
 export const API_VERSION = 1;
 export const STUDIO_IDS = ["vector", "pixel", "layout", "code", "vibe"];
 export const MENU_NAMES = ["File", "Edit", "Layer", "Arrange", "Shape", "Select", "Filter", "Text", "Document", "View", "Insert", "Go", "Studio", "Help", "context:canvas", "context:code", "context:explorer", "context:layers", "context:text"];
-export const FLAG_PERMISSIONS = ["document.read", "document.write", "ui", "storage", "files", "export", "vibe", "commands"];
+export const FLAG_PERMISSIONS = ["document.read", "document.write", "ui", "storage", "files", "export", "vibe", "commands", "assets"];
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,30}\.[a-z0-9][a-z0-9-]{1,40}$/;
 const LOCAL_ID = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 const TOOL_NAME = /^[a-z][a-z0-9_]{1,40}$/;
@@ -15,7 +15,7 @@ const ICON_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const VAR_RE = /^--(of|sl)-[a-z0-9-]{1,60}$/;
 const VALUE_RE = /^(?!.*(url\(|@import|expression|javascript:))[#a-zA-Z0-9\s.,%()/_+*-]{1,200}$/;
 const KEY_RE = /^(?:(?:Mod|Alt|Shift)\+)*(?:[A-Z0-9]|F\d{1,2}|Enter|Escape|Tab|Space|Backspace|Delete|Arrow(?:Up|Down|Left|Right)|[\[\]\\;'",./=+-])$/;
-const ACTIVATION = /^(onStartup|onStudio:(vector|pixel|layout|code|vibe)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$/;
+const ACTIVATION = /^(onStartup|onAssets|onStudio:(vector|pixel|layout|code|vibe)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$/;
 const LIMITS = { commands: 100, menus: 100, keybindings: 100, panels: 10, themes: 20, templates: 50, importers: 20, exporters: 20, vibeTools: 20, vibeSkills: 20, snippets: 300, settings: 40 };
 
 /** Normalizes an origin pattern ("https://api.example.com", "https://*.example.com", "http://localhost:8080") or null. */
@@ -345,7 +345,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
   // activation: explicit events + the ones implied by the contributions (like VS Code)
   const events = list(r, "activationEvents", raw.activationEvents, 50).filter((e, i) => {
     if (typeof e === "string" && ACTIVATION.test(e)) return true;
-    r.err(`activationEvents[${i}]`, `“${e}” is not valid. Use onStartup, onStudio:<studio>, onCommand:<command id> or onFileType:<extension>`);
+    r.err(`activationEvents[${i}]`, `“${e}” is not valid. Use onStartup, onAssets, onStudio:<studio>, onCommand:<command id> or onFileType:<extension>`);
     return false;
   });
   for (const e of events) if (e.startsWith("onCommand:") && !hasCmd(e.slice(10))) r.warn("activationEvents", `${e} refers to a command that is not declared in contributes.commands`);
@@ -398,6 +398,7 @@ export function describePermission(p) {
     export: { label: "Render exports", risk: "medium", text: "Can render pages and layers of the open document to PNG, JPEG, WebP or SVG data (it still needs the Save permission to write files)." },
     vibe: { label: "Extend the Vibe assistant", risk: "medium", text: "Can add tools and skills to Vibe Studio. Its tools always ask for your approval before running." },
     commands: { label: "Run other commands", risk: "high", text: "Can run any OpenFini menu command, for example save, close or export." },
+    assets: { label: "Add a source to the Assets panel", risk: "low", text: "Can offer icons in the Assets panel. It gets the words you search for there, not your document." },
   };
   return { label: T[p]?.label || p, risk: T[p]?.risk || "high", text: T[p]?.text || "" };
 }

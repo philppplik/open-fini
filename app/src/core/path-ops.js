@@ -9,7 +9,7 @@ import { clone } from "./util.js";
 import { t } from "../i18n/index.js";
 import { createNode, isShape, shapeGeometry, worldMatrix, visualBounds, solid } from "./nodes.js";
 import { mul, invert, ident, rectTransform, rectUnion } from "./math.js";
-import { LABELS, compareOrder, topLevelSelection } from "./ops.js";
+import { LABELS, compareOrder, keepCredits, topLevelSelection } from "./ops.js";
 import { transformPath, flattenPath } from "../engine/vector/path.js";
 import { offsetPath, simplifyPath, smoothPath, reversePath, pixelAlign } from "../engine/vector/pathops.js";
 import { booleanPaths } from "../engine/vector/boolean.js";
@@ -118,6 +118,7 @@ export function buildShapes(app, { nodes, pieces }, hit, { remove = false } = {}
       n.opacity = src.opacity;
       n.blend = src.blend;
       n.fx = clone(src.fx || []);
+      keepCredits(n, nodes);
       doc.insert(n, parent, at + i);
       created.push(n);
     });

@@ -5,7 +5,8 @@
 // Pure algorithms: engine/pixel/native-edit.js.
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { mul, scale as scaleM } from "../../core/math.js";
-import { paintTarget, layerSpaceMask, setMask, Mask } from "../../core/pixel.js";
+import { paintTarget, layerSpaceMask, setMask } from "../../core/pixel.js";
+import { Mask } from "../../engine/pixel/index.js";
 import { rasterizeNodes } from "../../core/raster.js";
 import { NATIVE_EDITS } from "../../engine/pixel/native-edit-list.js";
 

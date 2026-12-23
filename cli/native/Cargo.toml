@@ -1,0 +1,52 @@
+# The `ofini` command as one small native program: the bundled JavaScript of cli/ run by an embedded QuickJS, without
+# Node.js (docs/adr/0038-installed-cli.md). Built by scripts/ofini-bin.mjs, which makes the bundle first.
+[package]
+name = "ofini"
+version = "1.4.0-beta.1"
+description = "OpenFini command line tool"
+authors = ["OpenFini contributors"]
+license = "MIT"
+repository = "https://github.com/philppplik/open-fini"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+[[bin]]
+name = "ofini"
+path = "src/main.rs"
+
+[features]
+# development only: read the bundle from the file named by OFINI_BUNDLE_FILE, to try JavaScript changes without a build
+external-bundle = []
+
+[dependencies]
+# QuickJS-ng (MIT) and its Rust bindings (MIT)
+rquickjs = { version = "0.15", default-features = false, features = ["std", "loader"] }
+# WebAssembly interpreter (MIT OR Apache-2.0) for the two libraries of the modifier stack
+wasmi = { version = "2", default-features = false, features = ["std", "validate"] }
+flate2 = "1"
+sha2 = "0.10"
+getrandom = "0.3"
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Threading", "Win32_System_Environment"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# the interpreters are the hot code
+[profile.release.package.rquickjs-sys]
+opt-level = 3
+
+[profile.release.package.wasmi]
+opt-level = 3
+
+[workspace]
