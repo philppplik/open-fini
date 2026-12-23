@@ -11,16 +11,20 @@
 // model (cheap, since the model is the truth: sync.rebuild()). A loss within 10 s of a custom shader activation
 // (`noteShaderActivation()`) switches the document to shader safe mode (§16.1) and calls `onSafeMode()`.
 //
-// Pure parts (no DOM, no three.js; tested in Node): RENDERER_PREFS, TIERS, tierSettings, chooseBackend, probe (with
-// an injected environment), toneMappingOf, frameBudget.
+// A graphics driver may never answer. `probe` waits a limited time for the adapter and then goes on without WebGPU;
+// world/view.js limits the start as a whole and offers another try.
+//
+// Pure parts (no DOM, no three.js; tested in Node): RENDERER_PREFS, TIERS, tierSettings, chooseBackend, within, probe
+// (with an injected environment), toneMappingOf, frameBudget.
 //
 // Public API
 //   RENDERER_PREFS, TIERS
 //   probe(env = globalThis) → Promise<{ webgpu: {...} | null, webgl2: {...} | null }>
+//   within(promise, ms) → Promise        rejects with the code "timeout" when there is no answer after ms
 //   chooseBackend(preference, caps) → "webgpu" | "webgl2" | "none"
 //   tierSettings(render, kind, { mobile? }) → resolved tier settings (anti-aliasing, shadows, pixel ratio, tone, ...)
 //   toneMappingOf(THREE, name) → three.js tone mapping constant
-//   createBackend(THREE, { canvas, preference?, caps?, render?, mobile?, onLost?, onRestored?, onSafeMode?, now? })
+//   createBackend(THREE, { canvas, preference?, caps?, render?, mobile?, onLost?, onRestored?, onSafeMode?, onFailed?, now? })
 //     → Promise<Backend>  { kind, renderer, caps, settings, info(), applySettings(render), resize(w, h, dpr),
 //                           noteShaderActivation(), safeMode, losses, simulateLoss(), dispose() }
 export const RENDERER_PREFS = Object.freeze(["auto", "webgpu", "webgl2"]);
@@ -76,15 +80,27 @@ export function tierSettings(render, kind = "webgpu", { mobile = false, maxTextu
   };
 }
 
+const ADAPTER_LIMIT = 5000;
+
+/** The promise, or a rejection with the code "timeout" when it has not settled after `ms`. */
+export function within(promise, ms) {
+  let timer = 0;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(`No answer after ${ms / 1000} s.`), { code: "timeout" })), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Probes WebGPU and WebGL 2. `env` supplies `navigator` and `document` (or `OffscreenCanvas`), so tests inject fakes.
  * @param {any} [env]
+ * @param {{ adapterLimit?: number }} [o] how long to wait for a WebGPU adapter, in milliseconds
  */
-export async function probe(env = globalThis) {
+export async function probe(env = globalThis, { adapterLimit = ADAPTER_LIMIT } = {}) {
   const out = { webgpu: null, webgl2: null };
   try {
     const gpu = env.navigator?.gpu;
-    const adapter = gpu ? await gpu.requestAdapter({ powerPreference: "high-performance" }) : null;
+    const adapter = gpu ? await within(gpu.requestAdapter({ powerPreference: "high-performance" }), adapterLimit) : null;
     if (adapter) {
       const info = adapter.info || {};
       const limits = {};
@@ -244,6 +260,8 @@ export async function createBackend(THREE, o) {
       }
       renderer = await make();
       o.onRestored?.(renderer);
+    } catch (err) {
+      if (!disposed) o.onFailed?.(err);
     } finally {
       restoring = false;
     }
