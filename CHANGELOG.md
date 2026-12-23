@@ -21,6 +21,8 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio toolbar follows the tool**: orientation, pivot and snapping show with the move, rotate and scale tools, selection shapes with the select tool; views and overlays open from two menu buttons. The new *Select* menu holds the selection commands.
 
 ### Fixed
+- **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
+  rendered films slowed down until the scene stopped.
 - **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 

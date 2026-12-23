@@ -30,6 +30,8 @@ export async function createViewport(o) {
   let sceneId = null;
   let pipeline = null;
   let pipelineCamera = null;
+  let pipelineKey = "";
+  const keyOf = (s) => `${s.aa}|${s.tone}`; // the settings makePipeline() reads
   let scenePass = null;
   let warm = 0; // how many shaders were compiled when the last frame was drawn
   let size = [o.canvas.width || 1, o.canvas.height || 1];
@@ -52,9 +54,7 @@ export async function createViewport(o) {
   const backend = await createBackend(THREE, {
     ...o,
     onRestored(renderer) {
-      pipeline?.dispose?.();
-      pipeline = null;
-      pipelineCamera = null;
+      dropPipeline();
       env.dispose(); // textures of the lost device are re-created and uploaded again
       if (model) {
         sync.rebuild(model, sceneId);
@@ -66,9 +66,19 @@ export async function createViewport(o) {
   sync.setSettings(backend.settings);
   const picker = createPicker(THREE, () => backend.renderer);
 
+  // RenderPipeline.dispose() frees only its own quad: the passes and the temporal history own render targets in the size
+  // of the picture (about 80 MB at 1280 × 720), which stay on the graphics card until they are disposed one by one
+  let passes = [];
+  function dropPipeline() {
+    pipeline?.dispose?.();
+    for (const p of passes) p.dispose?.();
+    passes = [];
+    pipeline = scenePass = pipelineCamera = null;
+  }
+
   function makePipeline(camera) {
-    scenePass = null;
     const s = backend.settings;
+    pipelineKey = keyOf(s);
     if (s.aa !== "taa" && s.aa !== "fxaa") return null;
     const { TSL } = THREE;
     const p = new THREE.RenderPipeline(backend.renderer);
@@ -78,10 +88,14 @@ export async function createViewport(o) {
     const over = (base) => TSL.mix(base, TSL.vec4(overlayPass.rgb, 1), overlayPass.a);
     if (s.aa === "taa") {
       scenePass.setMRT(TSL.mrt({ output: TSL.output, velocity: TSL.velocity }));
-      p.outputNode = over(THREE.traa(scenePass.getTextureNode("output"), scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera));
+      const history = THREE.traa(scenePass.getTextureNode("output"), scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera);
+      passes = [scenePass, overlayPass, history];
+      p.outputNode = over(history);
     } else {
+      const edges = THREE.fxaa(TSL.renderOutput(scenePass));
+      passes = [scenePass, overlayPass, edges, edges.textureNode?.renderTarget].filter(Boolean);
       p.outputColorTransform = false;
-      p.outputNode = over(THREE.fxaa(TSL.renderOutput(scenePass)));
+      p.outputNode = over(edges);
     }
     return p;
   }
@@ -103,7 +117,7 @@ export async function createViewport(o) {
       backend.applySettings(next.renders?.[s?.render] || null);
       sync.setSettings(backend.settings);
       env.apply(scene, next.envs?.[s?.env] || null, next);
-      if (!moving || cut) pipelineCamera = null; // settings or camera may have changed
+      if (cut || pipelineKey !== keyOf(backend.settings)) pipelineCamera = null; // edits keep the pipeline and its history
     },
     camera() {
       return sync.camera(size[0] / size[1]) || ((fallbackCamera.aspect = size[0] / size[1]), fallbackCamera.updateProjectionMatrix(), fallbackCamera);
@@ -112,7 +126,7 @@ export async function createViewport(o) {
       const r = backend.renderer;
       if (!r) return; // between a loss and the rebuild
       if (pipelineCamera !== camera) {
-        pipeline?.dispose?.();
+        dropPipeline();
         pipeline = makePipeline(camera);
         pipelineCamera = camera;
       }
@@ -192,6 +206,7 @@ export async function createViewport(o) {
       return out;
     },
     dispose() {
+      dropPipeline();
       picker.dispose();
       overlay.dispose();
       sync.dispose();
