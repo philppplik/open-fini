@@ -59,8 +59,8 @@ async function insert(s) {
       if (!v) return;
       file = v.file;
     }
-    await insertSnippet(openfini, s, { file });
-    say(`Inserted “${s.label}”.`);
+    const r = await insertSnippet(openfini, s, { file });
+    say(r?.created ? `Created ${r.file} from “${s.label}”.` : `Inserted “${s.label}”.`);
   } catch (e) { say(e.message); }
 }
 
@@ -77,9 +77,12 @@ async function saveSnippet() {
 }
 
 async function loadFiles() {
+  const keep = $("file").value;
   try {
     files = await projectFiles(openfini);
     $("file").replaceChildren(...files.map((f) => Object.assign(document.createElement("option"), { value: f.path, textContent: f.path })));
+    const entry = (await openfini.document.info()).activeDocument?.websiteProject?.entry;
+    if (files.some((f) => f.path === (keep || entry))) $("file").value = keep || entry; // the page the person works on, not the first in the alphabet
     if (!files.length) say(t("noProject"));
   } catch { files = []; $("file").replaceChildren(); say(t("noProject")); }
 }
@@ -117,7 +120,7 @@ async function boot() {
   $("s-format").addEventListener("click", () => onScratch("format"));
   $("s-min").addEventListener("click", () => onScratch("minify"));
   $("s-sort").addEventListener("click", () => onScratch("sort"));
-  $("s-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("scratch").value); say("Copied."); } catch { say("Select the text and copy it."); } });
+  $("s-copy").addEventListener("click", async () => { say((await openfini.ui.copyText($("scratch").value)) ? "Copied." : "Select the text and copy it."); });
   renderList();
 }
 boot();

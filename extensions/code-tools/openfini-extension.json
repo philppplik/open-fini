@@ -2,7 +2,7 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.code-tools",
   "name": "Code Snippets & Formatter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Code studio: a snippet pack, Format document for HTML, CSS, JS and JSON, Sort CSS properties, Minify, and a manager for your own snippets.",
   "icon": "icon.svg",
   "license": "MIT",
@@ -65,15 +65,6 @@
       {
         "menu": "context:code",
         "command": "format",
-        "studios": [
-          "code"
-        ]
-      }
-    ],
-    "keybindings": [
-      {
-        "command": "format",
-        "key": "Mod+Alt+L",
         "studios": [
           "code"
         ]

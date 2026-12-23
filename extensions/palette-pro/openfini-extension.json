@@ -2,7 +2,7 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.palette-pro",
   "name": "Palette Pro",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Color palettes from your selection or an image, harmonies, a WCAG contrast checker with fix suggestions, and one-click apply.",
   "icon": "icon.svg",
   "license": "MIT",

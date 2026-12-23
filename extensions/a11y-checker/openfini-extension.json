@@ -2,7 +2,7 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.a11y-checker",
   "name": "Accessibility Checker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Audits the open document: text contrast, font sizes, alt text and reading order in designs; alt text, labels, headings, landmarks, links, focus and CSS contrast in websites. One-click fixes and a Markdown report.",
   "icon": "icon.svg",
   "license": "MIT",
