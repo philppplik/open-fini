@@ -24,14 +24,23 @@ export function openDialog(options = {}) {
   return options.key ? keyedDialogs.open(options.key, (release) => buildDialog(options, release)) : buildDialog(options);
 }
 
-function buildDialog({ title, body, buttons = [], width = 520, cls = "", onClose, noHeader = false } = {}, release) {
+function buildDialog({ title, body, buttons = [], width = 520, cls = "", onClose, noHeader = false, waitFor = [] } = {}, release) {
   const dlg = h("sl-dialog", { label: t(title), class: `of-dialog ${cls}`, "no-header": noHeader || undefined });
   dlg.style.setProperty("--width", `${width}px`); // custom properties need setProperty, not style["--x"]
   dlg.append(body);
   const footer = h("div", { slot: "footer", class: "of-dialog__footer" });
-  const close = () => dlg.hide();
+  let shown = false;
+  let done = false;
+  const gone = () => {
+    if (done) return;
+    done = true;
+    release?.();
+    dlg.remove();
+    onClose?.();
+  };
+  const close = () => (shown ? dlg.hide() : gone()); // answered before it could open
   for (const b of buttons) {
-    const btn = h("sl-button", { variant: b.variant || "default", size: "medium", outline: b.outline || undefined }, t(b.label));
+    const btn = h("sl-button", { variant: b.variant || "default", size: "medium", outline: b.outline || undefined, autofocus: b.focus || undefined }, t(b.label));
     btn.addEventListener("click", () => b.onClick?.(close, dlg));
     footer.append(btn);
   }
@@ -43,13 +52,10 @@ function buildDialog({ title, body, buttons = [], width = 520, cls = "", onClose
     });
   }
   dlg.addEventListener("sl-after-hide", (e) => {
-    if (e.target !== dlg) return;
-    release?.();
-    dlg.remove();
-    onClose?.();
+    if (e.target === dlg) gone();
   });
-  // the Shoelace autoloader registers <sl-dialog> lazily; show once it is defined (no dependency on animation frames)
-  customElements.whenDefined("sl-dialog").then(() => dlg.show?.());
+  // the Shoelace autoloader registers the elements lazily; show once they are defined (no dependency on animation frames)
+  Promise.all(["sl-dialog", ...waitFor].map((n) => customElements.whenDefined(n))).then(() => done || ((shown = true), dlg.show?.()));
   return { dlg, close };
 }
 
@@ -65,7 +71,7 @@ export function confirmDialog({ title = "Confirm", message, ok = "OK", cancel = 
     };
     const buttons = [{ label: cancel, onClick: (close) => (finish(false), close()) }];
     if (extra) buttons.push({ label: extra, onClick: (close) => (finish("extra"), close()) });
-    buttons.push({ label: ok, variant: danger ? "danger" : "primary", onClick: (close) => (finish(true), close()) });
+    buttons.push({ label: ok, variant: danger ? "danger" : "primary", focus: !danger, onClick: (close) => (finish(true), close()) });
     openDialog({ title, body: h("p.of-dialog__text", message), buttons, width: 440, onClose: () => finish(false) });
   });
 }
@@ -81,23 +87,33 @@ export function promptDialog({ title = "Enter a value", label = "", value = "", 
         resolve(v);
       }
     };
-    const { dlg } = openDialog({
+    const { dlg, close } = openDialog({
       title,
       body: input,
       width: 420,
+      waitFor: ["sl-input"], // so it can take the focus the moment the dialog opens
       buttons: [
         { label: "Cancel", onClick: (close) => (finish(null), close()) },
         { label: ok, variant: "primary", onClick: (close) => (finish(input.value), close()) },
       ],
-      onClose: () => finish(null),
+      onClose: () => {
+        document.removeEventListener("keydown", onKey, true);
+        finish(null);
+      },
     });
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        finish(input.value);
-        dlg.hide();
-      }
-    });
-    dlg.addEventListener("sl-after-show", () => input.focus());
+    // Enter accepts from the first moment on, wherever the focus still is (a button of the dialog keeps its own Enter)
+    const onKey = (e) => {
+      if (e.key !== "Enter" || e.isComposing || e.target?.closest?.("sl-button") || [...document.querySelectorAll("sl-dialog")].at(-1) !== dlg) return;
+      e.preventDefault();
+      e.stopPropagation();
+      finish(input.value ?? value); // the attribute, while the field is not set up yet
+      close();
+    };
+    document.addEventListener("keydown", onKey, true);
+    // the value is selected, so typing replaces it
+    const focus = () => (input.focus(), input.select?.());
+    dlg.addEventListener("sl-initial-focus", (e) => (e.preventDefault(), focus()));
+    dlg.addEventListener("sl-after-show", () => document.activeElement !== input && focus());
   });
 }
 

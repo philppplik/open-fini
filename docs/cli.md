@@ -2,22 +2,46 @@
 
 `ofini` works with OpenFini projects from a terminal: inspect, validate, diagnose and repair `.ofini` files, create
 new projects from the app's templates, convert Office files and export to the formats whose writers run without a
-window. It runs on Node.js 20 or later and has no dependencies beyond the repository itself. Architecture:
-[ADR 0032](adr/0032-ofini-cli.md). Diagnose and repair in detail: [doctor.md](doctor.md).
+window. It comes with the desktop app and needs nothing else. Architecture: [ADR 0032](adr/0032-ofini-cli.md) and
+[ADR 0038](adr/0038-installed-cli.md). Diagnose and repair in detail: [doctor.md](doctor.md).
 
 ## Install
 
-From a clone of the repository:
+Install the desktop app, open a **new** terminal and type `ofini help`:
+
+| Package | What to do |
+| --- | --- |
+| Windows setup or MSI | Nothing. The installer puts both commands on your PATH and the uninstaller removes them |
+| Linux `.deb`, `.rpm` | Nothing. The commands are in `/usr/bin` |
+| macOS | Drag OpenFini to *Applications*, start it, then *Help ▸ Command Line Tool… ▸ Install command line tool*. macOS may ask for your password, because the links go to `/usr/local/bin` |
+| Linux AppImage | *Help ▸ Command Line Tool… ▸ Install command line tool* puts a copy in `~/.local/bin`; starting a newer AppImage updates it. Without the app window: `./OpenFini*.AppImage setup install` |
+
+There are two names for one program:
+
+| You type | What happens |
+| --- | --- |
+| `ofini <command>` | Runs the command in the terminal |
+| `openfini <command>` | The same |
+| `openfini poster.ofini`, `openfini .` | Opens the file or folder in the app; the terminal stays free |
+| `openfini` | Opens the app |
+
+A command name wins over a file of the same name: `openfini ./info` opens the file.
+
+*Settings ▸ Command line* shows the state, version and location, with *Repair* and *Remove*. In a terminal,
+`ofini setup` does the same (`status`, `install`, `repair`, `remove`; `--dry-run` only shows the steps), and
+`ofini doctor` includes the installation. The version is always the app's own.
+
+**With Node.js.** From a clone of the repository the same commands run on Node.js 20 or later:
 
 ```sh
 npm link            # or: npm install -g .   puts `ofini` on your PATH
-ofini version
 npx ofini help      # without installing (inside the clone)
 npm run ofini -- info poster.ofini
+npm run ofini:bin   # builds the standalone program (needs Rust and a C compiler)
 ```
 
-The desktop app does not install the command: it would need Node.js and the engine modules on disk, which the app
-bundle does not ship (see [ADR 0032](adr/0032-ofini-cli.md) ▸ Desktop). Shell completion:
+The installed program uses a JavaScript interpreter without a just-in-time compiler: most commands take well under a
+second, but heavy work such as `world render --preview` or simplifying large meshes is up to ten times faster with Node.js. Shell completion:
 
 ```sh
 eval "$(ofini completion bash)"                       # ~/.bashrc
@@ -46,7 +70,8 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
-| `ofini version` | Version, document format, Node.js and platform |
+| `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
+| `ofini version` | Version, document format, JavaScript engine and platform |
 | `ofini help [command]` | Help, options and examples of a command |
 | `ofini completion <shell>` | Completion script for bash, zsh, fish or PowerShell |
 
@@ -166,7 +191,7 @@ exact layer names or instance-inner keys, comma-separated.
 (`app/src/engine/proto/lint.js`), so the CLI and the assistant report the same findings: `contrast`, `touch-target`
 (under 24 px a warning, under 44 px a note), `unbound-color`, `unbound-spacing`, `off-grid`, `detached-style`,
 `inactive-override` (instance overrides of layers the main component no longer has), `detached-instance`, `empty-frame`,
-`naming`, `overflow-text` and `unused-token`. Three checks of the file itself run only in the CLI: `schema` (validation
+`naming`, `overflow-text`, `unused-token` and `license-credit` (a placed asset needs a credit). Three checks of the file itself run only in the CLI: `schema` (validation
 errors and warnings), `unresolved` (variables, components or modes that cannot be resolved) and `clipped` (a layer
 sticking out of a parent that clips). The names of 1.3.0 still work in `--rules`: `stale-override` means
 `inactive-override`, `text-overflow` means `overflow-text`. `--fix` applies the fixes the engine marks safe (one batch per
@@ -243,9 +268,12 @@ standard error.
 | `ofini mcp --file <design> --write` | … and lets the client change it: each successful write call is validated and written back atomically |
 
 ```sh
-claude mcp add openfini -- ofini mcp                                   # the app's open designs
+claude mcp add openfini -- ofini mcp                                   # Claude Code: the app's open designs
+codex mcp add openfini -- ofini mcp                                    # Codex
 claude mcp add openfini-app -- ofini mcp --file app.ofini --write      # one file, no app needed
 ```
+
+Cursor, OpenCode, VS Code and the configuration files: [mcp-server.md](mcp-server.md#set-up-your-agent).
 
 ## Examples
 

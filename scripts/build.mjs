@@ -138,6 +138,7 @@ export async function build({
   const cmModesDir = join(root, "vendor", "codemirror-modes");
   const pdfjsDir = join(root, "vendor", "pdfjs");
   const katexDir = join(root, "vendor", "katex");
+  const xtermDir = join(root, "vendor", "xterm");
   const threeDir = join(root, "vendor", "three");
   const wasmDirs = ["manifold", "meshopt"].map((name) => join(root, "vendor", name));
   const distOf = (sourceFile) => join(out, relative(root, sourceFile));
@@ -210,7 +211,7 @@ export async function build({
           });
           // The Code studio's editor (CodeMirror) is a vendored, already minified bundle. Keeping it a separate
           // file means it is fetched only when the studio is opened and does not count as application code.
-          b.onResolve({ filter: /vendor\/(codemirror|codemirror-modes|pdfjs|katex|three|manifold|meshopt)\// }, async (args) => {
+          b.onResolve({ filter: /vendor\/(codemirror|codemirror-modes|pdfjs|katex|xterm|three|manifold|meshopt)\// }, async (args) => {
             if (args.pluginData?.skipExternals || args.kind === "entry-point") return undefined;
             const resolved = await b.resolve(args.path, {
               importer: args.importer,
@@ -218,7 +219,7 @@ export async function build({
               kind: args.kind,
               pluginData: { skipExternals: true },
             });
-            if (resolved.errors.length > 0 || !(isInside(resolved.path, codemirrorDir) || isInside(resolved.path, cmModesDir) || isInside(resolved.path, pdfjsDir) || isInside(resolved.path, katexDir) || isInside(resolved.path, threeDir) || wasmDirs.some((d) => isInside(resolved.path, d)))) return undefined;
+            if (resolved.errors.length > 0 || !(isInside(resolved.path, codemirrorDir) || isInside(resolved.path, cmModesDir) || isInside(resolved.path, pdfjsDir) || isInside(resolved.path, katexDir) || isInside(resolved.path, threeDir) || isInside(resolved.path, xtermDir) || wasmDirs.some((d) => isInside(resolved.path, d)))) return undefined;
             return { path: urlFrom(outDir, distOf(resolved.path)), external: true };
           });
           // new URL("./file", import.meta.url) points at a file next to the source module; after
@@ -419,7 +420,7 @@ export async function build({
     rel.startsWith("extensions/") || // bundled extensions are fetched on demand when the user installs one
     rel.startsWith("tools/") || // the one-file relay is fetched only when someone saves it
     /\.map$/.test(rel) ||
-    /^vendor\/(pdfjs|katex|codemirror-modes|three|manifold|meshopt)\//.test(rel) || // large and on demand: the service worker caches them on first use
+    /^vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt)\//.test(rel) || // large and on demand: the service worker caches them on first use
     /^(LICENSE|COPYING|NOTICE)/i.test(basename(rel)) ||
     (rel.startsWith("vendor/") && /\.(md|txt)$/i.test(rel));
 

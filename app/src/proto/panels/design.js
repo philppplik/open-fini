@@ -17,7 +17,8 @@ import { field, isContainer, BLENDS, CONSTRAINTS_X, CONSTRAINTS_Y, TEXT_CASE, TE
 import * as E from "../tools/edit.js";
 import { booleanOp, canEdit, editNet, toVectorOp } from "../tools/vector.js";
 import { endPoints } from "../tools/vedit.js";
-import { ends, setPointProps, breakPoints, connect } from "../../engine/vector/network.js";
+import { ends, setPointProps, breakPoints, movePoints } from "../../engine/vector/network.js";
+import { pointBox, scaleMatrix, transformPoints, handlesOf, setPolar } from "../../engine/vector/netedit.js";
 import { SHAPE_PARAMS, normShape } from "../../engine/vector/shapes.js";
 import { parseTracks, formatTracks } from "../tools/math.js";
 import { TYPE_LABELS, ICONS } from "./layers.js";
@@ -956,14 +957,41 @@ export function createDesignPanel(ws) {
     const p = net.pts[sel[0]];
     const same = (k, d) => (sel.every((i) => (net.pts[i][k] ?? d) === (p[k] ?? d)) ? p[k] ?? d : null);
     const open = endPoints(net, sel);
+    const put = (fn, label, only) => tool.setPoints(fn, label, { live: only });
+    const radius = (v, only) => put((x, l) => setPointProps(x, l, { r: Math.max(0, r2(v)) }), t("Corner radius"), only);
+    const box = pointBox(net, sel);
+    // positions in the coordinates of the layer's X and Y fields; with several points a value lines them up
+    const pos = (k) => {
+      const o = num(field(n, k));
+      const v0 = sel.every((i) => Math.abs(net.pts[i][k] - p[k]) < 0.005) ? r2(o + p[k]) : NaN;
+      const set = (v, only) => put((x, l) => l.reduce((a, i) => movePoints(a, [i], k === "x" ? v - o - a.pts[i].x : 0, k === "y" ? v - o - a.pts[i].y : 0), x), t("Move points"), only);
+      return numBox({ label: k.toUpperCase(), title: k === "x" ? t("X position") : t("Y position"), value: v0, fld: `point.${k}`, onLive: (v) => set(v, true), onCommit: (v) => set(v) });
+    };
+    const size = (k) => {
+      const set = (v, only) => put((x, l) => transformPoints(x, l, scaleMatrix(box, k === "w" ? "e" : "s", k === "w" ? v - box.w : 0, k === "h" ? v - box.h : 0)), t("Transform points"), only);
+      return numBox({ label: k.toUpperCase(), title: k === "w" ? t("Width") : t("Height"), value: r2(box[k]), fld: `point.${k}`, min: 0, disabled: box[k] < 0.005, onLive: (v) => set(Math.max(0.01, v), true), onCommit: (v) => set(Math.max(0.01, v)) });
+    };
+    const polar = (hd, i) => {
+      const set = (len, deg, only) => put((x) => setPolar(x, hd.seg, hd.end, len, deg), t("Move handle"), only);
+      return grid(
+        numBox({ label: "⟋", title: t("Handle {n} length", { n: i + 1 }), value: r2(hd.len), fld: `point.len.${i}`, min: 0, onLive: (v) => set(v, hd.deg, true), onCommit: (v) => set(v, hd.deg) }),
+        numBox({ label: "∠", title: t("Handle {n} angle", { n: i + 1 }), value: r2(hd.deg), fld: `point.deg.${i}`, unit: "°", onLive: (v) => set(hd.len, v, true), onCommit: (v) => set(hd.len, v) }),
+      );
+    };
     return [
       h("div.of-proto-design__label", t("Points selected: {n}", { n: sel.length })),
       grid(
-        numBox({ label: "◜", title: t("Corner radius"), value: same("r", 0) ?? NaN, fld: "point.r", min: 0, onCommit: (v) => tool.setPoints((x, l) => setPointProps(x, l, { r: Math.max(0, r2(v)) }), t("Corner radius")) }),
-        select({ label: t("Handles"), value: same("m", "none"), fld: "point.m", options: seq(MIRROR_LABELS), onChange: (v) => tool.setPoints((x, l) => setPointProps(x, l, { m: v }), t("Handle mirroring")) }),
+        pos("x"),
+        pos("y"),
       ),
+      sel.length > 1 && box ? grid(size("w"), size("h")) : null,
+      ...(sel.length === 1 ? handlesOf(net, sel[0]).filter((hd) => hd.len > 0).map((hd, i) => polar(hd, i)) : []),
+      grid(
+        numBox({ label: "◜", title: t("Corner radius"), value: same("r", 0) ?? NaN, fld: "point.r", min: 0, onLive: (v) => radius(v, true), onCommit: (v) => radius(v) }),
+      ),
+      select({ label: t("Handles"), value: same("m", "none"), fld: "point.m", options: seq(MIRROR_LABELS), onChange: (v) => tool.setPoints((x, l) => setPointProps(x, l, { m: v }), t("Handle mirroring")) }),
       open.length ? select({ label: t("End point"), value: same("cap", "none"), fld: "point.cap", options: seq(ARROW_LABELS), onChange: (v) => tool.setPoints((x) => setPointProps(x, open, { cap: v }), t("Arrowhead")) }) : null,
-      row(iconBtn("scissors", t("Break path at points"), () => tool.setPoints((x, l) => breakPoints(x, l), t("Break path"))), sel.length === 2 ? iconBtn("link-45deg", t("Join points"), () => tool.setPoints((x, l) => connect(x, l[0], l[1]).net, t("Join points"))) : null),
+      row(iconBtn("scissors", t("Break path at points"), () => tool.setPoints((x, l) => breakPoints(x, l), t("Break path"))), sel.length === 2 ? iconBtn("link-45deg", t("Join points"), () => tool.join(), { disabled: !tool.can.join }) : null),
     ];
   }
 

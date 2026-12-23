@@ -12,7 +12,7 @@ import { OfficeProject } from "../../app/src/core/office.js";
 import { diagnoseFile } from "../../app/src/core/doctor/file.js";
 import { readOfini, writeOfini } from "../../cli/lib/project.mjs";
 import { projectText, formatsFor } from "../../cli/lib/export.mjs";
-import { main } from "../../cli/lib/main.mjs";
+import { main } from "../packaging/_ofini-runner.js";
 import * as S from "../../app/src/engine/proto/schema.js";
 import { loadModel, storeModel, MEDIA_DIR } from "../../app/src/engine/proto/format.js";
 import { stringify } from "../../app/src/engine/proto/serialize.js";

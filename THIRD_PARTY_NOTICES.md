@@ -17,6 +17,7 @@ libraries are shipped next to them in `app/vendor/**`.
 | [CodeMirror 6](https://codemirror.net) (`@codemirror/state`, `view`, `commands`, `language`, `autocomplete`, `search`, `lint`, `lang-html`, `lang-css`, `lang-javascript`, `lang-json`, `lang-markdown`, `lang-xml`) | see `package.json` (6.x) | MIT | `app/vendor/codemirror` (one bundle, Code studio only) | © Marijn Haverbeke and others |
 | ↳ [Lezer](https://lezer.codemirror.net) parser system and grammars (`@lezer/*`), style-mod, w3c-keyname, crelt | bundled | MIT | `app/vendor/codemirror` | © Marijn Haverbeke and others |
 | [KaTeX](https://katex.org) (math in the Markdown and LaTeX previews, loaded only when a document has formulas; woff2 fonts only) | 0.19.0 | MIT | `app/vendor/katex` | © 2013-2020 Khan Academy and other contributors |
+| [xterm.js](https://xtermjs.org) with `@xterm/addon-fit` 0.11.0, `@xterm/addon-search` 0.16.0 and `@xterm/addon-web-links` 0.12.0 (the Code studio's terminal, loaded with the first terminal, desktop app) | 6.0.0 | MIT | `app/vendor/xterm` | © 2017-2019 The xterm.js authors, © 2014-2016 SourceLair, © 2012-2013 Christopher Jeffrey |
 | ↳ `@codemirror/legacy-modes` (stex, yaml, toml, properties stream modes, part of the CodeMirror bundle) | 6.5.5 | MIT | `app/vendor/codemirror` | © Marijn Haverbeke and others |
 | ↳ `@codemirror/legacy-modes` (Python, shell, PowerShell, C family, Go, Rust, Ruby, Lua, SQL, Swift and about 30 more stream modes, loaded on demand) | 6.5.5 | MIT | `app/vendor/codemirror-modes` | © Marijn Haverbeke and others |
 | [pdf.js](https://mozilla.github.io/pdf.js/) (legacy build, loaded only when a PDF is opened) | 6.4.299 | Apache-2.0 | `app/vendor/pdfjs` (worker, WebAssembly decoders for JPEG 2000 / JBIG2 / color management with their own licenses in `wasm/`, ICC profile) | © Mozilla Foundation and pdf.js contributors; OpenJPEG (BSD-2-Clause), the PDFium-derived JBIG2 decoder (BSD-3-Clause) and qcms (MIT), see `app/vendor/pdfjs/wasm/LICENSE_*` |
@@ -64,6 +65,8 @@ project and are covered by the project license.
 | [xcap](https://github.com/nashaofu/xcap) (screen capture, displays and windows for computer use; Windows and macOS builds only) | Apache-2.0 | `src-tauri/Cargo.toml` |
 | [enigo](https://github.com/enigo-rs/enigo) (synthetic mouse and keyboard input for computer use; Windows and macOS builds only) | MIT | `src-tauri/Cargo.toml` |
 | [image](https://github.com/image-rs/image) (scaling and JPEG encoding of screenshots; Windows and macOS builds only) | MIT or Apache-2.0 | `src-tauri/Cargo.toml` |
+| [QuickJS-ng](https://github.com/quickjs-ng/quickjs) through [rquickjs](https://github.com/DelSkayn/rquickjs) (the JavaScript engine of the `ofini` command line tool) | MIT | `cli/native/Cargo.toml`; © Fabrice Bellard, Charlie Gordon, the QuickJS-ng contributors, Mees Delzenne |
+| [wasmi](https://github.com/wasmi-labs/wasmi) (WebAssembly interpreter of the `ofini` command line tool) | MIT or Apache-2.0 | `cli/native/Cargo.toml` |
 | Operating-system WebView (WebView2, WKWebView, WebKitGTK) | OS vendor terms | Not redistributed |
 
 ## Build and test tooling (not shipped)

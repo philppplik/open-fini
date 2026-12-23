@@ -85,6 +85,7 @@ Rules that explain most of the code:
 
 * `npm test` runs every `tests/**/*.test.js` with `node:test` (no browser, no dependencies). Aim for pure logic in testable modules.
 * Pure modules get unit tests with synthetic fixtures; parsers get hostile-input tests (truncation, huge sizes, bad offsets).
+* `npm run journeys` starts the app in a headless browser and uses it like a person, including an undo check over every document command: [testing-journeys.md](testing-journeys.md). A fix for something a person does starts with a journey that fails.
 * UI changes need a manual check in Chromium (the repo ships a dev server: `npm start`, or `node scripts/serve.mjs --port N`). The app
   is exposed as `window.openfini` for scripting (`setStudio`, `run(commandId)`, `prefs`, `doc`, `toast`, `emit/on`).
 * `npm run build && npm run check:size` must pass; CI runs tests on Linux, macOS and Windows plus the Rust build.

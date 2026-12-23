@@ -520,7 +520,7 @@ export function protoTools(app, ctx = {}) {
 
     tool("proto_lint", "Checks the design: text contrast (WCAG), touch targets, colors and spacing that equal a variable but are not bound, spacing off the 4 px grid, local values that equal a style, overrides of layers a component no longer has, frames named like a component (detached copies), empty frames, default layer names, cut-off or clipped text, unused variables and styles. Each issue has an id, a severity, the layer and, where it can be repaired mechanically, a fix (apply with proto_fix).", {
       ids: IDS("Only these layers and their contents"), page: S.str("Only this page (default: every page)"),
-      rules: ARR("Only these rules", { type: "string", enum: ["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token"] }),
+      rules: ARR("Only these rules", { type: "string", enum: ["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token", "license-credit"] }),
       severity: S.str("Lowest severity to list (default info)", { enum: ["error", "warning", "info"] }), limit: S.num("Most issues listed (default 100)", { minimum: 1, maximum: 2000 }),
     }, [], async (a) => {
       const [R, L] = await Promise.all([rt(), lintMod()]);

@@ -201,7 +201,7 @@ test("tunnel URLs, relay key and relay addresses with ?key=", () => {
   assert.throws(() => normalizeRelay("wss://r.example/?key=a b"), /query/);
 });
 
-test("new tools are registered, grouped and approval-gated", () => {
+test("new tools are registered, grouped and approval-gated", async () => {
   const ctx = { knowledgeIndex: new KnowledgeIndex() };
   const tools = Object.fromEntries(createOpenFiniTools(fakeApp(), ctx).map((t) => [t.name, t]));
   const names = ["scrape_page", "crawl_site", "http_request", "rag_add_source", "rag_search", "rag_list", "rag_remove", "calculate", "convert_units", "date_calc", "run_code", "clipboard_read", "run_command", "apply_patch", "file_search"];
@@ -212,7 +212,7 @@ test("new tools are registered, grouped and approval-gated", () => {
   }
   for (const n of ["crawl_site", "http_request", "run_command", "clipboard_read"]) assert.ok(tools[n].alwaysAsk && ONCE_ONLY_TOOLS.has(n), n);
   assert.match(tools.clipboard_read.needsApproval({}), /clipboard/);
-  assert.equal(tools.run_command.needsApproval({ argv: ["git"] }), false, "terminal off: the run reports it");
+  assert.equal(await tools.run_command.needsApproval({ argv: ["git"] }), false, "terminal off: the run reports it");
 });
 
 test("rag tools end to end on the in-memory index", async () => {

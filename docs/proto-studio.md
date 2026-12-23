@@ -66,6 +66,13 @@ and View menus). After drawing a layer the Move tool comes back.
 
 A new layer goes into the frame under the pointer; in a frame with auto layout it lands in the flow at the pointer.
 
+**The toolbar follows what you do.** With a layer selected and the Move tool active, a strip above the toolbar offers
+the few actions that fit it: alignment and *Edit Text* for text, direction, auto layout and layout grid for frames, crop
+or fit for images, *Go to Main Component*, *Reset Overrides* and *Detach* for instances, *Edit Vector*, *Flatten* and
+*Outline Stroke* for shapes, and alignment, boolean operations and grouping for several layers. Only actions that work
+right now are shown. While you edit a vector, the vector tools take the place of the drawing tools until *Done*; the
+toolbar keeps its size and place. With the keyboard, Tab reaches the toolbar and the arrow keys move inside it.
+
 ## Vectors and shapes
 
 **Vector networks.** A vector layer is a network of points and segments: more than two segments may meet at a point,
@@ -78,14 +85,32 @@ everything but a vector is converted to one.
 
 | Do this | To |
 | --- | --- |
-| Drag a point, a segment or a selection box | Move points (Shift adds to the selection, arrow keys nudge) |
-| Drag a handle | Change a curve; Alt breaks the mirroring |
+| Click or drag a point or a segment; drag on empty canvas | Select and move points (Shift-click adds to the selection; the arrow keys nudge by 1 px, with Shift by 10). A dragged point snaps to other points, layers, guides and layout grids, else to whole pixels; Shift keeps 45° directions, Ctrl/Cmd turns snapping off |
+| Drag a handle | Change a curve; Alt breaks the mirroring. Handles snap to level, upright and in line with the opposite handle; Shift keeps 15° steps |
+| Select three or more points | A transform box: drag its handles to scale (Shift: proportional, Alt: from the center), drag just outside a corner to rotate (Shift: 15° steps) |
 | Double-click a segment / a point | Add a point / switch corner and smooth |
 | Ctrl/Cmd-drag a segment | Bend it |
 | Delete | Remove the points; the outline closes over them |
-| Enter or Escape | Leave the edit mode |
+| Enter, *Done* or a click on empty canvas | Leave the edit mode |
+| Escape | Go one step back: the running drag, the pen's path, the tool, then the edit mode |
 
-The Design panel shows the selected points' corner radius, handle mirroring (none, angle, angle and length), arrowhead
+The toolbar has the tools of the edit mode. It starts with *Move points*, which is enough for most edits; holding
+Ctrl/Cmd switches to *Bend* for as long as you hold it.
+
+| Tool | Key | How |
+| --- | --- | --- |
+| Move points | V | As above |
+| Pen | P | Continues from the selected point, or starts a new path; click a point to connect to it, a segment to add a point. Every click is one undo step; closing a path goes back to *Move points* |
+| Bend | B | Drag a segment to bend it; drag a point to pull mirrored handles out of it; click a point to switch corner and smooth |
+| Cut path | X | Click a point or a segment to open the path there |
+| Corner radius | K | Drag away from a point; all selected points get the same radius |
+
+Next to them: *Join points* (two selected end points), *Break path*, *Combine closed parts* (Union, Subtract, Intersect
+or Exclude the closed parts of this vector; Subtract cuts the smaller parts out of the largest) and *Flatten* (resolves
+overlaps inside the vector).
+
+The Design panel shows the selected points' position (with several points, a value lines them up), the size of the
+selection, the length and angle of a single point's handles (0° points right, 90° down), corner radius, handle mirroring (none, angle, angle and length), arrowhead
 (open ends), *Break path* and *Join points*. The fill rule applies to the whole layer, not to single regions.
 
 **Shapes.** The library holds polygons, stars, arcs, pies and donuts, eight arrows, cross, heart, speech bubble, spiral
@@ -136,6 +161,11 @@ The *Plugins* menu runs **Figma plugins** on the open design: install one from i
 ZIP file, then run its commands from *Plugins ▸ Plugins…* or *Run Last Plugin*. Plugins run in a sandbox, reach the
 network only for the domains their manifest lists and you allow, and every batch of changes is one undo step. Which
 parts of Figma's plugin API work is listed in [figma-plugins.md](figma-plugins.md).
+
+## Icons and other assets
+
+The *Assets* panel (*Insert ▸ Assets…*) also searches icons (included, Iconify, extensions) and places them as vectors in the color of the
+neighboring text, also in auto layout: see [assets.md](assets.md).
 
 ## Selecting and editing on the canvas
 
@@ -227,7 +257,8 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
   variable bindings, styles and modes add their sections ([below](#components-and-instances)). The *Prototype* tab
   next to *Design* switches to Prototype mode ([Prototypes](#prototypes)).
 * **Assets** (left, a tab next to Layers): the components and component sets of the design with previews, and the
-  styles; search by name. Drag a component onto the canvas to insert an instance.
+  styles; search by name. Drag a component onto the canvas to insert an instance. Below them come
+  [icons from other sources](assets.md), found with the same search.
 * **Variables** (bottom): the variables of a collection as a table ([below](#variables-modes-and-styles)).
 * **Code** (right, a tab next to Design; dockable anywhere): the code of the selection, or of the page when nothing is
   selected, in the chosen format, updated as you edit. Pick a file of the export, copy it, or download every file as a

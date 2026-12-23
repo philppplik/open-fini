@@ -13,7 +13,7 @@
 //   select(ids, { add, toggle }) / clear() / prune()
 //   order() → node ids of the scene in outliner order (pre-order)
 //   selectAll() / selectNone() / invert() / selectParent() / selectChildren() / cycle(dir, { wrap }) → moved?
-//   mode / setMode(m) → ok      MODES ("object" now; "edit" and "sculpt" arrive with later tasks)
+//   mode / setMode(m) → ok      MODES ("sculpt" arrives with a later task); the workspace runs edit mode (world/edit/mode.js)
 //   run(op, label) → ops.js result | null
 //   add(type, fields, { parent?, at? }) / deleteSelection() / duplicateSelection({ linked })
 //   group() / parentTo(parentId) / clearParent() / setHidden(ids, hidden) / unhideAll() / rename(id, name)
@@ -28,8 +28,8 @@ import { boundsOf } from "./geometry.js";
 import { add, scale, invert, transformPoint } from "./math.js";
 
 export const MODES = Object.freeze(["object", "edit", "sculpt"]);
-/** Modes this version can enter (edit mode is task T6, sculpting T12). */
-export const AVAILABLE_MODES = Object.freeze(["object"]);
+/** Modes this version can enter (sculpting is task T12). */
+export const AVAILABLE_MODES = Object.freeze(["object", "edit"]);
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -81,6 +81,7 @@ export function createController({ model, commit, emit = () => {}, scene = null 
     return sceneId;
   };
   const setSel = (next) => {
+    if (mode === "edit") return false; // the edited object stays selected until edit mode ends
     if (next.length === sel.length && next.every((id, i) => id === sel[i])) return false;
     sel = next;
     emit("selection", sel);

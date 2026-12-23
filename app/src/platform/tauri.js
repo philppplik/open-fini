@@ -164,6 +164,18 @@ export const platform = {
   },
 
   /**
+   * Native folder picker for a project folder: like pickFolder, and the desktop app remembers the folder as a workspace,
+   * so programs can be allowed there later (src-tauri/src/workspace.rs). Resolves with a path or null.
+   */
+  async pickWorkspace({ defaultPath } = {}) {
+    try {
+      return (await api().core.invoke("workspace_pick", { defaultPath: defaultPath || null }))?.path ?? null;
+    } catch (err) {
+      throw asError(err, "Could not open the folder dialog");
+    }
+  },
+
+  /**
    * Reads a folder into memory with ignore rules and caps (folder-scan.js).
    * @returns {Promise<{ name: string, files: { path: string, bytes: Uint8Array }[], stats: object }>}
    */

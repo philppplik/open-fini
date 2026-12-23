@@ -1,4 +1,5 @@
 // Dialogs for tables and charts: Insert (table / chart gallery), Import CSV, Chart data editor.
+import { textOf } from "../../core/text-encoding.js";
 import { h, empty } from "../../core/util.js";
 import { openDialog } from "../dialogs.js";
 import { numField, selectField, switchField, button, segmented } from "../controls.js";
@@ -14,7 +15,6 @@ import { addTableNode, addChartNode, editChart, listTables, linkChart, setChartM
 import * as A from "../../core/table-actions.js";
 import { platform } from "../../platform/index.js";
 
-const decodeText = (bytes) => new TextDecoder().decode(bytes);
 
 function drawThumb(items, w, h2, bg = "#ffffff", maxW = 150, maxH = 100) {
   const s = Math.min(maxW / w, maxH / h2, 1.5);
@@ -159,7 +159,7 @@ export function importTableDialog(app) {
   const load = button("Load file…", async () => {
     const files = await platform.openFiles({ accept: [{ name: "Data files", extensions: ["csv", "tsv", "txt"] }], multiple: false });
     if (!files.length) return;
-    area.value = decodeText(files[0].bytes);
+    area.value = textOf(files[0].bytes);
     update();
   });
   const delim = selectField({ label: "Delimiter", value: "auto", options: [{ value: "auto", label: "Detect" }, { value: ",", label: "Comma" }, { value: ";", label: "Semicolon" }, { value: "\t", label: "Tab" }, { value: "|", label: "Pipe" }], onChange: (v) => ((st.delimiter = v), update()) });
@@ -248,7 +248,7 @@ export function chartDataDialog(app, node) {
     srcSel.set("");
     renderLink();
     showGrid();
-    grid.set(parseTextMatrix(decodeText(files[0].bytes)));
+    grid.set(parseTextMatrix(textOf(files[0].bytes)));
   });
   const pasteBtn = button("Paste from clipboard", async () => {
     try {
