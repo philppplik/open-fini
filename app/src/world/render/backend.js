@@ -27,6 +27,9 @@
 //   createBackend(THREE, { canvas, preference?, caps?, render?, mobile?, onLost?, onRestored?, onSafeMode?, onFailed?, now? })
 //     → Promise<Backend>  { kind, renderer, caps, settings, info(), applySettings(render), resize(w, h, dpr),
 //                           noteShaderActivation(), safeMode, losses, simulateLoss(), dispose() }
+
+import { drawnDepthClears, needsDrawnClears } from "./depth-clear.js";
+
 export const RENDERER_PREFS = Object.freeze(["auto", "webgpu", "webgl2"]);
 
 /**
@@ -190,6 +193,7 @@ export async function createBackend(THREE, o) {
   let disposed = false;
   let restoring = false;
   let lastShader = -Infinity;
+  let drawnClears = kind === "webgl2" && needsDrawnClears(caps.webgl2);
   const self = {
     kind,
     caps,
@@ -204,6 +208,12 @@ export async function createBackend(THREE, o) {
     info,
     applySettings,
     resize,
+    /** Clears depth buffers the slow, sure way from now on (depth-clear.js). False when that is the case already. */
+    drawClears() {
+      if (kind !== "webgl2" || !renderer) return false;
+      drawnClears = true;
+      return drawnDepthClears(renderer.backend.gl, true);
+    },
     noteShaderActivation: () => (lastShader = now()),
     simulateLoss,
     dispose,
@@ -212,6 +222,7 @@ export async function createBackend(THREE, o) {
   async function make() {
     const r = new THREE.WebGPURenderer({ canvas, antialias: settings.msaa > 0, samples: settings.msaa, forceWebGL: kind === "webgl2", alpha: true, powerPreference: "high-performance" });
     await r.init();
+    if (kind === "webgl2") drawnDepthClears(r.backend.gl, drawnClears);
     r.onDeviceLost = (lossInfo) => onLoss(r, lossInfo);
     r.shadowMap.enabled = settings.shadows.kind !== "off";
     r.shadowMap.type = settings.shadows.kind === "hard" ? THREE.BasicShadowMap : THREE.PCFShadowMap; // PCSS-like contact hardening comes with the Quality passes
