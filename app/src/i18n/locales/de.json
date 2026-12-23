@@ -6539,5 +6539,9 @@
   "Play or pause (Space)": "Abspielen oder anhalten (Leertaste)",
   "“{name}” moves here; the file shows it as it is at the start of the timeline.": "„{name}“ bewegt sich hier; die Datei zeigt es so, wie es am Anfang der Zeitleiste ist.",
   "The material moves. The images show it as it is now, at {s} s; move the playhead for another moment.": "Das Material bewegt sich. Die Bilder zeigen es, wie es jetzt ist, bei {s} s; für einen anderen Moment den Abspielkopf bewegen.",
-  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife."
+  "A material moves here; Play shows it. The length of the animation is the length of its loop.": "Hier bewegt sich ein Material; Abspielen zeigt es. Die Länge der Animation ist die Länge seiner Schleife.",
+  "The 3D view did not start": "Die 3D-Ansicht ist nicht gestartet",
+  "The graphics driver does not answer. Your scene is safe and can be saved.": "Der Grafiktreiber antwortet nicht. Deine Szene ist sicher und lässt sich speichern.",
+  "The renderer reported a problem. Your scene is safe and can be saved.": "Der Renderer meldet ein Problem. Deine Szene ist sicher und lässt sich speichern.",
+  "Use WebGL 2": "WebGL 2 verwenden"
 }

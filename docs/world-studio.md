@@ -361,4 +361,6 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
+* If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
+  *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
 * Without the Labs switch a World file shows a note instead of the scene, and its content is kept.
