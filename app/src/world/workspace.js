@@ -74,7 +74,8 @@ const fmt = (v) => (Math.round(v * 100) / 100).toString();
 export function mountWorld(host, doc, app) {
   const prj = doc.office;
   const info = ensureWorld(prj);
-  const state = (prj.view.world ||= { cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false });
+  const finished = !prj.view.world && C.readyToShow(prj.model); // a finished scene opens as its picture, not as gray shapes
+  const state = (prj.view.world ||= { cam: null, shading: finished ? "rendered" : "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: finished });
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
   state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
   state.shape ||= "box";
@@ -94,6 +95,7 @@ export function mountWorld(host, doc, app) {
   let snapper = null; // world/edit/snap.js, once snapping to elements is on
   let editor = null; // world/edit/mode.js, once loaded
   let nodes = null; // the node editor (world/material/editor.js) while it is open
+  let shown = null; // the shading the assistant turned on (showLook)
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
   // ------------------------------------------------------------------------------------------- time
@@ -500,10 +502,11 @@ export function mountWorld(host, doc, app) {
   }
   if (!state.cam) {
     // start where the scene camera looks from; without one, frame everything
-    const cid = prj.model.scenes[ctl.scene]?.camera;
-    const b = sceneBounds(prj.model, ctl.scene);
-    if (cid && prj.model.nodes[cid]) state.cam = C.camFromLens(C.lensFromMatrix(worldMatrix(prj.model, cid), prj.model.nodes[cid].cam), b);
-    else state.cam = C.frame(C.defaultCamera(), b, 1.6);
+    // (posed as the viewport shows it: keys, paths and targets of the camera count)
+    const now = seen();
+    const cid = now.scenes[ctl.scene]?.camera;
+    const b = sceneBounds(now, ctl.scene);
+    state.cam = now.nodes[cid]?.cam ? C.camFromLens(C.lensFromMatrix(worldMatrix(now, cid), now.nodes[cid].cam), b) : C.frame(C.defaultCamera(), b, 1.6);
   }
 
   // ------------------------------------------------------------------------------------------- helpers
@@ -996,6 +999,14 @@ export function mountWorld(host, doc, app) {
       view.render();
       emit("shading", state.shading);
       app.emit("commands");
+    },
+    /** The assistant gave the scene materials or light: a plain gray view would hide them. The person's choice stays. */
+    showLook(m) {
+      if (state.shading !== "solid" && state.shading !== shown) return;
+      if (state.shading === "solid" && shown) return;
+      if (state.shading === m || (shown === "rendered" && m === "material")) return;
+      api.setShading(m);
+      shown = state.shading === m ? m : null;
     },
     get xray() {
       return state.xray;
