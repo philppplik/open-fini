@@ -505,7 +505,8 @@ export class CodeEditors extends Emitter {
     this.states.delete(from);
     const i = this.open.indexOf(from);
     if (i >= 0) this.open[i] = to;
-    if (st) this.states.delete(to); // the language may change with the extension: rebuild lazily
+    // the language may change with the extension; everything else (undo history, cursor) stays
+    if (st) this.states.set(to, st.update({ effects: CM.StateEffect.reconfigure.of(this.#extensions(to)) }).state);
     if (this.active === from) {
       this.active = to;
       this.#activate(to);
@@ -613,6 +614,7 @@ export class CodeEditors extends Emitter {
     const rebased = base != null && base !== doc;
     if (rebased) changes = rebaseChanges(doc, base, changes);
     if (!changes.length) return true;
+    this.onApply?.(path);
     const spec = { changes: changes.map((c) => ({ from: c.from, to: c.to, insert: c.insert })), userEvent };
     if (selection && !rebased) spec.selection = selection;
     if (path === this.active && this.view) this.view.dispatch(spec);

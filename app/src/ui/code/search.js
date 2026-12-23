@@ -127,12 +127,14 @@ export function createSearchPanel(ws) {
     const ok = await confirmDialog({ title: "Replace in files", message: `Replace ${hits.length} match${hits.length === 1 ? "" : "es"} in ${files.size} file${files.size === 1 ? "" : "s"} with “${state.replace}”?`, ok: "Replace all" });
     if (!ok) return;
     const replacement = state.regex ? state.replace : state.replace.replace(/\$/g, "$$$$");
-    for (const path of files) {
-      const old = web.text(path);
-      re.lastIndex = 0;
-      const next = old.replace(re, replacement);
-      if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });
-    }
+    ws.step(() => {
+      for (const path of files) {
+        const old = web.text(path);
+        re.lastIndex = 0;
+        const next = old.replace(re, replacement);
+        if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });
+      }
+    });
     ws.app.toast("Replaced.", "success", 1500);
     run.flush();
   }

@@ -6277,5 +6277,6 @@
   "Workplane on the selection": "Arbeitsebene auf der Auswahl",
   "{tool}: move the pointer or type a value. Enter keeps, Escape cancels.": "{tool}: Zeiger bewegen oder Wert eingeben. Eingabe übernimmt, Esc bricht ab.",
   "Left panels": "Linke Bedienfelder",
-  "Right panels": "Rechte Bedienfelder"
+  "Right panels": "Rechte Bedienfelder",
+  "“{name}” was deleted.": "„{name}“ wurde gelöscht."
 }

@@ -48,7 +48,7 @@ function textPart(text) {
   if (eol === "lf" || eol === "none") return { text };
   return { text: text.replace(/\r\n?/g, "\n"), ...(eol === "crlf" ? { eol } : {}) };
 }
-const fileText = (f) => (f.eol === "crlf" ? f.text.replace(/\n/g, "\r\n") : f.text);
+const fileText = (f) => (f.bytes ? null : f.eol === "crlf" ? f.text.replace(/\n/g, "\r\n") : f.text);
 const textBytes = (f) => strToU8(fileText(f));
 
 /** Text of a file from outside. Projects are UTF-8, so a page or stylesheet in an old encoding must not name that one. */
@@ -68,6 +68,8 @@ export class WebProject extends Emitter {
     this.files = new Map();
     this.settings = { ...DEFAULT_WEB_SETTINGS(), ...(opts.settings || {}) };
     this.rev = 0;
+    /** Folders without files (the others exist through their files): Set of paths, or null. */
+    this.extraFolders = null;
     /** The `.git` folder of the project (Source Control): Map<path under .git, bytes>, or null without a repository. Stored as web/git/<path> in the archive. */
     this.gitFiles = null;
     // set by ensureWeb: onEdit marks the owning document as unsaved at once (closing or saving right after a key press
@@ -104,7 +106,7 @@ export class WebProject extends Emitter {
   /** The text with the line ends the file has outside the project, or null (Source Control compares this one). */
   fileText(path) {
     const f = this.get(path);
-    return typeof f?.text === "string" ? fileText(f) : null;
+    return f ? fileText(f) : null;
   }
   bytes(path) {
     const f = this.get(path);
@@ -184,14 +186,30 @@ export class WebProject extends Emitter {
     return this.create(uniquePath(normalizePath(path), this.files.keys()), content, opts);
   }
 
+  /** Adds an empty folder. */
+  addFolder(path) {
+    path = normalizePath(path);
+    if (!path) throw new Error("Enter a folder name.");
+    if (this.files.has(path)) throw new Error(`“${path}” is a file.`);
+    (this.extraFolders ||= new Set()).add(path);
+    this.#touch("tree", { kind: "folder", dir: path, paths: [] });
+  }
+
+  /** The empty folders at or below `path`. */
+  #emptyFolders(path) {
+    return [...(this.extraFolders || [])].filter((d) => d === path || d.startsWith(`${path}/`));
+  }
+
   /** Removes a file or a whole folder. Returns the removed paths. */
   remove(path) {
     path = normalizePath(path);
     const gone = [...this.files.keys()].filter((p) => p === path || p.startsWith(`${path}/`));
+    const dirs = this.#emptyFolders(path);
     for (const p of gone) this.files.delete(p);
-    if (gone.length) {
+    for (const d of dirs) this.extraFolders.delete(d);
+    if (gone.length || dirs.length) {
       if (gone.includes(this.entry)) this.entry = this.pages()[0] || "index.html";
-      this.#touch("tree", { kind: "remove", path, paths: gone });
+      this.#touch("tree", { kind: "remove", path, paths: gone, dirs });
     }
     return gone;
   }
@@ -202,10 +220,13 @@ export class WebProject extends Emitter {
     to = normalizePath(to);
     if (!to || from === to) return [];
     const moving = [...this.files.keys()].filter((p) => p === from || p.startsWith(`${from}/`));
-    if (!moving.length) throw new Error(`“${from}” does not exist.`);
+    const dirs = this.#emptyFolders(from);
+    if (!moving.length && !dirs.length) throw new Error(`“${from}” does not exist.`);
     if (to.startsWith(`${from}/`)) throw new Error("A folder cannot be moved into itself.");
     const pairs = moving.map((p) => [p, to + p.slice(from.length)]);
     for (const [, t] of pairs) if (this.files.has(t) && !moving.includes(t)) throw new Error(`“${t}” already exists.`);
+    if (dirs.length && this.files.has(to)) throw new Error(`“${to}” already exists.`);
+    for (const d of dirs) this.extraFolders.delete(d), this.extraFolders.add(to + d.slice(from.length));
     const entries = pairs.map(([p, t]) => {
       const f = this.files.get(p);
       return [p, { ...f, path: t, mime: mimeOf(t) === "application/octet-stream" ? f.mime : mimeOf(t) }];
@@ -226,7 +247,7 @@ export class WebProject extends Emitter {
     const base = basename(f.path);
     const dot = base.lastIndexOf(".");
     const name = dot > 0 ? `${base.slice(0, dot)}-copy${base.slice(dot)}` : `${base}-copy`;
-    return this.createUnique(dir ? `${dir}/${name}` : name, f.text ?? f.bytes.slice(), { mime: f.mime });
+    return this.createUnique(dir ? `${dir}/${name}` : name, fileText(f) ?? f.bytes.slice(), { mime: f.mime });
   }
 
   setEntry(path) {
@@ -249,6 +270,7 @@ export class WebProject extends Emitter {
       dirs.set(p, d);
       return d;
     };
+    for (const d of this.extraFolders || []) ensureDir(d);
     for (const p of this.paths) ensureDir(dirname(p)).children.push({ name: basename(p), path: p, type: "file" });
     const sort = (n) => {
       n.children?.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "en-US", { numeric: true }) : a.type === "dir" ? -1 : 1));
@@ -269,8 +291,10 @@ export class WebProject extends Emitter {
   /** JSON part stored in document.json (file contents are separate archive entries). */
   manifest() {
     const { openFiles, activeFile, ...rest } = this.settings;
+    const empty = [...(this.extraFolders || [])].filter((d) => ![...this.files.keys()].some((p) => p.startsWith(`${d}/`)));
     return {
       entry: this.entry,
+      ...(empty.length ? { folders: empty.sort() } : {}),
       files: this.paths.map((p) => {
         const f = this.files.get(p);
         return { path: p, mime: f.mime, binary: typeof f.text !== "string" };
@@ -299,6 +323,8 @@ export class WebProject extends Emitter {
       if (!bytes) continue;
       web.files.set(f.path, f.binary ? { path: f.path, mime: f.mime, bytes } : { path: f.path, mime: f.mime, ...textPart(strFromU8(bytes)) });
     }
+    const dirs = (Array.isArray(manifest?.folders) ? manifest.folders : []).filter((d) => typeof d === "string").map(normalizePath).filter((d) => d && !web.files.has(d));
+    if (dirs.length) web.extraFolders = new Set(dirs);
     if (!web.files.has(web.entry)) web.entry = web.pages()[0] || web.entry;
     return web;
   }

@@ -38,6 +38,7 @@
   "“{name}” is open. You edit it together with the room (beta).": "“{name}” is open. You edit it together with the room (beta).",
   "“{name}” wants to connect to: {domains}. Your design data could be sent there.": "“{name}” wants to connect to: {domains}. Your design data could be sent there.",
   "“{name}” wants to use the Proto design “{design}” through OpenFini's MCP server. It could read this design (layer names, texts, tokens, comments, screenshots) and, if you allow changes, edit it and reply to its comments; each change is one undo step. Other designs ask separately. Only allow programs you started yourself.": "“{name}” wants to use the Proto design “{design}” through OpenFini's MCP server. It could read this design (layer names, texts, tokens, comments, screenshots) and, if you allow changes, edit it and reply to its comments; each change is one undo step. Other designs ask separately. Only allow programs you started yourself.",
+  "“{name}” was deleted.": "“{name}” was deleted.",
   "“{name}”: {notes}.": "“{name}”: {notes}.",
   "“{name}”: {problems}": "“{name}”: {problems}",
   "\"{part}\" is not a page number or range.": "\"{part}\" is not a page number or range.",
