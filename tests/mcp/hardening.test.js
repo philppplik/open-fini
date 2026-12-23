@@ -3,7 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createApprovals } from "../../app/src/engine/mcp/approvals.js";
 import { fieldsOf, plain } from "../../app/src/engine/mcp/protocol.js";
-import { asking, host, personEdits, setup } from "./harness.js";
+import { WebProject } from "../../app/src/core/web.js";
+import { REAL_APP } from "../../app/src/core/real-app.js";
+import { asking, client, codeUI, host, personEdits, setup } from "./harness.js";
 import { QUIET_MS, askPerson, guardInput } from "../../app/src/mcp/prompt.js";
 
 test.after(() => host.stopMcp({ prefs: {} }, { keepPref: true }));
@@ -92,4 +94,50 @@ test("the question names the real destination, and holds only for the document a
   during = () => personEdits(A);
   assert.equal((await x.run("export_document", { format: "svg" }, { document: A.id })).code, "conflict");
   assert.equal(x.asked.length, 3);
+});
+
+// ------------------------------------------------------------------ what lives on after a call
+
+test("services made during a call belong to the app, not to the agent's view of it", async () => {
+  const { app, A, B, web } = await setup("view", { A: "write", Web: "write" });
+  const c = await client("view");
+  assert.ok((await c.call("run_read_tool", { tool: "list_comments", document: A.id })).ok);
+  app.activateDoc(B);
+  const { getComments } = await import("../../app/src/ui/collab/comments-host.js");
+  assert.equal(getComments(app).app, app);
+  const inCode = codeUI(app, web);
+  await c.run("git_status");
+  await c.call("run_read_tool", { tool: "list_publish_targets" });
+  await c.call("run_read_tool", { tool: "git_status" });
+  inCode();
+  const [G, P, S, L] = await Promise.all(["ui/code/git-service.js", "ui/code/publish-service.js", "assets/sources.js", "proto/code-link.js"].map((p) => import(`../../app/src/${p}`)));
+  assert.equal(G.gitServiceFor(app, web.web).app, app);
+  // the factories themselves, with a view
+  const view = new Proxy(app, { get: (t, k) => (k === REAL_APP ? t : k === "docs" ? [] : t[k]), set: () => assert.fail("a factory wrote to the view") });
+  const other = new WebProject();
+  assert.equal(G.gitServiceFor(view, other).app, app);
+  assert.equal(P.publishServiceFor(view, other).app, app);
+  assert.equal(S.assetSources(view), app.assetSources);
+  assert.equal(typeof L.linkFor, "function");
+});
+
+test("a tool cannot write to the app", async () => {
+  const { app, A } = await setup("set", { A: "write" });
+  const { createRunner } = await import("../../app/src/mcp/runner.js");
+  const r = createRunner({ app, documents: () => [{ id: A.id, access: "write", writable: true }] });
+  let view = null;
+  Object.defineProperty(app, "page", { get() { return (view = this).doc.pages[0]; } });
+  await r.suite.run({ client: { name: "x" } }, A.id, "add_text", { text: "x", x: 1, y: 1 });
+  assert.ok(view && view !== app);
+  assert.throws(() => (view.sessionKey = 1), /cannot set/);
+  assert.throws(() => (view.prefs = {}), /settings/);
+  view.clip = { mine: true };
+  assert.equal(view.clip.mine, true);
+  assert.equal(app.clip, undefined, "the person's clipboard stays");
+});
+  await r.suite.run({ client: { name: "x" } }, A.id, "add_text", { text: "x", x: 1, y: 1 }).catch(() => {});
+  delete app.network;
+  assert.equal(A.pages, real);
+  if (view && view !== app) assert.throws(() => (view.sessionKey = 1), /cannot set/);
+  assert.equal(Object.keys(app).filter((k) => k !== "network").sort().join(), seen);
 });

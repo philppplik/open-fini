@@ -15,6 +15,7 @@ import { createOpenFiniTools, TOOL_GROUPS } from "../vibe/tools/index.js";
 import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
+import { REAL_APP } from "../core/real-app.js";
 import { WriteLock } from "../vibe/locks.js";
 import { FileJournal } from "../vibe/file-journal.js";
 import { undoRun, undoRunCheck } from "../vibe/run-undo.js";
@@ -44,6 +45,12 @@ const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_sl
 /** The one tool that connects two documents and changes both. */
 const CHANGES_OTHERS = new Set(["proto_code_link"]);
 
+/** What tools keep on the app while they work: an agent gets its own, so the person's clipboard and text style stay. */
+const OWN_STATE = new Set(["clip", "textStyle", "tableSel", "sliceSel"]);
+
+/** The selection and page of a document: getters of the app, plain fields of the stand-in without a window. */
+const OF_DOCUMENT = new Set(["selection", "activePage", "active"]);
+
 /** What shows the structure of a document of each kind, and what draws it. */
 const OUTLINE = { document: "office_list_sections", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe", scene: "scene_describe", proto: "proto_describe", world: "world_describe", website: "list_files", design: "list_layers" };
 const PICTURE = {
@@ -69,6 +76,7 @@ const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUppe
  */
 function viewOf(app, { doc, visible, opened, page = null }) {
   const bound = { doc };
+  const kept = new Map(); // OWN_STATE
   const ui = (key) => (app[key] && app[key].doc === bound.doc ? app[key] : null);
   const refuse = (what) => () => {
     throw new Error(`An external agent cannot ${what}.`);
@@ -97,6 +105,8 @@ function viewOf(app, { doc, visible, opened, page = null }) {
   };
   return new Proxy(app, {
     get(target, key, self) {
+      if (key === REAL_APP) return target;
+      if (kept.has(key)) return kept.get(key);
       if (key === "doc") return bound.doc;
       if (key === "page" && page && bound.doc === doc) return page;
       if (key === "docs") return [...new Set([...visible(), ...opened])].filter((d) => target.docs.includes(d));
@@ -110,8 +120,9 @@ function viewOf(app, { doc, visible, opened, page = null }) {
     },
     set(target, key, value) {
       if (key === "doc") bound.doc = value;
-      else if (key === "prefs") throw new Error("An external agent cannot change settings.");
-      else target[key] = value;
+      else if (OWN_STATE.has(key)) kept.set(key, value);
+      else if (OF_DOCUMENT.has(key)) target[key] = value;
+      else throw new Error(key === "prefs" ? "An external agent cannot change settings." : `An external agent cannot set app.${String(key)}.`);
       return true;
     },
   });

@@ -505,6 +505,7 @@ export function protoTools(app, ctx = {}) {
         return report();
       }
       if (!ctl.link) throw new Error("The design is not linked to a Code project; use action link first.");
+      if (a.action !== "unlink" && !C.findProject(app, ctl.link.project)) throw new Error(`The linked project “${ctl.link.project.name}” is not open, or you may not use it.`); // the controller sees every document
       if (a.action === "unlink") {
         ctl.unlink();
         return report();

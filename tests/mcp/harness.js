@@ -114,3 +114,15 @@ export async function asking(app, documents, answers, { profile = "work", ...mor
   };
   return { asked, call, run: (tool, input = {}, o = {}) => call("run_tool", { tool, input, ...o }) };
 }
+
+/** The Code studio with this project in front, as far as the tools need it. Returns a function that closes it. */
+export function codeUI(app, doc) {
+  app.setStudio = () => {};
+  app.activateDoc(doc);
+  app.codeUI = { built: true, doc, web: doc.web, page: "index.html", showPage() {}, openFile() {}, afterRename() {}, editors: { applyChanges(path, list) {
+    let text = doc.web.text(path);
+    for (const c of [...list].reverse()) text = text.slice(0, c.from) + c.insert + text.slice(c.to ?? c.from);
+    doc.web.setText(path, text);
+  } } };
+  return () => (app.codeUI = null);
+}

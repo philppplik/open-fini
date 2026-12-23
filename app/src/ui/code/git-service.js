@@ -2,11 +2,12 @@
 // editor change markers and the Vibe tools. No DOM. The engine (app/src/engine/git) is loaded on first use; the
 // repository's `.git` data is `web.gitFiles` and is saved inside the document (web/git/… entries).
 import { Emitter, debounce } from "../../core/util.js";
+import { realApp } from "../../core/real-app.js";
 
 const services = new WeakMap();
 export function gitServiceFor(app, web) {
   let s = services.get(web);
-  if (!s) services.set(web, (s = new GitService(app, web)));
+  if (!s) services.set(web, (s = new GitService(realApp(app), web)));
   return s;
 }
 

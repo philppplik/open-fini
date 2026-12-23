@@ -51,6 +51,7 @@ import { protoTools } from "../vibe/tools/proto.js";
 import { pageList } from "../engine/proto/tree.js";
 import { vibeStore } from "../vibe/store.js";
 import { redact } from "../core/log.js";
+import { REAL_APP } from "../core/real-app.js";
 import { plain } from "../engine/mcp/protocol.js";
 import { askPerson } from "./prompt.js";
 import { t, N_ } from "../i18n/index.js";
@@ -257,6 +258,7 @@ function describe(app, d) {
 function appFor(app, doc) {
   return Object.create(app, {
     doc: { value: doc },
+    [REAL_APP]: { value: app },
     protoUI: { get: () => (app.protoUI && app.protoUI.doc === doc ? app.protoUI : null) },
   });
 }

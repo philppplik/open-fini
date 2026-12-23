@@ -26,6 +26,7 @@ import { t, N_ } from "../i18n/index.js";
 import { apply as applyOp } from "../engine/proto/ops.js";
 import * as L from "../engine/proto/link.js";
 import { resolveRegion, lineDiff } from "../engine/proto/regions.js";
+import { realApp } from "../core/real-app.js";
 import { opStep } from "./controller.js";
 
 const KIND = "proto";
@@ -61,7 +62,7 @@ export function linksTo(app, codeDoc) {
 export function linkFor(app, doc) {
   let c = controllers.get(doc);
   if (!c) {
-    c = new LinkController(app, doc);
+    c = new LinkController(realApp(app), doc);
     controllers.set(doc, c);
   }
   return c;

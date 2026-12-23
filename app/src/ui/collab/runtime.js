@@ -33,6 +33,7 @@ import { protoPresence, followCamera } from "../../proto/presence.js";
 import { cleanText, LIMITS, canDo } from "../../collab/protocol.js";
 import { randomB64u } from "../../collab/crypto.js";
 import { canShareLive } from "../../core/live-kinds.js";
+import { realApp } from "../../core/real-app.js";
 import { confirmDialog, openDialog } from "../dialogs.js";
 
 const AVATAR_KEY = "collab.avatar";
@@ -42,7 +43,7 @@ let controller = null;
 
 /** The controller of this window (created on first use). */
 export function getCollab(app) {
-  if (!controller) controller = new CollabController(app);
+  if (!controller) controller = new CollabController(realApp(app));
   return controller;
 }
 
