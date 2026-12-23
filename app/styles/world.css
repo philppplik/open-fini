@@ -296,7 +296,7 @@
 .of-world-start p { margin: 0 0 24px; max-width: 640px; color: var(--of-text-muted, var(--of-text)); }
 .of-world-start__badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--of-accent) 18%, transparent); color: var(--of-accent); font-size: var(--of-fs-sm); font-weight: 600; }
 .of-world-start__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; max-width: 760px; }
-.of-world-start__card { display: grid; gap: 6px; justify-items: start; padding: 16px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.of-world-start__card { display: grid; align-content: start; gap: 6px; justify-items: start; padding: 16px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .of-world-start__card sl-icon { font-size: 22px; }
 .of-world-start__card:hover { border-color: var(--of-accent); }
 .of-world-start__open { margin-top: 28px; }
