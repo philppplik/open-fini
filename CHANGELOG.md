@@ -37,6 +37,9 @@ All notable changes to OpenFini are documented here. The format follows
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
 ### Docs
+- A master plan for the next stretch: AI workflows, a live view of what the AI builds, hands-free voice, local models,
+  external agents, linked studios and games, 3D for films, Office compared with LibreOffice, motion in Proto, and one
+  wave plan over all open work ([docs/concepts/ai-native-suite.md](docs/concepts/ai-native-suite.md)).
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
