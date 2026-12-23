@@ -130,6 +130,8 @@ export class CodeWorkspace extends Emitter {
     const libsEl = h("div.of-side__pane.of-libspane");
     let libsMounted = false;
     this.libsPane = { el: libsEl, show: () => !libsMounted && ((libsMounted = true), import("./libraries-ui.js").then((m) => m.mountLibraries(this, libsEl))) };
+    if (web.settings.kind === "site" && this.doc.source?.kind === "text") import("./linked-files.js").then((m) => m.linkFiles(this)).catch((err) => console.warn("OpenFini: linked files", err));
+    if (web.disk) import("./disk-folder.js").then((m) => m.mountDisk(this));
     this.explorer = createExplorer(this);
     this.outline = createOutline(this);
     this.elementsPanel = createElementsPanel(this);
@@ -366,6 +368,11 @@ export class CodeWorkspace extends Emitter {
    */
   activateFile(path, opts = {}) {
     if (!this.web.has(path)) return;
+    if (this.web.disk && !this.web.isLoaded(path) && !this.web.get(path).failed) {
+      const ticket = (this.opening = {});
+      return void this.web.load([path]).then(() => this.opening === ticket && this.activateFile(path, opts));
+    }
+    this.opening = null;
     if (this.view === "design") this.setView("split");
     this.#keepPage = !!opts.keepPage;
     try {
@@ -409,6 +416,11 @@ export class CodeWorkspace extends Emitter {
     import("../links.js").then((m) => m.openLink(href, { app: this.app })); // honors "ask before opening links"
   }
   afterRename(pairs) {
+    // a folder on disk: pages and styles are read first, and the files this changes are written like the rename itself
+    if (this.web.disk && !this.web.trackers.size) return this.web.loadMatching((p) => /\.(html?|css)$/i.test(p)).then(() => this.web.edits(() => this.#updateReferences(pairs))).catch((err) => this.app.toast(err.message, "danger", 6000));
+    this.#updateReferences(pairs);
+  }
+  #updateReferences(pairs) {
     try {
       const n = updateReferences(this, pairs);
       if (n) this.app.toast(`Updated ${n} reference${n === 1 ? "" : "s"} to the renamed file.`, "success", 2400);
@@ -1028,6 +1040,7 @@ export class CodeWorkspace extends Emitter {
   dispose() {
     if (!this.built) return;
     this.localPreview?.destroy();
+    this.linked?.dispose();
     this.preview.destroy();
     this.docPreview?.destroy();
     this.sync?.destroy();

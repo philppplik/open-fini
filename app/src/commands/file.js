@@ -189,7 +189,7 @@ export function registerFileCommands(app) {
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {
     const doc = a.doc;
-    if (doc) await doc.saving(() => writeOfini(a, doc, true));
+    if (doc) await (doc.web?.disk ? save(a, true) : writeOfini(a, doc, true));
   }, { enabled: (a) => !!a.doc?.source });
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
@@ -386,7 +386,7 @@ export function registerFileCommands(app) {
       log.warn("storage", "Autosave failed", err);
     }
   }
-  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d) });
+  const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d, { session: true }) });
   app.autosaveNow = autosave;
   app.on("docchange", schedule);
   app.on("docs", () => ((hadDocs ||= app.docs.length > 0), schedule()));
@@ -400,11 +400,12 @@ export function registerFileCommands(app) {
     for (const [i, e] of s.docs.entries()) {
       app.launch?.progress("documents", i / s.docs.length);
       try {
-        const doc = await loadOfini(e.bytes);
+        const doc = await loadOfini(e.bytes, { session: true });
         doc.path = e.path;
         doc.saved = e.saved;
         if (e.source && typeof e.source.name === "string" && typeof e.source.kind === "string") doc.source = { ...e.source }; // the file location survives a restart; bytes and handles do not
         if (e.untrusted) doc.untrusted = true; // still protected: the user has not enabled its scripts
+        if (doc.web?.settings.disk) await (await import("./save-source.js")).reconnectFolder(app, doc);
         app.restoreTabStudio(doc, e.tabStudio); // the studio this tab was last used in (core/tab-studio.js)
         app.openDoc(doc, { activate: false });
         n++;

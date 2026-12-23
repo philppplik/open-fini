@@ -187,6 +187,26 @@ sends an id. A folder starts untrusted.
 - **What relies on the page:** telling your commands from the assistant's, and showing the approval question. A page taken over by an
   attacker could skip that question in a trusted folder. It could not give trust or loosen a setting.
 
+## Files of opened folders
+
+Decision: [ADR 0040](adr/0040-folders-on-disk.md). The page names a folder by id and a file by its relative path. Rust checks both on
+every call (`src-tauri/src/workspace_files.rs`): no `..`, absolute, drive or UNC paths, device names or alternate streams, and the
+resolved file must be inside the resolved folder, so symbolic links and junctions that lead out are refused. `.git` cannot be written. A
+write names the version it replaces and is refused when the file changed. Opening a folder allows reading and editing it; programs still need [trust](#programs-and-the-terminal).
+
+**Linked files of a single page** (`src-tauri/src/linked.rs`) are read-only. The page or a linked file already loaded must name the
+file; outside the page's folder a native dialog asks. At most 25 MB per file, 100 MB and 500 files. From the web: https on every
+redirect, no cookies, credentials or referrer, at most 10 MB per file, 50 MB and 200 files. Nothing runs outside the sandboxed preview.
+
+| Control (*Settings ▸ Code studio ▸ Folders and files on disk*) | Default | Changed: what it means |
+| --- | --- | --- |
+| Edit opened folders on disk | on | Off: a copy inside the document; the folder is never written. |
+| Load the files of a single page | on | Off: only the page itself is read. |
+| Load linked files from the web | on | Off: no server learns that you opened the page. |
+| Assistant may read files with keys | off | On: `.env`, private keys and similar files can be sent to your AI provider. |
+
+The last one covers the assistant's file tools. A command you approve can still print such a file.
+
 ### Terminal in the Code studio
 
 The *Terminal* tab offers your shells and a console without a shell ([ADR 0025](adr/0025-code-studio-terminal.md)). You type and start everything

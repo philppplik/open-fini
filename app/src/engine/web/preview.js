@@ -260,6 +260,8 @@ function makeContext(files, options) {
   const modules = new Map();
   const ctx = {
     files, options, diagnostics, modules,
+    // a source may know files outside the project (ui/code/linked-files.js)
+    resolve: files.resolve || resolveRef,
     diag(severity, code, message, file, start, end) {
       diagnostics.push({ severity, code, message, start, end, file });
     },
@@ -272,7 +274,7 @@ function makeContext(files, options) {
       const bytes = files.readBytes(path);
       let url = null;
       if (bytes) {
-        const mime = mimeOf(path);
+        const mime = files.mimeOf?.(path) || mimeOf(path);
         url = options.makeAssetUrl ? options.makeAssetUrl(path, bytes, mime) : dataUrl(bytes, mime);
       }
       assetCache.set(path, url);
@@ -303,7 +305,7 @@ function processCss(ctx, file, text, base, chain, depth) {
     importRanges.push([r.start, r.end]);
     const imp = parseImport(r.prelude);
     if (!imp) continue;
-    const ref = resolveRef(file, imp.url);
+    const ref = ctx.resolve(file, imp.url);
     if (!ref) continue;
     const content = ctx.files.readText(ref.path);
     if (content === null) {
@@ -346,7 +348,7 @@ function processCss(ctx, file, text, base, chain, depth) {
   }
   for (const u of cssUrls(text)) {
     if (importRanges.some(([a, b]) => u.start >= a && u.start < b)) continue;
-    const ref = resolveRef(file, u.url);
+    const ref = ctx.resolve(file, u.url);
     if (!ref) continue;
     const url = ctx.asset(ref.path);
     if (url === null) {
@@ -387,15 +389,15 @@ function rewriteModule(ctx, file, code) {
         changes.push({ from: s.start, to: s.end, insert: jsEscapeUrl(target) });
         continue;
       }
-      const mref = resolveRef(ctx.entry || file, target);
+      const mref = ctx.resolve(ctx.entry || file, target);
       const mdep = mref ? moduleUrl(ctx, mref.path) : null;
       if (mdep === null || mdep === CYCLE) {
         ctx.diag("warning", mdep === CYCLE ? "preview/module-cycle" : "preview/missing-file", mdep === CYCLE ? `Circular import of "${s.specifier}".` : `The import map entry for "${s.specifier}" points to a file that does not exist (${target}).`, file, s.start, s.end);
       } else changes.push({ from: s.start, to: s.end, insert: jsEscapeUrl(mdep) });
       continue;
     }
-    if (!/^(\.\.?\/|\/)/.test(s.specifier)) continue;
-    const ref = resolveRef(file, s.specifier);
+    if (!(ctx.files.resolve ? /^(\.\.?\/|\/|https:)/ : /^(\.\.?\/|\/)/).test(s.specifier)) continue;
+    const ref = ctx.resolve(file, s.specifier);
     if (!ref) continue;
     const dep = moduleUrl(ctx, ref.path);
     if (dep === null) {
@@ -468,7 +470,7 @@ export function buildPreview(files, entry, options = {}) {
   /** Replaces the value of a single-URL attribute with an asset URL. */
   const rewriteUrlAttr = (el, attr) => {
     if (attr.value === null || attr.unterminated) return;
-    const ref = resolveRef(entryPath, decodeEntities(attr.value));
+    const ref = ctx.resolve(entryPath, decodeEntities(attr.value));
     if (!ref) return;
     const url = ctx.asset(ref.path);
     if (url === null) return refDiag(attr.valueStart, attr.valueEnd, ref);
@@ -477,7 +479,7 @@ export function buildPreview(files, entry, options = {}) {
   const rewriteSrcset = (attr) => {
     if (!attr.value || attr.unterminated) return;
     for (const c of parseSrcset(attr.value)) {
-      const ref = resolveRef(entryPath, decodeEntities(c.url));
+      const ref = ctx.resolve(entryPath, decodeEntities(c.url));
       if (!ref) continue;
       const url = ctx.asset(ref.path);
       if (url === null) {
@@ -492,7 +494,7 @@ export function buildPreview(files, entry, options = {}) {
     const css = decodeEntities(attr.value);
     const edits = [];
     for (const u of cssUrls(css)) {
-      const ref = resolveRef(entryPath, u.url);
+      const ref = ctx.resolve(entryPath, u.url);
       if (!ref) continue;
       const url = ctx.asset(ref.path);
       if (url === null) {
@@ -514,7 +516,7 @@ export function buildPreview(files, entry, options = {}) {
       const rel = (getAttr(el, "rel") || "").toLowerCase().split(/\s+/);
       const href = findAttr(el, "href");
       if (href && href.value !== null) {
-        const ref = resolveRef(entryPath, decodeEntities(href.value));
+        const ref = ctx.resolve(entryPath, decodeEntities(href.value));
         if (ref && rel.includes("stylesheet") && !rel.includes("alternate")) {
           const css = files.readText(ref.path);
           if (css === null) refDiag(href.valueStart, href.valueEnd, ref);
@@ -547,7 +549,7 @@ export function buildPreview(files, entry, options = {}) {
       const src = findAttr(el, "src");
       if (isJsType(type) || module) {
         if (src && src.value !== null) {
-          const ref = resolveRef(entryPath, decodeEntities(src.value));
+          const ref = ctx.resolve(entryPath, decodeEntities(src.value));
           if (ref) {
             const code = files.readText(ref.path);
             if (code === null) refDiag(src.valueStart, src.valueEnd, ref);

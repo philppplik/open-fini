@@ -233,6 +233,17 @@ export function settingsSections(app) {
           ],
         },
         {
+          title: "Folders and files on disk",
+          items: [
+            sw("codeDiskFolders", "Edit opened folders on disk", "Off opens a copy inside the document; the folder is never changed."),
+            sw("codeAutoSave", "Save files automatically", "Writes your edits to the folder a moment after you stop typing. Off: File ▸ Save writes them."),
+            sw("codeShowAllFiles", "List all files", "Also shows what .gitignore names, installed packages and build output. Applies to folders you open from now on."),
+            sw("aiReadSecrets", "Assistant may read files with keys", "Off keeps .env, private keys and similar files of an opened folder out of what is sent to the AI provider."),
+            sw("codeLinkedFiles", "Load the files of a single page", "A page opened alone shows with its styles, scripts, images and fonts. The app asks before it reads outside the page's folder."),
+            sw("codeLinkedWeb", "Load linked files from the web", "Only over https and without cookies. The servers see your IP address, as in a browser."),
+          ],
+        },
+        {
           title: "Source control and publishing",
           items: [
             { type: "text", key: "gitName", label: "Commit author name", placeholder: "Your name", hint: "Used for commits made in Source Control. Stored on this device, not in the document." },

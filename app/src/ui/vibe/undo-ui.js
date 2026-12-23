@@ -3,6 +3,21 @@
 import { t } from "../../i18n/index.js";
 import { confirmDialog } from "../dialogs.js";
 
+/** Undo and redo in folders on disk: looks at the disk first, and writes the restored files after. */
+async function onDisk(app, run) {
+  const docs = app.docs.filter((d) => d.web?.disk);
+  if (!docs.length) return run();
+  const { withDisk } = await import("../../vibe/disk-files.js");
+  await Promise.all(docs.map((d) => d.web.sync()));
+  let n = 0;
+  try {
+    await withDisk(docs, null, () => (n = run()));
+  } catch (err) {
+    app.toast(err.message, "danger", 7000);
+  }
+  return n;
+}
+
 /**
  * Undoes the newest `count` runs of a chat, newest first. When something was changed after a run, the user decides
  * whether the rest is undone; nothing is ever undone partly without asking. Returns the number of changes undone.
@@ -11,12 +26,12 @@ export async function undoRuns(app, session, count = 1) {
   let n = 0;
   let runs = 0;
   for (let k = 0; k < count; k++) {
-    let d = session.undoLastRun();
+    let d = await onDisk(app, () => session.undoLastRun());
     let u = session.lastUndo;
     if (!d && u?.partial) {
       const go = await confirmDialog({ title: t("Undo the rest of this run?"), message: `${session.lastUndoError}\n\n${t("Nothing has been undone yet. You can undo everything else and keep these as they are.")}`, ok: t("Undo the rest") });
       if (!go) break;
-      d = session.undoLastRun({ partial: true });
+      d = await onDisk(app, () => session.undoLastRun({ partial: true }));
       u = session.lastUndo;
     }
     if (!d && u?.reason && !u.already) break;
@@ -29,8 +44,8 @@ export async function undoRuns(app, session, count = 1) {
   return n;
 }
 
-export function redoRun(app, session) {
-  const n = session.redoLastRun();
+export async function redoRun(app, session) {
+  const n = await onDisk(app, () => session.redoLastRun());
   if (n) app.toast(t("{n, plural, one {Redid # change.} other {Redid # changes.}}", { n }), "success", 1800);
   else app.toast(session.lastUndoError || t("Nothing to redo."), "warning", 6000);
   return n;

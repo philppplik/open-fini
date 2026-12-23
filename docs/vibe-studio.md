@@ -174,7 +174,9 @@ in the bar after a quick action. **Redo this run** puts the last undone run back
 - **Limits**: OpenFini keeps up to 64 MB of earlier file contents and 200 runs for all chats together. When that is
   exceeded, the oldest runs can no longer be undone as a whole; the Activity panel says so. Layer edits follow the undo
   history of the document (200 steps).
-- **Not covered**: Git commits, branches and pushes, files written to disk, and anything published. After `git_checkout`
+- **Folders on disk**: what a run changes is written at once, and undo writes it back. A file that changed outside in the meantime,
+  or that you edited, is left alone and named. If you have unsaved edits in a file, the assistant's change stays in the editor until you save.
+- **Not covered**: what a command changed on disk, Git commits, branches and pushes, and anything published. After `git_checkout`
   the files come back, the branch stays switched.
 
 ## Connecting a model

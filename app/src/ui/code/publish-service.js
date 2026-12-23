@@ -61,8 +61,8 @@ export class PublishService {
   async plan(profile) {
     const [{ buildSite }, { selectFiles, summarize }, { preflight }] = await Promise.all([import("../../engine/web/index.js"), import("../../engine/publish/files.js"), import("../../engine/publish/preflight.js")]);
     const web = this.web;
-    if (web.flush) web.flush();
-    const site = buildSite(web.source, { minify: profile?.minify !== false, siteUrl: web.settings.siteUrl || undefined, entry: web.entry });
+    await web.prepare?.(); // a folder on disk: every file has to be read
+    const site = buildSite(web.publicSource || web.source, { minify: profile?.minify !== false, siteUrl: web.settings.siteUrl || undefined, entry: web.entry });
     const sel = selectFiles(site.files, { include: profile?.include, exclude: profile?.exclude });
     return { files: sel.files, skipped: sel.skipped, summary: summarize(sel.files), issues: preflight(web.source, { entry: web.entry }), buildWarnings: site.warnings };
   }
