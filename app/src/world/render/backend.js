@@ -172,20 +172,6 @@ export function toneMappingOf(THREE, name) {
 const SAFE_MODE_WINDOW = 10000;
 
 /**
- * WebGL 2: uniform blocks go to the graphics card whole. three.js sends only the changed part, and after a while the
- * D3D11 layer of Chromium combined such a part with older content of the block: one drawing used the camera of the
- * frame before. The blocks are small, so this costs nothing that can be measured.
- */
-function wholeUniforms(backend) {
-  if (typeof backend?.updateBinding !== "function") return;
-  const update = backend.updateBinding;
-  backend.updateBinding = function (binding) {
-    if (binding.updateRanges?.length) binding.clearUpdateRanges();
-    return update.call(this, binding);
-  };
-}
-
-/**
  * Creates the renderer on a canvas.
  * @param {any} THREE the namespace from loadThree()
  * @param {object} o
@@ -226,7 +212,6 @@ export async function createBackend(THREE, o) {
   async function make() {
     const r = new THREE.WebGPURenderer({ canvas, antialias: settings.msaa > 0, samples: settings.msaa, forceWebGL: kind === "webgl2", alpha: true, powerPreference: "high-performance" });
     await r.init();
-    if (kind === "webgl2") wholeUniforms(r.backend);
     r.onDeviceLost = (lossInfo) => onLoss(r, lossInfo);
     r.shadowMap.enabled = settings.shadows.kind !== "off";
     r.shadowMap.type = settings.shadows.kind === "hard" ? THREE.BasicShadowMap : THREE.PCFShadowMap; // PCSS-like contact hardening comes with the Quality passes
