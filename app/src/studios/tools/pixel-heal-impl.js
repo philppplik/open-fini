@@ -8,7 +8,8 @@
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
-import { getMask, setMask, paintTarget, Mask } from "../../core/pixel.js";
+import { getMask, setMask, paintTarget } from "../../core/pixel.js";
+import { Mask } from "../../engine/pixel/index.js";
 import { brushBar } from "./pixel-paint.js";
 
 const ops = () => import("./heal-ops.js");

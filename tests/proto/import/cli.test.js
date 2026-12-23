@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { unzipSync, strFromU8 } from "../../../app/vendor/fflate/fflate.js";
 import { loadModel } from "../../../app/src/engine/proto/format.js";
 import { validate } from "../../../app/src/engine/proto/validate.js";
-import { main } from "../../../cli/lib/main.mjs";
+import { main } from "../../packaging/_ofini-runner.js";
 import { sketchFixture, penpotFixture, PNG } from "./fixtures.js";
 import { figArchive, sampleMessage, IMAGE_HASH } from "./fig-fixture.js";
 

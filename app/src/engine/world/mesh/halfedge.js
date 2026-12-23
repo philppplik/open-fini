@@ -2,7 +2,7 @@
 // corners[c] and ends at the next corner of its face. The index adds the face of each half-edge, next and previous
 // half-edges, the twin (the opposite half-edge of a manifold, consistently oriented edge, else -1), undirected edge
 // ids, and vertex -> outgoing half-edge and vertex -> edge tables (CSR). It is built in linear time without hashing
-// and cached per mesh object (meshes are immutable).
+// and cached per corner list (meshes are immutable), so a mesh that only moved its vertices keeps its index.
 
 import { MeshError, faceCount, vertexCount } from "./mesh.js";
 
@@ -10,12 +10,13 @@ const cache = new WeakMap();
 
 /** Returns the (cached) half-edge index of `m`. */
 export function topology(m) {
-  let t = cache.get(m);
-  if (!t) {
-    t = buildTopology(m);
-    cache.set(m, t);
+  const nv = vertexCount(m);
+  let k = cache.get(m.corners);
+  if (!k || k.faceStart !== m.faceStart || k.nv !== nv) {
+    k = { faceStart: m.faceStart, nv, t: buildTopology(m) };
+    cache.set(m.corners, k);
   }
-  return t;
+  return k.t;
 }
 
 function buildTopology(m) {

@@ -14,6 +14,12 @@
 //   tool / setTool(id) / space / setSpace(s) / pivot / setPivot(p) / snap / setSnap(o) / setGridSnap(fn) / cursor
 //   shading / setShading(m) / xray / toggleXray() / action(name) (keymap and command actions)
 //   addPrimitive(kind) / addLight(kind) / addCamera() / addEmpty() / importHdri()
+//   mode / setMode(m) / edit / canEdit() / editElements("v" | "e" | "f")    edit mode (world/edit/mode.js, loaded on
+//                                             first use); `edit` is null outside of it
+//   panes(size?) / pane / setPaneAt(x, y) / quad / viewName(pane)    one view or four (top, free, front, right):
+//                                             [{ index, x, y, w, h, lens, cameraView, fixed }]
+//   overlays / setOverlay(name) / localView / isolated(id) / shape / setShape(s) / brush / statistics()
+//   snapper / prop / setProp(o) / toggleSnapTarget(id) / startTool(o) / menu(items) / joinSelection()
 //   describe() → the screen reader summary of the scene and the selection / statusText()
 //   on(event, fn) → off   "selection", "change", "camera", "tool", "shading"
 //   readOnly / activate() / deactivate() / destroy()
@@ -26,27 +32,32 @@ import { openContextMenu } from "../ui/context-menu/service.js";
 import { OfficeProject } from "../core/office.js";
 import { loadModel, storeModel } from "../engine/world/format.js";
 import { apply as applyOp } from "../engine/world/ops.js";
-import { worldMatrix, summarize } from "../engine/world/tree.js";
+import { worldMatrix, summarize, children } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
 import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { sha256 } from "../engine/world/mesh-body.js";
 import { createController } from "./controller.js";
 import { createView } from "./view.js";
 import { createTools } from "./tools.js";
-import { resolveKey } from "./keymap.js";
+import { resolveKey, keysFor } from "./keymap.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
 import * as G from "./grid.js";
-import { boundsOf, sceneBounds, faceCount } from "./geometry.js";
+import { boundsOf, sceneBounds, faceCount, meshCounts } from "./geometry.js";
 import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
 import { createScenePanel } from "./panels/scene.js";
 import { createAssetsPanel } from "./panels/assets.js";
 import { isWorldFile } from "../engine/world/formats/index.js";
-import { WORLD_MENUS } from "../studios/world.js";
+import { WORLD_MENU_ITEMS } from "./menus.js";
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
+const PIVOT_MENU = ["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"];
+const SNAP_MENU = ["world.snap.grid", "world.snap.vertex", "world.snap.edge", "world.snap.face"];
+const VIEW_MENU = ["world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "-", "world.view.ortho", "world.view.camera", "world.view.lookThrough", "world.view.alignCamera", "-", "world.view.frameAll", "world.view.frameSelected", "world.view.local", "world.view.quad"];
+/** What an undo step keeps alive beside the model: the mesh bodies it brings in. */
+const bodyBytes = (op) => (op?.ops || [op]).reduce((n, x) => n + (x?.fields?.body?.length || 0), 0);
 const reducedMotion = () => document.documentElement.classList.contains("of-reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (v) => (Math.round(v * 100) / 100).toString();
 
@@ -76,6 +87,12 @@ export function mountWorld(host, doc, app) {
   const info = ensureWorld(prj);
   const state = (prj.view.world ||= { cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false });
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
+  state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
+  state.shape ||= "box";
+  state.brush ||= 32;
+  state.elements ||= "v";
+  state.prop ||= { on: false, radius: 1, falloff: "smooth", connected: false };
+  state.pane = 1; // the active view of four: the free one
   const listeners = new Map();
   const emit = (ev, d) => listeners.get(ev)?.forEach((fn) => fn(d));
   let active = false;
@@ -83,6 +100,11 @@ export function mountWorld(host, doc, app) {
   let preview = null; // a model shown instead of the document's while a tool drags
   let snapPoint = null; // grid snapping provider (T.gridSnapper by default; the angled-grid engine replaces it)
   let anim = 0;
+  let local = null; // local view: { ids: Set of the shown nodes, cam }
+  let edit = null; // edit mode while it runs
+  let snapper = null; // world/edit/snap.js, once snapping to elements is on
+  let editor = null; // world/edit/mode.js, once loaded
+  let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
@@ -101,7 +123,7 @@ export function mountWorld(host, doc, app) {
           redo: () => prj.set(step.redo(prj.model), { origin: "redo", label: name }),
           undo: () => prj.set(step.undo(prj.model), { origin: "undo", label: name }),
           meta: true,
-          bytes: 256,
+          bytes: 256 + bodyBytes(step.op),
         }),
       );
     },
@@ -112,9 +134,10 @@ export function mountWorld(host, doc, app) {
     ? h("div.of-world__banner", { role: "status" }, h("sl-icon", { name: "lock" }), info.newer ? t("This scene was saved by a newer version of OpenFini and opens read-only.") : t("This scene has problems and opens read-only. Help ▸ Doctor lists them."))
     : null;
   const hud = h("div.of-world__hud", { "aria-hidden": "true" });
+  const wayBack = h("div.of-world__chips", { hidden: true });
   const describeEl = h("div.of-sr-only", { id: `of-world-desc-${doc.id || Math.random().toString(36).slice(2)}` });
   const live = h("div.of-sr-only", { "aria-live": "polite", role: "status" });
-  const stage = h("div.of-world__stage", { tabIndex: 0, role: "application", "aria-roledescription": t("3D viewport"), "aria-label": t("3D viewport"), "aria-describedby": describeEl.id }, hud);
+  const stage = h("div.of-world__stage", { tabIndex: 0, role: "application", "aria-roledescription": t("3D viewport"), "aria-label": t("3D viewport"), "aria-describedby": describeEl.id }, hud, wayBack);
   const bar = h("div.of-world__bar", { role: "toolbar", "aria-label": t("Viewport tools") });
   const root = h("div.of-world", banner, bar, stage, describeEl, live);
   host.replaceChildren(root);
@@ -123,16 +146,19 @@ export function mountWorld(host, doc, app) {
     model: () => preview || prj.model,
     scene: () => ctl.scene,
     grid: () => state.grid,
-    lens: (size) => api.lens(size),
-    cameraView: () => api.cameraView,
+    panes: (size) => api.panes(size),
     shading: () => state.shading,
     xray: () => state.xray,
+    faceOrientation: () => state.overlays.orientation,
+    isolated: Object.assign((id) => api.isolated(id), { key: () => (local ? [...local.ids].join() : "") }),
     overlay: (ctx, size) => tools?.paint(ctx, size),
     preference: app.prefs.worldRenderer || "auto",
     onReady: (v) => {
       v.setBadge("");
       updateStatus();
     },
+    // the counts of the status bar and the statistics come from the renderer, so they follow the frame that drew a change
+    onSynced: () => updateStatus(),
     onEvaluated: () => {
       if (active) properties.render(true);
       updateStatus();
@@ -171,7 +197,33 @@ export function mountWorld(host, doc, app) {
     properties.render(force);
     scenePanel.render(force);
   }
+  function onElements(what) {
+    if (!edit) return;
+    view.drawOverlay();
+    if (what === "mode") renderBar();
+    if (what !== "mesh") announce(what === "mode" ? `${{ v: t("Vertices"), e: t("Edges"), f: t("Faces") }[edit.session.mode]}. ${edit.announceSelection()}` : edit.announceSelection());
+    describeEl.textContent = api.describe();
+    updateStatus();
+    app.emit("commands");
+  }
+  function modeChanged(text) {
+    renderBar();
+    render();
+    describeEl.textContent = api.describe();
+    announce(text);
+    updateStatus();
+    emit("mode", ctl.mode);
+    app.emit("commands");
+    app.emit("menuschanged");
+  }
+  const fixedCam = (name) => ({ ...C.viewPreset(state.cam, name), ...state.quad, ortho: true, auto: false });
+  function frameBounds(b) {
+    const q = api.pane;
+    setCam(C.frame(api.camera, b, q.w / q.h), { animate: true });
+  }
+
   function onSelection() {
+    renderBar();
     view.drawOverlay();
     panels();
     if (active) outliner.revealSelection();
@@ -185,7 +237,9 @@ export function mountWorld(host, doc, app) {
 
   const offChange = prj.on("change", () => {
     preview = null;
+    edit?.changed();
     ctl.prune();
+    if (local && ![...local.ids].some((id) => prj.model.nodes[id])) setLocal(null);
     render();
     describeEl.textContent = api.describe();
     emit("change", prj.model);
@@ -204,38 +258,100 @@ export function mountWorld(host, doc, app) {
     if (on) b.classList.add("is-on");
     return b;
   };
+  const menuBtn = (icon, label, items) => {
+    const b = h("button.of-world__btn", { type: "button", title: label, "aria-label": label, "aria-haspopup": "menu", onclick: () => menuAt(items(), b) }, h("sl-icon", { name: icon }), h("sl-icon.of-world__caret", { name: "chevron-down" }));
+    return b;
+  };
+  const group = (label, ...kids) => h("div.of-world__group", { role: "group", "aria-label": label }, ...kids);
+  const key = (action) => keysFor(app.prefs.worldKeymap, action, ctl.mode)[0];
+  const named = (label, action) => (key(action) ? `${label} (${key(action)})` : label);
+
   function renderBar() {
     const ro = info.readOnly;
-    const tool = (id, icon, label, key) => iconBtn(icon, `${label} (${key})`, state.tool === id, () => api.setTool(id), { disabled: ro && id !== "select" });
-    const shade = (id, icon, label) => iconBtn(icon, label, state.shading === id, () => api.setShading(id), { disabled: info.noGpu && id !== "solid" && id !== "wireframe" });
     const simple = app.prefs.worldKeymap === "simple";
+    const tool = (id, icon, label, action) => iconBtn(icon, named(label, action), state.tool === id, () => api.setTool(id), { disabled: ro && id !== "select" });
+    const shade = (id, icon, label) => iconBtn(icon, label, state.shading === id, () => api.setShading(id), { disabled: info.noGpu && id !== "solid" && id !== "wireframe" });
+    const focused = bar.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+    bar.replaceChildren(...[modeGroup(), group(t("Tools"), tool("select", "cursor", t("Select"), simple ? "tool.select" : ""), tool("move", "crosshair", t("Move"), simple ? "tool.move" : "transform.move"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "tool.rotate" : "transform.rotate"), tool("scale", "arrows-expand", t("Scale"), simple ? "tool.scale" : "transform.scale")), edit ? meshTools() : null, state.tool === "select" ? selectOptions() : transformOptions(), h("div.of-world__spacer"),
+      group(t("Shading"), shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "sun", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
+      group(t("View"), menuBtn("layers-half", t("Overlays"), () => ["world.grid.toggle", "world.overlay.stats", "world.overlay.orientation", "world.overlay.normals", "world.overlay.marks"]), menuBtn("camera-reels", t("Views"), () => VIEW_MENU), edit ? null : iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro }))].filter(Boolean));
+    if (focused) [...bar.querySelectorAll("button, select, input")].find((x) => x.getAttribute("aria-label") === focused)?.focus();
+    renderWayBack();
+  }
+
+  /** The button into edit mode; in edit mode the way back and vertex, edge and face mode. */
+  function modeGroup() {
+    if (!edit) return api.canEdit() ? group(t("Mode"), h("button.of-world__btn.is-text", { type: "button", title: named(t("Edit the points, edges and faces of this mesh"), "mode.edit"), onclick: () => api.setMode("edit") }, h("sl-icon", { name: "mesh-vertex", library: "of" }), t("Edit mesh"))) : null;
+    const el = (m, icon, label, digit) => {
+      const b = iconBtn(icon, `${label} (${digit})`, edit.session.mode === m, () => api.editElements(m));
+      b.firstChild.setAttribute("library", "of");
+      return b;
+    };
+    return group(t("Mode"), h("button.of-world__btn.is-text.is-primary", { type: "button", title: named(t("Back to whole objects"), "mode.edit"), onclick: () => api.setMode("object") }, h("sl-icon", { name: "check-lg" }), t("Done")), el("v", "mesh-vertex", t("Vertices"), 1), el("e", "mesh-edge", t("Edges"), 2), el("f", "mesh-face", t("Faces"), 3));
+  }
+
+  /** The most used mesh tools of the element mode; the menu beside them has the rest. */
+  function meshTools() {
+    const b = (id, icon, label, action = `edit.tool.${id}`) => {
+      const el = iconBtn(icon, named(label, key(action) ? action : `edit.${id}`), null, () => edit.start(id));
+      el.firstChild.setAttribute("library", "of");
+      return el;
+    };
+    const m = edit.session.mode;
+    const extrude = b("extrude", "mesh-extrude", t("Extrude"));
+    const cut = [b("loopCut", "mesh-loopcut", t("Loop cut")), b("knife", "mesh-knife", t("Knife"))];
+    const bevel = m === "v" ? b("bevelVertices", "mesh-bevel", t("Bevel vertices")) : b("bevel", "mesh-bevel", t("Bevel edges"), "edit.bevel");
+    const more = { v: ["edit.vertexMenu", t("More vertex tools")], e: ["edit.edgeMenu", t("More edge tools")], f: ["edit.faceMenu", t("More face tools")] }[m];
+    return group(t("Mesh tools"), extrude, m === "f" ? b("inset", "mesh-inset", t("Inset faces")) : null, bevel, ...cut, menuBtn("three-dots", more[1], () => edit.toolMenu(more[0])));
+  }
+
+  function selectOptions() {
+    const s = (id, icon, label, lib) => {
+      const b = iconBtn(icon, label, state.shape === id, () => api.setShape(id));
+      if (lib) b.firstChild.setAttribute("library", lib);
+      return b;
+    };
+    const size = h("input.of-world__step", { type: "number", min: "4", max: "300", step: "4", value: String(state.brush), "aria-label": t("Circle radius (pixels)"), title: t("Circle radius (pixels)"), onchange: (e) => (state.brush = Math.max(4, Math.min(300, Number(e.target.value) || 32))) });
+    size.addEventListener("keydown", (e) => e.stopPropagation());
+    return group(t("Selection shape"), s("box", "bounding-box", named(t("Box select"), "select.box")), s("lasso", "lasso", t("Lasso select"), "of"), s("circle", "circle", named(t("Circle select"), "select.circle")), state.shape === "circle" ? size : null);
+  }
+
+  function transformOptions() {
+    const ro = info.readOnly;
     const pivot = h(
       "select.of-world__select",
       { "aria-label": t("Pivot point"), title: t("Pivot point"), disabled: ro, onchange: (e) => api.setPivot(e.target.value) },
       ...[
         ["median", t("Median point")],
         ["individual", t("Individual origins")],
-        ["active", t("Active object")],
+        ["active", edit ? t("Active element") : t("Active object")],
         ["cursor", t("3D cursor")],
         ["bounds", t("Bounding box center")],
       ].map(([v, l]) => h("option", { value: v, selected: state.pivot === v }, l)),
     );
     const step = h("input.of-world__step", { type: "number", min: "0.001", step: "0.05", value: String(state.snap.move), "aria-label": t("Snap increment (meters)"), title: t("Snap increment (meters)"), disabled: ro, onchange: (e) => Number(e.target.value) > 0 && api.setSnap({ move: Number(e.target.value) }) });
     step.addEventListener("keydown", (e) => e.stopPropagation());
-    bar.replaceChildren(
-      h("div.of-world__group", { role: "group", "aria-label": t("Tools") }, tool("select", "cursor", t("Select"), simple ? "Q" : "B"), tool("move", "crosshair", t("Move"), simple ? "W" : "G"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "E" : "R"), tool("scale", "arrows-expand", t("Scale"), simple ? "R" : "S")),
-      h(
-        "div.of-world__group",
-        { role: "group", "aria-label": t("Transform options") },
-        h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: state.space === "local" ? t("Local") : t("Global") }), disabled: ro, onclick: () => api.setSpace(state.space === "local" ? "global" : "local") }, state.space === "local" ? t("Local") : t("Global")),
-        pivot,
-        iconBtn("magnet", t("Snap (Ctrl inverts while dragging)"), state.snap.on, () => api.setSnap({ on: !state.snap.on }), { disabled: ro }),
-        step,
-      ),
-      h("div.of-world__spacer"),
-      h("div.of-world__group", { role: "group", "aria-label": t("Shading") }, shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "sun", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
-      h("div.of-world__group", { role: "group", "aria-label": t("View") }, iconBtn("camera-reels", t("Camera view (Numpad 0)"), api.cameraView, () => api.action("view.camera"), { disabled: info.noGpu }), iconBtn("aspect-ratio", t("Frame all (Home)"), null, () => api.frameAll()), iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro })),
+    // the axes of the selection's normal exist only in edit mode
+    const spaces = [["global", t("Global")], ["local", t("Local")], ...(edit ? [["normal", t("Normal")]] : [])];
+    const at = Math.max(0, spaces.findIndex(([id]) => id === state.space));
+    return group(
+      t("Transform options"),
+      edit ? menuBtn("sliders2", t("Orientation and pivot: {space}, {pivot}", { space: spaces[at][1], pivot: pivot.selectedOptions[0]?.textContent || "" }), () => ["world.localSpace", "world.normalSpace", "-", ...PIVOT_MENU]) : h("button.of-world__btn.is-text", { type: "button", title: t("Transform orientation"), "aria-label": t("Transform orientation: {space}", { space: spaces[at][1] }), disabled: ro, onclick: () => api.setSpace(spaces[(at + 1) % spaces.length][0]) }, spaces[at][1]),
+      edit ? null : pivot,
+      iconBtn("magnet", t("Snap (Ctrl inverts while dragging)"), state.snap.on, () => api.setSnap({ on: !state.snap.on }), { disabled: ro }),
+      state.snap.on ? menuBtn("chevron-expand", t("What to snap to"), () => SNAP_MENU) : null,
+      state.snap.on && state.snap.to.includes("grid") ? step : null,
+      edit ? iconBtn("radar", named(t("Proportional editing: neighbors follow"), "edit.proportional"), state.prop.on, () => api.setProp({ on: !state.prop.on })) : null,
+      edit && state.prop.on ? menuBtn("bezier2", t("Falloff of proportional editing"), () => edit.toolMenu("edit.falloffMenu")) : null,
     );
+  }
+
+  /** Views that hide something or split the viewport always show the way out of them. */
+  function renderWayBack() {
+    const chip = (label, run) => h("button.of-world__chip", { type: "button", onclick: () => (run(), stage.focus({ preventScroll: true })) }, label, h("sl-icon", { name: "x-lg" }));
+    const list = [local && chip(t("Local view: show everything"), () => setLocal(null)), state.quad && chip(t("Four views: back to one"), () => setQuad(false)), state.overlays.orientation && chip(t("Face orientation: hide"), () => api.setOverlay("orientation"))].filter(Boolean);
+    wayBack.replaceChildren(...list);
+    wayBack.hidden = !list.length;
   }
 
   // ------------------------------------------------------------------------------------------- keyboard
@@ -248,14 +364,23 @@ export function mountWorld(host, doc, app) {
       return;
     }
     const mod = /Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey;
-    const action = resolveKey(app.prefs.worldKeymap === "simple" ? "simple" : "blender", { key: e.key, code: e.code, shift: e.shiftKey, mod, alt: e.altKey });
+    if (e.target !== stage) return; // the buttons of the way back
+    const simple = app.prefs.worldKeymap === "simple";
+    let action = resolveKey(simple ? "simple" : "blender", { key: e.key, code: e.code, shift: e.shiftKey, mod, alt: e.altKey }, ctl.mode);
     if (!action) return;
+    if (e.key === "Tab" && !e.shiftKey && !simple && byPointer && (edit || api.canEdit())) action = "mode.edit";
+    else if (e.key === "Tab" && edit) return; // the focus moves on
     // Tab at the ends of the outliner order lets the focus leave the viewport
     if ((action === "select.next" || action === "select.previous") && !ctl.cycle(action === "select.next" ? 1 : -1)) return;
     e.preventDefault();
     e.stopPropagation();
     if (action !== "select.next" && action !== "select.previous") api.action(action);
   }
+
+  const onPointer = () => (byPointer = true);
+  const onTab = (e) => e.key === "Tab" && e.target !== stage && (byPointer = false);
+  document.addEventListener("pointerdown", onPointer, true);
+  document.addEventListener("keydown", onTab, true);
 
   // ------------------------------------------------------------------------------------------- dropped model files
   stage.addEventListener("dragover", (e) => {
@@ -287,6 +412,12 @@ export function mountWorld(host, doc, app) {
   // ------------------------------------------------------------------------------------------- camera
   function setCam(next, { animate = false } = {}) {
     cancelAnimationFrame(anim);
+    // the top, front and right views of four share a place and a zoom and never turn
+    if (api.pane.fixed) {
+      state.quad = { target: next.target.slice(), dist: next.dist };
+      view.render();
+      return;
+    }
     if (state.cameraView && !info.noGpu) {
       state.cameraView = false;
       renderBar();
@@ -328,11 +459,50 @@ export function mountWorld(host, doc, app) {
     }
   };
   const editable = () => !info.readOnly;
+  async function loadSnapper() {
+    if (snapper || !state.snap.on || state.snap.to.every((x) => x === "grid")) return;
+    const { createSnapper } = await import("./edit/snap.js");
+    snapper ||= createSnapper();
+  }
   const cursorAt = () => state.cursor.slice();
   const cursorAtSelection = () => {
+    if (edit) return edit.center();
     const pts = ctl.selection.map((id) => worldMatrix(prj.model, id)).map((m) => [m[12], m[13], m[14]]);
     return pts.reduce((s, p) => s.map((v, i) => v + p[i] / pts.length), [0, 0, 0]);
   };
+
+  /** View presets turn the free view, also while the pointer is over a fixed one. */
+  function look(next) {
+    state.pane = 1;
+    setCam(next(state.cam), { animate: true });
+  }
+
+  function setLocal(ids) {
+    if (!ids) {
+      const cam = local?.cam;
+      local = null;
+      if (cam) setCam(cam, { animate: true });
+    } else {
+      const all = new Set();
+      const visit = (id) => (all.add(id), children(prj.model, id).forEach(visit));
+      ids.forEach(visit);
+      local = { ids: all, cam: state.cam };
+      look((c) => C.frame(c, boundsOf(prj.model, ids), view.size.w / view.size.h));
+    }
+    announce(local ? t("Local view: only the selection shows") : t("All objects show"));
+    renderWayBack();
+    view.render();
+    app.emit("commands");
+  }
+
+  function setQuad(on) {
+    state.quad = on ? { target: state.cam.target.slice(), dist: state.cam.dist } : null;
+    state.pane = 1;
+    announce(on ? t("Four views: top, free, front and right") : t("One view"));
+    renderWayBack();
+    view.render();
+    app.emit("commands");
+  }
 
   function describeNode(m, id) {
     const n = m.nodes[id];
@@ -353,6 +523,10 @@ export function mountWorld(host, doc, app) {
     "transform.move": () => tools.startModal("move"),
     "transform.rotate": () => tools.startModal("rotate"),
     "transform.scale": () => tools.startModal("scale"),
+    "select.box": () => api.setShape("box"),
+    "select.lasso": () => api.setShape("lasso"),
+    "select.circle": () => api.setShape("circle"),
+    "select.shape": () => api.setShape({ box: "lasso", lasso: "circle", circle: "box" }[state.shape]),
     "tool.select": () => api.setTool("select"),
     "tool.move": () => api.setTool("move"),
     "tool.rotate": () => api.setTool("rotate"),
@@ -370,44 +544,52 @@ export function mountWorld(host, doc, app) {
     "object.parent": () => editable() && guard(() => ctl.parentTo(ctl.active, t("Set parent"))),
     "object.clearParent": () => editable() && guard(() => ctl.clearParent(t("Clear parent"))),
     "object.group": () => editable() && guard(() => ctl.group(t("Group"), t("Group"))),
+    "object.join": () => api.joinSelection(),
     "object.rename": () => ctl.active && outliner.rename(ctl.active),
     "object.applyMenu": () => menuAt(["world.apply.location", "world.apply.rotation", "world.apply.scale", "world.apply.all"]),
     "add.menu": () => api.addMenu(),
-    "pivot.menu": () => menuAt(["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"]),
+    "pivot.menu": () => menuAt(PIVOT_MENU),
     "shading.menu": () => menuAt(["world.shading.wireframe", "world.shading.solid", "world.shading.material", "world.shading.rendered", "-", "world.shading.xray"]),
     "shading.xray": () => api.toggleXray(),
-    "view.menu": () => menuAt(["world.view.front", "world.view.back", "world.view.right", "world.view.left", "world.view.top", "world.view.bottom", "-", "world.view.camera", "world.view.frameAll", "world.view.frameSelected"]),
-    "view.front": () => setCam(C.viewPreset(state.cam, "front"), { animate: true }),
-    "view.back": () => setCam(C.viewPreset(state.cam, "back"), { animate: true }),
-    "view.right": () => setCam(C.viewPreset(state.cam, "right"), { animate: true }),
-    "view.left": () => setCam(C.viewPreset(state.cam, "left"), { animate: true }),
-    "view.top": () => setCam(C.viewPreset(state.cam, "top"), { animate: true }),
-    "view.bottom": () => setCam(C.viewPreset(state.cam, "bottom"), { animate: true }),
-    "view.opposite": () => setCam(C.opposite(state.cam), { animate: true }),
-    "view.ortho": () => setCam({ ...state.cam, ortho: !state.cam.ortho, auto: false }),
+    "view.menu": () => menuAt(VIEW_MENU),
+    "view.front": () => look((c) => C.viewPreset(c, "front")),
+    "view.back": () => look((c) => C.viewPreset(c, "back")),
+    "view.right": () => look((c) => C.viewPreset(c, "right")),
+    "view.left": () => look((c) => C.viewPreset(c, "left")),
+    "view.top": () => look((c) => C.viewPreset(c, "top")),
+    "view.bottom": () => look((c) => C.viewPreset(c, "bottom")),
+    "view.opposite": () => look(C.opposite),
+    "view.ortho": () => ((state.pane = 1), setCam({ ...state.cam, ortho: !state.cam.ortho, auto: false })),
+    "view.local": () => setLocal(local || !ctl.selection.length ? null : ctl.selection),
+    "view.quad": () => !info.noGpu && setQuad(!state.quad),
+    "view.lookThrough": () => api.lookThrough(prj.model.nodes[ctl.active]?.type === "camera" ? ctl.active : prj.model.scenes[ctl.scene]?.camera),
     "view.camera": () => api.toggleCameraView(),
     "view.alignCamera": () => api.alignCamera(),
     "view.fly": () => tools.startFly(),
     "view.frameAll": () => api.frameAll(),
     "view.frameSelected": () => api.frameSelected(),
-    "view.orbitLeft": () => setCam(C.orbit(state.cam, -15, 0)),
-    "view.orbitRight": () => setCam(C.orbit(state.cam, 15, 0)),
-    "view.orbitUp": () => setCam(C.orbit(state.cam, 0, 15)),
-    "view.orbitDown": () => setCam(C.orbit(state.cam, 0, -15)),
-    "view.panLeft": () => setCam(C.pan(state.cam, 40, 0, view.size.h)),
-    "view.panRight": () => setCam(C.pan(state.cam, -40, 0, view.size.h)),
-    "view.panUp": () => setCam(C.pan(state.cam, 0, 40, view.size.h)),
-    "view.panDown": () => setCam(C.pan(state.cam, 0, -40, view.size.h)),
-    "view.zoomIn": () => setCam(C.zoom(state.cam, -1)),
-    "view.zoomOut": () => setCam(C.zoom(state.cam, 1)),
-    "mode.edit": () => api.setMode("edit"),
+    "view.orbitLeft": () => turn(-15, 0),
+    "view.orbitRight": () => turn(15, 0),
+    "view.orbitUp": () => turn(0, 15),
+    "view.orbitDown": () => turn(0, -15),
+    "view.panLeft": () => setCam(C.pan(api.camera, 40, 0, api.pane.h)),
+    "view.panRight": () => setCam(C.pan(api.camera, -40, 0, api.pane.h)),
+    "view.panUp": () => setCam(C.pan(api.camera, 0, 40, api.pane.h)),
+    "view.panDown": () => setCam(C.pan(api.camera, 0, -40, api.pane.h)),
+    "view.zoomIn": () => setCam(C.zoom(api.camera, -1)),
+    "view.zoomOut": () => setCam(C.zoom(api.camera, 1)),
+    "mode.edit": () => api.setMode(edit ? "object" : "edit"),
+    "mode.object": () => api.setMode("object"),
     "snap.toggle": () => api.setSnap({ on: !state.snap.on }),
     "cursor.reset": () => api.setCursor([0, 0, 0]),
   };
 
+  const turn = (yaw, pitch) => ((state.pane = 1), setCam(C.orbit(state.cam, yaw, pitch)));
+
   function menuAt(items, anchor) {
     const r = (anchor || stage).getBoundingClientRect();
-    const p = tools?.pointer;
+    const q = tools?.pointer;
+    const p = q && { x: q.x + api.pane.x, y: q.y + api.pane.y };
     const x = anchor ? r.left : p ? r.left + p.x : r.left + r.width / 2;
     const y = anchor ? r.bottom : p ? r.top + p.y : r.top + r.height / 2;
     openContextMenu(app, { kind: "world-menu", x, y, base: items });
@@ -428,6 +610,8 @@ export function mountWorld(host, doc, app) {
       return ctl.scene;
     },
     setScene(id) {
+      if (id !== ctl.scene) api.setMode("object");
+      local = null;
       if (ctl.setScene(id)) {
         state.cam = C.frame(state.cam, sceneBounds(prj.model, id), view.size.w / view.size.h);
         render();
@@ -472,13 +656,86 @@ export function mountWorld(host, doc, app) {
     },
     // camera
     get camera() {
-      return state.cam;
+      const q = api.pane;
+      return q.fixed ? fixedCam(q.fixed) : state.cam;
+    },
+    panes(size = view.size) {
+      const free = { index: 0, x: 0, y: 0, w: size.w, h: size.h, cameraView: api.cameraView, fixed: null };
+      if (!state.quad) return [{ ...free, lens: api.lens() }];
+      const w = Math.max(1, Math.floor(size.w / 2));
+      const hh = Math.max(1, Math.floor(size.h / 2));
+      return ["top", null, "front", "right"].map((fixed, index) => ({ index, x: index % 2 ? w : 0, y: index > 1 ? hh : 0, w: index % 2 ? Math.max(1, size.w - w) : w, h: index > 1 ? Math.max(1, size.h - hh) : hh, cameraView: !fixed && api.cameraView, fixed, lens: fixed ? C.lensOf(fixedCam(fixed)) : api.lens() }));
+    },
+    /** The view that input and keys work on: the one under the pointer. */
+    get pane() {
+      const list = api.panes();
+      return list[state.quad ? state.pane : 0];
+    },
+    setPaneAt(x, y) {
+      if (!state.quad) return;
+      const q = api.panes().find((r) => x < r.x + r.w && y < r.y + r.h);
+      if (q) state.pane = q.index;
+    },
+    get quad() {
+      return !!state.quad;
+    },
+    viewName(q) {
+      if (q.cameraView) return t("Camera view");
+      const cam = q.fixed ? fixedCam(q.fixed) : state.cam;
+      const side = C.VIEW_PRESETS.find((n) => {
+        const v = C.viewPreset(cam, n);
+        return Math.abs(v.pitch - cam.pitch) < 0.01 && Math.abs(((v.yaw - cam.yaw + 540) % 360) - 180) < 0.01;
+      });
+      const name = side ? { front: t("Front"), back: t("Back"), right: t("Right"), left: t("Left"), top: t("Top"), bottom: t("Bottom") }[side] : t("Free view");
+      return `${name} · ${cam.ortho ? t("Orthographic") : t("Perspective")}`;
+    },
+    get localView() {
+      return !!local;
+    },
+    /** True for objects the local view hides. */
+    isolated: (id) => !!local && !local.ids.has(id),
+    get overlays() {
+      return state.overlays;
+    },
+    setOverlay(name, on = !state.overlays[name]) {
+      state.overlays = { ...state.overlays, [name]: on };
+      renderWayBack();
+      if (edit) view.editSelected();
+      view.render();
+      app.emit("commands");
+    },
+    /** Lines of the statistics overlay. */
+    statistics() {
+      const m = prj.model;
+      const n = (v) => Number(v || 0).toLocaleString();
+      if (edit) {
+        const c = edit.session.counts();
+        const line = (label, [some, all]) => `${label} ${n(some)} / ${n(all)}`;
+        return [line(t("Vertices"), c.v), line(t("Edges"), c.e), line(t("Faces"), c.f), `${t("Triangles")} ${n(c.tris)}`];
+      }
+      const ids = ctl.selection.length ? ctl.selection : ctl.order().filter((id) => m.nodes[id].visible !== false && !api.isolated(id));
+      const sum = ids.map((id) => meshCounts(m, id)).reduce((a, b) => ({ v: a.v + b.v, f: a.f + b.f, t: a.t + b.t }), { v: 0, f: 0, t: 0 });
+      return [`${ctl.selection.length ? t("Selected objects") : t("Objects")} ${n(ids.length)}`, `${t("Vertices")} ${n(sum.v)}`, `${t("Faces")} ${n(sum.f)}`, `${t("Triangles")} ${n(sum.t)}`];
+    },
+    get shape() {
+      return state.shape;
+    },
+    setShape(s) {
+      state.shape = s;
+      if (state.tool !== "select") return api.setTool("select");
+      renderBar();
+      view.drawOverlay();
+      announce({ box: t("Box select"), lasso: t("Lasso select"), circle: t("Circle select") }[s]);
+      app.emit("commands");
+    },
+    get brush() {
+      return state.brush;
     },
     setCamera: (cam) => setCam(cam),
     get cameraView() {
       return !!state.cameraView && !!prj.model.scenes[ctl.scene]?.camera && !!prj.model.nodes[prj.model.scenes[ctl.scene].camera];
     },
-    lens(size = view.size) {
+    lens() {
       const m = api.model();
       if (api.cameraView) {
         const id = m.scenes[ctl.scene].camera;
@@ -488,6 +745,7 @@ export function mountWorld(host, doc, app) {
     },
     toggleCameraView() {
       if (info.noGpu) return;
+      state.pane = 1;
       if (!prj.model.scenes[ctl.scene]?.camera) return app.toast(t("The scene has no active camera. Select a camera and choose Make Active Camera in its properties."), "warning", 5000);
       state.cameraView = !state.cameraView;
       renderBar();
@@ -496,16 +754,26 @@ export function mountWorld(host, doc, app) {
     },
     lookThrough(id) {
       const m = prj.model;
+      if (!id) return api.toggleCameraView(); // says what is missing
+      state.pane = 1;
       if (m.scenes[ctl.scene]?.camera !== id && editable()) api.apply({ op: "scene.update", id: ctl.scene, set: { camera: id } }, t("Active camera"));
       state.cameraView = true;
       renderBar();
       view.render();
     },
-    /** Moves the active scene camera to the editor view (Ctrl+Alt+Numpad 0). */
+    /** Moves the active scene camera to the editor view (Ctrl+Alt+Numpad 0); a scene without one gets a camera. */
     alignCamera() {
       const m = prj.model;
-      const id = m.scenes[ctl.scene]?.camera;
-      if (!id || !editable()) return;
+      if (!editable()) return;
+      state.pane = 1;
+      let id = m.scenes[ctl.scene]?.camera;
+      if (!id || !m.nodes[id]) {
+        id = newId(ID_PREFIX.node, new Set(Object.keys(m.nodes)));
+        const fields = { ...nodeDefaults("camera"), name: t("Camera"), xf: C.cameraXf(C.lensOf(state.cam)) };
+        api.apply({ op: "batch", ops: [{ op: "node.create", id, type: "camera", scene: ctl.scene, fields }, { op: "scene.update", id: ctl.scene, set: { camera: id } }] }, t("Align camera to view"));
+        state.cameraView = true;
+        return renderBar();
+      }
       const n = m.nodes[id];
       const W = C.cameraXf(C.lensOf(state.cam), n.xf?.ro || "XYZ");
       const P = n.parent ? worldMatrix(m, n.parent) : null;
@@ -516,11 +784,11 @@ export function mountWorld(host, doc, app) {
     },
     frameAll() {
       const b = sceneBounds(prj.model, ctl.scene);
-      setCam(C.frame(state.cam, b || [[-1, -1, -1], [1, 1, 1]], view.size.w / view.size.h), { animate: true });
+      frameBounds(b || [[-1, -1, -1], [1, 1, 1]]);
     },
     frameSelected() {
       if (!ctl.selection.length) return api.frameAll();
-      setCam(C.frame(state.cam, boundsOf(prj.model, ctl.selection), view.size.w / view.size.h), { animate: true });
+      frameBounds(edit?.bounds() || boundsOf(prj.model, ctl.selection));
     },
     // tools and options
     get tool() {
@@ -537,7 +805,7 @@ export function mountWorld(host, doc, app) {
       return state.space;
     },
     setSpace(s) {
-      state.space = s === "local" ? "local" : "global";
+      state.space = ["local", "normal"].includes(s) ? s : "global";
       renderBar();
       view.drawOverlay();
       app.emit("commands");
@@ -556,8 +824,43 @@ export function mountWorld(host, doc, app) {
     },
     setSnap(o) {
       state.snap = { ...state.snap, ...o };
+      loadSnapper();
       renderBar();
       app.emit("commands");
+    },
+    /** Turns one of T.SNAP_TARGETS on or off; the last one stays. */
+    toggleSnapTarget(id) {
+      const to = state.snap.to.includes(id) ? state.snap.to.filter((x) => x !== id) : [...state.snap.to, id];
+      api.setSnap({ to: to.length ? to : [id], on: true });
+    },
+    /** Finds vertices, edges and faces to snap to (edit/snap.js), or null while it is not needed or loading. */
+    get snapper() {
+      return snapper;
+    },
+    /** Proportional editing in edit mode: { on, radius, falloff, connected }. */
+    get prop() {
+      return state.prop;
+    },
+    setProp(o) {
+      state.prop = { ...state.prop, ...o };
+      if ("on" in o) announce(o.on ? t("Proportional editing on") : t("Proportional editing off"));
+      renderBar();
+      view.drawOverlay();
+      app.emit("commands");
+    },
+    stage,
+    startTool: (o) => tools.startTool(o),
+    menu: (items) => menuAt(items),
+    /** Ctrl+J: the selected meshes become one, in place of the active object. */
+    async joinSelection() {
+      if (!editable() || ctl.selection.length < 2) return;
+      const { joinOps } = await import("./edit/objects.js");
+      const n = ctl.selection.length;
+      const { op, skipped } = guard(() => joinOps(prj.model, ctl.selection, ctl.active, ctl.scene)) || {};
+      if (!op) return app.toast(t("Select two or more meshes to join them into the active one."), "primary", 4000);
+      if (!api.apply(op, t("Join"))) return;
+      announce(t("Joined {n} objects", { n }));
+      if (skipped) app.toast(t("Modifiers of the joined objects were dropped: {n, plural, one {# object} other {# objects}}.", { n: skipped }), "warning", 5000);
     },
     /** Grid snapping for moves: `fn(point) → point` (the angled-grid engine), or null for the uniform grid. */
     setGridSnap(fn) {
@@ -567,7 +870,7 @@ export function mountWorld(host, doc, app) {
     get snapPoint() {
       if (snapPoint) return snapPoint;
       return (p) => {
-        const wpp = C.worldPerPixel(api.lens(view.size), p, view.size.h);
+        const wpp = C.worldPerPixel(api.pane.lens, p, api.pane.h);
         return G.snapPoint({ ...state.grid.spec, size: state.snap.move * Math.max(1, state.grid.spec.subdivisions || 1) }, state.grid.plane, p, 12 * wpp, state.snap.move).point;
       };
     },
@@ -582,7 +885,7 @@ export function mountWorld(host, doc, app) {
       app.emit("commands");
     },
     workplaneFromView() {
-      const l = api.lens(view.size);
+      const l = api.pane.lens;
       api.setGrid({ plane: G.planeFromView(l, ctl.selection.length ? cursorAtSelection() : state.cursor) });
       announce(t("Workplane facing the view"));
     },
@@ -619,10 +922,58 @@ export function mountWorld(host, doc, app) {
     get mode() {
       return ctl.mode;
     },
-    setMode(m) {
-      if (!ctl.setMode(m)) app.toast(t("Edit mode comes with a later World Studio preview. Object mode edits whole objects."), "primary", 4000);
+    get edit() {
+      return edit;
+    },
+    /** True when the active object is a mesh that edit mode can change. */
+    canEdit() {
+      const n = prj.model.nodes[ctl.active];
+      return !info.readOnly && n?.type === "mesh" && !n.locked && n.visible !== false;
+    },
+    async setMode(m) {
+      if (m === "object") {
+        if (!edit) return true;
+        tools.cancel();
+        const done = edit;
+        edit = null;
+        ctl.setMode("object");
+        state.elements = done.session?.mode || state.elements;
+        done.exit();
+        modeChanged(t("Object mode"));
+        return true;
+      }
+      if (m !== "edit" || edit) return m === "edit";
+      if (!api.canEdit()) {
+        app.toast(t("Select a mesh to edit its points, edges and faces."), "primary", 4000);
+        return false;
+      }
+      const id = ctl.active;
+      const { createEditMode } = await import("./edit/mode.js");
+      if (edit || destroyed || !active || ctl.active !== id || !api.canEdit()) return !!edit;
+      editor ||= createEditMode(api, { elements: state.elements, onChange: onElements, onExit: () => api.setMode("object") });
+      if (!editor.enter(id)) {
+        app.toast(t("This object has no mesh that can be edited."), "warning", 4000);
+        return false;
+      }
+      ctl.select([id]);
+      ctl.setMode("edit");
+      edit = editor;
+      modeChanged(edit.describe());
+      return true;
+    },
+    async editElements(m) {
+      state.elements = m;
+      if (!edit && !(await api.setMode("edit"))) return;
+      edit.session.setMode(m);
+    },
+    get pointer() {
+      return tools?.pointer || null;
     },
     action(name) {
+      if (edit) {
+        if (edit.action(name)) return true;
+        if (/^(object|add)\.|^select\.(parent|children|next|previous)/.test(name)) return false;
+      }
       const fn = ACTIONS[name];
       return fn ? fn() : false;
     },
@@ -633,14 +984,15 @@ export function mountWorld(host, doc, app) {
     },
     announce,
     contextMenu(x, y) {
+      if (edit) return openContextMenu(app, { kind: "world-edit", x, y, base: edit.menu() });
       const items = ctl.selection.length
-        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.view.frameSelected", "world.cursorToSelected", "world.origin.geometry"]
+        ? ["world.transform.move", "world.transform.rotate", "world.transform.scale", "-", "world.duplicate", "world.duplicateLinked", "world.delete", "-", "world.group", "world.join", "world.parent", "world.clearParent", "-", "world.hide", "world.toggleLock", "world.rename", "-", "world.edit.toggle", "world.view.frameSelected", "world.view.local", "world.cursorToSelected", "world.origin.geometry"]
         : ["world.addMenu", "-", "world.selectAll", "world.view.frameAll", "world.cursorReset", "world.unhideAll"];
       openContextMenu(app, { kind: "world-viewport", x, y, base: items });
     },
     addMenu(anchor) {
       if (!editable()) return;
-      const add = WORLD_MENUS.find((m) => m.label === "Add");
+      const add = WORLD_MENU_ITEMS.find((m) => m.label === "Add");
       menuAt(add.items.filter((x) => x !== "world.addMenu" && x !== "-"), anchor);
     },
     // edits
@@ -693,7 +1045,7 @@ export function mountWorld(host, doc, app) {
       if (skipped.some((s) => s.why !== "none")) app.toast(t("Set Origin works on meshes; other objects were left as they are."), "warning", 4000);
     },
     cursorToSelected() {
-      if (ctl.selection.length) api.setCursor(cursorAtSelection());
+      if (edit ? !edit.session.empty : ctl.selection.length) api.setCursor(cursorAtSelection());
     },
     addPrimitive(kind) {
       if (!editable()) return null;
@@ -756,6 +1108,7 @@ export function mountWorld(host, doc, app) {
       }
     },
     describe() {
+      if (edit) return edit.describe();
       const m = prj.model;
       const s = summarize(m);
       const scene = m.scenes[ctl.scene];
@@ -772,7 +1125,8 @@ export function mountWorld(host, doc, app) {
       const be = st?.backend?.backend === "webgpu" ? "WebGPU" : st?.backend?.backend === "webgl2" ? "WebGL 2" : info.noGpu ? t("Software preview") : "…";
       const parts = [t("{n, plural, one {# object} other {# objects}}", { n: s.nodes })];
       if (st) parts.push(t("{n} triangles", { n: Number(st.triangles || 0).toLocaleString() }));
-      if (ctl.selection.length) parts.push(t("{n} selected", { n: ctl.selection.length }));
+      if (edit) parts[0] = edit.statusText();
+      else if (ctl.selection.length) parts.push(t("{n} selected", { n: ctl.selection.length }));
       parts.push(be);
       return parts.join(" · ");
     },
@@ -799,6 +1153,8 @@ export function mountWorld(host, doc, app) {
     destroy() {
       destroyed = true;
       cancelAnimationFrame(anim);
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onTab, true);
       tools?.cancel();
       offChange();
       offLayout?.();

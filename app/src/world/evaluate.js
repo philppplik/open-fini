@@ -8,6 +8,8 @@
 //                                              objects) or on their own place and is out of date
 //     warnings(node) → [{ index, message }]    notes of the last evaluation
 //     cutters(model) → Set of ids              boolean cutters the viewport hides (`hideCutter`)
+//     setLive(ids, mesh, data)                 the mesh being edited: stands for the base mesh of these nodes until
+//                                              setLive(ids, null); `live(node)` → its MeshData
 //     idle() → Promise                         resolves when no job runs (tests, captures) }
 //   evaluateAll(model, run) → Promise<{ model, meshes: Map<id, MeshData>, warnings }>   every stack at its render levels
 //                                              (export); hidden cutters are left out of renders in the returned model
@@ -19,7 +21,7 @@ import { concatMeshes, faceCount } from "../engine/world/mesh/mesh.js";
 import { transformMesh } from "../engine/world/mods/common.js";
 import { meshBounds } from "../engine/world/mesh-body.js";
 import { worldMatrix } from "../engine/world/tree.js";
-import { kernelMesh, nodeGeometry, setEvaluated } from "./geometry.js";
+import { kernelMesh as kernelOf, nodeGeometry, setEvaluated } from "./geometry.js";
 import { invert, multiply } from "./math.js";
 
 const MAX_INSTANCE_FACES = 500000; // scattered copies are merged into one mesh up to this size
@@ -44,7 +46,7 @@ export function stackRefs(node, model, mode = "view") {
 const usesWorld = (node, mode) => activeMods(node, mode).some((m) => m.space === "global");
 
 /** The job of a node's stack and its signature (everything the result depends on, compared by identity). */
-function request(node, model, mode = "view") {
+function request(node, model, mode = "view", kernelMesh = kernelOf) {
   const refs = stackRefs(node, model, mode);
   const W = worldMatrix(model, node.id);
   const inv = refs.size ? invert(W) : null;
@@ -77,7 +79,7 @@ export async function evaluateAll(model, run) {
   const cutters = new Set();
   await Promise.all(
     Object.values(model.nodes)
-      .filter((n) => n.type === "mesh" && activeMods(n, "render").length && kernelMesh(n, model))
+      .filter((n) => n.type === "mesh" && activeMods(n, "render").length && kernelOf(n, model))
       .map(async (n) => {
         cuttersOf(n, model, "render", cutters);
         const { args } = request(n, model, "render");
@@ -94,8 +96,11 @@ export async function evaluateAll(model, run) {
 
 export function createEvaluator({ run, onReady = () => {} }) {
   const states = new Map(); // node id → { sig, data, warnings, running, next }
+  const lives = new Map(); // node id → { mesh, data }
   let pending = 0;
   let waiters = [];
+  const kernelMesh = (node, model) => lives.get(node.id)?.mesh || kernelOf(node, model);
+  const baseData = (node, model) => lives.get(node.id)?.data || nodeGeometry(node, model);
 
   const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -136,22 +141,26 @@ export function createEvaluator({ run, onReady = () => {} }) {
     if (node?.type !== "mesh") return null;
     if (!activeMods(node).length) {
       states.delete(node.id);
-      return nodeGeometry(node, model);
+      return baseData(node, model);
     }
     const base = kernelMesh(node, model);
     if (!base) return null;
     let st = states.get(node.id);
     if (!st) states.set(node.id, (st = { sig: null, data: null, warnings: [], running: null, next: null }));
-    const req = request(node, model);
+    const req = request(node, model, "view", kernelMesh);
     if (!sameSig(req.sig, st.sig)) {
       if (!st.running) start(st, req);
       else st.next = sameSig(req.sig, st.running) ? null : req;
     } else st.next = null;
-    return st.data || nodeGeometry(node, model);
+    return st.data || baseData(node, model);
   }
 
   return {
     resolve,
+    setLive(ids, mesh, data) {
+      for (const id of ids) mesh ? lives.set(id, { mesh, data }) : lives.delete(id);
+    },
+    live: (node) => lives.get(node.id)?.data || null,
     changed(model) {
       const out = [];
       for (const [id, st] of states) {
@@ -161,7 +170,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
           continue;
         }
         if (!stackRefs(n, model).size && !usesWorld(n)) continue;
-        const { sig } = request(n, model);
+        const { sig } = request(n, model, "view", kernelMesh);
         if (!sameSig(sig, st.next?.sig || st.running || st.sig)) out.push(id);
       }
       return out;

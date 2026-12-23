@@ -1,7 +1,7 @@
-// Keeps the three version numbers of OpenFini in sync and checks release tags.
+// Keeps the version numbers of OpenFini in sync and checks release tags.
 //
 //   node scripts/version.mjs check [--tag v1.2.3]   verify package.json, package-lock.json,
-//                                                   src-tauri/Cargo.toml (and Cargo.lock) agree
+//                                                   src-tauri/Cargo.toml (and Cargo.lock) agree, and the same for cli/native
 //                                                   (and match the tag, when given)
 //   node scripts/version.mjs set 1.2.3              write the version to all of them
 //
@@ -16,6 +16,8 @@ const files = {
   lock: join(root, "package-lock.json"),
   cargo: join(root, "src-tauri", "Cargo.toml"),
   cargoLock: join(root, "src-tauri", "Cargo.lock"),
+  cliCargo: join(root, "cli", "native", "Cargo.toml"), // the command line tool that ships with the app
+  cliLock: join(root, "cli", "native", "Cargo.lock"),
 };
 
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
@@ -29,9 +31,11 @@ export function cargoVersion(toml) {
   return table.match(/^version\s*=\s*"([^"]+)"/m)?.[1] ?? null;
 }
 
-/** The version of the `openfini` entry in a Cargo.lock, or null. */
-export function cargoLockVersion(lock) {
-  return lock.match(/\[\[package\]\]\s*\nname = "openfini"\s*\nversion = "([^"]+)"/)?.[1] ?? null;
+const lockEntry = (name) => new RegExp(`(\\[\\[package\\]\\]\\s*\\nname = "${name}"\\s*\\nversion = ")([^"]*)(")`);
+
+/** The version of a package (the `openfini` entry) in a Cargo.lock, or null. */
+export function cargoLockVersion(lock, name = "openfini") {
+  return lock.match(lockEntry(name))?.[2] ?? null;
 }
 
 export async function readVersions() {
@@ -44,6 +48,8 @@ export async function readVersions() {
     ...(lock ? { "package-lock.json": lock.version, "package-lock.json (root package)": lock.packages?.[""]?.version } : {}),
     "src-tauri/Cargo.toml": cargo,
     ...(cargoLock ? { "src-tauri/Cargo.lock": cargoLockVersion(cargoLock) } : {}),
+    "cli/native/Cargo.toml": cargoVersion(await read(files.cliCargo)),
+    "cli/native/Cargo.lock": cargoLockVersion(await read(files.cliLock), "ofini"),
   };
 }
 
@@ -84,12 +90,13 @@ async function set(version) {
     await writeFile(files.lock, `${JSON.stringify(lock, null, 2)}\n`);
   }
 
-  const cargo = await read(files.cargo);
-  await writeFile(files.cargo, cargo.replace(/^(\[package\][\s\S]*?^version\s*=\s*")[^"]*(")/m, `$1${version}$2`));
-
-  const cargoLock = await readOptional(files.cargoLock);
-  if (cargoLock) {
-    await writeFile(files.cargoLock, cargoLock.replace(/(\[\[package\]\]\s*\nname = "openfini"\s*\nversion = ")[^"]*(")/, `$1${version}$2`));
+  for (const file of [files.cargo, files.cliCargo]) {
+    const cargo = await read(file);
+    await writeFile(file, cargo.replace(/^(\[package\][\s\S]*?^version\s*=\s*")[^"]*(")/m, `$1${version}$2`));
+  }
+  for (const [file, name] of [[files.cargoLock, "openfini"], [files.cliLock, "ofini"]]) {
+    const lock = await readOptional(file);
+    if (lock) await writeFile(file, lock.replace(lockEntry(name), `$1${version}$3`));
   }
   console.log(`version: set to ${version}`);
   await check();

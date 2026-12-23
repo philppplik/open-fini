@@ -104,7 +104,7 @@ export const NODE_FIELDS = Object.freeze([
   "layout", "clip", "scroll", "guides", "grids",
   "fills", "strokes", "radius", "effects", "style",
   "text", "d", "rule", "net", "shape", "bool", "alt",
-  "props", "variant", "bind", "of", "over", "code",
+  "props", "variant", "bind", "of", "over", "code", "credits",
   "proto",
 ]);
 /** Fields that structure the tree: changed only by moves (ops.js `node.move` / `node.place`), never by updates. */

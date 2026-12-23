@@ -3,7 +3,6 @@ import { createCanvas, ctx2d } from "./doc.js";
 import { createNode, worldMatrix, localBounds } from "./nodes.js";
 import { invert, mul, ident, translate } from "./math.js";
 import { addNodes } from "./ops.js";
-import { Mask } from "../engine/pixel/index.js";
 
 // ------------------------------------------------------------------ selection mask (per document page)
 
@@ -49,11 +48,6 @@ export function combineMask(app, fresh, op = "replace", label = "Selection") {
   const next = cur.clone();
   next.combine(fresh, op);
   setMask(app, next, label);
-}
-
-export function emptyPageMask(app) {
-  const p = app.page;
-  return Mask.empty(Math.round(p.w), Math.round(p.h));
 }
 
 /** Modifier keys → combine op (shift = add, alt = subtract, both = intersect) with the tool option as base. */
@@ -181,5 +175,3 @@ export function removeLayerMask(app, node) {
   app.state.maskTarget = false;
   app.emit("selection");
 }
-
-export { Mask };

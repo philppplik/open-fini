@@ -3,7 +3,8 @@
 //
 // Public API
 //   exportFormats(kind) → OfficeFormat[]                      writable formats of an app (manifest order)
-//   renderOfficeFile(doc, formatId) → { bytes, mime, ext, notes }   no UI: the app's save()
+//   renderOfficeFile(doc, formatId, { source }) → { bytes, mime, ext, notes }   no UI: the app's save(); `source` =
+//                                             the traits of the file being saved back (doc.source.traits, .csv)
 //   exportOfficeDoc(app, doc, formatId) → platform.saveFile result | null
 //   officeExportDialog(app)                                   the app's own dialog (inst.exportDialog) or a generic one
 // Invariants: never writes over the source file (that is File ▸ Save, commands/save-source.js); the suggested name is
@@ -16,14 +17,14 @@ export function exportFormats(kind) {
   return (officeApp(kind)?.formats || []).filter((f) => f.write);
 }
 
-export async function renderOfficeFile(doc, formatId) {
+export async function renderOfficeFile(doc, formatId, { source = null } = {}) {
   const kind = officeKindOf(doc);
   if (!kind) throw new Error(t("The active document is not an Office document."));
   const format = exportFormats(kind).find((f) => f.id === formatId);
   if (!format) throw new Error(t("{app} documents cannot be exported as “{format}”.", { app: officeApp(kind)?.label || kind, format: formatId }));
   const impl = await loadOfficeApp(kind);
   if (typeof impl.save !== "function") throw new Error(t("This app cannot export files."));
-  const out = await impl.save(doc.office.model, formatId, { title: doc.name, doc });
+  const out = await impl.save(doc.office.model, formatId, { title: doc.name, doc, source });
   return { mime: format.mime || "application/octet-stream", ext: format.ext[0], notes: [], ...out };
 }
 

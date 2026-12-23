@@ -4,12 +4,9 @@ The `ofini` command works with OpenFini projects from a terminal: it inspects, v
 
 ## Install
 
-It needs Node.js 20 or later and a clone of the repository. The desktop app does not install it.
+It comes with the desktop app. On Windows and with the Linux packages it works right after installing: open a new terminal and type `ofini help`. On macOS and with the AppImage, choose *Help ▸ Command Line Tool…* in the app and install it there. `openfini` is a second name for it, and opens the app when you give it a file or nothing.
 
-```sh
-npm link          # puts ofini on your PATH
-ofini version
-```
+Without the app, from a clone of the repository with Node.js 20 or later: `npm link`.
 
 ## Commands
 

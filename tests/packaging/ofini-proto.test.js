@@ -12,7 +12,7 @@ import * as S from "../../app/src/engine/proto/schema.js";
 import { storeModel, loadModel } from "../../app/src/engine/proto/format.js";
 import { exportTokens, tokensCss, tokensTailwind, tokensSwift } from "../../app/src/engine/proto/tokens.js";
 import { layoutNode } from "../../app/src/engine/proto/layout.js";
-import { main, COMMANDS } from "../../cli/lib/main.mjs";
+import { main, COMMANDS } from "./_ofini-runner.js";
 import { writeOfini } from "../../cli/lib/project.mjs";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { complete } from "../../cli/lib/repl.mjs";

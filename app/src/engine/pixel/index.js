@@ -20,6 +20,7 @@ export { gaussianBlurImage, boxBlurImage, gaussianBlurPlane, boxBlurPlane } from
 import { ADJUSTMENTS } from "./adjustments.js";
 import { FILTERS } from "./filters.js";
 import { DEVELOP, TONEMAP } from "./develop.js";
+import { registerEffects } from "./registry.js";
 
 /**
  * Lists every registered effect. `group` repeats `kind` so hosts can use either name when calling {@link getEffect}.
@@ -45,3 +46,5 @@ export function getEffect(kind, id) {
   if (kind === "develop") return id === DEVELOP.id ? DEVELOP : id === TONEMAP.id ? TONEMAP : null;
   return null;
 }
+
+registerEffects(getEffect); // the synchronous renderer looks effects up in registry.js
