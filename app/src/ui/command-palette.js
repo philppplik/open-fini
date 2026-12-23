@@ -1,10 +1,18 @@
 // Global command palette (Ctrl/Cmd+K or F1): every registered command, fuzzy search, shortcuts, recent commands and
 // studio-aware ranking. Lists the commands that can run right now. Ranking lives in command-search.js.
 import { h, empty, prettyShortcut, uid as makeUid } from "../core/util.js";
+import { STUDIOS } from "../studios/index.js";
 import { rankCommands, pushRecent } from "./command-search.js";
 
 /** Commands that need arguments from their caller and make no sense in a list. */
 const NOT_LISTED = new Set(["file.openRecent", "file.placeFiles", "help.palette"]);
+
+/**
+ * Commands for the pages of a design. They have no `studios` (four studios share them), and a workspace studio such as
+ * Office or Code hides those pages: there they would change something nobody sees.
+ */
+const CANVAS = /^(shape|select|pixel|layer|doc|text|layout|chart|adjust|filter|arrange|align|distribute|bool)\.|^edit\.(cut|copy|paste\w*|duplicate|delete|selectAll|deselect)$|^view\.(zoom\w+|fit\w*|rulers|grid\w*|guides|snap\w*|angledGuide|clip\w+|compare\w*)$|^file\.(place|pasteSystem|docSetup|insertPdf|extractPages|(import|export)Palette[\w.]*|export(PNG|JPG|WEBP|SVG|PDF))$/;
+const hidesPages = (app) => app.studio !== "vibe" && !!STUDIOS[app.studio]?.workspace;
 
 let open = null;
 
@@ -14,6 +22,7 @@ export function paletteEntries(app, { onlyEnabled = true } = {}) {
   for (const c of app.commands.values()) {
     if (!c.label || NOT_LISTED.has(c.id) || c.palette === false) continue;
     if (c.studios && !c.studios.includes(app.studio)) continue;
+    if (!c.studios && hidesPages(app) && CANVAS.test(c.id)) continue;
     if (onlyEnabled && c.enabled && !c.enabled(app)) continue;
     out.push({ id: c.id, label: c.label, shortcut: c.shortcut, studios: c.studios, icon: c.icon });
   }
