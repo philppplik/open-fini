@@ -70,6 +70,7 @@ export function installShortcuts(app) {
       return true;
     }
     // commands
+    let known = false;
     for (const t of table) {
       if (t.studios && !t.studios.includes(app.studio)) continue;
       if (!t.studios && workspaceStudio(app.studio) && !(app.studio === "code" || app.studio === "vibe" ? generalInCode : generalInOffice).test(t.id)) continue;
@@ -77,10 +78,18 @@ export function installShortcuts(app) {
         if (app.isEnabled(t.id)) {
           ev.preventDefault();
           app.run(t.id);
-        } else if (app.commands.has(t.id)) ev.preventDefault();
+        } else if (app.commands.has(t.id)) {
+          ev.preventDefault();
+          // Ctrl+K is Link in a text document and the command palette in a spreadsheet
+          if (t.studios && workspaceStudio(app.studio)) {
+            known = true;
+            continue;
+          }
+        }
         return true;
       }
     }
+    if (known) return true;
     // Mod+Plus on layouts where '+' needs shift
     if (mod && !ev.altKey && (key === "+" || key === "=")) {
       ev.preventDefault();
