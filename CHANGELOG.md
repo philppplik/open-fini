@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Build apps in the Vibe Studio** ([user guide](docs/vibe-studio.md#building-apps), [ADR 0041](docs/adr/0041-vibe-app-builder.md)): describe an app, edit the short plan, choose *Build it*. The Canvas panel says what the assistant is doing and shows the app as it grows. Simple apps run in the preview, also in the browser version, and keep their data in a SQLite file inside the project, without an account. Larger ones use React, Vite and a small Node.js server in a folder on your computer (desktop app); every program asks before it starts.
+- **Errors in apps are fixed automatically**: OpenFini opens the finished app with a copy of its data and sends errors back to the assistant, at most three times and within a token limit. *Stop* ends it, one undo takes back the change with its repairs, and your data stays.
 - **Proto Studio: transparent canvas and picture export (Labs)** ([user guide](docs/proto-studio.md#export-pictures)): one click beside the background color makes the canvas really transparent, in PNG, WebP, SVG, HTML and prototype exports; new *Export image…* for the selection or the whole page (PNG, WebP, SVG, JPG, PDF); also for the assistant and with `ofini proto page --background transparent`. *File ▸ Export* no longer saves an empty page in Proto.
 - **Mail merge in Document** ([guide](docs/office-studio.md#editing)): a letter for every row of a spreadsheet or CSV file, with a preview
   of each letter, as one PDF, one document or separate files. Fields are kept in Word, OpenDocument and Rich Text files. Vibe has the tool
@@ -62,6 +64,7 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Icons in Vibe chats are always visible**: copy, edit, rating and *More* under messages, *Copy* on code blocks and the Stop square appeared only under the mouse. The start page and the approval modes are translated into German.
 - **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
 - Word files with several sections show the header and footer in all of them, not only in the last one.
 - OpenDocument files keep the alignment and formatting of header and footer text.

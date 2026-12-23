@@ -63,6 +63,7 @@ export class PublishService {
     const web = this.web;
     await web.prepare?.(); // a folder on disk: every file has to be read
     const site = buildSite(web.publicSource || web.source, { minify: profile?.minify !== false, siteUrl: web.settings.siteUrl || undefined, entry: web.entry });
+    await (await import("../../appdata/publish.js")).addDataEngine(site, web);
     const sel = selectFiles(site.files, { include: profile?.include, exclude: profile?.exclude });
     return { files: sel.files, skipped: sel.skipped, summary: summarize(sel.files), issues: preflight(web.source, { entry: web.entry }), buildWarnings: site.warnings };
   }

@@ -60,7 +60,7 @@ const COMMAND_IDS = { "doc.addPage": "layout", "doc.deletePage": "layout", "doc.
 
 /** Assistant tools by their group (TOOL_GROUPS); a name in TOOL_IDS wins. */
 const TOOL_GROUP_OWNERS = {
-  Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code",
+  Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code", "App builder": "vibe",
   "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code", "VS Code extensions": "code",
   "Tables and charts": "layout", "Pages and master pages": "layout", "Office documents": "document", "Office suite": "office", Presentation: "slides", Spreadsheets: "sheet",
   Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",

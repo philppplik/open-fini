@@ -53,6 +53,7 @@ export function createWebsiteTab(app, web) {
     try {
       await web.prepare?.(); // a folder on disk: every file has to be read
       const site = buildSite(web.publicSource || web.source, { minify: st.minify, singleFile: st.format === "single", siteUrl: st.sitemap && st.siteUrl ? st.siteUrl : undefined, entry: web.entry });
+      await (await import("../appdata/publish.js")).addDataEngine(site, web, { single: st.format === "single" });
       if (site.warnings.length) app.toast(`${site.warnings.length} warning${site.warnings.length === 1 ? "" : "s"}: ${site.warnings.slice(0, 2).join(" ")}`, "warning", 6000);
       const base = (app.doc.name || "website").replace(/[\\/:*?"<>|]+/g, "_");
       if (st.format === "folder") {

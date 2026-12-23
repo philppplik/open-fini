@@ -306,6 +306,12 @@ export class DiskProject extends WebProject {
     return f;
   }
 
+  setData(path, bytes) {
+    const f = super.setData(path, bytes);
+    if (this.disk) this.#put(f);
+    return f;
+  }
+
   /** Writes a file as it is then, over the version we know. */
   #put(f) {
     const path = f.path;

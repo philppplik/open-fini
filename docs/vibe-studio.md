@@ -2,7 +2,7 @@
 
 Vibe Studio is OpenFini's AI studio (`Alt+5`). You describe what you want; an assistant uses OpenFini's own tools to
 make it: shapes and text in the Vector studio, adjustments in the Pixel studio, pages in the Layout studio, whole
-websites in the Code studio. There is no separate "AI document": everything the assistant makes is a normal OpenFini
+websites and [apps that store data](#building-apps) in the Code studio. There is no separate "AI document": everything the assistant makes is a normal OpenFini
 document you can keep editing, and every run can be undone in one click.
 
 > **Off by default.** AI features are a master switch under *Settings ▸ Artificial intelligence*. While it is off,
@@ -27,10 +27,41 @@ the thinking effort. The assistant always knows which layers you have selected, 
 
 ### Start ideas
 
-The empty chat shows four idea cards from a pool of about 25 (`app/src/vibe/ideas.js`), grouped by Vector, Pixel, Layout,
+The empty chat shows four idea cards from a pool of about 30 (`app/src/vibe/ideas.js`), grouped by App, Vector, Pixel, Layout,
 Code, Office and Scene studio plus automation and memory. The studio you came from comes first; **More ideas** rotates through
 the whole pool. Clicking a card puts its prompt into the composer so you can edit it before sending. Every idea only uses
 registered tools (a test checks the tool names).
+
+## Building apps
+
+Describe an app: *"Build an inventory app for a small workshop."* It takes three steps.
+
+1. **Plan.** Vibe shows a short plan: what you will be able to do and what the app stores. Click a line to change it, `Enter`
+   adds a step, `Backspace` in an empty one removes it. Nothing is created before you choose **Build it**. Small changes to
+   an app you have go ahead without a plan.
+2. **Preview.** While Vibe works, the **Canvas** panel says in plain words what it is doing (*Step 2 of 4*) and shows the app
+   as its parts are finished. The preview is the real app: use it.
+3. **Check.** When Vibe is done, OpenFini opens the app in the background with a copy of its data. Errors go back to the assistant by
+   themselves, at most three times. **Stop** ends it at any moment, and **Undo this run** takes back the change and its repairs
+   together. A problem that is left, or that appears later, is shown above the preview with **Fix it**.
+
+| | Simple app | App with a server |
+| --- | --- | --- |
+| Good for | Lists, trackers, calculators, games | Several people sharing data, secret keys, other services |
+| Built with | HTML, CSS and JavaScript | React, Vite and a small Node.js server |
+| Runs | In the preview, also in the browser version | With Node.js 22.13 or newer on your computer, desktop app only |
+| Data | SQLite file `data/app.sqlite` in the project | SQLite file `data/app.db` in the project folder |
+
+**Your data** needs no account. It is part of the project: save the document and it is kept. If you share the `.ofini` file, what
+you entered goes along. It is not sent to the AI model and it is not published. Undo restores the code of an app and never your data.
+A published simple app gives every visitor their own empty database in their browser. Export it as a ZIP or folder, not as a
+single file, and open it through a web server.
+
+**Apps with a server** live in a folder you choose. OpenFini asks before it installs packages (without their install scripts) and before
+it starts the server; the Canvas panel then has **Start**, **Stop**, **Open in browser** and the output. Folders must be
+[trusted](security.md#programs-and-the-terminal) first.
+
+**Settings**: the approval button in the composer has *Show a plan before building an app* and *Fix errors in apps automatically*. Both are on.
 
 ## Layout
 
@@ -81,7 +112,8 @@ A live preview of the active document: zoom (Fit, 50, 100, 200 %, wheel, `+`/`�
 keys, a page switcher, a **layers outline** (click to select, eye and lock toggles, `H`/`L` keys, `A` adds the layer to
 the composer, drag onto the composer), rings around the layers the AI touched in the last run plus **Touched by AI**
 chips, the before/after slider, **Open in …** (split button: Vector, Pixel, Layout, Code, Office), **Export…** and the
-document size, pages and layer count. Website projects show the live preview with Desktop / Tablet / Phone widths.
+document size, pages and layer count. Website projects show the live preview with Desktop / Tablet / Phone widths;
+apps fill the panel in their real size and have **Reload**. During a run a line at the top says what the assistant is doing.
 Office Suite documents render with each app's own helpers (`office/preview.js`, loaded on first use): word-processor
 pages, the grid of a spreadsheet sheet, presentation slides and whiteboard pages; the page menu then lists pages,
 sheets, slides or board pages, and the preview follows edits live. The preview renders only while the panel is visible
@@ -302,6 +334,7 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
 *Tools* ▸ lists them all; you can switch off any single tool.
 
 - **Documents**: new document, document info, `get_save_target` (which file type Save would write and why), studio switch, undo and redo, pages.
+- **App builder** (see [Building apps](#building-apps)): `propose_plan`, `create_app`, `check_app`, `run_app`.
 - **Web** (off by default, see [Web access](#web-access)): `web_search`, `fetch_page`, `download_image`.
 - **Layers and vector**: list layers, selection, screenshots, shapes, text, paths, SVG import, styles, transforms,
   grouping, ordering, alignment, boolean operations, duplicate, delete.
@@ -370,7 +403,7 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   wrote, not the layer steps it undid: use Redo for those.
 - **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
   normally carries the definition of every tool. With the compact list, at most
-  12 core tools, 20 tools for what is open (the studio or Office app of the active document), the tools of an active
+  12 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build), the tools of an active
   skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
   `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no

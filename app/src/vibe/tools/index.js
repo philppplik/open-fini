@@ -51,13 +51,14 @@ import { computerTools } from "./computer.js";
 import { protoTools } from "./proto.js";
 import { capabilityTools } from "./capabilities.js";
 import { assetTools } from "./assets.js";
+import { appBuilderTools } from "./app-builder.js";
 
 /**
  * @param {import("../../core/app.js").App} app
  * @param {object} ctx session context: { images, knowledge, memory, skills, ask, plan, customTools }
  */
 export function createOpenFiniTools(app, ctx = {}) {
-  return withVerifyHints([...designTools(app, ctx), ...pixelTools(app, ctx), ...pixelAnalysisTools(app, ctx), ...webTools(app, ctx), ...webViewTools(app, ctx), ...gitTools(app, ctx), ...publishTools(app, ctx), ...metaTools(app, ctx), ...appearanceTools(app, ctx), ...systemTools(app, ctx), ...extensionTools(app, ctx), ...diagnosticsTools(app, ctx), ...importTools(app, ctx), ...layoutDataTools(app, ctx), ...frameworkTools(app, ctx), ...latexTools(app, ctx), ...textcodecTools(app, ctx), ...customizationTools(app, ctx), ...officeTools(app, ctx), ...officeSuiteTools(app, ctx), ...officeSheetTools(app, ctx), ...officeSheetDepthTools(app, ctx), ...slidesTools(app, ctx), ...officeBoardTools(app, ctx), ...officeSemanticTools(app, ctx), ...officeDesignTools(app, ctx), ...formatTools(app, ctx), ...exportTools(app, ctx), ...powerTools(app, ctx), ...agentTools(app, ctx), ...attachmentTools(app, ctx), ...saveTargetTools(app, ctx), ...collabTools(app, ctx), ...commentTools(app, ctx), ...vscodeTools(app, ctx), ...routingTools(app, ctx), ...webAccessTools(app, ctx), ...colorTools(app, ctx), ...pixelEditTools(app, ctx), ...knowledgeTools(app, ctx), ...utilityTools(app, ctx), ...terminalTools(app, ctx), ...localFileTools(app, ctx), ...scriptTools(app, ctx), ...designAssistTools(app, ctx), ...sceneTools(app, ctx), ...sceneUnderstandTools(app, ctx), ...sceneMotionTools(app, ctx), ...computerTools(app, ctx), ...protoTools(app, ctx), ...assetTools(app, ctx), ...capabilityTools(app)]);
+  return withVerifyHints([...designTools(app, ctx), ...pixelTools(app, ctx), ...pixelAnalysisTools(app, ctx), ...webTools(app, ctx), ...webViewTools(app, ctx), ...gitTools(app, ctx), ...publishTools(app, ctx), ...metaTools(app, ctx), ...appearanceTools(app, ctx), ...systemTools(app, ctx), ...extensionTools(app, ctx), ...diagnosticsTools(app, ctx), ...importTools(app, ctx), ...layoutDataTools(app, ctx), ...frameworkTools(app, ctx), ...latexTools(app, ctx), ...textcodecTools(app, ctx), ...customizationTools(app, ctx), ...officeTools(app, ctx), ...officeSuiteTools(app, ctx), ...officeSheetTools(app, ctx), ...officeSheetDepthTools(app, ctx), ...slidesTools(app, ctx), ...officeBoardTools(app, ctx), ...officeSemanticTools(app, ctx), ...officeDesignTools(app, ctx), ...formatTools(app, ctx), ...exportTools(app, ctx), ...powerTools(app, ctx), ...agentTools(app, ctx), ...attachmentTools(app, ctx), ...saveTargetTools(app, ctx), ...collabTools(app, ctx), ...commentTools(app, ctx), ...vscodeTools(app, ctx), ...routingTools(app, ctx), ...webAccessTools(app, ctx), ...colorTools(app, ctx), ...pixelEditTools(app, ctx), ...knowledgeTools(app, ctx), ...utilityTools(app, ctx), ...terminalTools(app, ctx), ...localFileTools(app, ctx), ...scriptTools(app, ctx), ...designAssistTools(app, ctx), ...sceneTools(app, ctx), ...sceneUnderstandTools(app, ctx), ...sceneMotionTools(app, ctx), ...computerTools(app, ctx), ...protoTools(app, ctx), ...appBuilderTools(app, ctx), ...assetTools(app, ctx), ...capabilityTools(app)]);
 }
 
 /** Tools grouped for the UI. */
@@ -66,6 +67,7 @@ export const TOOL_GROUPS = {
   "Layers and vector": ["list_layers", "get_selection", "select_layers", "screenshot", "add_shape", "add_text", "add_path", "import_svg", "set_style", "transform_layers", "group_layers", "delete_layers", "duplicate_layers", "reorder_layers", "reorder_pages", "align_layers", "boolean_layers"],
   "Pages and master pages": ["layout_page_list", "layout_page", "layout_master_list", "layout_master", "layout_master_delete"],
   Pixel: ["list_effects", "add_pixel_layer", "crop_image", "resize_image", "rotate_image", "transform_layer_3d", "trim_edges", "apply_adjustment", "select_area", "generate_image", "edit_image", "get_histogram", "auto_correct_suggestion"],
+  "App builder": ["propose_plan", "create_app", "check_app", "run_app"],
   "Code and websites": ["create_website", "list_files", "read_file", "write_file", "edit_file", "format_file", "delete_file", "rename_file", "apply_patch", "file_search", "get_page_outline", "select_element", "inspect_element", "list_elements", "insert_element", "insert_html", "set_element_style", "set_element_attributes", "set_page_meta", "show_page", "check_problems", "set_viewport", "get_viewport", "measure_element", "set_code_layout", "preview_query", "preview_state", "preview_interact"],
   "Image editing": ["edit_pixels", "remove_background", "select_subject", "content_aware_fill", "patch_area", "straighten_horizon"],
   "Frameworks, libraries and documents": ["list_templates", "list_libraries", "search_packages", "add_library", "render_markdown", "convert_latex_preview", "create_markdown_document"],
@@ -118,6 +120,7 @@ export const VERIFY_WITH = {
   "Pages and master pages": "layout_page_list or screenshot",
   Pixel: "screenshot or get_histogram",
   "Image editing": "screenshot",
+  "App builder": "check_app",
   "Code and websites": "check_problems and screenshot",
   "Frameworks, libraries and documents": "list_files and check_problems",
   "Git and publishing": "git_status",
