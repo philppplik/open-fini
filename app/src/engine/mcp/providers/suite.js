@@ -16,8 +16,8 @@ import { validateSchema } from "../../../core/json-schema.js";
 import { ASK_REASON, decide } from "../policy.js";
 import { ERR, Handled, LIMITS, RpcError, SETTINGS_PATH, ToolError, isObj, splitUri } from "../protocol.js";
 
-export const SUITE_SCHEME = "ofini";
-export const SKILL_SCHEME = "ofini-skill";
+const SUITE_SCHEME = "ofini";
+const SKILL_SCHEME = "ofini-skill";
 export const STUDIO_SETS = Object.freeze(["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"]);
 
 const DOC = { type: "string", description: "Document id from list_documents (default: the document in front)" };

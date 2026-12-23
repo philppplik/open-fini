@@ -93,8 +93,6 @@ export function toolClass(name, group, readOnly, access = null) {
   return g[readOnly ? 0 : 1];
 }
 
-/** Is the tool placed by a rule? For the test that keeps the table complete. */
-export const isPlaced = (name, group) => Object.hasOwn(TOOLS, name) || Object.hasOwn(GROUPS, group || "");
 
 /**
  * Decides one call.

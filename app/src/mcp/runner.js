@@ -56,7 +56,7 @@ const PICTURE = {
 
 export const kindOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "website" : "design");
 export const studioOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "code" : ["vector", "pixel", "layout"].includes(doc.studio) ? doc.studio : "vector");
-export const agentName = (s) => s.client.name || "client";
+const agentName = (s) => s.client.name || "client";
 const chatOf = (s) => `mcp:${agentName(s)}`;
 
 const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -65,7 +65,7 @@ const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUppe
  * The app as one call sees it: `doc` is the document of the call whatever tab is in front, `docs` is what the agent may
  * see. Everything else is the real app; methods run with the view, so `page` and `selection` follow the document.
  */
-export function viewOf(app, { doc, visible, opened }) {
+function viewOf(app, { doc, visible, opened }) {
   const bound = { doc };
   const ui = (key) => (app[key] && app[key].doc === bound.doc ? app[key] : null);
   const refuse = (what) => () => {
