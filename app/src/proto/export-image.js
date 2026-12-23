@@ -112,7 +112,7 @@ export async function exportImageDialog(ws, preset) {
   };
   return openDialog({
     key: "proto-export-image",
-    title: "Export image",
+    title: t("Export image"),
     width: 380,
     body: h("div.of-proto-exportimg", what.row, format.row, scale.row, note),
     buttons: [{ label: "Cancel", onClick: (close) => close() }, { label: "Export", variant: "primary", onClick: run }],

@@ -462,8 +462,9 @@ former color returns. A color with an alpha value works too.
 * **Assistant and coding agents**: `proto_update` with the page's id and `set: { "background": "transparent" }`.
 * **Terminal**: `ofini proto page app.ofini --background transparent --in-place` ([CLI](cli.md#proto-designs)).
 
-The file stores a color with alpha 0, so older versions of OpenFini open it and existing files do not change. *Check
-design* skips the contrast check for text directly on a transparent canvas: nobody knows what will be behind it.
+The file stores a color with alpha 0, so older versions of OpenFini open it and existing files do not change. The
+design lint (`proto_lint`, `ofini proto lint`) skips the contrast check for text directly on a transparent canvas:
+nobody knows what will be behind it.
 
 ## Code export
 

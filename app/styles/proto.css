@@ -152,6 +152,7 @@
 .of-proto-design__matrix > button:hover > span { opacity: 1; }
 .of-proto-design__matrix > button[aria-pressed="true"] > span { width: 10px; height: 10px; border-radius: 2px; background: var(--of-accent); opacity: 1; }
 .of-proto-design__color { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
+.of-proto-design__color.has-switch { grid-template-columns: auto minmax(0, 1fr) auto; }
 .of-proto-design__item { display: flex; align-items: flex-start; gap: 4px; }
 .of-proto-design__item-body { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .of-proto-design__gradient { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }

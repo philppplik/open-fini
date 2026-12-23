@@ -481,6 +481,21 @@ test("proto apply runs operations from a file, standard input or --ops, all or n
 
 // ------------------------------------------------------------------------------------------------ help, completion
 
+test("proto page sets a transparent background; render --background page follows it", async () => {
+  assert.equal((await run("proto", "page", "sample.ofini", "--background", "transparent")).code, 2, "choose a destination");
+  assert.equal((await run("proto", "page", "sample.ofini", "--background", "sheer", "--dry-run")).code, 2, "not a color");
+  const r = json(await run("proto", "page", "sample.ofini", "--background", "transparent", "-o", "clear.ofini", "--json"));
+  assert.deepEqual([r.background, r.changed], ["transparent", true]);
+  assert.equal(modelOf("clear.ofini").pages[r.page].bg, "#00000000");
+  assert.equal(json(await run("proto", "info", "clear.ofini", "--json")).pages[0].background, "transparent");
+  assert.notEqual(json(await run("proto", "info", "sample.ofini", "--json")).pages[0].background, "transparent", "the input is unchanged");
+  const top = Object.values(modelOf("sample.ofini").nodes).find((n) => n.parent == null && n.page === r.page).id;
+  const svg = async (file, bg) => (await run("proto", "render", file, "--node", top, "--background", bg, "-o", "-")).out;
+  const none = await svg("clear.ofini", "page");
+  assert.match(none, /<svg/);
+  assert.equal((await svg("sample.ofini", "page")).split("<rect").length, none.split("<rect").length + 1);
+});
+
 test("help, completion and the interactive mode know the proto commands", async () => {
   assert.ok(COMMANDS.proto.subcommands === PROTO_COMMANDS);
   const h = await run("help", "proto");

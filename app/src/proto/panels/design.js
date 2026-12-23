@@ -208,6 +208,7 @@ export function createDesignPanel(ws) {
     const c = pageColor(m, p.id);
     const set = (bg) => apply({ op: "page.update", id: p.id, set: { bg } }, t("Page background"));
     const el = color({ label: t("Background"), value: c, fld: "page.bg", onCommit: set });
+    el.classList.add("has-switch");
     el.append(iconBtn("transparency", t("Transparent background"), () => set(isClear(c) ? solidOf(c) : clearOf(c)), { pressed: isClear(c), field: "page.transparent" }));
     return el;
   }

@@ -5995,5 +5995,6 @@
   "The PDF gets no background where the design is transparent: viewers and printers show white paper.": "Wo das Design durchsichtig ist, bekommt das PDF keinen Hintergrund: Auf dem Bildschirm und im Druck erscheint weißes Papier.",
   "There is nothing to export: the page has no visible layers.": "Es gibt nichts zu exportieren: Die Seite hat keine sichtbaren Ebenen.",
   "Transparent parts stay transparent.": "Durchsichtiges bleibt durchsichtig.",
-  "Whole page": "Ganze Seite"
+  "Whole page": "Ganze Seite",
+  "Export image": "Bild exportieren"
 }
