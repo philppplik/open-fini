@@ -57,7 +57,9 @@ const PICTURE = {
 export const kindOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "website" : "design");
 export const studioOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "code" : ["vector", "pixel", "layout"].includes(doc.studio) ? doc.studio : "vector");
 const agentName = (s) => s.client.name || "client";
-const chatOf = (s) => `mcp:${agentName(s)}`;
+/** Whose change it is: the connection its token belongs to, not a name. */
+const agentId = (s) => s.agent?.id || agentName(s);
+const chatOf = (s) => `mcp:${agentId(s)}`;
 
 const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -65,7 +67,7 @@ const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUppe
  * The app as one call sees it: `doc` is the document of the call whatever tab is in front, `docs` is what the agent may
  * see. Everything else is the real app; methods run with the view, so `page` and `selection` follow the document.
  */
-function viewOf(app, { doc, visible, opened }) {
+function viewOf(app, { doc, visible, opened, page = null }) {
   const bound = { doc };
   const ui = (key) => (app[key] && app[key].doc === bound.doc ? app[key] : null);
   const refuse = (what) => () => {
@@ -96,6 +98,7 @@ function viewOf(app, { doc, visible, opened }) {
   return new Proxy(app, {
     get(target, key, self) {
       if (key === "doc") return bound.doc;
+      if (key === "page" && page && bound.doc === doc) return page;
       if (key === "docs") return [...new Set([...visible(), ...opened])].filter((d) => target.docs.includes(d));
       if (key === "officeUI" || key === "codeUI" || key === "protoUI" || key === "worldUI" || key === "sceneUI") return ui(key);
       if (key === "vibeHub") return undefined; // chats, memory and keys of the assistant
@@ -175,11 +178,11 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   }
 
   /** The tools for one call. What they find through `lookup` is limited to this document. */
-  function toolsFor(s, doc, opened, name) {
-    const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened });
+  function toolsFor(s, doc, opened, name, page) {
+    const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened, page });
     let byName = null;
     const inner = (name) => {
-      const x = catalog().get(name);
+      const x = s.closed ? null : catalog().get(name); // a script of an agent that was forgotten meanwhile stops
       return x && (x.cls === "read" || x.cls === "write") ? byName.get(name) : undefined;
     };
     const ctx = {
@@ -190,11 +193,11 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     return byName;
   }
 
-  async function run(s, id, name, input) {
+  async function run(s, id, name, input, page = null) {
     const opened = [];
     const doc = id ? byId(id) : null;
     if (doc?.web && kind === "app" && STUDIO_OF[groupOf.get(name)] === "code" && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
-    const t = toolsFor(s, doc, opened, name).get(name);
+    const t = toolsFor(s, doc, opened, name, page).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
     const call = () => t.run(input, { id: `mcp${++seq}`, name });
     const disk = await diskOf(doc);
@@ -230,7 +233,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
       release();
       throw err;
     }
-    const tag = { chat: chatOf(s), run: `mcp-run-${++seq}` };
+    const tag = { chat: chatOf(s), run: `mcp-run-${++seq}`, name: agentName(s) };
     const mark = historyMark(doc.history);
     doc.history.tag = tag;
     const end = journal.begin(tag);
@@ -283,7 +286,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     const doc = byId(id);
     let undone = 0;
     let reason;
-    for (const e of activity.filter((x) => x.agent === agentName(s) && x.doc === id && x.run && !x.undone).reverse()) {
+    for (const e of activity.filter((x) => x.agent === agentId(s) && x.doc === id && x.run && !x.undone).reverse()) {
       if (undone >= count) break;
       const r = await undoOne(doc, e.run);
       if (!r.undone) {
@@ -300,7 +303,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   // ------------------------------------------------------------------------------------------ state
 
   const versionOf = (doc) => doc.rev + (doc.web?.rev || 0) + (doc.office?.rev || 0);
-  const who = (tag, s) => (!tag ? "the person" : tag.chat === chatOf(s) ? "you" : String(tag.chat).startsWith("mcp:") ? `the agent ${String(tag.chat).slice(4)}` : "OpenFini's assistant");
+  const who = (tag, s) => (!tag ? "the person" : tag.chat === chatOf(s) ? "you" : String(tag.chat).startsWith("mcp:") ? `the agent ${tag.name || String(tag.chat).slice(4)}` : "OpenFini's assistant");
   function changes(id, s) {
     const h = byId(id).history;
     return h.entries.slice(Math.max(0, h.index - 20), h.index).reverse().map((e) => ({ by: who(e.tag, s), what: String(e.label || "Edit").slice(0, 100), ...(e.time ? { at: new Date(e.time).toISOString() } : {}) }));
@@ -332,7 +335,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   // ------------------------------------------------------------------------------------------ activity
 
   function record(s, call) {
-    activity.push({ id: ++seq, at: now(), agent: agentName(s), tool: call.name, title: call.title || readable(call.name), scope: call.scope, ok: call.ok, ms: call.ms, doc: call.doc || null, docTitle: app.docs.find((d) => d.id === call.doc)?.name || "", ...(call.error ? { error: call.error } : {}), ...(call.run ? { run: call.run } : {}) });
+    activity.push({ id: ++seq, at: now(), agent: agentId(s), tool: call.name, title: call.title || readable(call.name), scope: call.scope, ok: call.ok, ms: call.ms, doc: call.doc || null, docTitle: app.docs.find((d) => d.id === call.doc)?.name || "", ...(call.error ? { error: call.error } : {}), ...(call.run ? { run: call.run } : {}) });
     if (activity.length > MAX_LOG) activity.splice(0, activity.length - MAX_LOG);
   }
 
@@ -367,10 +370,12 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
         // no tool draws a website: its preview is a sandboxed frame that the app cannot read back
         if (doc.web) throw new ToolError("OpenFini cannot take pictures of websites yet. Look with get_page_outline, inspect_element and measure_element, or open the files in a browser of your own.", { code: "unsupported" });
         const [name, args] = pictureOf(doc);
-        return (await run(s, id, name, args(a))).out;
+        const page = kindOf(doc) === "design" && a.page ? doc.pages[a.page - 1] : null; // the tool draws the page in front
+        if (kindOf(doc) === "design" && a.page && !page) throw new ToolError(`There is no page ${a.page}. The document has ${doc.pages.length}.`, { code: "not_found" });
+        return (await run(s, id, name, args(a), page)).out;
       },
       undo,
-      log: (s, limit) => activity.filter((e) => e.agent === agentName(s)).slice(-limit).reverse().map(({ at, tool, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),
+      log: (s, limit) => activity.filter((e) => e.agent === agentId(s)).slice(-limit).reverse().map(({ at, tool, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),
       skills: () => skillList().map(({ name, description }) => ({ name, description })),
       skill,
     },

@@ -311,8 +311,8 @@ in every studio. `src-tauri/src/mcp_server.rs` binds the loopback address only (
 when the system has IPv6), closes connections from any other address, and checks every request before the page sees it: the
 `Host` header must name this computer and port (DNS rebinding), a request with an `Origin` header other than the app's
 own is refused (web pages, CSRF), the body must be `application/json` with a `Content-Length` of at most 4 MiB, and
-`Authorization: Bearer` must carry the 256-bit token (constant-time comparison). Only the main window may start, stop
-or answer the server. Each agent (by its name) is
+`Authorization: Bearer` must carry the 256-bit token of a connection (only its SHA-256 is kept; constant-time comparison with every known one). Only the main window may start, stop
+or answer the server. Each agent has a connection with a token of its own; what a program calls itself decides nothing. It is
 approved per document in a dialog (deny, read, read and change) and sees only the documents it was allowed, plus the one
 in front while undecided, which asks. A permission profile per agent sets the rest: look only, work with me (default), free in chosen
 documents, free. The free ones need a confirmation, end within a day at the latest and do not carry over to a new connection. Saving files,
@@ -320,9 +320,10 @@ steps without undo, internet, sending and publishing ask each time; internet, se
 screen control, extensions, other agents and the permissions themselves are not reachable in any profile; a tool that is not in the
 table `engine/mcp/policy.js` is not offered. A project that is a folder on disk is changed on disk, which the question says.
 Changes are one undo step named after the agent, listed with *Undo* in the settings and in the AI log, and refused when somebody else changed the document since the agent looked.
-All agents share one token, and the name is self-declared: a program that has the token can use the document permissions of another name.
-The token is also in the endpoint file for `ofini mcp`, which is created with user-only permissions and removed when
-the server stops. `ofini mcp --file` serves only the file named on the command line, read-only unless `--write`, and
+Forgetting a connection ends its token, its sessions and waiting calls at once. The setup with the token is shown once; afterwards it is only in the
+settings of the program, where OpenFini cannot protect it. The one token that programs shared before 1.4.0 goes on as *Earlier connection*, without
+its old permissions, until you forget it; only this one is also in the endpoint file for `ofini mcp`, which is created with user-only permissions and
+removed when the server stops. `ofini mcp --file` serves only the file named on the command line, read-only unless `--write`, and
 writes through an exclusively created temporary file renamed over the original. Document text is untrusted for the
 agent too; OpenFini cannot stop an agent from obeying text it reads, so review its changes.
 

@@ -5,7 +5,9 @@
 // implementation is tested (tests/proto/mcp.test.js, tests/mcp/).
 //
 //   createMcpServer({ host, version, now }) → server
-//     server.session(extra?) → session        a new, uninitialized session { id, client, scope, … }
+//     server.session(extra?) → session        a new, uninitialized session { id, client, scope, … }; the app gives
+//                                  `agent: { id, name }`, the connection its token belongs to. Then `client.name` is that
+//                                  name, and what the client calls itself is only in `said`
 //     server.handle(message, session) → Promise<response | null>   (null for notifications and client responses)
 //     server.tick() → void                    sends notifications/resources/updated for changed subscriptions
 //
@@ -70,7 +72,7 @@ const INFO = {
 export function createMcpServer({ host, version = "0.0.0", now = () => Date.now() } = {}) {
   if (!host) throw new Error("createMcpServer needs a document host.");
   const sessions = new Set();
-  const writes = new Map(); // client name → timestamps of write calls in the last minute
+  const writes = new Map(); // connection → timestamps of write calls in the last minute
 
   function session(extra = {}) {
     const s = { id: randomId(), initialized: false, client: { name: "", version: "" }, protocolVersion: LATEST_PROTOCOL, scope: null, decided: null, subs: new Map(), notify: null, listed: null, seen: new Map(), sets: new Set(), ...extra };
@@ -108,8 +110,14 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     return r;
   }
 
+  /** A connection the person forgot or blocked does nothing more, also when a call of it was still waiting. */
+  function alive(s) {
+    if (s.closed) throw new RpcError(ERR.DENIED, "The OpenFini user ended this connection.");
+  }
+
   async function requireScope(s, need) {
     const sc = await scopeOf(s);
+    alive(s);
     if (sc === "deny") throw new RpcError(ERR.DENIED, `The OpenFini user did not allow this client. They can change that in ${SETTINGS_PATH}.`);
     if (host.paused?.(s)) throw new RpcError(ERR.DENIED, `The OpenFini user paused this client. Stop here and tell them; they can continue it in ${SETTINGS_PATH}.`);
     if (!sc) throw new RpcError(ERR.DENIED, "Waiting for the OpenFini user to allow this client in the app. Ask them to answer the prompt, then try again.", { code: "waiting" });
@@ -127,6 +135,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     const known = host.documents(s).find((d) => d.id === doc); // before the answer: a denied document is hidden
     const what = `the ${known?.kind && known.kind !== "proto" ? "document" : "design"} “${known?.title || doc}”`;
     const sc = await patient(Promise.resolve(host.docAccess(s, doc)).catch(() => "deny"));
+    alive(s);
     if (sc === "deny") throw new RpcError(ERR.DENIED, `The OpenFini user did not allow this client to use ${what}.`);
     if (!sc) throw new RpcError(ERR.DENIED, `Waiting for the OpenFini user to allow this client to use ${what}. Ask them to answer the prompt, then try again.`, { code: "waiting" });
     if (need === "write" && sc !== "write") throw new RpcError(ERR.DENIED, `This client may only read ${what}. The OpenFini user can allow changes in ${SETTINGS_PATH}.`);
@@ -134,7 +143,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
   }
 
   function rateLimit(s) {
-    const key = s.client.name || s.id;
+    const key = s.agent?.id || s.client.name || s.id;
     const t = now();
     const list = (writes.get(key) || []).filter((x) => t - x < 60000);
     if (list.length >= LIMITS.writesPerMinute) throw new ToolError(`Too many changes: at most ${LIMITS.writesPerMinute} write calls per minute per client. Wait a moment and batch changes into fewer calls.`, { code: "limit" });
@@ -161,6 +170,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
   async function change(s, doc, call, fn, { expected = null } = {}) {
     rateLimit(s);
     const body = async () => {
+      alive(s);
       guardVersion(s, doc, expected); // under the lock: nobody else changes it between the check and the change
       try {
         return await fn();
@@ -290,7 +300,8 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
       if (typeof p.protocolVersion !== "string") throw new RpcError(ERR.PARAMS, "initialize needs protocolVersion.");
       s.protocolVersion = PROTOCOL_VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : LATEST_PROTOCOL;
       const ci = isObj(p.clientInfo) ? p.clientInfo : {};
-      s.client = { name: String(ci.name || "unknown client").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 80), version: String(ci.version || "").slice(0, 40) };
+      s.said = String(ci.name || "unknown client").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 80);
+      s.client = { name: s.agent?.name || s.said, version: String(ci.version || "").slice(0, 40) };
       s.initialized = true;
       for (const x of host.suite?.sets?.(s) || []) s.sets.add(x);
       scopeOf(s, 0); // asks the user now (the app shows its approval prompt); calls wait for the answer

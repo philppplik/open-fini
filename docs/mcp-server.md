@@ -15,28 +15,35 @@ The server is **off by default**.
 
 ## Set up your agent
 
-These use the `ofini` command that [comes with the app](cli.md#install). No token is copied: `ofini mcp` reads address and
-token from the running app. To serve one saved file without the app, use `ofini mcp --file work.ofini` instead (add `--write` to
-allow changes). Use the name `ofini` here, not `openfini`: on Windows the updater would take a running `openfini` for the app.
+1. *Settings ▸ Artificial intelligence ▸ MCP server*: turn on *Run the MCP server*.
+2. *Connect an agent*: choose the program, give it a name if you like, *Create setup*.
+3. Copy what is shown into the program. It is shown **only once**, because it contains the agent's own secret token.
+
+Every agent gets a connection of its own. That way OpenFini knows which one is working, and you can allow, pause or forget each by itself.
+If you lost a setup, *New setup…* on the agent's card makes a new token; the old one ends and the permissions stay.
+
+The setups look like this, with your token instead of `<token>`. Those with `ofini` need the command that [comes with the app](cli.md#install)
+and find the address by themselves. Use the name `ofini`, not `openfini`: on Windows the updater would take a running `openfini` for the app.
 
 **Claude Code**
 
 ```sh
-claude mcp add openfini -- ofini mcp
+claude mcp add openfini --env OFINI_MCP_TOKEN=<token> -- ofini mcp
 ```
 
-**Codex** (`codex mcp add openfini -- ofini mcp`, or in `~/.codex/config.toml`)
+**Codex** (`~/.codex/config.toml`)
 
 ```toml
 [mcp_servers.openfini]
 command = "ofini"
 args = ["mcp"]
+env = { OFINI_MCP_TOKEN = "<token>" }
 ```
 
 **Cursor** (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "openfini": { "command": "ofini", "args": ["mcp"] } } }
+{ "mcpServers": { "openfini": { "url": "http://127.0.0.1:<port>/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
 **OpenCode** (`opencode.json`)
@@ -44,9 +51,15 @@ args = ["mcp"]
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "mcp": { "openfini": { "type": "local", "command": ["ofini", "mcp"], "enabled": true } }
+  "mcp": { "openfini": { "type": "local", "command": ["ofini", "mcp"], "environment": { "OFINI_MCP_TOKEN": "<token>" }, "enabled": true } }
 }
 ```
+
+Do not commit a file with a token to a shared repository. To serve one saved file without the app no token is needed: `ofini mcp --file
+work.ofini` (add `--write` to allow changes).
+
+**Set up before 1.4.0?** Earlier versions had one token for every program. It keeps working and appears as one agent called *Earlier
+connection*, with *Work with me* and without the old permissions (only what you denied is kept). Connect each program again, then forget it.
 
 If an agent does not find `ofini`, restart it after installing (it keeps the PATH it was started with), or give the full path
 from *Settings ▸ Command line*.
@@ -67,8 +80,8 @@ A website project that is a folder on your computer says so in the question: cha
 | **Free** | Reads and changes every open document, except denied ones | Internet, sending, publishing |
 
 The two free choices never turn on by themselves. They need a confirmation that says what they open, and end after an hour or at
-midnight. They hold for the connections that are open at that moment. When an agent connects again it works as *Work with me* until
-you confirm once more, because an agent's name is only what it says about itself.
+midnight. They hold for the sessions that are open at that moment. When an agent connects again it works as *Work with me* until
+you confirm once more.
 
 **No choice opens** settings, API keys, memory, the terminal, other files of your computer, other agents, extensions, screen control, starting apps, or
 these permissions. An agent has no tool that changes what it may do or that answers a question to you.
@@ -77,17 +90,17 @@ When a step asks, the question names the agent, the step, the reason and the doc
 same tool is refused for that document for ten minutes without asking you again.
 
 The card also has the **latest steps** with *Undo*, and *Pause* (its calls are refused, permissions stay), *Block* (refused without
-asking) and *Forget* (all permissions gone, it asks again). Every change is **one undo step** named *MCP · Claude Code: …*, so
+asking), *New setup…* (a new token) and *Forget* (its token is invalid at once and its permissions are gone). What the program calls itself is on the
+card too, as its own claim. Every change is **one undo step** named after the connection, *MCP · Claude Code: …*, so
 *Edit ▸ Undo* works too. Every call is also in the AI log with source `mcp` (tool, names of the inputs, time, errors; no contents).
 The list of latest steps is kept until you close the app.
 
-Permissions belong to the agent's name and the document's id in the `.ofini` file, so copies of a file share them. Permissions from
-OpenFini 1.3.0 (one answer per agent) become permissions for the designs open at the first start of a newer version.
+Permissions belong to the agent's connection (its token) and the document's id in the `.ofini` file, so copies of a file share them.
 
 ## In a terminal
 
-* `ofini mcp` passes messages between the agent and the running app. It finds address and token in a file the app writes while its
-  server runs (`mcp-endpoint.json` in the app's data folder: `%APPDATA%\io.github.philppplik.openfini` on Windows,
+* `ofini mcp` passes messages between the agent and the running app. The token of the connection comes from the environment
+  variable `OFINI_MCP_TOKEN`, the address from a file the app writes while its server runs (`mcp-endpoint.json` in the app's data folder: `%APPDATA%\io.github.philppplik.openfini` on Windows,
   `~/Library/Application Support/io.github.philppplik.openfini` on macOS, `$XDG_DATA_HOME` or
   `~/.local/share/io.github.philppplik.openfini` on Linux; `OFINI_MCP_ENDPOINT` overrides it). Without a running server it says so
   and exits with code 4.
@@ -96,7 +109,7 @@ OpenFini 1.3.0 (one answer per agent) become permissions for the designs open at
   anything. Office files, PDFs and other formats that `ofini` opens can be read, not changed. There is nobody to ask, so steps that ask are refused. Tools that need a window
   (most pictures, measuring) say so. Proto designs get SVG pictures; a bare model or `document.json` works too.
 * `--studio layout,world` lists every tool of these studios in the agent, for agents that work better with separate tools.
-* `ofini app …` uses the running app from a script, with the same permissions: see [cli.md](cli.md#working-in-the-running-app).
+* `ofini app …` uses the running app from a script, with a connection of its own (*Connect an agent ▸ The ofini command*) and the same permissions: see [cli.md](cli.md#working-in-the-running-app).
 
 ## Tools
 
@@ -181,10 +194,14 @@ with `get_state`.
 * **Loopback only**: the desktop server binds `127.0.0.1` and, when available, `[::1]` (the same port); never a
   wildcard address, and a connection from any other address is closed. Nothing on your network can reach it. The
   endpoint file and `ofini mcp` accept only `127.0.0.1`, `localhost` or `[::1]` URLs.
-* **Token**: every request needs `Authorization: Bearer <token>` (256 bits from `crypto.getRandomValues`, compared in
-  constant time). It is stored in the app's key store with your AI provider keys (sealed with them when they have a passphrase) and in the endpoint file, which is created anew
-  with user-only permissions (0600 on macOS and Linux; on Windows the folder is in your user profile) and removed when
-  the server stops or the app quits.
+* **A token for each agent**: every request needs `Authorization: Bearer <token>` (256 bits from `crypto.getRandomValues`). The app keeps only
+  the SHA-256 of a token; the native server compares it with every known one in constant time, and the token alone decides which connection
+  a request belongs to. A session works only with the token that opened it. *Forget* and *New setup…* end the old token, its sessions and calls that
+  still wait. Tokens are in no log and no error message. OpenFini cannot protect a token in the settings file of another program: whoever can read
+  that file can act as that agent.
+* **The shared token of earlier versions** stays until you forget *Earlier connection*: in the key store with your AI provider keys, and in the
+  endpoint file, which otherwise holds only the address. That file is created anew with user-only permissions (0600 on macOS and Linux; on
+  Windows the folder is in your user profile) and removed when the server stops or the app quits.
 * **DNS rebinding**: the `Host` header must be exactly `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (no
   other spelling of the IPv6 loopback), so a web page whose domain points at 127.0.0.1 or ::1 is refused. The token
   and `Origin` rules are the same on both addresses.
@@ -193,9 +210,6 @@ with `get_state`.
 * **What an agent reaches** is decided in one table, `app/src/engine/mcp/policy.js`: every tool has a class, and a tool the table does not
   know is not offered. A tool gets a view of the app in which only the agent's documents exist and settings cannot be changed. A
   changing tool sees only its own document. Scripts and plans follow the same rules for each step.
-* **One token for all agents.** Every program that knows the token can call itself by any name and then has that name's document
-  permissions. Give the token only to programs you trust; *New token…* locks everyone out until you set them up again. `ofini mcp`
-  needs no copy of the token.
 * **Only the main window** may start, stop or answer the server (`src-tauri/capabilities/mcp-server.json` and a label
   check in `src-tauri/src/mcp_server.rs`).
 * **Prompt injection**: text in documents is written by people and can try to steer an agent. Results carry it only as data, and the server
@@ -207,4 +221,4 @@ See also [security.md ▸ MCP server](security.md#mcp-server-for-coding-agents).
 ## Not yet
 
 Pictures of websites, a folder instead of one file (`--folder`), waiting for events, a permission that covers one project folder with its
-programs, a token per agent, MCP version 2026-07-28, and manual connection checks from Cursor and Codex.
+programs, MCP version 2026-07-28, and manual connection checks from Cursor and Codex.

@@ -78,8 +78,23 @@ test("a wrong token, a foreign address and a missing app", async () => {
   const io = { env: {} };
   const out = { hint() {} };
   writeFileSync(join(dir, "bad.json"), JSON.stringify({ url: JSON.parse(readFileSync(join(dir, "endpoint.json"))).url, token: "x".repeat(64) }));
-  await assert.rejects(connectApp({ io, out }, { endpoint: join(dir, "bad.json") }), /status 401/);
+  await assert.rejects(connectApp({ io, out }, { endpoint: join(dir, "bad.json") }), /does not know this connection/);
   writeFileSync(join(dir, "far.json"), JSON.stringify({ url: "http://example.com:80/mcp", token: TOKEN }));
   await assert.rejects(connectApp({ io, out }, { endpoint: join(dir, "far.json") }), /Settings/);
   await assert.rejects(connectApp({ io, out }, { endpoint: join(dir, "none.json") }), /Settings/);
+});
+
+test("a program uses the token of its own connection; without one it is told what to do", async () => {
+  const { url } = JSON.parse(readFileSync(join(dir, "endpoint.json")));
+  const endpoint = join(dir, "own.json");
+  writeFileSync(endpoint, JSON.stringify({ url }));
+  const out = { hint() {} };
+  const open = (env) => connectApp({ io: { env }, out }, { endpoint });
+  await (await open({ OFINI_MCP_TOKEN: TOKEN })).close();
+  await assert.rejects(open({}), /OFINI_MCP_TOKEN is not set.*Connect an agent/);
+  for (const bad of ["y".repeat(64), "bad token with spaces and more letters", "zz\r\nx"]) await assert.rejects(open({ OFINI_MCP_TOKEN: bad }), (e) => !e.message.includes(bad) && /Connect an agent/.test(e.message));
+  // the own token goes before the shared one of the file
+  writeFileSync(endpoint, JSON.stringify({ url, token: "x".repeat(64) }));
+  await (await open({ OFINI_MCP_TOKEN: TOKEN })).close();
+  await assert.rejects(open({}), /does not know this connection/);
 });

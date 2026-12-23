@@ -1,6 +1,6 @@
 # ADR 0045: External agents work in every studio through a few tools and permission profiles
 
-- Status: Proposed
+- Status: Accepted (by the project owner, 2026-12-23)
 - Date: 2026-12-23
 - Guide: [mcp-server.md](../mcp-server.md). Extends decision 7 of [ADR 0034](0034-proto-studio.md) and uses the registry of
   [ADR 0039](0039-capability-registry.md).
@@ -20,7 +20,7 @@ document and nothing between "read" and "change".
 3. **A tool gets a view of the app, not the app** (`mcp/runner.js`): the document of the call is the active one whatever tab is in front, only
    the agent's documents exist, settings cannot be changed, and a changing tool finds only its own document.
 4. **Four profiles per agent:** look, work (default, as before), free in chosen documents, free. The free ones need a confirmation and an end
-   (at most a day), and count for the live connections only: the name of an agent is self-declared and all agents share one token.
+   (at most a day), and count for the live sessions only.
    Internet, sending and publishing ask in every profile.
 5. **Answers belong to one call.** A question that is answered late is used by the repeated call, once. A "No" holds for ten minutes.
 6. **Versions instead of locks.** Each document has a number that every change raises. The server remembers what an agent last saw and refuses its
@@ -28,10 +28,18 @@ document and nothing between "read" and "change".
 7. **The same without the app.** `ofini mcp --file` runs the same tools on one file; what needs a person or a window is refused with a
    reason. `ofini app` is a small client of the running app and has no rights of its own.
 
+8. **A token for each agent.** The person creates a connection for a named agent and copies its setup once. The app stores the SHA-256 of the
+   token; the native server gets the list of hashes, finds the connection of a request and passes its id on. Permissions, documents, log, undo, pause,
+   block and forget hang on that id. `clientInfo` is shown as the program's own claim. A session belongs to the token that opened it.
+   A plain hash is enough: the tokens are random and 256 bits long.
+9. **The old shared token becomes one connection**, *Earlier connection*, with the default profile. Its permissions were kept by self-declared names,
+   so they do not come along; refusals do.
+
 ## Consequences
 
 - A new assistant tool reaches agents by placing its group or name in the table; tests list what is open and check that reading tools are read-only.
-- "Free" is an explicit choice of the person. The owner may still decide to remove it: it is one row in `PROFILES` and in the settings page.
-- The shared token stays a limit: a program that has it can pretend to be another agent and use that agent's document permissions. A token per
-  agent needs a change of the native server.
-- The concept's "free in this project" became "free in chosen documents"; programs and folders of a project are not part of it.
+- "Free" is an explicit choice of the person, off by default, and ends by itself (owner decision).
+- `ofini mcp` and `ofini app` need `OFINI_MCP_TOKEN`; the endpoint file alone no longer lets a program in, except for *Earlier connection*.
+- A token lies in the settings of the program that uses it. Who can read that file can act as that agent, but as no other.
+- The concept's "free in this project" became "free in chosen documents"; programs and folders of a project are not part of it. `ofini mcp --folder` waits: the rules of
+  [ADR 0040](0040-folders-on-disk.md) (links, versions, trash, atomic writes) live in Rust and in the browser, and a third copy for Node is its own task.

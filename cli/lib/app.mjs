@@ -1,8 +1,8 @@
 // `ofini app`: works in the documents that are open in the running desktop app (docs/mcp-server.md ▸ From a script). A
-// small MCP client: it uses the address and token the app writes for `ofini mcp`, so the person's permissions hold for a
-// script as for any other agent. The name it shows in the app is "ofini", or --as.
+// small MCP client with a connection of its own (OFINI_MCP_TOKEN), so the person's permissions hold for a script as for
+// any other agent.
 import { readFileSync } from "node:fs";
-import { endpointPath, readEndpoint } from "./mcp.mjs";
+import { REFUSED, endpointPath, readEndpoint, withToken } from "./mcp.mjs";
 import { UsageError } from "./args.mjs";
 import { CliError, EXIT } from "./project.mjs";
 import { needArgs, writeOutput } from "./io.mjs";
@@ -11,8 +11,10 @@ const PATIENCE_MS = 5 * 60 * 1000; // how long a command waits for the person's 
 
 /** Opens a session with the app: { call(tool, args) → { value, blocks }, close() }. */
 export async function connectApp(ctx, flags, { fetchImpl = globalThis.fetch, version = "0.0.0", patience = PATIENCE_MS } = {}) {
-  const ep = readEndpoint(flags.endpoint || endpointPath(ctx.io.env || process.env));
-  if (!ep) throw new CliError("The OpenFini app does not share its documents right now. Turn on Settings ▸ Artificial intelligence ▸ MCP server in the desktop app.", EXIT.UNSUPPORTED);
+  const env = ctx.io.env || process.env;
+  const found = readEndpoint(flags.endpoint || endpointPath(env));
+  if (!found) throw new CliError("The OpenFini app does not share its documents right now. Turn on Settings ▸ Artificial intelligence ▸ MCP server in the desktop app.", EXIT.UNSUPPORTED);
+  const ep = withToken(found, env);
   let session = null;
   let id = 0;
   const headers = () => ({ authorization: `Bearer ${ep.token}`, "content-type": "application/json", accept: "application/json, text/event-stream", ...(session ? { "mcp-session-id": session } : {}) });
@@ -23,6 +25,7 @@ export async function connectApp(ctx, flags, { fetchImpl = globalThis.fetch, ver
     } catch {
       throw new CliError("The OpenFini app does not answer. Is it running?", EXIT.UNSUPPORTED);
     }
+    if (r.status === 401) throw new CliError(REFUSED, EXIT.UNSUPPORTED);
     session = r.headers.get("mcp-session-id") || session;
     const text = await r.text();
     try {
@@ -31,7 +34,7 @@ export async function connectApp(ctx, flags, { fetchImpl = globalThis.fetch, ver
       throw new CliError(`The OpenFini app answered with status ${r.status}.`, EXIT.UNSUPPORTED);
     }
   }
-  const hello = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: flags.as || "ofini", version } });
+  const hello = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ofini", version } });
   if (hello.error) throw new CliError(hello.error.message, EXIT.PROBLEMS);
   return {
     async call(tool, args) {
@@ -114,7 +117,7 @@ function whole(v, flag) {
   return n;
 }
 
-const APP = { as: { type: "string", desc: "Name shown in the app (default: ofini)" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } };
+const APP = { endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } };
 const DOC = { doc: { type: "string", desc: "Document id from “ofini app list” (default: the one in front)" } };
 
 export const APP_SUMMARY = "Work in the documents open in the running desktop app";

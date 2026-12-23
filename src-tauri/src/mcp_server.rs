@@ -1,7 +1,7 @@
 //! MCP server of the Proto Studio: the Streamable HTTP transport (MCP 2025-11-25) on the loopback interface.
 //!
-//! Off by default; the page starts it from *Settings ▸ Artificial intelligence ▸ MCP server* with a 256-bit token it
-//! generated (`crypto.getRandomValues`). This side only terminates HTTP and enforces the transport rules; every
+//! Off by default; the page starts it from *Settings ▸ Artificial intelligence ▸ MCP server* with the SHA-256
+//! hashes of the tokens it generated (256 bits each, one per connection). This side only terminates HTTP and enforces the transport rules; every
 //! JSON-RPC message is forwarded to the main window (event `openfini://mcp`) and answered through `mcp_server_reply`,
 //! so the protocol logic exists once, in `app/src/engine/mcp/server.js`. Rules (docs/mcp-server.md):
 //!
@@ -9,15 +9,17 @@
 //!   `::1` first connect at once); nothing else, one path (`/mcp`); a peer that is not a loopback address is closed;
 //! * DNS rebinding: the `Host` header must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>`;
 //! * browsers: a request with an `Origin` header is refused unless the origin is the app itself;
-//! * every request needs `Authorization: Bearer <token>` (compared in constant time); the token never appears in
-//!   a response or a log;
-//! * sessions: `Mcp-Session-Id` from the page's answer to `initialize`; unknown sessions get 404;
+//! * every request needs `Authorization: Bearer <token>`: its hash is compared with every known one in constant time and
+//!   gives the connection, whose id goes to the page with the message; a token never appears in a response or a log;
+//! * sessions: `Mcp-Session-Id` from the page's answer to `initialize`; unknown sessions, and those of
+//!   another connection, get 404; a connection the page takes off the list ends at once;
 //! * limits: 16 KiB of headers, 4 MiB bodies (Content-Length required), 64 connections, 30 s per answer;
-//! * the endpoint file (`<app data>/mcp-endpoint.json`: URL, token, process id) for `ofini mcp` is written with
+//! * the endpoint file (`<app data>/mcp-endpoint.json`: URL, process id, and the shared token of versions
+//!   before 1.4.0 as long as that connection exists) for `ofini mcp` is written with
 //!   user-only permissions (0600 on Unix; the per-user profile folder on Windows) and removed on stop and exit;
 //! * the commands answer the main window only (capabilities/mcp-server.json and a label check).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
@@ -28,7 +30,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 const MAIN_WINDOW: &str = "main";
@@ -151,15 +154,46 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// `Authorization: Bearer <token>` with exactly the server's token.
-pub fn token_ok(auth: Option<&str>, token: &str) -> bool {
-    let Some(auth) = auth else { return false };
-    let Some((scheme, value)) = auth.split_once(' ') else {
-        return false;
-    };
-    scheme.eq_ignore_ascii_case("bearer")
-        && !token.is_empty()
-        && ct_eq(value.trim().as_bytes(), token.as_bytes())
+/// A connection: the id the page gave it and the SHA-256 of its token (lower-case hex).
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Client {
+    id: String,
+    hash: String,
+}
+
+impl Client {
+    fn valid(&self) -> bool {
+        (1..=64).contains(&self.id.len())
+            && self.id.bytes().all(|b| b.is_ascii_alphanumeric())
+            && self.hash.len() == 64
+            && self
+                .hash
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    }
+}
+
+pub fn hash_token(token: &str) -> String {
+    Sha256::digest(token.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The connection of `Authorization: Bearer <token>`. Every hash is compared, each in constant time.
+pub fn client_of<'a>(auth: Option<&str>, clients: &'a [Client]) -> Option<&'a Client> {
+    let (scheme, value) = auth?.split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("bearer") || !valid_token(value.trim()) {
+        return None;
+    }
+    let hash = hash_token(value.trim());
+    clients.iter().fold(None, |hit, c| {
+        if ct_eq(c.hash.as_bytes(), hash.as_bytes()) {
+            Some(c)
+        } else {
+            hit
+        }
+    })
 }
 
 /// Tokens the page may set: 32 to 128 characters of base64url or hex.
@@ -177,7 +211,7 @@ pub fn valid_session(id: &str) -> bool {
 
 /// The transport checks of one request, in order: path, Host, Origin, token, method, headers, size.
 /// Ok(content length) or Err((status, reason)).
-pub fn check(head: &Head, port: u16, token: &str) -> Result<usize, (u16, &'static str)> {
+pub fn check(head: &Head, port: u16, clients: &[Client]) -> Result<usize, (u16, &'static str)> {
     if head.path != PATH {
         return Err((404, "Not found"));
     }
@@ -187,7 +221,7 @@ pub fn check(head: &Head, port: u16, token: &str) -> Result<usize, (u16, &'stati
     if head.count("origin") > 1 || !origin_ok(head.get("origin")) {
         return Err((403, "Forbidden origin"));
     }
-    if !token_ok(head.get("authorization"), token) {
+    if client_of(head.get("authorization"), clients).is_none() {
         return Err((401, "Unauthorized"));
     }
     if !matches!(head.method.as_str(), "POST" | "GET" | "DELETE") {
@@ -260,14 +294,14 @@ struct Reply {
 
 struct Srv {
     app: AppHandle,
-    token: String,
+    clients: Mutex<Vec<Client>>,
     port: u16,
     ipv6: bool,
     stop: AtomicBool,
     next: AtomicU64,
     conns: AtomicUsize,
     pending: Mutex<HashMap<u64, Sender<Reply>>>,
-    sessions: Mutex<HashSet<String>>,
+    sessions: Mutex<HashMap<String, Client>>,
     streams: Mutex<HashMap<String, Vec<TcpStream>>>,
 }
 
@@ -346,6 +380,7 @@ fn plain(stream: &mut TcpStream, code: u16, text: &str) {
 struct Request {
     kind: &'static str,
     id: u64,
+    client: String,
     session: Option<String>,
     body: String,
 }
@@ -374,13 +409,17 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
     let Some(head) = parse_head(&buf[..end]) else {
         return plain(&mut stream, 400, "Bad request");
     };
-    let len = match check(&head, srv.port, &srv.token) {
+    let clients = lock(&srv.clients).clone();
+    let len = match check(&head, srv.port, &clients) {
         Ok(n) => n,
         Err((code, why)) => return plain(&mut stream, code, why),
     };
+    let Some(client) = client_of(head.get("authorization"), &clients) else {
+        return plain(&mut stream, 401, "Unauthorized");
+    };
     let session = head.get("mcp-session-id").map(str::to_string);
     if let Some(s) = &session {
-        if !lock(&srv.sessions).contains(s) {
+        if lock(&srv.sessions).get(s) != Some(client) {
             return plain(&mut stream, 404, "Unknown session");
         }
     }
@@ -396,6 +435,7 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
                 Request {
                     kind: "close",
                     id: 0,
+                    client: client.id.clone(),
                     session: Some(s),
                     body: String::new(),
                 },
@@ -407,6 +447,9 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
                 return plain(&mut stream, 400, "Mcp-Session-Id required");
             };
             let mut map = lock(&srv.streams);
+            if !lock(&srv.sessions).contains_key(&s) {
+                return plain(&mut stream, 404, "Unknown session"); // ended meanwhile
+            }
             let list = map.entry(s).or_default();
             if list.len() >= MAX_STREAMS {
                 return plain(&mut stream, 503, "Too many streams");
@@ -439,6 +482,7 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
                 Request {
                     kind: "request",
                     id,
+                    client: client.id.clone(),
                     session,
                     body,
                 },
@@ -453,9 +497,16 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
                 return plain(&mut stream, 504, "OpenFini did not answer in time");
             };
             let mut extra = String::new();
-            if let Some(s) = r.session.filter(|s| valid_session(s)) {
-                lock(&srv.sessions).insert(s.clone());
-                extra = format!("Mcp-Session-Id: {s}\r\n");
+            {
+                let known = lock(&srv.clients); // held, so that no session outlives its connection
+                if !known.contains(client) {
+                    drop(known);
+                    return plain(&mut stream, 401, "Unauthorized"); // forgotten while it waited
+                }
+                if let Some(s) = r.session.filter(|s| valid_session(s)) {
+                    lock(&srv.sessions).insert(s.clone(), client.clone());
+                    extra = format!("Mcp-Session-Id: {s}\r\n");
+                }
             }
             if r.status == 202 || r.body.is_empty() {
                 respond(&mut stream, 202, "text/plain", b"", &extra);
@@ -478,6 +529,21 @@ fn drop_session(srv: &Srv, session: &str) {
         for s in list {
             let _ = s.shutdown(Shutdown::Both);
         }
+    }
+}
+
+/// Replaces the known connections; sessions of one that is gone or has a new token end.
+fn set_clients(srv: &Srv, clients: Vec<Client>) {
+    let mut known = lock(&srv.clients);
+    *known = clients;
+    let gone: Vec<String> = lock(&srv.sessions)
+        .iter()
+        .filter(|(_, c)| !known.contains(c))
+        .map(|(s, _)| s.clone())
+        .collect();
+    drop(known);
+    for s in gone {
+        drop_session(srv, &s);
     }
 }
 
@@ -513,17 +579,19 @@ fn endpoint_file(app: &AppHandle) -> Option<PathBuf> {
 }
 
 /// Writes the endpoint file for `ofini mcp`, readable by this user only.
-fn write_endpoint(app: &AppHandle, port: u16, token: &str) -> Result<(), String> {
+fn write_endpoint(app: &AppHandle, port: u16, shared: Option<&str>) -> Result<(), String> {
     let path = endpoint_file(app).ok_or("No app data folder.")?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "url": format!("http://127.0.0.1:{port}{PATH}"),
-        "token": token,
         "pid": std::process::id(),
-    })
-    .to_string();
+    });
+    if let Some(token) = shared {
+        body["token"] = token.into();
+    }
+    let body = body.to_string();
     let _ = fs::remove_file(&path); // a new file gets the permissions below, whatever the old one had
     let mut opts = fs::OpenOptions::new();
     opts.write(true).create_new(true);
@@ -543,7 +611,7 @@ fn stop_server(app: &AppHandle, srv: &Srv) {
         let _ = TcpStream::connect((Ipv6Addr::LOCALHOST, srv.port));
     }
     lock(&srv.pending).clear(); // waiting requests answer 504
-    let all: Vec<String> = lock(&srv.sessions).iter().cloned().collect();
+    let all: Vec<String> = lock(&srv.sessions).keys().cloned().collect();
     for s in all {
         drop_session(srv, &s);
     }
@@ -560,23 +628,27 @@ fn main_only(window: &WebviewWindow) -> Result<(), String> {
     }
 }
 
-/// Starts the server (restarts it when the port or token changed).
+/// Starts the server, or gives the running one a new list of connections (it restarts when the port changed).
+/// `shared`: the token of the time before each connection had its own, for the endpoint file.
 #[tauri::command]
 pub fn mcp_server_start(
     app: AppHandle,
     window: WebviewWindow,
     state: tauri::State<'_, McpServer>,
-    token: String,
+    clients: Vec<Client>,
+    shared: Option<String>,
     port: Option<u16>,
 ) -> Result<Status, String> {
     main_only(&window)?;
-    if !valid_token(&token) {
-        return Err("The MCP server token is not valid.".into());
+    if !clients.iter().all(Client::valid) || !shared.as_deref().is_none_or(valid_token) {
+        return Err("A connection of the MCP server is not valid.".into());
     }
     let want = port.filter(|p| *p >= 1024);
     let mut slot = lock(&state.0);
     if let Some(s) = slot.as_ref() {
-        if ct_eq(s.token.as_bytes(), token.as_bytes()) && want.is_none_or(|p| p == s.port) {
+        if want.is_none_or(|p| p == s.port) {
+            set_clients(s, clients);
+            write_endpoint(&app, s.port, shared.as_deref())?;
             return Ok(status(s));
         }
         stop_server(&app, s);
@@ -590,17 +662,17 @@ pub fn mcp_server_start(
     })?;
     let srv = Arc::new(Srv {
         app: app.clone(),
-        token,
+        clients: Mutex::new(clients),
         port,
         ipv6: listener6.is_some(),
         stop: AtomicBool::new(false),
         next: AtomicU64::new(1),
         conns: AtomicUsize::new(0),
         pending: Mutex::new(HashMap::new()),
-        sessions: Mutex::new(HashSet::new()),
+        sessions: Mutex::new(HashMap::new()),
         streams: Mutex::new(HashMap::new()),
     });
-    write_endpoint(&app, port, &srv.token)?;
+    write_endpoint(&app, port, shared.as_deref())?;
     let s = Arc::clone(&srv);
     thread::Builder::new()
         .name("mcp-server".into())
@@ -719,6 +791,21 @@ mod tests {
 
     const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    const OTHER: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    fn client(id: &str, token: &str) -> Client {
+        Client {
+            id: id.into(),
+            hash: hash_token(token),
+        }
+    }
+    fn known() -> Vec<Client> {
+        vec![client("a", TOKEN), client("b", OTHER)]
+    }
+    fn who(auth: &str) -> Option<String> {
+        client_of(Some(auth), &known()).map(|c| c.id.clone())
+    }
+
     fn req(extra: &str) -> Head {
         parse_head(format!("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:4000\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\n{extra}\r\n").as_bytes()).unwrap()
     }
@@ -734,7 +821,10 @@ mod tests {
 
     #[test]
     fn accepts_a_good_request() {
-        assert_eq!(check(&req("Content-Length: 12\r\n"), 4000, TOKEN), Ok(12));
+        assert_eq!(
+            check(&req("Content-Length: 12\r\n"), 4000, &known()),
+            Ok(12)
+        );
         let get = with(&[
             "GET /mcp HTTP/1.1",
             "Host: localhost:4000",
@@ -742,7 +832,7 @@ mod tests {
             "Accept: text/event-stream",
             "Mcp-Session-Id: abc",
         ]);
-        assert_eq!(check(&get, 4000, TOKEN), Ok(0));
+        assert_eq!(check(&get, 4000, &known()), Ok(0));
     }
 
     #[test]
@@ -769,7 +859,7 @@ mod tests {
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&h, 4000, TOKEN), Err((403, "Forbidden host")));
+        assert_eq!(check(&h, 4000, &known()), Err((403, "Forbidden host")));
         let two = with(&[
             "POST /mcp HTTP/1.1",
             "Host: 127.0.0.1:4000",
@@ -778,7 +868,7 @@ mod tests {
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&two, 4000, TOKEN).unwrap_err().0, 403);
+        assert_eq!(check(&two, 4000, &known()).unwrap_err().0, 403);
     }
 
     #[test]
@@ -804,7 +894,7 @@ mod tests {
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&v6, 4000, TOKEN), Ok(2));
+        assert_eq!(check(&v6, 4000, &known()), Ok(2));
         // the token and Origin rules are the same over IPv6
         let no_token = with(&[
             "POST /mcp HTTP/1.1",
@@ -812,7 +902,7 @@ mod tests {
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&no_token, 4000, TOKEN).unwrap_err().0, 401);
+        assert_eq!(check(&no_token, 4000, &known()).unwrap_err().0, 401);
         let page = with(&[
             "POST /mcp HTTP/1.1",
             "Host: [::1]:4000",
@@ -821,7 +911,7 @@ mod tests {
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&page, 4000, TOKEN).unwrap_err().0, 403);
+        assert_eq!(check(&page, 4000, &known()).unwrap_err().0, 403);
         assert!(!origin_ok(Some("http://[::1]:4000")));
     }
 
@@ -884,7 +974,7 @@ mod tests {
             check(
                 &req("Content-Length: 2\r\nOrigin: https://evil.example\r\n"),
                 4000,
-                TOKEN
+                &known()
             ),
             Err((403, "Forbidden origin"))
         );
@@ -892,20 +982,47 @@ mod tests {
 
     #[test]
     fn token_checks() {
-        assert!(token_ok(Some(&format!("Bearer {TOKEN}")), TOKEN));
-        assert!(!token_ok(None, TOKEN));
-        assert!(!token_ok(Some(TOKEN), TOKEN));
-        assert!(!token_ok(Some(&format!("Basic {TOKEN}")), TOKEN));
-        assert!(!token_ok(Some(&format!("Bearer {}", &TOKEN[1..])), TOKEN));
-        assert!(!token_ok(Some(&format!("Bearer {TOKEN}x")), TOKEN));
-        assert!(!token_ok(Some("Bearer "), ""));
+        // the token decides which connection it is
+        assert_eq!(who(&format!("Bearer {TOKEN}")).as_deref(), Some("a"));
+        assert_eq!(who(&format!("Bearer {OTHER}")).as_deref(), Some("b"));
+        for bad in [
+            TOKEN.to_string(),
+            format!("Basic {TOKEN}"),
+            format!("Bearer {}", &TOKEN[1..]),
+            format!("Bearer {TOKEN}x"),
+            format!("Bearer {}", hash_token(TOKEN)), // the stored hash is not a token
+            "Bearer ".to_string(),
+        ] {
+            assert_eq!(who(&bad), None, "{bad}");
+        }
+        assert!(client_of(None, &known()).is_none());
+        // a forgotten connection, and a server that knows none
+        assert!(client_of(Some(&format!("Bearer {TOKEN}")), &known()[1..]).is_none());
+        assert!(client_of(Some(&format!("Bearer {TOKEN}")), &[]).is_none());
+        // SHA-256 as the page computes it
+        assert_eq!(
+            hash_token("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert!(client("earlier", TOKEN).valid());
+        for (id, hash) in [
+            ("", hash_token(TOKEN)),
+            ("a b", hash_token(TOKEN)),
+            ("a", TOKEN[1..].into()),
+        ] {
+            assert!(!Client {
+                id: id.into(),
+                hash
+            }
+            .valid());
+        }
         let no = with(&[
             "POST /mcp HTTP/1.1",
             "Host: 127.0.0.1:4000",
             "Content-Type: application/json",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&no, 4000, TOKEN), Err((401, "Unauthorized")));
+        assert_eq!(check(&no, 4000, &known()), Err((401, "Unauthorized")));
         assert!(ct_eq(b"abc", b"abc") && !ct_eq(b"abc", b"abd") && !ct_eq(b"abc", b"ab"));
         assert!(valid_token(TOKEN) && !valid_token("short") && !valid_token(&format!("{TOKEN} ")));
     }
@@ -913,30 +1030,30 @@ mod tests {
     #[test]
     fn limits_and_shapes() {
         let big = format!("Content-Length: {}\r\n", MAX_BODY + 1);
-        assert_eq!(check(&req(&big), 4000, TOKEN).unwrap_err().0, 413);
+        assert_eq!(check(&req(&big), 4000, &known()).unwrap_err().0, 413);
         assert_eq!(
             check(
                 &req(&format!("Content-Length: {MAX_BODY}\r\n")),
                 4000,
-                TOKEN
+                &known()
             ),
             Ok(MAX_BODY)
         );
-        assert_eq!(check(&req(""), 4000, TOKEN).unwrap_err().0, 411);
+        assert_eq!(check(&req(""), 4000, &known()).unwrap_err().0, 411);
         assert_eq!(
-            check(&req("Transfer-Encoding: chunked\r\n"), 4000, TOKEN)
+            check(&req("Transfer-Encoding: chunked\r\n"), 4000, &known())
                 .unwrap_err()
                 .0,
             411
         );
         assert_eq!(
-            check(&req("Content-Length: x\r\n"), 4000, TOKEN)
+            check(&req("Content-Length: x\r\n"), 4000, &known())
                 .unwrap_err()
                 .0,
             400
         );
         assert_eq!(
-            check(&req("Content-Length: 0\r\n"), 4000, TOKEN)
+            check(&req("Content-Length: 0\r\n"), 4000, &known())
                 .unwrap_err()
                 .0,
             400
@@ -945,7 +1062,7 @@ mod tests {
             check(
                 &req("Content-Length: 2\r\nContent-Length: 3\r\n"),
                 4000,
-                TOKEN
+                &known()
             )
             .unwrap_err()
             .0,
@@ -955,7 +1072,7 @@ mod tests {
             check(
                 &req("Content-Length: 2\r\nMCP-Protocol-Version: 1999-01-01\r\n"),
                 4000,
-                TOKEN
+                &known()
             )
             .unwrap_err()
             .0,
@@ -965,7 +1082,7 @@ mod tests {
             check(
                 &req("Content-Length: 2\r\nMCP-Protocol-Version: 2025-11-25\r\n"),
                 4000,
-                TOKEN
+                &known()
             ),
             Ok(2)
         );
@@ -973,7 +1090,7 @@ mod tests {
             check(
                 &req("Content-Length: 2\r\nMcp-Session-Id: a b\r\n"),
                 4000,
-                TOKEN
+                &known()
             )
             .unwrap_err()
             .0,
@@ -986,22 +1103,22 @@ mod tests {
             "Content-Type: text/plain",
             "Content-Length: 2",
         ]);
-        assert_eq!(check(&text, 4000, TOKEN).unwrap_err().0, 415);
+        assert_eq!(check(&text, 4000, &known()).unwrap_err().0, 415);
         let other = with(&["POST /other HTTP/1.1", "Host: 127.0.0.1:4000"]);
-        assert_eq!(check(&other, 4000, TOKEN).unwrap_err().0, 404);
+        assert_eq!(check(&other, 4000, &known()).unwrap_err().0, 404);
         let put = with(&[
             "PUT /mcp HTTP/1.1",
             "Host: 127.0.0.1:4000",
             &format!("Authorization: Bearer {TOKEN}"),
         ]);
-        assert_eq!(check(&put, 4000, TOKEN).unwrap_err().0, 405);
+        assert_eq!(check(&put, 4000, &known()).unwrap_err().0, 405);
         let get = with(&[
             "GET /mcp HTTP/1.1",
             "Host: 127.0.0.1:4000",
             &format!("Authorization: Bearer {TOKEN}"),
             "Accept: application/json",
         ]);
-        assert_eq!(check(&get, 4000, TOKEN).unwrap_err().0, 405);
+        assert_eq!(check(&get, 4000, &known()).unwrap_err().0, 405);
         assert!(parse_head(b"garbage\r\n\r\n").is_none());
         assert!(parse_head(b"GET /mcp HTTP/1.1\r\nBad Header: x\r\n\r\n").is_none());
         assert_eq!(

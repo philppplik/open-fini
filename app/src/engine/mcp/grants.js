@@ -1,16 +1,20 @@
-// Approval of MCP clients per document (docs/mcp-server.md ▸ Permissions): which client may read or change which open
+// Approval of agents per document (docs/mcp-server.md ▸ Permissions): which connection may read or change which open
 // document, and with which permission profile (policy.js). Pure: the app (src/mcp/host.js) loads and saves the record through the Vibe settings and shows the prompt.
 //
-// Stored in the Vibe settings as `mcpServer.clients` with `mcpServer.grants: 2`:
-//   clients[name] = { at, blocked?: true, paused?: true, profile?: "look" | "docs" | "free", until?: ms,
-//                     docs: { [docId]: { scope: "read" | "write" | "deny", title, at } } }
+// Stored in the Vibe settings as `mcpServer.clients` with `mcpServer.grants: 3`. The key is the id of the connection. The
+// app makes it, and the native server finds it from the token; nothing an agent says about itself is a key here:
+//   clients[id] = { name, hash, at, blocked?: true, paused?: true, profile?: "look" | "docs" | "free", until?: ms,
+//                   docs: { [docId]: { scope: "read" | "write" | "deny", title, at } } }
+// `name` is what the person called the connection, `hash` the SHA-256 of its token (hex; the token itself is not kept).
 // Without `profile` the default holds ("work"). The two elevated profiles always have an end (`until`); after it, and
 // for a connection the person has not confirmed, the default holds again.
 // A document is identified by its document id, which is saved in the .ofini file (copies of a file share it). A blocked
-// client is refused for every design without asking. Version 1 (1.3.0) kept one { scope, at } per client that held for
-// every open design; `migrateClients` turns it into grants for the designs open at that moment (new designs ask).
+// connection is refused for every document without asking. Versions 1 and 2 had one token for every program and kept the
+// answers by the name a program gave itself; `migrateClients` turns them into the one connection "Earlier connection".
 //
-//   migrateClients(raw, { version, openDocs, now }) → { clients, migrated }
+//   addClient(clients, { id, name, hash, now }) → clients      a new connection (the name must be free)
+//   freeName(clients, name) → name                     the name, with a number when it is taken
+//   migrateClients(raw, { hash, now }) → clients       versions 1 and 2; `hash` of the shared token, if there is one
 //   normalizeClients(raw) → clients                    validated copy (unknown fields and broken entries dropped)
 //   docScope(clients, name, docId) → "read" | "write" | "deny" | null   (null: not decided yet)
 //   profileOf(clients, name, now) → { id, until }        an expired profile is the default again
@@ -23,7 +27,9 @@
 
 import { DEFAULT_PROFILE, PROFILES } from "./policy.js";
 
-export const GRANTS_VERSION = 2;
+export const GRANTS_VERSION = 3;
+/** The connection of the token that every program shared before there was one for each. */
+export const EARLIER = "earlier";
 /** The longest time an elevated profile can hold. */
 export const MAX_ELEVATED_MS = 24 * 3600 * 1000;
 const SCOPES = ["read", "write", "deny"];
@@ -40,40 +46,33 @@ function profileFields(c) {
   return num(c.until) ? { profile: c.profile, until: num(c.until) } : {};
 }
 
-/** A validated copy of the version 2 record. */
+/** A validated copy of the record. */
 export function normalizeClients(raw) {
   const out = {};
   if (!isObj(raw)) return out;
-  for (const [name, c] of Object.entries(raw).slice(0, MAX_CLIENTS)) {
-    if (!isObj(c) || name === "__proto__") continue;
+  for (const [id, c] of Object.entries(raw).slice(0, MAX_CLIENTS)) {
+    if (!isObj(c) || id === "__proto__") continue;
     const docs = {};
-    for (const [id, d] of Object.entries(isObj(c.docs) ? c.docs : {}).slice(0, MAX_DOCS)) {
-      if (!isObj(d) || !SCOPES.includes(d.scope) || id === "__proto__" || !id || id.length > 128) continue;
-      docs[id] = { scope: d.scope, title: cleanName(d.title, 120), at: num(d.at) };
+    for (const [doc, d] of Object.entries(isObj(c.docs) ? c.docs : {}).slice(0, MAX_DOCS)) {
+      if (!isObj(d) || !SCOPES.includes(d.scope) || doc === "__proto__" || !doc || doc.length > 128) continue;
+      docs[doc] = { scope: d.scope, title: cleanName(d.title, 120), at: num(d.at) };
     }
-    out[cleanName(name, 80)] = { at: num(c.at), ...(c.blocked === true ? { blocked: true } : {}), ...(c.paused === true ? { paused: true } : {}), ...profileFields(c), docs };
+    out[cleanName(id, 80)] = { ...(c.name ? { name: cleanName(c.name, 40) } : {}), ...(/^[0-9a-f]{64}$/.test(c.hash) ? { hash: c.hash } : {}), at: num(c.at), ...(c.blocked === true ? { blocked: true } : {}), ...(c.paused === true ? { paused: true } : {}), ...profileFields(c), docs };
   }
   return out;
 }
 
 /**
- * Brings stored clients to version 2. A version 1 "deny" blocks the client; "read" or "write" becomes a grant for each
- * design in `openDocs` ([{ id, title }]); with no design open the client simply asks again.
+ * Versions 1 and 2: what one name was allowed says nothing about who has the shared token, so no permission comes along.
+ * What was denied stays denied, and the connection is blocked when every program was.
  */
-export function migrateClients(raw, { version = 1, openDocs = [], now = Date.now() } = {}) {
-  if (version >= GRANTS_VERSION) return { clients: normalizeClients(raw), migrated: false };
-  const out = {};
-  for (const [name, c] of Object.entries(isObj(raw) ? raw : {}).slice(0, MAX_CLIENTS)) {
-    if (!isObj(c) || name === "__proto__") continue;
-    const at = num(c.at) || now;
-    if (c.scope === "deny") out[cleanName(name, 80)] = { at, blocked: true, docs: {} };
-    else if (c.scope === "read" || c.scope === "write") {
-      const docs = {};
-      for (const d of openDocs.slice(0, MAX_DOCS)) if (d?.id) docs[d.id] = { scope: c.scope, title: cleanName(d.title, 120), at };
-      out[cleanName(name, 80)] = { at, docs };
-    }
-  }
-  return { clients: out, migrated: true };
+export function migrateClients(raw, { hash = "", now = Date.now() } = {}) {
+  if (!hash) return {}; // no token was ever made: nobody can have connected
+  const old = Object.values(isObj(raw) ? raw : {}).filter(isObj);
+  const docs = {};
+  for (const c of old) for (const [id, d] of Object.entries(isObj(c.docs) ? c.docs : {})) if (d?.scope === "deny") docs[id] = { ...d };
+  const blocked = old.length > 0 && old.every((c) => c.blocked === true || c.scope === "deny");
+  return normalizeClients({ [EARLIER]: { name: "Earlier connection", hash, at: now, ...(blocked ? { blocked } : {}), docs } });
 }
 
 export function docScope(clients, name, docId) {
@@ -128,6 +127,18 @@ export function maxScope(clients, name) {
 
 const entry = (clients, name, now) => (Object.hasOwn(clients, name) ? { ...clients[name], docs: { ...(clients[name].docs || {}) } } : { at: now, docs: {} });
 
+const taken = (clients, name) => Object.values(clients).some((c) => (c.name || "").toLowerCase() === name.toLowerCase());
+export function freeName(clients, name) {
+  const base = cleanName(name, 36).trim() || "Agent";
+  for (let n = 1; ; n++) if (!taken(clients, n > 1 ? `${base} ${n}` : base)) return n > 1 ? `${base} ${n}` : base;
+}
+
+export function addClient(clients, { id, name, hash, now = Date.now() }) {
+  const clean = cleanName(name, 40).trim();
+  if (!clean || taken(clients, clean) || Object.hasOwn(clients, id)) throw new Error("A connection needs a name of its own.");
+  return { ...clients, [id]: { name: clean, hash, at: now, docs: {} } };
+}
+
 export function withDocScope(clients, name, docId, scope, { title = "", now = Date.now() } = {}) {
   const next = { ...clients };
   const c = entry(next, name, now);
@@ -155,7 +166,7 @@ export function withoutClient(clients, name) {
 
 /**
  * The decisions of one running server.
- *   load() → clients (version 2)      save(clients) → Promise       now() → ms      onChange() after a prompt ends
+ *   load() → clients      save(clients) → Promise       now() → ms      onChange() after a prompt ends
  *   ask({ client, doc: { id, title } }) → Promise<"read" | "write" | "deny">   the user's answer (the app's prompt)
  *
  *   keeper.access(clientName, activeDoc?) → Promise<scope>   the session's scope at initialize: asks for the active

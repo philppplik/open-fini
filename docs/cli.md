@@ -313,14 +313,13 @@ standard error.
 
 | Form | What it does |
 | --- | --- |
-| `ofini mcp` | Relays to the running desktop app (its server must be on in *Settings ▸ Artificial intelligence ▸ MCP server*); address and token come from the app's endpoint file (`--endpoint <file>` or `OFINI_MCP_ENDPOINT` to point elsewhere). Without a running server it explains this on standard error and exits with code 4 |
+| `ofini mcp` | Relays to the running desktop app (its server must be on in *Settings ▸ Artificial intelligence ▸ MCP server*); the address comes from the app's endpoint file (`--endpoint <file>` or `OFINI_MCP_ENDPOINT` to point elsewhere), the token of the connection from `OFINI_MCP_TOKEN`. Without a running server it explains this on standard error and exits with code 4 |
 | `ofini mcp --file <file>` | Serves one file without the app, read-only (`.ofini` of any kind; also a Proto `document.json` or bare model, and other files `ofini` can open) |
 | `ofini mcp --file <file> --write` | … and lets the agent change it: each change is written back at once (`.ofini` files) |
 | `--studio <list>` | Lists every tool of these studios, for example `layout,world`; otherwise the agent finds them by search |
 
 ```sh
-claude mcp add openfini -- ofini mcp                                   # Claude Code: the app's open documents
-codex mcp add openfini -- ofini mcp                                    # Codex
+claude mcp add openfini --env OFINI_MCP_TOKEN=<token> -- ofini mcp     # the app's open documents; copy this from its settings
 claude mcp add openfini-app -- ofini mcp --file app.ofini --write      # one file, no app needed
 ```
 
@@ -330,7 +329,8 @@ Cursor, OpenCode, VS Code and the configuration files: [mcp-server.md](mcp-serve
 
 `ofini app` reads and changes the documents that are open in the desktop app. The app's MCP server must be on (*Settings ▸ Artificial intelligence ▸
 MCP server*). The app asks you before a document is used for the first time; a command waits up to five minutes for your answer. The commands have the
-[permissions](mcp-server.md#permissions) of an agent named `ofini`, or of the name you give with `--as`.
+[permissions](mcp-server.md#permissions) of a connection of their own: *Connect an agent ▸ The ofini command* in the same place shows the line that sets
+`OFINI_MCP_TOKEN` for your terminal.
 
 ```sh
 ofini app list                                     # open documents, version, permission
@@ -340,7 +340,7 @@ ofini app describe add_shape                       # inputs of a tool
 ofini app run add_shape '{"type":"rect","x":10,"y":10,"w":80,"h":40}'
 ofini app run world_light - < light.json           # input from standard input, no quoting
 ofini app picture -o now.png                       # a picture of the document in front
-ofini app log                                      # what was done under this name
+ofini app log                                      # what was done with this connection
 ```
 
 `--doc <id>` picks a document, `--if-version <n>` refuses a change when the document has moved on, `--json` prints one JSON value. Exit code 1 means

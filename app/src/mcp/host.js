@@ -3,36 +3,44 @@
 // Loaded only when the server is turned on (Settings ▸ Artificial intelligence ▸ MCP server) or that page is opened.
 //
 //   mcpAvailable() → boolean                   the desktop app (a browser page cannot listen on a port)
-//   startMcp(app) → Promise<status>            starts (or reconfigures) the server; generates the token once
+//   startMcp(app) → Promise<status>            starts (or reconfigures) the server
 //   stopMcp(app) → Promise                     stops it and drops every session
 //   mcpStatus() → Promise<status | null>       { port, url, sessions, endpointFile }
-//   mcpClients() → [{ name, blocked, paused, at, connected, asking, profile, until, confirm, docs: [{ id, title, scope, at, open }] }]
-//   setDocScope(app, name, docId, scope | null)   "deny" | "read" | "write" for one document; null forgets (it asks again)
-//   setProfile(app, name, profile, until)      the permission profile (engine/mcp/policy.js); the elevated ones have an
-//                                              end and hold for the connections that are open now
-//   setClientPaused(app, name, on)             its calls are refused until the person continues it
-//   setClientBlocked(app, name, on)            a blocked client is refused for every document without asking
-//   forgetClient(app, name)                    revokes every grant of the client (it asks again next time)
+//   mcpClients() → [{ id, name, earlier, said, blocked, paused, at, connected, asking, profile, until, confirm, docs: [{ id, title, scope, at, open }] }]
+//   addConnection(app, name) → Promise<{ id, name, token }>   a connection with a token of its own; the only time the token
+//                                              is known: the app keeps its hash
+//   renewConnection(app, id) → Promise<{ id, name, token }>   a new token for it; the old one ends at once
+//   setDocScope(app, id, docId, scope | null)  "deny" | "read" | "write" for one document; null forgets (it asks again)
+//   setProfile(app, id, profile, until)        the permission profile (engine/mcp/policy.js); the elevated ones have an
+//                                              end and hold for the sessions that are open now
+//   setClientPaused(app, id, on)               its calls are refused until the person continues it
+//   setClientBlocked(app, id, on)              a blocked connection is refused for every document without asking
+//   forgetClient(app, id)                      ends the connection: its token is invalid at once, its permissions are gone
 //   mcpActivity() / undoActivity(id)           what the agents did, newest first; takes one change back
-//   rotateToken(app) → Promise                 a new token (connected clients must be reconfigured)
-//   clientConfigs(status, token) → { claudeCode, claudeCodeStdio, cursor, vscode, codex }   ready-to-copy snippets
+//   clientConfigs(status, token) → { claudeCode, … }   ready-to-copy setups
 //   autoStartMcp(app)                          boot.js: starts the server when the preference is on
 //   onMcpChange(cb) → unsubscribe              status, sessions, clients or activity changed
 //
-// Approval per document (engine/mcp/grants.js): a client (by its clientInfo name) is asked once per document (deny,
-// read, or read and change); it sees only the documents it was allowed, plus the one in front while that is undecided
+// Who an agent is, is decided by its token. The native server keeps the hashes of the tokens (SHA-256), finds the
+// connection of a request and sends its id along; permissions, documents, log, pause, block and forget hang on that id.
+// What a client calls itself (clientInfo) is shown to the person as such and decides nothing.
+//
+// Approval per document (engine/mcp/grants.js): a connection is asked for once per document (deny, read, or read and
+// change); it sees only the documents it was allowed, plus the one in front while that is undecided
 // (using it asks). Answers are remembered until revoked. Single steps that leave a document (saving files, internet,
 // sending) ask each time (engine/mcp/approvals.js). Nothing here is reachable through the MCP server: only the settings
 // page and the prompts call these functions.
 //
-// The name of a client is what the client says about itself, and all clients share one token. So a stored elevated
-// profile does not apply to a new connection until the person confirms it again.
+// A stored elevated profile does not apply to a new session until the person confirms it again.
+//
+// Before there was a token for each, every program shared one, which is in the key store. It goes on as the connection
+// "Earlier connection" until the person forgets it; the endpoint file has it for `ofini mcp` without a token of its own.
 //
 // Every tool call is recorded in the AI log (source "mcp") and in the activity of the settings page; every write is one
 // undo step "MCP · <client>: …" (mcp/runner.js); comment replies are comments by "MCP · <client>"
 // (ui/collab/comments-host.js), shared with the room when there is one and the user's role there allows comments.
 import { createMcpServer } from "../engine/mcp/server.js";
-import { createGrantKeeper, migrateClients, normalizeClients, maxScope, docScope, profileOf, withDocScope, withBlocked, withPaused, withProfile, withoutClient, GRANTS_VERSION } from "../engine/mcp/grants.js";
+import { EARLIER, addClient, createGrantKeeper, freeName, migrateClients, normalizeClients, maxScope, docScope, profileOf, withDocScope, withBlocked, withPaused, withProfile, withoutClient, GRANTS_VERSION } from "../engine/mcp/grants.js";
 import { createApprovals } from "../engine/mcp/approvals.js";
 import { PROFILES } from "../engine/mcp/policy.js";
 import { createRunner, kindOf, studioOf } from "./runner.js";
@@ -42,6 +50,7 @@ import { protoTarget } from "../proto/ai-runtime.js";
 import { protoTools } from "../vibe/tools/proto.js";
 import { pageList } from "../engine/proto/tree.js";
 import { vibeStore } from "../vibe/store.js";
+import { redact } from "../core/log.js";
 import { t, N_ } from "../i18n/index.js";
 
 const EVENT = "openfini://mcp";
@@ -73,58 +82,57 @@ function settings() {
   const s = vibeStore.settings.mcpServer;
   return { port: null, clients: {}, grants: 1, ...(s && typeof s === "object" ? s : {}) };
 }
-// before the first start of this version the 1.3.0 record is shown as migrated without open designs (migrate() saves it)
-const clientsNow = () => (settings().grants >= GRANTS_VERSION ? normalizeClients(settings().clients) : migrateClients(settings().clients, { version: settings().grants || 1 }).clients);
+// older records are read by migrate() at the start of the server
+const clientsNow = () => (settings().grants >= GRANTS_VERSION ? normalizeClients(settings().clients) : {});
 async function saveSettings(patch) {
   await vibeStore.saveSettings({ mcpServer: { ...settings(), ...patch } });
 }
-// the token is a secret of the key store (sealed with the API keys when they have a passphrase), never a setting
-const TOKEN_KEY = "mcp-server-token";
-const getToken = () => vibeStore.getKey(TOKEN_KEY);
-const setToken = (v) => vibeStore.setKey(TOKEN_KEY, v);
-function newToken() {
-  const b = new Uint8Array(32); // 256 bits
-  crypto.getRandomValues(b);
-  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
+const TOKEN_KEY = "mcp-server-token"; // the shared token of earlier versions, sealed with the API keys when they have a passphrase
+const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+const newToken = () => hex(crypto.getRandomValues(new Uint8Array(32))); // 256 bits
+const hashOf = async (token) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))));
+/** The name the person gave the connection. */
+const labelOf = (id) => clientsNow()[id]?.name || "";
+const shownName = (id) => (id === EARLIER ? t("Earlier connection") : labelOf(id));
 
 export function mcpClients() {
   const known = clientsNow();
-  const live = new Set([...st.sessions.values()].map((s) => s.client.name));
   const open = new Set(st.app ? st.app.docs.map((d) => d.id) : []);
-  const asking = new Set((st.keeper?.asking() || []).map((a) => a.client));
-  for (const a of st.approvals?.waiting() || []) asking.add(a.client);
-  const profile = (name) => {
-    const { id, until } = profileOf(known, name);
-    return { profile: id, until, confirm: !!PROFILES[id].elevated && [...st.sessions.values()].some((s) => s.client.name === name && !isConfirmed(s, id)) };
-  };
-  const docs = (c) => Object.entries(c.docs || {}).map(([id, d]) => ({ id, title: d.title || id, scope: d.scope, at: d.at, open: open.has(id) }));
-  return Object.entries(known)
-    .map(([name, c]) => ({ name, blocked: !!c.blocked, paused: !!c.paused, at: c.at, ...profile(name), connected: live.has(name), asking: asking.has(name), docs: docs(c) }))
-    .concat([...new Set([...live, ...asking])].filter((n) => !Object.hasOwn(known, n)).map((name) => ({ name, blocked: false, paused: false, at: 0, ...profile(name), connected: live.has(name), asking: asking.has(name), docs: [] })));
+  const asking = new Set([...(st.keeper?.asking() || []), ...(st.approvals?.waiting() || [])].map((a) => a.client));
+  return Object.entries(known).map(([id, c]) => {
+    const live = [...st.sessions.values()].filter((s) => s.agent.id === id);
+    const p = profileOf(known, id);
+    return {
+      id, name: c.name, earlier: id === EARLIER, said: [...new Set(live.map((s) => s.said).filter(Boolean))].join(", "), blocked: !!c.blocked, paused: !!c.paused, at: c.at,
+      profile: p.id, until: p.until, confirm: !!PROFILES[p.id].elevated && live.some((s) => !isConfirmed(s, p.id)), connected: live.length > 0, asking: asking.has(id),
+      docs: Object.entries(c.docs).map(([doc, d]) => ({ id: doc, title: d.title || doc, scope: d.scope, at: d.at, open: open.has(doc) })),
+    };
+  });
 }
 
-const nameOf = (s) => s.client.name || "unknown client";
+const idOf = (s) => s.agent.id;
 const isConfirmed = (s, id) => st.confirmed.get(s.id) === id;
 /** The profile a connection really has: a stored elevated one only where the person confirmed it. */
 function profileFor(s) {
-  const p = profileOf(clientsNow(), nameOf(s));
+  const p = profileOf(clientsNow(), idOf(s));
   return PROFILES[p.id].elevated && !isConfirmed(s, p.id) ? { id: "work", until: 0 } : p;
 }
 /** The best access of a connection over all documents. */
 function bestScope(s, clients = clientsNow()) {
-  const best = maxScope(clients, nameOf(s));
+  const best = maxScope(clients, idOf(s));
   return best !== "deny" && profileFor(s).id === "free" ? "write" : best;
 }
 
-/** Saves the clients and brings the sessions of `name` (or every client) up to date at once. */
-async function saveClients(clients, name = null) {
+/** Saves the connections and brings the sessions of `id` (or every one) up to date at once. */
+async function saveClients(next, id = null) {
+  // an answer that comes after "Forget" must not bring a connection back
+  const clients = Object.fromEntries(Object.entries(next).filter(([, c]) => c.hash));
   await saveSettings({ clients, grants: GRANTS_VERSION });
   for (const s of [...st.sessions.values()]) {
-    if (name !== null && s.client.name !== name) continue;
-    const best = bestScope(s, clients);
+    if (id !== null && idOf(s) !== id) continue;
+    const best = Object.hasOwn(clients, idOf(s)) ? bestScope(s, clients) : "deny";
     if (best === "deny") {
-      await dropSession(s.id); // a blocked client is disconnected
+      await dropSession(s.id); // a blocked or forgotten connection ends
       continue;
     }
     const scope = best || "read";
@@ -136,24 +144,53 @@ async function saveClients(clients, name = null) {
   changed();
 }
 
-export async function setDocScope(app, name, docId, scope) {
-  await migrate(app);
-  const title = app.docs.find((d) => d.id === docId)?.name || clientsNow()[name]?.docs?.[docId]?.title || "";
-  await saveClients(withDocScope(clientsNow(), name, docId, scope || null, { title }), name);
+/** Tells the native server which tokens count; it ends the sessions of all others. */
+async function syncNative() {
+  const clients = clientsNow();
+  const shared = clients[EARLIER] ? vibeStore.getKey(TOKEN_KEY) || null : null;
+  return invoke("mcp_server_start", { clients: Object.entries(clients).map(([id, c]) => ({ id, hash: c.hash })), shared, port: settings().port || null });
 }
-export async function setProfile(app, name, profile, until = 0) {
-  await migrate(app);
-  const clients = withProfile(clientsNow(), name, profile, { until });
+
+export async function addConnection(app, name) {
+  const token = newToken();
+  const id = hex(crypto.getRandomValues(new Uint8Array(8)));
+  const hash = await hashOf(token);
+  await saveClients(addClient(clientsNow(), { id, name: freeName(clientsNow(), name), hash }), id);
+  if (st.server) await syncNative();
+  return { id, name: labelOf(id), token };
+}
+export async function renewConnection(app, id) {
+  const token = newToken();
+  const hash = await hashOf(token);
+  const clients = clientsNow();
+  if (!clients[id] || id === EARLIER) throw new Error("There is no such connection.");
+  await endSessions(id);
+  await saveClients({ ...clients, [id]: { ...clients[id], hash } }, id);
+  if (st.server) await syncNative();
+  return { id, name: labelOf(id), token };
+}
+/** Ends the sessions of a connection: here at once, then in the native server. */
+async function endSessions(id) {
+  const mine = [...st.sessions.values()].filter((s) => idOf(s) === id);
+  for (const s of mine) st.server?.close(s);
+  for (const s of mine) await dropSession(s.id);
+}
+
+export async function setDocScope(app, id, docId, scope) {
+  const title = app.docs.find((d) => d.id === docId)?.name || clientsNow()[id]?.docs?.[docId]?.title || "";
+  await saveClients(withDocScope(clientsNow(), id, docId, scope || null, { title }), id);
+}
+export async function setProfile(app, id, profile, until = 0) {
+  const clients = withProfile(clientsNow(), id, profile, { until });
   for (const s of st.sessions.values()) {
-    if (nameOf(s) !== name) continue;
+    if (idOf(s) !== id) continue;
     if (PROFILES[profile].elevated) st.confirmed.set(s.id, profile);
     else st.confirmed.delete(s.id);
   }
-  await saveClients(clients, name);
+  await saveClients(clients, id);
 }
-export async function setClientPaused(app, name, on) {
-  await migrate(app);
-  await saveClients(withPaused(clientsNow(), name, on), name);
+export async function setClientPaused(app, id, on) {
+  await saveClients(withPaused(clientsNow(), id, on), id);
 }
 export const mcpActivity = () => st.runner?.activity() || [];
 export async function undoActivity(id) {
@@ -161,42 +198,42 @@ export async function undoActivity(id) {
   changed();
   return r;
 }
-export async function setClientBlocked(app, name, on) {
-  await migrate(app);
-  st.approvals?.clear(name);
-  await saveClients(withBlocked(clientsNow(), name, on), name);
+export async function setClientBlocked(app, id, on) {
+  st.approvals?.clear(id);
+  await saveClients(withBlocked(clientsNow(), id, on), id);
 }
-export async function forgetClient(app, name) {
-  await migrate(app);
-  st.approvals?.clear(name);
-  await saveClients(withoutClient(clientsNow(), name), name);
-  for (const s of [...st.sessions.values()]) if (s.client.name === name) await dropSession(s.id); // asks again on its next connection
-  changed();
-}
-
-/** 1.3.0 kept one decision per client for every design: it becomes grants for the designs open now (others ask). */
-async function migrate(app) {
-  const cur = settings();
-  if (cur.grants >= GRANTS_VERSION) return;
-  const { clients } = migrateClients(cur.clients, { version: cur.grants || 1, openDocs: protoDocs(app).map((d) => ({ id: d.id, title: d.name || "" })) });
-  await saveSettings({ clients, grants: GRANTS_VERSION });
+export async function forgetClient(app, id) {
+  st.approvals?.clear(id);
+  await endSessions(id);
+  try {
+    await saveClients(withoutClient(clientsNow(), id), id);
+  } finally {
+    if (st.server) await syncNative();
+  }
+  if (id === EARLIER) await vibeStore.setKey(TOKEN_KEY, "");
 }
 
-export async function rotateToken(app) {
-  await setToken(newToken());
-  if (st.server) await startMcp(app, { restart: true });
+/** Versions before 3 had one token: it becomes the connection "Earlier connection". */
+async function migrate() {
+  if (settings().grants >= GRANTS_VERSION) return;
+  const shared = vibeStore.getKey(TOKEN_KEY);
+  await saveSettings({ clients: migrateClients(settings().clients, { hash: shared ? await hashOf(shared) : "" }), grants: GRANTS_VERSION });
 }
 
-/** Ready-to-copy client configurations for the running server. */
+/** Ready-to-copy setups for one connection. */
 export function clientConfigs(status, token) {
   const url = status?.url || "http://127.0.0.1:<port>/mcp";
   const auth = `Bearer ${token}`;
+  const json = (v) => JSON.stringify(v, null, 2);
   return {
-    claudeCode: `claude mcp add --transport http openfini ${url} --header "Authorization: ${auth}"`,
-    claudeCodeStdio: "claude mcp add openfini -- ofini mcp",
-    cursor: JSON.stringify({ mcpServers: { openfini: { url, headers: { Authorization: auth } } } }, null, 2),
-    codex: '[mcp_servers.openfini]\ncommand = "ofini"\nargs = ["mcp"]',
-    vscode: JSON.stringify({ servers: { openfini: { type: "http", url, headers: { Authorization: auth } } } }, null, 2),
+    claudeCode: `claude mcp add openfini --env OFINI_MCP_TOKEN=${token} -- ofini mcp`,
+    claudeCodeHttp: `claude mcp add --transport http openfini ${url} --header "Authorization: ${auth}"`,
+    codex: `[mcp_servers.openfini]\ncommand = "ofini"\nargs = ["mcp"]\nenv = { OFINI_MCP_TOKEN = "${token}" }`,
+    cursor: json({ mcpServers: { openfini: { url, headers: { Authorization: auth } } } }),
+    vscode: json({ servers: { openfini: { type: "http", url, headers: { Authorization: auth } } } }),
+    other: `${url}\nAuthorization: ${auth}`,
+    bash: `export OFINI_MCP_TOKEN=${token}`,
+    powershell: `$env:OFINI_MCP_TOKEN = "${token}"`,
   };
 }
 
@@ -228,15 +265,15 @@ function createAppHost(app) {
   /** The documents a connection may see; "Free" adds the undecided ones, never a denied one. */
   function documents(s) {
     const all = app.docs.map((d) => describe(app, d));
-    const seen = st.keeper.visible(nameOf(s), all, app.doc?.id || null);
-    if (profileFor(s).id !== "free" || maxScope(clientsNow(), nameOf(s)) === "deny") return seen;
-    return all.filter((d) => docScope(clientsNow(), nameOf(s), d.id) !== "deny").map((d) => ({ ...d, access: "write" }));
+    const seen = st.keeper.visible(idOf(s), all, app.doc?.id || null);
+    if (profileFor(s).id !== "free" || maxScope(clientsNow(), idOf(s)) === "deny") return seen;
+    return all.filter((d) => docScope(clientsNow(), idOf(s), d.id) !== "deny").map((d) => ({ ...d, access: "write" }));
   }
   const runner = (st.runner = createRunner({
     app,
     documents,
     // the agent opened it, so it may work in it
-    onOpen: (s, d) => saveClients(withDocScope(clientsNow(), nameOf(s), d.id, "write", { title: d.name || "" }), nameOf(s)),
+    onOpen: (s, d) => saveClients(withDocScope(clientsNow(), idOf(s), d.id, "write", { title: d.name || "" }), idOf(s)),
   }));
   return {
     kind: "app",
@@ -251,13 +288,13 @@ function createAppHost(app) {
       return byPrefix.get(key);
     },
     target: (id, s) => protoTarget(appFor(app, docById(app, id)), { labelPrefix: prefixOf(s) }),
-    access: async (s) => (profileFor(s).id === "free" ? bestScope(s) : st.keeper.access(nameOf(s), app.doc ? brief(app.doc) : null)),
+    access: async (s) => (profileFor(s).id === "free" ? bestScope(s) : st.keeper.access(idOf(s), app.doc ? brief(app.doc) : null)),
     async docAccess(s, id) {
       const d = docById(app, id);
-      if (profileFor(s).id === "free" && maxScope(clientsNow(), nameOf(s)) !== "deny") return docScope(clientsNow(), nameOf(s), id) === "deny" ? "deny" : "write";
-      return st.keeper.docAccess(nameOf(s), brief(d));
+      if (profileFor(s).id === "free" && maxScope(clientsNow(), idOf(s)) !== "deny") return docScope(clientsNow(), idOf(s), id) === "deny" ? "deny" : "write";
+      return st.keeper.docAccess(idOf(s), brief(d));
     },
-    paused: (s) => !!clientsNow()[nameOf(s)]?.paused,
+    paused: (s) => !!clientsNow()[idOf(s)]?.paused,
     around: runner.around,
     async comments(id) {
       const doc = docById(app, id);
@@ -287,7 +324,9 @@ function createAppHost(app) {
       });
       return out.some(([, b]) => b) ? Object.fromEntries(out) : null;
     },
-    record(s, call) {
+    record(s, raw) {
+      // an agent may have put a token into its input
+      const call = { ...raw, argKeys: raw.argKeys.map(redact), ...(raw.error ? { error: redact(raw.error) } : {}) };
       runner.record(s, call);
       changed();
       logCall(s, call).catch(() => {});
@@ -299,7 +338,10 @@ function createAppHost(app) {
       show(id) {
         app.activateDoc(docById(app, id));
       },
-      approve: (s, q) => st.approvals.approve(nameOf(s), q),
+      approve(s, q) {
+        const a = st.approvals.approve(idOf(s), q);
+        return { ...a, answer: a.answer.then((yes) => yes && !s.closed) }; // forgotten while the question was open
+      },
     },
   };
 }
@@ -321,8 +363,8 @@ async function askUser({ client, doc }) {
   changed(); // the Settings page shows "waiting for your answer"
   const folder = st.app?.docs.find((d) => d.id === doc.id)?.web?.disk;
   const res = await confirmDialog({
-    title: t("Let {name} work with you?", { name: client }),
-    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: client, document: doc.title }) + (folder ? `\n\n${t("This project is a folder on your computer. Changes are written into its files at once.")}` : ""),
+    title: t("Let {name} work with you?", { name: shownName(client) }),
+    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: shownName(client), document: doc.title }) + (folder ? `\n\n${t("This project is a folder on your computer. Changes are written into its files at once.")}` : ""),
     cancel: t("Deny"),
     extra: t("Allow reading"),
     ok: t("Allow reading and changes"),
@@ -343,7 +385,7 @@ const REASONS = {
 async function askStep({ client, title, kind, doc, details }) {
   const { confirmDialog } = await import("../ui/dialogs.js");
   changed();
-  const lines = [t("“{name}” wants to do this once: {step}.", { name: client, step: title }), t(REASONS[kind])];
+  const lines = [t("“{name}” wants to do this once: {step}.", { name: shownName(client), step: title }), t(REASONS[kind])];
   if (doc) lines.push(t("Document: “{document}”", { document: doc.title }));
   if (details && details !== "{}") lines.push(t("Details from the agent: {details}", { details }));
   return (await confirmDialog({ title: t("Allow this step?"), message: lines.join("\n"), cancel: t("No"), ok: t("Allow once") })) === true;
@@ -368,21 +410,26 @@ async function onRequest(ev) {
   const parsed = parseMessage(p.body);
   if (parsed.error) return reply(400, parsed.error);
   const msg = parsed.message;
+  const agent = Object.hasOwn(clientsNow(), p.client ?? "") ? { id: p.client, name: labelOf(p.client) } : null;
+  if (!agent) return reply(401, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001, message: "This connection is not known." } });
   let s = p.session ? st.sessions.get(p.session) : null;
+  if (s && idOf(s) !== agent.id) s = null; // a session belongs to the token that opened it
   let created = null;
   if (!s) {
     if (p.session) return reply(404, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001, message: "Unknown session." } });
     if (msg?.method !== "initialize") return reply(400, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32600, message: "Send initialize first (no Mcp-Session-Id)." } });
-    s = created = st.server.session();
+    s = created = st.server.session({ agent });
     s.notify = (m) => invoke("mcp_server_notify", { session: s.id, body: JSON.stringify(m) }).catch(() => {});
   }
-  const res = await st.server.handle(msg, s);
+  if (created) st.sessions.set(s.id, s); // before the first question, so that “Forget” finds it
+  const res = await st.server?.handle(msg, s);
+  if (s.closed) return reply(404, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001, message: "The OpenFini user ended this connection." } });
   if (created) {
     if (res?.error) {
       st.server.close(s);
+      st.sessions.delete(s.id);
       return reply(200, res);
     }
-    st.sessions.set(s.id, s);
     changed();
   }
   return reply(res ? 200 : 202, res, created ? s.id : null);
@@ -409,13 +456,12 @@ export async function mcpStatus() {
 export async function startMcp(app, { restart = false } = {}) {
   if (!mcpAvailable()) throw new Error(t("The MCP server needs the OpenFini desktop app: a web page cannot open a port."));
   await vibeStore.load();
-  if (vibeStore.locked) throw new Error(t("Unlock your API keys first: the MCP server's token is stored with them."));
+  // only the shared token of earlier versions is kept with the keys
+  if (vibeStore.locked && (settings().grants < GRANTS_VERSION || clientsNow()[EARLIER])) throw new Error(t("Unlock your API keys first: the MCP server's token is stored with them."));
   const { port } = settings();
-  let token = getToken();
-  if (!token) await setToken((token = newToken()));
   if (restart) await stopMcp(app, { keepPref: true });
   st.app = app;
-  await migrate(app);
+  await migrate();
   st.keeper ||= createGrantKeeper({ load: clientsNow, save: (clients) => saveClients(clients), ask: askUser, onChange: changed });
   st.approvals ||= createApprovals({ ask: askStep, onChange: changed });
   if (!st.server) {
@@ -429,7 +475,7 @@ export async function startMcp(app, { restart = false } = {}) {
     st.server = createMcpServer({ host: createAppHost(app), version });
   }
   if (!st.unlisten) st.unlisten = await tauri().event.listen(EVENT, (e) => onRequest(e).catch(() => {}));
-  st.status = await invoke("mcp_server_start", { token, port: port || null });
+  st.status = await syncNative();
   if (!port) await saveSettings({ port: st.status.port }); // the first random port stays, so client configs keep working
   st.timer ||= setInterval(() => {
     st.server?.tick();
@@ -445,7 +491,7 @@ function expire() {
   let ended = false;
   for (const [id, profile] of st.confirmed) {
     const s = st.sessions.get(id);
-    if (s && profileOf(clientsNow(), nameOf(s)).id === profile) continue;
+    if (s && profileOf(clientsNow(), idOf(s)).id === profile) continue;
     st.confirmed.delete(id);
     if (!s) continue;
     ended = true;
@@ -476,9 +522,8 @@ export async function setPort(app, port) {
   if (st.server) await startMcp(app, { restart: true });
 }
 
-export const mcpToken = () => getToken();
 export const mcpRunning = () => !!st.server && !!st.status;
-export const mcpSessions = () => [...st.sessions.values()].map((s) => ({ id: s.id, client: s.client.name, scope: s.scope }));
+export const mcpSessions = () => [...st.sessions.values()].map((s) => ({ id: s.id, client: idOf(s), scope: s.scope }));
 
 export function autoStartMcp(app) {
   if (!mcpAvailable() || !app.prefs.mcpServer || app.safeMode) return;

@@ -8,7 +8,8 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Added
 - **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
-- **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause and block. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
+- **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause, block and forget. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
+- **Every agent has a connection of its own**: *Connect an agent* shows the setup with its token once; the app keeps only a hash. No agent can use the permissions of another by taking its name, and *Forget* ends a token at once. Programs you set up before go on as *Earlier connection* and ask again for each document.
 - **`ofini mcp --file` serves every kind of `.ofini` file**, not only Proto designs, and **`ofini app`** works in the documents of the running app from a script ([docs](docs/cli.md#working-in-the-running-app)).
 
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation

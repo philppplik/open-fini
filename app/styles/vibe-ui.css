@@ -224,7 +224,6 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-vthreadbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Settings ▸ Artificial intelligence ▸ MCP server (ui/vibe/settings-mcp-server.js) */
 .of-mcp__code { margin: 0; padding: 8px; border-radius: 6px; background: var(--of-bg-input, var(--of-bg)); font: 12px/1.4 var(--of-font-mono, monospace); white-space: pre-wrap; word-break: break-all; user-select: text; }
-.of-mcp__token { font: 12px var(--of-font-mono, monospace); }
 
 /* ---- apps: plan card, check notes, Canvas strip and server card (plan-card.js, chat.js, app-stage.js) */
 .of-plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--of-accent); border-radius: var(--of-radius-card); background: var(--of-bg-panel); min-width: 0; }

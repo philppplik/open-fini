@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMcpServer, LATEST_PROTOCOL, CATALOG, replyNick } from "../../app/src/engine/mcp/server.js";
-import { createGrantKeeper, migrateClients, normalizeClients, docScope, maxScope, withDocScope, withBlocked, withoutClient, GRANTS_VERSION } from "../../app/src/engine/mcp/grants.js";
+import { createGrantKeeper, migrateClients, normalizeClients, docScope, maxScope, withDocScope, withBlocked, withoutClient, addClient, freeName, EARLIER } from "../../app/src/engine/mcp/grants.js";
 import { createFileHost, readEndpoint } from "../../cli/lib/mcp.mjs";
 import { protoStarter, readProto } from "../../cli/lib/proto-model.mjs";
 import { writeOfini } from "../../cli/lib/project.mjs";
@@ -181,22 +181,29 @@ test("grants: normalize, scopes, block, forget", () => {
   assert.deepEqual(withoutClient(c, "Cursor"), {});
 });
 
-test("grants: 1.3.0 decisions become grants for the designs open at migration", () => {
-  const old = { "Claude Code": { scope: "write", at: 100 }, Cursor: { scope: "read", at: 200 }, Spy: { scope: "deny", at: 300 }, Junk: { scope: "maybe" } };
-  const { clients, migrated } = migrateClients(old, { version: 1, openDocs: [{ id: "d1", title: "App" }, { id: "d2", title: "Site" }], now: 999 });
-  assert.equal(migrated, true);
-  assert.equal(docScope(clients, "Claude Code", "d1"), "write");
-  assert.equal(docScope(clients, "Claude Code", "d2"), "write");
-  assert.equal(docScope(clients, "Claude Code", "d9"), null, "a design opened later asks");
-  assert.equal(clients["Claude Code"].docs.d1.title, "App");
-  assert.equal(docScope(clients, "Cursor", "d2"), "read");
-  assert.equal(clients.Spy.blocked, true);
-  assert.equal(docScope(clients, "Spy", "d1"), "deny");
-  assert.equal(clients.Junk, undefined);
-  // nothing open: the clients ask again; a version 2 record is only validated
-  assert.deepEqual(migrateClients(old, { version: 1 }).clients["Claude Code"].docs, {});
-  assert.equal(migrateClients(clients, { version: GRANTS_VERSION }).migrated, false);
-  assert.deepEqual(migrateClients(clients, { version: GRANTS_VERSION }).clients, normalizeClients(clients));
+test("grants: older records become one connection; only refusals come along", () => {
+  const hash = "a".repeat(64);
+  const v1 = { "Claude Code": { scope: "write", at: 100 }, Spy: { scope: "deny", at: 300 }, Junk: { scope: "maybe" } };
+  let c = migrateClients(v1, { hash, now: 9 });
+  assert.deepEqual(c, { [EARLIER]: { name: "Earlier connection", hash, at: 9, docs: {} } });
+  assert.equal(docScope(c, EARLIER, "d1"), null, "every document asks again");
+  const v2 = { A: { at: 1, blocked: true, docs: {} }, B: { at: 1, blocked: true, docs: { d1: { scope: "deny", title: "App", at: 1 }, d2: { scope: "write", title: "Site", at: 1 } } } };
+  c = migrateClients(v2, { hash, now: 9 });
+  assert.equal(c[EARLIER].blocked, true, "when every program was blocked");
+  assert.deepEqual(Object.keys(c[EARLIER].docs), ["d1"]);
+  assert.deepEqual(migrateClients(v2), {}, "no token, no connection");
+});
+
+test("connections: names are free of control characters, unique, and never replace another one", () => {
+  const add = (c, id, name) => addClient(c, { id, name, hash: "b".repeat(64), now: 1 });
+  const one = add({}, "1", " Cur\u0000sor ");
+  assert.equal(one["1"].name, "Cursor");
+  assert.throws(() => add(one, "2", "cursor"));
+  assert.throws(() => add(one, "1", "Other"));
+  assert.throws(() => add(one, "2", " "));
+  assert.equal(freeName(one, "CURSOR"), "CURSOR 2");
+  assert.equal(freeName(one, ""), "Agent");
+  assert.deepEqual(normalizeClients({ x: { name: "X", hash: "nope", docs: {} } }).x, { name: "X", at: 0, docs: {} });
 });
 
 /** Two designs (A, B; same file underneath) behind the app's approval rules: grants.js + a scripted prompt. */

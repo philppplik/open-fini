@@ -1,7 +1,8 @@
 // `ofini mcp`: OpenFini's MCP server over stdio (docs/mcp-server.md, ADR 0045).
 //
-//   ofini mcp                         relays to the running desktop app (Streamable HTTP on 127.0.0.1, address and
-//                                     token from the endpoint file the app writes while its server runs)
+//   ofini mcp                         relays to the running desktop app (Streamable HTTP on 127.0.0.1): the address
+//                                     from the endpoint file the app writes while its server runs, the token of the
+//                                     connection from OFINI_MCP_TOKEN (Settings ▸ MCP server ▸ Connect an agent)
 //   ofini mcp --file work.ofini       serves one file of any kind without the app (read-only)
 //   ofini mcp --file work.ofini --write
 //                                     … and lets the client change it: every write call is validated and written
@@ -38,8 +39,10 @@ export function endpointPath(env = process.env, platform = process.platform, hom
   return join(env.XDG_DATA_HOME || join(home, ".local", "share"), APP_ID, ENDPOINT_FILE);
 }
 
+const TOKEN = /^[A-Za-z0-9_-]{32,128}$/;
+
 /** Reads and checks the endpoint file: the URL must be a loopback MCP endpoint (127.0.0.1, localhost or [::1]), so the
- * token never goes elsewhere. */
+ * token never goes elsewhere. `token` is null unless the app still has the shared token of earlier versions. */
 export function readEndpoint(path) {
   let data;
   try {
@@ -48,9 +51,20 @@ export function readEndpoint(path) {
     return null;
   }
   const url = String(data?.url || "");
-  const token = String(data?.token || "");
-  if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}\/mcp$/.test(url) || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
+  const token = data?.token == null ? null : String(data.token);
+  if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}\/mcp$/.test(url) || (token !== null && !TOKEN.test(token))) return null;
   return { url, token, pid: data.pid ?? null };
+}
+
+const NO_TOKEN = "Create a connection in the app (Settings ▸ Artificial intelligence ▸ MCP server ▸ Connect an agent) and copy its setup.";
+export const REFUSED = `OpenFini does not know this connection: it was forgotten or has a new token. ${NO_TOKEN}`;
+
+/** The endpoint with the token of this program's own connection (OFINI_MCP_TOKEN). Never repeats a token in a message. */
+export function withToken(endpoint, env = process.env) {
+  const own = String(env.OFINI_MCP_TOKEN || "").trim();
+  if (own && !TOKEN.test(own)) throw new CliError(`OFINI_MCP_TOKEN is not a token of OpenFini. ${NO_TOKEN}`, EXIT.USAGE);
+  if (!own && !endpoint.token) throw new CliError(`This program has no connection to OpenFini yet: OFINI_MCP_TOKEN is not set. ${NO_TOKEN}`, EXIT.UNSUPPORTED);
+  return { ...endpoint, token: own || endpoint.token };
 }
 
 // ------------------------------------------------------------------------------------------------ file host
@@ -219,8 +233,9 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
           for (const studio of studios) await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: JSON.stringify({ jsonrpc: "2.0", id: `ofini-studio-${studio}`, method: "tools/call", params: { name: "list_studio_tools", arguments: { studio } } }) }).then((x) => x.text());
         }
         if (r.status === 202) return;
-        if (r.status === 401 || r.status === 403) return fail(msg, "OpenFini refused the connection (the token changed or the server was stopped). Restart the client.");
-        if (r.status === 404) return fail(msg, "The OpenFini session ended (the server was restarted or the client was revoked). Restart the client.");
+        if (r.status === 401) return fail(msg, REFUSED);
+        if (r.status === 403) return fail(msg, "OpenFini refused the connection. Restart the client.");
+        if (r.status === 404) return fail(msg, "The OpenFini session ended (the server was restarted or the person ended the connection). Restart the client.");
         const type = r.headers.get("content-type") || "";
         if (type.includes("text/event-stream") && r.body) await forwardSse(r.body);
         else {
@@ -274,15 +289,16 @@ export async function cmdMcp(flags, args, ctx, version) {
     err("  ofini mcp --file work.ofini [--write]");
     return EXIT.UNSUPPORTED;
   }
+  const own = withToken(ep, ctx.io.env || process.env);
   if (!flags.quiet) err(`ofini mcp: relaying to the OpenFini app at ${ep.url}.`);
-  await relayStdio(ep, { input: ctx.io.stdin, output: ctx.io.stdout, log: err, studios });
+  await relayStdio(own, { input: ctx.io.stdin, output: ctx.io.stdout, log: err, studios });
   return 0;
 }
 
 export const MCP_COMMAND = {
   summary: "MCP server for coding agents over stdio (relay to the app, or one file without it)",
   usage: "ofini mcp [--file <file> [--write]] [--studio <list>]",
-  details: ["Without --file, relays to the running desktop app (its MCP server must be on).", "With --file, serves one .ofini file of any kind; other office files can be read.", "Standard output carries only MCP messages; notes go to standard error. Reference: docs/mcp-server.md"],
+  details: ["Without --file, relays to the running desktop app (its MCP server must be on). OFINI_MCP_TOKEN holds the token of the connection.", "With --file, serves one .ofini file of any kind; other office files can be read.", "Standard output carries only MCP messages; notes go to standard error. Reference: docs/mcp-server.md"],
   flags: { file: { type: "string", desc: "Serve this file instead of relaying to the app" }, write: { type: "bool", desc: "Allow the client to change the file (written back atomically after each change)" }, studio: { type: "string", desc: `List every tool of these studios: ${STUDIO_SETS.join(", ")}` }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
-  examples: ["claude mcp add openfini -- ofini mcp", "claude mcp add openfini-file -- ofini mcp --file app.ofini --write", "ofini mcp --file app.ofini < requests.jsonl"],
+  examples: ["claude mcp add openfini --env OFINI_MCP_TOKEN=<token> -- ofini mcp", "claude mcp add openfini-file -- ofini mcp --file app.ofini --write", "ofini mcp --file app.ofini < requests.jsonl"],
 };
