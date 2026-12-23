@@ -1323,6 +1323,9 @@ T1 + T2 ─> T7 ─┬─> T16
   dependency.
 
 **T17 · Renders into Pixel and Scene, the World clip** — M — deps: T4, T11
+* Status: built with the linked object of the suite (IX-1). Different from the plan: frames come from
+  `world/render/offline.js` (samples averaged on the graphics card), not `capture.js`; clips render their final frames
+  during the export; a scene goes to Scene as a live clip instead of a rendered sequence. Open: shadow catcher.
 * Scope: *Render ▸ To Pixel* (new document or layer, passes as layers, shadow catcher), *Render ▸ Turntable /
   Animation to Scene* (rendered sequence as a clip), the Scene clip type `world` (model field, evaluation through
   `capture.js` at clip time, camera override, export frame-exact), the render dialog with presets (square product,

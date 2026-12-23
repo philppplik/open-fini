@@ -126,6 +126,9 @@ described in [scene-studio.md](scene-studio.md#data-model), and each media item 
 `kind` (`video`, `audio`, `image`), `duration` (seconds) and `hasAudio`; its bytes are stored under
 `office/scene/media/<id>.<ext>`.
 
+*3D scenes* (scene version 5): a media item of kind `world` holds a whole World document as its bytes, and `links` says
+which original it came from ([scene-studio.md](scene-studio.md#data-model)).
+
 *Referenced media* (scene version 4, written by the desktop app, [scene-studio.md](scene-studio.md#referenced-media)):
 a media item without `file` carries `path` (absolute path of the file), `size` (bytes), `hash` (`"fp1:"` + SHA-256
 hex of the size as text, a colon and the first and last MiB) and, when the project was saved to a path on the same

@@ -325,6 +325,24 @@ a marker each. Exports write one animation for the whole range, or one per marke
 frame. Animated lights, camera values, materials, modifiers and camera cuts have no place in glTF: the export message names
 each one that was left out. Animated skins and morph targets are not supported yet.
 
+## Render and send
+
+**Send to Scene** in the toolbar puts the scene on the timeline of a film in the [Scene Studio](scene-studio.md#3d-scenes):
+the film used last, at its playhead, or a new one in the size and frame rate of the scene. The clip is linked. Send
+again after a change and the film gets the new version. The menu beside the button has the rest:
+
+| Item | What it does |
+| --- | --- |
+| **Render Animation…** | A video (MP4, WebM), GIF or PNG sequence: size (as in the scene, 16:9, 1:1, 9:16 or your own), frame rate, range, quality and camera. |
+| **Render Picture…** | A PNG of one moment. *Open in Pixel* makes a Pixel document instead, on request with depth, normals and objects as hidden layers. |
+| **Send to a New Film**, **Send an Unlinked Copy to Scene** | Variants of the button. |
+| **Picture of This Moment to Pixel** | The picture at the playhead as a Pixel document. |
+
+Every frame is drawn at its exact time, however long it takes, with the modifiers in their final level. A card shows the
+progress with *Cancel*, and you can keep working: the render uses the scene as it was when you started it. When it is
+done, *Save…* asks for the file. Videos and GIFs have no transparency; for that choose PNG images, or send the scene to a
+film. *Quality* sets how many samples are averaged per frame: more make edges and soft shadows smoother.
+
 ## Import and export
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
@@ -357,8 +375,8 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
 * A material reads at most ten different images at once. Images over 4096 pixels are shown smaller.
 * The exposure and post-processing have no keys, and paths come from the *Follow Path* circle or from files, not from the
   Vector Studio yet. Applying a transform and *Set Origin* skip animated objects.
-* No sculpting or UV editor, and
-  no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
+* A film clip or render has no ambient occlusion, bloom or other post-processing yet, and there is no shadow catcher.
+* No sculpting or UV editor. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
 * If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
