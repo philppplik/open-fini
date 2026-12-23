@@ -7390,5 +7390,21 @@
   "Use only the processor (slower, helps with graphics driver problems)": "Nur den Prozessor nutzen (langsamer, hilft bei Problemen mit dem Grafiktreiber)",
   "Use the standard folder": "Standardordner verwenden",
   "Very small": "Sehr klein",
-  "Writes and explains code and websites.": "Schreibt und erklärt Code und Websites."
+  "Writes and explains code and websites.": "Schreibt und erklärt Code und Websites.",
+  "Build apps, private AI on your device, World Studio with materials and animation": "Eigene Apps, private KI auf deinem Gerät, World Studio mit Materialien und Animation",
+  "Important fixes": "Wichtige Korrekturen",
+  "If you use beta 1, please update. Repairing a design file no longer empties its texts (the original file was never changed, so you can open it again). What you type while a file is being saved, or right before you close it, is no longer lost. World Studio no longer fills the memory of your graphics card.": "Wenn du die Beta 1 nutzt, aktualisiere bitte. Beim Reparieren einer Designdatei gehen keine Texte mehr verloren (die Originaldatei blieb immer unverändert, du kannst sie wieder öffnen). Was du während des Speicherns oder kurz vor dem Schließen tippst, bleibt erhalten. World Studio füllt nicht mehr den Speicher deiner Grafikkarte.",
+  "Build your own apps": "Eigene Apps bauen",
+  "Describe an app in the Vibe Studio, adjust the short plan and watch it grow. It can store data, errors are found and fixed automatically, and one undo takes back a change.": "Beschreibe im Vibe Studio eine App, passe den kurzen Plan an und sieh zu, wie sie entsteht. Sie kann Daten speichern, Fehler werden automatisch gefunden und behoben, und jede Änderung lässt sich mit einem Schritt zurücknehmen.",
+  "In the desktop app, one click downloads an AI model that fits your computer. It is free, needs no account and works offline.": "In der Desktop-App lädt ein Klick ein KI-Modell, das zu deinem Computer passt. Es ist kostenlos, braucht kein Konto und funktioniert offline.",
+  "World Studio grows up (Labs)": "World Studio wird erwachsen (Labs)",
+  "Shape objects point by point, choose from more than 70 materials, animate objects, lights and cameras, or ask the assistant to build a scene. Open the template Aurora Isle to look around.": "Forme Objekte Punkt für Punkt, wähle aus über 70 Materialien, animiere Objekte, Lichter und Kameras oder lass den Assistenten eine Szene bauen. Öffne die Vorlage Aurora Isle, um dich umzusehen.",
+  "Work directly in your folders": "Direkt in deinen Ordnern arbeiten",
+  "Code and Vibe save into the opened folder and notice changes by other programs. The desktop app also has a real terminal, and nothing starts in a folder before you trust it.": "Code und Vibe speichern in den geöffneten Ordner und bemerken Änderungen anderer Programme. Die Desktop-App hat außerdem ein echtes Terminal, und in einem Ordner startet nichts, bevor du ihm vertraust.",
+  "Office: mail merge, comments, animations": "Office: Serienbriefe, Kommentare, Animationen",
+  "Write letters to a whole list, comment in documents, spreadsheets and presentations, animate slides, and add captions and cross-references. Spreadsheets read numbers, dates and functions in your language.": "Schreibe Briefe an eine ganze Liste, kommentiere Dokumente, Tabellen und Präsentationen, animiere Folien und füge Beschriftungen und Querverweise ein. Tabellen verstehen Zahlen, Datumsangaben und Funktionen in deiner Sprache.",
+  "Master pages in Layout": "Musterseiten in Layout",
+  "Header, footer and page number for all pages at once, with left and right sides, and single changes per page.": "Kopfzeile, Fußzeile und Seitenzahl für alle Seiten auf einmal, mit linker und rechter Seite und einzelnen Änderungen pro Seite.",
+  "Icons and transparent pictures": "Icons und transparente Bilder",
+  "Search icons in the new Assets panel and see their license before you place them. Proto designs can have a transparent canvas and export as pictures.": "Suche Icons im neuen Assets-Panel und sieh ihre Lizenz, bevor du sie platzierst. Proto-Designs können eine transparente Fläche haben und als Bilder exportiert werden."
 }

@@ -1,6 +1,6 @@
 # Roadmap
 
-OpenFini is at 1.4.0-beta.1 (see [CHANGELOG.md](../CHANGELOG.md) for what each release shipped). This page is the short entry
+OpenFini is at 1.4.0-beta.2 (see [CHANGELOG.md](../CHANGELOG.md) for what each release shipped). This page is the short entry
 point: where the plan lives, what is known to be missing, and how to help. It is not a backlog of its own.
 
 ## What is planned
