@@ -16,6 +16,7 @@ import { ensureProto } from "./workspace.js";
 import { opStep } from "./controller.js";
 import { paintList, paintCanvas } from "./ai-render.js";
 import { pageList } from "../engine/proto/tree.js";
+import { backdrop } from "../engine/proto/page-bg.js";
 
 /** The active design and its commit (see the header). */
 export function protoTarget(app, opts = {}) {
@@ -66,37 +67,39 @@ export function protoTarget(app, opts = {}) {
 // ---------------------------------------------------------------------------------------------- images
 
 const canRender = () => typeof OffscreenCanvas !== "undefined" || typeof document !== "undefined";
-function canvas(w, h) {
+export function newCanvas(w, h) {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return c;
 }
+export async function canvasBytes(cv, type = "image/png", quality) {
+  const blob = cv.convertToBlob ? await cv.convertToBlob({ type, quality }) : await new Promise((r) => cv.toBlob(r, type, quality));
+  if (blob?.type !== type) throw new Error(`This browser cannot write ${type.split("/")[1].toUpperCase()} pictures.`);
+  return new Uint8Array(await blob.arrayBuffer());
+}
 async function toBase64(cv) {
-  const blob = cv.convertToBlob ? await cv.convertToBlob({ type: "image/png" }) : await new Promise((r) => cv.toBlob(r, "image/png"));
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const bytes = await canvasBytes(cv);
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
 const decode = (bytes, mime) => createImageBitmap(new Blob([bytes], { type: mime || "image/png" }));
 
-/** Renders a layer to a PNG for the model (see the header). */
-export async function renderImage(target, id, { scale = 1, maxSize = 1200, compare = null } = {}) {
-  if (!canRender()) throw new Error("Rendering needs the app window.");
-  const model = target.model();
-  let measurer;
+/** Text widths of the app's fonts for the layout solver (undefined where there are none). */
+export async function fontMeasurer() {
   try {
-    measurer = (await import("../core/fonts.js")).measurer;
+    const { measurer } = await import("../core/fonts.js");
     await globalThis.document?.fonts?.ready;
+    return measurer;
   } catch {
-    measurer = undefined;
+    return undefined;
   }
-  const list = paintList(model, id, { measurer });
-  const s = Math.max(0.05, Math.min(scale, maxSize / Math.max(list.w, list.h)));
-  const W = Math.max(1, Math.round(list.w * s));
-  const H = Math.max(1, Math.round(list.h * s));
+}
+
+/** The decoded images of a display list: Map media id → ImageBitmap | null. */
+export async function listImages(model, list) {
   const images = new Map();
   for (const it of list.items)
     for (const f of it.fills || [])
@@ -104,8 +107,21 @@ export async function renderImage(target, id, { scale = 1, maxSize = 1200, compa
         const m = model.media?.[f.media];
         if (m?.bytes) images.set(f.media, await decode(m.bytes, m.mime).catch(() => null));
       }
+  return images;
+}
+
+/** Renders a layer to a PNG for the model (see the header). */
+export async function renderImage(target, id, { scale = 1, maxSize = 1200, compare = null } = {}) {
+  if (!canRender()) throw new Error("Rendering needs the app window.");
+  const model = target.model();
+  const list = paintList(model, id, { measurer: await fontMeasurer() });
+  const s = Math.max(0.05, Math.min(scale, maxSize / Math.max(list.w, list.h)));
+  const W = Math.max(1, Math.round(list.w * s));
+  const H = Math.max(1, Math.round(list.h * s));
+  const images = await listImages(model, list);
   const node = model.nodes[id];
-  const bg = node.parent == null && !(node.fills || []).length ? (typeof model.pages[node.page]?.bg === "string" ? model.pages[node.page].bg : "#ffffff") : null;
+  const open = node.parent == null && !(node.fills || []).length; // the canvas shows through
+  const bg = open ? backdrop(model, node.page) : null;
   let ref = null;
   if (compare) {
     const mediaId = model.media?.[compare] ? compare : (model.nodes[compare]?.fills || []).find((f) => f?.type === "image")?.media;
@@ -113,12 +129,12 @@ export async function renderImage(target, id, { scale = 1, maxSize = 1200, compa
     if (!m?.bytes) throw new Error(`“${compare}” is neither an image layer nor a media id of this design.`);
     ref = await decode(m.bytes, m.mime);
   }
-  const cv = canvas(ref ? W * 2 + 16 : W, H);
+  const cv = newCanvas(ref ? W * 2 + 16 : W, H);
   const ctx = cv.getContext("2d");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, cv.width, cv.height);
   paintCanvas(ctx, list, { scale: s, images, background: bg });
-  const label = `${node.name || node.type} (${id}), ${Math.round(list.w)} × ${Math.round(list.h)} px at ${Math.round(s * 100)} %; approximate render of the layout solver (fonts and effects may differ slightly from the canvas)`;
+  const label = `${node.name || node.type} (${id}), ${Math.round(list.w)} × ${Math.round(list.h)} px at ${Math.round(s * 100)} %; approximate render of the layout solver (fonts and effects may differ slightly from the canvas)${open && !bg ? "; the canvas background is transparent, shown white here" : ""}`;
   if (!ref) return [{ type: "text", text: label }, { type: "image", mime: "image/png", data: await toBase64(cv) }];
   ctx.drawImage(ref, W + 16, 0, W, H);
   // mean absolute difference of the two halves (the render is on the left, the reference on the right)
@@ -169,7 +185,7 @@ export async function imageHints(bytes, mime, { colors = 8, ocr = true } = {}) {
   const k = Math.min(1, 200 / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * k));
   const h = Math.max(1, Math.round(bmp.height * k));
-  const cv = canvas(w, h);
+  const cv = newCanvas(w, h);
   const g = cv.getContext("2d");
   g.drawImage(bmp, 0, 0, w, h);
   const data = g.getImageData(0, 0, w, h).data;
@@ -186,7 +202,7 @@ export async function imageHints(bytes, mime, { colors = 8, ocr = true } = {}) {
       ensureBuiltinEngines(engines);
       const e = engines.pick("ocr", { local: true });
       if (e) {
-        const full = canvas(bmp.width, bmp.height);
+        const full = newCanvas(bmp.width, bmp.height);
         const fg = full.getContext("2d");
         fg.drawImage(bmp, 0, 0);
         const img = fg.getImageData(0, 0, bmp.width, bmp.height);

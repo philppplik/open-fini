@@ -68,6 +68,10 @@
 .of-proto-shapes__item:hover, .of-proto-shapes__item:focus-visible { background: var(--of-accent); color: #fff; }
 .of-proto-shapes__item svg { width: 100%; height: 100%; display: block; }
 .of-proto-stage.is-editing { cursor: text; }
+/* a transparent canvas: the checkerboard is only how the editor and the preview show it, never part of an export */
+.of-proto-stage.is-clear, .of-proto-player__viewport.is-clear { --of-proto-check: color-mix(in srgb, var(--of-text, #888) 9%, transparent); background: linear-gradient(var(--of-proto-page), var(--of-proto-page)), repeating-conic-gradient(var(--of-proto-check) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px, var(--of-bg-app); }
+.of-proto-exportimg { display: grid; gap: 10px; }
+.of-proto-exportimg .of-proto-design__select { height: 28px; }
 
 /* ---- Layers panel (virtualized rows) */
 .of-proto-layers { display: flex; flex-direction: column; min-height: 0; height: 100%; }

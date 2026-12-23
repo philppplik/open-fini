@@ -16,7 +16,7 @@ import { main, COMMANDS } from "./_ofini-runner.js";
 import { writeOfini } from "../../cli/lib/project.mjs";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { complete } from "../../cli/lib/repl.mjs";
-import { renderSvg } from "../../cli/lib/proto-svg.mjs";
+import { renderSvg } from "../../app/src/engine/proto/svg.js";
 import { lintModel, LINT_RULES, RULE_ALIASES } from "../../cli/lib/proto-lint.mjs";
 import { lint as designLint, RULES as DESIGN_RULES } from "../../app/src/engine/proto/lint.js";
 import { PROTO_COMMANDS } from "../../cli/lib/proto.mjs";

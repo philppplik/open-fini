@@ -55,6 +55,8 @@ export const PLAYER_CSS = `html,body{margin:0;height:100%;background:#1f1f23;col
 .of-proto-player__fit{position:relative;flex:0 0 auto}
 .of-proto-player__device{position:absolute;left:0;top:0;transform-origin:0 0}
 .of-proto-player__viewport{position:relative;overflow:hidden;background:#fff;outline:none;isolation:isolate;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+html.is-clear,.is-clear body{background:transparent}
+.is-clear .of-proto-player__viewport{box-shadow:none}
 .of-proto-player__viewport:focus-visible{box-shadow:0 0 0 2px #0d99ff}
 .of-proto-player__screen{position:absolute;left:0;top:0}
 .of-proto-player__dim{position:absolute;inset:0;z-index:4}
