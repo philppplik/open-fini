@@ -13,6 +13,8 @@ import { sniffImage, imageSize } from "../../engine/office/media.js";
 import { normalizeDeck, newId, spanSegments } from "./model.js";
 import { addOdfComment, odfAnnotations } from "../../engine/office/comments.js";
 import { anchorAt, placeOf } from "./comments.js";
+import { odpTiming, readOdpAnims } from "./anim-io.js";
+import { animsOf, targetKey } from "./anim.js";
 import { odfChartXml, readOdfChart } from "./chart-xml.js";
 
 const UNIT = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, pt: 96 / 72, pc: 16, px: 1 };
@@ -205,6 +207,7 @@ export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
   const readItems = (parent, out) => {
     let bodies = 0;
     for (const el of children(parent)) {
+      const before = out.length;
       try {
         if (el.name === "draw:frame") {
           const cls = attr(el, "presentation:class");
@@ -251,11 +254,19 @@ export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
       } catch {
         report?.dropped("An object that could not be read was left out.");
       }
+      // ids that animations refer to: the shape's, its groups' and its paragraphs'
+      const ids = [attr(el, "xml:id"), attr(el, "draw:id")].filter(Boolean);
+      const paraIds = findAll(el, "text:p").map((p) => attr(p, "xml:id") || attr(p, "text:id"));
+      for (const e of out.slice(before)) {
+        e.xml = [...(e.xml || []), ...ids];
+        e.paraIds ||= paraIds;
+      }
     }
     return out;
   };
 
   const slides = [];
+  let animated = 0;
   for (const page of children(pres, "draw:page")) {
     const elements = readItems(page, []);
     const dp = props("drawing-page", attr(page, "draw:style-name"), "style:drawing-page-properties");
@@ -265,10 +276,20 @@ export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
     let notes = "";
     const nf = findAll(child(page, "presentation:notes"), "draw:frame").find((f) => attr(f, "presentation:class") === "notes");
     if (nf) notes = textOf(child(nf, "draw:text-box") || nf, { graphic: {}, text: {}, para: {}, size: 12, valign: "top" }).text;
-    if (find(page, "anim:par")) report?.dropped("Animations were left out (slide transitions are kept).");
+    for (const e of elements) e.id = newId();
+    const target = (ref) => {
+      for (const e of elements) {
+        if (e.xml.includes(ref)) return { el: e.id };
+        const para = e.paraIds?.indexOf(ref) ?? -1;
+        if (para >= 0) return { el: e.id, para };
+      }
+      return null;
+    };
+    const anims = readOdpAnims(page, { target, size, report });
+    animated += anims.length;
     const roles = elements.map((e) => e.ph);
     const layout = roles.includes("subtitle") && roles.includes("title") ? "title" : roles.includes("body2") ? "two-content" : roles.includes("body") ? "title-content" : roles.includes("title") ? "title-only" : "blank";
-    slides.push({ id: newId("s"), layout, background: bgOf(dp), elements, notes, transition, ...(prop(dp, "presentation:visibility") === "hidden" ? { hidden: true } : {}) });
+    slides.push({ id: newId("s"), layout, background: bgOf(dp), elements, notes, transition, anims, ...(prop(dp, "presentation:visibility") === "hidden" ? { hidden: true } : {}) });
   }
   const title = find(meta, "dc:title");
   const deck = normalizeDeck({ size, theme, meta: { title: title ? title.children.join("") : "" }, slides, media });
@@ -276,6 +297,7 @@ export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
     const names = new Map();
     for (const el of children(page, "annotation")) addOdfComment(el, comments, names, anchorAt(deck, i, len(attr(el, "svg:x")), len(attr(el, "svg:y"))));
   });
+  if (animated) report?.kept("Object animations with their order and timing");
   if (comments.length) report?.kept(`${comments.length} comment${comments.length === 1 ? "" : "s"} with replies`);
   report?.kept(`${deck.slides.length} slides with text, shapes, pictures, tables, backgrounds and speaker notes`);
   report?.flattened("Text formatting was reduced to one style per text box.");
@@ -329,13 +351,18 @@ export function writeOdp(deck, { title = "", comments = [] } = {}) {
         ps = indented.get(lvl);
       }
       const body = !line ? "" : e.field ? `<text:span text:style-name="${T}">${field(line)}</text:span>` : e.spans?.length ? spanSegments(all, e.spans, start, start + line.length).map((s) => `<text:span text:style-name="${Object.keys(s.fmt).length ? spanStyle(s.fmt) : T}">${esc(s.text)}</text:span>`).join("") : `<text:span text:style-name="${T}">${esc(line)}</text:span>`;
-      const p = `<text:p text:style-name="${ps}">${body}</text:p>`;
+      const pid = e.id && animated.get(`${e.id}#${i}`);
+      const p = `<text:p text:style-name="${ps}"${pid ? ` xml:id="${pid}"` : ""}>${body}</text:p>`;
       // a bulleted paragraph at level n is an item of a list nested n deep
       return st.bullets ? `<text:list text:style-name="L1">${"<text:list-item><text:list>".repeat(lvl)}<text:list-item>${p}</text:list-item>${"</text:list></text:list-item>".repeat(lvl)}</text:list>` : p;
     });
     return ps.join("");
   };
-  const placement = (e) => {
+  // ids of animated objects and paragraphs
+  let animated = new Map();
+  const xmlId = (id) => (animated.has(id) ? ` xml:id="${animated.get(id)}" draw:id="${animated.get(id)}"` : "");
+  const placement = (e) => xmlId(e.id) + box(e);
+  const box = (e) => {
     if (!e.rot) return `svg:x="${cm(e.x)}" svg:y="${cm(e.y)}" svg:width="${cm(e.w)}" svg:height="${cm(e.h)}"`;
     const phi = (e.rot * Math.PI) / 180;
     const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
@@ -365,7 +392,7 @@ export function writeOdp(deck, { title = "", comments = [] } = {}) {
     }
     if (e.type === "shape" && e.shape === "line") {
       const x1 = e.flipH ? e.x + e.w : e.x, x2 = e.flipH ? e.x : e.x + e.w, y1 = e.flipV ? e.y + e.h : e.y, y2 = e.flipV ? e.y : e.y + e.h;
-      return `<draw:line draw:style-name="${graphic({ ...e, fill: null })}" svg:x1="${cm(x1)}" svg:y1="${cm(y1)}" svg:x2="${cm(x2)}" svg:y2="${cm(y2)}"/>`;
+      return `<draw:line draw:style-name="${graphic({ ...e, fill: null })}"${xmlId(e.id)} svg:x1="${cm(x1)}" svg:y1="${cm(y1)}" svg:x2="${cm(x2)}" svg:y2="${cm(y2)}"/>`;
     }
     if (e.type === "shape") {
       return `<draw:custom-shape draw:style-name="${graphic(e)}" ${placement(e)}>${paras(e)}<draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="${GEOM_OUT[e.shape] || "rectangle"}"/></draw:custom-shape>`;
@@ -376,6 +403,7 @@ export function writeOdp(deck, { title = "", comments = [] } = {}) {
 
   const notesOf = (i) => comments.map((c, k) => [placeOf(deck, c.anchor), c, k]).filter(([at]) => at.slide === i).map(([at, c, k]) => odfAnnotations(c, `c${k}`, ` svg:x="${cm(at.x)}" svg:y="${cm(at.y)}"`)).join("");
   const pages = deck.slides.map((s, i) => {
+    animated = new Map(animsOf(s).map((a, k) => [targetKey(a), `an${i + 1}-${k + 1}`]));
     let fill = "";
     if (s.background?.color) fill = ` draw:fill="solid" draw:fill-color="${s.background.color}"`;
     else if (s.background?.media && pics[s.background.media]) {
@@ -386,7 +414,7 @@ export function writeOdp(deck, { title = "", comments = [] } = {}) {
     const tr = s.transition.type === "fade" ? ` smil:type="fade" smil:subtype="crossfade" smil:dur="${s.transition.duration}s"` : s.transition.type === "slide" ? ` smil:type="pushWipe" smil:subtype="fromRight" smil:dur="${s.transition.duration}s"` : "";
     const dp = style("drawing-page", `<style:drawing-page-properties presentation:background-visible="true" presentation:background-objects-visible="true"${fill}${tr}${s.hidden ? ' presentation:visibility="hidden"' : ""}/>`);
     const notes = s.notes ? `<presentation:notes><draw:frame presentation:class="notes" svg:x="2cm" svg:y="14cm" svg:width="17cm" svg:height="12cm"><draw:text-box>${paras({ text: s.notes, style: { size: 12, align: "left", bullets: false } })}</draw:text-box></draw:frame></presentation:notes>` : "";
-    return `<draw:page draw:name="page${i + 1}" draw:style-name="${dp}" draw:master-page-name="Default">${s.elements.map(element).join("")}${notesOf(i)}${notes}</draw:page>`;
+    return `<draw:page draw:name="page${i + 1}" draw:style-name="${dp}" draw:master-page-name="Default">${s.elements.map(element).join("")}${notesOf(i)}${odpTiming(s, { ref: (id, para) => animated.get(para === undefined ? id : `${id}#${para}`), size: deck.size })}${notes}</draw:page>`;
   });
   const listStyle = `<text:list-style style:name="L1">${Array.from({ length: 9 }, (_, i) => `<text:list-level-style-bullet text:level="${i + 1}" text:bullet-char="${["•", "–", "»"][i % 3]}"><style:list-level-properties text:space-before="${(i * 1.27).toFixed(2)}cm" text:min-label-width="0.6cm"/></text:list-level-style-bullet>`).join("")}</text:list-style>`;
   const contentXml = `${HEAD}<office:document-content ${NS}><office:automatic-styles>${auto.join("")}${listStyle}</office:automatic-styles><office:body><office:presentation>${pages.join("")}</office:presentation></office:body></office:document-content>`;

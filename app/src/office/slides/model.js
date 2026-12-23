@@ -9,7 +9,7 @@
 //               layouts the user edited (the rest come from LAYOUTS)
 //   Slide   = { id, ord (fractional key), layout, background: null | { color } | { media }, elements: Element[],
 //               notes: string, transition: { type: "none"|"fade"|"slide", duration: s }, hidden?: true,
-//               hideMaster?: true (no master graphics; the footer stays) }
+//               hideMaster?: true (no master graphics; the footer stays), anims?: Anim[] (object animations, anim.js) }
 //   Element = { id, z (fractional key), type: "text"|"shape"|"image"|"table"|"chart", x, y, w, h, rot (degrees), ph?,
 //               text?: string ("\n" separates paragraphs), style?: TextStyle, spans?: Span[], levels?: number[]
 //               (list level 0-8 per paragraph; missing = 0),
@@ -30,6 +30,7 @@
 import { keyBetween, isKey } from "../../collab/fractional.js";
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { localeTag } from "../../i18n/index.js";
+import { animsOf, normAnims } from "./anim.js";
 
 export const SLIDES_VERSION = 1;
 export const SIZES = { "16:9": { w: 960, h: 540 }, "4:3": { w: 960, h: 720 }, "16:10": { w: 960, h: 600 } };
@@ -165,6 +166,7 @@ export function normElement(e) {
 
 export function normSlide(s) {
   const bg = s?.background;
+  const anims = normAnims(s?.anims, newId);
   return {
     id: typeof s?.id === "string" && s.id ? s.id.slice(0, 64) : newId("s"),
     ord: s?.ord,
@@ -175,6 +177,7 @@ export function normSlide(s) {
     transition: { type: TRANSITIONS.includes(s?.transition?.type) ? s.transition.type : "none", duration: clamp(num(s?.transition?.duration, 0.5), 0.1, 5) },
     ...(s?.hidden ? { hidden: true } : {}),
     ...(s?.hideMaster ? { hideMaster: true } : {}),
+    ...(anims.length ? { anims: fixOrder(anims, "ord") } : {}),
   };
 }
 
@@ -409,11 +412,15 @@ export function deleteSlides(deck, ids) {
   return slides.length ? withSlides(deck, slides) : withSlides(deck, [makeSlide(deck, "blank")]);
 }
 
+/** Animations of copied objects (`ids`: old id → new id). */
+const copyAnims = (anims, ids) => anims.filter((a) => ids.has(a.el)).map((a) => ({ ...a, id: undefined, el: ids.get(a.el) }));
+
 export function duplicateSlide(deck, id) {
   const i = slideIndex(deck, id);
   if (i < 0) return { deck, id: null };
   const s = deck.slides[i];
-  const copy = { ...s, id: newId("s"), ord: undefined, elements: s.elements.map((e) => ({ ...e, id: newId() })) };
+  const ids = new Map(s.elements.map((e) => [e.id, newId()]));
+  const copy = { ...s, id: newId("s"), ord: undefined, elements: s.elements.map((e) => ({ ...e, id: ids.get(e.id) })), anims: copyAnims(animsOf(s), ids) };
   return { deck: insertSlide(deck, copy, i + 1), id: copy.id };
 }
 
@@ -463,13 +470,15 @@ export function updateElements(deck, slideId, ids, patch) {
 
 export function deleteElements(deck, slideId, ids) {
   const set = new Set(ids);
-  return mapElements(deck, slideId, (els) => els.filter((e) => !set.has(e.id)));
+  return updateSlide(deck, slideId, (s) => ({ elements: fixOrder(s.elements.filter((e) => !set.has(e.id)), "z"), anims: s.anims?.filter((a) => !set.has(a.el)) }));
 }
 
 export function duplicateElements(deck, slideId, ids, offset = 16) {
   const s = slideById(deck, slideId);
   const copies = s.elements.filter((e) => ids.includes(e.id)).map((e) => ({ ...e, id: newId(), z: undefined, x: e.x + offset, y: e.y + offset }));
-  return { deck: mapElements(deck, slideId, (els) => [...els, ...copies]), ids: copies.map((c) => c.id) };
+  const map = new Map(s.elements.filter((e) => ids.includes(e.id)).map((e, i) => [e.id, copies[i].id]));
+  const next = updateSlide(deck, slideId, (x) => ({ elements: fixOrder([...x.elements, ...copies], "z"), anims: [...(x.anims || []), ...copyAnims(animsOf(x), map)] }));
+  return { deck: next, ids: copies.map((c) => c.id) };
 }
 
 /** z-order: "front" | "back" | "forward" | "backward". */
@@ -900,9 +909,10 @@ export function describeDeck(deck, { full = false, limit = 60 } = {}) {
       ...(full
         ? {
             elements: s.elements.map((e) => ({ id: e.id, type: e.type, ...(e.ph ? { placeholder: e.ph } : {}), ...(e.shape ? { shape: e.shape } : {}), box: [Math.round(e.x), Math.round(e.y), Math.round(e.w), Math.round(e.h)], ...(e.rot ? { rot: e.rot } : {}), ...(e.text ? { text: clip(e.text, 200) } : {}), ...(e.rows ? { rows: e.rows.length, cols: e.rows[0].length } : {}), ...(e.spans ? { spans: e.spans.map((x) => ({ ...x, text: clip(e.text.slice(x.start, x.end), 40) })) } : {}), ...(e.levels ? { levels: e.levels } : {}), ...(e.chart ? { chart: { type: e.chart.type, title: e.chart.title, categories: e.chart.data.categories.length, series: e.chart.data.series.map((x) => x.name) }, ...(e.source ? { source: e.source } : {}) } : {}) })),
+            ...(s.anims ? { animations: animsOf(s).map(({ ord, el, para, ...a }) => ({ ...a, element: el, ...(para === undefined ? {} : { paragraph: para + 1 }) })) } : {}),
             notes: clip(s.notes, 300),
           }
-        : { elements: s.elements.length, ...(s.notes ? { notes: clip(s.notes, 80) } : {}) }),
+        : { elements: s.elements.length, ...(s.anims ? { animations: animsOf(s).length } : {}), ...(s.notes ? { notes: clip(s.notes, 80) } : {}) }),
     })),
   };
 }
@@ -912,13 +922,14 @@ export function describeDeck(deck, { full = false, limit = 60 } = {}) {
 const B64 = typeof Buffer !== "undefined" ? { enc: (b) => Buffer.from(b).toString("base64"), dec: (s) => new Uint8Array(Buffer.from(s, "base64")) } : { enc: (b) => btoa(Array.from(b, (c) => String.fromCharCode(c)).join("")), dec: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) };
 export const MEDIA_RECORD_MAX = 45 * 1024; // bytes; larger images stay local (collaborators see a placeholder)
 
-/** Flattens a deck into records: meta:deck, slide:<id>, obj:<slide>/<element>, media:<id>. */
+/** Flattens a deck into records: meta:deck, slide:<id>, obj:<slide>/<element>, anim:<slide>/<animation>, media:<id>. */
 export function deckRecords(deck) {
   const r = { "meta:deck": { size: deck.size, theme: deck.theme, title: deck.meta?.title || "", master: deck.master, layouts: deck.layouts } };
   for (const s of deck.slides) {
-    const { elements, id, ...rest } = s;
+    const { elements, id, anims, ...rest } = s;
     r[`slide:${id}`] = rest;
     for (const e of elements) r[`obj:${id}/${e.id}`] = e;
+    for (const a of anims || []) r[`anim:${id}/${a.id}`] = a;
   }
   for (const [id, m] of Object.entries(deck.media || {})) r[`media:${id}`] = { mime: m.mime, name: m.name || "", w: m.w || 0, h: m.h || 0, ...(m.bytes && m.bytes.length <= MEDIA_RECORD_MAX ? { data: B64.enc(m.bytes) } : {}) };
   return r;
@@ -943,17 +954,23 @@ export function applyDeckRecords(deck, changes) {
   const slides = [];
   const byId = new Map();
   for (const [k, v] of Object.entries(recs)) if (k.startsWith("slide:")) {
-    const s = { ...v, id: k.slice(6), elements: [] };
+    const s = { ...v, id: k.slice(6), elements: [], anims: [] };
     byId.set(s.id, s);
     slides.push(s);
   }
   for (const [k, v] of Object.entries(recs)) if (k.startsWith("obj:")) {
     const [sid, eid] = k.slice(4).split("/");
     byId.get(sid)?.elements.push({ ...v, id: eid });
+  } else if (k.startsWith("anim:")) {
+    const [sid, aid] = k.slice(5).split("/");
+    byId.get(sid)?.anims.push({ ...v, id: aid });
   }
   const cmp = (f) => (a, b) => (String(a[f]) < String(b[f]) ? -1 : String(a[f]) > String(b[f]) ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   slides.sort(cmp("ord"));
-  for (const s of slides) s.elements.sort(cmp("z"));
+  for (const s of slides) {
+    s.elements.sort(cmp("z"));
+    s.anims.sort(cmp("ord"));
+  }
   const out = normalizeDeck({ size: meta.size, theme: meta.theme, meta: { ...(deck.meta || {}), title: meta.title }, master: meta.master, layouts: meta.layouts, slides, media: {} });
 
   out.media = Object.fromEntries(Object.entries(media).filter(([, m]) => m));

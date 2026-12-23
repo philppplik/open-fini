@@ -15,7 +15,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 0 | 0 |
-| Presentation | 60 | 18 | 1 | 27 | 2 | 0 | 0 |
+| Presentation | 69 | 19 | 1 | 28 | 2 | 0 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 91 | 34 | 8 | 34 | 15 | 32 | 15 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1075** | **433** | **151** | — | **104** | **32** | **72** |
+| **Total** | **1084** | **434** | **151** | — | **104** | **32** | **72** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -34,10 +34,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 433.
-* Assistant tools no skill names: 121 of 433.
+* Assistant tools an external agent can call over MCP: 22 of 434.
+* Assistant tools no skill names: 122 of 434.
 * Size of all tool definitions together: about 98k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1075. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1084. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -108,8 +108,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Presentation
 
-* Commands, slides (60): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.back`, `slides.background`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.footer`, `slides.format`, `slides.forward`, `slides.front`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.refreshCharts`, `slides.resetLayout`, `slides.rotate`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.none`, `slides.transition.slide`, `slides.underline`
-* Assistant tools (18): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`
+* Commands, slides (69): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.animate`, `slides.animate.emphasis-pulse`, `slides.animate.in-fade`, `slides.animate.in-fly`, `slides.animate.none`, `slides.animate.out-fade`, `slides.animate.path-right`, `slides.animations`, `slides.back`, `slides.background`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.footer`, `slides.format`, `slides.forward`, `slides.front`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.previewAnimations`, `slides.refreshCharts`, `slides.resetLayout`, `slides.rotate`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.none`, `slides.transition.slide`, `slides.underline`
+* Assistant tools (19): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`, `slides_animate`
 * Skills (2): `make-pitch-deck`, `studio-guide-slides`
 * MCP tools (0): none
 * CLI commands (0): none

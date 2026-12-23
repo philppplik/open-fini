@@ -4,6 +4,7 @@
 // itself (office/slides/view.js ▸ onKey), because the word processor owns the same keys in the Office studio.
 import { registerContextProvider } from "../ui/context-menu/index.js";
 import * as M from "../office/slides/model.js";
+import { N_ } from "../i18n/index.js";
 
 const S = ["office"];
 let done = false;
@@ -43,6 +44,10 @@ export function registerSlidesCommands(app) {
   for (const [type, label] of [["none", "No Transition"], ["fade", "Fade Transition"], ["slide", "Slide-in Transition"]]) {
     def(`slides.transition.${type}`, label, () => app.run("slides.transition", { type }), { checked: (a) => on(a) && a.officeUI.slide.transition.type === type });
   }
+  def("slides.animate", "Animate", (a, o) => v().animate(o?.what || "in:fade"), { icon: "stars", enabled: hasSel });
+  for (const [what, label] of [["in:fade", N_("Fade In")], ["in:fly", N_("Fly In")], ["emphasis:pulse", N_("Pulse")], ["out:fade", N_("Fade Out")], ["path:right", N_("Motion Path")], ["none", N_("Remove Animations")]]) def(`slides.animate.${what.replace(":", "-")}`, label, () => v().animate(what), { enabled: hasSel });
+  def("slides.animations", "Animations Panel", () => v().toggleAnimations(), { icon: "list-ol", checked: (a) => on(a) && !!a.officeUI.anims });
+  def("slides.previewAnimations", "Preview Animations", () => v().previewAnims(), { icon: "play-circle", enabled: (a) => on(a) && !!a.officeUI.slide.anims });
   def("slides.theme", "Apply Theme", (a, o) => v().commit("Apply Theme", M.applyTheme(v().deck, o?.theme || "office")), { icon: "palette" });
   def("slides.themeDialog", "Themes…", () => v().themeDialog(), { icon: "palette" });
   def("slides.design","Apply Design", (a, o) => v().commit("Apply Design", M.applyDesign(v().deck, o?.design || "pitch")), { icon: "stars" });
@@ -131,7 +136,7 @@ export function registerSlidesCommands(app) {
     id: "slides.element",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "element",
-    items: () => ["slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.editText", { label: "Arrange", icon: "layers", items: ["slides.front", "slides.forward", "slides.backward", "slides.back"] }, { label: "Align", icon: "align-center", items: ["slides.align.left", "slides.align.center", "slides.align.right", "-", "slides.align.top", "slides.align.middle", "slides.align.bottom"] }, "slides.rotate"],
+    items: () => ["slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.editText", { label: "Arrange", icon: "layers", items: ["slides.front", "slides.forward", "slides.backward", "slides.back"] }, { label: "Align", icon: "align-center", items: ["slides.align.left", "slides.align.center", "slides.align.right", "-", "slides.align.top", "slides.align.middle", "slides.align.bottom"] }, "slides.rotate", { label: "Animate", icon: "stars", items: ["slides.animate.in-fade", "slides.animate.in-fly", "slides.animate.emphasis-pulse", "slides.animate.out-fade", "slides.animate.path-right", "-", "slides.animate.none", "-", "slides.animations"] }],
   });
   registerContextProvider({
     id: "slides.slide",

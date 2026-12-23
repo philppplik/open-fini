@@ -58,7 +58,7 @@ When a limit is closed, it is removed from the *Known limits* section of the app
 | No automatic date field | the footer date was text | a `{date}` field with a format, updated when shown and written as `datetime` fields | medium | S | closed |
 | Charts are snapshots | the deck does not depend on the sheet | refresh linked charts when the source spreadsheet changes while both are open | medium | S | closed |
 | Charts written as tables to PPTX / ODP | no chart part writer | PPTX `c:chartSpace` parts with cached values (bar, line, pie, area, scatter); ODP embedded `office:chart` objects | high | M | closed |
-| No text autofit, SmartArt, animations, audio or video | not modeled | autofit is M; the rest is L | medium | L | open |
+| No text autofit, SmartArt, audio or video | not modeled | autofit is M; the rest is L | medium | L | open |
 | Picture cropping, gradients and custom geometry simplified on import | not modeled | cropping (`srcRect`) is S, gradients M, custom geometry L | medium | M | open |
 | PDF text uses the standard fonts | shared PDF path | see Document | medium | M | open |
 | Presenter view shares the window | one window | a second window through the multi-window layer | low | M | open |
