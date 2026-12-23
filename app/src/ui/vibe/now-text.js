@@ -86,7 +86,7 @@ const NOUNS = [
   [/shape/, N_("a shape")],
   [/file/, N_("a file")],
 ];
-const SHAPES = { rect: N_("a rectangle"), rectangle: N_("a rectangle"), ellipse: N_("a circle"), circle: N_("a circle"), line: N_("a line"), arrow: N_("an arrow"), star: N_("a star"), polygon: N_("a polygon") };
+const SHAPES = { rect: N_("a rectangle"), rectangle: N_("a rectangle"), ellipse: N_("a circle"), circle: N_("a circle"), line: N_("a line"), arrow: N_("an arrow"), star: N_("a star"), polygon: N_("a polygon"), text: N_("a text"), image: N_("a picture") };
 
 const quoted = (name) => t("“{name}”", { name });
 const short = (s) => (s.length > 32 ? `${s.slice(0, 31)}…` : s);
@@ -99,7 +99,7 @@ function object(name, input, doc, whole) {
   if (typeof input.name === "string" && input.name.trim()) return quoted(short(input.name.trim()));
   if (name === "add_text" && input.fontSize >= 32) return t("the headline");
   const shape = SHAPES[input.type] || SHAPES[input.shape];
-  if (/shape/.test(name) && shape) return t(shape);
+  if (/shape|layer/.test(name) && shape) return t(shape);
   const noun = NOUNS.find(([re]) => re.test(name));
   return t(noun ? noun[1] : whole ? N_("the design") : N_("a part of the design"));
 }

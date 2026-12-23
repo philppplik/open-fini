@@ -5,6 +5,7 @@
 //   const live = installLiveView(app, hub)     also hub.live
 //   live.now(session) → { text, step?, detail? }
 //   live.following / live.setFollow(on)        the switch; live.canFollow: there is a canvas to follow on
+//   live.release()                            lets go of the view (the person looks elsewhere)
 //   live.on("change")                          sentence, place or switch changed
 //
 // Invariants
@@ -21,6 +22,7 @@ import { adapterFor } from "./live-adapters.js";
 
 const STAY = 3500; // ms a mark stays after a step
 const MAX_MARKS = 8;
+const SAID = ["thinking", "text", "tool_start"];
 const PAD = 3;
 
 export class LiveView extends Emitter {
@@ -42,8 +44,16 @@ export class LiveView extends Emitter {
     this.layer = h("div.of-aimarks", { "aria-hidden": "true" });
     hub.on("activity", ({ session, ev }) => this.#activity(session, ev));
     hub.steps.on("step", (s) => this.#step(s));
-    for (const ev of ["studio", "doc", "page"]) app.on?.(ev, () => ((this.base = null), this.emit("change")));
+    for (const ev of ["studio", "doc", "page"]) app.on?.(ev, () => ((this.base = null), (this.seen = this.#edit()), this.emit("change")));
     this.input = (e) => this.#input(e);
+    // loaded while a request was already running: catch up
+    for (const s of hub.running) {
+      const ev = s.live.findLast((e) => !e.agentId && SAID.includes(e.type));
+      if (ev) this.last.set(s, ev);
+    }
+    this.#running();
+    const step = hub.steps.steps.at(-1);
+    if (step && this.session?.id === step.chat && Date.now() - step.time < STAY) this.#step(step);
   }
 
   get session() {
@@ -69,7 +79,7 @@ export class LiveView extends Emitter {
   // ------------------------------------------------------------ the work
 
   #activity(s, ev) {
-    const said = ev && !ev.agentId && ["thinking", "text", "tool_start"].includes(ev.type);
+    const said = ev && !ev.agentId && SAID.includes(ev.type);
     if (said && (ev.type === "tool_start" || ev.type !== this.last.get(s)?.type)) {
       this.last.set(s, ev);
       if (ev.type === "tool_start" && s === this.session) this.#at(placeOfCall(ev.name, ev.input, this.app.doc));
@@ -121,7 +131,7 @@ export class LiveView extends Emitter {
     this.raf ||= requestAnimationFrame(() => this.#draw());
     this.emit("change");
   }
-  #release() {
+  release() {
     if (!this.following) return;
     this.following = false;
     this.emit("change");
@@ -131,7 +141,7 @@ export class LiveView extends Emitter {
     if (!this.following || !(e.target instanceof Node)) return;
     if (e.type === "keydown" && ["Shift", "Control", "Alt", "Meta", "Tab", "Escape"].includes(e.key)) return;
     const el = this.#try((a) => a.el(this.app, this.hub));
-    if (el?.contains(e.target) || (e.type === "keydown" && e.target === document.body && this.app.studio !== "vibe")) this.#release();
+    if (el?.contains(e.target) || (e.type === "keydown" && e.target === document.body && this.app.studio !== "vibe")) this.release();
   }
   /** The newest edit of the person (edits of the assistant carry a tag). */
   #edit() {
@@ -152,10 +162,10 @@ export class LiveView extends Emitter {
     const edit = this.#edit();
     if (edit !== this.seen) {
       this.seen = edit;
-      if (edit) this.#release();
+      if (edit) this.release();
     }
     const cam = this.#try((a) => a.camera?.(this.app));
-    if (this.following && cam && this.base && cam[0] === this.base[0] && cam[1] !== this.base[1]) this.#release();
+    if (this.following && cam && this.base && cam[0] === this.base[0] && cam[1] !== this.base[1]) this.release();
     if (cam) this.base = cam;
     if (this.could !== this.canFollow) (this.could = this.canFollow), this.emit("change");
     this.#show();
@@ -190,8 +200,10 @@ export class LiveView extends Emitter {
   #draw() {
     this.raf = 0;
     const show = this.place && this.place.doc === this.app.doc && Date.now() < this.until;
+    let top = 0;
     const list = (show && this.#try((a) => {
       const o = a.el(this.app).getBoundingClientRect();
+      top = o.top;
       this.layer.style.clipPath = `inset(${o.top}px ${Math.max(0, innerWidth - o.right)}px ${Math.max(0, innerHeight - o.bottom)}px ${o.left}px)`;
       return a.rects(this.app, this.place).slice(0, MAX_MARKS).filter((r) => [r.left, r.top, r.width, r.height].every(Number.isFinite));
     })) || [];
@@ -199,6 +211,7 @@ export class LiveView extends Emitter {
     list.forEach((r, i) => {
       const el = this.layer.children[i] || this.layer.appendChild(h("div.of-aimark", i ? null : h("span", t("AI"))));
       el.style.transform = `translate(${Math.round(r.left - PAD)}px, ${Math.round(r.top - PAD)}px)`;
+      el.classList.toggle("is-in", r.top - top < 20); // no room above for the label
       el.style.width = `${Math.round(Math.max(2, r.width) + PAD * 2)}px`;
       el.style.height = `${Math.round(Math.max(2, r.height) + PAD * 2)}px`;
     });

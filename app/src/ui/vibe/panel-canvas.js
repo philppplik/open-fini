@@ -306,6 +306,7 @@ export function createCanvasPanel(vs) {
     pageSel.classList.toggle("hidden", doc.pages.length < 2);
   }
   pageSel.addEventListener("change", () => {
+    vs.hub.live?.release(); // the person chose where to look
     if (app.doc?.office && office) {
       officeIdx = Number(pageSel.value);
       return scheduleRender();
@@ -518,7 +519,7 @@ export function createCanvasPanel(vs) {
       visible,
       /** Shows page `i` of an Office document or design. */
       showIndex(i) {
-        if (i < 0 || i === officeIdx || !office || i >= office.labels.length) return;
+        if (i < 0 || i === officeIdx) return;
         officeIdx = i;
         scheduleRender();
       },

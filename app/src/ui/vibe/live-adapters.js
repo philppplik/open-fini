@@ -71,7 +71,9 @@ const office = {
     reveal(app, { cells: g }) {
       if (!g) return;
       if (g.sheet !== app.officeUI.sheet.id) app.officeUI.showSheet(g.sheet);
-      if (g.r1 >= 0) app.officeUI.scrollIntoView(g.r0, g.c0);
+      if (!(g.r1 >= 0)) return;
+      app.officeUI.scrollIntoView(Math.min(g.r1, g.r0 + 10) + 2, Math.min(g.c1, g.c0 + 4)); // with some room around
+      app.officeUI.scrollIntoView(g.r0, g.c0);
     },
   },
   slides: {
