@@ -67,7 +67,8 @@ export async function readModel(app, file, files = [file]) {
   return { model, name: stem(file.name) };
 }
 
-export async function exportScene(app, ws, format) {
+/** Returns the name of the file, or null when nobody chose one. `strict`: throws instead of telling the person. */
+export async function exportScene(app, ws, format, { strict = false } = {}) {
   const name = ws.doc.name || t("Scene");
   app.status(t("Exporting {name}…", { name }));
   try {
@@ -80,11 +81,14 @@ export async function exportScene(app, ws, format) {
     const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
     const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;
     const res = await platform.saveFile({ suggestedName: downloadName(name, ext), bytes, mime: files.length > 1 ? "application/zip" : files[0].mime, filters: [{ name: files.length > 1 ? t("ZIP archive") : FORMATS[format].label, extensions: [ext] }] });
-    if (!res) return;
+    if (!res) return null;
     app.toast(t("Exported as {name}", { name: res.name }), "success", 2500);
     tell(app, res.name, { ...report, warnings: [...warnings, ...(report.warnings || [])] });
+    return res.name;
   } catch (err) {
+    if (strict) throw err;
     app.toast(t("The scene could not be exported: {message}", { message: err.message }), "danger", 7000);
+    return null;
   } finally {
     app.status("");
   }

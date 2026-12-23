@@ -5,7 +5,7 @@ import { emptyDocument, nodeDefaults } from "../../app/src/engine/world/schema.j
 import { applyScript } from "../../app/src/engine/world/anim-ops.js";
 import { seededRandom } from "../../app/src/engine/world/ids.js";
 import * as M from "../../app/src/scene/model.js";
-import { addWorld, packWorld, replaceWorld, unpackWorld, worldFacts, worldItem, worldTime, worldVersion } from "../../app/src/scene/world-link.js";
+import { addWorld, packWorld, replaceWorld, sendWorld, unpackWorld, worldFacts, worldItem, worldTime, worldVersion } from "../../app/src/scene/world-link.js";
 import { unlink, isLinked } from "../../app/src/core/links.js";
 import { applySceneRecords, sceneRecords } from "../../app/src/scene/collab.js";
 import { renderFilm, renderPlan } from "../../app/src/world/render-out.js";
@@ -117,4 +117,17 @@ test("an enlarged clip is rendered larger, within the limit of graphics cards", 
   assert.deepEqual(worldSize(md, { sx: 1, sy: 1 }, 1), { width: 1920, height: 1080 });
   assert.equal(worldSize(md, { sx: 0.5, sy: { kf: [{ t: 0, v: 0.5 }, { t: 1, v: 2 }] } }, 1).width, 3840);
   assert.equal(worldSize(md, { sx: 50, sy: 50 }, 2).width, 8192 > 1920 * 8 ? 1920 * 8 : 8192);
+});
+
+test("send to scene: known scenes are updated, a range and a held moment become further clips", async () => {
+  const original = { id: "w1", office: { kind: "world" } };
+  const base = M.emptyScene({ width: 1280, height: 720, fps: 25 });
+  const one = sendWorld(base, await worldItem(world(), { id: "w1", name: "Shoe" }), { original });
+  const two = sendWorld(one.model, await worldItem(world(9), { id: "w1", name: "Shoe" }), { original, from: 1, start: 3 });
+  assert.deepEqual([one.updated, two.updated, two.clip === one.clip, M.clipList(two.model).length], [false, true, true, 1]);
+  const more = sendWorld(two.model, await worldItem(world(9), { id: "w1", name: "Shoe" }), { original, from: 1, dur: 2, start: 10, again: true });
+  assert.deepEqual([more.media, more.model.clips[more.clip].in, more.model.clips[more.clip].start], [one.media, 1, 10]);
+  const held = sendWorld(more.model, await worldItem(world(9), { id: "w1", name: "Shoe" }), { original, from: 1.5, dur: 5, freeze: true });
+  const c = held.model.clips[held.clip];
+  assert.deepEqual([sourceTime(c, 0), sourceTime(c, 4), c.dur], [1.5, 1.5, 5]);
 });

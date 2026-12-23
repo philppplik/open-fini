@@ -143,15 +143,16 @@ async function posterOf(model, view, time, preference) {
  * Puts a World document into a film as a linked clip. `film`: a film document, "new", or nothing (the film used last,
  * else a new one). A film that shows this scene already gets its new version instead of a second clip, unless
  * `again` asks for one. `view`: { scene, camera, transparent }; `from` / `to` / `start`: seconds.
+ * `still`: the moment `from`, held for five seconds.
  */
-export async function sendToScene(app, { doc = app.doc, model = doc.office.model, film = null, view = {}, from = null, to = null, start = null, linked = true, again = false, time = null, show = true } = {}) {
+export async function sendToScene(app, { doc = app.doc, model = doc.office.model, film = null, view = {}, from = null, to = null, start = null, linked = true, again = false, still = false, time = null, show = true } = {}) {
   const preference = app.prefs?.worldRenderer || "auto";
   const plan = renderPlan(model, { from, to, camera: view.camera, scene: view.scene, transparent: view.transparent });
   const poster = await posterOf(model, plan.view, time ?? plan.from, preference);
   const item = await worldItem(model, { id: doc.id, path: doc.path || null, name: doc.name, poster, linked });
   const facts = item.facts;
   let target = film === "new" ? null : film || films(app)[0] || null;
-  const o = { original: linked ? doc : null, view: plan.view, from: plan.from - (model.timeline?.start || 0), dur: facts.still && from === null && to === null ? null : plan.to - plan.from, again: again || start !== null };
+  const o = { original: linked ? doc : null, view: plan.view, from: plan.from - (model.timeline?.start || 0), dur: still ? 5 : facts.still && from === null && to === null ? null : plan.to - plan.from, freeze: still, again: again || start !== null };
   let res;
   const created = !target;
   if (created) {
@@ -163,6 +164,9 @@ export async function sendToScene(app, { doc = app.doc, model = doc.office.model
     if (prj.model?._raw || prj.model?.version !== M.SCENE_VERSION) prj.model = M.normalizeScene(prj.model || {});
     const v = prj.view.scene;
     res = sendWorld(prj.model, item, { ...o, start: start ?? (v?.seq && v.seq !== "main" ? null : v?.t ?? null) });
+    // an update leaves the look of the clip alone, apart from what was asked for now
+    const asked = { ...(view.camera ? { camera: view.camera } : {}), ...(typeof view.transparent === "boolean" ? { transparent: view.transparent } : {}) };
+    if (res.updated && Object.keys(asked).length) res.model = M.updateClip(res.model, res.clip, { view: { ...res.model.clips[res.clip].view, ...asked } });
     if (res.model !== prj.model) commitOffice(target, res.updated ? t("Update 3D Scene") : t("Add 3D Scene"), res.model);
   }
   lastFilm.set(app, target);

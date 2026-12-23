@@ -17,6 +17,9 @@ The start screen offers three ways in:
 * **Empty scene**: a camera and a light.
 * **Open a 3D model**: a GLB, glTF, OBJ, STL or PLY file as a new scene.
 
+A finished scene, one with objects, light and a camera, opens in *Camera view* with *Rendered* shading. What you choose after
+that stays for the session.
+
 ## The viewport
 
 | Action | Mouse | Keys |
@@ -325,6 +328,22 @@ a marker each. Exports write one animation for the whole range, or one per marke
 frame. Animated lights, camera values, materials, modifiers and camera cuts have no place in glTF: the export message names
 each one that was left out. Animated skins and morph targets are not supported yet.
 
+## The assistant
+
+Say what you want in [Vibe](vibe-studio.md#world-studio-tools): “Build me a small island with a lighthouse”. The scene grows
+step by step in front of you, and each step is one *Undo*. The assistant
+
+* reads the scene, makes objects in real sizes and puts them on the ground or on each other;
+* generates terrain, rocks, trees, bushes and clouds, and spreads, aligns, mirrors and stacks objects;
+* edits meshes: extrude, inset, bevel, cut, join and more;
+* finds and changes materials, sets a complete light (day, golden hour, night, studio, product and others), places cameras
+  that fit the subject, and makes things move;
+* looks at rendered pictures and checks for floating or hidden objects before it says that it is done;
+* sends the animation to the Scene Studio as a linked clip, and exports files after asking you.
+
+The view switches from gray shapes to materials and light when there is something to see. If you choose another shading, it
+stays. The same functions work without a window: `ofini world object-create` and others ([command line](cli.md#world-scenes)).
+
 ## Render and send
 
 **Send to Scene** in the toolbar puts the scene on the timeline of a film in the [Scene Studio](scene-studio.md#3d-scenes):
@@ -381,4 +400,4 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
 * If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
   *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
-* Without the Labs switch a World file shows a note instead of the scene, and its content is kept.
+* Without the Labs switch a World file shows a card with the button *Turn on World Studio*. The file is not changed.

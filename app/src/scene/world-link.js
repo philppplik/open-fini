@@ -130,15 +130,17 @@ export function addWorld(m, item, { start = null, track = null, view = {}, dur =
 
 /**
  * What *Send to Scene* does to a film. `original`: { id, path, office } of the World document when the clip is linked;
- * `from`: seconds into the scene; `start`: where on the timeline (null: the end); `again`: a second clip on purpose.
+ * `from`: seconds into the scene; `start`: where on the timeline (null: the end); `again`: a second clip on purpose;
+ * `freeze`: one moment (`from`) held for the length of the clip.
  */
-export function sendWorld(m, item, { original = null, view = {}, from = 0, dur = null, start = null, again = false } = {}) {
+export function sendWorld(m, item, { original = null, view = {}, from = 0, dur = null, start = null, again = false, freeze = false } = {}) {
   const known = original && Object.values(m.media).find((x) => x.kind === "world" && isOriginal(m.links?.[x.id], original));
   const used = known && Object.values(m.clips).find((c) => c.media === known.id);
   const fresh = known && m.links[known.id].version !== item.version ? replaceWorld(m, known.id, item) : m;
-  if (used && !again) return { model: fresh, media: known.id, clip: used.id, updated: true };
+  if (used && !again && !freeze) return { model: fresh, media: known.id, clip: used.id, updated: true };
   const res = addWorld(fresh, item, { start, view, dur, reuse: known?.id || null });
   const { [res.clip]: c } = res.model.clips;
+  if (freeze) return { ...res, model: M.updateClip(res.model, c.id, { remap: from }), updated: false };
   return { ...res, model: from > 0 ? { ...res.model, clips: { ...res.model.clips, [c.id]: { ...c, in: from } } } : res.model, updated: false };
 }
 

@@ -301,13 +301,6 @@ export function designTools(app, ctx) {
       });
       return { ok: true, order: nodes.map((n) => ({ id: n.id, index: n.parent?.children.indexOf(n) })) };
     }),
-    tool("reorder_pages", "Moves a page to a new 1-based position (one undo step).", { page: S.str("Page id or 1-based number"), to: S.num("New 1-based position") }, ["page", "to"], (a) => {
-      const doc = requireDoc(app);
-      const page = doc.pages.find((p) => p.id === a.page) || doc.pages[Math.round(Number(a.page)) - 1];
-      if (!page) throw new Error(`There is no page “${a.page}”.`);
-      doc.tx("Move Page", () => doc.movePage(page, Math.max(0, Math.min(doc.pages.length - 1, Math.round(a.to) - 1))));
-      return { ok: true, pages: doc.pages.map((p) => p.id) };
-    }),
     tool("align_layers", "Aligns layers to each other or to the page.", {
       ids: S.ids(), mode: S.str("Alignment", { enum: ["left", "centerH", "right", "top", "centerV", "bottom"] }), toPage: S.bool("Align to the page instead of to each other"),
     }, ["ids", "mode"], (a) => {
@@ -319,12 +312,6 @@ export function designTools(app, ctx) {
       app.select(nodesById(app, a.ids));
       await ops.booleanOp(app, a.op);
       return { ok: true, selection: app.selection.map((n) => n.id) };
-    }),
-    tool("add_page", "Adds a page after the active page (multi-page documents, layouts, slide decks).", { width: S.num("Width px"), height: S.num("Height px"), name: S.str("Page name") }, [], (a) => {
-      const doc = requireDoc(app);
-      const p = doc.addPage({ ...(a.width && { w: a.width }), ...(a.height && { h: a.height }), ...(a.name && { name: a.name }) }, doc.pages.indexOf(app.page) + 1);
-      app.setActivePage(p);
-      return { id: p.id, name: p.name };
     }),
     tool("undo", "Undoes the last edit in the document.", {}, [], () => ({ ok: !!app.doc?.undo() || true })),
     tool("redo", "Redoes the last undone edit.", {}, [], () => ({ ok: !!app.doc?.redo() || true })),

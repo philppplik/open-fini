@@ -1301,6 +1301,10 @@ T1 + T2 ─> T7 ─┬─> T16
   of a 1 M-vertex mesh sends ≤ 2 chunks.
 
 **T15 · Vibe tools, skills, scene understanding and MCP world tools** — L — deps: T3, T5, T8 (soft: T7, T11)
+* Status: built, in review. Deviations: the definitions live in the capability registry (ADR 0039,
+  `app/src/capabilities/defs/world/`), so Vibe, `ofini` and the MCP adapter share them; 15 tools with a few actions instead of
+  25; the skills are `app/src/ai/packs/world.js`. The running MCP server still serves only Proto until it reads the registry.
+  `world_to_scene` puts the scene into a film as a linked clip (T17). Open: 3D text (T18).
 * Scope: `vibe/tools/world.js` (static definitions of section 10), `world/ai-ops.js` and `ai-runtime.js` (spec
   parsing for `world_create`, rule-based selections for `world_mesh_edit`, multi-view contact sheets, pick, measure,
   stats, lint in `engine/world/lint.js`), procedural generators (`engine/world/procedural/`: scatter, terrain, rocks,

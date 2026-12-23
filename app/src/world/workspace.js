@@ -33,8 +33,7 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { openContextMenu } from "../ui/context-menu/service.js";
-import { OfficeProject } from "../core/office.js";
-import { loadModel, storeModel } from "../engine/world/format.js";
+import { ensureWorld } from "../engine/world/project.js";
 import { apply as applyOp } from "../engine/world/ops.js";
 import { worldMatrix, summarize, children } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
@@ -50,6 +49,7 @@ import { resolveKey, keysFor } from "./keymap.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
 import * as G from "./grid.js";
+import { boxCorners } from "../engine/world/math.js";
 import { boundsOf, sceneBounds, faceCount, meshCounts } from "./geometry.js";
 import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
@@ -58,6 +58,8 @@ import { createScenePanel } from "./panels/scene.js";
 import { createAssetsPanel } from "./panels/assets.js";
 import { isWorldFile } from "../engine/world/formats/index.js";
 import { WORLD_MENU_ITEMS } from "./menus.js";
+
+export { ensureWorld };
 
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
@@ -69,31 +71,11 @@ const bodyBytes = (op) => (op?.ops || [op]).reduce((n, x) => n + (x?.fields?.bod
 const reducedMotion = () => document.documentElement.classList.contains("of-reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (v) => (Math.round(v * 100) / 100).toString();
 
-/**
- * Reads the World model of a document once (older schemas migrate; a newer or invalid model opens read-only) and makes
- * saving canonical. Returns the load result ({ readOnly, newer, errors, notes }).
- */
-export function ensureWorld(prj) {
-  if (prj.worldInfo && !prj.model?._raw) return prj.worldInfo;
-  const res = loadModel(prj.model);
-  prj.model = res.model;
-  prj.worldInfo = { readOnly: res.readOnly, newer: res.newer, errors: res.errors, notes: res.notes };
-  prj.manifest = function manifest() {
-    const live = this.model;
-    this.model = storeModel(live);
-    try {
-      return OfficeProject.prototype.manifest.call(this);
-    } finally {
-      this.model = live;
-    }
-  };
-  return prj.worldInfo;
-}
-
 export function mountWorld(host, doc, app) {
   const prj = doc.office;
   const info = ensureWorld(prj);
-  const state = (prj.view.world ||= { cam: null, shading: "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: false });
+  const finished = !prj.view.world && C.readyToShow(prj.model); // a finished scene opens as its picture, not as gray shapes
+  const state = (prj.view.world ||= { cam: null, shading: finished ? "rendered" : "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: finished });
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
   state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
   state.shape ||= "box";
@@ -113,6 +95,7 @@ export function mountWorld(host, doc, app) {
   let snapper = null; // world/edit/snap.js, once snapping to elements is on
   let editor = null; // world/edit/mode.js, once loaded
   let nodes = null; // the node editor (world/material/editor.js) while it is open
+  let shown = null; // the shading the assistant turned on (showLook)
   let byPointer = false; // the last input was the pointer: Tab switches edit mode instead of the focus
 
   // ------------------------------------------------------------------------------------------- time
@@ -534,10 +517,11 @@ export function mountWorld(host, doc, app) {
   }
   if (!state.cam) {
     // start where the scene camera looks from; without one, frame everything
-    const cid = prj.model.scenes[ctl.scene]?.camera;
-    const b = sceneBounds(prj.model, ctl.scene);
-    if (cid && prj.model.nodes[cid]) state.cam = C.camFromLens(C.lensFromMatrix(worldMatrix(prj.model, cid), prj.model.nodes[cid].cam), b);
-    else state.cam = C.frame(C.defaultCamera(), b, 1.6);
+    // (posed as the viewport shows it: keys, paths and targets of the camera count)
+    const now = seen();
+    const cid = now.scenes[ctl.scene]?.camera;
+    const b = sceneBounds(now, ctl.scene);
+    state.cam = now.nodes[cid]?.cam ? C.camFromLens(C.lensFromMatrix(worldMatrix(now, cid), now.nodes[cid].cam), b) : C.frame(C.defaultCamera(), b, 1.6);
   }
 
   // ------------------------------------------------------------------------------------------- helpers
@@ -885,6 +869,24 @@ export function mountWorld(host, doc, app) {
       state.cameraView = true;
       renderBar();
     },
+    /** Exports for the assistant: the file name, or null when the person chose none. */
+    exportAs: async (format) => (await import("./files.js")).exportScene(app, api, format, { strict: true }),
+    /** Puts this scene into a film as a linked clip (render-out.js ▸ sendToScene). */
+    toScene: async ({ view, ...o } = {}) => (await import("./render-out.js")).sendToScene(app, { doc, model: prj.model, view: { scene: ctl.scene, ...view }, ...o }),
+    /** A rendered picture for the assistant (view.js ▸ picture). */
+    picture: (o) => view.picture(o),
+    /** Shows what changed when it lies outside the view (the assistant builds while a person watches). */
+    bringIntoView(ids) {
+      if (state.cameraView || ctl.mode === "edit") return;
+      const all = sceneBounds(seen(), ctl.scene);
+      const b = ids?.length ? boundsOf(seen(), ids) : all;
+      if (!b || !all) return;
+      const { w, h } = api.pane;
+      const l = C.lensOf(state.cam);
+      const p = boxCorners(b).map((q) => C.project(l, q, w, h));
+      if (p.every((q) => q.depth > 0 && q.x >= 0 && q.y >= 0 && q.x <= w && q.y <= h)) return;
+      frameBounds(all);
+    },
     frameAll() {
       const b = sceneBounds(seen(), ctl.scene);
       frameBounds(b || [[-1, -1, -1], [1, 1, 1]]);
@@ -1012,6 +1014,14 @@ export function mountWorld(host, doc, app) {
       view.render();
       emit("shading", state.shading);
       app.emit("commands");
+    },
+    /** The assistant gave the scene materials or light: a plain gray view would hide them. The person's choice stays. */
+    showLook(m) {
+      if (state.shading !== "solid" && state.shading !== shown) return;
+      if (state.shading === "solid" && shown) return;
+      if (state.shading === m || (shown === "rendered" && m === "material")) return;
+      api.setShading(m);
+      shown = state.shading === m ? m : null;
     },
     get xray() {
       return state.xray;

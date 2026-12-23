@@ -33,8 +33,10 @@ import { expandAll } from "./glob.mjs";
 import { CliError, EXIT } from "./project.mjs";
 import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { endpointPath, readEndpoint } from "./mcp.mjs";
+import { Doc } from "../../app/src/core/doc.js";
+import { OfficeProject } from "../../app/src/core/office.js";
 import { readWorld, worldBytes, problemsOf, assertWritable, baseMesh, evaluatedMesh, bakeModifiers, sceneBounds, meshStats, findScene, findNodes, fmt, vec, isObj } from "./world-model.mjs";
-import { LINT_RULES, PROFILES, lintModel, sarif } from "./world-lint.mjs";
+import { LINT_RULES, PROFILES, lintModel, sarif } from "../../app/src/engine/world/lint.js";
 import { renderPreview } from "./world-render.mjs";
 
 /** Output formats of `world convert` besides `.ofini`. */
@@ -46,6 +48,25 @@ const triCount = (counts) => Math.max(0, (counts?.c || 0) - 2 * (counts?.f || 0)
 async function open(ctx, path, flags = {}) {
   const input = readInput(ctx, path, { name: flags.name });
   return { input, state: await readWorld(input, flags) };
+}
+
+/** A scene as a document for the capabilities (capability-cli.mjs): { doc, state, input }. */
+export async function openWorld(ctx, path, changes) {
+  const { input, state } = await open(ctx, path);
+  if (changes) assertWritable(state);
+  const doc = new Doc({ name: withoutExt(basename(input.name || "scene")), studio: "world", width: 100, height: 100, pages: 1 });
+  doc.office = new OfficeProject(state.model, "world");
+  return { doc, state, input };
+}
+
+/** Stores the changed document of openWorld(): the written path. */
+export async function saveWorld(ctx, { doc, state, input }, flags) {
+  const { model } = doc.office;
+  if (flags["in-place"]) {
+    if (state.source !== "ofini") throw new UsageError("--in-place needs an .ofini scene; use --out.");
+    return replaceFile(ctx, input.path, worldBytes(state, model));
+  }
+  return (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force })).written[0];
 }
 
 // ------------------------------------------------------------------------------------------------ writing

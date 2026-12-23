@@ -367,12 +367,12 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   and 64 MB of file contents); for layers they rely on the undo history. *Undo this run* takes back the files a restore
   wrote, not the layer steps it undid: use Redo for those.
 - **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
-  normally carries the definition of every tool. With the compact list, only the core groups (Documents, Assistant,
-  Scripting and checks, Agents, Attachments, Comments), the groups of what is open (the studio or Office app of the
-  active document), the tools of an active skill and your custom, MCP and extension tools are listed
-  (`advertisedTools` in `vibe/script-lib.js`). The assistant finds the others with `find_tools` and runs them
+  normally carries the definition of every tool. With the compact list, at most
+  12 core tools, 20 tools for what is open (the studio or Office app of the active document), the tools of an active
+  skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
+  `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no
-  "Always allow" of its own. This cuts the tokens sent per request by more than half; the price is one extra step
+  "Always allow" of its own. The price is one extra step
   when a tool from another area is needed.
 - **Long results**: a tool result longer than the limit is cut in the middle as before, but the full text is now
   kept for the chat (the latest eight) and the cut result ends with its id. `read_result` returns the next part by
@@ -476,6 +476,18 @@ the design engine. Details: [proto-studio.md](proto-studio.md#assistant).
 
 Skills (pack `proto`): `proto-screen-from-brief`, `proto-screen-from-screenshot`, `proto-component-variants`,
 `proto-tokens-dark-mode`, `proto-handoff`, `proto-design-audit`; studio guide `studio-guide-proto`.
+
+### World Studio tools
+
+Group **World** (15 tools, Labs) builds 3D scenes in the World Studio while you watch. Each change is one undo step, and the
+assistant looks at rendered pictures of its work. Details: [world-studio.md](world-studio.md#the-assistant).
+
+| Group | Tools |
+| --- | --- |
+| World | `world_describe`, `world_screenshot`, `world_lint`, `world_materials`, `world_new`, `world_create`, `world_edit`, `world_arrange`, `world_mesh`, `world_material`, `world_light`, `world_camera`, `world_animate`, `world_to_scene`, `world_export` |
+
+Skills (pack `world`): `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`,
+`world-camera-animation`, `world-game-assets`, `world-to-scene`; studio guide `studio-guide-world`.
 
 ## Permissions
 

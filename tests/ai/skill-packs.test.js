@@ -42,8 +42,8 @@ test("pack skills are stubs until hydrated and the catalog stays compact", async
   const full = await hydrateSkill(stub);
   assert.match(full.body, /\.docx/);
   const cat = skillsCatalog(PACK_SKILL_LIST);
-  assert.equal(cat.split("\n").length, 4, "one line per pack (guides, proto, knowledge)");
-  assert.ok(cat.length < 1400);
+  assert.equal(cat.split("\n").length, 5, "one line per pack (guides, proto, world, knowledge)");
+  assert.ok(cat.length < 1700);
 });
 
 test("generated knowledge data is up to date (npm run knowledge:packs)", () => {

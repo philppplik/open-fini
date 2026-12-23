@@ -7,41 +7,10 @@ import { getStoryLayout } from "../engine/dl.js";
 import { addTextNode } from "../core/text-ops.js";
 import { installSliceOverlay } from "../studios/tools/layout.js";
 import { dataMergeDialog } from "../ui/data-merge.js";
-import { remapLinks } from "../core/data-nodes.js";
+import { registerCapabilityCommands } from "../capabilities/adapters/command.js";
 
 const hasDoc = (a) => !!a.doc;
 const textFrames = (a) => a.selection.filter((n) => n.type === "text" && a.doc.stories[n.storyId]);
-
-/** Duplicates a page with all of its content (text stories are copied so edits stay independent). */
-export function duplicatePage(app, page = app.page) {
-  const doc = app.doc;
-  let np;
-  doc.tx("Duplicate Page", () => {
-    const idx = doc.pages.indexOf(page);
-    np = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: `${page.name} copy` }, idx + 1);
-    const storyMap = new Map();
-    for (const n of page.root.children) {
-      const c = doc.cloneNode(n);
-      walk(c, (t) => {
-        if (t.type === "text" && t.storyId) {
-          if (!storyMap.has(t.storyId)) {
-            const src = doc.stories[t.storyId];
-            const sid = doc.createStory(clone(src.story));
-            if (src.defaults) doc.stories[sid].defaults = clone(src.defaults);
-            storyMap.set(t.storyId, sid);
-          }
-          t.storyId = storyMap.get(t.storyId);
-          t.linked = false;
-          t.flowIndex = 0;
-        }
-      });
-      doc.insert(c, np.root, np.root.children.length);
-    }
-    remapLinks(page.root.children, np.root.children);
-    doc.relayoutPages(doc.settings.facing);
-  });
-  return np;
-}
 
 function reindex(doc, sid) {
   const chain = doc.framesOfStory(sid);
@@ -52,13 +21,7 @@ export function registerLayoutCommands(app) {
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, ...extra });
   installSliceOverlay(app);
 
-  def("doc.duplicatePage", "Duplicate Page", (a) => {
-    const p = duplicatePage(a);
-    if (p) {
-      a.setActivePage(p);
-      a.cv?.fitPage(p);
-    }
-  }, { enabled: (a) => !!a.doc && !a.doc.masters.includes(a.page) });
+  registerCapabilityCommands(app); // pages and master pages (capabilities/defs/layout)
 
   // ---- linked frames
   def("layout.linkFrames", "Link Text Frames", (a) => {

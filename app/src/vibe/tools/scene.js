@@ -88,26 +88,6 @@ export function sceneTools(app, ctxS = {}) {
       fit: S.str("fit (default, whole picture visible), fill (cover the frame) or none", { enum: ["fit", "fill", "none"] }), withAudio: S.bool("Place the sound of a video too (default true)"),
     }, ["media"], (a) => sceneEdit(app, "Place Media", async (m) => (await ops()).placeMedia(m, a))),
 
-    tool("scene_add_world", "Puts an open World Studio document (3D) into a film as a linked clip that renders in final quality on export; a film that already shows it gets the newest version instead. Without a film a new one is created. Returns the film and the clip id; then edit the clip like any other (view.transparent composites it over the tracks below).", {
-      world: S.str("Name or id of the open World document (default: the active or only one)"), film: S.str("Name or id of the open film, or new (default: the film used last)"),
-      camera: S.str("Camera id or name (default: the scene's camera with its cuts)"), transparent: S.bool("Empty background, to put it over footage"),
-      from: S.num("First second of the 3D timeline"), to: S.num("Last second of the 3D timeline"), start: S.num("Place on the film's timeline in seconds (adds a further clip)"), linked: S.bool("false: an independent copy (default true)"),
-    }, [], async (a) => {
-      const [{ sendToScene }, { worldFacts }, { loadModel }] = await Promise.all([import("../../world/render-out.js"), import("../../scene/world-link.js"), import("../../engine/world/format.js")]);
-      const pick = (kind, want) => {
-        const open = app.docs.filter((d) => d.office?.kind === kind);
-        const hit = want ? open.find((d) => d.id === want) || open.find((d) => d.name.toLowerCase() === want.toLowerCase()) : open.includes(app.doc) ? app.doc : open.length === 1 ? open[0] : null;
-        if (!hit) throw new Error(`${want ? `No open ${kind} document is called “${want}”` : `Say which ${kind} document`}. Open: ${open.map((d) => d.name).join(", ") || "none"}.`);
-        return hit;
-      };
-      const doc = pick("world", a.world);
-      const model = doc.office.model._raw ? loadModel(doc.office.model).model : doc.office.model;
-      const cameras = worldFacts(model).cameras;
-      const camera = a.camera ? cameras.find((c) => c.id === a.camera || c.name.toLowerCase() === a.camera.toLowerCase())?.id || a.camera : null;
-      const r = await sendToScene(app, { doc, model, film: !a.film ? null : a.film === "new" ? "new" : pick("scene", a.film), view: { camera, transparent: a.transparent }, from: a.from ?? null, to: a.to ?? null, start: a.start ?? null, linked: a.linked !== false });
-      return { ok: true, film: r.film.name, clip: r.clip, media: r.media, created: r.created, updated: r.updated, cameras };
-    }),
-
     tool("scene_add_layer", "Adds a text, shape, solid color, adjustment (effects apply to everything below) or image layer from start for dur seconds, with properties and effects. Returns its id.", {
       type: S.str("text, shape, solid, adjustment or image", { enum: ["text", "shape", "solid", "adjustment", "image"] }),
       start: T("Timeline start (default 0)"), dur: S.num("Duration in seconds (default 5)"), end: T("Timeline end instead of dur"),

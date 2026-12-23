@@ -43,6 +43,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
+| `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini version` | Version, document format, Node.js and platform |
@@ -114,6 +115,22 @@ text layout uses their metrics, so line breaks can differ slightly from the app,
 templates), `scene` (the Scene Studio's templates) and `proto` (`blank`, `desktop` with a 1440 × 1024 frame, `phone`
 with a 390 × 844 frame; `--size` makes one frame of any size). `ofini new --list` prints every template id. New
 projects have no preview image; the app adds one when it saves them.
+
+## Layouts
+
+`ofini layout <command> <file.ofini>` changes pages with the same functions as the app and the assistant (the capability
+registry, [reference with every option](capabilities.md#registry-reference)). `ofini layout page create` and
+`ofini layout page-create` are the same. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+
+```bash
+ofini layout page-list book.ofini --json
+ofini layout page-create book.ofini --after page:last --count 4 --in-place
+ofini layout page-delete book.ofini --pages page:5-6 --dry-run
+```
+
+Pages are named by reference: `page:3`, `page:3-8`, `page:5-`, `page:odd`, `page:even`, `page:inner` (all but the first and
+last), `page:last`, `all`, an id, or a list with exceptions such as `all,!page:1`. With `--json` an error is an object with a
+`code`, the `candidates` that exist and an example call.
 
 ## Proto designs
 
@@ -210,6 +227,21 @@ Current limits:
   nodes that depend on the camera are baked as seen straight on. A moving material is baked at one moment: `bake --time <s>`
   chooses it, exports take the start of the timeline. Image textures are read from PNG files only. USDZ is not
   supported.
+
+**Building scenes.** These commands are the functions of the app's assistant, from the same definitions (the capability
+registry, [reference with every option](capabilities.md#registry-reference)): `scene-get`, `object-create`, `object-update`,
+`object-duplicate`, `object-move`, `object-delete`, `arrangement-apply`, `mesh-update`, `material-apply`, `light-update`,
+`camera-update` and `animation-apply`. A command that changes something needs `--in-place`, `--out <file>` or `--dry-run`.
+Errors name the wrong part and what to write instead; `--json` gives them as an object.
+
+```bash
+ofini new world isle.ofini --template empty
+ofini world object-create isle.ofini --objects '[{"type":"terrain","name":"Island","shape":"island"},{"type":"tree","name":"Tree","on":"Island"}]' --in-place
+ofini world arrangement-apply isle.ofini --objects Tree --layout scatter --on Island --count 20 --in-place
+ofini world light-update isle.ofini --look golden-hour --in-place
+ofini world camera-update isle.ofini --view hero --in-place
+ofini world render isle.ofini --preview
+```
 
 In `world apply`, `material.create` takes a starter material as `preset`; `fields` override it:
 

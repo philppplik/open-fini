@@ -30,6 +30,7 @@ export const LAZY_AREAS = [
   "src/engine/formats/", "src/engine/git/", "src/engine/publish/",
   "src/ui/code/", "src/ui/vibe/", "src/vibe/", "src/ai/",
   "src/proto/", "src/engine/proto/import/", "src/engine/proto/ops.js", "src/engine/proto/resolve.js", "src/engine/proto/css.js", "src/engine/proto/layout.js", // Proto Studio (proto/host.js)
+  "src/capabilities/defs/", "src/capabilities/registry.js", "src/capabilities/run.js", "src/capabilities/catalog.gen.js", // adapters/command.js loads them
   "src/i18n/locales/",
   "src/ui/export-dialog.js",
   "src/core/doctor/", "src/ui/doctor-dialog.js", // Help ▸ Doctor and the "Repair with Doctor" offer load them
@@ -62,6 +63,16 @@ test("layering: core/ and engine/ do not import UI, studios, commands or the Vib
   }
   assert.deepEqual(bad, [], "pure layers must not depend on the UI; pass a callback or use import() for UI on demand");
   for (const target of graph.get(`${APP}/src/studios/registry.js`).static) assert.ok(!under("src/ui/")(target), "studios/registry.js must stay free of UI imports");
+});
+
+test("capabilities run without a window: definitions and the registry never import the interface", () => {
+  const banned = under("src/ui/", "src/studios/", "src/commands/", "src/vibe/", "src/i18n/");
+  const bad = [];
+  for (const [file, node] of graph) {
+    if (!under("src/capabilities/")(file) || under("src/capabilities/adapters/command")(file)) continue;
+    for (const target of [...node.static, ...node.dynamic]) if (banned(target)) bad.push(`${rel(file)} -> ${rel(target)}`);
+  }
+  assert.deepEqual(bad, [], "defs/ run in the terminal too; use core/ and engine/, or ctx.app when a window is needed");
 });
 
 test("engine purity: no DOM or browser globals in app/src/engine", () => {
