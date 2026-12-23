@@ -6,6 +6,11 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.2] — Apps, private AI, World materials and animation
+
+If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that
+could get lost while saving and closing, and graphics memory that grew with every change in the World Studio.
+
 ### Added
 - **Private AI on this device** ([user guide](docs/local-models.md), [ADR 0042](docs/adr/0042-local-models.md)): desktop app. One click downloads a language model that fits your computer and starts it: free, without an account, also offline. Cards say in plain words what fits; downloads continue after an interruption, are checked against a built-in checksum and can be deleted or kept in another folder. The model is a normal choice in the model menu, for chat and tools.
 - **Build apps in the Vibe Studio** ([user guide](docs/vibe-studio.md#building-apps), [ADR 0041](docs/adr/0041-vibe-app-builder.md)): describe an app, edit the short plan, choose *Build it*. The Canvas panel says what the assistant is doing and shows the app as it grows. Simple apps run in the preview, also in the browser version, and keep their data in a SQLite file inside the project, without an account. Larger ones use React, Vite and a small Node.js server in a folder on your computer (desktop app); every program asks before it starts.
@@ -65,6 +70,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Security: compiling a LaTeX project no longer runs its settings file.** latexmk runs a `latexmkrc` in the project as a program, so a project from somebody else could start code on your computer. The desktop app now ignores such files ([user guide](docs/latex.md)).
+- **Private AI on this device picks the better chip** ([user guide](docs/local-models.md#what-to-expect)): computers whose graphics chip shares the main memory start the model on the processor, which is ready much sooner and about as fast. Switching the graphics chip on measures both and keeps the faster one, a long start is announced, and the speed test is more accurate.
 - **Icons in Vibe chats are always visible**: copy, edit, rating and *More* under messages, *Copy* on code blocks and the Stop square appeared only under the mouse. The start page and the approval modes are translated into German.
 - **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
 - Word files with several sections show the header and footer in all of them, not only in the last one.
@@ -87,7 +94,6 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio: edits no longer fill the graphics memory.** Every change left about 50 MB (at 1280 × 720) on the graphics card, so long sessions and
   rendered films slowed down until the scene stopped.
 - **World Studio: new materials no longer freeze the window.** Their shaders are built in the background while the last picture stays.
-- **File Doctor kept no text:** it took every text of a design file for unreadable, and a repair (also `ofini doctor --fix`) replaced it with empty text. Texts are now checked in the shape the app saves.
 - **Layout: undo after deleting a master page** brings the master back; before, the pages referred to a master that no longer existed. The *Facing pages* switch can be undone too. Exporting single layers of a page keeps its page number.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
@@ -157,6 +163,28 @@ All notable changes to OpenFini are documented here. The format follows
 - The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
+
+## [1.3.2] — Your work stays safe
+
+### Fixed
+- **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
+  closing right after typing in Code asks first; a document of the last session that cannot be read moves to
+  *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
+- **Text and CSV files keep their form**: files in the old Windows encoding or UTF-16 open with correct umlauts and are saved
+  back in that encoding; CSV files keep their separator, leading zeros and long numbers.
+- **Numbers with a decimal comma**: in languages that write 3,5, typed and pasted numbers in Spreadsheet are read that way; until now `1,500` became 1500 and `3,5` stayed text.
+- **Undo**: Ctrl+Z works in Scene Studio; filling a selection, page number fields and *Fit to Frame* on several clips are one step.
+- **Copy and paste between documents** brings pixel layers, images and text styles along.
+- **Save**: Ctrl+S works while the cursor is in a field; in the browser, *Save* writes to the same file again without asking.
+- *Document Setup* changes only what you edited, not the size and margins of every page. New pages of a transparent document are transparent.
+- *Flow Table Across Pages* works again; *Data Merge* fills table fields whose names start or end with "s"; dialogs with one
+  field answer Enter from the first moment.
+- **Spot Healing** removes spots with brushes of every size (it did nothing with all but the smallest), and the first drag with *Patch* and *Object Eraser* counts even while the tool is still loading.
+
+## [1.3.1] — Doctor keeps your texts
+
+### Fixed
+- **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 
 ## [1.3.0] — Proto Studio preview, live sharing everywhere, faster Scene
 
