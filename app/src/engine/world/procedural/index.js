@@ -220,7 +220,7 @@ export function tree({ height = 3, seed = 1, style = "round", detail = 0.4 } = {
       if (crown) parts.push(blob([bend[0] + Math.cos(a) * d, h * (i ? 0.58 + r() * 0.16 : 0.74), bend[1] + Math.sin(a) * d], h * (i ? 0.17 + r() * 0.05 : 0.25), seed + i));
       else {
         // bare branches
-        const y0 = h * (0.3 + 0.045 * i);
+        const y0 = h * (0.34 + 0.075 * i);
         const len = h * (0.42 - i * 0.03);
         const tilt = 0.5 + r() * 0.4;
         parts.push(shaped({ kind: "cone", radius1: h * 0.018, radius2: h * 0.004, depth: len, vertices: 5 }, (x, y, z) => {

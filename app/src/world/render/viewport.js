@@ -181,6 +181,8 @@ export async function createViewport(o) {
       const en = env.stats();
       return { ...sy, ...en, textures: en.textures + textures.stats().textures, gpuBytes: sy.geometryBytes + en.textureBytes + textures.stats().textureBytes, backend: backend.info() };
     },
+    /** Images still on their way to the GPU. */
+    loading: () => Object.keys(model?.textures || {}).some((id) => textures.loading(id)),
     /** What materials could not show: { [materialId]: [{ node, socket?, code, message }] }; images still loading are left out. */
     problems() {
       const out = {};

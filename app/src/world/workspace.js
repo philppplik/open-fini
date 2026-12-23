@@ -49,6 +49,7 @@ import { resolveKey, keysFor } from "./keymap.js";
 import * as C from "./camera.js";
 import * as T from "./transform.js";
 import * as G from "./grid.js";
+import { boxCorners } from "../engine/world/math.js";
 import { boundsOf, sceneBounds, faceCount, meshCounts } from "./geometry.js";
 import { createOutliner, NODE_TYPES } from "./panels/outliner.js";
 import { createProperties, PRIM_NAMES, LIGHT_NAMES } from "./panels/properties.js";
@@ -849,6 +850,22 @@ export function mountWorld(host, doc, app) {
       api.apply({ op: "node.update", id, set: { xf }, unset: ["xf.q"] }, t("Align camera to view"));
       state.cameraView = true;
       renderBar();
+    },
+    /** Exports for the assistant: the file name, or null when the person chose none. */
+    exportAs: async (format) => (await import("./files.js")).exportScene(app, api, format, { strict: true }),
+    /** A rendered picture for the assistant (view.js ▸ picture). */
+    picture: (o) => view.picture(o),
+    /** Shows what changed when it lies outside the view (the assistant builds while a person watches). */
+    bringIntoView(ids) {
+      if (state.cameraView || ctl.mode === "edit") return;
+      const all = sceneBounds(seen(), ctl.scene);
+      const b = ids?.length ? boundsOf(seen(), ids) : all;
+      if (!b || !all) return;
+      const { w, h } = api.pane;
+      const l = C.lensOf(state.cam);
+      const p = boxCorners(b).map((q) => C.project(l, q, w, h));
+      if (p.every((q) => q.depth > 0 && q.x >= 0 && q.y >= 0 && q.x <= w && q.y <= h)) return;
+      frameBounds(all);
     },
     frameAll() {
       const b = sceneBounds(seen(), ctl.scene);

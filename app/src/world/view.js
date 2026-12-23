@@ -19,6 +19,7 @@
 //     view.warnings(node)          notes of the modifier evaluation (world/evaluate.js)
 //     view.materialProblems(id)    what a material could not show: [{ node, socket?, code, message }]
 //     view.bake(options) → Promise   maps of a material as a tile, on the GPU (render/bake.js) | null
+//     view.picture({ model, scene, camera, width, height }) → Promise<{ width, height, data } | null>   as it renders
 //     view.capture(o) → Promise    a still from the editor camera (world/render/capture.js)
 //     view.destroy()
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
@@ -61,7 +62,7 @@ export function createView(host, o) {
       o.onEvaluated?.(id);
     },
   });
-  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, bake, capture, destroy, setBadge };
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, bake, picture, capture, destroy, setBadge };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -458,6 +459,52 @@ export function createView(host, o) {
   function capture(opts = {}) {
     if (!vp) return Promise.reject(new Error(t("The viewport is not ready.")));
     return vp.capture({ camera: frameCamera(panes()[0], 4), ...opts });
+  }
+
+  /**
+   * A picture of any state of the scene through one of its cameras, as it renders (not as the editor shades it); null
+   * without a GPU. `model` is evaluated and may hold a camera of its own. The editor keeps its view and selection.
+   */
+  async function picture({ model, scene: sid, camera, width, height, samples = 8 }) {
+    if (!vp || view.mode !== "gpu") return null;
+    while (rendering) await new Promise((r) => setTimeout(r, 8));
+    if (destroyed) return null;
+    rendering = true;
+    try {
+      const shown = model.scenes[sid].camera === camera ? model : { ...model, scenes: { ...model.scenes, [sid]: { ...model.scenes[sid], camera } } };
+      // modifiers and images may still be on their way
+      for (let i = 0; i < 40; i++) {
+        vp.sync.invalidate(evaluator.changed(shown));
+        vp.update(shown, sid, {});
+        await evaluator.idle();
+        if (!stale.size && !vp.loading?.()) break;
+        vp.sync.invalidate(stale);
+        stale.clear();
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      vp.scene.overrideMaterial = null;
+      if (solidLights) solidLights.group.visible = false;
+      hiddenCutters = evaluator.cutters(shown);
+      const hide = [];
+      vp.scene.traverse((obj) => {
+        const id = obj.userData.worldId;
+        if (id && !obj.isLight && !obj.isCamera) hiddenCutters.has(id) ? obj.layers.disable(0) : obj.layers.enable(0);
+        if (id && obj.isLight) obj.visible = shown.nodes[id]?.visible !== false;
+        const guide = id && shown.nodes[id]?.render === false && !obj.isCamera;
+        if (((obj.userData.overlay && obj !== solidLights?.group) || guide) && obj.visible) hide.push(obj);
+      });
+      hide.forEach((obj) => (obj.visible = false));
+      try {
+        const r = await vp.capture({ camera: vp.camera(), width, height, samples });
+        return { width: r.width, height: r.height, data: r.beauty };
+      } finally {
+        hide.forEach((obj) => (obj.visible = true));
+      }
+    } finally {
+      rendering = false;
+      lastModel = null; // the next frame shows the editor's state again
+      render();
+    }
   }
 
   /** Tiles of baked maps on the GPU, one after the other; null: not possible here. */
