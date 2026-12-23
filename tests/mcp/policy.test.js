@@ -22,7 +22,7 @@ test("every tool has a class, and one the table does not know is never offered",
 });
 
 test("tools that reach settings, keys, shell, files, screen, memory or other agents are never offered", () => {
-  const closed = /preference|setting|shortcut|api_key|provider|terminal|shell|computer|local_file|memory|remember|knowledge|spawn_agent|wait_agent|route|extension|save_target|^evaluate$|create_tool|save_skill/;
+  const closed = /preference|setting|shortcut|api_key|provider|terminal|shell|computer|local_file|memory|remember|knowledge|spawn_agent|wait_agent|route|extension|save_target|^evaluate$|latex_compile|create_tool|save_skill/;
   const open = tools.filter((t) => closed.test(t.name) && classOf(t) !== "never").map((t) => `${t.name}: ${classOf(t)}`);
   assert.deepEqual(open, []);
   for (const group of ["Assistant", "Terminal", "Local files", "Computer use", "Customization", "Agents", "Extensions", "Web", "Knowledge base", "Diagnostics and security"]) {

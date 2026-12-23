@@ -67,11 +67,13 @@ const TOOLS = {
   generate_image: NO, edit_image: NO, proto_from_screenshot: NO,
   // runs code against the live app object
   evaluate: NO,
+  // starts a TeX engine on the project's files, whose settings files can run any program
+  latex_compile: NO,
   // files on disk
   office_export: ask("export"), scene_export: ask("export"), world_export: ask("export"),
   // steps that the document's undo does not cover, or that other people see
   delete_file: W, git_push: ask("network"), git_pull: ask("network"), publish_site: ask("publish"), list_publish_targets: NO, add_publish_target: NO,
-  search_packages: ask("network"), add_library: ask("network"), latex_compile: ask("network"), scene_import_media: ask("network"), scene_transcribe: ask("network"),
+  search_packages: ask("network"), add_library: ask("network"), scene_import_media: ask("network"), scene_transcribe: ask("network"),
   board_add_comment: ask("send"), post_chat_message: ask("send"),
   resolve_comment: W, list_versions: R, save_version: W, get_collab_status: R,
   // the app's log, redacted (core/log.js)
