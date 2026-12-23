@@ -84,7 +84,7 @@ export function createChat(vs) {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      scroller.scrollTop = scroller.scrollHeight;
+      if (!thread.querySelector(".of-vempty")) scroller.scrollTop = scroller.scrollHeight; // the start page reads from the top
     });
   };
   const toBottom = (smooth = false) => {

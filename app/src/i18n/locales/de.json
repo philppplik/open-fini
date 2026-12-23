@@ -6861,5 +6861,7 @@
   "This is an app design": "Das ist ein App-Entwurf",
   "Turn on Proto Studio": "Proto Studio einschalten",
   "Turn on World Studio": "World Studio einschalten",
-  "World Studio opens it. The studio is a preview and is switched off; your file is safe and unchanged.": "World Studio öffnet sie. Das Studio ist eine Vorschau und ausgeschaltet; deine Datei ist sicher und unverändert."
+  "World Studio opens it. The studio is a preview and is switched off; your file is safe and unchanged.": "World Studio öffnet sie. Das Studio ist eine Vorschau und ausgeschaltet; deine Datei ist sicher und unverändert.",
+  "Left panels": "Linke Bedienfelder",
+  "Right panels": "Rechte Bedienfelder"
 }

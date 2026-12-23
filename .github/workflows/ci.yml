@@ -75,6 +75,10 @@ jobs:
       - name: Check build size
         run: npm run check:size
 
+      - name: Check the layout in narrow windows
+        if: matrix.os == 'ubuntu-latest' # has Chrome
+        run: npm run check:layout
+
       - name: Upload the web build
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7
