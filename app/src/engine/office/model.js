@@ -8,7 +8,8 @@
 //   OfficeDoc  = { type: "office-document", version, meta, page, header, footer, styles, blocks, footnotes, media,
 //                  headerFirst?, footerFirst?, headerEven?, footerEven?   (paragraphs like header and footer; each pair is
 //                  there when the first page / the even pages differ, see headerFor),
-//                  theme?: { id, fonts: { heading, body }, colors: { heading, accent, text } }, trackChanges?: true }
+//                  theme?: { id, fonts: { heading, body }, colors: { heading, accent, text } }, trackChanges?: true,
+//                  mergeFields?: [name] }   (names whose «name» in the text is a merge field, engine/office/merge.js)
 //   Block      = Paragraph | Table | { type: "pageBreak" } | { type: "rule" }
 //              | { type: "sectionBreak", columns: 1-4, columnGap, start: "page"|"continuous" }  (starts a new section;
 //                the first section uses page.columns)
@@ -373,6 +374,10 @@ export function normalizeDoc(input) {
     out.theme = { id: th.id, fonts: { heading: font(th.fonts?.heading), body: font(th.fonts?.body) }, colors };
   }
   if (d.trackChanges) out.trackChanges = true;
+  if (Array.isArray(d.mergeFields)) {
+    const names = [...new Set(d.mergeFields.map((n) => str(n, 100).replace(/[«»"\r\n]+/g, " ").trim()).filter(Boolean))].slice(0, 500);
+    if (names.length) out.mergeFields = names;
+  }
   return out;
 }
 
