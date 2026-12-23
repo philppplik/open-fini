@@ -5,6 +5,7 @@ import { parseXml, child, children, find, findAll, attr, textOf, esc, escAttr } 
 import { createDocument, defaultStyles, defaultPage, normalizeDoc, mergeRuns, tableGrid, resolveStyle, PAGE_SIZES, normColor, safeHref, isText, boxHeight } from "./model.js";
 import { sniffImage, IMAGE_EXT, imageSize } from "./media.js";
 import { createReport, plural } from "./report.js";
+import { marker, splitMarkers, unmarkComments, isoTime, parseTime } from "./comments.js";
 
 const NS = {
   w: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
@@ -169,6 +170,15 @@ export function writeDocx(input, o = {}) {
     const instr = f === "page" ? " PAGE " : f === "pages" ? " NUMPAGES " : ' DATE \\@ "yyyy-MM-dd" ';
     return `<w:fldSimple w:instr="${escAttr(instr)}"><w:r><w:t>${f === "date" ? "" : "1"}</w:t></w:r></w:fldSimple>`;
   };
+  // comments: every message of a thread is a comment of its own over the same range (replies name their parent in
+  // commentsExtended.xml, like Word writes them)
+  const threads = (o.comments || []).map((c) => [c, ...(c.replies || [])]);
+  let nextComment = 0;
+  const commentIds = threads.map((list) => list.map(() => nextComment++));
+  const commentXml = (r) =>
+    (commentIds[r.n] || [])
+      .map((id) => (r.type === "cstart" ? `<w:commentRangeStart w:id="${id}"/>` : `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`))
+      .join("");
   const inlineXml = (runs) => {
     let x = "";
     let link = null;
@@ -179,9 +189,10 @@ export function writeDocx(input, o = {}) {
       link = null;
       linkBody = "";
     };
-    for (const r of runs) {
+    for (const r of splitMarkers(runs)) {
       let piece;
-      if (isText(r)) piece = revisionXml(r);
+      if (r.type === "cstart" || r.type === "cend") piece = commentXml(r);
+      else if (isText(r)) piece = revisionXml(r);
       else if (r.type === "break") piece = "<w:r><w:br/></w:r>";
       else if (r.type === "image") piece = imageXml(r);
       else if (r.type === "textbox") piece = textboxXml(r);
@@ -310,6 +321,29 @@ export function writeDocx(input, o = {}) {
     addRel("footnotes", "footnotes.xml");
   }
 
+  if (nextComment) {
+    const pid = (id) => (0x10000000 + id).toString(16).toUpperCase();
+    const W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
+    let list = "";
+    let ex = "";
+    threads.forEach((msgs, t) =>
+      msgs.forEach((m, k) => {
+        const id = commentIds[t][k];
+        const initials = String(m.author || "?").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 3);
+        const lines = String(m.text).split("\n");
+        const paras = lines.map((x, i) => `<w:p${i === lines.length - 1 ? ` w14:paraId="${pid(id)}"` : ""}><w:r><w:t xml:space="preserve">${esc(x)}</w:t></w:r></w:p>`).join("");
+        list += `<w:comment w:id="${id}" w:author="${escAttr(m.author || "")}" w:date="${isoTime(m.ts)}" w:initials="${escAttr(initials)}">${paras}</w:comment>`;
+        ex += `<w15:commentEx w15:paraId="${pid(id)}"${k ? ` w15:paraIdParent="${pid(commentIds[t][0])}"` : ""} w15:done="${msgs[0].resolved ? 1 : 0}"/>`;
+      }));
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const ns = `xmlns:mc="${NS.mc}" xmlns:w14="${W14}" xmlns:w15="${W15}" mc:Ignorable="w14 w15"`;
+    files.push(["word/comments.xml", `${head}<w:comments xmlns:w="${NS.w}" ${ns}>${list}</w:comments>`]);
+    files.push(["word/commentsExtended.xml", `${head}<w15:commentsEx ${ns}>${ex}</w15:commentsEx>`]);
+    addRel("comments", "comments.xml");
+    rels.push('<Relationship Id="rIdCommentsEx" Type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" Target="commentsExtended.xml"/>');
+  }
+
   addRel("styles", "styles.xml");
   addRel("settings", "settings.xml");
   if (numIds.size) {
@@ -328,6 +362,7 @@ export function writeDocx(input, o = {}) {
     footnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : "",
     doc.header.length ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : "",
     doc.footer.length ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : "",
+    nextComment ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : "",
     '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
     '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>',
     "</Types>",
@@ -626,7 +661,10 @@ export function readDocx(bytes, o = {}) {
     fonts.minor = attr(child(find(t, "minorFont"), "latin"), "typeface") || fonts.minor;
     fonts.major = attr(child(find(t, "majorFont"), "latin"), "typeface") || fonts.major;
   }
-  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart };
+  const ctx = { report, fonts, charStyles: new Map(), styleNum: new Map(), rels, entries, media: {}, footnotes: {}, mediaByTarget: new Map(), counts: { images: 0, tables: 0, links: 0, lists: 0, footnotes: 0 }, part: mainPart, commentsSeen: new Set() };
+  const read = readComments(entries);
+  ctx.comments = read.comments;
+  ctx.commentIds = read.map;
   const stylesPart = [...rels.values()].find((r) => r.type === "styles")?.target;
   const st = readStyles(stylesPart ? zipText(entries, stylesPart) : null, ctx);
   ctx.charStyles = st.charStyles;
@@ -728,7 +766,6 @@ export function readDocx(bytes, o = {}) {
     model.meta.keywords = textOf(find(c, "keywords")).trim();
     model.meta.created = textOf(find(c, "created")).trim() || model.meta.created;
   }
-  if (entries["word/comments.xml"]) report.dropped("Comments (Office Studio does not support comments yet).");
   if (Object.keys(entries).some((n) => n.startsWith("word/charts/"))) report.dropped("Charts (their cached text may remain).");
   const c = ctx.counts;
   const paras = model.blocks.filter((b) => b.type === "paragraph").length;
@@ -740,8 +777,49 @@ export function readDocx(bytes, o = {}) {
   if (c.links) report.kept(`${plural(c.links, "link")}.`);
   if (Object.keys(ctx.footnotes).length) report.kept(`${plural(Object.keys(ctx.footnotes).length, "footnote")}.`);
   if (model.blocks.some((b) => b.type === "paragraph" && (b.pchg || b.pins || b.pdel || b.runs.some((r) => r.ins || r.del || r.fmt)))) report.kept("Tracked changes (insertions, deletions, format and paragraph changes with their authors; accept or reject them with Document ▸ Review Changes…).");
-  const doc = normalizeDoc(model);
-  return { doc, report };
+  const doc = unmarkComments(normalizeDoc(model), ctx.comments);
+  if (ctx.comments.length) report.kept(`${plural(ctx.comments.length, "comment")} with replies.`);
+  return { doc, report, comments: ctx.comments };
+}
+
+/** Word comments: `map` gives every comment id the number of its thread; replies belong to the thread they answer. */
+function readComments(entries) {
+  const comments = [];
+  const map = new Map();
+  const xml = zipText(entries, "word/comments.xml");
+  if (!xml) return { comments, map };
+  const state = new Map(); // paraId → { parent, done }
+  const ex = zipText(entries, "word/commentsExtended.xml");
+  if (ex) for (const e of findAll(parseXml(ex), "commentEx")) state.set(attr(e, "paraId"), { parent: attr(e, "paraIdParent"), done: ["1", "true"].includes(attr(e, "done")) });
+  const byPara = new Map(); // paraId → thread number
+  const line = (el) => el.children.map((c) => (typeof c === "string" ? "" : c.local === "t" ? textOf(c) : c.local === "tab" ? "\t" : c.local === "br" ? "\n" : line(c))).join("");
+  for (const el of findAll(parseXml(xml), "comment")) {
+    const ps = findAll(el, "p");
+    const msg = { author: attr(el, "author") || "", ts: parseTime(attr(el, "date")), text: ps.map(line).join("\n").trim() };
+    const ids = ps.map((p) => attr(p, "paraId")).filter(Boolean);
+    const st = state.get(ids[ids.length - 1]);
+    const parent = st?.parent ? byPara.get(st.parent) : undefined;
+    let n = parent;
+    if (parent !== undefined) (comments[parent].replies ||= []).push(msg);
+    else n = comments.push({ anchor: { kind: "doc" }, ...msg, ...(st?.done ? { resolved: true } : {}) }) - 1;
+    for (const id of ids) byPara.set(id, n);
+    map.set(attr(el, "id"), { n, root: parent === undefined });
+  }
+  return { comments, map };
+}
+
+/** The marker text for a comment range element; empty for replies and for text boxes. */
+function commentMark(el, ctx) {
+  const c = ctx.commentIds.get(attr(el, "id"));
+  if (!c?.root || ctx.inBox) return "";
+  if (el.local === "commentRangeStart") {
+    ctx.commentsSeen.add(c.n);
+    return marker(c.n);
+  }
+  if (el.local === "commentRangeEnd") return ctx.commentsSeen.has(c.n) ? marker(c.n, true) : "";
+  if (ctx.commentsSeen.has(c.n)) return ""; // a reference without a range marks a point
+  ctx.commentsSeen.add(c.n);
+  return marker(c.n) + marker(c.n, true);
 }
 
 /** Reads the block children of a body / cell / footnote / header element. */
@@ -848,6 +926,12 @@ function readParagraph(p, ctx) {
           state.rev = { [c.local]: String(attr(c, "author") || "Unknown").slice(0, 100) };
           walk(c, link);
           state.rev = prev;
+          break;
+        }
+        case "commentRangeStart":
+        case "commentRangeEnd": {
+          const m = commentMark(c, ctx);
+          if (m) para.runs.push({ text: m });
           break;
         }
         case "smartTag":
@@ -960,6 +1044,11 @@ function readRun(r, ctx, link, state, push, pageBreak) {
           state.skip = false;
           state.fieldLink = null;
         }
+        break;
+      }
+      case "commentReference": {
+        const m = commentMark(c, ctx);
+        if (m) push({ text: m });
         break;
       }
       case "instrText":

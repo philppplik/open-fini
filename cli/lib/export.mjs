@@ -106,7 +106,8 @@ export async function exportProject(doc, format, { pages = null, entries = {}, b
   const model = await officeModel(doc);
   let out;
   try {
-    out = await impl.save(model, fmt, { title: doc.name });
+    const { commentsForFile } = await import("../../app/src/engine/office/comments.js");
+    out = await impl.save(model, fmt, { title: doc.name, comments: commentsForFile(doc.comments) });
   } catch (e) {
     const canvas = /OffscreenCanvas|document is not defined|createImageBitmap|Image is not defined/.test(String(e?.message));
     throw new CliError(canvas ? `Exporting this ${kind} as ${fmt.toUpperCase()} needs rendering (pictures or charts); use the app (File ▸ Export).` : `Export failed: ${e.message}`, canvas ? EXIT.UNSUPPORTED : EXIT.PROBLEMS);

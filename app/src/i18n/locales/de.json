@@ -2637,7 +2637,6 @@
   "{n} open comment(s) of this document": "{n} offene(r) Kommentar(e) dieses Dokuments",
   "{n} page(s)": "{n} Seite(n)",
   "{n} remote edits were dropped while editing was paused": "{n} Änderungen anderer wurden verworfen, während die Bearbeitung pausiert war",
-  "{n} replies": "{n} Antworten",
   "{n} selected layer(s)": "{n} ausgewählte Ebene(n)",
   "{n} suggestion(s). Use the arrow keys and Enter.": "{n} Vorschläge. Mit den Pfeiltasten und Eingabe wählen.",
   "{n} unchanged paragraph(s)": "{n} unveränderte(r) Absatz/Absätze",
@@ -7134,5 +7133,8 @@
   "Uninstall VS Code extension": "VS Code-Erweiterung deinstallieren",
   "Unmerged commits": "Nicht zusammengeführte Commits",
   "Unsaved changes": "Nicht gespeicherte Änderungen",
-  "Unsaved changes stay in the autosaved copy on this device but will not be restored in safe mode. Restart now?": "Nicht gespeicherte Änderungen bleiben in der automatisch gesicherten Kopie auf diesem Gerät, werden im abgesicherten Modus aber nicht wiederhergestellt. Jetzt neu starten?"
+  "Unsaved changes stay in the autosaved copy on this device but will not be restored in safe mode. Restart now?": "Nicht gespeicherte Änderungen bleiben in der automatisch gesicherten Kopie auf diesem Gerät, werden im abgesicherten Modus aber nicht wiederhergestellt. Jetzt neu starten?",
+  "Next Comment": "Nächster Kommentar",
+  "Previous Comment": "Vorheriger Kommentar",
+  "There are no open comments.": "Es gibt keine offenen Kommentare."
 }

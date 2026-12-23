@@ -31,9 +31,12 @@ export function registerCollabCommands(app) {
     const ui = await commentUI(a);
     ui.setPinsVisible(!ui.pinsVisible());
   }, { icon: "eye", enabled: (a) => !!a.doc });
+  const office = (a) => a.studio === "office" && !!a.doc?.comments?.length;
+  def("comments.next", "Next Comment", async (a) => (await commentUI(a)).step(1), { icon: "chevron-down", shortcut: "Mod+Alt+PageDown", enabled: office });
+  def("comments.previous", "Previous Comment", async (a) => (await commentUI(a)).step(-1), { icon: "chevron-up", shortcut: "Mod+Alt+PageUp", enabled: office });
   // the Comments dock panel (Vector, Pixel, Layout, Code); studios without a dock (Office) open the Comments tab of the Collaboration window
   def("comments.panel", "Comments Panel", async (a) => {
-    if (a.studio === "office" && typeof a.officeUI?.showComments === "function") return a.officeUI.showComments(); // the whiteboard sidebar
+    if (a.studio === "office" && typeof a.officeUI?.showComments === "function") return a.officeUI.showComments(null, { toggle: true }); // beside the document (office/host.js), or the whiteboard sidebar
     const s = getStudio(a.studio);
     if (s && [...(s.top || []), ...(s.bottom || [])].includes("comments")) {
       await cm(a);
@@ -49,7 +52,7 @@ export function registerCollabCommands(app) {
   registerContextProvider({
     id: "collab.comment",
     priority: 12,
-    matches: (c) => !!c.app.doc && (["canvas-empty", "canvas-layers", "canvas-text", "table", "table-cell", "chart", "layers-row", "code-editor", "office-document", "office-slides", "web-element"].includes(c.kind)),
+    matches: (c) => !!c.app.doc && (["canvas-empty", "canvas-layers", "canvas-text", "table", "table-cell", "chart", "layers-row", "code-editor", "office-document", "office-slides", "office-sheet", "web-element"].includes(c.kind)),
     items: (c) => [{ label: "Add comment here…", icon: "chat-quote", shortcut: "Mod+Alt+M", run: () => c.app.run("collab.addCommentHere", { ctx: { kind: c.kind, x: c.x, y: c.y, data: c.data } }) }],
   });
   def("collab.versions", "Version History", async (a) => (await rt()).openCollab(a, "versions"), { icon: "clock-history", enabled: (a) => !!a.doc });

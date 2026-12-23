@@ -7,6 +7,9 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Comments in Document, Spreadsheet and Presentation** ([guide](docs/collaboration.md#comments-in-office-documents)): on text, cells and
+  objects, with replies, in a panel that is only there while something is open. They follow edits, survive DOCX, ODT, XLSX, ODS, PPTX and
+  ODP files, sync in a room, and the assistant can read, answer and resolve them.
 - **Spreadsheets in your language** ([guide](docs/office-sheet.md#numbers-dates-and-functions-in-your-language)): with a German interface
   cells, formula bar, charts and dialogs show and read 3,5, 28.10.2026 and =SUMME(A1;B1). English formulas still work, files stay the
   same, and *Settings ▸ General ▸ Number and function language* overrides it.
@@ -47,6 +50,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Comments**: a thread with a deleted message no longer disappears when the document is reopened; a sent reply no longer stays in the
+  reply field; Ctrl+Alt+M works in Office Studio.
 - **Spreadsheet**: 1,500 typed in German became 1500 and 3,5 became text. Editing a date or percent cell shows the date or percentage, not
   46323 or 0.5; text that starts with an apostrophe keeps it.
 - Page number and date fields survive saving and opening an HTML document.

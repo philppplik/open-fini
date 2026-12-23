@@ -39,6 +39,24 @@ export class OfficeWorkspace {
     this.#refreshPanels();
   }
 
+  /** Shows a comment: selects its text (ui/collab/comments-host.js ▸ reveal). */
+  revealAnchor(a) {
+    if (a?.kind !== "text") return;
+    let path;
+    try {
+      path = JSON.parse(a.path);
+    } catch {
+      return;
+    }
+    const p = M.getBlock(this.prj.model, path);
+    if (!p?.runs) return;
+    const max = M.paraLength(p);
+    const at = (offset) => ({ path, offset: Math.min(offset || 0, max) });
+    this.editor.setSelection({ anchor: at(a.from), focus: at(a.to ?? a.from) });
+    const pt = this.editor.posToDom(at(a.from));
+    (pt?.[0].nodeType === 1 ? pt[0] : pt?.[0].parentElement)?.scrollIntoView({ block: "center" });
+  }
+
   activate() {
     setPanelSlot(this.app, "doc-outline", { el: this.outlinePanel, show: () => this.#refreshPanels() });
     setPanelSlot(this.app, "doc-styles", { el: this.stylesPanel, show: () => this.#refreshPanels() });

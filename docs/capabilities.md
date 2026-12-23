@@ -22,8 +22,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | World | 218 | 15 | 4 | 15 | 9 | 0 | 25 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
-| Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1073** | **433** | **151** | — | **104** | **32** | **72** |
+| Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
+| **Total** | **1075** | **433** | **151** | — | **104** | **32** | **72** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -37,7 +37,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 22 of 433.
 * Assistant tools no skill names: 121 of 433.
 * Size of all tool definitions together: about 98k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1073. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1075. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -173,7 +173,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Whole app
 
 * Commands, collab (18): `collab.addComment`, `collab.addCommentHere`, `collab.chat`, `collab.commentMode`, `collab.comments`, `collab.leave`, `collab.open`, `collab.profile`, `collab.relayHelp`, `collab.resync`, `collab.saveVersion`, `collab.share`, `collab.shareCopy`, `collab.shareDocument`, `collab.shareLive`, `collab.stopSharing`, `collab.toggleComments`, `collab.versions`
-* Commands, comments (1): `comments.panel`
+* Commands, comments (3): `comments.next`, `comments.panel`, `comments.previous`
 * Commands, ext (1): `ext.manage`
 * Commands, file (30): `file.clearRecent`, `file.close`, `file.docSetup`, `file.export`, `file.exportJPG`, `file.exportOra`, `file.exportPDF`, `file.exportPNG`, `file.exportPalette.aco`, `file.exportPalette.ase`, `file.exportPalette.gpl`, `file.exportSVG`, `file.exportWEBP`, `file.extractPages`, `file.importPalette`, `file.importReport`, `file.insertPdf`, `file.lock`, `file.new`, `file.open`, `file.openFolder`, `file.openRecent`, `file.pasteSystem`, `file.place`, `file.placeFiles`, `file.preflight`, `file.save`, `file.saveAll`, `file.saveAs`, `file.saveAsOfini`
 * Commands, help (21): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`

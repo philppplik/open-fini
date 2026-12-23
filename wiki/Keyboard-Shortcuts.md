@@ -218,6 +218,13 @@ A tool key is a single letter pressed while the canvas has focus. Several tools 
 | Send to Back | `Mod+Shift+[` |  | `arrange.back` |
 | Ungroup | `Mod+Shift+G` |  | `arrange.ungroup` |
 
+### Comments
+
+| Command | Shortcut | Alternative | Id |
+| --- | --- | --- | --- |
+| Next Comment | `Mod+Alt+PageDown` |  | `comments.next` |
+| Previous Comment | `Mod+Alt+PageUp` |  | `comments.previous` |
+
 ### Layer
 
 | Command | Shortcut | Alternative | Id |

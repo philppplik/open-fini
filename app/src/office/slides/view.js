@@ -5,6 +5,7 @@
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
+import { anchorLabel } from "../comment-places.js";
 import { officeItemAnchor } from "../../collab/anchors.js";
 import { setPanelSlot } from "../../ui/panels/slots.js";
 import { ribbon, button, colorPicker, fontControls, dragGesture, officeContextMenu, openDialog } from "../toolkit/ui.js";
@@ -581,6 +582,7 @@ export class SlidesView {
       this.lastTextSel = r && r.end > r.start ? { id, slide: this.slide.id, ...r } : null;
     }, { once: true });
     target.addEventListener("keydown", (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.altKey) return; // app shortcuts such as comments
       ev.stopPropagation();
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -717,6 +719,7 @@ export class SlidesView {
   onKey(ev) {
     if (this.editing) return;
     const mod = ev.ctrlKey || ev.metaKey;
+    if (mod && ev.altKey) return; // app shortcuts such as comments
     const k = ev.key;
     const nudge = ev.shiftKey ? 10 : 1;
     const arrows = { ArrowLeft: [-nudge, 0], ArrowRight: [nudge, 0], ArrowUp: [0, -nudge], ArrowDown: [0, nudge] };
@@ -1026,6 +1029,20 @@ export class SlidesView {
     const e = this.selected[0];
     if (e) return officeItemAnchor({ item: `obj:${s.id}/${e.id}`, label: (e.text || (e.type === "image" ? t("Picture") : e.type)).slice(0, 80) });
     return officeItemAnchor({ item: `slide:${s.id}`, label: M.slideTitle(s) || t("Slide {n}", { n: M.slideIndex(this.deck, s.id) + 1 }) });
+  }
+
+  anchorLabel(a) {
+    return anchorLabel(a, this.deck, { slide: (n) => t("Slide {n}", { n }) });
+  }
+
+  /** Where a comment is on screen: the corner of its object, or of the slide (ui/collab/overlay.js). */
+  anchorRects(a) {
+    const m = /^(?:slide:|obj:)([^/]+)(?:\/(.+))?$/.exec(a?.item || "");
+    if (!m || m[1] !== this.slide?.id || this.mode === "sorter" || !this.frame?.isConnected) return null;
+    const f = this.frame.getBoundingClientRect();
+    if (!f.width) return null;
+    const e = m[2] && this.slide.elements.find((x) => x.id === m[2]);
+    return { rects: [], pin: e ? { x: f.left + (e.x + e.w) * this.scale, y: f.top + Math.max(24, e.y * this.scale + 8) } : { x: f.left + 12, y: f.top + 24 } };
   }
 
   revealAnchor(a) {

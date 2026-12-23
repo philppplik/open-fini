@@ -652,7 +652,7 @@ class CollabController {
   #remoteComment(docId, op, sender, isHost) {
     const doc = this.app.docs.find((d) => d.id === docId);
     if (!doc) return;
-    if (this.host.applyRemote(doc, op, sender, isHost)) {
+    if (this.host.applyRemote(doc, op, sender, isHost, canDo(this.session?.room.roleOf(sender), "op"))) {
       const mentioned = (op.thread?.messages?.[0]?.mentions || op.msg?.mentions || []).includes(this.session?.id);
       if (mentioned && this.app.prefs.collabNotify) {
         const who = this.session.member(sender)?.profile?.nick || "?";
