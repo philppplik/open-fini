@@ -7,6 +7,9 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Mail merge in Document** ([guide](docs/office-studio.md#editing)): a letter for every row of a spreadsheet or CSV file, with a preview
+  of each letter, as one PDF, one document or separate files. Fields are kept in Word, OpenDocument and Rich Text files. Vibe has the tool
+  `office_mail_merge` and the skill `mail-merge-letters`.
 - **Different first page and odd/even headers and footers in Document**: in *Document ▸ Header & Footer…*, kept in Word, OpenDocument
   and Rich Text files and in PDF exports.
 - **Captions and cross-references in Document** ([guide](docs/office-studio.md#editing)): numbered captions for pictures and tables, and

@@ -45,7 +45,7 @@ When a limit is closed, it is removed from the *Known limits* section of the app
 | Vibe edits are not tracked | tools write directly | when track changes is on, tool writes become revisions authored *Vibe (AI)* | medium | S | closed |
 | ODT has no columns | the ODT writer wrote one column | `text:section` with `style:columns` | medium | S | closed |
 | PDF uses standard fonts (no characters outside Windows-1252) | the document PDF path uses the base-14 fonts | embed added fonts through the Layout engine's font embedding | high | M | open |
-| Mail merge, drawing shapes, page borders | not modeled | one by one | medium | L | open |
+| Drawing shapes, page borders | not modeled | one by one | medium | L | open |
 | Equations become plain text | no OMML model | read OMML into the TeX subset of the whiteboard | low | L | open |
 
 ## Presentation
