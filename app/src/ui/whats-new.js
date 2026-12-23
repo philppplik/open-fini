@@ -3,6 +3,20 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.2",
+    title: "Build apps, private AI on your device, World Studio with materials and animation",
+    items: [
+      { icon: "shield-check", title: "Important fixes", text: "If you use beta 1, please update. Repairing a design file no longer empties its texts (the original file was never changed, so you can open it again). What you type while a file is being saved, or right before you close it, is no longer lost. World Studio no longer fills the memory of your graphics card." },
+      { icon: "stars", title: "Build your own apps", text: "Describe an app in the Vibe Studio, adjust the short plan and watch it grow. It can store data, errors are found and fixed automatically, and one undo takes back a change." },
+      { icon: "shield-lock", title: "Private AI on this device", text: "In the desktop app, one click downloads an AI model that fits your computer. It is free, needs no account and works offline." },
+      { icon: "box", title: "World Studio grows up (Labs)", text: "Shape objects point by point, choose from more than 70 materials, animate objects, lights and cameras, or ask the assistant to build a scene. Open the template Aurora Isle to look around." },
+      { icon: "folder2-open", title: "Work directly in your folders", text: "Code and Vibe save into the opened folder and notice changes by other programs. The desktop app also has a real terminal, and nothing starts in a folder before you trust it." },
+      { icon: "file-earmark-text", title: "Office: mail merge, comments, animations", text: "Write letters to a whole list, comment in documents, spreadsheets and presentations, animate slides, and add captions and cross-references. Spreadsheets read numbers, dates and functions in your language." },
+      { icon: "layout-text-window", title: "Master pages in Layout", text: "Header, footer and page number for all pages at once, with left and right sides, and single changes per page." },
+      { icon: "collection", title: "Icons and transparent pictures", text: "Search icons in the new Assets panel and see their license before you place them. Proto designs can have a transparent canvas and export as pictures." },
+    ],
+  },
+  {
     version: "1.4.0-beta.1",
     title: "World Studio preview, gradients, grids and vectors",
     items: [
