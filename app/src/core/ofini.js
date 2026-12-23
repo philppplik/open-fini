@@ -12,6 +12,7 @@ import { WebProject, attachWeb } from "./web.js";
 import { OfficeProject } from "./office.js";
 import { walk } from "./nodes.js";
 import { migrateDocumentJson } from "./ofini-migrate.js";
+import { usesOverrides, loadMasterSync } from "../engine/layout/masters.js";
 import { dlState, buildPageDL, ensureMeshEngine, ensureGradientEngine, gradientExtras } from "../engine/dl.js";
 import { loadPixelEngine } from "../engine/pixel/registry.js";
 import { renderToCanvas } from "../engine/backends/canvas.js";
@@ -71,6 +72,7 @@ export async function saveOfini(doc, { embedMedia = false, session = false } = {
     },
     { masters: true },
   );
+  if (usesOverrides(doc)) jobs.push(loadMasterSync()); // changed master items follow their master from the first edit on
   await Promise.all(jobs);
   if (doc.web?.gitFiles) for (const [name, bytes] of Object.entries(doc.web.gitEntries())) files[name] = [bytes, { level: 0 }]; // history travels with the file; objects are already zlib-compressed
   if (officeEntries) for (const [name, bytes] of Object.entries(officeEntries)) files[name] = [bytes, { level: 0 }]; // Office Studio images

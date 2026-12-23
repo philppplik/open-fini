@@ -151,6 +151,8 @@ registry, [reference with every option](capabilities.md#registry-reference)). `o
 ofini layout page-list book.ofini --json
 ofini layout page-create book.ofini --after page:last --count 4 --in-place
 ofini layout page-delete book.ofini --pages page:5-6 --dry-run
+ofini layout master-create book.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner --in-place
+ofini layout master-item-override book.ofini --pages page:3 --items Header --text "Contents" --in-place
 ```
 
 Pages are named by reference: `page:3`, `page:3-8`, `page:5-`, `page:odd`, `page:even`, `page:inner` (all but the first and

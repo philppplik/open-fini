@@ -10,7 +10,13 @@ export async function runCommand(app, id, args) {
   const cap = (await loadCapabilities(id.split(".")[0])).get(id);
   const cmd = cap.surfaces.command || {};
   try {
-    const input = { ...cmd.input?.(app), ...args };
+    const input = { ...cmd.input?.(app, args), ...args };
+    if (cmd.ask) {
+      // a dialog fills in what is missing; it returns null when the person cancels
+      const answer = await (await import("../../ui/master-dialogs.js"))[cmd.ask](app, input, args);
+      if (!answer) return null;
+      Object.assign(input, answer);
+    }
     if (cmd.confirm) {
       const c = cmd.confirm(app, input);
       const { confirmDialog } = await import("../../ui/dialogs.js");

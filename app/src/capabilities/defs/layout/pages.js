@@ -147,4 +147,20 @@ export default [
       return { summary: `Deleted page ${nums}.`, deleted: gone.length };
     },
   },
+  {
+    id: "layout.facing.update",
+    label: N_("Facing Pages"),
+    summary: "Switches facing pages on or off: page 1 alone on the right, then left and right pages side by side.",
+    keywords: ["double page", "spreads", "book"],
+    input: { type: "object", properties: { facing: { type: "boolean", description: "true: left and right pages side by side" } }, required: ["facing"], additionalProperties: false },
+    output: { type: "object", properties: { facing: { type: "boolean" } } },
+    access: "write",
+    undo: "step",
+    surfaces: { ...TOOL, command: { id: "layout.facingPages", when: "doc", input: (app) => ({ facing: !app.doc.settings.facing }) } },
+    examples: [{ says: "Show facing pages like in a book", input: { facing: true } }],
+    run(ctx, a) {
+      ctx.doc.setFacing(a.facing);
+      return { summary: a.facing ? "Pages face each other now." : "Pages lie side by side now.", facing: a.facing };
+    },
+  },
 ];

@@ -7,6 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Layout: complete master pages** ([user guide](docs/studios.md#layout-studio)): *New master page…* starts with header, footer and page number on the pages you choose. Masters can be based on another one, have a left and a right side, be made from a page, duplicated, dragged onto pages or applied to a range. Change, hide, restore or detach a single master item on one page (`Mod+Shift`+click): only the change is the page's own, the rest keeps following the master. Running headers show the document name or the current heading. The assistant (`layout_master`), MCP definitions and `ofini layout master-…` do the same, "header, footer and page number on all inner pages" in one call. Documents that use the new options are format version 5.
 - **Capability registry** ([ADR 0039](docs/adr/0039-capability-registry.md), [reference](docs/capabilities.md#registry-reference)): a function is defined once, and its command, palette entry, assistant tool, MCP tool definition, `ofini` command and docs are derived from it, with one undo step, a dry run and errors that say how to repair the call. Layout's page functions are the first: the assistant can now list, add, copy, move and delete pages by reference (`layout_page`, `page:3-8`), and `ofini layout page-…` does the same without a window. `add_page` and `reorder_pages` work as before.
 - **The command palette finds commands by other words**, for example “parent page” for master pages.
 - **Opened folders are edited on disk** ([user guide](docs/code-studio.md#folders-on-disk), [ADR 0040](docs/adr/0040-folders-on-disk.md)): Code and Vibe studios, in the desktop app and in browsers that can write to folders. *Save* writes the files, so a build in the terminal sees your edits, and changes made by Git or other programs appear by themselves. If a file changed on both sides, you compare and choose. The assistant's edits, their undo and checkpoints work on the folder too. *Save to a Folder…* turns a project inside a document into a folder. Other browsers open a copy as before and say so.
@@ -31,6 +32,8 @@ All notable changes to OpenFini are documented here. The format follows
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **File Doctor kept no text:** it took every text of a design file for unreadable, and a repair (also `ofini doctor --fix`) replaced it with empty text. Texts are now checked in the shape the app saves.
+- **Layout: undo after deleting a master page** brings the master back; before, the pages referred to a master that no longer existed. The *Facing pages* switch can be undone too. Exporting single layers of a page keeps its page number.
 - **World Studio: the triangle count in the status bar was one change behind.** It now follows the frame that drew the change. Concave faces draw correctly, and straight front and side views show the grid on the plane that faces them.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
   closing right after typing in Code asks first; a document of the last session that cannot be read moves to
