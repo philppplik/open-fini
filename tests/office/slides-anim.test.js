@@ -153,3 +153,18 @@ test("PowerPoint: unknown effects become simple ones and are reported, groups mo
   assert.deepEqual(list.slice(2).map((a) => [a.el, a.para, a.start]), [["a", 1, "click"], ["a", 2, "with"], ["b", 1, "with"], ["b", 2, "with"]]);
   assert.equal(notes.length, 3);
 });
+
+test("the assistant sets animations as one undo step and gets plain errors", async () => {
+  const { slidesTools } = await import("../../app/src/vibe/tools/office-slides.js");
+  const { Doc } = await import("../../app/src/core/doc.js");
+  const { OfficeProject } = await import("../../app/src/core/office.js");
+  const doc = new Doc({ name: "x", studio: "office", width: 10, height: 10, pages: 1 });
+  doc.office = new OfficeProject(deckWith([]), "slides");
+  const run = (n, a) => slidesTools({ doc }).find((x) => x.name === n).run(a);
+  const r = await run("slides_animate", { slide: "1", animations: [{ element: "box", effect: "fly", direction: "left", start: "after" }, { element: "list", effect: "fade", paragraphs: true }, { element: "box", kind: "path", path: "circle" }] });
+  assert.deepEqual([r.animations, r.clicks], [5, 4]);
+  assert.equal((await run("slides_describe", {})).slides[0].animations[1].paragraph, 1);
+  doc.undo();
+  assert.equal(doc.office.model.slides[0].anims, undefined);
+  for (const [a, m] of [[{ element: "nope" }, /no element/], [{ element: "box", effect: "spin" }, /not an effect of in/], [{ element: "box", kind: "path", path: "Q1" }, /path must be/], [{ element: "list", paragraph: 9 }, /3 paragraphs/]]) await assert.rejects(async () => run("slides_animate", { slide: "1", animations: [a] }), m);
+});

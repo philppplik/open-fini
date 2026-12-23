@@ -7,6 +7,9 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Animations in Presentation** ([guide](docs/office-slides.md#animations)): entrance, emphasis, exit and motion paths for every object,
+  also paragraph by paragraph, on click, with or after the previous one. They play in the slide show, stand still with reduced motion,
+  are kept in PowerPoint and OpenDocument files, and the assistant can set them.
 - **Comments in Document, Spreadsheet and Presentation** ([guide](docs/collaboration.md#comments-in-office-documents)): on text, cells and
   objects, with replies, in a panel that is only there while something is open. They follow edits, survive DOCX, ODT, XLSX, ODS, PPTX and
   ODP files, sync in a room, and the assistant can read, answer and resolve them.
