@@ -3,7 +3,7 @@ import { installState, officeFixture, pageDesignFixture } from "./lib.mjs";
 import { codeProject } from "./code.journey.mjs";
 
 /** Visible texts with a contrast below 3:1 and icons without a picture, as "ratio text (class)". */
-const unreadable = () => {
+export const unreadable = () => {
   const rgba = (c) => {
     const srgb = /color\(srgb ([^)]+)\)/.exec(c);
     const n = (srgb ? srgb[1] : /\(([^)]+)\)/.exec(c)?.[1] || "").split(/[ ,/]+/).filter(Boolean).map(Number);
@@ -13,9 +13,9 @@ const unreadable = () => {
   const lum = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * (c[i] / 255 <= 0.03928 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
   const up = (e) => e.assignedSlot || e.parentElement || e.getRootNode().host || null;
   const found = new Set();
-  for (const e of document.querySelectorAll(".of-layout *")) {
+  for (const e of document.querySelectorAll(".of-layout *, sl-dialog[open] *")) {
     const box = e.getBoundingClientRect();
-    if (box.width < 2 || box.height < 2 || e.closest(".cm-editor, [disabled], .is-disabled") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    if (box.width < 2 || box.height < 2 || e.closest(".cm-editor, .of-oed__flow, [disabled], .is-disabled") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     if (e.localName === "sl-icon") {
       if (!e.shadowRoot?.querySelector("svg")?.childElementCount) found.add(`no icon ${e.name || e.src}`);
       continue;
