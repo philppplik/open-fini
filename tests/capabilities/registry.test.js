@@ -99,6 +99,34 @@ test("every example of every capability runs, dry-runs without a trace and is on
   }
 });
 
+test("prepare runs before the step and again when the document changed; after and pictures", async () => {
+  const doc = newDoc(1);
+  let tries = 0;
+  let shown = 0;
+  const cap = defineCapability(base({
+    dryRun: true,
+    async prepare(ctx) {
+      tries++;
+      await null;
+      if (tries === 1) runCapability(layout.get("layout.page.create"), { doc: ctx.doc });
+      return tries;
+    },
+    run(ctx, _input, ready) {
+      ctx.after(() => shown++);
+      doc.name = `Ready ${ready}`;
+      return { images: [{ mime: "image/png", data: "AA==" }] };
+    },
+  }));
+  const app = { doc, page: doc.pages[0] };
+  await runCapability(cap, { doc, app });
+  assert.deepEqual([tries, shown, doc.name], [2, 1, "Ready 2"]);
+  await runCapability(cap, { doc, app }, {}, { dryRun: true });
+  assert.equal(shown, 1, "nothing is shown after a dry run");
+  const r = await callMcpTool(new CapabilityRegistry([cap]), { doc }, "layout_frame", {}, { allow: ["read", "write"] });
+  assert.deepEqual(r.content[1], { type: "image", mimeType: "image/png", data: "AA==" });
+  assert.equal(r.structuredContent.images, undefined);
+});
+
 test("page references", () => {
   const doc = newDoc(6);
   const nums = (ref, o) => resolvePages(doc, ref, o).map((p) => doc.pages.indexOf(p) + 1);

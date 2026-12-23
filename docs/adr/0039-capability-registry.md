@@ -38,7 +38,10 @@ and a fix in one place was missing in the others. All tool definitions together 
 
 - New document functions are written as capabilities. Existing ones move over studio by studio;
   [capabilities.md](../capabilities.md) counts the commands that are not linked yet.
-- A write must be synchronous inside its undo step. Slow preparation (decoding, network) has to happen before it, in a separate capability.
+- A write must be synchronous inside its undo step. Slow preparation (decoding, building geometry, loading a module) goes into
+  `prepare(ctx, input)`, which runs before the step; its value is the third argument of `run`. When the document changed in the
+  meantime, it is prepared again, at most three times. `ctx.after(fn)` runs after the step, with a window only and never in a dry run.
+- A result may hold pictures, `images: [{ mime, data }]` with base64 data: the assistant and MCP clients get them as pictures.
 - The MCP adapter is ready, but no server offers Layout yet: the running MCP server still serves Proto only. Generalizing it is task S1.4.
 
 ## Alternatives

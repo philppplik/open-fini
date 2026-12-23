@@ -44,6 +44,14 @@ export function runTool(caps, host, args = {}, opts = {}) {
   return runCapability(cap, host, input, { ...opts, dryRun: dryRun === true });
 }
 
+/** A result with pictures as content blocks (vibe/tools: text and images); other results stay as they are. */
+export function resultBlocks(r) {
+  if (!r?.images?.length) return r;
+  const { images, ...rest } = r;
+  return [{ type: "text", text: JSON.stringify(rest) }, ...images.map(({ mime, data }) => ({ type: "image", mime, data }))];
+}
+
+const blocks = (r) => (typeof r?.then === "function" ? r.then(resultBlocks) : resultBlocks(r));
 const readable = (fn) => {
   const wrap = (err) => {
     if (!(err instanceof CapabilityError)) return err;
@@ -74,7 +82,7 @@ export function capabilityTools(registry, app) {
   const host = { app };
   const out = [];
   for (const [name, caps] of registry.tools()) {
-    out.push({ name, description: toolDescription(caps), inputSchema: toolSchema(caps), keywords: caps.flatMap((c) => c.keywords), ...permission(caps[0]), run: readable((a, c) => runTool(caps, host, a, { signal: c?.signal })) });
+    out.push({ name, description: toolDescription(caps), inputSchema: toolSchema(caps), keywords: caps.flatMap((c) => c.keywords), ...permission(caps[0]), run: readable((a, c) => blocks(runTool(caps, host, a, { signal: c?.signal }))) });
   }
   for (const cap of registry.list()) {
     for (const al of cap.surfaces.aliases || []) {

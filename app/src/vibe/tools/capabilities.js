@@ -4,8 +4,9 @@
 import { CapabilityRegistry } from "../../capabilities/registry.js";
 import { capabilityTools as toTools } from "../../capabilities/adapters/tool.js";
 import layout from "../../capabilities/defs/layout/index.js";
+import world from "../../capabilities/defs/world/index.js";
 
-const registry = new CapabilityRegistry(layout);
+const registry = new CapabilityRegistry([...layout, ...world]);
 
 export function capabilityTools(app) {
   return toTools(registry, app);

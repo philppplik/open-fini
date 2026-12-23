@@ -19,24 +19,24 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 91 | 34 | 8 | 34 | 15 | 32 | 15 |
-| World | 218 | 0 | 0 | 0 | 0 | 0 | 13 |
+| World | 218 | 15 | 4 | 15 | 9 | 0 | 25 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1073** | **418** | **147** | — | **95** | **32** | **60** |
+| **Total** | **1073** | **433** | **151** | — | **104** | **32** | **72** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
 ## Gaps
 
-* Studios without assistant tools of their own: World.
+* Studios without assistant tools of their own: none.
 * Studios without commands: none.
-* Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
+* Studios with fewer than four skills: Pixel, Vibe, Presentation.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 418.
-* Assistant tools no skill names: 121 of 418.
-* Size of all tool definitions together: about 92k tokens (4 characters per token, an estimate).
+* Assistant tools an external agent can call over MCP: 22 of 433.
+* Assistant tools no skill names: 121 of 433.
+* Size of all tool definitions together: about 98k tokens (4 characters per token, an estimate).
 * Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1073. The others have no link to a tool yet.
 
 ## Items per studio
@@ -141,10 +141,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### World
 
 * Commands, world (218): `world.add.box`, `world.add.camera`, `world.add.capsule`, `world.add.cone`, `world.add.cylinder`, `world.add.disc`, `world.add.empty`, `world.add.grid`, `world.add.heart`, `world.add.icosphere`, `world.add.knot`, `world.add.light.area`, `world.add.light.hemi`, `world.add.light.point`, `world.add.light.spot`, `world.add.light.sun`, `world.add.mascot`, `world.add.plane`, `world.add.prism`, `world.add.pyramid`, `world.add.rounded-box`, `world.add.sphere`, `world.add.stairs`, `world.add.star`, `world.add.torus`, `world.add.tube`, `world.addMenu`, `world.anim.auto`, `world.anim.clear`, `world.anim.cut`, `world.anim.dolly`, `world.anim.followPath`, `world.anim.key`, `world.anim.key.location`, `world.anim.key.rotation`, `world.anim.key.scale`, `world.anim.lookAt`, `world.anim.marker`, `world.anim.nextKey`, `world.anim.orbit`, `world.anim.play`, `world.anim.prevKey`, `world.anim.timeline`, `world.anim.turntable`, `world.apply.all`, `world.apply.location`, `world.apply.rotation`, `world.apply.scale`, `world.clearParent`, `world.cursorReset`, `world.cursorToSelected`, `world.delete`, `world.deselect`, `world.duplicate`, `world.duplicateLinked`, `world.edit.boundary`, `world.edit.checker`, `world.edit.done`, `world.edit.edges`, `world.edit.faces`, `world.edit.less`, `world.edit.linked`, `world.edit.loop`, `world.edit.material`, `world.edit.more`, `world.edit.nonManifold`, `world.edit.normal`, `world.edit.random`, `world.edit.ring`, `world.edit.sharp`, `world.edit.toggle`, `world.edit.vertices`, `world.export.glb`, `world.export.gltf`, `world.export.obj`, `world.export.ply`, `world.export.stl`, `world.grid.axonometric`, `world.grid.dimetric`, `world.grid.hex`, `world.grid.isometric`, `world.grid.polar`, `world.grid.rect`, `world.grid.square`, `world.grid.toggle`, `world.grid.triangular`, `world.group`, `world.hide`, `world.import`, `world.join`, `world.keymap.blender`, `world.keymap.simple`, `world.localSpace`, `world.material.bake`, `world.material.nodes`, `world.material.show`, `world.mesh.adjust`, `world.mesh.bevel`, `world.mesh.bevelVertices`, `world.mesh.bisect`, `world.mesh.bridge`, `world.mesh.clearSeam`, `world.mesh.clearSharp`, `world.mesh.crease`, `world.mesh.deleteEdges`, `world.mesh.deleteFaces`, `world.mesh.deleteOnlyFaces`, `world.mesh.deleteVertices`, `world.mesh.dissolveEdges`, `world.mesh.dissolveFaces`, `world.mesh.dissolveLimited`, `world.mesh.dissolveVertices`, `world.mesh.duplicate`, `world.mesh.edgeSlide`, `world.mesh.extrude`, `world.mesh.extrudeIndividual`, `world.mesh.extrudeNormals`, `world.mesh.fill`, `world.mesh.flipNormals`, `world.mesh.gridFill`, `world.mesh.hull`, `world.mesh.inset`, `world.mesh.knife`, `world.mesh.loopCut`, `world.mesh.markSeam`, `world.mesh.markSharp`, `world.mesh.mergeActive`, `world.mesh.mergeCenter`, `world.mesh.mergeCursor`, `world.mesh.mergeDistance`, `world.mesh.mirror`, `world.mesh.poke`, `world.mesh.recalcNormals`, `world.mesh.rip`, `world.mesh.screw`, `world.mesh.separateLoose`, `world.mesh.separateMaterial`, `world.mesh.separateSelected`, `world.mesh.shadeFlat`, `world.mesh.shadeSmooth`, `world.mesh.smooth`, `world.mesh.solidify`, `world.mesh.spin`, `world.mesh.split`, `world.mesh.subdivide`, `world.mesh.symmetrize`, `world.mesh.triangulate`, `world.mesh.trisToQuads`, `world.mesh.workplane`, `world.normalSpace`, `world.origin.bottom`, `world.origin.cursor`, `world.origin.geometry`, `world.overlay.marks`, `world.overlay.normals`, `world.overlay.orientation`, `world.overlay.stats`, `world.parent`, `world.pivot.active`, `world.pivot.bounds`, `world.pivot.cursor`, `world.pivot.individual`, `world.pivot.median`, `world.prop.connected`, `world.prop.constant`, `world.prop.linear`, `world.prop.root`, `world.prop.sharp`, `world.prop.smooth`, `world.prop.sphere`, `world.prop.toggle`, `world.rename`, `world.selectAll`, `world.selectChildren`, `world.selectInvert`, `world.selectParent`, `world.shading.material`, `world.shading.rendered`, `world.shading.solid`, `world.shading.wireframe`, `world.shading.xray`, `world.shape.box`, `world.shape.circle`, `world.shape.lasso`, `world.snap`, `world.snap.edge`, `world.snap.face`, `world.snap.grid`, `world.snap.vertex`, `world.toggleLock`, `world.tool.move`, `world.tool.rotate`, `world.tool.scale`, `world.tool.select`, `world.transform.move`, `world.transform.rotate`, `world.transform.scale`, `world.unhideAll`, `world.view.alignCamera`, `world.view.back`, `world.view.bottom`, `world.view.camera`, `world.view.fly`, `world.view.frameAll`, `world.view.frameSelected`, `world.view.front`, `world.view.left`, `world.view.local`, `world.view.lookThrough`, `world.view.opposite`, `world.view.ortho`, `world.view.quad`, `world.view.right`, `world.view.top`, `world.workplane.front`, `world.workplane.ground`, `world.workplane.side`, `world.workplane.view`
-* Assistant tools (0): none
-* Skills (0): none
+* Assistant tools (15): `world_describe`, `world_screenshot`, `world_lint`, `world_materials`, `world_new`, `world_create`, `world_edit`, `world_arrange`, `world_mesh`, `world_material`, `world_light`, `world_camera`, `world_animate`, `world_to_scene`, `world_export`
+* Skills (9): `studio-guide-world`, `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`, `world-camera-animation`, `world-game-assets`, `world-to-scene`
 * MCP tools (0): none
-* CLI commands (13): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world render`
+* CLI commands (25): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world render`, `world scene-get`, `world object-create`, `world object-update`, `world object-duplicate`, `world object-move`, `world object-delete`, `world arrangement-apply`, `world mesh-update`, `world material-apply`, `world light-update`, `world camera-update`, `world animation-apply`
 
 ### Shared: Vector, Pixel, Layout
 
@@ -487,3 +487,399 @@ Turns master items on single pages into normal items that no longer follow the m
 Examples:
 
 * Detach the header on page 4 from the master: `ofini layout master-item-detach file.ofini --pages page:4 --items Header`
+
+### Read the Scene (`world.scene.get`)
+
+Reads the open 3D scene as a short outline: every object with id, type, name, position, size, materials and movement, plus light, camera and timeline. Call it first, and again when you are unsure where things are.
+
+* Access: read, reads only.
+* Where: tool `world_describe`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `object` | string | Only this object and what is inside it |
+| `depth` | integer | Levels of groups to open Default: `3` |
+| `max` | integer | Most lines Default: `150` |
+| `json` | boolean | Also the full data of `object` |
+
+Examples:
+
+* What is in this scene?: `ofini world scene-get file.ofini`
+
+### Look at the Scene (`world.scene.render`)
+
+Shows you a picture of the 3D scene: through its camera, from a side, or as a sheet of four views. Look after every larger step and correct what you see.
+
+* Access: read, reads only.
+* Where: tool `world_screenshot`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `view` | `camera`, `hero`, `front`, `back`, `left`, `right`, `top`, `low`, `high`, `isometric`, `sheet` | camera (default), a direction, or sheet: hero, front, right and top in one picture |
+| `objects` | string or list of string | Look closely at these: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `camera` | string | Through this camera |
+| `time` | number | Moment of the animation in seconds |
+| `width` | integer | Pixels Default: `768` |
+
+Examples:
+
+* How does it look?: `{"width":160}`
+* Check the tower from all sides: `{"view":"sheet","width":160}`
+
+### Check the Scene (`world.scene.check`)
+
+Finds mistakes in the 3D scene: objects that float, are buried or doubled, a camera that shows nothing, missing light, broken meshes, too many triangles. Every finding says how to fix it. Run it before you finish.
+
+* Access: read, reads only.
+* Where: tool `world_lint`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` | string or list of string | Only these: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `profile` | `web`, `print`, `realtime` | Budgets: web page, 3D printing or a game Default: `"web"` |
+| `notes` | boolean | Also small remarks |
+
+Examples:
+
+* Is anything wrong with the scene?: `{}`
+
+### List Materials (`world.material.list`)
+
+Searches the built-in starter materials (metal, glass, wood, stone, ground, moving water and more) and lists those of the scene, with the settings each one has.
+
+* Access: read, reads only.
+* Where: tool `world_materials`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `search` | string | Words such as “old wood” or “gold” |
+| `group` | `basic`, `metal`, `glass`, `wood`, `stone`, `ground`, `built`, `soft`, `special`, `moving` | Only this group |
+
+Examples:
+
+* Which kinds of metal are there?: `{"group":"metal"}`
+
+### New World Scene (`world.scene.create`)
+
+Opens a new, empty 3D scene with a camera and light. Use it when no World scene is open; keep the open one when the person wants to change it.
+
+* Access: write, changes the document. No undo: It opens a new document; close it to undo.
+* Where: tool `world_new`
+* Needs the window: without a window use “ofini new world”
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `title` (required) | string | Name of the scene |
+| `look` | `studio`, `product`, `dramatic`, `day`, `overcast`, `golden-hour`, `sunset`, `night`, `moonlight`, `neon`, `clay` | Light to start with Default: `"studio"` |
+| `size` | list of integer | Picture size [width, height], default 1920 × 1080 |
+
+Examples:
+
+* Start a 3D scene for an island: `{"title":"Island","look":"day"}`
+
+### Create Objects (`world.object.create`)
+
+Adds objects to the 3D scene; many at once, nested with children. Each has a type: box, rounded-box, sphere, icosphere, cylinder, cone, torus, tube, capsule, pyramid, prism, plane, grid, disc, stairs, star, heart, knot; terrain (shape island, hills, mountain, dunes, valley), rock, tree (style round, pine, palm, bare), bush, cloud; extrude (svg outline, depth), lathe (profile [[radius, height]…]), pipe (points, radius); group, light (kind), sun, spot, camera, copy (of). Fields: name, size [x,y,z] in meters (or radius, height, radius1/radius2 for cone, inner/outer for tube), position [x,y,z] of the middle, rotation in degrees, on ("ground" or an object it stands on: then position only needs x and z, y lifts it), material (starter name, #rrggbb, or {color, roughness, metallic, glow, glowStrength, glass}), materials per part of a terrain (grass, sand, rock) or tree (bark, leaves), modifiers, shading flat or smooth, children (placed inside their group). Give good names; you refer to objects by them later.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_create`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | list of object | Objects to add; see the fields above |
+| `group` | string | Put everything into a new group with this name |
+| `on` | string | The new group stands on this (ground or an object) |
+| `position` | list of number | Where the new group goes; its children are placed inside it |
+| `parent` | string | Existing group to add to |
+
+Examples:
+
+* Put a red ball on a wooden table: `ofini world object-create file.ofini --objects "[{\"type\":\"group\",\"name\":\"Table\",\"on\":\"ground\",\"children\":[{\"type\":\"box\",\"name\":\"Top\",\"size\":[1.4,0.05,0.8],\"position\":[0,0.72,0],\"material\":\"oak\"},{\"type\":\"cylinder\",\"name\":\"Leg\",\"radius\":0.04,\"height\":0.7,\"position\":[0,0.35,0],\"material\":\"oak\"}]},{\"type\":\"sphere\",\"name\":\"Ball\",\"radius\":0.12,\"on\":\"Table\",\"material\":{\"color\":\"#c0392b\",\"roughness\":0.3}}]"`
+* Make a small island: `ofini world object-create file.ofini --objects "[{\"type\":\"terrain\",\"name\":\"Island\",\"shape\":\"island\",\"size\":[24,24],\"height\":4,\"seed\":3},{\"type\":\"plane\",\"name\":\"Sea\",\"size\":[120,120],\"position\":[0,0,0],\"material\":\"waves\"}]"`
+
+### Change Objects (`world.object.update`)
+
+Sets fields of objects: name, position, rotation, scale, size (whole size in meters), move [x,y,z] by a distance, turn (degrees), grow (factor), on (stand on), material, modifiers (all) or addModifier, visible, shadow, tags; a simple shape also takes its own values (radius, height), a light color, power, cone, a camera fov.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_edit` with action `update`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | string or list of string | What to change: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `set` (required) | object | Fields with their new values |
+
+Examples:
+
+* Make the ball twice as big and blue: `ofini world object-update file.ofini --objects Ball --set "{\"grow\":2,\"material\":\"#2f6fde\",\"on\":\"ground\"}"`
+
+### Duplicate Objects (`world.object.duplicate`)
+
+Copies objects; linked copies follow their original.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_edit` with action `duplicate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | string or list of string | What to copy: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `count` | integer | How many copies Default: `1` |
+| `offset` | list of number | Distance from one copy to the next |
+| `linked` | boolean | Light copies that follow the original Default: `false` |
+
+Examples:
+
+* Three more of these to the right: `ofini world object-duplicate file.ofini --objects Ball --count 3 --offset "[0.5,0,0]"`
+
+### Group Objects (`world.object.move`)
+
+Puts objects into another group, or a new one, without moving them in the world.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_edit` with action `move`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | string or list of string | What to move: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `into` | string or null | Existing group; null: out of every group |
+| `group` | string | Name of a new group |
+
+Examples:
+
+* Group the ball and the cube: `ofini world object-move file.ofini --objects "[\"Ball\",\"Cube\"]" --group Toys`
+
+### Delete Objects (`world.object.delete`)
+
+Deletes objects with everything inside them.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_edit` with action `delete`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | string or list of string | What to delete: id, name, name*, tag:x, "selection" or "all"; one or a list |
+
+Examples:
+
+* Remove the cube: `ofini world object-delete file.ofini --objects Cube`
+
+### Arrange Objects (`world.arrangement.apply`)
+
+Places objects in relation to each other, measured on their real size: align (axis, edge, to), distribute (axis, gap), row (axis, gap, count), grid (columns, gap, count), circle (radius, center, count, face), stack (gap), ground (on), face (to), mirror (axis, center: makes mirrored copies), scatter (on a surface: count, radius, scale, slope, height, avoid, seed). count makes light copies until there are that many, so a forest, a fence or a colonnade is one call.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_arrange`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` (required) | string or list of string | What to arrange; for scatter, the kinds of things to spread: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `layout` (required) | `align`, `distribute`, `row`, `grid`, `circle`, `stack`, `ground`, `face`, `mirror`, `scatter` | How |
+| `axis` | `x`, `y`, `z` | Direction (align: y, others: x) |
+| `edge` | `min`, `center`, `max` | align: which side |
+| `to` | string | align, face: the object to go by |
+| `on` | string | ground, scatter: the object to stand on, or ground |
+| `gap` | number | Meters between objects |
+| `count` | integer | Total number; the rest are copies |
+| `columns` | integer | grid |
+| `radius` | number | circle, scatter: meters |
+| `center` | string or list of number | circle, grid, scatter, mirror: an object, or a point [x,y,z] |
+| `arc` | number | circle: degrees, default 360 |
+| `start` | number | circle: first angle; 0 is the front |
+| `face` | `out`, `in`, `keep` | circle: where fronts point, default out |
+| `scale` | list of number | scatter: smallest and largest factor, default [0.8, 1.2] |
+| `slope` | number | scatter: steepest ground in degrees, default 40 |
+| `height` | list of number | scatter: only between these heights of the ground |
+| `avoid` | string or list of string | scatter: keep away from these: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `tilt` | number | scatter: 0 upright to 1 along the ground |
+| `seed` | integer | scatter: another number gives another arrangement |
+| `keep` | boolean | scatter: leave the originals where they are |
+| `name` | string | scatter: name of the new group |
+
+Examples:
+
+* Spread 30 trees over the island, but not on the beach: `ofini world arrangement-apply file.ofini --objects Tree --layout scatter --on Island --count 30 --height "[0.8,10]"`
+* Eight columns in a circle: `ofini world arrangement-apply file.ofini --objects Column --layout circle --count 8 --radius 3`
+
+### Edit a Mesh (`world.mesh.update`)
+
+Edits the geometry of one object in steps; each works on the result of the one before. A step has op and faces (all, top, bottom, front, back, left, right, sides, last) or facing [x,y,z], above, below, ratio. extrude and inset (amount), bevel (amount, segments: rounds sharp edges), subdivide and smooth (count), move (offset), scale (factor), rotate, twist and bend (angle), taper (factor at the top), roughen (amount), cut (axis, at, keep above or below), delete, solidify (amount), symmetrize, shade (smooth), material (material, on these faces), boolean (with, mode difference, union, intersect), join (with), apply (modifiers). Lengths are meters along the object's own axes.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_mesh`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `object` (required) | string | The object, by id or name |
+| `steps` (required) | list of object | What to do, in order |
+
+Examples:
+
+* Turn the cube into a stepped tower with a gold top: `ofini world mesh-update file.ofini --object Cube --steps "[{\"op\":\"inset\",\"faces\":\"top\",\"amount\":0.1},{\"op\":\"extrude\",\"faces\":\"last\",\"amount\":0.4},{\"op\":\"material\",\"faces\":\"top\",\"above\":0.5,\"material\":\"gold\"}]"`
+
+### Apply a Material (`world.material.apply`)
+
+Makes a material and puts it on objects, or changes one of the scene. Start from a preset (world_materials finds them) or from values; settings are the preset's own controls, such as scale or colors.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_material`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `to` | string or list of string | Objects that get it: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `preset` | string | Starter material, for example oak, gold, glass, waves |
+| `material` | string | Existing material of the scene to change instead of making one |
+| `name` | string | Its name |
+| `color` | string | #rrggbb |
+| `metallic` | number | 0 or 1; between only for worn metal |
+| `roughness` | number | 0 mirror to 1 matte |
+| `opacity` | number | 0 to 1 |
+| `glass` | number | How much light passes, 0 to 1 |
+| `ior` | number | Glass: 1.33 water, 1.5 glass, 2.4 diamond |
+| `coat` | number | Clear varnish, 0 to 1 |
+| `glow` | string | Color of its own light, #rrggbb |
+| `glowStrength` | number | 1 is bright, 5 to 20 a lamp |
+| `settings` | object | The preset's own controls by name |
+
+Examples:
+
+* Paint the cube with glossy red varnish: `ofini world material-apply file.ofini --to Cube --name "Red varnish" --color "#b3121d" --roughness 0.35 --coat 1`
+* Wooden ball: `ofini world material-apply file.ofini --to Ball --preset oak`
+
+### Light the Scene (`world.light.update`)
+
+Sets light and sky for the whole 3D scene, sized to its subject: a look (studio, product, dramatic, day, overcast, golden-hour, sunset, night, moonlight, neon, clay), the sun, exposure, background. A new look replaces the lights of the one before. Single lamps are objects: world_create with type light or spot.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_light`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `look` | `studio`, `product`, `dramatic`, `day`, `overcast`, `golden-hour`, `sunset`, `night`, `moonlight`, `neon`, `clay` | Ready-made light |
+| `sun` | list of number | [height 0–90°, compass 0–360°]: 90 is right of the picture, 180 in front (behind the viewer), 270 left, 0 behind the scene |
+| `strength` | number | Factor for the lights, 1 keeps them |
+| `lights` | string or list of string | Only these lights, with strength: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `ambient` | number | Brightness of the surroundings, about 0.3 to 1.5 |
+| `exposure` | number | Brightness of the picture in stops: 1 is twice as bright |
+| `tone` | `agx`, `aces`, `neutral`, `reinhard`, `linear`, `none` | How bright colors are drawn; neutral keeps product colors |
+| `background` | string | #rrggbb, env (the surroundings), blur or transparent |
+| `around` | string or list of string | The subject to light, default the scene: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `replace` | boolean | Also remove the lights that no look made |
+
+Examples:
+
+* Warm evening light: `ofini world light-update file.ofini --look golden-hour`
+
+### Place the Camera (`world.camera.update`)
+
+Places the camera of the 3D scene, or adds one: from a side (view) so that the subject or `fit` fills the picture, or at a position with a target. Also lens, depth of field and which camera is active.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_camera`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `view` | `hero`, `front`, `back`, `left`, `right`, `top`, `low`, `high`, `close`, `isometric` | Direction to look from; hero is front right, a little above |
+| `fit` | string or list of string | Fill the picture with these: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `margin` | number | Room around it: 1 tight, 1.12 normal, 1.5 a lot |
+| `yaw` | number | Degrees around: 0 front, 90 right |
+| `pitch` | number | Degrees above |
+| `distance` | number | Meters to the target |
+| `position` | list of number | Place of the camera |
+| `target` | string or list of number | What it looks at: an object, or a point [x,y,z] |
+| `fov` | number | Vertical angle: 20 tele, 35 normal, 60 wide |
+| `lens` | number | Focal length in mm instead of fov: 24 wide, 50 normal, 85 portrait |
+| `flat` | boolean | Without perspective |
+| `focus` | string or list of number | Sharp here: an object, or a point [x,y,z] |
+| `blur` | number | Blur in front of and behind the focus, 0 none to 1 |
+| `camera` | string | Which camera, default the active one |
+| `create` | boolean | Add another camera |
+| `name` | string | Its name |
+| `active` | boolean | Make it the camera of the scene Default: `true` |
+| `lookThrough` | boolean | Show the person this view |
+
+Examples:
+
+* Show the table from the front right: `ofini world camera-update file.ofini --view hero`
+* A close shot of the ball with a soft background: `ofini world camera-update file.ofini --fit Ball --view low --lens 85 --focus Ball --blur 0.7`
+
+### Animate (`world.animation.apply`)
+
+Makes things move: turntable, spin (axis, times), bounce, float, sway, pulse (amount, times), reveal (objects appear one after the other), path (points, or in a circle around target), look-at (target); for the camera orbit, dolly, cut (from start on this camera); keys sets your own [{t, position, rotation, scale, visible, power, color, fov, ease}]; marker, clear. Without motion it only sets duration, fps and loop. The movement fills the timeline unless start and end are given.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `world_animate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `objects` | string or list of string | What moves; for camera motions a camera, default the active one: id, name, name*, tag:x, "selection" or "all"; one or a list |
+| `motion` | `keys`, `turntable`, `spin`, `orbit`, `dolly`, `path`, `look-at`, `bounce`, `float`, `sway`, `pulse`, `reveal`, `cut`, `marker`, `clear` | How |
+| `start` | number | Seconds, default the start of the timeline |
+| `end` | number | Seconds, default its end |
+| `times` | number | Turns, bounces or swings |
+| `amount` | number | bounce, float: meters; sway: degrees; pulse: part of the size; dolly: part of the way, negative moves away |
+| `axis` | `x`, `y`, `z` | spin, sway |
+| `target` | string or list of number or null | orbit, dolly, path, look-at: an object or a point; null stops looking |
+| `path` | list of list of number | path: points in the object's group |
+| `keys` | list of object | keys: values at moments |
+| `ease` | string or list of number | linear, easeIn, easeOut, easeInOut, back, bounce, elastic, hold; default soft |
+| `name` | string | marker: its name |
+| `duration` | number | Length of the timeline in seconds |
+| `fps` | number | Frames per second |
+| `loop` | boolean | Repeat |
+
+Examples:
+
+* Let the ball bounce three times: `ofini world animation-apply file.ofini --objects Ball --motion bounce --times 3`
+* Turn the cube once in six seconds: `ofini world animation-apply file.ofini --objects Cube --motion turntable --duration 6`
+
+### Send to Scene Studio (`world.scene.convert`)
+
+Renders the animation (or one moment with still) through the camera and opens it as a clip in a new Scene Studio project, ready for titles, sound, cuts and video export. The clip is a copy. Finish the World scene first; rendering takes a while.
+
+* Access: write, changes the document. No undo: It opens a new document; close it to undo.
+* Where: tool `world_to_scene`
+* Needs the window: rendering needs the graphics card
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `still` | boolean | One picture instead of a video |
+| `start` | number | Seconds, default the start of the timeline |
+| `end` | number | Seconds, default its end |
+| `width` | integer | Pixels; the height follows the picture format Default: `1280` |
+| `fps` | number | Frames per second, default the timeline's |
+| `camera` | string | Another camera than the active one |
+
+Examples:
+
+* I want to put music under it: `{}`
+
+### Export the Scene (`world.scene.export`)
+
+Saves the 3D scene as a file the person chooses a place for: glb (web, games, other 3D programs), gltf, obj, stl (3D printing) or ply. The World document itself stays open.
+
+* Access: external, leaves this computer, always asks. No undo: external.
+* Where: tool `world_export`
+* Needs the window: without a window use “ofini world export”
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `format` | `glb`, `gltf`, `obj`, `stl`, `ply` | File format Default: `"glb"` |
+
+Examples:
+
+* Save it for Blender: `{"format":"glb"}`

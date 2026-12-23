@@ -9,7 +9,7 @@ import { inflateSync } from "node:zlib";
 import { main, COMMANDS } from "../packaging/_ofini-runner.js";
 import { completionScript } from "../../cli/lib/completion.mjs";
 import { WORLD_COMMANDS } from "../../cli/lib/world.mjs";
-import { LINT_RULES } from "../../cli/lib/world-lint.mjs";
+import { LINT_RULES } from "../../app/src/engine/world/lint.js";
 import { readPng } from "../../cli/lib/png-read.mjs";
 import { presetMaterial } from "../../app/src/engine/world/material/presets.js";
 
@@ -246,7 +246,9 @@ test("render: without --preview and without a running app the exit code is 4", a
 });
 
 test("help and completion list the commands", async () => {
-  assert.deepEqual(Object.keys(COMMANDS.world.subcommands), Object.keys(WORLD_COMMANDS));
+  const all = Object.keys(COMMANDS.world.subcommands);
+  assert.deepEqual(all.slice(0, Object.keys(WORLD_COMMANDS).length), Object.keys(WORLD_COMMANDS), "the derived commands replace none");
+  assert.ok(all.includes("object-create") && !all.includes("scene-convert"), "derived commands work without a window");
   assert.match((await ok("help", "world", "render")).out, /--turntable/);
   for (const shell of ["bash", "zsh", "fish", "powershell"]) assert.match(completionScript(shell, COMMANDS), /turntable/);
 });
@@ -282,4 +284,19 @@ test("moving materials: the moment of a bake, a loop that does not fit, a previe
   const time = Object.values(presetMaterial("clouds").graph.nodes).find((n) => n.type === "input.time").id;
   await ok("world", "apply", "moving.ofini", "--ops", JSON.stringify({ op: "material.update", id: material, set: { [`graph.nodes.${time}.in.length`]: 3 } }), "--in-place");
   assert.match((await json("world", "lint", "moving.ofini", "--rules", "animation")).findings[0].message, /repeats every 3 s/);
+});
+
+test("world: the assistant's tools as commands (built from the registry)", async () => {
+  assert.equal((await ofini(["new", "world", "isle.ofini", "--template", "empty"])).code, 0);
+  const made = await ofini(["world", "object", "create", "isle.ofini", "--objects", '[{"type":"terrain","name":"Island","shape":"island"},{"type":"tree","name":"Tree","on":"Island"}]', "--in-place", "--json"]);
+  assert.equal(made.code, 0, made.err);
+  assert.equal(JSON.parse(made.out).ids.length, 2);
+  assert.equal((await ofini(["world", "arrangement-apply", "isle.ofini", "--objects", "Tree", "--layout", "scatter", "--on", "Island", "--count", "9", "--in-place"])).code, 0);
+  assert.equal((await ofini(["world", "light-update", "isle.ofini", "--look", "sunset", "--out", "isle.glb"])).code, 0, "other formats through --out");
+  const text = (await ofini(["world", "scene-get", "isle.ofini", "--json"])).out;
+  assert.match(text, /Island/);
+  const wrong = await ofini(["world", "object-create", "isle.ofini", "--objects", '[{"type":"palace"}]', "--in-place"]);
+  assert.equal(wrong.code, 2);
+  assert.match(wrong.err, /terrain/, "says what exists");
+  assert.equal((await ofini(["world", "validate", "isle.ofini"])).code, 0);
 });

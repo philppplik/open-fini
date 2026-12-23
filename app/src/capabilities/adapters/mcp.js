@@ -23,7 +23,8 @@ export async function callMcpTool(registry, host, name, args = {}, { allow = ["r
     if (!caps) throw new CapabilityError("not_found", `There is no tool “${name}”.`, { candidates: groups(registry).map(([ref]) => ({ ref })) });
     if (![...allow].includes(caps[0].access)) throw new CapabilityError("not_allowed", `“${name}” needs ${caps[0].access} access, which this client does not have.`);
     const r = await runTool(caps, host, args, { signal });
-    return { content: [{ type: "text", text: JSON.stringify(r) }], structuredContent: r };
+    const { images = [], ...rest } = r;
+    return { content: [{ type: "text", text: JSON.stringify(rest) }, ...images.map((x) => ({ type: "image", mimeType: x.mime, data: x.data }))], structuredContent: rest };
   } catch (err) {
     return { isError: true, content: [{ type: "text", text: errorText(err) }], structuredContent: errorResult(err) };
   }

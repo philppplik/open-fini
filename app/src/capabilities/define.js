@@ -12,7 +12,10 @@
 //   headless  default true; false needs headlessReason
 //   surfaces  { command?, tool?, mcp?, cli?, aliases? }
 //   examples  [{ says, input }], at least one; they run as tests
-//   run       (ctx, input) => result; result.summary is one sentence about what happened
+//   prepare   optional, (ctx, input) => Promise: what has to happen before the undo step, such as loading code or working out
+//             a plan. It must not change the document; when the document changes meanwhile, it runs again
+//   run       (ctx, input, prepared) => result; result.summary is one sentence about what happened, result.images
+//             ([{ mime, data: base64 }]) become pictures for the model
 import { validateSchema } from "../core/json-schema.js";
 
 /** Access classes, from harmless to dangerous. The order matters: a class may be tightened, never loosened. */
@@ -80,6 +83,7 @@ export function defineCapability(def) {
   if (c.dryRun && c.undo !== "step") fail("a dry run needs undo: step (the runtime rolls the step back)");
   if (!c.headless && !c.headlessReason) fail("headless: false needs a headlessReason");
   if (typeof c.run !== "function") fail("run is missing");
+  if (c.prepare && typeof c.prepare !== "function") fail("prepare must be a function");
   if (!c.examples?.length) fail("at least one example is required");
   for (const e of c.examples) {
     const bad = validateSchema(e.input, c.input);

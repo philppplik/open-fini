@@ -1,14 +1,14 @@
-// `ofini world lint` (docs/concepts/world-studio.md §10 ▸ world_lint, §12): findings about a scene with budgets per
+// Findings about a scene for `ofini world lint` and the assistant (docs/concepts/world-studio.md §10, §12), with budgets per
 // profile, as text, JSON or SARIF. Pure functions of the model; mesh geometry is read from the bodies (or built from
 // primitives) without applying modifiers.
-import { validate } from "../../app/src/engine/world/validate.js";
-import { bodyProblems } from "../../app/src/engine/world/format.js";
-import { nodeType } from "../../app/src/engine/world/material/nodes/index.js";
-import { sceneList, walk } from "../../app/src/engine/world/tree.js";
-import { createCpu } from "../../app/src/engine/world/material/cpu.js";
-import { imagesOf, isMoving, lower } from "../../app/src/engine/world/material/graph.js";
-import { animatedTargets, cameraCuts, isAnimatable } from "../../app/src/engine/world/evaluate.js";
-import { baseMesh } from "./world-model.mjs";
+import { validate } from "./validate.js";
+import { bodyProblems } from "./format.js";
+import { nodeType } from "./material/nodes/index.js";
+import { sceneList, walk } from "./tree.js";
+import { createCpu } from "./material/cpu.js";
+import { imagesOf, isMoving, lower } from "./material/graph.js";
+import { animatedTargets, cameraCuts, isAnimatable } from "./evaluate.js";
+import { baseMesh } from "./scene-mesh.js";
 
 const MiB = 1048576;
 
