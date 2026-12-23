@@ -163,6 +163,15 @@ export function mountWorld(host, doc, app) {
       if (active) properties.render(true);
       updateStatus();
     },
+    onStartFailed: () => {
+      view.setBadge("");
+      updateStatus();
+    },
+    onRestart: () => view.setBadge(t("Loading the 3D renderer…")),
+    onUseWebGL: () => {
+      app.setPref("worldRenderer", "webgl2"); // Settings ▸ Labs ▸ Renderer
+      view.setBadge(t("Loading the 3D renderer…"));
+    },
     onError: (err) => {
       view.setBadge(t("Software preview (approximate): this device has no WebGPU or WebGL 2, so the scene is read-only."));
       info.readOnly = true;

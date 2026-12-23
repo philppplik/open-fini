@@ -4,10 +4,13 @@
 // nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
 //
 //   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), isolated(id),
-//                      overlay(ctx, size), preference, onReady, onSynced, onEvaluated, onError }) → view
+//                      overlay(ctx, size), preference, onReady, onSynced, onEvaluated, onError,
+//                      onStartFailed(error), onRestart(), onUseWebGL() }) → view
 //     view.size                    { w, h } of the whole viewport in CSS pixels; `panes(size)` of the workspace splits it
 //                                  into one or four views: [{ x, y, w, h, lens, cameraView }]
-//     view.ready / view.mode       "gpu" | "software" | "loading" | "error"
+//     view.ready / view.mode       "gpu" | "software" (no WebGPU and no WebGL 2) | "loading" | "error" (the renderer did
+//                                  not start; the viewport says so and offers another try, the document stays editable)
+//     view.restart(preference)     starts the renderer again on a new canvas
 //     view.render()                renders the model (a new revision, a camera change: call it, frames are coalesced)
 //     view.drawOverlay()           redraws only the overlay (hover, marquee, gizmo state)
 //     view.pick(sx, sy, pane) → { id, point, distance } | null   the object under a point of a pane (raycast on the real
@@ -26,11 +29,13 @@ import { t } from "../i18n/index.js";
 import * as G from "./grid.js";
 import { runJob } from "../core/workers/index.js";
 import { createEvaluator } from "./evaluate.js";
+import { within } from "./render/backend.js";
 
+const START_LIMIT = 15000; // ms; a start takes well under a second, or a few on a slow device
 const TAA_SETTLE = 24; // frames rendered after a change so temporal anti-aliasing converges
 
 export function createView(host, o) {
-  const gl = h("canvas.of-world__gl", { "aria-hidden": "true" });
+  let gl = h("canvas.of-world__gl", { "aria-hidden": "true" });
   const ov = h("canvas.of-world__overlay", { "aria-hidden": "true" });
   const badge = h("div.of-world__badge", { hidden: true });
   host.append(gl, ov, badge);
@@ -41,6 +46,8 @@ export function createView(host, o) {
   let frames = 0;
   let raf = 0;
   let destroyed = false;
+  let attempt = 0;
+  let failure = null;
   let overrides = null;
   let lastShading = null;
   let lastModel = null;
@@ -58,7 +65,7 @@ export function createView(host, o) {
       o.onEvaluated?.(id);
     },
   });
-  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, stats, capture, destroy, setBadge };
+  const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, stats, capture, destroy, setBadge, restart: start };
 
   function setBadge(text) {
     badge.textContent = text || "";
@@ -81,37 +88,87 @@ export function createView(host, o) {
   }
 
   // ------------------------------------------------------------------------------------------- start
-  (async () => {
+  start(o.preference || "auto");
+
+  async function start(preference) {
+    const mine = ++attempt;
+    const current = () => mine === attempt && !destroyed;
+    if (failure || vp) reset();
+    view.mode = "loading";
     try {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
-      vp = await createViewport({ canvas: gl, preference: o.preference || "auto", geometry: evaluator.resolve, live: evaluator.live, onRestored: () => (dropCage(), render()) });
-      if (destroyed) return vp.dispose();
-      // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
-      vp.overlay.scene.visible = false;
-      overrides = {
-        solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }),
-        wire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true }),
-        xray: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }),
-        xrayWire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false }),
-      };
-      // front faces blue, back faces red (View ▸ Overlays ▸ Face Orientation)
-      overrides.orientation = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-      overrides.orientation.colorNode = THREE.TSL.select(THREE.TSL.frontFacing, THREE.TSL.color(0x4a7dff), THREE.TSL.color(0xe5484d));
-      makeSolidLights();
-      view.mode = "gpu";
-      resize();
-      o.onReady?.(view);
+      if (!current()) return;
+      const made = createViewport({ canvas: gl, preference, geometry: evaluator.resolve, live: evaluator.live, onRestored: () => (dropCage(), render()), onFailed: (err) => current() && fail(err, preference) });
+      // an answer after the limit still counts, unless another try has started
+      made.then((late) => (current() ? view.mode === "error" && use(late) : late.dispose())).catch(() => {});
+      const next = await within(made, START_LIMIT);
+      if (current()) use(next);
     } catch (err) {
-      if (destroyed) return;
+      if (!current()) return;
+      if (err?.code !== "no-gpu") return fail(err, preference);
       view.mode = "software";
       gl.hidden = true;
       view.error = err;
       o.onError?.(err);
       resize();
     }
-  })();
+  }
+
+  function use(next) {
+    failure?.remove();
+    failure = null;
+    vp = next;
+    // the grid and axes of the render core ignore depth, the grid type and the workplane; this view draws its own
+    vp.overlay.scene.visible = false;
+    overrides = {
+      solid: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }),
+      wire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true }),
+      xray: new THREE.MeshStandardNodeMaterial({ color: 0xbdbdc2, roughness: 0.8, transparent: true, opacity: 0.35, depthWrite: false }),
+      xrayWire: new THREE.MeshBasicNodeMaterial({ color: 0xd0d0d8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false }),
+    };
+    // front faces blue, back faces red (View ▸ Overlays ▸ Face Orientation)
+    overrides.orientation = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+    overrides.orientation.colorNode = THREE.TSL.select(THREE.TSL.frontFacing, THREE.TSL.color(0x4a7dff), THREE.TSL.color(0xe5484d));
+    makeSolidLights();
+    view.mode = "gpu";
+    resize();
+    o.onReady?.(view);
+  }
+
+  /** Releases what belongs to a renderer and takes a new canvas: the old one may be bound to a dead context. */
+  function reset() {
+    failure?.remove();
+    failure = null;
+    release();
+    rendering = false; // a frame of a dead renderer may never finish
+    grids.length = 0;
+    cams = [];
+    lastModel = lastScene = lastShading = null;
+    const fresh = h("canvas.of-world__gl", { "aria-hidden": "true" });
+    gl.replaceWith(fresh);
+    gl = fresh;
+  }
+
+  /** The renderer did not start or could not come back. The document is untouched and the panels keep working. */
+  function fail(err, preference) {
+    console.warn("World Studio:", err?.message || err);
+    view.mode = "error";
+    view.error = err;
+    const button = (label, primary, run) => h(`button.of-world__chip${primary ? ".is-primary" : ""}`, { type: "button", onclick: run }, label);
+    failure?.remove();
+    failure = h(
+      "div.of-world__fail",
+      { role: "alert", onpointerdown: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
+      h("b", t("The 3D view did not start")),
+      h("p", err?.code === "timeout" ? t("The graphics driver does not answer. Your scene is safe and can be saved.") : t("The renderer reported a problem. Your scene is safe and can be saved.")),
+      h("p.of-world__fail-detail", err?.message || String(err)),
+      h("div", button(t("Try again"), true, () => (o.onRestart?.(), start(preference))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
+    );
+    host.append(failure);
+    o.onStartFailed?.(err);
+  }
 
   // ------------------------------------------------------------------------------------------- camera
 
@@ -447,10 +504,7 @@ export function createView(host, o) {
     return vp.capture({ camera: frameCamera(panes()[0], 4), ...opts });
   }
 
-  function destroy() {
-    destroyed = true;
-    cancelAnimationFrame(raf);
-    ro.disconnect();
+  function release() {
     try {
       for (const m of Object.values(overrides || {})) m.dispose();
       dropCage();
@@ -460,8 +514,15 @@ export function createView(host, o) {
       /* a lost device may fail to release */
     }
     vp = null;
+    overrides = null;
+  }
+
+  function destroy() {
+    destroyed = true;
+    cancelAnimationFrame(raf);
+    ro.disconnect();
+    release();
   }
 
   return view;
 }
-

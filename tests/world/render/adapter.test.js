@@ -7,7 +7,7 @@ import * as THREE from "../../../app/vendor/three/three.webgpu.js";
 import { createSync, lightIntensity } from "../../../app/src/world/render/sync.js";
 import { createMaterialCache } from "../../../app/src/world/render/materials.js";
 import { createEnvironment, envImage, skyImage, gradientImage, studioImage } from "../../../app/src/world/render/env.js";
-import { chooseBackend, probe, tierSettings, toneMappingOf, RENDERER_PREFS } from "../../../app/src/world/render/backend.js";
+import { chooseBackend, probe, within, tierSettings, toneMappingOf, RENDERER_PREFS } from "../../../app/src/world/render/backend.js";
 import { encodeId, decodeId } from "../../../app/src/world/render/pick.js";
 import { accumulate, halton, jitterSequence } from "../../../app/src/world/render/capture.js";
 import { arrowLines, circlePoints, createOverlay, frustumLines, gridLines } from "../../../app/src/world/render/overlay.js";
@@ -226,4 +226,15 @@ test("picking ids, capture jitter and accumulation, overlay primitives", () => {
   ov.addGizmo("ring", 0xff0000);
   ov.dispose();
   assert.equal(ov.scene.children.length, 1, "only the axes group remains");
+});
+
+test("a graphics driver that never answers does not hold up the start: WebGL 2 is used", async () => {
+  const gl = { getExtension: () => null, getParameter: () => "x" };
+  const env = { navigator: { gpu: { requestAdapter: () => new Promise(() => {}) } }, document: { createElement: () => ({ getContext: () => gl }) } };
+  const caps = await probe(env, { adapterLimit: 20 });
+  assert.equal(caps.webgpu, null);
+  assert.equal(chooseBackend("auto", caps), "webgl2");
+  await assert.rejects(within(new Promise(() => {}), 10), { code: "timeout" });
+  await assert.rejects(within(Promise.reject(new Error("lost")), 1000), /lost/);
+  assert.equal(await within(Promise.resolve(3), 1000), 3);
 });
