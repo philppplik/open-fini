@@ -209,7 +209,10 @@ export class VibeHub extends Emitter {
     if (!id || id === "demo") return ai.createMockProvider({ delayMs: this.demoDelay ?? 0 });
     const rec = vibeStore.provider(id);
     if (!rec) throw new Error("The selected provider no longer exists. Pick another one in the model menu.");
-    if (rec.preset === "openfini-local") return (await import("../ai/local.js")).createLocalProvider({ onStart: () => this.app.toast?.(t("Starting the model on this device. The first answer takes a moment."), "primary", 5000) });
+    if (rec.preset === "openfini-local") {
+      const m = await import("../ai/local.js");
+      return m.createLocalProvider({ onStart: (slow) => this.app.toast?.(slow ? m.slowStart() : t("Starting the model on this device. The first answer takes a moment."), "primary", slow ? 12000 : 5000) });
+    }
     this.app.network?.assert("ai", rec.baseUrl);
     if (vibeStore.locked) throw new Error("Your API keys are locked. Unlock them with your passphrase (Models tab).");
     const key = vibeStore.getKey(id);

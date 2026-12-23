@@ -7373,7 +7373,6 @@
   "The downloaded file was not the expected one, so OpenFini deleted it. Try again later.": "Die geladene Datei war nicht die erwartete, deshalb hat OpenFini sie gelöscht. Versuche es später noch einmal.",
   "The engine is {name} {version} ({license}, {size} MB) from its official GitHub release. It answers only to OpenFini on this computer, stops after ten idle minutes and ends with the app. Every download is compared with a checksum built into OpenFini.": "Die Engine ist {name} {version} ({license}, {size} MB) aus der offiziellen Veröffentlichung auf GitHub. Sie antwortet nur OpenFini auf diesem Computer, hält nach zehn Minuten ohne Anfrage an und endet mit der App. Jeder Download wird mit einer in OpenFini eingebauten Prüfsumme verglichen.",
   "The first download also fetches the engine {name} {version} from GitHub ({license}, {size} MB).": "Der erste Download lädt auch die Engine {name} {version} von GitHub ({license}, {size} MB).",
-  "The graphics chip did not work with the engine, so OpenFini uses the processor. Switch the option below on and off to try again.": "Der Grafikchip hat mit der Engine nicht funktioniert, deshalb nutzt OpenFini den Prozessor. Schalte die Option darunter ein und wieder aus, um es noch einmal zu versuchen.",
   "The local model stopped unexpectedly. Try again, or pick a smaller model.": "Das lokale Modell hat unerwartet angehalten. Versuche es noch einmal oder wähle ein kleineres Modell.",
   "The model could not be started ({reason}).": "Das Modell konnte nicht gestartet werden ({reason}).",
   "The model did not fit into the memory. Close other programs or pick a smaller model.": "Das Modell passte nicht in den Arbeitsspeicher. Schließe andere Programme oder wähle ein kleineres Modell.",
@@ -7387,7 +7386,6 @@
   "Tight: other programs may slow down": "Knapp: Andere Programme können langsamer werden",
   "Too large for this device": "Zu groß für dieses Gerät",
   "Unknown error": "Unbekannter Fehler",
-  "Use only the processor (slower, helps with graphics driver problems)": "Nur den Prozessor nutzen (langsamer, hilft bei Problemen mit dem Grafiktreiber)",
   "Use the standard folder": "Standardordner verwenden",
   "Very small": "Sehr klein",
   "Writes and explains code and websites.": "Schreibt und erklärt Code und Websites.",
@@ -7438,5 +7436,13 @@
   "Solid color": "Farbfläche",
   "Linear dodge (add)": "Linear abwedeln (addieren)",
   "Add values": "Addieren",
-  "Subtract values": "Subtrahieren"
+  "Subtract values": "Subtrahieren",
+  "Testing the graphics chip…": "Der Grafikchip wird getestet…",
+  "Testing the processor…": "Der Prozessor wird getestet…",
+  "Canceled. OpenFini uses the processor.": "Abgebrochen. OpenFini nutzt den Prozessor.",
+  "Graphics chip: {a} tokens per second, processor: {b}. OpenFini uses the graphics chip.": "Grafikchip: {a} Tokens pro Sekunde, Prozessor: {b}. OpenFini nutzt den Grafikchip.",
+  "Graphics chip: {a} tokens per second, processor: {b}. OpenFini stays with the processor, which also starts faster.": "Grafikchip: {a} Tokens pro Sekunde, Prozessor: {b}. OpenFini bleibt beim Prozessor, der auch schneller startet.",
+  "Still starting. The first start takes longest, sometimes a minute or two; later ones are faster.": "Das Modell startet noch. Der erste Start dauert am längsten, manchmal ein bis zwei Minuten; spätere sind schneller.",
+  "The graphics chip did not work with the engine, so OpenFini uses the processor. Clear the option below to try again.": "Der Grafikchip hat mit der Engine nicht funktioniert, deshalb nutzt OpenFini den Prozessor. Schalte die Option darunter aus, um es noch einmal zu versuchen.",
+  "Use only the processor. When you clear this, OpenFini tests both and keeps the faster one.": "Nur den Prozessor nutzen. Wenn du das ausschaltest, testet OpenFini beide und behält den schnelleren."
 }
