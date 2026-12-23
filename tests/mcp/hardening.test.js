@@ -5,6 +5,8 @@ import { createApprovals } from "../../app/src/engine/mcp/approvals.js";
 import { fieldsOf, plain } from "../../app/src/engine/mcp/protocol.js";
 import { WebProject } from "../../app/src/core/web.js";
 import { REAL_APP } from "../../app/src/core/real-app.js";
+import { internetBlocked } from "../../app/src/core/security.js";
+import { previewFrame } from "../../app/src/ui/code/preview-frame.js";
 import { asking, client, codeUI, host, personEdits, setup } from "./harness.js";
 import { QUIET_MS, askPerson, guardInput } from "../../app/src/mcp/prompt.js";
 
@@ -135,9 +137,29 @@ test("a tool cannot write to the app", async () => {
   assert.equal(view.clip.mine, true);
   assert.equal(app.clip, undefined, "the person's clipboard stays");
 });
-  await r.suite.run({ client: { name: "x" } }, A.id, "add_text", { text: "x", x: 1, y: 1 }).catch(() => {});
-  delete app.network;
-  assert.equal(A.pages, real);
-  if (view && view !== app) assert.throws(() => (view.sessionKey = 1), /cannot set/);
-  assert.equal(Object.keys(app).filter((k) => k !== "network").sort().join(), seen);
+
+// ------------------------------------------------------------------ websites
+
+test("a website that an agent changed has no internet in its preview until the person allows it", async () => {
+  const { app, web } = await setup("net", { Web: "write" });
+  codeUI(app, web);
+  const c = await client("net");
+  const shown = () => previewFrame(app, web, "<p>x</p>", { sandbox: "allow-scripts allow-popups" });
+  assert.equal(shown().sandbox, "allow-scripts allow-popups");
+  await c.call("run_read_tool", { tool: "read_file", input: { path: "index.html" } });
+  assert.ok((await c.run("edit_file", { path: "index.html", oldText: "nothing like this", newText: "" })).ok === false);
+  assert.equal(internetBlocked(web), false, "nothing changed");
+  let during = null;
+  web.web.on("text", () => (during = internetBlocked(web)));
+  assert.ok((await c.run("edit_file", { path: "index.html", oldText: "x", newText: "y" })).ok);
+  assert.equal(during, true, "before the preview hears of the change");
+  const page = shown();
+  assert.equal(page.sandbox, "allow-scripts allow-forms");
+  assert.match(page.srcdoc, /frame-src 'none'/);
+  assert.match(page.srcdoc, /connect-src 'none'/);
+  assert.match(page.srcdoc, /srcdoc="&lt;meta|srcdoc="<meta http-equiv/);
+  // it is saved with the project, and the person's answer is not
+  web.internetOk = true;
+  assert.equal(shown().sandbox, "allow-scripts allow-popups");
+  assert.equal(web.web.settings.agentChanged, true);
 });

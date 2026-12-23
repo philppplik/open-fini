@@ -84,6 +84,7 @@ function viewOf(app, { doc, visible, opened, page = null }) {
   const own = {
     openDoc(d, o) {
       opened.push(d);
+      if (d.web) d.web.settings.agentChanged = true;
       const r = app.openDoc(d, o);
       bound.doc = d;
       return r;
@@ -211,15 +212,27 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     return typeof text === "string" ? text : "";
   }
 
+  /** Websites that `fn` changes are marked before their preview is drawn again: it loses the internet (ui/code/preview-frame.js). */
+  async function marking(webs, fn) {
+    const before = webs.filter((w) => !w.settings.agentChanged).map((w) => [w, w.rev]);
+    for (const [w] of before) w.settings.agentChanged = true;
+    try {
+      return await fn();
+    } finally {
+      for (const [w, rev] of before) if (w.rev === rev) delete w.settings.agentChanged;
+    }
+  }
+
   async function run(s, id, name, input, page = null) {
     const opened = [];
     const doc = id ? byId(id) : null;
     if (doc?.web && kind === "app" && STUDIO_OF[groupOf.get(name)] === "code" && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
     const t = toolsFor(s, doc, opened, name, page).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
-    const call = () => t.run(input, { id: `mcp${++seq}`, name });
-    const disk = await diskOf(doc);
     const reads = catalog().get(name).cls === "read";
+    const webs = reads ? [] : [doc, ...(CHANGES_OTHERS.has(name) ? visibleDocs(s, doc, name) : [])].map((d) => d?.web).filter(Boolean);
+    const call = () => marking([...new Set(webs)], () => t.run(input, { id: `mcp${++seq}`, name }));
+    const disk = await diskOf(doc);
     if (disk && reads) await disk.loadNamed(doc.web, input);
     const out = await (disk && !reads ? disk.withDisk([doc], input, call) : call());
     for (const d of opened) onOpen(s, d);

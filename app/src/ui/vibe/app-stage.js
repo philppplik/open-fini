@@ -12,7 +12,7 @@ import { iconEl } from "../toolbox.js";
 import { platform } from "../../platform/index.js";
 import { appMeta, usesData } from "../../appdata/module.js";
 import { dedupe, reportText } from "../../vibe/feedback.js";
-import { appDocument, watchFrame, FRAME_SANDBOX } from "./app-check.js";
+import { appDocument, watchFrame } from "./app-check.js";
 
 const where = (p) => (p.file ? `${p.file}${p.line ? `:${p.line}` : ""}: ` : "");
 
@@ -31,9 +31,9 @@ export function createAppStage(vs, wrap, size) {
   const drop = (x) => (x?.off(), x?.frame.remove());
 
   /** Loads a version of the page and swaps it in. */
-  async function show(html, first) {
+  async function show({ html, sandbox }, first) {
     const { web } = doc;
-    const frame = h("iframe.of-vcv__site", { sandbox: FRAME_SANDBOX, title: t("App preview"), referrerpolicy: "no-referrer" });
+    const frame = h("iframe.of-vcv__site", { sandbox, title: t("App preview"), referrerpolicy: "no-referrer" });
     let found = first;
     let ready;
     const loaded = new Promise((r) => (ready = r));
@@ -154,7 +154,7 @@ export function createAppStage(vs, wrap, size) {
       const key = page.html;
       if (key !== shown) {
         shown = key;
-        await show(page.html, page.problems);
+        await show(page, page.problems);
       }
       paint();
       return "site";

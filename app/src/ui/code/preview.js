@@ -13,9 +13,10 @@ import { buildPreview, hotCss, morphKit, planPagePatch, textPointsFor, sanitizeT
 import { createViewportBar, createRulers, attachHandles } from "./viewport-ui.js";
 import { t } from "../../i18n/index.js";
 import { bridgeSource } from "./bridge.js";
-import { scriptsBlocked } from "../../core/security.js";
+import { internetBlocked, scriptsBlocked } from "../../core/security.js";
+import { previewFrame } from "./preview-frame.js";
 import { withOfflinePreviewCsp } from "../../core/network.js";
-import { protectedBanner } from "../protected-banner.js";
+import { internetBanner, protectedBanner } from "../protected-banner.js";
 import { usesData } from "../../appdata/module.js";
 
 const dataUrlCache = new WeakMap();
@@ -88,6 +89,7 @@ export class PreviewPane extends Emitter {
     this.body.classList.toggle("no-rulers", !this.rulersOn);
     this.el = h("div.of-prev", this.bar.el, this.body, this.empty);
     this.el.prepend(protectedBanner(this)); // protected mode: "Enable scripts"
+    this.el.prepend(internetBanner(this)); // changed by an agent: "Allow internet"
     attachHandles(this, this.dwrap);
     this.stage.addEventListener("scroll", () => this.rulers.draw(), { passive: true });
     this.altKeys = (e) => {
@@ -300,6 +302,7 @@ export class PreviewPane extends Emitter {
     const files = this.dirtyFiles;
     this.dirtyFiles = new Set();
     if (!files.size) return;
+    if (this.locked !== internetBlocked(this.ws.doc)) return this.rebuild(); // the frame on screen may still have the internet
     if (!this.current || this.pending || files.has("*")) return this.rebuild();
     const page = this.page;
     // linked stylesheets the page uses are hot-swapped; HTML of the page is patched; other pages do not matter;
@@ -343,7 +346,7 @@ export class PreviewPane extends Emitter {
     // the changed element of the rebuilt page, parsed here (inert: DOMParser runs nothing) and sent as plain JSON
     let tree = null;
     try {
-      const doc = new DOMParser().parseFromString(withOfflinePreviewCsp(res.html, this.app.network?.offline), "text/html");
+      const doc = new DOMParser().parseFromString(withOfflinePreviewCsp(res.html, this.app.network?.offline || this.locked), "text/html");
       const el = plan.root == null ? doc.documentElement : doc.querySelector(`[data-of="${plan.root}"]`);
       tree = el ? morpher.toTree(el) : null;
     } catch (err) {
@@ -412,8 +415,11 @@ export class PreviewPane extends Emitter {
     this.emit("built", res);
     // a stale pending frame is dropped
     this.pending?.frame.remove();
+    this.locked = internetBlocked(this.ws.doc);
+    // offline mode and a project changed by an agent: no remote scripts, fonts or requests
+    const { sandbox, srcdoc: html } = previewFrame(this.app, this.ws.doc, res.html, { sandbox: "allow-scripts allow-forms allow-modals allow-popups allow-downloads" });
     const frame = h("iframe.of-prev__frame", {
-      sandbox: "allow-scripts allow-forms allow-modals allow-popups allow-downloads",
+      sandbox,
       title: "Website preview",
       referrerpolicy: "no-referrer",
     });
@@ -421,7 +427,6 @@ export class PreviewPane extends Emitter {
     this.pending = { frame, started: performance.now(), shown: { page: this.page, src } };
     this.device.append(frame);
     this.layout();
-    const html = withOfflinePreviewCsp(res.html, this.app.network?.offline); // offline mode: no remote scripts, fonts or requests
     // an app with a database (appdata/module.js): the frame gets answers from this project's data, and from nothing else
     if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web), (frame.srcdoc = html)));
     else frame.srcdoc = html;

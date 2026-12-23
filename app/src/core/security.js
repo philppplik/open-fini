@@ -110,6 +110,9 @@ export function blockedByProtection(prefs, doc) {
   return prefs.previewScripts !== false && scriptsBlocked(prefs, doc);
 }
 
+/** True for a website that an external agent changed, until the person allows its preview the internet again. */
+export const internetBlocked = (doc) => !!(doc?.web?.settings?.agentChanged && !doc.internetOk);
+
 /** Flags a website project that came from a file or folder; other documents are left alone. */
 export function markUntrusted(prefs, doc) {
   if (prefs.protectedMode && doc?.web) doc.untrusted = true;
