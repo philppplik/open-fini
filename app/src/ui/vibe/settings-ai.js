@@ -57,7 +57,7 @@ export async function openLocalModels(app) {
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => setTimeout(r, 50));
     const card = document.querySelector("sl-dialog.of-settings[open] .of-local__cards")?.closest(".of-local");
-    if (card) return card.scrollIntoView({ block: "center" });
+    if (card) return card.scrollIntoView({ block: "start" });
   }
 }
 

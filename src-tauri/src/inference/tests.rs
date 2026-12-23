@@ -77,6 +77,10 @@ fn engine_role() {
             }
             let _ = s.write_all(b"0\r\n\r\n");
         }
+        // take the rest of the request, else closing resets the connection
+        let _ = s.shutdown(std::net::Shutdown::Write);
+        let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
+        let _ = s.read(&mut b);
     }
 }
 
@@ -287,4 +291,45 @@ fn engine_builds() {
     assert_eq!(pick("macos", "aarch64", false), Some("metal"));
     assert_eq!(pick("linux", "x86_64", true), Some("vulkan"));
     assert_eq!(pick("macos", "x86_64", false), None);
+}
+
+/// The real thing, for a person with an engine and a model at hand:
+/// `OPENFINI_ENGINE=…/llama-server OPENFINI_MODEL=….gguf cargo test --lib real_engine -- --ignored --nocapture`
+#[test]
+#[ignore = "needs a llama.cpp server and a model"]
+fn real_engine() {
+    let path = |k: &str| PathBuf::from(std::env::var_os(k).unwrap_or_else(|| panic!("set {k}")));
+    let (ai, host) = (LocalAi::default(), Host::default());
+    let start = || {
+        Ok(Launch {
+            program: path("OPENFINI_ENGINE"),
+            lead: Vec::new(),
+            env: environment(std::env::vars_os(), &Policy::default(), false, &[]),
+            model: path("OPENFINI_MODEL"),
+            id: "real".into(),
+            context: MIN_CONTEXT,
+        })
+    };
+    let body = r#"{"model":"real","stream":true,"max_tokens":32,"messages":[{"role":"user","content":"Name three colors."}]}"#;
+    let out = Mutex::new(Vec::new());
+    let begun = Instant::now();
+    ai.ask(&host, "real", false, (body, ""), start, &|v| {
+        if v["type"] == "chunk" {
+            lock(&out).extend(crate::wire::b64_decode(v["data"].as_str().unwrap()).unwrap());
+        }
+    })
+    .unwrap();
+    let text = String::from_utf8(lock(&out).clone()).unwrap();
+    assert!(
+        text.contains("\"content\":") && text.contains("[DONE]"),
+        "{text}"
+    );
+    let run = ai.current().unwrap();
+    println!(
+        "answered after {:?}, processor: {}",
+        begun.elapsed(),
+        run.processor
+    );
+    ai.stop(&host);
+    assert!(!run.alive() && host.list().is_empty());
 }

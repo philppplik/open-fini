@@ -70,4 +70,5 @@ Sources, exact versions and checksums are in `src-tauri/local-models.json`.
 
 `node scripts/local-models.mjs --check` compares every value of the catalog with its source (it reads file headers, no models).
 `node scripts/local-models.mjs --run --engine <llama-server> --model <file.gguf>` starts an engine you have with the arguments of the
-catalog and checks the key, streaming, a tool call and a request that is too long. Run both when you change the catalog.
+catalog and checks the key, streaming, a tool call and a request that is too long. Run both when you change the catalog. The test
+`real_engine` in `src-tauri/src/inference/tests.rs` does the same through the native side of the app.

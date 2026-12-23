@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -358,10 +358,13 @@ pub fn fetch(
             }
         }
     }
+    // not `append`: on Windows such a file cannot be emptied when the server starts over
     let mut out = OpenOptions::new()
         .create(true)
-        .append(true)
+        .truncate(false)
+        .write(true)
         .open(&part)
+        .and_then(|mut f| f.seek(SeekFrom::Start(done)).map(|_| f))
         .map_err(|e| write_error(e, dest, left))?;
     progress(done);
 
@@ -376,6 +379,7 @@ pub fn fetch(
                     // the server starts over, so this side does too
                     if done > 0 {
                         out.set_len(0)
+                            .and_then(|()| out.seek(SeekFrom::Start(0)))
                             .map_err(|e| write_error(e, dest, item.size))?;
                         sha = Sha256::new();
                         done = 0;
