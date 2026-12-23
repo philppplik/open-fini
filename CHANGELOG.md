@@ -16,7 +16,22 @@ All notable changes to OpenFini are documented here. The format follows
 - **Commands of the console and the assistant run only in trusted folders**, get a filtered environment instead of all your variables, and are stopped when they open a port to the network. The console has no time limit any more.
 - **Faster start**: the Pixel tools and the pixel engine (adjustments, filters, selections, retouching) load when they are needed instead of with the app; 48 KiB (14 %) less JavaScript at start.
 
+### Docs
+- [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
+
 ### Fixed
+- **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
+  closing right after typing in Code asks first; a document of the last session that cannot be read moves to
+  *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
+- **Text and CSV files keep their form**: files in the old Windows encoding or UTF-16 open with correct umlauts and are saved
+  back in that encoding; CSV files keep their separator, leading zeros and long numbers.
+- **Undo**: Ctrl+Z works in Scene Studio; filling a selection, page number fields and *Fit to Frame* on several clips are one step.
+- **Copy and paste between documents** brings pixel layers, images and text styles along.
+- **Save**: Ctrl+S works while the cursor is in a field; in the browser, *Save* writes to the same file again without asking.
+- *Document Setup* changes only what you edited, not the size and margins of every page. New pages of a transparent document are transparent.
+- *Flow Table Across Pages* works again; *Data Merge* fills table fields whose names start or end with "s"; dialogs with one
+  field answer Enter from the first moment.
+- **Spot Healing** removes spots with brushes of every size (it did nothing with all but the smallest), and the first drag with *Patch* and *Object Eraser* counts even while the tool is still loading.
 - **Stop ends everything a command started**: until now only the program itself ended, so a development server behind `npm run dev` kept running and kept its port. The same holds for LaTeX runs that hit the time limit, for tunnels, and when OpenFini quits or crashes.
 - **Doctor no longer empties the texts of design files**: *Diagnose and Repair* and `ofini doctor --fix` took every text of a Vector, Pixel or Layout document for unreadable and replaced it with an empty one in the repaired copy. The original file was not changed. Texts that really are missing are now added in the form the app reads.
 - **Proto: dragging a component by its preview picture** onto the canvas inserts only the instance; it also imported the picture as an image before.

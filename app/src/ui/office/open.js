@@ -76,7 +76,7 @@ export async function openOfficeFile(app, file) {
   // other kinds record their save-back target here; the word processor keeps core/source-format.js describeSource
   if (!asNew && hit.app.kind !== "document") {
     const ext = (/\.([^./\\]+)$/.exec(file.name)?.[1] || "").toLowerCase();
-    if (hit.format.write) doc.source = { name: file.name, ...(file.path ? { path: file.path } : {}), ...(file.handle ? { handle: file.handle } : {}), format: ext, kind: "office", officeKind: hit.app.kind, officeId: hit.format.id, lossy: !!hit.format.lossy };
+    if (hit.format.write) doc.source = { name: file.name, ...(file.path ? { path: file.path } : {}), ...(file.handle ? { handle: file.handle } : {}), format: ext, kind: "office", officeKind: hit.app.kind, officeId: hit.format.id, lossy: !!hit.format.lossy, ...(res.traits ? { traits: res.traits } : {}) };
   }
   if (!asNew) addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r)).catch(() => {});
   if (report.attention) app.toast(t("Opened {name}: {summary}.", { name: file.name, summary: report.summary() }), "primary", 6000, { label: t("Details"), run: () => import("../import-dialogs.js").then((m) => m.showImportReport(report, app)) });

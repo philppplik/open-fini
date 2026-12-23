@@ -7,7 +7,8 @@ import { languageOf, isTextPath, mimeOf } from "../../app/src/engine/web/paths.j
 import { isTextDocumentName, TEXT_DOC_EXTS } from "../../app/src/core/text-docs.js";
 import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
-import { decodeText, encodeText, describeSource, canSaveAsSource } from "../../app/src/core/source-format.js";
+import { describeSource, canSaveAsSource } from "../../app/src/core/source-format.js";
+import { decodeText, encodeText } from "../../app/src/core/text-encoding.js";
 import { OPEN_FILTERS } from "../../app/src/core/io.js";
 import { existsSync } from "node:fs";
 

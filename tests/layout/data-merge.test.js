@@ -6,6 +6,8 @@ import {
   detectDelimiter,
   mergeFields,
   listFields,
+  listTextFields,
+  mergeText,
   buildTOC,
   layoutStory,
   storyFromPlain,
@@ -195,4 +197,9 @@ test('buildTOC produces right aligned page numbers with leaders', () => {
   const clean = buildTOC([{ title: 'Tab\tand\nbreak', page: 3 }], { width: 100, leader: '' });
   assert.equal(plainText(clean), 'Tab and break\t3');
   assert.equal(clean.paragraphs[0].attrs.tabs[0].leader, undefined);
+});
+
+test('markers in table cells keep names that start or end with an s', () => {
+  assert.deepEqual(listTextFields('<<sales>> of << address >>, <<sss>>'), ['sales', 'address', 'sss']);
+  assert.equal(mergeText('<<sales>> to << Address >> (<<unknown>>)', { sales: '12', address: 'Main St' }), '12 to Main St (<<unknown>>)');
 });

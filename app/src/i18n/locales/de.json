@@ -5958,6 +5958,8 @@
   "Vector editing finished.": "Vektorbearbeitung beendet.",
   "Vector tools": "Vektorwerkzeuge",
   "Cut path": "Pfad schneiden",
+  "“{name}” could not be restored. A copy is in File ▸ Open Recent; opening it offers a repair.": "„{name}“ konnte nicht wiederhergestellt werden. Eine Kopie liegt unter Datei ▸ Zuletzt verwendet; beim Öffnen wird eine Reparatur angeboten.",
+  "Margins (all pages)": "Ränder (alle Seiten)",
   "“{name}” is not the name of an icon.": "„{name}“ ist kein Name eines Icons.",
   "{n, plural, one {# asset has} other {# assets have}} a license you should read before you publish.": "{n, plural, one {# Asset hat} other {# Assets haben}} eine Lizenz, die du vor dem Veröffentlichen lesen solltest.",
   "{n, plural, one {# asset needs} other {# assets need}} a visible credit where you publish your work.": "{n, plural, one {# Asset braucht} other {# Assets brauchen}} einen sichtbaren Nachweis dort, wo du deine Arbeit veröffentlichst.",
