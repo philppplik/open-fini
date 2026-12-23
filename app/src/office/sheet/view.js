@@ -4,7 +4,7 @@
 // tabs. Every model change goes through commitOffice (one undo step each). The instance returned by mountSheet is
 // `app.officeUI` while the document is active; commands (commands/office-sheet.js) call its methods.
 import { h } from "../../core/util.js";
-import { t, formatNumber } from "../../i18n/index.js";
+import { t } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
 import { officeItemAnchor } from "../../collab/anchors.js";
 import { ribbon, button, formulaBar, colorPicker, fontControls, numberFormatMenu, zoomControl, officeContextMenu } from "../toolkit/ui.js";
@@ -13,6 +13,7 @@ import { colName, parseRange, formatRange, normRange, parseRef } from "../toolki
 import { toDelimited, parseDelimited, rowsToHtml } from "../toolkit/clipboard.js";
 import { fmtToCode } from "./numfmt-code.js";
 import * as M from "./model.js";
+import * as N from "./notation.js";
 import { rcKey, keyRC, compareValues, MAX_ROWS, MAX_COLS } from "./formula.js";
 import { cellLook, cfStatsFor, chartItems, sparkItems, FONT } from "./render.js";
 import { validationAt, sparklineAt, collapsedIndexes, checkInput, invalidWrites } from "./depth.js";
@@ -39,9 +40,6 @@ export async function mountSheet(host, doc, app) {
 
 let clipboard = null; // { text, block, from, sid, cut, range }
 
-/** Text from the keyboard or the clipboard in the notation the model reads (3,5 → 3.5 where a comma is the decimal separator). */
-const typed = (text) => (formatNumber(1.5).includes(",") ? M.fromCommaDecimal(text) : text);
-
 export class SheetView {
   constructor(host, doc, app) {
     this.kind = "sheet";
@@ -59,8 +57,11 @@ export class SheetView {
     this.HH = HEAD_H;
     this.GW = 0;
     this.GH = 0;
+    N.setNotationLanguage(app.prefs.sheetLanguage);
+    this.shownLoc = this.loc;
     this.build(host);
-    this.off = doc.office.on("change", (info) => this.onModel(info));
+    const offs = [doc.office.on("change", (info) => this.onModel(info)), app.on("prefs", () => this.readNotation()), app.on("locale", () => this.readNotation())];
+    this.off = () => offs.forEach((off) => off?.());
     this.onModel({});
   }
 
@@ -71,6 +72,22 @@ export class SheetView {
   }
   get sheet() {
     return M.sheetById(this.model, this.sid) || M.activeSheet(this.model);
+  }
+  /** How numbers, dates and functions are written here (Settings ▸ General ▸ Number and function language). */
+  get loc() {
+    return N.notation();
+  }
+  /** After a settings change: shows the cells in the notation chosen now. */
+  readNotation() {
+    N.setNotationLanguage(this.app.prefs.sheetLanguage);
+    if (this.loc === this.shownLoc) return;
+    this.shownLoc = this.loc;
+    this.stopEdit(false);
+    this.onModel({});
+  }
+  /** The text of a cell while it is edited, in the local notation. */
+  editText(a1 = this.a1) {
+    return N.editTextLocal(this.sheet.cells[a1], this.loc);
   }
   get calc() {
     return calcFor(this.doc);
@@ -146,7 +163,7 @@ export class SheetView {
       { id: "clipboard", label: "Clipboard", items: [button({ icon: "scissors", label: "Cut", onClick: doCmd("sheet.cut") }), button({ icon: "files", label: "Copy", onClick: doCmd("sheet.copy") }), button({ icon: "clipboard", label: "Paste", onClick: doCmd("sheet.paste") })] },
       { id: "font", label: "Font", items: [this.fonts.el, toggles.b, toggles.i, toggles.u, toggles.st, this.textColor.el, this.fillColor.el, button({ icon: "border", label: "Borders", onClick: doCmd("sheet.bordersAll") })] },
       { id: "align", label: "Alignment", items: [button({ icon: "text-left", label: "Align left", onClick: fmt({ ha: "left" }) }), button({ icon: "text-center", label: "Center", onClick: fmt({ ha: "center" }) }), button({ icon: "text-right", label: "Align right", onClick: fmt({ ha: "right" }) }), button({ icon: "text-wrap", label: "Wrap text", onClick: () => this.toggle("wrap") }), button({ icon: "arrows-angle-contract", label: "Merge cells", onClick: doCmd("sheet.merge") })] },
-      { id: "number", label: "Number", items: [numberFormatMenu({ onPick: (f) => this.setStyle({ nf: f.type === "general" ? null : fmtToCode(f) }) }), button({ icon: "percent", label: "Percent", onClick: fmt({ nf: "0%" }) }), button({ icon: "currency-dollar", label: "Currency", onClick: fmt({ nf: '"$"#,##0.00' }) }), button({ text: ".0", label: "More decimals", onClick: () => this.decimals(1) }), button({ text: ".00→.0", label: "Fewer decimals", onClick: () => this.decimals(-1) })] },
+      { id: "number", label: "Number", items: [numberFormatMenu({ onPick: (f) => this.setStyle({ nf: f.type === "general" ? null : ["date", "datetime"].includes(f.type) ? fmtToCode(f).replace("yyyy-mm-dd", this.loc.date) : fmtToCode(f) }) }), button({ icon: "percent", label: "Percent", onClick: fmt({ nf: "0%" }) }), button({ ...(this.loc.currency ? { text: "€" } : { icon: "currency-dollar" }), label: "Currency", onClick: () => this.setStyle({ nf: fmtToCode({ type: "currency", currency: this.loc.currency || "USD" }) }) }), button({ text: ".0", label: "More decimals", onClick: () => this.decimals(1) }), button({ text: ".00→.0", label: "Fewer decimals", onClick: () => this.decimals(-1) })] },
       { id: "cells", label: "Cells", items: [button({ icon: "plus-square", label: "Insert row above", onClick: doCmd("sheet.insertRowAbove") }), button({ icon: "trash", label: "Delete rows", onClick: doCmd("sheet.deleteRows") }), button({ icon: "plus-square-dotted", label: "Insert column left", onClick: doCmd("sheet.insertColLeft") }), button({ icon: "trash3", label: "Delete columns", onClick: doCmd("sheet.deleteCols") })] },
       { id: "data", label: "Data", items: [button({ icon: "arrow-down-up", label: "Sort ascending", onClick: doCmd("sheet.sortAsc") }), button({ icon: "filter", label: "Filter", onClick: doCmd("sheet.filter") }), button({ icon: "pin-angle", label: "Freeze panes", onClick: doCmd("sheet.freeze") }), button({ icon: "hash", label: "Insert function", onClick: () => this.insertFunction() })] },
       { id: "tables", label: "Tables", items: [button({ icon: "table", label: "Format as table", onClick: doCmd("sheet.formatTable") }), button({ icon: "ui-checks", label: "Data validation", onClick: doCmd("sheet.validation") }), button({ icon: "bookmark", label: "Named ranges", onClick: doCmd("sheet.names") }), button({ icon: "diagram-3", label: "Pivot table", onClick: doCmd("sheet.pivot") }), button({ icon: "chevron-bar-contract", label: "Group", onClick: doCmd("sheet.groupRows") })] },
@@ -337,6 +354,7 @@ export class SheetView {
     for (let c = ca; c < cb; c++) if (this.cols.sizeOf(c)) cols.push(c);
     // fills and grid lines
     ctx.lineWidth = 1;
+    const loc = this.loc;
     for (let r = ra; r < rb; r++) {
       const rh = this.rows.sizeOf(r);
       if (!rh) continue;
@@ -346,7 +364,7 @@ export class SheetView {
         if (mg && !(r === Math.max(ra, mg.r0) && c === Math.max(ca, mg.c0))) continue; // drawn once, from its first visible cell
         const rc = mg ? { r: mg.r0, c: mg.c0 } : { r, c };
         const box = mg ? this.cellRect(rc.r, rc.c) : { x: this.colX(c), y, w: this.cols.sizeOf(c), h: rh };
-        const look = cellLook(s, calc, rc.r, rc.c, stats);
+        const look = cellLook(s, calc, rc.r, rc.c, stats, loc);
         if (look.fill) {
           ctx.fillStyle = look.fill;
           ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -517,7 +535,7 @@ export class SheetView {
     }
     if (this.chartLib instanceof Promise) return hit?.canvas || null;
     try {
-      const items = chartItems(this.model, s, ch, calc, this.chartLib.measurer, 0, 0);
+      const items = chartItems(this.model, s, ch, calc, this.chartLib.measurer, 0, 0, this.loc);
       const scale = (globalThis.devicePixelRatio || 1) * this.zoom;
       const canvas = this.chartLib.renderToCanvas({ width: ch.w, height: ch.h, items }, { scale, width: Math.round(ch.w * scale), height: Math.round(ch.h * scale), bg: "#ffffff" });
       this.charts.set(ch.id, { key, canvas });
@@ -765,12 +783,12 @@ export class SheetView {
     const g = this.range;
     this.bar.setRef(g.r0 === g.r1 && g.c0 === g.c1 ? this.a1 : formatRange(g));
     const cell = this.sheet.cells[this.a1];
-    if (document.activeElement !== this.bar.input) this.bar.setValue(M.editText(cell));
+    if (document.activeElement !== this.bar.input) this.bar.setValue(this.editText());
     const s = cell?.s || {};
     for (const [k, b] of Object.entries(this.toggles)) b.setAttribute("aria-pressed", String(!!s[k]));
     this.fonts.set({ family: s.font || "Calibri", size: s.size || 11 });
-    const look = cellLook(this.sheet, this.calc, this.sel.r, this.sel.c);
-    this.live.textContent = `${this.a1}: ${look.text || t("empty")}${cell?.f ? ` (=${cell.f})` : ""}`;
+    const look = cellLook(this.sheet, this.calc, this.sel.r, this.sel.c, null, this.loc);
+    this.live.textContent = `${this.a1}: ${look.text || t("empty")}${cell?.f ? ` (${this.editText()})` : ""}`;
   }
 
   goTo(ref) {
@@ -808,9 +826,8 @@ export class SheetView {
   // ---------------------------------------------------------------------------------------------------- editing
 
   startEdit(initial = null) {
-    const cell = this.sheet.cells[this.a1];
     this.editing = { r: this.sel.r, c: this.sel.c, sid: this.sid };
-    this.editor.value = initial ?? M.editText(cell);
+    this.editor.value = initial ?? this.editText();
     this.editor.classList.add("is-on");
     this.placeEditor();
     this.editor.focus();
@@ -832,12 +849,13 @@ export class SheetView {
     this.editing = null;
     this.editor.classList.remove("is-on");
     if (commit && ed.sid === this.sid) {
-      const text = typed(this.editor.value);
+      const shown = this.editor.value;
       const a1 = rcKey(ed.r, ed.c);
-      if (text !== M.editText(this.sheet.cells[a1])) {
+      if (shown !== this.editText(a1)) {
+        const text = N.inputToCanonical(shown, this.loc);
         if (!this.validInput(ed.r, ed.c, text)) {
           this.select(ed.r, ed.c);
-          return this.startEdit(text);
+          return this.startEdit(shown);
         }
         this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
       }
@@ -855,9 +873,11 @@ export class SheetView {
   }
 
   commitInput(input, move) {
-    const text = typed(input);
-    if (text !== M.editText(this.sheet.cells[this.a1]) && !this.validInput(this.sel.r, this.sel.c, text)) return;
-    if (text !== M.editText(this.sheet.cells[this.a1])) this.commit("Edit Cell", M.inputCell(this.model, this.sid, this.a1, text));
+    if (input !== this.editText()) {
+      const text = N.inputToCanonical(input, this.loc);
+      if (!this.validInput(this.sel.r, this.sel.c, text)) return;
+      this.commit("Edit Cell", M.inputCell(this.model, this.sid, this.a1, text));
+    }
     this.focus();
     this.move(move);
   }
@@ -1205,7 +1225,7 @@ export class SheetView {
         const ext = M.extentOf(this.sheet);
         return handled(), this.select(Math.max(0, ext.rows - 1), Math.max(0, ext.cols - 1), e.shiftKey);
       }
-      if (key === ";") return handled(), this.commit("Insert Date", M.inputCell(this.model, this.sid, this.a1, new Date().toISOString().slice(0, 10)));
+      if (key === ";") return handled(), this.commit("Insert Date", M.inputCell(this.model, this.sid, this.a1, N.todayText(this.loc)));
       return;
     }
     switch (key) {
@@ -1260,7 +1280,7 @@ export class SheetView {
       const trow = [];
       for (let c = g.c0; c <= g.c1; c++) {
         row.push(s.cells[rcKey(r, c)] || null);
-        const look = cellLook(s, this.calc, r, c);
+        const look = cellLook(s, this.calc, r, c, null, this.loc);
         vrow.push(look.error ? null : look.value);
         trow.push(look.text);
       }
@@ -1330,7 +1350,7 @@ export class SheetView {
       rows.forEach((row, i) =>
         row.forEach((val, j) => {
           const k = rcKey(at.r + i, at.c + j);
-          const p = M.parseInput(typed(val));
+          const p = M.parseInput(N.inputToCanonical(val, this.loc));
           updates[k] = p ? { ...(p.f !== undefined ? { f: p.f } : { v: p.v }), ...(p.nf ? { s: { ...(this.sheet.cells[k]?.s || {}), nf: p.nf } } : {}) } : null;
         }));
       next = M.setCells(next, this.sid, updates);
@@ -1450,7 +1470,7 @@ export class SheetView {
     let w = 24;
     const ext = Math.min(M.extentOf(s).rows, 5000);
     for (let r = 0; r < ext; r++) {
-      const look = cellLook(s, this.calc, r, c);
+      const look = cellLook(s, this.calc, r, c, null, this.loc);
       if (!look.text) continue;
       const st = look.style || {};
       ctx.font = `${st.i ? "italic " : ""}${st.b ? "700 " : ""}${((st.size || 11) * 96) / 72}px ${FONT}`;
@@ -1654,7 +1674,7 @@ export class SheetView {
         if (v != null && v !== "") count++;
         if (typeof v === "number") (sum += v), n++;
       }
-    const f = (x) => String(Number(x.toPrecision(12)));
+    const f = (x) => N.numberText(Number(x.toPrecision(12)), this.loc);
     return n ? t("Sum: {sum} · Average: {avg} · Count: {count}", { sum: f(sum), avg: f(sum / n), count }) : t("Count: {count}", { count });
   }
 

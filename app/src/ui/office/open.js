@@ -13,7 +13,7 @@ import { OfficeProject } from "../../core/office.js";
 import { ImportReport, attachReport } from "../../core/import-report.js";
 import { addRecent } from "../../core/storage.js";
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, locale } from "../../i18n/index.js";
 import { openDialog } from "../dialogs.js";
 
 const PX = 96 / 72;
@@ -47,7 +47,8 @@ export async function createOfficeDocument(app, kind = "document", opts = {}) {
   const impl = await loadOfficeApp(kind);
   const tpl = m.templates.find((x) => x.id === opts.template);
   const title = opts.title || (tpl && tpl.id !== "blank" ? t(tpl.label) : untitled(m));
-  const model = await impl.create({ ...opts, title });
+  let model = await impl.create({ ...opts, title });
+  if (tpl && tpl.id !== "blank") model = await (await import("../../office/template-language.js")).localizeTemplate(model, locale());
   return openOfficeModel(app, model, { kind, name: title, saved: false });
 }
 

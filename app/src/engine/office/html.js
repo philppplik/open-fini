@@ -595,6 +595,11 @@ function walkInline(el, ctx, marks, runs, opt) {
       runs.push({ text: elementText(ctx.parsed, c).replace(/\s+/g, " "), ...marks });
       continue;
     }
+    const field = tag === "span" ? getAttr(c, "data-field") : null;
+    if (field === "page" || field === "pages" || field === "date") {
+      runs.push({ type: "field", field }); // our own export writes the current value into the span
+      continue;
+    }
     let m = { ...marks };
     const css = parseCss(getAttr(c, "style"));
     switch (tag) {

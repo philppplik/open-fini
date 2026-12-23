@@ -46,6 +46,7 @@ export function settingsSections(app) {
             sw("showRecent", "Show recent files on the start page", "Lists the files you opened or saved lately. They are only a shortcut list; nothing leaves this device."),
             num("recentLimit", "Number of recent files to remember", 0, 50, 1, "", "0 turns the list off and removes the stored copies. Lowering it trims the list now."),
             { type: "language" },
+            { type: "segmented", key: "sheetLanguage", label: "Number and function language", hint: "How spreadsheets write numbers, dates and functions: 3.5 and =SUM(A1,B1) or 3,5 and =SUMME(A1;B1). Files are the same either way.", options: [{ value: "auto", label: "Automatic: like the app", text: "Automatic" }, { value: "en", label: "English", text: "English" }, { value: "de", label: "German", text: "German" }] },
           ],
         },
         {

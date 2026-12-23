@@ -65,6 +65,7 @@ const defaultPrefs = () => ({
   codeFontSize: 13,
   codeFormatOnSave: false,
   codeFormatOnPaste: false, // re-format pasted CSS/JSON/HTML blocks
+  sheetLanguage: "auto", // spreadsheets: separators, dates and function names: auto (app language) | en | de
   codeUseTabs: false, // indent with tabs when formatting
   codeLineWidth: 100, // wrap width of the HTML formatter
   codeQuoteStyle: "keep", // attribute quotes: keep | double | single
