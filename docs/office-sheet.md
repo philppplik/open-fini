@@ -36,6 +36,21 @@ is registered when the Office suite loads, the implementation when the first spr
 * **Comments and Edit together**: Collaboration ▸ Add comment anchors to the active cell (`cell:<sheet id>!B3`);
   live editing merges per cell (see Collaboration below).
 
+## Numbers, dates and functions in your language
+
+With a German interface the app shows and reads `3,5`, `1.234,50`, `28.10.2026`, `WAHR` and `=SUMME(A1;B1)`; in English
+`3.5`, `1,234.50` and `=SUM(A1,B1)`. *Settings ▸ General ▸ Number and function language* (Automatic, English, German)
+overrides the language of the app. It applies to cells, the formula bar, charts, dialogs, format codes (`#.##0,00`,
+`TT.MM.JJJJ`), copied text, printing and PDF.
+
+* **Stored once.** The model, files (XLSX, ODS, CSV), live editing, the assistant and `ofini` always use the canonical form
+  (point, comma, English names). Two people with different languages edit the same cells.
+* **Reading is generous**: English function names work in German, and so does an English formula with commas
+  (`=ROUND(2.5,1)`). In a formula without `;`, a single `1,5` between two operators or parentheses is a decimal number.
+* **TEXT()** results belong to the document. A German format code is stored with its language (`"[$-407]#,##0.00"`), so
+  everybody sees the same text. Joining a number with `&` always writes a decimal point; use TEXT() for a local one.
+* Code: `office/sheet/notation.js`, tests `tests/office/sheet-notation.test.js`. A new language is one table there.
+
 ## Formulas
 
 Syntax as in Excel / LibreOffice with English function names and commas: `=SUM(B2:B10)`, `=Sheet2!A1*2`,
@@ -202,4 +217,4 @@ can end up in the shifted position of the old address.
 Spill references (`A1#`), LET / LAMBDA, INDIRECT / OFFSET, real pivot-table parts in XLSX (pivot tables are written
 as values; their definition travels as a hidden name `_OpenFini_Pivot_<n>` and is refreshed only in OpenFini), pictures,
 cell comments from files, rich text inside a cell, more than one selection range, charts and conditional formats in
-ODS output, legacy `.xls`. The display locale of numbers and dates is US English (formulas use English names and commas).
+ODS output, legacy `.xls`. Local notation exists for English and German.

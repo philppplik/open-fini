@@ -1,6 +1,6 @@
 // Dialogs of the Office Studio: new document (page presets and templates), page setup, header & footer, link, table
 // picker and borders, paragraph, styles, image properties, document properties, word count and export.
-import { t, N_, formatNumber } from "../../i18n/index.js";
+import { t, N_, locale, formatNumber } from "../../i18n/index.js";
 import { h, downloadName } from "../../core/util.js";
 import * as M from "../../engine/office/model.js";
 import * as D from "../../engine/office/design.js";
@@ -237,9 +237,10 @@ export function newOfficeDocumentDialog(app) {
       {
         label: t("Create"),
         variant: "primary",
-        onClick: (c) => {
+        onClick: async (c) => {
           c();
-          const model = templateModel(st.template, st.size, st.orientation);
+          let model = templateModel(st.template, st.size, st.orientation);
+          if (st.template !== "blank") model = await (await import("../../office/template-language.js")).localizeTemplate(model, locale());
           model.meta.title = st.name || "";
           openOfficeModel(app, model, { name: st.name || untitled });
         },

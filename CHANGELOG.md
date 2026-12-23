@@ -7,6 +7,10 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Spreadsheets in your language** ([guide](docs/office-sheet.md#numbers-dates-and-functions-in-your-language)): with a German interface
+  cells, formula bar, charts and dialogs show and read 3,5, 28.10.2026 and =SUMME(A1;B1). English formulas still work, files stay the
+  same, and *Settings ▸ General ▸ Number and function language* overrides it.
+- **Office templates in German**, and German texts for all confirmation dialogs, among them closing and quitting with unsaved changes.
 - **`ofini` and `openfini` in the terminal with every installer** ([guide](docs/cli.md#install), [ADR 0038](docs/adr/0038-installed-cli.md)): the desktop packages now bring the command line tool as one small program that needs no Node.js. Windows setup and MSI put it on the PATH and remove it again, `.deb` and `.rpm` install it in `/usr/bin`, and macOS and the AppImage offer it under *Help ▸ Command Line Tool…*. *Settings ▸ Command line* and `ofini setup` show, repair and remove it. Setup snippets for `ofini mcp` in Claude Code, Codex, Cursor and OpenCode are in [mcp-server.md](docs/mcp-server.md#set-up-your-agent).
 - **Assets panel with icons, licenses and credits** ([guide](docs/assets.md)): search icons and place them as editable vectors in the color of the text or fill, by keyboard, click or drag, in Vector, Pixel, Layout and Proto, where they follow the design's own components and styles in the same panel. Works offline with the included icons; Iconify (over 200,000 open icons) can be turned on once, with the server address and what is sent in view, or with your own server. License and author show before you place an icon and stay with it; *File ▸ Credits…* writes the credits as text or HTML, and the export dialog and design checks say when one is needed. The assistant can search and place assets, and extensions can add sources (permission `assets`, example `icon-source`).
 - **Proto Studio: the toolbar follows the context, finer vector editing (Labs)** ([user guide](docs/proto-studio.md#tools)): a strip with the actions that fit the selection; in the vector edit mode the tools Move points, Pen, Bend, Cut and Corner radius, plus join, break, combine, flatten and *Done*, replace the drawing tools without moving the bar. Points snap to points, layers, guides, grids and angles, several points have a transform box, and positions and handles can be typed as numbers. Escape goes back one step at a time.
@@ -18,8 +22,9 @@ All notable changes to OpenFini are documented here. The format follows
 - **Office Studio in small windows and in German**: the Document toolbar stays in one row, and what does not fit is behind "…"; the
   Export button no longer leaves the window; the left edge of a page can always be scrolled into view; arrows sit beside their icons,
   and text, fill, border and background color have different icons. The word processor and its dialogs are translated.
-- **Spreadsheet: numbers with a decimal comma** (3,5 or 1.234,50) typed or pasted in languages that write them this way are numbers.
-  Before, they became text and were missing in sums, and 1,500 became 1500.
+- **Spreadsheet**: 1,500 typed in German became 1500 and 3,5 became text. Editing a date or percent cell shows the date or percentage, not
+  46323 or 0.5; text that starts with an apostrophe keeps it.
+- Page number and date fields survive saving and opening an HTML document.
 - **Command palette in Office Studio**: it opens in Spreadsheet, Presentation and Whiteboard again and lists only commands that work there.
 - **Panel tabs that do not fit** show their icon instead of being cut off.
 - **Work that could get lost**: what you type while a file is being saved stays marked as unsaved and is in the next save;
