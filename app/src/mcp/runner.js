@@ -193,6 +193,13 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     return byName;
   }
 
+  /** What the tool itself asks a person before it runs, with the real destination. */
+  async function question(s, id, name, input) {
+    const t = toolsFor(s, id ? byId(id) : null, [], name, null).get(name);
+    const text = await Promise.resolve(t?.needsApproval?.(input)).catch(() => "");
+    return typeof text === "string" ? text : "";
+  }
+
   async function run(s, id, name, input, page = null) {
     const opened = [];
     const doc = id ? byId(id) : null;
@@ -361,6 +368,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
       search,
       signature: (x) => tsSignature(forSearch(x)).replace(": Promise<any>", ""),
       run,
+      question,
       version: (id) => versionOf(byId(id)),
       changes,
       state,

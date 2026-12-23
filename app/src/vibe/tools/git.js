@@ -24,6 +24,12 @@ export function gitTools(app) {
       if (!(await confirmDialog({ title: "Assistant request", message, ok: "Allow" }))) throw new Error("The person declined.");
     }
   };
+  /** The branch and the address of the remote, for the question to the person. */
+  const remoteOf = async () => {
+    const s = await svc().catch(() => null);
+    const url = s?.repo.remotes()[0]?.url;
+    return url ? { url: url.replace(/^(\w+:\/\/)[^/@]*@/, "$1"), branch: s.repo.head().branch } : null;
+  };
   const short = (st) => ({
     branch: st.branch || `(detached ${st.head?.slice(0, 7)})`,
     head: st.head?.slice(0, 7) || null,
@@ -124,7 +130,10 @@ export function gitTools(app) {
       if (!token) throw new Error("No access token is saved for this remote. Ask the person to add one in Source Control > Remote.");
       const r = await s.push({ token });
       return { ok: true, message: r.message };
-    }, { needsApproval: () => "Push the current branch to the remote repository (network)?" }),
+    }, { needsApproval: async () => {
+      const r = await remoteOf();
+      return r ? `Push the branch “${r.branch}” to ${r.url} (network)?` : "Push the current branch to the remote repository (network)?";
+    } }),
 
     tool("git_pull", "Fetches the remote branch of the same name and merges it into the current branch.", {}, [], async () => {
       const s = await svc();
@@ -134,6 +143,9 @@ export function gitTools(app) {
       const token = await getSecret(`git:${new URL(remote.url).hostname}`);
       const r = await s.pull({ token });
       return r.result === "conflict" ? { result: "conflict", conflicts: r.conflicts } : { result: r.result };
-    }, { needsApproval: () => "Pull from the remote repository (network)?" }),
+    }, { needsApproval: async () => {
+      const r = await remoteOf();
+      return r ? `Pull the branch “${r.branch}” from ${r.url} (network)?` : "Pull from the remote repository (network)?";
+    } }),
   ];
 }

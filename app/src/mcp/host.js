@@ -51,6 +51,8 @@ import { protoTools } from "../vibe/tools/proto.js";
 import { pageList } from "../engine/proto/tree.js";
 import { vibeStore } from "../vibe/store.js";
 import { redact } from "../core/log.js";
+import { plain } from "../engine/mcp/protocol.js";
+import { askPerson } from "./prompt.js";
 import { t, N_ } from "../i18n/index.js";
 
 const EVENT = "openfini://mcp";
@@ -359,15 +361,15 @@ async function logCall(s, call) {
 
 /** Asks the user whether a client may use one document (grants.js calls this once per client and document at a time). */
 async function askUser({ client, doc }) {
-  const { confirmDialog } = await import("../ui/dialogs.js");
   changed(); // the Settings page shows "waiting for your answer"
   const folder = st.app?.docs.find((d) => d.id === doc.id)?.web?.disk;
-  const res = await confirmDialog({
+  const res = await askPerson({
+    still: () => Object.hasOwn(clientsNow(), client),
     title: t("Let {name} work with you?", { name: shownName(client) }),
-    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: shownName(client), document: doc.title }) + (folder ? `\n\n${t("This project is a folder on your computer. Changes are written into its files at once.")}` : ""),
-    cancel: t("Deny"),
+    lines: [t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: shownName(client), document: plain(doc.title) }), ...(folder ? [t("This project is a folder on your computer. Changes are written into its files at once.")] : [])],
+    deny: t("Deny"),
     extra: t("Allow reading"),
-    ok: t("Allow reading and changes"),
+    allow: t("Allow reading and changes"),
   });
   return res === true ? "write" : res === "extra" ? "read" : "deny";
 }
@@ -381,14 +383,13 @@ const REASONS = {
   publish: N_("It publishes on the internet."),
   logs: N_("It reads OpenFini's own log, which can contain file names."),
 };
-/** Asks the user about one step of an agent (approvals.js). What the agent wrote is shown in quotation marks, as data. */
-async function askStep({ client, title, kind, doc, details }) {
-  const { confirmDialog } = await import("../ui/dialogs.js");
+/** Asks the user about one step of an agent (approvals.js). What the agent wrote is shown field by field, as data. */
+async function askStep({ client, title, asks, kind, doc, fields, still }) {
   changed();
   const lines = [t("“{name}” wants to do this once: {step}.", { name: shownName(client), step: title }), t(REASONS[kind])];
   if (doc) lines.push(t("Document: “{document}”", { document: doc.title }));
-  if (details && details !== "{}") lines.push(t("Details from the agent: {details}", { details }));
-  return (await confirmDialog({ title: t("Allow this step?"), message: lines.join("\n"), cancel: t("No"), ok: t("Allow once") })) === true;
+  if (asks) lines.push(asks); // the tool's own question names the real destination
+  return (await askPerson({ still, title: t("Allow this step?"), lines, fields, deny: t("No"), allow: t("Allow once") })) === true;
 }
 
 // ------------------------------------------------------------------------------------------------ bridge

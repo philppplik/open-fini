@@ -6,7 +6,9 @@
 //
 //   * One prompt at a time per client; the next one waits. Nothing an agent sends can answer a prompt.
 //   * "No" holds for ten minutes for the same tool and document, so an agent cannot wear a person down.
-//   * "Yes" is used up by one call and expires after five minutes.
+//   * "Yes" is used up by one call and expires after five minutes. It holds for the document as it was: the version is
+//     part of the question (`q.version`), and so is what the tool itself asks (`q.asks`, with the real destination).
+//   * clear() also drops the questions that nobody has seen yet; `ask` gets still() to find that out.
 
 const YES_MS = 5 * 60 * 1000;
 const NO_MS = 10 * 60 * 1000;
@@ -18,7 +20,7 @@ export function createApprovals({ ask, now = () => Date.now(), onChange = () => 
   const refused = new Map(); // client + tool + document → until
   const chains = new Map(); // client → the last prompt
 
-  const keyOf = (client, q) => JSON.stringify([client, q.tool, q.doc?.id || "", q.input ?? q.details ?? ""]);
+  const keyOf = (client, q) => JSON.stringify([client, q.tool, q.doc?.id || "", q.version ?? null, q.asks || "", q.input ?? ""]);
   const refusalOf = (client, q) => JSON.stringify([client, q.tool, q.doc?.id || ""]);
 
   function approve(client, q) {
@@ -34,7 +36,8 @@ export function createApprovals({ ask, now = () => Date.now(), onChange = () => 
       if ([...open.values()].filter((x) => x.client === client && x.answer === undefined).length >= MAX_WAITING) return NO;
       e = { client, tool: q.tool, at: now(), answer: undefined };
       const before = chains.get(client) || Promise.resolve();
-      e.promise = before.then(() => ask({ client, ...q })).then((v) => v === true, () => false).then((ok) => {
+      e.promise = before.then(() => !e.gone && ask({ client, ...q, still: () => !e.gone })).then((v) => v === true, () => false).then((ok) => {
+        if (e.gone) return false;
         e.answer = ok;
         e.at = now();
         if (!ok) {
@@ -57,7 +60,11 @@ export function createApprovals({ ask, now = () => Date.now(), onChange = () => 
     approve,
     waiting: () => [...open.values()].filter((e) => e.answer === undefined).map(({ client, tool }) => ({ client, tool })),
     clear(client) {
-      for (const [k, e] of open) if (e.client === client && e.answer !== undefined) open.delete(k);
+      for (const [k, e] of open) {
+        if (e.client !== client) continue;
+        e.gone = true;
+        open.delete(k);
+      }
       for (const k of refused.keys()) if (JSON.parse(k)[0] === client) refused.delete(k);
     },
   };

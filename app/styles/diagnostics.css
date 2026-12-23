@@ -129,6 +129,9 @@ sl-dialog.of-dlg-640 { --width: min(640px, 94vw); }
 sl-dialog.of-dlg-760 { --width: min(760px, 94vw); }
 /* MCP server indicator (proto/mcp-host.js): shown in the status bar while the Proto Studio's MCP server runs */
 .of-mcpdot { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; color: var(--of-text); font: 600 11px var(--of-font); cursor: pointer; background: var(--of-active); border: 1px solid var(--of-border); }
+.of-agentask__fields { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--of-border); border-radius: 6px; font-size: 12px; }
+.of-agentask__fields dt { color: var(--of-text-dim); }
+.of-agentask__fields dd { margin: 0 0 6px; overflow-wrap: anywhere; unicode-bidi: isolate; }
 .of-mcpdot:hover, .of-mcpdot:focus-visible { border-color: var(--of-accent); }
 /* Settings ▸ Security and privacy ▸ Programs and terminal (ui/settings-programs.js) */
 .of-prog__warn { color: #e0a030; }

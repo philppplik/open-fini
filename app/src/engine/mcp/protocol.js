@@ -10,6 +10,28 @@ export const ERR = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHO
 
 export const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
+/**
+ * Text of an agent or a document for a prompt or a message: one line, without control, line separator, direction and
+ * zero-width characters that could make it look like something else.
+ */
+export function plain(text, max = 80) {
+  const s = String(text ?? "").slice(0, max * 8).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, " ").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+const FIRST = ["url", "to", "target", "text", "path", "name", "message"];
+const FIELD_CHARS = 200;
+/** The input of a call as separate fields for the person, each shortened by itself, what matters most first. */
+export function fieldsOf(input) {
+  const rank = (k) => (FIRST.includes(k) ? FIRST.indexOf(k) : FIRST.length);
+  return Object.entries(isObj(input) ? input : {}).sort(([a], [b]) => rank(a) - rank(b)).flatMap(([name, v]) => {
+    const text = typeof v === "string" ? v : JSON.stringify(v) ?? "";
+    const value = plain(text.slice(0, FIELD_CHARS), FIELD_CHARS);
+    const f = { name: plain(name, 40), value, ...(text.length > FIELD_CHARS ? { more: text.length - FIELD_CHARS } : {}) };
+    return /^\s*https?:/i.test(text) && URL.canParse(text) ? [{ name: "host", value: new URL(text).host }, f] : [f];
+  });
+}
+
 /** Where a person changes what an agent may do; the end of every refusal. */
 export const SETTINGS_PATH = "Settings ▸ Artificial intelligence ▸ MCP server";
 

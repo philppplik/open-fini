@@ -95,3 +95,22 @@ export async function setup(name, grants = {}) {
 }
 /** What a person does: a step of the history without a tag. */
 export const personEdits = (doc, label = "Move") => doc.tx(label, () => doc.insert(createNode("rect", { w: 1, h: 1 }), doc.pages[0].root));
+
+/** The server over the runner alone, with a stand-in for the person's answers: `answers(question)` → boolean. */
+export async function asking(app, documents, answers, { profile = "work", ...more } = {}) {
+  const { createRunner } = await import("../../app/src/mcp/runner.js");
+  const { createMcpServer } = await import("../../app/src/engine/mcp/server.js");
+  const asked = [];
+  const r = createRunner({ app, documents });
+  const suite = { ...r.suite, profile: () => ({ id: profile }), approve: (_s, q) => (asked.push(q), { answer: Promise.resolve().then(() => answers(q)), take: () => true }) };
+  const server = createMcpServer({ host: { kind: "app", documents, definitions: r.protoDefinitions, access: async () => "write", docAccess: async (_s, id) => documents().find((d) => d.id === id)?.access || "deny", revision: () => 0, around: r.around, suite, ...more } });
+  const s = server.session();
+  let n = 0;
+  const rpc = (method, params) => server.handle({ jsonrpc: "2.0", id: ++n, method, params }, s);
+  await rpc("initialize", { protocolVersion: "2025-11-25", clientInfo: { name: "x" } });
+  const call = async (name, args) => {
+    const { result, error } = await rpc("tools/call", { name, arguments: args });
+    return error ? { ok: false, text: error.message } : { ok: !result.isError, text: result.content.map((c) => c.text || "").join("\n"), code: result.structuredContent?.code };
+  };
+  return { asked, call, run: (tool, input = {}, o = {}) => call("run_tool", { tool, input, ...o }) };
+}
