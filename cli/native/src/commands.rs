@@ -3,6 +3,7 @@
 // file). tests/packaging/ofini-installed.test.js compares it with the command table of cli/lib/main.mjs.
 pub const COMMANDS: &[&str] = &[
     "info",
+    "layout",
     "validate",
     "doctor",
     "export",

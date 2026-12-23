@@ -1,14 +1,12 @@
 // docs/capabilities.md is generated from the command, tool, skill, MCP and CLI registries (scripts/capabilities.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { collect, render, OUT, OWNERS } from "../../scripts/capabilities.mjs";
+import { collect, outputs, stale, OWNERS } from "../../scripts/capabilities.mjs";
 
 const inv = await collect(); // throws when a new command prefix or tool group has no owner
 
-test("the capability matrix is up to date", () => {
-  const cur = existsSync(OUT) ? readFileSync(OUT, "utf8").replace(/\r\n/g, "\n") : "";
-  assert.ok(cur === render(inv), "docs/capabilities.md is out of date. Run: npm run capabilities");
+test("the capability matrix and the generated modules are up to date", async () => {
+  assert.deepEqual(stale(await outputs(inv)), [], "out of date, run: npm run capabilities");
 });
 
 test("the inventory finds every surface and gives each item one known owner", () => {

@@ -369,12 +369,12 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   and 64 MB of file contents); for layers they rely on the undo history. *Undo this run* takes back the files a restore
   wrote, not the layer steps it undid: use Redo for those.
 - **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
-  normally carries the definition of every tool. With the compact list, only the core groups (Documents, Assistant,
-  Scripting and checks, Agents, Attachments, Comments), the groups of what is open (the studio or Office app of the
-  active document), the tools of an active skill and your custom, MCP and extension tools are listed
-  (`advertisedTools` in `vibe/script-lib.js`). The assistant finds the others with `find_tools` and runs them
+  normally carries the definition of every tool. With the compact list, at most
+  12 core tools, 20 tools for what is open (the studio or Office app of the active document), the tools of an active
+  skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
+  `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no
-  "Always allow" of its own. This cuts the tokens sent per request by more than half; the price is one extra step
+  "Always allow" of its own. The price is one extra step
   when a tool from another area is needed.
 - **Long results**: a tool result longer than the limit is cut in the middle as before, but the full text is now
   kept for the chat (the latest eight) and the cut result ends with its id. `read_result` returns the next part by
