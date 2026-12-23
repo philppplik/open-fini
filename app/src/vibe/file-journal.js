@@ -32,14 +32,16 @@ const LIMIT_STEPS = 20000;
 const lf = (s) => (s.includes("\r") ? s.replace(/\r\n?/g, "\n") : s);
 const stateOf = (web, path) => {
   const f = web.files.get(path);
+  if (f && f.text === undefined && !f.bytes) return { unread: f.hash || f.stamp || "?", mime: f.mime }; // a folder on disk, not loaded
   return !f ? null : typeof f.text === "string" ? { text: f.text, mime: f.mime } : { bytes: f.bytes, mime: f.mime };
 };
-const sizeOf = (s) => (!s ? 0 : s.bytes ? s.bytes.length : s.text.length * 2);
+const sizeOf = (s) => (!s || s.unread ? 0 : s.bytes ? s.bytes.length : s.text.length * 2);
 
 /** Same content? Line endings do not count: the editor keeps "\n" only. */
 function same(a, b) {
   if (a === b) return true;
   if (!a || !b) return false;
+  if (a.unread || b.unread) return a.unread === b.unread;
   if (a.bytes || b.bytes) return !!a.bytes && !!b.bytes && (a.bytes === b.bytes || (a.bytes.length === b.bytes.length && a.bytes.every((x, i) => x === b.bytes[i])));
   return a.text === b.text || lf(a.text) === lf(b.text);
 }
@@ -47,6 +49,7 @@ function same(a, b) {
 /** 53-bit content fingerprint (cyrb53) with the length; steps keep it instead of the content. */
 function sig(s) {
   if (!s) return "-";
+  if (s.unread) return `u${s.unread}`;
   const src = s.bytes || lf(s.text);
   const at = s.bytes ? (i) => src[i] : (i) => src.charCodeAt(i);
   let a = 0xdeadbeef;
@@ -80,6 +83,7 @@ const REASONS = {
   other: (p) => t("Another chat changed “{path}” after this run. Undo that chat's run first.", p),
   newer: (p) => t("A newer run of this chat changed “{path}”. Undo it first.", p),
   task: (p) => t("Task “{task}” changed “{path}” after this task. Undo it first.", p),
+  unread: (p) => t("The content of “{path}” was not loaded before this run changed it, so it cannot be restored here. A deleted file is in the trash of this computer.", p),
   blocked: (p) => t("“{path}” cannot be restored: another file or folder uses that name now.", p),
   closed: (p) => t("“{doc}” was closed. The changes of this run in it can no longer be undone.", p),
   expired: () => t("The file contents from before this run are no longer kept (too old, or more than {n} MB).", { n: Math.round(LIMIT_BYTES / 1048576) }),
@@ -150,6 +154,10 @@ export class FileJournal extends Emitter {
       else pending.set(path, { before: prev, after: next });
     };
     const offs = [
+      // contents that arrive from the disk are what was there before, not a change
+      web.on("load", ({ paths }) => {
+        for (const p of paths) if (!pending.has(p)) shadow.set(p, stateOf(web, p));
+      }),
       web.on("text", (e) => touch(e.path, this.quiet || !!e.by)),
       web.on("tree", (e) => {
         const foreign = this.quiet || !!e.by;
@@ -274,6 +282,7 @@ export class FileJournal extends Emitter {
       // text, or an earlier one after Ctrl+Z); otherwise somebody else's text is in it
       const gap = f.steps.some((s, i) => i && s.before !== f.steps[i - 1].after);
       if (gap || !f.steps.some((s) => s.after === now)) refuse("user", f);
+      else if (f.first.content?.unread) refuse("unread", f);
       else items.push({ doc: f.doc, path: f.path, cur, to: f.first.content ?? null });
     }
     return { items: this.#clear(items, conflicts), conflicts };
@@ -365,12 +374,21 @@ export class FileJournal extends Emitter {
     return { doc, seq: this.seq, entry: doc.web.entry, files: new Map([...doc.web.files.keys()].map((p) => [p, stateOf(doc.web, p)])) };
   }
 
+  /** A file of a checkpoint. When it was not loaded then, the first call that changed it since has its content. */
+  #was(cp, path) {
+    const was = cp.files.get(path) ?? null;
+    if (!was?.unread) return was;
+    const first = this.steps.find((s) => s.doc === cp.doc && s.path === path && s.seq > cp.seq);
+    if (!first) return cp.doc.web ? stateOf(cp.doc.web, path) : null; // no run touched it: nothing to restore
+    return first.content ?? was;
+  }
+
   /** Changed files since `cp`: [{ path, kind: "added"|"removed"|"changed" }] */
   diff(cp) {
     const { web } = cp.doc;
     const paths = [...new Set([...cp.files.keys(), ...(web?.files.keys() || [])])].sort();
     return paths.flatMap((path) => {
-      const was = cp.files.get(path) ?? null;
+      const was = this.#was(cp, path);
       const cur = web ? stateOf(web, path) : null;
       return same(was, cur) ? [] : [{ path, kind: !was ? "added" : !cur ? "removed" : "changed" }];
     });
@@ -383,12 +401,13 @@ export class FileJournal extends Emitter {
     for (const { path } of this.diff(cp)) {
       const { doc } = cp;
       const cur = stateOf(doc.web, path);
-      const to = cp.files.get(path) ?? null;
+      const to = this.#was(cp, path);
       const steps = this.steps.filter((s) => s.doc === doc && s.path === path && s.seq > cp.seq);
       const other = steps.find((s) => s.chat !== chat);
       const chain = steps.every((s, i) => s.before === (i ? steps[i - 1].after : sig(to))) && steps.some((s) => s.after === sig(cur));
       if (other) conflicts.push({ by: "other", doc, path, reason: t("Another chat changed “{path}” after the checkpoint.", { path }) });
       else if (!chain) conflicts.push({ by: "user", doc, path, reason: t("“{path}” was changed by you or someone else after the checkpoint.", { path }) });
+      else if (to?.unread) conflicts.push({ by: "unread", doc, path, reason: REASONS.unread({ path }) });
       else items.push({ doc, path, cur, to });
     }
     return { items: this.#clear(items, conflicts), conflicts };

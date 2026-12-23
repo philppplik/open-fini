@@ -166,6 +166,7 @@ class LiveManager {
     }
     if (!canDo(s.myRole, "share")) throw new Error(t("Only editors can share a live document. Ask the host for the Editor role, or share a copy."));
     let b = this.bindings.get(doc.id);
+    if (!b) await doc.web?.prepare?.(); // a folder on disk: every file has to be read
     if (!b) b = this.#bind(doc, { owner: s.id, fresh: true });
     await s.send("share", { doc: doc.id, docName: cleanText(doc.name, LIMITS.docName), kind: b.kind, a: "start", studio: this.app.studio });
     await s.send("live", { doc: doc.id, a: "have" });
@@ -1005,12 +1006,13 @@ class TextBinding extends BaseBinding {
     if (opts.state) {
       for (const [path, st] of Object.entries(opts.state.files || {})) this.files.set(path, TextCRDT.fromJSON(st, opts.site));
     } else {
-      for (const [path, f] of this.web.files) if (typeof f.text === "string" && f.text.length <= TEXT_LIMITS.docChars) this.files.set(path, TextCRDT.fromText(f.text, opts.site));
+      const hidden = new Set(this.web.secrets); // files with keys of a folder on disk are not shared
+      for (const [path, f] of this.web.files) if (!hidden.has(path) && typeof f.text === "string" && f.text.length <= TEXT_LIMITS.docChars) this.files.set(path, TextCRDT.fromText(f.text, opts.site));
     }
     for (const c of this.files.values()) c.site = opts.site;
     this.offs.push(
       this.web.on("text", ({ path, origin }) => {
-        if (this.applying || origin === "collab") return;
+        if (this.applying || origin === "collab" || this.web.secrets?.includes(path)) return;
         this.dirty.add(path);
         this.schedule();
       }),

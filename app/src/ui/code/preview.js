@@ -106,6 +106,8 @@ export class PreviewPane extends Emitter {
       this.dirtyFiles.add(path);
       this.#scheduleBuild(origin === "visual" ? 30 : 220);
     });
+    // contents of a folder on disk arrive when the page asks for them (core/web-disk.js)
+    this.web.on("load", ({ paths }) => paths.some((p) => this.web.asked.delete(p)) && (this.dirtyFiles.add("*"), this.#scheduleBuild(80)));
     this.web.on("tree", () => {
       if (!this.web.has(this.page)) this.page = this.web.entry;
       this.dirtyFiles.add("*");
@@ -275,6 +277,11 @@ export class PreviewPane extends Emitter {
 
   // ------------------------------------------------------------ building
 
+  /** Where the page's files come from: the project, plus what a single page loads from elsewhere (linked-files.js). */
+  get files() {
+    return this.ws.linked?.source || this.web.live || this.web.source;
+  }
+
   showPage(path) {
     if (!this.web.has(path)) return;
     this.page = path;
@@ -305,7 +312,7 @@ export class PreviewPane extends Emitter {
     }
     for (const f of hot) {
       try {
-        this.#post({ type: "css", file: f, inline: false, text: hotCss(this.web.source, f, { makeAssetUrl: toDataUrl }) });
+        this.#post({ type: "css", file: f, inline: false, text: hotCss(this.files, f, { makeAssetUrl: toDataUrl }) });
       } catch {
         return this.rebuild();
       }
@@ -369,7 +376,7 @@ export class PreviewPane extends Emitter {
   /** Builds the preview document of the current page, or null (with a toast) when that fails. */
   #build() {
     try {
-      return buildPreview(this.web.source, this.page, {
+      return buildPreview(this.files, this.page, {
         bridge: bridgeSource,
         config: { mode: this.edit ? "edit" : "preview", accent: "#4f8cff", spacing: true, scrollbar: this.showScrollbar, host: location.origin },
         // with "Run JavaScript in the preview" off, only the inspector runs: page scripts become empty
@@ -391,6 +398,7 @@ export class PreviewPane extends Emitter {
     this.device.classList.toggle("hidden", empty);
     this.dwrap.classList.toggle("hidden", empty);
     if (empty) return;
+    if (this.web.disk && !this.web.isLoaded(this.page) && !this.web.get(this.page).failed) return void this.web.load([this.page]).then(() => this.rebuild());
     clearTimeout(this.timer);
     this.dirtyFiles.clear();
     clearTimeout(this.patching?.timer);

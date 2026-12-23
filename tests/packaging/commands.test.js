@@ -19,12 +19,16 @@ test("every Tauri command is in the manifest and the default capability", () => 
   const mcp = own("mcp-server.json");
   // and the process host with the workspace folders (docs/security.md, "Programs and the terminal")
   const programs = own("programs.json");
-  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs].sort();
+  // and the files of project folders with the linked files of a single page (docs/security.md, "Files of opened folders")
+  const files = own("project-files.json");
+  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs, ...files].sort();
   assert.deepEqual(manifest, commands, "build.rs COMMANDS must match generate_handler!");
-  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json and programs.json must allow every command, once");
+  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json, programs.json and project-files.json must allow every command, once");
   assert.ok(mcp.every((c) => c.startsWith("mcp_server_")) && commands.filter((c) => c.startsWith("mcp_server_")).every((c) => mcp.includes(c)), "every mcp_server_ command lives in mcp-server.json only");
   assert.ok(computer.every((c) => c.startsWith("computer_")) && commands.filter((c) => c.startsWith("computer_")).every((c) => computer.includes(c)), "every computer_ command lives in computer-use.json only");
-  const native = (c) => /^(proc|workspace)_/.test(c);
+  const inFolder = (c) => /^(linked_\w+|workspace_(list|read|stat|write|mkdir|rename|remove|watch|unwatch))$/.test(c);
+  assert.ok(files.every(inFolder) && commands.filter(inFolder).every((c) => files.includes(c)), "every file command of a folder lives in project-files.json only");
+  const native = (c) => /^(proc|workspace)_/.test(c) && !inFolder(c);
   assert.ok(programs.every(native) && commands.filter(native).every((c) => programs.includes(c)), "every proc_ and workspace_ command lives in programs.json only");
 });
 

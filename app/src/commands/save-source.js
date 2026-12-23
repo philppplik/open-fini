@@ -200,6 +200,12 @@ async function saveAsWithExport(app, doc, decision) {
 export async function saveBySource(app, doc, forceDialog) {
   const s = doc.source;
   if (!s) return "ofini";
+  if (s.kind === "folder") {
+    // a folder on disk (ADR 0040): Save writes the changed files, Save As a copy as .ofini
+    const m = await import("../ui/code/disk-folder.js");
+    await (forceDialog ? m.saveFolderCopy(app, doc) : m.saveFolder(app, doc));
+    return "done";
+  }
   const decision = canSaveAsSource(doc, { enabled: app.prefs.saveOriginalFormat !== false });
   if (decision.ok) {
     await writeSource(app, doc, decision, forceDialog);
@@ -234,3 +240,6 @@ function finishOfini(app, doc, res) {
   app.emit("docchange", {});
   app.toast(t("Saved as {name}", { name: res.name }), "success", 1800);
 }
+
+/** A project of the last session finds its folder on disk again (here, so that start-up names one lazy module less). */
+export const reconnectFolder = async (app, doc) => (await import("../ui/code/disk-folder.js")).reconnect(app, doc);

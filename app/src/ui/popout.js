@@ -164,7 +164,7 @@ export async function popoutDoc(app, doc, { mode = "move", studio } = {}) {
     return false;
   }
   try {
-    const bytes = await saveOfini(doc);
+    const bytes = await saveOfini(doc, { session: true }); // a folder on disk stays one in the other window
     await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: target, saved: doc.saved, path: doc.path, untrusted: !!doc.untrusted && !doc.scriptsOk, bytes, mode }));
     registry.attachDoc(pid, id);
   } catch (err) {
@@ -207,15 +207,18 @@ async function readHandoff(id, ms = 10000) {
   }
 }
 
+const reconnectFolder = async (app, doc) => doc.web?.settings.disk && (await import("./code/disk-folder.js")).reconnect(app, doc);
+
 /** Opens the document of handoff `id` in this window; confirms to the sender. */
 async function adopt(app, id) {
   const env = await readHandoff(id);
   if (!env) return false;
-  const doc = await loadOfini(env.bytes);
+  const doc = await loadOfini(env.bytes, { session: true });
   doc.name = env.name || doc.name;
   doc.path = env.path;
   doc.saved = env.saved;
   if (env.untrusted) doc.untrusted = true;
+  await reconnectFolder(app, doc);
   restoreTabStudio(doc, env.studio); // the tab keeps the studio it was used in
   app.openDoc(doc);
   app.setStudio(docStudio(doc));
@@ -257,7 +260,7 @@ export async function returnToMain(app, { keepOpen = false } = {}) {
   if (!me) return app.toast("This is the main window.", "primary", 2000);
   for (const doc of [...app.docs]) {
     const id = newId();
-    await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: docStudio(doc), saved: doc.saved, path: doc.path, bytes: await saveOfini(doc), mode: "move" }));
+    await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: docStudio(doc), saved: doc.saved, path: doc.path, bytes: await saveOfini(doc, { session: true }), mode: "move" }));
     post({ type: "return", id });
     if (!(await waitFor("adopted", id, 4000))) {
       await kvDelete(handoffKey(id));
@@ -293,9 +296,10 @@ export async function recoverPopouts(app, onlyId) {
     for (const e of s?.docs || []) {
       if (e.saved) continue; // already on disk or in the file the user saved
       try {
-        const doc = await loadOfini(e.bytes);
+        const doc = await loadOfini(e.bytes, { session: true });
         doc.path = e.path;
         doc.saved = false;
+        await reconnectFolder(app, doc);
         app.openDoc(doc, { activate: false });
         n++;
       } catch {

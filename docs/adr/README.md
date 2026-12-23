@@ -41,3 +41,4 @@ in place and are marked as such.
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Accepted |
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Proposed |
 | [0038](0038-installed-cli.md) | The desktop app installs `ofini` and `openfini` as one small Rust program with QuickJS, no Node.js needed | Accepted |
+| [0040](0040-folders-on-disk.md) | Opened folders are edited on disk: explicit save, versions on every write, conflicts as a choice, path checks in Rust; a single page loads its linked files | Accepted |

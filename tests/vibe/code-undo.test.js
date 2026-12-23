@@ -318,3 +318,33 @@ test("no undo while the chat is still working", async () => {
   assert.equal(s.runs.length, 2);
   assert.equal(s.undoLastRun() + s.undoLastRun(), 2);
 });
+
+test("a folder on disk: the run writes there, undo and redo too, and a change from outside stays", async () => {
+  const { DiskProject } = await import("../../app/src/core/web-disk.js");
+  const { handleDisk } = await import("../../app/src/platform/disk-handle.js");
+  const { memoryFolder } = await import("../core/memory-folder.js");
+  const { undoRuns, redoRun } = await import("../../app/src/ui/vibe/undo-ui.js");
+  const { app, s, doc, ask } = setup();
+  const mem = memoryFolder("site", { ...FILES, ".env": "KEY=abc\n", "lib/z.js": "z\n" });
+  doc.web = await DiskProject.open(handleDisk(mem.root));
+  assert.ok(!doc.web.isLoaded("css/style.css"));
+  await ask(
+    s,
+    [["list_files", {}], ["file_search", { query: "red" }]],
+    [edit("css/style.css", "red", "blue")],
+    [write("about.html", "<h1>About</h1>\n"), ["delete_file", { path: "lib/z.js" }]],
+    [["rename_file", { from: "js/main.js", to: "js/app.js" }]],
+  );
+  assert.deepEqual([mem.read("css/style.css"), mem.read("about.html"), mem.has("lib/z.js"), mem.read("js/app.js"), mem.has("js/main.js")], ["h1 { color: blue; }\n", "<h1>About</h1>\n", false, "console.log(1);\n", false]);
+  assert.equal(await undoRuns(app, s) > 0, true, s.lastUndoError);
+  assert.deepEqual([mem.read("css/style.css"), mem.has("about.html"), mem.read("lib/z.js"), mem.read("js/main.js"), mem.has("js/app.js")], [FILES["css/style.css"], false, "z\n", FILES["js/main.js"], false]);
+  assert.ok((await redoRun(app, s)) > 0, s.lastUndoError);
+  assert.equal(mem.read("css/style.css"), "h1 { color: blue; }\n");
+  mem.write("css/style.css", "outside\n");
+  await doc.web.sync();
+  assert.equal(s.undoLastRun(), 0);
+  assert.match(s.lastUndoError, /style\.css/);
+  assert.equal(mem.read("css/style.css"), "outside\n");
+  // keys stay out of what the model gets
+  await assert.rejects(ask(s, [["read_file", { path: ".env" }]]), /keys or passwords/);
+});

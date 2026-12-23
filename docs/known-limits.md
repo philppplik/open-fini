@@ -7,6 +7,7 @@ Legend: **Unverified** = built and unit-tested but never run in the real environ
 ## Verification gaps (built, never run for real)
 
 - **Desktop app runs** (Tauri): native glass materials (Mica/Acrylic/vibrancy), `run_command`, preview server, TeX compile, tunnel launcher, built-in relay on a real LAN.
+- **Folders on disk and linked files** ([ADR 0040](adr/0040-folders-on-disk.md)): the Rust part was tested on Windows on its own and the interface in a browser with a folder of its private file system; both together in the Tauri app were not run. The browser's folder picker and its permission question were not exercised.
 - **Collaboration window** ([ADR 0030](adr/0030-collab-native-window.md)): the desktop window (creation with the label `collab`, focus instead of a second window, frameless header with drag region and buttons, remembered position on mixed-DPI monitors, closing with the main window) and real browser popups (the bridge was checked between two browser tabs only).
 - **Real devices and networks:** multi-device collab over LAN/WAN, phones and tablets, small-screen header on real small displays.
 - **Real AI models:** tool-calling behavior across providers, orchestrator (`plan_work`), OpenAI plan sign-in (preview terms), MCP OAuth against real servers.
@@ -27,6 +28,11 @@ Legend: **Unverified** = built and unit-tested but never run in the real environ
 - **RAG:** no OCR engine is bundled; scanned PDF pages are skipped unless an extension registers an `ocr` engine ([engines.md](engines.md)).
 - **Voice:** no local speech recognizer is bundled (pluggable `stt` engine; whisper.cpp WebAssembly not built). Spoken replies do not use registered `tts` engines yet.
 - Not built from the post-1.0 batch: `ofini` CLI/TUI.
+
+## Code studio
+
+- **Folders on disk** ([ADR 0040](adr/0040-folders-on-disk.md)): the Source Control panel does not work on them (use Git in the terminal). A folder dropped into the desktop window opens as a copy, because the window does not learn its path. What `run_command` changed is not undone with the run. *Edit together* and publishing read the whole folder, at most 200 MB.
+- **Linked files of a single page**: files that scripts load while they run are not found.
 
 ## Pixel studio
 

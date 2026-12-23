@@ -219,6 +219,10 @@ export class VibeSession extends Emitter {
         if (this.restrict && !this.restrict.has(t.name)) throw new Error(`“${t.name}” is not allowed while the active skill restricts tools (enforce-tools). Allowed: ${[...this.restrict].join(", ")}.`);
         const pinned = this.pinnedDoc && app.docs?.includes(this.pinnedDoc) ? this.pinnedDoc : null;
         const needLock = !t.readOnly || t.exclusive || (pinned && pinned !== app.doc);
+        // a folder on disk: files are read when they are needed, and what a call changes is written when it ends
+        const diskDoc = pinned || app.doc;
+        const disk = diskDoc?.web?.disk ? await import("./disk-files.js") : null;
+        if (disk && t.readOnly) await disk.loadNamed(diskDoc.web, input);
         if (!needLock) return t.run(input, c);
         const owner = c.owner || this.id;
         const release = await hub.lock.acquire(owner, { signal: c.signal, label: `${this.chat.title.slice(0, 30)} · ${t.name}` });
@@ -228,6 +232,7 @@ export class VibeSession extends Emitter {
         let tops = null; // newest applied history entry per open document, before the call
         let endFiles = null;
         try {
+          if (disk && !t.readOnly) await disk.loadNamed(diskDoc.web, input); // before anything is recorded
           if (pinned && app.doc !== pinned) app.activateDoc(pinned);
           doc = app.doc;
           if (!t.readOnly) {
@@ -237,6 +242,11 @@ export class VibeSession extends Emitter {
           }
           // optional observer (ui/vibe/change-recorder.js): before/after snapshots for the chat's diff view; never fails a call
           if (!t.readOnly && hub.changeProbe) probe = await Promise.resolve().then(() => hub.changeProbe.before({ session: this, id: c.id, name: t.name, input, doc, run: this.runId })).catch(() => null);
+          if (disk && !t.readOnly) {
+            const result = await disk.withDisk([doc], input, () => t.run(input, c));
+            if (t.name === "run_command") await doc.web.sync(); // what the program wrote is there for the next call
+            return result;
+          }
           return await t.run(input, c);
         } finally {
           try {
@@ -743,9 +753,12 @@ export class VibeSession extends Emitter {
     try {
       for (const { doc } of this.taskEdits(id)) {
         const { files } = this.hub;
+        const disk = doc.web?.disk ? await import("./disk-files.js") : null;
+        if (disk) await doc.web.sync(); // a change made outside counts as somebody else's
         const plan = files.plan(o.runId, { task: id, doc });
         if (plan.items.length) {
-          files.dropRedo(files.undo(o.runId, plan, { task: id }));
+          const undo = () => files.dropRedo(files.undo(o.runId, plan, { task: id }));
+          await (disk ? disk.withDisk([doc], null, undo) : undo());
           undone += plan.items.length;
         }
         reasons.push(...plan.conflicts.map((c) => `${doc.name}: ${c.reason}`));

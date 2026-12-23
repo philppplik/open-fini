@@ -135,7 +135,12 @@ const repo = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")
 
 test("the native commands are declared, registered and granted to the app's own windows only", () => {
   const names = (text) => new Set(text.match(/\b(?:proc|workspace)_[a-z_]+\b/g));
-  const declared = [...names(repo("src-tauri/build.rs"))].sort();
+  // reading and writing files of a folder has its own capability (tests/packaging/commands.test.js)
+  const fileCommands = JSON.parse(repo("src-tauri/capabilities/project-files.json"));
+  const files = fileCommands.permissions.map((p) => p.replace(/^allow-/, "").replaceAll("-", "_"));
+  assert.deepEqual(fileCommands.windows, ["main", "popout-*"]);
+  assert.ok(!files.some((c) => /trust|policy|open|^proc/.test(c.replace("linked_open", ""))), "no program and no trust there");
+  const declared = [...names(repo("src-tauri/build.rs"))].filter((c) => !files.includes(c)).sort();
   const handler = /generate_handler!\[([\s\S]*?)\]/.exec(repo("src-tauri/src/lib.rs"))[1];
   const registered = [...handler.matchAll(/(?:proc_cmds|workspace)::(\w+)/g)].map((m) => m[1]).sort();
   const capability = JSON.parse(repo("src-tauri/capabilities/programs.json"));
@@ -144,7 +149,7 @@ test("the native commands are declared, registered and granted to the app's own 
   assert.deepEqual(granted, declared);
   assert.deepEqual(capability.windows, ["main", "popout-*"]);
   for (const f of readdirSync(new URL("../../src-tauri/capabilities/", import.meta.url))) {
-    if (f !== "programs.json") assert.doesNotMatch(repo(`src-tauri/capabilities/${f}`), /allow-(proc|workspace)-/, f);
+    if (f !== "programs.json" && f !== "project-files.json") assert.doesNotMatch(repo(`src-tauri/capabilities/${f}`), /allow-(proc|workspace)-/, f);
   }
   const deny = JSON.parse(repo("src-tauri/capabilities/default.json")).permissions.find((p) => p.identifier === "fs:scope").deny.map((d) => d.path);
   assert.ok(deny.includes("$APPLOCALDATA/native") && deny.includes("$APPLOCALDATA/native/**"));

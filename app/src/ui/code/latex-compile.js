@@ -40,6 +40,7 @@ function projectFiles(web) {
  * Throws LatexUnavailableError (with a message for people) when no engine or service is available.
  */
 export async function compileLatex(app, web, path, { timeoutSecs = 120 } = {}) {
+  await web.load?.(web.paths.filter((p) => !/\.(mp4|webm|mp3|wav|zip|psd)$/i.test(p)));
   const main = mainFileFor(web, path);
   if (!main) throw new LatexUnavailableError("This project has no .tex file with \\documentclass to compile.");
   const files = projectFiles(web);
