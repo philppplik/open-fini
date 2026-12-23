@@ -17,6 +17,10 @@ import { decimate } from "../../app/src/engine/world/mods/decimate.js";
 import { seededRandom } from "../../app/src/engine/world/ids.js";
 import { bakePlan, surface, uvOverlap } from "../../app/src/engine/world/material/bake.js";
 import { bakeForExport, bakeImages, needsBake } from "../../app/src/engine/world/material/bake-run.js";
+import { PRESETS, expandPresets, findPresets, presetControls, presetMaterial } from "../../app/src/engine/world/material/presets.js";
+import { assign } from "../../app/src/engine/world/material/edit.js";
+import { renderBall } from "../../app/src/engine/world/material/ball.js";
+import { mapPng } from "../../app/src/engine/world/material/bake-run.js";
 import { imagesOf } from "../../app/src/engine/world/material/graph.js";
 import { readPng } from "./png-read.mjs";
 import { FORMATS, exportModel, optimizeModel } from "../../app/src/engine/world/formats/index.js";
@@ -472,6 +476,61 @@ async function cmdBake(flags, args, ctx) {
   return 0;
 }
 
+// ------------------------------------------------------------------------------------------------ materials
+
+/** One picture with a preview ball per starter material, eight in a row. */
+function presetSheet(list, cell = 160) {
+  const cols = Math.min(8, list.length);
+  const [width, height] = [cols * cell, Math.ceil(list.length / cols) * cell];
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) (data[i] = data[i + 1] = data[i + 2] = 48), (data[i + 3] = 255);
+  list.forEach((p, n) => {
+    const size = cell - 12;
+    const ball = renderBall(p.material, { size }).data;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const s = (y * size + x) * 4;
+        const d = ((Math.floor(n / cols) * cell + 6 + y) * width + (n % cols) * cell + 6 + x) * 4;
+        for (let k = 0; k < 3; k++) data[d + k] += ((ball[s + k] - data[d + k]) * ball[s + 3]) / 255;
+      }
+  });
+  return mapPng({ data, width, height, color: "rgb" });
+}
+
+async function cmdMaterials(flags, args, ctx) {
+  if (args.length && !flags.add) throw new UsageError("With a scene, --add <id> names the starter material to put into it.");
+  if (!flags.add) {
+    const list = findPresets(flags.search || "", flags.group || "");
+    if (!list.length) throw new CliError(`No starter material fits. Groups: ${[...new Set(PRESETS.map((p) => p.group))].join(", ")}.`, EXIT.PROBLEMS);
+    const written = flags.preview ? writeOutput(ctx, flags.preview, presetSheet(list), { force: !!flags.force }) : null;
+    if (written === "-") return 0;
+    if (ctx.out.json) ctx.out.data({ materials: list.map((p) => ({ id: p.id, name: p.name, group: p.group, tags: p.tags ? p.tags.split(" ") : [], controls: presetControls(p) })), ...(written ? { written } : {}) });
+    else {
+      ctx.out.print(table(["id", "name", "group", "tags"], list.map((p) => [p.id, p.name, p.group, ctx.out.c.dim(p.tags)])));
+      if (written) sayWritten(ctx, [written], [ctx.out.c.dim("  in the order of the list, eight in a row")]);
+    }
+    return 0;
+  }
+  needArgs(args, 1, "file");
+  if (flags["in-place"] ? flags.out : !flags.out) throw new UsageError("Choose where the changed scene goes: --out <file> or --in-place.");
+  const fields = presetMaterial(flags.add, flags["material-name"]);
+  if (!fields) throw new UsageError(`No starter material “${flags.add}”. List them with: ofini world materials`);
+  const { input, state } = await open(ctx, args[0], flags);
+  assertWritable(state);
+  if (flags["in-place"] && (input.path === "-" || state.source !== "ofini")) throw new UsageError("--in-place needs an .ofini scene; use --out.");
+  const made = apply(state.model, { op: "material.create", fields });
+  const id = made.ids[0];
+  const nodes = flags.to ? findNodes(made.model, flags.to).map((n) => n.id) : [];
+  const ops = assign(made.model, nodes, id);
+  if (nodes.length && !ops.length) throw new UsageError(`“${flags.to}” cannot have a material.`);
+  const model = ops.length ? applyAll(made.model, ops).model : made.model;
+  const written = flags["in-place"] ? replaceFile(ctx, input.path, worldBytes(state, model)) : (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force })).written[0];
+  if (written === "-") return 0;
+  if (ctx.out.json) ctx.out.data({ file: args[0], material: id, preset: flags.add, assigned: ops.map((o) => o.id), written });
+  else ctx.out.result(`${ctx.out.c.green("wrote")} ${written}: ${fields.name} (${id})${ops.length ? ` on ${plural(ops.length, "object")}` : ""}`);
+  return 0;
+}
+
 // ------------------------------------------------------------------------------------------------ apply
 
 async function cmdApply(flags, args, ctx) {
@@ -491,8 +550,13 @@ async function cmdApply(flags, args, ctx) {
   } catch (e) {
     throw new CliError(`The operations are not valid JSON (${e.message}).`, EXIT.PROBLEMS);
   }
-  const ops = Array.isArray(json) ? json : isObj(json) && Array.isArray(json.ops) && json.op !== "batch" ? json.ops : isObj(json) ? [json] : null;
+  let ops = Array.isArray(json) ? json : isObj(json) && Array.isArray(json.ops) && json.op !== "batch" ? json.ops : isObj(json) ? [json] : null;
   if (!ops || !ops.length) throw new CliError("Expected an operation object, an array of operations or { \"ops\": [...] }.", EXIT.PROBLEMS);
+  try {
+    ops = expandPresets(ops);
+  } catch (e) {
+    throw new CliError(e.message, EXIT.PROBLEMS);
+  }
   const seed = flags.seed !== undefined ? Number(flags.seed) : null;
   if (seed !== null && !Number.isInteger(seed)) throw new UsageError("--seed needs an integer.");
   const opts = seed !== null ? { random: seededRandom(seed) } : {};
@@ -631,6 +695,14 @@ export const WORLD_COMMANDS = {
   optimize: { summary: "Smaller models: merge duplicates, weld, prune, simplify, quantize; with a report", usage: "ofini world optimize <in> <out> [--simplify 0.5|--max-tris <n>] [--meshopt] [--quantize] [--texture-max 2048] [--webp|--avif]", flags: { ...IO, ...FORCE, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, simplify: { type: "string", desc: "Triangle ratio to keep, e.g. 0.5" }, "max-tris": { type: "string", desc: "Simplify to about this many triangles" }, meshopt: { type: "bool", desc: "Reorder for the vertex cache (skipped without the encoder)" }, quantize: { type: "bool", desc: "glTF and GLB: KHR_mesh_quantization" }, "texture-max": { type: "string", desc: "Largest image edge (needs an image codec: skipped headless)" }, webp: { type: "bool", desc: "Images as WebP (needs an image codec: skipped headless)" }, avif: { type: "bool", desc: "Images as AVIF (needs an image codec: skipped headless)" }, dedupe: { type: "bool", desc: "Merge equal meshes and materials (on by default)" }, prune: { type: "bool", desc: "Remove unused entries (on by default)" }, "no-dedupe": { type: "bool", desc: "Keep duplicates" }, "no-weld": { type: "bool", desc: "Keep duplicate vertices" }, "no-prune": { type: "bool", desc: "Keep unused entries" } }, run: cmdOptimize, examples: ["ofini world optimize scan.glb web.glb --max-tris 100000 --quantize"] },
   export: { summary: "Export a scene or some nodes to GLB, glTF, OBJ, STL or PLY", usage: "ofini world export <file...> --format glb|gltf|obj|stl|ply [--scene <s>] [--node <ids>] [--bake] [--out <path>]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: MODEL_FORMATS.join(", ") }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, node: { type: "string", desc: "Only these nodes and their children" }, bake: { type: "bool", desc: "Apply modifier stacks first" } }, run: cmdExport, examples: ["ofini world export scene.ofini --format glb", "ofini world export scene.ofini -t stl --node Box --bake -o box.stl"] },
   bake: { summary: "Bake a material's nodes into images: color, metal, roughness, normal, emission, height", usage: "ofini world bake <file> --material <id> [--size 2048] [--object <node>] [--seam 0.12] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, object: { type: "string", desc: "Bake on the UV map of this object instead of a repeating tile" }, seam: { type: "string", desc: "Part of the tile that crossfades to its other side, 0 to 0.5 (default 0.12)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
+  materials: {
+    summary: "Starter materials: list, search, preview, or put one into a scene",
+    usage: "ofini world materials [--search <words>] [--group <g>] [--preview <png>] | <file> --add <id> [--to <nodes>] (--out <file> | --in-place)",
+    flags: { ...IO, ...FORCE, search: { type: "string", desc: "Words to look for in names, groups and tags" }, group: { type: "string", desc: [...new Set(PRESETS.map((p) => p.group))].join(", ") }, preview: { type: "string", desc: "Write a PNG with a picture of every listed material" }, add: { type: "string", desc: "Id of the starter material to add to the scene" }, to: { type: "string", desc: "Objects that get it (ids or names, comma-separated)" }, "material-name": { type: "string", desc: "Name of the new material" }, out: { type: "string", short: "o", desc: "Write the changed scene here" }, "in-place": { type: "bool", desc: "Replace the scene file (atomically)" } },
+    details: ["The ids are stable. In `ofini world apply`, { \"op\": \"material.create\", \"id\": \"mtoak\", \"preset\": \"oak\" } does the same.", "--json lists the controls of each material with their path for material.update."],
+    run: cmdMaterials,
+    examples: ["ofini world materials --search metal", "ofini world materials --preview materials.png", "ofini world materials scene.ofini --add oak --to Floor --in-place"],
+  },
   apply: {
     summary: "Apply World operations from JSON as one all-or-nothing batch",
     usage: "ofini world apply <file> <ops.json|-> (--out <file> | --in-place | --dry-run) [--seed <n>]",

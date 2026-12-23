@@ -214,3 +214,17 @@ test("help and completion list the commands", async () => {
   assert.match((await ok("help", "world", "render")).out, /--turntable/);
   for (const shell of ["bash", "zsh", "fish", "powershell"]) assert.match(completionScript(shell, COMMANDS), /turntable/);
 });
+
+test("starter materials: list, preview, add to an object, operations with a preset", async () => {
+  const list = await json("world", "materials", "--group", "wood", "--preview", "wood.png");
+  assert.ok(list.materials.some((m) => m.id === "oak" && m.controls.some((c) => c.path.startsWith("graph.nodes."))));
+  assert.equal(readPng(readFileSync(p("wood.png"))).height, 160);
+  assert.match((await ok("world", "materials", "--search", "floor")).out, /parquet/);
+  await ok("new", "world", "lib.ofini", "--template", "studio");
+  const r = await json("world", "materials", "lib.ofini", "--add", "oak", "--to", "Box,Floor", "--in-place");
+  assert.equal(r.assigned.length, 2);
+  await ok("world", "apply", "lib.ofini", "--ops", JSON.stringify([{ op: "material.create", id: "mtsnow", preset: "snow" }, { op: "node.update", id: "nbox", set: { mats: ["mtsnow"] } }]), "--in-place");
+  await ok("world", "validate", "lib.ofini", "--strict");
+  assert.equal((await ofini(["world", "materials", "lib.ofini", "--add", "nope", "--in-place"])).code, 2);
+  assert.equal((await ofini(["world", "apply", "lib.ofini", "--ops", '{"op":"material.create","preset":"nope"}', "--dry-run"])).code, 1);
+});
