@@ -1,0 +1,113 @@
+// The extensions that ship with OpenFini, used through their real panels: the sandbox, the undo steps, the selection and
+// what a person reads afterwards.
+import { installState, pageDesignFixture } from "./lib.mjs";
+import { installBundled, openPanel } from "./extension-lib.mjs";
+
+const status = (p) => p.eval(() => (document.getElementById("status") || document.getElementById("summary")).textContent);
+
+async function design(j, studio = "vector") {
+  await installState(j);
+  await j.eval(pageDesignFixture, studio);
+}
+const select = (j, ...names) => j.eval((list) => {
+  const app = window.openfini;
+  app.select(app.page.root.children.filter((n) => list.includes(n.name)));
+}, names);
+const steps = (j) => j.eval(() => {
+  const h = window.openfini.doc.history;
+  return h.entries.slice(0, h.index).map((e) => e.label);
+});
+const picked = (j) => j.eval(() => window.openfini.selection.map((n) => n.name));
+
+export const journeys = [
+  {
+    name: "extension-panel-undo",
+    async run(j) {
+      await design(j);
+      await installBundled(j, "palette-pro", "batch-export", "data-filler");
+      await select(j, "Rect", "Ellipse", "Star");
+      const before = await j.eval(() => window.jt.state());
+      const palette = await openPanel(j, "palette-pro");
+      await palette.until(() => document.querySelector("#harm button"), "the harmony");
+      await palette.click("#apply");
+      await palette.until(() => /applied to 3/.test(document.getElementById("status").textContent), "the palette on three layers");
+      j.equal(await steps(j), ["Palette Pro: Apply Palette"], "undo steps after applying a palette");
+      j.equal(await picked(j), ["Rect", "Ellipse", "Star"], "selection after applying a palette");
+      await palette.click("#harm button");
+      j.ok(/^Copied #/.test(await palette.until(() => document.getElementById("status").textContent, "a message")), "a color is copied");
+      await j.run("edit.undo");
+      j.equal(await j.eval((b) => window.jt.diff(b, window.jt.state()), before), "", "one undo restores the document");
+
+      const batch = await openPanel(j, "batch-export");
+      await batch.eval(() => {
+        const e = document.getElementById("prefix");
+        e.value = "x-";
+        e.dispatchEvent(new Event("input"));
+      });
+      await batch.click("#rename");
+      await j.until(() => window.openfini.page.root.children.filter((n) => n.name.startsWith("x-")).length === 3, "three renamed layers");
+      j.equal((await steps(j)).length, 1, "undo steps after a rename");
+      await j.eval(() => new Promise((r) => setTimeout(r, 400)));
+      j.equal(await status(batch), "Renamed 3 layers.", "the result stays readable");
+
+      const filler = await openPanel(j, "data-filler");
+      await filler.click("#avatars");
+      await filler.until(() => /inserted/.test(document.getElementById("status").textContent), "the avatars");
+      j.equal((await steps(j)).length, 2, "undo steps after inserting avatars");
+    },
+  },
+  {
+    name: "extension-hidden-panel",
+    timeout: 90000,
+    async run(j) {
+      await design(j);
+      await installBundled(j, "palette-pro");
+      await openPanel(j, "palette-pro");
+      await j.eval(() => window.openfini.dock.reveal("layers"));
+      await j.eval(() => new Promise((r) => setTimeout(r, 23000))); // longer than the watchdog waits
+      j.equal(await j.eval(() => window.openfini.extensions.get("openfini.palette-pro").error), null, "an extension behind another tab keeps running");
+      await openPanel(j, "palette-pro");
+    },
+  },
+  {
+    name: "extension-website",
+    options: { studio: "code" },
+    async run(j) {
+      await installState(j);
+      await j.eval(async () => {
+        await window.jt.tool("create_website", { name: "Site", files: { "index.html": '<!doctype html><html><head><title>A</title><link rel="stylesheet" href="css/a.css"></head><body><main><h1>Hi</h1><img src="a.svg"><img src="a.svg"></main></body></html>', "css/a.css": "h1{color:#111}\n", "a.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' } });
+        window.openfini.setStudio("code");
+      });
+      await installBundled(j, "a11y-checker", "code-tools");
+      const text = (p) => j.eval((f) => window.openfini.doc.web.files.get(f)?.text, p);
+      const audit = await openPanel(j, "a11y-checker");
+      await audit.click("#run");
+      await audit.until(() => document.querySelectorAll("#issues li").length, "the issues");
+      await audit.click("#fixall");
+      await audit.until(() => /Applied 3/.test(document.getElementById("summary").textContent), "three fixes");
+      const html = await text("index.html");
+      j.equal([html.match(/alt="/g)?.length, /<html lang="en">/.test(html)], [2, true], "both images and the language are fixed");
+      const tools = await openPanel(j, "code-tools");
+      await tools.click("#t-fmt");
+      j.equal(await tools.until(() => document.getElementById("file").value, "the files"), "index.html", "the start page is offered first");
+      await tools.click("#t-snip");
+      await tools.click("#list button"); // the first snippet is a whole page
+      await j.until(() => window.openfini.doc.web.files.has("page.html"), "a new page");
+      j.equal(((await text("index.html")).match(/<html/g) || []).length, 1, "a page is not put into another page");
+    },
+  },
+  {
+    name: "extension-narrow",
+    options: { studio: "layout", lang: "de", theme: "dark", view: { width: 400, height: 800 } },
+    async run(j) {
+      await design(j, "layout");
+      await installBundled(j, "palette-pro");
+      await j.click({ x: 250, y: 620 });
+      await j.run("ext:openfini.palette-pro:open");
+      await j.until(() => {
+        const r = document.querySelector('iframe[data-ext="openfini.palette-pro"]')?.getBoundingClientRect();
+        return r && r.left >= 0 && r.right <= innerWidth && r.height > 150;
+      }, "the panel inside the window");
+    },
+  },
+];
