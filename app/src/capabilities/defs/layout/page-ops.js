@@ -26,12 +26,24 @@ export function copyNodes(doc, nodes, parent) {
   return copies;
 }
 
+/** Items that follow a master keep following it on a copy of their page (or master page). */
+export function keepLinks(doc, page, copy, copies) {
+  if (!page.overridden) return;
+  const relink = (src, dst) => {
+    if (src.fromMaster) doc.set(dst, { fromMaster: clone(src.fromMaster) });
+    (src.children || []).forEach((c, i) => relink(c, dst.children[i]));
+  };
+  doc.set(copy, { overridden: [...page.overridden] });
+  page.root.children.forEach((n, i) => relink(n, copies[i]));
+}
+
 /** Duplicates a page with all of its content right after the original and rearranges the pasteboard. */
 export function duplicatePage(doc, page) {
   let copy;
   doc.tx("Duplicate Page", () => {
     copy = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: `${page.name} copy` }, doc.pages.indexOf(page) + 1);
-    copyNodes(doc, page.root.children, copy.root);
+    const copies = copyNodes(doc, page.root.children, copy.root);
+    keepLinks(doc, page, copy, copies);
     doc.relayoutPages(doc.settings.facing);
   });
   return copy;

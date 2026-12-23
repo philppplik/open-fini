@@ -1,4 +1,4 @@
-# The `.ofini` file format (versions 1 to 3)
+# The `.ofini` file format (versions 1 to 5)
 
 An OpenFini document is a **ZIP archive** (MIME type `application/vnd.openfini+zip`). Everything is plain
 JSON plus the original image bytes, so documents can be inspected and repaired with standard tools.
@@ -43,6 +43,20 @@ the theme's grid color) and `opacity`; `type` is one of square, rect, isometric,
 hex, polar ([grids.md](grids.md)). Missing fields take their defaults, so older files open with a square grid. A page's
 `guides` may carry angled guides next to `h` and `v`: `"a": [{ "x": 0, "y": 300, "angle": 45 }]` (page coordinates,
 degrees counter-clockwise); older readers ignore them.
+
+### Master pages
+
+A page names its master in `masterId`; on a master, `masterId` names the master it is based on. Optional fields (format
+version 5, `engine/layout/masters.js`):
+
+* master `"spread": true`: `w` is twice the page width; the left half is for left pages (even numbers), the right half for right pages;
+* page or master `"overridden": ["n_…"]`: master items that are not drawn from the master here, because they were changed or hidden;
+* node `"fromMaster": { "item": "n_…", "dx": 0, "own": ["fill"] }`: this item stands for master item `item`. It is stored
+  complete; the properties in `own` belong to the page (`"story"`: its text), all others are kept equal to the master item
+  (`dx`: horizontal shift from master to page).
+
+Text runs with `attrs.field` show a value per page: `pageNumber`, `pageCount`, `date`, `docName`, `pageName`, `heading` or
+`heading:<paragraph style id>`.
 
 ### `source` (display only)
 
@@ -435,6 +449,8 @@ the device (IndexedDB keys `versions.index`, `versions.data.<id>`, `versions.thu
   Documents whose gradients use the optional fields (steps, repeats, midpoints, easing, blend spaces) are 4; earlier
   versions would draw those gradients plain. Version 3 → 4 tidies gradient stops (missing positions and opacities are
   filled in, stops are sorted).
+  Documents with two-sided masters, masters based on others, or changed master items are 5; earlier versions would draw
+  changed items twice. Files with plain masters keep their version.
 * **Changing the format** (checklist): bump `FORMAT_VERSION`, add the step to `MIGRATIONS`, add a frozen sample of the old `document.json` to the tests (the version 1 sample is there already), describe the change here. Never rename zip entries without a migration that is told about the entries.
 
 ## Compatibility

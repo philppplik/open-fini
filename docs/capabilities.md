@@ -10,7 +10,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | --- | --: | --: | --: | --: | --: | --: | --: |
 | Vector | 15 | 4 | 0 | 38 | 6 | 0 | 0 |
 | Pixel | 45 | 19 | 3 | 53 | 3 | 0 | 0 |
-| Layout | 41 | 18 | 8 | 52 | 10 | 0 | 6 |
+| Layout | 50 | 20 | 9 | 54 | 10 | 0 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
 | Vibe | 10 | 33 | 20 | 33 | 2 | 0 | 0 |
 | Document | 92 | 25 | 6 | 34 | 7 | 0 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 78 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1061** | **416** | **146** | — | **95** | **32** | **49** |
+| **Total** | **1070** | **418** | **147** | — | **95** | **32** | **59** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -34,10 +34,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, World.
 * Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 22 of 416.
-* Assistant tools no skill names: 123 of 416.
-* Size of all tool definitions together: about 90k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 4 of 1061. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 22 of 418.
+* Assistant tools no skill names: 121 of 418.
+* Size of all tool definitions together: about 92k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1070. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -66,13 +66,13 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, chart (2): `chart.editData`, `chart.gallery`
 * Commands, doc (4): `doc.addMaster`, `doc.addPage`, `doc.deletePage`, `doc.duplicatePage`
-* Commands, layout (9): `layout.addFlowFrame`, `layout.autoflow`, `layout.dataMerge`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.toc`, `layout.unlinkFrames`
+* Commands, layout (18): `layout.addFlowFrame`, `layout.applyMaster`, `layout.autoflow`, `layout.dataMerge`, `layout.deleteMaster`, `layout.detachMasterItems`, `layout.duplicateMaster`, `layout.facingPages`, `layout.hideMasterItems`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.masterOptions`, `layout.overrideMasterItems`, `layout.restoreMasterItems`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
 * Commands, text (4): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`, `text.outlines`
-* Assistant tools (18): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master`, `add_page`, `reorder_pages`
+* Assistant tools (20): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master_list`, `layout_master`, `layout_master_delete`, `add_page`, `reorder_pages`
 * Skills (10): `social-post`, `poster-layout`, `brand-kit`, `report-with-charts`, `presentation-layout`, `print-brochure`, `social-campaign-kit`, `data-viz-report`, `design-document`, `studio-guide-layout`
 * MCP tools (0): none
-* CLI commands (6): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout master-create`
+* CLI commands (16): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout facing-update`, `layout master-list`, `layout master-create`, `layout master-duplicate`, `layout master-update`, `layout master-apply`, `layout master-delete`, `layout master-item-override`, `layout master-item-remove`, `layout master-item-restore`, `layout master-item-detach`
 
 ### Code
 
@@ -276,18 +276,214 @@ Examples:
 
 * Delete the last page: `ofini layout page-delete file.ofini --pages page:last`
 
-### Add Master Page (`layout.master.create`)
+### Facing Pages (`layout.facing.update`)
 
-Creates an empty master page in the size of the first page. What is on it appears on every page that uses it.
+Switches facing pages on or off: page 1 alone on the right, then left and right pages side by side.
 
 * Access: write, changes the document. One undo step. Has a dry run.
-* Where: command `doc.addMaster`, tool `layout_master`
+* Where: command `layout.facingPages`, tool `layout_page` with action `update`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `facing` (required) | boolean | true: left and right pages side by side |
+
+Examples:
+
+* Show facing pages like in a book: `ofini layout facing-update file.ofini --facing`
+
+### List Master Pages (`layout.master.list`)
+
+Lists the master pages with sides, base, pages and items; with `pages`, the state of the master items on those pages.
+
+* Access: read, reads only.
+* Where: tool `layout_master_list`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` | string or integer | Show the master items on these pages. Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+
+Examples:
+
+* Which master pages are there: `ofini layout master-list file.ofini`
+* What was changed on page 3: `ofini layout master-list file.ofini --pages page:3`
+
+### Add Master Page (`layout.master.create`)
+
+Creates a master page, empty or with header, footer and page number, and applies it to pages.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addMaster`, tool `layout_master` with action `create`
 * Works without a window
 
 | Input | Type | Description |
 | --- | --- | --- |
 | `name` | string | Name, e.g. Chapter (default: the next free “Master A”) |
+| `preset` | string | Ready-made layout: header-footer, page-number, book, report. Header, footer, pageNumber and sides replace its parts |
+| `header` | string or boolean or object | Header: a text (centered), {left, center, right}, or true for the document name. On a spread, right means the outer edge |
+| `footer` | string or boolean or object | Footer: a text (centered), {left, center, right}, or true for the page number. On a spread, right means the outer edge |
+| `pageNumber` | boolean or `left`, `center`, `right` | Page number in the footer, at this place |
+| `sides` | `single`, `spread` | spread: a left and a right side; pages take the side they are on |
+| `basedOn` | string | Master page it builds on: id or master:Name |
+| `from` | string or integer | Copy the content of this page, e.g. page:2 |
+| `applyTo` | string or integer | Pages that get it. Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
 
 Examples:
 
+* Create a master page with header, footer and page number and apply it to all inner pages: `ofini layout master-create file.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner`
 * Create a master page called Chapter: `ofini layout master-create file.ofini --name Chapter`
+* Make a book master with page numbers on the outside for all pages: `ofini layout master-create file.ofini --name Book --preset book --apply-to page:all`
+* Turn page 2 into a master page: `ofini layout master-create file.ofini --from page:2`
+
+### Duplicate Master Page (`layout.master.duplicate`)
+
+Copies a master page; the pages keep the original.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.duplicateMaster`, tool `layout_master` with action `duplicate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `name` | string | Name of the copy |
+
+Examples:
+
+* Copy the master Chapter as Appendix: `ofini layout master-duplicate file.ofini --master master:Chapter --name Appendix`
+
+### Change Master Page (`layout.master.update`)
+
+Renames a master page, changes its base or its sides, or replaces its header, footer and page number.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.masterOptions`, tool `layout_master` with action `update`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `name` | string | New name |
+| `basedOn` | string | Master page it builds on: id, master:Name or none |
+| `sides` | `single`, `spread` | spread: a left and a right side; pages take the side they are on |
+| `header` | string or boolean or object | Header: a text (centered), {left, center, right}, or true for the document name. On a spread, right means the outer edge |
+| `footer` | string or boolean or object | Footer: a text (centered), {left, center, right}, or true for the page number. On a spread, right means the outer edge |
+| `pageNumber` | boolean or `left`, `center`, `right` | Page number in the footer, at this place |
+
+Examples:
+
+* Rename the master Chapter to Main: `ofini layout master-update file.ofini --master master:Chapter --name Main`
+* Base Plain on Chapter: `ofini layout master-update file.ofini --master master:Plain --based-on master:Chapter`
+* Put page x of y on the right of the master Chapter: `ofini layout master-update file.ofini --master master:Chapter --footer="{\"right\":\"{page} / {pages}\"}"`
+* Give the master Chapter a left and a right side: `ofini layout master-update file.ofini --master master:Chapter --sides spread`
+
+### Apply Master Page (`layout.master.apply`)
+
+Gives pages a master page, or none.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.applyMaster`, tool `layout_master` with action `apply`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id, master:Name, or none to take it off |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+
+Examples:
+
+* Use the master Chapter on pages 3 to 5: `ofini layout master-apply file.ofini --master master:Chapter --pages page:3-5`
+* Take the master off the second page: `ofini layout master-apply file.ofini --master none --pages page:2`
+
+### Delete Master Page (`layout.master.delete`)
+
+Deletes a master page. Its pages get another one or none; with keepItems they keep normal copies of its items.
+
+* Access: destructive, cannot be undone, always asks. One undo step. Has a dry run.
+* Where: command `layout.deleteMaster`, tool `layout_master_delete`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `replacement` | string | Master page its pages get instead: id or master:Name |
+| `keepItems` | boolean | Leave normal copies of the items on the pages |
+
+Examples:
+
+* Delete the master Chapter and use Plain instead: `ofini layout master-delete file.ofini --master master:Chapter --replacement master:Plain`
+* Delete the master Chapter but keep what is on the pages: `ofini layout master-delete file.ofini --master master:Chapter --keep-items`
+
+### Edit Master Items on This Page (`layout.master-item.override`)
+
+Makes master items editable on single pages. Only what is changed there differs; the rest keeps following the master. Returns layer ids that every layer tool can edit.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.overrideMasterItems`, tool `layout_master` with action `override`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current, or master:Name for the items of its base |
+| `items` | string or list of string | Master items by id or name (default: all) |
+| `text` | string | New text on these pages |
+| `color` | string | New fill color, #rrggbb |
+| `x` | number | New x on the page, px |
+| `y` | number | New y on the page, px |
+
+Examples:
+
+* Make the header on page 3 red: `ofini layout master-item-override file.ofini --pages page:3 --items Header --color "#cc0000"`
+* Write Contents in the header of page 2: `ofini layout master-item-override file.ofini --pages page:2 --items Header --text Contents`
+
+### Hide Master Items on This Page (`layout.master-item.remove`)
+
+Leaves master items out on single pages; restore brings them back.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.hideMasterItems`, tool `layout_master` with action `remove`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* No page number on page 2: `ofini layout master-item-remove file.ofini --pages page:2 --items "Page number"`
+
+### Restore Master Items (`layout.master-item.restore`)
+
+Gives changed or hidden master items back to the master, so the page shows them as the master does.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.restoreMasterItems`, tool `layout_master` with action `restore`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* Reset the header on page 3: `ofini layout master-item-restore file.ofini --pages page:3 --items Header`
+
+### Detach Master Items (`layout.master-item.detach`)
+
+Turns master items on single pages into normal items that no longer follow the master.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.detachMasterItems`, tool `layout_master` with action `detach`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* Detach the header on page 4 from the master: `ofini layout master-item-detach file.ofini --pages page:4 --items Header`

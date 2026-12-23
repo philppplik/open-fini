@@ -64,7 +64,7 @@ export function createOpenFiniTools(app, ctx = {}) {
 export const TOOL_GROUPS = {
   Documents: ["get_document_info", "get_save_target", "new_document", "set_studio", "undo", "redo", "add_page"],
   "Layers and vector": ["list_layers", "get_selection", "select_layers", "screenshot", "add_shape", "add_text", "add_path", "import_svg", "set_style", "transform_layers", "group_layers", "delete_layers", "duplicate_layers", "reorder_layers", "reorder_pages", "align_layers", "boolean_layers"],
-  "Pages and master pages": ["layout_page_list", "layout_page", "layout_master"],
+  "Pages and master pages": ["layout_page_list", "layout_page", "layout_master_list", "layout_master", "layout_master_delete"],
   Pixel: ["list_effects", "add_pixel_layer", "crop_image", "resize_image", "rotate_image", "transform_layer_3d", "trim_edges", "apply_adjustment", "select_area", "generate_image", "edit_image", "get_histogram", "auto_correct_suggestion"],
   "Code and websites": ["create_website", "list_files", "read_file", "write_file", "edit_file", "format_file", "delete_file", "rename_file", "apply_patch", "file_search", "get_page_outline", "select_element", "inspect_element", "list_elements", "insert_element", "insert_html", "set_element_style", "set_element_attributes", "set_page_meta", "show_page", "check_problems", "set_viewport", "get_viewport", "measure_element", "set_code_layout", "preview_query", "preview_state", "preview_interact"],
   "Image editing": ["edit_pixels", "remove_background", "select_subject", "content_aware_fill", "patch_area", "straighten_horizon"],

@@ -25,13 +25,18 @@
 // they must see the file as "newer". The 3 -> 4 step tidies gradient stops older writers and importers left loose
 // (`offset` or `at` instead of `o`, missing alpha, unsorted or out-of-range positions, fewer than two stops).
 //
+// 5 = documents that use more of master pages than one plain master per page (1.4): a master with two sides or based on
+// another one, items a page changed or removed (engine/layout/masters.js). Older readers would draw changed items twice
+// and spreads in the wrong place. Files with simple masters keep their version; the 4 -> 5 step changes nothing.
+//
 // To add a version: bump FORMAT_VERSION, add `MIGRATIONS[<old>] = (json, notes) => json`, add a fixture test in
 // tests/core/ofini-migrate.test.js and describe the change in docs/file-format.md.
 
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 /** The version a writer stamps: the oldest one that can represent `json` (see the header). */
 export function writeVersion(json) {
+  if (json?.masters?.some?.((m) => m?.masterId || m?.spread) || json?.pages?.some?.((p) => p?.overridden?.length)) return 5;
   if (anyNode(json, (n) => gradientExtras(n.fill) || gradientExtras(n.stroke?.fill))) return 4;
   if (usesMesh(json)) return 3;
   const kind = json?.office?.kind;
@@ -105,6 +110,10 @@ export const MIGRATIONS = {
       tidyGradient(n.stroke?.fill);
       return false;
     });
+    return json;
+  },
+  // version 4 -> 5: nothing to convert (version 5 adds fields to pages, masters and their items)
+  4(json) {
     return json;
   },
 };
