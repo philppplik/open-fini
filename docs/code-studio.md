@@ -23,8 +23,41 @@ Open it with the **Code** button in the header, **Alt+4**, *Studio ▸ Code Stud
 * **Open a file or folder**: Markdown, LaTeX, JSON, YAML and other text files open from *File ▸ Open*, drag and drop and
   *Open Folder* as a one-file project (Markdown and LaTeX get a live preview). See [frameworks.md](frameworks.md#markdown).
 * **Import**: *Import a folder…* or *Import files…* on the start screen, or drag a folder onto the Explorer.
-* The project is stored **inside the `.ofini` document** (`web/files/…`) next to your design pages, so one file
+* A new or imported project is stored **inside the `.ofini` document** (`web/files/…`) next to your design pages, so one file
   holds the artwork *and* the site. Autosave and *Save* cover both.
+* An **opened folder** is edited [on disk](#folders-on-disk).
+
+## Folders on disk
+
+*File ▸ Open Folder* works on the files themselves, in the desktop app and in browsers that can write to folders (Chrome, Edge).
+The browser asks for permission first. Other browsers open a copy. The line under the Explorer always says which one you have:
+*On disk*, *Copy in this document* or *Folder not connected*. Click it for its options.
+
+* **Saving**: `Ctrl+S` writes every changed file; a dot on the tab marks unsaved ones. Line endings, encoding and permissions
+  stay as they are. New, renamed and deleted files change on disk at once. On the desktop deleted files go to the trash; a browser has none.
+  *Save files automatically* writes a moment after you stop typing (off by default).
+* **Changes from outside** (Git, build tools, other editors) appear by themselves. If you have unsaved edits in that file, nothing
+  is overwritten: a bar above the editor offers *Compare*, *Keep mine* and *Take theirs*.
+* **Hidden files**: what `.gitignore` names, `node_modules` and build output are not listed. *Show all files* lists them; `.git` never appears.
+  Very large folders show the first 20,000 files.
+* **After a restart** the folder opens again with your unsaved edits. A browser may ask for permission first: *Connect the folder…*.
+* **From a document to a folder**: *Save to a Folder…* writes an embedded project to a folder, and you go on there. It asks before it replaces files.
+* **Save As** on a folder writes a copy as `.ofini`; you keep working in the folder. Copies and shared documents leave out files that
+  usually hold keys, such as `.env` and private keys.
+* **Git**: use it in the [terminal](#terminal). The Source Control panel works on projects inside a document.
+
+*Settings ▸ Code studio ▸ Folders and files on disk* has all switches, also the one that opens copies as before. Decision and limits:
+[ADR 0040](adr/0040-folders-on-disk.md).
+
+### A single page and its linked files
+
+Open one `.html` file, and its styles, scripts, images and fonts load too, also those that a stylesheet loads. *Linked files* under
+the Explorer lists them; click one to look at it. They are read-only; open the folder to edit them.
+
+* The desktop app reads only files the page really names. It asks before it reads outside the page's folder.
+* Files from the web load over https only, without cookies. Their servers see your IP address. You can switch this off.
+* A page dropped into the window, or opened in a browser, comes without its place on disk. Files next to it stay missing: open the folder instead.
+* Scripts run only after *Enable scripts*.
 
 ## Workbench
 
@@ -243,23 +276,29 @@ Code: `ui/code/proto-link.js`; the sync engine is `engine/proto/link.js` and `en
 
 #### Terminal
 
-The **Terminal** tab of the bottom panel (*Show Terminal*, `Mod+Alt+T`) is a console for the project folder in the **desktop app**
-(decision: [ADR 0025](adr/0025-code-studio-terminal.md); security: [security.md](security.md#terminal-in-the-code-studio)):
+The **Terminal** tab of the bottom panel (*Show Terminal*, `Mod+Alt+T`) opens your own shell in the project folder, in the **desktop app**
+(decision: [ADR 0037](adr/0037-project-processes-and-trust.md); security: [security.md](security.md#programs-and-the-terminal)). The browser
+version explains that the desktop app is needed.
 
-* It works for projects opened from a folder with *File ▸ Open Folder* in this session; commands run in that folder. Otherwise the
-  tab shows *Open Folder…*. The browser version explains that the desktop app is needed.
-* **One line = one program with arguments**, no shell: `npm test`, `git status`, `npx eslint .`. Quotes group arguments; pipes,
-  redirects, `&&`, variables and wildcards are refused. Programs get no keyboard input (no prompts, REPLs or editors) and no TTY
-  (color codes are removed).
-* The **allow list, deny list and deny patterns, time limit and output cap** of *Settings ▸ Artificial intelligence ▸ Terminal*
-  apply (shells are never run). The assistant's on/off switch does not: you start every command yourself, and the assistant cannot
-  use this console.
-* Built in: `cd` (relative, `~`, never outside the project folder), `pwd`, `clear` / `cls` (or `Ctrl+L`), `history`, `help`.
-  `Up` / `Down` recall earlier lines (kept in memory only). **Stop** or `Ctrl+C` ends the running program; one program runs at a time.
-* Programs see the files on disk, not unsaved edits of the project.
+* It works for projects opened from a folder with *File ▸ Open Folder* in this session. The first time, *Start terminal…* asks whether
+  programs may run in this folder; after that the terminal opens by itself.
+* **+** offers the shells found on the computer: PowerShell, Windows PowerShell, Command Prompt, Git Bash and WSL on Windows; your login
+  shell, zsh, bash and fish on macOS and Linux. The last choice is the default. Tabs appear with the second terminal. Closing one ends
+  everything that was started in it.
+* **Copy** with `Ctrl+C` while text is selected (or `Ctrl+Shift+C`), **paste** with `Ctrl+V` on Windows or `Ctrl+Shift+V`; on macOS `Cmd+C` and `Cmd+V`.
+  **Search** with the magnifier, `Ctrl+Shift+F` or `Cmd+F`. Web links open in the browser; references such as `src/app.js:12:3` open the file at that line.
+* When a program opens a port, `localhost:5173` appears in the header: click it to open the page. It turns yellow with a warning when other
+  devices in your network can reach it.
+* **Console (no shell)**, also under **+**: one line = one program with arguments, such as `npm test`. Quotes group arguments; pipes, redirects,
+  `&&`, variables and wildcards are refused. Programs get no keyboard input. The allow list, deny list and deny patterns of
+  *Settings ▸ Artificial intelligence ▸ Terminal* apply. Built in: `cd` (never outside the project folder), `pwd`, `clear` (or `Ctrl+L`), `history`,
+  `help`. `Up` / `Down` recall earlier lines. **Stop** or `Ctrl+C` ends the program and everything it started; there is no time limit.
+* Programs see the files on disk, not unsaved edits: save first. Terminals get a [filtered environment](security.md#programs-and-the-terminal): if a
+  tool misses a variable, add its name in the settings.
 
-Code: `ui/code/terminal.js` (UI), `ui/code/terminal-model.js` (pure: line planning, history, escape removal; tests in
-`tests/ui/code-terminal.test.js`), running through `cmd_run` / `cmd_kill` (`src-tauri/src/cmd.rs`).
+Code: `ui/code/terminal.js` (tabs, header, trust), `terminal-view.js` (xterm.js), `terminal-console.js`, `terminal-model.js` (pure),
+`platform/programs.js` (client of the process host, `src-tauri/src/proc.rs`). Tests: `tests/ui/code-terminal.test.js`, `tests/ui/programs.test.js`,
+`src-tauri/src/proc/tests.rs`.
 
 ### Formatting
 
@@ -458,10 +497,9 @@ part of an export.
 
 ## Local folders and Open in Browser
 
-A folder opened with File ▸ Open Folder (desktop by path, web through the directory picker) stays linked to the disk for
-the session (`localSources` in `ui/open-folder.js`, never saved in documents). `ui/code/local-preview.js` polls it
-(desktop: the `preview_dir_stamps` command, web: the directory handle) and reloads changed files that have no unsaved
-edits, so the preview updates live. **Open Preview in Browser** starts `src-tauri/src/preview_server.rs` on the desktop:
+A folder project (`core/web-disk.js`, `ui/code/disk-folder.js`) follows the disk itself: `src-tauri/src/workspace_watch.rs` on the desktop,
+a look every few seconds in browsers. Folders opened as copies (setting off) stay linked for the session (`localSources` in
+`ui/open-folder.js`): `ui/code/local-preview.js` polls them and reloads changed files that have no unsaved edits. **Open Preview in Browser** starts `src-tauri/src/preview_server.rs` on the desktop:
 std-only HTTP on 127.0.0.1 (all interfaces only with *Allow other devices in the network*, confirmed each time), every URL
 below a random token, Host header checked, `..`/backslash/drive/control-character paths refused, symbolic links that leave
 the folder not followed, folder must be in the granted fs scope. Unsaved edits are pushed as an overlay; HTML gets a
@@ -556,5 +594,5 @@ checks and a confirmation. Details, storage format and honest limits: [git-and-p
 ## Limitations
 
 See [known-limits.md](known-limits.md) and the [roadmap](roadmap.md). In short: no CMS, symbols/components, interactions editor, multi-page
-shared layouts (partials) or real-time collaboration; no stash/rebase in Source Control; no language servers; the terminal is a console without a shell or TTY; the visual designer
+shared layouts (partials) or real-time collaboration; no stash/rebase in Source Control; no language servers; the terminal needs the desktop app; the visual designer
 edits one page at a time.

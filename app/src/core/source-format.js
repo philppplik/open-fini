@@ -7,11 +7,10 @@
 //   describeSource(file, doc)        -> source info recorded on `doc.source` when a document is created from a file
 //   canSaveAsSource(doc, {enabled})  -> { ok, ask, reason, format, kind, name, label }
 //   saveTarget(doc, {enabled})       -> { label: ".txt", name: "notes.txt", source: boolean } for tab, status bar, tooltips
-//   decodeText(bytes) / encodeText(text, source) -> UTF-8 text round trip that keeps BOM and line endings
 //   officeFidelityNotes(model, id)   -> what the Office writers cannot store (shown after saving)
 //   sourceMeta(doc)                  -> { name, format } written to document.json ("source", display only)
 //
-// doc.source = { name, format, kind, path?, handle?, bom?, eol?, original?, snapshot?, officeId? }
+// doc.source = { name, format, kind, path?, handle?, encoding?, bom?, eol?, original?, snapshot?, officeId? }
 //   kind "text"    one-file code project from a text file: written back while it is still exactly that one file
 //   kind "office"  opened in the Office studio: written back through the Office writers (docx, odt, rtf, html, md, txt);
 //                  other Office Suite kinds (`officeKind`: sheet, slides, board …) record their app's format id in
@@ -23,7 +22,7 @@
 //   * `source` is runtime state. It is never restored from an .ofini file (the file location is not part of the file);
 //     only name and format are stored for display. The autosave session keeps the location fields.
 //   * Unchanged text round trips byte for byte: `original` holds the bytes that were read and `snapshot` the text they
-//     decoded to; encodeText returns `original` while the text still equals `snapshot`.
+//     decoded to; encodeText (core/text-encoding.js) returns `original` while the text still equals `snapshot`.
 //   * `ask: true` means the document had a writable source and lost it through edits: the caller shows ONE dialog.
 
 import { isTextDocumentName } from "./text-docs.js";
@@ -35,38 +34,6 @@ const VECTOR_NODE_TYPES = new Set(["group", "rect", "ellipse", "polygon", "star"
 
 export const extOf = (name) => (/\.([^./\\]+)$/.exec(String(name || ""))?.[1] || "").toLowerCase();
 export const baseOf = (name) => String(name || "").replace(/\.[^./\\]+$/, "");
-
-/** Line ending of a text: "lf", "crlf", "cr", "mixed" or "none" (a single line). */
-export function detectEol(text) {
-  const crlf = (text.match(/\r\n/g) || []).length;
-  const lf = (text.match(/\n/g) || []).length - crlf;
-  const cr = (text.match(/\r/g) || []).length - crlf;
-  const kinds = [crlf && "crlf", lf && "lf", cr && "cr"].filter(Boolean);
-  return kinds.length === 0 ? "none" : kinds.length === 1 ? kinds[0] : "mixed";
-}
-
-/**
- * Decodes UTF-8 text: strips a BOM and converts every line ending to "\n" (the editors work on LF).
- * @returns {{ text: string, bom: boolean, eol: string }}
- */
-export function decodeText(bytes) {
-  const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-  let text = new TextDecoder("utf-8").decode(bytes); // the decoder drops a leading BOM itself
-  const eol = detectEol(text);
-  return { text: eol === "lf" || eol === "none" ? text : text.replace(/\r\n?/g, "\n"), bom, eol };
-}
-
-/** Encodes text for writing back: original bytes while unchanged, otherwise UTF-8 with the original BOM and line ending. */
-export function encodeText(text, source = {}) {
-  if (source.original && source.snapshot === text) return source.original;
-  const out = source.eol === "crlf" ? text.replace(/\n/g, "\r\n") : source.eol === "cr" ? text.replace(/\n/g, "\r") : text; // "mixed" is written as LF once edited
-  const body = new TextEncoder().encode(out);
-  if (!source.bom) return body;
-  const withBom = new Uint8Array(body.length + 3);
-  withBom.set([0xef, 0xbb, 0xbf]);
-  withBom.set(body, 3);
-  return withBom;
-}
 
 /**
  * The source info for a document that was just created from `file`. Returns null for files that are not a source
@@ -159,6 +126,8 @@ export function canSaveAsSource(doc, { enabled = true } = {}) {
       const why = vectorBlocker(doc);
       return why ? lost(why) : yes();
     }
+    case "folder":
+      return yes();
     case "image":
     case "foreign":
       return none(`Saving over a .${s.format} file would flatten the document and lose layers or data, so it is saved as .ofini. Use Save As to export a copy as .${s.format}.`);
@@ -189,8 +158,8 @@ export function sourceMeta(doc) {
 /** The serializable part of a source (autosave sessions): no bytes, no handles. */
 export function sourceSnapshot(source) {
   if (!source) return null;
-  const { name, path, format, kind, bom, eol, officeId, officeKind, entry } = source;
-  return { name, path, format, kind, bom, eol, officeId, officeKind, entry };
+  const { name, path, format, kind, encoding, bom, eol, officeId, officeKind, entry, traits } = source;
+  return { name, path, format, kind, encoding, bom, eol, officeId, officeKind, entry, traits };
 }
 
 /**
@@ -205,7 +174,7 @@ export function officeFidelityNotes(model, id) {
   const hasImages = inl((r) => r.type === "image");
   const hasTables = blocks.some((b) => b.type === "table");
   const hasNotes = Object.keys(model.footnotes || {}).length > 0;
-  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0;
+  const hasHf = (model.header || []).length > 0 || (model.footer || []).length > 0 || !!model.headerFirst || !!model.headerEven;
   const styled = inl((r) => r.b || r.i || r.u || r.color || r.font || r.size || r.link) || blocks.some((b) => b.type === "paragraph" && /^Heading|Title|Subtitle|Quote/.test(b.style || ""));
   if (id === "txt") {
     if (styled) notes.push("Formatting is not stored in plain text.");

@@ -159,6 +159,7 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
   if (triangles > P.triangles) add("triangle-budget", "warning", `${triangles.toLocaleString("en-US")} triangles exceed the ${profile} budget of ${P.triangles.toLocaleString("en-US")}.`);
   if (drawCalls > P.drawCalls) add("draw-calls", "warning", `${drawCalls} draw calls exceed the ${profile} budget of ${P.drawCalls}.`);
 
+  if (on.has("animation")) lintAnimation(model, add, name);
   // material graphs: what the viewport would report
   if (on.has("material"))
     for (const [id, m] of Object.entries(model.materials || {})) {
@@ -171,7 +172,6 @@ export function lintModel(model, { rules = Object.keys(LINT_RULES), profile = "w
       const images = imagesOf(m).length;
       if (images > 10) add("material", "warning", `The material “${m.name || id}” reads ${images} images; at most 10 work at once.`, { id, path: `materials.${id}` });
     }
-  if (on.has("animation")) lintAnimation(model, add, name);
 
   // textures and size
   let texBytes = 0;

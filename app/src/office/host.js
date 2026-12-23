@@ -17,7 +17,7 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { officeApps, officeApp, loadOfficeApp, officeKindOf } from "./index.js";
 
-const mounts = new WeakMap(); // doc → { el, inst, kind }
+const mounts = new WeakMap(); // doc → { el, inst, kind, comments: true | false | undefined (shown or closed by the user) }
 const live = new Set(); // docs with a mount (to destroy on close)
 let shell = null; // { root, bar, body, launcher }
 let token = 0;
@@ -28,7 +28,9 @@ function ensureShell(app, area) {
   const body = h("div.of-suite__body");
   const root = h("div.of-suite", bar, body);
   area.replaceChildren(root);
+  if (!shell) app.on("docs", () => app.studio === "office" && syncComments(app));
   shell = { root, bar, body, launcher: null };
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => app.studio === "office" && syncComments(app)).observe(body);
   return shell;
 }
 
@@ -90,6 +92,7 @@ export async function syncOfficeSuite(app, area = lastArea) {
     const { renderLauncher } = await import("./launcher.js");
     if (my !== token) return;
     shell.body.replaceChildren(renderLauncher(app, { doc, kind: app.officeHomeKind || null }));
+    syncComments(app);
     return;
   }
   renderBar(app, kind);
@@ -123,6 +126,54 @@ export async function syncOfficeSuite(app, area = lastArea) {
   if (shell.body.firstChild !== m.el) shell.body.replaceChildren(m.el);
   setActive(app, inst);
   inst.activate?.();
+  if (COMMENT_KINDS.has(kind)) inst.showComments = (_id, { toggle = false } = {}) => showComments(app, m, toggle);
+  syncComments(app);
+}
+
+// ---- comments beside the document. The panel appears by itself with the first open comment when there is room for it;
+// closing or opening it holds for the document until it is closed. The whiteboard has its own sidebar.
+const COMMENT_KINDS = new Set(["document", "sheet", "slides"]);
+const ROOM = 900; // px: below this the panel only opens on request, and lies over the document
+let side = null; // { el, panel, off }
+
+function showComments(app, m, toggle) {
+  const open = !!shell?.body.classList.contains("has-comments");
+  m.comments = !(toggle && open);
+  return syncComments(app).then(() => {
+    if (m.comments) side?.el.querySelector("button")?.focus();
+    else m.el.querySelector("[tabindex='0'], [contenteditable='true']")?.focus({ preventScroll: true });
+  });
+}
+
+async function syncComments(app) {
+  const doc = app.doc;
+  const body = shell?.body;
+  if (!body) return;
+  const m = doc && mounts.get(doc);
+  const mounted = () => shell?.body === body && app.doc === doc && !!m?.inst && app.officeUI === m.inst && COMMENT_KINDS.has(m.kind);
+  const wide = body.clientWidth >= ROOM;
+  const want = mounted() && (m.comments ?? (wide && (doc.comments || []).some((c) => !c.resolved)));
+  body.classList.toggle("is-narrow", !wide);
+  if (!want) {
+    body.classList.remove("has-comments");
+    side?.el.remove();
+    return;
+  }
+  if (!side) {
+    const { createCommentsPanel } = await import("../ui/panels/comments.js");
+    if (!side) {
+      const panel = createCommentsPanel(app);
+      const close = h("button.of-collab-btn", { type: "button", title: t("Close"), "aria-label": t("Close") }, h("sl-icon", { name: "x-lg", "aria-hidden": "true" }));
+      close.addEventListener("click", () => app.officeUI?.showComments?.(null, { toggle: true }));
+      side = { panel, el: h("aside.of-suite__comments", { "aria-label": t("Comments") }, h("header", h("span", t("Comments")), close), panel.el) };
+    }
+    if (!mounted()) return;
+  }
+  if (side.el.parentNode !== body) {
+    body.append(side.el);
+    side.panel.show();
+  }
+  body.classList.add("has-comments");
 }
 
 const OFFICE_PANELS = ["doc-outline", "doc-styles", "slides-thumbs", "board-comments", "board-outline", "board-properties", "board-library"];

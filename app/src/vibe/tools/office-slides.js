@@ -5,6 +5,7 @@
 import { tool, S } from "./helpers.js";
 import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
+import * as A from "../../office/slides/anim.js";
 
 const LAYOUT_IDS = M.LAYOUTS.map((l) => l.id);
 const PH = ["title", "subtitle", "body", "body2"];
@@ -276,6 +277,35 @@ export function slidesTools(app, ctx = {}) {
       const deck = doc.office.model;
       commit(doc, "Transition", M.updateSlide(deck, slideOf(deck, slide).id, { transition: { type, duration } }));
       return { ok: true };
+    }),
+
+    tool("slides_animate", "Sets the object animations of a slide in playing order (one undo step). Each entry: element (id or placeholder), kind in (entrance), emphasis, out (exit) or path, and an effect. start: click (default), with or after the previous one. paragraphs: true animates a text line by line, one click each. Use few, short, consistent animations. slides_describe lists the existing ones.", {
+      slide: slideArg,
+      animations: { type: "array", maxItems: 100, description: "In playing order", items: { type: "object", additionalProperties: false, required: ["element"], properties: {
+        element: S.str("Element id or placeholder role (title, body …)"), kind: S.str("Default in", { enum: Object.keys(A.EFFECTS) }), effect: S.str("in and out: appear, fade, fly, wipe, zoom; emphasis: pulse, grow, spin, teeter"),
+        start: S.str("Default click", { enum: A.STARTS }), duration: S.num("Seconds"), delay: S.num("Seconds"), direction: S.str("fly, wipe: the side", { enum: A.DIRS }), amount: S.num("grow: scale factor, spin: degrees"),
+        path: S.str("kind path: right, left, up, down, arc, circle or SVG path data in px from the object's place, starting with M0 0"), paragraph: S.num("Only this paragraph (1-based)"), paragraphs: S.bool("One animation per paragraph"),
+      } } },
+      mode: S.str("replace (default) the slide's animations or append", { enum: ["replace", "append"] }),
+    }, ["slide", "animations"], ({ slide, animations, mode = "replace" }) => {
+      const doc = deckDoc();
+      const deck = doc.office.model;
+      const s = slideOf(deck, slide);
+      const add = animations.flatMap((a) => {
+        const e = s.elements.find((x) => x.id === a.element) || s.elements.find((x) => x.ph === a.element);
+        if (!e) throw new Error(`Slide ${num(deck, s.id)} has no element “${a.element}”. Call slides_describe for the ids.`);
+        const kind = a.kind || "in";
+        if (a.effect && kind !== "path" && !A.EFFECTS[kind].includes(a.effect)) throw new Error(`“${a.effect}” is not an effect of ${kind}. Use ${A.EFFECTS[kind].join(", ")}.`);
+        if (kind === "path" && a.path && !A.PATHS[a.path] && !A.parsePath(a.path)) throw new Error("path must be right, left, up, down, arc, circle or path data with M, L, C, H, V and Z.");
+        const lines = (e.text || "").split("\n").length;
+        if (a.paragraph && a.paragraph > lines) throw new Error(`“${a.element}” has ${lines} paragraphs.`);
+        const one = A.makeAnim(kind, a.effect, e.id, { id: "x", start: a.start, dur: a.duration, delay: a.delay, dir: a.direction, amount: a.amount, path: A.PATHS[a.path] || a.path, ...(a.paragraph ? { para: Math.round(a.paragraph) - 1 } : {}) });
+        return (a.paragraphs ? A.splitParagraphs([one], "x", e) : [one]).map((x) => ({ ...x, id: undefined }));
+      });
+      const next = M.updateSlide(deck, s.id, { anims: [...(mode === "append" ? s.anims || [] : []), ...add] });
+      commit(doc, "Animations", next);
+      const steps = A.showSteps(M.slideById(next, s.id));
+      return { ok: true, animations: steps.reduce((n, x) => n + x.items.length, 0), clicks: steps.filter((x) => !x.auto).length };
     }),
   ];
 }

@@ -84,7 +84,8 @@ function readRef(src, i) {
   return null;
 }
 
-function tokenize(src) {
+/** Tokens with their positions { t, v, s, e } (also used by notation.js). Throws ERR["#ERROR!"]. */
+export function tokenize(src) {
   const out = [];
   let i = 0;
   const n = src.length;

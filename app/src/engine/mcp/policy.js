@@ -51,7 +51,7 @@ const GROUPS = {
   "Power tools": [R, W], "Scripting and checks": [R, W], "Design checks and assets": [R, W], Comments: [R, ask("send")], Collaboration: [NO, NO],
   // the person's own things: settings, keys, memory, files, screen, shell, other programs and models
   Assistant: NO, Extensions: NO, "VS Code extensions": NO, Web: NO, "Knowledge base": NO, Utilities: NO, Terminal: NO, "Local files": NO,
-  "Computer use": NO, "Model routing": NO, "Appearance and help": NO, Customization: NO, "Diagnostics and security": NO, Agents: NO, Attachments: NO,
+  "Computer use": NO, "App builder": NO, "Model routing": NO, "Appearance and help": NO, Customization: NO, "Diagnostics and security": NO, Agents: NO, Attachments: NO,
 };
 
 /** Exceptions from the group rule. */

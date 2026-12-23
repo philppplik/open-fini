@@ -167,6 +167,7 @@ export function suiteProvider(core) {
     note.title = t.title;
     if (onlyRead && t.cls !== "read") throw new ToolError(`“${t.name}” ${does(t)}. Use run_tool for it.`, { code: "invalid_input" });
     note.scope = t.cls === "read" ? "read" : "write";
+    note.input = input;
     if (t.proto) {
       note.silent = true; // the inner call writes the log entry
       return new Handled(await core.callTool(s, t.name, { ...input, ...(document ? { document } : {}) }));

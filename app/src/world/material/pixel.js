@@ -23,7 +23,7 @@ export async function editTexture(ws, id) {
     const io = await import("../../core/io.js");
     const format = FORMAT[media.mime] || "png";
     const doc = await io.openImageAsDocument(app, { name: `${name}.${format}`, bytes: media.bytes });
-    doc.assetLink = { world: ws, texture: id, sourceDoc: scene, path: name, save: (a, d, o) => saveTexture(a, d, { ws, scene, id, name, format }, o) };
+    doc.assetLink = { world: ws, texture: id, sourceDoc: scene, path: name, save: (a, d, o) => d.saving(() => saveTexture(a, d, { ws, scene, id, name, format }, o)) };
     app.emit("docs");
     app.emit("docchange", {});
     app.toast(t("Editing the texture “{name}” of your scene. File ▸ Save writes it back.", { name }), "primary", 7000, { label: t("Save back"), run: () => doc.assetLink.save(app, doc, { back: true }) });
@@ -55,7 +55,7 @@ async function saveTexture(app, doc, { ws, scene, id, name, format }, { back = f
       ...(unused ? [{ op: "media.delete", ids: [old] }] : []),
     ];
     if (old !== media && !ws.apply({ op: "batch", ops }, t("Edit texture"))) return false;
-    doc.saved = true;
+    doc.written();
     app.emit("saved");
     app.emit("docchange", {});
     const go = () => (app.activateDoc(scene), app.setStudio("world"));

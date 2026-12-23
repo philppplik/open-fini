@@ -162,6 +162,11 @@ ZIP file, then run its commands from *Plugins ▸ Plugins…* or *Run Last Plugi
 network only for the domains their manifest lists and you allow, and every batch of changes is one undo step. Which
 parts of Figma's plugin API work is listed in [figma-plugins.md](figma-plugins.md).
 
+## Icons and other assets
+
+The *Assets* panel (*Insert ▸ Assets…*) also searches icons (included, Iconify, extensions) and places them as vectors in the color of the
+neighboring text, also in auto layout: see [assets.md](assets.md).
+
 ## Selecting and editing on the canvas
 
 | Action | How |
@@ -248,11 +253,13 @@ The panels dock like everywhere else ([workspaces](workspaces.md)).
   height, letter spacing, alignment, case, decoration, color, auto width / auto height / fixed size, maximum lines);
   *Accessibility and code* (HTML element, role, accessible name); *Export* (a code format, *Export code…* saves a ZIP
   of the selection or the page, *Show code* opens the Code panel). Drag a field's
-  label to scrub a value. With nothing selected the panel shows the page's name and background. Components, instances,
+  label to scrub a value. With nothing selected the panel shows the page's name and background (the button beside the color makes the canvas
+  [transparent](#transparent-canvas)). Components, instances,
   variable bindings, styles and modes add their sections ([below](#components-and-instances)). The *Prototype* tab
   next to *Design* switches to Prototype mode ([Prototypes](#prototypes)).
 * **Assets** (left, a tab next to Layers): the components and component sets of the design with previews, and the
-  styles; search by name. Drag a component onto the canvas to insert an instance.
+  styles; search by name. Drag a component onto the canvas to insert an instance. Below them come
+  [icons from other sources](assets.md), found with the same search.
 * **Variables** (bottom): the variables of a collection as a table ([below](#variables-modes-and-styles)).
 * **Code** (right, a tab next to Design; dockable anywhere): the code of the selection, or of the page when nothing is
   selected, in the chosen format, updated as you edit. Pick a file of the export, copy it, or download every file as a
@@ -427,6 +434,37 @@ the **Comment** tool (C) and click a layer or an empty spot, or *Studio ▸ Add 
 numbered pin marks the place; it follows its layer when the layer moves or resizes, and stays where it was when the layer
 is deleted. Click a pin to read and answer the thread; drag it to another place (your own comments, or as the host).
 *Show where* in the Comments panel selects the layer and shows it.
+
+## Export pictures
+
+*File ▸ Export…* (also *Export as PNG* and its neighbors, and *Export image…* in the Design panel) saves the selected
+layers as one picture, or the whole page, at 0.5× to 4×. What shows on the canvas is in the picture: a page and a frame
+without a fill have the canvas color behind them, a filled frame its own.
+
+| Format | Transparent parts |
+| --- | --- |
+| PNG, WebP, SVG | Stay transparent |
+| JPG | Become white: the format has no transparency |
+| PDF | No background is drawn: viewers and printers show white paper. The page is a picture, not vectors |
+
+SVG comes from the layout solver, as with `ofini proto render`: no inner shadows and no background blur. The longest side
+of a pixel picture is limited to 16,384 px.
+
+### Transparent canvas
+
+Select nothing and press the button beside *Background* in the Design panel. The canvas then has no color at all. The
+checkerboard in the editor and in the preview only shows this; it is never exported. Press the button again and the
+former color returns. A color with an alpha value works too.
+
+* **Pictures** keep the transparency as in the table above.
+* **HTML and code exports** contain no background rule for the canvas. An **exported prototype** is see-through where the
+  design is, for example over the page that embeds it.
+* **Assistant and coding agents**: `proto_update` with the page's id and `set: { "background": "transparent" }`.
+* **Terminal**: `ofini proto page app.ofini --background transparent --in-place` ([CLI](cli.md#proto-designs)).
+
+The file stores a color with alpha 0, so older versions of OpenFini open it and existing files do not change. The
+design lint (`proto_lint`, `ofini proto lint`) skips the contrast check for text directly on a transparent canvas:
+nobody knows what will be behind it.
 
 ## Code export
 

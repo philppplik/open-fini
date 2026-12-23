@@ -209,6 +209,8 @@ test("CLI: flags and examples come from the schema", () => {
   assert.equal(cliFlags(cap).count.type, "string");
   assert.deepEqual(cliInput(cap, { count: "3", after: "page:0" }), { count: 3, after: "page:0" });
   assert.equal(cliExample(cap, cap.examples[1]), "ofini layout page-create file.ofini --after page:0 --count 3");
+  const master = layout.get("layout.master.create");
+  assert.equal(cliExample(master, master.examples[0]), 'ofini layout master-create file.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner');
 });
 
 test("CLI examples and docs escape backslashes, quotes and pipes", () => {
@@ -224,12 +226,27 @@ test("CLI examples and docs escape backslashes, quotes and pipes", () => {
   assert.equal(cell("a\\|b\nc"), "a\\\\\\|b c");
 });
 
+test("master page with header, footer and page number on all inner pages: one call for an assistant", () => {
+  const app = fakeApp();
+  while (app.doc.pages.length < 6) app.doc.addPage();
+  app.doc.history.clear();
+  const tools = new Map(createOpenFiniTools(app, {}).map((t) => [t.name, t]));
+  const r = tools.get("layout_master").run({ action: "create", header: true, footer: "{date}", pageNumber: true, applyTo: "page:inner" }, {});
+  assert.deepEqual(app.doc.pages.map((p) => p.masterId === r.id), [false, true, true, true, true, false]);
+  assert.deepEqual(r.items.map((x) => x.name), ["Header", "Footer center", "Page number"]);
+  assert.equal(app.doc.history.entries.length, 1);
+  // delete always asks, the rest is an ordinary change
+  assert.ok(tools.get("layout_master_delete").alwaysAsk && !tools.get("layout_master").alwaysAsk);
+  assert.throws(() => tools.get("layout_master").run({ action: "update", master: r.id, basedOn: r.id }, {}), /based on itself/);
+  assert.throws(() => tools.get("layout_master").run({ action: "apply", master: "master:Chaper", pages: "page:2" }, {}), /No master page is named.*Master A/s);
+});
+
 test("commands keep their ids, labels and enabled states", async () => {
   const app = fakeApp();
   const commands = new Map();
   app.registerCommand = (id, def) => commands.set(id, def);
   registerCapabilityCommands(app);
-  assert.deepEqual(["doc.addPage", "doc.duplicatePage", "doc.deletePage", "doc.addMaster"].map((id) => commands.get(id)?.label), ["Add Page", "Duplicate Page", "Delete Page", "Add Master Page"]);
+  assert.deepEqual(["doc.addPage", "doc.duplicatePage", "doc.deletePage", "doc.addMaster"].map((id) => commands.get(id)?.label), ["Add Page", "Duplicate Page", "Delete Page", "Add Master Page…"]);
   assert.equal(commands.get("doc.deletePage").enabled(app), false, "a single page cannot be deleted");
   await commands.get("doc.addPage").run(app);
   assert.equal(app.doc.pages.length, 2);

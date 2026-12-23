@@ -2,10 +2,12 @@
 // transitions, click or keys to advance) and an optional presenter view (current slide, next-slide preview, speaker
 // notes, timer and clock). Hidden slides are skipped. Keys: → ↓ Space Enter PageDown next; ← ↑ Backspace PageUp
 // previous; Home / End; number + Enter jumps; B / W black or white screen; P toggles the presenter view; T restarts
-// the timer; Esc ends. Transitions respect prefers-reduced-motion.
+// the timer; Esc ends. A click first plays the slide's next animation step (anim-player.js); going back undoes steps
+// before it changes the slide. Transitions and animations respect prefers-reduced-motion.
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { slideNode, scaledSlide } from "./slide-dom.js";
+import { createPlayer } from "./anim-player.js";
 
 const fmt = (ms) => {
   const s = Math.floor(ms / 1000);
@@ -40,7 +42,10 @@ export function startShow(view, { start, presenter = false }) {
     node.style.transform = `translate(${(box.clientWidth - w * s) / 2}px, ${(box.clientHeight - hh * s) / 2}px) scale(${s})`;
   };
 
-  const render = (dir = 0) => {
+  let player = null;
+  let shown = null; // id of the slide on screen
+  // `end`: the slide appears as it is after its last step (going back)
+  const render = (dir = 0, end = false) => {
     const slides = list();
     idx = Math.max(0, Math.min(slides.length - 1, idx));
     const s = slides[idx];
@@ -49,14 +54,25 @@ export function startShow(view, { start, presenter = false }) {
     const old = [...screen.children];
     screen.append(node);
     fitNode(node, screen);
+    const again = player && shown === s.id && !dir ? player.done + (player.running ? 1 : 0) : null; // a new window size
+    player?.destroy();
+    player = createPlayer(node, s, deck().size, { reduce });
+    shown = s.id;
+    player.seek(again ?? (end ? player.total : 0));
+    const mine = player;
+    const begin = () => mine === player && again === null && !end && mine.start();
     const tr = s.transition;
     const dur = tr.duration * 1000;
     if (dir && !reduce && tr.type !== "none" && node.animate) {
       const kf = tr.type === "fade" ? [{ opacity: 0 }, { opacity: 1 }] : [{ translate: `${dir * 100}% 0` }, { translate: "0 0" }];
       const a = node.animate(kf, { duration: dur, easing: "ease-out" });
       if (tr.type === "slide") for (const o of old) o.animate([{ translate: "0 0" }, { translate: `${-dir * 100}% 0` }], { duration: dur, easing: "ease-out", fill: "forwards" });
-      a.finished.then(() => old.forEach((o) => o.remove()), () => old.forEach((o) => o.remove()));
-    } else old.forEach((o) => o.remove());
+      const over = () => (old.forEach((o) => o.remove()), begin());
+      a.finished.then(over, over);
+    } else {
+      old.forEach((o) => o.remove());
+      begin();
+    }
     counter.textContent = t("Slide {n} of {total}", { n: idx + 1, total: slides.length });
     const nx = slides[idx + 1];
     nextBox.replaceChildren(nx ? scaledSlide(deck(), nx, view.urls, Math.max(120, nextBox.clientWidth || 280)) : h("div.of-sl-show__end", t("End of the show")));
@@ -64,7 +80,7 @@ export function startShow(view, { start, presenter = false }) {
     view.goTo(s.id);
   };
 
-  const go = (i) => {
+  const go = (i, end = false) => {
     blank = null;
     root.classList.remove("is-black", "is-white");
     const n = list().length;
@@ -72,8 +88,10 @@ export function startShow(view, { start, presenter = false }) {
     if (i < 0 || i === idx) return;
     const dir = i > idx ? 1 : -1;
     idx = i;
-    render(dir);
+    render(dir, end);
   };
+  const forward = () => player?.next() || go(idx + 1);
+  const backward = () => player?.back() || go(idx - 1, true);
   const toggle = () => {
     root.classList.toggle("is-presenter");
     requestAnimationFrame(() => render(0));
@@ -86,8 +104,8 @@ export function startShow(view, { start, presenter = false }) {
     if (k === "Enter" && typed) {
       go(Number(typed) - 1);
       typed = "";
-    } else if (["ArrowRight", "ArrowDown", " ", "Enter", "PageDown", "n", "N"].includes(k)) go(idx + 1);
-    else if (["ArrowLeft", "ArrowUp", "Backspace", "PageUp", "p"].includes(k)) go(idx - 1);
+    } else if (["ArrowRight", "ArrowDown", " ", "Enter", "PageDown", "n", "N"].includes(k)) forward();
+    else if (["ArrowLeft", "ArrowUp", "Backspace", "PageUp", "p"].includes(k)) backward();
     else if (k === "Home") go(0);
     else if (k === "End") go(list().length - 1);
     else if (k === "b" || k === "B" || k === "." || k === "w" || k === "W") {
@@ -103,8 +121,8 @@ export function startShow(view, { start, presenter = false }) {
     e.preventDefault();
   };
   root.addEventListener("keydown", onKey);
-  audience.addEventListener("click", (e) => !e.target.closest("button") && go(idx + 1));
-  audience.addEventListener("contextmenu", (e) => (e.preventDefault(), go(idx - 1)));
+  audience.addEventListener("click", (e) => !e.target.closest("button") && forward());
+  audience.addEventListener("contextmenu", (e) => (e.preventDefault(), backward()));
   const tick = () => {
     timer.textContent = fmt(Date.now() - t0);
     clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -116,6 +134,7 @@ export function startShow(view, { start, presenter = false }) {
   function end() {
     if (ended) return;
     ended = true;
+    player?.destroy();
     clearInterval(iv);
     ro?.disconnect();
     document.removeEventListener("fullscreenchange", onFs);

@@ -41,7 +41,7 @@ export function createShell(app, root) {
   const undo = iconButton({ icon: "arrow-counterclockwise", label: "Undo", shortcut: "Mod+Z", onClick: () => app.run("edit.undo") });
   const redo = iconButton({ icon: "arrow-clockwise", label: "Redo", shortcut: "Mod+Shift+Z", onClick: () => app.run("edit.redo") });
   const theme = iconButton({ icon: "circle-half", label: "Toggle light / dark", onClick: () => app.run("view.theme") });
-  const dockToggle = iconButton({ icon: "layout-sidebar-inset-reverse", label: "Show / hide panels", cls: "of-dock-toggle", onClick: () => root.classList.toggle("dock-open") });
+  const dockToggle = iconButton({ icon: "layout-sidebar-inset-reverse", label: "Show / hide panels", cls: "of-dock-toggle", onClick: () => app.dock?.toggleDrawer() });
   // Export is a popup (formats, slices, website) available from every studio — not a studio of its own.
   const exportBtn = h("button.of-export-btn", { type: "button", ...ta({ tip: "Export… (formats, slices, website)", "aria-label": "Export" }), "data-shortcut": "Mod+Shift+E" }, iconEl("box-arrow-up"), tspan("Export"));
   exportBtn.addEventListener("click", () => app.run("file.export"));
@@ -203,7 +203,7 @@ export function createShell(app, root) {
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
     welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world");
-    layout.classList.toggle("no-doc", !app.doc);
+    layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;
     document.title = d ? `${d.saved ? "" : "• "}${d.name} — OpenFini` : "OpenFini";

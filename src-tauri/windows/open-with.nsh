@@ -18,7 +18,34 @@
   DeleteRegValue SHCTX "Software\Classes\.${EXT}\OpenWithProgids" "OpenFini.File"
 !macroend
 
+; ---- The command line tool (ADR 0038). $INSTDIR\ofini.exe comes from externalBin in tauri.cli.conf.json. It sets up
+; $INSTDIR\bin (both commands) and the user's PATH itself (cli/native/src/setup.rs): NSIS cuts long PATH values.
+
+; Frees the name of a program that may be running, for example "ofini mcp" of a coding agent. Windows cannot replace
+; or delete it then, but it can rename it. The old file goes away at the next chance.
+!macro OPENFINI_SET_ASIDE FILE FOLDER
+  ${If} ${FileExists} "${FILE}"
+    Delete "${FILE}"
+    ${If} ${FileExists} "${FILE}"
+      System::Call "kernel32::GetTickCount() i .R9"
+      Rename "${FILE}" "${FOLDER}\ofini-$R9.old"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  Delete "$INSTDIR\*.old"
+  Delete "$INSTDIR\bin\*.old"
+  !insertmacro OPENFINI_SET_ASIDE "$INSTDIR\ofini.exe" "$INSTDIR"
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
+  ${If} ${FileExists} "$INSTDIR\ofini.exe"
+    DetailPrint "Setting up the command line tool (ofini, openfini)"
+    nsExec::Exec '"$INSTDIR\ofini.exe" setup install --quiet'
+    Pop $R9 ; a failure must not stop the installation: Settings and "ofini doctor" show and repair it
+  ${EndIf}
+
   ; Document icon for the types OpenFini owns (the icon file is a bundle resource, see tauri.windows.conf.json).
   WriteRegStr SHCTX "Software\Classes\OpenFini.Document\DefaultIcon" "" "$INSTDIR\ofini-doc.ico"
   WriteRegStr SHCTX "Software\Classes\OpenFini.Extension\DefaultIcon" "" "$INSTDIR\ofini-doc.ico"
@@ -111,6 +138,19 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; an update keeps the PATH entry, so open terminals and its place in the list stay valid
+  ${If} $UpdateMode <> 1
+  ${AndIf} ${FileExists} "$INSTDIR\ofini.exe"
+    nsExec::Exec '"$INSTDIR\ofini.exe" setup remove --quiet'
+    Pop $R9
+    !insertmacro OPENFINI_SET_ASIDE "$INSTDIR\bin\ofini.exe" "$TEMP"
+    !insertmacro OPENFINI_SET_ASIDE "$INSTDIR\bin\openfini.exe" "$TEMP"
+    Delete "$INSTDIR\bin\*.old"
+    RMDir "$INSTDIR\bin"
+  ${EndIf}
+  !insertmacro OPENFINI_SET_ASIDE "$INSTDIR\ofini.exe" "$TEMP"
+  Delete "$INSTDIR\*.old"
+
   DeleteRegKey SHCTX "Software\Classes\Directory\shell\OpenFini"
   DeleteRegKey SHCTX "Software\Classes\Directory\Background\shell\OpenFini"
   !insertmacro OPENFINI_OPENWITH_REMOVE "vsix"

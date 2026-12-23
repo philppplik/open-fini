@@ -29,7 +29,7 @@ in place and are marked as such.
 | [0022](0022-ai-orchestration-and-skill-packs.md) | AI orchestration (plan_work) and lazy skill packs | Accepted |
 | [0023](0023-computer-use.md) | Computer use for the assistant: risks, OS permissions, and the session-grant design that was built for Windows and macOS | Accepted |
 | [0024](0024-ofini-cli-and-tui.md) | An `ofini` command-line tool with an optional TUI | Layer 1 built (0032); rest proposed |
-| [0025](0025-code-studio-terminal.md) | A terminal in the Code studio without a shell or PTY (reuses the assistant's run-without-a-shell command) | Accepted |
+| [0025](0025-code-studio-terminal.md) | A terminal in the Code studio without a shell or PTY (reuses the assistant's run-without-a-shell command) | Accepted, amended by 0037 |
 | [0029](0029-scene-studio.md) | Scene Studio: one pure model, frame = f(model, time), 2D compositor with a WebGL pass, WebCodecs export with own containers | Accepted |
 | [0028](0028-vibe-code-mode.md) | Code mode for the Vibe assistant: `run_script` in an isolated worker, call gate, one undo step, dry run | Accepted |
 | [0030](0030-collab-native-window.md) | Collaboration always lives in its own OS window: one UI fed by snapshots, no in-app fallback | Accepted |
@@ -38,5 +38,10 @@ in place and are marked as such.
 | [0033](0033-docking-layout.md) | Docking layout with our own small engine: a pure layout tree plus a DOM renderer | Accepted |
 | [0034](0034-proto-studio.md) | Proto Studio: UI design and prototyping on a real HTML and CSS canvas, one operation layer for editor, Vibe, MCP and CLI | Proposed |
 | [0035](0035-world-studio.md) | World Studio: 3D on a pure scene and mesh model with one operation layer, rendered through a pinned three.js (WebGPU with a WebGL 2 fallback) behind our own adapter | Proposed |
+| [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Accepted |
 | [0037](0037-project-processes-and-trust.md) | Folder workspaces, project trust and one supervised process host for terminals, tasks, language servers, debuggers and agents | Proposed |
+| [0038](0038-installed-cli.md) | The desktop app installs `ofini` and `openfini` as one small Rust program with QuickJS, no Node.js needed | Accepted |
 | [0039](0039-capability-registry.md) | One capability registry: commands, assistant tools, MCP, `ofini` and docs derived from one definition | Accepted |
+| [0040](0040-folders-on-disk.md) | Opened folders are edited on disk: explicit save, versions on every write, conflicts as a choice, path checks in Rust; a single page loads its linked files | Accepted |
+| [0041](0041-vibe-app-builder.md) | Apps in the Vibe Studio: an approved plan before any change, SQLite data as a project file, errors repaired within limits in the same run | Accepted |
+| [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |

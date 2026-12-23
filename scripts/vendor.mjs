@@ -82,3 +82,11 @@ console.log("vendor: KaTeX bundled ->", kxOut);
 // addons in one minified ESM file (scripts/vendor-three.mjs).
 const { vendorThree } = await import("./vendor-three.mjs");
 await vendorThree();
+
+// xterm.js (the Code studio's terminal, desktop app, loaded on demand; scripts/vendor-xterm.mjs)
+const { vendorXterm } = await import("./vendor-xterm.mjs");
+await vendorXterm();
+
+// SQLite (the data of apps built in the Vibe Studio, loaded on demand; scripts/vendor-sqlite.mjs)
+const { vendorSqlite } = await import("./vendor-sqlite.mjs");
+await vendorSqlite();

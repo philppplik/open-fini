@@ -1,5 +1,6 @@
 // Opening whole project folders (File ▸ Open Folder…, or dropping a folder anywhere on the window) and the
 // window-wide "drop to open" handling for files.
+import { textOf } from "../core/text-encoding.js";
 import { h } from "../core/util.js";
 import { markUntrusted } from "../core/security.js";
 import { pickDocumentEntry } from "../core/text-docs.js";
@@ -82,7 +83,7 @@ async function openAsWebsite(app, entries, name) {
       const path = normalizePath(e.path);
       if (!path) continue;
       const bytes = new Uint8Array(await e.file.arrayBuffer());
-      files[path] = isTextPath(path) ? new TextDecoder().decode(bytes) : bytes;
+      files[path] = isTextPath(path) ? textOf(bytes) : bytes;
     }
     const doc = new Doc({ name, width: 1280, height: 800, studio: "code" });
     ensureWeb(doc, files);
@@ -96,7 +97,7 @@ async function openAsWebsite(app, entries, name) {
     doc.saved = false;
     app.openDoc(doc);
     app.setStudio("code");
-    app.toast(`Opened “${name}” as a website project (${Object.keys(files).length} files).`, "success", 2600);
+    app.toast(t("Opened “{name}” as a copy ({n, plural, one {# file} other {# files}}). Changes stay in this document until you save it to a folder.", { name, n: Object.keys(files).length }), "success", 5000);
   } finally {
     app.status("");
   }
@@ -110,6 +111,15 @@ async function openAsWebsite(app, entries, name) {
  */
 export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
   const { platform } = await import("../platform/index.js");
+  if (platform.isDesktop && app.prefs.codeDiskFolders !== false) {
+    // projects are edited in the folder itself (ui/code/disk-folder.js); folders with only design files go on below
+    try {
+      if (await (await import("./code/disk-folder.js")).openPath(app, path, { allowPrompt })) return;
+      allowPrompt = false;
+    } catch (err) {
+      return app.toast(String(err?.message || err), "danger", 6000);
+    }
+  }
   if (!platform.readFolder) return app.toast(t("Opening a folder by path needs the desktop app."), "warning");
   const { pathName } = await import("../platform/open-paths.js");
   const name = pathName(path);
@@ -118,9 +128,9 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
     const result = await platform.readFolder(path, {
       onProgress: ({ files, bytes }) => app.status(t("Reading folder {name}: {files} files, {mb} MB…", { name, files, mb: (bytes / 1048576).toFixed(1) })),
     });
-    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickFolder) {
+    if (!result.files.length && result.stats.unreadable && allowPrompt && platform.pickWorkspace) {
       app.status("");
-      const picked = await platform.pickFolder({ defaultPath: path });
+      const picked = await platform.pickWorkspace({ defaultPath: path });
       return picked ? openFolderPath(app, picked, { allowPrompt: false }) : undefined;
     }
     if (!result.files.length && result.stats.unreadable) return app.toast(t("Could not read the folder “{name}”.", { name }), "danger", 6000);
@@ -146,18 +156,19 @@ export async function openFolderPath(app, path, { allowPrompt = true } = {}) {
 /** File ▸ Open Folder… (desktop: the native dialog and a read by path; web: the directory picker). */
 export async function openFolderDialog(app) {
   const { platform } = await import("../platform/index.js");
-  if (platform.isDesktop && platform.pickFolder && platform.readFolder) {
-    const folder = await platform.pickFolder();
+  if (platform.isDesktop && platform.pickWorkspace && platform.readFolder) {
+    const folder = await platform.pickWorkspace();
     return folder ? openFolderPath(app, folder, { allowPrompt: false }) : undefined;
   }
   if (typeof window.showDirectoryPicker === "function") {
     // File System Access: keep the handle so the Code studio reloads files that change on disk
     let handle;
     try {
-      handle = await window.showDirectoryPicker({ mode: "read" });
+      handle = await window.showDirectoryPicker({ mode: app.prefs.codeDiskFolders !== false ? "readwrite" : "read" });
     } catch {
       return; // cancelled
     }
+    if (await onDisk(app, handle)) return;
     const { walkHandle } = await import("./code/local-preview.js");
     const files = await walkHandle(handle);
     const before = app.doc;
@@ -169,6 +180,18 @@ export async function openFolderDialog(app) {
   if (!picked.length) return;
   const first = picked[0].webkitRelativePath?.split("/")[0] || "";
   await openFolderEntries(app, entriesFromPicked(picked, { directory: true }), first);
+}
+
+/** Browser: edits the folder of a directory handle itself once the person allows writing. False: open it as a copy. */
+async function onDisk(app, handle) {
+  if (app.prefs.codeDiskFolders === false) return false;
+  try {
+    const { allowed } = await import("../platform/disk-handle.js");
+    return (await allowed(handle, true)) && (await (await import("./code/disk-folder.js")).openHandle(app, handle));
+  } catch (err) {
+    console.warn("OpenFini: folder", err);
+    return false;
+  }
 }
 
 /** Window-wide drop: files open as documents, folders open as projects. */
@@ -200,9 +223,12 @@ export function installDropToOpen(app) {
     e.preventDefault();
     const dt = e.dataTransfer;
     const isFolder = [...(dt.items || [])].some((i) => i.webkitGetAsEntry?.()?.isDirectory);
+    const items = [...(dt.items || [])].filter((i) => i.kind === "file");
+    const handle = isFolder && items.length === 1 ? items[0].getAsFileSystemHandle?.() : null;
     const entries = entriesFromDrop(dt); // must start synchronously: the drop data is only valid during the event
     entries.then(async (list) => {
       try {
+        if (handle && (await onDisk(app, await handle))) return;
         if (isFolder) return await openFolderEntries(app, list);
         // .zip archives, and HTML pages with the files they load, get a smarter treatment (ui/open-drop.js)
         if (list.some((e) => /\.(zip|html?)$/i.test(e.path))) return await (await import("./open-drop.js")).openDroppedFiles(app, list);

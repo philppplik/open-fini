@@ -64,6 +64,7 @@ a clear message instead of failing silently:
 | `cdn` | Remote scripts, fonts and images in website previews (the preview gets a Content-Security-Policy that blocks them) |
 | `update` | Update checks of the installed web app |
 | `oauth` | Sign-in with a provider |
+| `assets` | Online sources of the [Assets panel](assets.md) (off until you turn one on; stored answers stay usable) |
 | `collab` | Collaboration rooms on a relay server (rooms on this device and relays on `localhost` keep working) |
 | `other` | Anything else (also used for unknown kinds) |
 
@@ -134,35 +135,111 @@ after every redirect, no cookies or credentials, size and time limits, results w
 Off by default and only in the desktop app (*Settings ▸ Artificial intelligence ▸ Terminal*). `run_command`:
 
 - runs **one program with an argv**, never through a shell (`sh`, `bash`, `cmd`, `powershell` and friends are refused
-  in JavaScript and again in Rust, `src-tauri/src/cmd.rs`), so there is no interpolation, piping or globbing;
+  in JavaScript and again in Rust, `src-tauri/src/proc_cmds.rs`), so there is no interpolation, piping or globbing;
 - must name a program on the **allow list** and not on the **deny list** or a **deny pattern** (all editable; deny wins);
-- runs only with a working folder **inside a folder opened with File ▸ Open Folder** (checked after canonicalizing on
-  the Rust side, so `..` and symbolic links cannot leave it);
+- runs only in a folder you opened with File ▸ Open Folder **and trust**, checked in Rust after resolving `..` and
+  symbolic links;
 - has a time limit (default 60 s, at most 10 min) and an output cap (default 256 KiB); output streams into a panel with
-  **Stop**, and aborting the chat kills the process;
-- asks for approval on **every** call, showing the exact argv and folder; there is no "always allow";
-- is recorded in the AI log like every tool call (arguments only with verbose logging).
+  **Stop**, and aborting the chat ends the program and everything it started;
+- asks for approval on **every** call by default, showing the exact argv and folder
+  ([other choices](#programs-and-the-terminal));
+- is recorded in the AI log like every tool call (arguments only with verbose logging) and in the log of programs.
 
 Limits: an allowed interpreter or build tool (`node`, `python`, `npm run`, `cargo build` with build scripts) can run
-arbitrary code as you; the allow list cannot make that safe, only your approval of each call can. The program inherits
-your environment variables. The Rust side trusts the folder list the page sends; a compromised web view could already
-read files through the file system plugin.
+arbitrary code as you; the allow list cannot make that safe, only your approval can.
 
-## Terminal in the Code studio
+## Programs and the terminal
 
-The Code studio's *Terminal* tab ([ADR 0025](adr/0025-code-studio-terminal.md), desktop app only) uses the same
-`cmd_run` / `cmd_kill` commands, so every rule above about the program, the shell, the folder check in Rust, the time
-limit and the output cap holds. Differences, because the person types and starts each command:
+Decision: [ADR 0037](adr/0037-project-processes-and-trust.md). Desktop app only; the browser build starts nothing. **There is
+no sandbox:** a program you allow can do everything you can, including changing the files these settings are stored in.
 
-- no approval dialog and the assistant's on/off switch does not apply; the allow list, deny list and deny patterns do;
-- the only root is the folder the project was opened from with *File ▸ Open Folder* in this session; `cd` cannot
-  leave it (checked in JavaScript, then canonicalized in Rust);
-- the line is split without a shell (`parseArgv`: quotes only; `| & ; < > $` and backticks are refused);
-- no AI tool, extension or page in the preview can send input to it; history stays in memory and is never saved.
+**What starts programs.** One host (`src-tauri/src/proc.rs`) for terminals, the console, commands of the assistant and tunnels;
+LaTeX uses its process control. It ends the whole process tree on *Stop*, when the program itself ends, when the page reloads or
+the window closes, and when OpenFini quits or crashes (Windows: job object; Linux and macOS: session, process group and a
+watchdog). Not covered: a Unix program that detaches into its own session and loses its parent; programs inside a WSL
+distribution, which Windows does not count to the tree.
 
-The same limit applies: an allowed interpreter or build tool runs arbitrary code as you.
+**Folders.** Rust keeps the list of folders; only the native folder picker and open requests of the operating system add one. The page
+sends an id. A folder starts untrusted.
+
+**Settings** (*Settings ▸ Security and privacy ▸ Programs and terminal*). The defaults are the safe choice. You can loosen each one:
+
+| Control | Default | Loosened: what it exposes |
+| --- | --- | --- |
+| Ask before programs run in a new folder | on, asked when something first wants to run | Programs can start in every folder you open, also in one you downloaded and did not check. |
+| Commands of the assistant | ask every time | *Once per command*: runs again without a question until the command or its script changes. *Unless on my list*: commands on your list run without asking. *Never*: a manipulated web page or file could make the assistant run any allowed program. |
+| Only known environment variables | on, plus names you add | Every program can read all your variables, including passwords and keys stored there. |
+| Development servers on this computer only | on | Other devices in your network can open development servers and what they serve. |
+| Log of programs | on | You cannot look up later which programs ran and who started them. |
+
+- **Who can change them:** trust and anything looser need your answer in a native dialog with a fixed text, which the page cannot answer. The
+  assistant has no tool for these settings, and computer use refuses OpenFini's own windows. The files (`native/` in the app's
+  data folder) are excluded from the page's file access.
+- **Approvals bind to content.** The desktop app describes a command and starts it only with the single-use ticket of that description, if a
+  SHA-256 over the program path, arguments, folder and the file behind the command is unchanged: `package.json` for npm, pnpm, yarn and bun, a
+  makefile, `Cargo.toml`, `deno.json`, or the script given to an interpreter. Files that those load in turn are not covered.
+- **Terminal input.** Opening a terminal returns a random key to the view that opened it. Typing needs the key; no tool, extension or preview gets
+  it. Pasting several lines asks first when the shell would run them at once.
+- **Ports** are read from the system's list of sockets, about once per second. A command that listens on a network address is stopped then, so
+  it can be reachable for about a second. In your own terminal you get a warning.
+- **The log** (`native/programs.jsonl`, 2 MB plus one older file) holds time, folder, command, who started it and how it ended, never output or what
+  you type into a terminal. Values that look like secrets are hidden. Changes of trust and settings are always recorded, and so is clearing the log.
+- **What relies on the page:** telling your commands from the assistant's, and showing the approval question. A page taken over by an
+  attacker could skip that question in a trusted folder. It could not give trust or loosen a setting.
+
+## Apps built in the Vibe Studio
+
+Decision: [ADR 0041](adr/0041-vibe-app-builder.md).
+
+- **The preview stays a sandbox.** An app runs in a frame with an opaque origin: no access to OpenFini's page, storage, keys, files or tools.
+  Two kinds of messages leave it: SQL for its own database, and error reports. The host reads fixed fields, answers only frames it
+  registered, and gives each one the database of its own project. The network is not blocked unless offline mode is on.
+- **The database** runs in a worker without access to files: no other databases can be attached, at most 10,000 rows per result, 64 MB in all and
+  15 seconds per statement. It is not sent to the model and not published. It is part of the `.ofini` file, so sharing the file shares the data.
+- **Error texts are data.** They are cut, cleaned of control characters and known key formats, and marked as output of the app before the model
+  sees them. A hostile text can still try to influence the model; approvals and undo are the barrier.
+- **Plans.** Until you approve the plan of a new app, tools that change something are refused in the app itself, not only by instruction.
+- **Apps with a server** follow [Programs and the terminal](#programs-and-the-terminal). The template listens on `127.0.0.1` only and refuses API
+  requests from other websites. It has no sign-in: add one before you make it reachable for others.
+
+## Files of opened folders
+
+Decision: [ADR 0040](adr/0040-folders-on-disk.md). The page names a folder by id and a file by its relative path. Rust checks both on
+every call (`src-tauri/src/workspace_files.rs`): no `..`, absolute, drive or UNC paths, device names or alternate streams, and the
+resolved file must be inside the resolved folder, so symbolic links and junctions that lead out are refused. `.git` cannot be written. A
+write names the version it replaces and is refused when the file changed. Opening a folder allows reading and editing it; programs still need [trust](#programs-and-the-terminal).
+
+**Linked files of a single page** (`src-tauri/src/linked.rs`) are read-only. The page or a linked file already loaded must name the
+file; outside the page's folder a native dialog asks. At most 25 MB per file, 100 MB and 500 files. From the web: https on every
+redirect, no cookies, credentials or referrer, at most 10 MB per file, 50 MB and 200 files. Nothing runs outside the sandboxed preview.
+
+| Control (*Settings ▸ Code studio ▸ Folders and files on disk*) | Default | Changed: what it means |
+| --- | --- | --- |
+| Edit opened folders on disk | on | Off: a copy inside the document; the folder is never written. |
+| Load the files of a single page | on | Off: only the page itself is read. |
+| Load linked files from the web | on | Off: no server learns that you opened the page. |
+| Assistant may read files with keys | off | On: `.env`, private keys and similar files can be sent to your AI provider. |
+
+The last one covers the assistant's file tools. A command you approve can still print such a file.
+
+### Terminal in the Code studio
+
+The *Terminal* tab offers your shells and a console without a shell ([ADR 0025](adr/0025-code-studio-terminal.md)). You type and start everything
+there, so there is no approval per command; the folder still needs trust. The allow list, deny list and deny patterns of
+*Settings ▸ Artificial intelligence ▸ Terminal* apply to the console, not to a shell. Shells also get `SSH_AUTH_SOCK` and similar names, so `git push` can use
+your key agent. History of the console stays in memory.
 
 Computer use (screen and input control of the OS) is not built; see [ADR 0023](adr/0023-computer-use.md).
+
+## Models on this device
+
+*Private AI on this device* ([guide](local-models.md), [ADR 0042](adr/0042-local-models.md)) downloads the llama.cpp server and a model after
+a click. The catalog with addresses, sizes and SHA-256 checksums is compiled into the app; the page can only name an entry. Downloads use
+https and the hosts of the catalog, also after redirects, and never a private address. A file gets its final name only after its size and
+checksum matched, otherwise it is deleted. The engine runs under the process host with the reduced environment, listens on 127.0.0.1 with
+a new port and a new random key per start, and is stopped if it ever listens to the network. The page never sees the port or the key, only
+chat requests are passed on, and requests are not logged. The engine lies in a folder the page cannot write to. The assistant has no tool to download, start or delete models. The engine is
+native code that reads model files, so only files that match the catalog are opened.
 
 ## Local file access for the assistant
 

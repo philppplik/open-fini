@@ -84,6 +84,8 @@ await boot(app);
 launch?.done();
 // hyphenation patterns load after start-up (idle), so hyphenated text reflows at most once, right after opening
 (window.requestIdleCallback || ((cb) => setTimeout(cb, 200)))(() => import("./engine/dl.js").then((m) => m.ensureHyphenation()).then(() => window.dispatchEvent(new CustomEvent("openfini:fonts"))));
+// the pixel engine too (adjustments, selections, retouching), so the first Pixel command or tool does not wait for it
+(window.requestIdleCallback || ((cb) => setTimeout(cb, 400)))(() => import("./engine/pixel/registry.js").then((m) => m.loadPixelEngine()).catch(() => {})); // offline without the file: loaded again on use
 try {
   markBootOk(localStorage);
 } catch {

@@ -44,6 +44,7 @@ export function installCommentUI(app, c) {
   let pop = null; // { el, kind, id, hover, opener, draft }
   let lastPointer = null;
   let mode = false;
+  let lastStep = null;
   let hoverTimer = 0;
   let leaveTimer = 0;
 
@@ -109,7 +110,9 @@ export function installCommentUI(app, c) {
     if (!pt && app.studio === "office") {
       const sel = window.getSelection?.();
       const r = sel && sel.rangeCount ? sel.getRangeAt(0).getClientRects()[0] : null;
+      const mark = r ? null : app.officeUI?.anchorRects?.(c.currentAnchor());
       if (r) pt = { x: r.left, y: r.bottom };
+      else if (mark?.pin) pt = mark.pin;
     }
     if (!pt && CANVAS_STUDIOS.includes(app.studio) && app.activeNode?._parent) {
       const b = pageBounds(app.activeNode);
@@ -293,9 +296,18 @@ export function installCommentUI(app, c) {
     ta.focus();
   }
 
+  const sameOfficePlace = (a, b) => {
+    if (a.kind !== b.kind) return false;
+    if (a.kind === "item") return /^(cell|obj|slide):/.test(a.item) && a.item === b.item;
+    return a.kind === "text" && a.path === b.path && b.from === b.to && b.from >= a.from && b.from <= a.to;
+  };
+
   function composeFor(opts = {}) {
     if (!doc()) return;
     const { anchor, at } = anchorFor(opts);
+    // a cell or object has one conversation: commenting it again answers the open one (also with the caret in a comment)
+    const there = app.studio === "office" && !opts.text ? c.threads(doc()).find((th) => !th.resolved && sameOfficePlace(th.anchor, anchor)) : null;
+    if (there) return openThread(there.id, { at });
     compose({ anchor, at, text: opts.text || "" });
   }
 
@@ -332,7 +344,7 @@ export function installCommentUI(app, c) {
     const mine = c.isMine(th.author);
     const head = h("div.of-cpop__head", h("span.of-cpop__num", { style: `background:${th.color || "#888888"}` }, String(n || "")), h("span.of-cpop__where", anchorText(d, th.anchor)));
     if (canComment()) head.append(button(th.resolved ? t("Reopen") : t("Resolve"), () => c.setResolved(d, th.id, !th.resolved), { ic: th.resolved ? "arrow-counterclockwise" : "check2-circle" }));
-    if (mine || c.session?.isHost) head.append(button("", () => (c.commentOp(d, { op: "drop", threadId: th.id }), closePopover()), { ic: "trash3", title: t("Delete thread") }));
+    if (mine || c.owns()) head.append(button("", () => (c.commentOp(d, { op: "drop", threadId: th.id }), closePopover()), { ic: "trash3", title: t("Delete thread") }));
     head.append(button("", () => closePopover(), { ic: "x-lg", title: t("Close") }));
     const msgs = th.messages.map((m) => {
       const row = h("div.of-thread__msg", avatarEl({ color: m.color, initials: (m.nick || "?").slice(0, 2).toUpperCase() }, 22), h("div", h("div.of-msg__head", h("span.of-msg__who", m.nick || t("Unknown author")), m.ai ? h("span.of-ai-badge", { title: t("Written by the AI assistant") }, "AI") : null, h("time.of-msg__time", fmt(m.ts)), m.edited && !m.deleted ? h("span.of-msg__edited", t("edited")) : null), m.deleted ? h("p.of-msg__text.of-msg__text--deleted", t("Comment deleted")) : h("p.of-msg__text", m.text)));
@@ -356,9 +368,12 @@ export function installCommentUI(app, c) {
       ta.value = pop.draft || "";
       ta.addEventListener("input", () => pop && (pop.draft = ta.value));
       const send = () => {
+        const text = ta.value;
+        pop.draft = ta.value = ""; // before the reply: it draws the thread again, and the sent text must not come back
         try {
-          if (c.reply(d, th.id, ta.value)) pop.draft = ta.value = "";
+          if (!c.reply(d, th.id, text)) pop.draft = ta.value = text;
         } catch (e) {
+          pop.draft = ta.value = text;
           app.toast(e.message, "warning", 2500);
         }
       };
@@ -481,7 +496,21 @@ export function installCommentUI(app, c) {
     b.addEventListener("pointercancel", up);
   }
 
+  /** Office documents: the comments in reading order, also those that are not on screen. */
+  async function stepOffice(dir) {
+    const d = doc();
+    const { sortByPlace } = await import("../../office/comment-places.js");
+    const ids = sortByPlace(visibleThreads(), d.office.model).map((x) => x.id);
+    const next = stepThread(ids, pop?.id || document.activeElement?.dataset?.thread || (ids.includes(lastStep) ? lastStep : null), dir);
+    if (!next) return app.toast(t("There are no open comments."), "primary", 1500);
+    lastStep = next;
+    closePopover(false);
+    c.reveal(d, c.threads(d).find((x) => x.id === next));
+    setTimeout(() => doc() === d && openThread(next, { at: app.officeUI?.anchorRects?.(c.threads(d).find((x) => x.id === next)?.anchor)?.pin }), 300); // the marks follow the scrolled page
+  }
+
   function step(dir) {
+    if (app.studio === "office" && ["document", "sheet", "slides"].includes(doc()?.office?.kind)) return stepOffice(dir);
     const ids = [...document.querySelectorAll(".of-cpin")].map((p) => p.dataset.thread);
     const order = visibleThreads().sort((a, b) => a.ts - b.ts).map((x) => x.id).filter((id) => ids.includes(id));
     const next = stepThread(order, pop?.id || document.activeElement?.dataset?.thread || null, dir);
@@ -524,7 +553,7 @@ export function installCommentUI(app, c) {
   document.addEventListener("pointerup", (e) => {
     if (!mode || e.button !== 0 || e.target.closest?.(".of-cpop, .of-cpin, .of-collab-win, .of-ctxmenu, .of-status")) return;
     const inCode = app.studio === "code" && e.target.closest?.(".cm-editor");
-    const inOffice = app.studio === "office" && e.target.closest?.(".of-oed");
+    const inOffice = app.studio === "office" && e.target.closest?.(".of-oed, .of-sheet__scroller, .of-sl-stage");
     if (!inCode && !inOffice) return;
     const x = e.clientX;
     const y = e.clientY;

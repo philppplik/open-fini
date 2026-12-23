@@ -9,6 +9,7 @@ import { showContextMenu } from "../menus.js";
 import { confirmDialog } from "../dialogs.js";
 import { groupModelsForMenu } from "../../ai/providers/ollama.js";
 import { vibeStore } from "../../vibe/store.js";
+import { platform } from "../../platform/index.js";
 import { getVibeHub } from "../../vibe/hub.js";
 import { chatRowExtras, chatListHead } from "./chat-list.js";
 import { nestChats } from "../../vibe/chat-ops.js";
@@ -17,7 +18,7 @@ import { setPanelSlot } from "../panels/slots.js";
 import { createCanvasPanel } from "./panel-canvas.js";
 import { createActivityPanel } from "./panel-activity.js";
 import { createRunLog } from "./run-log.js";
-import { openAiSettings, AI_TABS } from "./settings-ai.js";
+import { openAiSettings, openLocalModels, AI_TABS } from "./settings-ai.js";
 import { getChangeRecorder } from "./change-recorder.js";
 
 let instance = null;
@@ -47,6 +48,7 @@ export function vibeStudio(app) {
     return [...user, ...[...ai.BUILTIN_SKILL_LIST, ...ai.PACK_SKILL_LIST].map((x) => ({ ...x, source: "builtin" })).filter((b) => !user.some((u) => u.name === b.name))];
   };
   vs.changes = getChangeRecorder(app, hub);
+  hub.checkApp = async (doc, signal) => (await import("./app-check.js")).checkApp(app, doc, signal);
   vs.openTab = (id) => {
     // the former Models / Tools / Skills / Knowledge tabs moved to Settings ▸ Artificial intelligence
     if (AI_TABS.some((x) => x.id === id)) return openAiSettings(app, id);
@@ -138,11 +140,18 @@ export function vibeStudio(app) {
     const draw = async () => {
       empty(body);
       const rows = [{ id: null, label: "Demo (offline)", sub: "Scripted assistant for trying Vibe without a key", model: "demo" }];
-      for (const p of vibeStore.providers) rows.push({ id: p.id, label: p.label, sub: p.baseUrl, model: null });
+      for (const p of vibeStore.providers) rows.push(p.preset === "openfini-local" ? { id: p.id, label: t(p.label), sub: t("Runs on this computer — no key, no network"), local: true } : { id: p.id, label: p.label, sub: p.baseUrl, model: null });
+      // not set up yet: the entry leads to the one-click download (ui/vibe/local-models-ui.js)
+      if (platform.isDesktop && !rows.some((r) => r.local)) rows.push({ id: "", label: t("Private AI on this device"), sub: t("Free, works offline, one click to set up") });
       for (const row of rows) {
         const active = (s.activeProvider || null) === row.id;
         const head = h("button.of-modelpop__prov", { type: "button", class: active ? "active" : "" }, h("strong", row.label), h("small", row.sub));
         head.addEventListener("click", async () => {
+          if (row.id === "") {
+            pop.remove();
+            openLocalModels(app);
+            return;
+          }
           if (row.id === null) {
             await vibeStore.saveSettings({ activeProvider: null, model: "demo" });
             picked();
@@ -172,8 +181,8 @@ export function vibeStudio(app) {
           const paint = () => {
             empty(items);
             const q = filter.value.toLowerCase();
-            const modelRow = (id, badges = []) => {
-              const b = h("button.of-modelpop__model", { type: "button", class: id === s.model && active ? "active" : "" }, h("span", id), badges.length ? h("span.of-modelpop__badges", badges.map((x) => h("span.of-badge", t(x)))) : null);
+            const modelRow = (id, badges = [], name = id) => {
+              const b = h("button.of-modelpop__model", { type: "button", class: id === s.model && active ? "active" : "" }, h("span", name), badges.length ? h("span.of-modelpop__badges", badges.map((x) => h("span.of-badge", t(x)))) : null);
               b.addEventListener("click", async () => {
                 await vibeStore.saveSettings({ activeProvider: row.id, model: id });
                 picked();
@@ -185,7 +194,7 @@ export function vibeStudio(app) {
                 items.append(h("div.of-modelpop__group", g.id === "cloud" ? t("Cloud") : t("Local")));
                 for (const m of g.models) modelRow(m.id, m.badges);
               }
-            } else for (const m of models.filter((m) => m.id.toLowerCase().includes(q)).slice(0, 150)) modelRow(m.id);
+            } else for (const m of models.filter((m) => m.id.toLowerCase().includes(q)).slice(0, 150)) modelRow(m.id, [], row.local ? m.name : m.id);
             if (q && !items.children.length) items.append(h("button.of-modelpop__model", { type: "button", onclick: async () => { await vibeStore.saveSettings({ activeProvider: row.id, model: filter.value.trim() }); picked(); } }, `Use “${filter.value.trim()}”`));
           };
           filter.addEventListener("input", paint);

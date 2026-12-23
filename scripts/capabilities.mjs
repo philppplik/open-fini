@@ -52,7 +52,7 @@ const COMMAND_PREFIXES = {
   shape: "vector", bool: "vector",
   pixel: "pixel", select: "pixel", photo: "pixel", doc: "pixel",
   layout: "layout", table: "layout", chart: "layout", text: "layout",
-  edit: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
+  edit: "design", assets: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
   office: "document",
   file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app",
 };
@@ -60,7 +60,7 @@ const COMMAND_IDS = { "doc.addPage": "layout", "doc.deletePage": "layout", "doc.
 
 /** Assistant tools by their group (TOOL_GROUPS); a name in TOOL_IDS wins. */
 const TOOL_GROUP_OWNERS = {
-  Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code",
+  Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code", "App builder": "vibe",
   "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code", "VS Code extensions": "code",
   "Tables and charts": "layout", "Pages and master pages": "layout", "Office documents": "document", "Office suite": "office", Presentation: "slides", Spreadsheets: "sheet",
   Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
@@ -163,7 +163,7 @@ export function renderModules(caps) {
   const rows = (list) => list.map((x) => `  ${JSON.stringify(x)},`).join("\n");
   const commands = caps.filter((c) => c.surfaces.command).map((c) => {
     const { id, when = "doc", icon } = c.surfaces.command;
-    return [id, c.id, c.label, when, ...(icon ? [icon] : [])];
+    return [id, c.id, c.surfaces.command.label || c.label, when, ...(icon ? [icon] : [])];
   });
   const catalog = caps.map((c) => ({ id: c.id, label: c.label, summary: c.summary, keywords: c.keywords.join(", ").toLowerCase(), access: c.access, ...(c.surfaces.command && { command: c.surfaces.command.id }), ...(c.surfaces.tool && { tool: c.surfaces.tool }) }));
   return {

@@ -14,6 +14,7 @@ function runtime() {
   const pending = new Map();
   const commands = new Map();
   const tools = new Map();
+  const assetFns = new Map(); // assets.registerSource: id -> { search, load }
   const engineFns = new Map(); // engines.register: id -> { run, stop? }
   const events = new Map();
   const listeners = { message: new Set(), settings: new Set() };
@@ -65,6 +66,11 @@ function runtime() {
         if (!e) throw new Error(`Engine “${p.id}” has no handler.`);
         if (p.op === "stop") return (await e.stop?.()) ?? null;
         return (await e.run(...(p.args || []))) ?? null;
+      }
+      case "asset.run": {
+        const s = assetFns.get(p.id);
+        if (!s) throw new Error(`Asset source “${p.id}” has no handler.`);
+        return (await (p.op === "search" ? s.search(p.arg) : s.load(p.arg))) ?? null;
       }
       case "event":
         for (const fn of events.get(p.name) || []) try { fn(p.payload); } catch (e) { log("error", e); }
@@ -190,6 +196,16 @@ function runtime() {
         engineFns.set(def.id, { run: def.run, stop: def.stop });
         const { run: _r, stop: _s, ...plain } = def;
         return call("engines.register", plain);
+      },
+    },
+    assets: {
+      /** { id, name, description?, url?, search({ query, limit }) -> [{ id, name, set, author, license, url }], load({ id }) -> { svg, mono } } */
+      registerSource(def) {
+        need(def && def.search, "search");
+        need(def && def.load, "load");
+        assetFns.set(def.id, { search: def.search, load: def.load });
+        const { search: _s, load: _l, ...plain } = def;
+        return call("assets.registerSource", plain);
       },
     },
     messages: {

@@ -21,6 +21,7 @@
 //     stage / world / canvas / overlay     elements and the overlay (overlay.addLayer for tools)
 //     destroy()
 //   `overlayState()` returns { selection: [geometry entries], hover, marquee } for each overlay draw.
+import { isTranslucent, pageColor } from "../engine/proto/page-bg.js";
 import { createResolver } from "../engine/proto/resolve.js";
 import { treeCss } from "../engine/proto/css.js";
 import { meshDataUrl } from "../engine/paint/mesh-image.js";
@@ -430,7 +431,9 @@ export function createView(container, { overlayState = () => ({ selection: [], h
       model = next;
       pageId = page;
       order = ch.order;
-      stage.style.setProperty("--of-proto-page", next.pages?.[page]?.bg || "#f4f4f5");
+      const bg = pageColor(next, page);
+      stage.style.setProperty("--of-proto-page", bg);
+      stage.classList.toggle("is-clear", isTranslucent(bg)); // a checkerboard behind it, on screen only
       const keep = new Set(order);
       for (const rec of [...roots.values()]) if (!keep.has(rec.id)) dropRecord(rec);
       order.forEach((id, index) => {

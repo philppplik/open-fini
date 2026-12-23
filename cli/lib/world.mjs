@@ -6,8 +6,7 @@
 import { existsSync } from "node:fs";
 import { resolve, join, basename, dirname, extname, sep } from "node:path";
 import { strFromU8 } from "../../app/vendor/fflate/fflate.js";
-import { OpError } from "../../app/src/engine/world/ops.js";
-import { apply, applyAll } from "../../app/src/engine/world/ops.js";
+import { OpError, apply, applyAll } from "../../app/src/engine/world/ops.js";
 import { applyScript } from "../../app/src/engine/world/anim-ops.js";
 import { validate } from "../../app/src/engine/world/validate.js";
 import { stringify } from "../../app/src/engine/world/serialize.js";

@@ -5,6 +5,7 @@ import { SCENE_MENUS } from "../studios/scene.js";
 import { PROTO_MENUS } from "../studios/proto.js";
 import { WORLD_MENUS } from "../studios/world.js";
 import { t } from "../i18n/index.js";
+import { platform } from "../platform/index.js";
 import { menuVisible } from "./menubar-select.js";
 
 // Labels in this table are English source text: extracted by scripts/i18n-extract.mjs and translated with t() at render time.
@@ -14,7 +15,7 @@ const DESIGN = ["vector", "pixel", "layout"];
 export const MENUS = [
   {
     label: "File",
-    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
+    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "assets.credits", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
   },
   {
     label: "Edit",
@@ -35,7 +36,7 @@ export const MENUS = [
       { label: "Flip & Rotate", items: ["arrange.flipH", "arrange.flipV", "-", "arrange.rotateCW", "arrange.rotateCCW"] },
     ],
   },
-  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "shape.builder", "-", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "shape.library", "shape.trace"] },
+  { label: "Shape", studios: DESIGN, items: ["shape.convert", "shape.expandStroke", "-", "bool.union", "bool.subtract", "bool.intersect", "bool.xor", "bool.divide", "shape.builder", "-", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "assets.open", "shape.library", "shape.trace"] },
   {
     label: "Select",
     studios: DESIGN,
@@ -55,7 +56,7 @@ export const MENUS = [
   {
     label: "Document",
     studios: DESIGN,
-    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", "doc.addMaster", "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon", "-", { label: "Photo Edits", items: ["photo.removeBackground", "photo.autoWhiteBalance", "photo.autoLevels", "photo.autoContrast", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "photo.upscale"] }],
+    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon", "-", { label: "Photo Edits", items: ["photo.removeBackground", "photo.autoWhiteBalance", "photo.autoLevels", "photo.autoContrast", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "photo.upscale"] }],
   },
   {
     label: "View",
@@ -99,7 +100,7 @@ export const MENUS = [
   ...WORLD_MENUS,
   { label: "Window", studios: [...DESIGN, "code", "proto", "world"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
-  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "-", "help.checkUpdates", "help.about"] },
+  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
 ];
 
 function itemFor(app, cmdId) {
@@ -107,6 +108,7 @@ function itemFor(app, cmdId) {
   if (!c) return null;
   // studio commands listed in a shared menu (File ▸ Import into Proto) show only in their studios
   if (c.hideOutside && c.studios && !c.studios.includes(app.studio)) return null;
+  if (c.desktopOnly && !platform.isDesktop) return null;
   const type = c.checked ? "checkbox" : undefined;
   const el = h("sl-menu-item", { value: cmdId, type, disabled: c.enabled ? !c.enabled(app) : false });
   el.dataset.key = cmdId;

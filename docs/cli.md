@@ -2,22 +2,46 @@
 
 `ofini` works with OpenFini projects from a terminal: inspect, validate, diagnose and repair `.ofini` files, create
 new projects from the app's templates, convert Office files and export to the formats whose writers run without a
-window. It runs on Node.js 20 or later and has no dependencies beyond the repository itself. Architecture:
-[ADR 0032](adr/0032-ofini-cli.md). Diagnose and repair in detail: [doctor.md](doctor.md).
+window. It comes with the desktop app and needs nothing else. Architecture: [ADR 0032](adr/0032-ofini-cli.md) and
+[ADR 0038](adr/0038-installed-cli.md). Diagnose and repair in detail: [doctor.md](doctor.md).
 
 ## Install
 
-From a clone of the repository:
+Install the desktop app, open a **new** terminal and type `ofini help`:
+
+| Package | What to do |
+| --- | --- |
+| Windows setup or MSI | Nothing. The installer puts both commands on your PATH and the uninstaller removes them |
+| Linux `.deb`, `.rpm` | Nothing. The commands are in `/usr/bin` |
+| macOS | Drag OpenFini to *Applications*, start it, then *Help ▸ Command Line Tool… ▸ Install command line tool*. macOS may ask for your password, because the links go to `/usr/local/bin` |
+| Linux AppImage | *Help ▸ Command Line Tool… ▸ Install command line tool* puts a copy in `~/.local/bin`; starting a newer AppImage updates it. Without the app window: `./OpenFini*.AppImage setup install` |
+
+There are two names for one program:
+
+| You type | What happens |
+| --- | --- |
+| `ofini <command>` | Runs the command in the terminal |
+| `openfini <command>` | The same |
+| `openfini poster.ofini`, `openfini .` | Opens the file or folder in the app; the terminal stays free |
+| `openfini` | Opens the app |
+
+A command name wins over a file of the same name: `openfini ./info` opens the file.
+
+*Settings ▸ Command line* shows the state, version and location, with *Repair* and *Remove*. In a terminal,
+`ofini setup` does the same (`status`, `install`, `repair`, `remove`; `--dry-run` only shows the steps), and
+`ofini doctor` includes the installation. The version is always the app's own.
+
+**With Node.js.** From a clone of the repository the same commands run on Node.js 20 or later:
 
 ```sh
 npm link            # or: npm install -g .   puts `ofini` on your PATH
-ofini version
 npx ofini help      # without installing (inside the clone)
 npm run ofini -- info poster.ofini
+npm run ofini:bin   # builds the standalone program (needs Rust and a C compiler)
 ```
 
-The desktop app does not install the command: it would need Node.js and the engine modules on disk, which the app
-bundle does not ship (see [ADR 0032](adr/0032-ofini-cli.md) ▸ Desktop). Shell completion:
+The installed program uses a JavaScript interpreter without a just-in-time compiler: most commands take well under a
+second, but heavy work such as `world render --preview` or simplifying large meshes is up to ten times faster with Node.js. Shell completion:
 
 ```sh
 eval "$(ofini completion bash)"                       # ~/.bashrc
@@ -44,9 +68,10 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
-| `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `apply` ([below](#proto-designs)) |
+| `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
-| `ofini version` | Version, document format, Node.js and platform |
+| `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
+| `ofini version` | Version, document format, JavaScript engine and platform |
 | `ofini help [command]` | Help, options and examples of a command |
 | `ofini completion <shell>` | Completion script for bash, zsh, fish or PowerShell |
 
@@ -126,6 +151,8 @@ registry, [reference with every option](capabilities.md#registry-reference)). `o
 ofini layout page-list book.ofini --json
 ofini layout page-create book.ofini --after page:last --count 4 --in-place
 ofini layout page-delete book.ofini --pages page:5-6 --dry-run
+ofini layout master-create book.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner --in-place
+ofini layout master-item-override book.ofini --pages page:3 --items Header --text "Contents" --in-place
 ```
 
 Pages are named by reference: `page:3`, `page:3-8`, `page:5-`, `page:odd`, `page:even`, `page:inner` (all but the first and
@@ -147,7 +174,7 @@ proto <command>` lists every option.
 | `ofini proto inspect <file> --node <ids> [--resolved] [--css]` | Full JSON of layers (also instance-inner keys such as `n5/n22`), the resolved layer, its CSS declarations and its solver box |
 | `ofini proto validate <file...> [--strict]` | Schema, references and limits; exit code 1 on errors (and on a newer schema) |
 | `ofini proto lint <file...> [--rules] [--format text\|json\|sarif] [--fix]` | Design lint (below); exit code 1 on errors (`--strict`: warnings too); `--fix` writes `<name>.fixed.ofini` (or `--out`, `--in-place`) |
-| `ofini proto render <file> [--node \| --page] [--out]` | SVG of layers (default: the top-level layers of the first page, one file each) through the pure layout solver; `--mode`, `--scale`, `--background`, `--media embed\|link\|none` |
+| `ofini proto render <file> [--node \| --page] [--out]` | SVG of layers (default: the top-level layers of the first page, one file each; `--background page` puts the page's color behind them, nothing when it is transparent) through the pure layout solver; `--mode`, `--scale`, `--background`, `--media embed\|link\|none` |
 | `ofini proto assets <file> [--node] [--out dir]` | Vector layers (or the chosen layers) as SVG and embedded media as files, into `<name>-assets` |
 | `ofini proto tokens <file> [--format dtcg\|css\|tailwind\|swift\|json] [--mode]` | Design tokens: DTCG 2025.10 (default), CSS custom properties, Tailwind v4 `@theme`, Swift, or plain values per variable name (`json`) |
 | `ofini proto export <file> [--format html\|react\|react-tailwind\|tailwind\|swiftui] [--node \| --page] [--out dir\|-]` | Code export ([user guide](proto-studio.md#code-export)) into `<name>-<format>` (default html): pages, components, variables and images; `--js` for JavaScript React, `--data-ids` marks elements with layer ids, `--keep-wrappers`, `--mode`; `-o -` prints the text files. `--format prototype-html` writes one offline HTML file that plays the prototype ([user guide](proto-studio.md#export-as-an-html-prototype)) to `<name>.prototype.html` (or `-o file.html`, `-o folder/`, `-o -`); `--flow <id or name>` picks the starting flow, `--node` a starting frame |
@@ -156,6 +183,7 @@ proto <command>` lists every option.
 | `ofini proto diff <a> <b>` | Structural diff: pages, layers (with the changed fields), collections, variables, styles, media; exit code 1 when they differ |
 | `ofini proto import <file\|->` | A new design from HTML (static CSS cascade, approximate), SVG, a Sketch file, a Penpot export or an image (`--from` forces the format; `-o` the output, default `<name>.ofini`; `--width` the HTML viewport); `--into <design>` adds the import to a design instead (with `--out`, `--in-place` or `--dry-run`; Sketch and Penpot pages become pages, `--one-page` puts them side by side). Prints the import report. Figma `.fig` files (Labs: read only, best effort) need `--from fig`; without it they exit 4 |
 | `ofini proto link <design> <project-folder>` | The Code studio link against a folder: syncs the DTCG tokens file both ways (`--tokens`, default `tokens/tokens.json`, three-way per token with the state stored in the design; `--prefer design\|file` decides tokens changed on both sides) and writes `tokens.css` and the linked layers (`--node`, default every top-level frame and component) as code between guarded markers into `--dir` (default `proto`) in `--format`. Code outside the markers is never changed; regions edited by hand are kept, conflicts exit 1 unless `--overwrite`. The design keeps the link and sync state: `--in-place`, `--out`, `--dry-run`, or `--status` (report only) |
+| `ofini proto page <file> [--page] [--background transparent\|#rrggbb] [--rename]` | Sets a page's background ([transparent](proto-studio.md#transparent-canvas) or a color) or name; needs `--out`, `--in-place` or `--dry-run` |
 | `ofini proto apply <file> <ops.json\|->` | Applies operations (one object, an array or `{ "ops": [...] }`; also `--ops '<json>'`) as one all-or-nothing batch; needs `--out`, `--in-place` or `--dry-run`; `--seed` makes new ids reproducible |
 
 `--mode Theme=dark,Density=compact` picks variable modes by collection and mode name (or id); for `render`, `inspect`
@@ -166,7 +194,7 @@ exact layer names or instance-inner keys, comma-separated.
 (`app/src/engine/proto/lint.js`), so the CLI and the assistant report the same findings: `contrast`, `touch-target`
 (under 24 px a warning, under 44 px a note), `unbound-color`, `unbound-spacing`, `off-grid`, `detached-style`,
 `inactive-override` (instance overrides of layers the main component no longer has), `detached-instance`, `empty-frame`,
-`naming`, `overflow-text` and `unused-token`. Three checks of the file itself run only in the CLI: `schema` (validation
+`naming`, `overflow-text`, `unused-token` and `license-credit` (a placed asset needs a credit). Three checks of the file itself run only in the CLI: `schema` (validation
 errors and warnings), `unresolved` (variables, components or modes that cannot be resolved) and `clipped` (a layer
 sticking out of a parent that clips). The names of 1.3.0 still work in `--rules`: `stale-override` means
 `inactive-override`, `text-overflow` means `overflow-text`. `--fix` applies the fixes the engine marks safe (one batch per
@@ -269,8 +297,8 @@ that do nothing, and `render --preview --time <s>` shows a moment.
 
 ```sh
 ofini new world shot.ofini --template product
-ofini world materials shot.ofini --add oak --to Product --in-place
 ofini world apply shot.ofini --ops '[{"op":"anim.key","id":"nsubj","t":0,"set":{"xf.p.1":0.6}},{"op":"anim.key","id":"nsubj","t":2,"set":{"xf.p.1":1.2}}]' --in-place
+ofini world materials shot.ofini --add oak --to Product --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
@@ -289,9 +317,12 @@ standard error.
 | `ofini mcp --file <design> --write` | … and lets the client change it: each successful write call is validated and written back atomically |
 
 ```sh
-claude mcp add openfini -- ofini mcp                                   # the app's open designs
+claude mcp add openfini -- ofini mcp                                   # Claude Code: the app's open designs
+codex mcp add openfini -- ofini mcp                                    # Codex
 claude mcp add openfini-app -- ofini mcp --file app.ofini --write      # one file, no app needed
 ```
+
+Cursor, OpenCode, VS Code and the configuration files: [mcp-server.md](mcp-server.md#set-up-your-agent).
 
 ## Examples
 

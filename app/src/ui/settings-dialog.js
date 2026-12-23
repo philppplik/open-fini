@@ -46,6 +46,7 @@ export function settingsSections(app) {
             sw("showRecent", "Show recent files on the start page", "Lists the files you opened or saved lately. They are only a shortcut list; nothing leaves this device."),
             num("recentLimit", "Number of recent files to remember", 0, 50, 1, "", "0 turns the list off and removes the stored copies. Lowering it trims the list now."),
             { type: "language" },
+            { type: "segmented", key: "sheetLanguage", label: "Number and function language", hint: "How spreadsheets write numbers, dates and functions: 3.5 and =SUM(A1,B1) or 3,5 and =SUMME(A1;B1). Files are the same either way.", options: [{ value: "auto", label: "Automatic: like the app", text: "Automatic" }, { value: "en", label: "English", text: "English" }, { value: "de", label: "German", text: "German" }] },
           ],
         },
         {
@@ -233,6 +234,17 @@ export function settingsSections(app) {
           ],
         },
         {
+          title: "Folders and files on disk",
+          items: [
+            sw("codeDiskFolders", "Edit opened folders on disk", "Off opens a copy inside the document; the folder is never changed."),
+            sw("codeAutoSave", "Save files automatically", "Writes your edits to the folder a moment after you stop typing. Off: File ▸ Save writes them."),
+            sw("codeShowAllFiles", "List all files", "Also shows what .gitignore names, installed packages and build output. Applies to folders you open from now on."),
+            sw("aiReadSecrets", "Assistant may read files with keys", "Off keeps .env, private keys and similar files of an opened folder out of what is sent to the AI provider."),
+            sw("codeLinkedFiles", "Load the files of a single page", "A page opened alone shows with its styles, scripts, images and fonts. The app asks before it reads outside the page's folder."),
+            sw("codeLinkedWeb", "Load linked files from the web", "Only over https and without cookies. The servers see your IP address, as in a browser."),
+          ],
+        },
+        {
           title: "Source control and publishing",
           items: [
             { type: "text", key: "gitName", label: "Commit author name", placeholder: "Your name", hint: "Used for commits made in Source Control. Stored on this device, not in the document." },
@@ -330,6 +342,19 @@ export function settingsSections(app) {
         return host;
       },
     },
+    ...(platform.isDesktop ? [{
+      id: "commandline",
+      label: "Command line",
+      icon: "terminal",
+      lead: "Use OpenFini from a terminal and with coding agents: the commands ofini and openfini.",
+      keywords: "cli command line terminal shell ofini openfini path install repair remove agent mcp claude codex cursor opencode",
+      groups: [],
+      custom: () => {
+        const host = h("div");
+        import("./cli-tool.js").then((m) => host.replaceChildren(m.cliPane(app)));
+        return host;
+      },
+    }] : []),
     {
       id: "about",
       label: "About",

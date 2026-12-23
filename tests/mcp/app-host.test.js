@@ -216,9 +216,9 @@ test("the person sees every step and can take it back; pause and block hold at o
   assert.equal(good.tool, "add_shape");
   assert.equal(good.docTitle, "A");
   assert.equal(bad.ok, false);
-  assert.equal(host.undoActivity(good.id).undone, 1);
+  assert.equal((await host.undoActivity(good.id)).undone, 1);
   assert.equal(A.pages[0].root.children.length, 0);
-  assert.equal(host.undoActivity(good.id).undone, 0);
+  assert.equal((await host.undoActivity(good.id)).undone, 0);
   await host.setClientPaused(app, "ten", true);
   const r = await c.run("add_shape", RECT);
   assert.equal(r.ok, false);
@@ -258,6 +258,24 @@ test("a tool that takes data from another document by name finds only shared one
   assert.ok(list.ok, list.text);
   assert.deepEqual(list.value.result.documents.map((d) => d.name), ["A"]);
   assert.match((await chart()).text, /No open spreadsheet named .B./);
+});
+
+test("a folder on disk: changes are written, taken back, and a change from outside is not overwritten", async () => {
+  const { app } = await setup("disk", { A: "write" });
+  const saved = [];
+  const doc = app.docs.find((d) => d.name === "Web");
+  doc.web.disk = {};
+  Object.assign(doc.web, { settle: async () => {}, load: async () => {}, sync: async () => saved.push("sync"), async edits(fn) { const result = await fn(); saved.push(doc.web.paths.join()); return { result, kept: [] }; } });
+  await host.setDocScope(app, "disk", doc.id, "write");
+  app.activateDoc(doc);
+  app.codeUI = { built: true, doc, web: doc.web, page: "index.html", showPage() {}, openFile() {}, afterRename() {}, editors: { applyChanges() {} } };
+  app.setStudio = () => {};
+  const c = await client("disk");
+  const r = await c.run("write_file", { path: "b.html", content: "<p>b</p>" });
+  assert.ok(r.ok, r.text);
+  assert.match(saved[0], /b\.html/);
+  assert.ok((await c.call("undo_my_changes")).ok);
+  assert.deepEqual(saved.slice(1), ["sync", "index.html"]);
 });
 
 test("skills, resources, prompts", async () => {

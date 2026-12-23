@@ -11,7 +11,7 @@ import { seededRandom } from "../../app/src/engine/world/ids.js";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} ≠ ${b}`);
 function doc() {
-  const m = emptyDocument({ random: seededRandom(5) });
+  const m = emptyDocument({ created: "2026-01-01T00:00:00Z", random: seededRandom(5) });
   const scene = Object.keys(m.scenes)[0];
   return applyScript(m, [
     { op: "node.create", id: "box", type: "mesh", scene, fields: { ...nodeDefaults("mesh"), name: "Box" } },
@@ -60,9 +60,8 @@ test("camera moves, look at, cuts and markers; operations after them see their r
   assert.equal(m.nodes.cam.anim["track.along"].kf.at(-1).t, 6);
   assert.deepEqual(m.timeline.markers.map((k) => [k.t, k.name, k.camera]), [[1, "Walk", undefined], [3, m.nodes.cam2.name || "Camera", "cam2"]]);
   assert.equal(m.nodes.cam2.track.target, "box");
-  const base = doc();
-  const again = applyScript(base, [{ op: "anim.orbit", camera: "cam" }], { random: seededRandom(1) }).model;
-  assert.deepEqual(applyScript(base, [{ op: "anim.orbit", camera: "cam" }], { random: seededRandom(1) }).model, again);
+  const again = applyScript(doc(), [{ op: "anim.orbit", camera: "cam" }], { random: seededRandom(1) }).model;
+  assert.deepEqual(applyScript(doc(), [{ op: "anim.orbit", camera: "cam" }], { random: seededRandom(1) }).model, again);
 });
 
 test("unkey and clear", () => {

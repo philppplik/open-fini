@@ -104,7 +104,7 @@ export async function saveAssetBack(app, doc = app.doc, { returnToCode = false }
   const link = doc?.assetLink;
   if (!link) return false;
   if (link.save) return link.save(app, doc, { back: returnToCode }); // a texture of a World scene (world/material/pixel.js)
-  const { web, path, format, sourceDoc } = link;
+  const { web, path, sourceDoc } = link;
   if (!app.docs.includes(sourceDoc) || sourceDoc.web !== web) {
     app.toast(t("The website this image belongs to is no longer open. Use File ▸ Save As to keep your changes."), "warning", 7000);
     return false;
@@ -114,6 +114,11 @@ export async function saveAssetBack(app, doc = app.doc, { returnToCode = false }
     return false;
   }
   if (app.doc !== doc) app.activateDoc(doc); // the exporters render the active document
+  return doc.saving(() => writeAssetBack(app, doc, returnToCode));
+}
+
+async function writeAssetBack(app, doc, returnToCode) {
+  const { web, path, format, sourceDoc } = doc.assetLink;
   try {
     const io = await import("../../core/io.js");
     const page = doc.pages[0];
@@ -132,7 +137,7 @@ export async function saveAssetBack(app, doc = app.doc, { returnToCode = false }
       bytes = (await io.exportRaster(app, { page, format, scale: 1 })).bytes;
     }
     web.put(path, bytes);
-    doc.saved = true;
+    doc.written();
     app.emit("saved");
     app.emit("docchange", {});
     const back = { label: t("Back to Code studio"), run: () => returnTo(app, sourceDoc) };

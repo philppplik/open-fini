@@ -89,3 +89,12 @@ test("new anchors travel in comment ops; reanchor is limited to the author or th
   assert.deepEqual(threads[0].anchor.pin, { x: 90, y: 90 });
   assert.equal(applyCommentOp(threads, { op: "reanchor", threadId: "t9", anchor }, { sender: other, isHost: true }), true);
 });
+
+test("members who may edit move comments with their cells, but not other people's pins", () => {
+  const other = "o2o2o2o2o2o2o2o2o2o2o2";
+  const cell = (ref) => ({ kind: "item", item: `cell:s1!${ref}` });
+  const threads = [newThread({ id: "t1", anchor: cell("B3"), author, text: "x", ts: 5 }), newThread({ id: "t2", anchor: { kind: "page", page: "p1" }, author, text: "y", ts: 6 })];
+  assert.equal(applyCommentOp(threads, { op: "reanchor", threadId: "t1", anchor: cell("B4") }, { sender: other }), false);
+  assert.equal(applyCommentOp(threads, { op: "reanchor", threadId: "t1", anchor: cell("B4") }, { sender: other, canEdit: true }), true);
+  assert.equal(applyCommentOp(threads, { op: "reanchor", threadId: "t2", anchor: { kind: "page", page: "p2" } }, { sender: other, canEdit: true }), false);
+});

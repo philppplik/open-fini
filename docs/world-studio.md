@@ -11,9 +11,12 @@ Turn it on with *Settings ▸ Labs ▸ World Studio*. It then appears in the *Mo
 
 ## Start
 
-The start screen offers three ways in:
+The start screen offers four ways in:
 
 * **Studio scene**: ground, camera, three lights, an environment and a rounded box.
+* **Aurora Isle**: a small island at dusk with a village, a lighthouse, moving water, northern lights and a camera flight
+  (24 seconds, seamless). Press Play, look through its four cameras in the Outliner, and take apart what you like: it is made
+  only of meshes, materials and keys you can edit.
 * **Empty scene**: a camera and a light.
 * **Open a 3D model**: a GLB, glTF, OBJ, STL or PLY file as a new scene.
 
@@ -359,12 +362,12 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
   Delete deletes.
 * In edit mode Page Down and Page Up step through the elements and read their position; selected vertices are larger and
   selected edges thicker, so the selection does not depend on color.
-* The node editor works without a pointer: arrow keys go from node to node, Enter goes into a node and Escape back out,
-  Enter on a socket opens its connection menu, Alt and the arrow keys move, Space adds, M mutes, H collapses, F2 renames,
-  Delete deletes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate, Home shows everything.
 * In the timeline the rows are one slider: arrow keys move the playhead, which reads its frame; keys set or removed are
   announced. Nothing plays by itself when a file opens. An animation plays when you press Play; choosing a moving starter material
   also plays it, unless the system asks for reduced motion.
+* The node editor works without a pointer: arrow keys go from node to node, Enter goes into a node and Escape back out,
+  Enter on a socket opens its connection menu, Alt and the arrow keys move, Space adds, M mutes, H collapses, F2 renames,
+  Delete deletes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate, Home shows everything.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 
@@ -380,4 +383,6 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
+* If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
+  *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
 * Without the Labs switch a World file shows a card with the button *Turn on World Studio*. The file is not changed.

@@ -2,6 +2,7 @@
 import { tool, S } from "./helpers.js";
 import { Doc } from "../../core/doc.js";
 import { ensureWeb, createdProjects } from "../../core/web.js";
+import { secret } from "../disk-files.js";
 import * as E from "../../engine/web/index.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,6 +39,9 @@ export function webTools(app) {
     return `${e.tag}${E.getAttr(e, "id") ? `#${E.getAttr(e, "id")}` : ""}${cls.length ? `.${cls.join(".")}` : ""}${text ? ` “${text}”` : ""}`;
   };
 
+  // files with keys and passwords of a folder on disk stay out of requests unless the person allows it
+  const hidden = (path) => !app.prefs.aiReadSecrets && secret(path);
+
   return [
     tool("create_website", "Creates a new website project (in a new document) from a template or from your own files, and opens the Code studio. Templates: blank, landing, portfolio, blog, docs, link-in-bio, plus framework, Markdown and PWA starters, static sites, apps, games and library starters (call list_templates).", {
       name: S.str("Project name"), template: S.str("Template id", { enum: [...E.TEMPLATES.map((t) => t.id), ...E.STARTERS.map((t) => t.id)] }),
@@ -55,15 +59,20 @@ export function webTools(app) {
       return { template: t.id, files: [...ws.web.files.keys()], entry: ws.web.entry };
     }),
 
-    tool("list_files", "Lists the files of the website project.", {}, [], async () => {
+    tool("list_files", "Lists the files of the website project (or of the opened folder).", { folder: S.str("Only files below this folder") }, [], async (a) => {
       const ws = await workspace({ show: false });
-      return { entry: ws.web.entry, files: ws.web.paths.map((p) => ({ path: p, bytes: ws.web.bytes(p)?.length ?? 0, text: ws.web.isText(p) })) };
+      const { web } = ws;
+      const under = a.folder ? `${E.normalizePath(a.folder)}/` : "";
+      const paths = web.paths.filter((p) => p.startsWith(under));
+      const files = paths.slice(0, 1000).map((p) => ({ path: p, bytes: web.disk ? web.get(p).size : (web.bytes(p)?.length ?? 0), text: web.isText(p) || (!!web.disk && E.isTextPath(p)) }));
+      return { entry: web.entry, files, ...(paths.length > files.length ? { note: `Only the first ${files.length} of ${paths.length} files. Give a folder, or use file_search.` } : {}), ...(web.disk ? { onDisk: true, leftOut: web.info.skipped } : {}) };
     }, { readOnly: true }),
 
     tool("read_file", "Reads a text file of the project (optionally a line range). Line numbers are 1-based.", {
       path: S.str("File path, e.g. css/style.css"), startLine: S.num("First line", { minimum: 1 }), endLine: S.num("Last line", { minimum: 1 }),
     }, ["path"], async (a) => {
       const ws = await workspace({ show: false });
+      if (ws.web.disk && hidden(E.normalizePath(a.path))) throw new Error(`“${a.path}” usually holds keys or passwords, so it is not sent to the AI provider. The user can allow it in Settings ▸ Code studio. Continue without it.`);
       const text = ws.web.text(a.path);
       if (text == null) throw new Error(`“${a.path}” does not exist or is not a text file. Call list_files.`);
       const lines = text.split("\n");
@@ -124,7 +133,7 @@ export function webTools(app) {
     }, ["query"], async (a) => {
       const ws = await workspace({ show: false });
       const { searchFiles } = await import("../utility-lib.js");
-      const files = ws.web.paths.filter((p) => ws.web.isText(p)).map((p) => ({ path: p, text: ws.web.text(p) }));
+      const files = ws.web.disk ? [...(await ws.web.peekAll())].filter(([p]) => !hidden(p)).map(([path, text]) => ({ path, text })) : ws.web.paths.filter((p) => ws.web.isText(p)).map((p) => ({ path: p, text: ws.web.text(p) }));
       const matches = searchFiles(files, a.query, { regex: a.regex, caseSensitive: a.caseSensitive, glob: a.glob, max: a.max || 50 });
       return { matches, files: files.length, note: matches.length ? undefined : "No matches." };
     }, { readOnly: true }),
@@ -164,6 +173,7 @@ export function webTools(app) {
     tool("rename_file", "Renames or moves a file or folder and updates links to it.", { from: S.str("Current path"), to: S.str("New path") }, ["from", "to"], async (a) => {
       const ws = await workspace();
       const pairs = ws.web.rename(a.from, a.to);
+      await ws.web.loadMatching?.((p) => /\.(html?|css)$/i.test(p));
       ws.afterRename(pairs);
       return { moved: pairs.length };
     }),

@@ -10,6 +10,7 @@
 //   detectShotsOf(ctx, media, opts)        → shots (frames sampled here, compared in worker job "scene.shots")
 //   transcribeMedia(ctx, media, opts)      → transcript through a batch "stt" engine (platform/engines.js)
 //   importFiles(ctx, files, opts), exportFile(app, ctx, opts)
+import { textOf } from "../core/text-encoding.js";
 import * as M from "./model.js";
 import { createMediaStore, probeMedia, mediaKind } from "./media.js";
 import { makeCanvas } from "./render.js";
@@ -234,7 +235,7 @@ export async function importFiles(ctx, files, { place = false, start = null } = 
   for (const f of files) {
     if (/\.(srt|vtt)$/i.test(f.name)) {
       const { parseSubtitles, captionsToClips } = await import("./captions.js");
-      const cues = parseSubtitles(new TextDecoder().decode(f.bytes));
+      const cues = parseSubtitles(textOf(f.bytes));
       next = captionsToClips(next, cues).model;
       notes.push(`${f.name}: ${cues.length} captions`);
       continue;

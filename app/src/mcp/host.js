@@ -156,8 +156,8 @@ export async function setClientPaused(app, name, on) {
   await saveClients(withPaused(clientsNow(), name, on), name);
 }
 export const mcpActivity = () => st.runner?.activity() || [];
-export function undoActivity(id) {
-  const r = st.runner?.undoEntry(id) || { undone: 0 };
+export async function undoActivity(id) {
+  const r = (await st.runner?.undoEntry(id)) || { undone: 0 };
   changed();
   return r;
 }
@@ -319,9 +319,10 @@ async function logCall(s, call) {
 async function askUser({ client, doc }) {
   const { confirmDialog } = await import("../ui/dialogs.js");
   changed(); // the Settings page shows "waiting for your answer"
+  const folder = st.app?.docs.find((d) => d.id === doc.id)?.web?.disk;
   const res = await confirmDialog({
     title: t("Let {name} work with you?", { name: client }),
-    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: client, document: doc.title }),
+    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: client, document: doc.title }) + (folder ? `\n\n${t("This project is a folder on your computer. Changes are written into its files at once.")}` : ""),
     cancel: t("Deny"),
     extra: t("Allow reading"),
     ok: t("Allow reading and changes"),

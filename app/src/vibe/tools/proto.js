@@ -190,7 +190,7 @@ export function protoTools(app, ctx = {}) {
       return { ok: true, changed: !!res, roots: result.roots, created: ops.filter((o) => o.op === "node.create").length, exact: !!probe, report: result.report.toJSON() };
     }),
 
-    tool("proto_update", "Changes fields of layers as one undo step. set takes the proto_create shorthands (w, h, layout, gap, pad, align, justify, fill, stroke, radius, shadow, text, size, weight, color, name, tag, opacity, visible…) and dotted paths (\"layout.gap\", \"text.style.size\", \"fills.0.color\"); layout keys merge into the existing layout. unset removes fields; bind maps field paths to variable names (null unbinds and keeps the value).", {
+    tool("proto_update", "Changes fields of layers as one undo step. A page id takes set: { name?, background? } with a color or \"transparent\" (a really transparent canvas, kept in PNG, WebP, SVG and HTML exports). set takes the proto_create shorthands (w, h, layout, gap, pad, align, justify, fill, stroke, radius, shadow, text, size, weight, color, name, tag, opacity, visible…) and dotted paths (\"layout.gap\", \"text.style.size\", \"fills.0.color\"); layout keys merge into the existing layout. unset removes fields; bind maps field paths to variable names (null unbinds and keeps the value).", {
       updates: ARR("One entry per layer", OBJ("{ id, set?, unset?, bind? }", { properties: { id: ID(), set: OBJ("Fields to set"), unset: ARR("Fields to remove", { type: "string" }), bind: OBJ("Field path → variable name or id, or null") }, required: ["id"] })),
     }, ["updates"], (a) => edit(app, "Update layers", async (m, t, A) => ({ ops: A.updateOps(m, a.updates), result: { ids: a.updates.map((u) => u.id) } }))),
 
@@ -520,7 +520,7 @@ export function protoTools(app, ctx = {}) {
 
     tool("proto_lint", "Checks the design: text contrast (WCAG), touch targets, colors and spacing that equal a variable but are not bound, spacing off the 4 px grid, local values that equal a style, overrides of layers a component no longer has, frames named like a component (detached copies), empty frames, default layer names, cut-off or clipped text, unused variables and styles. Each issue has an id, a severity, the layer and, where it can be repaired mechanically, a fix (apply with proto_fix).", {
       ids: IDS("Only these layers and their contents"), page: S.str("Only this page (default: every page)"),
-      rules: ARR("Only these rules", { type: "string", enum: ["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token"] }),
+      rules: ARR("Only these rules", { type: "string", enum: ["contrast", "touch-target", "unbound-color", "unbound-spacing", "off-grid", "detached-style", "inactive-override", "detached-instance", "empty-frame", "naming", "overflow-text", "unused-token", "license-credit"] }),
       severity: S.str("Lowest severity to list (default info)", { enum: ["error", "warning", "info"] }), limit: S.num("Most issues listed (default 100)", { minimum: 1, maximum: 2000 }),
     }, [], async (a) => {
       const [R, L] = await Promise.all([rt(), lintMod()]);

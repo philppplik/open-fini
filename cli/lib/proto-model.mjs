@@ -131,15 +131,7 @@ export function parseModes(model, spec) {
   return out;
 }
 
-/**
- * The model with `modes` set on a top-level layer, so a --mode choice wins over the mode the layer itself picks
- * (layers deeper inside that pick their own mode keep it, as on the canvas). The input is not changed.
- */
-export function withModes(model, topId, modes) {
-  const n = model.nodes?.[topId];
-  if (!modes || !Object.keys(modes).length || !isObj(n)) return model;
-  return { ...model, nodes: { ...model.nodes, [topId]: { ...n, modes: { ...(isObj(n.modes) ? n.modes : {}), ...modes } } } };
-}
+export { withModes } from "../../app/src/engine/proto/svg.js";
 
 /** "390×844" for a sizing pair, or "fill×hug" when a side is not fixed. */
 export function sizeText(node) {

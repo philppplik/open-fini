@@ -17,7 +17,8 @@ import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { saveOfini, OFINI_MIME } from "../core/ofini.js";
 import { addRecent } from "../core/storage.js";
-import { canSaveAsSource, encodeText, officeFidelityNotes, extOf, baseOf } from "../core/source-format.js";
+import { canSaveAsSource, officeFidelityNotes, extOf, baseOf } from "../core/source-format.js";
+import { encodeText } from "../core/text-encoding.js";
 import { openDialog } from "../ui/dialogs.js";
 
 const OFINI_FILTER = { name: "OpenFini document", extensions: ["ofini"] };
@@ -43,15 +44,16 @@ export async function produceSource(app, doc, decision) {
     case "office": {
       // Spreadsheet, Presentation, Whiteboard … : the app's own writer (office/services/export.js ▸ renderOfficeFile)
       if (s.officeKind && s.officeKind !== "document") {
-        const out = await (await import("../office/services/export.js")).renderOfficeFile(doc, s.officeId);
+        const out = await (await import("../office/services/export.js")).renderOfficeFile(doc, s.officeId, { source: s.traits });
         return { bytes: out.bytes, notes: out.notes || [] };
       }
       const model = doc.office.model;
       const { exportOffice } = await import("../engine/office/index.js");
       let svgFallbacks = {};
       if (s.officeId === "docx" || s.officeId === "rtf") svgFallbacks = await (await import("../ui/office/dialogs.js")).rasterize(model.media);
-      const out = exportOffice(model, s.officeId, { svgFallbacks, title: model.meta?.title || baseOf(s.name) });
-      return { bytes: out.bytes, notes: officeFidelityNotes(model, s.officeId) };
+      const comments = (await import("../engine/office/comments.js")).commentsForFile(doc.comments);
+      const out = exportOffice(model, s.officeId, { svgFallbacks, comments, title: model.meta?.title || baseOf(s.name) });
+      return { bytes: out.bytes, notes: [...officeFidelityNotes(model, s.officeId), ...out.notes] };
     }
     case "vector": {
       const { exportSvg } = await import("../core/io.js");
@@ -103,17 +105,17 @@ export function askLostFormat(app, doc, decision) {
   });
 }
 
-function afterSourceWrite(app, doc, res, bytes, decision) {
+function afterSourceWrite(app, doc, res, { bytes, text }) {
   const s = doc.source;
   s.name = res.name || s.name;
   if (res.path) s.path = res.path;
   if (res.handle) s.handle = res.handle;
   if (s.kind === "text") {
     s.original = bytes;
-    s.snapshot = [...doc.web.files.values()][0].text;
+    s.snapshot = text; // of the bytes, not of the editor: typing may have gone on while the file was written
   }
   doc.name = baseOf(s.name) || doc.name;
-  doc.saved = true;
+  doc.written();
   app.emit("saved");
   app.emit("docchange", {});
   addRecent({ name: s.name, bytes, path: res.path }).then((r) => app.emit("recents", r)).catch(() => {});
@@ -121,13 +123,19 @@ function afterSourceWrite(app, doc, res, bytes, decision) {
 
 async function writeSource(app, doc, decision, forceDialog) {
   const s = doc.source;
-  const { bytes, notes } = await produceSource(app, doc, decision);
+  let out = null; // what was written last, with the text it was made from
+  const produce = async () => {
+    const text = s.kind === "text" ? [...doc.web.files.values()][0].text : null;
+    out = { ...(await produceSource(app, doc, decision)), text };
+    return out.bytes;
+  };
+  await produce();
   const sameName = decision.name === s.name; // a variant such as .docm is written under its canonical name: ask where
   let res = null;
   if (!forceDialog && sameName) {
     try {
-      if (s.path && platform.isDesktop) res = await platform.saveFileTo(s.path, bytes);
-      else if (s.handle && !platform.isDesktop) res = await platform.saveFileTo(s.handle, bytes);
+      if (s.path && platform.isDesktop) res = await platform.saveFileTo(s.path, out.bytes);
+      else if (s.handle && !platform.isDesktop) res = await platform.saveFileTo(s.handle, out.bytes);
     } catch (err) {
       if (platform.isDesktop) throw err; // desktop: a real write error must be seen, not hidden by a dialog
       s.handle = null; // browser: permission denied or the file moved: fall back to the save dialog
@@ -139,7 +147,7 @@ async function writeSource(app, doc, decision, forceDialog) {
       mime: MIMES[extOf(decision.name)],
       filters: sourceSaveFilters(doc, decision),
       // the picked type decides: the original format, or .ofini as the alternative
-      bytesFor: async (name) => (extOf(name) === "ofini" ? saveOfini(doc) : (await produceSource(app, doc, decision)).bytes),
+      bytesFor: async (name) => (extOf(name) === "ofini" ? saveOfini(doc) : produce()),
     });
   }
   if (!res) return;
@@ -147,14 +155,16 @@ async function writeSource(app, doc, decision, forceDialog) {
     // the user chose .ofini in the dialog: the document becomes an .ofini document
     doc.source = null;
     doc.path = res.path || doc.path;
+    doc.handle = res.handle || doc.handle;
     doc.name = baseOf(res.name) || doc.name;
-    doc.saved = true;
+    doc.written();
     app.emit("saved");
     app.emit("docchange", {});
     app.toast(t("Saved as {name}", { name: res.name }), "success", 1800);
     return;
   }
-  afterSourceWrite(app, doc, res, bytes, decision);
+  const { notes } = out;
+  afterSourceWrite(app, doc, res, out);
   if (notes.length && s.kind === "office") {
     app.toast(t("Saved as {name}. {notes}", { name: res.name, notes: notes.join(" ") }), "warning", 9000, { label: t("Save as .ofini"), run: () => app.run("file.saveAsOfini") });
   } else {
@@ -191,6 +201,12 @@ async function saveAsWithExport(app, doc, decision) {
 export async function saveBySource(app, doc, forceDialog) {
   const s = doc.source;
   if (!s) return "ofini";
+  if (s.kind === "folder") {
+    // a folder on disk (ADR 0040): Save writes the changed files, Save As a copy as .ofini
+    const m = await import("../ui/code/disk-folder.js");
+    await (forceDialog ? m.saveFolderCopy(app, doc) : m.saveFolder(app, doc));
+    return "done";
+  }
   const decision = canSaveAsSource(doc, { enabled: app.prefs.saveOriginalFormat !== false });
   if (decision.ok) {
     await writeSource(app, doc, decision, forceDialog);
@@ -213,17 +229,18 @@ export async function saveBySource(app, doc, forceDialog) {
     await saveCopy(app, doc, decision);
     return "done";
   }
-  doc.source = null; // remembered: this document is an .ofini document from now on
-  doc.path = null;
-  app.emit("docchange", {});
-  return "ofini";
+  return "ofini"; // once written it is an .ofini document (file.js); a cancelled dialog leaves everything as it was
 }
 
 function finishOfini(app, doc, res) {
   if (res.path) doc.path = res.path;
+  if (res.handle) doc.handle = res.handle;
   doc.name = baseOf(res.name) || doc.name;
-  doc.saved = true;
+  doc.written();
   app.emit("saved");
   app.emit("docchange", {});
   app.toast(t("Saved as {name}", { name: res.name }), "success", 1800);
 }
+
+/** A project of the last session finds its folder on disk again (here, so that start-up names one lazy module less). */
+export const reconnectFolder = async (app, doc) => (await import("../ui/code/disk-folder.js")).reconnect(app, doc);

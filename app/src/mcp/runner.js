@@ -40,7 +40,7 @@ const FROM_DOCUMENT = /_to_/;
 const NO_DOCUMENT = new Set(["list_templates", "list_libraries", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "import_palette_from_text", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "get_collab_status", "world_materials"]);
 
 /** Changing tools that take data from another document: they see everything the agent may read. */
-const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart"]);
+const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart", "office_mail_merge"]);
 /** The one tool that connects two documents and changes both. */
 const CHANGES_OTHERS = new Set(["proto_code_link"]);
 
@@ -196,10 +196,17 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     if (doc?.web && kind === "app" && STUDIO_OF[groupOf.get(name)] === "code" && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
     const t = toolsFor(s, doc, opened, name).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
-    const out = await t.run(input, { id: `mcp${++seq}`, name });
+    const call = () => t.run(input, { id: `mcp${++seq}`, name });
+    const disk = await diskOf(doc);
+    const reads = catalog().get(name).cls === "read";
+    if (disk && reads) await disk.loadNamed(doc.web, input);
+    const out = await (disk && !reads ? disk.withDisk([doc], input, call) : call());
     for (const d of opened) onOpen(s, d);
     return { out, opened: opened.map((d) => ({ id: d.id, title: d.name || "", studio: studioOf(d) })) };
   }
+
+  /** Projects that are folders on disk: files load when they are needed, changes are written when the call ends. */
+  const diskOf = async (doc) => (doc?.web?.disk ? import("../vibe/disk-files.js") : null);
 
   // ------------------------------------------------------------------------------------------ changes
 
@@ -213,6 +220,12 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
       throw new ToolError("OpenFini's assistant or another agent is changing something right now. Nothing was changed; try again in a moment.", { code: "busy", retry: true });
     }
     const doc = byId(id);
+    try {
+      if (doc.web?.disk) await (await diskOf(doc)).loadNamed(doc.web, call.input); // the undo needs the contents of before
+    } catch (err) {
+      release();
+      throw err;
+    }
     const tag = { chat: chatOf(s), run: `mcp-run-${++seq}` };
     const mark = historyMark(doc.history);
     doc.history.tag = tag;
@@ -242,7 +255,8 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   };
 
   /** Takes one change back, document and files. @returns {{ undone: number, code?: "gone" | "later" | "closed", reason?: string }} */
-  function undoOne(doc, run) {
+  async function undoOne(doc, run) {
+    if (doc.web?.disk) await doc.web.sync(); // a change made outside counts as somebody else's
     const inDoc = steps(doc, run);
     const files = journal.count(run);
     if (!inDoc && !files) return { undone: 0, code: "gone", reason: "This change was undone already, or it is too old." };
@@ -253,19 +267,21 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     if (files) {
       const plan = journal.plan(run);
       if (plan.conflicts?.length) return { undone: 0, code: "later", reason: "The files were changed since. They stay as they are." };
-      journal.undo(run, plan);
+      const back = () => journal.undo(run, plan);
+      const disk = await diskOf(doc);
+      await (disk ? disk.withDisk([doc], null, back) : back());
     }
     if (inDoc) undoRun(doc, run);
     return { undone: 1 };
   }
 
-  function undo(id, s, count) {
+  async function undo(id, s, count) {
     const doc = byId(id);
     let undone = 0;
     let reason;
     for (const e of activity.filter((x) => x.agent === agentName(s) && x.doc === id && x.run && !x.undone).reverse()) {
       if (undone >= count) break;
-      const r = undoOne(doc, e.run);
+      const r = await undoOne(doc, e.run);
       if (!r.undone) {
         reason = r.reason;
         break;
@@ -324,12 +340,12 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     /** The calls of every agent, newest first, for the person. */
     activity: () => activity.slice().reverse(),
     /** The person takes back one entry of the activity. */
-    undoEntry(entryId) {
+    async undoEntry(entryId) {
       const e = activity.find((x) => x.id === entryId);
       if (!e?.run) return { undone: 0, code: "gone", reason: "There is nothing to undo." };
       const doc = app.docs.find((d) => d.id === e.doc);
       if (!doc) return { undone: 0, code: "closed", reason: "The document is closed." };
-      const r = undoOne(doc, e.run);
+      const r = await undoOne(doc, e.run);
       if (r.undone) e.undone = true;
       return r;
     },

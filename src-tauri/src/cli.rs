@@ -5,11 +5,23 @@
 //!   absolute file paths. Plain paths and `file://` URLs are accepted; relative paths are resolved
 //!   against the working directory of the process that was started, which for a second launch is sent
 //!   along by the single-instance plugin.
+//! - On Linux and macOS, where this program may be the `openfini` of the terminal, `openfini <command>` becomes the
+//!   command line tool next to it (clitool.rs). On Windows `openfini` in a terminal is that tool already.
 //!
 //! The functions here are plain Rust without Tauri types (except the `Url` parser), so they are covered by
 //! unit tests (`cargo test`).
 
 use std::path::{Path, PathBuf};
+
+#[cfg(any(unix, test))]
+#[path = "../../cli/native/src/commands.rs"]
+mod commands;
+
+/// Whether the first argument is a command of the command line tool. A file of that name opens with `./info`.
+#[cfg(any(unix, test))]
+pub fn is_command(arg: &str) -> bool {
+    commands::COMMANDS.contains(&arg)
+}
 
 /// Text printed by `--help`.
 pub const USAGE: &str = "\
@@ -17,6 +29,7 @@ OpenFini - a lightweight, open-source creative suite
 
 Usage:
   openfini [OPTIONS] [FILE...]
+  openfini COMMAND [ARGS...]     Work with files in the terminal, see openfini help
 
 Arguments:
   FILE...      Documents, images, other supported files or whole project folders to open.
@@ -197,6 +210,12 @@ mod tests {
         assert_eq!(action_for(args(&["-h"]), "1"), Action::Print(USAGE.into()));
         assert_eq!(action_for(args(&["a.png"]), "1"), Action::Run);
         assert_eq!(action_for(Vec::<String>::new(), "1"), Action::Run);
+    }
+
+    #[test]
+    fn commands_are_words_and_not_files() {
+        assert!(is_command("export") && is_command("mcp") && is_command("help"));
+        assert!(!is_command("export.png") && !is_command("./info") && !is_command("--help"));
     }
 
     #[test]

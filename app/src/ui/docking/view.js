@@ -11,6 +11,7 @@ import { PANELS } from "../panels/index.js";
 import { iconEl } from "../toolbox.js";
 import { markContext, openContextMenu } from "../context-menu/index.js";
 import * as M from "./model.js";
+import { createDrawers } from "./drawers.js";
 import { baseLayout } from "./presets.js";
 import { captureSheets, installSheetBridge, openPanelWindow, restyle, screenRectFor } from "./windows.js";
 
@@ -32,6 +33,7 @@ export function createDocking(app, hosts) {
   const wins = new Map(); // "<layout key>|<group id>" -> open panel window (windows.js handle)
   const blocked = new Set(); // torn-off groups whose window could not open: shown floating in the app until reopened
   const visited = new Set(); // panel elements that were shown in a panel window (their shadow styles need a refresh back home)
+  const drawers = createDrawers(app, hosts.layout, { onChange: () => render() }); // narrow windows
   installSheetBridge();
 
   const cz = () => app.customize;
@@ -96,7 +98,8 @@ export function createDocking(app, hosts) {
       const R = L.regions[r];
       const kids = [];
       let px = 0;
-      if (R.root && R.collapsed) {
+      const collapsed = R.collapsed && !(drawers.narrow && r !== "bottom"); // a drawer always shows its panels
+      if (R.root && collapsed) {
         kids.push(strip(r));
         px = r === "bottom" ? STRIP.bottom : STRIP.side;
       } else if (R.root) {
@@ -105,13 +108,14 @@ export function createDocking(app, hosts) {
       }
       host.replaceChildren(...kids);
       host.classList.toggle(r === "right" ? "of-dock--empty" : "of-dockhost--empty", !R.root);
-      host.classList.toggle("is-collapsed", !!R.root && R.collapsed);
+      host.classList.toggle("is-collapsed", !!R.root && collapsed);
       hosts.layout.style.setProperty(VARS[r], `${px}px`);
     }
+    drawers.sync({ left: !!L.regions.left.root, right: !!L.regions.right.root });
     syncWindows();
     floatLayer.replaceChildren(...L.floating.filter((f) => !f.win || !wins.has(wkey(f.group.id))).map(floatEl));
     M.eachGroup(L, (g, info) => {
-      if (info.region && L.regions[info.region].collapsed) return;
+      if (info.region && hosts[info.region].classList.contains("is-collapsed")) return;
       if (max && info.region === max.region && g.id !== max.group.id) return;
       const it = instances.get(g.active);
       comeHome(it?.el);
@@ -248,7 +252,19 @@ export function createDocking(app, hosts) {
       tools.push(more);
     }
     const body = h("div.of-dock__body", { role: "tabpanel", id: bodyId, "aria-labelledby": `of-dktab-${g.active}` }, inst(g.active).el);
-    return h("section.of-dock__area.of-dkgroup", { "data-group": g.id, class: `${L.maximized === g.id ? "is-max" : ""}${ctx.win ? " is-win" : ""}` }, h("div.of-dock__tabs", tabs, ...tools), body);
+    return h("section.of-dock__area.of-dkgroup", { "data-group": g.id, class: `${L.maximized === g.id ? "is-max" : ""}${ctx.win ? " is-win" : ""}` }, fitTabs(h("div.of-dock__tabs", tabs, ...tools)), body);
+  }
+
+  /** Tabs that do not fit show only their icon (the last ones first, never the front tab); the name stays as the tooltip. */
+  function fitTabs(row) {
+    const tabs = row.firstElementChild; // scrolls when even the icons do not fit
+    const list = [...tabs.querySelectorAll(".of-dock__tab")];
+    const fit = () => {
+      for (const b of list) b.classList.remove("is-icon");
+      for (let i = list.length - 1; i >= 0 && tabs.scrollWidth > tabs.clientWidth + 1; i--) if (!list[i].classList.contains("active")) list[i].classList.add("is-icon");
+    };
+    if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(tabs);
+    return row;
   }
 
   function select(pid) {
@@ -686,6 +702,8 @@ export function createDocking(app, hosts) {
     if (hit?.region && next.regions[hit.region].collapsed) next = M.setCollapsed(next, hit.region, false);
     if (next.maximized && next.maximized !== hit?.group.id) next = M.setMaximized(next, null);
     commit(next, { hidden });
+    // in a narrow window the panel sits in a closed drawer: open it for a click or key, never on its own
+    if (hit?.region && hit.region !== "bottom" && navigator.userActivation?.isActive !== false) drawers.set(hit.region);
     if (hit?.win) wins.get(wkey(hit.group.id))?.focus();
   }
 
@@ -841,10 +859,11 @@ export function createDocking(app, hosts) {
   /** Collapses (true), expands (false) or toggles a dock region to its icon strip. */
   function toggleRegion(r, collapsed) {
     const R = L.regions[r];
+    if (drawers.narrow && r !== "bottom") return drawers.toggle(r);
     if (R?.root) commit(M.setCollapsed(L, r, collapsed ?? !R.collapsed));
   }
 
-  return { render, reveal, close, isOpen, toggleRegion, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
+  return { render, reveal, close, isOpen, toggleRegion, toggleDrawer: drawers.toggleAny, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
 }
 
 /**

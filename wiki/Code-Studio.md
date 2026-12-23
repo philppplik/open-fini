@@ -6,6 +6,8 @@ The Code studio builds websites inside an OpenFini document. It combines a real 
 
 - **New website:** *File ▸ New*, choose Code. Pick Blank, Landing page, Portfolio, Blog, Documentation or Link in bio, or a framework starter ([[Frameworks and Libraries]]).
 - **Open files or a folder:** Markdown, LaTeX, JSON, YAML and other text files open as one-file projects; folders keep their structure ([[Markdown and LaTeX]]).
+- **Folders on disk:** *File ▸ Open Folder* edits the files themselves (desktop app, Chrome, Edge). *Save* writes them, changes by Git or other programs appear, and if both sides changed you compare and choose. Other browsers open a copy.
+- **A single page:** an `.html` file opened alone also loads its styles, scripts, images and fonts, listed as *Linked files*.
 - **Import:** *Import a folder…* or *Import files…* on the start screen, or drag a folder onto the Explorer.
 - The project is stored inside the `.ofini` file (`web/files/…`), next to your design pages, so one file holds the artwork and the site.
 
@@ -35,7 +37,7 @@ Right-click a PNG, JPEG or WebP image in Assets or the Explorer and choose *Open
 
 ### Terminal
 
-The *Terminal* tab of the bottom panel (`Mod+Alt+T`) runs one program with its arguments per line in the folder the project was opened from (desktop app, *File ▸ Open Folder*). There is no shell: no pipes, redirects, variables or wildcards, and programs cannot read keyboard input. The allow and deny lists, time limit and output cap of *Settings ▸ Artificial intelligence ▸ Terminal* apply. Built in: `cd` (never leaves the project folder), `pwd`, `clear`, `history`, `help`. The browser version explains that the desktop app is needed. See [[Security and Privacy]].
+The *Terminal* tab of the bottom panel (`Mod+Alt+T`) opens your own shell in the folder the project was opened from (desktop app, *File ▸ Open Folder*). The first time you are asked whether programs may run in this folder. **+** offers the other shells on your computer and a console without a shell; closing a terminal ends everything started in it. Servers that come up appear as a link in the header. What may run, and when the assistant has to ask, is set in *Settings ▸ Security and privacy ▸ Programs and terminal*. The browser version explains that the desktop app is needed. See [[Security and Privacy]].
 
 ### Classes and breakpoints
 
@@ -90,7 +92,7 @@ Source Control gives real Git inside the document ([[Git in the Code Studio]]). 
 
 ## Limits
 
-The designer edits one page at a time (no shared partials, symbols or CMS). No interactions editor, no language server, no type checking; the terminal is a console without a shell or TTY (no interactive programs). Details: [[Roadmap and Known Limits]].
+The designer edits one page at a time (no shared partials, symbols or CMS). No interactions editor, no language server, no type checking; the terminal needs the desktop app. Details: [[Roadmap and Known Limits]].
 
 ## Vibe
 

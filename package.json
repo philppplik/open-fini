@@ -1,6 +1,6 @@
 {
   "name": "openfini",
-  "version": "1.4.0-beta.1",
+  "version": "1.4.0-beta.2",
   "description": "OpenFini — a lightweight, open-source creative suite with Vector, Pixel, Layout and Export studios. Runs as a PWA and as a tiny native app on Windows (x64/ARM64), macOS (Intel/Apple Silicon) and Linux (x64/ARM64).",
   "type": "module",
   "license": "MIT",
@@ -33,9 +33,11 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node scripts/test.mjs",
+    "journeys": "node scripts/journeys.mjs",
     "build": "node scripts/build.mjs",
     "vendor": "node scripts/vendor.mjs",
     "check:size": "node scripts/check-size.mjs",
+    "check:layout": "node scripts/check-layout.mjs",
     "proto:runtime": "node scripts/proto-runtime.mjs",
     "site:build": "node site/build.mjs",
     "site:serve": "node scripts/serve.mjs --root site/dist --port 4174 --not-found 404.html",
@@ -56,9 +58,10 @@
     "capabilities": "node scripts/capabilities.mjs",
     "knowledge:packs": "node scripts/knowledge-packs.mjs",
     "knowledge:check": "node scripts/knowledge-packs.mjs --check",
+    "ofini:bin": "node scripts/ofini-bin.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "node scripts/ofini-bin.mjs && tauri build --config src-tauri/tauri.cli.conf.json"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -76,7 +79,12 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@tauri-apps/cli": "^2.13.1",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0",
     "esbuild": "^0.28.2",
     "katex": "0.19.1",
     "polygon-clipping": "^0.15.7",

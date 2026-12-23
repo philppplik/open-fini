@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { resolve, dirname, basename, extname, sep } from "node:path";
 import { Doc } from "../../app/src/core/doc.js";
 import { OfficeProject } from "../../app/src/core/office.js";
+import { auroraIsle } from "../../app/src/world/templates/aurora-isle.js";
 import { loadModel, storeModel, bodyProblems, KIND } from "../../app/src/engine/world/format.js";
 import { validate } from "../../app/src/engine/world/validate.js";
 import { emptyDocument, entryDefaults, materialDefaults, lightDefaults } from "../../app/src/engine/world/schema.js";
@@ -26,6 +27,7 @@ export const WORLD_TEMPLATES = [
   { id: "studio", label: "Studio: floor, props and three lights" },
   { id: "product", label: "Product on a pedestal with a light rig" },
   { id: "turntable", label: "Product turning on its pedestal (4 s loop)" },
+  { id: "aurora-isle", label: "Aurora Isle: an animated island at dusk (24 s loop)" },
 ];
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -36,8 +38,9 @@ function run(model, ops) {
   return apply(model, { op: "batch", ops }).model;
 }
 
-/** A new World model for `ofini new world` (templates: empty, studio, product, turntable). */
+/** A new World model for `ofini new world` (templates: WORLD_TEMPLATES). */
 export function worldStarter({ title = "Untitled world", template = "empty", random = Math.random } = {}) {
+  if (template === "aurora-isle") return auroraIsle({ title, random });
   let model = emptyDocument({ title, random });
   if (template === "empty" || template === "blank") return storeModel(model);
   const cam = Object.values(model.nodes).find((n) => n.type === "camera");

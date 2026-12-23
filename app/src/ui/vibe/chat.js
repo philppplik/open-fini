@@ -7,6 +7,7 @@ import { ta, tspan } from "../../i18n/dom.js";
 import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
 import { vibeStore } from "../../vibe/store.js";
+import { platform } from "../../platform/index.js";
 import { showContextMenu } from "../menus.js";
 import { createToolCards } from "./tool-cards.js";
 import { markEl } from "./logo.js";
@@ -16,7 +17,7 @@ import { registerVibeContext } from "./context.js";
 import { createMentions, layerChip } from "./composer-mentions.js";
 import { parseContextBlocks } from "./mentions.js";
 import { messageToolbar } from "./message-actions.js";
-import { messageMarkdown, retryPlan } from "../../vibe/chat-ops.js";
+import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../../vibe/chat-ops.js";
 import { badgeText } from "./changes.js";
 import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
@@ -25,7 +26,7 @@ const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers
 
 const textOfMessage = (m) => (typeof m.content === "string" ? m.content : (m.content || []).filter((b) => b.type === "text" && !/^\[Attached/.test(b.text)).map((b) => b.text).join("\n"));
 
-const IDEA_GROUP_LABELS = { vector: N_("Vector studio"), pixel: N_("Pixel studio"), layout: N_("Layout studio"), code: N_("Code studio"), office: N_("Office studio"), scene: N_("Scene studio"), automation: N_("Automation and memory") };
+const IDEA_GROUP_LABELS = { app: N_("App"), vector: N_("Vector studio"), pixel: N_("Pixel studio"), layout: N_("Layout studio"), code: N_("Code studio"), office: N_("Office studio"), scene: N_("Scene studio"), automation: N_("Automation and memory") };
 
 export function createChat(vs) {
   const { app, session } = vs;
@@ -84,7 +85,7 @@ export function createChat(vs) {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      scroller.scrollTop = scroller.scrollHeight;
+      if (!thread.querySelector(".of-vempty")) scroller.scrollTop = scroller.scrollHeight; // the start page reads from the top
     });
   };
   const toBottom = (smooth = false) => {
@@ -158,7 +159,17 @@ export function createChat(vs) {
       cur.textEl = null;
     }
   }
+  /** The errors of an app that went back to the assistant: one line, the text on demand. */
+  function checkNote(text) {
+    const n = Number(/reported (\d+) problems/.exec(text)?.[1]) || 1;
+    const list = /<app-output>\n([\s\S]*?)\n<\/app-output>/.exec(text)?.[1] || text;
+    return h("details.of-vcheck", h("summary", iconEl("wrench"), h("span", t("{n, plural, one {The app reported # problem} other {The app reported # problems}}", { n }))), h("pre", list));
+  }
   function userBubble(msg) {
+    if (isCheck(msg)) {
+      thread.append(checkNote(textOfMessage(msg)));
+      return follow();
+    }
     const blocks = typeof msg.content === "string" ? [{ type: "text", text: msg.content }] : msg.content;
     const body = h("div.of-vmsg__body");
     for (const b of blocks) {
@@ -169,7 +180,9 @@ export function createChat(vs) {
         }
         // mention chips travel as a "[Vibe context]" section: show them as chips, not as raw blocks
         const p = parseContextBlocks(b.text);
-        body.append(h("div.of-vmsg__text", p.text));
+        const at = p.text.indexOf(CHECK_MARK);
+        body.append(h("div.of-vmsg__text", at > 0 ? p.text.slice(0, at).trim() : p.text));
+        if (at > 0) body.append(checkNote(p.text.slice(at)));
         if (p.chips.length) body.append(h("div.of-mchips.of-mchips--sent", { role: "list", "aria-label": t("Targets sent with this message") }, p.chips.map((c) => h("span.of-mchip", { role: "listitem", class: `of-mchip--${c.kind}` }, iconEl(CHIP_ICON[c.kind] || "at"), h("span", c.kind === "tool" ? `!${c.label}` : c.kind === "skill" ? `/${c.label}` : `@${c.label}`)))));
       } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: "Attached image" }));
     }
@@ -216,7 +229,7 @@ export function createChat(vs) {
     const msgs = session.chat.messages;
     for (let i = msgs.length - 1; i >= 0; i--) {
       const m = msgs[i];
-      if (m.role === "user" && !(Array.isArray(m.content) && m.content.every((x) => x.type === "tool_result"))) {
+      if (isRealUser(m)) {
         const t = textOfMessage(m);
         if (t) send(t);
         return;
@@ -350,6 +363,47 @@ export function createChat(vs) {
     follow();
   }
 
+  // ---- building apps: the plan of a new app and the automatic correction (docs/vibe-studio.md ▸ "Building apps")
+  let planEl = null;
+  async function showPlan(p) {
+    const { planCard } = await import("./plan-card.js");
+    if (session.session.pendingPlan !== p || planEl?.plan === p) return;
+    showPending(false);
+    const b = assistantBubble();
+    endText();
+    breakTools(b);
+    planEl = planCard(p);
+    planEl.plan = p;
+    b.body.append(planEl);
+    follow();
+  }
+  session.on("propose", showPlan);
+  session.on("plan-answer", (r) => {
+    planEl?.close();
+    planEl = null;
+    if (!r) return;
+    showPending(true);
+    if (matchMedia("(min-width: 900px)").matches) vs.openTab("canvas"); // the app appears there
+  });
+  let fixEl = null;
+  session.on("fix", (st) => {
+    const text = {
+      checking: st.round ? t("Checking the app again…") : t("Checking the app…"),
+      fixing: t("{n, plural, one {Fixing # problem} other {Fixing # problems}} (round {round} of {max})…", { n: st.problems?.length || 0, round: st.round, max: st.max }),
+      clean: st.round ? t("The problems are fixed.") : t("Checked: no problems."),
+      unchecked: st.note,
+      "gave-up": { rounds: t("Some problems are left after {n} rounds.", { n: st.round }), cost: t("Stopped: the limit for automatic fixes is used up."), same: t("The same problem came back, so automatic fixing stopped.") }[st.reason],
+    }[st.state];
+    fixEl?.remove();
+    if (!text) return;
+    fixEl = h("div.of-vnote", { role: "status" }, iconEl(st.state === "clean" ? "check2-circle" : st.state === "gave-up" ? "exclamation-triangle" : "wrench"), h("span.of-vnote__text", text));
+    const last = !["checking", "fixing"].includes(st.state);
+    if (last && st.state === "gave-up") fixEl.append(h("button.of-btn", { type: "button", onclick: () => session.send(`${t("Fix the problems this app reports.")}\n\n${st.report}`) }, t("Try again")));
+    thread.append(fixEl);
+    if (last) fixEl = null;
+    follow();
+  });
+
   function askCard(q) {
     const b = assistantBubble();
     endText();
@@ -381,8 +435,10 @@ export function createChat(vs) {
     return h(
       "div.of-vempty",
       h("div.of-vempty__logo", markEl()),
-      h("h1", "What do you want to make?"),
-      h("p", "Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites with your studios, and you can undo everything in one click."),
+      h("h1", t("What do you want to make?")),
+      h("p", t("Vibe works inside OpenFini. Describe it — it draws, edits photos, lays out pages and builds websites and apps with your studios, and you can undo everything in one click.")),
+      // no AI is connected yet: the way without an account comes first
+      platform.isDesktop && !vibeStore.settings.activeProvider ? h("button.of-btn.of-btn--primary.of-vempty__local", { type: "button", onclick: () => import("./settings-ai.js").then((m) => m.openLocalModels(app)) }, iconEl("shield-lock"), t("Set up private AI on this device")) : null,
       grid,
       h("button.of-btn.of-vempty__more", { type: "button", onclick: () => { round++; draw(); } }, iconEl("shuffle"), t("More ideas")),
     );
@@ -410,8 +466,7 @@ export function createChat(vs) {
   const paintSend = () => {
     const running = session.running;
     const can = running || !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
-    // running: the OpenFini mark pulses; hovering or focusing the button shows the stop square
-    sendBtn.replaceChildren(...(running ? [markEl("of-composer__mark"), iconEl("stop-fill")] : [iconEl("arrow-up")]));
+    sendBtn.replaceChildren(iconEl(running ? "stop-fill" : "arrow-up")); // Stop is always visible during a run
     sendBtn.classList.toggle("running", running);
     sendBtn.classList.toggle("idle", !can);
     sendBtn.setAttribute("aria-disabled", String(!can));
@@ -768,24 +823,29 @@ export function createChat(vs) {
   mic.after(voiceBtn);
   paintVoice();
   // ------------------------------------------------------------ pills
-  const MODES = { careful: "Ask for every change", balanced: "Ask for risky steps", auto: "Auto-apply" };
+  const MODES = { careful: N_("Ask for every change"), balanced: N_("Ask for risky steps"), auto: N_("Auto-apply") };
+  const THINKING = { off: N_("Thinking off"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high") };
   function paintPills() {
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
-    modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${p?.label || "Provider"} · ${s.model.split("/").pop()}` : "Demo (offline)"}${ov.model ? " (this chat)" : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
-    modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${MODES[s.approval]}${ov.approval ? " (this chat)" : ""}`));
+    modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${t(p?.label || "Provider")} · ${s.model.split("/").pop()}` : "Demo (offline)"}${ov.model ? " (this chat)" : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
+    modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${t(MODES[s.approval])}${ov.approval ? ` ${t("(this chat)")}` : ""}`));
     paintVoice();
-    thinkPill.replaceChildren(iconEl("lightbulb"), h("span", s.reasoning === "off" ? "Thinking off" : `Thinking ${s.reasoning}`));
+    thinkPill.replaceChildren(iconEl("lightbulb"), h("span", t(THINKING[s.reasoning] || THINKING.off)));
     paintSend();
   }
   modelPill.addEventListener("click", () => vs.openModelPicker(modelPill));
   modePill.addEventListener("click", () => {
     const r = modePill.getBoundingClientRect();
     const own = session.overrides?.approval;
-    showContextMenu(app, r.left, r.top - 160, [
-      ...Object.entries(MODES).map(([k, v]) => ({ label: v, checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
-      { label: own ? "Use the default mode in this chat" : "Pin this mode to this chat (then changes apply only here)", run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
+    const toggle = (key, label) => ({ label, checked: vibeStore.settings[key] !== false, run: () => vibeStore.saveSettings({ [key]: vibeStore.settings[key] === false }) });
+    showContextMenu(app, r.left, r.top - 230, [
+      ...Object.entries(MODES).map(([k, v]) => ({ label: t(v), checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
+      { label: own ? t("Use the default mode in this chat") : t("Pin this mode to this chat (then changes apply only here)"), run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
+      "-",
+      toggle("planApps", t("Show a plan before building an app")),
+      toggle("autoFix", t("Fix errors in apps automatically")),
     ]);
   });
   thinkPill.addEventListener("click", () => {
@@ -841,7 +901,7 @@ export function createChat(vs) {
         const b = assistantBubble();
         endThinking(b);
         endText();
-        tools.add(b, ev.id, ev.name, ev.input);
+        if (ev.name !== "propose_plan") tools.add(b, ev.id, ev.name, ev.input); // the card says it all
         break;
       }
       case "tool_end":

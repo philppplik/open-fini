@@ -79,8 +79,8 @@ export function createMcpServerPanel(vs) {
       for (const e of steps.slice(0, 20)) {
         const what = [clock(e.at), e.docTitle, e.ok ? "" : t("failed: {error}", { error: e.error || "" }), e.undone ? t("undone") : ""].filter(Boolean).join(" · ");
         list.append(h("div.of-vmem__item", { role: "listitem" }, iconEl(e.scope === "read" ? "eye" : "pencil"), h("div.of-vmem__text", h("span", e.title), h("small", what)),
-          e.run && !e.undone ? h("div.of-vmem__acts", act("arrow-counterclockwise", t("Undo"), t("Take this change back"), () => {
-            const r = mod.undoActivity(e.id);
+          e.run && !e.undone ? h("div.of-vmem__acts", act("arrow-counterclockwise", t("Undo"), t("Take this change back"), async () => {
+            const r = await mod.undoActivity(e.id);
             if (!r.undone) throw new Error(t(NOT_UNDONE[r.code] || NOT_UNDONE.gone));
           })) : null));
       }

@@ -5,6 +5,7 @@ import { History } from "./history.js";
 import { createNode, walk } from "./nodes.js";
 import { DEFAULT_SWATCHES } from "./color.js";
 import { writeVersion } from "./ofini-migrate.js";
+import { masterSync } from "../engine/layout/masters.js";
 
 const UNDEF = Symbol("undef");
 
@@ -148,6 +149,7 @@ export class Doc extends Emitter {
     let result;
     try {
       result = fn();
+      if (t.ops.length && this.masters.length) masterSync.run?.(this, t.ops);
     } catch (err) {
       this._tx = null;
       for (let i = t.ops.length - 1; i >= 0; i--) t.ops[i].undo();
@@ -167,6 +169,25 @@ export class Doc extends Emitter {
     this.rev++;
     this.modifiedAt = Date.now();
     this.saved = false;
+  }
+
+  /**
+   * Runs a save. While `write` works (serializing, a file dialog, the disk), `saved` is null: an edit made meanwhile
+   * sets it to false as always, and `written()` then leaves it false, because that edit is not in the file.
+   */
+  async saving(write) {
+    const was = this.saved;
+    this.saved = null;
+    try {
+      return await write();
+    } finally {
+      if (this.saved === null) this.saved = was; // cancelled or failed
+    }
+  }
+
+  /** Called inside `saving` once the file is on disk. */
+  written() {
+    this.saved = this.saved !== false;
   }
 
   #emitChange(t) {
@@ -300,6 +321,7 @@ export class Doc extends Emitter {
     let bytes = 0;
     if (prev.path || next.path) bytes = 256;
     return {
+      ...(isNode && { target, keys: Object.keys(next) }), // read by engine/layout/master-sync.js, like added, removed and story
       redo: () => assign(next),
       undo: () => assign(prev),
       touched: isNode ? [target] : [],
@@ -340,6 +362,8 @@ export class Doc extends Emitter {
   insert(node, parent, index = parent.children.length) {
     const page = parent._page;
     const op = {
+      added: node,
+      parent,
       redo: () => {
         parent.children.splice(index, 0, node);
         this.#indexSubtree(node, page, parent, true);
@@ -364,6 +388,7 @@ export class Doc extends Emitter {
     const index = parent.children.indexOf(node);
     const page = node._page;
     const op = {
+      removed: node,
       redo: () => {
         const i = parent.children.indexOf(node);
         if (i >= 0) parent.children.splice(i, 1);
@@ -485,7 +510,7 @@ export class Doc extends Emitter {
       name: opts.name || `Page ${this.pages.length + 1}`,
       w: opts.w ?? ref?.w ?? 1920,
       h: opts.h ?? ref?.h ?? 1080,
-      bg: opts.bg === undefined ? ref?.bg ?? "#ffffff" : opts.bg,
+      bg: opts.bg === undefined ? (ref ? ref.bg : "#ffffff") : opts.bg, // null = transparent
       x: opts.x ?? (ref ? ref.x + ref.w + 80 : 0),
       y: opts.y ?? ref?.y ?? 0,
       margins: opts.margins || (ref ? { ...ref.margins } : undefined),
@@ -559,12 +584,14 @@ export class Doc extends Emitter {
     );
   }
 
-  addMaster(name = "Master A") {
-    const m = makePage({ name, w: this.pages[0]?.w, h: this.pages[0]?.h, bg: null });
+  /** Adds a master page. `o`: fields of makePage, and `spread` for a left and a right side (engine/layout/masters.js). */
+  addMaster(name = "Master A", { spread, ...o } = {}, index = this.masters.length) {
+    const m = makePage({ w: this.pages[0]?.w, h: this.pages[0]?.h, ...o, name, bg: null });
+    if (spread) m.spread = true;
     this._do(
       {
         redo: () => {
-          this.masters.push(m);
+          this.masters.splice(index, 0, m);
           m.root._page = m;
           this.#indexSubtree(m.root, m, null, true);
         },
@@ -579,6 +606,35 @@ export class Doc extends Emitter {
       { label: "Add Master" },
     );
     return m;
+  }
+
+  /** Deletes a master page. The caller first gives its pages another master or none (master-ops.js ▸ deleteMaster). */
+  removeMaster(m) {
+    const index = this.masters.indexOf(m);
+    if (index < 0) return;
+    this._do(
+      {
+        redo: () => {
+          this.masters.splice(this.masters.indexOf(m), 1);
+          this.#indexSubtree(m.root, m, null, false);
+        },
+        undo: () => {
+          this.masters.splice(index, 0, m);
+          this.#indexSubtree(m.root, m, null, true);
+        },
+        structure: true,
+        meta: true,
+      },
+      { label: "Delete Master" },
+    );
+  }
+
+  /** Switches facing pages and arranges the pasteboard, as one undo step. */
+  setFacing(facing) {
+    this.tx("Facing Pages", () => {
+      this.set(this.settings, { facing });
+      this.relayoutPages(facing);
+    });
   }
 
   // ------------------------------------------------------------ stories & assets
@@ -600,6 +656,7 @@ export class Doc extends Emitter {
       () =>
         this._do(
           {
+            story: id,
             redo: () => {
               entry.story = story;
               for (const f of frames) this.touch(f);
@@ -627,6 +684,7 @@ export class Doc extends Emitter {
     this.tx(label, () =>
       this._do(
         {
+          story: id,
           redo: () => {
             entry.defaults = clone(next);
             for (const f of frames) this.touch(f);
@@ -643,12 +701,14 @@ export class Doc extends Emitter {
     );
   }
 
-  /** Text frames displaying a story, in flow order. */
+  /** Text frames displaying a story, in flow order. A story lives on the pages or on master pages, never on both. */
   framesOfStory(id) {
     const frames = [];
-    this.walkAll((n) => {
+    const add = (n) => {
       if (n.type === "text" && n.storyId === id) frames.push(n);
-    });
+    };
+    this.walkAll(add);
+    if (!frames.length) for (const m of this.masters) walk(m.root, add);
     frames.sort((a, b) => (a.flowIndex ?? 0) - (b.flowIndex ?? 0));
     return frames;
   }
@@ -723,6 +783,7 @@ export class Doc extends Emitter {
     const copy = clone(node);
     const remap = (src, dst) => {
       dst.id = uid("n");
+      delete dst.fromMaster; // a copy is a normal item
       if (src.type === "pixel") {
         const sc = this.pixels.get(src.id);
         if (sc) {

@@ -125,6 +125,10 @@ function boot() {
 
   function sync() {
     const s = core.state;
+    // a transparent canvas: what is behind the file (an embedding page) shows through
+    const clear = core.clearColor();
+    doc.documentElement.classList.toggle("is-clear", !!clear);
+    viewport.style.background = clear || "";
     flowSel.replaceChildren();
     const cur = el("option", null, label("current", "Current frame"));
     cur.value = "";

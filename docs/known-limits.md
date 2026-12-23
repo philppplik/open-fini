@@ -7,6 +7,8 @@ Legend: **Unverified** = built and unit-tested but never run in the real environ
 ## Verification gaps (built, never run for real)
 
 - **Desktop app runs** (Tauri): native glass materials (Mica/Acrylic/vibrancy), `run_command`, preview server, TeX compile, tunnel launcher, built-in relay on a real LAN.
+- **Folders on disk and linked files** ([ADR 0040](adr/0040-folders-on-disk.md)): the Rust part was tested on Windows on its own and the interface in a browser with a folder of its private file system; both together in the Tauri app were not run. The browser's folder picker and its permission question were not exercised.
+- **Apps with a server** ([ADR 0041](adr/0041-vibe-app-builder.md)): the template was installed, started, broken and built with Node on Windows, and the control of the server is tested with a stand-in for the process host. The whole way inside the Tauri app (choose a folder, trust, install, start, open in the browser) was not run.
 - **Collaboration window** ([ADR 0030](adr/0030-collab-native-window.md)): the desktop window (creation with the label `collab`, focus instead of a second window, frameless header with drag region and buttons, remembered position on mixed-DPI monitors, closing with the main window) and real browser popups (the bridge was checked between two browser tabs only).
 - **Real devices and networks:** multi-device collab over LAN/WAN, phones and tablets, small-screen header on real small displays.
 - **Real AI models:** tool-calling behavior across providers, orchestrator (`plan_work`), OpenAI plan sign-in (preview terms), MCP OAuth against real servers.
@@ -24,9 +26,15 @@ Legend: **Unverified** = built and unit-tested but never run in the real environ
 ## Vibe / AI
 
 - **Computer use** ([vibe-computer-use.md](vibe-computer-use.md)): desktop app on Windows and macOS only (not Linux, not the browser). Real control of a desktop has not been verified end to end yet; macOS code is compiled by the release workflow only. No control of elevated windows or the secure desktop on Windows. Password fields cannot be detected (policy, card/IBAN/key detection and a window-title heuristic instead). Deny-listed windows are blacked out by their bounds; nothing else on screen is redacted. No native Anthropic computer tool type, no view-only screen sharing in the browser.
+- **Apps** ([Building apps](vibe-studio.md#building-apps)): the preview of an app with a server opens in the system browser, not in OpenFini. Data is not shared live in rooms. *Open in Browser* and single-file exports of a simple app have no database. Plans are recognized in English and German requests. Checkpoints do not survive a restart.
 - **RAG:** no OCR engine is bundled; scanned PDF pages are skipped unless an extension registers an `ocr` engine ([engines.md](engines.md)).
 - **Voice:** no local speech recognizer is bundled (pluggable `stt` engine; whisper.cpp WebAssembly not built). Spoken replies do not use registered `tts` engines yet.
-- Not built from the post-1.0 batch: integrated terminal console in the Code studio, `ofini` CLI/TUI.
+- Not built from the post-1.0 batch: `ofini` CLI/TUI.
+
+## Code studio
+
+- **Folders on disk** ([ADR 0040](adr/0040-folders-on-disk.md)): the Source Control panel does not work on them (use Git in the terminal). A folder dropped into the desktop window opens as a copy, because the window does not learn its path. What `run_command` changed is not undone with the run. *Edit together* and publishing read the whole folder, at most 200 MB.
+- **Linked files of a single page**: files that scripts load while they run are not found.
 
 ## Pixel studio
 
@@ -50,7 +58,7 @@ Partial: content-aware fill and the object eraser switch from patch synthesis to
 - **Partial:** docking ([workspaces.md](workspaces.md), [ADR 0033](adr/0033-docking-layout.md)) covers every studio: Vector, Pixel, Layout, Code (sidebar, bottom and style panels), Scene (Media, Effects, Inspector), Vibe (Chats, Canvas, Activity) and the Office apps Document (Outline, Styles), Presentation (Slides) and Whiteboard (Comments, Outline, Properties, Library).
 - **Missing:** the Scene timeline and the Code editor/preview stay in the central area (the engine's central area is the canvas); only their side panels dock. The Spreadsheet has no panels to dock (its sheet tabs and formula bar are part of the grid). The Presentation app has a single panel, so it has no extra workspace; the ribbons and toolbars of the Office apps are not panels.
 - **Partial:** tearing a panel off into its own window ([workspaces.md](workspaces.md#tear-a-panel-off-into-its-own-window)). The panel window is an empty page the main window fills, so menus, dialogs, toasts and tooltips a torn-off panel opens appear in the main window, the panel window has no right-click menu, and a panel cannot be dragged from one panel window into another or into the app (use *Dock Back* or *Window ▸ Dock Back All Windows*). Browsers open one popup per click, so after a reload or when several torn-off panels come back at once the others wait in the app with an *Open in Window* button. The desktop path (a Tauri window answering `window.open`, ADR 0033) was written against Tauri 2.12 and is not verified on Windows, macOS or Linux yet; the browser path was checked with a same-origin frame standing in for the popup.
-- **Partial:** on narrow windows (960 px and less) the left and right docks slide in as overlays; floating panels and the bottom dock stay as they are.
+- **Partial:** on narrow windows (960 px and less) the left and right docks are drawers ([workspaces.md](workspaces.md#narrow-windows)); floating panels and the bottom dock stay as they are. The layout is checked at 390, 600, 768 and 1024 px in headless Chromium (`npm run check:layout`), not on phones; many tools still expect a mouse.
 
 ## Performance and size budget
 

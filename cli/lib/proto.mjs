@@ -23,7 +23,8 @@ import { expandAll } from "./glob.mjs";
 import { CliError, EXIT } from "./project.mjs";
 import { plural, withoutExt, readInput, writeOutput, replaceFile, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { readProto, assertWritable, protoBytes, pagesOf, findPage, topLayers, topOf, findNodes, parseModes, sizeText, fmtNum, withModes } from "./proto-model.mjs";
-import { renderSvg } from "./proto-svg.mjs";
+import { renderSvg } from "../../app/src/engine/proto/svg.js";
+import { TRANSPARENT, backdrop, isClear, pageColor } from "../../app/src/engine/proto/page-bg.js";
 import { LINT_RULES, lintModel, applyFixes, resolveRules, RULE_ALIASES } from "./proto-lint.mjs";
 import { IMPORT_COMMAND } from "./proto-import.mjs";
 import { LINK_COMMAND } from "./proto-link.mjs";
@@ -61,7 +62,7 @@ const loadNotes = (ctx, state) => {
 function designInfo(state) {
   const { model, load } = state;
   const s = summarize(model);
-  const pages = pagesOf(model).map((p) => ({ ...p, frames: topLayers(model, p.id).filter((n) => n.type === "frame").map((n) => ({ id: n.id, name: n.name || "", size: sizeText(n) })) }));
+  const pages = pagesOf(model).map((p) => ({ ...p, background: isClear(pageColor(model, p.id)) ? "transparent" : pageColor(model, p.id), frames: topLayers(model, p.id).filter((n) => n.type === "frame").map((n) => ({ id: n.id, name: n.name || "", size: sizeText(n) })) }));
   const nodes = Object.values(model.nodes || {}).filter(isObj);
   const components = nodes
     .filter((n) => n.type === "componentSet" || (n.type === "component" && model.nodes[n.parent]?.type !== "componentSet"))
@@ -79,7 +80,7 @@ function designInfo(state) {
 
 function infoText(c, file, i) {
   const rows = [];
-  rows.push(["pages", i.pages.map((p) => `${p.name} (${p.id}${p.frames.length ? `, ${plural(p.frames.length, "frame")}` : ""})`).join(", ")]);
+  rows.push(["pages", i.pages.map((p) => `${p.name} (${p.id}${p.background === "transparent" ? ", transparent" : ""}${p.frames.length ? `, ${plural(p.frames.length, "frame")}` : ""})`).join(", ")]);
   const byType = Object.entries(i.summary.byType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(", ");
   rows.push(["layers", i.summary.nodes ? `${i.summary.nodes}: ${byType}` : "0"]);
   const frames = i.pages.flatMap((p) => p.frames);
@@ -351,7 +352,8 @@ async function cmdRender(flags, args, ctx) {
   for (const key of keys) {
     let res;
     try {
-      res = renderSvg(model, key, opts);
+      const own = opts.background === "page" ? { ...opts, background: backdrop(model, model.nodes[key.split("/")[0]]?.page) } : opts;
+      res = renderSvg(model, key, own);
     } catch (e) {
       throw new CliError(e.message, EXIT.PROBLEMS);
     }
@@ -643,6 +645,34 @@ async function cmdApply(flags, args, ctx) {
   return 0;
 }
 
+// ------------------------------------------------------------------------------------------------ page
+
+/** Sets a page's name and background; `transparent` is a color with alpha 0. */
+async function cmdPage(flags, args, ctx) {
+  needArgs(args, 1, "file");
+  const { input, state } = openDesign(ctx, args[0], flags);
+  const page = findPage(state.model, flags.page);
+  const set = {};
+  if (flags.rename !== undefined) set.name = String(flags.rename);
+  if (flags.background !== undefined) {
+    const v = String(flags.background).toLowerCase();
+    if (v !== "transparent" && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/.test(v)) throw new UsageError("--background takes transparent, #rrggbb or #rrggbbaa.");
+    set.bg = v === "transparent" ? TRANSPARENT : v;
+  }
+  if (!Object.keys(set).length) throw new UsageError("Give --background or --rename.");
+  assertWritable(state);
+  const res = apply(state.model, { op: "page.update", id: page.id, set });
+  const v = validate(res.model);
+  if (!v.ok) throw new CliError(`The result is not a valid design: ${v.errors.slice(0, 3).map(problemText).join("; ")}`, EXIT.PROBLEMS);
+  const changed = res.model !== state.model;
+  const written = changed ? saveDesign(ctx, flags, input, state, res.model) : null;
+  const color = pageColor(res.model, page.id);
+  const out = { file: args[0], page: page.id, name: res.model.pages[page.id].name, background: isClear(color) ? "transparent" : color, changed, written };
+  if (ctx.out.json) ctx.out.data(out);
+  else if (written !== "-") ctx.out.result(`${!changed ? "No change" : written ? `${ctx.out.c.green("wrote")} ${written}` : ctx.out.c.dim("dry run: valid")}: ${out.name} (${out.page}), background ${out.background}`);
+  return 0;
+}
+
 // ------------------------------------------------------------------------------------------------ flows
 
 /** Prototype flows of a design: start frames, the screens each flow reaches, and their interactions. */
@@ -725,7 +755,7 @@ export const PROTO_COMMANDS = {
   render: {
     summary: "Render layers to SVG through the pure layout solver (approximate)",
     usage: "ofini proto render <file> [--node <ids> | --page <p>] [--out <file|folder/>] [--mode <modes>]",
-    flags: { ...IO, ...FORCE, ...MODE, node: { type: "string", desc: "Layers to render (ids, names or n5/n22 keys); default: the top-level layers of the page" }, page: { type: "string", short: "p", desc: "Page id, name or number (default: the first page)" }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, format: { type: "string", short: "t", desc: "svg (png needs the app: exit code 4)" }, scale: { type: "string", desc: "Size factor of the SVG (default 1)" }, background: { type: "string", desc: "Background color behind the layer, e.g. #ffffff" }, media: { type: "string", desc: "Images: embed (default), link (media/<id>.<ext>) or none" } },
+    flags: { ...IO, ...FORCE, ...MODE, node: { type: "string", desc: "Layers to render (ids, names or n5/n22 keys); default: the top-level layers of the page" }, page: { type: "string", short: "p", desc: "Page id, name or number (default: the first page)" }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, format: { type: "string", short: "t", desc: "svg (png needs the app: exit code 4)" }, scale: { type: "string", desc: "Size factor of the SVG (default 1)" }, background: { type: "string", desc: "Behind the layer: a color such as #ffffff, or page for the page's background (nothing when that is transparent). Default: nothing" }, media: { type: "string", desc: "Images: embed (default), link (media/<id>.<ext>) or none" } },
     run: cmdRender,
     examples: ["ofini proto render app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto render app.ofini --page 2 -o shots/ --mode Theme=dark", "ofini proto render app.ofini --node Checkout -o - > checkout.svg"],
   },
@@ -743,6 +773,13 @@ export const PROTO_COMMANDS = {
     flags: { ...IO, ...FORCE, ...MODE, format: { type: "string", short: "t", desc: `${CODE_FORMATS.join(", ")} (default html)` }, target: { type: "string", desc: "Same as --format" }, node: { type: "string", desc: "Layers or components to export (ids or names, comma-separated); default: every top-level layer" }, page: { type: "string", short: "p", desc: "Only this page (id, name or number)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-<format>), or - to print the text files" }, js: { type: "bool", desc: "React: JavaScript (.jsx) instead of TypeScript" }, "data-ids": { type: "bool", desc: "Mark elements with data-proto-id (layer ids)" }, "keep-wrappers": { type: "bool", desc: "Keep frames that only wrap one layer" }, flow: { type: "string", desc: "prototype-html: the flow to start with (id or name; default the first flow)" } },
     run: cmdExport,
     examples: ["ofini proto export app.ofini", "ofini proto export app.ofini -t react -o web/", "ofini proto export app.ofini -t react-tailwind --node Button,Card", "ofini proto export app.ofini -t swiftui --page Screens -o ios/", "ofini proto export app.ofini --node Checkout -o - | less", "ofini proto export app.ofini -t prototype-html --flow Onboarding -o demo.html"],
+  },
+  page: {
+    summary: "Set the background or name of a page; the background can be transparent",
+    usage: "ofini proto page <file> [--page <p>] [--background transparent|#rrggbb] [--rename <name>] (--out <file> | --in-place | --dry-run)",
+    flags: { ...IO, ...WRITE, page: { type: "string", short: "p", desc: "Page id, name or number (default: the first page)" }, background: { type: "string", desc: "transparent, #rrggbb or #rrggbbaa" }, rename: { type: "string", desc: "New name of the page" } },
+    run: cmdPage,
+    examples: ["ofini proto page app.ofini --background transparent --in-place", "ofini proto page app.ofini --page 2 --background '#101014' -o dark.ofini"],
   },
   import: IMPORT_COMMAND,
   link: LINK_COMMAND,

@@ -178,7 +178,13 @@ export const ANCHOR = V.obj(
   ["kind"],
 );
 
-const COMMENT_MSG = V.obj({ id: V.id(), author: V.member(), nick: V.text(LIMITS.nick), color: V.str(7, { re: COLOR_RE }), text: V.text(LIMITS.commentText, { min: 1 }), ts: V.int(0, 1e14), edited: V.int(0, 1e14), deleted: V.bool(), mentions: V.arr(V.member(), LIMITS.mentions), ai: V.bool() }, ["id", "author", "text", "ts"]);
+const COMMENT_FIELDS = V.obj({ id: V.id(), author: V.member(), nick: V.text(LIMITS.nick), color: V.str(7, { re: COLOR_RE }), text: V.text(LIMITS.commentText), ts: V.int(0, 1e14), edited: V.int(0, 1e14), deleted: V.bool(), mentions: V.arr(V.member(), LIMITS.mentions), ai: V.bool() }, ["id", "author", "text", "ts"]);
+/** Only a deleted message has no text (the thread keeps its place; a whole thread must not fail because of it). */
+const COMMENT_MSG = (v, p) => {
+  const m = COMMENT_FIELDS(v, p);
+  if (!m.deleted && !m.text.trim()) fail(`${p}.text is empty`);
+  return m;
+};
 export const THREAD = V.obj(
   { id: V.id(), anchor: ANCHOR, author: V.member(), nick: V.text(LIMITS.nick), color: V.str(7, { re: COLOR_RE }), ts: V.int(0, 1e14), resolved: V.bool(), resolvedBy: V.text(LIMITS.nick), resolvedAt: V.int(0, 1e14), messages: V.arr(COMMENT_MSG, 200), ai: V.bool() },
   ["id", "anchor", "author", "ts", "messages"],

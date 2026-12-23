@@ -8,22 +8,22 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 | Studio | Commands | Assistant tools | of these read-only | Tools with shared | Skills | MCP tools | CLI commands |
 | --- | --: | --: | --: | --: | --: | --: | --: |
-| Vector | 15 | 4 | 0 | 35 | 6 | 4 | 0 |
-| Pixel | 45 | 19 | 3 | 50 | 3 | 17 | 0 |
-| Layout | 41 | 18 | 8 | 49 | 10 | 18 | 6 |
+| Vector | 15 | 4 | 0 | 38 | 6 | 4 | 0 |
+| Pixel | 45 | 19 | 3 | 53 | 3 | 17 | 0 |
+| Layout | 50 | 20 | 9 | 54 | 10 | 20 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 54 | 0 |
-| Vibe | 10 | 33 | 20 | 33 | 2 | 5 | 0 |
-| Document | 92 | 25 | 6 | 34 | 7 | 25 | 0 |
+| Vibe | 10 | 37 | 22 | 37 | 2 | 5 | 0 |
+| Document | 95 | 28 | 6 | 37 | 8 | 28 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
-| Presentation | 60 | 18 | 1 | 27 | 2 | 18 | 0 |
+| Presentation | 69 | 19 | 1 | 28 | 2 | 19 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 21 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 55 | 0 |
-| Proto | 91 | 34 | 8 | 34 | 15 | 43 | 14 |
+| Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
 | World | 218 | 15 | 4 | 15 | 9 | 15 | 25 |
-| Shared: Vector, Pixel, Layout | 68 | 31 | 12 | — | 0 | 30 | 0 |
+| Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
-| Whole app | 77 | 68 | 43 | — | 18 | 34 | 23 |
-| **Total** | **1061** | **428** | **148** | — | **104** | **366** | **68** |
+| Whole app | 80 | 68 | 43 | — | 18 | 34 | 24 |
+| **Total** | **1088** | **441** | **153** | — | **105** | **375** | **80** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -34,10 +34,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation.
 * Studios without MCP tools: none.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 344 of 428.
-* Assistant tools no skill names: 120 of 428.
-* Size of all tool definitions together: about 96k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 4 of 1061. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 353 of 441.
+* Assistant tools no skill names: 126 of 441.
+* Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1088. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -66,13 +66,13 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, chart (2): `chart.editData`, `chart.gallery`
 * Commands, doc (4): `doc.addMaster`, `doc.addPage`, `doc.deletePage`, `doc.duplicatePage`
-* Commands, layout (9): `layout.addFlowFrame`, `layout.autoflow`, `layout.dataMerge`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.toc`, `layout.unlinkFrames`
+* Commands, layout (18): `layout.addFlowFrame`, `layout.applyMaster`, `layout.autoflow`, `layout.dataMerge`, `layout.deleteMaster`, `layout.detachMasterItems`, `layout.duplicateMaster`, `layout.facingPages`, `layout.hideMasterItems`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.masterOptions`, `layout.overrideMasterItems`, `layout.restoreMasterItems`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
 * Commands, text (4): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`, `text.outlines`
-* Assistant tools (18): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master`, `add_page`, `reorder_pages`
+* Assistant tools (20): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master_list`, `layout_master`, `layout_master_delete`, `add_page`, `reorder_pages`
 * Skills (10): `social-post`, `poster-layout`, `brand-kit`, `report-with-charts`, `presentation-layout`, `print-brochure`, `social-campaign-kit`, `data-viz-report`, `design-document`, `studio-guide-layout`
 * Assistant tools not offered over MCP (0): none
-* CLI commands (6): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout master-create`
+* CLI commands (16): `layout page-list`, `layout page-create`, `layout page-duplicate`, `layout page-move`, `layout page-delete`, `layout facing-update`, `layout master-list`, `layout master-create`, `layout master-duplicate`, `layout master-update`, `layout master-apply`, `layout master-delete`, `layout master-item-override`, `layout master-item-remove`, `layout master-item-restore`, `layout master-item-detach`
 
 ### Code
 
@@ -85,16 +85,16 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Vibe
 
 * Commands, vibe (10): `vibe.newChat`, `vibe.stop`, `vibe.stopAll`, `vibe.tabActivity`, `vibe.tabCanvas`, `vibe.tabKnowledge`, `vibe.tabModels`, `vibe.tabSkills`, `vibe.tabTools`, `vibe.undoRun`
-* Assistant tools (33): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`
+* Assistant tools (37): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * Skills (2): `multi-agent-project-lead`, `studio-guide-vibe`
-* Assistant tools not offered over MCP (28): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `find_tools`, `call_tool`, `read_result`, `restore_checkpoint`
+* Assistant tools not offered over MCP (32): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `find_tools`, `call_tool`, `read_result`, `restore_checkpoint`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * CLI commands (0): none
 
 ### Document
 
-* Commands, office (92): `office.acceptAll`, `office.alignCenter`, `office.alignLeft`, `office.alignRight`, `office.bold`, `office.bullets`, `office.cellShading`, `office.clearFormatting`, `office.colLeft`, `office.colRight`, `office.copy`, `office.cut`, `office.darkPage`, `office.deleteCol`, `office.deleteRow`, `office.deleteTable`, `office.design`, `office.distributeColumns`, `office.editTextBox`, `office.export`, `office.exportDocx`, `office.exportHtml`, `office.exportMd`, `office.exportOdt`, `office.exportPdf`, `office.exportRtf`, `office.exportTxt`, `office.find`, `office.fitTable`, `office.headerFooter`, `office.headerRow`, `office.heading1`, `office.heading2`, `office.heading3`, `office.home`, `office.imageProperties`, `office.importReport`, `office.indent`, `office.insertDate`, `office.insertFootnote`, `office.insertImage`, `office.insertLink`, `office.insertPageBreak`, `office.insertPageNumber`, `office.insertRule`, `office.insertSectionBreak`, `office.insertTable`, `office.insertTextBox`, `office.insertToc`, `office.italic`, `office.justify`, `office.mergeCells`, `office.normal`, `office.numbering`, `office.openLink`, `office.outdent`, `office.pageSetup`, `office.paragraph`, `office.paste`, `office.pastePlain`, `office.printLayout`, `office.properties`, `office.rejectAll`, `office.removeHighlight`, `office.removeLink`, `office.replace`, `office.review`, `office.rowAbove`, `office.rowBelow`, `office.selectAll`, `office.showOutline`, `office.showStyles`, `office.sortAsc`, `office.sortDesc`, `office.spellcheck`, `office.splitCell`, `office.strike`, `office.styles`, `office.subscript`, `office.superscript`, `office.tableBorders`, `office.tableStyles`, `office.totalRow`, `office.trackChanges`, `office.underline`, `office.updateStyle`, `office.webLayout`, `office.wordCount`, `office.zoom100`, `office.zoomIn`, `office.zoomOut`, `office.zoomWidth`
-* Assistant tools (25): `office_new_document`, `office_read_document`, `office_find`, `office_insert_blocks`, `office_replace_text`, `office_set_style`, `office_apply_format`, `office_insert_table`, `office_set_page_setup`, `office_export`, `office_list_sections`, `office_read_section`, `office_rewrite_section`, `office_move_section`, `office_check_accessibility`, `office_apply_design`, `office_update_style`, `office_table_style`, `office_insert_section_break`, `office_insert_text_box`, `office_insert_toc`, `office_track_changes`, `office_design_info`, `office_table_edit`, `office_insert_styled_table`
-* Skills (7): `write-business-document`, `write-report`, `polish-document`, `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `studio-guide-document`
+* Commands, office (95): `office.acceptAll`, `office.alignCenter`, `office.alignLeft`, `office.alignRight`, `office.bold`, `office.bullets`, `office.cellShading`, `office.clearFormatting`, `office.colLeft`, `office.colRight`, `office.copy`, `office.cut`, `office.darkPage`, `office.deleteCol`, `office.deleteRow`, `office.deleteTable`, `office.design`, `office.distributeColumns`, `office.editTextBox`, `office.export`, `office.exportDocx`, `office.exportHtml`, `office.exportMd`, `office.exportOdt`, `office.exportPdf`, `office.exportRtf`, `office.exportTxt`, `office.find`, `office.fitTable`, `office.headerFooter`, `office.headerRow`, `office.heading1`, `office.heading2`, `office.heading3`, `office.home`, `office.imageProperties`, `office.importReport`, `office.indent`, `office.insertCaption`, `office.insertCrossReference`, `office.insertDate`, `office.insertFootnote`, `office.insertImage`, `office.insertLink`, `office.insertPageBreak`, `office.insertPageNumber`, `office.insertRule`, `office.insertSectionBreak`, `office.insertTable`, `office.insertTextBox`, `office.insertToc`, `office.italic`, `office.justify`, `office.mailMerge`, `office.mergeCells`, `office.normal`, `office.numbering`, `office.openLink`, `office.outdent`, `office.pageSetup`, `office.paragraph`, `office.paste`, `office.pastePlain`, `office.printLayout`, `office.properties`, `office.rejectAll`, `office.removeHighlight`, `office.removeLink`, `office.replace`, `office.review`, `office.rowAbove`, `office.rowBelow`, `office.selectAll`, `office.showOutline`, `office.showStyles`, `office.sortAsc`, `office.sortDesc`, `office.spellcheck`, `office.splitCell`, `office.strike`, `office.styles`, `office.subscript`, `office.superscript`, `office.tableBorders`, `office.tableStyles`, `office.totalRow`, `office.trackChanges`, `office.underline`, `office.updateStyle`, `office.webLayout`, `office.wordCount`, `office.zoom100`, `office.zoomIn`, `office.zoomOut`, `office.zoomWidth`
+* Assistant tools (28): `office_new_document`, `office_read_document`, `office_find`, `office_insert_blocks`, `office_replace_text`, `office_set_style`, `office_apply_format`, `office_insert_table`, `office_set_page_setup`, `office_export`, `office_list_sections`, `office_read_section`, `office_rewrite_section`, `office_move_section`, `office_check_accessibility`, `office_apply_design`, `office_update_style`, `office_table_style`, `office_insert_section_break`, `office_insert_text_box`, `office_insert_toc`, `office_insert_caption`, `office_insert_reference`, `office_mail_merge`, `office_track_changes`, `office_design_info`, `office_table_edit`, `office_insert_styled_table`
+* Skills (8): `write-business-document`, `write-report`, `mail-merge-letters`, `polish-document`, `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `studio-guide-document`
 * Assistant tools not offered over MCP (0): none
 * CLI commands (0): none
 
@@ -108,8 +108,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Presentation
 
-* Commands, slides (60): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.back`, `slides.background`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.footer`, `slides.format`, `slides.forward`, `slides.front`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.refreshCharts`, `slides.resetLayout`, `slides.rotate`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.none`, `slides.transition.slide`, `slides.underline`
-* Assistant tools (18): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`
+* Commands, slides (69): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.animate`, `slides.animate.emphasis-pulse`, `slides.animate.in-fade`, `slides.animate.in-fly`, `slides.animate.none`, `slides.animate.out-fade`, `slides.animate.path-right`, `slides.animations`, `slides.back`, `slides.background`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.footer`, `slides.format`, `slides.forward`, `slides.front`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.previewAnimations`, `slides.refreshCharts`, `slides.resetLayout`, `slides.rotate`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.none`, `slides.transition.slide`, `slides.underline`
+* Assistant tools (19): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`, `slides_animate`
 * Skills (2): `make-pitch-deck`, `studio-guide-slides`
 * Assistant tools not offered over MCP (0): none
 * CLI commands (0): none
@@ -132,12 +132,12 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Proto
 
-* Commands, proto (91): `proto.addFlow`, `proto.addFrame`, `proto.addLaptopFrame`, `proto.addLayoutGrid`, `proto.addPage`, `proto.addPhoneFrame`, `proto.addTabletFrame`, `proto.addWatchFrame`, `proto.autoLayout`, `proto.bool.exclude`, `proto.bool.intersect`, `proto.bool.subtract`, `proto.bool.union`, `proto.bringForward`, `proto.bringToFront`, `proto.clearGuides`, `proto.combineVariants`, `proto.copy`, `proto.copySvg`, `proto.createComponent`, `proto.cut`, `proto.delete`, `proto.deselect`, `proto.detachInstance`, `proto.duplicate`, `proto.editText`, `proto.editVector`, `proto.exportPrototype`, `proto.flatten`, `proto.goToMain`, `proto.gridLayout`, `proto.group`, `proto.import`, `proto.linkCode`, `proto.linkSelection`, `proto.modeDesign`, `proto.modePrototype`, `proto.openInCode`, `proto.outlineStroke`, `proto.paste`, `proto.path.offset`, `proto.path.pixel`, `proto.path.reverse`, `proto.path.simplify`, `proto.path.smooth`, `proto.placeImage`, `proto.play`, `proto.playWindow`, `proto.plugins`, `proto.plugins.dev`, `proto.plugins.installFolder`, `proto.plugins.installZip`, `proto.plugins.runLast`, `proto.plugins.stop`, `proto.refreshFromCode`, `proto.removeAutoLayout`, `proto.rename`, `proto.resetInstance`, `proto.resolveCode`, `proto.selectAll`, `proto.selectChildren`, `proto.selectParent`, `proto.sendBackward`, `proto.sendToBack`, `proto.syncCode`, `proto.toggleGuides`, `proto.toggleLayoutGrids`, `proto.toggleLock`, `proto.togglePrototype`, `proto.toggleRulers`, `proto.toggleVisible`, `proto.tool.comment`, `proto.tool.ellipse`, `proto.tool.frame`, `proto.tool.hand`, `proto.tool.image`, `proto.tool.line`, `proto.tool.move`, `proto.tool.pen`, `proto.tool.pencil`, `proto.tool.rect`, `proto.tool.shape`, `proto.tool.text`, `proto.tool.zoom`, `proto.ungroup`, `proto.unlinkSelection`, `proto.zoom100`, `proto.zoomFit`, `proto.zoomIn`, `proto.zoomOut`, `proto.zoomSelection`
+* Commands, proto (92): `proto.addFlow`, `proto.addFrame`, `proto.addLaptopFrame`, `proto.addLayoutGrid`, `proto.addPage`, `proto.addPhoneFrame`, `proto.addTabletFrame`, `proto.addWatchFrame`, `proto.autoLayout`, `proto.bool.exclude`, `proto.bool.intersect`, `proto.bool.subtract`, `proto.bool.union`, `proto.bringForward`, `proto.bringToFront`, `proto.clearGuides`, `proto.combineVariants`, `proto.copy`, `proto.copySvg`, `proto.createComponent`, `proto.cut`, `proto.delete`, `proto.deselect`, `proto.detachInstance`, `proto.duplicate`, `proto.editText`, `proto.editVector`, `proto.exportImage`, `proto.exportPrototype`, `proto.flatten`, `proto.goToMain`, `proto.gridLayout`, `proto.group`, `proto.import`, `proto.linkCode`, `proto.linkSelection`, `proto.modeDesign`, `proto.modePrototype`, `proto.openInCode`, `proto.outlineStroke`, `proto.paste`, `proto.path.offset`, `proto.path.pixel`, `proto.path.reverse`, `proto.path.simplify`, `proto.path.smooth`, `proto.placeImage`, `proto.play`, `proto.playWindow`, `proto.plugins`, `proto.plugins.dev`, `proto.plugins.installFolder`, `proto.plugins.installZip`, `proto.plugins.runLast`, `proto.plugins.stop`, `proto.refreshFromCode`, `proto.removeAutoLayout`, `proto.rename`, `proto.resetInstance`, `proto.resolveCode`, `proto.selectAll`, `proto.selectChildren`, `proto.selectParent`, `proto.sendBackward`, `proto.sendToBack`, `proto.syncCode`, `proto.toggleGuides`, `proto.toggleLayoutGrids`, `proto.toggleLock`, `proto.togglePrototype`, `proto.toggleRulers`, `proto.toggleVisible`, `proto.tool.comment`, `proto.tool.ellipse`, `proto.tool.frame`, `proto.tool.hand`, `proto.tool.image`, `proto.tool.line`, `proto.tool.move`, `proto.tool.pen`, `proto.tool.pencil`, `proto.tool.rect`, `proto.tool.shape`, `proto.tool.text`, `proto.tool.zoom`, `proto.ungroup`, `proto.unlinkSelection`, `proto.zoom100`, `proto.zoomFit`, `proto.zoomIn`, `proto.zoomOut`, `proto.zoomSelection`
 * Assistant tools (34): `proto_describe`, `proto_get_node`, `proto_search`, `proto_screenshot`, `proto_new`, `proto_create`, `proto_write_html`, `proto_update`, `proto_move`, `proto_vector`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_tokens`, `proto_to_code`, `proto_code_link`, `proto_lint`, `proto_fix`, `proto_responsive`, `proto_content`, `proto_rename`, `proto_from_screenshot`, `proto_design_system`, `proto_app`, `proto_restyle`, `proto_responsive_variant`, `proto_extract_components`, `proto_a11y`, `proto_copy`, `proto_critique`, `proto_template`, `proto_interaction`
 * Skills (15): `studio-guide-proto`, `proto-screen-from-brief`, `proto-screen-from-screenshot`, `proto-component-variants`, `proto-tokens-dark-mode`, `proto-handoff`, `proto-design-audit`, `proto-prototype-flow`, `proto-app-from-brief`, `proto-rebrand`, `proto-responsive-variants`, `proto-extract-components`, `proto-accessibility`, `proto-copywriting`, `proto-critique`
 * MCP tools with names of their own (32): `proto_list_documents`, `proto_get_tree`, `proto_get_node`, `proto_get_selection`, `proto_get_geometry`, `proto_screenshot`, `proto_get_tokens`, `proto_get_variables`, `proto_get_components`, `proto_generate_code`, `proto_lint`, `proto_search`, `proto_responsive`, `proto_get_comments`, `proto_create`, `proto_write_html`, `proto_write_svg`, `proto_update`, `proto_vector`, `proto_move`, `proto_delete`, `proto_duplicate`, `proto_component`, `proto_variables`, `proto_styles`, `proto_interaction`, `proto_set_tokens`, `proto_fix`, `proto_content`, `proto_rename`, `proto_apply_ops`, `proto_reply_comment`
 * Assistant tools not offered over MCP (1): `proto_from_screenshot`
-* CLI commands (14): `proto info`, `proto tree`, `proto inspect`, `proto validate`, `proto lint`, `proto render`, `proto assets`, `proto tokens`, `proto export`, `proto import`, `proto link`, `proto flows`, `proto diff`, `proto apply`
+* CLI commands (15): `proto info`, `proto tree`, `proto inspect`, `proto validate`, `proto lint`, `proto render`, `proto assets`, `proto tokens`, `proto export`, `proto page`, `proto import`, `proto link`, `proto flows`, `proto diff`, `proto apply`
 
 ### World
 
@@ -151,13 +151,14 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, align (6): `align.bottom`, `align.centerH`, `align.centerV`, `align.left`, `align.right`, `align.top`
 * Commands, arrange (13): `arrange.back`, `arrange.backward`, `arrange.flipH`, `arrange.flipV`, `arrange.forward`, `arrange.front`, `arrange.group`, `arrange.hide`, `arrange.lock`, `arrange.moveTo`, `arrange.rotateCCW`, `arrange.rotateCW`, `arrange.ungroup`
+* Commands, assets (2): `assets.credits`, `assets.open`
 * Commands, code (1): `code.assetSaveBack`
 * Commands, color (3): `color.settings`, `color.toCmyk`, `color.toRgb`
 * Commands, distribute (2): `distribute.h`, `distribute.v`
 * Commands, edit (11): `edit.copy`, `edit.cut`, `edit.delete`, `edit.deselect`, `edit.duplicate`, `edit.paste`, `edit.pasteInPlace`, `edit.preferences`, `edit.redo`, `edit.selectAll`, `edit.undo`
 * Commands, layer (11): `layer.addMask`, `layer.applyMask`, `layer.delete`, `layer.deleteMask`, `layer.editMask`, `layer.flatten`, `layer.mergeDown`, `layer.mergeEffects`, `layer.newGroup`, `layer.newPixel`, `layer.rasterize`
 * Commands, view (21): `view.angledGuide`, `view.clipContent`, `view.compare`, `view.compareSetBefore`, `view.fit`, `view.fitAll`, `view.fitSelection`, `view.gamutWarning`, `view.grid`, `view.gridSettings`, `view.guides`, `view.lowPower`, `view.proofColors`, `view.rulers`, `view.snapGrid`, `view.snapping`, `view.theme`, `view.zoom100`, `view.zoom200`, `view.zoomIn`, `view.zoomOut`
-* Assistant tools (31): `list_layers`, `get_selection`, `select_layers`, `screenshot`, `add_shape`, `add_text`, `set_style`, `transform_layers`, `group_layers`, `delete_layers`, `duplicate_layers`, `reorder_layers`, `align_layers`, `run_plan`, `query_layers`, `describe_page`, `describe_selection`, `apply_to_many`, `evaluate`, `screenshot_layers`, `compare_screenshots`, `grid_layout`, `distribute_layers`, `snap_layers`, `set_color_mode`, `convert_colors`, `lint_design`, `fix_design_issues`, `generate_asset`, `make_palette`, `extract_palette`
+* Assistant tools (34): `list_layers`, `get_selection`, `select_layers`, `screenshot`, `add_shape`, `add_text`, `set_style`, `transform_layers`, `group_layers`, `delete_layers`, `duplicate_layers`, `reorder_layers`, `align_layers`, `run_plan`, `query_layers`, `describe_page`, `describe_selection`, `apply_to_many`, `evaluate`, `screenshot_layers`, `compare_screenshots`, `grid_layout`, `distribute_layers`, `snap_layers`, `set_color_mode`, `convert_colors`, `lint_design`, `fix_design_issues`, `generate_asset`, `make_palette`, `extract_palette`, `search_assets`, `place_asset`, `list_asset_credits`
 * Skills (0): none
 * Assistant tools not offered over MCP (1): `evaluate`
 * CLI commands (0): none
@@ -173,10 +174,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Whole app
 
 * Commands, collab (18): `collab.addComment`, `collab.addCommentHere`, `collab.chat`, `collab.commentMode`, `collab.comments`, `collab.leave`, `collab.open`, `collab.profile`, `collab.relayHelp`, `collab.resync`, `collab.saveVersion`, `collab.share`, `collab.shareCopy`, `collab.shareDocument`, `collab.shareLive`, `collab.stopSharing`, `collab.toggleComments`, `collab.versions`
-* Commands, comments (1): `comments.panel`
+* Commands, comments (3): `comments.next`, `comments.panel`, `comments.previous`
 * Commands, ext (1): `ext.manage`
 * Commands, file (30): `file.clearRecent`, `file.close`, `file.docSetup`, `file.export`, `file.exportJPG`, `file.exportOra`, `file.exportPDF`, `file.exportPNG`, `file.exportPalette.aco`, `file.exportPalette.ase`, `file.exportPalette.gpl`, `file.exportSVG`, `file.exportWEBP`, `file.extractPages`, `file.importPalette`, `file.importReport`, `file.insertPdf`, `file.lock`, `file.new`, `file.open`, `file.openFolder`, `file.openRecent`, `file.pasteSystem`, `file.place`, `file.placeFiles`, `file.preflight`, `file.save`, `file.saveAll`, `file.saveAs`, `file.saveAsOfini`
-* Commands, help (20): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
+* Commands, help (21): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
 * Commands, security (1): `security.offline`
 * Commands, settings (1): `settings.open`
 * Commands, studio (1): `studio.choose`
@@ -185,7 +186,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools with names of their own (12): `list_documents`, `get_state`, `find_tools`, `describe_tools`, `run_read_tool`, `run_tool`, `take_picture`, `read_skill`, `undo_my_changes`, `show_document`, `read_log`, `list_studio_tools`
 * Assistant tools not offered over MCP (46): `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_security_status`, `run_doctor`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `get_save_target`, `read_chat`, `share_document`, `get_sharing_status`, `list_shared_documents`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
-* CLI commands (23): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `version`, `help`, `completion`
+* CLI commands (24): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `setup`, `version`, `help`, `completion`
 
 ## Registry reference
 
@@ -277,21 +278,217 @@ Examples:
 
 * Delete the last page: `ofini layout page-delete file.ofini --pages page:last`
 
-### Add Master Page (`layout.master.create`)
+### Facing Pages (`layout.facing.update`)
 
-Creates an empty master page in the size of the first page. What is on it appears on every page that uses it.
+Switches facing pages on or off: page 1 alone on the right, then left and right pages side by side.
 
 * Access: write, changes the document. One undo step. Has a dry run.
-* Where: command `doc.addMaster`, tool `layout_master`
+* Where: command `layout.facingPages`, tool `layout_page` with action `update`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `facing` (required) | boolean | true: left and right pages side by side |
+
+Examples:
+
+* Show facing pages like in a book: `ofini layout facing-update file.ofini --facing`
+
+### List Master Pages (`layout.master.list`)
+
+Lists the master pages with sides, base, pages and items; with `pages`, the state of the master items on those pages.
+
+* Access: read, reads only.
+* Where: tool `layout_master_list`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` | string or integer | Show the master items on these pages. Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+
+Examples:
+
+* Which master pages are there: `ofini layout master-list file.ofini`
+* What was changed on page 3: `ofini layout master-list file.ofini --pages page:3`
+
+### Add Master Page (`layout.master.create`)
+
+Creates a master page, empty or with header, footer and page number, and applies it to pages.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `doc.addMaster`, tool `layout_master` with action `create`
 * Works without a window
 
 | Input | Type | Description |
 | --- | --- | --- |
 | `name` | string | Name, e.g. Chapter (default: the next free “Master A”) |
+| `preset` | string | Ready-made layout: header-footer, page-number, book, report. Header, footer, pageNumber and sides replace its parts |
+| `header` | string or boolean or object | Header: a text (centered), {left, center, right}, or true for the document name. On a spread, right means the outer edge |
+| `footer` | string or boolean or object | Footer: a text (centered), {left, center, right}, or true for the page number. On a spread, right means the outer edge |
+| `pageNumber` | boolean or `left`, `center`, `right` | Page number in the footer, at this place |
+| `sides` | `single`, `spread` | spread: a left and a right side; pages take the side they are on |
+| `basedOn` | string | Master page it builds on: id or master:Name |
+| `from` | string or integer | Copy the content of this page, e.g. page:2 |
+| `applyTo` | string or integer | Pages that get it. Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
 
 Examples:
 
+* Create a master page with header, footer and page number and apply it to all inner pages: `ofini layout master-create file.ofini --header="{title}" --footer="{date}" --page-number --apply-to page:inner`
 * Create a master page called Chapter: `ofini layout master-create file.ofini --name Chapter`
+* Make a book master with page numbers on the outside for all pages: `ofini layout master-create file.ofini --name Book --preset book --apply-to page:all`
+* Turn page 2 into a master page: `ofini layout master-create file.ofini --from page:2`
+
+### Duplicate Master Page (`layout.master.duplicate`)
+
+Copies a master page; the pages keep the original.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.duplicateMaster`, tool `layout_master` with action `duplicate`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `name` | string | Name of the copy |
+
+Examples:
+
+* Copy the master Chapter as Appendix: `ofini layout master-duplicate file.ofini --master master:Chapter --name Appendix`
+
+### Change Master Page (`layout.master.update`)
+
+Renames a master page, changes its base or its sides, or replaces its header, footer and page number.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.masterOptions`, tool `layout_master` with action `update`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `name` | string | New name |
+| `basedOn` | string | Master page it builds on: id, master:Name or none |
+| `sides` | `single`, `spread` | spread: a left and a right side; pages take the side they are on |
+| `header` | string or boolean or object | Header: a text (centered), {left, center, right}, or true for the document name. On a spread, right means the outer edge |
+| `footer` | string or boolean or object | Footer: a text (centered), {left, center, right}, or true for the page number. On a spread, right means the outer edge |
+| `pageNumber` | boolean or `left`, `center`, `right` | Page number in the footer, at this place |
+
+Examples:
+
+* Rename the master Chapter to Main: `ofini layout master-update file.ofini --master master:Chapter --name Main`
+* Base Plain on Chapter: `ofini layout master-update file.ofini --master master:Plain --based-on master:Chapter`
+* Put page x of y on the right of the master Chapter: `ofini layout master-update file.ofini --master master:Chapter --footer="{\"right\":\"{page} / {pages}\"}"`
+* Give the master Chapter a left and a right side: `ofini layout master-update file.ofini --master master:Chapter --sides spread`
+
+### Apply Master Page (`layout.master.apply`)
+
+Gives pages a master page, or none.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.applyMaster`, tool `layout_master` with action `apply`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id, master:Name, or none to take it off |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+
+Examples:
+
+* Use the master Chapter on pages 3 to 5: `ofini layout master-apply file.ofini --master master:Chapter --pages page:3-5`
+* Take the master off the second page: `ofini layout master-apply file.ofini --master none --pages page:2`
+
+### Delete Master Page (`layout.master.delete`)
+
+Deletes a master page. Its pages get another one or none; with keepItems they keep normal copies of its items.
+
+* Access: destructive, cannot be undone, always asks. One undo step. Has a dry run.
+* Where: command `layout.deleteMaster`, tool `layout_master_delete`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `master` (required) | string | Master page: id or master:Name |
+| `replacement` | string | Master page its pages get instead: id or master:Name |
+| `keepItems` | boolean | Leave normal copies of the items on the pages |
+
+Examples:
+
+* Delete the master Chapter and use Plain instead: `ofini layout master-delete file.ofini --master master:Chapter --replacement master:Plain`
+* Delete the master Chapter but keep what is on the pages: `ofini layout master-delete file.ofini --master master:Chapter --keep-items`
+
+### Edit Master Items on This Page (`layout.master-item.override`)
+
+Makes master items editable on single pages. Only what is changed there differs; the rest keeps following the master. Returns layer ids that every layer tool can edit.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.overrideMasterItems`, tool `layout_master` with action `override`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current, or master:Name for the items of its base |
+| `items` | string or list of string | Master items by id or name (default: all) |
+| `text` | string | New text on these pages |
+| `color` | string | New fill color, #rrggbb |
+| `x` | number | New x on the page, px |
+| `y` | number | New y on the page, px |
+
+Examples:
+
+* Make the header on page 3 red: `ofini layout master-item-override file.ofini --pages page:3 --items Header --color "#cc0000"`
+* Write Contents in the header of page 2: `ofini layout master-item-override file.ofini --pages page:2 --items Header --text Contents`
+
+### Hide Master Items on This Page (`layout.master-item.remove`)
+
+Leaves master items out on single pages; restore brings them back.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.hideMasterItems`, tool `layout_master` with action `remove`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* No page number on page 2: `ofini layout master-item-remove file.ofini --pages page:2 --items "Page number"`
+
+### Restore Master Items (`layout.master-item.restore`)
+
+Gives changed or hidden master items back to the master, so the page shows them as the master does.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.restoreMasterItems`, tool `layout_master` with action `restore`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* Reset the header on page 3: `ofini layout master-item-restore file.ofini --pages page:3 --items Header`
+
+### Detach Master Items (`layout.master-item.detach`)
+
+Turns master items on single pages into normal items that no longer follow the master.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: command `layout.detachMasterItems`, tool `layout_master` with action `detach`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `pages` (required) | string or integer | Pages, e.g. page:3, page:3-8, page:odd, page:even, page:inner (all but the first and last), page:all, page:current |
+| `items` | string or list of string | Master items by id or name (default: all) |
+
+Examples:
+
+* Detach the header on page 4 from the master: `ofini layout master-item-detach file.ofini --pages page:4 --items Header`
 
 ### Read the Scene (`world.scene.get`)
 

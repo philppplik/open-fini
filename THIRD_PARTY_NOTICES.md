@@ -17,6 +17,7 @@ libraries are shipped next to them in `app/vendor/**`.
 | [CodeMirror 6](https://codemirror.net) (`@codemirror/state`, `view`, `commands`, `language`, `autocomplete`, `search`, `lint`, `lang-html`, `lang-css`, `lang-javascript`, `lang-json`, `lang-markdown`, `lang-xml`) | see `package.json` (6.x) | MIT | `app/vendor/codemirror` (one bundle, Code studio only) | © Marijn Haverbeke and others |
 | ↳ [Lezer](https://lezer.codemirror.net) parser system and grammars (`@lezer/*`), style-mod, w3c-keyname, crelt | bundled | MIT | `app/vendor/codemirror` | © Marijn Haverbeke and others |
 | [KaTeX](https://katex.org) (math in the Markdown and LaTeX previews, loaded only when a document has formulas; woff2 fonts only) | 0.19.0 | MIT | `app/vendor/katex` | © 2013-2020 Khan Academy and other contributors |
+| [xterm.js](https://xtermjs.org) with `@xterm/addon-fit` 0.11.0, `@xterm/addon-search` 0.16.0 and `@xterm/addon-web-links` 0.12.0 (the Code studio's terminal, loaded with the first terminal, desktop app) | 6.0.0 | MIT | `app/vendor/xterm` | © 2017-2019 The xterm.js authors, © 2014-2016 SourceLair, © 2012-2013 Christopher Jeffrey |
 | ↳ `@codemirror/legacy-modes` (stex, yaml, toml, properties stream modes, part of the CodeMirror bundle) | 6.5.5 | MIT | `app/vendor/codemirror` | © Marijn Haverbeke and others |
 | ↳ `@codemirror/legacy-modes` (Python, shell, PowerShell, C family, Go, Rust, Ruby, Lua, SQL, Swift and about 30 more stream modes, loaded on demand) | 6.5.5 | MIT | `app/vendor/codemirror-modes` | © Marijn Haverbeke and others |
 | [pdf.js](https://mozilla.github.io/pdf.js/) (legacy build, loaded only when a PDF is opened) | 6.4.299 | Apache-2.0 | `app/vendor/pdfjs` (worker, WebAssembly decoders for JPEG 2000 / JBIG2 / color management with their own licenses in `wasm/`, ICC profile) | © Mozilla Foundation and pdf.js contributors; OpenJPEG (BSD-2-Clause), the PDFium-derived JBIG2 decoder (BSD-3-Clause) and qcms (MIT), see `app/vendor/pdfjs/wasm/LICENSE_*` |
@@ -26,6 +27,7 @@ libraries are shipped next to them in `app/vendor/**`.
 | ↳ [linalg.h](https://github.com/sgorsten/linalg) (compiled into `manifold.wasm`) | as built by manifold 3.5.5 | Unlicense | `app/vendor/manifold/manifold.wasm` | Sterling Orsten |
 | ↳ [Emscripten](https://emscripten.org) runtime glue (in `manifold.js`) | as built by manifold 3.5.5 | MIT | `app/vendor/manifold/manifold.js` | © Emscripten authors |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (`meshopt_simplifier.js` from the `meshoptimizer` npm package, WebAssembly embedded; World Studio decimate, loaded only when it runs) | 1.3.0 | MIT | `app/vendor/meshopt` (`meshopt_simplifier.js`, `LICENSE`) | © 2016-2026 Arseny Kapoulkine |
+| [SQLite](https://sqlite.org) with [sqlite-wasm](https://github.com/sqlite/sqlite-wasm) (`@sqlite.org/sqlite-wasm` npm package: ES module and WebAssembly; the database of apps built in the Vibe Studio, loaded only when such an app stores data, and copied into its export) | 3.55.0-build1 | SQLite: public domain; package: Apache-2.0 | `app/vendor/sqlite` (`sqlite3.js`, `sqlite3.wasm`, `LICENSE`) | D. Richard Hipp and the SQLite contributors |
 | [fflate](https://github.com/101arrowz/fflate) | 0.8.3 | MIT | `app/vendor/fflate` | © 2023 Arjun Barrett |
 | [polygon-clipping](https://github.com/mfogel/polygon-clipping) | 0.15.7 | MIT | `app/vendor/polygon-clipping` (bundled) | © 2018 Mike Fogel |
 | ↳ [splaytree](https://github.com/w8r/splay-tree) | 3.2.3 (bundled) | MIT | `app/vendor/polygon-clipping` | © Alexander Milevski |
@@ -44,6 +46,8 @@ SHA-256 of the shipped files against this table.
 | `manifold-3d@3.5.5` | `sha512-IinnMlac/DNvde+nJTqxmqeyAA9fmFVZ9Vupqgl5juXLbh0lw5KNaPIh8BEwWIORu240D5YvH0FGw9f10uW7Yg==` | `app/vendor/manifold/manifold.js` | `ca3c8a88df63bb3083013d1eb7f700bf23216594f6e98a2566e34f55d7341ce8` |
 | | | `app/vendor/manifold/manifold.wasm` | `b172438703ef72dea983481a9a0328d43a9f09e224f6ab093e7bbc99f4372314` |
 | `meshoptimizer@1.3.0` | `sha512-2oZqMAcEEiCtXWUjIGtZ71oPx1B0ZxYGTqIKsXB1wzWFhleNsCFxQuUJzgCV706bRcwPWtMGf1odmQvAcqKkIw==` | `app/vendor/meshopt/meshopt_simplifier.js` | `c3098ee4cb4fc242b84f064c88898e76e44bf58b0e1f693507f323c08cdbb5ed` |
+| `@sqlite.org/sqlite-wasm@3.55.0-build1` | `sha512-2ajHNbyUy2uYQRSRJzHOV/AofeV2Cf0EuXg/3oCvlvJa7QXurx2BEn5YiDsCpnUcilXbtc178Tf5um1ZpYZ5BA==` | `app/vendor/sqlite/sqlite3.js` | `c4c41428a69c7c34a38f36cc87c7ddd511250ee5bd5a9f03c53d787ade5a69f4` |
+| | | `app/vendor/sqlite/sqlite3.wasm` | `179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5` |
 
 Clipper2's Boost Software License and linalg's Unlicense do not require a notice for compiled object code
 such as `manifold.wasm`; they are listed for completeness.
@@ -64,6 +68,8 @@ project and are covered by the project license.
 | [xcap](https://github.com/nashaofu/xcap) (screen capture, displays and windows for computer use; Windows and macOS builds only) | Apache-2.0 | `src-tauri/Cargo.toml` |
 | [enigo](https://github.com/enigo-rs/enigo) (synthetic mouse and keyboard input for computer use; Windows and macOS builds only) | MIT | `src-tauri/Cargo.toml` |
 | [image](https://github.com/image-rs/image) (scaling and JPEG encoding of screenshots; Windows and macOS builds only) | MIT or Apache-2.0 | `src-tauri/Cargo.toml` |
+| [QuickJS-ng](https://github.com/quickjs-ng/quickjs) through [rquickjs](https://github.com/DelSkayn/rquickjs) (the JavaScript engine of the `ofini` command line tool) | MIT | `cli/native/Cargo.toml`; © Fabrice Bellard, Charlie Gordon, the QuickJS-ng contributors, Mees Delzenne |
+| [wasmi](https://github.com/wasmi-labs/wasmi) (WebAssembly interpreter of the `ofini` command line tool) | MIT or Apache-2.0 | `cli/native/Cargo.toml` |
 | Operating-system WebView (WebView2, WKWebView, WebKitGTK) | OS vendor terms | Not redistributed |
 
 ## Build and test tooling (not shipped)

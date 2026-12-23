@@ -10,6 +10,7 @@
 //          openUrl({ url, newTab })?, emptyText?, hints()? }
 //     core: { state, base, overlays, size(), showAll(), run(event), setFlow(flow | null), show({ frame, ov }),
 //             keyInteraction(event) → handled, flashHints(), close() }
+import { isTranslucent, pageColor } from "../../engine/proto/page-bg.js";
 import { instanceKeyOf, POINTER_TRIGGERS } from "../../engine/proto/interactions.js";
 import { initialState, dispatch, withVariants } from "./state.js";
 import { renderScreen } from "./render.js";
@@ -377,7 +378,14 @@ export function createPlayerCore(o) {
     hintLayer.classList.add("is-on");
   }
 
+  /** The canvas color behind the frame when it is (partly) transparent, else null (the player then shows white). */
+  const clearColor = () => {
+    const c = pageColor(model(), model().nodes[state.frame]?.page);
+    return isTranslucent(c) ? c : null;
+  };
+
   return {
+    clearColor,
     get state() {
       return state;
     },

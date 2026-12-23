@@ -49,7 +49,10 @@ export class WebProject extends Emitter {
     this.rev = 0;
     /** The `.git` folder of the project (Source Control): Map<path under .git, bytes>, or null without a repository. Stored as web/git/<path> in the archive. */
     this.gitFiles = null;
-    this.onDirty = null; // set by ensureWeb: marks the owning document as modified
+    // set by ensureWeb: onEdit marks the owning document as unsaved at once (closing or saving right after a key press
+    // must see it), onDirty tells the interface a moment later
+    this.onEdit = null;
+    this.onDirty = null;
     this._dirtySoon = debounce(() => this.onDirty?.(), 400);
     const self = this;
     /** Read access for the pure web engine (preview, site export). */
@@ -101,6 +104,7 @@ export class WebProject extends Emitter {
     this.rev++;
     this.emit(kind, detail);
     this.emit("change", { kind, ...detail });
+    this.onEdit?.();
     this._dirtySoon();
   }
 
@@ -143,6 +147,19 @@ export class WebProject extends Emitter {
       return ex;
     }
     return this.create(path, isTextPath(path) ? strFromU8(bytes) : bytes, { mime });
+  }
+
+  /**
+   * Stores a data file that the running app wrote itself (appdata/host.js). It marks the document as changed, but it is not
+   * an edit: no events, so the preview does not reload and no run of the assistant owns it.
+   */
+  setData(path, bytes) {
+    path = normalizePath(path);
+    const f = this.files.get(path) || { path, mime: mimeOf(path) };
+    f.bytes = bytes;
+    this.files.set(path, f);
+    this._dirtySoon();
+    return f;
   }
 
   /** Picks a free path next to `path` (a-2.css …) and adds the file. */
@@ -293,8 +310,8 @@ export function ensureWeb(doc, files = null, opts = {}) {
 
 export function attachWeb(doc) {
   if (!doc.web) return;
+  doc.web.onEdit = () => (doc.saved = false);
   doc.web.onDirty = () => {
-    doc.saved = false;
     doc.modifiedAt = Date.now();
     doc.emit("change", { web: true });
   };

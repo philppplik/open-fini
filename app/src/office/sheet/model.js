@@ -181,7 +181,7 @@ export function editText(cell) {
   if (typeof cell.f === "string") return `=${cell.f}`;
   if (cell.v === undefined || cell.v === null) return "";
   if (typeof cell.v === "boolean") return cell.v ? "TRUE" : "FALSE";
-  if (typeof cell.v === "string" && parseInput(cell.v)?.v !== cell.v && !cell.v.startsWith("'")) return `'${cell.v}`;
+  if (typeof cell.v === "string" && cell.v !== "" && parseInput(cell.v)?.v !== cell.v) return `'${cell.v}`;
   return String(cell.v);
 }
 

@@ -15,7 +15,8 @@ import { usesMarkdownSite, isSiteSource } from "./ssg.js";
  * }} SiteOptions
  */
 
-const defaultInclude = (path) => !path.split("/").some((seg) => seg.startsWith(".") || seg === "node_modules" || seg === ".git");
+// data/app.sqlite is what the person entered into the app while trying it: never published (appdata/module.js)
+const defaultInclude = (path) => path !== "data/app.sqlite" && !path.split("/").some((seg) => seg.startsWith(".") || seg === "node_modules" || seg === ".git");
 
 // ------------------------------------------------------------------------------------------------ HTML minifier
 

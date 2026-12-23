@@ -75,7 +75,8 @@ export function mountWorld(host, doc, app) {
   const prj = doc.office;
   const info = ensureWorld(prj);
   const finished = !prj.view.world && C.readyToShow(prj.model); // a finished scene opens as its picture, not as gray shapes
-  const state = (prj.view.world ||= { cam: null, shading: finished ? "rendered" : "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: finished });
+  // an opener may have chosen only a part of the view (host.js), such as the shading
+  const state = (prj.view.world = Object.assign({ cam: null, shading: finished ? "rendered" : "solid", tool: "select", cursor: [0, 0, 0], space: "global", pivot: "median", snap: { ...T.SNAP_DEFAULTS }, xray: false, cameraView: finished }, prj.view.world));
   state.grid ||= { spec: { ...G.WORLD_GRID }, plane: G.GROUND, visible: true };
   state.overlays ||= { stats: false, orientation: false, normals: false, marks: true };
   state.shape ||= "box";
@@ -170,6 +171,15 @@ export function mountWorld(host, doc, app) {
     onEvaluated: () => {
       if (active) properties.render(true);
       updateStatus();
+    },
+    onStartFailed: () => {
+      view.setBadge("");
+      updateStatus();
+    },
+    onRestart: () => view.setBadge(t("Loading the 3D renderer…")),
+    onUseWebGL: () => {
+      app.setPref("worldRenderer", "webgl2"); // Settings ▸ Labs ▸ Renderer
+      view.setBadge(t("Loading the 3D renderer…"));
     },
     onError: (err) => {
       view.setBadge(t("Software preview (approximate): this device has no WebGPU or WebGL 2, so the scene is read-only."));

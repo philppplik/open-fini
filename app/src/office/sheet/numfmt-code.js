@@ -3,7 +3,8 @@
 // with fmtToCode, so a sheet stores one thing: the code string. Pure; tests in tests/office/sheet-formula.test.js.
 //
 // Public API
-//   formatCode(value, code) → { text, color? }    number, date/time (serial days, 1900 system), text and booleans
+//   formatCode(value, code, sym?) → { text, color? }  number, date/time (serial days, 1900 system), text and booleans;
+//                                                  sym = separators and names of a language (SYMBOLS_BY_LCID)
 //   fmtToCode(fmt) → code                         toolkit preset → code
 //   isDateCode(code) → boolean                    date/time codes (the value is a serial day number)
 //   generalText(n) → string                       "General": up to 10 significant digits
@@ -19,6 +20,12 @@ export const dateToSerial = (y, m, d) => (Date.UTC(y, m - 1, d) - EPOCH) / DAY;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DOT = { dec: ".", group: ",", months: MONTHS, days: DAYS, yes: "TRUE", no: "FALSE" };
+/** Separators and names by Windows language id; a code that starts with [$-407] is written in that language everywhere. */
+export const SYMBOLS_BY_LCID = {
+  407: { dec: ",", group: ".", months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"], days: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"], dayLength: 2, yes: "WAHR", no: "FALSCH" },
+  409: DOT,
+};
 const COLORS = { black: "#000000", blue: "#0000ff", cyan: "#00ffff", green: "#008000", magenta: "#ff00ff", red: "#ff0000", white: "#ffffff", yellow: "#ffff00" };
 const SYMBOLS = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", CHF: "CHF ", CNY: "¥", INR: "₹" };
 
@@ -164,7 +171,7 @@ export function isDateCode(code) {
 
 const pad = (n, w) => String(n).padStart(w, "0");
 
-function formatDate(v, toks) {
+function formatDate(v, toks, sym) {
   const d = serialToDate(v);
   const hasAmPm = toks.some((t) => t.date === "AM/PM" || t.date === "A/P");
   const H = d.getUTCHours();
@@ -186,7 +193,7 @@ function formatDate(v, toks) {
     } else if (k === "AM/PM") out += H < 12 ? "AM" : "PM";
     else if (k === "A/P") out += H < 12 ? "A" : "P";
     else if (k[0] === "y") out += k.length <= 2 ? pad(d.getUTCFullYear() % 100, 2) : String(d.getUTCFullYear());
-    else if (k[0] === "d") out += k.length === 1 ? d.getUTCDate() : k.length === 2 ? pad(d.getUTCDate(), 2) : k.length === 3 ? DAYS[d.getUTCDay()].slice(0, 3) : DAYS[d.getUTCDay()];
+    else if (k[0] === "d") out += k.length === 1 ? d.getUTCDate() : k.length === 2 ? pad(d.getUTCDate(), 2) : k.length === 3 ? sym.days[d.getUTCDay()].slice(0, sym.dayLength || 3) : sym.days[d.getUTCDay()];
     else if (k[0] === "h") {
       const h12 = hasAmPm ? H % 12 || 12 : H;
       out += k.length === 1 ? h12 : pad(h12, 2);
@@ -195,22 +202,22 @@ function formatDate(v, toks) {
       if (t.minute) out += k.length === 1 ? d.getUTCMinutes() : pad(d.getUTCMinutes(), 2);
       else {
         const M = d.getUTCMonth();
-        out += k.length === 1 ? M + 1 : k.length === 2 ? pad(M + 1, 2) : k.length === 3 ? MONTHS[M].slice(0, 3) : k.length === 4 ? MONTHS[M] : MONTHS[M][0];
+        out += k.length === 1 ? M + 1 : k.length === 2 ? pad(M + 1, 2) : k.length === 3 ? sym.months[M].slice(0, 3) : k.length === 4 ? sym.months[M] : sym.months[M][0];
       }
     }
   }
   return out;
 }
 
-function group(s) {
-  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function group(s, sep) {
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
 
-function formatNumber(v, toks, signed) {
+function formatNumber(v, toks, signed, sym) {
   const first = toks.findIndex((t) => t.ph);
   if (first < 0) {
     // no digits: literals only (a "zero" section like "-") or General
-    if (toks.some((t) => t.general)) return toks.map((t) => (t.general ? generalText(signed ? v : Math.abs(v)) : t.lit ?? (t.pct ? "%" : ""))).join("");
+    if (toks.some((t) => t.general)) return toks.map((t) => (t.general ? generalText(signed ? v : Math.abs(v)).replace(".", sym.dec) : t.lit ?? (t.pct ? "%" : ""))).join("");
     return toks.map((t) => t.lit ?? (t.pct ? "%" : t.at ? "" : "")).join("");
   }
   let last = toks.length - 1;
@@ -241,7 +248,7 @@ function formatNumber(v, toks, signed) {
     const s = x.toExponential(fracCount);
     const [m, e] = s.split("e");
     const en = Number(e);
-    body = `${m}E${en < 0 ? "-" : sign === "+" ? "+" : ""}${pad(Math.abs(en), expDigits)}`;
+    body = `${m.replace(".", sym.dec)}E${en < 0 ? "-" : sign === "+" ? "+" : ""}${pad(Math.abs(en), expDigits)}`;
   } else {
     const fracReq = fracToks.filter((t) => t.ph === "0").length;
     const fracMax = fracToks.length;
@@ -250,8 +257,8 @@ function formatNumber(v, toks, signed) {
     while (fp.length > fracReq && fp.endsWith("0")) fp = fp.slice(0, -1);
     if (ip === "0" && minInt === 0) ip = "";
     ip = ip.padStart(minInt, "0");
-    if (grouping) ip = group(ip);
-    body = ip + (fp.length ? `.${fp}` : "");
+    if (grouping) ip = group(ip, sym.group);
+    body = ip + (fp.length ? `${sym.dec}${fp}` : "");
     if (!body) body = "0";
   }
   const before = toks.slice(0, first).map((t) => t.lit ?? (t.pct ? "%" : "")).join("");
@@ -260,11 +267,13 @@ function formatNumber(v, toks, signed) {
 }
 
 /** Formats a value with a number format code. */
-export function formatCode(value, code) {
+export function formatCode(value, code, sym = DOT) {
   try {
+    const lang = /^\[\$-(?:[0-9A-F]*)(407|409)\]/i.exec(code || "");
+    if (lang) sym = SYMBOLS_BY_LCID[lang[1]];
     if (value == null || value === "") return { text: "" };
     const secs = compile(code || "General");
-    if (typeof value === "boolean") return { text: value ? "TRUE" : "FALSE" };
+    if (typeof value === "boolean") return { text: value ? sym.yes : sym.no };
     if (typeof value !== "number") {
       const s = String(value);
       const textSec = secs[3] || (secs.length === 1 && secs[0].toks.some((t) => t.at) ? secs[0] : null);
@@ -281,11 +290,11 @@ export function formatCode(value, code) {
     const isDate = sec.toks.some((t) => t.date) && !sec.toks.some((t) => t.ph);
     if (isDate) {
       if (value < 0 || value > 2958466) return { text: "#".repeat(8) };
-      return { text: formatDate(value, sec.toks), color: sec.color || undefined };
+      return { text: formatDate(value, sec.toks, sym), color: sec.color || undefined };
     }
     if (sec.toks.length === 0) return { text: "" };
-    if (sec.toks.every((t) => t.general || t.lit != null) && sec.toks.some((t) => t.general)) return { text: sec.toks.map((t) => (t.general ? generalText(signed ? value : Math.abs(value)) : t.lit)).join(""), color: sec.color || undefined };
-    return { text: formatNumber(value, sec.toks, signed), color: sec.color || undefined };
+    if (sec.toks.every((t) => t.general || t.lit != null) && sec.toks.some((t) => t.general)) return { text: sec.toks.map((t) => (t.general ? generalText(signed ? value : Math.abs(value)).replace(".", sym.dec) : t.lit)).join(""), color: sec.color || undefined };
+    return { text: formatNumber(value, sec.toks, signed, sym), color: sec.color || undefined };
   } catch {
     return { text: String(value) };
   }

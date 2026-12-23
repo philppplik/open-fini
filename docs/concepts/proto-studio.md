@@ -1455,7 +1455,7 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
     (`loopback_peer`); the Host check accepts exactly `[::1]:<port>` as the IPv6 spelling; the advertised URL stays
     `127.0.0.1`, and `ofini mcp` also accepts an endpoint URL on `[::1]`.
   * Headless writes are saved after every successful write call (not on an explicit `save`), validated first, through
-    an exclusively created temporary file renamed over the original. Screenshots are SVG renders of `proto-svg.mjs`.
+    an exclusively created temporary file renamed over the original. Screenshots are SVG renders of `engine/proto/svg.js`.
   * Tests: `tests/proto/mcp.test.js` (handler conformance against the file host, a spawned `ofini mcp --file` stdio
     session, the relay against an in-process endpoint, the endpoint file) and the Rust unit tests of `mcp_server.rs`
     (Host, Origin, token, method, size, protocol version and session header checks; IPv6 Host spellings, loopback
@@ -1471,7 +1471,7 @@ Until 1.3.0 is released the studio is reachable only with the *Labs ▸ Proto St
   * Modules: `cli/lib/proto.mjs` (the command table `PROTO_COMMANDS`, a command group: `main.mjs` dispatches the
     first word after `proto` and parses that subcommand's options; help, completion and the interactive mode know
     groups), `proto-model.mjs` (reading designs from `.ofini`, `document.json` or a bare model; writing back the same
-    container; page, layer and mode lookups; `withModes`), `proto-svg.mjs` (`renderSvg`), `proto-lint.mjs`
+    container; page, layer and mode lookups; `withModes`), `engine/proto/svg.js` (`renderSvg`), `proto-lint.mjs`
     (`LINT_RULES`, `lintModel`, `applyFixes`) and `io.mjs` (the file helpers moved out of `main.mjs`). No engine
     module changed. T7 adds `export` to `PROTO_COMMANDS`, T8 `import`.
   * Beyond the scope: `inspect` (raw and resolved layers, CSS, solver box), `tokens` and `tokens import` (moved here

@@ -37,6 +37,12 @@
 .of-world__hud, .of-world__badge { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; max-width: 90%; padding: 4px 10px; border-radius: 6px; background: rgb(20 20 24 / 0.85); color: #f4f4f5; font-size: var(--of-fs-sm); font-variant-numeric: tabular-nums; pointer-events: none; }
 .of-world__hud { bottom: 12px; }
 .of-world__badge { top: 12px; }
+/* the renderer did not start: what happened and what to do */
+.of-world__fail { position: absolute; top: 50%; left: 50%; z-index: 4; width: min(380px, calc(100% - 32px)); padding: 16px 18px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, var(--of-bg-app)); color: var(--of-text); transform: translate(-50%, -50%); touch-action: auto; }
+.of-world__fail p { margin: 6px 0 0; }
+.of-world__fail-detail { color: var(--of-text-muted, inherit); font-size: var(--of-fs-sm); overflow-wrap: anywhere; }
+.of-world__fail div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.of-world__fail .is-primary { background: var(--of-accent); border-color: transparent; }
 /* the way out of local view, four views and face orientation */
 .of-world__chips { position: absolute; bottom: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .of-world__chips[hidden] { display: none; }
@@ -296,7 +302,7 @@
 .of-world-start p { margin: 0 0 24px; max-width: 640px; color: var(--of-text-muted, var(--of-text)); }
 .of-world-start__badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--of-accent) 18%, transparent); color: var(--of-accent); font-size: var(--of-fs-sm); font-weight: 600; }
 .of-world-start__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; max-width: 760px; }
-.of-world-start__card { display: grid; gap: 6px; justify-items: start; padding: 16px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.of-world-start__card { display: grid; align-content: start; gap: 6px; justify-items: start; padding: 16px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .of-world-start__card sl-icon { font-size: 22px; }
 .of-world-start__card:hover { border-color: var(--of-accent); }
 .of-world-start__open { margin-top: 28px; }

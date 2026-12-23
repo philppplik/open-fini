@@ -69,6 +69,8 @@ Modifiers while drawing and transforming: **Shift** = constrain / uniform scale,
 
 ## Vector studio
 
+Icons from open sets, with license and credits: *Shape ▸ Assets…* ([guide](assets.md)).
+
 | Tool | Key | Notes |
 | --- | --- | --- |
 | Move | `V` | Click, marquee, drag, scale / rotate handles. Double-click a group to enter it; `Esc` leaves. Alt-drag copies. Arrow keys nudge (Shift = ×10). |
@@ -237,8 +239,16 @@ must also be listed in `PILL_MESSAGES` so `npm run i18n:extract` finds them.
 ## Layout studio
 
 * **Pages panel** — thumbnails (drag to reorder), add / duplicate / delete, **master pages**, and *Facing
-  pages*. Click the pencil next to a master to edit it; fields from the **Text** menu (page number,
-  page count, date) are filled in per page.
+  pages*.
+* **Master pages** — what is on a master page appears on every page that uses it. *New master page…* starts with header,
+  footer and page number on all inner pages; press Enter and you are done. Click a master to edit it, drag it onto a page to
+  apply it; everything else is in its **…** menu (apply to a range, options, duplicate, delete) and in *Document ▸ Master Pages*.
+  * **Change one item on one page:** `Mod+Shift`+click it, or right-click it ▸ *Edit on This Page*. Only what you change differs;
+    the rest keeps following the master. *Restore Master Items* takes the change back, *Detach* makes a normal item of it.
+  * **Based on:** a master can build on another one, for example a chapter opening on the chapter master.
+  * **Left and right pages differ:** the master gets two halves, and each page takes the side it is on (page 1 is a right page).
+  * **Text that fills itself in:** page number, page count and date from the **Text** menu. For the assistant and `ofini` the
+    texts `{page}`, `{pages}`, `{title}`, `{date}`, `{name}` and `{heading}` (the current heading) do the same.
 * **Text frames** — `T` draws a frame. When text overflows, a red **+** appears: use **Text ▸ Flow Text into
   a New Frame** (adds a linked frame on the next page, creating the page if needed) or **Autoflow** to
   create as many pages as the story needs. **Text ▸ Link Text Frames** links existing frames in selection
