@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { fakeApp } from "../vibe/helpers.js";
 import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
+import { OfficeProject } from "../../app/src/core/office.js";
 import { createNode } from "../../app/src/core/nodes.js";
 
 // ------------------------------------------------------------------ the native side
@@ -239,6 +240,24 @@ test("the document of a call stays the same when the person switches tabs", asyn
   assert.equal(A.pages[0].root.children.length, 1);
   assert.equal(B.pages[0].root.children.length, 0);
   assert.equal(app.doc, B, "the tab of the person stays in front");
+});
+
+test("a tool that takes data from another document by name finds only shared ones", async () => {
+  const { app, A, B } = await setup("sheets", { A: "write", B: "read" });
+  for (const d of [A, B]) {
+    d.office = new OfficeProject(undefined, "sheet");
+    d.office.model = (await import("../../app/src/office/sheet/model.js")).normalizeWorkbook({});
+  }
+  const c = await client("sheets");
+  const chart = () => c.run("sheet_chart_data", { spreadsheet: "B", range: "A1:B2" }, { document: A.id });
+  assert.doesNotMatch((await chart()).text, /No open spreadsheet/, "a shared one can be read by name");
+  // the document in front that nobody decided about is asked for, not read along
+  await host.setDocScope(app, "sheets", B.id, null);
+  app.activateDoc(B);
+  const list = await c.run("office_list_documents", {}, { document: A.id });
+  assert.ok(list.ok, list.text);
+  assert.deepEqual(list.value.result.documents.map((d) => d.name), ["A"]);
+  assert.match((await chart()).text, /No open spreadsheet named .B./);
 });
 
 test("skills, resources, prompts", async () => {

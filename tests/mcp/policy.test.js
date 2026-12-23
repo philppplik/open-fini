@@ -27,7 +27,7 @@ test("tools that reach settings, keys, shell, files, screen, memory or other age
   assert.deepEqual(open, []);
   for (const group of ["Assistant", "Terminal", "Local files", "Computer use", "Customization", "Agents", "Extensions", "Web", "Knowledge base", "Diagnostics and security"]) {
     for (const name of TOOL_GROUPS[group] || []) {
-      if (name === "get_app_logs") continue; // asks the person
+      if (["get_app_logs", "get_diagnostics"].includes(name)) continue; // ask the person
       const t = tools.find((x) => x.name === name);
       if (t) assert.equal(classOf(t), "never", `${group}: ${name}`);
     }
@@ -114,4 +114,8 @@ test("approvals: prompts of one client come one after the other, and only a few 
   assert.equal(await all[0].answer, true);
   await new Promise((r) => setImmediate(r));
   assert.equal(open.length, 2);
+});
+
+test("no tool has an input of its own with the names the server uses", () => {
+  for (const t of tools) for (const k of ["document", "version"]) assert.ok(classOf(t) === "never" || !(k in t.inputSchema.properties), `${t.name}: ${k}`);
 });

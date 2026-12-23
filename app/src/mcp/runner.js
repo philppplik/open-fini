@@ -39,6 +39,11 @@ const FROM_DOCUMENT = /_to_/;
 /** Tools without a document. */
 const NO_DOCUMENT = new Set(["list_templates", "list_libraries", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "import_palette_from_text", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "get_collab_status", "world_materials"]);
 
+/** Changing tools that take data from another document: they see everything the agent may read. */
+const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart"]);
+/** The one tool that connects two documents and changes both. */
+const CHANGES_OTHERS = new Set(["proto_code_link"]);
+
 /** What shows the structure of a document of each kind, and what draws it. */
 const OUTLINE = { document: "office_list_sections", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe", scene: "scene_describe", proto: "proto_describe", world: "world_describe", website: "list_files", design: "list_layers" };
 const PICTURE = {
@@ -122,7 +127,15 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     if (!d) throw new Error("The document was closed.");
     return d;
   };
-  const visibleDocs = (s) => documents(s).map((d) => app.docs.find((x) => x.id === d.id)).filter(Boolean);
+  /**
+   * The documents one call can find. A tool that changes something finds only its own document, so a grant for one never
+   * becomes a change of another; a document the person has not decided about ("ask") is in nobody's list.
+   */
+  function visibleDocs(s, doc, name) {
+    const reads = catalog().get(name)?.cls === "read" || READS_OTHERS.has(name);
+    const fits = (d) => d.id === doc?.id || (reads && d.access !== "ask") || (CHANGES_OTHERS.has(name) && d.access === "write" && d.writable);
+    return documents(s).filter(fits).map((d) => app.docs.find((x) => x.id === d.id)).filter(Boolean);
+  }
 
   // ------------------------------------------------------------------------------------------ the tools
 
@@ -163,8 +176,8 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
   }
 
   /** The tools for one call. What they find through `lookup` is limited to this document. */
-  function toolsFor(s, doc, opened) {
-    const view = viewOf(app, { doc, visible: () => visibleDocs(s), opened });
+  function toolsFor(s, doc, opened, name) {
+    const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened });
     let byName = null;
     const inner = (name) => {
       const x = catalog().get(name);
@@ -182,7 +195,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     const opened = [];
     const doc = id ? byId(id) : null;
     if (doc?.web && kind === "app" && (STUDIO_OF[groupOf.get(name)] === "code" || name === "screenshot") && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
-    const t = toolsFor(s, doc, opened).get(name);
+    const t = toolsFor(s, doc, opened, name).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
     const out = await t.run(input, { id: `mcp${++seq}`, name });
     for (const d of opened) onOpen(s, d);

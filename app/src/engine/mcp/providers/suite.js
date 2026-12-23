@@ -62,6 +62,9 @@ const TOOLS = [
   ["list_studio_tools", "List all tools of a studio", "Adds every tool of one studio to your tool list, for clients that work better with separate tools. Usually find_tools is enough.", obj({ studio: { ...STUDIO, description: "Studio" } }, ["studio"])],
 ];
 
+/** Names of the tools every connection has, for docs/capabilities.md. */
+export const SUITE_TOOLS = TOOLS.map(([name]) => name);
+
 const first = (text) => String(text || "").split(/(?<=[.!?])\s/)[0].slice(0, 200);
 const clip = (text, n) => (text.length > n ? `${text.slice(0, n)}…` : text);
 
