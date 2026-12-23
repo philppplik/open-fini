@@ -29,6 +29,19 @@ pub struct Device {
     pub features: Vec<&'static str>,
 }
 
+impl Device {
+    /// A graphics chip that is expected to beat the processor: one with memory of its own, or Apple silicon. Chips that
+    /// share the main memory were about as fast as the processor and started slower (docs/adr/0042-local-models.md).
+    pub fn fast_graphics(&self) -> bool {
+        // some report a small part of the main memory as their own; Linux names NVIDIA cards without their memory
+        let own = |g: &Gpu| match g.memory {
+            Some(n) => n >= 3_000_000_000,
+            None => g.name.to_uppercase().contains("NVIDIA"),
+        };
+        self.unified || self.gpus.iter().any(own)
+    }
+}
+
 pub fn device() -> Device {
     let (memory, memory_free) = os::memory();
     Device {
@@ -311,6 +324,30 @@ mod tests {
         assert!(d.memory_free > 0 && d.memory_free <= d.memory, "{d:?}");
         assert!(d.cores >= 1);
         assert!(free_space(&std::env::temp_dir().join("not/there/yet")).unwrap() > 0);
+    }
+
+    #[test]
+    fn chips_with_shared_memory_are_not_expected_to_be_faster() {
+        let fast = |name: &str, memory: Option<u64>| {
+            let gpus = vec![Gpu {
+                name: name.into(),
+                memory,
+            }];
+            Device {
+                gpus,
+                ..Device::default()
+            }
+            .fast_graphics()
+        };
+        assert!(!fast("Qualcomm(R) Adreno(TM) X1-85 GPU", None));
+        assert!(!fast("Intel(R) Iris(R) Xe Graphics", Some(1 << 30)));
+        assert!(fast("Card", Some(8 << 30)) && fast("NVIDIA", None));
+        assert!(!Device::default().fast_graphics());
+        let apple = Device {
+            unified: true,
+            ..Device::default()
+        };
+        assert!(apple.fast_graphics());
     }
 
     #[test]
