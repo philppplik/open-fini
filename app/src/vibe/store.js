@@ -58,6 +58,11 @@ export const DEFAULT_SETTINGS = () => ({
   // cross-chat memory (Settings ▸ Artificial intelligence ▸ Memory; docs/vibe-memory.md)
   memoryEnabled: true, // global switch: off = no memories are sent and the memory tools are removed
   memoryAutoSave: false, // remember saves without asking (a notice with Undo is shown instead)
+  planApps: true, // a new app starts with a plan the person approves (vibe/plan.js)
+  autoFix: true, // errors of an app go back to the assistant by themselves, within the next two limits (vibe/feedback.js)
+  autoFixRounds: 3,
+  autoFixTokens: 150000,
+  agentDriver: null, // another coding agent (vibe/agent-driver.js); null = the built-in one
   memoryPerRequest: 8, // relevant memories sent per request (pinned ones come on top)
 });
 

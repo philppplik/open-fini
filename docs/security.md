@@ -187,6 +187,21 @@ sends an id. A folder starts untrusted.
 - **What relies on the page:** telling your commands from the assistant's, and showing the approval question. A page taken over by an
   attacker could skip that question in a trusted folder. It could not give trust or loosen a setting.
 
+## Apps built in the Vibe Studio
+
+Decision: [ADR 0041](adr/0041-vibe-app-builder.md).
+
+- **The preview stays a sandbox.** An app runs in a frame with an opaque origin: no access to OpenFini's page, storage, keys, files or tools.
+  Two kinds of messages leave it: SQL for its own database, and error reports. The host reads fixed fields, answers only frames it
+  registered, and gives each one the database of its own project. The network is not blocked unless offline mode is on.
+- **The database** runs in a worker without access to files: no other databases can be attached, at most 10,000 rows per result, 64 MB in all and
+  15 seconds per statement. It is not sent to the model and not published. It is part of the `.ofini` file, so sharing the file shares the data.
+- **Error texts are data.** They are cut, cleaned of control characters and known key formats, and marked as output of the app before the model
+  sees them. A hostile text can still try to influence the model; approvals and undo are the barrier.
+- **Plans.** Until you approve the plan of a new app, tools that change something are refused in the app itself, not only by instruction.
+- **Apps with a server** follow [Programs and the terminal](#programs-and-the-terminal). The template listens on `127.0.0.1` only and refuses API
+  requests from other websites. It has no sign-in: add one before you make it reachable for others.
+
 ## Files of opened folders
 
 Decision: [ADR 0040](adr/0040-folders-on-disk.md). The page names a folder by id and a file by its relative path. Rust checks both on

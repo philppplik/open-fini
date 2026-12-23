@@ -6,32 +6,10 @@ import { VibeHub } from "../../app/src/vibe/hub.js";
 import { createMockProvider } from "../../app/src/ai/providers/mock.js";
 import { Doc } from "../../app/src/core/doc.js";
 import { ensureWeb } from "../../app/src/core/web.js";
-import { applyChanges } from "../../app/src/engine/web/edit.js";
-import { updateReferences } from "../../app/src/ui/code/refs.js";
-import { fakeApp, layers } from "./helpers.js";
+import { fakeApp, layers, codeUI } from "./helpers.js";
 
 const HTML = '<!doctype html>\n<html><head><link rel="stylesheet" href="css/style.css"></head><body>\n<h1>Hi</h1>\n</body></html>\n';
 const FILES = { "index.html": HTML, "css/style.css": "h1 { color: red; }\n", "js/main.js": "console.log(1);\n" };
-
-/** The part of the Code studio workspace the file tools use, over whichever document is active. */
-function codeUI(app) {
-  const make = (doc) => ({
-    built: true, doc, web: doc.web, page: "index.html", selection: null,
-    showPage(p) { this.page = p; },
-    openFile() {},
-    afterRename(pairs) { updateReferences(this, pairs); },
-    editors: {
-      active: null,
-      applyChanges(path, changes) {
-        const next = applyChanges(doc.web.text(path), changes);
-        doc.web.setText(path, next, "visual");
-        return true;
-      },
-    },
-  });
-  const all = new Map();
-  Object.defineProperty(app, "codeUI", { get: () => (app.doc?.web ? all.get(app.doc) || all.set(app.doc, make(app.doc)).get(app.doc) : null) });
-}
 
 function site(app, files = FILES, name = "Site") {
   const doc = new Doc({ name, width: 800, height: 600, studio: "code" });

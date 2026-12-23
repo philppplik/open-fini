@@ -16,6 +16,7 @@ import { bridgeSource } from "./bridge.js";
 import { scriptsBlocked } from "../../core/security.js";
 import { withOfflinePreviewCsp } from "../../core/network.js";
 import { protectedBanner } from "../protected-banner.js";
+import { usesData } from "../../appdata/module.js";
 
 const dataUrlCache = new WeakMap();
 const morpher = morphKit();
@@ -420,7 +421,10 @@ export class PreviewPane extends Emitter {
     this.pending = { frame, started: performance.now(), shown: { page: this.page, src } };
     this.device.append(frame);
     this.layout();
-    frame.srcdoc = withOfflinePreviewCsp(res.html, this.app.network?.offline); // offline mode: no remote scripts, fonts or requests
+    const html = withOfflinePreviewCsp(res.html, this.app.network?.offline); // offline mode: no remote scripts, fonts or requests
+    // an app with a database (appdata/module.js): the frame gets answers from this project's data, and from nothing else
+    if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web), (frame.srcdoc = html)));
+    else frame.srcdoc = html;
     // fall back to swapping anyway if the bridge never reports (scripts blocked, page crashed …)
     this.pending.timer = setTimeout(() => this.#swap(frame), 2500);
   }

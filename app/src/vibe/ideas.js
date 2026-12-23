@@ -8,11 +8,15 @@
 //   pickIdeas(studio, round, n) n ideas (default 4): round 0 prefers `studio`, later rounds walk the pool; stable, no repeats
 import { N_ } from "../i18n/index.js";
 
-export const GROUPS = Object.freeze(["vector", "pixel", "layout", "code", "office", "scene", "world", "automation"]);
+export const GROUPS = Object.freeze(["app", "vector", "pixel", "layout", "code", "office", "scene", "world", "automation"]);
 
 const I = (id, group, title, prompt, tools) => ({ id, group, title, prompt, tools });
 
 export const IDEAS = Object.freeze([
+  I("app-list", "app", N_("Build a to-do app"), N_("Build a to-do app with due dates: overdue tasks on top, tick them off, filter by open and done."), ["propose_plan", "create_app", "write_file"]),
+  I("app-tracker", "app", N_("Build an expense tracker"), N_("Build an expense tracker: add amounts with a category, see this month's total and where the money went."), ["propose_plan", "create_app", "write_file"]),
+  I("app-stock", "app", N_("Build an inventory app"), N_("Build an inventory app for a small workshop: items with place and quantity, search, and a warning when something runs low."), ["propose_plan", "create_app", "write_file"]),
+  I("app-game", "app", N_("Build a quiz game"), N_("Build a quiz game about capital cities with ten questions per round and a high score list."), ["propose_plan", "create_app", "write_file"]),
   I("logo", "vector", N_("Design a logo"), N_("Design a clean, memorable logo for a coffee roaster called “Ember & Oak” and show me three color variations."), ["add_shape", "add_path", "make_palette"]),
   I("icons", "vector", N_("Draw an icon set"), N_("Draw a set of six consistent line icons (home, search, heart, bell, user, settings) on a 24 px grid and align them in a row."), ["add_path", "align_layers", "distribute_layers"]),
   I("palette", "vector", N_("Build a color palette"), N_("Extract a palette from my selection, add two complementary accents and show them as labeled swatches."), ["extract_palette", "make_palette", "add_shape"]),
@@ -48,8 +52,12 @@ export const IDEAS = Object.freeze([
  * always mixes areas; round r skips the first r*n ideas of that order (wrapping), so rounds cycle through the whole pool.
  */
 export function pickIdeas(studio, round = 0, n = 4) {
-  const lead = IDEAS.filter((i) => i.group === studio);
-  const rest = GROUPS.filter((g) => g !== studio).map((g) => IDEAS.filter((i) => i.group === g));
+  // code: apps and websites in turn
+  const groups = studio === "code" ? ["app", "code"] : [studio];
+  const lists = groups.map((g) => IDEAS.filter((i) => i.group === g));
+  const lead = [];
+  for (let k = 0; lists.some((l) => l[k]); k++) for (const l of lists) if (l[k]) lead.push(l[k]);
+  const rest = GROUPS.filter((g) => !groups.includes(g)).map((g) => IDEAS.filter((i) => i.group === g));
   const order = [...lead];
   for (let k = 0; rest.some((l) => l[k]); k++) for (const l of rest) if (l[k]) order.push(l[k]);
   const len = order.length;

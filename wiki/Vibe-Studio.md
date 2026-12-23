@@ -14,6 +14,10 @@ Type "Make a 1080x1350 poster for a jazz night on Friday with a bold headline." 
 
 Composer extras: attach images and text files (paperclip), start a skill or command with `/` (`/new`, `/undo`, `/stop-all`, `/create-skill`, `/<skill>`), choose the approval mode and thinking effort. The assistant knows which layers you have selected, so "make this bigger" works.
 
+## Build an app
+
+Type "Build an expense tracker". Vibe shows a short plan first: change the steps, then choose **Build it**. The **Canvas** panel says what is being done and shows the app as it grows; when it is finished, OpenFini checks it and errors are fixed automatically, at most three times. What you enter is stored in the project, without an account, and stays when you undo a run. Details: [Building apps](https://github.com/philppplik/open-fini/blob/main/docs/vibe-studio.md#building-apps).
+
 ## Panels
 
 | Panel | Purpose |
