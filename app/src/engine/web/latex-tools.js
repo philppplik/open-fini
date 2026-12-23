@@ -125,7 +125,7 @@ export function engineArgs(engine, main) {
   if (!safeMainFile(main)) throw new Error(`Unsafe main file name “${main}”.`);
   if (engine === "tectonic") return ["-X", "compile", "--keep-logs", "--untrusted", main];
   const common = ["-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-no-shell-escape"];
-  if (engine === "latexmk") return ["-pdf", ...common, main];
+  if (engine === "latexmk") return ["-norc", "-pdf", ...common, main]; // a latexmkrc of the project is Perl code
   return [...common, main];
 }
 
