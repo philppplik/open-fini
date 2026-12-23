@@ -4,7 +4,7 @@
 // tabs. Every model change goes through commitOffice (one undo step each). The instance returned by mountSheet is
 // `app.officeUI` while the document is active; commands (commands/office-sheet.js) call its methods.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, formatNumber } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
 import { officeItemAnchor } from "../../collab/anchors.js";
 import { ribbon, button, formulaBar, colorPicker, fontControls, numberFormatMenu, zoomControl, officeContextMenu } from "../toolkit/ui.js";
@@ -38,6 +38,9 @@ export async function mountSheet(host, doc, app) {
 }
 
 let clipboard = null; // { text, block, from, sid, cut, range }
+
+/** Text from the keyboard or the clipboard in the notation the model reads (3,5 → 3.5 where a comma is the decimal separator). */
+const typed = (text) => (formatNumber(1.5).includes(",") ? M.fromCommaDecimal(text) : text);
 
 export class SheetView {
   constructor(host, doc, app) {
@@ -128,8 +131,8 @@ export class SheetView {
     const doCmd = (id) => () => this.app.run(id);
     const fmt = (patch) => () => this.setStyle(patch);
     this.fonts = fontControls({ onFamily: (font) => this.setStyle({ font }), onSize: (size) => this.setStyle({ size }) });
-    this.textColor = colorPicker({ label: "Text color", value: "#000000", onPick: (color) => this.setStyle({ color }) });
-    this.fillColor = colorPicker({ label: "Fill color", value: null, allowNone: true, onPick: (fill) => this.setStyle({ fill }) });
+    this.textColor = colorPicker({ label: "Text color", icon: "fonts", value: "#000000", onPick: (color) => this.setStyle({ color }) });
+    this.fillColor = colorPicker({ label: "Fill color", icon: "paint-bucket", value: null, allowNone: true, onPick: (fill) => this.setStyle({ fill }) });
     this.zoomCtl = zoomControl({ value: 1, min: 0.5, max: 3, onChange: (z) => this.setZoom(z) });
     const toggles = {
       b: button({ text: "B", label: "Bold", onClick: () => this.toggle("b"), toggle: true, shortcut: "Ctrl+B" }),
@@ -829,7 +832,7 @@ export class SheetView {
     this.editing = null;
     this.editor.classList.remove("is-on");
     if (commit && ed.sid === this.sid) {
-      const text = this.editor.value;
+      const text = typed(this.editor.value);
       const a1 = rcKey(ed.r, ed.c);
       if (text !== M.editText(this.sheet.cells[a1])) {
         if (!this.validInput(ed.r, ed.c, text)) {
@@ -851,7 +854,8 @@ export class SheetView {
     return res.ok;
   }
 
-  commitInput(text, move) {
+  commitInput(input, move) {
+    const text = typed(input);
     if (text !== M.editText(this.sheet.cells[this.a1]) && !this.validInput(this.sel.r, this.sel.c, text)) return;
     if (text !== M.editText(this.sheet.cells[this.a1])) this.commit("Edit Cell", M.inputCell(this.model, this.sid, this.a1, text));
     this.focus();
@@ -1326,7 +1330,7 @@ export class SheetView {
       rows.forEach((row, i) =>
         row.forEach((val, j) => {
           const k = rcKey(at.r + i, at.c + j);
-          const p = M.parseInput(val);
+          const p = M.parseInput(typed(val));
           updates[k] = p ? { ...(p.f !== undefined ? { f: p.f } : { v: p.v }), ...(p.nf ? { s: { ...(this.sheet.cells[k]?.s || {}), nf: p.nf } } : {}) } : null;
         }));
       next = M.setCells(next, this.sid, updates);

@@ -14,6 +14,7 @@ All notable changes to OpenFini are documented here. The format follows
   *Open Recent* instead of disappearing; one document that cannot be stored no longer stops the autosave of the others.
 - **Text and CSV files keep their form**: files in the old Windows encoding or UTF-16 open with correct umlauts and are saved
   back in that encoding; CSV files keep their separator, leading zeros and long numbers.
+- **Numbers with a decimal comma**: in languages that write 3,5, typed and pasted numbers in Spreadsheet are read that way; until now `1,500` became 1500 and `3,5` stayed text.
 - **Undo**: Ctrl+Z works in Scene Studio; filling a selection, page number fields and *Fit to Frame* on several clips are one step.
 - **Copy and paste between documents** brings pixel layers, images and text styles along.
 - **Save**: Ctrl+S works while the cursor is in a field; in the browser, *Save* writes to the same file again without asking.
