@@ -75,6 +75,7 @@ could get lost while saving and closing, and graphics memory that grew with ever
 - [Journeys](docs/testing-journeys.md): scripted tests that use the app in a headless browser (`npm run journeys`), with an undo check over every document command.
 
 ### Fixed
+- **Private AI on this device picks the better chip** ([user guide](docs/local-models.md#what-to-expect)): computers whose graphics chip shares the main memory start the model on the processor, which is ready much sooner and about as fast. Switching the graphics chip on measures both and keeps the faster one, a long start is announced, and the speed test is more accurate.
 - **Icons in Vibe chats are always visible**: copy, edit, rating and *More* under messages, *Copy* on code blocks and the Stop square appeared only under the mouse. The start page and the approval modes are translated into German.
 - **World Studio: a 3D view that cannot start no longer waits forever.** When WebGPU does not answer, WebGL 2 is used after five seconds; when the renderer fails or gets no answer, the viewport says so and offers *Try again* and *Use WebGL 2*. Before, any start problem was reported as a missing GPU and the scene became read-only.
 - Word files with several sections show the header and footer in all of them, not only in the last one.
