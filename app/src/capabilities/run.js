@@ -12,7 +12,8 @@ const ROLLBACK = Symbol("dry run");
  * @param {{ doc?: object, app?: object|null }} host `app` is null without a window
  * @param {object} [raw] input as the caller sent it
  * @param {{ dryRun?: boolean, ifRev?: number, signal?: AbortSignal }} [opts]
- * @returns {object} { ok, summary, …output, rev, warnings?, dryRun? }; throws CapabilityError
+ * @returns {object} { ok, summary, …output, rev, warnings?, dryRun? }; a promise for asynchronous reads and capabilities
+ *   with `prepare`; throws CapabilityError
  */
 export function runCapability(cap, host, raw = {}, { dryRun = false, ifRev, signal } = {}) {
   const app = host.app || null;
@@ -30,6 +31,7 @@ export function runCapability(cap, host, raw = {}, { dryRun = false, ifRev, sign
 
   const warnings = [];
   let reveal = null;
+  let after = null;
   const current = app?.page || null;
   const ctx = {
     app,
@@ -42,27 +44,46 @@ export function runCapability(cap, host, raw = {}, { dryRun = false, ifRev, sign
     warn: (text) => warnings.push(text),
     /** Shows a page (and selects layers) after the change; ignored without a window and in a dry run. */
     reveal: (page, select) => (reveal = { page, select }),
+    /** Runs `fn(app)` after the change, for studios that show things their own way; the same rules as reveal. */
+    after: (fn) => (after = fn),
   };
   const finish = (r = {}) => ({ ok: true, ...r, ...(warnings.length && { warnings }), ...(doc && { rev: doc.rev }), ...(dryRun && cap.access !== "read" && { dryRun: true }) });
-  if (cap.undo !== "step") {
-    const r = cap.run(ctx, input);
-    return typeof r?.then === "function" ? r.then(finish) : finish(r);
+  if (cap.prepare) return prepared();
+  return perform();
+
+  async function prepared() {
+    for (let i = 0; i < 3; i++) {
+      const rev = doc?.rev;
+      warnings.length = 0;
+      const ready = await cap.prepare(ctx, input);
+      if (signal?.aborted) throw new CapabilityError("failed", "Stopped before it changed anything.");
+      if (doc?.rev === rev) return perform(ready);
+    }
+    throw new CapabilityError("conflict", "The document kept changing. Try again.");
   }
 
-  if (dryRun && doc._tx) throw new CapabilityError("conflict", "A dry run cannot run inside another change.");
-  let result;
-  try {
-    doc.tx(cap.undoLabel || cap.label, () => {
-      result = cap.run(ctx, input);
-      if (typeof result?.then === "function") throw new Error(`${cap.id}: a capability with undo “step” must be synchronous.`);
-      if (dryRun) throw ROLLBACK;
-    });
-  } catch (err) {
-    if (err !== ROLLBACK) throw err;
+  function perform(ready) {
+    if (cap.undo !== "step") {
+      const r = cap.run(ctx, input, ready);
+      return typeof r?.then === "function" ? r.then(finish) : finish(r);
+    }
+
+    if (dryRun && doc._tx) throw new CapabilityError("conflict", "A dry run cannot run inside another change.");
+    let result;
+    try {
+      doc.tx(cap.undoLabel || cap.label, () => {
+        result = cap.run(ctx, input, ready);
+        if (typeof result?.then === "function") throw new Error(`${cap.id}: a capability with undo “step” must be synchronous.`);
+        if (dryRun) throw ROLLBACK;
+      });
+    } catch (err) {
+      if (err !== ROLLBACK) throw err;
+    }
+    if (reveal && app && !dryRun) {
+      if (reveal.page) app.setActivePage?.(reveal.page);
+      if (reveal.select) app.select?.(reveal.select);
+    }
+    if (app && !dryRun) after?.(app);
+    return finish(result);
   }
-  if (reveal && app && !dryRun) {
-    if (reveal.page) app.setActivePage?.(reveal.page);
-    if (reveal.select) app.select?.(reveal.select);
-  }
-  return finish(result);
 }

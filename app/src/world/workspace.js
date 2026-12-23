@@ -33,8 +33,7 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { openContextMenu } from "../ui/context-menu/service.js";
-import { OfficeProject } from "../core/office.js";
-import { loadModel, storeModel } from "../engine/world/format.js";
+import { ensureWorld } from "../engine/world/project.js";
 import { apply as applyOp } from "../engine/world/ops.js";
 import { worldMatrix, summarize, children } from "../engine/world/tree.js";
 import { primDefaults, lightDefaults, nodeDefaults } from "../engine/world/schema.js";
@@ -59,6 +58,8 @@ import { createAssetsPanel } from "./panels/assets.js";
 import { isWorldFile } from "../engine/world/formats/index.js";
 import { WORLD_MENU_ITEMS } from "./menus.js";
 
+export { ensureWorld };
+
 const PANELS = ["world-outliner", "world-properties", "world-scene", "world-assets"];
 export const clearWorldPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
 const PIVOT_MENU = ["world.pivot.median", "world.pivot.individual", "world.pivot.active", "world.pivot.cursor", "world.pivot.bounds"];
@@ -68,27 +69,6 @@ const VIEW_MENU = ["world.view.front", "world.view.back", "world.view.right", "w
 const bodyBytes = (op) => (op?.ops || [op]).reduce((n, x) => n + (x?.fields?.body?.length || 0), 0);
 const reducedMotion = () => document.documentElement.classList.contains("of-reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (v) => (Math.round(v * 100) / 100).toString();
-
-/**
- * Reads the World model of a document once (older schemas migrate; a newer or invalid model opens read-only) and makes
- * saving canonical. Returns the load result ({ readOnly, newer, errors, notes }).
- */
-export function ensureWorld(prj) {
-  if (prj.worldInfo && !prj.model?._raw) return prj.worldInfo;
-  const res = loadModel(prj.model);
-  prj.model = res.model;
-  prj.worldInfo = { readOnly: res.readOnly, newer: res.newer, errors: res.errors, notes: res.notes };
-  prj.manifest = function manifest() {
-    const live = this.model;
-    this.model = storeModel(live);
-    try {
-      return OfficeProject.prototype.manifest.call(this);
-    } finally {
-      this.model = live;
-    }
-  };
-  return prj.worldInfo;
-}
 
 export function mountWorld(host, doc, app) {
   const prj = doc.office;

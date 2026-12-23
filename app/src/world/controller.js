@@ -28,48 +28,13 @@ import { newId, ID_PREFIX } from "../engine/world/ids.js";
 import { reparentOps } from "./transform.js";
 import { boundsOf } from "./geometry.js";
 import { add, scale, invert, transformPoint } from "./math.js";
+import { opStep } from "../engine/world/step.js";
+
+export { opStep };
 
 export const MODES = Object.freeze(["object", "edit", "sculpt"]);
 /** Modes this version can enter (sculpting is task T12). */
 export const AVAILABLE_MODES = Object.freeze(["object", "edit"]);
-
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
-
-/** One operation as an undo step (see the header). Returns null for a no-op; throws the OpError of a failing op. */
-export function opStep(model, op, { apply = applyOp, random } = {}) {
-  const res = apply(model, op, random ? { random } : {});
-  if (res.model === model) return null;
-  if (op?.op === "node.update" && same(model.nodes[op.id], res.model.nodes[op.id])) return null;
-  const before = model;
-  const after = res.model;
-  let again = op;
-  const replay = (cur, o) => {
-    try {
-      return apply(cur, o);
-    } catch {
-      return null;
-    }
-  };
-  return {
-    op,
-    inverse: res.inverse,
-    before,
-    after,
-    result: res,
-    redo(cur) {
-      if (cur === before) return after;
-      const r = replay(cur, again);
-      return r ? r.model : cur;
-    },
-    undo(cur) {
-      if (cur === after) return before;
-      const r = replay(cur, res.inverse);
-      if (!r) return cur;
-      again = r.inverse;
-      return r.model;
-    },
-  };
-}
 
 export function createController({ model, source = model, rewrite = (op) => op, commit, emit = () => {}, scene = null }) {
   let sel = [];
