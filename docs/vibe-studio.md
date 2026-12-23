@@ -477,6 +477,18 @@ the design engine. Details: [proto-studio.md](proto-studio.md#assistant).
 Skills (pack `proto`): `proto-screen-from-brief`, `proto-screen-from-screenshot`, `proto-component-variants`,
 `proto-tokens-dark-mode`, `proto-handoff`, `proto-design-audit`; studio guide `studio-guide-proto`.
 
+### World Studio tools
+
+Group **World** (15 tools, Labs) builds 3D scenes in the World Studio while you watch. Each change is one undo step, and the
+assistant looks at rendered pictures of its work. Details: [world-studio.md](world-studio.md#the-assistant).
+
+| Group | Tools |
+| --- | --- |
+| World | `world_describe`, `world_screenshot`, `world_lint`, `world_materials`, `world_new`, `world_create`, `world_edit`, `world_arrange`, `world_mesh`, `world_material`, `world_light`, `world_camera`, `world_animate`, `world_to_scene`, `world_export` |
+
+Skills (pack `world`): `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`,
+`world-camera-animation`, `world-game-assets`, `world-to-scene`; studio guide `studio-guide-world`.
+
 ## Permissions
 
 | Mode | Behavior |
