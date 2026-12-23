@@ -87,6 +87,7 @@ for (const backend of ["webgpu", "webgl2"]) {
     assert.ok(center[0] > center[1] + 30, `the red cube is in the middle, got ${center}`);
     assert.ok(r.depthCenter > 2 && r.depthCenter < 6, `depth pass in meters, got ${r.depthCenter}`);
     assert.ok(r.ids.includes("n1"));
+    assert.ok(r.held[1] <= r.held[0], `textures on the graphics card grow with every edit: ${r.held}`);
     results[backend] = r;
     const ref = join(here, "ref", `fixture-${backend}.json`);
     if (process.env.OPENFINI_UPDATE_REFS === "1") {
