@@ -27,17 +27,30 @@ The start screen offers three ways in:
 | Frame everything / the selection | — | Home / numpad `.` |
 | Front, right, top (Ctrl: back, left, bottom) | — | numpad 1, 3, 7 |
 | Opposite side, orthographic, through the camera | — | numpad 9, 5, 0 |
-| Align the active camera to the view | — | Ctrl+Alt+numpad 0 |
+| Align the active camera to the view (adds one if there is none) | — | Ctrl+Alt+numpad 0 |
+| Look through the selected camera | — | Ctrl+numpad 0 |
+| Local view: only the selection | — | `/` |
+| Four views | — | Ctrl+Alt+Q |
 | Fly | — | Shift+`` ` `` , then W A S D, Q E and the pointer; the wheel changes the speed, Enter keeps, Escape cancels |
 
-Without a numpad use the *View* menu or the command palette; both list every view.
+Without a numpad use the *Views* button of the toolbar, the *View* menu or the command palette; all list every view. The
+**axes in the corner** show how the view is turned: click an end to look along that axis, drag to orbit.
+
+**Four views** show top, front and right beside the free view. The fixed views pan and zoom together; keys and tools
+work in the view under the pointer. **Local view** hides everything but the selected objects. Both show a button at the
+bottom left that leads back.
 
 **Shading**: *Wireframe* and *Solid* use a neutral light that follows the view, *Material Preview* shows materials in
 the scene's environment, *Rendered* uses the scene's own lights and shadows. *X-Ray* (Alt+Z) looks through surfaces.
 
+**Overlays** (toolbar, or *View ▸ Overlays*): the grid; *Statistics* (objects, vertices, faces and triangles, in edit mode
+selected and total); *Face Orientation* (front faces blue, back faces red); and for edit mode *Face Normals* and *Seams,
+Sharp Edges and Creases*.
+
 ## Selecting and transforming
 
-Click an object to select it; Shift adds, Ctrl removes, dragging over empty space draws a selection box. Tab and
+Click an object to select it; Shift adds, Ctrl removes, dragging over empty space draws a selection region: a box, a lasso
+or a circle that paints the selection (toolbar; with the Blender-like keys B, C, and W for the next shape). Tab and
 Shift+Tab step through the objects in outliner order; past the last one the focus leaves the viewport.
 
 Two keymaps are available in *Settings ▸ Labs ▸ Viewport keys*:
@@ -70,13 +83,83 @@ cursor**, where new objects appear.
 The *Object* menu also has *Apply Transform* (writes location, rotation or scale into the mesh; meshes without
 children), *Set Origin* (to the geometry, its bottom center or the 3D cursor), *Set Parent*, *Group*, *Hide* and *Lock*.
 
+## Edit mode
+
+Edit mode works on the vertices, edges and faces of one mesh. Select the object, then press *Edit mesh* in the toolbar or
+Enter. With the Blender-like keys Tab does the same after a click in the viewport (people who came with the keyboard keep
+Tab for stepping through objects). *Done*, Enter or Tab leads back. The toolbar and the menus change with the mode.
+
+| Selecting | Mouse | Keys |
+| --- | --- | --- |
+| Vertices, edges, faces | toolbar | 1, 2, 3 |
+| One element; add; remove | click; Shift+click; Ctrl+click | Page Down / Page Up; with Shift to add |
+| Region | drag (box, lasso or circle) | — |
+| Edge loop (in face mode a strip of faces) | Alt+click, or double-click an edge | *Select* menu |
+| Edge ring | Ctrl+Alt+click | *Select* menu |
+| Connected part | double-click a vertex or face | L under the pointer, Ctrl+L from the selection |
+| Grow, shrink | — | Ctrl+`+`, Ctrl+`−` |
+| All, none, invert | click beside the mesh for none | as for objects; Escape for none |
+
+You select what you see. To select through the surface, turn on X-Ray or wireframe shading. *Select ▸ Select by Trait*
+finds open, sharp and non-manifold edges, faces with the same material or direction, and random or every second element.
+
+With the Simple keys a second Escape leaves edit mode. Selections are not undo steps.
+
+### Changing the mesh
+
+Move, rotate and scale work on the selected elements with the same keys, handles, axes and typed numbers as on objects;
+with the Move tool you can also drag an element directly. In edit mode there is a third orientation, *Normal* (the
+direction the selection faces), and the pivot *Active element*.
+
+| Tool | Blender-like | Simple |
+| --- | --- | --- |
+| Extrude (faces along their normal, edges and vertices freely) | E; Alt+E for more | Ctrl+E |
+| Inset faces (Ctrl: depth, I: each face on its own) | I | I |
+| Bevel edges or vertices | Ctrl+B; Ctrl+Shift+B vertices | B |
+| Loop cut, then slide | Ctrl+R | C |
+| Knife | K | K |
+| Slide edges | G G | menu |
+| Fill (a closed gap, or two open edge chains) | F | Shift+F |
+| Merge | M (menu) | M (at the center) |
+| Delete / dissolve | X or Delete (menu) / Ctrl+X | Delete / X |
+| Duplicate | Shift+D | Ctrl+D |
+| Rip, split, separate into objects | V, Y, P | menu |
+| Recalculate normals | Shift+N | Shift+N |
+| Proportional editing / its falloff | O / Shift+O | O / Shift+O |
+
+The *Mesh* menu has every tool, also subdivide, smooth, bridge, grid fill, poke, triangles and quads, seams, sharp edges
+and creases, mirror, symmetrize, bisect, spin, screw, solidify and convex hull. The toolbar shows the usual ones for
+vertices, edges or faces, with the others in the menu beside them. *Object ▸ Join* (Ctrl+J) makes one mesh of the
+selected objects.
+
+A tool with a preview follows the pointer: move, or type a number; the line at the bottom names the keys. The wheel or
+Page Up / Page Down changes the second value (the segments of a bevel, the number of cuts). A click or Enter keeps the
+result as **one** undo step, Escape or a right click brings the mesh back.
+
+**Adjust last step** opens in the corner after a tool with options (F9 puts the focus there). Change a value and the
+tool runs again, still as one undo step. The panel closes with the next change.
+
+**Knife**: click along edges and corners, then Enter or right click. A face is cut where the line crosses it completely.
+It cuts what you see; with X-Ray everything under the line.
+
+**Proportional editing** lets the surroundings follow, less with the distance. A circle shows the radius; the wheel
+changes it while you move. *Connected Only* leaves other parts of the mesh in place.
+
+The first change turns a shape such as a box into a free mesh, and a notice says so. Objects that share a mesh change
+together.
+
 ## Grid and workplanes
 
 *View ▸ Grid* chooses the ground pattern: square, rectangular, isometric, dimetric, axonometric, triangular, hexagonal
 or polar ([the grid types](grids.md)). With snapping on, a moved object goes to the nearest corner or line of this grid;
 its height snaps to the move increment.
 
-A **workplane** is the surface the grid lies on: the ground (XZ), the front (XY), the side (YZ) or *Workplane from View*.
+*View ▸ Snapping* (or the arrow beside the magnet) adds **vertices, edges and faces** of the meshes on screen as targets,
+for objects and in edit mode. The corner you start the move at lands on the target; start elsewhere and the pivot does.
+A mark shows what was found: a square for a corner, a triangle for the middle of an edge, a circle for an edge or face.
+
+A **workplane** is the surface the grid lies on: the ground (XZ), the front (XY), the side (YZ) or *Workplane from View*;
+in edit mode *Mesh ▸ Workplane on Selection* puts it on a face.
 Grid and workplane belong to the current view and are not saved with the scene.
 
 ## Panels
@@ -119,15 +202,18 @@ STL or PLY with modifiers applied. A message lists what a format cannot hold, fo
   announced to screen readers.
 * The outliner is a tree grid: arrow keys move, Left and Right close and open, Shift extends, Enter selects, F2 renames,
   Delete deletes.
+* In edit mode Page Down and Page Up step through the elements and read their position; selected vertices are larger and
+  selected edges thicker, so the selection does not depend on color.
 * Transform handles carry the letters X, Y and Z, so the axes do not depend on color. Moving the view is not animated
   when the system asks for reduced motion.
 
 ## Limits of the preview
 
-* No mesh editing (vertices, edges, faces) yet; Enter says so. No material graph, animation, sculpting or UV editor, and
+* A mesh has no loose edges: *Fill* closes gaps between existing edges but makes no face from single vertices. The knife
+  needs lines that cross faces completely. On a mesh of 100,000 triangles tools follow the pointer smoothly, but starting
+  or finishing one takes a few tenths of a second.
+* No material graph, animation, sculpting or UV editor, and
   no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
-* Selection is by click and box; lasso and circle are missing. Snapping knows the grid and increments, not vertices, edges
-  or faces of other objects.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
 * Without the Labs switch a World file shows a note instead of the scene, and its content is kept.

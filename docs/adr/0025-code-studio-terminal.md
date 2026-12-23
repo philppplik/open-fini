@@ -1,6 +1,7 @@
 # ADR 0025: A terminal in the Code studio without a shell or PTY
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0037](0037-project-processes-and-trust.md): a real terminal exists; this console remains as the choice
+  without a shell and runs in the process host, without a time limit
 - Date: 2026-11-10
 
 ## Context

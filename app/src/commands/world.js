@@ -1,4 +1,4 @@
-// Commands of the World Studio (docs/world-studio.md): menus (studios/world.js ▸ WORLD_MENUS), the viewport's context
+// Commands of the World Studio (docs/world-studio.md): menus (world/menus.js), the viewport's context
 // menu and the command palette. Registered lazily by world/host.js the first time the studio shows, so nothing here is
 // start-up code. The viewport's own keys come from world/keymap.js and act only while it has focus, so the commands
 // carry no shortcuts: tooltips and docs/world-studio.md list the keys of each keymap.
@@ -10,11 +10,16 @@ export function registerWorldCommands(app) {
   const on = (a) => a.studio === "world" && !!a.worldUI;
   const ws = () => app.worldUI;
   const editable = (a) => on(a) && !a.worldUI.readOnly;
-  const hasSel = (a) => editable(a) && a.worldUI.selection.length > 0;
-  const anySel = (a) => on(a) && a.worldUI.selection.length > 0;
-  const multi = (a) => editable(a) && a.worldUI.selection.length > 1;
+  const adding = (a) => editable(a) && object(a);
+  const hasSel = (a) => editable(a) && object(a) && a.worldUI.selection.length > 0;
+  const anySel = (a) => on(a) && (editing(a) ? !a.worldUI.edit.session.empty : a.worldUI.selection.length > 0);
+  const movable = (a) => editable(a) && anySel(a);
+  const multi = (a) => editable(a) && object(a) && a.worldUI.selection.length > 1;
   const gpu = (a) => on(a) && a.worldUI.view.mode !== "software";
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: ["world"], enabled: on, ...extra });
+  const editing = (a) => on(a) && a.worldUI.mode === "edit";
+  const object = (a) => on(a) && a.worldUI.mode !== "edit";
+  const canEdit = (a) => editing(a) || (editable(a) && a.worldUI.canEdit());
   const act = (name) => () => ws().action(name);
 
   // edit and selection
@@ -24,42 +29,134 @@ export function registerWorldCommands(app) {
   def("world.selectAll", "Select All", act("select.all"));
   def("world.deselect", "Deselect", act("select.none"), { enabled: anySel });
   def("world.selectInvert", "Invert Selection", act("select.invert"));
-  def("world.selectParent", "Select Parent", act("select.parent"), { enabled: anySel });
-  def("world.selectChildren", "Select Children", act("select.children"), { enabled: anySel });
+  def("world.selectParent", "Select Parent", act("select.parent"), { enabled: hasSel });
+  def("world.selectChildren", "Select Children", act("select.children"), { enabled: hasSel });
   def("world.rename", "Rename", act("object.rename"), { icon: "input-cursor-text", enabled: hasSel });
 
+  // edit mode (world/edit/mode.js): the element mode and the selection of vertices, edges and faces
+  def("world.edit.toggle", "Edit Mesh", act("mode.edit"), { icon: "of:mesh-vertex", enabled: canEdit, checked: editing });
+  def("world.edit.done", "Leave Edit Mode", act("mode.object"), { icon: "check-lg", enabled: editing });
+  const element = (m) => ({ icon: `of:mesh-${{ v: "vertex", e: "edge", f: "face" }[m]}`, enabled: canEdit, checked: (a) => editing(a) && a.worldUI.edit.session.mode === m });
+  def("world.edit.vertices", "Vertex Mode", () => ws().editElements("v"), element("v"));
+  def("world.edit.edges", "Edge Mode", () => ws().editElements("e"), element("e"));
+  def("world.edit.faces", "Face Mode", () => ws().editElements("f"), element("f"));
+  const some = { enabled: (a) => editing(a) && anySel(a) };
+  def("world.edit.loop", "Select Edge Loops", act("edit.loop"), some);
+  def("world.edit.ring", "Select Edge Rings", act("edit.ring"), some);
+  def("world.edit.linked", "Select Linked", act("edit.linked"), some);
+  def("world.edit.more", "Grow Selection", act("edit.more"), some);
+  def("world.edit.less", "Shrink Selection", act("edit.less"), some);
+  def("world.edit.boundary", "Select Open Edges", act("edit.boundary"), { enabled: editing });
+  def("world.edit.sharp", "Select Sharp Edges", act("edit.sharp"), { enabled: editing });
+  def("world.edit.nonManifold", "Select Non-Manifold", act("edit.nonManifold"), { enabled: editing });
+  def("world.edit.material", "Select Same Material", act("edit.material"), some);
+  def("world.edit.normal", "Select Same Direction", act("edit.normal"), some);
+  def("world.edit.checker", "Checker Deselect", act("edit.checker"), some);
+  def("world.edit.random", "Select Random", act("edit.random"), { enabled: editing });
+  const shape = (s) => ({ checked: (a) => on(a) && a.worldUI.shape === s });
+  def("world.shape.box", "Box Select", act("select.box"), { icon: "bounding-box", ...shape("box") });
+  def("world.shape.lasso", "Lasso Select", act("select.lasso"), { icon: "of:lasso", ...shape("lasso") });
+  def("world.shape.circle", "Circle Select", act("select.circle"), { icon: "circle", ...shape("circle") });
+
+  // mesh tools (world/edit/ops.js); `can` follows the selection
+  const mesh = (id, icon) => ({ enabled: (a) => editing(a) && a.worldUI.edit.can(id), ...(icon ? { icon } : {}) });
+  def("world.mesh.extrude", "Extrude", act("edit.tool.extrude"), mesh("extrude", "of:mesh-extrude"));
+  def("world.mesh.extrudeNormals", "Extrude Along Normals", act("edit.tool.extrudeNormals"), mesh("extrudeNormals"));
+  def("world.mesh.extrudeIndividual", "Extrude Individual Faces", act("edit.tool.extrudeIndividual"), mesh("extrudeIndividual"));
+  def("world.mesh.inset", "Inset Faces", act("edit.tool.inset"), mesh("inset", "of:mesh-inset"));
+  def("world.mesh.bevel", "Bevel Edges", act("edit.tool.bevel"), mesh("bevel", "of:mesh-bevel"));
+  def("world.mesh.bevelVertices", "Bevel Vertices", act("edit.tool.bevelVertices"), mesh("bevelVertices"));
+  def("world.mesh.loopCut", "Loop Cut", act("edit.tool.loopCut"), mesh("loopCut", "of:mesh-loopcut"));
+  def("world.mesh.edgeSlide", "Slide Edges", act("edit.tool.edgeSlide"), mesh("edgeSlide"));
+  def("world.mesh.subdivide", "Subdivide", act("edit.tool.subdivide"), mesh("subdivide"));
+  def("world.mesh.smooth", "Smooth Vertices", act("edit.tool.smooth"), mesh("smooth"));
+  def("world.mesh.mergeCenter", "Merge at Center", act("edit.tool.mergeCenter"), mesh("mergeCenter"));
+  def("world.mesh.mergeCursor", "Merge at 3D Cursor", act("edit.tool.mergeCursor"), mesh("mergeCursor"));
+  def("world.mesh.mergeActive", "Merge at Active Vertex", act("edit.tool.mergeActive"), mesh("mergeActive"));
+  def("world.mesh.mergeDistance", "Merge by Distance", act("edit.tool.mergeDistance"), mesh("mergeDistance"));
+  def("world.mesh.dissolveVertices", "Dissolve Vertices", act("edit.tool.dissolveVertices"), mesh("dissolveVertices"));
+  def("world.mesh.dissolveEdges", "Dissolve Edges", act("edit.tool.dissolveEdges"), mesh("dissolveEdges"));
+  def("world.mesh.dissolveFaces", "Dissolve Faces", act("edit.tool.dissolveFaces"), mesh("dissolveFaces"));
+  def("world.mesh.dissolveLimited", "Limited Dissolve", act("edit.tool.dissolveLimited"), mesh("dissolveLimited"));
+  def("world.mesh.deleteVertices", "Delete Vertices", act("edit.tool.deleteVertices"), mesh("deleteVertices", "trash"));
+  def("world.mesh.deleteEdges", "Delete Edges", act("edit.tool.deleteEdges"), mesh("deleteEdges", "trash"));
+  def("world.mesh.deleteFaces", "Delete Faces", act("edit.tool.deleteFaces"), mesh("deleteFaces", "trash"));
+  def("world.mesh.deleteOnlyFaces", "Delete Only Faces", act("edit.tool.deleteOnlyFaces"), mesh("deleteOnlyFaces"));
+  def("world.mesh.fill", "Fill", act("edit.tool.fill"), mesh("fill"));
+  def("world.mesh.gridFill", "Grid Fill", act("edit.tool.gridFill"), mesh("gridFill"));
+  def("world.mesh.bridge", "Bridge Edge Loops", act("edit.tool.bridge"), mesh("bridge"));
+  def("world.mesh.triangulate", "Triangulate Faces", act("edit.tool.triangulate"), mesh("triangulate"));
+  def("world.mesh.trisToQuads", "Triangles to Quads", act("edit.tool.trisToQuads"), mesh("trisToQuads"));
+  def("world.mesh.poke", "Poke Faces", act("edit.tool.poke"), mesh("poke"));
+  def("world.mesh.split", "Split", act("edit.tool.split"), mesh("split"));
+  def("world.mesh.rip", "Rip", act("edit.tool.rip"), mesh("rip"));
+  def("world.mesh.duplicate", "Duplicate Faces", act("edit.tool.duplicate"), mesh("duplicate", "copy"));
+  def("world.mesh.flipNormals", "Flip Normals", act("edit.tool.flipNormals"), mesh("flipNormals"));
+  def("world.mesh.recalcNormals", "Recalculate Normals", act("edit.tool.recalcNormals"), mesh("recalcNormals"));
+  def("world.mesh.shadeSmooth", "Shade Smooth", act("edit.tool.shadeSmooth"), mesh("shadeSmooth"));
+  def("world.mesh.shadeFlat", "Shade Flat", act("edit.tool.shadeFlat"), mesh("shadeFlat"));
+  def("world.mesh.markSeam", "Mark Seam", act("edit.tool.markSeam"), mesh("markSeam"));
+  def("world.mesh.clearSeam", "Clear Seam", act("edit.tool.clearSeam"), mesh("clearSeam"));
+  def("world.mesh.markSharp", "Mark Sharp", act("edit.tool.markSharp"), mesh("markSharp"));
+  def("world.mesh.clearSharp", "Clear Sharp", act("edit.tool.clearSharp"), mesh("clearSharp"));
+  def("world.mesh.crease", "Edge Crease", act("edit.tool.crease"), mesh("crease"));
+  def("world.mesh.mirror", "Mirror", act("edit.tool.mirror"), mesh("mirror"));
+  def("world.mesh.symmetrize", "Symmetrize", act("edit.tool.symmetrize"), mesh("symmetrize"));
+  def("world.mesh.spin", "Spin", act("edit.tool.spin"), mesh("spin"));
+  def("world.mesh.screw", "Screw", act("edit.tool.screw"), mesh("screw"));
+  def("world.mesh.bisect", "Bisect", act("edit.tool.bisect"), mesh("bisect"));
+  def("world.mesh.solidify", "Solidify", act("edit.tool.solidify"), mesh("solidify"));
+  def("world.mesh.hull", "Convex Hull", act("edit.tool.hull"), mesh("hull"));
+  def("world.mesh.knife", "Knife", act("edit.tool.knife"), { icon: "of:mesh-knife", enabled: editing });
+  def("world.mesh.separateSelected", "Separate Selection", act("edit.separate.selected"), mesh("split"));
+  def("world.mesh.separateMaterial", "Separate by Material", act("edit.separate.material"), { enabled: editing });
+  def("world.mesh.separateLoose", "Separate Loose Parts", act("edit.separate.loose"), { enabled: editing });
+  def("world.mesh.workplane", "Workplane on Selection", act("edit.workplane"), some);
+  def("world.mesh.adjust", "Adjust Last Step", act("edit.adjust"), { enabled: editing });
+  def("world.join", "Join", act("object.join"), { enabled: multi });
+  const prop = (is) => ({ enabled: editing, checked: (a) => on(a) && is(a.worldUI.prop) });
+  const falloff = (f) => prop((p) => p.falloff === f);
+  def("world.prop.toggle", "Proportional Editing", act("edit.proportional"), { icon: "radar", ...prop((p) => p.on) });
+  def("world.prop.connected", "Connected Only", () => ws().setProp({ connected: !ws().prop.connected }), prop((p) => p.connected));
+  def("world.prop.smooth", "Falloff: Smooth", () => ws().setProp({ falloff: "smooth", on: true }), falloff("smooth"));
+  def("world.prop.sphere", "Falloff: Sphere", () => ws().setProp({ falloff: "sphere", on: true }), falloff("sphere"));
+  def("world.prop.root", "Falloff: Root", () => ws().setProp({ falloff: "root", on: true }), falloff("root"));
+  def("world.prop.linear", "Falloff: Linear", () => ws().setProp({ falloff: "linear", on: true }), falloff("linear"));
+  def("world.prop.sharp", "Falloff: Sharp", () => ws().setProp({ falloff: "sharp", on: true }), falloff("sharp"));
+  def("world.prop.constant", "Falloff: Constant", () => ws().setProp({ falloff: "constant", on: true }), falloff("constant"));
+
   // add (at the 3D cursor)
-  def("world.addMenu", "Add…", () => ws().addMenu(), { icon: "plus-square", enabled: editable });
-  def("world.add.box", "Box", () => ws().addPrimitive("box"), { icon: "box", enabled: editable });
-  def("world.add.rounded-box", "Rounded Box", () => ws().addPrimitive("rounded-box"), { icon: "app", enabled: editable });
-  def("world.add.sphere", "UV Sphere", () => ws().addPrimitive("sphere"), { icon: "circle", enabled: editable });
-  def("world.add.icosphere", "Icosphere", () => ws().addPrimitive("icosphere"), { icon: "diamond", enabled: editable });
-  def("world.add.cylinder", "Cylinder", () => ws().addPrimitive("cylinder"), { icon: "stack", enabled: editable });
-  def("world.add.cone", "Cone", () => ws().addPrimitive("cone"), { icon: "triangle", enabled: editable });
-  def("world.add.torus", "Torus", () => ws().addPrimitive("torus"), { icon: "record", enabled: editable });
-  def("world.add.plane", "Plane", () => ws().addPrimitive("plane"), { icon: "square", enabled: editable });
-  def("world.add.grid", "Grid", () => ws().addPrimitive("grid"), { icon: "grid-3x3", enabled: editable });
-  def("world.add.capsule", "Capsule", () => ws().addPrimitive("capsule"), { icon: "pip", enabled: editable });
-  def("world.add.disc", "Disc", () => ws().addPrimitive("disc"), { icon: "dot", enabled: editable });
-  def("world.add.tube", "Tube", () => ws().addPrimitive("tube"), { icon: "back", enabled: editable });
-  def("world.add.pyramid", "Pyramid", () => ws().addPrimitive("pyramid"), { icon: "triangle", enabled: editable });
-  def("world.add.prism", "Prism", () => ws().addPrimitive("prism"), { icon: "hexagon", enabled: editable });
-  def("world.add.stairs", "Stairs", () => ws().addPrimitive("stairs"), { icon: "bar-chart", enabled: editable });
-  def("world.add.star", "Star", () => ws().addPrimitive("star"), { icon: "star", enabled: editable });
-  def("world.add.heart", "Heart", () => ws().addPrimitive("heart"), { icon: "heart", enabled: editable });
-  def("world.add.knot", "Torus Knot", () => ws().addPrimitive("knot"), { icon: "link-45deg", enabled: editable });
-  def("world.add.mascot", "Mascot", () => ws().addPrimitive("mascot"), { icon: "person", enabled: editable });
-  def("world.add.light.point", "Point Light", () => ws().addLight("point"), { icon: "lightbulb", enabled: editable });
-  def("world.add.light.sun", "Sun", () => ws().addLight("dir"), { icon: "sun", enabled: editable });
-  def("world.add.light.spot", "Spot Light", () => ws().addLight("spot"), { icon: "highlights", enabled: editable });
-  def("world.add.light.area", "Area Light", () => ws().addLight("area"), { icon: "square", enabled: editable });
-  def("world.add.light.hemi", "Hemisphere Light", () => ws().addLight("hemi"), { icon: "circle-half", enabled: editable });
-  def("world.add.camera", "Camera", () => ws().addCamera(), { icon: "camera-reels", enabled: editable });
-  def("world.add.empty", "Empty", () => ws().addEmpty(), { icon: "bounding-box-circles", enabled: editable });
+  def("world.addMenu", "Add…", () => ws().addMenu(), { icon: "plus-square", enabled: adding });
+  def("world.add.box", "Box", () => ws().addPrimitive("box"), { icon: "box", enabled: adding });
+  def("world.add.rounded-box", "Rounded Box", () => ws().addPrimitive("rounded-box"), { icon: "app", enabled: adding });
+  def("world.add.sphere", "UV Sphere", () => ws().addPrimitive("sphere"), { icon: "circle", enabled: adding });
+  def("world.add.icosphere", "Icosphere", () => ws().addPrimitive("icosphere"), { icon: "diamond", enabled: adding });
+  def("world.add.cylinder", "Cylinder", () => ws().addPrimitive("cylinder"), { icon: "stack", enabled: adding });
+  def("world.add.cone", "Cone", () => ws().addPrimitive("cone"), { icon: "triangle", enabled: adding });
+  def("world.add.torus", "Torus", () => ws().addPrimitive("torus"), { icon: "record", enabled: adding });
+  def("world.add.plane", "Plane", () => ws().addPrimitive("plane"), { icon: "square", enabled: adding });
+  def("world.add.grid", "Grid", () => ws().addPrimitive("grid"), { icon: "grid-3x3", enabled: adding });
+  def("world.add.capsule", "Capsule", () => ws().addPrimitive("capsule"), { icon: "pip", enabled: adding });
+  def("world.add.disc", "Disc", () => ws().addPrimitive("disc"), { icon: "dot", enabled: adding });
+  def("world.add.tube", "Tube", () => ws().addPrimitive("tube"), { icon: "back", enabled: adding });
+  def("world.add.pyramid", "Pyramid", () => ws().addPrimitive("pyramid"), { icon: "triangle", enabled: adding });
+  def("world.add.prism", "Prism", () => ws().addPrimitive("prism"), { icon: "hexagon", enabled: adding });
+  def("world.add.stairs", "Stairs", () => ws().addPrimitive("stairs"), { icon: "bar-chart", enabled: adding });
+  def("world.add.star", "Star", () => ws().addPrimitive("star"), { icon: "star", enabled: adding });
+  def("world.add.heart", "Heart", () => ws().addPrimitive("heart"), { icon: "heart", enabled: adding });
+  def("world.add.knot", "Torus Knot", () => ws().addPrimitive("knot"), { icon: "link-45deg", enabled: adding });
+  def("world.add.mascot", "Mascot", () => ws().addPrimitive("mascot"), { icon: "person", enabled: adding });
+  def("world.add.light.point", "Point Light", () => ws().addLight("point"), { icon: "lightbulb", enabled: adding });
+  def("world.add.light.sun", "Sun", () => ws().addLight("dir"), { icon: "sun", enabled: adding });
+  def("world.add.light.spot", "Spot Light", () => ws().addLight("spot"), { icon: "highlights", enabled: adding });
+  def("world.add.light.area", "Area Light", () => ws().addLight("area"), { icon: "square", enabled: adding });
+  def("world.add.light.hemi", "Hemisphere Light", () => ws().addLight("hemi"), { icon: "circle-half", enabled: adding });
+  def("world.add.camera", "Camera", () => ws().addCamera(), { icon: "camera-reels", enabled: adding });
+  def("world.add.empty", "Empty", () => ws().addEmpty(), { icon: "bounding-box-circles", enabled: adding });
 
   // files (world/files.js)
   const files = () => import("../world/files.js");
-  def("world.import", "Import into World…", () => files().then((F) => F.chooseAndImport(app, ws())), { icon: "box-arrow-in-down", enabled: editable, hideOutside: true });
+  def("world.import", "Import into World…", () => files().then((F) => F.chooseAndImport(app, ws())), { icon: "box-arrow-in-down", enabled: adding, hideOutside: true });
   const exp = (format) => () => files().then((F) => F.exportScene(app, ws(), format));
   def("world.export.glb", "Export as GLB…", exp("glb"), { icon: "box-arrow-up", hideOutside: true });
   def("world.export.gltf", "Export as glTF…", exp("gltf"), { icon: "box-arrow-up", hideOutside: true });
@@ -68,9 +165,9 @@ export function registerWorldCommands(app) {
   def("world.export.ply", "Export as PLY…", exp("ply"), { icon: "box-arrow-up", hideOutside: true });
 
   // transform (modal: move the pointer or type a value; X, Y, Z constrain)
-  def("world.transform.move", "Move", act("transform.move"), { icon: "crosshair", enabled: hasSel });
-  def("world.transform.rotate", "Rotate", act("transform.rotate"), { icon: "arrow-repeat", enabled: hasSel });
-  def("world.transform.scale", "Scale", act("transform.scale"), { icon: "arrows-expand", enabled: hasSel });
+  def("world.transform.move", "Move", act("transform.move"), { icon: "crosshair", enabled: movable });
+  def("world.transform.rotate", "Rotate", act("transform.rotate"), { icon: "arrow-repeat", enabled: movable });
+  def("world.transform.scale", "Scale", act("transform.scale"), { icon: "arrows-expand", enabled: movable });
   def("world.apply.location", "Apply Location", () => ws().applyTransform("location"), { enabled: hasSel });
   def("world.apply.rotation", "Apply Rotation", () => ws().applyTransform("rotation"), { enabled: hasSel });
   def("world.apply.scale", "Apply Scale", () => ws().applyTransform("scale"), { enabled: hasSel });
@@ -98,6 +195,10 @@ export function registerWorldCommands(app) {
   def("world.view.left", "Left View", act("view.left"));
   def("world.view.top", "Top View", act("view.top"));
   def("world.view.bottom", "Bottom View", act("view.bottom"));
+  def("world.view.opposite", "Opposite Side", act("view.opposite"));
+  def("world.view.local", "Local View", act("view.local"), { enabled: (a) => on(a) && (a.worldUI.localView || a.worldUI.selection.length > 0) && gpu(a), checked: (a) => on(a) && a.worldUI.localView });
+  def("world.view.quad", "Four Views", act("view.quad"), { icon: "grid", enabled: gpu, checked: (a) => on(a) && a.worldUI.quad });
+  def("world.view.lookThrough", "Look Through Selected Camera", act("view.lookThrough"), { enabled: gpu });
   def("world.view.camera", "Camera View", act("view.camera"), { icon: "camera-reels", enabled: gpu, checked: (a) => on(a) && a.worldUI.cameraView });
   def("world.view.ortho", "Orthographic View", act("view.ortho"), { checked: (a) => on(a) && !!a.worldUI.camera?.ortho });
   def("world.view.alignCamera", "Align Camera to View", act("view.alignCamera"), { enabled: (a) => editable(a) && gpu(a) });
@@ -109,6 +210,12 @@ export function registerWorldCommands(app) {
   def("world.shading.rendered", "Rendered Shading", () => ws().setShading("rendered"), shade("rendered"));
   def("world.shading.xray", "X-Ray", act("shading.xray"), { icon: "transparency", checked: (a) => on(a) && a.worldUI.xray });
 
+  const overlay = (k) => ({ checked: (a) => on(a) && a.worldUI.overlays[k], enabled: gpu });
+  def("world.overlay.stats", "Statistics", () => ws().setOverlay("stats"), overlay("stats"));
+  def("world.overlay.orientation", "Face Orientation", () => ws().setOverlay("orientation"), overlay("orientation"));
+  def("world.overlay.normals", "Face Normals in Edit Mode", () => ws().setOverlay("normals"), overlay("normals"));
+  def("world.overlay.marks", "Seams, Sharp Edges and Creases", () => ws().setOverlay("marks"), overlay("marks"));
+
   // tools and transform options
   const tool = (id) => ({ checked: (a) => on(a) && a.worldUI.tool === id, enabled: id === "select" ? on : editable });
   def("world.tool.select", "Select Tool", act("tool.select"), { icon: "cursor", ...tool("select") });
@@ -116,6 +223,12 @@ export function registerWorldCommands(app) {
   def("world.tool.rotate", "Rotate Tool", act("tool.rotate"), { icon: "arrow-repeat", ...tool("rotate") });
   def("world.tool.scale", "Scale Tool", act("tool.scale"), { icon: "arrows-expand", ...tool("scale") });
   def("world.snap", "Snapping", act("snap.toggle"), { icon: "magnet", checked: (a) => on(a) && a.worldUI.snap.on });
+  const target = (id) => ({ checked: (a) => on(a) && a.worldUI.snap.to.includes(id) });
+  def("world.snap.grid", "Snap to Grid", () => ws().toggleSnapTarget("grid"), target("grid"));
+  def("world.snap.vertex", "Snap to Vertices", () => ws().toggleSnapTarget("vertex"), target("vertex"));
+  def("world.snap.edge", "Snap to Edges", () => ws().toggleSnapTarget("edge"), target("edge"));
+  def("world.snap.face", "Snap to Faces", () => ws().toggleSnapTarget("face"), target("face"));
+  def("world.normalSpace", "Normal Orientation", () => ws().setSpace(ws().space === "normal" ? "global" : "normal"), { enabled: editing, checked: (a) => on(a) && a.worldUI.space === "normal" });
   def("world.localSpace", "Local Orientation", () => ws().setSpace(ws().space === "local" ? "global" : "local"), { checked: (a) => on(a) && a.worldUI.space === "local" });
   const pivot = (p) => ({ checked: (a) => on(a) && a.worldUI.pivot === p });
   def("world.pivot.median", "Pivot: Median Point", () => ws().setPivot("median"), pivot("median"));

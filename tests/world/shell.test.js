@@ -13,6 +13,7 @@ import { createEvaluator, stackRefs } from "../../app/src/world/evaluate.js";
 import { localBounds, faceCount } from "../../app/src/world/geometry.js";
 import { outlinerRows } from "../../app/src/world/panels/outliner.js";
 import { WORLD_MENUS } from "../../app/src/studios/world.js";
+import { fillWorldMenus } from "../../app/src/world/menus.js";
 import { registerWorldCommands } from "../../app/src/commands/world.js";
 
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
@@ -121,6 +122,8 @@ test("every command of the World menus is registered", () => {
   const ids = new Set();
   registerWorldCommands({ registerCommand: (id, c) => (assert.ok(c.label && typeof c.run === "function", id), assert.deepEqual(c.studios, ["world"]), ids.add(id)), prefs: {} });
   const visit = (items) => items.forEach((x) => (typeof x === "string" ? x.startsWith("world.") && assert.ok(ids.has(x), x) : x.items && visit(x.items)));
+  fillWorldMenus(WORLD_MENUS);
+  assert.ok(WORLD_MENUS.every((m) => m.items.length > 0));
   WORLD_MENUS.forEach((m) => visit(m.items));
   for (const id of ["world.import", "world.export.glb", "world.export.obj"]) assert.ok(ids.has(id), id);
 });

@@ -35,6 +35,8 @@ native-tls = "0.2"
 # Already in the dependency tree through tauri; used directly for command arguments and the relay's JSON.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The hash an approval of a command is bound to (src/proc_policy.rs); already in the tree through tauri.
+sha2 = "0.11"
 
 # Desktop only: a second launch hands its arguments to the running instance.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
@@ -55,7 +57,16 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_Security"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading", "Win32_Security",
+  # the process host (src/proc/windows.rs): job objects, pseudo consoles, listening ports, installed shells
+  "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation",
+] }
+
+# The process host on Linux and macOS (src/proc/unix.rs): sessions, signals and pseudo terminals. Already in the tree.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # Tuned for a tiny native binary. Build time is traded for size.
 [profile.release]

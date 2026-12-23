@@ -9,32 +9,41 @@ class LazyHealTool extends Tool {
   static group = "retouch";
   static implName = "";
   impl = null;
+  #queue = []; // input that arrives while the implementation loads; replayed in order
+  #send(name, e) {
+    if (this.impl) this.impl[name](e);
+    else if (name !== "hover") this.#queue.push([name, e, this.app.page]);
+  }
   activate() {
     this.app.cv?.setCursor(this.cursor);
     import("./pixel-heal-impl.js").then((m) => {
       if (this.app.tool !== this) return;
       this.impl = new m[this.constructor.implName](this.app, this);
       this.app.emit("contextbar");
+      const queue = this.#queue.splice(0);
+      for (const [name, e, page] of queue) if (page === this.app.page) this.impl[name](e);
     });
   }
   deactivate() {
     this.impl?.cancel();
     this.impl = null;
+    this.#queue = [];
   }
   cancel() {
+    this.#queue = [];
     this.impl?.cancel();
   }
   hover(e) {
-    this.impl?.hover(e);
+    this.#send("hover", e);
   }
   pointerDown(e) {
-    this.impl?.pointerDown(e);
+    this.#send("pointerDown", e);
   }
   pointerMove(e) {
-    this.impl?.pointerMove(e);
+    this.#send("pointerMove", e);
   }
   pointerUp(e) {
-    this.impl?.pointerUp(e);
+    this.#send("pointerUp", e);
   }
   overlay(ctx) {
     this.impl?.overlay(ctx);
