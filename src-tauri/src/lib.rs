@@ -14,20 +14,24 @@
 //! `proc_policy.rs`) with the workspace folders and their trust (`workspace.rs`), the files of those folders
 //! (`workspace_files.rs`, `workspace_watch.rs`), the files a single web page loads (`linked.rs`), the assistant's native web GET (`webfetch.rs`) and its per-folder local file
 //! access with an audit log (`fileaccess.rs`) and computer use: screenshots and mouse and keyboard
-//! input behind a session grant (`computer.rs`). `clitool.rs` looks after the command line tool that ships with the app.
+//! input behind a session grant (`computer.rs`). `inference.rs` runs downloaded models with llama.cpp (`packs.rs`:
+//! checked downloads, `device.rs`: what this computer can run). `clitool.rs` looks after the command line tool that ships with the app.
 
 mod cli;
 mod clitool;
 mod computer;
+mod device;
 mod effects;
 mod fileaccess;
 mod ftp;
+mod inference;
 mod latex;
 mod linked;
 mod mcp_server;
 mod netio;
 mod oauth;
 mod ollama;
+mod packs;
 mod preview_server;
 mod proc;
 mod proc_cmds;
@@ -304,6 +308,7 @@ pub fn run() {
         .manage(workspace::Workspaces::default())
         .manage(workspace_watch::Watches::default())
         .manage(linked::Pages::default())
+        .manage(inference::LocalAi::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
         .plugin(tauri_plugin_dialog::init())
@@ -377,6 +382,13 @@ pub fn run() {
             latex::latex_compile,
             webfetch::web_get,
             ollama::ollama_fetch,
+            inference::local_ai_state,
+            inference::local_ai_download,
+            inference::local_ai_delete,
+            inference::local_ai_folder,
+            inference::local_ai_processor,
+            inference::local_ai_stop,
+            inference::local_ai_chat,
             fileaccess::files_grants,
             fileaccess::files_grant_pick,
             fileaccess::files_grant_set_write,

@@ -1,0 +1,49 @@
+# ADR 0042: OpenFini downloads and runs local models itself with llama.cpp
+
+- Status: Accepted
+- Date: 2026-12-23
+- Guide: [local-models.md](../local-models.md). Builds on the process host of [ADR 0037](0037-project-processes-and-trust.md).
+
+## Context
+
+A private assistant without an account needed another program (Ollama, LM Studio) until now, and knowledge about model names, sizes and
+quantizations. People should get from "Private AI on this device" to a working chat with one click, and nothing should weaken what the
+app promises: no hidden downloads, no server others can reach, no surprise about licenses or disk space.
+
+## Decision
+
+1. **Engine:** the `llama-server` program from the official llama.cpp releases (MIT), one pinned version. It is not part of the installer
+   (which would grow several times over); it is fetched with the first model.
+2. **Catalog in the repository:** `src-tauri/local-models.json` names every file with source, exact version (release tag or commit), size,
+   SHA-256, license and the memory its conversation needs. It is compiled into the app. The page passes only the id of an entry, never an
+   address or a checksum. Only open licenses (Apache-2.0, MIT). `node scripts/local-models.mjs --check` reads every value at its source
+   again.
+3. **Downloads:** after a click next to which source, size and license are named. https only, from the hosts of the catalog, redirects
+   followed by hand, space checked first, resumable, SHA-256 at the end. A wrong file is deleted under its temporary name and so never
+   used. Offline mode blocks them.
+4. **Running it:** under the process host, on 127.0.0.1, with a new port and a new random key per start (passed in the environment, not in
+   the arguments, which other programs can read). Port and key stay in the native side; the page sends the body of a chat request and gets
+   the answer. The host stops a program that listens to the network.
+5. **Graphics first, processor as the safe way:** Metal on Apple silicon, Vulkan where its loader is installed, else the processor. If the
+   engine does not start on the graphics chip, or ends while it works there, it starts again on the processor, and that is remembered.
+6. **A normal provider:** it appears in the model picker. As its context is small (8,192 to 32,768 tokens, by free memory), the assistant
+   sends short instructions and only the tools for what is open; the others stay reachable through `find_tools` and `call_tool`.
+7. **Three plain words instead of numbers:** *fits well*, *tight*, *too large for this device*. The limits (45 % and 75 % of the memory, 90 %
+   of a graphics card) are careful guesses of ours and live in one function, `verdict` in `app/src/ai/local.js`.
+
+## Consequences
+
+- One click works without any knowledge; Ollama, LM Studio and other servers stay as they are.
+- New models and engine versions need an app release. Updating the catalog without one needs a signature and a decision of its own; it is
+  left out on purpose.
+- OpenFini has to follow security fixes of llama.cpp with releases of its own.
+- Macs with an Intel processor have no engine build in the catalog; the section says so.
+- In a browser the section explains that it needs the desktop app.
+
+## Alternatives considered
+
+- **Bundle the engine or a model:** no download, but every installer pays for it. Rejected.
+- **Link llama.cpp into the app:** a crash in it, or in a graphics driver, would take the open documents along. Rejected.
+- **Install Ollama for the person:** a second app with its own service, updates and storage. Rejected; connecting to it stays.
+- **WebGPU in the page:** would also work in the PWA, but with smaller models and a second engine. Not now.
+- **Any model address from the page:** flexible, but the check of source, license and checksum would be gone. Rejected; Ollama covers it.

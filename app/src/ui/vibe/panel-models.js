@@ -16,6 +16,11 @@ export function createModelsPanel(vs) {
   const { app, session } = vs;
   const el = h("div.of-vmodels");
 
+  // models OpenFini downloads and runs itself: the first and simplest way. Created once, so a download and its messages
+  // survive the redraws of this panel.
+  const local = h("div");
+  import("./local-models-ui.js").then((m) => local.append(m.createLocalModels(vs))).catch((err) => local.append(h("p.of-hint", err.message)));
+
   function field(label, control, hint) {
     return h("label.of-vfield", h("span", label), control, hint ? h("small", hint) : null);
   }
@@ -165,10 +170,15 @@ export function createModelsPanel(vs) {
         }
       } }, "Unlock")));
     }
+    el.append(local);
     const list = h("div.of-vcard");
     list.append(h("div.of-vcard__head", h("strong", "Connections"), h("div.of-vrow", h("button.of-btn", { type: "button", title: "Create connections from an OpenCode config file (keys are never read)", onclick: importOpenCode }, iconEl("box-arrow-in-down"), "Import opencode.json"), h("button.of-btn", { type: "button", onclick: () => el.replaceChildren(form(null)) }, iconEl("plus-lg"), "Add"))));
     list.append(h("div.of-vconn", h("div", h("strong", "Demo (offline)"), h("small", "Built-in scripted assistant — no key, no network")), h("button.of-btn", { type: "button", onclick: () => vibeStore.saveSettings({ activeProvider: null, model: "demo" }) }, s.activeProvider ? "Use" : "Active")));
     for (const p of vibeStore.providers) {
+      if (p.preset === "openfini-local") {
+        list.append(h("div.of-vconn", h("div", h("strong", t(p.label)), h("small", t("Runs on this computer — no key, no network"))), h("button.of-btn", { type: "button", onclick: () => local.scrollIntoView({ behavior: "smooth", block: "start" }) }, t("Models"))));
+        continue;
+      }
       list.append(h("div.of-vconn", h("div", h("strong", p.label), h("small", p.preset === "openai-account" ? `${p.baseUrl} · ${(JSON.parse(vibeStore.getKey(p.id) || "{}").email) || "signed in"}` : `${p.baseUrl} · ${mask(vibeStore.getKey(p.id))}`), createHealthRow(vs, p)), h("div.of-vrow", h("button.of-btn", { type: "button", onclick: () => el.replaceChildren(form(p)) }, "Edit"), h("button.of-btn", { type: "button", onclick: async () => { if (await confirmDialog({ title: "Remove connection", message: `Remove “${p.label}” and its key from this device?`, ok: "Remove", danger: true })) { await vibeStore.removeProvider(p.id); render(); } } }, "Remove"))));
     }
     el.append(list);
