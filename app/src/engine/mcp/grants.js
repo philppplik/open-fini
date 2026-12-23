@@ -1,27 +1,44 @@
-// Per-design approval of MCP clients (docs/mcp-server.md ▸ Approval): which client may read or change which Proto
-// design. Pure: the app (proto/mcp-host.js) loads and saves the record through the Vibe settings and shows the prompt.
+// Approval of MCP clients per document (docs/mcp-server.md ▸ Permissions): which client may read or change which open
+// document, and with which permission profile (policy.js). Pure: the app (src/mcp/host.js) loads and saves the record through the Vibe settings and shows the prompt.
 //
 // Stored in the Vibe settings as `mcpServer.clients` with `mcpServer.grants: 2`:
-//   clients[name] = { at, blocked?: true, docs: { [designId]: { scope: "read" | "write" | "deny", title, at } } }
-// A design is identified by its document id, which is saved in the .ofini file (copies of a file share it). A blocked
+//   clients[name] = { at, blocked?: true, paused?: true, profile?: "look" | "docs" | "free", until?: ms,
+//                     docs: { [docId]: { scope: "read" | "write" | "deny", title, at } } }
+// Without `profile` the default holds ("work"). The two elevated profiles always have an end (`until`); after it, and
+// for a connection the person has not confirmed, the default holds again.
+// A document is identified by its document id, which is saved in the .ofini file (copies of a file share it). A blocked
 // client is refused for every design without asking. Version 1 (1.3.0) kept one { scope, at } per client that held for
 // every open design; `migrateClients` turns it into grants for the designs open at that moment (new designs ask).
 //
 //   migrateClients(raw, { version, openDocs, now }) → { clients, migrated }
 //   normalizeClients(raw) → clients                    validated copy (unknown fields and broken entries dropped)
 //   docScope(clients, name, docId) → "read" | "write" | "deny" | null   (null: not decided yet)
+//   profileOf(clients, name, now) → { id, until }        an expired profile is the default again
+//   withProfile(clients, name, profile, { until, now }) → clients
+//   withPaused(clients, name, on) → clients
 //   maxScope(clients, name) → "deny" | "write" | "read" | null           what the client may do anywhere
 //   withDocScope(clients, name, docId, scope | null, { title, now }) → clients   (null forgets: it asks again)
 //   withBlocked(clients, name, on, now) → clients      withoutClient(clients, name) → clients
 //   createGrantKeeper({ load, save, ask, now }) → keeper    the decisions of one server (see below)
 
+import { DEFAULT_PROFILE, PROFILES } from "./policy.js";
+
 export const GRANTS_VERSION = 2;
+/** The longest time an elevated profile can hold. */
+export const MAX_ELEVATED_MS = 24 * 3600 * 1000;
 const SCOPES = ["read", "write", "deny"];
 const MAX_CLIENTS = 200;
 const MAX_DOCS = 500;
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const cleanName = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+/** The profile of a stored client, or nothing for the default. An elevated profile without an end does not count. */
+function profileFields(c) {
+  if (!Object.hasOwn(PROFILES, c.profile || "") || c.profile === DEFAULT_PROFILE) return {};
+  if (!PROFILES[c.profile].elevated) return { profile: c.profile };
+  return num(c.until) ? { profile: c.profile, until: num(c.until) } : {};
+}
 
 /** A validated copy of the version 2 record. */
 export function normalizeClients(raw) {
@@ -34,7 +51,7 @@ export function normalizeClients(raw) {
       if (!isObj(d) || !SCOPES.includes(d.scope) || id === "__proto__" || !id || id.length > 128) continue;
       docs[id] = { scope: d.scope, title: cleanName(d.title, 120), at: num(d.at) };
     }
-    out[cleanName(name, 80)] = { at: num(c.at), ...(c.blocked === true ? { blocked: true } : {}), docs };
+    out[cleanName(name, 80)] = { at: num(c.at), ...(c.blocked === true ? { blocked: true } : {}), ...(c.paused === true ? { paused: true } : {}), ...profileFields(c), docs };
   }
   return out;
 }
@@ -63,14 +80,49 @@ export function docScope(clients, name, docId) {
   const c = clients?.[name];
   if (!c || !Object.hasOwn(clients, name)) return null;
   if (c.blocked) return "deny";
-  return (Object.hasOwn(c.docs || {}, docId) && c.docs[docId].scope) || null;
+  return cap(c, (Object.hasOwn(c.docs || {}, docId) && c.docs[docId].scope) || null);
+}
+/** "Look only" makes every grant a reading grant; the grants themselves stay for later. */
+const cap = (c, scope) => (c.profile === "look" && scope === "write" ? "read" : scope);
+
+/** The profile that holds now. Blocked clients have the lowest. */
+export function profileOf(clients, name, now = Date.now()) {
+  const c = Object.hasOwn(clients || {}, name) ? clients[name] : null;
+  if (!c) return { id: DEFAULT_PROFILE, until: 0 };
+  if (c.blocked) return { id: "look", until: 0 };
+  const f = profileFields(c);
+  if (!f.profile || (f.until && f.until <= now)) return { id: DEFAULT_PROFILE, until: 0 };
+  return { id: f.profile, until: f.until || 0 };
+}
+
+/** Pauses a client (its calls are refused, its grants stay) or lets it continue. */
+export function withPaused(clients, name, on, { now = Date.now() } = {}) {
+  const next = { ...clients };
+  const c = entry(next, name, now);
+  if (on) c.paused = true;
+  else delete c.paused;
+  next[name] = c;
+  return next;
+}
+
+/** Sets the profile of a client. An elevated one needs an end, at most a day away. */
+export function withProfile(clients, name, profile, { until = 0, now = Date.now() } = {}) {
+  if (!Object.hasOwn(PROFILES, profile)) throw new Error(`Unknown permission profile “${profile}”.`);
+  const next = { ...clients };
+  const c = entry(next, name, now);
+  delete c.profile;
+  delete c.until;
+  if (profile !== DEFAULT_PROFILE) c.profile = profile;
+  if (PROFILES[profile].elevated) c.until = Math.min(num(until) > now ? num(until) : now + 3600 * 1000, now + MAX_ELEVATED_MS);
+  next[name] = c;
+  return next;
 }
 
 export function maxScope(clients, name) {
   const c = Object.hasOwn(clients || {}, name) ? clients[name] : null;
   if (!c) return null;
   if (c.blocked) return "deny";
-  const all = Object.values(c.docs || {}).map((d) => d.scope);
+  const all = Object.values(c.docs || {}).map((d) => cap(c, d.scope));
   return all.includes("write") ? "write" : all.includes("read") ? "read" : null;
 }
 

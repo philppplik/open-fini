@@ -1,0 +1,66 @@
+// What the MCP server (server.js) and its providers share: protocol versions, limits, error classes and small helpers.
+// Pure.
+
+export const LATEST_PROTOCOL = "2025-11-25";
+export const PROTOCOL_VERSIONS = Object.freeze([LATEST_PROTOCOL, "2025-06-18", "2025-03-26"]);
+export const LIMITS = Object.freeze({ requestBytes: 4 * 1024 * 1024, createNodes: 2000, writesPerMinute: 60, approvalWaitMs: 20000, resultChars: 100000 });
+
+/** JSON-RPC error codes. */
+export const ERR = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHOD: -32601, PARAMS: -32602, INTERNAL: -32603, DENIED: -32001, NOT_INITIALIZED: -32002, RESOURCE: -32002 });
+
+export const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Where a person changes what an agent may do; the end of every refusal. */
+export const SETTINGS_PATH = "Settings ▸ Artificial intelligence ▸ MCP server";
+
+/** A protocol error: the request itself was refused. */
+export class RpcError extends Error {
+  constructor(code, message, data) {
+    super(message);
+    this.code = code;
+    this.data = data;
+  }
+}
+
+/** A tool that failed: the client gets a result with isError, so the model can correct itself. */
+export class ToolError extends Error {
+  /** @param {{ code?: string, hint?: string, [k: string]: any }} [more] structured part of the result */
+  constructor(message, more = null) {
+    super(message);
+    if (more) this.more = more;
+  }
+}
+
+/** A finished CallToolResult: a provider that ran another tool returns it unchanged. */
+export class Handled {
+  constructor(result) {
+    this.result = result;
+  }
+}
+
+export const randomId = () => {
+  const b = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(b);
+  else for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+
+/** Maps a tool result (a value, or text and image blocks) onto an MCP CallToolResult. */
+export function toContent(out) {
+  if (Array.isArray(out) && out.length && out.every((c) => isObj(c) && typeof c.type === "string")) {
+    return { content: out.map((c) => (c.type === "image" ? { type: "image", mimeType: c.mime || c.mimeType || "image/png", data: c.data } : c.type === "text" ? { type: "text", text: String(c.text) } : { type: "text", text: JSON.stringify(c) })) };
+  }
+  const value = out === undefined ? { ok: true } : out;
+  return { content: [{ type: "text", text: JSON.stringify(value) }], ...(isObj(value) ? { structuredContent: value } : {}) };
+}
+
+/** `scheme://<document>/<path>` → { doc, path }, or null. */
+export function splitUri(uri, scheme) {
+  const m = new RegExp(`^${scheme}://([^/?#]+)/([^?#]*)$`).exec(String(uri || ""));
+  if (!m) return null;
+  try {
+    return { doc: decodeURIComponent(m[1]), path: m[2] };
+  } catch {
+    return null;
+  }
+}

@@ -6,7 +6,7 @@
 //   protoTarget(app, { labelPrefix }?) → { doc, ws, info, model(), page, selection, run(ops, label) → result | null }
 //       run applies the operations as one batch through the open workspace (app.protoUI ▸ run, the same path as the
 //       editor's tools) or, while the design is not mounted, through the same undo step recipe on the document
-//       history; the label is "Vibe: <label>" ("MCP · <client>: <label>" for the MCP server, engine/proto/mcp/). Throws the engine's OpError (nothing changes) on invalid input.
+//       history; the label is "Vibe: <label>" ("MCP · <client>: <label>" for the MCP server, engine/mcp/). Throws the engine's OpError (nothing changes) on invalid input.
 //   renderImage(target, id, { scale, maxSize, compare? }) → tool content (text + PNG), with a pixel difference to a
 //       reference image when `compare` names an image layer or media id
 //   readImage(file) → { bytes, mime, w, h }

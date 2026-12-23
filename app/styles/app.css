@@ -823,7 +823,7 @@ sl-menu-item::part(base) { font-size: var(--of-fs-md); padding-block: 4px; }
 sl-menu-item .of-kbd { margin-left: 24px; }
 sl-dialog::part(panel) { background: var(--of-bg-panel); border: 1px solid var(--of-border); }
 sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
-.of-dialog__text { margin: 0; line-height: 1.5; }
+.of-dialog__text { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .of-dialog__footer { display: flex; gap: 8px; justify-content: flex-end; }
 .of-newdoc { display: flex; flex-direction: column; gap: 14px; user-select: none; }
 .of-newdoc__studio { display: flex; align-items: center; gap: 10px; }

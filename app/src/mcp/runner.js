@@ -1,0 +1,344 @@
+// What an external agent reaches beyond the proto_* tools: the assistant's tools of every studio, run for one document
+// (docs/mcp-server.md, ADR 0043). It builds `host.suite` and `host.around` for engine/mcp/providers/suite.js, for the app
+// (src/mcp/host.js) and for one file without a window (cli/lib/mcp-file.mjs). No DOM.
+//
+//   createRunner({ app, documents(s), onOpen(s, doc), kind }) → { suite, around, activity }
+//
+// How a grant for one document stays a grant for one document:
+//   * A tool never gets the app itself but a view of it (`viewOf`), in which the document of the call is the active one,
+//     `docs` lists only what the agent may see, and settings cannot be changed. When the person switches tabs during a
+//     call, the view keeps its document.
+//   * Tools that run other tools (scripts, plans) find only tools that read or change this document.
+//   * Changes run under the write lock of the assistant (vibe/locks.js), tagged with the agent, and end up as one undo
+//     step; files of website projects go through a journal (vibe/file-journal.js).
+import { createOpenFiniTools, TOOL_GROUPS } from "../vibe/tools/index.js";
+import { protoTools } from "../vibe/tools/proto.js";
+import { registry } from "../vibe/tools/capabilities.js";
+import { searchTools, tsSignature } from "../vibe/script-lib.js";
+import { WriteLock } from "../vibe/locks.js";
+import { FileJournal } from "../vibe/file-journal.js";
+import { undoRun, undoRunCheck } from "../vibe/run-undo.js";
+import { historyMark, mergeSince } from "../extensions/history.js";
+import { toolClass } from "../engine/mcp/policy.js";
+import { ToolError } from "../engine/mcp/protocol.js";
+import { CATALOG } from "../engine/mcp/providers/proto.js";
+import { BUILTIN_SKILL_LIST, PACK_SKILL_LIST, hydrateSkill, renderSkill, slugify } from "../ai/skills.js";
+
+const MAX_LOG = 500;
+const LOCK_WAIT_MS = 15000;
+
+/** Tool group → studio, for the search. Everything else is "all". */
+const STUDIO_OF = {
+  "Layers and vector": "vector", Pixel: "pixel", "Image editing": "pixel", "Pages and master pages": "layout", "Tables and charts": "layout",
+  "Code and websites": "code", "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code",
+  "Office documents": "document", Presentation: "slides", Spreadsheets: "sheet", Whiteboard: "board", Scene: "scene", "Scene understanding": "scene",
+  "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
+};
+/** Tools that open a new document from the one of the call; the others of that class need none. */
+const FROM_DOCUMENT = /_to_/;
+/** Tools without a document. */
+const NO_DOCUMENT = new Set(["list_templates", "list_libraries", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "import_palette_from_text", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "get_collab_status", "world_materials"]);
+
+/** What shows the structure of a document of each kind, and what draws it. */
+const OUTLINE = { document: "office_list_sections", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe", scene: "scene_describe", proto: "proto_describe", world: "world_describe", website: "list_files", design: "list_layers" };
+const PICTURE = {
+  proto: ["proto_screenshot", (a) => ({ ...(a.id ? { id: a.id } : {}) })],
+  world: ["world_screenshot", () => ({})],
+  scene: ["scene_render_frame", () => ({})],
+  website: ["screenshot", (a) => ({ ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
+  design: ["screenshot", (a) => ({ ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
+  office: ["office_screenshot", (a) => ({ ...(a.page ? { page: a.page } : {}), ...(a.maxSize ? { maxSize: a.maxSize } : {}) })],
+};
+
+export const kindOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "website" : "design");
+export const studioOf = (doc) => (doc.office ? doc.office.kind || "document" : doc.web ? "code" : ["vector", "pixel", "layout"].includes(doc.studio) ? doc.studio : "vector");
+export const agentName = (s) => s.client.name || "client";
+const chatOf = (s) => `mcp:${agentName(s)}`;
+
+const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * The app as one call sees it: `doc` is the document of the call whatever tab is in front, `docs` is what the agent may
+ * see. Everything else is the real app; methods run with the view, so `page` and `selection` follow the document.
+ */
+export function viewOf(app, { doc, visible, opened }) {
+  const bound = { doc };
+  const ui = (key) => (app[key] && app[key].doc === bound.doc ? app[key] : null);
+  const refuse = (what) => () => {
+    throw new Error(`An external agent cannot ${what}.`);
+  };
+  const own = {
+    openDoc(d, o) {
+      opened.push(d);
+      const r = app.openDoc(d, o);
+      bound.doc = d;
+      return r;
+    },
+    newDoc: refuse("open a document this way"),
+    activateDoc(d) {
+      if (d !== bound.doc && !opened.includes(d) && !visible().includes(d)) throw new Error("There is no such document.");
+      bound.doc = d;
+    },
+    closeDoc: refuse("close documents"),
+    // the visible studio belongs to the person: it changes only for the document that is in front
+    setStudio: (id) => (app.doc === bound.doc ? app.setStudio(id) : undefined),
+    setPref: refuse("change settings"),
+    resetPrefs: refuse("change settings"),
+    registerCommand: refuse("add commands"),
+    run: refuse("run menu commands"),
+    docStudio: (d = bound.doc) => app.docStudio?.(d) || d?.studio || null,
+    restoreTabStudio: () => {},
+  };
+  return new Proxy(app, {
+    get(target, key, self) {
+      if (key === "doc") return bound.doc;
+      if (key === "docs") return [...new Set([...visible(), ...opened])].filter((d) => target.docs.includes(d));
+      if (key === "officeUI" || key === "codeUI" || key === "protoUI" || key === "worldUI" || key === "sceneUI") return ui(key);
+      if (key === "vibeHub") return undefined; // chats, memory and keys of the assistant
+      if (key === "prefs") return { ...target.prefs };
+      if (Object.hasOwn(own, key)) return own[key];
+      const v = Reflect.get(target, key, self);
+      // the emitter keeps its listeners in a private field, which only the app object has
+      return key === "emit" || key === "on" || key === "once" ? v.bind(target) : v;
+    },
+    set(target, key, value) {
+      if (key === "doc") bound.doc = value;
+      else if (key === "prefs") throw new Error("An external agent cannot change settings.");
+      else target[key] = value;
+      return true;
+    },
+  });
+}
+
+export function createRunner({ app, documents, onOpen = () => {}, kind = "app", now = () => Date.now() }) {
+  const lock = new WriteLock();
+  const journal = new FileJournal(app);
+  const contexts = new WeakMap(); // session → what the tools remember between calls (checkpoints, snapshots)
+  const activity = []; // { id, at, agent, tool, title, doc, docTitle, scope, ok, ms, error, run }, oldest first
+  let seq = 0;
+
+  const byId = (id) => {
+    const d = app.docs.find((x) => x.id === id);
+    if (!d) throw new Error("The document was closed.");
+    return d;
+  };
+  const visibleDocs = (s) => documents(s).map((d) => app.docs.find((x) => x.id === d.id)).filter(Boolean);
+
+  // ------------------------------------------------------------------------------------------ the tools
+
+  const groupOf = new Map(Object.entries(TOOL_GROUPS).flatMap(([g, names]) => names.map((n) => [n, g])));
+  const covered = new Set(CATALOG.map((e) => e.from).filter(Boolean)); // offered as proto_* tools of the server
+  let list = null;
+  /** Access class and examples of the tools that come from the capability registry. */
+  function fromRegistry() {
+    const out = new Map();
+    for (const [name, caps] of registry.tools()) out.set(name, { access: caps[0].access, examples: caps.flatMap((c) => c.examples.slice(0, caps.length > 1 ? 1 : 3).map((e) => ({ says: e.says, input: caps.length > 1 ? { action: c.verb, ...e.input } : e.input }))) });
+    return out;
+  }
+  function catalog() {
+    if (list) return list;
+    list = new Map();
+    const caps = fromRegistry();
+    for (const t of createOpenFiniTools(app, {})) {
+      const group = groupOf.get(t.name) || "";
+      const cls = toolClass(t.name, group, !!t.readOnly, caps.get(t.name)?.access);
+      const needsDoc = !NO_DOCUMENT.has(t.name) && (cls !== "create" || FROM_DOCUMENT.test(t.name));
+      list.set(t.name, { name: t.name, title: readable(t.name), description: t.description, schema: t.inputSchema, cls, group, studio: STUDIO_OF[group] || (group === "Office suite" ? "document" : "all"), keywords: t.keywords || [], needsDoc, hidden: covered.has(t.name), ...(caps.has(t.name) ? { examples: caps.get(t.name).examples } : {}) });
+    }
+    return list;
+  }
+
+  const forSearch = (x) => ({ ...x, inputSchema: x.schema });
+  function search(query, { studio, limit = 12 } = {}, extra = []) {
+    const names = new Set(extra.map((x) => x.name));
+    const all = [...extra, ...[...catalog().values()].filter((x) => !x.hidden && !names.has(x.name))].filter((x) => x.cls !== "never" && (!studio || x.studio === studio || (query && x.studio === "all")));
+    const groups = {};
+    for (const x of all) (groups[`${x.group || ""} ${x.studio}`] ||= []).push(x.name);
+    return searchTools(all.map(forSearch), query, { groups, limit }).map((h) => all.find((x) => x.name === h.tool.name));
+  }
+
+  function contextOf(s) {
+    if (!contexts.has(s)) contexts.set(s, { snapshots: new Map(), checkpoints: new Map(), results: new Map() });
+    return contexts.get(s);
+  }
+
+  /** The tools for one call. What they find through `lookup` is limited to this document. */
+  function toolsFor(s, doc, opened) {
+    const view = viewOf(app, { doc, visible: () => visibleDocs(s), opened });
+    let byName = null;
+    const inner = (name) => {
+      const x = catalog().get(name);
+      return x && (x.cls === "read" || x.cls === "write") ? byName.get(name) : undefined;
+    };
+    const ctx = {
+      ...contextOf(s), images: null, knowledge: null, memory: null, skills: [], attachments: () => [], files: journal, chatId: chatOf(s),
+      labelPrefix: `MCP · ${agentName(s)}`, lookup: inner, toolNames: () => [...byName.keys()].filter(inner), allowed: (name) => !!inner(name), policy: () => false,
+    };
+    byName = new Map(createOpenFiniTools(view, ctx).map((t) => [t.name, t]));
+    return byName;
+  }
+
+  async function run(s, id, name, input) {
+    const opened = [];
+    const doc = id ? byId(id) : null;
+    if (doc?.web && kind === "app" && (STUDIO_OF[groupOf.get(name)] === "code" || name === "screenshot") && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
+    const t = toolsFor(s, doc, opened).get(name);
+    if (!t) throw new Error(`${name} is not available here.`);
+    const out = await t.run(input, { id: `mcp${++seq}`, name });
+    for (const d of opened) onOpen(s, d);
+    return { out, opened: opened.map((d) => ({ id: d.id, title: d.name || "", studio: studioOf(d) })) };
+  }
+
+  // ------------------------------------------------------------------------------------------ changes
+
+  /** Runs a change under the write lock; what it did becomes one undo step of the agent. */
+  async function around(s, id, call, fn) {
+    // the bridge gives a call 30 seconds; a change must not happen after the agent was told that it failed
+    let release;
+    try {
+      release = await (app.vibeHub?.lock || lock).acquire(chatOf(s), { signal: AbortSignal.timeout(LOCK_WAIT_MS), label: `${agentName(s)} · ${call.name}` });
+    } catch {
+      throw new ToolError("OpenFini's assistant or another agent is changing something right now. Nothing was changed; try again in a moment.", { code: "busy", retry: true });
+    }
+    const doc = byId(id);
+    const tag = { chat: chatOf(s), run: `mcp-run-${++seq}` };
+    const mark = historyMark(doc.history);
+    doc.history.tag = tag;
+    const end = journal.begin(tag);
+    try {
+      return await fn();
+    } finally {
+      doc.history.tag = null;
+      end();
+      const prefix = `MCP · ${agentName(s)}: `;
+      const added = doc.history.entries.slice(mark.before ? doc.history.entries.indexOf(mark.before) + 1 : 0, doc.history.index);
+      if (added.length) {
+        const label = added[0].label || "";
+        mergeSince(doc.history, mark, label.startsWith(prefix) ? label : `${prefix}${call.title || readable(call.name)}`);
+        const top = doc.history.entries[doc.history.index - 1];
+        if (top) top.tag = tag;
+        call.run = tag.run;
+      } else if (journal.count(tag.run)) call.run = tag.run;
+      release();
+    }
+  }
+
+  const steps = (doc, run) => {
+    let n = 0;
+    for (let i = 0; i < doc.history.index; i++) if (doc.history.entries[i].tag?.run === run) n++;
+    return n;
+  };
+
+  /** Takes one change back, document and files. @returns {{ undone: number, code?: "gone" | "later" | "closed", reason?: string }} */
+  function undoOne(doc, run) {
+    const inDoc = steps(doc, run);
+    const files = journal.count(run);
+    if (!inDoc && !files) return { undone: 0, code: "gone", reason: "This change was undone already, or it is too old." };
+    if (inDoc) {
+      const check = undoRunCheck(doc.history, run);
+      if (!check.ok) return { undone: 0, code: "later", reason: check.blockedBy === "user" ? "The person changed the document after this change. Only they can go back further." : "Somebody else changed the document after this change." };
+    }
+    if (files) {
+      const plan = journal.plan(run);
+      if (plan.conflicts?.length) return { undone: 0, code: "later", reason: "The files were changed since. They stay as they are." };
+      journal.undo(run, plan);
+    }
+    if (inDoc) undoRun(doc, run);
+    return { undone: 1 };
+  }
+
+  function undo(id, s, count) {
+    const doc = byId(id);
+    let undone = 0;
+    let reason;
+    for (const e of activity.filter((x) => x.agent === agentName(s) && x.doc === id && x.run && !x.undone).reverse()) {
+      if (undone >= count) break;
+      const r = undoOne(doc, e.run);
+      if (!r.undone) {
+        reason = r.reason;
+        break;
+      }
+      e.undone = true;
+      undone++;
+    }
+    if (!undone && !reason) reason = "There is no change of yours left to undo in this document.";
+    return { undone, ...(reason ? { reason } : {}) };
+  }
+
+  // ------------------------------------------------------------------------------------------ state
+
+  const versionOf = (doc) => doc.rev + (doc.web?.rev || 0) + (doc.office?.rev || 0);
+  const who = (tag, s) => (!tag ? "the person" : tag.chat === chatOf(s) ? "you" : String(tag.chat).startsWith("mcp:") ? `the agent ${String(tag.chat).slice(4)}` : "OpenFini's assistant");
+  function changes(id, s) {
+    const h = byId(id).history;
+    return h.entries.slice(Math.max(0, h.index - 20), h.index).reverse().map((e) => ({ by: who(e.tag, s), what: String(e.label || "Edit").slice(0, 100), ...(e.time ? { at: new Date(e.time).toISOString() } : {}) }));
+  }
+
+  function state(id) {
+    const doc = byId(id);
+    const st = app.states?.get(doc);
+    const ws = [app.protoUI, app.worldUI, app.sceneUI, app.codeUI].find((w) => w?.doc === doc);
+    const nodes = doc.office?.model?.nodes || {};
+    const picked = kindOf(doc) === "design" ? (st?.selection || []).map((n) => ({ id: n.id, type: n.type, name: n.name || "" })) : (Array.isArray(ws?.selection) ? ws.selection : []).filter((x) => typeof x === "string").map((x) => ({ id: x, ...(nodes[x] ? { type: nodes[x].type, name: nodes[x].name } : {}) }));
+    return { ...(st?.page ? { page: { number: Math.max(1, doc.pages.indexOf(st.page) + 1), id: st.page.id } } : {}), selection: picked.slice(0, 50), saved: !!doc.saved };
+  }
+
+  const pictureOf = (doc) => PICTURE[kindOf(doc)] || PICTURE.office;
+
+  // ------------------------------------------------------------------------------------------ skills
+
+  const skillList = () => [...BUILTIN_SKILL_LIST, ...PACK_SKILL_LIST];
+  async function skill(name, args) {
+    const all = skillList();
+    const hit = all.find((x) => x.name === name || x.id === slugify(name));
+    if (!hit) throw new Error(`There is no skill “${String(name).slice(0, 60)}”. read_skill without a name lists them.`);
+    const r = renderSkill(await hydrateSkill(hit), { args, all });
+    if (r.missing.length) throw new Error(`The skill “${hit.name}” needs args: ${r.missing.join(", ")}.`);
+    return r.text;
+  }
+
+  // ------------------------------------------------------------------------------------------ activity
+
+  function record(s, call) {
+    activity.push({ id: ++seq, at: now(), agent: agentName(s), tool: call.name, title: call.title || readable(call.name), scope: call.scope, ok: call.ok, ms: call.ms, doc: call.doc || null, docTitle: app.docs.find((d) => d.id === call.doc)?.name || "", ...(call.error ? { error: call.error } : {}), ...(call.run ? { run: call.run } : {}) });
+    if (activity.length > MAX_LOG) activity.splice(0, activity.length - MAX_LOG);
+  }
+
+  return {
+    around,
+    record,
+    /** The assistant's Proto tools, whose texts and schemas the proto_* tools of the server reuse. */
+    protoDefinitions: () => protoTools(app),
+    /** The calls of every agent, newest first, for the person. */
+    activity: () => activity.slice().reverse(),
+    /** The person takes back one entry of the activity. */
+    undoEntry(entryId) {
+      const e = activity.find((x) => x.id === entryId);
+      if (!e?.run) return { undone: 0, code: "gone", reason: "There is nothing to undo." };
+      const doc = app.docs.find((d) => d.id === e.doc);
+      if (!doc) return { undone: 0, code: "closed", reason: "The document is closed." };
+      const r = undoOne(doc, e.run);
+      if (r.undone) e.undone = true;
+      return r;
+    },
+    suite: {
+      catalog,
+      search,
+      signature: (x) => tsSignature(forSearch(x)).replace(": Promise<any>", ""),
+      run,
+      version: (id) => versionOf(byId(id)),
+      changes,
+      state,
+      outline: async (id, s) => (await run(s, id, OUTLINE[kindOf(byId(id))] || "office_describe", {})).out,
+      async picture(id, s, a) {
+        const doc = byId(id);
+        const [name, args] = pictureOf(doc);
+        return (await run(s, id, name, args(a))).out;
+      },
+      undo,
+      log: (s, limit) => activity.filter((e) => e.agent === agentName(s)).slice(-limit).reverse().map(({ at, tool, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),
+      skills: () => skillList().map(({ name, description }) => ({ name, description })),
+      skill,
+    },
+  };
+}

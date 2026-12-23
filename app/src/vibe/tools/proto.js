@@ -84,7 +84,7 @@ async function editWith(app, label, fn, ctx = {}) {
 }
 
 export function protoTools(app, ctx = {}) {
-  // ctx.labelPrefix: the undo label prefix ("Vibe" by default; "MCP · <client>" for the MCP server, engine/proto/mcp/)
+  // ctx.labelPrefix: the undo label prefix ("Vibe" by default; "MCP · <client>" for the MCP server, engine/mcp/)
   const edit = (a, label, fn) => editWith(a, label, fn, ctx);
   return [
     tool("proto_describe", "Outline of the active Proto design (Proto Studio): pages, one line per layer (id, type, name, size w×h as px/hug/fill/%, @x,y for absolute layers, flex/grid with gap, pad, align, justify, fill, stroke, radius, text with size/weight/color, instance values, style references, modes, $variable bindings), components with variants and properties, variable collections with their modes and values, styles. Call it first and after edits; pass root for a subtree.", {

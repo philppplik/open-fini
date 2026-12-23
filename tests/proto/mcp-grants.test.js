@@ -1,13 +1,13 @@
 // Proto MCP follow-ups (docs/mcp-server.md): the comment tools proto_get_comments and proto_reply_comment against the
-// headless file host, per-design approval (engine/proto/mcp/grants.js) enforced by the handler, the migration of
+// headless file host, per-design approval (engine/mcp/grants.js) enforced by the handler, the migration of
 // 1.3.0 grants, and the IPv6 loopback address in the endpoint file.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMcpServer, LATEST_PROTOCOL, CATALOG, replyNick } from "../../app/src/engine/proto/mcp/server.js";
-import { createGrantKeeper, migrateClients, normalizeClients, docScope, maxScope, withDocScope, withBlocked, withoutClient, GRANTS_VERSION } from "../../app/src/engine/proto/mcp/grants.js";
+import { createMcpServer, LATEST_PROTOCOL, CATALOG, replyNick } from "../../app/src/engine/mcp/server.js";
+import { createGrantKeeper, migrateClients, normalizeClients, docScope, maxScope, withDocScope, withBlocked, withoutClient, GRANTS_VERSION } from "../../app/src/engine/mcp/grants.js";
 import { createFileHost, readEndpoint } from "../../cli/lib/mcp.mjs";
 import { protoStarter, readProto } from "../../cli/lib/proto-model.mjs";
 import { writeOfini } from "../../cli/lib/project.mjs";
@@ -211,7 +211,7 @@ async function twoDesigns(dir) {
     load: () => env.clients,
     async save(c) {
       env.clients = c;
-      // like proto/mcp-host.js ▸ saveClients: sessions follow at once
+      // like mcp/host.js ▸ saveClients: sessions follow at once
       for (const s of env.sessions) {
         const best = maxScope(c, s.client.name);
         const before = s.scope;

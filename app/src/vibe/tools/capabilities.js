@@ -6,7 +6,8 @@ import { capabilityTools as toTools } from "../../capabilities/adapters/tool.js"
 import layout from "../../capabilities/defs/layout/index.js";
 import world from "../../capabilities/defs/world/index.js";
 
-const registry = new CapabilityRegistry([...layout, ...world]);
+/** Every built-in capability; the MCP server takes access classes and examples from here (src/mcp/runner.js). */
+export const registry = new CapabilityRegistry([...layout, ...world]);
 
 export function capabilityTools(app) {
   return toTools(registry, app);

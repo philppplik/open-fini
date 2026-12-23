@@ -7,7 +7,7 @@
 //
 // Sources: the command modules (app/src/commands, collected with a stub app like scripts/wiki-shortcuts.mjs), the
 // assistant's tool set (app/src/vibe/tools), the skills and skill packs (app/src/ai), the MCP catalog
-// (app/src/engine/proto/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
+// (app/src/engine/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
 // CLI commands share one definition. Commands registered by
 // extensions, one command per tool or studio, and the entries of dynamic menus (filters, adjustments) are not counted.
 //
@@ -165,7 +165,7 @@ export function renderModules(caps) {
 }
 
 export async function collect() {
-  const { CATALOG } = await imp("app/src/engine/proto/mcp/server.js");
+  const { CATALOG } = await imp("app/src/engine/mcp/server.js");
   const mcp = CATALOG.map((c) => ({ id: c.name, owner: owned(c.name.split("_")[0], `MCP tool ${c.name}`), scope: c.scope }));
   return { commands: await collectCommands(), tools: await collectTools(CATALOG), skills: await collectSkills(), mcp, cli: await collectCli(), capabilities: await collectCapabilities() };
 }

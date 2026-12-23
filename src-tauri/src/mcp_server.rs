@@ -3,7 +3,7 @@
 //! Off by default; the page starts it from *Settings ▸ Artificial intelligence ▸ MCP server* with a 256-bit token it
 //! generated (`crypto.getRandomValues`). This side only terminates HTTP and enforces the transport rules; every
 //! JSON-RPC message is forwarded to the main window (event `openfini://mcp`) and answered through `mcp_server_reply`,
-//! so the protocol logic exists once, in `app/src/engine/proto/mcp/server.js`. Rules (docs/mcp-server.md):
+//! so the protocol logic exists once, in `app/src/engine/mcp/server.js`. Rules (docs/mcp-server.md):
 //!
 //! * binds 127.0.0.1 and, when the system has IPv6, `[::1]` on the same port (clients that resolve `localhost` to
 //!   `::1` first connect at once); nothing else, one path (`/mcp`); a peer that is not a loopback address is closed;

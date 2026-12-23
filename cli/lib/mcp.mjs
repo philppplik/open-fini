@@ -1,21 +1,24 @@
-// `ofini mcp`: the Proto Studio's MCP server over stdio (docs/mcp-server.md, concept §8.3, task T12).
+// `ofini mcp`: OpenFini's MCP server over stdio (docs/mcp-server.md, ADR 0043).
 //
 //   ofini mcp                         relays to the running desktop app (Streamable HTTP on 127.0.0.1, address and
 //                                     token from the endpoint file the app writes while its server runs)
-//   ofini mcp --file design.ofini     serves one design headless (read-only)
-//   ofini mcp --file design.ofini --write
+//   ofini mcp --file work.ofini       serves one file of any kind without the app (read-only)
+//   ofini mcp --file work.ofini --write
 //                                     … and lets the client change it: every write call is validated and written
 //                                     back atomically (temporary file in the same folder, renamed over the original);
 //                                     comment replies (proto_reply_comment) are saved the same way (.ofini files only)
+//   --studio layout                   lists every tool of a studio instead of only the tools that find them
 //
 // Standard output carries only JSON-RPC messages, one per line; messages for people go to standard error. The MCP
-// logic is engine/proto/mcp/server.js; the tools are the assistant's (vibe/tools/proto.js), bound to the file.
+// logic is engine/mcp/server.js; the tools are the assistant's (vibe/tools/), bound to the file by mcp-file.mjs. This
+// file holds the host of Proto designs, the two transports and the command.
 import { readFileSync, writeFileSync, statSync, realpathSync, renameSync, rmSync, openSync, closeSync } from "node:fs";
 import { resolve, basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
-import { createMcpServer, parseMessage } from "../../app/src/engine/proto/mcp/server.js";
+import { createMcpServer, parseMessage } from "../../app/src/engine/mcp/server.js";
+import { STUDIO_SETS } from "../../app/src/engine/mcp/providers/suite.js";
 import { validate } from "../../app/src/engine/proto/validate.js";
 import { pageList } from "../../app/src/engine/proto/tree.js";
 import { storeModel } from "../../app/src/engine/proto/format.js";
@@ -53,7 +56,7 @@ export function readEndpoint(path) {
 // ------------------------------------------------------------------------------------------------ file host
 
 /**
- * A document host for one design file (see engine/proto/mcp/server.js for the interface).
+ * A document host for one design file (see engine/mcp/server.js for the interface).
  * @param {{ path: string, write?: boolean, cwd?: string }} o
  */
 export async function createFileHost({ path, write = false, cwd = process.cwd() }) {
@@ -172,7 +175,7 @@ export function serveStdio(server, { input = process.stdin, output = process.std
 }
 
 /** Relays stdio to the desktop app's Streamable HTTP endpoint. */
-export async function relayStdio(endpoint, { input = process.stdin, output = process.stdout, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
+export async function relayStdio(endpoint, { input = process.stdin, output = process.stdout, fetchImpl = globalThis.fetch, log = () => {}, studios = [] } = {}) {
   const send = (m) => output.write(`${typeof m === "string" ? m : JSON.stringify(m)}\n`);
   let sessionId = null;
   let version = null;
@@ -210,6 +213,11 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
       try {
         const r = await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: line });
         if (msg?.method === "initialize" && r.ok) sessionId = r.headers.get("mcp-session-id") || sessionId;
+        if (msg?.method === "notifications/initialized") {
+          openStream();
+          // --studio: the full tool lists, before the client asks for the list
+          for (const studio of studios) await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: JSON.stringify({ jsonrpc: "2.0", id: `ofini-studio-${studio}`, method: "tools/call", params: { name: "list_studio_tools", arguments: { studio } } }) }).then((x) => x.text());
+        }
         if (r.status === 202) return;
         if (r.status === 401 || r.status === 403) return fail(msg, "OpenFini refused the connection (the token changed or the server was stopped). Restart the client.");
         if (r.status === 404) return fail(msg, "The OpenFini session ended (the server was restarted or the client was revoked). Restart the client.");
@@ -226,7 +234,7 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
             }
           }
         }
-        if (msg?.method === "notifications/initialized") openStream();
+
       } catch (e) {
         log(`ofini mcp: OpenFini is not reachable (${e.cause?.code || e.message}). Is the app running with its MCP server on?`);
         fail(msg, "OpenFini is not reachable. Start the desktop app and turn on Settings ▸ Artificial intelligence ▸ MCP server.");
@@ -241,11 +249,19 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
 // ------------------------------------------------------------------------------------------------ command
 
 export async function cmdMcp(flags, args, ctx, version) {
-  if (args.length) throw new UsageError(`Unexpected argument “${args[0]}”. Use --file <design> to serve a file.`);
+  if (args.length) throw new UsageError(`Unexpected argument “${args[0]}”. Use --file <file> to serve a file.`);
   const err = (s) => ctx.io.stderr.write(`${s}\n`);
-  if (flags.write && !flags.file) throw new UsageError("--write needs --file <design>.");
+  if (flags.write && !flags.file) throw new UsageError("--write needs --file <file>.");
+  const studios = String(flags.studio || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const odd = studios.find((x) => !STUDIO_SETS.includes(x));
+  if (odd) throw new UsageError(`There is no studio “${odd}”. Studios: ${STUDIO_SETS.join(", ")}.`);
   if (flags.file) {
-    const host = await createFileHost({ path: flags.file, write: !!flags.write, cwd: ctx.cwd });
+    const { createDocumentHost } = await import("./mcp-file.mjs");
+    const host = await createDocumentHost({ path: flags.file, write: !!flags.write, cwd: ctx.cwd, protoHost: createFileHost });
+    if (studios.length) {
+      const sets = host.suite.sets;
+      host.suite.sets = (s) => [...sets(s), ...studios];
+    }
     if (!flags.quiet) err(`ofini mcp: serving ${basename(host.path)} over stdio (${flags.write ? "read and write" : "read-only"}).`);
     await serveStdio(createMcpServer({ host, version }), { input: ctx.io.stdin, output: ctx.io.stdout });
     return 0;
@@ -255,18 +271,18 @@ export async function cmdMcp(flags, args, ctx, version) {
   if (!ep) {
     err("ofini mcp: the OpenFini desktop app's MCP server is not running.");
     err("  Turn it on in the app (Settings ▸ Artificial intelligence ▸ MCP server), or serve a file headless:");
-    err("  ofini mcp --file design.ofini [--write]");
+    err("  ofini mcp --file work.ofini [--write]");
     return EXIT.UNSUPPORTED;
   }
   if (!flags.quiet) err(`ofini mcp: relaying to the OpenFini app at ${ep.url}.`);
-  await relayStdio(ep, { input: ctx.io.stdin, output: ctx.io.stdout, log: err });
+  await relayStdio(ep, { input: ctx.io.stdin, output: ctx.io.stdout, log: err, studios });
   return 0;
 }
 
 export const MCP_COMMAND = {
-  summary: "MCP server for Proto designs over stdio (relay to the app, or one file headless)",
-  usage: "ofini mcp [--file <design> [--write]]",
-  details: ["Without --file, relays to the running desktop app (its MCP server must be on).", "Standard output carries only MCP messages; notes go to standard error. Reference: docs/mcp-server.md"],
-  flags: { file: { type: "string", desc: "Serve this design headless instead of relaying to the app" }, write: { type: "bool", desc: "Allow the client to change the file (written back atomically after each change)" }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
+  summary: "MCP server for coding agents over stdio (relay to the app, or one file without it)",
+  usage: "ofini mcp [--file <file> [--write]] [--studio <list>]",
+  details: ["Without --file, relays to the running desktop app (its MCP server must be on).", "With --file, serves one .ofini file of any kind; other office files can be read.", "Standard output carries only MCP messages; notes go to standard error. Reference: docs/mcp-server.md"],
+  flags: { file: { type: "string", desc: "Serve this file instead of relaying to the app" }, write: { type: "bool", desc: "Allow the client to change the file (written back atomically after each change)" }, studio: { type: "string", desc: `List every tool of these studios: ${STUDIO_SETS.join(", ")}` }, endpoint: { type: "string", desc: "Endpoint file of the app (default: the app's data folder)" } },
   examples: ["claude mcp add openfini -- ofini mcp", "claude mcp add openfini-file -- ofini mcp --file app.ofini --write", "ofini mcp --file app.ofini < requests.jsonl"],
 };

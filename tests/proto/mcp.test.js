@@ -1,4 +1,4 @@
-// The Proto Studio's MCP server (engine/proto/mcp/server.js, task T12): protocol conformance of the handler (lifecycle,
+// The Proto Studio's MCP server (engine/mcp/server.js, task T12): protocol conformance of the handler (lifecycle,
 // tools, resources with subscribe, prompts, errors, limits) against the headless file host, a real stdio session of
 // `ofini mcp --file`, and the stdio relay that `ofini mcp` uses to reach the desktop app.
 import test from "node:test";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PassThrough } from "node:stream";
-import { createMcpServer, parseUri, countNodes, LATEST_PROTOCOL, LIMITS, CATALOG } from "../../app/src/engine/proto/mcp/server.js";
+import { createMcpServer, parseUri, countNodes, LATEST_PROTOCOL, LIMITS, CATALOG } from "../../app/src/engine/mcp/server.js";
 import { createFileHost, serveStdio, relayStdio, endpointPath, readEndpoint } from "../../cli/lib/mcp.mjs";
 import { protoStarter, readProto } from "../../cli/lib/proto-model.mjs";
 

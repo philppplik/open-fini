@@ -1,35 +1,48 @@
-// The Proto Studio's MCP server inside the desktop app (docs/mcp-server.md, concept §8, task T12): the app document
-// host of engine/proto/mcp/server.js and the bridge to the native HTTP transport (src-tauri/src/mcp_server.rs).
+// OpenFini's MCP server inside the desktop app (docs/mcp-server.md, ADR 0043): the document host of
+// engine/mcp/server.js for every studio, and the bridge to the native HTTP transport (src-tauri/src/mcp_server.rs).
 // Loaded only when the server is turned on (Settings ▸ Artificial intelligence ▸ MCP server) or that page is opened.
 //
 //   mcpAvailable() → boolean                   the desktop app (a browser page cannot listen on a port)
 //   startMcp(app) → Promise<status>            starts (or reconfigures) the server; generates the token once
 //   stopMcp(app) → Promise                     stops it and drops every session
 //   mcpStatus() → Promise<status | null>       { port, url, sessions, endpointFile }
-//   mcpClients() → [{ name, blocked, at, connected, asking, docs: [{ id, title, scope, at, open }] }]
-//   setDocScope(app, name, docId, scope | null)   "deny" | "read" | "write" for one design; null forgets (it asks again)
-//   setClientBlocked(app, name, on)            a blocked client is refused for every design without asking
+//   mcpClients() → [{ name, blocked, paused, at, connected, asking, profile, until, confirm, docs: [{ id, title, scope, at, open }] }]
+//   setDocScope(app, name, docId, scope | null)   "deny" | "read" | "write" for one document; null forgets (it asks again)
+//   setProfile(app, name, profile, until)      the permission profile (engine/mcp/policy.js); the elevated ones have an
+//                                              end and hold for the connections that are open now
+//   setClientPaused(app, name, on)             its calls are refused until the person continues it
+//   setClientBlocked(app, name, on)            a blocked client is refused for every document without asking
 //   forgetClient(app, name)                    revokes every grant of the client (it asks again next time)
+//   mcpActivity() / undoActivity(id)           what the agents did, newest first; takes one change back
 //   rotateToken(app) → Promise                 a new token (connected clients must be reconfigured)
-//   clientConfigs(status, token) → { claudeCode, claudeCodeStdio, cursor, vscode }   ready-to-copy snippets
+//   clientConfigs(status, token) → { claudeCode, claudeCodeStdio, cursor, vscode, codex }   ready-to-copy snippets
 //   autoStartMcp(app)                          boot.js: starts the server when the preference is on
-//   onMcpChange(cb) → unsubscribe              status, sessions or clients changed
+//   onMcpChange(cb) → unsubscribe              status, sessions, clients or activity changed
 //
-// Per-design approval (engine/proto/mcp/grants.js): a client (by its clientInfo name) is asked once per design (deny,
-// read, or read and change), naming the design; it sees only the designs it was allowed, plus the active design while
-// that is undecided (using it asks). Answers are remembered until revoked. Every tool call is recorded in the AI log
-// (source "mcp"); every write is one undo step "MCP · <client>: …" of the design (the assistant's tools,
-// vibe/tools/proto.js); comment replies are comments by "MCP · <client>" (ui/collab/comments-host.js), shared with
-// the room when there is one and only when the user's role there allows comments.
-import { createMcpServer } from "../engine/proto/mcp/server.js";
-import { createGrantKeeper, migrateClients, normalizeClients, maxScope, withDocScope, withBlocked, withoutClient, GRANTS_VERSION } from "../engine/proto/mcp/grants.js";
+// Approval per document (engine/mcp/grants.js): a client (by its clientInfo name) is asked once per document (deny,
+// read, or read and change); it sees only the documents it was allowed, plus the one in front while that is undecided
+// (using it asks). Answers are remembered until revoked. Single steps that leave a document (saving files, internet,
+// sending) ask each time (engine/mcp/approvals.js). Nothing here is reachable through the MCP server: only the settings
+// page and the prompts call these functions.
+//
+// The name of a client is what the client says about itself, and all clients share one token. So a stored elevated
+// profile does not apply to a new connection until the person confirms it again.
+//
+// Every tool call is recorded in the AI log (source "mcp") and in the activity of the settings page; every write is one
+// undo step "MCP · <client>: …" (mcp/runner.js); comment replies are comments by "MCP · <client>"
+// (ui/collab/comments-host.js), shared with the room when there is one and the user's role there allows comments.
+import { createMcpServer } from "../engine/mcp/server.js";
+import { createGrantKeeper, migrateClients, normalizeClients, maxScope, docScope, profileOf, withDocScope, withBlocked, withPaused, withProfile, withoutClient, GRANTS_VERSION } from "../engine/mcp/grants.js";
+import { createApprovals } from "../engine/mcp/approvals.js";
+import { PROFILES } from "../engine/mcp/policy.js";
+import { createRunner, kindOf, studioOf } from "./runner.js";
 import { canDo } from "../collab/protocol.js";
-import { isProto } from "./host.js";
-import { protoTarget } from "./ai-runtime.js";
+import { isProto } from "../proto/host.js";
+import { protoTarget } from "../proto/ai-runtime.js";
 import { protoTools } from "../vibe/tools/proto.js";
 import { pageList } from "../engine/proto/tree.js";
 import { vibeStore } from "../vibe/store.js";
-import { t } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 
 const EVENT = "openfini://mcp";
 const tauri = () => (typeof window !== "undefined" ? window.__TAURI__ : null);
@@ -37,7 +50,7 @@ const invoke = (cmd, args) => tauri().core.invoke(cmd, args);
 
 export const mcpAvailable = () => typeof tauri()?.core?.invoke === "function" && typeof tauri()?.event?.listen === "function";
 
-const st = { server: null, app: null, sessions: new Map(), unlisten: null, timer: null, status: null, listeners: new Set(), keeper: null, revs: new WeakMap(), rev: 0, indicator: null };
+const st = { server: null, app: null, sessions: new Map(), unlisten: null, timer: null, status: null, listeners: new Set(), keeper: null, runner: null, approvals: null, confirmed: new Map(), revs: new WeakMap(), rev: 0, indicator: null };
 
 const changed = () => {
   for (const cb of st.listeners) {
@@ -78,12 +91,30 @@ function newToken() {
 export function mcpClients() {
   const known = clientsNow();
   const live = new Set([...st.sessions.values()].map((s) => s.client.name));
-  const open = new Set(st.app ? docsOf(st.app).map((d) => d.id) : []);
+  const open = new Set(st.app ? st.app.docs.map((d) => d.id) : []);
   const asking = new Set((st.keeper?.asking() || []).map((a) => a.client));
+  for (const a of st.approvals?.waiting() || []) asking.add(a.client);
+  const profile = (name) => {
+    const { id, until } = profileOf(known, name);
+    return { profile: id, until, confirm: !!PROFILES[id].elevated && [...st.sessions.values()].some((s) => s.client.name === name && !isConfirmed(s, id)) };
+  };
   const docs = (c) => Object.entries(c.docs || {}).map(([id, d]) => ({ id, title: d.title || id, scope: d.scope, at: d.at, open: open.has(id) }));
   return Object.entries(known)
-    .map(([name, c]) => ({ name, blocked: !!c.blocked, at: c.at, connected: live.has(name), asking: asking.has(name), docs: docs(c) }))
-    .concat([...new Set([...live, ...asking])].filter((n) => !Object.hasOwn(known, n)).map((name) => ({ name, blocked: false, at: 0, connected: live.has(name), asking: asking.has(name), docs: [] })));
+    .map(([name, c]) => ({ name, blocked: !!c.blocked, paused: !!c.paused, at: c.at, ...profile(name), connected: live.has(name), asking: asking.has(name), docs: docs(c) }))
+    .concat([...new Set([...live, ...asking])].filter((n) => !Object.hasOwn(known, n)).map((name) => ({ name, blocked: false, paused: false, at: 0, ...profile(name), connected: live.has(name), asking: asking.has(name), docs: [] })));
+}
+
+const nameOf = (s) => s.client.name || "unknown client";
+const isConfirmed = (s, id) => st.confirmed.get(s.id) === id;
+/** The profile a connection really has: a stored elevated one only where the person confirmed it. */
+function profileFor(s) {
+  const p = profileOf(clientsNow(), nameOf(s));
+  return PROFILES[p.id].elevated && !isConfirmed(s, p.id) ? { id: "work", until: 0 } : p;
+}
+/** The best access of a connection over all documents. */
+function bestScope(s, clients = clientsNow()) {
+  const best = maxScope(clients, nameOf(s));
+  return best !== "deny" && profileFor(s).id === "free" ? "write" : best;
 }
 
 /** Saves the clients and brings the sessions of `name` (or every client) up to date at once. */
@@ -91,7 +122,7 @@ async function saveClients(clients, name = null) {
   await saveSettings({ clients, grants: GRANTS_VERSION });
   for (const s of [...st.sessions.values()]) {
     if (name !== null && s.client.name !== name) continue;
-    const best = maxScope(clients, s.client.name);
+    const best = bestScope(s, clients);
     if (best === "deny") {
       await dropSession(s.id); // a blocked client is disconnected
       continue;
@@ -107,15 +138,37 @@ async function saveClients(clients, name = null) {
 
 export async function setDocScope(app, name, docId, scope) {
   await migrate(app);
-  const title = docsOf(app).find((d) => d.id === docId)?.name || clientsNow()[name]?.docs?.[docId]?.title || "";
+  const title = app.docs.find((d) => d.id === docId)?.name || clientsNow()[name]?.docs?.[docId]?.title || "";
   await saveClients(withDocScope(clientsNow(), name, docId, scope || null, { title }), name);
+}
+export async function setProfile(app, name, profile, until = 0) {
+  await migrate(app);
+  const clients = withProfile(clientsNow(), name, profile, { until });
+  for (const s of st.sessions.values()) {
+    if (nameOf(s) !== name) continue;
+    if (PROFILES[profile].elevated) st.confirmed.set(s.id, profile);
+    else st.confirmed.delete(s.id);
+  }
+  await saveClients(clients, name);
+}
+export async function setClientPaused(app, name, on) {
+  await migrate(app);
+  await saveClients(withPaused(clientsNow(), name, on), name);
+}
+export const mcpActivity = () => st.runner?.activity() || [];
+export function undoActivity(id) {
+  const r = st.runner?.undoEntry(id) || { undone: 0 };
+  changed();
+  return r;
 }
 export async function setClientBlocked(app, name, on) {
   await migrate(app);
+  st.approvals?.clear(name);
   await saveClients(withBlocked(clientsNow(), name, on), name);
 }
 export async function forgetClient(app, name) {
   await migrate(app);
+  st.approvals?.clear(name);
   await saveClients(withoutClient(clientsNow(), name), name);
   for (const s of [...st.sessions.values()]) if (s.client.name === name) await dropSession(s.id); // asks again on its next connection
   changed();
@@ -125,7 +178,7 @@ export async function forgetClient(app, name) {
 async function migrate(app) {
   const cur = settings();
   if (cur.grants >= GRANTS_VERSION) return;
-  const { clients } = migrateClients(cur.clients, { version: cur.grants || 1, openDocs: docsOf(app).map((d) => ({ id: d.id, title: d.name || "" })) });
+  const { clients } = migrateClients(cur.clients, { version: cur.grants || 1, openDocs: protoDocs(app).map((d) => ({ id: d.id, title: d.name || "" })) });
   await saveSettings({ clients, grants: GRANTS_VERSION });
 }
 
@@ -142,19 +195,24 @@ export function clientConfigs(status, token) {
     claudeCode: `claude mcp add --transport http openfini ${url} --header "Authorization: ${auth}"`,
     claudeCodeStdio: "claude mcp add openfini -- ofini mcp",
     cursor: JSON.stringify({ mcpServers: { openfini: { url, headers: { Authorization: auth } } } }, null, 2),
+    codex: '[mcp_servers.openfini]\ncommand = "ofini"\nargs = ["mcp"]',
     vscode: JSON.stringify({ servers: { openfini: { type: "http", url, headers: { Authorization: auth } } } }, null, 2),
   };
 }
 
 // ------------------------------------------------------------------------------------------------ document host
 
-function docsOf(app) {
-  return (app.docs || []).filter((d) => isProto(d));
-}
+const protoDocs = (app) => (app.docs || []).filter((d) => isProto(d));
 function docById(app, id) {
-  const d = docsOf(app).find((x) => x.id === id);
-  if (!d) throw new Error(`There is no design “${id}”.`);
+  const d = app.docs.find((x) => x.id === id);
+  if (!d) throw new Error(`There is no document “${id}”.`);
   return d;
+}
+const brief = (d) => ({ id: d.id, title: d.name || (isProto(d) ? "Design" : "Document"), ...(isProto(d) ? {} : { kind: kindOf(d) }) });
+function describe(app, d) {
+  const m = d.office?.model;
+  const pages = isProto(d) ? (m?.pages ? pageList(m) : []) : d.office || d.web ? [] : d.pages;
+  return { ...brief(d), kind: kindOf(d), studio: studioOf(d), pages: pages.map((p) => ({ id: p.id, name: p.name || p.id })), writable: !(d.office?.protoInfo?.readOnly || d.office?.worldInfo?.readOnly), active: d === app.doc };
 }
 /** The app as the assistant's tools see it, with `doc` set to one design (it need not be the active one). */
 function appFor(app, doc) {
@@ -167,17 +225,22 @@ const prefixOf = (s) => `MCP · ${s.client.name || "client"}`;
 
 function createAppHost(app) {
   const toolsets = new Map(); // doc → Map(prefix → toolset)
+  /** The documents a connection may see; "Free" adds the undecided ones, never a denied one. */
+  function documents(s) {
+    const all = app.docs.map((d) => describe(app, d));
+    const seen = st.keeper.visible(nameOf(s), all, app.doc?.id || null);
+    if (profileFor(s).id !== "free" || maxScope(clientsNow(), nameOf(s)) === "deny") return seen;
+    return all.filter((d) => docScope(clientsNow(), nameOf(s), d.id) !== "deny").map((d) => ({ ...d, access: "write" }));
+  }
+  const runner = (st.runner = createRunner({
+    app,
+    documents,
+    // the agent opened it, so it may work in it
+    onOpen: (s, d) => saveClients(withDocScope(clientsNow(), nameOf(s), d.id, "write", { title: d.name || "" }), nameOf(s)),
+  }));
   return {
     kind: "app",
-    documents: (s) =>
-      st.keeper.visible(
-        s.client.name || "unknown client",
-        docsOf(app).map((d) => {
-          const m = d.office?.model;
-          return { id: d.id, title: d.name || "Design", pages: m?.pages ? pageList(m).map((p) => ({ id: p.id, name: p.name || p.id })) : [], writable: !d.office?.protoInfo?.readOnly, active: d === app.doc };
-        }),
-        isProto(app.doc) ? app.doc.id : null,
-      ),
+    documents,
     definitions: () => protoTools(app),
     toolset(id, s) {
       const doc = docById(app, id);
@@ -188,11 +251,14 @@ function createAppHost(app) {
       return byPrefix.get(key);
     },
     target: (id, s) => protoTarget(appFor(app, docById(app, id)), { labelPrefix: prefixOf(s) }),
-    access: (s) => st.keeper.access(s.client.name || "unknown client", isProto(app.doc) ? { id: app.doc.id, title: app.doc.name || "Design" } : null),
-    docAccess(s, id) {
+    access: async (s) => (profileFor(s).id === "free" ? bestScope(s) : st.keeper.access(nameOf(s), app.doc ? brief(app.doc) : null)),
+    async docAccess(s, id) {
       const d = docById(app, id);
-      return st.keeper.docAccess(s.client.name || "unknown client", { id: d.id, title: d.name || "Design" });
+      if (profileFor(s).id === "free" && maxScope(clientsNow(), nameOf(s)) !== "deny") return docScope(clientsNow(), nameOf(s), id) === "deny" ? "deny" : "write";
+      return st.keeper.docAccess(nameOf(s), brief(d));
     },
+    paused: (s) => !!clientsNow()[nameOf(s)]?.paused,
+    around: runner.around,
     async comments(id) {
       const doc = docById(app, id);
       const c = (await import("../ui/collab/comments-host.js")).getComments(app);
@@ -208,9 +274,8 @@ function createAppHost(app) {
     },
     revision(id) {
       const m = docById(app, id).office?.model;
-      if (!m) return 0;
-      if (!st.revs.has(m)) st.revs.set(m, ++st.rev);
-      return st.revs.get(m);
+      if (m && !st.revs.has(m)) st.revs.set(m, ++st.rev);
+      return `${runner.suite.version(id)}:${m ? st.revs.get(m) : 0}`;
     },
     geometry(id, ids) {
       const doc = docById(app, id);
@@ -222,7 +287,20 @@ function createAppHost(app) {
       });
       return out.some(([, b]) => b) ? Object.fromEntries(out) : null;
     },
-    record: (s, call) => logCall(s, call),
+    record(s, call) {
+      runner.record(s, call);
+      changed();
+      logCall(s, call).catch(() => {});
+    },
+    suite: {
+      ...runner.suite,
+      profile: profileFor,
+      sets: () => (app.doc && isProto(app.doc) ? ["proto"] : []), // as before, for a design in front
+      show(id) {
+        app.activateDoc(docById(app, id));
+      },
+      approve: (s, q) => st.approvals.approve(nameOf(s), q),
+    },
   };
 }
 
@@ -237,18 +315,37 @@ async function logCall(s, call) {
   await recordRun(log.finish({ stopReason: call.ok ? "end" : "tool_error" }));
 }
 
-/** Asks the user whether a client may use one design (grants.js calls this once per client and design at a time). */
+/** Asks the user whether a client may use one document (grants.js calls this once per client and document at a time). */
 async function askUser({ client, doc }) {
   const { confirmDialog } = await import("../ui/dialogs.js");
   changed(); // the Settings page shows "waiting for your answer"
   const res = await confirmDialog({
-    title: t("Allow MCP client?"),
-    message: t("“{name}” wants to use the Proto design “{design}” through OpenFini's MCP server. It could read this design (layer names, texts, tokens, comments, screenshots) and, if you allow changes, edit it and reply to its comments; each change is one undo step. Other designs ask separately. Only allow programs you started yourself.", { name: client, design: doc.title }),
+    title: t("Let {name} work with you?", { name: client }),
+    message: t("“{name}” wants to use “{document}”. If you allow it, the program can read the document, take pictures of it and, if you choose so, change it. Each change is one undo step. Other documents ask separately. Only allow programs you started yourself.", { name: client, document: doc.title }),
     cancel: t("Deny"),
     extra: t("Allow reading"),
     ok: t("Allow reading and changes"),
   });
   return res === true ? "write" : res === "extra" ? "read" : "deny";
+}
+
+const REASONS = {
+  create: N_("It opens a new document in your window."),
+  export: N_("It saves a file on this computer."),
+  history: N_("It cannot be undone with Edit ▸ Undo."),
+  network: N_("It uses the internet."),
+  send: N_("Other people will see it."),
+  publish: N_("It publishes on the internet."),
+  logs: N_("It reads OpenFini's own log, which can contain file names."),
+};
+/** Asks the user about one step of an agent (approvals.js). What the agent wrote is shown in quotation marks, as data. */
+async function askStep({ client, title, kind, doc, details }) {
+  const { confirmDialog } = await import("../ui/dialogs.js");
+  changed();
+  const lines = [t("“{name}” wants to do this once: {step}.", { name: client, step: title }), t(REASONS[kind])];
+  if (doc) lines.push(t("Document: “{document}”", { document: doc.title }));
+  if (details && details !== "{}") lines.push(t("Details from the agent: {details}", { details }));
+  return (await confirmDialog({ title: t("Allow this step?"), message: lines.join("\n"), cancel: t("No"), ok: t("Allow once") })) === true;
 }
 
 // ------------------------------------------------------------------------------------------------ bridge
@@ -266,7 +363,7 @@ async function onRequest(ev) {
   }
   if (p.kind !== "request") return;
   const reply = (status, body, session) => invoke("mcp_server_reply", { id: p.id, status, body: body ? JSON.stringify(body) : "", session: session || null }).catch(() => {});
-  const { parseMessage } = await import("../engine/proto/mcp/server.js");
+  const { parseMessage } = await import("../engine/mcp/server.js");
   const parsed = parseMessage(p.body);
   if (parsed.error) return reply(400, parsed.error);
   const msg = parsed.message;
@@ -319,6 +416,7 @@ export async function startMcp(app, { restart = false } = {}) {
   st.app = app;
   await migrate(app);
   st.keeper ||= createGrantKeeper({ load: clientsNow, save: (clients) => saveClients(clients), ask: askUser, onChange: changed });
+  st.approvals ||= createApprovals({ ask: askStep, onChange: changed });
   if (!st.server) {
     let version = "0.0.0";
     try {
@@ -332,10 +430,29 @@ export async function startMcp(app, { restart = false } = {}) {
   if (!st.unlisten) st.unlisten = await tauri().event.listen(EVENT, (e) => onRequest(e).catch(() => {}));
   st.status = await invoke("mcp_server_start", { token, port: port || null });
   if (!port) await saveSettings({ port: st.status.port }); // the first random port stays, so client configs keep working
-  st.timer ||= setInterval(() => st.server?.tick(), 500);
+  st.timer ||= setInterval(() => {
+    st.server?.tick();
+    expire();
+  }, 500);
   if (!app.prefs.mcpServer) app.setPref("mcpServer", true);
   changed();
   return st.status;
+}
+
+/** An elevated profile whose time is over ends for the open connections too. */
+function expire() {
+  let ended = false;
+  for (const [id, profile] of st.confirmed) {
+    const s = st.sessions.get(id);
+    if (s && profileOf(clientsNow(), nameOf(s)).id === profile) continue;
+    st.confirmed.delete(id);
+    if (!s) continue;
+    ended = true;
+    s.scope = bestScope(s) || "read";
+    s.decided = Promise.resolve(s.scope);
+    s.notify?.({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+  }
+  if (ended) changed();
 }
 
 export async function stopMcp(app, { keepPref = false } = {}) {
@@ -343,6 +460,7 @@ export async function stopMcp(app, { keepPref = false } = {}) {
   st.timer = null;
   for (const s of st.sessions.values()) st.server?.close(s);
   st.sessions.clear();
+  st.confirmed.clear();
   st.server = null;
   if (mcpAvailable()) await invoke("mcp_server_stop").catch(() => {});
   st.unlisten?.();
