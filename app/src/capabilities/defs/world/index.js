@@ -90,7 +90,7 @@ export default [
     input: schema({ search: S("Words such as “old wood” or “gold”"), group: E(["basic", "metal", "glass", "wood", "stone", "ground", "built", "soft", "special", "moving"], "Only this group") }),
     output: out({ starters: { type: "array", items: { type: "object" } }, scene: { type: "array", items: { type: "object" } } }),
     access: "read",
-    surfaces: { tool: "world_materials", toolTitle: "Find 3D materials" },
+    surfaces: { tool: "world_materials", toolTitle: "Find 3D materials", cli: false },
     examples: [{ says: "Which kinds of metal are there?", input: { group: "metal" } }],
     run: async (ctx, a) => (await build()).listMaterials(ctx, a),
   },

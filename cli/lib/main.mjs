@@ -15,8 +15,8 @@ import { CliError, EXIT, NEW_KINDS, SIZE_PRESETS, createProject, openInput, read
 import { exportProject, formatsFor, formatFromName, projectText } from "./export.mjs";
 import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
-import { WORLD_COMMANDS, WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
-import { LAYOUT_COMMANDS, LAYOUT_SUMMARY } from "./capability-cli.mjs";
+import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
+import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");

@@ -267,3 +267,21 @@ test("pictures without a window say that they are approximate", async () => {
   assert.equal(r.images[0].mime, "image/png");
   assert.equal(Buffer.from(r.images[0].data, "base64").subarray(1, 4).toString(), "PNG");
 });
+
+test("MCP: the same tools, pictures as images, writes only with a grant", async () => {
+  const { callMcpTool, mcpTools } = await import("../../app/src/capabilities/adapters/mcp.js");
+  const { CapabilityRegistry } = await import("../../app/src/capabilities/registry.js");
+  const { default: world } = await import("../../app/src/capabilities/defs/world/index.js");
+  const { newModel } = await import("../../app/src/capabilities/defs/world/new.js");
+  const { Doc: D } = await import("../../app/src/core/doc.js");
+  const { OfficeProject: P } = await import("../../app/src/core/office.js");
+  const registry = new CapabilityRegistry(world);
+  assert.ok(mcpTools(registry).some((t) => t.name === "world_create" && !t.annotations.readOnlyHint));
+  const doc = new D({ name: "S", studio: "world", width: 10, height: 10, pages: 1 });
+  doc.office = new P(await newModel({ title: "S" }), "world");
+  const objects = [{ type: "box", name: "Box" }];
+  assert.equal((await callMcpTool(registry, { doc }, "world_create", { objects })).structuredContent.code, "not_allowed");
+  assert.equal((await callMcpTool(registry, { doc }, "world_create", { objects }, { allow: ["read", "write"] })).isError, undefined);
+  const shot = await callMcpTool(registry, { doc }, "world_screenshot", { width: 256 });
+  assert.equal(shot.content[1]?.type, "image");
+});
