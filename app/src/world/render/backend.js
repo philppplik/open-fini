@@ -8,11 +8,14 @@
 //
 // Loss: a lost WebGPU device or WebGL context drops the renderer and makes a new one on the same canvas (WebGL waits
 // for "webglcontextrestored"), then calls `onRestored(renderer)` so the owner rebuilds the three.js scene from the
-// model (cheap, since the model is the truth: sync.rebuild()). A loss within 10 s of a custom shader activation
+// model (cheap, since the model is the truth: sync.rebuild()). When that does not work (the context does not come back,
+// the new renderer does not start, or the fourth loss within two minutes) it stops and calls `onFailed(error)` with the
+// code "lost". A loss within 10 s of a custom shader activation
 // (`noteShaderActivation()`) switches the document to shader safe mode (§16.1) and calls `onSafeMode()`.
 //
 // A graphics driver may never answer. `probe` waits a limited time for the adapter and then goes on without WebGPU;
-// world/view.js limits the start as a whole and offers another try.
+// world/view.js limits the start as a whole and offers another try. An adapter without a device rejects with the code
+// "webgpu": the owner starts again with "webgl2" on a new canvas (this one is bound to a context already).
 //
 // Pure parts (no DOM, no three.js; tested in Node): RENDERER_PREFS, TIERS, tierSettings, chooseBackend, within, probe
 // (with an injected environment), toneMappingOf, frameBudget.
@@ -24,7 +27,8 @@
 //   chooseBackend(preference, caps) → "webgpu" | "webgl2" | "none"
 //   tierSettings(render, kind, { mobile? }) → resolved tier settings (anti-aliasing, shadows, pixel ratio, tone, ...)
 //   toneMappingOf(THREE, name) → three.js tone mapping constant
-//   createBackend(THREE, { canvas, preference?, caps?, render?, mobile?, onLost?, onRestored?, onSafeMode?, onFailed?, now? })
+//   createBackend(THREE, { canvas, preference?, caps?, render?, mobile?, onLost?, onRestored?, onSafeMode?, onFailed?,
+//                          onTrouble?({ kind: "memory" | "invalid", message }), now? })
 //     → Promise<Backend>  { kind, renderer, caps, settings, info(), applySettings(render), resize(w, h, dpr),
 //                           noteShaderActivation(), safeMode, losses, simulateLoss(), dispose() }
 
@@ -173,6 +177,10 @@ export function toneMappingOf(THREE, name) {
 }
 
 const SAFE_MODE_WINDOW = 10000;
+const RESTORE_LIMIT = 8000; // ms until a lost WebGL context has to be back
+const REBUILD_LIMIT = 20000;
+const LOSSES = { count: 3, within: 120000 }; // more losses than this are no accident
+const lostError = (message) => Object.assign(new Error(message), { code: "lost" });
 
 /**
  * Creates the renderer on a canvas.
@@ -192,6 +200,8 @@ export async function createBackend(THREE, o) {
   let settings = tierSettings(o.render || null, kind, { mobile, maxTexture: kind === "webgl2" ? caps.webgl2?.maxTextureSize : caps.webgpu?.limits?.maxTextureDimension2D });
   let disposed = false;
   let restoring = false;
+  let waiting = 0;
+  let losses = []; // when
   let lastShader = -Infinity;
   let drawnClears = kind === "webgl2" && needsDrawnClears(caps.webgl2);
   const self = {
@@ -222,8 +232,26 @@ export async function createBackend(THREE, o) {
   async function make() {
     const r = new THREE.WebGPURenderer({ canvas, antialias: settings.msaa > 0, samples: settings.msaa, forceWebGL: kind === "webgl2", alpha: true, powerPreference: "high-performance" });
     await r.init();
+    if (kind === "webgpu" && r.backend.isWebGLBackend) {
+      // three.js goes on with WebGL 2 by itself when an adapter gives no device; everything here would still count on WebGPU
+      r.dispose();
+      throw Object.assign(new Error("WebGPU has an adapter but no device here."), { code: "webgpu" });
+    }
     if (kind === "webgl2") drawnDepthClears(r.backend.gl, drawnClears);
     r.onDeviceLost = (lossInfo) => onLoss(r, lossInfo);
+    const trouble = (kind, message) => {
+      if (r !== renderer && renderer) return;
+      console.warn(`World renderer (${kind}):`, message);
+      o.onTrouble?.({ kind, message });
+    };
+    r.onError = (e) => trouble(e.type === "GPUOutOfMemoryError" ? "memory" : "invalid", e.message);
+    const device = r.backend.device;
+    if (device) {
+      // three.js only logs a pipeline that cannot be built and leaves its objects out
+      const pop = device.popErrorScope.bind(device);
+      device.popErrorScope = () => pop().then((err) => (err && trouble("invalid", err.message), err));
+    }
+    r.debug.onShaderError = (gl, program) => trouble("invalid", gl.getProgramInfoLog(program) || "A shader could not be built.");
     r.shadowMap.enabled = settings.shadows.kind !== "off";
     r.shadowMap.type = settings.shadows.kind === "hard" ? THREE.BasicShadowMap : THREE.PCFShadowMap; // PCSS-like contact hardening comes with the Quality passes
     r.toneMapping = toneMappingOf(THREE, settings.tone);
@@ -238,6 +266,7 @@ export async function createBackend(THREE, o) {
   }
   async function onContextRestored() {
     if (disposed || kind !== "webgl2") return;
+    clearTimeout(waiting);
     await rebuild();
   }
   if (kind === "webgl2" && canvas?.addEventListener) {
@@ -255,7 +284,20 @@ export async function createBackend(THREE, o) {
     }
     o.onLost?.(lossInfo);
     // WebGPU: a new device right away. WebGL 2: wait for "webglcontextrestored".
+    losses = [...losses.filter((t) => now() - t < LOSSES.within), now()];
+    if (losses.length > LOSSES.count) return giveUp(lostError("The graphics device was lost several times."));
     if (kind === "webgpu") queueMicrotask(() => rebuild());
+    else {
+      clearTimeout(waiting);
+      waiting = setTimeout(() => giveUp(lostError("The graphics context did not come back.")), RESTORE_LIMIT);
+    }
+  }
+
+  function giveUp(err) {
+    if (disposed) return;
+    renderer = null;
+    restoring = true; // nothing brings this one back; the owner starts another
+    o.onFailed?.(err);
   }
 
   async function rebuild() {
@@ -269,7 +311,7 @@ export async function createBackend(THREE, o) {
       } catch {
         // a lost renderer may fail to release what is already gone
       }
-      renderer = await make();
+      renderer = await within(make(), REBUILD_LIMIT);
       o.onRestored?.(renderer);
     } catch (err) {
       if (!disposed) o.onFailed?.(err);
@@ -325,6 +367,7 @@ export async function createBackend(THREE, o) {
 
   function dispose() {
     disposed = true;
+    clearTimeout(waiting);
     if (canvas?.removeEventListener) {
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);

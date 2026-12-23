@@ -11,6 +11,7 @@
 //     store.releaseReaders()             closes the export's decoders
 //     store.worldLoad(mediaId)           → Promise<{ model, facts }>   the 3D scene of an item (scene/world-frames.js)
 //     store.problems()                   Map media id → why a 3D scene could not be drawn
+//     store.worldNotes()                 what the 3D renderer had to do differently (English, for t())
 //     store.audio(mediaId)               → Promise<AudioBuffer|null>         decoded once, cached
 //     store.peaks(mediaId)               → Promise<{ rate, data: Float32Array }|null>   waveform (100 values / s)
 //     store.thumb(mediaId, time, h)      → canvas | null (returns null and calls onReady when it becomes available)
@@ -493,6 +494,7 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
     frameAt,
     worldLoad: (id) => useWorlds().then((w) => w.load(id)),
     problems: () => worlds?.problems || new Map(),
+    worldNotes: () => worlds?.notes() || [],
     worldStats: () => worlds?.stats() || null,
     audio,
     peaks,

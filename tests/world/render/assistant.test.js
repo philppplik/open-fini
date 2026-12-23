@@ -41,7 +41,7 @@ async function open(backend, locale) {
     const { createServer } = await import("../../../scripts/serve.mjs");
     server = createServer({ root });
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    browser = await pw.chromium.launch({ headless: true, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU", "--ignore-gpu-blocklist", "--use-angle=default"] });
+    browser = await pw.chromium.launch({ headless: true, executablePath: process.env.OPENFINI_BROWSER || undefined, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU", "--ignore-gpu-blocklist", "--use-angle=default"] });
   }
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale });
   const page = await context.newPage();
