@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
-  "shellJsGzipKiB": 3579,
+  "$comment": "Measured with the Proto picture painter (3585.3, total 4861.7) plus the vector export around adjustments (about 2 KiB) plus about 2 KiB. The start-up budget did not change; everything else loads on demand.",
+  "shellJsGzipKiB": 3589,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4855
+  "totalGzipKiB": 4865
 }
