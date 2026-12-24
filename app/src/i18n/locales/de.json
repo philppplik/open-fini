@@ -3654,6 +3654,7 @@
   "Add video track": "Videospur hinzufügen",
   "Add Video Track": "Videospur hinzufügen",
   "Adjustment": "Einstellung",
+  "Adjustments and live filters are exported as a picture together with the layers below them. Text in it can no longer be edited or selected.": "Korrekturen und Live-Filter werden zusammen mit den Ebenen darunter als Bild exportiert. Text darin lässt sich nicht mehr bearbeiten oder markieren.",
   "Amount": "Stärke",
   "Animate in": "Einblend-Animation",
   "Animate out": "Ausblend-Animation",

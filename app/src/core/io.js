@@ -4,9 +4,10 @@ import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { translate, scale as scaleM, mul } from "./math.js";
 import { uid } from "./util.js";
 import { dlState, buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
-import { renderToCanvas, itemBounds, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
+import { renderToCanvas, CanvasPool } from "../engine/backends/canvas.js";
 import { displayListToSVGResult } from "../engine/backends/svg.js";
 import { importSVG } from "../engine/vector/svg-import.js";
+import { prepareVectorDL, ensureRgba, MAX_SIDE, MAX_PIXELS } from "./vector-dl.js";
 import { addNodes } from "./ops.js";
 import { addImportedText } from "./text-ops.js";
 import { canvasToBytes } from "./ofini.js";
@@ -201,8 +202,6 @@ export const RASTER_FORMATS = {
   webp: { mime: "image/webp", ext: "webp", label: "WebP", alpha: true },
 };
 
-const MAX_SIDE = 16384;
-const MAX_PIXELS = 140e6;
 
 /**
  * Renders a page (or part of it) to a raster image.
@@ -228,58 +227,6 @@ export async function exportRaster(app, o = {}) {
   return { bytes, mime: fmt.mime, ext: fmt.ext, width: w, height: h, canvas };
 }
 
-function ensureRgba(ref) {
-  if (ref.rgba || !ref.source) return;
-  const c = createCanvas(ref.width, ref.height);
-  const ctx = ctx2d(c);
-  ctx.drawImage(ref.source, 0, 0);
-  ref.rgba = ctx.getImageData(0, 0, ref.width, ref.height).data;
-}
-
-function groupHasUnsupported(g) {
-  if (g.fx || g.mask) return true;
-  for (const it of g.items) {
-    if (it.t === "adjust") return true;
-    if (it.t === "group" && groupHasUnsupported(it)) return true;
-  }
-  return false;
-}
-
-/**
- * Prepares a page display list for vector backends (SVG/PDF): groups with live effects, masks or
- * adjustments are rasterized at `rasterScale`; pixel data is made available as RGBA.
- */
-export function prepareVectorDL(dl, { rasterScale = 2 } = {}) {
-  if (dlHasAdjust(dl.items)) {
-    const c = renderToCanvas(dl, { scale: rasterScale, bg: null });
-    const ref = { id: uid("r"), width: c.width, height: c.height, source: c, flat: true };
-    ensureRgba(ref);
-    return { width: dl.width, height: dl.height, items: [{ t: "image", img: ref, m: [1 / rasterScale, 0, 0, 1 / rasterScale, 0, 0], smooth: true }] };
-  }
-  const walk = (items) =>
-    items.map((it) => {
-      if (it.t === "group") {
-        if (groupHasUnsupported(it)) {
-          const b = itemBounds(it);
-          if (!b || b.w < 0.5 || b.h < 0.5) return null;
-          const w = Math.min(MAX_SIDE, Math.ceil(b.w * rasterScale));
-          const h = Math.min(MAX_SIDE, Math.ceil(b.h * rasterScale));
-          const c = renderToCanvas({ width: dl.width, height: dl.height, items: [it] }, { crop: b, width: w, height: h, bg: null });
-          const ref = { id: uid("r"), width: w, height: h, source: c, flat: true };
-          ensureRgba(ref);
-          return { t: "image", img: ref, m: [b.w / w, 0, 0, b.h / h, b.x, b.y], smooth: true };
-        }
-        return { ...it, _p2d: undefined, _bb: undefined, _ib: undefined, items: walk(it.items).filter(Boolean) };
-      }
-      if (it.t === "image") {
-        ensureRgba(it.img);
-        return it;
-      }
-      return it;
-    });
-  return { width: dl.width, height: dl.height, items: walk(dl.items).filter(Boolean) };
-}
-
 const imageDataUrlCache = new WeakMap();
 function encodeImage(ref) {
   if (imageDataUrlCache.has(ref)) return imageDataUrlCache.get(ref);
@@ -294,16 +241,18 @@ function encodeImage(ref) {
 }
 
 export function exportSvg(app, page = app.page, { background = true } = {}) {
-  const dl = prepareVectorDL(buildPageDL(app.doc, page), { rasterScale: 2 });
-  return displayListToSVGResult(dl, { background: background ? page.bg : null, encodeImage, conicImage: conicImageUrl, title: app.doc.name });
+  const bg = background ? page.bg : null;
+  const dl = prepareVectorDL(buildPageDL(app.doc, page), { rasterScale: 2, bg });
+  const r = displayListToSVGResult(dl, { background: bg, encodeImage, conicImage: conicImageUrl, title: app.doc.name });
+  return { ...r, warnings: [...dl.warnings, ...r.warnings] };
 }
 
-/** Display lists of pages prepared for PDF (effects flattened, page color painted behind content). */
-export function pdfPageLists(app, pages, { rasterDpi = 200 } = {}) {
+/** Display lists of pages prepared for PDF (effects flattened, page color painted behind content; `warnings` per list). */
+export function pdfPageLists(app, pages, { rasterDpi = 200, bleed = 0 } = {}) {
   const doc = app.doc;
   const rasterScale = Math.max(1, rasterDpi / doc.dpi);
   return pages.map((p) => {
-    const dl = prepareVectorDL(buildPageDL(doc, p), { rasterScale });
+    const dl = prepareVectorDL(buildPageDL(doc, p), { rasterScale, bg: p.bg ? p.bg.slice(0, 7) : null, bleed });
     if (p.bg) dl.items.unshift({ t: "path", d: [["M", 0, 0], ["L", p.w, 0], ["L", p.w, p.h], ["L", 0, p.h], ["Z"]], rule: "nonzero", fill: { type: "solid", color: p.bg.slice(0, 7), alpha: 1 }, stroke: null, m: [1, 0, 0, 1, 0, 0], pageBg: true });
     return dl;
   });
@@ -337,6 +286,7 @@ export async function writePdf(app, lists, { bleed = 0, cropMarks = false, ...ex
 export async function exportPdf(app, pages = app.doc.pages, { bleed = false, cropMarks = false, rasterDpi = 200 } = {}) {
   await ensureHyphenation();
   await ensurePaintEngines();
-  const lists = pdfPageLists(app, pages, { rasterDpi });
-  return writePdf(app, lists, { bleed: bleed ? Math.max(...pages.map((p) => p.bleed || 0)) : 0, cropMarks });
+  const around = bleed ? Math.max(...pages.map((p) => p.bleed || 0)) : 0;
+  const lists = pdfPageLists(app, pages, { rasterDpi, bleed: around });
+  return writePdf(app, lists, { bleed: around, cropMarks });
 }

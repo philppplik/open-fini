@@ -6,6 +6,13 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Adjustments and live filters**:
+  - *Apply to the selected layer only* works on pictures, shapes and text; it stopped with an error before.
+  - SVG and PDF exports keep shapes and real text. Only what lies below an adjustment becomes a picture (with masks: only the layers in the masked area; inside an isolated group: only this group), and a note says so.
+  - PNG, JPG, SVG and PDF show a page with adjustments like the editor: the page color stays as it is.
+  - *Halftone* and *Add Noise* look the same at every zoom, while scrolling and in exports. At 100 % nothing changes for existing files.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that
