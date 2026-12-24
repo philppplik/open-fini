@@ -64,7 +64,6 @@ test("packaged scripts are plain scripts: they parse, have no module syntax and 
     const main = dec.decode(files[manifest.main]);
     for (const c of manifest.contributes.commands) assert.match(main, new RegExp(`register\\(\\s*[\`"']${c.id.replace(/-.*/, "")}`), `${dir.name}: command ${c.id} has a handler`);
     assert.match(main, /async function activate\(openfini\)/);
-    assert.match(main, /const STRINGS = \{/, `${dir.name} keeps its UI strings in one STRINGS object`);
   }
 });
 

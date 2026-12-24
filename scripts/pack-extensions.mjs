@@ -8,10 +8,12 @@
 //   src/lib*.js               pure logic, importable by Node tests. `export` keywords are stripped and the files are
 //                             concatenated (sorted by name) in front of main.js / panel.js when packed. They may import
 //                             only from ../../_shared/*.js; those files are inlined first.
-//   src/main.js               background script (commands) -> main.js in the package
+//   src/main.js               background script (commands) -> main.js in the package; not needed when src/lib.js exports TOOLS and
+//                             nothing else runs (extensions/_shared/tools.js: panel, assistant and `ofini extension run` share them)
 //   src/panel.js              optional panel script -> panel/panel.js in the package
 //   locales/<code>.json       translations; the English text is the key ("%key%" in the manifest: see en.json)
 //   preview.svg               the picture on the card in the manager (2:1), also written to extensions/previews/
+//   panel/index.html          only needed when the panel has its own HTML
 //   panel/, icon.svg, README.md, ...   copied as they are
 // The extension runtime loads exactly one `main` file and inlines panel scripts, so shared code is bundled by
 // concatenation (no module loader exists inside the sandbox). Output is deterministic.
@@ -21,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFolder, zipFiles } from "../sdk/pack.mjs";
 import { unzipSync } from "../app/vendor/fflate/fflate.js";
 import { STUDIO_IDS, checkPackageFiles, validateManifest } from "../app/src/extensions/manifest.js";
+import { schemaOf } from "../extensions/_shared/tools.js";
 import { localizeManifest } from "../app/src/extensions/i18n.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,24 +33,43 @@ const dec = new TextDecoder();
 
 const IMPORT_RE = /^[ \t]*import\s[^;]*?from\s+["']([^"']+)["'];?[ \t]*$/gm;
 const SHARED_RE = /^\.\.\/\.\.\/_shared\/([\w-]+\.js)$/;
-const SIBLING_RE = /^\.\/lib[\w-]*\.js$/; // another src/lib*.js file: it is concatenated too, so the import is dropped
+/** A pure module of the app that extensions reuse; the packer inlines it. Only from a _shared file. */
+const APP_RE = /^\.\.\/\.\.\/app\/src\/([\w/-]+\.js)$/;
+const SIBLING_RE = /^\.\/[\w-]+\.js$/; // another src/lib*.js or _shared file: it is concatenated too, so the import is dropped
 
 /** Removes `export` and shared imports so a lib file can be inlined into a plain script. */
 export function stripExports(code) {
   for (const m of code.matchAll(IMPORT_RE)) {
-    if (!SHARED_RE.test(m[1]) && !SIBLING_RE.test(m[1])) throw new Error(`lib files may only import from ../../_shared/ or ./lib*.js (got ${m[1]}): the sandbox has no module loader.`);
+    if (!SHARED_RE.test(m[1]) && !SIBLING_RE.test(m[1]) && !APP_RE.test(m[1])) throw new Error(`lib files may only import from ../../_shared/ or ./lib*.js (got ${m[1]}): the sandbox has no module loader.`);
   }
   return code
     .replace(IMPORT_RE, "")
     .replace(/^export\s+(async\s+function|function|const|let|class)\b/gm, "$1")
-    .replace(/^export\s*\{[^}]*\};?[ \t]*$/gm, "");
+    .replace(/^export\s*\{[^}]*\}(\s*from\s*["'][^"']+["'])?;?[ \t]*$/gm, "");
 }
 
-/** Names of the _shared files a source text imports. */
-export const sharedImports = (code) => [...code.matchAll(IMPORT_RE)].map((m) => SHARED_RE.exec(m[1])?.[1]).filter(Boolean);
+/** Names of the _shared files a source text imports, with the ones those import (dependencies first). */
+export function sharedImports(code) {
+  const out = [];
+  const add = (f) => {
+    if (out.includes(f)) return;
+    for (const m of readFileSync(join(EXT_DIR, "_shared", f), "utf8").matchAll(IMPORT_RE)) if (!APP_RE.test(m[1])) add(m[1].replace(/^\.\//, ""));
+    out.push(f);
+  };
+  for (const m of code.matchAll(IMPORT_RE)) if (SHARED_RE.test(m[1])) add(SHARED_RE.exec(m[1])[1]);
+  return out;
+}
+const PANEL_HTML = '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"></head>\n<body><script src="panel.js"></script></body>\n</html>\n';
+const MAIN_TOOLS = "async function activate(openfini) {\n  await serveTools(openfini, TOOLS);\n}\n";
 
-/** Builds the package file map of one extension folder. */
-export function stage(dir) {
+/** The TOOLS of an extension (src/lib.js, see extensions/_shared/tools.js), or null. */
+export async function toolsOf(dir) {
+  const file = join(dir, "src", "lib.js");
+  return existsSync(file) ? (await import(pathToFileURL(file).href)).TOOLS || null : null;
+}
+
+/** Builds the package file map of one extension folder. With `tools` their schemas are written into the manifest. */
+export function stage(dir, tools = null) {
   const all = readFolder(dir);
   const files = {};
   for (const [path, bytes] of Object.entries(all)) {
@@ -57,13 +79,29 @@ export function stage(dir) {
   }
   const read = (p) => (all[p] ? dec.decode(all[p]) : null);
   const libFiles = Object.keys(all).filter((p) => /^src\/lib[^/]*\.js$/.test(p)).sort();
-  const shared = [...new Set(libFiles.flatMap((p) => sharedImports(read(p))))].sort();
-  const sharedCode = shared.map((f) => stripExports(readFileSync(join(EXT_DIR, "_shared", f), "utf8")));
+  const shared = [...new Set([...libFiles, "src/main.js", "src/panel.js"].flatMap((p) => sharedImports(read(p) || "")))];
+  const sharedCode = shared.map((f) => {
+    const code = readFileSync(join(EXT_DIR, "_shared", f), "utf8");
+    const app = [...code.matchAll(IMPORT_RE)].map((m) => APP_RE.exec(m[1])?.[1]).filter(Boolean);
+    return [...app.map((p) => readFileSync(join(root, "app", "src", p), "utf8").replace(/\r\n/g, "\n")), code].map(stripExports).join("\n");
+  });
   const lib = libFiles.length ? [...sharedCode, ...libFiles.map((p) => stripExports(read(p)))].join("\n") : null;
   const header = "// Generated by scripts/pack-extensions.mjs from src/. Edit the files in src/, not this one.\n";
   const manifest = JSON.parse(read("openfini-extension.json"));
-  const bundle = (file) => enc.encode(`${header}${lib ? `${lib}\n` : ""}${read(file)}`);
+  const bundle = (file, code = read(file)) => enc.encode(`${header}${lib ? `${lib}\n` : ""}${stripExports(code)}`);
+  if (tools) {
+    const list = Object.entries(tools).map(([name, t]) => ({ name, description: t.description, inputSchema: schemaOf(t.controls) }));
+    manifest.contributes = { ...manifest.contributes, vibeTools: list };
+    files["openfini-extension.json"] = enc.encode(`${JSON.stringify(manifest, null, 2)}\n`);
+  }
+  for (const [path, bytes] of Object.entries(files)) {
+    const code = /^locales\/([\w-]+)\.json$/.exec(path)?.[1];
+    const common = code && join(EXT_DIR, "_shared", "locales", `${code}.json`);
+    if (shared.length && common && existsSync(common)) files[path] = enc.encode(JSON.stringify({ ...JSON.parse(readFileSync(common, "utf8")), ...JSON.parse(dec.decode(bytes)) }));
+  }
   if (read("src/main.js") != null) files[manifest.main || "main.js"] = bundle("src/main.js");
+  else if (manifest.main && /export const TOOLS\b/.test(lib ? libFiles.map(read).join("") : "")) files[manifest.main] = bundle("", MAIN_TOOLS); // only offers its tools
+  if (read("src/panel.js") != null && !files["panel/index.html"]) files["panel/index.html"] = enc.encode(PANEL_HTML);
   if (read("src/panel.js") != null) files["panel/panel.js"] = bundle("src/panel.js");
   const ordered = { "openfini-extension.json": files["openfini-extension.json"] };
   for (const k of Object.keys(files).sort()) ordered[k] = files[k];
@@ -91,7 +129,7 @@ export async function packAll({ hostVersion } = {}) {
   const previews = {};
   const entries = [];
   for (const name of dirs) {
-    const { files, manifest: raw } = stage(join(EXT_DIR, name));
+    const { files, manifest: raw } = stage(join(EXT_DIR, name), await toolsOf(join(EXT_DIR, name)));
     const local = (code) => localizeManifest(raw, files, code);
     const en = local("en");
     const res = validateManifest(en, { hostVersion: hostVersion || pkg.version });
@@ -130,6 +168,19 @@ export function sameContent(a, b) {
   return kx.join(" ") === Object.keys(y).sort().join(" ") && kx.every((k) => Buffer.compare(Buffer.from(x[k]), Buffer.from(y[k])) === 0);
 }
 
+/** extensions/tools.js: the tools of the extensions for `ofini extension` (literal imports, so the CLI bundler finds them). */
+export async function toolIndex() {
+  const rows = [];
+  for (const d of readdirSync(EXT_DIR, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) {
+    const dir = join(EXT_DIR, d);
+    const tools = !d.startsWith("_") && existsSync(join(dir, "openfini-extension.json")) && (await toolsOf(dir));
+    if (!tools) continue;
+    const m = JSON.parse(readFileSync(join(dir, "openfini-extension.json"), "utf8"));
+    rows.push(`  ${JSON.stringify(d)}: { name: ${JSON.stringify(m.name)}, description: ${JSON.stringify(m.description)}, load: () => import("./${d}/src/lib.js") },`);
+  }
+  return `// Generated by scripts/pack-extensions.mjs: the extensions whose tools \`ofini extension run\` can use.\nexport const EXTENSIONS = {\n${rows.join("\n")}\n};\n`;
+}
+
 export const catalogText = (catalog) => `${JSON.stringify(catalog, null, 2)}\n`;
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
@@ -154,7 +205,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       else if (!existsSync(target) || Buffer.compare(Buffer.from(dec.decode(readFileSync(target)).replace(/\r\n/g, "\n")), Buffer.from(bytes))) stale.push(file);
     }
     const cat = join(EXT_DIR, "catalog.json");
+    const index = join(EXT_DIR, "tools.js");
     if (check) {
+      if (!existsSync(index) || readFileSync(index, "utf8").replace(/\r\n/g, "\n") !== (await toolIndex())) stale.push("tools.js");
       if (!existsSync(cat) || readFileSync(cat, "utf8") !== catalogText(catalog)) stale.push("catalog.json");
       if (stale.length) {
         console.error(`pack-extensions: out of date: ${stale.join(", ")}. Run: npm run ext:pack-all`);
@@ -163,6 +216,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       console.log("pack-extensions: packages and catalog are up to date");
     } else {
       writeFileSync(cat, catalogText(catalog));
+      writeFileSync(index, await toolIndex());
       for (const e of catalog.extensions) console.log(`packed ${e.id}@${e.version} (${packages[e.file].length} bytes)`);
     }
   } catch (err) {
