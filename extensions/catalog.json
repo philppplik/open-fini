@@ -400,6 +400,52 @@
       "file": "packages/openfini.infographics-1.0.0.ofext"
     },
     {
+      "id": "openfini.json-tools",
+      "name": "JSON Tools",
+      "description": "Finds and repairs mistakes in JSON, looks into it, and turns it into tables, YAML or types and back.",
+      "panels": [
+        "JSON Tools"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "JSON-Werkzeuge",
+          "description": "Findet und repariert Fehler in JSON, schaut hinein und macht daraus Tabellen, YAML oder Typen und umgekehrt.",
+          "panels": [
+            "JSON-Werkzeuge"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "json",
+        "csv",
+        "yaml",
+        "typescript",
+        "convert",
+        "validate"
+      ],
+      "preview": "previews/openfini.json-tools.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "files",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.json-tools-1.0.0.ofext"
+    },
+    {
       "id": "openfini.mockup-frames",
       "name": "Mockup Maker",
       "description": "Shows your design on a phone, tablet, laptop or monitor, in a browser window or in a picture frame.",

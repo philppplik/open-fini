@@ -1,0 +1,47 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.json-tools",
+  "name": "JSON Tools",
+  "version": "1.0.0",
+  "description": "Finds and repairs mistakes in JSON, looks into it, and turns it into tables, YAML or types and back.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "json",
+    "csv",
+    "yaml",
+    "typescript",
+    "convert",
+    "validate"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "files",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "JSON Tools",
+        "icon": "braces",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}
