@@ -166,6 +166,7 @@ body:has(.of-voicebar) .of-aipill { display: none; }
 .of-voicebar__mode[aria-checked="true"] { border-color: var(--of-accent); color: var(--of-text); background: color-mix(in srgb, var(--of-accent) 14%, transparent); }
 .of-voicebar__keep { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .of-voicebar__where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+@media (max-width: 640px) { .of-status__voice span { display: none; } }
 @media (max-width: 520px) { .of-voicebar__foot { flex-wrap: wrap; } .of-voicebar__where { flex-basis: 100%; order: 9; text-align: left; white-space: normal; } }
 .of-reduce-motion .of-voicebar__mic { animation: none; }
 @media (prefers-reduced-motion: reduce) { .of-voicebar__mic { animation: none; } }

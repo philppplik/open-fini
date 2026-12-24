@@ -22,7 +22,7 @@ export function createStatusBar(app) {
   const itemsL = h("span.of-status__items");
   const itemsR = h("span.of-status__items");
   const voiceText = h("span", t("Talk"));
-  const voice = h("button.of-status__item", { type: "button", ...ta({ tip: "Talk to OpenFini" }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
+  const voice = h("button.of-status__item.of-status__voice", { type: "button", ...ta({ tip: "Talk to OpenFini", "aria-label": "Talk to OpenFini" }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
   app.on("locale", () => (voiceText.textContent = t("Talk")));
   const el = h("footer.of-status", h("div.of-status__left", msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", voice, itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
   function renderItems() {
