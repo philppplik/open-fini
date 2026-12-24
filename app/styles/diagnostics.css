@@ -21,6 +21,7 @@
 /* ---- lock screen ---- */
 .of-lock { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: color-mix(in srgb, var(--of-bg-app) 97%, transparent); backdrop-filter: blur(14px); color: var(--of-text); font-family: var(--of-font); }
 .of-lock__card { width: min(420px, calc(100vw - 32px)); padding: 28px 28px 24px; border-radius: var(--of-radius-panel); background: var(--of-bg-panel); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); text-align: center; }
+.of-lock .of-logo { font-size: 44px; }
 .of-lock__card h2 { margin: 10px 0 6px; font-size: 20px; }
 .of-lock__card p { margin: 0 0 14px; color: var(--of-text-dim); font-size: var(--of-fs-md); line-height: 1.5; }
 .of-lock__row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
