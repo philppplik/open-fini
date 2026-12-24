@@ -320,7 +320,7 @@ export function aboutDialog() {
     width: 480,
     body: h(
       "div.of-about",
-      h("img", { src: "./icons/icon.svg", width: 72, height: 72, alt: "" }),
+      h("span.of-logo", { "aria-hidden": "true" }),
       h("h2", "OpenFini"),
       h("p", t("A lightweight, open-source creative suite with Vector, Pixel, Layout and Code studios.")),
       version,
