@@ -622,6 +622,50 @@
       "file": "packages/openfini.print-sheet-1.0.0.ofext"
     },
     {
+      "id": "openfini.regex-lab",
+      "name": "Regular Expression Lab",
+      "description": "Tries search patterns (regular expressions) on your text, marks the matches and says in plain words what they mean.",
+      "panels": [
+        "Expression Lab"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Labor für reguläre Ausdrücke",
+          "description": "Probiert Suchmuster (reguläre Ausdrücke) an deinem Text aus, markiert die Treffer und erklärt in einfachen Worten, was sie bedeuten.",
+          "panels": [
+            "Ausdruckslabor"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "regex",
+        "regular expression",
+        "search",
+        "replace",
+        "pattern"
+      ],
+      "preview": "previews/openfini.regex-lab.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.regex-lab-1.0.0.ofext"
+    },
+    {
       "id": "openfini.social-sizes",
       "name": "Social Media Sizes",
       "description": "Saves your page in all usual formats for posts, stories, covers and link previews at once.",

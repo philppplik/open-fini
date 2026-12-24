@@ -1,0 +1,45 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.regex-lab",
+  "name": "Regular Expression Lab",
+  "version": "1.0.0",
+  "description": "Tries search patterns (regular expressions) on your text, marks the matches and says in plain words what they mean.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "regex",
+    "regular expression",
+    "search",
+    "replace",
+    "pattern"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Expression Lab",
+        "icon": "regex",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

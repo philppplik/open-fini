@@ -35,6 +35,7 @@ const EXPECTED = {
   "openfini.social-sizes": ["document.read", "export", "files", "vibe"],
   "openfini.color-vision": ["document.read", "document.write", "export", "vibe"],
   "openfini.mockup-frames": ["document.read", "document.write", "export", "vibe"],
+  "openfini.regex-lab": ["vibe"],
 };
 
 test("the committed packages and catalog are up to date (run: npm run ext:pack-all)", async () => {
