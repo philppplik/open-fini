@@ -36,9 +36,10 @@ in the app).
 | Assets | Asset records no layer uses | `prune-unused` (not safe: a picture may be kept on purpose) |
 | Pixel layers | Missing or damaged pixel images (PNG signature, chunk CRCs, end chunk) | none (the layer opens empty) |
 | Website | Files listed in the website manifest but missing | `web` |
-| Office | Media records whose file is missing | `office` |
+| Office | Media records whose file is missing | `office` (songs keep the record and open without that sound) |
 | Scene | Compositions that contain themselves, directly or through others | `scene-cycle` |
 | Scene | Clips whose composition or media is missing | `scene-refs` (not safe) |
+| Sound | Songs with malformed fields, references that lead nowhere, tracks that feed each other or more than the limits, each with its path | none (the studio opens the song locked; nothing is changed) |
 | Preview | A damaged `thumbnail.png` (the app writes a new one on the next save) | `thumbnail` |
 | Other | Unknown parts | none (kept as they are) |
 

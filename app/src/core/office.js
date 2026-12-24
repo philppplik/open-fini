@@ -129,6 +129,7 @@ export class OfficeProject extends Emitter {
         const { path: _p, size: _s, hash: _h, rel: _r, ...plain } = extra(m);
         media[id] = { id, mime: m.mime, name: m.name || "", bytes, ...(m.w ? { w: m.w, h: m.h } : {}), ...plain, ...kept(kind, m) };
       } else if (typeof m?.path === "string" && m.path) media[id] = { id, mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), ...extra(m) }; // referenced: the app reads the file
+      else if (kind === "sound" && m && typeof m === "object") media[id] = { id, mime: m.mime, name: m.name || "", ...extra(m), missing: true }; // a song opens without a lost file
     }
     const { kind: _k, ...model } = json || {};
     const parts = mapParts(kind, model, (e, name) => (name && entries[name]) || undefined);

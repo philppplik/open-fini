@@ -146,3 +146,36 @@ test("every operation is documented in ops.js", () => {
     assert.ok(head.includes(name) || (["marker", "design"].includes(group) && head.includes(`section.${verb}`) && head.includes(`${group}.*`)), name);
   }
 });
+
+test("operations refuse to go past the limits", () => {
+  const m = structuredClone(VALID.beat());
+  for (let i = Object.keys(m.clips).length; i < LIMITS.clips; i++) m.clips[`n${i}`] = { ...m.clips.c1, at: i };
+  assert.deepEqual(validate(m), []);
+  assert.throws(() => apply(m, { op: "clip.duplicate", ids: ["c1"] }), { code: "limit", path: "clips" });
+  const n = structuredClone(VALID.beat());
+  const row = Array.from({ length: 1562 }, (_, i) => [i, 100]);
+  for (let k = 0; k < 128; k++) n.patterns.p1.lanes[k] = row;
+  assert.throws(() => apply(n, { op: "pattern.duplicate", id: "p1" }), { code: "limit", path: "patterns" });
+  const fx = Array.from({ length: LIMITS.effectsPerTrack }, () => ({ op: "effect.create", track: "t1", type: "eq" }));
+  assert.throws(() => apply(applyAll(emptyModel(), [{ op: "track.create", type: "audio", id: "t1" }, ...fx]).model, fx[0]), { code: "limit" });
+  assert.throws(() => apply(VALID.beat(), { op: "clip.update", id: "c1", set: { at: 24 * 3600 * 2 * 960 } }), { code: "limit", path: "clips.c1.at" });
+});
+
+test("a step cannot break what it does not name", () => {
+  const m = VALID.audio();
+  assert.throws(() => apply(m, { op: "source.update", id: "s1", set: { frames: 1000 } }), { code: "source-range" });
+  assert.throws(() => apply(m, { op: "restore", clips: { t1: m.clips.c1 } }), { code: "duplicate-id", path: "clips.t1" });
+  assert.throws(() => apply(m, { op: "restore", clips: JSON.parse('{"__proto__": {}}') }), { code: "id" });
+  assert.throws(() => apply(m, { op: "restore", tracks: { master: null } }), OpErrorLike);
+});
+const OpErrorLike = (e) => e.name === "OpError";
+
+test("a song whose sound file is gone still opens, says so, and keeps the entry when it is saved", () => {
+  const m = VALID.audio();
+  const id = Object.keys(m.media)[0];
+  for (const x of Object.values(m.media)) if (x.id !== id) x.bytes = new Uint8Array([1]);
+  const o = reload(m);
+  assert.equal(o.readOnly, false);
+  assert.deepEqual(o.problems.map((p) => [p.code, p.path, p.severity]), [["missing-file", `media.${id}`, "warning"]]);
+  assert.deepEqual(reload(o.model).model, o.model);
+});

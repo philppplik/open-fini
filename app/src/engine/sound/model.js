@@ -39,7 +39,8 @@
 //   markers  { id: { name, at, unit? } }
 //   sources  { id: { media | asset, rate, channels, frames, name?, license?, author?, origin?, model?, bpm?, key? } }
 //              media: id in `media`; asset: a built-in sound by name and version ("kits/deep-house/kick@1")
-//   media    { id: { id, mime, name, bytes } }             the generic container of core/office.js
+//   media    { id: { id, mime, name, bytes, missing? } }   the generic container of core/office.js; `missing` marks a
+//                                                          file that was not there when the song was opened (not saved)
 //   frozen   { "<track id>": { src, hash, on } }           a rendered copy that plays instead while `on`
 //
 // Not in the document: solo, zoom, selection, devices, waveform peaks, stretched copies.
