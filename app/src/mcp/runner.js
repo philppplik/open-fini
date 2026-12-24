@@ -16,6 +16,7 @@ import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
 import { byAgent } from "../core/history.js";
+import { markByAgent } from "../core/security.js";
 import { REAL_APP } from "../core/real-app.js";
 import { WriteLock } from "../vibe/locks.js";
 import { FileJournal } from "../vibe/file-journal.js";
@@ -92,7 +93,7 @@ function viewOf(app, { doc, visible, opened, agent, page = null }) {
   const own = {
     openDoc(d, o) {
       opened.push(d);
-      if (d.web) d.web.settings.agentChanged = true;
+      if (d.web) markByAgent(d.web);
       const r = app.openDoc(d, o);
       bound.doc = d;
       return r;
@@ -213,7 +214,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
   /** Sources of icons and pictures that the person turned on (assets/sources.js) can be websites. */
   function usesOnlineSource(input) {
     const on = Object.entries(app.prefs?.assetSources || {}).filter(([, v]) => v?.on === true).map(([id]) => id);
-    return input?.id === undefined ? on.length > 0 : on.includes(String(input.id).split(":")[0]);
+    return input?.id === undefined ? on.length > 0 : on.some((id) => String(input.id).startsWith(`${id}:`));
   }
   /** The class of this one call when it is stricter than the class of the tool, else null. Refuses what is never allowed. */
   function classFor(id, name, input) {
@@ -260,12 +261,17 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
 
   /** Websites that `fn` changes are marked before their preview is drawn again: it loses the internet (ui/code/preview-frame.js). */
   async function marking(webs, fn) {
-    const before = webs.filter((w) => !w.settings.agentChanged).map((w) => [w, w.rev]);
-    for (const [w] of before) w.settings.agentChanged = true;
+    const before = webs.map((w) => [w, w.rev, w.settings.agentChanged, w.internetOk]);
+    for (const w of webs) markByAgent(w);
     try {
       return await fn();
     } finally {
-      for (const [w, rev] of before) if (w.rev === rev) delete w.settings.agentChanged;
+      for (const [w, rev, changed, ok] of before) {
+        if (w.rev !== rev) continue;
+        if (!changed) delete w.settings.agentChanged;
+        w.internetOk = ok;
+        if (app.codeUI?.web === w) app.codeUI.preview?.recheck?.();
+      }
     }
   }
 

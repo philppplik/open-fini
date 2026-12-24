@@ -434,6 +434,11 @@ export class PreviewPane extends Emitter {
     this.pending.timer = setTimeout(() => this.#swap(frame), 2500);
   }
 
+  /** Draws the page again when it may use the internet now and could not before, or the other way round. */
+  recheck() {
+    if (this.current && this.locked !== internetBlocked(this.ws.doc)) this.rebuild();
+  }
+
   /**
    * An external agent tries the page out: a fresh page with a throwaway copy of its data, and afterwards the real one
    * again. Resolves when the page is on screen. (The runner of the agent also takes the internet away meanwhile.)

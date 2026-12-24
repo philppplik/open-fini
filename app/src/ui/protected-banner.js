@@ -31,7 +31,7 @@ export function internetBanner(pane) {
   const el = h("div.of-protbanner.hidden", { role: "status" }, h("sl-icon", { name: "shield-lock", "aria-hidden": "true" }), h("span", t("An AI agent changed this website, so its preview has no internet. Images and fonts from other websites are missing.")), allow);
   const update = () => el.classList.toggle("hidden", !internetBlocked(pane.ws.doc) || !!pane.app.network?.offline);
   allow.addEventListener("click", () => {
-    pane.ws.doc.internetOk = true; // until the project is closed
+    pane.ws.doc.web.internetOk = true; // until an agent changes the project again or it is closed
     update();
     pane.rebuild();
   });

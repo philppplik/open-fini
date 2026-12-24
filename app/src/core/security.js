@@ -111,7 +111,13 @@ export function blockedByProtection(prefs, doc) {
 }
 
 /** True for a website that an external agent changed, until the person allows its preview the internet again. */
-export const internetBlocked = (doc) => !!(doc?.web?.settings?.agentChanged && !doc.internetOk);
+export const internetBlocked = (doc) => !!(doc?.web?.settings?.agentChanged && !doc.web.internetOk);
+
+/** An agent changes the website: what the person allowed was for the pages as they were. */
+export function markByAgent(web) {
+  web.settings.agentChanged = true;
+  web.internetOk = false;
+}
 
 /** Flags a website project that came from a file or folder; other documents are left alone. */
 export function markUntrusted(prefs, doc) {
