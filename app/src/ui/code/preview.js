@@ -447,6 +447,10 @@ export class PreviewPane extends Emitter {
     });
     this.rebuild();
     if (this.pending) await shown;
+    if (on && usesData(this.web)) {
+      await (await import("../../appdata/host.js")).frameReady(this.current?.frame)?.catch(() => {});
+      await new Promise((r) => setTimeout(r, 300)); // the page draws what it read and connects its buttons
+    }
   }
 
   #swap(frame, restored = false) {
