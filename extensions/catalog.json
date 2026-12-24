@@ -87,6 +87,52 @@
       "file": "packages/openfini.batch-export-1.1.0.ofext"
     },
     {
+      "id": "openfini.box-maker",
+      "name": "Box & Envelope Maker",
+      "description": "Draws cutting patterns for folding boxes, trays, lids, sleeves and envelopes that fit your content, with cut and fold lines.",
+      "panels": [
+        "Box & Envelope Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Schachteln und Umschläge",
+          "description": "Zeichnet Schnittmuster für Faltschachteln, Schalen, Deckel, Banderolen und Umschläge, die zu deinem Inhalt passen, mit Schnitt- und Falzlinien.",
+          "panels": [
+            "Schachteln und Umschläge"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "packaging",
+        "dieline",
+        "box",
+        "envelope",
+        "fold",
+        "cut"
+      ],
+      "preview": "previews/openfini.box-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.box-maker-1.0.0.ofext"
+    },
+    {
       "id": "openfini.code-maker",
       "name": "QR & Barcode Maker",
       "description": "Makes QR codes for links, Wi-Fi, contacts and payments, and barcodes for products, and checks whether they can be printed and scanned.",
