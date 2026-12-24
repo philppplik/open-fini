@@ -14,6 +14,12 @@ All notable changes to OpenFini are documented here. The format follows
   - *Cards on a Sheet*: business cards, labels or name badges on one sheet with crop marks.
   - *Box & Envelope Maker*: cutting patterns that fit your content.
   - *Technical Shapes*: gears, bolts, discs with holes, rulers and protractors in exact millimeters.
+- **New extensions for digital graphics**:
+  - *App Icon Set*: one design as every icon file for a website, a phone app or a computer program.
+  - *Social Media Sizes*: your page as post, story, link preview and covers at once.
+  - *Color Vision Check*: see your design as people with a color vision deficiency do, and repair colors they mix up.
+  - *Infographic Maker*: people out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.
+  - *Mockup Maker*: your design on a phone, tablet, laptop, monitor, in a browser window or picture frame.
 - `ofini extension list | show | run`: the tools of the built-in extensions on the command line ([guide](docs/cli.md#extensions)).
 
 ### Changed
