@@ -354,6 +354,50 @@
       ],
       "icon": "puzzle",
       "file": "packages/openfini.pattern-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.print-sheet",
+      "name": "Cards on a Sheet",
+      "description": "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.",
+      "panels": [
+        "Cards on a Sheet"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Karten auf einem Bogen",
+          "description": "Setzt viele Visitenkarten, Etiketten, Tickets oder Namensschilder auf einen Bogen Papier, mit Schnittmarken.",
+          "panels": [
+            "Karten auf einem Bogen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "imposition",
+        "n-up",
+        "business card",
+        "label",
+        "crop marks",
+        "bleed"
+      ],
+      "preview": "previews/openfini.print-sheet.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.print-sheet-1.0.0.ofext"
     }
   ]
 }

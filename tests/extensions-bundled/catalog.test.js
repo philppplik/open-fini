@@ -27,6 +27,7 @@ const EXPECTED = {
   "openfini.code-maker": ["document.write", "vibe"],
   "openfini.pattern-maker": ["document.write", "vibe"],
   "openfini.paper-maker": ["document.write", "vibe"],
+  "openfini.print-sheet": ["document.read", "document.write", "export", "vibe"],
 };
 
 test("the committed packages and catalog are up to date (run: npm run ext:pack-all)", async () => {

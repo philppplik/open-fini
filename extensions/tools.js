@@ -3,4 +3,5 @@ export const EXTENSIONS = {
   "code-maker": { name: "QR & Barcode Maker", description: "Makes QR codes for links, Wi-Fi, contacts and payments, and barcodes for products, and checks whether they can be printed and scanned.", load: () => import("./code-maker/src/lib.js") },
   "paper-maker": { name: "Calendar & Paper Maker", description: "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.", load: () => import("./paper-maker/src/lib.js") },
   "pattern-maker": { name: "Pattern Maker", description: "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.", load: () => import("./pattern-maker/src/lib.js") },
+  "print-sheet": { name: "Cards on a Sheet", description: "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.", load: () => import("./print-sheet/src/lib.js") },
 };

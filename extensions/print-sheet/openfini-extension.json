@@ -1,0 +1,45 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.print-sheet",
+  "name": "Cards on a Sheet",
+  "version": "1.0.0",
+  "description": "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "imposition",
+    "n-up",
+    "business card",
+    "label",
+    "crop marks",
+    "bleed"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "document.write",
+    "export",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Cards on a Sheet",
+        "icon": "grid-3x3",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}
