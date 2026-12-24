@@ -92,4 +92,39 @@ export const journeys = [
       j.equal(await j.eval(() => Object.values(window.openfini.doc.office.model.clips)[0].track), "gone", "nothing was repaired silently");
     },
   },
+  {
+    name: "sound-together",
+    options: { studio: "vector", prefs: { labsSound: true } },
+    async run(j) {
+      await j.eval(async () => void (await (await import("/src/sound/index.js")).newSound(window.openfini, { start: "song" })));
+      await j.until(() => !!window.openfini.soundUI, "the song");
+      // a room with one other person, whose computer is a second copy of the record engine
+      await j.eval(async () => {
+        const [{ getLive }, { OfficeSync }, { soundCollabAdapter }] = await Promise.all([import("/src/ui/collab/live.js"), import("/src/collab/office-sync.js"), import("/src/sound/collab.js")]);
+        const app = window.openfini;
+        const other = { model: app.doc.office.model };
+        const session = { id: "me", state: "open", myRole: "host", isHost: true, members: [], member: () => null, send: async () => {}, op: async ({ ops }) => void (other.model = other.sync.remote(JSON.parse(JSON.stringify(ops)), other.model).model) };
+        other.sync = new OfficeSync(soundCollabAdapter, other.model, { site: "other" });
+        const live = getLive({ app, session, changed: () => {} });
+        await live.share(app.doc, "live");
+        other.edit = (model) => {
+          other.model = model;
+          live.bindings.get(app.doc.id).receive("other", { kind: "office", ops: JSON.parse(JSON.stringify(other.sync.local(model))) });
+        };
+        window.other = other;
+      });
+      await j.eval(async () => {
+        const { apply } = await import("/src/engine/sound/ops.js");
+        window.openfini.soundUI.run({ op: "clip.move", ids: ["c1"], by: 3840 }, "Move Clip");
+        window.other.edit(apply(window.other.model, { op: "clip.update", id: "c2", set: { name: "Theirs" } }).model);
+      });
+      const clips = () => JSON.stringify([window.openfini.doc.office.model, window.other.model].map((m) => [m.clips.c1.at, m.clips.c2.name]));
+      await j.until(() => window.other.model.clips.c1.at === 3840, "my edit at the other person");
+      j.equal(await j.eval(clips), '[[3840,"Theirs"],[3840,"Theirs"]]', "both edits are in both songs");
+      await j.until(() => [...document.querySelectorAll(".of-sound-clip")].some((c) => c.textContent === "Theirs"), "their edit on the screen");
+      await j.eval(() => window.openfini.doc.undo());
+      await j.until(() => window.other.model.clips.c1.at === 0, "my undo at the other person");
+      j.equal(await j.eval(clips), '[[0,"Theirs"],[0,"Theirs"]]', "undo takes back only my step");
+    },
+  },
 ];

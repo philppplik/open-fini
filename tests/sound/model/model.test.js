@@ -179,3 +179,12 @@ test("a song whose sound file is gone still opens, says so, and keeps the entry 
   assert.deepEqual(o.problems.map((p) => [p.code, p.path, p.severity]), [["missing-file", `media.${id}`, "warning"]]);
   assert.deepEqual(reload(o.model).model, o.model);
 });
+
+test("names every object has are neither types nor fields", () => {
+  const m = structuredClone(VALID.beat());
+  m.tracks.t1.type = "constructor";
+  assert.ok(validate(m).some((p) => p.path === "tracks.t1.type"));
+  const o = structuredClone(VALID.beat());
+  o.meter[0].toString = 1;
+  assert.ok(validate(o).some((p) => p.path === "meter"));
+});

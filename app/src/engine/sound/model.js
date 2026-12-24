@@ -106,7 +106,7 @@ const shape = (fields, required = []) => (v) => {
   if (!isObj(v)) return ["type", "must be an object"];
   for (const k of required) if (v[k] === undefined) return ["missing", `needs “${k}”`];
   for (const k of Object.keys(v)) {
-    if (!fields[k]) return ["unknown", `has the unknown field “${k}”`];
+    if (!own(fields, k)) return ["unknown", `has the unknown field “${k}”`];
     const bad = fields[k](v[k]);
     if (bad) return [bad[0], `“${k}” ${bad[1]}`];
   }
@@ -210,8 +210,9 @@ const CLIP_FIELDS = {
   audio: { ...CLIP, src: f(id), in: f(FILE_POS), frames: f(int(1, FRAMES * 4)), fade: f(pair(FILE_POS)), shape: o(pair(oneOf(FADE_SHAPES))), speed: o(num(0.05, 20)), stretch: o(num(0.25, 4)), semitones: o(num(-48, 48)), reverse: o(bool) },
   design: { ...CLIP, len: f(int(1, FRAMES)), design: f(id) },
 };
+const typed = (table, entry, common) => (own(table, entry?.type) ? table[entry.type] : common);
 /** The fields an entry can have. An unknown type gets the common ones, so the type itself is reported. */
-export const fieldsOf = (kind, entry) => (kind === "track" ? TRACK_FIELDS[entry?.type] || TRACK : kind === "clip" ? CLIP_FIELDS[entry?.type] || CLIP : FIELDS[kind]);
+export const fieldsOf = (kind, entry) => (kind === "track" ? typed(TRACK_FIELDS, entry, TRACK) : kind === "clip" ? typed(CLIP_FIELDS, entry, CLIP) : FIELDS[kind]);
 
 // ------------------------------------------------------------------------------------------------- new content
 
