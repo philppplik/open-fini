@@ -29,7 +29,7 @@ It builds on these pages and does not repeat them: [ai-native-suite.md](ai-nativ
 
 ## Short version
 
-* **Repair before adding.** Thirteen things are broken today, most of them in tables and keyboard use. They are
+* **Repair before adding.** Twelve things are broken today, most of them in tables and keyboard use. They are
   [wave 0](#wave-0-repair-now) and fit into 1.4.0-beta.3.
 * **One start page, twelve fillings.** Every studio opens with the same page: describe it, start blank, templates,
   recent, open, a short tour. Only the content differs.
@@ -110,3 +110,124 @@ Steps to reproduce are in [wave 0](#wave-0-repair-now).
 A blank Vector page takes two clicks (*New Document*, *Create*), which is good. The cost for beginners is not the
 number of clicks but what they see next: World opens with 25 mesh buttons, Proto with an empty *Variables* panel over a
 third of the height, Pixel with 112 controls.
+
+## One shared model
+
+### Start page
+
+One module draws the page for every studio; a studio supplies data only. It replaces the generic suite page inside a
+studio, the launcher of Office and the separate start screens of Code, Scene, Proto and World. The toolbox and the
+panels stay hidden until a document exists, so nothing dimmed and unusable surrounds the page.
+
+```text
++------------------------------------------------------------------------+
+|  Vector                                            [ Take a short tour ]|
+|  Logos, icons, posters and illustrations                                |
+|                                                                         |
+|  +-------------------------------------------------------------------+  |
+|  | Describe what you want to make...                        [Create] |  |
+|  +-------------------------------------------------------------------+  |
+|   A logo for a bakery    An icon set    A birthday card                 |
+|                                                                         |
+|  Start                                                                  |
+|  [ Blank ]  [ Open... ]  [ From a photo ]                               |
+|                                                                         |
+|  Templates                                              [ Show all 24 ] |
+|  [ Logo ]  [ Poster ]  [ Icon ]  [ Business card ]  [ Social post ]     |
+|                                                                         |
+|  Recent                                                                 |
+|  [ bakery.ofini ]  [ flyer.ofini ]  [ map.svg ]                         |
++------------------------------------------------------------------------+
+```
+
+Rules:
+
+* The order never changes: describe, start, templates, recent. The tour sits top right. Empty groups are not shown.
+* At most five templates and four recent files are visible; *Show all* opens the full gallery with a filter.
+* **Without an AI connection** the field stays and says what it needs, with two buttons: *Use AI on this device* and
+  *Connect an AI*. Typing also filters the templates, so the field is useful offline.
+* *Blank* creates the document at once with a sensible size. *File ▸ New* keeps the size dialog and gets the same
+  templates.
+* The page is a list of headings and buttons in reading order; the field has the focus.
+* The suite page (all studios) remains for the first start and under the logo.
+
+What each studio supplies:
+
+| Studio | Third button under *Start* | First templates |
+| --- | --- | --- |
+| Vector | From a photo (trace) | Logo, poster, icon, business card, social post |
+| Pixel | Open a photo | Photo print, collage, social post, banner, blank painting |
+| Layout | Import PDF or Word | Flyer, brochure, invoice, booklet, menu card |
+| Code | Open a folder | The existing website gallery |
+| Vibe | Continue the last chat | The existing ideas |
+| Document | Import from Google | Letter, résumé, report, academic paper, invoice |
+| Spreadsheet | Import CSV | Budget, invoice, schedule, inventory, grade list |
+| Presentation | From a document | Pitch, lesson, report, photo story |
+| Whiteboard | Paste sticky notes from a list | Brainstorm, kanban, mind map, retrospective |
+| Scene | Import clips | Film, reel, title, slideshow, motion graphic |
+| Proto | Import a Figma file (Labs) | The existing three starters and five templates |
+| World | Import a 3D model | Object, product shot, room, logo in 3D, game level |
+| Sound (soon) | Record | Beat, song, podcast, sound effect |
+
+The contract is one object per studio in `studios/registry.js`: `start: { tagline, ideas, actions, templates, tour }`.
+A test fails when a studio has none, so new studios cannot forget it.
+
+### Layout presets
+
+| Preset | Meaning, the same everywhere | Example Vector | Example World |
+| --- | --- | --- | --- |
+| **Simple** (default for new users) | The panels most people need, at most two tabs per group, the tools of the first ten minutes | Appearance, Layers | Scene list, Properties; mesh tools appear when a mesh is edited |
+| **Full** | Everything the studio has, today's *Essentials* | All nine panels | All panels and tools |
+| **Focus** | Only the work and one floating bar; panels open as drawers | Canvas and tools | Viewport and bar |
+
+A second group, *For a task*, keeps the special ones: Typography, Photography, Painting, Data, Review, Motion, Audio,
+Modeling, Shading, Animation, Sculpting, UV, Render. The switch sits in the same place in every studio: *Window ▸
+Workspace* and the panel button at the right end of the tab bar.
+
+Simple hides, it never removes: every command stays in the menus and the palette, and a hidden panel opens when a
+command needs it. "Show everything" at the end of the tool list switches to Full. Budgets follow
+[suite-tools-and-skills.md](suite-tools-and-skills.md#ux-rules-that-keep-this-calm).
+
+Migration, on the first start of the new version:
+
+1. A studio whose layout was changed by the user keeps it exactly. It appears as *My layout*.
+2. Saved workspaces keep their names and win over built-in ones, as today.
+3. A studio with an unchanged *Essentials* gets *Full*, so nobody loses a panel. One quiet hint offers *Simple*.
+4. New installations start with *Simple*.
+5. `Essentials`, `Minimal` and `Focus` stay valid as aliases in saved settings, profiles and scripts.
+
+### Docking
+
+What exists: docking, tabs, floating and tear-off windows, collapse to icons, maximize, drawers, a keyboard move mode.
+More freedom would mostly help people who already manage well. In this order:
+
+| Step | Change | When |
+| --- | --- | --- |
+| D1 | *Window* menu in all studios, with *Panels* and *Workspace* | Wave 0 |
+| D2 | A closed panel can be reopened from the place it was: a "+" at the end of each tab group lists what is closed | 1.4.0 |
+| D3 | Double-click on a splitter restores the default size; panels never get smaller than their content needs | 1.4.0 |
+| D4 | Timeline (Scene), preview and terminal (Code) and the variables of Proto become ordinary panels | 1.5 |
+| D5 | One arrangement per screen setup: laptop alone, laptop with a second screen | 1.5 |
+
+Not planned: dragging panels between two torn-off windows and free splitting of the document area. Both cost much and
+answer no observed need.
+
+### One place for context tools
+
+Today the options of the selected object appear in a bar on top (Vector), in a ribbon (Office), in a floating bar
+(Proto) or only in the right-click menu (tables). One rule for all:
+
+* **Left or bottom:** tools, things you pick up. **Right:** panels, all properties. **Next to the selection:** one bar
+  with at most eight actions for exactly this object. It never holds something that exists nowhere else.
+* The bar moves out of the way of the selection and of the pointer, can be pinned to the top (setting for the whole
+  suite), and is reachable with `Alt+F10`.
+* Its last button is *Ask AI about this*, with the object as context.
+
+```text
+   Table selected in Document
+   [+ Row] [+ Column] [Merge] [Style v] [Header row] [Sort v] [Total] [Ask AI]
+```
+
+The model behind it is `selectionBar(context)`: a list of command ids per kind of object. Kinds are open, so later
+non-destructive objects (smart objects, filters, adjustment layers, masks, planned separately) register their own
+actions without a second bar or a new panel system. The start page and the presets need no change for them either.
