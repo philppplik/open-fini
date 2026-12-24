@@ -74,7 +74,8 @@ export function mountSound(host, doc, app) {
       let again = Array.isArray(op) ? { op: "batch", ops: op } : op;
       const go = (origin, from, to, step, done) => () => {
         const cur = prj.model;
-        const r = cur === from ? { model: to } : replay(cur, step());
+        // edited together: only the records of this step go back, on top of what others did since (sound/collab.js)
+        const r = cur === from ? { model: to } : prj.rebase ? { model: prj.rebase(cur, from, to) } : replay(cur, step());
         if (!r) return;
         done?.(r);
         prj.set(r.model, { origin, label: name });
