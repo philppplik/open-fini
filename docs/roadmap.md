@@ -29,6 +29,9 @@ custom shaders, WebGPU rendering with a WebGL 2 fallback, animation on the Scene
 the other studios, assistant, MCP and `ofini world`) is designed for the 1.4.x releases:
 [concepts/world-studio.md](concepts/world-studio.md) and [ADR 0035](adr/0035-world-studio.md). A first part is in Labs.
 
+A **Sound Studio** (beats, songs, speech, sound effects and mixing, with one sound engine for all studios) is proposed
+for Labs in 1.5.x: [concepts/sound-studio.md](concepts/sound-studio.md) and [ADR 0044](adr/0044-sound-engine.md).
+
 What comes after the World Studio is researched in two concepts: a per-studio gap analysis against the products
 people switch from, with priorities and sizes ([concepts/studio-gap-analysis.md](concepts/studio-gap-analysis.md),
 including what OpenFini may reuse from the MIT/Apache-licensed ArtCraft apps), and a plan for performance and native
