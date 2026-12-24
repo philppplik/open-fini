@@ -67,7 +67,7 @@ export class SessionView extends Emitter {
   undoTask(id) { return this.session.undoTask(id); }
   settings() { return this.session.settings(); }
   setOverrides(p) { return this.session.setOverrides(p); }
-  send(text, files) { return this.session.send(text, files); }
+  send(text, files, keep) { return this.session.send(text, files, keep); }
   abort() { return this.session.abort(); }
   undoLastRun(o) { return this.session.undoLastRun(o); }
   redoLastRun() { return this.session.redoLastRun(); }

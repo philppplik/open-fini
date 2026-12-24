@@ -88,5 +88,5 @@ sl-dropdown[open] > .of-studio--more:not(.active) { color: var(--of-text); backg
 .of-studiopick__check input { width: 16px; height: 16px; accent-color: var(--of-accent); cursor: pointer; }
 .of-studiopick__sub { margin: 14px 0 6px; font-size: var(--of-fs-xs); color: var(--of-text-faint); }
 .of-studiopick__msg { min-height: 1.4em; margin: 0 0 8px; font-size: var(--of-fs-md); }
-.of-studiopick__msg.is-warning { color: var(--of-warning, #e0a030); }
+.of-studiopick__msg.is-warning { color: var(--of-warn); }
 .of-studiopick__actions { display: flex; flex-wrap: wrap; gap: 8px; }

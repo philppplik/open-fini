@@ -3,6 +3,7 @@
 // `openForeign` returns the opened document, `null` when it handled the file without opening a document (dialog,
 // cancel) and `undefined` when the file is not one of its formats.
 import { foreignFormatInfo } from "./foreign.js";
+import { t } from "../i18n/index.js";
 
 export const FOREIGN_EXT = /\.(pdf|ai|eps|sketch|af|afdesign|afphoto|afpub|aftemplate|afpackage|afbrushes|afbook|indd|indt|fig|xd|cdr|pxd|kra|xcf)$/i;
 
@@ -13,7 +14,7 @@ export async function announceImport(app, doc, report, what) {
   if (report.by("flattened").length || report.by("dropped").length) {
     const { showImportReport } = await import("../ui/import-dialogs.js");
     showImportReport(report, app);
-  } else app.toast(`${what} opened (${report.summary()}). File ▸ Import Report… shows details.`, "success", 4200);
+  } else app.toast(t("{name} opened ({summary}). File ▸ Import Report… shows details.", { name: what, summary: report.localSummary() }), "success", 4200);
 }
 
 function present(app, doc, studio) {

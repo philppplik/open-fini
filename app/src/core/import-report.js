@@ -1,5 +1,6 @@
 // Import reports: what an importer kept editable, what it flattened and what it dropped. Shared by the PSD, IDML, PDF,
 // AI and SVG importers (and read by the Vibe tool `get_import_report`). Pure, no DOM.
+import { t } from "../i18n/index.js";
 
 /** @typedef {'kept'|'flattened'|'dropped'|'note'} ReportStatus */
 
@@ -53,6 +54,16 @@ export class ImportReport {
     if (c.dropped) parts.push(`${c.dropped} not imported`);
     if (c.note) parts.push(`${c.note} note${c.note === 1 ? "" : "s"}`);
     return parts.join(", ") || "Nothing to report";
+  }
+  /** The summary in the language of the app, for people (summary() is the English one for tools and files). */
+  localSummary() {
+    const c = this.counts();
+    const parts = [];
+    if (c.kept) parts.push(t("{n} kept editable", { n: c.kept }));
+    if (c.flattened) parts.push(t("{n} flattened", { n: c.flattened }));
+    if (c.dropped) parts.push(t("{n} not imported", { n: c.dropped }));
+    if (c.note) parts.push(t("{n, plural, one {# note} other {# notes}}", { n: c.note }));
+    return parts.join(", ") || t("Nothing to report");
   }
   toText() {
     const lines = [`Import report: ${this.file || "document"} (${this.format})`];

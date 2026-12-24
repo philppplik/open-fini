@@ -1,6 +1,7 @@
 // Mail merge in the Document app: data from an open spreadsheet, fields put in with the bar, preview of each letter,
 // all letters as a new document and as one PDF.
 import { installState, officeFixture } from "./lib.mjs";
+import { unreadable } from "./appearance.journey.mjs";
 
 export const journeys = [{
   name: "mail-merge",
@@ -81,4 +82,67 @@ export const journeys = [{
     await j.until((d) => window.openfini.doc.id !== d, "the letters open", 8000, id);
     j.equal(await text(), ["Hallo Ada!", "London", "Ende", "Hallo Bo!", "Ende"], "all letters in one document");
   },
-}];
+}, ...["light", "dark"].map((theme) => ({
+  // data from a file of an older German Windows program, one file per letter in a ZIP, readable in both modes
+  name: `mail-merge-files-${theme}`,
+  options: { studio: "office", lang: "de", theme },
+  async run(j) {
+    await installState(j);
+    await j.eval(officeFixture, "document");
+    await j.eval(async () => {
+      const app = window.openfini;
+      const M = await import("/src/engine/office/model.js");
+      const { commitOffice } = await import("/src/core/office.js");
+      commitOffice(app.doc, "Inhalt", M.normalizeDoc({ ...app.doc.office.model, blocks: [M.para("Hallo «Name» aus «PLZ» «Land»")], mergeFields: ["Land"] }));
+      const { platform } = await import("/src/platform/index.js");
+      window.picked = [];
+      platform.openFiles = async () => window.picked;
+      platform.saveFile = async (o) => ((window.saved = o), { name: o.suggestedName });
+      await window.jt.quiet();
+    });
+    await j.run("office.mailMerge");
+    await j.until(() => !!document.querySelector(".of-omerge"), "the bar opens");
+    const choose = () => j.eval(async () => {
+      const s = document.querySelector(".of-omerge select");
+      s.value = "file";
+      s.dispatchEvent(new Event("change"));
+      await window.jt.quiet();
+      return s.selectedOptions[0].textContent;
+    });
+    j.equal(await choose(), "Daten wählen…", "a cancelled file dialog changes nothing");
+    await j.eval(() => {
+      const csv = "Name;PLZ\r\nMüller;01067\r\nMüller;80331\r\nA/B: Größe?;12345\r\n;10115\r\n";
+      window.picked = [{ name: "Adressen.csv", bytes: Uint8Array.from(csv, (c) => c.charCodeAt(0)) }];
+    });
+    await choose();
+    await j.until(() => /4 Briefe/.test(document.querySelector(".of-omerge").textContent), "four letters");
+    j.ok(await j.eval(() => document.querySelector(".of-omerge__hint").textContent.includes("«Land»")), "the field without data is named");
+    j.equal(await j.eval(unreadable), [], "unreadable in the bar");
+    await j.shot("bar");
+    for (const [kind, ext] of [["pdfs", "pdf"], ["docx", "docx"]]) {
+      await j.click("text=Fertigstellen…", { within: ".of-omerge" });
+      await j.until(() => !!document.querySelector("sl-dialog[open]"), "the dialog opens");
+      await j.eval((k) => {
+        const s = document.querySelector("sl-dialog[open] select");
+        s.value = k;
+        s.dispatchEvent(new Event("change"));
+        window.saved = null;
+      }, kind);
+      j.equal(await j.eval(unreadable), [], "unreadable in the dialog");
+      await j.shot(kind);
+      await j.click("text=Erstellen", { within: "sl-dialog[open]" });
+      await j.until(() => window.saved, "the ZIP is written");
+      const zip = await j.eval(async () => {
+        const { unzipSync } = await import("/vendor/fflate/fflate.js");
+        const files = unzipSync(window.saved.bytes);
+        const docx = Object.keys(files).find((n) => n.endsWith("Müller.docx"));
+        return { name: window.saved.suggestedName, names: Object.keys(files), text: docx ? new DOMParser().parseFromString(new TextDecoder().decode(unzipSync(files[docx])["word/document.xml"]), "text/xml").documentElement.textContent : null };
+      });
+      j.ok(zip.name.endsWith(".zip"), zip.name);
+      j.equal(zip.names.slice(0, 3), [`Müller.${ext}`, `Müller 2.${ext}`, `A B Größe.${ext}`], "one file per letter");
+      j.equal(zip.names.length, 4, "also for the row without a name");
+      if (ext === "docx") j.ok(zip.text.includes("Hallo Müller aus 01067"), `postal code and umlauts are right (${zip.text})`);
+      await j.until(() => !document.querySelector("sl-dialog[open]"), "the dialog closes");
+    }
+  },
+}))];

@@ -1,5 +1,6 @@
 // Image/SVG import and raster/SVG/PDF export.
 import { createNode } from "./nodes.js";
+import { textOf } from "./text-encoding.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { translate, scale as scaleM, mul } from "./math.js";
 import { uid } from "./util.js";
@@ -77,7 +78,7 @@ export async function placeFile(app, file, { x, y } = {}) {
   const doc = app.doc;
   const page = app.page;
   const mime = sniffMime(file.bytes, file.name);
-  if (mime === "image/svg+xml") return placeSvg(app, new TextDecoder().decode(file.bytes), file.name, { x, y });
+  if (mime === "image/svg+xml") return placeSvg(app, textOf(file.bytes), file.name, { x, y });
   if (!mime.startsWith("image/")) throw new Error(`“${file.name}” is not an image or SVG file.`);
   const base = file.name.replace(/\.[^.]+$/, "");
   if (app.studio === "pixel") {
