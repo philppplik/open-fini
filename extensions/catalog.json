@@ -444,6 +444,52 @@
       ],
       "icon": "puzzle",
       "file": "packages/openfini.print-sheet-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.technical-shapes",
+      "name": "Technical Shapes",
+      "description": "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.",
+      "panels": [
+        "Technical Shapes"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Technische Formen",
+          "description": "Zeichnet Zahnräder, Schrauben, Scheiben mit Löchern, Lineale und Winkelmesser in genauen Millimetern, für Zeichnungen, Laserschneider und 3D-Drucker.",
+          "panels": [
+            "Technische Formen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "gear",
+        "bolt",
+        "flange",
+        "ruler",
+        "engineering",
+        "cad"
+      ],
+      "preview": "previews/openfini.technical-shapes.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.technical-shapes-1.0.0.ofext"
     }
   ]
 }
