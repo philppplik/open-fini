@@ -11,33 +11,35 @@ examples).
 
 ## For users
 
-Five ready-made extensions ship with OpenFini but are not installed by default; see [bundled-extensions.md](bundled-extensions.md).
+Ready-made extensions ship with OpenFini but are not installed by default; see [bundled-extensions.md](bundled-extensions.md).
 
 **VS Code extensions** (themes, snippets, language settings and web extensions from Open VSX or a `.vsix`) are installed
-from the *VS Code extensions* tab of the same manager; see [vscode-extensions.md](vscode-extensions.md).
+from the *VS Code* tab of the same manager; see [vscode-extensions.md](vscode-extensions.md).
 
 ### Installing
 
-*Studio ▸ Extensions…* (or *Settings ▸ Extensions*) opens the manager:
+*Studio ▸ Extensions…* (or *Settings ▸ Extensions*) opens the manager. **Discover** shows a card for everything that ships
+with OpenFini: a picture, one sentence, where it appears. Search for a word ("barcode") or choose a studio; what works in the
+studio in front comes first. A click on a card opens its page with the details. Extensions from elsewhere are in **More**:
 
 | Source | How |
 | --- | --- |
-| A `.ofext` file | *Install from file…*, or open/drop the file on OpenFini |
-| A folder | *From folder…* |
-| A link | *From URL…* (https only; `http://localhost` is accepted for development) |
+| A `.ofext` file | *Install from a file…*, or open/drop the file on OpenFini |
+| A folder | *Install from a folder…* |
+| A link | *Install from a link…* (https only; `http://localhost` is accepted for development) |
 
-Before anything is installed, a dialog shows the extension's name, publisher, version, what it adds and **every
-permission it asks for**, with a plain-language explanation and a risk level. Nothing is installed without your
-confirmation, and the Vibe assistant cannot confirm for you.
+Before anything is installed, a dialog says what the extension does, where it comes from and **everything it may do**, in
+plain words. Nothing is installed without your confirmation, and the Vibe assistant cannot confirm for you. An update lists
+only what is new.
 
 Updating works the same way. If a new version asks for additional permissions you are asked again; otherwise the
 update keeps your settings and stored data.
 
 ### Managing
 
-For every extension the manager shows its state (running, idle, disabled, stopped, invalid), an on/off switch,
-**each permission with its own switch** (revoking takes effect immediately), what it contributes, its settings (if it
-declares any), its source code (`main.js`) and a log. *Restart* restarts it. *Uninstall* removes it and its stored data.
+**Installed** lists what you have. The page of an extension has *Open*, an on/off switch, where to find it, **each permission
+with its own switch** (revoking takes effect immediately), its settings (if it has any) and *Uninstall*, which also removes its
+stored data. *For developers* at the end holds the id, *Restart*, the log and the source code (`main.js`).
 
 *Settings ▸ Extensions* has two more switches: **Run extensions** (turn it off to start OpenFini in a safe state without
 any extension) and **Developer mode**.
@@ -47,8 +49,9 @@ Where things appear:
 - **Commands** show up in the menus the extension chose, in *Studio ▸ Extension Commands*, in the Code studio command
   palette (`Ctrl+Shift+P`), and may have a keyboard shortcut. Shortcuts that clash with existing ones are ignored and
   logged.
-- **Panels** become tabs in the right dock of the studios they declare (*Sections* in the Code studio, for example).
-  A panel is reloaded when you switch tabs, so panels keep their state in the extension's storage.
+- **Panels** open in the right dock of the studios they declare, with *Open* in the manager, *Studio ▸ Extension Commands ▸
+  (name) ▸ Open Panel* or the command search. They start closed, stay where you put them and can be closed like every other panel.
+  If an extension was stopped, its panel says so and offers *Restart*.
 - **Themes** appear in the theme picker of *Settings ▸ Appearance*, each with a light and a dark variant.
 - **Templates**, **importers** and **exporters** appear in the *File* menu (*New from …*, *Import with …*, *Export with …*).
   Importers also handle files of their type that you open or drop.
@@ -162,6 +165,7 @@ rejected.
 | `engines.openfini` | semver range of OpenFini versions (`>=0.3.0`, `^0.4.0`, `0.3.x`, `1.2 - 1.6`, `a \|\| b`) |
 | `main` | entry script; required when commands, importers, exporters or Vibe tools run code |
 | `icon` | a Bootstrap Icons name or a `.png`/`.svg`/`.webp` path |
+| `preview` | a picture for the card in the manager, 2:1, `.svg`/`.png`/`.webp` |
 | `activationEvents` | `onStartup`, `onAssets` (the Assets panel opens), `onStudio:<id>`, `onCommand:<id>`, `onFileType:<ext>`. Commands and importers add their own events, so most extensions need none; an extension that never activates costs nothing |
 | `permissions` | see below |
 | `contributes` | see below |
@@ -181,6 +185,8 @@ rejected.
 | `commands` | run any OpenFini command id (`commands.execute`); your own commands need nothing |
 | `network:<origin>` | `network.fetch` to that origin (`https://host[:port]`, `https://*.host`, or `http://localhost[:port]`) |
 
+`studios` in the lists below takes `vector`, `pixel`, `layout`, `code`, `vibe`, `office`, `scene`, `proto` and `world`.
+
 **Contribution points** (`contributes`):
 
 - `commands`: `{ id, title, category?, icon?, studios?, requires?: "document" | "selection" }`. The handler is attached
@@ -188,7 +194,8 @@ rejected.
 - `menus`: `{ menu, command, studios? }` with `menu` one of `File Edit Layer Arrange Shape Select Filter Text Document
   View Insert Go Studio Help` or `context:canvas`, `context:code`, `context:explorer`, `context:layers`, `context:text` (right-click menus, see context-menus.md).
 - `keybindings`: `{ command, key: "Mod+Alt+G", studios? }`.
-- `panels`: `{ id, title, html, icon?, studios?, location?: "top" | "bottom" }`. `html` is a file of the package.
+- `panels`: `{ id, title, html, icon?, studios?, location?: "top" | "bottom" }`. `html` is a file of the package. OpenFini adds
+  a command that opens the panel, so an extension needs none of its own.
 - `themes`: `{ id, label, dark: {--of-…}, light: {--of-…} }`: both variants are required.
 - `templates`: design templates `{ id, label, studio, width, height, steps: [{ tool, args }] }` (a recipe of Vibe tool
   calls) or website templates `{ kind: "website", files: { "index.html": "templates/index.html" } }`.
@@ -227,6 +234,9 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 | `document.export({format, scale, ids, page})` | `export` | image bytes of layers or a page, see [bundled-extensions.md](bundled-extensions.md#the-export-permission-and-documentexport) |
 | `document.callTool(name, args)` | read tools: `document.read`; others: `document.write` | same tools as Vibe (`add_shape`, `add_text`, `set_style`, `apply_adjustment`, `insert_html`, …), undoable as one step |
 | `document.group(label, async () => {…})` | `document.write` | all changes inside are one undo step; commands, importers and Vibe tools already are, panels need it when one click makes several calls |
+| `i18n.t(text, params)`, `i18n.locale` | none | see [Translating your extension](#translating-your-extension) |
+| `panel.getState() / setState(value)` | none | panels only: what a panel remembers until OpenFini closes; it is loaded again whenever its tab moves |
+| `kit.panel(…)`, `kit.h`, `kit.button`, … | none | panels only: the shared controls, see [Panels with the kit](#panels-with-the-kit) |
 | `studio.current() / list()` | none | `studio.set(id)` needs `ui` |
 | `storage.get/set/delete/keys/clear` | `storage` | JSON values |
 | `settings.get(key) / getAll() / onChange(fn)` | none | |
@@ -242,11 +252,39 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 Panels get the same API, plus the OpenFini color variables (`--of-text`, `--of-bg-panel`, `--of-accent`, …) updated live
 with the theme, and a few base styles for `button`, `input` and headings.
 
+### Panels with the kit
+
+`openfini.kit` builds a panel that looks and works like all others from a description: labeled controls, a live preview, buttons,
+messages for screen readers, an empty state, remembered values, light and dark. Most panels need no CSS and no HTML of their own
+(`<body><script src="panel.js"></script></body>`):
+
+```js
+openfini.kit.panel({
+  intro: "Draws a grid of dots.",
+  controls: [
+    { name: "size", label: "Distance", type: "range", min: 4, max: 80, default: 20, unit: "px" },
+    { name: "color", label: "Color", type: "color", default: "#3355aa" },
+    { name: "seed", label: "Variation", type: "number", default: 1, more: true }, // under "More options"
+  ],
+  preview: (v) => dotsSvg(v),            // SVG text or an element; an error is shown as a hint
+  actions: [{ label: "Insert", primary: true, undo: "Insert Dots", run: async (v) => {
+    await openfini.document.callTool("import_svg", { svg: dotsSvg(v) });
+    return "Inserted.";                  // shown below the buttons
+  } }],
+});
+```
+
+Control types: `text`, `textarea`, `number`, `range`, `select`, `segmented`, `switch`, `color` and `custom` (`render(ui)` returns
+your element). `when(values)` hides a control that does not matter now. `needs: "document"` explains what is missing while no
+document is open, `selection(layers, ui)` follows the selection. `kit.panel` returns `ui` with `values`, `set`, `options`, `note`
+and `refresh`. All options are in [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Put the few controls most people need first and the
+rest under *More options*.
+
 ## Tutorial: your first extension
 
 1. **Scaffold:** `npm run ext:create -- acme.hello` (or `node sdk/create-extension.mjs acme.hello`). Templates:
    `--template command|panel|theme`.
-2. **Load it:** *Studio ▸ Extensions…*, turn on **Developer mode**, *Load unpacked…* and pick the folder. In browsers
+2. **Load it:** *Studio ▸ Extensions… ▸ More*, turn on **Developer mode**, then *More ▸ Load a folder and follow its changes…* and pick the folder. In browsers
    with the File System Access API (Chromium, the desktop app) OpenFini watches the folder and **hot-reloads** on every
    save; elsewhere, use *Restart* after re-loading. Unpacked extensions still show the permission dialog once.
 3. **Edit `main.js`:**
@@ -281,20 +319,27 @@ Pack any of them and install it from the manager: `node sdk/pack.mjs sdk/example
 ## Publishing and sharing
 
 For now sharing is **by file or URL**: send the `.ofext` or host it anywhere over https and give people the link
-(*Install from URL*, or ask the Vibe assistant to install it). There is no marketplace, no signing and no review process;
+(*More ▸ Install from a link…*, or ask the Vibe assistant to install it). There is no marketplace, no signing and no review process;
 tell users what permissions to expect and keep them minimal. Keep `engines.openfini` accurate and bump `version` for every
 release; installing a newer package with the same `id` updates the extension in place.
 
 ## Translating your extension
 
-Any string in `name`, `description` and `contributes` may be a `%key%` placeholder. Put the texts in `locales/<code>.json`
-inside the package (for example `locales/en.json` and `locales/de.json`, each `{ "key": "Text" }`). OpenFini resolves them when the
-extension is loaded: exact language tag, base language, then `locales/en.json`, then the key itself. See [i18n.md](i18n.md).
+Write the extension in English and put `locales/<code>.json` into the package, with the English text as the key:
+
+```json
+{ "Insert": "Einfügen", "{n, plural, one {# layer filled.} other {# layers filled.}}": "{n, plural, one {# Ebene gefüllt.} other {# Ebenen gefüllt.}}" }
+```
+
+OpenFini translates the manifest (`name`, `description`, titles, labels) and the static HTML of panels by itself; in scripts use
+`openfini.i18n.t("Insert")` and `openfini.i18n.t("{n, plural, …}", { n: 3 })`. When the person changes the language, menus and open
+panels follow. The other way also works: a string of the manifest may be a `%key%` placeholder, looked up in the exact language tag,
+the base language and `locales/en.json`. See [i18n.md](i18n.md).
 
 ## Honest limits
 
 - A runaway synchronous loop in an extension can freeze the window (see the security model).
-- Extension panels reload when their tab is hidden and shown again.
+- Extension panels reload when their tab is hidden and shown again; the kit and `panel.setState` keep the values.
 - Hot reload watches folders only where the File System Access API exists; the file is a snapshot elsewhere.
 - Menu, panel and theme contributions need a running host; extensions do nothing while *Run extensions* is off.
 - Extension tools can only use OpenFini's tools and the API above; they cannot read arbitrary files or run programs.

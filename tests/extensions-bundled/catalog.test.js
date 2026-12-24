@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { packAll, catalogText, stage, stripExports, sameContent } from "../../scripts/pack-extensions.mjs";
+import { extensionFolders } from "../../scripts/ext-strings.mjs";
 import { unpackExtension } from "../../app/src/extensions/zip.js";
 import { validateManifest, checkPackageFiles, describePermission } from "../../app/src/extensions/manifest.js";
 import { checkPermission } from "../../app/src/extensions/permissions.js";
@@ -36,7 +37,7 @@ test("the committed packages and catalog are up to date (run: npm run ext:pack-a
   assert.deepEqual(onDisk, Object.keys(packages).sort(), "no orphaned packages");
 });
 
-test("five extensions ship, each valid, with minimal declared permissions", async () => {
+test("the listed extensions ship, each valid, with minimal declared permissions", async () => {
   const { catalog } = await packAll();
   assert.deepEqual(catalog.extensions.map((e) => e.id).sort(), Object.keys(EXPECTED).sort());
   for (const e of catalog.extensions) {
@@ -52,7 +53,7 @@ test("five extensions ship, each valid, with minimal declared permissions", asyn
 
 test("packaged scripts are plain scripts: they parse, have no module syntax and register every declared command", () => {
   for (const dir of readdirSync(join(root, "extensions"), { withFileTypes: true })) {
-    if (!dir.isDirectory() || dir.name.startsWith("_") || dir.name === "packages") continue;
+    if (!dir.isDirectory() || dir.name.startsWith("_") || ["packages", "previews"].includes(dir.name)) continue;
     const { files, manifest } = stage(join(root, "extensions", dir.name));
     for (const [path, bytes] of Object.entries(files)) {
       if (!path.endsWith(".js")) continue;
@@ -63,7 +64,7 @@ test("packaged scripts are plain scripts: they parse, have no module syntax and 
     const main = dec.decode(files[manifest.main]);
     for (const c of manifest.contributes.commands) assert.match(main, new RegExp(`register\\(\\s*[\`"']${c.id.replace(/-.*/, "")}`), `${dir.name}: command ${c.id} has a handler`);
     assert.match(main, /async function activate\(openfini\)/);
-    assert.match(main, /export const STRINGS|const STRINGS = \{/, `${dir.name} keeps its UI strings in one STRINGS object`);
+    assert.match(main, /const STRINGS = \{/, `${dir.name} keeps its UI strings in one STRINGS object`);
   }
 });
 
@@ -72,10 +73,11 @@ test("stripExports inlines shared code and refuses other imports", () => {
   assert.throws(() => stripExports('import fs from "node:fs";'), /may only import/);
 });
 
-test("every extension has a README and an icon", () => {
-  for (const id of ["palette-pro", "batch-export", "data-filler", "code-tools", "a11y-checker"]) {
+test("every extension has a README, an icon and a preview", () => {
+  for (const id of extensionFolders()) {
     assert.ok(existsSync(join(root, "extensions", id, "README.md")), `${id} README`);
     assert.ok(existsSync(join(root, "extensions", id, "icon.svg")), `${id} icon`);
+    assert.ok(existsSync(join(root, "extensions", "previews", `openfini.${id}.svg`)), `${id} preview`);
   }
 });
 
@@ -87,7 +89,7 @@ test("fetchCatalog, entryState and installEntry", async () => {
     return existsSync(f) ? new Response(readFileSync(f)) : new Response("nope", { status: 404 });
   };
   const list = await fetchCatalog(fakeFetch);
-  assert.equal(list.length, 5);
+  assert.equal(list.length, Object.keys(EXPECTED).length);
   await assert.rejects(() => fetchCatalog(async () => new Response("x", { status: 404 })), /not part of this build/);
   await assert.rejects(() => fetchCatalog(async () => new Response("{}")), /malformed/);
   await assert.rejects(() => fetchCatalog(async () => { throw new Error("offline"); }), /could not be loaded/);
@@ -147,8 +149,23 @@ test("installing a bundled extension asks for consent first and lists exactly it
     assert.deepEqual(done, { id: e.id, updated: false });
     assert.equal(host.list().length, 1);
     assert.ok([...app.commands.keys()].every((k) => k.startsWith(`ext:${e.id}:`)));
-    assert.ok(app.commands.size >= 3, `${e.id} registered its commands`);
+    assert.ok(app.commands.size >= 2, `${e.id} registered its commands`);
   }
+});
+
+test("panels start closed and Proto and World get theirs as soon as they are switched on", async () => {
+  const { STUDIOS } = await import("../../app/src/studios/registry.js");
+  const enc = (x) => new TextEncoder().encode(x);
+  const app = stubApp();
+  const host = new ExtensionHost(app);
+  await host.load();
+  const manifest = { id: "acme.panel", name: "P", version: "1.0.0", engines: { openfini: ">=0.4.0" }, permissions: [], contributes: { panels: [{ id: "p", title: "P", html: "p.html", studios: ["vector", "world"] }] } };
+  await host.install({ files: { "openfini-extension.json": enc(JSON.stringify(manifest)), "p.html": enc("<body></body>") }, source: { type: "file" } }, async () => true);
+  if (STUDIOS.vector) assert.ok(STUDIOS.vector.closed.includes("ext:acme.panel:p"));
+  assert.ok(app.commands.has("ext:acme.panel:panel:p"), "a command opens it");
+  assert.equal(host.openPanel("acme.panel", "nope"), false);
+  await host.uninstall("acme.panel");
+  assert.ok(!(STUDIOS.vector?.closed || []).includes("ext:acme.panel:p"));
 });
 
 test("export permission: the document.export call needs it, and the manifest validator knows it", () => {

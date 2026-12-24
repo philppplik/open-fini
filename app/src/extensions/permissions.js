@@ -51,6 +51,8 @@ export const METHOD_PERMISSIONS = {
   "document.callTool": "", // decided per tool: read-only tools need document.read, all others document.write
   "document.beginGroup": "document.write",
   "document.endGroup": "document.write",
+  "panel.getState": "", // what a panel remembers while OpenFini runs (kit-src.js); nobody else can read it
+  "panel.setState": "",
   "studio.current": "",
   "studio.list": "",
   "studio.set": "ui",

@@ -49,6 +49,33 @@ function runtime() {
   };
   applyTheme(CFG.theme);
 
+  // Texts of the package's locales/<code>.json; the English text is the key. Same placeholder and plural syntax as the app,
+  // without nesting: "Fill {n, plural, one {# layer} other {# layers}} with {what}".
+  const messages = CFG.messages || {};
+  const locale = CFG.locale || "en-US";
+  const translate = (text, params) => {
+    const src = String(messages[text] ?? text);
+    if (!params) return src;
+    const show = (v) => (typeof v === "number" ? v.toLocaleString(locale) : String(v ?? ""));
+    return src.replace(/\{(\w+),\s*plural,\s*((?:=?\w+\s*\{[^{}]*\}\s*)+)\}|\{(\w+)\}/g, (m, name, forms, plain) => {
+      if (plain) return plain in params ? show(params[plain]) : m;
+      const n = Number(params[name]);
+      const all = Object.fromEntries([...forms.matchAll(/(=?\w+)\s*\{([^{}]*)\}/g)].map((x) => [x[1], x[2]]));
+      return (all[`=${n}`] ?? all[new Intl.PluralRules(locale).select(n)] ?? all.other ?? "").replace(/#/g, show(n));
+    });
+  };
+  /** Translates the static HTML of a panel: every text and label that has a translation. */
+  const translatePage = () => {
+    document.documentElement.lang = locale;
+    if (!Object.keys(messages).length) return;
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const text = n.data.trim();
+      if (text && messages[text] && !/^(script|style)$/i.test(n.parentNode.nodeName)) n.data = n.data.replace(text, () => messages[text]);
+    }
+    for (const el of document.body.querySelectorAll("[title],[placeholder],[aria-label]")) for (const a of ["title", "placeholder", "aria-label"]) if (messages[el.getAttribute(a)]) el.setAttribute(a, messages[el.getAttribute(a)]);
+  };
+
   async function invoke(m, p) {
     switch (m) {
       case "command.run": {
@@ -178,6 +205,17 @@ function runtime() {
         }
       },
     },
+    i18n: {
+      /** Language of the app, e.g. "de-DE". */
+      locale,
+      /** Translates an English text with locales/<code>.json of the package. */
+      t: translate,
+    },
+    panel: {
+      /** What setState stored for this panel since OpenFini started, or null: a panel is loaded again whenever it moves. */
+      getState: () => call("panel.getState"),
+      setState: (value) => call("panel.setState", { value }),
+    },
     studio: { current: () => call("studio.current"), list: () => call("studio.list"), set: (id) => call("studio.set", { id }) },
     storage: {
       get: (key, fallback) => call("storage.get", { key }).then((v) => (v === null || v === undefined ? fallback : v)),
@@ -255,11 +293,24 @@ function runtime() {
     for (const v of Object.values(o)) if (v && typeof v === "object") freeze(v);
     return Object.freeze(o);
   };
+  if (!inWorker && typeof G.__ofxKit === "function") api.kit = G.__ofxKit(api);
   Object.defineProperty(G, "openfini", { value: freeze(api), writable: false, configurable: false });
 
   G.__ofxBoot = async () => {
     try {
       if (G.__ofxLoadError) throw G.__ofxLoadError;
+      if (CFG.panel && !inWorker) {
+        translatePage();
+        // the app never sees the keys pressed in a frame: undo right after a click in the panel has to work anyway
+        addEventListener("keydown", (e) => {
+          if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || /^(textarea|select)$/i.test(e.target.nodeName) || (e.target.nodeName === "INPUT" && /^(text|number|search|url|email)$/.test(e.target.type))) return;
+          const k = e.key.toLowerCase();
+          const tool = k === "z" ? (e.shiftKey ? "redo" : "undo") : k === "y" ? "redo" : "";
+          if (!tool) return;
+          e.preventDefault();
+          call("document.callTool", { name: tool, args: {} }).catch(() => {});
+        });
+      }
       if (!CFG.panel && typeof G.activate === "function") await G.activate(G.openfini);
       send({ t: "ready", mode: inWorker ? "worker" : "frame" });
     } catch (err) {

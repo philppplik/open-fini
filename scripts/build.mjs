@@ -164,6 +164,7 @@ export async function build({
   if (root === join(projectRoot, "app") && (await exists(join(projectRoot, "extensions", "catalog.json")))) {
     await mkdir(join(out, "extensions"), { recursive: true });
     await cp(join(projectRoot, "extensions", "catalog.json"), join(out, "extensions", "catalog.json"));
+    if (await exists(join(projectRoot, "extensions", "previews"))) await cp(join(projectRoot, "extensions", "previews"), join(out, "extensions", "previews"), { recursive: true });
     if (await exists(join(projectRoot, "extensions", "packages"))) await cp(join(projectRoot, "extensions", "packages"), join(out, "extensions", "packages"), { recursive: true });
   }
 

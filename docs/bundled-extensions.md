@@ -1,10 +1,9 @@
 # Bundled extensions
 
-OpenFini ships five ready-made [extensions](extensions.md). They are **not installed and not enabled by default**: a
-fresh OpenFini has zero extensions. Open *Studio ▸ Extensions…* and choose **Available extensions**. Each card shows what
-the extension does, the studios it works in and every permission it asks for; **Install** opens the normal consent
-dialog (permissions explained, risk levels) and nothing is installed without your confirmation. The card then shows
-*Installed*, or *Update* when the app ships a newer version than the one you have.
+OpenFini ships ready-made [extensions](extensions.md). They are **not installed and not enabled by default**: a
+fresh OpenFini has zero extensions. Open *Studio ▸ Extensions…*: each card shows what the extension does and where it appears,
+its page also everything it may do. **Install** asks for your confirmation. The card then shows *Installed*, or *Update* when the
+app ships a newer version than the one you have.
 
 ## Catalog
 
@@ -55,25 +54,28 @@ whole page is rendered. It only returns bytes; saving still needs `files.save` a
 extensions/
   catalog.json            generated: id, name, description, version, engines, permissions, studios, icon, file
   packages/*.ofext        generated, committed: what the app installs
-  _shared/color.js        code several extensions share (inlined by the packer)
+  previews/*.svg          generated, committed: the pictures of the cards
+  _shared/*.js            code several extensions share (inlined by the packer)
   <folder>/               one extension (source)
     openfini-extension.json   manifest (validated by app/src/extensions/manifest.js)
     src/lib*.js               pure logic; Node-testable ES modules; no DOM, no `openfini` global
     src/main.js               background script: commands
     src/panel.js, panel/      panel UI (HTML, CSS, script)
-    README.md, icon.svg
+    locales/de.json           German texts, the English text is the key
+    README.md, icon.svg, preview.svg
 scripts/pack-extensions.mjs   packs everything, writes the catalog, `--check` verifies it is current
 app/src/extensions/catalog.js     fetch the catalog, installed/update state, install through host.install (pure, tested)
-app/src/ui/extensions/gallery.js  the "Available extensions" view of the manager
+app/src/ui/extensions/            the manager: cards, a page per extension, the consent dialog
+scripts/ext-strings.mjs           lists the texts that need a translation
 ```
 
 ### Where things live at run time
 
-- **Development:** `scripts/serve.mjs` serves `app/` and maps `/extensions/catalog.json` and `/extensions/packages/*.ofext`
+- **Development:** `scripts/serve.mjs` serves `app/` and maps `/extensions/catalog.json`, `packages/*.ofext` and `previews/*.svg`
   to the repository's `extensions/` folder.
-- **Build:** `scripts/build.mjs` copies the catalog and packages to `dist/extensions/` (web/PWA and desktop). They are
+- **Build:** `scripts/build.mjs` copies the catalog, the previews and the packages to `dist/extensions/` (web/PWA and desktop). They are
   data: they are **not** in the service worker precache (they are fetched when you install one) and do not count towards
-  the JavaScript size budget. The gallery code is a lazy chunk of the extension manager.
+  the JavaScript size budget. The extension manager is a lazy chunk.
 - **Offline:** the packages are part of the app's own files, so installing works offline (no network permission is used).
 
 ### Why packing concatenates files
@@ -87,11 +89,14 @@ generated and marked as such. Lib files may only import from `../../_shared/` an
 
 1. Create `extensions/<folder>/` with `openfini-extension.json` (id `openfini.<name>`, `engines.openfini` `>=0.4.0`
    or higher when it needs newer APIs, **minimal** permissions), `src/lib.js`, `src/main.js`, optional `src/panel.js`
-   and `panel/`, `README.md` and `icon.svg`. Keep user-visible strings in one exported `STRINGS` object.
+   and `panel/`, `README.md`, `icon.svg` and `preview.svg` (480 × 240). Build the panel with `openfini.kit`
+   ([Panels with the kit](extensions.md#panels-with-the-kit)). Texts go through `tr("…")` from `_shared/text.js` (`N_("…")` marks one
+   that is translated later).
 2. Write tests in `tests/extensions-bundled/` for the pure logic and, with `_mock.js`, the API-driven helpers.
-3. Run `npm run ext:pack-all` and commit the generated `extensions/catalog.json` and `extensions/packages/`.
+3. Run `node scripts/ext-strings.mjs <folder>` and translate what it prints in `locales/de.json`. Run `npm run ext:pack-all` and
+   commit the generated `extensions/catalog.json`, `extensions/packages/` and `extensions/previews/`.
 4. Add the id and its expected permissions to `EXPECTED` in `tests/extensions-bundled/catalog.test.js`, add a row to the
-   tables above and a README for the extension. Test it in the app: install it from the gallery and use every command.
+   tables above and a README for the extension. Test it in the app: install it from the manager and use every command.
 
 `npm run ext:pack-all -- --check` (and the test suite) fails when the committed packages or the catalog are stale.
 
@@ -99,11 +104,11 @@ generated and marked as such. Lib files may only import from `../../_shared/` an
 
 `node --test tests/extensions-bundled/*.test.js`: pure logic (colors, name templates, ZIP writer, PRNG and generators,
 formatters, audits), the API-driven helpers against a recording mock API, the catalog (packages up to date, valid
-manifests, minimal permissions, plain-script check, gallery states), a fresh host that has zero extensions, and each
+manifests, minimal permissions, plain-script check, complete German texts, card states), a fresh host that has zero extensions, and each
 package installed through the real `ExtensionHost` with the consent callback.
 
-`npm run journeys -- extension-` uses the extensions in a real browser through their panels: undo steps, selection, a panel
-behind another tab, a website audit, a 400 px window. `tests/journeys/extension-lib.mjs` opens a panel and looks inside.
+`npm run journeys -- extension-` uses the extensions in a real browser through their panels: the manager and the consent dialog, undo
+steps, selection, a panel behind another tab, a website audit, a language change, a 400 px window. `tests/journeys/extension-lib.mjs` opens a panel and looks inside.
 
 ## Honest limits
 
@@ -111,4 +116,3 @@ behind another tab, a website audit, a 400 px window. `tests/journeys/extension-
   scratchpad, and HTML is inserted into the page body.
 - Snippet completion comes from the manifest, so your own snippets live in the Code Tools panel, not in editor completion.
 - The accessibility checks cover a subset of WCAG 2.2; contrast over images and gradients cannot be measured.
-- UI strings are English; a German translation is added separately (each extension keeps its strings in one object).

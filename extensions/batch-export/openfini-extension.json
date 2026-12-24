@@ -2,16 +2,16 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.batch-export",
   "name": "Batch Export & Rename",
-  "version": "1.0.1",
-  "description": "Export layers or pages in several sizes and formats at once with a naming template, and bulk-rename layers.",
+  "version": "1.1.0",
+  "description": "Export layers or pages in several sizes and formats in one go, named by a pattern, and rename many layers at once.",
   "icon": "icon.svg",
+  "preview": "preview.svg",
   "license": "MIT",
-  "engines": { "openfini": ">=0.4.0" },
+  "engines": { "openfini": ">=1.4.0-beta.2" },
   "main": "main.js",
   "permissions": ["document.read", "document.write", "export", "files", "ui"],
   "contributes": {
     "commands": [
-      { "id": "open", "title": "Batch Export: Open Panel", "icon": "images", "studios": ["vector", "pixel", "layout"] },
       { "id": "export", "title": "Batch Export…", "icon": "box-arrow-up-right", "studios": ["vector", "pixel", "layout"], "requires": "document" },
       { "id": "rename", "title": "Batch Rename Layers…", "icon": "input-cursor-text", "studios": ["vector", "pixel", "layout"], "requires": "selection" }
     ],
