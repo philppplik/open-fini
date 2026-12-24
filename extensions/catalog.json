@@ -263,6 +263,51 @@
       ],
       "icon": "eyedropper",
       "file": "packages/openfini.palette-pro-1.1.0.ofext"
+    },
+    {
+      "id": "openfini.pattern-maker",
+      "name": "Pattern Maker",
+      "description": "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.",
+      "panels": [
+        "Pattern Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Muster",
+          "description": "Zeichnet Muster ohne sichtbare Naht in deinen Farben, zum Beispiel Punkte, Vichy-Karo, Wellen, Schuppen und Terrazzo.",
+          "panels": [
+            "Muster"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "pattern",
+        "texture",
+        "background",
+        "seamless",
+        "wallpaper"
+      ],
+      "preview": "previews/openfini.pattern-maker.svg",
+      "tools": 2,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.pattern-maker-1.0.0.ofext"
     }
   ]
 }

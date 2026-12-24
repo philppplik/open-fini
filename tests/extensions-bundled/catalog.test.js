@@ -25,6 +25,7 @@ const EXPECTED = {
   "openfini.code-tools": ["document.read", "document.write", "ui", "storage"],
   "openfini.a11y-checker": ["document.read", "document.write", "ui", "files", "storage"],
   "openfini.code-maker": ["document.write", "vibe"],
+  "openfini.pattern-maker": ["document.write", "vibe"],
 };
 
 test("the committed packages and catalog are up to date (run: npm run ext:pack-all)", async () => {
