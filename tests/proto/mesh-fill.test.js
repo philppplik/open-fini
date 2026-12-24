@@ -55,10 +55,12 @@ test("css.js paints a mesh fill as a stretched PNG background", () => {
 });
 
 test("the code export turns a mesh fill into one PNG asset", () => {
-  const m = model([mesh(), { ...mesh(), opacity: 0.5 }]);
+  const m = model([mesh(), mesh()]);
   const ir = lower(m);
   const meshAssets = ir.assets.filter((a) => a.id.startsWith("mesh:"));
   assert.equal(meshAssets.length, 1, "the same mesh is one asset");
+  const faded = lower(model([mesh(), { ...mesh(), opacity: 0.5 }])).assets.filter((a) => a.id.startsWith("mesh:"));
+  assert.equal(faded.length, 2, "the opacity of a fill is part of its picture: CSS cannot fade a background image");
   assert.equal(meshAssets[0].mime, "image/png");
   assert.ok(meshAssets[0].bytes instanceof Uint8Array && meshAssets[0].bytes.length > 100);
   assert.match(meshAssets[0].file, /^mesh-gradient.*\.png$/);

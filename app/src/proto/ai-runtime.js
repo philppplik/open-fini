@@ -15,6 +15,7 @@ import { isProto } from "./host.js";
 import { ensureProto } from "./workspace.js";
 import { opStep } from "./controller.js";
 import { paintList, paintCanvas } from "./ai-render.js";
+import { meshPng } from "../engine/paint/mesh-image.js";
 import { pageList } from "../engine/proto/tree.js";
 import { backdrop } from "../engine/proto/page-bg.js";
 
@@ -98,7 +99,7 @@ export async function fontMeasurer() {
   }
 }
 
-/** The decoded images of a display list: Map media id → ImageBitmap | null. */
+/** The decoded images of a display list: Map media id or mesh fill → ImageBitmap | null. */
 export async function listImages(model, list) {
   const images = new Map();
   for (const it of list.items)
@@ -106,6 +107,9 @@ export async function listImages(model, list) {
       if (f.type === "image" && !images.has(f.media)) {
         const m = model.media?.[f.media];
         if (m?.bytes) images.set(f.media, await decode(m.bytes, m.mime).catch(() => null));
+      } else if (f.type === "mesh" && !images.has(f)) {
+        const png = meshPng(f);
+        images.set(f, png && (await decode(png, "image/png").catch(() => null)));
       }
   return images;
 }

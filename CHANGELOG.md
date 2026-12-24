@@ -22,12 +22,24 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **Proto Studio shows frames as they are**:
+  - Frames no longer turn into gray boxes when you zoom out (only on pages with more than 5,000 layers).
+  - A frame that was moved or changed outside the view or while zoomed out no longer stays empty or shows its old state.
+  - Every page keeps its own view and fits into the canvas the first time; the lowest frames are no longer behind the tool bar.
+  - Turned frames have a turned outline and handles, show their real size, are clicked where they are drawn, and keep their size and place when you resize them or move layers inside them.
+  - Level and upright lines are visible, also in the preview and in HTML exports.
+  - Text typed over the edge of a frame no longer pushes the content of the frame away.
+  - Clicks hit the frame in front after a change of order. Outlines are sharp after a move to another screen.
+  - Component sets no longer collapse into a narrow column, and the ones in the templates no longer lie on top of each other.
+  - The opacity of picture and mesh gradient fills and reversed stacks work as set.
+- **Pictures of a Proto design look like the canvas** (PNG, JPG, WebP, PDF and SVG, also the ones the assistant sees): strokes, shadows, blur, blend modes, opacity, turned and clipped frames, gradients, picture fills, line ends and cut texts.
 - **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.

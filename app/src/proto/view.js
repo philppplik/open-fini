@@ -5,9 +5,12 @@
 // subtree built from css.js declarations only (createElement, textContent and style.setProperty; never innerHTML), a
 // shared reset stylesheet, and nothing of the app's CSS. After a commit, proto/patch.js says which top-level layers
 // changed (the model shares structure) and plans a keyed patch per layer; only changed elements are touched.
-// Offscreen layers get `content-visibility: hidden` and are detached after 10 s; far zoomed out, small layers are
-// detached and drawn on the overlay from the geometry cache (level of detail). Geometry is read in one batch per
-// animation frame (proto/measure.js) and kept in the geometry cache (proto/geometry.js).
+// Offscreen layers get `content-visibility: hidden` and are detached after 10 s; on very large pages, small layers are
+// detached when zoomed far out and drawn on the overlay from the geometry cache (level of detail). Geometry is read in
+// one batch per animation frame (proto/measure.js) and kept in the geometry cache (proto/geometry.js).
+//
+// Every decision about a layer uses its measured geometry, so a changed layer is drawn and measured again wherever it
+// is (a few thousand layers per frame) before it may be hidden or simplified.
 //
 //   createView(container, { overlayState, mediaUrl }) → view
 //     render(model, pageId) → stats        patch the DOM to the model (call after every commit, undo or remote change)
@@ -17,7 +20,7 @@
 //     geo                                  the geometry cache;  roots → Map of per-layer records (state, box)
 //     requestDraw()                        redraw the overlay on the next frame
 //     elementOf(key) / remeasure(rootId) / invalidate(rootId)   in-place editing (T4 text tool)
-//     on(event, fn) → off                  "frame" (after measuring and drawing), "camera", "geometry"
+//     on(event, fn) → off                  "frame" (after measuring and drawing), "camera", "geometry", "size"
 //     stage / world / canvas / overlay     elements and the overlay (overlay.addLayer for tools)
 //     destroy()
 //   `overlayState()` returns { selection: [geometry entries], hover, marquee } for each overlay draw.
@@ -25,13 +28,14 @@ import { isTranslucent, pageColor } from "../engine/proto/page-bg.js";
 import { createResolver } from "../engine/proto/resolve.js";
 import { treeCss } from "../engine/proto/css.js";
 import { meshDataUrl } from "../engine/paint/mesh-image.js";
-import { changedRoots, entriesFor, planPatch, cullState, estimateBox, planStats } from "./patch.js";
-import { createGeometry, unionRect } from "./geometry.js";
+import { changedRoots, entriesFor, planPatch, cullState, estimateBox, planStats, LIVE_LAYERS } from "./patch.js";
+import { createGeometry, unionRect, clipRect, rectsIntersect } from "./geometry.js";
 import { measureRoot } from "./measure.js";
 import { createOverlay } from "./overlay.js";
 import { fitRect, worldViewport, sameCamera } from "./camera.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const CATCH_UP = 2000; // layers of changed, offscreen top-level layers brought up to date per frame
 const GESTURE_IDLE = 150; // ms after the last pan or zoom step before the stage re-rasterizes crisply
 
 // One reset sheet for every shadow root: the design sees none of the app's CSS and starts from browser defaults that
@@ -43,7 +47,7 @@ function reset() {
 div,span,svg{box-sizing:border-box;margin:0}
 div{display:block}
 span{white-space:inherit}
-svg{display:block;overflow:visible;width:100%;height:100%}`;
+svg{display:block;overflow:visible;width:100%;height:100%;min-width:1px;min-height:1px}`; // an SVG without a height (a level line) is not drawn at all
   try {
     resetSheet = new CSSStyleSheet();
     resetSheet.replaceSync(css);
@@ -52,6 +56,9 @@ svg{display:block;overflow:visible;width:100%;height:100%}`;
   }
   return resetSheet;
 }
+
+/** `overflow: hidden` boxes can still scroll (typing at the edge does it), which moves a frame's content; `clip` cannot. */
+const NO_SCROLL = globalThis.CSS?.supports?.("overflow", "clip") ? "clip" : "hidden";
 
 /** Blob URLs for media bytes (one per bytes object, released with the view). */
 function mediaUrls() {
@@ -218,10 +225,13 @@ export function createView(container, { overlayState = () => ({ selection: [], h
   let pageId = null;
   let order = [];
   let cam = { x: 0, y: 0, zoom: 1 };
+  let shown = cam; // the camera as drawn: on whole device pixels
+  let behind = false; // changed layers wait for the next frame
   let W = 0;
   let H = 0;
   let raf = 0;
   let gestureTimer = 0;
+  let dpr = 0;
   let destroyed = false;
   let colors = null;
   let resolver = null;
@@ -250,7 +260,12 @@ export function createView(container, { overlayState = () => ({ selection: [], h
     const content = document.createElement("div");
     content.style.display = "contents";
     shadow.append(content);
-    const rec = { id, host, content, els: new Map(), entries: null, node: null, index: 0, state: "new", hiddenSince: null, stale: true, measure: false, ro: null, rootEl: null, attached: false };
+    // what still scrolls (a text with a line limit, browsers without `overflow: clip`) goes back at once
+    shadow.addEventListener("scroll", (e) => {
+      const el = e.target;
+      if (el.scrollLeft || el.scrollTop) el.scrollTo?.({ left: 0, top: 0, behavior: "instant" });
+    }, true);
+    const rec = { id, host, content, els: new Map(), entries: null, node: null, index: 0, state: "new", hiddenSince: null, reach: null, stale: true, measure: false, ro: null, rootEl: null, attached: false };
     return rec;
   }
 
@@ -264,7 +279,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
   function patch(rec) {
     const r = getResolver();
     const tree = r.tree(rec.id);
-    const css = treeCss(tree, { resolver: r, model, vars: "css", root: "origin", mediaUrl: media.url, meshUrl: meshDataUrl });
+    const css = treeCss(tree, { resolver: r, model, vars: "css", root: "origin", mediaUrl: media.url, meshUrl: meshDataUrl, clip: NO_SCROLL });
     const next = entriesFor(tree, css);
     const ops = planPatch(rec.entries, next);
     applyPlan(rec, ops);
@@ -282,6 +297,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
         let first = true;
         rec.ro = new ResizeObserver(() => {
           if (first) return void (first = false);
+          if (!rec.attached || rec.state !== "live") return; // taken out or hidden, not another size
           rec.measure = true;
           schedule();
         });
@@ -307,10 +323,30 @@ export function createView(container, { overlayState = () => ({ selection: [], h
     const view = worldViewport(cam, W, H);
     const near = worldViewport(cam, W, H, Math.max(W, H) * 0.5);
     stats.live = stats.hidden = stats.detached = stats.lod = 0;
-    for (const id of order) {
-      const rec = roots.get(id);
-      if (!rec) continue;
-      const st = W && H ? cullState({ box: geo.has(id) ? geo.rootBox(id) : null, view, near, zoom: cam.zoom, hiddenSince: rec.hiddenSince, now }) : "live";
+    const recs = order.map((id) => roots.get(id)).filter(Boolean);
+    const simplify = recs.reduce((n, rec) => n + (rec.entries?.size || 1), 0) > LIVE_LAYERS;
+    let budget = CATCH_UP;
+    const states = recs.map((rec) => {
+      if (!W || !H) return "live";
+      const box = geo.has(rec.id) ? geo.rootBox(rec.id) : null;
+      const st = cullState({ box, reach: rec.reach, view, near, zoom: cam.zoom, simplify, hiddenSince: rec.hiddenSince, now });
+      if (st === "live" || !(rec.stale || rec.measure)) return st;
+      if (budget <= 0) {
+        behind = true;
+        return st;
+      }
+      budget -= rec.entries?.size || 1;
+      return "live";
+    });
+    // the overlay lies above the design: a simplified layer that overlaps a fully drawn one is drawn in full as well
+    if (states.includes("live")) {
+      const drawn = recs.filter((_, i) => states[i] === "live").map(boxOf);
+      recs.forEach((rec, i) => {
+        if ((states[i] === "lod" || states[i] === "block") && drawn.some((b) => rectsIntersect(b, boxOf(rec)))) states[i] = "live";
+      });
+    }
+    for (const [i, rec] of recs.entries()) {
+      const st = states[i];
       if (st === "live") {
         rec.hiddenSince = null;
         if (rec.stale) patch(rec);
@@ -346,20 +382,28 @@ export function createView(container, { overlayState = () => ({ selection: [], h
   function frame() {
     raf = 0;
     if (destroyed) return;
+    fitCanvas();
+    behind = false;
     cull();
     const t0 = performance.now();
     const origin = stage.getBoundingClientRect();
     let measured = false;
-    for (const rec of roots.values()) {
-      if (!rec.measure || !rec.attached || rec.state !== "live" || !rec.entries) continue;
-      geo.setRoot(rec.id, measureRoot({ rootId: rec.id, entries: rec.entries, els: rec.els, cam, origin, base: rec.index * 1e6 }));
-      rec.measure = false;
-      measured = true;
-    }
+    // while another tab is shown the stage has no size, and nothing in it either
+    if (W && H && origin.width && origin.height)
+      for (const rec of roots.values()) {
+        if (!rec.measure || !rec.attached || rec.state !== "live" || !rec.entries) continue;
+        const list = measureRoot({ rootId: rec.id, entries: rec.entries, els: rec.els, cam: shown, origin, base: rec.index * 1e6 });
+        geo.setRoot(rec.id, list);
+        rec.reach = unionRect(list.map((e) => (e.clip ? clipRect(e.clip, e) : e)));
+        rec.measure = false;
+        measured = true;
+      }
     stats.measureMs = performance.now() - t0;
     if (measured) emit("geometry", geo);
     draw();
     emit("frame", stats);
+    // measured layers may now be hidden or simplified, and more changed ones may wait
+    if (behind || (measured && stats.live < order.length)) schedule();
   }
 
   function draw() {
@@ -372,7 +416,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
       if (!rec) continue;
       frames.push({ id, name: rec.node?.name || "", type: rec.node?.type, box: boxOf(rec), state: rec.state, entries: rec.state === "lod" || rec.state === "block" ? geo.rootEntries(id) : [] });
     }
-    overlay.draw({ cam, selection: s.selection || [], hover: s.hover || null, marquee: s.marquee || null, noSize: !!s.noSize, frames, ...colors });
+    overlay.draw({ cam: shown, selection: s.selection || [], hover: s.hover || null, marquee: s.marquee || null, noSize: !!s.noSize, frames, ...colors });
     stats.drawMs = performance.now() - t0;
   }
 
@@ -383,23 +427,51 @@ export function createView(container, { overlayState = () => ({ selection: [], h
     return { accent: v("--of-accent") || "#0d99ff", text: "#71717a", muted: "rgba(0,0,0,0.18)" };
   }
 
+  /** The world starts on a whole device pixel, so edges and text at 100 % are as sharp as in the finished page. */
   function applyCamera() {
-    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
+    const d = window.devicePixelRatio || 1;
+    shown = { x: Math.round(cam.x * d) / d, y: Math.round(cam.y * d) / d, zoom: cam.zoom };
+    world.style.transform = `translate(${shown.x}px, ${shown.y}px) scale(${shown.zoom})`;
   }
+
+  /** The overlay's pixels follow the size of the stage and the screen's scale (another monitor, browser zoom). */
+  function fitCanvas(force = false) {
+    const d = Math.min(3, window.devicePixelRatio || 1);
+    if (!force && d === dpr) return;
+    dpr = d;
+    overlay.resize(W, H, d);
+    applyCamera();
+  }
+  const onScreen = () => {
+    if ((window.devicePixelRatio || 1) !== dpr) schedule();
+  };
+  window.addEventListener("resize", onScreen);
+  let dprQuery = null;
+  const watchScreen = () => {
+    dprQuery?.removeEventListener?.("change", watchScreen);
+    dprQuery = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`) || null;
+    dprQuery?.addEventListener?.("change", watchScreen);
+    onScreen();
+  };
 
   const ro = new ResizeObserver(() => {
     const r = stage.getBoundingClientRect();
     if (r.width === W && r.height === H) return;
     W = r.width;
     H = r.height;
-    overlay.resize(W, H, Math.min(2, window.devicePixelRatio || 1));
+    fitCanvas(true);
+    emit("size", { w: W, h: H });
     schedule();
   });
   ro.observe(stage);
-  document.fonts?.ready?.then(() => {
+  // texts change their size when their font arrives, also one that is used for the first time later
+  const onFonts = () => {
+    if (destroyed) return;
     for (const rec of roots.values()) rec.measure = true;
     schedule();
-  });
+  };
+  document.fonts?.ready?.then(onFonts);
+  document.fonts?.addEventListener?.("loadingdone", onFonts);
 
   const view = {
     stage,
@@ -442,6 +514,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
         const node = next.nodes[id];
         if (ch.all || ch.roots.has(id) || rec.node !== node) rec.stale = true;
         rec.node = node;
+        if (rec.index !== index) geo.reorderRoot(id, (index - rec.index) * 1e6);
         rec.index = index;
         place(rec);
       });
@@ -526,11 +599,15 @@ export function createView(container, { overlayState = () => ({ selection: [], h
       cancelAnimationFrame(raf);
       clearTimeout(gestureTimer);
       ro.disconnect();
+      window.removeEventListener("resize", onScreen);
+      dprQuery?.removeEventListener?.("change", watchScreen);
+      document.fonts?.removeEventListener?.("loadingdone", onFonts);
       for (const rec of [...roots.values()]) dropRecord(rec);
       media.release();
       stage.remove();
     },
   };
   applyCamera();
+  watchScreen();
   return view;
 }

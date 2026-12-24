@@ -15,6 +15,7 @@ import { t, N_ } from "../../i18n/index.js";
 import { numField, colorField } from "../../ui/controls.js";
 import { field, isContainer, BLENDS, CONSTRAINTS_X, CONSTRAINTS_Y, TEXT_CASE, TEXT_DECORATION } from "../../engine/proto/schema.js";
 import * as E from "../tools/edit.js";
+import { ownRect } from "../geometry.js";
 import { booleanOp, canEdit, editNet, toVectorOp } from "../tools/vector.js";
 import { endPoints } from "../tools/vedit.js";
 import { ends, setPointProps, breakPoints, movePoints } from "../../engine/vector/network.js";
@@ -587,7 +588,7 @@ export function createDesignPanel(ws) {
   // ---- size
   function sizeSection(m, nodes, boxes) {
     const n = nodes[0];
-    const b = boxes[0];
+    const b = ownRect(boxes[0]);
     const parent = n.parent != null ? m.nodes[n.parent] : null;
     const inAuto = parent && ["flex", "grid"].includes(field(parent, "layout")?.type);
     const container = isContainer(n.type) || n.type === "text";
@@ -634,7 +635,7 @@ export function createDesignPanel(ws) {
   }
   const keepMinMax = (s) => ({ ...(Number.isFinite(s.min) ? { min: s.min } : {}), ...(Number.isFinite(s.max) ? { max: s.max } : {}) });
   function fromOf(m, id) {
-    const b = ws.box(id);
+    const b = ownRect(ws.box(id));
     const n = m.nodes[id];
     return { w: E.fixedSize(n, "w") ?? b?.w ?? 0, h: E.fixedSize(n, "h") ?? b?.h ?? 0 };
   }
@@ -1148,7 +1149,7 @@ export function createDesignPanel(ws) {
         options: Object.entries(AUTO_LABELS).map(([v, l]) => ({ value: v, label: t(l), icon: v === "width" ? "arrow-left-right" : v === "height" ? "arrow-down-up" : "aspect-ratio" })),
         onChange: (v) => {
           const m = model();
-          const b = (id) => ws.box(id);
+          const b = (id) => ownRect(ws.box(id));
           const ops = ids.map((id) => {
             const x = m.nodes[id];
             const s = { "text.autoSize": v };
