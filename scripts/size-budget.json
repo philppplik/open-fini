@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 plus the foundation of the Sound Studio to the measured size plus about 2 KiB (shell 3607.0, total 4887.9). The start-up budget did not change (measured: 308.0); everything new loads on demand.",
-  "shellJsGzipKiB": 3609,
+  "$comment": "Set for 1.4.0-beta.2 plus the foundation and live editing of the Sound Studio to the measured size plus about 2 KiB (shell 3612.2, total 4893.1). The start-up budget did not change (measured: 308.0); everything new loads on demand.",
+  "shellJsGzipKiB": 3614,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4890
+  "totalGzipKiB": 4895
 }
