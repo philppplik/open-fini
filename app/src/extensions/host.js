@@ -518,10 +518,13 @@ export class ExtensionHost extends Emitter {
     if (ext.scope || !doc) return null;
     const scope = (ext.scope = { doc });
     const mark = historyMark(doc.history);
+    const open = [...app.docs];
     return () => {
       if (ext.scope !== scope) return;
       ext.scope = null;
       if (app.docs.includes(doc) && mergeSince(doc.history, mark, label)) app.emit("render");
+      // a document the extension opened: what it put there is one step too
+      for (const d of app.docs) if (!open.includes(d) && d.history) mergeSince(d.history, { before: null }, label);
     };
   }
 

@@ -120,7 +120,7 @@ export async function placeFile(app, file, { x, y } = {}) {
 }
 
 /** Imports SVG markup into the active document as an editable group. */
-export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {}) {
+export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false, fit = true, images = null } = {}) {
   const res = importSVG(text, { name: name.replace(/\.svg$/i, "") });
   let doc = app.doc;
   let target = app.context;
@@ -136,14 +136,17 @@ export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {
     for (const t of res.texts) addImportedText(doc, t, t._svgText);
     doc.insert(group, target, target.children.length);
   });
-  // embedded raster images decode asynchronously
-  (async () => {
+  // embedded raster images decode asynchronously; `images(promise)` lets a caller wait for them
+  const loaded = (async () => {
+    const assets = new Map(); // the same picture used several times is one asset
     for (const n of res.pendingImages) {
       try {
-        const resp = await fetch(n._dataUrl);
-        const bytes = new Uint8Array(await resp.arrayBuffer());
-        const mime = sniffMime(bytes);
-        const a = await makeAsset(doc, { name: "Embedded image", bytes, mime });
+        let a = assets.get(n._dataUrl);
+        if (!a) {
+          const bytes = new Uint8Array(await (await fetch(n._dataUrl)).arrayBuffer());
+          a = await makeAsset(doc, { name: "Embedded image", bytes, mime: sniffMime(bytes) });
+          assets.set(n._dataUrl, a);
+        }
         n.assetId = a.id;
         delete n._dataUrl;
         doc.touch(n);
@@ -153,8 +156,9 @@ export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {
       }
     }
   })();
+  images?.(loaded);
   if (!asNewDoc && doc === app.doc) {
-    const s = fitInto(page, res.width, res.height);
+    const s = fit ? fitInto(page, res.width, res.height) : 1; // false: the size of the drawing is meant exactly
     const w = res.width * s;
     const h = res.height * s;
     const cx = x ?? page.w / 2;

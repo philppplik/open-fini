@@ -36,7 +36,8 @@ test("placing needs the permission to change documents", () => {
 
 const run = async (app, options) => {
   const calls = [];
-  const result = await placeForExtension(app, options, async (name, args) => (calls.push({ name, args }), { id: "n1", element: "e1" }));
+  const tool = async (name, args) => (calls.push({ name, args }), { id: "n1", element: "e1" });
+  const result = await placeForExtension(app, options, tool, (_app, svg, name, o) => tool("placeSvg", { svg, name, ...o }));
   return { calls, result };
 };
 const design = { doc: { pages: [{}], dpi: 300 }, page: { w: 1000, h: 800 } };
@@ -44,7 +45,7 @@ const design = { doc: { pages: [{}], dpi: 300 }, page: { w: 1000, h: 800 } };
 test("design page: layers in the middle; millimeters use the resolution of the document", async () => {
   const { calls, result } = await run(design, { svg: SVG, name: "Badge", width: 25.4, unit: "mm" });
   assert.deepEqual(result, { placed: "layers", id: "n1" });
-  assert.deepEqual([calls[0].name, calls[0].args.x, calls[0].args.y], ["import_svg", 500, 400]);
+  assert.deepEqual([calls[0].name, calls[0].args.fit], ["placeSvg", false], "the size is not changed to fit the page");
   assert.match(calls[0].args.svg, /width="300" height="150"/);
 });
 

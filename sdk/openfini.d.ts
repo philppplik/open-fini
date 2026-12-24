@@ -317,7 +317,7 @@ export interface OpenFiniApi {
      * Document, Presentation, Whiteboard and Scene, a file and an <img> in a website. One undo step. Needs "document.write".
      * One of width and height is enough; `unit: "mm"` uses the resolution of the document. x and y are the center (design pages only).
      */
-    place(options: PlaceOptions): Promise<{ placed: "layers" | "image" | "file"; id?: string | null; path?: string }>;
+    place(options: PlaceOptions): Promise<{ placed: "layers" | "image" | "file"; id?: string | null; path?: string; /** It is larger than the page. */ larger?: true }>;
     /**
      * Renders layers or a whole page to image data (needs "export"; pair it with "files" to save the result).
      * `ids` renders those layers on their own, cropped to their bounds; without `ids` the page is rendered.

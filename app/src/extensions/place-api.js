@@ -4,12 +4,12 @@
 //   options: { svg | data (bytes) + mime, name, width?, height?, unit? "px"|"mm", x?, y? }
 //       width/height  size on the page; one of them is enough. Default: the size in the SVG, at most 80 % of the page
 //       x, y          center on the page in px (Vector, Pixel, Layout only); default: the middle of the page
-//   → { placed: "layers"|"image"|"file", id?, path? }
+//   → { placed: "layers"|"image"|"file", id?, path?, larger? }   larger: it sticks out of the page
 //
 // Vector, Pixel, Layout: editable layers, or a new Vector document when none is open. Proto: vector layers. Document,
 // Presentation, Whiteboard, Scene: a picture. Website: a file in images/ and an <img>. Spreadsheet and World cannot hold one.
 //
-// Public API: placeForExtension(app, params, runTool), svgSize(svg), sizedSvg(svg, w, h), fitSize(natural, wanted, room)
+// Public API: placeForExtension(app, params, runTool, placeSvg?), svgSize(svg), sizedSvg(svg, w, h), fitSize(natural, wanted, room)
 import { t } from "../i18n/index.js";
 import { RpcError, v } from "./rpc.js";
 
@@ -84,7 +84,9 @@ function freePath(files, name, ext) {
   }
 }
 
-export async function placeForExtension(app, params, runTool) {
+const appPlaceSvg = async (...args) => (await import("../core/io.js")).placeSvg(...args);
+
+export async function placeForExtension(app, params, runTool, placeSvg = appPlaceSvg) {
   const o = v.obj(params, "options");
   const name = v.str(o.name ?? "Drawing", "name", { max: 80, min: 1 });
   const unit = v.oneOf(o.unit ?? "px", "unit", ["px", "mm"]);
@@ -129,12 +131,13 @@ export async function placeForExtension(app, params, runTool) {
     }
     const text = sizedSvg(svg, w, h);
     if (!doc) {
-      const { placeSvg } = await import("../core/io.js");
-      const g = placeSvg(app, text, name, { asNewDoc: true });
+      const g = await placeSvg(app, text, name, { asNewDoc: true });
       return { placed: "layers", id: g?.id ?? null, document: true };
     }
-    const r = await runTool("import_svg", { svg: text, name, x: x ?? app.page.w / 2, y: y ?? app.page.h / 2 });
-    return { placed: "layers", id: r?.id ?? null };
+    let images = null;
+    const g = await placeSvg(app, text, name, { x, y, fit: false, images: (p) => (images = p) });
+    await images; // so that they belong to the same undo step
+    return { placed: "layers", id: g?.id ?? null, ...((w > app.page.w + 1 || h > app.page.h + 1) && { larger: true }) };
   }
 
   if (doc.web) {
