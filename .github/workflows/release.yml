@@ -66,6 +66,7 @@ jobs:
             *) echo "The tag must look like v1.2.3 (got '$tag')." >&2; exit 1 ;;
           esac
           node scripts/version.mjs check --tag "$tag"
+          node scripts/release-notes.mjs --tag "$tag" --title # stops here when the changelog has no section for it
           version="${tag#v}"
           prerelease=false
           case "$version" in *-*) prerelease=true ;; esac
@@ -109,7 +110,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
           set -euo pipefail
@@ -117,14 +117,18 @@ jobs:
             --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           id=$(printf '%s\n' "$existing" | head -n 1)
           if [ -z "$id" ]; then
+            # Title and text come from the CHANGELOG.md section of this version; the pull requests are folded below.
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -X POST \
+              -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > "$RUNNER_TEMP/pulls.md"
+            title=$(node scripts/release-notes.mjs --tag "$TAG" --title)
+            node scripts/release-notes.mjs --tag "$TAG" --pulls "$RUNNER_TEMP/pulls.md" > "$RUNNER_TEMP/notes.md"
             id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -X POST \
               -f tag_name="$TAG" \
               -f target_commitish="$GITHUB_SHA" \
-              -f name="OpenFini $VERSION" \
-              -F body=@.github/release-body.md \
+              -f name="$title" \
+              -F body=@"$RUNNER_TEMP/notes.md" \
               -F draft=true \
               -F prerelease="$PRERELEASE" \
-              -F generate_release_notes=true \
               --jq .id)
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
