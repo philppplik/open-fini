@@ -24,12 +24,34 @@ app promises: no hidden downloads, no server others can reach, no surprise about
 4. **Running it:** under the process host, on 127.0.0.1, with a new port and a new random key per start (passed in the environment, not in
    the arguments, which other programs can read). Port and key stay in the native side; the page sends the body of a chat request and gets
    the answer. The host stops a program that listens to the network.
-5. **Graphics first, processor as the safe way:** Metal on Apple silicon, Vulkan where its loader is installed, else the processor. If the
-   engine does not start on the graphics chip, or ends while it works there, it starts again on the processor, and that is remembered.
+5. **The faster device, processor as the safe way:** Metal on Apple silicon and Vulkan on graphics cards with memory of their own; chips that
+   share the main memory start on the processor (see *Measured*). A person can switch the graphics chip on; OpenFini then measures both and
+   keeps it only if it is at least a fifth faster. If the engine is not ready on the graphics chip within two minutes, or ends while it
+   works there, it starts again on the processor, and that is remembered.
 6. **A normal provider:** it appears in the model picker. As its context is small (8,192 to 32,768 tokens, by free memory), the assistant
    sends short instructions and only the tools for what is open; the others stay reachable through `find_tools` and `call_tool`.
 7. **Three plain words instead of numbers:** *fits well*, *tight*, *too large for this device*. The limits (45 % and 75 % of the memory, 90 %
    of a graphics card) are careful guesses of ours and live in one function, `verdict` in `app/src/ai/local.js`.
+
+## Measured
+
+2026-12-23, the pinned release b13638 (Windows arm64, Vulkan) with Qwen3.5 0.8B from the catalog on one laptop (Snapdragon X, Adreno X1-85,
+16 GB shared memory, other programs running). Both checksums matched. The key, a wrong key, no web page, foreign origins, streaming, a tool
+call and a request that is too long passed on both devices.
+
+| | Processor | Graphics chip |
+| --- | --- | --- |
+| Start | 3 to 4 s | 39 s the first time, then 5 to 16 s |
+| Writing 64 tokens | 45 to 53 tokens/s | 41 to 54 tokens/s |
+
+Both numbers move with the load of the computer: in a run with about 2 GB of free memory the processor wrote 16 to 26 tokens per second, and
+the graphics chip was still starting when the run was ended after 150 seconds in total.
+
+Single short answers varied between 14 and 62 tokens per second, so the speed test writes a fixed number of tokens. Why the first start on
+the graphics chip takes longer was not examined; preparing the shaders is likely. OpenFini says so when a start takes more than 8 seconds.
+
+Not tested yet: the desktop app itself with a real download, graphics cards with memory of their own, macOS and Linux, and the four larger
+models.
 
 ## Consequences
 

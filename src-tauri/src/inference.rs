@@ -35,6 +35,8 @@ use crate::webfetch::Target;
 const IDLE_LIMIT: Duration = Duration::from_secs(10 * 60);
 /// A large model on a slow drive takes its time.
 const START_LIMIT: Duration = Duration::from_secs(5 * 60);
+/// After this the graphics chip is given up and the processor takes over. The first start prepares it, 39 s were seen.
+const GRAPHICS_LIMIT: Duration = Duration::from_secs(2 * 60);
 /// Below this the instructions and tools of the assistant leave no room for a conversation.
 const MIN_CONTEXT: u64 = 8192;
 const MAX_CONTEXT: u64 = 32768;
@@ -58,10 +60,16 @@ struct Config {
     folder: Option<PathBuf>,
     /// Folders chosen earlier: models there are still found.
     earlier: Vec<PathBuf>,
-    /// Do not use the graphics chip.
-    processor: bool,
+    /// Use the graphics chip; None lets OpenFini decide (`Device::fast_graphics`).
+    graphics: Option<bool>,
     /// OpenFini switched to the processor because the engine failed on the graphics chip.
     failed: bool,
+}
+
+impl Config {
+    fn processor(&self, d: &Device) -> bool {
+        self.failed || !self.graphics.unwrap_or_else(|| d.fast_graphics())
+    }
 }
 
 struct Files {
@@ -334,6 +342,11 @@ fn start(host: &Host, l: &Launch, processor: bool, job: &str) -> NetResult<Arc<R
         tail,
         active: Mutex::new((0, Instant::now())),
     });
+    let limit = if processor {
+        START_LIMIT
+    } else {
+        GRAPHICS_LIMIT
+    };
     let begun = Instant::now();
     loop {
         if !run.alive() {
@@ -346,7 +359,7 @@ fn start(host: &Host, l: &Launch, processor: bool, job: &str) -> NetResult<Arc<R
         if healthy(port) {
             return Ok(run);
         }
-        if begun.elapsed() > START_LIMIT {
+        if begun.elapsed() > limit {
             host.stop(id);
             return fail("ENGINE_START:it did not answer in time");
         }
@@ -530,7 +543,7 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
     let e = &catalog().engine;
     let build = engine_for(e, &d);
     let running = ai.current();
-    let processor = ai.processor(c.processor || c.failed);
+    let processor = ai.processor(c.processor(&d));
     let models: Vec<Value> = catalog()
         .models
         .iter()
@@ -558,7 +571,9 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
         "folder": folder,
         "ownFolder": c.folder.is_none(),
         "diskFree": free_space(&folder),
-        "processor": c.processor,
+        "processor": processor,
+        // the person switched the graphics chip on: the speed test after a download compares both
+        "compare": c.graphics == Some(true) && !processor,
         "failed": c.failed || ai.0.gpu_failed.load(Ordering::SeqCst),
         "running": running.map(|r| json!({ "model": r.model, "context": r.context, "processor": r.processor })),
     }))
@@ -688,7 +703,7 @@ pub async fn local_ai_folder(app: AppHandle, reset: bool) -> Result<(), String> 
     .await
 }
 
-/// Only the processor, or the graphics chip as well.
+/// Only the processor, or the graphics chip as well. Also stores the result of the comparison.
 #[tauri::command]
 pub async fn local_ai_processor(
     app: AppHandle,
@@ -700,7 +715,7 @@ pub async fn local_ai_processor(
     netio::blocking(move || {
         let files = Files::of(&app)?;
         let mut c = files.config();
-        c.processor = on;
+        c.graphics = Some(!on);
         c.failed = false;
         files.save(&c)?;
         ai.0.gpu_failed.store(false, Ordering::SeqCst);
@@ -737,7 +752,7 @@ pub async fn local_ai_chat(
         let m = model(&model_id)?;
         let files = Files::of(&app)?;
         let c = files.config();
-        let processor = c.processor || c.failed;
+        let processor = c.processor(&device());
         let launch = || {
             let e = &catalog().engine;
             let d = device();
@@ -764,7 +779,7 @@ pub async fn local_ai_chat(
         let r = ai.ask(&host, &m.id, processor, (&body, &job), launch, &|v| {
             let _ = on_event.send(v);
         });
-        if !c.failed && ai.processor(false) {
+        if !c.failed && !processor && ai.processor(false) {
             // remembered, so the next start does not try the same again
             let _ = files.save(&Config { failed: true, ..c });
         }

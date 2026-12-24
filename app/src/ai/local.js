@@ -4,6 +4,7 @@
 //   createLocalProvider({ core, onStart })     a normal provider: chat, tools, streaming; contextOf(model) in tokens
 //   planFor(tools, context, tokens, groups, extra)    which tools and how much history fit into a small context
 //   verdict(model, device), recommend(state)   what fits this computer
+//   keepGraphics(graphics, processor)          which of two measured speeds wins
 //   localError(raw)                            codes of the native side as sentences
 import { createOpenAIProvider } from "./providers/openai.js";
 import { nativeFetch, tauriCore } from "./ollama-transport.js";
@@ -77,18 +78,40 @@ export function localBody(text) {
   return JSON.stringify(b);
 }
 
-/** @param {{core?:object, onStart?:()=>void}} [o] `core` is for tests */
-export function createLocalProvider({ core = tauriCore(), onStart } = {}) {
+/** Seconds of starting after which the person is told that it can take longer. */
+const SLOW = 8;
+export const slowStart = () => t("Still starting. The first start takes longest, sometimes a minute or two; later ones are faster.");
+
+/**
+ * A graphics chip that shares the memory with the processor starts slower, so it has to be clearly faster to be kept.
+ * @returns {boolean} keep the graphics chip
+ */
+export const keepGraphics = (graphics, processor) => graphics > processor * 1.2;
+
+/**
+ * @param {{core?:object, onStart?:(slow:boolean)=>void, slow?:number}} [o] `onStart(true)` follows when the start takes long;
+ *   `core` and `slow` (seconds) are for tests
+ */
+export function createLocalProvider({ core = tauriCore(), onStart, slow = SLOW } = {}) {
   if (!core) throw new Error(t("Models on this device need the OpenFini desktop app."));
   const send = async (_url, init = {}) => {
     const modelId = JSON.parse(init.body).model;
     const body = localBody(init.body);
     let res;
+    let timer;
+    const event = (m) => {
+      clearTimeout(timer);
+      if (m.type !== "starting" || !onStart) return;
+      onStart(false);
+      timer = setTimeout(() => onStart(true), slow * 1000);
+    };
     try {
-      res = await nativeFetch(core, init.signal, (job, onEvent) => core.invoke("local_ai_chat", { modelId, body, job, onEvent }).catch((e) => Promise.reject(localError(e))), (m) => m.type === "starting" && onStart?.());
+      res = await nativeFetch(core, init.signal, (job, onEvent) => core.invoke("local_ai_chat", { modelId, body, job, onEvent }).catch((e) => Promise.reject(localError(e))), event);
     } catch (e) {
       if (e.name === "AbortError" || init.signal?.aborted) throw e;
       return refusal(e.message, "local_model");
+    } finally {
+      clearTimeout(timer);
     }
     if (res.ok) return res;
     const text = await res.text();
@@ -103,12 +126,16 @@ export function createLocalProvider({ core = tauriCore(), onStart } = {}) {
     embed: undefined,
     listModels: async () => (await state()).models.filter((m) => m.installed).map((m) => ({ id: m.id, name: m.name, context: m.context || undefined, vision: false })),
     contextOf: async (id) => (await state()).models.find((m) => m.id === id)?.context || USEFUL_CONTEXT,
-    /** One short answer; resolves with { text, speed } (tokens per second, as the engine measured them). */
-    async trial(model) {
-      const res = await send("", { body: JSON.stringify({ model, stream: false, max_tokens: 48, messages: [{ role: "user", content: "Say hello and name three colors." }] }) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error?.message || `HTTP ${res.status}`);
-      return { text: j.choices?.[0]?.message?.content || "", speed: j.timings?.predicted_per_second || 0 };
+    /** Writes a fixed number of tokens; resolves with the speed in tokens per second, as the engine measured it. */
+    async trial(model, { signal } = {}) {
+      const ask = async (n) => {
+        const res = await send("", { signal, body: JSON.stringify({ model, stream: false, max_tokens: n, ignore_eos: true, messages: [{ role: "user", content: "Write a few sentences about colors." }] }) });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error?.message || `HTTP ${res.status}`);
+        return j.timings?.predicted_per_second || 0;
+      };
+      await ask(4); // the first answer also prepares the device
+      return ask(64);
     },
   });
 }
