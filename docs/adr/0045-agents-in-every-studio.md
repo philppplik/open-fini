@@ -41,8 +41,14 @@ document and nothing between "read" and "change".
 12. **Services belong to the app.** What a tool creates and others use later (comments, Git, publishing, asset sources) is made with the real app
    (`core/real-app.js`), never with the view of a call; the view refuses to set anything it does not know.
 13. **A website that an agent changed is shown without internet.** A policy inside the page cannot stop it from navigating away, so the page runs in
-   a second frame that allows no other address (`ui/code/preview-frame.js`). `preview_interact` is a change and works on a copy of the app's data.
+   a second frame that allows no other address (`ui/code/preview-frame.js`), with a copy of the app's data. What the person allows ends with the next change. `preview_interact` is a change and works on a copy of the app's data.
 14. **Agents never push out what only the person can bring back:** undo steps, versions and the activity have limits of their own for agents.
+
+15. **The guard and the tool see the same value** (second review, 2026-12-24). Paths go through the project's own `normalizePath` before they are
+   judged, and what cannot be judged is refused. Names with a dot in front ask unless they are known as harmless, instead of an ever longer list.
+   A tool that connects two documents checks both (`proto/code-link.js` checks at each read and write, so later syncs count too).
+16. **The person's part is recognized by the person's events** (`core/person.js`): JavaScript in a page cannot tell which call a step belongs to, so a
+   step made while an event of the person is handled is theirs. A false "theirs" only makes an undo refuse; the misses are listed in security.md.
 
 ## Consequences
 

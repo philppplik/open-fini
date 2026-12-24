@@ -107,9 +107,15 @@ card too, as its own claim. Every change is **one undo step** named after the co
 The list of latest steps is kept until you close the app: up to 300 changes and 100 other calls for each agent.
 
 **Your own work stays.** Many steps of an agent are joined in the undo history instead of pushing out yours. Before large changes OpenFini
-keeps the document as an automatic version (*Collaboration ▸ Versions*). Versions an agent saves (at most ten for a document) replace only its own.
+saves the document as an automatic version (*Collaboration ▸ Versions*) when the undo history is more than half full. Versions an agent saves (at most
+ten for a document) replace only its own and never this one. Steps you make while an agent works stay separate steps, and the agent has to look
+at them before its next change.
 
-**Websites an agent changed** have no internet in their preview, and cannot open windows or download, until you choose *Allow internet* above the preview.
+**Websites an agent changed** have no internet in their preview, cannot open windows or download, and do not save what you enter in them,
+until you choose *Allow internet and saving* above the preview. This holds until an agent changes the website again.
+
+**Files with keys** (such as `.env`) are closed to agents. In a folder on your computer, files that other programs run ask each time; this includes nearly
+every name that starts with a dot. See [security.md](security.md#mcp-server-for-coding-agents) for the rules and their limits.
 
 Permissions belong to the agent's connection (its token) and the document's id in the `.ofini` file, so copies of a file share them.
 

@@ -327,20 +327,35 @@ removed when the server stops. `ofini mcp --file` serves only the file named on 
 writes through an exclusively created temporary file renamed over the original. Document text is untrusted for the
 agent too; OpenFini cannot stop an agent from obeying text it reads, so review its changes.
 
-A permission is checked again right before each change, and a yes counts for one call and one state of the document. Files with keys are closed
-in every tool. In a folder on disk, files that other programs run ask each time. A website that an agent changed has no internet in its preview
-until you allow it, and an agent tries a page out on a copy of its data. Undo steps, versions and the activity of agents have limits of their own.
+A permission is checked again right before each change, and a yes counts for one call and one state of the document. Files whose names stand for
+keys and passwords (`.env`, `id_rsa`, `.git-credentials`, `.aws/`, `secrets.json`, …) are closed to agents. In a folder on disk, files that other programs
+run ask each time: every file and folder whose name starts with a dot, except a few harmless ones, and known names such as `package.json`,
+`Makefile` or `CLAUDE.md` (`engine/mcp/files.js`). The check and the tool use the same normalized path; names are compared without case, invisible
+characters and look-alike forms (Unicode NFKC), and a path that is too long or unclear is refused. A link between a design and a website is checked
+for both, also when it syncs later. A website that an agent changed has no internet in its preview and works on a copy of its data until you
+allow it; the next change of an agent ends that. An agent always tries a page out without internet and on a copy of its data.
+
+Undo steps, versions and the activity of agents have limits of their own. Before an agent's change OpenFini saves a version of the document when the
+undo history is more than half full (in bytes) and you made steps since the last such version; if that fails, nothing is changed. No agent
+can remove this version; your own versions replace it when you reach the limit of 30 for a document.
 
 What this does not cover:
 
-* The list of files that other programs run (`engine/mcp/files.js`) is fixed. A program with its own file names is not on it, and ordinary
-  source files of a project you build and start yourself run too: look at the changes first.
+* Files are judged by their names. Keys in a file with an ordinary name are readable, a program with its own file names without a dot is not
+  known, and ordinary source files of a project you build and start yourself run too: look at the changes first.
 * The preview without internet blocks requests, frames, navigation, windows, forms and downloads. It does not cover WebRTC and DNS prefetching, which
   browsers do not put under a content security policy. *Open in browser* shows the page with your browser's rules and with internet.
 * *Pause* stops waiting calls and scripts between their steps. A single tool that already runs finishes; its change can be undone.
-* One call that adds more to the undo history than its limit (96 MB) allows can push out your oldest steps; every later change is preceded by a version.
+* One call that adds more to the undo history than its limit (96 MB) allows can push out your oldest steps. A version is saved
+  before a call only as described above, so with a history that is less than half full there is none.
+* Steps you make while an agent's call runs are told apart by the mouse, pen or keyboard event they come from. What such an event only starts
+  (a dialog, a file that loads, a delayed save, an edit inside the website preview) can end up in the agent's step, and is undone with it.
+* A design that you linked to a website yourself writes its code there after each change, also after one by an agent that may change only the design.
+* A link or chart that an agent made belongs to the open document it was made with. After you closed that document, link the design again; *Refresh
+  chart data* finds the spreadsheet by its name.
 * Another program that runs as you can read the token files of your agents, or take the server's port after OpenFini ends. `ofini mcp` sends nothing
-  when the app that wrote the address no longer runs; programs set up with an address instead of `ofini` do not check that.
+  when the app that wrote the address no longer runs. It recognizes the app by its process id only: when OpenFini crashed and the system gave
+  that id to another program, this is not noticed, and the token goes to whatever listens on the old port. Programs set up with an address instead of `ofini` do not check it at all.
 
 ## ZIP files
 
