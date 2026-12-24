@@ -236,3 +236,251 @@ Models trained on ADE20K can find sky, but their license situation is not clear 
 | Clean up | *Find Empty Layers*, *Group Similar*, names from content; always as a proposal | All |
 
 The panel stays calm: search and colors appear only from 12 layers on, or when asked for.
+
+## How each studio computes it
+
+The scene is a graph: object, its stack, its mask, its group, the page. Every node has a key and a stored result.
+
+```text
+source picture --[effect 1]--[effect 2]--[mask]--> result of the layer --+
+                    ^ key: params + key of the input                      +--> page
+adjustment layer: key of everything below it -----------------------------+
+```
+
+* **Only what changed.** Moving a layer does not run its effects again. Moving the slider of effect 2 starts from the
+  stored result of effect 1. Today all adjustments of a page run on every redraw.
+* **Two qualities.** While dragging: half size (exists already), effects that need more than 50 ms on this computer show
+  the last good picture with a small "computing" mark. Then the full picture, from a worker, in tiles.
+* **Memory** has one budget for all documents; the longest unused results go first. Results are never saved except the
+  previews named in the model.
+* **Speed work is E1 to E3** and stays there. The smart layer brings the keys and the registry that E1 to E3 plug into.
+
+| Studio | Engine that computes | What must change |
+| --- | --- | --- |
+| Pixel, Vector, Layout | Display list and canvas (`engine/dl.js`, `backends/canvas.js`) | Stack order, keys, clipping, worker |
+| Proto | CSS of the canvas and code output | Registry gives CSS; the rest is offered as a picture layer |
+| Scene | WebGL pass (`scene/gl.js`) with CPU fallback | GLSL from the registry; key pictures of masks |
+| World | Its renderer, then one 2D pass | A camera gets `look: { fx, mask }`; depth is known exactly, without a model |
+| Office | Editor and slides | Picture corrections through the same functions |
+| Sound | Its own graph | Shares chain model, bypass, order, presets |
+
+Goals for a picture of 12 megapixels on a laptop without a separate graphics card: slider feedback within 50 ms in
+draft quality, full picture within 1 s for color effects and 3 s for area effects. Nothing is promised before E0 has
+measured it.
+
+## Files and other programs
+
+| Format | Write | Read |
+| --- | --- | --- |
+| OFINI | Everything; older versions show the last result | Older files unchanged; `fx`, `adjust` and `mask` stay valid |
+| PDF | Vector and text stay what they are. **Only the part an area effect really touches becomes a picture**; everything above an adjustment stays vector. Masks from shapes become clipping paths | Unchanged |
+| SVG | Color effects and blur as SVG filters where the result is the same, otherwise like PDF | Filters that match the registry become effects |
+| PSD | Adjustment layers with a counterpart (levels, curves, hue, brightness, black and white, photo filter …), clipping, colors, vector masks, blend ranges. Smart objects with their original. Everything else as a picture, **named in the report** | The same keys; smart filters as a picture first, with a note |
+| PNG, JPEG, video | Final picture | — |
+| Proto code | CSS filters and masks where exact, otherwise a picture | — |
+
+The export dialog says before saving: "2 objects become pictures: *Headline* (noise), *Photo* (blur)", with a button
+that selects them.
+
+## Own inventions
+
+Value for beginners (B), professionals (P), effort (E), 1 to 5, and an honest judgment.
+
+| # | Idea | B | P | E | Judgment |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Rules**: "text stays readable", "logo keeps its distance" | 5 | 4 | 4 | Build. Nobody offers it across studios; needs restraint so the design does not move by itself |
+| 2 | **Recipes with sliders**: a chain of steps with three controls | 5 | 5 | 3 | Build. Also the best form for the AI to hand over work |
+| 3 | **Variants that stay in step**: post, story, banner from one design | 5 | 5 | 4 | Build. Solves daily work |
+| 4 | **Named things**: mark "Anna" or "the product" once, use everywhere | 4 | 5 | 4 | Build. Makes masks useful outside Pixel |
+| 5 | **Undo with a brush**: paint an earlier state back into a part of the picture | 4 | 4 | 2 | Good and cheap: an old version becomes a mask source. After X-3 |
+| 6 | **One light**: all shadows and glows of a page follow one lamp that can be moved | 4 | 3 | 2 | Good; small. World can supply the direction |
+| 7 | **Look like this**: take over colors and tone of a reference picture as normal, editable effects | 4 | 4 | 3 | Good. Must end in sliders, never in a baked picture. Uses PX-7 |
+| 8 | **Values from data**: a slider reads a table cell, the time or the loudness | 2 | 5 | 3 | Good for Scene and Layout; expert feature, hidden at first |
+| 9 | **Why does it look like this?** Point at a place: list of everything that changes it, each with a switch | 4 | 5 | 2 | Build early. Also the best help against confusion by effects |
+| 10 | **Generated parts stay smart**: a generated picture keeps its request, model and seed; *Try Again* keeps mask and effects | 4 | 4 | 2 | Good, needs PX-8; also honest labeling |
+| 11 | **Focus points**: important areas of a picture survive every crop and format | 5 | 4 | 2 | Build with 3 and 4 |
+| 12 | **Texture that belongs to the paper**: grain and halftone stick to the page, not to the object | 2 | 3 | 2 | Nice for print, later |
+| 13 | **Smart eraser that asks**: erases, and offers "hide, remove, fill" as three previews | 4 | 2 | 3 | Doubtful; three choices for each stroke disturb. Test before building |
+| 14 | **Style that spreads by itself**: change one card, all similar ones follow | 3 | 3 | 4 | No. Guessing what is similar surprises people; components do it openly |
+
+### 1. Rules
+
+A rule is a sentence with a check and, if possible, a repair: `{ rule, on, params, mode: "warn" | "fix" }`.
+
+| First rules | Check | Repair |
+| --- | --- | --- |
+| Text stays readable | Contrast against what is really behind it, worst part counts | Text color, else a soft shade behind it (an effect in the stack) |
+| Text fits | Overflow | Size within limits, then line spacing |
+| Keeps its distance | Clear space around a logo | Moves other objects only as a proposal |
+| Sharp enough | Pixels per inch at final size | None; says which size would be fine |
+| Faces stay visible | Named thing or focus point not covered or cut | Moves the picture inside its frame |
+| Brand colors only | Colors in the brand (IX-3) | Nearest brand color as a proposal |
+
+Rules run after an action ends, never while dragging. *Fix* applies only to the object that carries the rule, in the
+same undo step, and shows a small mark. Two rules that fight each other: the first one wins, the second becomes a
+warning; each rule runs at most once per action. The same checks run in *Check Before Sharing*, in Vibe and in `ofini`.
+
+### 2. Recipes with sliders
+
+A recipe is a list of capability calls with parameters, of which a few are exposed:
+
+```jsonc
+{ "name": "Old postcard", "for": ["picture"], "controls": [
+    { "id": "age", "label": "Age", "min": 0, "max": 100, "value": 40 } ],
+  "steps": [ { "effect": "adjustment/recolor", "params": { "amount": "{age * 0.8}" } },
+             { "effect": "filter/noise-add", "params": { "amount": "{age * 0.2}" } } ] }
+```
+
+It sits in the effect stack as **one** entry that can be opened to see its steps. Expressions are plain arithmetic, no
+code. People make one by selecting entries and *Save as Recipe*; the AI hands over its work as a recipe with named
+sliders instead of a finished picture. Recipes are files, so they can be shared; an unknown effect is skipped and named.
+This is not macro recording (X-2): a recipe describes a state and stays editable, a macro repeats actions.
+
+### 3. Variants that stay in step
+
+One master design and variants with other sizes, languages or data. A variant stores only its differences (the
+override model of smart objects) and is laid out by simple anchors: corner, center, fill, keep below. A new headline in
+the master appears everywhere; a text moved by hand in the story stays where it is and is marked as *own*. The variants
+are seen side by side; *Reset* takes one difference back. Focus points decide how pictures are cropped. Layer comps are
+the same thing with an equal page size. First in Vector and Layout, then Scene (16:9 and 9:16) and Presentation.
+
+### 4. Named things
+
+*Mark as…* on a mask gives it a name: `things: { "t_1": { name: "Anna", asset, mask, box, focus } }`, stored with the
+picture. From then on every studio can use it:
+
+* Pixel: `src: "thing"` in any mask. Vector: outline as a path.
+* Layout: text flows around it; a title goes **behind** Anna and in front of the background.
+* Scene: follows her through the clip; captions keep clear. Presentation: zooms to her.
+* Rules: "the product stays visible". Assistant: "make Anna brighter" has an exact meaning.
+
+People are never recognized or compared across pictures; a name is only a label a person typed. Things are listed in
+*Check Before Sharing* and can be removed.
+
+## Interface
+
+One panel **Effects** with the same place and meaning in all studios. In Pixel it replaces *Adjust*; in Vector and
+Layout the effects section of *Appearance*; in Scene and Proto the effect lists.
+
+```text
+ Simple                                   Opened
++-----------------------------+          +-----------------------------+
+| Effects            Photo 1  |          | v Color              (o) ...|
+| [Light] [Color] [Blur] [+]  |          |   Hue         ----o----  12 |
+|                             |          |   Saturation  ------o--  20 |
+|  (o) Color              ... |          |   Applies to  [ Subject  v ]|
+|  (o) Shadow             ... |          |   Strength    -------o  80% |
+|                             |          |   Mixing      [ Normal   v ]|
+| Applies to [ Whole photo v ]|          |                             |
+| [ Compare ]                 |          | > Shadow             (o) ...|
++-----------------------------+          +-----------------------------+
+
+ Applies to:  Whole photo · Subject · Background · Bright parts · Dark parts · One color... · Paint... · Combine...
+```
+
+* *Applies to* **is** the mask, in words. "Combine…" opens the list with add, subtract, intersect.
+* [Light] and [Color] add sensible defaults; [+] is the whole list with search and small previews of this picture.
+* Hold *Compare* for the state before. Order by dragging or with `Alt` + arrows.
+* The word "smart" appears only for smart objects; nobody has to know the term *non-destructive*.
+* The selection bar shows for a smart object *Open the Original, Replace…, Unlink*, for a picture *Effects, Cut out*.
+* Everything works with the keyboard; masks are described in words for screen readers ("Subject, minus painted area").
+
+```text
+ Layers                         Smart object, original changed
++-----------------------------+ +----------------------------------+
+| [Search]        [o o o o]   | | Logo.ofini has changed.          |
+| > Title             T    o  | | [Update]  [Compare]  [Not now]   |
+| v Photo 1        [*] ▣   o  | +----------------------------------+
+|     Color · Subject         |
+|   Background                |   [*] smart   ▣ mask   o visible
++-----------------------------+
+```
+
+## Assistant, MCP and command line
+
+One definition per function (ADR 0039): `effect.add`, `effect.set`, `effect.list`, `mask.set`, `mask.refresh`,
+`smart.make`, `smart.update`, `smart.replace`, `smart.detach`, `layer.find`, `variant.create`, `recipe.apply`,
+`recipe.save`, `rule.add`, `rule.check`, `why.at`.
+
+* The assistant is told to prefer rules over pixels: it uses *Applies to: Subject* instead of painting, and returns a
+  recipe when more than two effects belong together.
+* `ofini smart status poster.ofini` lists links and their state; `ofini smart update --all`; `ofini recipe apply
+  postcard.json photos/*.jpg --set age=60`. Model masks need the pack on that computer, otherwise exit code and hint.
+
+## Packages
+
+Size S, M, L: each is one pull request for one builder. IX-1, X-5, LM-6, E1 to E3 are planned elsewhere and named as
+dependencies.
+
+| Id | Package | Main files | Needs | Accepted when | Size | Version |
+| --- | --- | --- | --- | --- | --- | --- |
+| S0 | Repairs, see below | `core/{ops,doc,io}.js`, `engine/dl.js` | none | Each defect has a test that failed before | M | 1.4.0-beta.3 |
+| S1 | One effect registry and stack: ids, conversion, order, opacity and blend per entry, keys for results | new `engine/effects/`, `core/effects.js`, `engine/dl.js`, `backends/canvas.js`, `scene/effects.js` | S0 | Old files give the same picture; every effect tested against the reference; moving a layer runs no effect | L | 1.4.0 |
+| S2 | Effects panel in Pixel, Vector, Layout | new `ui/panels/effects.js`, `ui/panels/{pixel,appearance}.js` | S1 | Same panel in three studios; three clicks from photo to "background darker"; keyboard | M | 1.4.0 |
+| S3 | Masks with rules: paint, shape, gradient, brightness, color, layer; combine; edit views | new `engine/masks/`, `core/pixel.js`, `ui/panels/effects.js` | S1 | Change below recomputes the mask; painted part survives; older reader shows last mask | L | 1.4.0 |
+| S4 | Layer functions: search, colors, multi-edit, clipping, isolate, blend range | `ui/panels/layers.js`, `engine/dl.js` | S1 | 500 layers stay fluent; PSD clipping kept on import | L | 1.4.0 |
+| S5 | Smart objects, embedded | new `core/links.js` (with IX-1), `core/{nodes,ofini,ofini-migrate}.js` | S1 | Shrink and enlarge gives the original; undo; nested; old version shows the preview | L | 1.5 |
+| S6 | Linked objects and symbols, shared overrides | `core/links.js`, from `engine/proto/components.js` | S5, X-5 | All states of the table; loop refused; live collaboration with two people | L | 1.5 |
+| S7 | PSD both ways: adjustments, clipping, colors, vector masks, smart objects | `engine/formats/psd.js`, `core/{export-psd,import-formats}.js` | S3 to S5 | Test files with a free license; report names every loss | L | 1.5 |
+| S8 | *Why does it look like this?*, one light, undo with a brush | `ui/`, `engine/effects/` | S2, S3 (brush: X-3) | Every effect that touches the point is listed | M | 1.5 |
+| S9 | Masks from models: subject, object, hair, depth | `engine/masks/`, native pack | S3, LM-6 | On 40 own test pictures better than today; without the pack nothing breaks | L | 1.5 |
+| S10 | Recipes | new `engine/recipes/`, `resources/` | S1, S2 | Made by hand, by the AI and by `ofini` with the same result | M | 1.5 |
+| S11 | Rules | new `engine/rules/`, *Check Before Sharing* | S2 | Six rules; no change while dragging; two fighting rules end quietly | L | 1.5 |
+| S12 | Named things, focus points | `engine/masks/`, `engine/layout/` | S3, better with S9 | Marked once, used in Pixel, Layout, Scene | L | 1.6 |
+| S13 | Variants in step | new `engine/variants/`, pages UI | S6, S12 | Text change reaches five formats, own changes stay | L | 1.6 |
+| S14 | Scene: shared effects, path masks, tracking, track matte | `scene/{effects,gl,render,model}.js` | S1, S3; objects: S9 | One effect gives the same picture in Pixel and Scene | L | 1.6 |
+| S15 | World and Proto: camera look, exact depth mask, CSS subset | `world/render/`, `engine/proto/css.js` | S1, S3 | Code output equals the canvas | M | 1.6 |
+
+```text
+beta.3   S0
+1.4.0    S1 -> S2 -> S3 | S4        (S2 and S3 share the panel: one after the other)
+1.5      S5 -> S6 -> S7 | S9 | S10 | S11 | S8
+1.6      S12 -> S13 | S14 | S15
+```
+
+If 1.4.0 should come sooner, S1 to S4 move to 1.5 together; S0 must not.
+
+### S0: repairs
+
+| # | Do this | You get | Cause |
+| --- | --- | --- | --- |
+| S0-1 | Pixel, select a picture or shape, panel *Adjust*, switch on *Apply to the selected layer only*, click *Invert* | "Something went wrong … reading 'length'", nothing is added | `core/ops.js` line 32 and `insert()` in `core/doc.js` expect a list `children`, which layers have only as groups |
+| S0-2 | Layout page with text, add any adjustment, export as SVG or PDF | The page is one picture, text is gone, no warning (10 paths and 3 texts before, 1 image after) | `prepareVectorDL` in `core/io.js` |
+| S0-3 | *Halftone* or *Add Noise*, compare 50 % and 200 % zoom | Different picture than in export | Size and seed depend on the view |
+
+S0-2 needs no new model: everything up to the topmost adjustment becomes a picture, what lies above stays vector, and
+the export reports it. An adjustment inside an isolated group only touches this group.
+
+## Owner decisions
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | BiRefNet: MIT weights, trained partly on data for non-commercial use; the authors consider commercial use allowed. Offer it? | Yes, as an optional download with this note; MODNet as the first choice for people |
+| 2 | May rules with *Fix* change the design by themselves? | Only if a person or the assistant switched this rule on for this object; *Warn* is the default |
+| 3 | S1 to S4 in 1.4.0 or in 1.5? | 1.5, if 1.4.0 should be finished soon; S0 in beta.3 in any case |
+
+## Not verified
+
+* Times come from one busy laptop in headless Chromium without a graphics chip. No desktop app, no other browser.
+* None of the models was run; sizes and licenses are from their model pages. Quality on our pictures is open.
+* The subject test uses drawn shapes, not photos.
+* That older versions show the stored picture follows from reading the code (`applyFx` skips unknown types), not from a
+  test with an old version.
+* Real PSD files were not tested.
+
+## Sources
+
+* Photoshop: [Smart Objects](https://helpx.adobe.com/photoshop/desktop/create-manage-layers/smart-objects/smart-objects-overview-and-benefits.html),
+  [Smart Filters](https://helpx.adobe.com/photoshop/using/applying-smart-filters.html),
+  [converting back to layers](https://helpx.adobe.com/photoshop/desktop/create-manage-layers/smart-objects/convert-smart-objects-to-layers.html),
+  [layer comps](https://helpx.adobe.com/photoshop/using/layer-comps.html)
+* PSD format: <https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/>
+* Affinity: [live masks](https://www.affinity.studio/help/live-masks-live-layer-masks/),
+  [luminosity range](https://affinity.help/photo2ipad/en-US.lproj/pages/LiveMasks/mask_liveLuminosityRange.html)
+* Lightroom: [masking](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/masking.html)
+* Models: [MODNet](https://github.com/ZHKKKe/MODNet), [BiRefNet](https://github.com/ZhengPeng7/BiRefNet),
+  [BiRefNet lite, ONNX](https://huggingface.co/onnx-community/BiRefNet_lite-ONNX),
+  [SAM 2](https://github.com/facebookresearch/sam2), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2),
+  [its small ONNX form](https://huggingface.co/onnx-community/depth-anything-v2-small),
+  [RMBG 2.0](https://huggingface.co/briaai/RMBG-2.0) (not used)
+* [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)
