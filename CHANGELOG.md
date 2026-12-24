@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
+- **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
 - **World Studio and Scene Studio: a graphics problem is no dead end** ([user guide](docs/world-studio.md#when-something-goes-wrong)): the 3D view and final renders start again, draw in parts or change to WebGL 2 by themselves. If that is not enough, a sentence says what happened and one button goes on. A stopped export continues with its finished frames, and a file that could not be saved is kept.
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 

@@ -691,6 +691,7 @@ export function mountWorld(host, doc, app) {
     get animation() {
       return animation;
     },
+    boundsOf: (ids) => boundsOf(preview || seen(), ids),
     get scene() {
       return ctl.scene;
     },

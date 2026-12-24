@@ -50,7 +50,8 @@ async function main() {
   // script, with them rarely; chrome-headless-shell (CHROME_PATH) never did
   // nothing outside this machine is reachable, so a journey never depends on a service (and never talks to one)
   const browser = await launchBrowser(["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
-    "--disable-gpu", "--disable-features=CalculateNativeWinOcclusion"]);
+    "--disable-gpu", "--disable-features=CalculateNativeWinOcclusion",
+    "--enable-unsafe-swiftshader"]); // WebGL in software, for the World studio on machines without a GPU; only our own pages run here
   for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => browser.close().finally(() => process.exit(130)));
   let failed = 0;
   try {
