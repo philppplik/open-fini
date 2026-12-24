@@ -1,0 +1,42 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.sheet-cleaner",
+  "name": "Table Cleaner",
+  "version": "1.0.0",
+  "description": "Tidies tables: extra spaces, empty and double rows, numbers and dates that are only text, and columns to split.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "spreadsheet",
+    "clean",
+    "duplicates",
+    "csv",
+    "numbers",
+    "trim"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Table Cleaner",
+        "icon": "table",
+        "html": "panel/index.html",
+        "studios": [
+          "office"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ export const EXTENSIONS = {
   "print-sheet": { name: "Cards on a Sheet", description: "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.", load: () => import("./print-sheet/src/lib.js") },
   "regex-lab": { name: "Regular Expression Lab", description: "Tries search patterns (regular expressions) on your text, marks the matches and says in plain words what they mean.", load: () => import("./regex-lab/src/lib.js") },
   "share-preview": { name: "Search & Share Preview", description: "Shows how your web page looks in search results and as a shared link, says what is missing and writes the tags.", load: () => import("./share-preview/src/lib.js") },
+  "sheet-cleaner": { name: "Table Cleaner", description: "Tidies tables: extra spaces, empty and double rows, numbers and dates that are only text, and columns to split.", load: () => import("./sheet-cleaner/src/lib.js") },
   "social-sizes": { name: "Social Media Sizes", description: "Saves your page in all usual formats for posts, stories, covers and link previews at once.", load: () => import("./social-sizes/src/lib.js") },
   "technical-shapes": { name: "Technical Shapes", description: "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.", load: () => import("./technical-shapes/src/lib.js") },
 };

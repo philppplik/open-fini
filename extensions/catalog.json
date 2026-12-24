@@ -795,6 +795,47 @@
       "file": "packages/openfini.share-preview-1.0.0.ofext"
     },
     {
+      "id": "openfini.sheet-cleaner",
+      "name": "Table Cleaner",
+      "description": "Tidies tables: extra spaces, empty and double rows, numbers and dates that are only text, and columns to split.",
+      "panels": [
+        "Table Cleaner"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Tabellen aufräumen",
+          "description": "Räumt Tabellen auf: überflüssige Leerzeichen, leere und doppelte Zeilen, Zahlen und Daten, die nur Text sind, und Spalten zum Teilen.",
+          "panels": [
+            "Tabellen aufräumen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "spreadsheet",
+        "clean",
+        "duplicates",
+        "csv",
+        "numbers",
+        "trim"
+      ],
+      "preview": "previews/openfini.sheet-cleaner.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "office"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.sheet-cleaner-1.0.0.ofext"
+    },
+    {
       "id": "openfini.social-sizes",
       "name": "Social Media Sizes",
       "description": "Saves your page in all usual formats for posts, stories, covers and link previews at once.",

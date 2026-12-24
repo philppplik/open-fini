@@ -39,6 +39,7 @@ const EXPECTED = {
   "openfini.json-tools": ["files", "vibe"],
   "openfini.css-studio": ["document.read", "document.write", "vibe"],
   "openfini.share-preview": ["document.read", "document.write", "vibe"],
+  "openfini.sheet-cleaner": ["document.read", "document.write", "vibe"],
 };
 
 test("the committed packages and catalog are up to date (run: npm run ext:pack-all)", async () => {
