@@ -124,6 +124,7 @@
 .of-proto-design__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .of-proto-design__stack { display: grid; gap: 6px; flex: 1 1 120px; }
 .of-proto-design__label { color: var(--of-text-muted, var(--of-text)); margin-top: 2px; }
+.of-proto-design > .of-proto-design__note { padding: 8px 10px; }
 .of-proto-design__note { margin: 0; color: var(--of-text-muted, var(--of-text)); }
 .of-proto-design__muted { color: var(--of-text-muted, var(--of-text)); align-self: center; }
 .of-proto-design__field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }

@@ -493,6 +493,21 @@ function paintBackdrop(ctx, it, scale) {
   ctx.restore();
 }
 
+/** A box on whole pixels of the picture, as browsers draw it, so that thin borders stay sharp (turned boxes stay as they are). */
+function snapped(ctx, it) {
+  const m = ctx.getTransform();
+  if (m.b || m.c || !(m.a > 0) || !(m.d > 0)) return it;
+  const x0 = Math.round(m.a * it.x + m.e);
+  const y0 = Math.round(m.d * it.y + m.f);
+  const x1 = Math.round(m.a * (it.x + it.w) + m.e);
+  const y1 = Math.round(m.d * (it.y + it.h) + m.f);
+  const out = { ...it, x: (x0 - m.e) / m.a, y: (y0 - m.f) / m.d, w: (x1 - x0) / m.a, h: (y1 - y0) / m.d };
+  // a layer with a size never disappears
+  if (!out.w && it.w) out.w = 1 / m.a;
+  if (!out.h && it.h) out.h = 1 / m.d;
+  return out;
+}
+
 /** Paints a display list on a 2D context (the context's transform maps design pixels; `scale` is applied here). */
 export function paintCanvas(ctx, list, { scale = 1, images = new Map(), background = null } = {}) {
   ctx.save();
@@ -506,7 +521,7 @@ export function paintCanvas(ctx, list, { scale = 1, images = new Map(), backgrou
   for (const it of list.items) {
     if (it.k === "clip") {
       c.save();
-      shape(c, it);
+      shape(c, snapped(c, it));
       c.clip();
     } else if (it.k === "unclip") c.restore();
     else if (it.k === "end") {
@@ -545,7 +560,7 @@ export function paintCanvas(ctx, list, { scale = 1, images = new Map(), backgrou
       stack.push(open);
       if (it.type === "vector" || it.type === "line") paintPath(c, it, images);
       else if (it.type === "text") paintText(c, it);
-      else paintBox(c, it, images);
+      else paintBox(c, snapped(c, it), images);
     }
   }
   ctx.restore();
