@@ -25,11 +25,15 @@ export function protectedBanner(pane) {
   return el;
 }
 
-/** @param {object} pane the Code studio PreviewPane */
+/**
+ * While a website changed by an agent is not allowed the internet, its page also works on a throwaway copy of its data
+ * (appdata/host.js): the agent's code must not change what the person entered.
+ * @param {{ws: {doc: object}, rebuild: () => void, on: Function}} pane the Code studio PreviewPane or the app in Vibe
+ */
 export function internetBanner(pane) {
-  const allow = h("button.of-btn", { type: "button" }, t("Allow internet"));
-  const el = h("div.of-protbanner.hidden", { role: "status" }, h("sl-icon", { name: "shield-lock", "aria-hidden": "true" }), h("span", t("An AI agent changed this website, so its preview has no internet. Images and fonts from other websites are missing.")), allow);
-  const update = () => el.classList.toggle("hidden", !internetBlocked(pane.ws.doc) || !!pane.app.network?.offline);
+  const allow = h("button.of-btn", { type: "button" }, t("Allow internet and saving"));
+  const el = h("div.of-protbanner.hidden", { role: "status" }, h("sl-icon", { name: "shield-lock", "aria-hidden": "true" }), h("span", t("An AI agent changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.")), allow);
+  const update = () => el.classList.toggle("hidden", !internetBlocked(pane.ws.doc));
   allow.addEventListener("click", () => {
     pane.ws.doc.web.internetOk = true; // until an agent changes the project again or it is closed
     update();

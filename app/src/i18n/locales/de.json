@@ -7470,13 +7470,13 @@
   "The program calls itself “{name}”.": "Das Programm nennt sich selbst „{name}“.",
   "Windows PowerShell: run this, then “ofini app list”": "Windows PowerShell: Führe das aus, dann „ofini app list“",
   "({n} more characters are not shown)": "({n} weitere Zeichen werden nicht gezeigt)",
-  "Allow internet": "Internet erlauben",
-  "An AI agent changed this website, so its preview has no internet. Images and fonts from other websites are missing.": "Ein KI-Agent hat diese Website geändert, deshalb hat ihre Vorschau kein Internet. Bilder und Schriften von anderen Websites fehlen.",
   "Before changes by {name}": "Vor Änderungen von {name}",
   "Other programs on your computer run this file or follow what it says.": "Andere Programme auf deinem Computer führen diese Datei aus oder befolgen, was darin steht.",
   "Run “MCP: Open User Configuration” in VS Code and add this": "Führe in VS Code „MCP: Open User Configuration“ aus und füge das hinzu",
   "Token, when VS Code asks for it": "Token, wenn VS Code danach fragt",
   "What the agent sent:": "Was der Agent gesendet hat:",
   "“{path}” usually holds keys or passwords. Choose another file or folder for the link.": "„{path}“ enthält meist Schlüssel oder Passwörter. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung.",
-  "Other programs on your computer run or follow “{path}”. Choose another file or folder for the link.": "Andere Programme auf deinem Computer führen „{path}“ aus oder richten sich danach. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung."
+  "Other programs on your computer run or follow “{path}”. Choose another file or folder for the link.": "Andere Programme auf deinem Computer führen „{path}“ aus oder richten sich danach. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung.",
+  "Allow internet and saving": "Internet und Speichern erlauben",
+  "An AI agent changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.": "Ein KI-Agent hat diese Website geändert. Bis du es erlaubst, hat die Vorschau kein Internet, und was du darin eingibst, wird nicht gespeichert."
 }

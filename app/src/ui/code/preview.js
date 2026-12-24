@@ -428,7 +428,7 @@ export class PreviewPane extends Emitter {
     this.device.append(frame);
     this.layout();
     // an app with a database (appdata/module.js): the frame gets answers from this project's data, and from nothing else
-    if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web, { scratch: !!this.rehearsal }), (frame.srcdoc = html)));
+    if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web, { scratch: !!this.rehearsal || this.locked }), (frame.srcdoc = html)));
     else frame.srcdoc = html;
     // fall back to swapping anyway if the bridge never reports (scripts blocked, page crashed …)
     this.pending.timer = setTimeout(() => this.#swap(frame), 2500);
