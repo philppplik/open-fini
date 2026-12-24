@@ -21,7 +21,7 @@ slides (Beamer) because it typesets math and references very well.
 The desktop app looks for `latexmk`, `pdflatex`, `xelatex`, `lualatex` or `tectonic` on the PATH (install TeX Live,
 MiKTeX, MacTeX or Tectonic). Choose one in Settings ▸ Code studio ▸ LaTeX, or keep *Automatic* (latexmk first, so
 BibTeX runs by itself). The project is copied to a fresh temporary folder, the engine runs there directly (no shell)
-with a fixed argument list: `-interaction=nonstopmode -halt-on-error -file-line-error -no-shell-escape` (Tectonic:
+with a fixed argument list: `-norc` (latexmk: a `latexmkrc` of the project is code and is not run) `-interaction=nonstopmode -halt-on-error -file-line-error -no-shell-escape` (Tectonic:
 `-X compile --untrusted`), `openout_any=p`/`openin_any=p`, a time limit (120 s) and the folder is deleted afterwards.
 Errors and warnings from the log are listed above the PDF; clicking one opens the file at that line (no SyncTeX).
 
