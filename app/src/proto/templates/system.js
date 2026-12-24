@@ -10,6 +10,8 @@
 //   palette(brand, neutral) → { light: { token: hex }, dark: { token: hex } }   the color tokens (tested)
 //   icon(name, { size?, color? }) → a vector layer spec (ICONS: original 24 px stroke icons)
 //   contrast(a, b) → WCAG 2 contrast ratio of two hex colors
+import { below } from "./kit.js";
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Hex to { h, s, l } (degrees, 0..100, 0..100). */
@@ -233,9 +235,8 @@ export function designSystem(b, o = {}) {
   out.page = page;
   let y = 0;
   const place = (id) => {
-    const n = b.model.nodes[id];
     b.op({ op: "node.update", id, set: { x: 0, y } });
-    y += estimateHeight(n) + 80;
+    y = below(b.model, page, 80);
   };
   if (want.has("Button")) {
     const list = [];
@@ -368,9 +369,3 @@ export function designSystem(b, o = {}) {
   return out;
 }
 
-/** A rough height of a top-level component or set for stacking them on the Components page. */
-function estimateHeight(n) {
-  if (n?.h?.mode === "fixed") return n.h.value;
-  if (n?.type === "componentSet") return 360;
-  return 200;
-}

@@ -7,6 +7,7 @@
 //   batch(ops) → op | null                             one op, a batch, or null for nothing
 //   isFlow(model, id) / layoutOf(model, id) / fixedSize(node, axis)
 //   setFields(model, ids, set, unset?) → op            the same fields on every layer (Design panel)
+//   keepSize(node, box) → fields                       fixed sizes for fill and relative ones (leaving a parent)
 //   moveBy(model, ids, dx, dy) → op                    absolute layers and top-level layers
 //   resizeTo(model, id, box, { from, measured, constraints }) → op   box relative to the parent; children follow
 //                                                                    their constraints
@@ -24,6 +25,7 @@ import { indexOf, parentKey, pageKey, roots as rootIds, descendants } from "../.
 import { keysBetween } from "../../collab/fractional.js";
 import { newId } from "../../engine/proto/ids.js";
 import { applyConstraints, guessDirection, editRuns } from "./math.js";
+import { ownRect, turnPoint } from "../geometry.js";
 
 const r2 = (v) => Math.round(v * 100) / 100 || 0;
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -66,6 +68,17 @@ function update(n, set, unset = []) {
 /** The same fields on every layer of `ids` (one batch). */
 export function setFields(model, ids, set, unset = []) {
   return batch(ids.map((id) => model.nodes[id]).filter(Boolean).map((n) => update(n, set, unset)));
+}
+
+/** Fields that keep the size of a layer that leaves an auto layout or its parent: fill and relative sizes become fixed. */
+export function keepSize(n, b) {
+  const out = {};
+  for (const [axis, own] of [["w", "rw"], ["h", "rh"]]) {
+    const mode = field(n, axis)?.mode;
+    const v = b?.[own] ?? b?.[axis];
+    if ((mode === "fill" || mode === "rel") && Number.isFinite(v)) out[axis] = sizeWith(field(n, axis), v);
+  }
+  return out;
 }
 
 /** Moves absolutely positioned and top-level layers by (dx, dy). Layers in an auto layout are left alone. */
@@ -338,10 +351,17 @@ export function reparent(model, ids, parent, where = {}, box = () => null) {
       const b = box(id);
       if (b && pb) {
         // the stored position is the unrotated top-left: keep the center where it is
-        const w = fixedSize(n, "w") ?? b.w;
-        const h = fixedSize(n, "h") ?? b.h;
-        set.x = r2(b.x + b.w / 2 - w / 2 - pb.x);
-        set.y = r2(b.y + b.h / 2 - h / 2 - pb.y);
+        const w = fixedSize(n, "w") ?? b.rw ?? b.w;
+        const h = fixedSize(n, "h") ?? b.rh ?? b.h;
+        const at = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        const c = pb.rot ? turnPoint(at, { x: pb.x + pb.w / 2, y: pb.y + pb.h / 2 }, -pb.rot) : at;
+        const o = ownRect(pb);
+        if (parent == null || n.parent !== parent) Object.assign(set, keepSize(n, b));
+        set.x = r2(c.x - w / 2 - o.x);
+        set.y = r2(c.y - h / 2 - o.y);
+        // out of or into a turned parent: the layer keeps its angle on the canvas
+        const rot = (b.rot ?? field(n, "rot")) - (pb.rot || 0);
+        if (Math.abs(rot - field(n, "rot")) > 0.004) set.rot = r2(((((rot + 180) % 360) + 360) % 360) - 180);
       }
     }
     if (n.parent == null && parent == null && !flow) continue;

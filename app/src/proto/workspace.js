@@ -110,6 +110,9 @@ export function mountProto(host, doc, app) {
   let previewing = false;
   let spaceDown = false;
   let fitted = !!state.cam;
+  let auto = !state.cam; // the view follows the size of the canvas until it is moved or something is edited
+  const cams = (state.cams ||= {}); // page id → its camera
+  let shownPage = null; // the page the camera belongs to
 
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
@@ -119,6 +122,7 @@ export function mountProto(host, doc, app) {
       if (ev === "page") {
         state.page = d;
         render();
+        showPage(d);
       }
       if (ev === "selection") onSelection();
       emit(ev, d);
@@ -180,6 +184,20 @@ export function mountProto(host, doc, app) {
     tool?.sync?.();
     panels();
   }
+  /** Every page keeps its own view; one that is shown for the first time fits into the canvas. */
+  function showPage(id) {
+    if (id === shownPage) return;
+    shownPage = id;
+    if (cams[id]) view.setCamera(cams[id]);
+    else if (view.size.w > 0) {
+      view.flush(); // measures the page, so the fit is right at once
+      fitPage();
+    } else fitted = false;
+  }
+  function fitPage() {
+    view.fit(null, { maxZoom: 1 });
+    auto = true; // after the camera event, which ends it
+  }
   function panels() {
     if (!active || !layers) return;
     layers.render();
@@ -200,12 +218,15 @@ export function mountProto(host, doc, app) {
   if (prj.model.code?.project) import("./code-link.js").then((m) => m.linkFor(app, doc)).catch((e) => console.error(e));
   const offChange = prj.on("change", () => {
     if (editing && !prj.model.nodes[editing.id] && !editing.creating) editing.finish();
+    auto = false;
     render();
     emit("change", prj.model);
     app.emit("protostatus");
   });
   view.on("camera", (cam) => {
+    auto = false;
     state.cam = cam;
+    if (shownPage) cams[shownPage] = cam;
     emit("camera", cam);
   });
   view.on("geometry", () => {
@@ -215,9 +236,16 @@ export function mountProto(host, doc, app) {
   view.on("frame", () => {
     if (!fitted && view.size.w > 0) {
       fitted = true;
-      view.fit(null, { maxZoom: 1 });
+      fitPage();
     }
   });
+
+  // panels that open, dock or get another width while the design is only looked at: keep all of it in view
+  view.on("size", ({ w }) => {
+    if (auto && fitted && active && w > 0) fitPage();
+  });
+  const touched = () => (auto = false);
+  for (const ev of ["pointerdown", "wheel", "keydown"]) root.addEventListener(ev, touched, { capture: true, passive: true });
 
   // ------------------------------------------------------------------------------------------- pointer input
   const stagePoint = (e) => {
@@ -774,6 +802,8 @@ export function mountProto(host, doc, app) {
     setPanelSlot(app, "proto-variables", { el: variables.el, show: () => variables.render(true) });
     setPanelSlot(app, "proto-code", { el: code.el, show: () => code.render() });
   }
+  shownPage = ctl.page;
+  if (state.cam) cams[shownPage] = state.cam;
   render();
   return api;
 }
