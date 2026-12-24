@@ -5,7 +5,7 @@
 //   RENDER_PRESETS / QUALITY                     sizes and samples the dialog offers
 //   renderVideo(model, o) → { bytes, mime, ext, notes, … }     o: { format: "mp4"|"webm"|"gif"|"frames", width, height,
 //                                                fps, from, to, samples, quality, transparent, camera, scene, preference,
-//                                                signal, onProgress }   every frame exactly at its time
+//                                                signal, onProgress, job (scene/export.js: continue after a failure) }   every frame exactly at its time
 //   renderStill(model, o) → { bytes, mime, ext, canvas, layers }        o.time; o.passes: also depth, normal, objects
 //   sendToScene(app, { doc, model, film, view, linked, camera, … }) → { film, media, clip, created, updated }
 //   films(app) → open film documents, the one used last first
@@ -48,13 +48,16 @@ export function renderFilm(model, plan) {
 
 export async function renderVideo(model, o = {}) {
   const plan = renderPlan(model, o);
-  const film = renderFilm(model, plan);
+  const asked = JSON.stringify(plan);
+  const job = o.job || {};
+  const film = job.world === model && job.plan === asked ? job.model : renderFilm(model, plan); // the same film goes on where it stopped
   const store = createMediaStore(() => film, undefined, { preference: () => o.preference || "auto" });
   try {
-    const res = await exportScene(store, film, { format: o.format || "mp4", samples: plan.samples, quality: o.quality ?? 0.8, transparent: plan.transparent, audio: false, signal: o.signal, onProgress: o.onProgress, fps: o.format === "gif" ? Math.min(plan.fps, 25) : plan.fps });
+    const res = await exportScene(store, film, { format: o.format || "mp4", samples: plan.samples, quality: o.quality ?? 0.8, transparent: plan.transparent, audio: false, job, signal: o.signal, onProgress: o.onProgress, fps: o.format === "gif" ? Math.min(plan.fps, 25) : plan.fps });
     if (plan.transparent && ["mp4", "webm", "gif"].includes(o.format || "mp4")) res.notes.push(N_("Videos and GIFs have no transparency; the empty parts are black. Choose PNG images, or send the scene to a film."));
     return { ...res, frames: plan.frames, width: res.width || plan.width, height: res.height || plan.height, fps: plan.fps };
   } finally {
+    Object.assign(job, { world: model, plan: asked });
     store.destroy();
   }
 }
@@ -89,7 +92,7 @@ export async function renderStill(model, o = {}) {
   return withRenderer(o.preference || "auto", async (r) => {
     const canvas = frameCanvas(await r.frame(base));
     const layers = o.passes ? passPictures(await r.passes({ ...base, samples: 1, passes: ["depth", "normal", "id"] })) : [];
-    return { canvas, layers, width: plan.width, height: plan.height, bytes: o.encode === false ? null : await pngOf(canvas), mime: "image/png", ext: "png", notes: [] };
+    return { canvas, layers, width: plan.width, height: plan.height, bytes: o.encode === false ? null : await pngOf(canvas), mime: "image/png", ext: "png", notes: r.notes() };
   });
 }
 

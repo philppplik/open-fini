@@ -11,11 +11,14 @@
 // Public API
 //   frameModel(model, t, { scene, camera }) → { model, scene }   the evaluated model with a camera override (pure)
 //   createOffline({ preference }) → Promise<Offline>             fails like a viewport (backend.js), after 20 s at the latest
-//     Offline.frame({ model, t, scene, camera, transparent, width, height, samples, signal })
+//     Offline.frame({ model, t, scene, camera, transparent, width, height, samples, signal, parts, onAlive })
 //       → Promise<{ width, height, data: Uint8ClampedArray, colorSpace: "srgb" }>   straight alpha, top row first
 //     Offline.passes({ …the same, passes }) → capture.js result: beauty, alpha, depth, normal, id
-//     Offline.info() / Offline.dispose()
-// Frames run one after the other; calls queue up.
+//     Offline.accept() / Offline.careful() / Offline.info() / Offline.dispose()
+//     `parts`: the picture is drawn in parts × parts tiles, the same pixels with less graphics memory at once
+// Frames run one after the other; calls queue up. A frame is whole or it fails with a code: "lost" (the graphics device
+// is gone; this renderer is of no more use), "memory" or "invalid" (the card refused a part of the drawing). Another try
+// is the business of steady.js, which the app uses.
 import { evaluateAt } from "../../engine/world/evaluate.js";
 import { createEvaluator } from "../evaluate.js";
 import { stackRunner } from "../material/images.js";
@@ -38,6 +41,9 @@ export function frameModel(model, t, { scene = null, camera = null } = {}) {
   return { model: { ...now, scenes: { ...now.scenes, [sid]: { ...s, camera } } }, scene: sid };
 }
 
+const FAULTS = { lost: "The connection to the graphics card was lost.", memory: "The graphics memory is full.", invalid: "The graphics card could not draw a part of the scene." };
+const fault = (code) => Object.assign(new Error(FAULTS[code]), { code });
+
 const aborted = (signal) => {
   if (signal?.aborted) throw new DOMException("Rendering cancelled.", "AbortError");
 };
@@ -51,7 +57,12 @@ export async function createOffline({ preference = "auto" } = {}) {
   const stale = new Set();
   const evaluator = createEvaluator({ run: stackRunner(() => source), onReady: (id) => stale.add(id), mode: "render" });
   let arrived = 0; // images that finished loading
-  const starting = createViewport({ canvas, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => arrived++, onRestored: () => dropTargets() });
+  let trouble = null; // what the graphics card refused in the frame being drawn
+  let accepted = false;
+  let broken;
+  const loss = new Promise((_, reject) => (broken = reject));
+  loss.catch(() => {});
+  const starting = createViewport({ canvas, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => arrived++, onRestored: () => dropTargets(), onLost: () => broken(fault("lost")), onFailed: () => broken(fault("lost")), onTrouble: (e) => (trouble ||= e) });
   let vp;
   try {
     vp = await within(starting, START_LIMIT);
@@ -120,10 +131,11 @@ export async function createOffline({ preference = "auto" } = {}) {
   };
 
   /** Brings the scene to a model and waits until nothing is missing: stacks, images. */
-  async function settle(model, scene, signal) {
+  async function settle(model, scene, { signal, onAlive }) {
     const end = performance.now() + READY_LIMIT;
     for (;;) {
       aborted(signal);
+      onAlive?.();
       for (const id of evaluator.changed(model)) stale.add(id);
       if (stale.size) vp.sync.invalidate(stale);
       stale.clear();
@@ -148,22 +160,43 @@ export async function createOffline({ preference = "auto" } = {}) {
   async function stage(o) {
     source = o.model;
     const now = frameModel(o.model, o.t || 0, o);
-    await settle(now.model, now.scene, o.signal);
+    await settle(now.model, now.scene, o);
     const width = cleanSize(o.width, 1920);
     const height = cleanSize(o.height, 1080);
-    vp.resize(width, height, 1);
+    vp.resize(width, height, 1, { canvas: false });
     const camera = vp.camera();
     const set = vp.backend.settings;
     return { width, height, camera, set };
   }
 
+  /** The pixels of a target, top row first, or the reason why they are not right. */
+  async function readBack(r, rt, w, h) {
+    const gl = r.backend?.isWebGLBackend ? r.backend.gl : null;
+    let px;
+    try {
+      px = await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
+    } catch {
+      throw fault("lost"); // the only thing that keeps a finished picture from being read
+    }
+    if (gl?.isContextLost() || vp.backend.renderer !== r) throw fault("lost");
+    for (let e = gl ? gl.getError() : 0, i = 0; e && i < 8; e = gl.getError(), i++) if (e === gl.OUT_OF_MEMORY) trouble = { kind: "memory" };
+    if (trouble && (trouble.kind === "memory" || !accepted)) throw fault(trouble.kind);
+    const data = new Uint8ClampedArray(px.buffer, px.byteOffset, w * h * 4);
+    if (gl) flipRows(data, w, h);
+    return data;
+  }
+
   async function draw(o) {
     const { width, height, camera, set } = await stage(o);
     const r = vp.backend.renderer;
-    if (!r) throw new Error("The graphics device was lost. Try again.");
+    if (!r) throw fault("lost");
     const { scene } = vp;
+    trouble = null;
     newMoment(r);
-    const t = targets(width, height);
+    const parts = Math.max(1, Math.min(8, Math.floor(o.parts || 1), width, height));
+    const tw = Math.ceil(width / parts);
+    const th = Math.ceil(height / parts);
+    const t = targets(tw, th);
     const q = quads(set.tone);
     q.exposure.value = Math.pow(2, set.exposure || 0);
     q.alpha.value = o.transparent ? 1 : 0;
@@ -180,24 +213,32 @@ export async function createOffline({ preference = "auto" } = {}) {
         compiled = shaders;
       }
       const seq = jitterSequence(samples);
-      for (let i = 0; i < seq.length; i++) {
-        aborted(o.signal);
-        camera.setViewOffset(width, height, seq[i][0], seq[i][1], width, height);
-        r.setRenderTarget(t.frame);
-        r.clear();
-        r.render(scene, camera);
-        into = i % 2;
-        q.weight.value = 1 / (i + 1);
-        r.setRenderTarget(t.mean[into]);
-        (into ? q.meshes.intoB : q.meshes.intoA).render(r);
-        if (i % 8 === 7) await new Promise((done) => setTimeout(done, 0)); // the app keeps answering
+      const whole = parts > 1 ? new Uint8ClampedArray(width * height * 4) : null;
+      for (let part = 0; part < parts * parts; part++) {
+        const x = (part % parts) * tw;
+        const y = Math.floor(part / parts) * th;
+        if (x >= width || y >= height) continue;
+        for (let i = 0; i < seq.length; i++) {
+          aborted(o.signal);
+          camera.setViewOffset(width, height, x + seq[i][0], y + seq[i][1], tw, th);
+          r.setRenderTarget(t.frame); // render() clears it
+          r.render(scene, camera);
+          into = i % 2;
+          q.weight.value = 1 / (i + 1);
+          r.setRenderTarget(t.mean[into]);
+          (into ? q.meshes.intoB : q.meshes.intoA).render(r);
+          if (i % 8 === 7) await new Promise((done) => setTimeout(done, 0)); // the app keeps answering
+          o.onAlive?.();
+        }
+        r.setRenderTarget(t.out);
+        (into ? q.meshes.fromB : q.meshes.fromA).render(r);
+        const px = await readBack(r, t.out, tw, th);
+        o.onAlive?.();
+        if (!whole) return { width, height, data: px, colorSpace: "srgb" };
+        const n = Math.min(tw, width - x) * 4;
+        for (let row = 0; row < th && y + row < height; row++) whole.set(px.subarray(row * tw * 4, row * tw * 4 + n), ((y + row) * width + x) * 4);
       }
-      r.setRenderTarget(t.out);
-      (into ? q.meshes.fromB : q.meshes.fromA).render(r);
-      const px = await r.readRenderTargetPixelsAsync(t.out, 0, 0, width, height);
-      const data = new Uint8ClampedArray(px.buffer, px.byteOffset, width * height * 4);
-      if (r.backend?.isWebGLBackend) flipRows(data, width, height);
-      return { width, height, data, colorSpace: "srgb" };
+      return { width, height, data: whole, colorSpace: "srgb" };
     } finally {
       camera.clearViewOffset();
       r.setRenderTarget(null);
@@ -208,7 +249,7 @@ export async function createOffline({ preference = "auto" } = {}) {
 
   let chain = Promise.resolve();
   const queued = (fn) => {
-    const p = chain.then(fn);
+    const p = chain.then(() => Promise.race([fn(), loss])); // a lost device may never answer
     chain = p.catch(() => {});
     return p;
   };
@@ -220,6 +261,10 @@ export async function createOffline({ preference = "auto" } = {}) {
         const { width, height, camera, set } = await stage(o);
         return capture(THREE, vp.backend.renderer, vp.scene, camera, { width, height, samples: o.samples || 16, tone: set.tone, exposure: set.exposure, transparent: !!o.transparent, passes: o.passes || ["beauty"], onProgress: o.onProgress });
       }),
+    /** Draws on although the card refuses a part of the scene; the rest of the picture is right. */
+    accept: () => (accepted = true),
+    /** Clears depth buffers the slow, sure way (depth-clear.js); false when that is on already. */
+    careful: () => vp.backend.drawClears(),
     info: () => ({ backend: vp.backend.kind, images: arrived, ...vp.stats() }),
     dispose() {
       dropTargets();

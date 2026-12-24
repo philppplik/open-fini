@@ -7,12 +7,14 @@
 //     frame(mediaId, time, { clip, width, height, samples, signal }) → Promise<canvas | null>   the exact final frame;
 //                                                  null (and an entry in `problems`) when the scene cannot be drawn
 //     load(mediaId) → Promise<{ model, facts }>    the scene of a media item (rejects with a readable error)
-//     setPlaying(on) / problems (Map media id → message) / stats() / destroy()
+//     setPlaying(on) / problems (Map media id → message) / notes() / stats() / destroy()
 //
 // Drafts are at most 960 pixels wide. They are kept by content (scene bytes, view, time), so an undone change shows its
 // old pictures at once: the ones around the playhead as bitmaps, all others compressed. While nothing plays, the frames of the
 // clips on screen are drawn in the background, so the next playback only reads them. Both stores have a limit.
-// One renderer serves every film and render of the app; it is released after a minute without work.
+// One renderer serves every film and render of the app; it is released after a minute without work. It tries again by
+// itself when the graphics card fails (world/render/steady.js). What still fails throws from `frame` when this scene was
+// drawn before (its export can continue later) and shows the poster when it never was. Drafts get smaller first.
 import { t } from "../i18n/index.js";
 import { sourceTime } from "./evaluate.js";
 import { unpackWorld, worldFacts, worldTime } from "./world-link.js";
@@ -24,13 +26,8 @@ export const LIMITS = { bitmaps: 48, bytes: 96 * 1048576, ahead: 8, idle: 60000 
 // ------------------------------------------------------------------------------------------------ the shared renderer
 let shared = null; // { p, users, timer, preference }
 async function openRenderer(preference) {
-  const { createOffline } = await import("../world/render/offline.js");
-  try {
-    return await createOffline({ preference });
-  } catch (err) {
-    if (preference !== "auto" || err?.code === "no-gpu") throw err;
-    return createOffline({ preference: "webgl2" }); // a WebGPU driver that does not answer
-  }
+  const { createSteady } = await import("../world/render/steady.js");
+  return createSteady({ preference });
 }
 /** Runs `fn(offline)` on the app's one offline renderer. */
 export async function withRenderer(preference, fn) {
@@ -88,6 +85,10 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
   let dead = false;
   let failedAt = 0; // the renderer did not start: try again later, not with every frame
   let rendered = 0;
+  let lean = 0; // drafts at 1, 1/2, 1/4 of their size after a failure
+  let retry = 0;
+  const drawn = new Set(); // media ids that had a final frame
+  const notes = new Set();
 
   function load(id) {
     const md = getModel().media[id];
@@ -115,7 +116,13 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
     return `${contentId(md)}|${v.scene || ""}|${v.camera || ""}|${v.transparent ? 1 : 0}|${md.w}x${md.h}|${Math.round(timeOf(sc, s) * 1000)}`;
   };
 
-  const render = (sc, s, clip, o) => withRenderer(preference(), (r) => (rendered++, r.frame({ model: sc.model, t: timeOf(sc, s), ...viewOf(clip), ...o })));
+  const render = (sc, s, clip, o) =>
+    withRenderer(preference(), async (r) => {
+      rendered++;
+      const px = await r.frame({ model: sc.model, t: timeOf(sc, s), ...viewOf(clip), ...o });
+      r.notes().forEach((n) => notes.add(n));
+      return px;
+    });
 
   // ------------------------------------------------------------------ drafts
   function keepBitmap(key, bmp) {
@@ -177,8 +184,8 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
         if (!onScreen && !playing) await new Promise((done) => setTimeout(done, document.hidden ? 1000 : 24)); // background work leaves room for the app
         if (blobs.has(r.key)) keepBitmap(r.key, await createImageBitmap(blobs.get(r.key)));
         else {
-          const w = Math.min(DRAFT_WIDTH, r.md.w || DRAFT_WIDTH);
-          const cv = frameCanvas(await render(r.sc, r.time, r.clip, { width: w, height: Math.max(1, Math.round((w * (r.md.h || 9)) / (r.md.w || 16))), samples: DRAFT_SAMPLES }));
+          const w = Math.round(Math.min(DRAFT_WIDTH, r.md.w || DRAFT_WIDTH) / 2 ** lean);
+          const cv = frameCanvas(await render(r.sc, r.time, r.clip, { width: w, height: Math.max(1, Math.round((w * (r.md.h || 9)) / (r.md.w || 16))), samples: lean ? 1 : DRAFT_SAMPLES }));
           if (dead) return;
           if (!r.sc.facts.still && cv.convertToBlob) keepBlob(r.key, await cv.convertToBlob({ type: "image/webp", quality: 0.9 }));
           if (!r.store) keepBitmap(r.key, await createImageBitmap(cv));
@@ -187,11 +194,17 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
       }
       failedAt = 0;
     } catch (err) {
-      if (!dead) {
+      if (!dead && lean < 2 && err.code !== "no-gpu") {
+        lean++;
+        console.warn("3D scene clip, smaller drafts:", err.message);
+        setTimeout(pump, 500);
+      } else if (!dead) {
         failedAt = performance.now();
         for (const w of wanted.values()) problems.set(w.media, err.message);
         console.warn("3D scene clip:", err.message);
         onReady();
+        clearTimeout(retry);
+        if (err.code !== "no-gpu") retry = setTimeout(() => !dead && onReady(), 10500); // the viewer asks again
       }
     } finally {
       busy = false;
@@ -283,9 +296,10 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
         const sc = await load(media);
         const px = await render(sc, time, clip, { width, height, samples, signal });
         problems.delete(media);
+        drawn.add(media);
         return frameCanvas(px);
       } catch (err) {
-        if (err.name === "AbortError" || md?.live) throw err;
+        if (err.name === "AbortError" || md?.live || drawn.has(media)) throw err;
         problems.set(media, err.message);
         const url = getModel().links?.[media]?.poster;
         const img = url && (await new Promise((done) => {
@@ -308,9 +322,12 @@ export function createWorldFrames({ getModel, onReady = () => {}, preference = (
       for (const [id, w] of wanted) if (!live.has(id) || performance.now() - w.at > 5000) wanted.delete(id);
       for (const id of seen.keys()) if (!live.has(id)) seen.delete(id);
     },
+    /** What the renderer had to do differently, for the person who gets the result (English, for t()). */
+    notes: () => [...notes],
     stats: () => ({ bitmaps: bitmaps.size, stored: blobs.size, bytes, rendered }),
     destroy() {
       dead = true;
+      clearTimeout(retry);
       for (const b of bitmaps.values()) b.close?.();
       bitmaps.clear();
       blobs.clear();

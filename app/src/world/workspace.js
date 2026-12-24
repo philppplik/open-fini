@@ -161,6 +161,7 @@ export function mountWorld(host, doc, app) {
     isolated: Object.assign((id) => api.isolated(id), { key: () => (local ? [...local.ids].join() : "") }),
     overlay: (ctx, size) => tools?.paint(ctx, size),
     preference: app.prefs.worldRenderer || "auto",
+    wanted: () => app.prefs.worldRenderer || "auto",
     onReady: (v) => {
       v.setBadge("");
       updateStatus();
@@ -177,6 +178,7 @@ export function mountWorld(host, doc, app) {
       updateStatus();
     },
     onRestart: () => view.setBadge(t("Loading the 3D renderer…")),
+    onNote: (text, action) => app.toast(text, "warning", 8000, action || undefined),
     onUseWebGL: () => {
       app.setPref("worldRenderer", "webgl2"); // Settings ▸ Labs ▸ Renderer
       view.setBadge(t("Loading the 3D renderer…"));
