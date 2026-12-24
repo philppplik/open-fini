@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
+
 ### Fixed
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.

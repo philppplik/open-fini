@@ -124,12 +124,14 @@ for (const [backend, locale] of [["webgpu", "en-US"], ["webgl2", "de-DE"]]) {
       // the finished scene as a clip in Scene Studio
       const clip = await page.evaluate(async () => {
         const app = window.openfini;
-        const r = await app.worldUI.toScene({ start: 0, end: 0.5, width: 320 });
+        const r = await app.worldUI.toScene({ from: 0, to: 0.5 });
         const m = app.doc.office.model;
-        return { r, kind: app.doc.office.kind, clips: Object.values(m.clips).map((c) => [c.type, c.dur]) };
+        return { r: { created: r.created, updated: r.updated }, linked: Object.values(m.links).length, kind: app.doc.office.kind, clips: Object.values(m.clips).map((c) => [c.type, c.dur]) };
       });
       assert.equal(clip.kind, "scene");
       assert.equal(clip.clips.length, 1);
+      assert.equal(clip.clips[0][0], "world");
+      assert.equal(clip.linked, 1);
       assert.ok(Math.abs(clip.clips[0][1] - 0.5) < 0.05, `the clip is as long as the range: ${clip.clips[0]}`);
       await page.waitForTimeout(1000);
       await shot("scene");

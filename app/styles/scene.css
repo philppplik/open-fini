@@ -221,3 +221,15 @@
 .of-scene-insp__fxhead .of-scene-insp__x[disabled] { opacity: 0.35; cursor: default; }
 .of-scene-insp__empty { margin: 10px 12px 4px; color: var(--of-text-dim); line-height: 1.4; }
 .of-scene-dlg { display: grid; gap: 12px; }
+
+/* linked content (ui/link-badge.js): the same badge in every studio */
+.of-link-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm, 4px); font-size: var(--of-fs-xs); color: var(--of-text-dim); }
+.of-link-badge.is-changed { border-color: var(--of-accent); color: var(--of-text); }
+.of-link-badge.is-missing { border-color: var(--of-danger, #ef5b64); color: var(--of-text); }
+.of-link-badge.is-compact { display: inline-flex; margin: 0; padding: 0; border: 0; }
+.of-link-badge__text { flex: 1 1 120px; overflow-wrap: anywhere; }
+.of-link-badge__btns { display: flex; flex-wrap: wrap; gap: 4px; }
+.of-link-badge__btn { height: 22px; padding: 0 8px; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm, 4px); background: var(--of-bg-input); color: var(--of-text); font: inherit; cursor: pointer; }
+.of-link-badge__btn:hover { background: var(--of-hover); }
+.of-link-badge__btn.is-primary { border-color: var(--of-accent); background: var(--of-accent); color: var(--of-on-accent); }
+.of-link-badge__btn:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }

@@ -310,3 +310,18 @@
 
 /* the scene statistics are longer than other status items and the middle of the bar is empty in this studio */
 [data-studio="world"] .of-status__item:has(> [name="box"]) { max-width: none; }
+
+/* ---- final renders: the dialog and the card that shows progress beside the work */
+.of-world-render { display: grid; gap: 8px; font-size: var(--of-fs-sm); }
+.of-world-render__row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; }
+.of-world-render__row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.of-world-render__row .of-world__select { max-width: 100%; }
+.of-world-render__pair { display: inline-flex; align-items: center; gap: 6px; }
+.of-world-render__pair[hidden] { display: none; }
+.of-world-render__chk { display: flex; align-items: center; gap: 8px; }
+.of-world-render__note { min-height: 1.4em; margin: 4px 0 0; color: var(--of-text-dim); }
+.of-world-job { position: fixed; right: 16px; bottom: 40px; z-index: 5600; display: grid; gap: 8px; width: min(320px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel); color: var(--of-text); font-size: var(--of-fs-sm); box-shadow: 0 8px 28px rgb(0 0 0 / 30%); }
+.of-world-job strong { overflow-wrap: anywhere; }
+.of-world-job progress { width: 100%; accent-color: var(--of-accent); }
+.of-world-job__text { color: var(--of-text-dim); font-variant-numeric: tabular-nums; }
+.of-world-job__btns { display: flex; justify-content: flex-end; gap: 6px; }

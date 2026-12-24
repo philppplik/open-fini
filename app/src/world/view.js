@@ -3,7 +3,7 @@
 // the tools through `overlay`), shading modes, and the read-only software preview when the device has neither WebGPU
 // nor WebGL 2 (engine/world/raster.js). One instance per workspace (world/workspace.js).
 //
-//   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), isolated(id),
+//   createView(host, { model(), scene(), grid(), panes(size), shading(), xray(), faceOrientation(), moving(), isolated(id),
 //                      overlay(ctx, size), preference, onReady, onSynced, onProblems, onEvaluated, onError,
 //                      onStartFailed(error), onRestart(), onUseWebGL() }) → view
 //     view.size                    { w, h } of the whole viewport in CSS pixels; `panes(size)` of the workspace splits it

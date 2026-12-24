@@ -168,6 +168,16 @@ export function registerWorldCommands(app) {
   def("world.export.stl", "Export as STL…", exp("stl"), { icon: "box-arrow-up", hideOutside: true });
   def("world.export.ply", "Export as PLY…", exp("ply"), { icon: "box-arrow-up", hideOutside: true });
 
+  // renders and other studios (world/render-dialog.js, world/render-out.js)
+  const out = () => import("../world/render-dialog.js");
+  const send = (o) => () => out().then((R) => R.sendWithToast(app, { doc: ws().doc, model: ws().project.model, view: { scene: ws().scene }, ...o }));
+  def("world.send.scene", "Send to Scene", send({}), { icon: "of:scene", hideOutside: true });
+  def("world.send.new", "Send to a New Film", send({ film: "new" }), { icon: "of:scene", hideOutside: true });
+  def("world.send.copy", "Send an Unlinked Copy to Scene", send({ linked: false }), { icon: "copy", hideOutside: true });
+  def("world.send.pixel", "Picture of This Moment to Pixel", () => out().then((R) => R.startRender(app, { doc: ws().doc, model: ws().project.model, what: "pixel", options: { scene: ws().scene, time: ws().animation?.time, preference: app.prefs.worldRenderer } })), { icon: "image", enabled: gpu, hideOutside: true });
+  def("world.render.video", "Render Animation…", () => out().then((R) => R.renderDialog(app, ws(), { what: "video" })), { icon: "film", enabled: gpu, hideOutside: true });
+  def("world.render.still", "Render Picture…", () => out().then((R) => R.renderDialog(app, ws(), { what: "still" })), { icon: "camera", enabled: gpu, hideOutside: true });
+
   // transform (modal: move the pointer or type a value; X, Y, Z constrain)
   def("world.transform.move", "Move", act("transform.move"), { icon: "crosshair", enabled: movable });
   def("world.transform.rotate", "Rotate", act("transform.rotate"), { icon: "arrow-repeat", enabled: movable });

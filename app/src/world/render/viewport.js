@@ -10,7 +10,7 @@
 // Public API
 //   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onChange? (an image arrived: draw again), onLost?, onRestored?, onSafeMode? })
 //     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId, { moving }), frame(camera?), frameViews(views), resize(w, h, dpr),
-//                 camera(), capture(options), problems(), stats(), dispose() }>
+//                 camera(), capture(options), problems(), loadingImage(textureId), stats(), dispose() }>
 import { loadThree } from "./three.js";
 import { createBackend } from "./backend.js";
 import { createSync } from "./sync.js";
@@ -190,6 +190,8 @@ export async function createViewport(o) {
       if (ids.some((id) => !textures.get(model, id))) return null;
       return bakeTile(THREE, backend.renderer, entry, options, (id) => textures.get(model, id));
     },
+    /** True while an image of a material is on its way to the graphics card. */
+    loadingImage: (id) => textures.loading(id),
     stats() {
       const sy = sync.stats();
       const en = env.stats();

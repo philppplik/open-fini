@@ -66,7 +66,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini unpack <file> [folder]` | Unpacks a project into a folder (`--pretty` indents `document.json` for diffs in Git) |
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
-| `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
+| `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
@@ -242,6 +242,7 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 | `ofini world materials <file> --add <id> [--to nodes] (--out \| --in-place)` | Puts a starter material into a scene and gives it to objects |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
+| `ofini world send <scene> --to <film.ofini> [--camera] [--transparent] [--from S] [--until S] [--start S] [--copy] [--out]` | Puts the scene on the timeline of a film as a linked clip; a film that shows it already gets the new version |
 | `ofini world render <file> --preview [--camera] [--size WxH] [--time S] [--turntable N] [--out]` | PNG from the software rasterizer (approximate); `--time` shows the animation at that second |
 
 Current limits:
