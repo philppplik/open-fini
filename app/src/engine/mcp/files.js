@@ -22,7 +22,9 @@ export function pathOf(v) {
   if (/\p{Cc}/u.test(v)) throw new UnclearPath("A path cannot have control characters.");
   const p = normalizePath(v);
   // VSCODE~1: the short name that Windows keeps for a longer one
-  if (/~\d+(\.[^/]*)?(\/|$)/.test(p)) throw new UnclearPath(`“${p}” can be the short name of another file. Use the full name.`);
+  const names = p.split("/");
+  if (names.some((n) => /~\d+\s*(\.|$)/.test(fold(n)))) throw new UnclearPath(`“${p}” can be the short name of another file. Use the full name.`);
+  if (names.some((n) => n.normalize("NFKC").includes(":"))) throw new UnclearPath("A path cannot have a colon.");
   return p;
 }
 
@@ -30,7 +32,7 @@ export function pathOf(v) {
 const fold = (name) => name.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "").toUpperCase().toLowerCase().replace(/:.*$/, "").replace(/[. ]+$/, "");
 const canonical = (path) => normalizePath(path).split("/").map(fold).join("/");
 
-const SECRETS = /(^|\/)(\.(aws|ssh|gnupg|azure|gcloud|kube)(\/.*)?|\.docker\/config\.json|\.git-credentials|\.envrc|\.dev\.vars(\.[^/]*)?|[_.]netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.vault-token|credentials(\.(json|ya?ml|toml|ini))?|(client[_-]?)?secrets?(\.[^/]*)?\.(json|ya?ml|toml|ini|env)|(gcp-|google-)?service[_-]?account[^/]*\.json|[^/]+\.(env|tfvars|tfvars\.json|tfstate|tfstate\.backup|ppk|kdbx|gpg|asc))$/;
+const SECRETS = /(^|\/)(\.(aws|ssh|gnupg|azure|gcloud|kube)(\/.*)?|\.docker\/config\.json|\.git-credentials|\.envrc|\.dev\.vars(\.[^/]*)?|[_.]netrc|\.pgpass|\.my\.cnf|\.htpasswd|\.vault-token|credentials(\.(json|ya?ml|toml|ini))?|(client[_-]?)?secrets?(\.[^/]*)?\.(json|ya?ml|toml|ini|env)|(gcp-|google-)?service[_-]?account[^/]*\.json|(secrets?|tokens?|passwords?|api[_-]?keys?)\.txt|(api[_-]?)?keys\.json|service[_-]?accountkey\.json|[^/]*firebase-adminsdk[^/]*\.json|[^/]+\.(env|tfvars|tfvars\.json|tfstate|tfstate\.backup|ppk|kdbx|gpg|asc))$/;
 export const secretFile = (path) => {
   const p = canonical(path);
   return secret(p) || SECRETS.test(p);
@@ -39,7 +41,7 @@ export const secretFile = (path) => {
 /** Names that begin with a dot belong to programs. These are only lists or empty. */
 const HARMLESS = /^(\.well-known|\.nojekyll|\.gitignore|\.gitkeep|\.keep|\.prettierignore|\.eslintignore|\.npmignore|\.dockerignore|\.env\.(example|sample|template))$/;
 /** Files without a dot in front that programs run or obey. */
-const FILES = /(^|\/)(mcp\.json|(claude|agents|gemini)(\.[^/]+)?\.md|copilot-instructions\.md|opencode\.jsonc?|package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-(lock|workspace)\.yaml|bun\.lockb?|bunfig\.toml|deno\.jsonc?|deno\.lock|composer\.(json|lock)|gemfile(\.lock)?|[^/]+\.gemspec|rakefile|cargo\.toml|build\.rs|pyproject\.toml|setup\.(py|cfg)|conftest\.py|noxfile\.py|tox\.ini|requirements[^/]*\.txt|pom\.xml|(build|settings)\.gradle(\.kts)?|gradlew|gradle-wrapper\.[^/]+|cmakelists\.txt|(gnu)?makefile|[^/]+\.mk|justfile|taskfile\.ya?ml|procfile[^/]*|vagrantfile|dockerfile[^/]*|(docker-)?compose[^/]*\.ya?ml|jenkinsfile|azure-pipelines\.ya?ml|lefthook\.ya?ml|latexmkrc|mise(\.[^/]+)?\.toml|(flake|default|shell)\.nix|(grunt|gulp)file(\.[^/]+)*|[^/]+\.config\.[cm]?[jt]s|(netlify|wrangler)\.toml|wrangler\.jsonc?|vercel\.json|autorun\.inf|desktop\.ini|[^/]+\.(code-workspace|bat|cmd|com|exe|scr|msi|ps1|psm1|sh|bash|zsh|fish|vbs|wsf|hta|reg|lnk|url|desktop|command|csproj|vcxproj|sln))$/;
+const FILES = /(^|\/)(mcp\.json|(claude|agents|gemini)(\.[^/]+)?\.md|copilot-instructions\.md|opencode\.jsonc?|package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-(lock|workspace)\.yaml|bun\.lockb?|bunfig\.toml|deno\.jsonc?|deno\.lock|composer\.(json|lock)|gemfile(\.lock)?|[^/]+\.gemspec|rakefile|cargo\.toml|build\.rs|pyproject\.toml|setup\.(py|cfg)|conftest\.py|noxfile\.py|tox\.ini|requirements[^/]*\.txt|pom\.xml|(build|settings)\.gradle(\.kts)?|gradlew|gradle-wrapper\.[^/]+|cmakelists\.txt|(gnu)?makefile|[^/]+\.mk|justfile|taskfile\.ya?ml|procfile[^/]*|vagrantfile|dockerfile[^/]*|(docker-)?compose[^/]*\.ya?ml|jenkinsfile|azure-pipelines\.ya?ml|lefthook\.ya?ml|latexmkrc|mise(\.[^/]+)?\.toml|(flake|default|shell)\.nix|(grunt|gulp)file(\.[^/]+)*|[^/]+\.config\.[cm]?[jt]s|(netlify|wrangler)\.toml|wrangler\.jsonc?|vercel\.json|autorun\.inf|crontab|skill\.md|tsconfig[^/]*\.json|(nodemon|lerna|turbo|nx)\.json|manage\.py|sitecustomize\.py|pipfile(\.lock)?|poetry\.lock|cargo\.lock|go\.(mod|work)|workspace(\.bazel)?|build\.bazel|[^/]+\.conf\.[cm]?[jt]s|desktop\.ini|[^/]+\.(code-workspace|pth|pbxproj|xcscheme|bat|cmd|com|exe|scr|msi|ps1|psm1|sh|bash|zsh|fish|vbs|wsf|hta|reg|lnk|url|desktop|command|csproj|vcxproj|sln))$/;
 
 export const programFile = (path) => {
   const p = canonical(path);
