@@ -85,7 +85,7 @@ export const SCENES = [
 ];
 
 /** Helpers available to every `setup` snippet. */
-const PAGE_HELPERS = `
+export const PAGE_HELPERS = `
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clickText = async (text) => {
     for (let i = 0; i < 60; i++) {
@@ -237,4 +237,4 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

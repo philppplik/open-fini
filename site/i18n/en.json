@@ -150,5 +150,17 @@
   "press.fact.source": "Source code",
   "press.artworkAlt": "The OpenFini release artwork: a hibiscus flower and glassy ribbons over a sunlit bay.",
   "press.artworkCaption": "Release artwork, 1600 × 670 px. Logos, screenshots and text files are in the ZIP.",
-  "studio.more": "More studios"
+  "studio.more": "More studios",
+  "st.now": "Available now",
+  "st.beta": "In the 1.4 beta",
+  "st.dev": "In development",
+  "nav.vision": "The idea",
+  "footer.explore": "Explore",
+  "story.label": "The idea",
+  "story.together": "Working together",
+  "story.ports": "Files",
+  "story.states": "Status",
+  "story.more": "More to explore",
+  "story.illustration": "Illustration",
+  "cta.vision": "See how a project grows"
 }

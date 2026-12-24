@@ -150,5 +150,17 @@
   "press.fact.source": "Quellcode",
   "press.artworkAlt": "Das Release-Artwork von OpenFini: eine Hibiskusblüte und gläserne Bänder über einer sonnigen Bucht.",
   "press.artworkCaption": "Release-Artwork, 1600 × 670 px. Logos, Bildschirmfotos und Textdateien sind im ZIP.",
-  "studio.more": "Weitere Studios"
+  "studio.more": "Weitere Studios",
+  "st.now": "Verfügbar",
+  "st.beta": "In der Beta von 1.4",
+  "st.dev": "In Entwicklung",
+  "nav.vision": "Die Idee",
+  "footer.explore": "Entdecken",
+  "story.label": "Die Idee",
+  "story.together": "Zusammenarbeit",
+  "story.ports": "Dateien",
+  "story.states": "Stand",
+  "story.more": "Mehr entdecken",
+  "story.illustration": "Zeichnung",
+  "cta.vision": "Ein Projekt wachsen sehen"
 }

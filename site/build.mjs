@@ -22,6 +22,7 @@ import { STUDIOS } from "./lib/studios.js";
 import { classifyAsset, formatSize } from "./assets/js/platforms.js";
 import { layout } from "./templates/layout.js";
 import { downloadPage, featuresPage, homePage, notFoundPage, studioPage, studiosIndexPage, styleguidePage } from "./templates/pages.js";
+import { STORIES, STORY_PAGES } from "./templates/stories.js";
 import { devIndex, docPage, docsLanding } from "./templates/docs.js";
 import { changelogPage, communityPage, pressPage, privacyPage, roadmapPage } from "./templates/project.js";
 
@@ -141,12 +142,9 @@ export async function build(opts) {
   cpSync(join(ROOT, "app/icons/apple-touch-icon.png"), join(opts.out, "apple-touch-icon.png"));
   writeFileSync(join(opts.out, "assets", "icons.svg"), sprite());
 
-  const cacheKey = createHash("sha256")
-    .update(readFileSync(join(SITE, "assets/site.css")))
-    .update(readFileSync(join(SITE, "assets/js/site.js")))
-    .update(readFileSync(join(SITE, "assets/js/platforms.js")))
-    .digest("hex")
-    .slice(0, 10);
+  const hash = createHash("sha256");
+  for (const f of walk(join(SITE, "assets")).filter((x) => /\.(css|js)$/.test(x)).sort()) hash.update(readFileSync(f));
+  const cacheKey = hash.digest("hex").slice(0, 10);
   const u = urls(opts.base, opts.origin);
   const pages = [];
   const write = (path, htmlText) => {
@@ -230,6 +228,7 @@ export async function build(opts) {
       release,
       changelog,
       titles,
+      stories: STORIES.filter((s) => STORY_PAGES[s.id]),
       resolve,
       md: (s) => md(s, resolve),
       facts: {
@@ -254,6 +253,10 @@ export async function build(opts) {
     for (const s of STUDIOS) {
       const c = ctx.content(`studios/${s.id}`);
       add(`studios/${s.id}/`, { title: c.meta.title, description: c.meta.description, body: studioPage(ctx, s.id), section: "studios", fallback: c.fallback, card: s.id });
+    }
+    for (const s of ctx.stories) {
+      const c = ctx.content(`stories/${s.id}`);
+      add(s.path, { title: c.meta.title, description: c.meta.description, body: STORY_PAGES[s.id](ctx), section: s.section ?? s.id, fallback: c.fallback, card: s.id, story: s.id });
     }
     const feat = ctx.content("features");
     add("features/", { title: feat.meta.title, description: feat.meta.description, body: featuresPage(ctx), section: "features", fallback: feat.fallback, card: "features" });

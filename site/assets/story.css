@@ -1,0 +1,120 @@
+/* Story pages and the home page: scroll scenes, shared by site/templates/stories.js. Tokens come from site.css.
+   Three layers of the same page: without JavaScript or with reduced motion every step stands on its own with its
+   picture; with html.motion a stage sticks beside the steps; scroll timelines add small things where they exist. */
+
+.story { --rule: 1px solid var(--border-soft); }
+.wide { width: 100%; max-width: 1480px; margin-inline: auto; padding-inline: var(--gutter); }
+
+/* ------------------------------------------------------------------ opening */
+.open { display: grid; gap: clamp(20px, 3vw, 32px); padding-block: clamp(44px, 8vw, 120px) clamp(36px, 6vw, 88px); }
+.open .label { margin: 0; }
+.open__title { font-size: clamp(2.7rem, 1.1rem + 6.4vw, 7rem); line-height: .98; letter-spacing: -.025em; max-width: 15ch; text-wrap: balance; }
+.open__title em { display: block; }
+.open .lead { max-width: 56ch; }
+
+/* ------------------------------------------------------------------ status marks */
+.st { display: inline-flex; align-items: center; gap: 7px; font: 500 11.5px/1.4 var(--mono); letter-spacing: .03em; color: var(--text); white-space: nowrap; }
+.st::before { content: ""; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; color: var(--link); }
+.st--now::before { background: currentColor; }
+.st--beta::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.st--dev { color: var(--dim); }
+.st--dev::before { border-style: dashed; }
+.st + .st { margin-left: 14px; }
+
+.states { border-top: 1px solid var(--border); margin: 0; }
+.states > div { display: grid; gap: 4px 28px; padding: 18px 0; border-bottom: var(--rule); }
+.states dt { font-family: var(--display); font-size: 1.35rem; line-height: 1.2; }
+.states dd { margin: 0; color: var(--dim); }
+.states p + p { margin-top: .5em; }
+@media (min-width: 760px) { .states > div { grid-template-columns: minmax(200px, 4fr) 170px 7fr; align-items: baseline; } }
+
+/* ------------------------------------------------------------------ scenes */
+.scene { position: relative; }
+.scene__stage { position: relative; }
+.steps { display: grid; gap: 56px; margin: 0; padding: 0; list-style: none; }
+.step__h { font-family: var(--display); font-size: clamp(1.7rem, 1.3rem + 1.5vw, 2.5rem); line-height: 1.08; letter-spacing: -.01em; }
+.step__t { display: grid; gap: 14px; align-content: center; }
+.step__t .prose { color: var(--dim); font-size: 16.5px; }
+.step__top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font: 500 11.5px/1.4 var(--mono); letter-spacing: .05em; color: var(--dim); }
+.step__fig { margin: 0; }
+.step__fig img { width: 100%; height: auto; border-radius: var(--r); }
+.stage-only { display: none; }
+.motion .stage-only { display: block; }
+
+/* said out loud, typed, or done by hand */
+.prose blockquote { font-family: var(--display); }
+.step blockquote { margin: 0; padding: 0; border: 0; color: var(--text); font: 400 1.25rem/1.35 var(--display); }
+.step blockquote p::before { content: open-quote; }
+.step blockquote p::after { content: close-quote; }
+
+@media (min-width: 860px) {
+  .motion .scene--side { display: grid; grid-template-columns: minmax(300px, 25vw) minmax(0, 1fr); }
+  .motion .scene--side .scene__stage { grid-column: 2; grid-row: 1; }
+  .motion .scene--side .steps { grid-column: 1; grid-row: 1; gap: 0; padding-left: max(var(--gutter), calc((100vw - 1480px) / 2 + var(--gutter))); }
+  .motion .scene--side .step { display: grid; align-content: center; min-height: calc(100vh - 57px); padding-block: 40px; }
+  .motion .scene--side .step:last-child { min-height: calc(100vh - 57px); }
+  .motion .scene__stage { position: sticky; top: 57px; height: calc(100vh - 57px); }
+}
+@media (max-width: 859px) {
+  /* phones: the stage sticks below the header and the text scrolls past underneath it */
+  .motion .scene__stage { position: sticky; top: 98px; z-index: 2; height: 46vh; height: 46svh; }
+  .motion .scene .steps { gap: 0; padding-inline: var(--gutter); }
+  .motion .scene .step { display: grid; align-content: start; min-height: 74vh; min-height: 74svh; padding-block: 32px 40px; }
+}
+html:not(.motion) .scene .steps { width: 100%; max-width: calc(var(--wrap) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+html:not(.motion) .step { display: grid; gap: 24px; }
+@media (min-width: 860px) {
+  html:not(.motion) .step:has(.step__fig) { grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; }
+  html:not(.motion) .step:nth-child(even):has(.step__fig) .step__fig { order: -1; }
+}
+
+/* ------------------------------------------------------------------ vision: one zoom through the project */
+.zoom .scene__stage { background: var(--canvas); border-block: 1px solid var(--border); }
+html:not(.motion) .zoom .scene__stage { display: none; }
+.zoom__view { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1.2px) 0 0 / 24px 24px; }
+.motion .step__fig[data-aspect] { display: none; }
+.motion .zoom__view .step__fig { display: block; position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 50% 50%; will-change: transform, opacity; visibility: hidden; }
+.motion .zoom__view .step__fig img { width: 100%; border-radius: 0; box-shadow: 0 18px 60px -20px rgba(0, 0, 0, .55); }
+.zoom__out { position: absolute; right: 16px; bottom: 14px; z-index: 1; padding: 4px 9px; border: 1px solid var(--border); border-radius: 4px; background: var(--bar); font: 12px/1.5 var(--mono); color: var(--dim); font-variant-numeric: tabular-nums; }
+.wish { display: grid; place-content: center; aspect-ratio: 16 / 7; padding: 0 5%; border: 1px solid var(--border); border-radius: 14px; background: var(--raised); color: var(--text); box-shadow: var(--shadow); container-type: inline-size; }
+.wish p { font: 400 clamp(1.2rem, 5cqi, 3.2rem)/1.15 var(--display); text-align: center; text-wrap: balance; }
+.wish p::after { content: ""; display: inline-block; width: .06em; height: .95em; margin-left: .1em; vertical-align: -.12em; background: var(--accent); }
+
+/* ------------------------------------------------------------------ vision: the same file under a professional's hands */
+.hand .scene__stage { display: grid; place-items: center; }
+.hand__art { position: relative; width: min(78vh, 100% - 2 * var(--gutter)); aspect-ratio: 1; overflow: hidden; border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.hand__art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hand__new { position: absolute; inset: 0; clip-path: inset(0 0 0 calc(100% - var(--p, 1) * 100%)); }
+.hand__edge { position: absolute; inset: 0 auto 0 calc(100% - var(--p, 1) * 100%); width: 2px; background: var(--accent); }
+.hand__marks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffb27c; stroke-width: 2; opacity: 0; transition: opacity .4s; }
+.hand[data-at="1"] .m1, .hand[data-at="2"] .m2, .hand[data-at="3"] .m3 { opacity: 1; }
+html:not(.motion) .hand .scene__stage { display: none; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
+.pair img { width: 100%; height: auto; border-radius: var(--r); }
+.pair figcaption { grid-column: 1 / -1; }
+.motion .pair { display: none; }
+
+/* ------------------------------------------------------------------ formats: what comes in, what goes out */
+.ports { display: grid; gap: 0; border-top: 1px solid var(--border); }
+.port { display: grid; gap: 6px 24px; padding: 20px 0; border-bottom: var(--rule); }
+.port h3 { font-family: var(--display); font-size: 1.5rem; line-height: 1.2; }
+.port dl { display: contents; }
+.port dt { font: 500 11.5px/1.6 var(--mono); color: var(--faint); }
+.port dd { margin: 0 0 8px; font: 500 15px/1.65 var(--mono); }
+@media (min-width: 860px) {
+  .port { grid-template-columns: 3fr 5fr 5fr; align-items: baseline; }
+  .port dl > div { display: grid; grid-template-columns: 74px 1fr; }
+  .port dd { margin: 0; }
+}
+
+/* ------------------------------------------------------------------ the other pages of the story */
+.doors { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.door { border-bottom: var(--rule); }
+.door a { display: grid; gap: 4px 28px; padding: 22px 0; color: var(--text); text-decoration: none; }
+.door__name { font-size: clamp(1.8rem, 1.3rem + 2vw, 3.1rem); line-height: 1.05; }
+.door__text { color: var(--dim); max-width: 52ch; }
+.door a:hover .door__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .12em; }
+@media (min-width: 860px) { .door a { grid-template-columns: 5fr 6fr auto; align-items: baseline; } }
+
+.note-line { max-width: 74ch; color: var(--dim); font-size: 14.5px; }
+.fig-cap { margin-top: 10px; font: 12px/1.55 var(--mono); color: var(--faint); }

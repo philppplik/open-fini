@@ -22,12 +22,13 @@ export const icon = (ctx, name, cls = "i") => html`<svg class="${cls}" aria-hidd
 /** A small mono section label such as "STUDIO 03 / LAYOUT". */
 export const label = (text, extra = "") => html`<p class="label ${extra}">${text}</p>`;
 
-// Applied before the first paint so a chosen theme never flashes; the toggle itself lives in site.js.
-const THEME_BOOT = `try{var t=localStorage.getItem("of-site-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+// Applied before the first paint so a chosen theme never flashes and scroll scenes do not shift the page; the toggle itself lives in site.js.
+const THEME_BOOT = `try{var t=localStorage.getItem("of-site-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}if(matchMedia("(prefers-reduced-motion: no-preference)").matches&&"IntersectionObserver"in window)document.documentElement.classList.add("motion")`;
 
 function header(ctx, path, section, switchTo) {
   const { t, u, lang } = ctx;
   const nav = [
+    ["vision", t("nav.vision"), u.page(lang, "vision/")],
     ["studios", t("nav.studios"), u.page(lang, "studios/")],
     ["features", t("nav.features"), u.page(lang, "features/")],
     ["docs", t("nav.docs"), u.page(lang, "docs/")],
@@ -58,6 +59,7 @@ function footer(ctx) {
       <a class="brand" href="${u.page(lang)}" aria-label="${t("nav.home")}">${mark()}<span class="brand__word">OpenFini</span></a>
       <p class="foot__ver">${t("label.version", { v: version })}</p>
     </div>
+    ${col(t("footer.explore"), ctx.stories.map((s) => [ctx.content(`stories/${s.id}`).meta.name, u.page(lang, s.path)]))}
     ${col(t("footer.product"), [
       [t("nav.studios"), u.page(lang, "studios/")],
       [t("nav.features"), u.page(lang, "features/")],
@@ -90,11 +92,12 @@ function footer(ctx) {
  * @param {object} ctx { t, u, lang, version, cacheKey, social }
  * @param {{ path: string, title: string, description: string, body: any, section?: string, bodyClass?: string,
  *   noindex?: boolean, fallback?: boolean, head?: any, langs?: string[], switchTo?: Record<string, string>,
- *   card?: string, jsonld?: object }} page
+ *   card?: string, jsonld?: object, story?: string }} page
  *   `langs`: the languages this page exists in (hreflang); `switchTo`: where the language switch goes per language
- *   when the page has no translation; `card`: the social image (assets/social/<card>.jpg); `jsonld`: structured data.
+ *   when the page has no translation; `card`: the social image (assets/social/<card>.jpg); `jsonld`: structured data;
+ *   `story`: the page uses story.css and, unless it is "", the script js/story/<story>.js.
  */
-export function layout(ctx, { path, title, description, body, section = "", bodyClass = "", noindex = false, fallback = false, head = "", langs = LANGS, switchTo, card = "home", jsonld }) {
+export function layout(ctx, { path, title, description, body, section = "", bodyClass = "", noindex = false, fallback = false, head = "", langs = LANGS, switchTo, card = "home", jsonld, story }) {
   const { t, u, lang } = ctx;
   const fullTitle = path === "" ? title : `${title} · OpenFini`;
   const image = `${u.origin}${u.asset(`social/${card}.jpg`)}`;
@@ -126,8 +129,10 @@ ${langs.length > 1 ? html`${langs.map((l) => html`<link rel="alternate" hreflang
 <link rel="apple-touch-icon" href="${u.base}apple-touch-icon.png">
 <link rel="preload" href="${u.asset("fonts/inter-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${u.asset(`site.css?v=${ctx.cacheKey}`)}">
+${story !== undefined ? html`<link rel="stylesheet" href="${u.asset(`story.css?v=${ctx.cacheKey}`)}">` : ""}
 <script>${raw(THEME_BOOT)}</script>
 <script type="module" src="${u.asset(`js/site.js?v=${ctx.cacheKey}`)}"></script>
+${story ? html`<script type="module" src="${u.asset(`js/story/${story}.js?v=${ctx.cacheKey}`)}"></script>` : ""}
 ${jsonld ? html`<script type="application/ld+json">${raw(JSON.stringify(jsonld).replace(/</g, "\\u003c"))}</script>` : ""}
 ${head}
 </head>
