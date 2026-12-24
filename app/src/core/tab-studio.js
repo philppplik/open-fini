@@ -14,9 +14,11 @@ const isScene = (doc) => doc?.office?.kind === "scene";
 const isProto = (doc) => doc?.office?.kind === "proto";
 /** True when `doc` is a World Studio scene (kind "world"). */
 const isWorld = (doc) => doc?.office?.kind === "world";
+/** True when `doc` is a Sound Studio song (kind "sound"). */
+const isSound = (doc) => doc?.office?.kind === "sound";
 
 /**
- * The studio a document opens in when nothing was remembered: Office, Scene, Proto and World documents in their studio, a website
+ * The studio a document opens in when nothing was remembered: Office, Scene, Proto, World and Sound documents in their studio, a website
  * project without design content in Code, otherwise the studio the document was created in (Vector by default).
  */
 export function naturalStudio(doc) {
@@ -24,6 +26,7 @@ export function naturalStudio(doc) {
   if (isScene(doc)) return "scene";
   if (isProto(doc)) return "proto";
   if (isWorld(doc)) return "world";
+  if (isSound(doc)) return "sound";
   if (doc.office) return "office";
   if (doc.web && (doc.studio === "code" || !doc.pages?.[0]?.root?.children?.length)) return "code";
   return CANVAS.includes(doc.studio) ? doc.studio : "vector";
@@ -35,6 +38,7 @@ export function editableStudios(doc) {
   if (isScene(doc)) return ["scene"];
   if (isProto(doc)) return ["proto"];
   if (isWorld(doc)) return ["world"];
+  if (isSound(doc)) return ["sound"];
   if (doc.office) return ["office"];
   return doc.web ? [...CANVAS, "code"] : [...CANVAS];
 }

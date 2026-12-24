@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "rate": 48000,
+ "from": 0,
+ "to": 0,
+ "length": 0,
+ "tempo": [
+  {
+   "frame": 0,
+   "tick": 0,
+   "bpm": 120
+  }
+ ],
+ "meter": [
+  {
+   "frame": 0,
+   "num": 4,
+   "den": 4
+  }
+ ],
+ "sources": [],
+ "nodes": [
+  {
+   "id": "master:in",
+   "kind": "sum",
+   "track": "master",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {},
+   "pads": []
+  },
+  {
+   "id": "master",
+   "kind": "strip",
+   "track": "master",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {
+    "gain": 0,
+    "mute": false,
+    "pan": 0
+   },
+   "pads": []
+  }
+ ],
+ "connections": [
+  {
+   "from": 0,
+   "to": 1,
+   "port": 0,
+   "gain": 0
+  }
+ ],
+ "notes": [],
+ "clips": [],
+ "curves": []
+}

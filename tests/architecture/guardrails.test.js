@@ -40,6 +40,7 @@ export const LAZY_AREAS = [
   "src/studios/tools/pixel-tools-impl.js", "src/studios/tools/pixel-paint-impl.js", "src/studios/tools/pixel-select-impl.js", "src/studios/tools/pixel-retouch-impl.js", "src/studios/tools/pixel-liquify-impl.js", "src/studios/tools/pixel-erase-impl.js", "src/engine/brush.js", // studios/tools/lazy-pixel-tool.js
   "src/engine/vector/boolean.js", "vendor/polygon-clipping/", // Shape > Boolean and Expand Stroke import it
   "vendor/pdfjs/", "vendor/codemirror/", "vendor/katex/",
+  "src/sound/", "src/engine/sound/", "src/platform/sound/", "src/commands/sound.js", // Sound Studio (sound/index.js)
   "src/world/", "vendor/three/", // World Studio render adapter and three.js (world/render/three.js loads it)
   "src/engine/world/raster.js", "src/engine/world/drawable.js", "src/engine/world/formats/", "src/engine/world/tonemap.js", "src/engine/world/pbr.js",
 ];

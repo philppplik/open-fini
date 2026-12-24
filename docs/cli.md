@@ -67,6 +67,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
+| `ofini sound <command>` | Songs of the Sound Studio: `describe`, `validate`, `plan` ([below](#sound)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini extension <command>` | Tools of the built-in extensions: `list`, `show`, `run` ([below](#extensions)) |
@@ -322,6 +323,22 @@ ofini extension run pattern-maker/css kind=waves   # text goes to standard outpu
 `name=@file` takes the value from a text file, `--args '{"size":40}'` takes JSON, `--json` returns the result with its checks. Exit code 1
 means that a check failed (for example a QR code lighter than its background); warnings are printed and keep exit code 0. Tools marked
 `(app)` work on an open document and end with exit code 4.
+
+## Sound
+
+`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview: songs make no sound yet).
+`ofini new sound <file> [--template blank|song|beat|speech|effect]` creates one.
+
+| Command | What it does |
+| --- | --- |
+| `ofini sound describe <file>` | Length, tempo, key, tracks, clips and notes (`--json`) |
+| `ofini sound validate <file>` | Every problem with its path; exit code 1 on errors (`--json`) |
+| `ofini sound plan <file> [--out <file.ofsp>] [--force]` | The sound plan the engine will play, as a binary OFSP file or with `--json` as text |
+
+```bash
+ofini new sound jingle.ofini --template beat
+ofini sound describe jingle.ofini
+```
 
 ## MCP server
 

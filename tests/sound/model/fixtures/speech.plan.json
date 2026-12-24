@@ -1,0 +1,203 @@
+{
+ "version": 1,
+ "rate": 44100,
+ "from": 0,
+ "to": 1446004,
+ "length": 1446004,
+ "tempo": [
+  {
+   "frame": 0,
+   "tick": 0,
+   "bpm": 120
+  }
+ ],
+ "meter": [
+  {
+   "frame": 0,
+   "num": 4,
+   "den": 4
+  }
+ ],
+ "sources": [
+  {
+   "id": "s1",
+   "kind": "media",
+   "ref": "mm0izyamp",
+   "rate": 44100,
+   "channels": 1,
+   "frames": 7938000
+  },
+  {
+   "id": "s2",
+   "kind": "media",
+   "ref": "mfzgh5e85",
+   "rate": 44100,
+   "channels": 2,
+   "frames": 220600
+  }
+ ],
+ "nodes": [
+  {
+   "id": "t1:in",
+   "kind": "player",
+   "track": "t1",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {},
+   "pads": []
+  },
+  {
+   "id": "t1",
+   "kind": "strip",
+   "track": "t1",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {
+    "gain": 0,
+    "mute": false,
+    "pan": 0
+   },
+   "pads": []
+  },
+  {
+   "id": "t2:in",
+   "kind": "player",
+   "track": "t2",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {},
+   "pads": []
+  },
+  {
+   "id": "t2",
+   "kind": "strip",
+   "track": "t2",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {
+    "gain": 0,
+    "mute": false,
+    "pan": 0
+   },
+   "pads": []
+  },
+  {
+   "id": "master:in",
+   "kind": "sum",
+   "track": "master",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {},
+   "pads": []
+  },
+  {
+   "id": "master",
+   "kind": "strip",
+   "track": "master",
+   "type": "",
+   "preset": "",
+   "on": true,
+   "params": {
+    "gain": 0,
+    "mute": false,
+    "pan": 0
+   },
+   "pads": []
+  }
+ ],
+ "connections": [
+  {
+   "from": 0,
+   "to": 1,
+   "port": 0,
+   "gain": 0
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "port": 0,
+   "gain": 0
+  },
+  {
+   "from": 4,
+   "to": 5,
+   "port": 0,
+   "gain": 0
+  },
+  {
+   "from": 1,
+   "to": 4,
+   "port": 0,
+   "gain": 0
+  },
+  {
+   "from": 3,
+   "to": 4,
+   "port": 0,
+   "gain": 0
+  }
+ ],
+ "notes": [],
+ "clips": [
+  {
+   "in": 11025,
+   "gain": 0,
+   "fadeIn": 220,
+   "fadeOut": 220,
+   "shapeIn": "power",
+   "shapeOut": "power",
+   "speed": 1,
+   "stretch": 1,
+   "semitones": 0,
+   "reverse": false,
+   "at": 0,
+   "len": 441001,
+   "node": 0,
+   "id": "c1",
+   "source": 0,
+   "frames": 441001
+  },
+  {
+   "in": 0,
+   "gain": 0,
+   "fadeIn": 0,
+   "fadeOut": 0,
+   "shapeIn": "power",
+   "shapeOut": "power",
+   "speed": 1,
+   "stretch": 1,
+   "semitones": 0,
+   "reverse": false,
+   "at": 0,
+   "len": 220600,
+   "node": 2,
+   "id": "t2",
+   "source": 1,
+   "frames": 220600
+  },
+  {
+   "in": 460317,
+   "gain": 0,
+   "fadeIn": 220,
+   "fadeOut": 220,
+   "shapeIn": "power",
+   "shapeOut": "power",
+   "speed": 1,
+   "stretch": 1,
+   "semitones": 0,
+   "reverse": false,
+   "at": 441001,
+   "len": 1000003,
+   "node": 0,
+   "id": "c2",
+   "source": 0,
+   "frames": 1000003
+  }
+ ],
+ "curves": []
+}

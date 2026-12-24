@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "title": "Episode 1",
+ "rate": 44100,
+ "start": "speech",
+ "tempo": [
+  {
+   "at": 0,
+   "bpm": 120
+  }
+ ],
+ "meter": [
+  {
+   "at": 0,
+   "num": 4,
+   "den": 4
+  }
+ ],
+ "key": null,
+ "chords": [],
+ "swing": 0.5,
+ "seed": 1,
+ "sections": {},
+ "tracks": {
+  "master": {
+   "type": "master",
+   "name": "Master",
+   "gain": 0,
+   "pan": 0,
+   "mute": false,
+   "fx": []
+  },
+  "t1": {
+   "type": "speech",
+   "name": "Voice",
+   "gain": 0,
+   "pan": 0,
+   "mute": false,
+   "fx": [],
+   "sends": [],
+   "out": "master",
+   "ord": "G"
+  },
+  "t2": {
+   "type": "speech",
+   "name": "Guest",
+   "gain": 0,
+   "pan": 0,
+   "mute": false,
+   "fx": [],
+   "sends": [],
+   "out": "master",
+   "ord": "d"
+  }
+ },
+ "clips": {
+  "c1": {
+   "type": "audio",
+   "at": 0,
+   "gain": 0,
+   "in": 11025,
+   "fade": [
+    220,
+    220
+   ],
+   "src": "s1",
+   "frames": 441001,
+   "track": "t1",
+   "unit": "frame"
+  },
+  "c2": {
+   "type": "audio",
+   "at": 441001,
+   "gain": 0,
+   "in": 460317,
+   "fade": [
+    220,
+    220
+   ],
+   "src": "s1",
+   "frames": 1000003,
+   "track": "t1",
+   "unit": "frame"
+  },
+  "c3": {
+   "type": "audio",
+   "at": 1441004,
+   "gain": 0,
+   "in": 1500000,
+   "fade": [
+    0,
+    0
+   ],
+   "src": "s1",
+   "frames": 5000,
+   "mute": true,
+   "track": "t1",
+   "unit": "frame"
+  },
+  "c4": {
+   "type": "audio",
+   "at": 100,
+   "gain": 0,
+   "in": 2000000,
+   "fade": [
+    0,
+    0
+   ],
+   "src": "s1",
+   "frames": 220500,
+   "track": "t2",
+   "unit": "frame"
+  }
+ },
+ "patterns": {},
+ "instruments": {},
+ "effects": {},
+ "curves": {},
+ "designs": {},
+ "markers": {
+  "k1": {
+   "name": "The bread",
+   "at": 441001,
+   "unit": "frame"
+  }
+ },
+ "sources": {
+  "s1": {
+   "name": "Aylin",
+   "rate": 44100,
+   "channels": 1,
+   "frames": 7938000,
+   "license": "own",
+   "origin": "recorded",
+   "media": "mm0izyamp"
+  },
+  "s2": {
+   "rate": 44100,
+   "channels": 2,
+   "frames": 220600,
+   "origin": "rendered",
+   "media": "mfzgh5e85"
+  }
+ },
+ "media": {
+  "mm0izyamp": {
+   "mime": "audio/flac",
+   "name": "aylin.flac",
+   "id": "mm0izyamp"
+  },
+  "mfzgh5e85": {
+   "mime": "audio/flac",
+   "name": "guest frozen.flac",
+   "id": "mfzgh5e85"
+  }
+ },
+ "frozen": {
+  "t2": {
+   "src": "s2",
+   "hash": "ofsp-00000000",
+   "on": true
+  }
+ }
+}
