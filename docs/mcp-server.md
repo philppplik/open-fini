@@ -40,13 +40,22 @@ args = ["mcp"]
 env = { OFINI_MCP_TOKEN = "<token>" }
 ```
 
-**Cursor** (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`)
+**Cursor** (`~/.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "openfini": { "url": "http://127.0.0.1:<port>/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+{ "mcpServers": { "openfini": { "command": "ofini", "args": ["mcp"], "env": { "OFINI_MCP_TOKEN": "<token>" } } } }
 ```
 
-**OpenCode** (`opencode.json`)
+**VS Code** (*MCP: Open User Configuration*; VS Code asks for the token once and keeps it with its secrets)
+
+```json
+{
+  "inputs": [{ "type": "promptString", "id": "openfini-token", "description": "OpenFini token", "password": true }],
+  "servers": { "openfini": { "type": "stdio", "command": "ofini", "args": ["mcp"], "env": { "OFINI_MCP_TOKEN": "${input:openfini-token}" } } }
+}
+```
+
+**OpenCode** (`~/.config/opencode/opencode.json`)
 
 ```json
 {
@@ -55,7 +64,7 @@ env = { OFINI_MCP_TOKEN = "<token>" }
 }
 ```
 
-Do not commit a file with a token to a shared repository. To serve one saved file without the app no token is needed: `ofini mcp --file
+Keep the token in your own settings, never in a file of a project (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`): those are often committed. To serve one saved file without the app no token is needed: `ofini mcp --file
 work.ofini` (add `--write` to allow changes).
 
 **Set up before 1.4.0?** Earlier versions had one token for every program. It keeps working and appears as one agent called *Earlier
@@ -69,15 +78,16 @@ from *Settings ▸ Command line*.
 When an agent wants to use a document, OpenFini asks you: **Deny**, **Allow reading** or **Allow reading and changes**. Each document
 asks for itself. A denied document is not even named to the agent. A document the agent creates itself belongs to its documents.
 A website project that is a folder on your computer says so in the question: changes are written into its files at once.
+Before you decide, the agent knows only that there is a *Document in front*, not its name.
 
 *Settings ▸ Artificial intelligence ▸ MCP server* shows a card for each agent, with one choice for how it works:
 
 | Choice | What it means | Still asks you each time |
 | --- | --- | --- |
 | **Look only** | Reads and takes pictures. An older permission to change is suspended | — |
-| **Work with me** (default) | Changes the documents you allowed | Saving files, steps without undo (Git), internet, sending, publishing, reading the app's log |
-| **Free in chosen documents** | As above; exports and steps without undo in documents it may change do not ask | Internet, sending, publishing, reading the app's log |
-| **Free** | Reads and changes every open document, except denied ones | Internet, sending, publishing |
+| **Work with me** (default) | Changes the documents you allowed | Saving files, steps without undo (Git), files that other programs run, internet, sending, publishing, reading the app's log |
+| **Free in chosen documents** | As above; exports and steps without undo in documents it may change do not ask | Files that other programs run, internet, sending, publishing, reading the app's log |
+| **Free** | Reads and changes every open document, except denied ones | Files that other programs run, internet, sending, publishing, reading the app's log |
 
 The two free choices never turn on by themselves. They need a confirmation that says what they open, and end after an hour or at
 midnight. They hold for the sessions that are open at that moment. When an agent connects again it works as *Work with me* until
@@ -86,14 +96,20 @@ you confirm once more.
 **No choice opens** settings, API keys, memory, the terminal, other files of your computer, other agents, extensions, screen control, starting apps, or
 these permissions. An agent has no tool that changes what it may do or that answers a question to you.
 
-When a step asks, the question names the agent, the step, the reason and the document. The answer counts for that one call. After a *No* the
+When a step asks, the question names the agent, the step, the reason, the document and the real destination (such as the Git remote and
+branch), and lists what the agent sent field by field. It starts on *No* and takes no key or click in its first moment. The answer counts for that one call and for the document as it was. After a *No* the
 same tool is refused for that document for ten minutes without asking you again.
 
-The card also has the **latest steps** with *Undo*, and *Pause* (its calls are refused, permissions stay), *Block* (refused without
+The card also has the **latest steps** with *Undo*, and *Pause* (its calls are refused and running scripts stop at the next step, permissions stay), *Block* (refused without
 asking), *New setup…* (a new token) and *Forget* (its token is invalid at once and its permissions are gone). What the program calls itself is on the
 card too, as its own claim. Every change is **one undo step** named after the connection, *MCP · Claude Code: …*, so
 *Edit ▸ Undo* works too. Every call is also in the AI log with source `mcp` (tool, names of the inputs, time, errors; no contents).
-The list of latest steps is kept until you close the app.
+The list of latest steps is kept until you close the app: up to 300 changes and 100 other calls for each agent.
+
+**Your own work stays.** Many steps of an agent are joined in the undo history instead of pushing out yours. Before large changes OpenFini
+keeps the document as an automatic version (*Collaboration ▸ Versions*). Versions an agent saves (at most ten for a document) replace only its own.
+
+**Websites an agent changed** have no internet in their preview, and cannot open windows or download, until you choose *Allow internet* above the preview.
 
 Permissions belong to the agent's connection (its token) and the document's id in the `.ofini` file, so copies of a file share them.
 
@@ -186,7 +202,8 @@ Prompts: `start` (task), `use_skill` (skill, task), and for Proto `implement_fra
 
 Requests up to 4 MiB; results up to 100,000 characters, longer ones are cut and say so; at most 2,000 layers per create call; 60
 changes per minute per agent; 30 s per answer (a call that waits for you gives up after 20 s and can be repeated); 64 connections;
-100 subscriptions per session. Tools that take longer than 30 s, such as rendering a 3D animation, may finish in the app after the agent got a timeout; it sees the result
+100 subscriptions per session. For each agent: 4 calls at a time (16 more wait), 8 sessions (the one that rested longest ends; an unused one
+ends after 8 hours), and 6 times a minute a document brought to the front. Tools that take longer than 30 s, such as rendering a 3D animation, may finish in the app after the agent got a timeout; it sees the result
 with `get_state`.
 
 ## Security
@@ -209,7 +226,12 @@ with `get_state`.
   be `application/json`, which a page cannot send across origins without a preflight that fails here.
 * **What an agent reaches** is decided in one table, `app/src/engine/mcp/policy.js`: every tool has a class, and a tool the table does not
   know is not offered. A tool gets a view of the app in which only the agent's documents exist and settings cannot be changed. A
-  changing tool sees only its own document. Scripts and plans follow the same rules for each step.
+  changing tool sees only its own document. Scripts and plans follow the same rules for each step. The permission is checked again right before
+  a change, before each step of a script and after an answer.
+* **Files with keys** (`.env`, private keys and similar) are closed in every tool, as source and as target, and are left out of searches,
+  differences and the preview of a website that an agent changed.
+* **Files that other programs run** in a folder on disk (`.vscode`, `.claude`, `.cursor`, `.mcp.json`, `.envrc`, Git hooks, CI workflows,
+  `package.json` and similar) ask each time, with this reason. The TeX engine is not offered at all.
 * **Only the main window** may start, stop or answer the server (`src-tauri/capabilities/mcp-server.json` and a label
   check in `src-tauri/src/mcp_server.rs`).
 * **Prompt injection**: text in documents is written by people and can try to steer an agent. Results carry it only as data, and the server

@@ -7396,7 +7396,6 @@
   "Changes the documents you allowed. Asks you before it saves files, uses the internet or sends something.": "Ändert die Dokumente, die du erlaubt hast. Fragt dich, bevor es Dateien speichert, das Internet nutzt oder etwas sendet.",
   "Confirm…": "Bestätigen…",
   "Continue": "Fortsetzen",
-  "Details from the agent: {details}": "Angaben des Agenten: {details}",
   "Document: “{document}”": "Dokument: „{document}“",
   "Documents of {name}": "Dokumente von {name}",
   "failed: {error}": "fehlgeschlagen: {error}",
@@ -7435,7 +7434,7 @@
   "undone": "zurückgenommen",
   "until {time}": "bis {time}",
   "Until midnight": "Bis Mitternacht",
-  "Until the time is over, “{name}” reads and changes everything that is open in OpenFini, including documents you open later, without asking you. Text inside a document can try to steer an agent. Close documents it should not see.": "Bis die Zeit um ist, liest und ändert „{name}“ alles, was in OpenFini offen ist, auch Dokumente, die du später öffnest, ohne dich zu fragen. Text in einem Dokument kann versuchen, einen Agenten zu lenken. Schließe Dokumente, die er nicht sehen soll.",
+  "Until the time is over, “{name}” reads and changes everything that is open in OpenFini, including documents you open later, without asking you. In a folder on your computer it changes the files themselves. Text inside a document can try to steer an agent. Close documents it should not see.": "Bis die Zeit um ist, liest und ändert „{name}“ alles, was in OpenFini offen ist, auch Dokumente, die du später öffnest, ohne dich zu fragen. In einem Ordner auf deinem Computer ändert er die Dateien selbst. Text in einem Dokument kann versuchen, einen Agenten zu lenken. Schließe Dokumente, die er nicht sehen soll.",
   "Until the time is over, “{name}” saves files and takes steps that cannot be undone in the documents you allowed, without asking you. Text inside a document can try to steer an agent.": "Bis die Zeit um ist, speichert „{name}“ Dateien und macht Schritte, die sich nicht zurücknehmen lassen, in den erlaubten Dokumenten, ohne dich zu fragen. Text in einem Dokument kann versuchen, einen Agenten zu lenken.",
   "What {name} may do": "Was {name} darf",
   "Work with me": "Mit mir arbeiten",
@@ -7469,5 +7468,13 @@
   "Setup for {name}": "Einrichtung für {name}",
   "The ofini command": "Der Befehl ofini",
   "The program calls itself “{name}”.": "Das Programm nennt sich selbst „{name}“.",
-  "Windows PowerShell: run this, then “ofini app list”": "Windows PowerShell: Führe das aus, dann „ofini app list“"
+  "Windows PowerShell: run this, then “ofini app list”": "Windows PowerShell: Führe das aus, dann „ofini app list“",
+  "({n} more characters are not shown)": "({n} weitere Zeichen werden nicht gezeigt)",
+  "Allow internet": "Internet erlauben",
+  "An AI agent changed this website, so its preview has no internet. Images and fonts from other websites are missing.": "Ein KI-Agent hat diese Website geändert, deshalb hat ihre Vorschau kein Internet. Bilder und Schriften von anderen Websites fehlen.",
+  "Before changes by {name}": "Vor Änderungen von {name}",
+  "Other programs on your computer run this file or follow what it says.": "Andere Programme auf deinem Computer führen diese Datei aus oder befolgen, was darin steht.",
+  "Run “MCP: Open User Configuration” in VS Code and add this": "Führe in VS Code „MCP: Open User Configuration“ aus und füge das hinzu",
+  "Token, when VS Code asks for it": "Token, wenn VS Code danach fragt",
+  "What the agent sent:": "Was der Agent gesendet hat:"
 }

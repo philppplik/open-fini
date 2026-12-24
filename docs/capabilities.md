@@ -11,7 +11,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Vector | 15 | 4 | 0 | 38 | 6 | 4 | 0 |
 | Pixel | 45 | 19 | 3 | 53 | 3 | 17 | 0 |
 | Layout | 50 | 20 | 9 | 54 | 10 | 20 | 16 |
-| Code | 134 | 60 | 25 | 60 | 13 | 54 | 0 |
+| Code | 134 | 60 | 25 | 60 | 13 | 53 | 0 |
 | Vibe | 10 | 37 | 22 | 37 | 2 | 5 | 0 |
 | Document | 95 | 28 | 6 | 37 | 8 | 28 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
@@ -23,7 +23,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 34 | 24 |
-| **Total** | **1088** | **441** | **153** | — | **105** | **375** | **80** |
+| **Total** | **1088** | **441** | **153** | — | **105** | **374** | **80** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -34,7 +34,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation.
 * Studios without MCP tools: none.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 353 of 441.
+* Assistant tools an external agent can call over MCP: 352 of 441.
 * Assistant tools no skill names: 126 of 441.
 * Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
 * Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1088. The others have no link to a tool yet.
@@ -79,7 +79,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, code (134): `code.base64Decode`, `code.base64Encode`, `code.bp.desktop`, `code.bp.desktop-2xl`, `code.bp.desktop-xl`, `code.bp.mobile-landscape`, `code.bp.mobile-portrait`, `code.bp.tablet`, `code.buildMarkdownSite`, `code.camelCase`, `code.closeAllTabs`, `code.closeTab`, `code.colorToHex`, `code.colorToHsl`, `code.colorToRgb`, `code.console`, `code.constantCase`, `code.copy`, `code.cut`, `code.decodeAuto`, `code.decodeCodePoints`, `code.decodeCssEscapes`, `code.decodeEntities`, `code.decodeJsEscapes`, `code.decodePercent`, `code.deleteElement`, `code.docExportHtml`, `code.docPrint`, `code.docSave`, `code.duplicateElement`, `code.encodeChooser`, `code.encodeCodePoints`, `code.encodeCssEscapes`, `code.encodeEntitiesDecimal`, `code.encodeEntitiesHex`, `code.encodeEntitiesNamed`, `code.encodeJsBraces`, `code.encodeJsEscapes`, `code.encodePercent`, `code.escapeHtml`, `code.find`, `code.findInFiles`, `code.foldAll`, `code.format`, `code.formatOptions`, `code.formatSelection`, `code.gotoElement`, `code.gotoLine`, `code.importFolder`, `code.joinLines`, `code.jsonMinify`, `code.jsonPrettify`, `code.kebabCase`, `code.latexCompile`, `code.latexExportPdf`, `code.layout.auto`, `code.layout.codeBottom`, `code.layout.codeLeft`, `code.layout.codeRight`, `code.layout.codeTop`, `code.libraries`, `code.lowerCase`, `code.measure`, `code.minify`, `code.minifyCopy`, `code.newFile`, `code.newLatex`, `code.newMarkdown`, `code.normalizeWhitespace`, `code.openInBrowser`, `code.palette`, `code.paste`, `code.previewFile`, `code.previewMode`, `code.previewScrollbar`, `code.problems`, `code.publish`, `code.quickOpen`, `code.redo`, `code.reload`, `code.removeBlankLines`, `code.reverseLines`, `code.rulers`, `code.selectChild`, `code.selectParent`, `code.setHome`, `code.showAdd`, `code.showAssets`, `code.showExplorer`, `code.showInCode`, `code.showLibraries`, `code.showNavigator`, `code.snakeCase`, `code.sortLinesAsc`, `code.sortLinesDesc`, `code.sortLinesNumeric`, `code.sortLinesUnique`, `code.spacesToTabs`, `code.spacingGuides`, `code.syncHighlight`, `code.syntaxTheme`, `code.tabsToSpaces`, `code.terminal`, `code.titleCase`, `code.toggleBottom`, `code.toggleComment`, `code.toggleSidebar`, `code.trimLines`, `code.trimTrailing`, `code.undo`, `code.unescapeHtml`, `code.unfoldAll`, `code.unicodeInfo`, `code.unwrap`, `code.upload`, `code.upperCase`, `code.urlDecode`, `code.urlEncode`, `code.viewCode`, `code.viewDesign`, `code.viewSplit`, `code.viewportRotate`, `code.wordWrap`, `code.wrapBrackets`, `code.wrapComment`, `code.wrapDiv`, `code.wrapDoubleQuotes`, `code.wrapParens`, `code.wrapSingleQuotes`, `code.wrapTag`, `code.zoom100`, `code.zoomFit`, `code.zoomIn`, `code.zoomOut`
 * Assistant tools (60): `create_website`, `list_files`, `read_file`, `write_file`, `edit_file`, `apply_patch`, `file_search`, `format_file`, `delete_file`, `rename_file`, `get_page_outline`, `select_element`, `inspect_element`, `list_elements`, `insert_element`, `insert_html`, `set_element_style`, `set_element_attributes`, `set_page_meta`, `show_page`, `check_problems`, `set_viewport`, `get_viewport`, `measure_element`, `set_code_layout`, `preview_query`, `preview_state`, `preview_interact`, `git_init`, `git_status`, `git_diff`, `git_log`, `git_commit`, `git_branch`, `git_checkout`, `git_restore`, `git_push`, `git_pull`, `list_publish_targets`, `add_publish_target`, `preflight_site`, `publish_site`, `list_templates`, `list_libraries`, `search_packages`, `add_library`, `render_markdown`, `convert_latex_preview`, `create_markdown_document`, `latex_outline`, `latex_compile`, `latex_insert_snippet`, `latex_insert_table`, `latex_insert_figure`, `latex_insert_bibliography`, `latex_fix_errors`, `search_vscode_extensions`, `install_vscode_extension`, `list_vscode_extensions`, `describe_vscode_extension`
 * Skills (13): `landing-page`, `accessibility-audit`, `find-images`, `responsive-website-from-brief`, `code-refactor-web`, `seo-and-meta-audit`, `accessibility-fixes`, `web-animation-css`, `write-paper`, `fix-latex-errors`, `make-beamer`, `bibtex-help`, `studio-guide-code`
-* Assistant tools not offered over MCP (6): `list_publish_targets`, `add_publish_target`, `search_vscode_extensions`, `install_vscode_extension`, `list_vscode_extensions`, `describe_vscode_extension`
+* Assistant tools not offered over MCP (7): `list_publish_targets`, `add_publish_target`, `latex_compile`, `search_vscode_extensions`, `install_vscode_extension`, `list_vscode_extensions`, `describe_vscode_extension`
 * CLI commands (0): none
 
 ### Vibe

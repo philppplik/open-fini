@@ -34,6 +34,15 @@ document and nothing between "read" and "change".
    A plain hash is enough: the tokens are random and 256 bits long.
 9. **The old shared token becomes one connection**, *Earlier connection*, with the default profile. Its permissions were kept by self-declared names,
    so they do not come along; refusals do.
+10. **Decided at the last moment** (security review of 2026-12-24). A permission is checked under the write lock, before each step of a script and
+   after an answer, so *Pause* and *Look only* also stop what waits. A yes holds for one version of the document. Questions start on *No*.
+11. **Some calls are stricter than their tool.** The runner looks at the input: files with keys are refused, files that other programs run ask
+   (`engine/mcp/files.js`), comments ask while a room is open, icon searches ask when an online source is on.
+12. **Services belong to the app.** What a tool creates and others use later (comments, Git, publishing, asset sources) is made with the real app
+   (`core/real-app.js`), never with the view of a call; the view refuses to set anything it does not know.
+13. **A website that an agent changed is shown without internet.** A policy inside the page cannot stop it from navigating away, so the page runs in
+   a second frame that allows no other address (`ui/code/preview-frame.js`). `preview_interact` is a change and works on a copy of the app's data.
+14. **Agents never push out what only the person can bring back:** undo steps, versions and the activity have limits of their own for agents.
 
 ## Consequences
 

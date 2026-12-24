@@ -327,6 +327,21 @@ removed when the server stops. `ofini mcp --file` serves only the file named on 
 writes through an exclusively created temporary file renamed over the original. Document text is untrusted for the
 agent too; OpenFini cannot stop an agent from obeying text it reads, so review its changes.
 
+A permission is checked again right before each change, and a yes counts for one call and one state of the document. Files with keys are closed
+in every tool. In a folder on disk, files that other programs run ask each time. A website that an agent changed has no internet in its preview
+until you allow it, and an agent tries a page out on a copy of its data. Undo steps, versions and the activity of agents have limits of their own.
+
+What this does not cover:
+
+* The list of files that other programs run (`engine/mcp/files.js`) is fixed. A program with its own file names is not on it, and ordinary
+  source files of a project you build and start yourself run too: look at the changes first.
+* The preview without internet blocks requests, frames, navigation, windows, forms and downloads. It does not cover WebRTC and DNS prefetching, which
+  browsers do not put under a content security policy. *Open in browser* shows the page with your browser's rules and with internet.
+* *Pause* stops waiting calls and scripts between their steps. A single tool that already runs finishes; its change can be undone.
+* One call that adds more to the undo history than its limit (96 MB) allows can push out your oldest steps; every later change is preceded by a version.
+* Another program that runs as you can read the token files of your agents, or take the server's port after OpenFini ends. `ofini mcp` sends nothing
+  when the app that wrote the address no longer runs; programs set up with an address instead of `ofini` do not check that.
+
 ## ZIP files
 
 Every ZIP OpenFini unpacks is read with limits, because the ZIP library allocates what each entry header declares:
