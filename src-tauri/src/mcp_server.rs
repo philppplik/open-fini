@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -42,6 +42,9 @@ pub const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_CONNECTIONS: usize = 64;
 const MAX_STREAMS: usize = 4;
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
+/// A whole request header, and a whole body, must arrive within this time.
+const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
+const BODY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const PROTOCOLS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const ENDPOINT_FILE: &str = "mcp-endpoint.json";
 
@@ -302,7 +305,52 @@ struct Srv {
     conns: AtomicUsize,
     pending: Mutex<HashMap<u64, Sender<Reply>>>,
     sessions: Mutex<HashMap<String, Client>>,
-    streams: Mutex<HashMap<String, Vec<TcpStream>>>,
+    streams: Mutex<HashMap<String, Vec<Arc<EventStream>>>>,
+}
+
+/// An open event stream of a client. `turn` keeps two messages apart; closing does not wait for it.
+struct EventStream {
+    io: TcpStream,
+    turn: Mutex<()>,
+}
+
+impl EventStream {
+    fn send(&self, ev: &str) -> bool {
+        let _turn = lock(&self.turn);
+        (&self.io).write_all(ev.as_bytes()).is_ok()
+    }
+}
+
+/// Sends to the streams of one session (or of all). A slow client holds up nobody else: the list is not locked meanwhile.
+fn send_event(
+    streams: &Mutex<HashMap<String, Vec<Arc<EventStream>>>>,
+    session: Option<&str>,
+    ev: &str,
+) -> usize {
+    let list: Vec<Arc<EventStream>> = lock(streams)
+        .iter()
+        .filter(|(id, _)| session.is_none_or(|x| x == *id))
+        .flat_map(|(_, l)| l.iter().cloned())
+        .collect();
+    let (good, bad): (Vec<_>, Vec<_>) = list.into_iter().partition(|s| s.send(ev));
+    if !bad.is_empty() {
+        for l in lock(streams).values_mut() {
+            l.retain(|s| !bad.iter().any(|b| Arc::ptr_eq(b, s)));
+        }
+    }
+    good.len()
+}
+
+/// Reads the next bytes, at the latest until `end`: a client that sends one byte now and then does not hold a connection.
+fn read_by(stream: &mut TcpStream, chunk: &mut [u8], end: Instant) -> Option<usize> {
+    let left = end.checked_duration_since(Instant::now())?;
+    if left.is_zero() {
+        return None;
+    }
+    stream
+        .set_read_timeout(Some(left.min(Duration::from_secs(10))))
+        .ok()?;
+    stream.read(chunk).ok().filter(|n| *n > 0)
 }
 
 /// Managed state: the running server, if any.
@@ -390,10 +438,10 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
         let _ = stream.shutdown(Shutdown::Both);
         return;
     }
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
+    let by = Instant::now() + HEAD_TIMEOUT;
     let end = loop {
         if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
             break i + 4;
@@ -401,9 +449,9 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
         if buf.len() > MAX_HEAD {
             return plain(&mut stream, 400, "Headers too large");
         }
-        match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => return,
-            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        match read_by(&mut stream, &mut chunk, by) {
+            None => return,
+            Some(n) => buf.extend_from_slice(&chunk[..n]),
         }
     };
     let Some(head) = parse_head(&buf[..end]) else {
@@ -459,14 +507,18 @@ fn handle(srv: &Arc<Srv>, mut stream: TcpStream) {
                 return;
             }
             let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
-            list.push(stream);
+            list.push(Arc::new(EventStream {
+                io: stream,
+                turn: Mutex::new(()),
+            }));
         }
         _ => {
             let mut body = buf[end..].to_vec();
+            let by = Instant::now() + BODY_TIMEOUT;
             while body.len() < len {
-                match stream.read(&mut chunk) {
-                    Ok(0) | Err(_) => return,
-                    Ok(n) => body.extend_from_slice(&chunk[..n]),
+                match read_by(&mut stream, &mut chunk, by) {
+                    None => return,
+                    Some(n) => body.extend_from_slice(&chunk[..n]),
                 }
             }
             body.truncate(len);
@@ -527,7 +579,7 @@ fn drop_session(srv: &Srv, session: &str) {
     lock(&srv.sessions).remove(session);
     if let Some(list) = lock(&srv.streams).remove(session) {
         for s in list {
-            let _ = s.shutdown(Shutdown::Both);
+            let _ = s.io.shutdown(Shutdown::Both);
         }
     }
 }
@@ -741,7 +793,7 @@ pub fn mcp_server_reply(
 }
 
 /// Sends a JSON-RPC notification on the open event streams of one session (or of every session).
-#[tauri::command]
+#[tauri::command(async)] // not on the main thread: a client may be slow to read
 pub fn mcp_server_notify(
     window: WebviewWindow,
     state: tauri::State<'_, McpServer>,
@@ -749,19 +801,14 @@ pub fn mcp_server_notify(
     body: String,
 ) -> Result<usize, String> {
     main_only(&window)?;
-    let slot = lock(&state.0);
-    let s = slot.as_ref().ok_or("The MCP server is not running.")?;
-    let ev = sse_event(&body);
-    let mut map = lock(&s.streams);
-    let mut sent = 0;
-    for (id, list) in map.iter_mut() {
-        if session.as_ref().is_some_and(|x| x != id) {
-            continue;
-        }
-        list.retain_mut(|st| st.write_all(ev.as_bytes()).and_then(|_| st.flush()).is_ok());
-        sent += list.len();
-    }
-    Ok(sent)
+    let s = lock(&state.0)
+        .clone()
+        .ok_or("The MCP server is not running.")?;
+    Ok(send_event(
+        &s.streams,
+        session.as_deref(),
+        &sse_event(&body),
+    ))
 }
 
 /// Ends a session (the user revoked its client): its streams close and later requests get 404.
@@ -1135,5 +1182,55 @@ mod tests {
         );
         assert_eq!(sse_event("a\nb"), "event: message\ndata: a\ndata: b\n\n");
         assert!(valid_session("0a1b") && !valid_session("") && !valid_session("a\nb"));
+    }
+
+    fn pair() -> (TcpStream, TcpStream) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let far = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        (l.accept().unwrap().0, far)
+    }
+
+    #[test]
+    fn a_dripping_request_ends_in_time() {
+        let (mut near, mut far) = pair();
+        thread::spawn(move || {
+            while far.write_all(b"x").is_ok() {
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let start = Instant::now();
+        let mut chunk = [0u8; 16];
+        while read_by(&mut near, &mut chunk, start + Duration::from_millis(300)).is_some() {}
+        assert!(start.elapsed() < Duration::from_secs(3));
+    }
+
+    #[test]
+    fn a_client_that_does_not_read_holds_up_nobody() {
+        let (slow, _far) = pair();
+        let (good, mut reader) = pair();
+        let stream = |io| {
+            Arc::new(EventStream {
+                io,
+                turn: Mutex::new(()),
+            })
+        };
+        let slow = stream(slow);
+        let map = Arc::new(Mutex::new(HashMap::from([
+            ("slow".to_string(), vec![Arc::clone(&slow)]),
+            ("good".to_string(), vec![stream(good)]),
+        ])));
+        let busy = lock(&slow.turn); // a message is on its way to a client that does not read
+        let other = Arc::clone(&map);
+        let blocked = thread::spawn(move || send_event(&other, None, "all"));
+        thread::sleep(Duration::from_millis(100));
+        assert!(send_event(&map, Some("good"), "hi") == 1);
+        let mut got = [0u8; 2];
+        reader.read_exact(&mut got).unwrap();
+        // closing does not wait either, and a closed stream leaves the list
+        slow.io.shutdown(Shutdown::Both).unwrap();
+        drop(busy);
+        assert_eq!(blocked.join().unwrap(), 1);
+        assert!(lock(&map)["slow"].is_empty());
+        assert_eq!(lock(&map)["good"].len(), 1);
     }
 }
