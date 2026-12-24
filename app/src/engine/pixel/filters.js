@@ -166,7 +166,7 @@ export const FILTERS = {
       intControl("seed", "Seed", 0, 99999, 1, { hint: "The same seed always produces the same noise pattern." }),
     ],
     {},
-    (img, p) => noiseAdd(img, p.amount, p.distribution !== "uniform", p.monochrome, p.seed),
+    (img, p, ctx) => noiseAdd(img, p.amount, p.distribution !== "uniform", p.monochrome, p.seed, ctx),
   ),
 
   denoise: defineEffect(
@@ -262,7 +262,7 @@ export const FILTERS = {
       range("mix", "Mix With Original", 0, 100, 100, { unit: "%" }),
     ],
     {},
-    (img, p, ctx) => halftone(img, p.size * ctx.scale, p.angle, p.mode, p.mix / 100),
+    (img, p, ctx) => halftone(img, p.size * ctx.scale, p.angle, p.mode, p.mix / 100, ctx),
   ),
 
   bloom: defineEffect(

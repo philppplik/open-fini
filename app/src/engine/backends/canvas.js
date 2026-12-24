@@ -100,7 +100,7 @@ function scaleOf(m) {
   return Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
 }
 
-function rectOfTransformed(b, m) {
+export function rectOfTransformed(b, m) {
   const xs = [];
   const ys = [];
   for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]) {
@@ -133,6 +133,8 @@ function intersectRect(a, b) {
 export function drawDisplayList(ctx, dl, o) {
   const base = o.base || IDENT;
   const st = { pool: o.pool, region: o.region || { x: 0, y: 0, w: ctx.canvas.width, h: ctx.canvas.height }, scale: scaleOf(base), draft: !!o.draft, fastAdjust: !!o.fastAdjust };
+  // where the picture begins (ctx pixels) and its width (page pixels): grain and dots of adjustments keep their place
+  st.field = { x: base[4], y: base[5], w: dl.width || st.region.w / st.scale };
   drawItems(ctx, dl.items, base, st);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -258,10 +260,13 @@ function drawGroup(ctx, g, base, st) {
 function drawIsolated(ctx, g, m2, st) {
   // Device-space bounds of the group, limited to the visible region.
   let dev = st.region;
+  let field = st.field;
   const interior = g._ib || (g._ib = interiorBounds(g));
   if (interior) {
     const r = rectOfTransformed(interior, m2);
     const pad = 2;
+    const k = st.scale;
+    field = { x: field.x + (Math.floor((r.x - field.x) / k + 1e-6) - pad) * k, y: field.y + (Math.floor((r.y - field.y) / k + 1e-6) - pad) * k, w: Math.ceil(r.w / k - 1e-6) + pad * 2 };
     dev = intersectRect({ x: Math.floor(r.x) - pad, y: Math.floor(r.y) - pad, w: Math.ceil(r.w) + pad * 2, h: Math.ceil(r.h) + pad * 2 }, st.region);
   }
   if (!dev) return;
@@ -273,7 +278,7 @@ function drawIsolated(ctx, g, m2, st) {
   const off = st.pool.get(w, h);
   const octx = st.pool.ctx(off);
   const base2 = [m2[0], m2[1], m2[2], m2[3], m2[4] - x, m2[5] - y];
-  const inner = { ...st, region: { x: 0, y: 0, w, h } };
+  const inner = { ...st, region: { x: 0, y: 0, w, h }, field: { x: field.x - x, y: field.y - y, w: field.w } };
   drawItems(octx, g.items, base2, inner);
   octx.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -302,7 +307,7 @@ function drawIsolated(ctx, g, m2, st) {
 }
 
 /** Bounds of an isolated group's content in its interior space (includes fx growth). */
-function interiorBounds(g) {
+export function interiorBounds(g) {
   let b = null;
   const add = (r) => {
     if (!r) return;
@@ -425,7 +430,7 @@ function drawAdjust(ctx, it, base, st) {
   const blended = !!it.mask || k < 0.999;
   const orig = blended ? new Uint8ClampedArray(img.data) : null;
   const params = { ...eff.defaults, ...it.params };
-  const res = eff.apply({ width: rw, height: rh, data: img.data }, params, { scale: st.scale });
+  const res = eff.apply({ width: rw, height: rh, data: img.data }, params, { scale: st.scale, x: rx - st.field.x, y: ry - st.field.y, w: st.field.w });
   const out = res && res.data ? res.data : img.data;
   if (it.mask) {
     const mc = st.pool.get(rw, rh);
@@ -464,7 +469,7 @@ function drawAdjustHalf(ctx, it, eff, st, rx, ry, rw, rh) {
   sctx.imageSmoothingQuality = "low";
   sctx.drawImage(ctx.canvas, rx, ry, rw, rh, 0, 0, hw, hh);
   const img = sctx.getImageData(0, 0, hw, hh);
-  const res = eff.apply({ width: hw, height: hh, data: img.data }, { ...eff.defaults, ...it.params }, { scale: st.scale * 0.5 });
+  const res = eff.apply({ width: hw, height: hh, data: img.data }, { ...eff.defaults, ...it.params }, { scale: st.scale * 0.5, x: (rx - st.field.x) / 2, y: (ry - st.field.y) / 2, w: st.field.w });
   if (res && res.data && res.data !== img.data) img.data.set(res.data);
   sctx.putImageData(img, 0, 0);
   ctx.save();
@@ -616,12 +621,20 @@ export function renderToCanvas(dl, { scale = 1, bg = null, crop = null, pool = n
   const h = Math.max(1, Math.round(height ?? chh * scale));
   const canvas = createCanvas(w, h);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (bg) {
+  const paper = () => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-  }
+  };
+  // adjustments change the layers, not the page color: the same as in the editor (ui/canvas-view.js)
+  const after = !!bg && dlHasAdjust(dl.items);
+  if (bg && !after) paper();
   const sx = w / cw;
   const sy = h / chh;
   drawDisplayList(ctx, dl, { base: [sx, 0, 0, sy, -cx * sx, -cy * sy], region: { x: 0, y: 0, w, h }, pool });
+  if (after) {
+    ctx.globalCompositeOperation = "destination-over";
+    paper();
+    ctx.globalCompositeOperation = "source-over";
+  }
   return canvas;
 }

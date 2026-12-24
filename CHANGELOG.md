@@ -29,6 +29,11 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **Adjustments and live filters**:
+  - *Apply to the selected layer only* works on pictures, shapes and text; it stopped with an error before.
+  - SVG and PDF exports keep shapes and real text. Only what lies below an adjustment becomes a picture (with masks: only the layers in the masked area; inside an isolated group: only this group), and a note says so.
+  - PNG, JPG, SVG and PDF show a page with adjustments like the editor: the page color stays as it is.
+  - *Halftone* and *Add Noise* look the same at every zoom, while scrolling and in exports. At 100 % nothing changes for existing files.
 - **Proto Studio shows frames as they are**:
   - Frames no longer turn into gray boxes when you zoom out (only on pages with more than 5,000 layers).
   - A frame that was moved or changed outside the view or while zoomed out no longer stays empty or shows its old state.
