@@ -265,6 +265,52 @@
       "file": "packages/openfini.palette-pro-1.1.0.ofext"
     },
     {
+      "id": "openfini.paper-maker",
+      "name": "Calendar & Paper Maker",
+      "description": "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.",
+      "panels": [
+        "Calendar & Paper Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Kalender und Papier",
+          "description": "Erstellt Kalender, Wochenpläne, Listen zum Abhaken von Gewohnheiten sowie liniertes, kariertes, gepunktetes, isometrisches oder Notenpapier in der genauen Größe.",
+          "panels": [
+            "Kalender und Papier"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "calendar",
+        "planner",
+        "grid",
+        "ruled",
+        "music",
+        "print"
+      ],
+      "preview": "previews/openfini.paper-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.paper-maker-1.0.0.ofext"
+    },
+    {
       "id": "openfini.pattern-maker",
       "name": "Pattern Maker",
       "description": "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.",
