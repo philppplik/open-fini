@@ -518,10 +518,13 @@ export class ExtensionHost extends Emitter {
     if (ext.scope || !doc) return null;
     const scope = (ext.scope = { doc });
     const mark = historyMark(doc.history);
+    const open = [...app.docs];
     return () => {
       if (ext.scope !== scope) return;
       ext.scope = null;
       if (app.docs.includes(doc) && mergeSince(doc.history, mark, label)) app.emit("render");
+      // a document the extension opened: what it put there is one step too
+      for (const d of app.docs) if (!open.includes(d) && d.history) mergeSince(d.history, { before: null }, label);
     };
   }
 
@@ -676,8 +679,8 @@ export class ExtensionHost extends Emitter {
       const d = app.doc;
       const pg = app.page;
       if (!d) return null;
-      if (!pg) return { name: d.name, index: 0, count: 0, width: 0, height: 0, studio: app.studio, website: !!d.web };
-      return { name: d.name, index: d.pages.indexOf(pg), count: d.pages.length, width: Math.round(pg.w), height: Math.round(pg.h), studio: app.studio, website: !!d.web };
+      if (!pg) return { name: d.name, index: 0, count: 0, width: 0, height: 0, dpi: 96, kind: d.web ? "website" : d.office?.kind || "", studio: app.studio, website: !!d.web };
+      return { name: d.name, index: d.pages.indexOf(pg), count: d.pages.length, width: Math.round(pg.w), height: Math.round(pg.h), dpi: d.dpi || 96, kind: d.web ? "website" : d.office?.kind || "design", studio: app.studio, website: !!d.web };
     };
     H["document.readSelection"] = () => this.runTool("get_selection", {});
     H["document.readLayers"] = (p) => this.runTool("list_layers", v.obj(p));
@@ -685,6 +688,10 @@ export class ExtensionHost extends Emitter {
     H["document.callTool"] = (p) => this.runTool(v.str(p.name, "name", { max: 64 }), v.obj(p.args, "args"), { ext });
     H["document.beginGroup"] = (p) => this.#beginGroup(ext, v.str(p.label ?? "Edit", "label", { max: 80, min: 1 }));
     H["document.endGroup"] = (p) => (this.#endGroup(ext, v.num(p.id, "id", { min: 0, max: 1e9 })), null);
+    H["document.place"] = async (p) => {
+      const { placeForExtension } = await import("./place-api.js");
+      return this.#undoScope(ext, `${ext.name}: ${String(p?.name || "Drawing").slice(0, 60)}`, () => placeForExtension(app, p, (name, args) => this.runTool(name, args)));
+    };
     H["document.export"] = async (p) => (await import("./export-api.js")).exportForExtension(app, p);
     H["panel.getState"] = (_p, meta) => jsonSafe(ext.panelState.get(this.#panelOf(ext, meta)));
     H["panel.setState"] = (p, meta) => {

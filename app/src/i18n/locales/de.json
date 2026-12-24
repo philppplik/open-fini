@@ -7851,5 +7851,6 @@
   "{name} was stopped": "{name} wurde angehalten",
   "{name} was updated.": "{name} wurde aktualisiert.",
   "{name}: Open Panel": "{name}: Bedienfeld öffnen",
-  "{name}: Open {panel}": "{name}: {panel} öffnen"
+  "{name}: Open {panel}": "{name}: {panel} öffnen",
+  "Pictures cannot be placed here. Save it as a file instead.": "Hier lassen sich keine Bilder einfügen. Speichere es stattdessen als Datei."
 }

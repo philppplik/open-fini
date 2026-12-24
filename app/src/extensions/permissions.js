@@ -66,6 +66,7 @@ export const METHOD_PERMISSIONS = {
   "network.fetch": "", // decided per URL origin
   "files.open": "files",
   "files.save": "files",
+  "document.place": "document.write",
   "document.export": "export",
   "events.subscribe": "", // decided per event
   "vibe.registerTool": "vibe",

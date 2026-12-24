@@ -87,6 +87,98 @@
       "file": "packages/openfini.batch-export-1.1.0.ofext"
     },
     {
+      "id": "openfini.box-maker",
+      "name": "Box & Envelope Maker",
+      "description": "Draws cutting patterns for folding boxes, trays, lids, sleeves and envelopes that fit your content, with cut and fold lines.",
+      "panels": [
+        "Box & Envelope Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Schachteln und Umschläge",
+          "description": "Zeichnet Schnittmuster für Faltschachteln, Schalen, Deckel, Banderolen und Umschläge, die zu deinem Inhalt passen, mit Schnitt- und Falzlinien.",
+          "panels": [
+            "Schachteln und Umschläge"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "packaging",
+        "dieline",
+        "box",
+        "envelope",
+        "fold",
+        "cut"
+      ],
+      "preview": "previews/openfini.box-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.box-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.code-maker",
+      "name": "QR & Barcode Maker",
+      "description": "Makes QR codes for links, Wi-Fi, contacts and payments, and barcodes for products, and checks whether they can be printed and scanned.",
+      "panels": [
+        "QR & Barcode Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "QR- und Barcodes",
+          "description": "Erstellt QR-Codes für Links, WLAN, Kontakte und Zahlungen sowie Barcodes für Produkte und prüft, ob sie sich drucken und scannen lassen.",
+          "panels": [
+            "QR- und Barcodes"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "qr",
+        "barcode",
+        "ean",
+        "upc",
+        "wifi",
+        "print"
+      ],
+      "preview": "previews/openfini.code-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.code-maker-1.0.0.ofext"
+    },
+    {
       "id": "openfini.code-tools",
       "name": "Code Snippets & Formatter",
       "description": "Ready-made and own snippets, and tidying, sorting or shrinking HTML, CSS, JavaScript and JSON files.",
@@ -217,6 +309,187 @@
       ],
       "icon": "eyedropper",
       "file": "packages/openfini.palette-pro-1.1.0.ofext"
+    },
+    {
+      "id": "openfini.paper-maker",
+      "name": "Calendar & Paper Maker",
+      "description": "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.",
+      "panels": [
+        "Calendar & Paper Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Kalender und Papier",
+          "description": "Erstellt Kalender, Wochenpläne, Listen zum Abhaken von Gewohnheiten sowie liniertes, kariertes, gepunktetes, isometrisches oder Notenpapier in der genauen Größe.",
+          "panels": [
+            "Kalender und Papier"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "calendar",
+        "planner",
+        "grid",
+        "ruled",
+        "music",
+        "print"
+      ],
+      "preview": "previews/openfini.paper-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.paper-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.pattern-maker",
+      "name": "Pattern Maker",
+      "description": "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.",
+      "panels": [
+        "Pattern Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Muster",
+          "description": "Zeichnet Muster ohne sichtbare Naht in deinen Farben, zum Beispiel Punkte, Vichy-Karo, Wellen, Schuppen und Terrazzo.",
+          "panels": [
+            "Muster"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "pattern",
+        "texture",
+        "background",
+        "seamless",
+        "wallpaper"
+      ],
+      "preview": "previews/openfini.pattern-maker.svg",
+      "tools": 2,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.pattern-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.print-sheet",
+      "name": "Cards on a Sheet",
+      "description": "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.",
+      "panels": [
+        "Cards on a Sheet"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Karten auf einem Bogen",
+          "description": "Setzt viele Visitenkarten, Etiketten, Tickets oder Namensschilder auf einen Bogen Papier, mit Schnittmarken.",
+          "panels": [
+            "Karten auf einem Bogen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "imposition",
+        "n-up",
+        "business card",
+        "label",
+        "crop marks",
+        "bleed"
+      ],
+      "preview": "previews/openfini.print-sheet.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.print-sheet-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.technical-shapes",
+      "name": "Technical Shapes",
+      "description": "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.",
+      "panels": [
+        "Technical Shapes"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Technische Formen",
+          "description": "Zeichnet Zahnräder, Schrauben, Scheiben mit Löchern, Lineale und Winkelmesser in genauen Millimetern, für Zeichnungen, Laserschneider und 3D-Drucker.",
+          "panels": [
+            "Technische Formen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "gear",
+        "bolt",
+        "flange",
+        "ruler",
+        "engineering",
+        "cad"
+      ],
+      "preview": "previews/openfini.technical-shapes.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.technical-shapes-1.0.0.ofext"
     }
   ]
 }

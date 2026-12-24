@@ -7,6 +7,14 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
+  - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
+  - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
+  - *Calendar & Paper Maker*: calendars, plans, ruled, squared, dotted, isometric and music paper.
+  - *Cards on a Sheet*: business cards, labels or name badges on one sheet with crop marks.
+  - *Box & Envelope Maker*: cutting patterns that fit your content.
+  - *Technical Shapes*: gears, bolts, discs with holes, rulers and protractors in exact millimeters.
+- `ofini extension list | show | run`: the tools of the built-in extensions on the command line ([guide](docs/cli.md#extensions)).
 - **Talk to OpenFini** ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app), [ADR 0046](docs/adr/0046-voice-control.md)): press *Talk* at the bottom of the window and say "open World Studio", "make the headline bigger", "undo that" or "stop", in German or English. These commands need no language model. Everything else goes to the assistant, which answers in short spoken sentences. "No, the other one" corrects it. Deleting, sharing and other risky actions wait until you name the thing or click; the microphone is off until you press it.
 - **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
 - **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
@@ -14,6 +22,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
