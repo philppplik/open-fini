@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand. The extension repairs added 1 KiB. The new extension manager and the shared panel controls (loaded on demand) add 10 KiB of shell JS; extension packages moved to the on-demand group, so the total shrank to 4771 plus 3.",
-  "shellJsGzipKiB": 3589,
+  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand. The extension repairs added 1 KiB. The new extension manager and the shared panel controls (loaded on demand) add 10 KiB of shell JS; extension packages moved to the on-demand group, so the total shrank to 4771 plus 3. Placing drawings for extensions and larger QR codes add 3 KiB of shell JS (3592.3); the pictures of the extensions count as on demand like their packages (total 4772.8).",
+  "shellJsGzipKiB": 3595,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4774
+  "totalGzipKiB": 4776
 }
