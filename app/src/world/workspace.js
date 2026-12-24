@@ -296,9 +296,15 @@ export function mountWorld(host, doc, app) {
     const focused = bar.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
     bar.replaceChildren(...[modeGroup(), group(t("Tools"), tool("select", "cursor", t("Select"), simple ? "tool.select" : ""), tool("move", "crosshair", t("Move"), simple ? "tool.move" : "transform.move"), tool("rotate", "arrow-repeat", t("Rotate"), simple ? "tool.rotate" : "transform.rotate"), tool("scale", "arrows-expand", t("Scale"), simple ? "tool.scale" : "transform.scale")), edit ? meshTools() : null, state.tool === "select" ? selectOptions() : transformOptions(), h("div.of-world__spacer"),
       group(t("Shading"), shade("wireframe", "globe2", t("Wireframe")), shade("solid", "circle", t("Solid")), shade("material", "circle-half", t("Material preview")), shade("rendered", "sun", t("Rendered")), iconBtn("transparency", t("X-ray (Alt+Z)"), state.xray, () => api.toggleXray())),
-      group(t("View"), menuBtn("layers-half", t("Overlays"), () => ["world.grid.toggle", "world.overlay.stats", "world.overlay.orientation", "world.overlay.normals", "world.overlay.marks"]), menuBtn("camera-reels", t("Views"), () => VIEW_MENU), edit ? null : iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro }))].filter(Boolean));
+      sendGroup(), group(t("View"), menuBtn("layers-half", t("Overlays"), () => ["world.grid.toggle", "world.overlay.stats", "world.overlay.orientation", "world.overlay.normals", "world.overlay.marks"]), menuBtn("camera-reels", t("Views"), () => VIEW_MENU), edit ? null : iconBtn("plus-square", t("Add (Shift+A)"), null, (e) => api.addMenu(e.currentTarget), { disabled: ro }))].filter(Boolean));
     if (focused) [...bar.querySelectorAll("button, select, input")].find((x) => x.getAttribute("aria-label") === focused)?.focus();
     renderWayBack();
+  }
+
+  /** The way out: one button into a film, everything else in the menu beside it. */
+  function sendGroup() {
+    const b = h("button.of-world__btn.is-text.of-world__send", { type: "button", title: t("Put this scene on the timeline of a film (linked: later changes can be taken over)"), onclick: () => app.run("world.send.scene") }, h("sl-icon", { name: "scene", library: "of" }), h("span", t("Send to Scene")));
+    return group(t("Render and send"), b, menuBtn("camera", t("Render and send"), () => ["world.render.video", "world.render.still", "-", "world.send.new", "world.send.copy", "world.send.pixel"]));
   }
 
   /** The button into edit mode; in edit mode the way back and vertex, edge and face mode. */
@@ -866,8 +872,8 @@ export function mountWorld(host, doc, app) {
     },
     /** Exports for the assistant: the file name, or null when the person chose none. */
     exportAs: async (format) => (await import("./files.js")).exportScene(app, api, format, { strict: true }),
-    /** Renders into a new Scene Studio document (to-scene.js). */
-    toScene: async (o) => (await import("./to-scene.js")).toScene(app, api, o),
+    /** Puts this scene into a film as a linked clip (render-out.js ▸ sendToScene). */
+    toScene: async ({ view, ...o } = {}) => (await import("./render-out.js")).sendToScene(app, { doc, model: prj.model, view: { scene: ctl.scene, ...view }, ...o }),
     /** A rendered picture for the assistant (view.js ▸ picture). */
     picture: (o) => view.picture(o),
     /** Shows what changed when it lies outside the view (the assistant builds while a person watches). */

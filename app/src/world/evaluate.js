@@ -1,7 +1,7 @@
 // Live modifier stacks for the World Studio viewport: resolves a mesh node with modifiers to its evaluated geometry in
 // the worker pool (job `world.evaluate`, engine/world/mods/). Pure apart from the injected job runner; tested in Node.
 //
-//   createEvaluator({ run, onReady }) → {
+//   createEvaluator({ run, onReady, mode }) → {   `mode`: "view" (default) or "render" (final renders: render levels)
 //     resolve(node, model) → MeshData | null   the geometry to draw now: without modifiers the base; with modifiers
 //                                              the last finished result (the base until the first one is there)
 //     changed(model) → ids                     nodes whose stack depends on other nodes (cutters, mirror and array
@@ -104,7 +104,7 @@ export async function evaluateAll(model, run) {
   return { model: { ...model, nodes }, meshes, warnings };
 }
 
-export function createEvaluator({ run, onReady = () => {} }) {
+export function createEvaluator({ run, onReady = () => {}, mode = "view" }) {
   const states = new Map(); // node id → { sig, data, warnings, running, next }
   const lives = new Map(); // node id → { mesh, data }
   let pending = 0;
@@ -125,7 +125,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
           st.data = data;
           st.warnings = r.warnings || [];
           st.sig = req.sig;
-          setEvaluated(req.node, { data, bounds: meshBounds(data) });
+          if (mode === "view") setEvaluated(req.node, { data, bounds: meshBounds(data) });
         },
         (err) => {
           st.data = null;
@@ -149,7 +149,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
 
   function resolve(node, model) {
     if (node?.type !== "mesh") return null;
-    if (!activeMods(node).length) {
+    if (!activeMods(node, mode).length) {
       states.delete(node.id);
       return baseData(node, model);
     }
@@ -157,7 +157,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
     if (!base) return null;
     let st = states.get(node.id);
     if (!st) states.set(node.id, (st = { sig: null, data: null, warnings: [], running: null, next: null }));
-    const req = request(node, model, "view", kernelMesh);
+    const req = request(node, model, mode, kernelMesh);
     if (!sameSig(req.sig, st.sig)) {
       if (!st.running) start(st, req);
       else st.next = sameSig(req.sig, st.running) ? null : req;
@@ -179,8 +179,8 @@ export function createEvaluator({ run, onReady = () => {} }) {
           states.delete(id);
           continue;
         }
-        if (!stackRefs(n, model).size && !usesWorld(n) && !materialRefs(n.mods).length) continue;
-        const { sig } = request(n, model, "view", kernelMesh);
+        if (!stackRefs(n, model, mode).size && !usesWorld(n, mode) && !materialRefs(n.mods).length) continue;
+        const { sig } = request(n, model, mode, kernelMesh);
         if (!sameSig(sig, st.next?.sig || st.running || st.sig)) out.push(id);
       }
       return out;
@@ -190,7 +190,7 @@ export function createEvaluator({ run, onReady = () => {} }) {
       const out = new Set();
       for (const id of states.keys()) {
         const n = model.nodes[id];
-        if (n) cuttersOf(n, model, "view", out);
+        if (n) cuttersOf(n, model, mode, out);
       }
       return out;
     },

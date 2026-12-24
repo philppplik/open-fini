@@ -4,21 +4,31 @@
 //
 //   renderExact(store, model, t, { seq, scale, ... }) → Promise<canvas>
 //   createExactRenderer(store, { fast }) → { render(model, t, opts) → Promise<canvas>, canvas }   reuses one canvas
+//     `samples` in opts: quality of 3D scene clips (default 8), `signal` stops one of their frames
 //     (export loop); `fast`: sources are decoded sequentially with WebCodecs where possible (store.frameAt)
 // Invariant: sources are captured as bitmaps per clip before drawing, so two clips of the same media item at
 // different times (picture in picture, a dissolve into the same file) each get their own frame.
 import { frameState } from "./evaluate.js";
 import { sequence, MAX_NESTING } from "./model.js";
+import { isTrack } from "./keyframes.js";
 import { createCompositor, makeCanvas } from "./render.js";
 
 // A clip at a source time: a composition used twice at different times shows the same clip at two times.
 const keyOf = (clipId, time) => `${clipId}@${Math.round((time ?? 0) * 1e5)}`;
 
+/** Pixels a 3D scene clip needs at `scale`: its size on screen at its largest, so an enlarged clip stays sharp. */
+export function worldSize(md, c, scale) {
+  const most = (v) => (isTrack(v) ? Math.max(...v.kf.map((k) => Math.abs(k.v))) : Math.abs(v ?? 1));
+  const k = Math.max(0.05, Math.min(4, Math.max(most(c.sx), most(c.sy)))) * scale;
+  const fit = Math.min(k, 8192 / Math.max(md.w, md.h, 1));
+  return { width: Math.max(2, Math.round(md.w * fit)), height: Math.max(2, Math.round(md.h * fit)) };
+}
+
 // Collects every media layer of the frame (through nested compositions) as { key → { media, time } }.
 function wanted(model, t, seq, out = new Map(), depth = 0) {
   for (const layer of frameState(model, t, { seq }).layers) {
     const c = layer.clip;
-    if (c.type === "video" || c.type === "image") out.set(keyOf(c.id, layer.time), { media: c.media, time: layer.time ?? 0 });
+    if (c.type === "video" || c.type === "image" || c.type === "world") out.set(keyOf(c.id, layer.time), { media: c.media, time: layer.time ?? 0, ...(c.type === "world" ? { clip: c } : {}) });
     else if (c.type === "comp" && depth < MAX_NESTING && model.comps[c.comp]) wanted(model, layer.time, c.comp, out, depth + 1);
   }
   return out;
@@ -44,7 +54,8 @@ export function createExactRenderer(store, { fast = false } = {}) {
       frames.clear();
       // sequential on purpose: one element per media item serves all its clips
       for (const [id, need] of wanted(model, t, opts.seq)) {
-        const src = await store.frameAt(need.media, need.time, fast ? { fast } : undefined);
+        const world = need.clip ? { clip: need.clip, ...worldSize(model.media[need.media], need.clip, scale), samples: opts.samples, signal: opts.signal } : {};
+        const src = await store.frameAt(need.media, need.time, fast || need.clip ? { fast, ...world } : undefined);
         if (!src) continue;
         try {
           if (src instanceof ImageBitmap || src instanceof HTMLImageElement) frames.set(id, src);

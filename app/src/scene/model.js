@@ -3,21 +3,24 @@
 // clips (the renderer and the timeline cache by object identity).
 //
 // Model (a sequence plus its media and pre-compositions)
-//   { version: 2, title, width, height, fps, background: "#000000",
+//   { version: 5, title, width, height, fps, background: "#000000",
 //     tracks: [{ id, kind: "video"|"audio", name, muted, hidden, locked }]   display order, top first; the LAST video
 //                                                                           track is the bottom layer of the picture
 //     clips: { <id>: Clip }, markers: [{ id, t, name, color }], range: { in, out } | null (I/O marks),
 //     comps: { <id>: { id, name, width, height, tracks, clips, markers } }   pre-compositions: the same shape as a
 //                                                    sequence; their clips may use other compositions (nesting) but
 //                                                    never themselves (cycles are refused and repaired on load)
-//     media: { <id>: { id, kind: "video"|"audio"|"image", mime, name, duration, w, h, hasAudio, bytes,
+//     media: { <id>: { id, kind: "video"|"audio"|"image"|"world", mime, name, duration, w, h, hasAudio, bytes,
 //                      path?, size?, hash? } },   format 4: referenced file on the desktop (scene/media-refs.js)
+//     links: { <mediaId>: Link }                 original and version of linked content (core/links.js), format 5
 //     analysis: { <mediaId>: { transcript?, shots?, silence?, beats?, loudness? } }   see scene/analysis.js }
 // Clip
-//   { id, track, type: "video"|"audio"|"image"|"text"|"shape"|"solid"|"adjustment"|"comp", name,
+//   { id, track, type: "video"|"audio"|"image"|"world"|"text"|"shape"|"solid"|"adjustment"|"comp", name,
 //     start, dur          seconds on the timeline (always on the frame grid)
 //     in, speed           source offset in seconds and playback rate (media and comp clips)
 //     media | comp        id of the source
+//     view: { scene, camera, transparent }   3D scene clips: what of the World document is seen (null: its own camera
+//                         with its cuts); such a clip may be longer than its animation (scene/world-link.js)
 //     x, y                center of the layer in sequence pixels      ┐
 //     sx, sy              scale (1 = 100 %)                           │ animatable: a constant or a keyframe track
 //     rot                 degrees clockwise                           │ (scene/keyframes.js); keyframe times are
@@ -45,14 +48,19 @@
 // 3 = anchor point (ax, ay), keyframes inside crop / mask / text / shape (NESTED_ANIMATABLE), time remapping of
 // video clips (reverse, freeze frames, speed ramps), clip label colors, links, disabled clips (off), track solo;
 // 4 = referenced media (path, size, hash on a media item; its bytes are read from the file, not stored), reversed
-//     audio clips (rev: the source range plays backwards).
+//     audio clips (rev: the source range plays backwards);
+// 5 = 3D scenes of the World Studio as clips (type and media kind "world", view) and links.
 // Every addition is optional, so a version 1 file loads unchanged and evaluates to the same frames.
 import { normBehaviors, normalizeParents } from "./rig.js";
+import { normalizeLinks } from "../core/links.js";
 import { valueAt, isTrack, setKeyframe as kfSet, removeKeyframe as kfRemove, retime, normalizeValue, applyEasing, setTangents as kfTangents, tangentsOf, moveKeys, pasteKeys as kfPaste } from "./keyframes.js";
 
-export const SCENE_VERSION = 4;
-export const CLIP_TYPES = ["video", "audio", "image", "text", "shape", "solid", "adjustment", "comp"];
-export const VISUAL_TYPES = ["video", "image", "text", "shape", "solid", "adjustment", "comp"];
+export const SCENE_VERSION = 5;
+export const CLIP_TYPES = ["video", "audio", "image", "world", "text", "shape", "solid", "adjustment", "comp"];
+export const VISUAL_TYPES = ["video", "image", "world", "text", "shape", "solid", "adjustment", "comp"];
+/** Clip types that show a moving source: time remapping, reverse and freeze frames work on them. */
+export const TIMED_TYPES = ["video", "world", "comp"];
+export const MEDIA_KINDS = ["video", "audio", "image", "world"];
 export const ANIMATABLE = ["x", "y", "sx", "sy", "rot", "opacity", "volume", "pan", "remap", "ax", "ay"];
 /** Format 3: optional animatable fields of picture clips with their default (absent = default): the anchor point. */
 export const OPTIONAL_ANIMATABLE = { ax: 0, ay: 0 };
@@ -137,6 +145,7 @@ export function emptyScene({ title = "", preset = "1080p", width, height, fps } 
     range: null,
     comps: {},
     media: {},
+    links: {},
     analysis: {},
   };
 }
@@ -146,7 +155,7 @@ export function sequence(model, seqId = "main") {
   if (!seqId || seqId === "main") return model;
   const c = model.comps?.[seqId];
   if (!c) throw new Error(`There is no composition “${seqId}”.`);
-  return { ...c, fps: model.fps, media: model.media, comps: model.comps };
+  return { ...c, fps: model.fps, media: model.media, comps: model.comps, links: model.links };
 }
 
 /** Applies `fn(sequence) → sequence` to the root or to a pre-composition and returns the new model. */
@@ -161,8 +170,8 @@ export function inSequence(model, seqId, fn) {
  */
 export function commitSequence(model, seqId, next) {
   if (!seqId || seqId === "main") return next;
-  const { fps: _f, media, comps, analysis: _a, version: _v, title: _t, background: _b, range: _r, ...comp } = next;
-  return { ...model, media: media || model.media, comps: { ...(comps || model.comps), [seqId]: comp } };
+  const { fps: _f, media, comps, links, analysis: _a, version: _v, title: _t, background: _b, range: _r, ...comp } = next;
+  return { ...model, media: media || model.media, links: links || model.links, comps: { ...(comps || model.comps), [seqId]: comp } };
 }
 
 // ---------------------------------------------------------------------------------------------- compositions
@@ -328,12 +337,12 @@ export function normalizeClip(m, c) {
     start: snapT(m, c.start),
     dur: Math.max(1 / m.fps, snapT(m, num(c.dur, 5))),
   };
-  if (["video", "audio", "comp"].includes(type)) {
+  if (["video", "audio", "world", "comp"].includes(type)) {
     out.in = Math.max(0, num(c.in, 0));
     out.speed = clamp(num(c.speed, 1), 0.05, 20);
   }
-  if (type === "video" || type === "audio" || type === "image") out.media = String(c.media || "");
-  if (type === "comp" || type === "video") {
+  if (MEDIA_KINDS.includes(type)) out.media = String(c.media || "");
+  if (TIMED_TYPES.includes(type)) {
     const remap = c.remap === undefined || c.remap === null ? undefined : normalizeValue(c.remap, undefined);
     if (typeof remap === "number" || isTrack(remap)) out.remap = typeof remap === "number" ? Math.max(0, remap) : remap;
   }
@@ -341,6 +350,7 @@ export function normalizeClip(m, c) {
     out.comp = String(c.comp || "");
     if (c.collapse) out.collapse = true;
   }
+  if (type === "world") out.view = { scene: isId(c.view?.scene) ? c.view.scene : null, camera: isId(c.view?.camera) ? c.view.camera : null, transparent: !!c.view?.transparent };
   // format 3: label color, link group, disabled
   if (typeof c.label === "string" && /^#[0-9a-f]{6}$/i.test(c.label)) out.label = c.label;
   if (isId(c.link)) out.link = c.link;
@@ -419,8 +429,8 @@ export function normalizeScene(raw) {
   const media = {};
   for (const [id, x] of Object.entries(raw?.media || {})) {
     if (!isId(id) || !x) continue;
-    const kind = ["video", "audio", "image"].includes(x.kind) ? x.kind : /^video\//.test(x.mime) ? "video" : /^audio\//.test(x.mime) ? "audio" : "image";
-    media[id] = { id, kind, mime: String(x.mime || ""), name: String(x.name || ""), duration: Math.max(0, num(x.duration)), w: Math.max(0, num(x.w)), h: Math.max(0, num(x.h)), hasAudio: x.hasAudio ?? kind !== "image", ...(x.bytes ? { bytes: x.bytes } : {}), ...refFields(x) };
+    const kind = MEDIA_KINDS.includes(x.kind) ? x.kind : /^video\//.test(x.mime) ? "video" : /^audio\//.test(x.mime) ? "audio" : "image";
+    media[id] = { id, kind, mime: String(x.mime || ""), name: String(x.name || ""), duration: Math.max(0, num(x.duration)), w: Math.max(0, num(x.w)), h: Math.max(0, num(x.h)), hasAudio: x.hasAudio ?? (kind === "video" || kind === "audio"), ...(x.bytes ? { bytes: x.bytes } : {}), ...refFields(x) };
   }
   const normSeq = (s, shell) => {
     const m = { ...shell, fps: base.fps, media };
@@ -481,13 +491,14 @@ export function normalizeScene(raw) {
     range: r && Number.isFinite(+r.in) && Number.isFinite(+r.out) && +r.out > +r.in ? { in: +r.in, out: +r.out } : null,
     comps,
     media,
+    links: normalizeLinks(raw?.links, (id) => !!media[id]),
     analysis,
   };
 }
 
 /** Natural size of a clip's layer before scaling (media pixels after crop, shape box, sequence for solids). */
 export function layerSize(m, c, textSize) {
-  if (c.type === "video" || c.type === "image") {
+  if (c.type === "video" || c.type === "image" || c.type === "world") {
     const md = m.media[c.media];
     const w = md?.w || m.width;
     const h = md?.h || m.height;
@@ -806,7 +817,7 @@ export function closeGaps(m, trackId = null, from = 0) {
 export function slipClip(m, id, delta) {
   const c = must(m, id);
   if (c.in === undefined) return m;
-  const max = Math.max(0, (m.media[c.media]?.duration ?? Infinity) - c.dur * c.speed);
+  const max = c.type === "world" ? Infinity : Math.max(0, (m.media[c.media]?.duration ?? Infinity) - c.dur * c.speed);
   return { ...m, clips: { ...m.clips, [id]: { ...c, in: clamp(c.in + num(delta), 0, max) } } };
 }
 
@@ -851,7 +862,7 @@ export function duplicateClips(m, ids, at = null) {
 function propRef(c, path) {
   if (ANIMATABLE.includes(path)) {
     const optional = path in OPTIONAL_ANIMATABLE && c.type !== "audio";
-    if (c[path] === undefined && !(path === "remap" && (c.type === "comp" || c.type === "video")) && !optional) throw new Error(`A ${c.type} clip has no “${path}” property.`);
+    if (c[path] === undefined && !(path === "remap" && TIMED_TYPES.includes(c.type)) && !optional) throw new Error(`A ${c.type} clip has no “${path}” property.`);
     return { get: () => c[path] ?? (optional ? OPTIONAL_ANIMATABLE[path] : undefined), set: (v) => ({ ...c, [path]: v }) };
   }
   const nm = /^(crop|mask|text|shape)\.(\w+)$/.exec(path);
@@ -1032,7 +1043,7 @@ export function keyframesOf(m, id, path) {
  */
 export function setTimeRemap(m, id, on) {
   const c = must(m, id);
-  if (c.type !== "comp" && c.type !== "video") throw new Error("Time remapping is available on video and composition clips.");
+  if (!TIMED_TYPES.includes(c.type)) throw new Error("Time remapping is available on video, 3D scene and composition clips.");
   if (!on) {
     const { remap: _r, ...rest } = c;
     return { ...m, clips: { ...m.clips, [id]: rest } };
@@ -1116,8 +1127,8 @@ function refFields(x) {
 /** Adds a media item (probed by scene/media.js; with `path`, `size`, `hash` it references its file). */
 export function addMedia(m, item) {
   const id = isId(item.id) && !m.media[item.id] ? item.id : newId("md");
-  const kind = ["video", "audio", "image"].includes(item.kind) ? item.kind : "image";
-  const md = { id, kind, mime: String(item.mime || ""), name: String(item.name || "Media").slice(0, 200), duration: Math.max(0, num(item.duration)), w: Math.max(0, num(item.w)), h: Math.max(0, num(item.h)), hasAudio: item.hasAudio ?? kind !== "image", ...(item.bytes ? { bytes: item.bytes } : {}), ...refFields(item) };
+  const kind = MEDIA_KINDS.includes(item.kind) ? item.kind : "image";
+  const md = { id, kind, mime: String(item.mime || ""), name: String(item.name || "Media").slice(0, 200), duration: Math.max(0, num(item.duration)), w: Math.max(0, num(item.w)), h: Math.max(0, num(item.h)), hasAudio: item.hasAudio ?? (kind === "video" || kind === "audio"), ...(item.bytes ? { bytes: item.bytes } : {}), ...refFields(item) };
   return { model: { ...m, media: { ...m.media, [id]: md } }, id };
 }
 
@@ -1134,7 +1145,7 @@ export function relinkMedia(m, id, item) {
   const fit = (clips) => {
     let out = clips;
     for (const c of Object.values(clips)) {
-      if (c.media !== id || md.kind === "image" || !(md.duration > 0) || c.remap !== undefined) continue;
+      if (c.media !== id || md.kind === "image" || md.kind === "world" || !(md.duration > 0) || c.remap !== undefined) continue;
       const max = (md.duration - c.in) / (c.speed || 1);
       if (c.dur > max + 1e-6) {
         if (out === clips) out = { ...clips };
@@ -1164,7 +1175,8 @@ export function removeMedia(m, id) {
   const strip = (clips) => Object.fromEntries(Object.entries(clips).filter(([, c]) => c.media !== id));
   const { [id]: _g, ...media } = m.media;
   const { [id]: _a, ...analysis } = m.analysis || {};
-  return { ...m, media, analysis, clips: strip(m.clips), comps: Object.fromEntries(Object.entries(m.comps).map(([k, c]) => [k, { ...c, clips: strip(c.clips) }])) };
+  const { [id]: _l, ...links } = m.links || {};
+  return { ...m, media, links, analysis, clips: strip(m.clips), comps: Object.fromEntries(Object.entries(m.comps).map(([k, c]) => [k, { ...c, clips: strip(c.clips) }])) };
 }
 
 /** Stores analysis results of a media item (merged per key). */
@@ -1245,6 +1257,7 @@ export function describeClip(m, c) {
   if (c.in !== undefined) Object.assign(o, { sourceIn: r3(c.in), speed: c.speed });
   if (c.media) o.media = c.media;
   if (c.comp) o.comp = c.comp;
+  if (c.view) o.view = c.view;
   if (c.remap !== undefined) o.remap = brief(c.remap);
   if (c.collapse) o.collapse = true;
   if (c.rev) o.reversed = true;
