@@ -324,7 +324,10 @@ test("a token is in no setting, no log and no error text", async () => {
   assert.equal(host.mcpClients().some((x) => "hash" in x), false);
   assert.ok(vibeStore.settings.mcpServer.clients[ids.quiet].hash === sha(token), "only its hash is kept");
   const shown = host.clientConfigs({ url: "http://127.0.0.1:5000/mcp" }, token);
-  assert.ok(Object.values(shown).every((x) => x.includes(token)));
+  // VS Code asks for the token: its settings can be synchronized. No setup is a file of a project.
+  assert.deepEqual(Object.keys(shown).filter((k) => !shown[k].includes(token)), ["vscode"]);
+  assert.ok(JSON.parse(shown.vscode).inputs[0].password);
+  assert.deepEqual(JSON.parse(shown.cursor).mcpServers.openfini.args, ["mcp"]);
 });
 
 test("the shared token of earlier versions goes on as one connection with the safe default", async () => {

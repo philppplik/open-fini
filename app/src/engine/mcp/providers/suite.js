@@ -306,6 +306,7 @@ export function suiteProvider(core) {
         const doc = (note.doc = docId(s, a.document));
         await core.requireDoc(s, doc, "read");
         if (S.profile(s).id === "look") throw new ToolError("You may only look; the person decides which document is in front.", { code: "not_allowed" });
+        core.rateLimit(s, "show");
         await S.show(doc, s);
         return { ok: true, document: doc };
       }

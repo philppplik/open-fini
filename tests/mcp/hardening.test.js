@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createApprovals } from "../../app/src/engine/mcp/approvals.js";
 import { fieldsOf, plain } from "../../app/src/engine/mcp/protocol.js";
+import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
 import { REAL_APP } from "../../app/src/core/real-app.js";
 import { internetBlocked } from "../../app/src/core/security.js";
@@ -441,4 +442,88 @@ test("a palette from text lands in the document of the call", async () => {
   const r = await (await client("pal")).run("import_palette_from_text", { text: "#123456" });
   assert.ok(r.ok, r.text);
   assert.equal(A.swatches.length, n + 1);
+});
+
+test("before the person said yes an agent does not learn the name of a document", async () => {
+  const { app } = await setup("name", { B: "read" });
+  const c = await client("name"); // the person decided about A, and opens another document now
+  const next = Object.assign(new Doc({ name: "Dismissal of Kim", width: 9, height: 9 }), { id: "name-next" });
+  app.openDoc(next);
+  const said = [];
+  for (const [tool, args] of [["list_documents", {}], ["show_document", { document: "nope" }], ["find_tools", { query: "x" }]]) said.push((await c.call(tool, args)).text);
+  said.push(JSON.stringify(await c.rpc("resources/list")));
+  assert.match(said[0], /Document in front/);
+  await host.setDocScope(app, ids.name, next.id, "deny");
+  said.push((await c.call("get_state", { document: next.id })).text, (await c.call("read_log")).text, (await c.call("list_documents")).text);
+  assert.doesNotMatch(said.join("\n"), /Dismissal/);
+});
+
+test("searching online sources of icons asks, the included icons do not", async () => {
+  const { app, A } = await setup("icons");
+  const x = await asking(app, () => [{ id: A.id, title: "A", access: "write", writable: true, active: true }], () => false);
+  await x.run("search_assets", { query: "calendar" });
+  assert.equal(x.asked.length, 0);
+  app.prefs.assetSources = { iconify: { on: true } };
+  await x.run("search_assets", { query: "calendar" });
+  await x.run("place_asset", { id: "iconify:lucide:house" });
+  await x.run("place_asset", { id: "openfini:calendar" });
+  assert.deepEqual(x.asked.map((q) => [q.tool, q.kind]), [["search_assets", "network"], ["place_asset", "network"]]);
+});
+
+// ------------------------------------------------------------------ limits
+
+test("an agent cannot keep changing what is in front", async () => {
+  const { A, B } = await setup("jumpy", { A: "write", B: "write" });
+  const c = await client("jumpy");
+  const r = [];
+  for (let i = 0; i < 8; i++) r.push((await c.call("show_document", { document: (i % 2 ? A : B).id })).ok);
+  assert.deepEqual(r, [true, true, true, true, true, true, false, false]);
+});
+
+test("one connection has few sessions, and rested ones end", async () => {
+  await setup("many", { A: "write" });
+  const first = await client("many");
+  const second = await client("many");
+  await wait(5);
+  await first.call("list_documents");
+  for (let i = 0; i < 7; i++) await client("many");
+  const mine = () => host.mcpSessions().filter((s) => s.client === ids.many).map((s) => s.id);
+  assert.equal(mine().length, 8);
+  assert.ok(mine().includes(first.id()) && !mine().includes(second.id()), "the one that rested longest ended");
+  host.endIdleSessions(Date.now() + 7 * 3600e3);
+  assert.equal(mine().length, 8);
+  host.endIdleSessions(Date.now() + 9 * 3600e3);
+  await wait(5);
+  assert.equal(mine().length, 0);
+});
+
+test("four calls of one agent run at a time, sixteen wait, more are refused", async () => {
+  const { createMcpServer } = await import("../../app/src/engine/mcp/server.js");
+  let running = 0;
+  let most = 0;
+  const go = [];
+  const docs = [{ id: "d", title: "D", pages: [], writable: true, active: true }];
+  const server = createMcpServer({ host: { kind: "app", access: async () => "read", definitions: () => [], documents: () => {
+    return docs;
+  }, refresh: async () => {
+    most = Math.max(most, ++running);
+    await new Promise((r) => go.push(r));
+    running--;
+  } } });
+  const s = server.session({ agent: { id: "a", name: "a" } });
+  await server.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }, s);
+  const calls = Array.from({ length: 25 }, (_, i) => server.handle({ jsonrpc: "2.0", id: i + 2, method: "tools/call", params: { name: "proto_list_documents", arguments: {} } }, s));
+  await wait(20);
+  assert.equal(running, 4);
+  const done = Promise.all(calls);
+  let over = false;
+  done.then(() => (over = true));
+  while (!over) {
+    go.shift()?.();
+    await wait(1);
+  }
+  const r = await done;
+  assert.equal(most, 4);
+  assert.equal(r.filter((x) => x.error?.data?.code === "limit").length, 5);
+  assert.equal(r.filter((x) => x.result).length, 20);
 });

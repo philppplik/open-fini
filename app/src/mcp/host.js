@@ -62,6 +62,9 @@ const invoke = (cmd, args) => tauri().core.invoke(cmd, args);
 
 export const mcpAvailable = () => typeof tauri()?.core?.invoke === "function" && typeof tauri()?.event?.listen === "function";
 
+const MAX_SESSIONS = 8; // per connection
+const IDLE_MS = 8 * 3600 * 1000;
+
 const st = { server: null, app: null, sessions: new Map(), unlisten: null, timer: null, status: null, listeners: new Set(), keeper: null, runner: null, approvals: null, confirmed: new Map(), revs: new WeakMap(), rev: 0, indicator: null };
 
 const changed = () => {
@@ -232,8 +235,10 @@ export function clientConfigs(status, token) {
     claudeCode: `claude mcp add openfini --env OFINI_MCP_TOKEN=${token} -- ofini mcp`,
     claudeCodeHttp: `claude mcp add --transport http openfini ${url} --header "Authorization: ${auth}"`,
     codex: `[mcp_servers.openfini]\ncommand = "ofini"\nargs = ["mcp"]\nenv = { OFINI_MCP_TOKEN = "${token}" }`,
-    cursor: json({ mcpServers: { openfini: { url, headers: { Authorization: auth } } } }),
-    vscode: json({ servers: { openfini: { type: "http", url, headers: { Authorization: auth } } } }),
+    cursor: json({ mcpServers: { openfini: { command: "ofini", args: ["mcp"], env: { OFINI_MCP_TOKEN: token } } } }),
+    // VS Code asks for the token once and keeps it with its secrets: its settings may be synchronized
+    vscode: json({ inputs: [{ type: "promptString", id: "openfini-token", description: "OpenFini token", password: true }], servers: { openfini: { type: "stdio", command: "ofini", args: ["mcp"], env: { OFINI_MCP_TOKEN: "${input:openfini-token}" } } } }),
+    token,
     other: `${url}\nAuthorization: ${auth}`,
     bash: `export OFINI_MCP_TOKEN=${token}`,
     powershell: `$env:OFINI_MCP_TOKEN = "${token}"`,
@@ -269,7 +274,9 @@ function createAppHost(app) {
   /** The documents a connection may see; "Free" adds the undecided ones, never a denied one. */
   function documents(s) {
     const all = app.docs.map((d) => describe(app, d));
-    const seen = st.keeper.visible(idOf(s), all, app.doc?.id || null);
+    const seen = st.keeper.visible(idOf(s), all, app.doc?.id || null)
+      // before the person said yes the agent does not even learn the name; the question to the person has it
+      .map((d) => (d.access === "ask" ? { ...d, title: "Document in front", pages: [] } : d));
     if (profileFor(s).id !== "free" || maxScope(clientsNow(), idOf(s)) === "deny") return seen;
     return all.filter((d) => docScope(clientsNow(), idOf(s), d.id) !== "deny").map((d) => ({ ...d, access: "write" }));
   }
@@ -427,11 +434,16 @@ async function onRequest(ev) {
   if (!s) {
     if (p.session) return reply(404, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001, message: "Unknown session." } });
     if (msg?.method !== "initialize") return reply(400, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32600, message: "Send initialize first (no Mcp-Session-Id)." } });
-    s = created = st.server.session({ agent });
+    if (!(await makeRoom(agent.id))) return reply(503, { jsonrpc: "2.0", id: msg.id ?? null, error: { code: -32001, message: `This connection has ${MAX_SESSIONS} busy sessions. Close one first.` } });
+    s = created = st.server.session({ agent, running: 0 });
     s.notify = (m) => invoke("mcp_server_notify", { session: s.id, body: JSON.stringify(m) }).catch(() => {});
   }
   if (created) st.sessions.set(s.id, s); // before the first question, so that “Forget” finds it
-  const res = await st.server?.handle(msg, s);
+  s.running++;
+  const res = await st.server?.handle(msg, s).finally(() => {
+    s.running--;
+    s.usedAt = Date.now();
+  });
   if (s.closed) return reply(404, { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001, message: "The OpenFini user ended this connection." } });
   if (created) {
     if (res?.error) {
@@ -442,6 +454,20 @@ async function onRequest(ev) {
     changed();
   }
   return reply(res ? 200 : 202, res, created ? s.id : null);
+}
+
+/** Keeps the sessions of one connection few: the one that rested longest ends. @returns false when all are busy */
+async function makeRoom(agent) {
+  const mine = [...st.sessions.values()].filter((s) => idOf(s) === agent);
+  if (mine.length < MAX_SESSIONS) return true;
+  const idle = mine.filter((s) => !s.running).sort((a, b) => (a.usedAt || 0) - (b.usedAt || 0));
+  if (!idle.length) return false;
+  await dropSession(idle[0].id);
+  return true;
+}
+/** Sessions that nobody used for hours end; a program that comes back starts a new one. */
+export function endIdleSessions(now = Date.now()) {
+  for (const s of [...st.sessions.values()]) if (!s.running && now - (s.usedAt || now) > IDLE_MS) dropSession(s.id).then(changed);
 }
 
 async function dropSession(id) {
@@ -488,6 +514,7 @@ export async function startMcp(app, { restart = false } = {}) {
   if (!port) await saveSettings({ port: st.status.port }); // the first random port stays, so client configs keep working
   st.timer ||= setInterval(() => {
     st.server?.tick();
+    endIdleSessions();
     expire();
   }, 500);
   if (!app.prefs.mcpServer) app.setPref("mcpServer", true);

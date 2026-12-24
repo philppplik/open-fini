@@ -1221,7 +1221,7 @@ mod tests {
         ])));
         let busy = lock(&slow.turn); // a message is on its way to a client that does not read
         let other = Arc::clone(&map);
-        let blocked = thread::spawn(move || send_event(&other, None, "all"));
+        let blocked = thread::spawn(move || send_event(&other, Some("slow"), "x"));
         thread::sleep(Duration::from_millis(100));
         assert!(send_event(&map, Some("good"), "hi") == 1);
         let mut got = [0u8; 2];
@@ -1229,7 +1229,7 @@ mod tests {
         // closing does not wait either, and a closed stream leaves the list
         slow.io.shutdown(Shutdown::Both).unwrap();
         drop(busy);
-        assert_eq!(blocked.join().unwrap(), 1);
+        assert_eq!(blocked.join().unwrap(), 0);
         assert!(lock(&map)["slow"].is_empty());
         assert_eq!(lock(&map)["good"].len(), 1);
     }

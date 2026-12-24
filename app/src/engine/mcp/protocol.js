@@ -3,7 +3,7 @@
 
 export const LATEST_PROTOCOL = "2025-11-25";
 export const PROTOCOL_VERSIONS = Object.freeze([LATEST_PROTOCOL, "2025-06-18", "2025-03-26"]);
-export const LIMITS = Object.freeze({ requestBytes: 4 * 1024 * 1024, createNodes: 2000, writesPerMinute: 60, approvalWaitMs: 20000, resultChars: 100000 });
+export const LIMITS = Object.freeze({ requestBytes: 4 * 1024 * 1024, createNodes: 2000, writesPerMinute: 60, approvalWaitMs: 20000, resultChars: 100000, showsPerMinute: 6, parallelCalls: 4, waitingCalls: 16 });
 
 /** JSON-RPC error codes. */
 export const ERR = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHOD: -32601, PARAMS: -32602, INTERNAL: -32603, DENIED: -32001, NOT_INITIALIZED: -32002, RESOURCE: -32002 });

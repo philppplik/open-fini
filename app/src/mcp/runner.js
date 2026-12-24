@@ -48,6 +48,8 @@ const NO_DOCUMENT = new Set(["list_templates", "search_packages", "office_format
 const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart", "office_mail_merge"]);
 /** Tools whose result the other people of an open room see at once. */
 const SHARED = new Set(["resolve_comment", "proto_reply_comment"]);
+/** Tools that search or load from online sources when the person turned one on. */
+const ONLINE = new Set(["search_assets", "place_asset"]);
 /** The one tool that connects two documents and changes both. */
 const CHANGES_OTHERS = new Set(["proto_code_link"]);
 
@@ -202,10 +204,16 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
     const hit = doc?.web && filesOf(doc.web, input).find(secretFile);
     if (hit) throw new ToolError(`“${hit}” usually holds keys or passwords. Agents cannot read, change, move or delete it. Continue without it.`, { code: "not_allowed" });
   }
+  /** Sources of icons and pictures that the person turned on (assets/sources.js) can be websites. */
+  function usesOnlineSource(input) {
+    const on = Object.entries(app.prefs?.assetSources || {}).filter(([, v]) => v?.on === true).map(([id]) => id);
+    return input?.id === undefined ? on.length > 0 : on.includes(String(input.id).split(":")[0]);
+  }
   /** The class of this one call when it is stricter than the class of the tool, else null. Refuses what is never allowed. */
   function classFor(id, name, input) {
     if (id) guardFiles(byId(id), input); // before the person is asked
     if (SHARED.has(name)) return app.collab?.session?.state === "open" ? "ask:send" : null;
+    if (ONLINE.has(name) && usesOnlineSource(input)) return "ask:network";
     const web = id && byId(id).web;
     return web?.disk && name !== "run_plan" && catalog().get(name)?.cls !== "read" && filesOf(web, input).some(programFile) ? "ask:programs" : null;
   }
@@ -468,7 +476,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
         return (await run(s, id, name, args(a), { page })).out;
       },
       undo,
-      log: (s, limit) => activity.filter((e) => e.agent === agentId(s)).slice(-limit).reverse().map(({ at, tool, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),
+      log: (s, limit) => activity.filter((e) => e.agent === agentId(s)).slice(-limit).reverse().map(({ at, tool, doc, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle && documents(s).some((d) => d.id === doc && d.access !== "ask") ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),
       skills: () => skillList().map(({ name, description }) => ({ name, description })),
       skill,
     },

@@ -72,7 +72,8 @@ const INFO = {
 export function createMcpServer({ host, version = "0.0.0", now = () => Date.now() } = {}) {
   if (!host) throw new Error("createMcpServer needs a document host.");
   const sessions = new Set();
-  const writes = new Map(); // connection → timestamps of write calls in the last minute
+  const recent = { write: new Map(), show: new Map() }; // connection → timestamps of the calls in the last minute
+  const turns = new Map(); // connection → { running, queue } of its tool calls
 
   function session(extra = {}) {
     const s = { id: randomId(), initialized: false, client: { name: "", version: "" }, protocolVersion: LATEST_PROTOCOL, scope: null, decided: null, subs: new Map(), notify: null, listed: null, seen: new Map(), sets: new Set(), ...extra };
@@ -142,11 +143,33 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     return sc;
   }
 
-  function rateLimit(s) {
-    const key = s.agent?.id || s.client.name || s.id;
+  const keyOf = (s) => s.agent?.id || s.client.name || s.id;
+
+  /** Runs a few calls of one connection at a time, over all its sessions; the next ones wait, too many are refused. */
+  async function inTurn(s, fn) {
+    const key = keyOf(s);
+    if (!turns.has(key)) turns.set(key, { running: 0, queue: [] });
+    const t = turns.get(key);
+    if (t.running >= LIMITS.parallelCalls) {
+      if (t.queue.length >= LIMITS.waitingCalls) throw new RpcError(ERR.DENIED, `Too many calls at once: OpenFini runs ${LIMITS.parallelCalls} at a time for one agent. Wait for answers, then repeat the call.`, { code: "limit" });
+      await new Promise((go) => t.queue.push(go)); // the one that ends hands over its place
+    } else t.running++;
+    try {
+      return await fn();
+    } finally {
+      const next = t.queue.shift();
+      if (next) next();
+      else if (!--t.running) turns.delete(key);
+    }
+  }
+
+  function rateLimit(s, kind = "write") {
+    const writes = recent[kind];
+    const key = keyOf(s);
     const t = now();
     const list = (writes.get(key) || []).filter((x) => t - x < 60000);
-    if (list.length >= LIMITS.writesPerMinute) throw new ToolError(`Too many changes: at most ${LIMITS.writesPerMinute} write calls per minute per client. Wait a moment and batch changes into fewer calls.`, { code: "limit" });
+    if (kind === "show" && list.length >= LIMITS.showsPerMinute) throw new ToolError(`At most ${LIMITS.showsPerMinute} times a minute: the person may be working. Leave the document in front where it is.`, { code: "limit" });
+    if (kind === "write" && list.length >= LIMITS.writesPerMinute) throw new ToolError(`Too many changes: at most ${LIMITS.writesPerMinute} write calls per minute per client. Wait a moment and batch changes into fewer calls.`, { code: "limit" });
     list.push(t);
     writes.set(key, list);
   }
@@ -322,7 +345,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
         return listTools(s);
       case "tools/call":
         if (typeof p.name !== "string") throw new RpcError(ERR.PARAMS, "tools/call needs name.");
-        return callTool(s, p.name, p.arguments);
+        return inTurn(s, () => callTool(s, p.name, p.arguments));
       case "resources/list":
         await requireScope(s, "read");
         return { resources: providers.flatMap((x) => x.resources(s)) };

@@ -33,8 +33,8 @@ const RUN = N_("Run this in a terminal");
 const PROGRAMS = {
   claude: ["Claude Code", [[RUN, "claudeCode"], [N_("Or, without the ofini command"), "claudeCodeHttp"]]],
   codex: ["Codex", [[N_("Add this to the file {file}"), "codex", "~/.codex/config.toml"]]],
-  cursor: ["Cursor", [[N_("Add this to the file {file}"), "cursor", ".cursor/mcp.json"]]],
-  vscode: ["VS Code", [[N_("Add this to the file {file}"), "vscode", ".vscode/mcp.json"]]],
+  cursor: ["Cursor", [[N_("Add this to the file {file}"), "cursor", "~/.cursor/mcp.json"]]],
+  vscode: ["VS Code", [[N_("Run “MCP: Open User Configuration” in VS Code and add this"), "vscode"], [N_("Token, when VS Code asks for it"), "token"]]],
   ofini: [N_("The ofini command"), [[N_("macOS and Linux: run this, then “ofini app list”"), "bash"], [N_("Windows PowerShell: run this, then “ofini app list”"), "powershell"]]],
   other: [N_("Another program"), [[N_("Address and header for its MCP settings"), "other"]]],
 };
