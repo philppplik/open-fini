@@ -1385,7 +1385,8 @@ export class OfficeEditor {
         return this.commit({ ...this.model, blocks }, { label: "Delete Table", sel: { path: [Math.min(ti, blocks.length - 1)], offset: 0 } });
       }
       case "merge":
-        if (rows * cols < 2 || this.collapsed || !M.cellRange(this.model, this.range[0].path, this.range[1].path)) return this.app.toast("Select two or more cells (drag across them) to merge.", "warning");
+        if (this.range[0].path[0] !== this.range[1].path[0]) return this.app.toast("Select two or more cells of one table to merge them.", "warning");
+        if (rows * cols < 2 || !M.cellRange(this.model, this.range[0].path, this.range[1].path)) return this.app.toast("Select two or more cells (drag across them) to merge.", "warning");
         next = M.tableMerge(t, rect.r0, rect.c0, rect.r1, rect.c1);
         caret = [rect.r0, rect.c0];
         label = "Merge Cells";
