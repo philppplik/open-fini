@@ -303,6 +303,27 @@ active session with the control scope could send input without asking; it could 
 scope, outlast its time limit, or act while paused. Not supported on Linux. Real control of a desktop has not been
 verified end to end yet ([known-limits.md](known-limits.md)).
 
+## Voice control
+
+*Talk* ([vibe-voice.md](vibe-voice.md)) runs the same functions as the menus, and spoken requests use the same chat, tools and approval
+settings as typed ones. Voice only adds questions. Threats: other people in the room, sound from films, and the app's own voice.
+
+- **Off by default.** The microphone opens with a press and closes after one sentence. An open microphone is a visible choice and ends
+  after two minutes without speech. After a spoken command that needs an answer, it opens once more, visibly.
+- **Risky commands ask**: delete, share, publish, send, overwrite, settings, plugins, and every command with a stricter class in the
+  capability registry. The confirmation is a whole sentence with the verb and the name of the thing, spoken after the question appeared
+  and within 20 seconds. "Yes", other names, negations and longer sentences do not count (`vibe/voice-risk.js`).
+- **Approvals of the assistant** work the same way: "allow *summer*" for the branch "summer". Command lines, code, computer use, plugins
+  and MCP tools, and questions without a name, need a click. "No" always works.
+- **Buttons of dialogs** follow the same rule, except those that only close, go back or go on.
+- **Sound that does not count.** No confirmation is taken while a video, sound or the timeline plays in the app, or when the sentence
+  began while the app was speaking. The app drops sentences that repeat its own words, and never speaks the sentence that confirms.
+- **Dictation** never writes into password fields, and text fields get dictated text only after the person put the cursor there.
+- **Offline mode** blocks recognition that needs an online service.
+
+What remains: a person in the room can say the full sentence, as they could press the key. Harmless, undoable commands can be triggered by
+a film in another program while the microphone is open.
+
 ## MCP server for coding agents
 
 Off by default and desktop only for the HTTP server (*Settings ▸ Artificial intelligence ▸ MCP server*;
