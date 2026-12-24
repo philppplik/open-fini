@@ -62,5 +62,10 @@ if (zoom && motion) {
 const hand = document.querySelector("[data-hand]");
 if (hand && motion) {
   const stage = hand.querySelector(".scene__stage");
-  scene(hand, { smooth: 0.02, draw: (p, z) => stage.style.setProperty("--p", clamp(z).toFixed(4)) });
+  // from top to bottom, one part per step: steam, cup, lettering
+  const parts = [0, 0.38, 0.69, 1];
+  scene(hand, { smooth: 0.02, draw(p, z) {
+    const k = Math.min(2, Math.floor(z));
+    stage.style.setProperty("--p", clamp(mix(parts[k], parts[k + 1], z - k)).toFixed(4));
+  } });
 }

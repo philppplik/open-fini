@@ -49,10 +49,13 @@ export function rest(x, hold = 0.24) {
 export function scene(el, { draw, smooth = 0.012, hold = 0.24 } = {}) {
   if (!motion || !el) return null;
   const steps = [...el.querySelectorAll(".step")];
+  const stage = el.querySelector(".scene__stage");
+  const phone = matchMedia("(max-width: 859px)");
   let cur = null;
   let marks = [];
   let top = 0;
   let range = 1;
+  let eye = 0; // where on the screen a step is read: the middle of the space its text has
   const s = {
     steps,
     measure() {
@@ -61,9 +64,11 @@ export function scene(el, { draw, smooth = 0.012, hold = 0.24 } = {}) {
       top = box.top + y;
       range = Math.max(1, box.height - innerHeight);
       marks = steps.map((n) => {
-        const r = n.getBoundingClientRect();
+        const r = (n.querySelector(".step__t") ?? n).getBoundingClientRect();
         return r.top + y + r.height / 2;
       });
+      const head = parseFloat(getComputedStyle(stage).top) || 0;
+      eye = ((phone.matches ? head + stage.offsetHeight : head) + innerHeight) / 2;
     },
     tick(dt) {
       const y = scrollY;
@@ -71,7 +76,7 @@ export function scene(el, { draw, smooth = 0.012, hold = 0.24 } = {}) {
       // follows the scroll position with a short, soft delay, so a mouse wheel does not make the picture jump
       cur = Math.abs(y - cur) < 0.4 ? y : mix(cur, y, 1 - Math.exp(-smooth * dt));
       if (Math.abs(y - cur) > innerHeight * 3) cur = y;
-      const line = cur + innerHeight * (matchMedia("(max-width: 859px)").matches ? 0.72 : 0.5);
+      const line = cur + eye;
       let x = 0;
       for (let i = 0; i < marks.length - 1; i++) if (line > marks[i]) x = i + clamp((line - marks[i]) / (marks[i + 1] - marks[i]));
       const i = Math.round(x);

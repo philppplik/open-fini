@@ -3,7 +3,7 @@
 // in World (the Aurora Isle template with the poster on a board), the title card in Scene and the page in Code.
 
 export const TEXT = {
-  en: { sentence: "We are opening a small café by the harbour in May.", kicker: "The harbour has a new light", day: "1 May", open: "Opening day, from 9 am", foot: "Coffee · cinnamon buns · northern lights", film: "Coffee with\nnorthern lights", nav: ["Menu", "Harbour", "Opening day"], lead: "Fresh coffee, warm cinnamon buns and the best seat for the northern lights. Come by on 1 May.", cta: "See the menu", items: [["Filter coffee", "3.20"], ["Cinnamon bun", "2.80"], ["Harbour breakfast", "9.50"]] },
+  en: { sentence: "We are opening a small café by the harbor in May.", kicker: "The harbor has a new light", day: "1 May", open: "Opening day, from 9 am", foot: "Coffee · cinnamon buns · northern lights", film: "Coffee with\nnorthern lights", nav: ["Menu", "Harbor", "Opening day"], lead: "Fresh coffee, warm cinnamon buns and the best seat for the northern lights. Come by on 1 May.", cta: "See the menu", items: [["Filter coffee", "3.20"], ["Cinnamon bun", "2.80"], ["Harbor breakfast", "9.50"]] },
   de: { sentence: "Wir eröffnen im Mai ein kleines Café am Hafen.", kicker: "Der Hafen hat ein neues Licht", day: "1. Mai", open: "Eröffnung ab 9 Uhr", foot: "Kaffee · Zimtschnecken · Nordlicht", film: "Kaffee mit\nNordlicht", nav: ["Karte", "Hafen", "Eröffnung"], lead: "Frischer Kaffee, warme Zimtschnecken und der beste Platz fürs Nordlicht. Kommen Sie am 1. Mai vorbei.", cta: "Zur Karte", items: [["Filterkaffee", "3,20"], ["Zimtschnecke", "2,80"], ["Hafenfrühstück", "9,50"]] },
 };
 
@@ -108,14 +108,14 @@ export const filmSetup = (lang, worldPng) => {
   const t = TEXT[lang];
   const layer = (o) => `await tool("scene_add_layer", ${JSON.stringify({ start: 0, dur: 6, ...o })});`;
   return `
-  const file = new File([await (await fetch("data:image/png;base64,${worldPng}")).blob()], "harbour.png", { type: "image/png" });
-  const T = (await import("/src/vibe/tools/index.js")).createOpenFiniTools(openfini, { attachments: () => [{ name: "harbour.png", type: "image/png", file }] });
+  const file = new File([await (await fetch("data:image/png;base64,${worldPng}")).blob()], "harbor.png", { type: "image/png" });
+  const T = (await import("/src/vibe/tools/index.js")).createOpenFiniTools(openfini, { attachments: () => [{ name: "harbor.png", type: "image/png", file }] });
   await tool("scene_new", { title: "Café Aurora film", width: 1920, height: 1080, fps: 30 });
   await sleep(500);
   ${layer({ type: "solid", color: "#141a3a", name: "Night" })}
-  const media = await T.find((x) => x.name === "scene_import_media").run({ attachment: "harbour.png" });
+  const media = await T.find((x) => x.name === "scene_import_media").run({ attachment: "harbor.png" });
   const id = media.id || media.media?.id || media.media?.[0]?.id || media.ids?.[0] || JSON.stringify(media).match(/"(?:id|media)":"([^"]+)"/)[1];
-  await tool("scene_add_layer", { type: "image", media: id, start: 0, dur: 6, name: "Harbour", scale: 1160 / 1920, x: 650, y: 535.25 });
+  await tool("scene_add_layer", { type: "image", media: id, start: 0, dur: 6, name: "Harbor", scale: 1160 / 1920, x: 650, y: 535.25 });
   ${layer({ type: "text", text: "Café Aurora", style: { font: "Palatino Linotype", size: 84, weight: 400, color: "#ffb27c", align: "center", anim: { in: "none", out: "none" } }, x: 1572, y: 322, name: "Name" })}
   ${layer({ type: "text", text: t.film, style: { font: "Palatino Linotype", size: 78, weight: 400, color: "#f8ecda", align: "center", lineHeight: 1.12, anim: { in: "none", out: "none" } }, x: 1572, y: 508, name: "Line" })}
   ${layer({ type: "text", text: t.day, style: { font: "Palatino Linotype", size: 128, weight: 400, color: "#ffffff", align: "center", anim: { in: "none", out: "none" } }, x: 1572, y: 724, name: "Date" })}

@@ -24,6 +24,12 @@ const VIEW = { width: 1440, height: 900 };
 /** Social cards: one per page family; titles are English (they are images shared on any site). */
 export const CARDS = [
   ["home", "Draw, retouch, lay out, code and cut.", "One small, open-source app"],
+  ["vision", "You have an idea. That is enough to start.", "One project, from a sentence to a website"],
+  ["ai", "Your AI, your choice", "Built-in assistant, local models, terminal and MCP"],
+  ["voice", "Say it, and it changes", "Voice, in development"],
+  ["world", "World Studio", "3D scenes, in the 1.4 beta"],
+  ["sound", "Sound Studio", "Music, speech and effects, in development"],
+  ["extensions", "Make it your own", "Extensions and plugins"],
   ["studios", "Seven studios, one document", "Studios"],
   ["vector", "Vector Studio", "Logos, icons, illustration and UI"],
   ["pixel", "Pixel Studio", "Photo editing, painting and retouching"],
@@ -32,7 +38,7 @@ export const CARDS = [
   ["vibe", "Vibe Studio", "Describe it, and an assistant builds it"],
   ["office", "Office Studio", "Documents, spreadsheets, slides and whiteboards"],
   ["scene", "Scene Studio", "Video editing and motion design"],
-  ["proto", "Proto Studio", "Interface design and prototyping, coming in 1.3.x"],
+  ["proto", "Proto Studio", "Interface design and prototyping, a Labs preview"],
   ["features", "Everything around the studios", "Features"],
   ["download", "Download OpenFini", "Windows, macOS, Linux and the web"],
   ["docs", "Documentation", "User manual and developer docs"],

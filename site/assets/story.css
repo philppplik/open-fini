@@ -48,24 +48,27 @@
 .step blockquote p::after { content: close-quote; }
 
 @media (min-width: 860px) {
-  .motion .scene--side { display: grid; grid-template-columns: minmax(300px, 25vw) minmax(0, 1fr); }
+  .motion .scene--side { display: grid; --edge: max(var(--gutter), calc((100vw - var(--wrap)) / 2)); grid-template-columns: calc(var(--edge) + clamp(260px, 24vw, 350px)) minmax(0, 1fr); }
   .motion .scene--side .scene__stage { grid-column: 2; grid-row: 1; }
-  .motion .scene--side .steps { grid-column: 1; grid-row: 1; gap: 0; padding-left: max(var(--gutter), calc((100vw - 1480px) / 2 + var(--gutter))); }
+  .motion .scene--side .steps { grid-column: 1; grid-row: 1; gap: 0; padding: 0 36px 0 var(--edge); }
   .motion .scene--side .step { display: grid; align-content: center; min-height: calc(100vh - 57px); padding-block: 40px; }
   .motion .scene--side .step:last-child { min-height: calc(100vh - 57px); }
   .motion .scene__stage { position: sticky; top: 57px; height: calc(100vh - 57px); }
 }
 @media (max-width: 859px) {
   /* phones: the stage sticks below the header and the text scrolls past underneath it */
-  .motion .scene__stage { position: sticky; top: 98px; z-index: 2; height: 46vh; height: 46svh; }
+  .motion .scene__stage { position: sticky; top: 86px; z-index: 2; height: 46vh; height: 46svh; }
   .motion .scene .steps { gap: 0; padding-inline: var(--gutter); }
-  .motion .scene .step { display: grid; align-content: start; min-height: 74vh; min-height: 74svh; padding-block: 32px 40px; }
+  .motion .scene .step { display: grid; align-content: start; min-height: 66vh; min-height: 66svh; padding-block: 36px 40px; }
 }
+/* the header has two rows below 720 px */
+@media (min-width: 720px) and (max-width: 859px) { .motion .scene__stage { top: 57px; } }
 html:not(.motion) .scene .steps { width: 100%; max-width: calc(var(--wrap) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 html:not(.motion) .step { display: grid; gap: 24px; }
 @media (min-width: 860px) {
   html:not(.motion) .step:has(.step__fig) { grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; }
-  html:not(.motion) .step:nth-child(even):has(.step__fig) .step__fig { order: -1; }
+  html:not(.motion) .step:nth-child(even):has(.step__fig) { grid-template-columns: 7fr 5fr; }
+  html:not(.motion) .step:nth-child(even) .step__fig { order: -1; }
 }
 
 /* ------------------------------------------------------------------ vision: one zoom through the project */
@@ -80,13 +83,19 @@ html:not(.motion) .zoom .scene__stage { display: none; }
 .wish p { font: 400 clamp(1.2rem, 5cqi, 3.2rem)/1.15 var(--display); text-align: center; text-wrap: balance; }
 .wish p::after { content: ""; display: inline-block; width: .06em; height: .95em; margin-left: .1em; vertical-align: -.12em; background: var(--accent); }
 
+.zoom__note { padding-top: 28px; }
+
 /* ------------------------------------------------------------------ vision: the same file under a professional's hands */
-.hand .scene__stage { display: grid; place-items: center; }
-.hand__art { position: relative; width: min(78vh, 100% - 2 * var(--gutter)); aspect-ratio: 1; overflow: hidden; border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.hand .scene__stage { display: grid; place-items: center; background: var(--bg); }
+.hand__art { position: relative; height: min(78vh, 100% - 24px); max-width: calc(100% - 2 * var(--gutter)); aspect-ratio: 1; overflow: hidden; border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .hand__art img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hand__new { position: absolute; inset: 0; clip-path: inset(0 0 0 calc(100% - var(--p, 1) * 100%)); }
-.hand__edge { position: absolute; inset: 0 auto 0 calc(100% - var(--p, 1) * 100%); width: 2px; background: var(--accent); }
-.hand__marks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffb27c; stroke-width: 2; opacity: 0; transition: opacity .4s; }
+.hand__new { position: absolute; inset: 0; clip-path: inset(0 0 calc(100% - var(--p, 1) * 100%) 0); }
+.hand__edge { position: absolute; inset: 0; border-top: 2px solid #b9adff; transform: translateY(calc(var(--p, 1) * 100%)); }
+.hand__marks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.hand__marks g { opacity: 0; transition: opacity .35s; }
+.n-line { stroke: #b9adff; stroke-width: 3; }
+.n-arm { stroke: #b9adff; stroke-width: 1.5; opacity: .7; }
+.n-dot { fill: #fff; stroke: #5b45e0; stroke-width: 3; }
 .hand[data-at="1"] .m1, .hand[data-at="2"] .m2, .hand[data-at="3"] .m3 { opacity: 1; }
 html:not(.motion) .hand .scene__stage { display: none; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }

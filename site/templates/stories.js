@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { html, raw } from "../lib/html.js";
 import { mdInline } from "../lib/content.js";
 import { icon, label } from "./layout.js";
+import { markSvg } from "../../scripts/lib/site-cafe.mjs";
 
 const CAFE = JSON.parse(readFileSync(new URL("../data/cafe.json", import.meta.url), "utf8"));
 
@@ -88,6 +89,28 @@ export function closing(ctx, id, m) {
 
 // ------------------------------------------------------------------------------------------------ the idea
 
+/** Outlines, nodes and handles of the finished mark, from the same path data as the picture: what the node tool shows. */
+function nodes(paths) {
+  const lines = [];
+  const dots = [];
+  for (const d of paths) {
+    const n = d.match(/-?\d+(\.\d+)?|[MLCZ]/g);
+    let at = [0, 0];
+    for (let i = 0; i < n.length;) {
+      const c = n[i++];
+      if (c === "Z") continue;
+      const pts = n.slice(i, i + (c === "C" ? 6 : 2)).map(Number);
+      i += pts.length;
+      const end = pts.slice(-2);
+      if (c === "C") lines.push(`M${at}L${pts.slice(0, 2)}M${end}L${pts.slice(2, 4)}`);
+      dots.push(end);
+      at = end;
+    }
+  }
+  return html`<path class="n-line" d="${paths.join(" ")}"/><path class="n-arm" d="${lines.join("")}"/>${dots.map(([x, y]) => html`<rect class="n-dot" x="${x - 8}" y="${y - 8}" width="16" height="16"/>`)}`;
+}
+const MARK = [...markSvg().matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
+
 /** The café, from the inside out: id, studio, state, picture, size, and where it lies in the next one. */
 function cafeLayers(ctx) {
   const l = ctx.lang;
@@ -132,7 +155,7 @@ ${opening(ctx, m, t("story.label"))}
     </li>`;
   })}</ol>
 </section>
-<p class="wrap note-line zoom__note">${m.note}</p>
+<div class="wrap zoom__note"><p class="note-line">${m.note}</p></div>
 
 <section class="section wrap" aria-labelledby="hand">
   <div class="section__head"><h2 class="display h2" id="hand">${m.hand_title}</h2><p class="section__lead">${m.hand_lead}</p></div>
@@ -141,24 +164,25 @@ ${opening(ctx, m, t("story.label"))}
     <img src="${cafe(ctx, "logo")}" width="1000" height="1000" alt="${m.final_alt}" loading="lazy" decoding="async">
   </figure>
 </section>
-<section class="scene scene--side hand" data-hand aria-labelledby="hand">
+<div class="scene scene--side hand" data-hand>
   <div class="scene__stage"><div class="hand__art">
     <img src="${cafe(ctx, "logo-draft")}" width="1000" height="1000" alt="${m.draft_alt}" loading="lazy" decoding="async">
     <div class="hand__new"><img src="${cafe(ctx, "logo")}" width="1000" height="1000" alt="${m.final_alt}" loading="lazy" decoding="async"></div>
     <span class="hand__edge"></span>
     <svg class="hand__marks" viewBox="0 0 1000 1000" aria-hidden="true">
-      <g class="m1"><path d="M410 90V385M536 40V385M596 90V385M410 385H596"/></g>
-      <g class="m2"><circle cx="672" cy="474" r="82"/><path d="M300 652H700"/></g>
-      <g class="m3"><path d="M146 700V920M854 700V920M146 900H854M146 760H854" /></g>
+      <g class="m1" transform="translate(150 35) scale(.7)">${nodes(MARK.slice(0, 3))}</g>
+      <g class="m2" transform="translate(150 35) scale(.7)">${nodes(MARK.slice(3))}</g>
+      <g class="m3"><path class="n-line" d="M90 879H910M90 783H910"/></g>
     </svg>
   </div></div>
   <ol class="steps" role="list">${hands.map((s) => html`<li class="step"><div class="step__t"><h3 class="step__h">${s.title}</h3><div class="prose">${raw(s.html)}</div></div></li>`)}</ol>
-</section>
+</div>
 
 <section class="section wrap" aria-labelledby="ports">
   <div class="section__head">${label(t("story.ports"))}<h2 class="display h2" id="ports">${m.ports_title}</h2><p class="section__lead">${m.ports_lead}</p></div>
   <div class="ports">${pick(c, ["images", "vector", "office", "video", "three"]).map((s) => {
     const [a, b] = s.html.split(/<hr\s*\/?>/).map((x) => x.replace(/<\/?p>/g, "").trim());
+    if (!b) throw new Error(`site: {${s.id}} needs two parts divided by ***`);
     return html`<div class="port"><h3>${s.title}</h3><dl><div><dt>${m.ports_in}</dt><dd>${raw(a)}</dd></div><div><dt>${m.ports_out}</dt><dd>${raw(b)}</dd></div></dl></div>`;
   })}</div>
 </section>

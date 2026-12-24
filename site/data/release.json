@@ -1,90 +1,114 @@
 {
-  "tag": "v1.1.3",
-  "version": "1.1.3",
-  "name": "OpenFini 1.1.3",
-  "url": "https://github.com/philppplik/open-fini/releases/tag/v1.1.3",
-  "publishedAt": "2026-11-13T19:43:44Z",
+  "tag": "v1.3.3",
+  "version": "1.3.3",
+  "name": "OpenFini 1.3.3 — Security update for LaTeX projects",
+  "url": "https://github.com/philppplik/open-fini/releases/tag/v1.3.3",
+  "publishedAt": "2026-12-24T20:33:57Z",
   "assets": [
     {
-      "name": "OpenFini-1.1.3-1.aarch64.rpm",
-      "size": 7039751,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini-1.1.3-1.aarch64.rpm",
-      "sha256": "039eee40704b9957eb82e769d4d5aaf61a6d39cfc4d1308159548069b930e780"
+      "name": "OpenFini-1.3.3-1.aarch64.rpm",
+      "size": 8598201,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini-1.3.3-1.aarch64.rpm",
+      "sha256": "8408619c0e47f57e5fe3579db55e38fb9c33bbd9d3e6a1ea5acd93478cc533bb"
     },
     {
-      "name": "OpenFini-1.1.3-1.x86_64.rpm",
-      "size": 7099102,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini-1.1.3-1.x86_64.rpm",
-      "sha256": "6c8a2b9136bd4f6b2cc44f098f5d869935b3a69bf9eaad4a579ee0c1de8e6ea7"
+      "name": "OpenFini-1.3.3-1.x86_64.rpm",
+      "size": 8714389,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini-1.3.3-1.x86_64.rpm",
+      "sha256": "ec4811db1be9b73ff457a60abf57f0b7e8d2fc60fcc7d5a05d0892f040551af5"
     },
     {
-      "name": "OpenFini-1.1.3-pwa.zip",
-      "size": 4768410,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini-1.1.3-pwa.zip",
-      "sha256": "769f13e6b3f71a81461b10c3270493d9e61b35d07c66247a046f0980a960d2a2"
+      "name": "OpenFini-1.3.3-pwa.zip",
+      "size": 5461436,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini-1.3.3-pwa.zip",
+      "sha256": "477921940d8f49cb27a5cdbe1b3e9c860dbfcc2f8a36aeff38fb01327f969dd5"
     },
     {
       "name": "openfini-relay.mjs",
       "size": 40644,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/openfini-relay.mjs",
-      "sha256": "182036f73c5bb51d2ed218f535503682e01ccf4d7e673e247fcc88d48ed4dde6"
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/openfini-relay.mjs",
+      "sha256": "da2205c0edd92ec5c52ea713e70d5815853683c02b0c779e5aa774e7f551b435"
     },
     {
-      "name": "OpenFini_1.1.3_aarch64.AppImage",
-      "size": 85498376,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_aarch64.AppImage",
-      "sha256": "45c181a00b12fe787072b39ffba8a21480b8b1eb9c9130a34ecc108313370e8b"
+      "name": "OpenFini_1.3.3_aarch64.AppImage",
+      "size": 86993416,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_aarch64.AppImage",
+      "sha256": "5b785249c9d7c0420e83c811934a9cd5338ba4954d3d2753a721b2af0bbeefc3"
     },
     {
-      "name": "OpenFini_1.1.3_aarch64.dmg",
-      "size": 6581675,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_aarch64.dmg",
-      "sha256": "87add6a3f35c72619df100f006fe981fe1874b6236038562e3560b772db0e0a4"
+      "name": "OpenFini_1.3.3_aarch64.dmg",
+      "size": 8178300,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_aarch64.dmg",
+      "sha256": "3c61f9661d96a3306d22721100e6133c2a74ca98d6a2f47a32c0f7585e0f4fb6"
     },
     {
-      "name": "OpenFini_1.1.3_amd64.AppImage",
-      "size": 87538168,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_amd64.AppImage",
-      "sha256": "d9a139a23992a2a6b1a3c938cba68d4a2266bf6d63e8bdf748f02e0f73d8e2f5"
+      "name": "OpenFini_1.3.3_amd64.AppImage",
+      "size": 89078264,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_amd64.AppImage",
+      "sha256": "dac8648d7dde5225b8a1eee89649d65db27a98982fb45e6e74fc1e752afbe5f8"
     },
     {
-      "name": "OpenFini_1.1.3_amd64.deb",
-      "size": 7092740,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_amd64.deb",
-      "sha256": "cfb33d1315973767ab210104a45b19a6cdc8da8823fa0da5adbfffbfb6acf84a"
+      "name": "OpenFini_1.3.3_amd64.deb",
+      "size": 8706998,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_amd64.deb",
+      "sha256": "ed477db1bc00b82b0e71836cbfbf0dfeb2ce17d74ea98146e90491b923c6c510"
     },
     {
-      "name": "OpenFini_1.1.3_arm64-setup.exe",
-      "size": 5853218,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_arm64-setup.exe",
-      "sha256": "b3d78a94c2e5010858e0c2622f37c6a0a1a2bc256e2d32254d21d7cbf3128172"
+      "name": "OpenFini_1.3.3_arm64-setup.exe",
+      "size": 7258860,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_arm64-setup.exe",
+      "sha256": "66bfbec17f7e997b95ee1cc2d53b68b27f5157f22fe4875e0b87c2a2198b1dbf"
     },
     {
-      "name": "OpenFini_1.1.3_arm64.deb",
-      "size": 7032534,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_arm64.deb",
-      "sha256": "8a24befd35b36436499de212081824b1e12bd7590accd1370b4c0c4099a6b035"
+      "name": "OpenFini_1.3.3_arm64.deb",
+      "size": 8594054,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_arm64.deb",
+      "sha256": "691a10b2e00d9c604dacb0a77d2fe7f9f6ca297c981d0f7a2b4c5b2ab24c6d3a"
     },
     {
-      "name": "OpenFini_1.1.3_x64-setup.exe",
-      "size": 5981853,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_x64-setup.exe",
-      "sha256": "5f536a5aeeff99796ffc1792a91920e9203c7e3656c220e25afac5f8943b4b50"
+      "name": "OpenFini_1.3.3_x64-setup.exe",
+      "size": 7468933,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_x64-setup.exe",
+      "sha256": "a17f7b96bb2446ab559390d0259400f6cf666d9471cb50b80dab2cc40c70b5cc"
     },
     {
-      "name": "OpenFini_1.1.3_x64.dmg",
-      "size": 6784152,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_x64.dmg",
-      "sha256": "c30cdcfce04387ae88cd4f1b0be62f5c52159156ffc5ac2904a664c2eb68e9ce"
+      "name": "OpenFini_1.3.3_x64.dmg",
+      "size": 8508289,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_x64.dmg",
+      "sha256": "bcee2065b5182658c20c6f2406d098eb25c9dd885defcf63c6f5f187b3ec70a9"
     },
     {
-      "name": "OpenFini_1.1.3_x64_en-US.msi",
-      "size": 6627328,
-      "url": "https://github.com/philppplik/open-fini/releases/download/v1.1.3/OpenFini_1.1.3_x64_en-US.msi",
-      "sha256": "2f33dea269c1bc2adbeb6b0dafc8df7123a2e7b02afbb3ef5c81654aea134da8"
+      "name": "OpenFini_1.3.3_x64_en-US.msi",
+      "size": 8331264,
+      "url": "https://github.com/philppplik/open-fini/releases/download/v1.3.3/OpenFini_1.3.3_x64_en-US.msi",
+      "sha256": "de592174902086f9748da262bcd507c6763ad6b1d2506833b87a27dc76c55364"
     }
   ],
   "history": [
+    {
+      "tag": "v1.3.3",
+      "publishedAt": "2026-12-24T20:33:57Z"
+    },
+    {
+      "tag": "v1.3.2",
+      "publishedAt": "2026-12-23T01:17:56Z"
+    },
+    {
+      "tag": "v1.3.1",
+      "publishedAt": "2026-12-22T20:18:35Z"
+    },
+    {
+      "tag": "v1.3.0",
+      "publishedAt": "2026-12-05T11:37:50Z"
+    },
+    {
+      "tag": "v1.2.0",
+      "publishedAt": "2026-12-24T20:48:10Z"
+    },
+    {
+      "tag": "v1.1.4",
+      "publishedAt": "2026-12-24T20:48:03Z"
+    },
     {
       "tag": "v1.1.3",
       "publishedAt": "2026-11-13T19:43:44Z"

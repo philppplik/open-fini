@@ -571,7 +571,7 @@ kbd { padding: .1em .45em; border: 1px solid var(--border); border-bottom-width:
 .foot__note p { max-width: 100ch; }
 .foot__note a { color: var(--dim); text-decoration: underline; }
 @media (min-width: 760px) {
-  .foot__grid { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .foot__grid { grid-template-columns: 1.6fr repeat(4, 1fr); }
   .foot__brand { grid-column: auto; }
 }
 

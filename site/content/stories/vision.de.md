@@ -86,7 +86,7 @@ Mit dem Knotenwerkzeug bekommen die drei Fahnen denselben Schwung und denselben 
 
 ## Ein Henkel, der hält {handle}
 
-Die Rundung bleibt überall gleich stark, und die Untertasse verliert ihre Ecken.
+Der Henkel bekommt einen ruhigen Schwung, die Tasse einen weicheren Boden, und die Untertasse verliert ihre Ecken.
 
 ## Buchstaben mit Luft {letters}
 
@@ -96,31 +96,41 @@ können gemeinsam vergleichen, kommentieren und entscheiden.
 ## Bild und Druck {images}
 
 PSD, PSB, PNG, JPEG, WebP, TIFF, OpenRaster
----
+
+***
+
 PNG, JPEG, WebP, PSD, OpenRaster
 
 ## Vektor und Layout {vector}
 
 SVG, PDF, IDML, Illustrator-Dateien mit PDF-Inhalt
----
+
+***
+
 SVG, PDF
 
 ## Dokumente {office}
 
 DOCX, ODT, RTF, XLSX, ODS, CSV, PPTX, ODP
----
+
+***
+
 DOCX, ODT, RTF, XLSX, ODS, CSV, PPTX, ODP, PDF
 
 ## Video {video}
 
 MP4, WebM und Bilder
----
+
+***
+
 MP4, WebM, GIF, WAV
 
 ## 3D, in der Beta von 1.4 {three}
 
 GLB, glTF, OBJ, STL, PLY
----
+
+***
+
 GLB, glTF, OBJ, STL, PLY
 
 ## Gemeinsam {together}
@@ -150,8 +160,8 @@ Ein Modell, das OpenFini herunterlädt und auf Ihrem Computer ausführt.
 
 ## Freihändig {state-voice dev}
 
-Diktieren geht heute. Mit der ganzen App zu sprechen ist geschrieben und wird getestet.
+Diktieren geht heute. Mit der ganzen App zu sprechen ist gebaut und für die nächste Beta 1.4.0-beta.3 vorgesehen.
 
 ## Klang {state-sound dev}
 
-Scene kann Ton mischen. Ein Studio für Musik, Sprache und Effekte ist genau geplant und begonnen.
+Scene kann Ton mischen. Ein Studio für Musik, Sprache und Effekte ist im Bau.
