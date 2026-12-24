@@ -1,71 +1,63 @@
 // AI progress pill: a small floating status at the bottom of the window (every studio) while any Vibe chat or
-// right-click AI action runs. "AI is adding shapes…" (from the current tool call) with a thin progress bar
-// (step-based when the step count is known), Stop, and a click that opens the chat. Several tasks: "N AI tasks running".
-// Hidden when idle, and inside Vibe Studio while only the open chat is working (its composer already shows that).
+// right-click AI action runs: what the assistant is doing in plain words, a Follow switch (vibe/live-view.js), Stop, and
+// a click that opens the chat. Several tasks: how many are running. Hidden when idle, and inside Vibe Studio while only
+// the open chat is working (the line above its composer says it).
 // Installed once by the Vibe hub (vibe/hub.js); styles in styles/vibe-engine.css.
 import { h } from "../core/util.js";
+import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
-import { pillText } from "./vibe/activity-label.js";
+import { followSwitch, installLiveView } from "./vibe/live-view.js";
+import { announcer } from "./vibe/now-text.js";
 
 export function installAiPill(app, hub) {
+  const live = installLiveView(app, hub);
   if (document.querySelector(".of-aipill")) return;
   const text = h("span.of-aipill__text.of-shimmer");
-  const live = h("span.of-sr-only", { "aria-live": "polite" });
-  const bar = h("span.of-aipill__bar", h("span.of-aipill__fill"));
-  const open = h("button.of-aipill__open", { type: "button", title: "Open in Vibe Studio" }, iconEl("stars"), text);
-  const stop = h("button.of-aipill__stop", { type: "button", "aria-label": "Stop", title: "Stop" }, iconEl("stop-fill"));
-  const el = h("div.of-aipill.hidden", { role: "status" }, open, stop, bar, live);
+  const spoken = h("span.of-sr-only", { role: "status" });
+  const say = announcer((s) => (spoken.textContent = s));
+  const bar = h("span.of-aipill__bar", { "aria-hidden": "true" }, h("span.of-aipill__fill"));
+  const open = h("button.of-aipill__open", { type: "button", title: t("Open in Vibe Studio") }, iconEl("stars"), text);
+  const stop = h("button.of-aipill__stop", { type: "button" }, iconEl("stop-fill"));
+  const el = h("div.of-aipill.hidden", open, followSwitch(live), stop, bar, spoken);
   document.body.append(el);
   const steps = new Map(); // session id -> step number of the current request
 
-  const tasks = () => hub.running.map((s) => ({ s, activity: s.activity, waiting: s.pendingApprovals.length + s.pendingAsks.length > 0, step: steps.get(s.id) || 0, max: s.settings?.().maxSteps || 24 }));
-  let lastSpoken = "";
-  let raf = 0;
+  const tasks = () => hub.running.map((s) => ({ s, waiting: s.pendingApprovals.length + s.pendingAsks.length > 0, step: steps.get(s.id) || 0, max: s.settings?.().maxSteps || 24 }));
+  let timer = 0;
   function paint() {
-    raf = 0;
+    timer = 0;
     const list = tasks();
-    const inVibe = app.studio === "vibe";
-    const onlyActive = inVibe && list.every((t) => t.s === hub.active);
-    if (!list.length || onlyActive) {
+    if (!list.length || (app.studio === "vibe" && list.every((x) => x.s === hub.active))) {
       el.classList.add("hidden");
-      lastSpoken = "";
-      return;
+      return say("");
     }
     el.classList.remove("hidden");
-    const label = pillText(list);
-    text.textContent = label;
-    text.classList.toggle("of-shimmer", !list.some((t) => t.waiting));
-    el.classList.toggle("waiting", list.some((t) => t.waiting));
+    const waiting = list.some((x) => x.waiting);
+    const label = list.length > 1 ? t("{n, plural, one {# AI task running} other {# AI tasks running}}", { n: list.length }) : live.now(list[0].s).text;
+    if (text.textContent !== label) text.textContent = label;
+    text.classList.toggle("of-shimmer", !waiting);
+    el.classList.toggle("waiting", waiting);
     // one task with a known step count: step-based bar; otherwise indeterminate
-    const one = list.length === 1 ? list[0] : null;
-    const fill = bar.firstChild;
-    if (one && one.step) {
-      bar.classList.remove("indeterminate");
-      fill.style.width = `${Math.min(100, Math.round((one.step / one.max) * 100))}%`;
-    } else {
-      bar.classList.add("indeterminate");
-      fill.style.width = "";
-    }
-    stop.setAttribute("aria-label", list.length > 1 ? "Stop all AI tasks" : "Stop");
-    stop.title = list.length > 1 ? "Stop all AI tasks" : "Stop";
-    const spoken = list.length > 1 ? label : label.replace(/…$/, "");
-    if (spoken !== lastSpoken) {
-      live.textContent = spoken; // polite: announced only when the wording changes
-      lastSpoken = spoken;
-    }
+    const one = list.length === 1 && list[0].step ? list[0] : null;
+    bar.classList.toggle("indeterminate", !one);
+    bar.firstChild.style.width = one ? `${Math.min(100, Math.round((one.step / one.max) * 100))}%` : "";
+    const stopLabel = list.length > 1 ? t("Stop all AI tasks") : t("Stop");
+    stop.setAttribute("aria-label", stopLabel);
+    stop.title = stopLabel;
+    say(label, waiting);
   }
   // a timer, not requestAnimationFrame: the pill must also update while the window is in the background
-  const schedule = () => (raf ||= setTimeout(paint, 80));
+  const schedule = () => (timer ||= setTimeout(paint, 80));
 
   open.addEventListener("click", async () => {
     const list = tasks();
-    const target = list.find((t) => !t.s.hidden && t.waiting) || list.find((t) => !t.s.hidden);
+    const target = list.find((x) => !x.s.hidden && x.waiting) || list.find((x) => !x.s.hidden);
     await app.setStudio("vibe");
     if (target) hub.activate(target.s.id);
   });
   stop.addEventListener("click", () => {
     const n = hub.stopAll();
-    app.toast(`Stopped ${n} AI task${n === 1 ? "" : "s"}.`, "primary", 1400);
+    app.toast(t("{n, plural, one {Stopped # AI task.} other {Stopped # AI tasks.}}", { n }), "primary", 1400);
   });
   hub.on("activity", ({ session, ev }) => {
     if (ev?.type === "step" && !ev.agentId) steps.set(session.id, ev.n);
@@ -74,6 +66,7 @@ export function installAiPill(app, hub) {
   });
   hub.on("sessions", schedule);
   hub.on("active", schedule);
+  live.on("change", schedule);
   app.on?.("studio", schedule);
   schedule();
 }
