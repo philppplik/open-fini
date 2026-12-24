@@ -87,6 +87,52 @@
       "file": "packages/openfini.batch-export-1.1.0.ofext"
     },
     {
+      "id": "openfini.code-maker",
+      "name": "QR & Barcode Maker",
+      "description": "Makes QR codes for links, Wi-Fi, contacts and payments, and barcodes for products, and checks whether they can be printed and scanned.",
+      "panels": [
+        "QR & Barcode Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "QR- und Barcodes",
+          "description": "Erstellt QR-Codes für Links, WLAN, Kontakte und Zahlungen sowie Barcodes für Produkte und prüft, ob sie sich drucken und scannen lassen.",
+          "panels": [
+            "QR- und Barcodes"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "qr",
+        "barcode",
+        "ean",
+        "upc",
+        "wifi",
+        "print"
+      ],
+      "preview": "previews/openfini.code-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.code-maker-1.0.0.ofext"
+    },
+    {
       "id": "openfini.code-tools",
       "name": "Code Snippets & Formatter",
       "description": "Ready-made and own snippets, and tidying, sorting or shrinking HTML, CSS, JavaScript and JSON files.",
