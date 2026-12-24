@@ -25,7 +25,7 @@ function register() {
     id: "office.table",
     priority: 45,
     matches: (ctx) => isOffice(ctx) && !!ctx.data.editor.tableContext(),
-    items: () => [{ label: "Table", icon: "table", items: ["office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", "office.mergeCells", "office.splitCell", "office.headerRow", "office.cellShading", "office.tableBorders", "-", "office.insertCaption"] }],
+    items: () => [{ label: "Table", icon: "table", items: ["office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", "office.tableSize", "office.distributeColumns", "office.fitTableContent", "office.fitTable", "-", "office.mergeCells", "office.splitCell", "office.headerRow", "office.tableStyles", "office.cellShading", "office.tableBorders", "-", "office.insertCaption"] }],
   });
   registerContextProvider({
     id: "office.image",

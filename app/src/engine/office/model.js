@@ -18,7 +18,7 @@
 //                  pchg?: { author, style, props?, list? }   (tracked paragraph change: the properties before it)
 //                  bm?: id   (bookmark: cross-references point at it, engine/office/refs.js)
 //                  pins?: author, pdel?: author }             (tracked paragraph mark: inserted by a split / deleted by a join)
-//   Table      = { type: "table", cols: number[], rows: [{ header?, cells: [{ blocks: Paragraph[], colspan?, rowspan?, shading?, vAlign? }] }], borders,
+//   Table      = { type: "table", cols: number[], rows: [{ header?, height? (minimum), cells: [{ blocks: Paragraph[], colspan?, rowspan?, shading?, vAlign? }] }], borders,
 //                  design?: { style, header, banded, firstCol, total } }   (table style gallery, engine/office/design.js)
 //   Inline     = { text, b?, i?, u?, s?, va?: "sub"|"super", color?, highlight?, font?, size?, link?, ins?: author, del?: author,
 //                  fmt?: { author, old: marks } }   (tracked format change: the formatting before it)
@@ -273,6 +273,7 @@ export function normParagraph(p, ctx) {
 function normTable(t, ctx) {
   const rows = (Array.isArray(t.rows) ? t.rows : []).slice(0, 2000).map((row) => ({
     ...(row?.header ? { header: true } : {}),
+    ...(row?.height > 0 ? { height: clampNum(row.height, 1, 2000, 1) } : {}),
     cells: (Array.isArray(row?.cells) ? row.cells : []).slice(0, 64).map((c) => {
       const cell = { blocks: (Array.isArray(c?.blocks) ? c.blocks : []).filter((b) => b?.type === "paragraph").slice(0, 2000).map((b) => normParagraph(b, ctx)) };
       if (!cell.blocks.length) cell.blocks.push(para(""));
@@ -639,8 +640,39 @@ export function* paragraphs(doc) {
   }
 }
 
-/** Paragraph paths from `a` to `b` (inclusive) in reading order. */
+/**
+ * The rectangle of cells a selection between two paths covers, grown over merged cells: { ti, r0, c0, r1, c1 } in grid
+ * coordinates, or null when both ends are in one cell or not in the same table.
+ */
+export function cellRange(doc, a, b) {
+  if (a.length !== 4 || b.length !== 4 || a[0] !== b[0] || (a[1] === b[1] && a[2] === b[2])) return null;
+  const t = doc.blocks[a[0]];
+  if (t?.type !== "table") return null;
+  const ca = cellColumn(t, a[1], a[2]);
+  const cb = cellColumn(t, b[1], b[2]);
+  return { ti: a[0], ...growRect(tableGrid(t), Math.min(a[1], b[1]), Math.min(ca, cb), Math.max(a[1], b[1]), Math.max(ca, cb)) };
+}
+
+/** The origin cells of a cell range: [{ r, ci, cell }]. */
+export function cellsIn(doc, range) {
+  const t = doc.blocks[range.ti];
+  const out = [];
+  tableGrid(t).slice(range.r0, range.r1 + 1).forEach((row, k) => {
+    for (const g of row.slice(range.c0, range.c1 + 1)) if (g?.origin) out.push({ r: range.r0 + k, ci: g.ci, cell: t.rows[range.r0 + k].cells[g.ci] });
+  });
+  return out;
+}
+
+/** Offsets [a, b] of the selected part of the paragraph at `path`; selected cells count as a whole. */
+export function selectedPart(doc, from, to, path) {
+  if (cellRange(doc, from.path, to.path)) return [0, Infinity];
+  return [samePath(path, from.path) ? from.offset : 0, samePath(path, to.path) ? to.offset : Infinity];
+}
+
+/** Paragraph paths from `a` to `b` (inclusive) in reading order; between two cells of a table, those in the rectangle. */
 export function pathsBetween(doc, a, b) {
+  const rect = cellRange(doc, a, b);
+  if (rect) return cellsIn(doc, rect).flatMap(({ r, ci, cell }) => cell.blocks.map((_, j) => [rect.ti, r, ci, j]));
   const out = [];
   let on = false;
   for (const { path } of paragraphs(doc)) {
@@ -671,12 +703,32 @@ export function deleteRange(doc, from, to) {
   const cf = from.path.slice(0, -1);
   const ct = to.path.slice(0, -1);
   const pf = getBlock(doc, from.path);
+  const rect = cellRange(doc, from.path, to.path);
+  if (rect) {
+    // several cells: they are emptied and stay
+    const cells = cellsIn(doc, rect);
+    return { doc: clearCells(doc, rect.ti, cells), pos: { path: [rect.ti, cells[0].r, cells[0].ci, 0], offset: 0 } };
+  }
+  if (!samePath(cf, ct) && from.path.length === 4) {
+    // from a table into the text after it: a whole table goes, otherwise its selected cells are emptied
+    const ti = from.path[0];
+    const t = doc.blocks[ti];
+    const whole = !from.path[1] && !from.path[2] && !from.path[3] && !from.offset;
+    const end = to.path.length === 4 ? null : doc.blocks[to.path[0]];
+    const rest = end ? [{ ...end, runs: sliceRuns(end.runs, to.offset, Infinity) }] : doc.blocks.slice(to.path[0], to.path[0] + 1);
+    const head = whole ? [] : [clearCells(doc, ti, t.rows.flatMap((row, r) => (r < from.path[1] ? [] : row.cells.map((_, ci) => ({ r, ci })).filter((x) => r > from.path[1] || x.ci >= from.path[2])))).blocks[ti]];
+    const blocks = [...doc.blocks.slice(0, ti), ...head, ...rest, ...doc.blocks.slice(to.path[0] + 1)];
+    if (blocks[blocks.length - 1]?.type !== "paragraph") blocks.push(para(""));
+    const at = whole && blocks[ti].type === "paragraph" ? { path: [ti], offset: 0 } : whole ? firstPos({ blocks: blocks.slice(ti) }) : { path: [ti, from.path[1], from.path[2], 0], offset: 0 };
+    if (whole && at.path.length > 1) at.path[0] += ti;
+    return { doc: { ...doc, blocks }, pos: at };
+  }
   if (!samePath(cf, ct)) {
     // different containers (top level and a table cell, or two cells): only the part in the first container goes;
-    // a table the selection ends in is kept whole
+    // a table the selection ends in is kept whole, unless all of it is selected
     const i = from.path[from.path.length - 1];
     const head = { ...pf, runs: sliceRuns(pf.runs, 0, from.offset) };
-    if (from.path.length === 1) doc = updateContainer(doc, from.path, (list) => [...list.slice(0, i), head, ...list.slice(Math.max(i + 1, to.path[0]))]);
+    if (from.path.length === 1) doc = updateContainer(doc, from.path, (list) => [...list.slice(0, i), head, ...list.slice(Math.max(i + 1, to.path[0] + (endsTable(doc, to) ? 1 : 0)))]);
     else doc = updateContainer(doc, from.path, (list) => [...list.slice(0, i), head]);
     return { doc, pos: from };
   }
@@ -687,6 +739,25 @@ export function deleteRange(doc, from, to) {
   carryMark(merged, { ...pf, runs: sliceRuns(pf.runs, 0, from.offset) }, pt);
   doc = updateContainer(doc, from.path, (list) => [...list.slice(0, i), merged, ...list.slice(j + 1)]);
   return { doc, pos: from };
+}
+
+/** True when a position is the end of the last cell of a table. */
+function endsTable(doc, pos) {
+  if (pos.path.length !== 4) return false;
+  const [ti, r, c, j] = pos.path;
+  const rows = doc.blocks[ti].rows;
+  return r === rows.length - 1 && c === rows[r].cells.length - 1 && j === rows[r].cells[c].blocks.length - 1 && pos.offset >= paraLength(rows[r].cells[c].blocks[j]);
+}
+
+/** Empties cells ([{ r, ci }]) of the table at block `ti`; the first paragraph's formatting stays for new text. */
+function clearCells(doc, ti, cells) {
+  const t = doc.blocks[ti];
+  const rows = t.rows.map((row) => ({ ...row, cells: row.cells.slice() }));
+  for (const { r, ci } of cells) {
+    const { bm: _b, list: _l, pins: _i, pdel: _d, pchg: _c, ...p } = rows[r].cells[ci].blocks[0];
+    rows[r].cells[ci] = { ...rows[r].cells[ci], blocks: [{ ...p, runs: [] }] };
+  }
+  return replaceTop(doc, ti, { ...t, rows });
 }
 
 /** Inserts plain text (may contain "\n" = new paragraph, "\v" = line break) with marks. */
@@ -823,8 +894,7 @@ export function mapParagraphs(doc, from, to, fn) {
 export function formatRange(doc, from, to, marks) {
   [from, to] = order(from, to);
   return mapParagraphs(doc, from, to, (p, path) => {
-    const a = samePath(path, from.path) ? from.offset : 0;
-    const b = samePath(path, to.path) ? to.offset : Infinity;
+    const [a, b] = selectedPart(doc, from, to, path);
     return { ...p, runs: mapRuns(p.runs, a, b, (m) => ({ ...m, ...marks })) };
   });
 }
@@ -832,8 +902,7 @@ export function formatRange(doc, from, to, marks) {
 export function clearFormatting(doc, from, to) {
   [from, to] = order(from, to);
   return mapParagraphs(doc, from, to, (p, path) => {
-    const a = samePath(path, from.path) ? from.offset : 0;
-    const b = samePath(path, to.path) ? to.offset : Infinity;
+    const [a, b] = selectedPart(doc, from, to, path);
     const runs = mapRuns(p.runs, a, b, () => ({}));
     return { type: "paragraph", style: p.list ? "List" : "Normal", runs, ...(p.list ? { list: p.list } : {}), ...(p.pchg ? { pchg: p.pchg } : {}), ...(p.pins ? { pins: p.pins } : {}), ...(p.pdel ? { pdel: p.pdel } : {}) };
   });
@@ -1074,7 +1143,22 @@ function matrix(t) {
 }
 
 function fromMatrix(t, m, cols) {
-  return { ...t, cols, rows: m.map((row, r) => ({ ...(t.rows[r] ? { header: t.rows[r].header } : {}), cells: row.filter(Boolean) })).map((row) => (row.header ? row : { cells: row.cells })) };
+  return { ...t, cols, rows: m.map((row, r) => ({ ...(t.rows[r]?.header ? { header: true } : {}), ...(t.rows[r]?.height ? { height: t.rows[r].height } : {}), cells: row.filter(Boolean) })) };
+}
+
+/** Grows a rectangle of grid slots until no merged cell is cut. */
+function growRect(g, r0, c0, r1, c1) {
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const x = g[r][c];
+        if (!x || (x.r >= r0 && x.col >= c0 && x.r + x.rowspan - 1 <= r1 && x.col + x.colspan - 1 <= c1)) continue;
+        [r0, c0, r1, c1] = [Math.min(r0, x.r), Math.min(c0, x.col), Math.max(r1, x.r + x.rowspan - 1), Math.max(c1, x.col + x.colspan - 1)];
+        changed = true;
+      }
+  }
+  return { r0, c0, r1, c1 };
 }
 
 export function tableInsertRow(t, r, after = true) {
@@ -1119,7 +1203,8 @@ export function tableDeleteRow(t, r) {
   return fromMatrix({ ...t, rows: meta }, m, t.cols);
 }
 
-export function tableInsertCol(t, c, after = true) {
+/** Inserts a column as wide as column `c`. The table grows up to `max` points, then all columns share that width. */
+export function tableInsertCol(t, c, after = true, max = Infinity) {
   const at = after ? c + 1 : c;
   const g = tableGrid(t);
   const m = matrix(t);
@@ -1140,7 +1225,10 @@ export function tableInsertCol(t, c, after = true) {
   });
   const cols = t.cols.slice();
   cols.splice(at, 0, w);
-  return fromMatrix(t, m, cols);
+  const old = t.cols.reduce((a, v) => a + v, 0);
+  const limit = Math.max(max, old);
+  const scale = old + w > limit + 0.1 ? limit / (old + w) : 1;
+  return fromMatrix(t, m, scale === 1 ? cols : cols.map((v) => Math.round(v * scale * 100) / 100));
 }
 
 export function tableDeleteCol(t, c) {
@@ -1166,24 +1254,7 @@ export function tableMerge(t, r0, c0, r1, c1) {
   [r0, r1] = [Math.min(r0, r1), Math.max(r0, r1)];
   [c0, c1] = [Math.min(c0, c1), Math.max(c0, c1)];
   const g = tableGrid(t);
-  // grow the rectangle to include partially covered spans
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
-        const x = g[r][c];
-        if (!x) continue;
-        const nr0 = Math.min(r0, x.r);
-        const nc0 = Math.min(c0, x.col);
-        const nr1 = Math.max(r1, x.r + x.rowspan - 1);
-        const nc1 = Math.max(c1, x.col + x.colspan - 1);
-        if (nr0 !== r0 || nc0 !== c0 || nr1 !== r1 || nc1 !== c1) {
-          [r0, c0, r1, c1] = [nr0, nc0, nr1, nc1];
-          changed = true;
-        }
-      }
-  }
+  ({ r0, c0, r1, c1 } = growRect(g, r0, c0, r1, c1));
   const m = matrix(t);
   const blocks = [];
   for (let r = r0; r <= r1; r++)
@@ -1201,15 +1272,71 @@ export function tableMerge(t, r0, c0, r1, c1) {
   return fromMatrix(t, m, t.cols);
 }
 
-/** Splits a merged cell back into single cells. */
+/** Splits a cell: a merged one back into single cells, any other into two side by side. */
 export function tableSplit(t, r, ci) {
   const cell = t.rows[r]?.cells[ci];
-  if (!cell || ((cell.colspan || 1) === 1 && (cell.rowspan || 1) === 1)) return t;
+  if (!cell) return t;
   const col = cellColumn(t, r, ci);
   const m = matrix(t);
-  for (let dr = 0; dr < (cell.rowspan || 1); dr++) for (let dc = 0; dc < (cell.colspan || 1); dc++) m[r + dr][col + dc] = dr || dc ? { blocks: [para("")] } : { ...cell, colspan: undefined, rowspan: undefined };
-  const c0 = m[r][col];
-  delete c0.colspan;
-  delete c0.rowspan;
+  if ((cell.colspan || 1) === 1 && (cell.rowspan || 1) === 1) {
+    // a new grid column in the middle; the other cells of this column span both halves
+    const g = tableGrid(t);
+    m.forEach((row, k) => {
+      const x = g[k][col];
+      if (k !== r && x && x.r === k) row[x.col] = { ...row[x.col], colspan: x.colspan + 1 };
+      row.splice(col + 1, 0, k === r ? { ...cell, blocks: [para("")] } : null);
+    });
+    const half = Math.round((t.cols[col] / 2) * 100) / 100;
+    return fromMatrix(t, m, [...t.cols.slice(0, col), half, half, ...t.cols.slice(col + 1)]);
+  }
+  const { colspan, rowspan, ...first } = cell;
+  for (let dr = 0; dr < (rowspan || 1); dr++) for (let dc = 0; dc < (colspan || 1); dc++) m[r + dr][col + dc] = dr || dc ? { blocks: [para("")] } : first;
   return fromMatrix(t, m, t.cols);
+}
+
+/** The cells of a rectangle as a table of their own. */
+export function subTable(t, { r0, c0, r1, c1 }) {
+  return fromMatrix({ ...t, design: undefined, rows: t.rows.slice(r0, r1 + 1) }, matrix(t).slice(r0, r1 + 1).map((row) => row.slice(c0, c1 + 1)), t.cols.slice(c0, c1 + 1));
+}
+
+/** Moves a row (`axis` "row") or column by one place; null when a merged cell is in the way or the table ends there. */
+export function tableMove(t, axis, i, dir) {
+  const g = tableGrid(t);
+  const m = matrix(t);
+  const j = i + dir;
+  const row = axis === "row";
+  if (Math.min(i, j) < 0 || Math.max(i, j) >= (row ? m.length : t.cols.length)) return null;
+  const lines = row ? [g[i], g[j]] : [g.map((x) => x[i]), g.map((x) => x[j])];
+  if (lines.some((l) => l.some((x) => x && (row ? x.rowspan : x.colspan) > 1))) return null;
+  const swap = (list) => {
+    const out = list.slice();
+    [out[i], out[j]] = [out[j], out[i]];
+    return out;
+  };
+  if (!row) return fromMatrix(t, m.map(swap), swap(t.cols));
+  // the header row stays on top: what moves there becomes the header
+  const rows = swap(t.rows).map((x, k) => ({ ...x, header: t.rows[k].header }));
+  return fromMatrix({ ...t, rows }, swap(m), t.cols);
+}
+
+/** Moves the border after column `c` by `d` points: the neighbor gives way, the last border changes the table width up to `max`. */
+export function tableMoveBorder(t, c, d, max = Infinity) {
+  const MIN = 12;
+  const cols = t.cols.slice();
+  const total = cols.reduce((a, v) => a + v, 0);
+  d = Math.max(d, Math.min(0, MIN - cols[c]));
+  d = Math.min(d, c + 1 < cols.length ? Math.max(0, cols[c + 1] - MIN) : Math.max(0, max - total));
+  const round = (v) => Math.round(v * 100) / 100;
+  cols[c] = round(cols[c] + d);
+  if (c + 1 < cols.length) cols[c + 1] = round(cols[c + 1] - d);
+  return { ...t, cols };
+}
+
+/** Sets the minimum height of row `r` (0 or null: as high as its text). */
+export function tableRowHeight(t, r, height) {
+  return { ...t, rows: t.rows.map((row, k) => {
+    if (k !== r) return row;
+    const { height: _h, ...rest } = row;
+    return height > 0 ? { ...rest, height: Math.min(2000, Math.round(height * 100) / 100) } : rest;
+  }) };
 }

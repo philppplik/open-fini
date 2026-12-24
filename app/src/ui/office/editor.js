@@ -85,6 +85,9 @@ function clusterLen(text, offset, back) {
   return c >= 0xdc00 && c < 0xe000 ? 2 : 1;
 }
 
+const widthOf = (table) => table.cols.reduce((a, w) => a + w, 0);
+const cellsInTheWay = () => t("Merged cells are in the way. Split them first.");
+
 export class OfficeEditor {
   constructor(app, doc) {
     this.app = app;
@@ -392,6 +395,7 @@ export class OfficeEditor {
     const body = h("tbody");
     t.rows.forEach((row, r) => {
       const tr = h("tr", row.header ? { class: "is-header" } : {});
+      if (row.height) tr.style.height = pt(row.height);
       for (let c = 0; c < t.cols.length; c++) {
         const g = grid[r][c];
         if (!g || !g.origin) continue;
@@ -982,6 +986,11 @@ export class OfficeEditor {
       this.#notify("escape");
       return;
     }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey && !e.shiftKey) {
+      this.#syncFromDom();
+      const at = this.collapsed ? this.#paragraphGap(e.key === "ArrowUp") : -1;
+      if (at >= 0) return e.preventDefault(), this.insertParagraphAt(at);
+    }
     if (mod && !e.altKey && e.key === "Enter") {
       e.preventDefault();
       return this.insertPageBreak();
@@ -1026,7 +1035,7 @@ export class OfficeEditor {
     const author = this.trackAuthor();
     if (!this.collapsed) {
       const [a, b] = this.range;
-      ({ doc: m, pos } = author && M.samePath(a.path, b.path) ? D.trackDelete(m, a, b, author) : M.deleteRange(m, a, b));
+      ({ doc: m, pos } = author && (M.samePath(a.path, b.path) || M.cellRange(m, a.path, b.path)) ? D.trackDelete(m, a, b, author) : M.deleteRange(m, a, b));
     }
     const p = M.getBlock(m, pos.path);
     if (!p || p.type !== "paragraph") return;
@@ -1068,6 +1077,8 @@ export class OfficeEditor {
   splitParagraph() {
     let m = this.model;
     let pos = this.sel.focus;
+    // Enter at the very start of a table that nothing can be written above, like in Word
+    if (this.collapsed && pos.path.length === 4 && !pos.offset && pos.path.slice(1).every((v) => !v) && this.model.blocks[pos.path[0] - 1]?.type !== "paragraph") return this.insertParagraphAt(pos.path[0]);
     if (!this.collapsed) {
       const [a, b] = this.range;
       ({ doc: m, pos } = M.deleteRange(m, a, b));
@@ -1082,6 +1093,10 @@ export class OfficeEditor {
     const author = this.trackAuthor();
     if (!this.collapsed) {
       const [a, b] = this.range;
+      const rect = M.cellRange(m, a.path, b.path);
+      const all = rect && m.blocks[rect.ti];
+      // Backspace on a whole table removes it, Delete empties its cells (as in Word)
+      if (/Backward/.test(type) && all && !author && rect.r1 - rect.r0 + 1 === all.rows.length && rect.c1 - rect.c0 + 1 === all.cols.length) return this.tableOp("deleteTable");
       const r = author ? D.trackDelete(m, a, b, author) : M.deleteRange(m, a, b);
       return this.commit(r.doc, { label: "Delete", sel: r.pos });
     }
@@ -1140,8 +1155,7 @@ export class OfficeEditor {
     for (const path of M.pathsBetween(this.model, a.path, b.path)) {
       const p = M.getBlock(this.model, path);
       if (p?.type !== "paragraph") continue;
-      const s = M.samePath(path, a.path) ? a.offset : 0;
-      const e = M.samePath(path, b.path) ? b.offset : Infinity;
+      const [s, e] = M.selectedPart(this.model, a, b, path);
       if (!M.rangeHasMark(p.runs, s, e, key, value === true ? undefined : value) && M.paraLength(p) && s < Math.min(e, M.paraLength(p))) all = false;
     }
     this.commit(this.#tracked(M.formatRange(this.model, a, b, { [key]: all ? null : value })), { label: "Format", sel: this.sel });
@@ -1206,7 +1220,7 @@ export class OfficeEditor {
   }
   insertTable(rows, cols) {
     const pg = this.model.page;
-    const t = M.createTable(rows, cols, pg.width - pg.margins.left - pg.margins.right, { header: false });
+    const t = M.createTable(rows, cols, pg.width - pg.margins.left - pg.margins.right, { header: rows > 1 });
     const pos = this.sel.focus;
     if (pos.path.length > 1) return this.app.toast("A table cannot be placed inside another table.", "warning");
     const r = M.insertBlocksAt(this.model, pos, [t]);
@@ -1280,82 +1294,116 @@ export class OfficeEditor {
     return { ti: path[0], t, r: path[1], ci: path[2], col: M.cellColumn(t, path[1], path[2]) };
   }
 
+  /** The selected cells of the table at the caret as a grid rectangle (one cell when nothing is selected). */
+  tableRect(ctx = this.tableContext()) {
+    if (!ctx) return null;
+    const [a, b] = this.range;
+    const rect = M.cellRange(this.model, a.path, b.path);
+    if (rect) return rect;
+    const g = M.tableGrid(ctx.t)[ctx.r].find((x) => x?.origin && x.ci === ctx.ci);
+    return { ti: ctx.ti, r0: ctx.r, c0: ctx.col, r1: ctx.r + (g?.rowspan || 1) - 1, c1: ctx.col + (g?.colspan || 1) - 1 };
+  }
+
+  /** Selects a rectangle of grid slots of the table at block `ti`. */
+  selectCells(ti, r0, c0, r1, c1, opts) {
+    const t = this.model.blocks[ti];
+    const g = M.tableGrid(t);
+    const at = (r, c, end) => {
+      const x = g[r][c];
+      const list = t.rows[x.r].cells[x.ci].blocks;
+      const j = end ? list.length - 1 : 0;
+      return { path: [ti, x.r, x.ci, j], offset: end ? M.paraLength(list[j]) : 0 };
+    };
+    this.setSelection({ anchor: at(r0, c0), focus: at(r1, c1, true) }, opts);
+  }
+
+  textWidth() {
+    const pg = this.model.page;
+    return pg.width - pg.margins.left - pg.margins.right;
+  }
+
   tableOp(op, arg) {
     const ctx = this.tableContext();
     if (!ctx) return this.app.toast("Put the caret in a table first.", "warning");
     const { ti, t, r, col } = ctx;
-    let next;
-    let sel = null;
+    const rect = this.tableRect(ctx);
+    const rows = rect.r1 - rect.r0 + 1;
+    const cols = rect.c1 - rect.c0 + 1;
+    let next = t;
+    let caret = null; // grid slot [r, c] of the caret afterwards
+    let label = "Edit Table";
     switch (op) {
       case "rowAbove":
-        next = M.tableInsertRow(t, r, false);
-        sel = { path: [ti, r, 0, 0], offset: 0 };
+      case "rowBelow": {
+        const below = op === "rowBelow";
+        next = M.tableInsertRow(t, below ? rect.r1 : rect.r0, below);
+        caret = [below ? rect.r1 + 1 : rect.r0, col];
+        label = "Insert Row";
         break;
-      case "rowBelow":
-        next = M.tableInsertRow(t, r, true);
-        sel = { path: [ti, r + 1, 0, 0], offset: 0 };
-        break;
+      }
       case "colLeft":
-        next = M.tableInsertCol(t, col, false);
+      case "colRight": {
+        const right = op === "colRight";
+        next = M.tableInsertCol(t, right ? rect.c1 : rect.c0, right, this.textWidth());
+        caret = [r, right ? rect.c1 + 1 : rect.c0];
+        label = "Insert Column";
         break;
-      case "colRight":
-        next = M.tableInsertCol(t, col, true);
-        break;
+      }
       case "deleteRow":
-        next = M.tableDeleteRow(t, r);
+        for (let k = rows; k && next; k--) next = M.tableDeleteRow(next, rect.r0);
         if (!next) return this.tableOp("deleteTable");
-        sel = { path: [ti, Math.max(0, Math.min(r, next.rows.length - 1)), 0, 0], offset: 0 };
+        caret = [Math.min(rect.r0, next.rows.length - 1), col];
+        label = "Delete Row";
         break;
       case "deleteCol":
-        next = M.tableDeleteCol(t, col);
+        for (let k = cols; k && next; k--) next = M.tableDeleteCol(next, rect.c0);
         if (!next) return this.tableOp("deleteTable");
-        sel = { path: [ti, r, 0, 0], offset: 0 };
+        // a table as wide as the page stays as wide
+        if (widthOf(t) >= this.textWidth() - 1) next = { ...next, cols: next.cols.map((w) => Math.round((w * widthOf(t) * 100) / widthOf(next)) / 100) };
+        caret = [Math.min(r, next.rows.length - 1), Math.min(rect.c0, next.cols.length - 1)];
+        label = "Delete Column";
         break;
+      case "moveRow":
+      case "moveCol": {
+        const row = op === "moveRow";
+        const [a, b] = row ? [rect.r0, rect.r1] : [rect.c0, rect.c1];
+        // the line beside the selected ones moves to their other side
+        for (let k = arg < 0 ? a - 1 : b + 1, n = b - a + 1; n && next; n--, k -= arg) next = M.tableMove(next, row ? "row" : "col", k, -arg);
+        if (!next) {
+          const edge = arg < 0 ? a === 0 : b === (row ? t.rows.length : t.cols.length) - 1;
+          return edge ? undefined : this.app.toast(cellsInTheWay(), "warning");
+        }
+        this.commit(M.replaceTop(this.model, ti, D.tableRestyle(t, next, this.model.theme)), { label: row ? "Move Row" : "Move Column" });
+        const d = (v) => v + arg;
+        return row ? this.selectCells(ti, d(rect.r0), rect.c0, d(rect.r1), rect.c1) : this.selectCells(ti, rect.r0, d(rect.c0), rect.r1, d(rect.c1));
+      }
       case "deleteTable": {
         const blocks = this.model.blocks.slice();
         blocks.splice(ti, 1);
         if (!blocks.length || blocks[Math.min(ti, blocks.length - 1)]?.type !== "paragraph") blocks.splice(ti, 0, M.para(""));
         return this.commit({ ...this.model, blocks }, { label: "Delete Table", sel: { path: [Math.min(ti, blocks.length - 1)], offset: 0 } });
       }
-      case "merge": {
-        const [a, b] = this.range;
-        if (a.path.length !== 4 || b.path.length !== 4 || a.path[0] !== b.path[0]) return this.app.toast("Select two or more cells of one table to merge them.", "warning");
-        const c0 = M.cellColumn(t, a.path[1], a.path[2]);
-        const c1 = M.cellColumn(t, b.path[1], b.path[2]);
-        if (a.path[1] === b.path[1] && c0 === c1) return this.app.toast("Select two or more cells (drag across them) to merge.", "warning");
-        next = M.tableMerge(t, a.path[1], c0, b.path[1], c1);
-        sel = { path: [ti, Math.min(a.path[1], b.path[1]), 0, 0], offset: 0 };
-        const g = M.tableGrid(next)[sel.path[1]][Math.min(c0, c1)];
-        sel.path[2] = g ? g.ci : 0;
+      case "merge":
+        if (rows * cols < 2 || this.collapsed || !M.cellRange(this.model, this.range[0].path, this.range[1].path)) return this.app.toast("Select two or more cells (drag across them) to merge.", "warning");
+        next = M.tableMerge(t, rect.r0, rect.c0, rect.r1, rect.c1);
+        caret = [rect.r0, rect.c0];
+        label = "Merge Cells";
         break;
-      }
       case "split":
         next = M.tableSplit(t, r, ctx.ci);
+        caret = [r, col];
+        label = "Split Cell";
         break;
       case "header":
         next = { ...t, rows: t.rows.map((row, k) => (k === 0 ? { ...row, header: !row.header } : row)) };
         break;
       case "shading": {
-        const grid = M.tableGrid(t);
-        const [a, b] = this.range;
-        const rows = t.rows.map((row) => ({ ...row, cells: row.cells.slice() }));
-        const inSel = (rr, cc) => {
-          if (a.path.length !== 4 || b.path.length !== 4) return rr === r && cc === col;
-          const r0 = Math.min(a.path[1], b.path[1]);
-          const r1 = Math.max(a.path[1], b.path[1]);
-          const x0 = Math.min(M.cellColumn(t, a.path[1], a.path[2]), M.cellColumn(t, b.path[1], b.path[2]));
-          const x1 = Math.max(M.cellColumn(t, a.path[1], a.path[2]), M.cellColumn(t, b.path[1], b.path[2]));
-          return rr >= r0 && rr <= r1 && cc >= x0 && cc <= x1;
-        };
-        grid.forEach((gr, rr) => gr.forEach((g, cc) => {
-          if (g?.origin && inSel(rr, cc)) {
-            const cell = { ...rows[rr].cells[g.ci] };
-            if (arg) cell.shading = arg;
-            else delete cell.shading;
-            rows[rr].cells[g.ci] = cell;
-          }
-        }));
-        next = { ...t, rows };
+        const list = t.rows.map((row) => ({ ...row, cells: row.cells.slice() }));
+        for (const x of M.cellsIn(this.model, rect)) {
+          const { shading: _s, ...cell } = x.cell;
+          list[x.r].cells[x.ci] = arg ? { ...cell, shading: arg } : cell;
+        }
+        next = { ...t, rows: list };
         break;
       }
       case "borders":
@@ -1363,11 +1411,61 @@ export class OfficeEditor {
         break;
       case "colWidths":
         next = { ...t, cols: arg };
+        label = "Column Width";
+        break;
+      case "rowHeight":
+        for (let k = rect.r0; k <= rect.r1; k++) next = M.tableRowHeight(next, k, arg);
+        label = "Row Height";
         break;
       default:
         return;
     }
-    this.commit(M.replaceTop(this.model, ti, next), { label: "Edit Table", sel: sel || this.sel });
+    if (caret) next = D.tableRestyle(t, next, this.model.theme);
+    const m = M.replaceTop(this.model, ti, next);
+    const g = caret && M.tableGrid(next)[caret[0]]?.[caret[1]];
+    this.commit(m, { label, sel: g ? { path: [ti, g.r, g.ci, 0], offset: 0 } : this.sel });
+  }
+
+  /** A new empty paragraph above (or below) the block at `i`, with the caret in it. */
+  insertParagraphAt(i) {
+    const blocks = this.model.blocks.slice();
+    blocks.splice(i, 0, M.para(""));
+    this.commit({ ...this.model, blocks }, { label: "New Paragraph", sel: { path: [i], offset: 0 } });
+    this.flow.focus({ preventScroll: true });
+  }
+
+  /**
+   * Where the arrow keys cannot go: above a table, page break or table of contents that starts the document, and between
+   * two such blocks. Returns the block index a new paragraph is needed at, or -1.
+   */
+  #paragraphGap(up) {
+    const { path } = this.sel.focus;
+    const at = path[0];
+    const inTable = path.length === 4;
+    const list = this.model.blocks;
+    if (inTable) {
+      const t = list[at];
+      const g = M.tableGrid(t);
+      const x = g[path[1]].find((c) => c?.origin && c.ci === path[2]);
+      if (up ? path[1] || path[3] : x.r + x.rowspan < t.rows.length || path[3] < t.rows[path[1]].cells[path[2]].blocks.length - 1) return -1;
+    }
+    const el = this.paraEl(path);
+    const s = document.getSelection();
+    if (!el || !s?.rangeCount) return -1;
+    // only from the first (last) line of the paragraph
+    const range = s.getRangeAt(0).cloneRange();
+    range.collapse(up);
+    const c = range.getClientRects()[0] || el.getBoundingClientRect();
+    const p = el.getBoundingClientRect();
+    if (M.paraLength(M.getBlock(this.model, path)) && (up ? c.top - p.top > c.height * 0.8 : p.bottom - c.bottom > c.height * 0.8)) return -1;
+    const stop = (b) => b && b.type !== "paragraph" && b.type !== "table";
+    if (up) {
+      if (inTable) return !at || stop(list[at - 1]) ? at : -1;
+      let k = at;
+      while (k && stop(list[k - 1])) k--;
+      return k < at && k === 0 ? 0 : -1;
+    }
+    return inTable && (!list[at + 1] || stop(list[at + 1])) ? at + 1 : -1;
   }
 
   moveCell(dir) {
@@ -1398,8 +1496,7 @@ export class OfficeEditor {
     for (const path of M.pathsBetween(this.model, a.path, b.path)) {
       const p = M.getBlock(this.model, path);
       if (p?.type !== "paragraph") continue;
-      const s = M.samePath(path, a.path) ? a.offset : 0;
-      const e = M.samePath(path, b.path) ? b.offset : Infinity;
+      const [s, e] = M.selectedPart(this.model, a, b, path);
       blocks.push({ ...p, runs: M.sliceRuns(p.runs, s, e) });
     }
     return { ...this.model, blocks: blocks.length ? blocks : [M.para("")] };
@@ -1420,10 +1517,17 @@ export class OfficeEditor {
     this.#syncFromDom();
     if (this.collapsed) return;
     e.preventDefault();
-    const sd = this.selectionDoc();
+    let sd = this.selectionDoc();
     const { writeHtml } = await import("../../engine/office/html.js").catch(() => ({}));
-    const text = this.#fieldText(sd.blocks);
-    const seqs = sd.blocks.flatMap((p) => p.runs.filter((r) => r.field === "seq").map((r) => this.refs?.byRun.get(r)));
+    let text = this.#fieldText(sd.blocks);
+    const rect = M.cellRange(this.model, ...this.range.map((x) => x.path));
+    if (rect) {
+      // cells stay cells: as a table for documents, separated by tabs for spreadsheets
+      const cut = M.subTable(this.model.blocks[rect.ti], rect);
+      text = cut.rows.map((row) => row.cells.map((c) => this.#fieldText(c.blocks).replace(/\s+/g, " ")).join("\t")).join("\n");
+      sd = { ...sd, blocks: [cut] };
+    }
+    const seqs = [...M.paragraphs(sd)].flatMap(({ para: p }) => p.runs.filter((r) => r.field === "seq").map((r) => this.refs?.byRun.get(r)));
     const refText = (r) => (this.refs ? R.refText(r, this.refs, (x) => this.pageOf(x.path)) : "");
     try {
       e.clipboardData?.setData("text/plain", text);
