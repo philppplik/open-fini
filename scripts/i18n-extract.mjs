@@ -89,6 +89,8 @@ export const IMPLICIT = [
   { test: sceneFile, re: new RegExp(String.raw`\b(?:section|row|btn)\(\s*${STR}`, "g") },
   { test: sceneFile, re: new RegExp(String.raw`\b(?:ibtn|addBtn|animRow)\(\s*(?:id|"[\w-]+")\s*,\s*${STR}`, "g") },
   { test: sceneFile, re: /\b(?:commit(?:Seq|Draft)?|editSelected)\(([^,]*?),/g, inner: new RegExp(String.raw`(?:^\s*|[?:]\s*)${STR}`, "g") },
+  // World Studio: notes of the final renderer, which runs without the i18n runtime (translated by the dialogs)
+  { test: (p) => p === "world/render/steady.js", re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p === "scene/effects.js", re: new RegExp(String.raw`\b[PC]\(\s*${STR}`, "g") },
 ];
 

@@ -3,9 +3,13 @@
 // the device and no helper program is needed.
 //
 //   exportSupport() → Promise<{ mp4, webm, aac, opus, gif, wav, frames, reason }>     what this browser can encode
-//   exportScene(store, model, { samples, transparent (png, frames: keep the background empty), format, scale, fps, bitrate, audioBitrate, range, onProgress, signal }) → { bytes, mime, ext, notes }
+//   exportScene(store, model, { samples, transparent (png, frames: keep the background empty), job, format, scale, fps, bitrate, audioBitrate, range, onProgress, signal }) → { bytes, mime, ext, notes }
 //     format: "mp4" (H.264 + AAC, or Opus where AAC cannot be encoded) | "webm" (VP9 or VP8 + Opus) | "gif" |
 //             "frames" (PNG sequence in a ZIP) | "wav" (sound only) | "png" (the frame at range.in)
+//     job: an empty object of the caller. After a failure the same call with the same job goes on after the last finished
+//     frame; `job.done` of `job.total` frames are kept in it. A job is only good for the same model and settings.
+//   Errors carry a code: "codec" (this browser cannot write the format), "encoder" (the video encoder stopped, after
+//     two new starts from its last key frame), or the code of a 3D frame (world/render/steady.js).
 // Invariants: the export never changes the document; `signal` aborts between frames and releases the encoders; a
 // frame that fails to render aborts the export with the frame's time in the message (never a silent black frame).
 // Speed: video sources are decoded front to back with WebCodecs (scene/decode.js: MP4 / MOV and WebM / MKV with a
@@ -141,10 +145,69 @@ const silent = (buffer) => {
 export async function exportScene(store, model, opts = {}) {
   try {
     const res = await exportFrames(store, model, opts);
+    for (const n of store.worldNotes?.() || []) res.notes.push(n);
     if (store.problems?.().size) res.notes.push(N_("A 3D scene could not be drawn; the export shows its last picture, or nothing where there is none."));
     return res;
   } finally {
     store.releaseReaders?.(); // the decoders hold a file's frames; they reopen on the next export
+  }
+}
+
+/**
+ * Encodes the frames `video.samples` does not hold yet. On a failure it keeps what can be continued: every frame drawn so
+ * far, or all up to the last key frame when the encoder itself stopped. A new encoder begins with a key frame.
+ */
+async function encodeVideo(video, cfg, { fps, frameCount, signal, frameAt, onFrame }) {
+  const { width: w, height: h, samples } = video;
+  const start = samples.length;
+  let failed = null;
+  const enc = new VideoEncoder({
+    output(chunk, meta) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      const d = meta?.decoderConfig?.description;
+      if (d) {
+        const bytes = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset || 0, (d.byteOffset || 0) + d.byteLength) : d);
+        video.description ||= bytes;
+        // another encoder with other settings cannot go on with the same stream: from the start, then
+        if (bytes.length !== video.description.length || bytes.some((v, i) => v !== video.description[i])) (failed = new Error("The encoder changed."), (video.restart = true));
+      }
+      samples.push({ data, ts: chunk.timestamp, dur: chunk.duration || Math.round(1e6 / fps), key: chunk.type === "key" });
+    },
+    error: (e) => (failed = e),
+  });
+  let i = start;
+  try {
+    enc.configure(cfg);
+    const gop = Math.max(1, Math.round(fps * 2));
+    for (; i < frameCount; i++) {
+      aborted(signal);
+      if (failed) throw failed;
+      const cv = await frameAt(i);
+      // the canvas may be one pixel off the even encoder size: VideoFrame scales it
+      const vf = new VideoFrame(cv, { timestamp: Math.round((i / fps) * 1e6), duration: Math.round(1e6 / fps), ...(cv.width !== w || cv.height !== h ? { displayWidth: w, displayHeight: h } : {}) });
+      try {
+        enc.encode(vf, { keyFrame: i === start || i % gop === 0 });
+      } finally {
+        vf.close();
+      }
+      while (enc.encodeQueueSize > 6 && !failed) await new Promise((r) => setTimeout(r, 2));
+      onFrame(i + 1);
+    }
+    await enc.flush();
+    if (failed) throw failed;
+  } catch (err) {
+    if (err.name === "AbortError" && signal?.aborted) throw err;
+    if (!failed && enc.state === "configured") await enc.flush().catch((e) => (failed ||= e));
+    if (video.restart) {
+      samples.length = 0;
+      video.description = null;
+      video.restart = false;
+    } else if (failed || samples.length !== i) while (samples.length && !samples.pop().key);
+    if (err.frame) throw err;
+    throw Object.assign(new Error(`The video encoder stopped: ${(failed || err).message}`), { code: "encoder", cause: err });
+  } finally {
+    if (enc.state !== "closed") enc.close();
   }
 }
 
@@ -160,15 +223,21 @@ async function exportFrames(store, model, opts) {
   const renderer = createExactRenderer(store, { fast: opts.fast !== false });
   const look = { samples: opts.samples, signal, ...(opts.transparent && (format === "png" || format === "frames") ? { background: false } : {}) };
   const frameCount = Math.max(1, Math.round((to - from) * fps));
-  const frameAt = async (i) => {
-    const t = from + i / fps;
+  const frameAt = async (i, { size = opts.renderScale || scale, rate = fps } = {}) => {
+    const t = from + i / rate;
     try {
-      return await renderer.render(model, t, { scale: opts.renderScale || scale, gpu: opts.gpu, ...look });
+      return await renderer.render(model, t, { scale: size, gpu: opts.gpu, ...look });
     } catch (err) {
       if (err.name === "AbortError") throw err;
-      throw new Error(`Frame at ${t.toFixed(2)} s could not be rendered: ${err.message}`);
+      throw Object.assign(new Error(`Frame at ${t.toFixed(2)} s could not be rendered: ${err.message}`), { code: err.code || "frame", frame: true, cause: err });
     }
   };
+  const job = opts.job || {};
+  const key = JSON.stringify([format, from, to, fps, scale, opts.samples, opts.bitrate, opts.quality, !!opts.transparent]);
+  if (job.model !== model || job.key !== key) {
+    for (const k of Object.keys(job)) delete job[k];
+    Object.assign(job, { model, key, done: 0, total: frameCount });
+  }
 
   if (format === "png") {
     const cv = await frameAt(0);
@@ -186,27 +255,29 @@ async function exportFrames(store, model, opts) {
     const { createGifEncoder } = await import("./gif.js");
     const gfps = Math.min(fps, opts.fps || 15);
     const n = Math.max(1, Math.round((to - from) * gfps));
-    let gif = null;
-    for (let i = 0; i < n; i++) {
+    job.total = n;
+    for (let i = job.done; i < n; i++) {
       aborted(signal);
-      const cv = await renderer.render(model, from + i / gfps, { scale, ...look });
-      gif ||= createGifEncoder(cv.width, cv.height, { fps: gfps });
-      gif.add(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data);
+      const cv = await frameAt(i, { size: scale, rate: gfps });
+      job.gif ||= createGifEncoder(cv.width, cv.height, { fps: gfps });
+      job.gif.add(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data);
+      job.done = i + 1;
       onProgress((i + 1) / n);
     }
     notes.push("GIF has 256 colors and no sound.");
-    return { bytes: gif.finish(), mime: "image/gif", ext: "gif", notes };
+    return { bytes: job.gif.finish(), mime: "image/gif", ext: "gif", notes };
   }
 
   if (format === "frames") {
     const { zipSync } = await import("../../vendor/fflate/fflate.js");
-    const files = {};
+    const files = (job.files ||= {});
     const pad = String(frameCount).length;
-    for (let i = 0; i < frameCount; i++) {
+    for (let i = job.done; i < frameCount; i++) {
       aborted(signal);
       const cv = await frameAt(i);
       const blob = cv.convertToBlob ? await cv.convertToBlob({ type: "image/png" }) : await new Promise((r) => cv.toBlob(r, "image/png"));
       files[`frame_${String(i + 1).padStart(pad, "0")}.png`] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }];
+      job.done = i + 1;
       onProgress((i + 1) / frameCount);
     }
     return { bytes: zipSync(files), mime: "application/zip", ext: "zip", notes };
@@ -218,56 +289,28 @@ async function exportFrames(store, model, opts) {
   const renderScale = w / model.width; // even sizes: render at exactly the encoded width
   const bitrate = opts.bitrate || defaultBitrate(w, h, fps, opts.quality ?? 0.7);
   const vcfg = await videoConfig(format, w, h, fps, bitrate);
-  if (!vcfg) throw new Error(`This browser cannot encode ${format === "mp4" ? "MP4 (H.264)" : "WebM (VP9 / VP8)"} at ${w} × ${h}. Try the other format, a smaller size, or the desktop app.`);
-  const video = { codec: vcfg.codec, width: w, height: h, description: null, samples: [] };
-  let vError = null;
-  const venc = new VideoEncoder({
-    output(chunk, meta) {
-      const data = new Uint8Array(chunk.byteLength);
-      chunk.copyTo(data);
-      const d = meta?.decoderConfig?.description;
-      if (d && !video.description) video.description = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset || 0, (d.byteOffset || 0) + d.byteLength) : d);
-      video.samples.push({ data, ts: chunk.timestamp, dur: chunk.duration || Math.round(1e6 / fps), key: chunk.type === "key" });
-    },
-    error: (e) => (vError = e),
-  });
-  venc.configure(vcfg);
+  if (!vcfg) throw Object.assign(new Error(`This browser cannot encode ${format === "mp4" ? "MP4 (H.264)" : "WebM (VP9 / VP8)"} at ${w} × ${h}. Try the other format, a smaller size, or the desktop app.`), { code: "codec" });
+  const video = (job.video ||= { codec: vcfg.codec, width: w, height: h, description: null, samples: [] });
+  for (let tries = 0; ; tries++) {
+    try {
+      await encodeVideo(video, vcfg, { fps, frameCount, signal, frameAt: (i) => frameAt(i, { size: renderScale }), onFrame: (i) => ((job.done = i), onProgress((i / frameCount) * 0.92)) });
+      break;
+    } catch (err) {
+      job.done = video.samples.length;
+      if (err.code !== "encoder" || tries >= 2) throw err; // a graphics driver that took its encoder away has another one
+    }
+  }
   let audio = null;
-  try {
-    const gop = Math.max(1, Math.round(fps * 2));
-    for (let i = 0; i < frameCount; i++) {
-      aborted(signal);
-      if (vError) throw vError;
-      const t = from + i / fps;
-      let cv;
-      try {
-        cv = await renderer.render(model, t, { scale: renderScale, gpu: opts.gpu, ...look });
-      } catch (err) {
-        if (err.name === "AbortError") throw err;
-        throw new Error(`Frame at ${t.toFixed(2)} s could not be rendered: ${err.message}`);
-      }
-      // the canvas may be one pixel off the even encoder size: VideoFrame scales it
-      const vf = new VideoFrame(cv, { timestamp: Math.round((i / fps) * 1e6), duration: Math.round(1e6 / fps), ...(cv.width !== w || cv.height !== h ? { displayWidth: w, displayHeight: h } : {}) });
-      venc.encode(vf, { keyFrame: i % gop === 0 });
-      vf.close();
-      while (venc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
-      onProgress(((i + 1) / frameCount) * 0.92);
+  // ---- sound
+  if (opts.audio !== false) {
+    const buf = await renderAudio(model, store, { from, to });
+    if (!silent(buf)) {
+      const acfg = await audioConfig(format, buf.sampleRate, opts.audioBitrate || 160000);
+      if (acfg) {
+        audio = await encodeAudio(buf, acfg, signal);
+        if (format === "mp4" && acfg.codec === "opus") notes.push("This browser cannot encode AAC, so the sound is Opus. QuickTime and some phones do not play Opus in MP4; VLC, Chrome and Firefox do.");
+      } else notes.push("This browser cannot encode sound for this format; the video was exported without sound.");
     }
-    await venc.flush();
-    if (vError) throw vError;
-    // ---- sound
-    if (opts.audio !== false) {
-      const buf = await renderAudio(model, store, { from, to });
-      if (!silent(buf)) {
-        const acfg = await audioConfig(format, buf.sampleRate, opts.audioBitrate || 160000);
-        if (acfg) {
-          audio = await encodeAudio(buf, acfg, signal);
-          if (format === "mp4" && acfg.codec === "opus") notes.push("This browser cannot encode AAC, so the sound is Opus. QuickTime and some phones do not play Opus in MP4; VLC, Chrome and Firefox do.");
-        } else notes.push("This browser cannot encode sound for this format; the video was exported without sound.");
-      }
-    }
-  } finally {
-    if (venc.state !== "closed") venc.close();
   }
   onProgress(0.97);
   if (format === "mp4" && !video.description) throw new Error("The H.264 encoder returned no configuration record.");

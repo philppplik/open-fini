@@ -3,7 +3,8 @@
 // exists) within tolerance, and a simulated device / context loss that must rebuild the scene without errors.
 //
 // Runs only where Playwright and a GPU are available: set OPENFINI_GPU_TESTS=1 (Playwright resolved from the project
-// or from OPENFINI_PLAYWRIGHT, a directory with node_modules/playwright). Otherwise every test is skipped, as on CI
+// or from OPENFINI_PLAYWRIGHT, a directory with node_modules/playwright). OPENFINI_BROWSER: another Chromium browser, for
+// example Edge where Playwright's own gives no WebGPU device. Otherwise every test is skipped, as on CI
 // runners without a GPU. OPENFINI_UPDATE_REFS=1 writes tests/world/render/ref/fixture-<backend>.json.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -40,7 +41,7 @@ async function setup() {
   server = createServer({ root });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await pw.chromium.launch({ headless: true, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU", "--ignore-gpu-blocklist", "--use-angle=default"] });
+  browser = await pw.chromium.launch({ headless: true, executablePath: process.env.OPENFINI_BROWSER || undefined, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU", "--ignore-gpu-blocklist", "--use-angle=default"] });
 }
 
 async function render(backend, extra = "") {
@@ -78,7 +79,7 @@ test.after(async () => {
 for (const backend of ["webgpu", "webgl2"]) {
   test(`the fixture renders on ${backend}`, { skip }, async (t) => {
     const r = await render(backend);
-    if (r.error === "no-gpu") return t.skip("no GPU in this browser");
+    if (["no-gpu", "webgpu"].includes(r.error)) return t.skip("no GPU in this browser");
     assert.equal(r.error, undefined, r.error);
     if (r.backend !== backend) return t.skip(`${backend} is not available here (got ${r.backend})`);
     assert.deepEqual(r.errors, []);
@@ -109,7 +110,7 @@ test("WebGPU and WebGL 2 agree within tolerance", { skip }, (t) => {
 for (const backend of ["webgpu", "webgl2"]) {
   test(`a ${backend} loss rebuilds the scene without errors`, { skip }, async (t) => {
     const r = await render(backend, "&loss=1");
-    if (r.error === "no-gpu" || r.backend !== backend) return t.skip(`${backend} is not available here`);
+    if (["no-gpu", "webgpu"].includes(r.error) || r.backend !== backend) return t.skip(`${backend} is not available here`);
     assert.equal(r.error, undefined, r.error);
     assert.equal(r.restored, 1);
     assert.equal(r.objectsAfterLoss, r.stats.objects);
@@ -120,7 +121,7 @@ for (const backend of ["webgpu", "webgl2"]) {
 for (const backend of ["webgpu", "webgl2"]) {
   test(`material nodes on ${backend} match the CPU`, { skip }, async (t) => {
     const r = await render(backend, "&materials=1");
-    if (r.error === "no-gpu" || (r.backend && r.backend !== backend)) return t.skip(`${backend} is not available here`);
+    if (["no-gpu", "webgpu"].includes(r.error) || (r.backend && r.backend !== backend)) return t.skip(`${backend} is not available here`);
     assert.equal(r.error, undefined, r.error);
     assert.deepEqual(r.errors, []);
     // hard edges (cells, checkers) may fall on another pixel; everything else is within a few steps of 255

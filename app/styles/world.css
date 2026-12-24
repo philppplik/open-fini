@@ -40,7 +40,6 @@
 /* the renderer did not start: what happened and what to do */
 .of-world__fail { position: absolute; top: 50%; left: 50%; z-index: 4; width: min(380px, calc(100% - 32px)); padding: 16px 18px; border: 1px solid var(--of-border); border-radius: 10px; background: var(--of-bg-panel, var(--of-bg-app)); color: var(--of-text); transform: translate(-50%, -50%); touch-action: auto; }
 .of-world__fail p { margin: 6px 0 0; }
-.of-world__fail-detail { color: var(--of-text-muted, inherit); font-size: var(--of-fs-sm); overflow-wrap: anywhere; }
 .of-world__fail div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .of-world__fail .is-primary { background: var(--of-accent); border-color: transparent; }
 /* the way out of local view, four views and face orientation */
