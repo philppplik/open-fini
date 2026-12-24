@@ -224,6 +224,15 @@ uses the same container: `"studio": "proto"` and `"office": { "kind": "proto", â
 * **Stable serialization**: writers store the canonical form (`engine/proto/serialize.js`): known fields in a fixed
   order, id maps sorted by id, other keys sorted, so `ofini unpack --pretty` gives small diffs.
 
+### Sound songs
+
+A Sound Studio song (Labs) is an Office project of the kind `sound`: the model is JSON in the manifest, sound files are
+stored under `office/sound/media/`. The model has a `schema` number (1), song settings (`tempo`, `meter`, `key`, `chords`,
+`swing`, `seed`, `rate`, `start`) and flat maps by id: `sections`, `tracks`, `clips`, `patterns`, `instruments`, `effects`,
+`curves`, `designs`, `markers`, `sources`, `media`, `frozen`. Times are ticks, 960 per beat; offsets into sound files are
+samples. `app/src/engine/sound/model.js` lists every field with its limits. A song with a higher schema or with an error
+opens locked and is saved unchanged.
+
 ### World scenes
 
 A World Studio scene (1.4.x; [concept](concepts/world-studio.md#3-document-model), [ADR 0035](adr/0035-world-studio.md))

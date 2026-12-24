@@ -67,6 +67,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
+| `ofini sound <command>` | Songs of the Sound Studio: `describe`, `validate`, `plan` ([below](#sound)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
@@ -302,6 +303,22 @@ ofini world materials shot.ofini --add oak --to Product --in-place
 ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
+```
+
+## Sound
+
+`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview: songs make no sound yet).
+`ofini new sound <file> [--template blank|song|beat|speech|effect]` creates one.
+
+| Command | What it does |
+| --- | --- |
+| `ofini sound describe <file>` | Length, tempo, key, tracks, clips and notes (`--json`) |
+| `ofini sound validate <file>` | Every problem with its path; exit code 1 on errors (`--json`) |
+| `ofini sound plan <file> [--out <file.ofsp>] [--force]` | The sound plan the engine will play, as a binary OFSP file or with `--json` as text |
+
+```bash
+ofini new sound jingle.ofini --template beat
+ofini sound describe jingle.ofini
 ```
 
 ## MCP server

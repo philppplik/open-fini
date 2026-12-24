@@ -150,6 +150,19 @@ export function createShell(app, root) {
   };
   for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncWorld);
 
+  // Sound Studio (Labs: studios/sound.js, sound/index.js), loaded on first use like the others
+  const soundArea = h("div.of-soundarea", { hidden: true });
+  canvasArea.append(soundArea);
+  const syncSound = () => {
+    soundArea.hidden = app.studio !== "sound";
+    if (app.studio !== "sound" && !app.soundUI) return;
+    import("../sound/index.js").then((m) => m.syncSound(app, soundArea)).catch((err) => {
+      console.error(err);
+      app.toast(t("The Sound Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
+    });
+  };
+  for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncSound);
+
   let codeModule = null;
   let mountedCode = null;
   async function syncCode() {
@@ -202,7 +215,7 @@ export function createShell(app, root) {
     undo.disabled = !app.isEnabled("edit.undo");
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
-    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world");
+    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world" || app.studio === "sound");
     layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;

@@ -22,7 +22,7 @@ export function formatsFor(doc) {
   let list;
   if (kind === "design") list = DESIGN;
   else if (kind === "website") list = WEBSITE;
-  else if (kind === "scene" || kind === "proto" || kind === "world") list = [];
+  else if (kind === "scene" || kind === "proto" || kind === "world" || kind === "sound") list = [];
   else {
     const m = officeApp(kind);
     list = (m?.formats || []).filter((f) => f.write && !NOT_HEADLESS.has(f.id)).map((f) => [f.id, f.label]);
