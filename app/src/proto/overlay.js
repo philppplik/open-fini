@@ -78,7 +78,7 @@ export function createOverlay(canvas) {
         } else if (e.rot) {
           path(cam, e);
           ctx.fill();
-        } else if (e.paint.radius * cam.zoom > 1 && ctx.roundRect) {
+        } else if (e.paint.radius * cam.zoom > 2 && ctx.roundRect) {
           ctx.beginPath();
           ctx.roundRect(b.x, b.y, Math.max(0.5, b.w), Math.max(0.5, b.h), Math.min(e.paint.radius * cam.zoom, b.w / 2, b.h / 2));
           ctx.fill();

@@ -297,6 +297,7 @@ export function createView(container, { overlayState = () => ({ selection: [], h
         let first = true;
         rec.ro = new ResizeObserver(() => {
           if (first) return void (first = false);
+          if (!rec.attached || rec.state !== "live") return; // taken out or hidden, not another size
           rec.measure = true;
           schedule();
         });
