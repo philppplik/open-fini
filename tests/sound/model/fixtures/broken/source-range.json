@@ -1,0 +1,251 @@
+{
+ "expect": {
+  "code": "source-range",
+  "path": "clips.c1.frames"
+ },
+ "model": {
+  "schema": 1,
+  "title": "Two tracks",
+  "rate": 48000,
+  "start": "song",
+  "tempo": [
+   {
+    "at": 0,
+    "bpm": 120
+   },
+   {
+    "at": 7680,
+    "bpm": 90.5
+   }
+  ],
+  "meter": [
+   {
+    "at": 0,
+    "num": 4,
+    "den": 4
+   },
+   {
+    "at": 7680,
+    "num": 6,
+    "den": 8
+   }
+  ],
+  "key": null,
+  "chords": [],
+  "swing": 0.5,
+  "seed": 3,
+  "sections": {},
+  "tracks": {
+   "master": {
+    "type": "master",
+    "name": "Master",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": [
+     "f2"
+    ]
+   },
+   "t1": {
+    "type": "audio",
+    "name": "Guitar",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": [],
+    "sends": [
+     {
+      "to": "b1",
+      "gain": -18,
+      "pre": true
+     }
+    ],
+    "out": "master",
+    "ord": "V"
+   },
+   "t2": {
+    "type": "audio",
+    "name": "Voice",
+    "gain": -2,
+    "pan": 0.25,
+    "mute": false,
+    "fx": [],
+    "sends": [
+     {
+      "to": "b1",
+      "gain": -12
+     }
+    ],
+    "out": "master",
+    "ord": "l"
+   },
+   "b1": {
+    "type": "bus",
+    "name": "Room",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": [
+     "f1"
+    ],
+    "sends": [],
+    "out": "master",
+    "ord": "t"
+   }
+  },
+  "clips": {
+   "c1": {
+    "type": "audio",
+    "at": 0,
+    "gain": 0,
+    "in": 2400,
+    "fade": [
+     240,
+     4410
+    ],
+    "src": "s1",
+    "frames": 2000000,
+    "track": "t1"
+   },
+   "c2": {
+    "type": "audio",
+    "at": 7560,
+    "gain": -1.5,
+    "in": 200000,
+    "fade": [
+     4410,
+     480
+    ],
+    "src": "s1",
+    "frames": 88200,
+    "shape": [
+     "linear",
+     "smooth"
+    ],
+    "track": "t1"
+   },
+   "c3": {
+    "type": "audio",
+    "at": 960,
+    "gain": 0,
+    "in": 0,
+    "fade": [
+     0,
+     0
+    ],
+    "src": "s2",
+    "frames": 96000,
+    "speed": 0.5,
+    "reverse": true,
+    "track": "t2"
+   },
+   "c4": {
+    "type": "audio",
+    "at": 11520,
+    "gain": 0,
+    "in": 96000,
+    "fade": [
+     0,
+     0
+    ],
+    "src": "s2",
+    "frames": 48000,
+    "stretch": 1.25,
+    "semitones": -2,
+    "mute": false,
+    "track": "t2"
+   }
+  },
+  "patterns": {},
+  "instruments": {},
+  "effects": {
+   "f1": {
+    "on": true,
+    "params": {
+     "size": 0.7
+    },
+    "type": "reverb"
+   },
+   "f2": {
+    "on": true,
+    "params": {
+     "ceiling": -1
+    },
+    "type": "limiter"
+   }
+  },
+  "curves": {
+   "t2/gain": [
+    [
+     0,
+     -20
+    ],
+    [
+     15360,
+     0
+    ]
+   ],
+   "t2/send:b1": [
+    [
+     0,
+     -30,
+     "hold"
+    ],
+    [
+     3840,
+     -12,
+     "smooth"
+    ],
+    [
+     11520,
+     -40
+    ]
+   ],
+   "f1/size": [
+    [
+     0,
+     0.2
+    ],
+    [
+     7680,
+     0.9
+    ]
+   ]
+  },
+  "designs": {},
+  "markers": {},
+  "sources": {
+   "s1": {
+    "name": "Guitar",
+    "rate": 44100,
+    "channels": 1,
+    "frames": 1322999,
+    "license": "own",
+    "origin": "imported",
+    "media": "mm0izyamp"
+   },
+   "s2": {
+    "name": "Voice",
+    "rate": 48000,
+    "channels": 2,
+    "frames": 480000,
+    "license": "own",
+    "origin": "recorded",
+    "media": "mfzgh5e85"
+   }
+  },
+  "media": {
+   "mm0izyamp": {
+    "mime": "audio/flac",
+    "name": "guitar.flac",
+    "id": "mm0izyamp"
+   },
+   "mfzgh5e85": {
+    "mime": "audio/wav",
+    "name": "voice.wav",
+    "id": "mfzgh5e85"
+   }
+  },
+  "frozen": {}
+ }
+}
