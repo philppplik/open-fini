@@ -342,3 +342,125 @@ alternative texts and heading jumps.
 * CLI examples: `ofini office source import thesis.ofini refs.bib`, `ofini office check thesis.ofini --json`.
 * Skills: *Academic writing* (structure, sources only from the document), *Report with data* (table, chart, caption,
   one sentence of meaning), *Index a book*.
+
+## Accessibility
+
+There is a lot already: a high contrast mode (no contrast failure in 33 checked texts), focus rings, reduced motion,
+interface scale, an accessibility profile and a checker extension. What fails is daily use without a mouse.
+
+| Gap | Seen | Feature | WCAG |
+| --- | --- | --- | --- |
+| Focus stuck in Proto | Nothing but the mouse or a command leaves the canvas | Tab walks the objects only after Enter; `Escape` leaves the canvas | 2.1.2 A |
+| Long way to the work | Vector: 38 Tab stops before the first drawing tool. Document: more than 45 before the text | `F6` jumps between regions: menu, tools, work, panels, status. Each toolbar is one stop with arrow keys | 2.4.3 A, 2.4.1 A |
+| Controls without a name | Pixel color chips, picker, sliders; Vector layer opacity; Scene number fields | Names, checked by a test | 4.1.2 A |
+| Low contrast | Tab close 2.83 light, 3.37 dark; *Deselect* 4.16 and 2.90; outline hint 3.58; Scene track name 1.71 | Theme tokens instead of opacity | 1.4.3 AA, 1.4.11 AA |
+| Small targets | Tab close 18 × 18, layer eye and lock 22 × 22, Pixel swap 16 × 17, splitters 5 to 6 px | At least 24 × 24 active area, looks unchanged | 2.5.8 AA |
+| Dragging only | Table sizes (new), timeline, docking has a keyboard mode | A number field or keys for every drag | 2.5.7 AA |
+| Large text | Scale ends at 160 %; no page zoom in the desktop app. The layout itself works at 720 × 450 | Up to 200 %, zoom keys in the desktop app | 1.4.4 AA |
+| System high contrast | Usable, but the current tool in the toolbox is not marked | `forced-colors` rules for selected, focus and disabled | 1.4.11 AA |
+| Canvas content | Not described to screen readers | R17 in [roadmap-next-major.md](roadmap-next-major.md) | 1.1.1 A |
+
+Automated checks, in the journey tests (own code, no new dependency), one run per studio in light and dark:
+
+1. every visible control has a name; 2. text contrast against the real background; 3. target size with the spacing
+exception; 4. Tab reaches every region and leaves it again; 5. nothing is cut off at 200 %; 6. with reduced motion no
+animation runs longer than a moment. Known failures are a list that may only get shorter.
+
+People still have to test with NVDA, VoiceOver and real users; the checks do not replace that.
+
+## Security people can see
+
+The base is strong for a creative app: local files, offline mode, no telemetry, app lock, sandboxed previews and
+extensions, a security check in plain words. The gap is control in the moment and per document.
+
+| Gap | Feature | Checks |
+| --- | --- | --- |
+| "What has left my computer?" has no single answer. Vibe has an activity log, collaboration and MCP have their own views | **Outgoing log** in *Security and privacy*: time, who (assistant, extension, agent, update), where to, what kind, how much. Never the content. Stored only here, can be cleared | A test fails when a network call does not pass the logged function |
+| Permissions are spread over extensions, agents, folders and AI | **One permissions page**: who may do what, since when, *Take back* | Every permission type is listed, taking back works at once |
+| AI is on or off for the whole app | **Private document**: a switch in the document that keeps it from cloud AI, external agents and logs. AI on this device stays allowed | Capability runner refuses; tested on every surface |
+| Saved files are not encrypted; only the app lock encrypts stored data | **Password for a file** (`.ofini`), encrypted with Web Crypto. A lost password cannot be recovered, and the app says so | Wrong password, damaged file, old version opens with a clear message |
+| Files can carry more than people think | **Check before sharing**: author names, comments, tracked changes, hidden layers, place data of photos, linked paths; remove with one click | Prepared files with each kind of data |
+| Security words | The page starts with one sentence and at most three actions; details below | Reading test with a beginner |
+
+Text in web pages and files is already marked as data for the AI ([security.md](../security.md)). Show it too: when such
+text asks the assistant to act, the chat says "This page tries to give instructions" and nothing runs without a yes.
+
+## Liquid Glass in Labs
+
+**What it is.** Apple describes a layer for controls and navigation that floats above the content, to be used sparingly
+and not in the content itself. It bends and brightens what lies behind it. Apple's own rules therefore fit OpenFini's:
+glass for floating controls, never for the document.
+
+**What went wrong there.** The Nielsen Norman Group criticized legibility, crowded targets and motion without purpose.
+With version 26.1 Apple added a choice between a clear and a tinted look.
+
+**What engines can do.**
+
+| Effect | WebView2, Chrome, Edge | WKWebView, Safari, WebKitGTK | Firefox |
+| --- | --- | --- | --- |
+| Blur, tint, light edge | Yes | Yes | Yes |
+| Refraction (`backdrop-filter: url()`) | Yes | No, WebKit bug 245510 is open | No, bug 1808785 is open |
+
+ADR 0015 brought refraction and OpenFini removed it after 1.0 because it looked uneven, worked in one engine family and
+cost start-up time. Two of these reasons still hold.
+
+**Recommendation: a Labs look on top of the existing Glass, not a new base.** *Settings ▸ Labs ▸ Liquid look* (off):
+
+* only on the floating bar, menus, popovers and the studio switcher; one layer, never glass on glass, never on panels
+  full of text, never over the document as a whole;
+* starts *Tinted*; *Clear* is a choice with a darkening layer;
+* a light edge and a soft press reaction in plain CSS for all engines; refraction only where a test at start-up proves
+  it works, so other systems get the same shape without the bend;
+* `minAlpha()` and `liftedText()` stay the floor: text keeps 4.5 : 1 over the worst background, whatever the slider says;
+* off by itself with high contrast, `forced-colors`, reduced transparency and low power; no movement with reduced
+  motion;
+* loaded only when switched on: 0 KiB at start-up, at most 6 KiB after that.
+
+**It goes again** if one release later it drops frames on a laptop with built-in graphics (more than 2 ms per frame on
+average), needs exceptions from the contrast rule, or hardly anyone who tries it keeps it.
+
+## Further ideas
+
+Benefit (B) and effort (E) from 1 to 5; sorted by benefit minus effort, then by benefit. Ideas of other plans are not repeated here.
+
+| # | Idea | B | E |
+| --- | --- | --- | --- |
+| 1 | **"What can I do here?"** `F1` explains the selected object and shows its five most useful actions | 5 | 2 |
+| 2 | **Search by intention**: the palette understands "make the column wider", and shows the menu path so people learn it | 5 | 2 |
+| 3 | **Fix it for me**: every warning in the app has a button that repairs or explains | 5 | 3 |
+| 4 | **Check before sharing**, one check for print, web, post and paper (also in the security part) | 5 | 3 |
+| 5 | **Automatic versions**: a time line for every document (X-3; today versions are saved by hand) | 5 | 3 |
+| 6 | Same words everywhere: one list for *Frame*, *Page*, *Artboard*, *Slide*; a test for menu texts | 4 | 2 |
+| 7 | Paste that asks the right question: a table from the web into Document, Sheet or Layout with one small choice | 4 | 2 |
+| 8 | Quiet undo message after big steps: "42 cells changed · Undo" | 3 | 1 |
+| 9 | *Explain this file* on opening: what it is, who sent it, what is unusual, fonts missing | 4 | 3 |
+| 10 | Send to… with a live link: a chart from Sheet into Document, Slides and Layout stays up to date | 5 | 4 |
+| 11 | Templates from my own files: *Save as Template* in every studio, shown on the start page | 4 | 3 |
+| 12 | Practice files: the tour works in a sample document instead of pointing at buttons | 4 | 3 |
+| 13 | Export presets with purpose names: "For the print shop", "For email", "For Instagram" | 3 | 2 |
+| 14 | Colors that stay readable: a warning and a suggestion when text on a color is too weak, in every studio | 3 | 2 |
+| 15 | Keyboard shortcuts learn with you: after the fifth menu click the shortcut appears once | 3 | 2 |
+| 16 | Notes to myself: a comment that nobody else gets, removed on export | 2 | 1 |
+| 17 | Compare two files side by side, also as `ofini diff` for every kind of document | 4 | 4 |
+| 18 | A project folder page: all files of one project with previews and their links | 4 | 4 |
+
+The best five in detail:
+
+1. **What can I do here?** `F1` or the last button of the selection bar opens a small card: name of the object, one
+   sentence, five actions with their shortcut, *Ask AI*. The data is `selectionBar(context)` plus the text of the
+   command, so it works offline and costs no translation of a manual. Done when every kind of object in every studio has
+   a card and a test finds none without.
+2. **Search by intention.** The palette gets words people use ("wider", "background away") as synonyms per command, in
+   all interface languages, and searches them with spelling tolerance. No match leads to three closest commands and
+   *Ask AI*. Commands that cannot work here are shown grayed out with the reason. Done when a list of 100 everyday
+   phrases finds the right command among the first three.
+3. **Fix it for me.** A warning has the form `{ message, why, fix, undo }`. The fix is a capability, so assistant and CLI
+   can use it as well. Start with missing fonts, table too wide, picture too small for print, text overflow, low
+   contrast. Done when no warning of these five ends without a button.
+4. **Check before sharing.** One dialog, four purposes (print, web, post, paper), each a list of checks from the studios:
+   resolution, fonts, bleed, links, alternative texts, private data. *Repair all safe ones* is one undo step. Also
+   `ofini check file.ofini --for print`.
+5. **Automatic versions.** A compressed snapshot at meaningful moments (open, before AI runs, before big steps, every ten
+   minutes of work), thinned out over time, with a size limit and encrypted by the app lock. *File ▸ Versions* shows
+   pictures; restoring creates a new version, nothing is lost. The manual *Save Version…* stays and appears in the
+   same list.
