@@ -44,6 +44,7 @@ function buildDialog({ title, body, buttons = [], width = 520, cls = "", onClose
     btn.addEventListener("click", () => b.onClick?.(close, dlg));
     footer.append(btn);
   }
+  dlg.ofActions = { buttons: buttons.map((b) => ({ label: b.label, run: () => b.onClick?.(close, dlg) })), close }; // for the voice control
   if (buttons.length) dlg.append(footer);
   document.body.append(dlg);
   if (release) {

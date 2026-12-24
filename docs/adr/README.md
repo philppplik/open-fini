@@ -47,3 +47,4 @@ in place and are marked as such.
 | [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |
 | [0043](0043-vibe-steps-and-live-view.md) | Undo of single assistant steps as new edits with named blockers; a live line, marks and *Follow* through small studio adapters | Accepted |
 | [0044](0044-sound-engine.md) | One sound engine for all studios, written in Rust (WebAssembly and native), with the document model in JavaScript | Proposed |
+| [0046](0046-voice-control.md) | Voice control calls registry functions with a local grammar; risky actions are confirmed by naming the thing; one bar for all studios | Accepted |

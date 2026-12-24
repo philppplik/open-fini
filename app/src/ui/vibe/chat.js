@@ -801,7 +801,7 @@ export function createChat(vs) {
   }
   /** Reads the newest answer aloud (spoken replies or voice chat), then listens again in voice chat. */
   async function speakReply() {
-    if (!voiceOn && !voiceCfg().tts) return;
+    if ((!voiceOn && !voiceCfg().tts) || app.voice?.speaks(session.id)) return; // the voice bar answers itself
     const last = [...session.chat.messages].reverse().find((m) => m.role === "assistant" && messageMarkdown(m).trim());
     if (!last) return;
     const R = await loadSpeech();

@@ -658,6 +658,9 @@ desktop app itself (no `..` or symbolic-link escape). Details: [vibe-files.md](v
 
 ## Voice
 
+**Talk** at the bottom of the window operates every studio by voice: "open World Studio", "make the headline bigger", "undo that". Other
+requests go to the assistant. Guide: [vibe-voice.md](vibe-voice.md#hands-free-talking-to-the-app).
+
 *Settings ▸ Artificial intelligence ▸ Voice*: Vibe can read its replies aloud with on-device system voices and an
 expressive sentence-by-sentence reading; the microphone uses the system recognizer (Chromium-based browsers send the
 audio to an online service) or can be switched off; **voice chat** in the composer listens, sends when you stop
