@@ -45,6 +45,50 @@
       "file": "packages/openfini.a11y-checker-1.1.0.ofext"
     },
     {
+      "id": "openfini.app-icons",
+      "name": "App Icon Set",
+      "description": "Turns one design into every icon file for a website, a phone app or a computer program.",
+      "panels": [
+        "App Icon Set"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "App-Symbole",
+          "description": "Macht aus einem Design alle Symboldateien für eine Website, eine Handy-App oder ein Computerprogramm.",
+          "panels": [
+            "App-Symbole"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "icon",
+        "favicon",
+        "app",
+        "ico",
+        "icns",
+        "manifest"
+      ],
+      "preview": "previews/openfini.app-icons.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "export",
+        "files",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.app-icons-1.0.0.ofext"
+    },
+    {
       "id": "openfini.batch-export",
       "name": "Batch Export & Rename",
       "description": "Export layers or pages in several sizes and formats in one go, named by a pattern, and rename many layers at once.",
