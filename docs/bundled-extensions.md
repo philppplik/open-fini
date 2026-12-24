@@ -15,6 +15,18 @@ app ships a newer version than the one you have.
 | [Code Snippets & Formatter](../extensions/code-tools/README.md) | `openfini.code-tools` | Code | 44 snippets, format HTML/CSS/JS/JSON, sort CSS properties, minify, own snippets |
 | [Accessibility Checker](../extensions/a11y-checker/README.md) | `openfini.a11y-checker` | all | contrast, font size, alt text, reading order; website audit; fixes; Markdown report |
 
+**Print and making.** These draw with exact sizes and insert the result as shapes in every studio that can hold a picture (not in
+Spreadsheet and World):
+
+| Extension | Id | Who needs it | What it does |
+| --- | --- | --- | --- |
+| [QR & Barcode Maker](../extensions/code-maker/README.md) | `openfini.code-maker` | shops, events, packaging | QR codes for links, Wi-Fi, contacts and SEPA payments; EAN-13, UPC-A, EAN-8, ITF-14, Code 128; checks size, colors, edge and check digit |
+| [Pattern Maker](../extensions/pattern-maker/README.md) | `openfini.pattern-maker` | everybody who needs a background or fabric | 16 seamless patterns as an area, one tile or CSS |
+| [Calendar & Paper Maker](../extensions/paper-maker/README.md) | `openfini.paper-maker` | teachers, planners, musicians | calendars, weekly plans, habit trackers, ruled, squared, dotted, isometric and music paper |
+| [Cards on a Sheet](../extensions/print-sheet/README.md) | `openfini.print-sheet` | everybody who prints cards or labels | many cards or all pages on one sheet with crop marks (Vector, Pixel, Layout) |
+| [Box & Envelope Maker](../extensions/box-maker/README.md) | `openfini.box-maker` | makers, packaging designers | cutting patterns for boxes, trays, lids, sleeves and envelopes |
+| [Technical Shapes](../extensions/technical-shapes/README.md) | `openfini.technical-shapes` | engineers, teachers, laser and 3D printing | gears, bolts, bolt circles, rulers, protractors |
+
 ## Permissions
 
 Each extension declares only what it needs (a test fails when a manifest asks for more than the table below).
@@ -28,10 +40,24 @@ Each extension declares only what it needs (a test fails when a manifest asks fo
 | `storage` | x | | | x | x |
 | `ui` | x | x | x | x | x |
 
-None needs the network, `commands` or `vibe`. All of them also work through the Vibe assistant without extra tools:
+The makers need only `document.write` (insert) and `vibe` (offer the same function to the assistant); Cards on a Sheet also reads the
+open design (`document.read`, `export`).
+
+No bundled extension needs the network or `commands`. The five above also work through the Vibe assistant without extra tools:
 `list_extensions` shows the commands of installed extensions and `run_extension_command` runs them (the user is asked to
 approve). Commands accept optional JSON arguments so the assistant can run them without dialogs, for example
 `run_extension_command { extension: "openfini.batch-export", command: "export", args: { source: "selection", scales: [1, 2], formats: ["png"], template: "{name}@{scale}x" } }`.
+
+## One definition for panel, assistant and command line
+
+An extension that makes something exports `TOOLS` from `src/lib.js`: a description, the controls and a pure `run(values)`
+([`extensions/_shared/tools.js`](../extensions/_shared/tools.js)). From that come
+
+- the panel: `toolPanel(openfini, TOOLS.make, { intro, insert: "" })` with a live preview and the checks below it,
+- the assistant's tool: the packer writes the schema into the manifest and generates the background script,
+- `ofini extension run <extension> [name=value…]` ([cli.md](cli.md#extensions)); `extensions/tools.js` is the generated list.
+
+So a person, the assistant and a script get the same options, limits, checks and error messages.
 
 ## The `export` permission and `document.export`
 
@@ -56,10 +82,11 @@ extensions/
   packages/*.ofext        generated, committed: what the app installs
   previews/*.svg          generated, committed: the pictures of the cards
   _shared/*.js            code several extensions share (inlined by the packer)
+  tools.js                generated: the tools for `ofini extension`
   <folder>/               one extension (source)
     openfini-extension.json   manifest (validated by app/src/extensions/manifest.js)
     src/lib*.js               pure logic; Node-testable ES modules; no DOM, no `openfini` global
-    src/main.js               background script: commands
+    src/main.js               background script: commands (generated when the extension only offers TOOLS)
     src/panel.js, panel/      panel UI (HTML, CSS, script)
     locales/de.json           German texts, the English text is the key
     README.md, icon.svg, preview.svg
@@ -82,7 +109,7 @@ scripts/ext-strings.mjs           lists the texts that need a translation
 
 The extension runtime loads exactly one `main` script and inlines panel scripts; there is no module loader inside the
 sandbox. So pure code lives in ES modules (`src/lib*.js`, imported by the tests) and the packer strips `export`, inlines
-the `../../_shared/*.js` imports and prepends all `lib*.js` files to `main.js` and `panel/panel.js`. The packaged files are
+the `../../_shared/*.js` imports (which may use pure modules of `app/src`, such as the QR encoder) and prepends all `lib*.js` files to `main.js` and `panel/panel.js`. The packaged files are
 generated and marked as such. Lib files may only import from `../../_shared/` and sibling `./lib*.js` files.
 
 ## Add a new bundled extension

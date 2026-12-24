@@ -6,6 +6,16 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
+  - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
+  - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
+  - *Calendar & Paper Maker*: calendars, plans, ruled, squared, dotted, isometric and music paper.
+  - *Cards on a Sheet*: business cards, labels or name badges on one sheet with crop marks.
+  - *Box & Envelope Maker*: cutting patterns that fit your content.
+  - *Technical Shapes*: gears, bolts, discs with holes, rulers and protractors in exact millimeters.
+- `ofini extension list | show | run`: the tools of the built-in extensions on the command line ([guide](docs/cli.md#extensions)).
+
 ### Changed
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
