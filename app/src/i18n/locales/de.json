@@ -7478,6 +7478,6 @@
   "“{path}” usually holds keys or passwords. Choose another file or folder for the link.": "„{path}“ enthält meist Schlüssel oder Passwörter. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung.",
   "Other programs on your computer run or follow “{path}”. Choose another file or folder for the link.": "Andere Programme auf deinem Computer führen „{path}“ aus oder richten sich danach. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung.",
   "Allow internet and saving": "Internet und Speichern erlauben",
-  "An AI agent changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.": "Ein KI-Agent hat diese Website geändert. Bis du es erlaubst, hat die Vorschau kein Internet, und was du darin eingibst, wird nicht gespeichert.",
-  "An AI agent made this link, and it may no longer change the design or the website. Link them again to keep it.": "Ein KI-Agent hat diese Verknüpfung erstellt und darf das Design oder die Website nicht mehr ändern. Verknüpfe sie neu, um sie zu behalten."
+  "An AI agent made this link, and it may no longer change the design or the website. Link them again to keep it.": "Ein KI-Agent hat diese Verknüpfung erstellt und darf das Design oder die Website nicht mehr ändern. Verknüpfe sie neu, um sie zu behalten.",
+  "An AI agent or someone in the room changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.": "Ein KI-Agent oder jemand im Raum hat diese Website geändert. Bis du es erlaubst, hat die Vorschau kein Internet, und was du darin eingibst, wird nicht gespeichert."
 }

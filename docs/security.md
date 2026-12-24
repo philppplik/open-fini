@@ -359,7 +359,10 @@ What this does not cover:
 * A link or chart that an agent made belongs to the document it was made with (its id in the `.ofini` file, which copies of the file share). For
   another document, link the design again; *Refresh chart data* finds the spreadsheet by its name. While OpenFini has not loaded the
   permissions of agents (MCP server off since the start), a link made by an agent waits.
-* In a shared room, the others get an agent's changes of a website like yours, without the mark that takes the internet from their preview.
+* In a shared room nobody sees whether a person or their agent wrote a change. The first live change of a website that arrives from the room takes
+  the internet and the saving from your preview, like a change by an agent. After you allow it, later changes from the room stay allowed.
+  Images and other binary files, and deleted files, are not sent live. A website you open from a room brings its mark along if the sender's copy
+  has one; otherwise protected mode applies.
 * Another program that runs as you can read the token files of your agents, or take the server's port after OpenFini ends. `ofini mcp` sends nothing
   when the app that wrote the address no longer runs. It recognizes the app by its process id only: when OpenFini crashed and the system gave
   that id to another program, this is not noticed, and the token goes to whatever listens on the old port. Programs set up with an address instead of `ofini` do not check it at all.

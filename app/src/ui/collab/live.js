@@ -31,7 +31,7 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { log } from "../../core/log.js";
 import { saveOfini, loadOfini } from "../../core/ofini.js";
-import { markUntrusted } from "../../core/security.js";
+import { markByAgent, markUntrusted } from "../../core/security.js";
 import { dlState } from "../../engine/dl.js";
 import { Doc, createCanvas, ctx2d } from "../../core/doc.js";
 import { TreeCRDT, flattenDoc, diffOps, validateTreeOp } from "../../collab/tree-crdt.js";
@@ -996,7 +996,7 @@ function remoteSel(app, doc, prev, next) {
   return { anchor: map(sel.anchor), focus: map(sel.focus) };
 }
 
-class TextBinding extends BaseBinding {
+export class TextBinding extends BaseBinding {
   constructor(mgr, doc, opts) {
     super(mgr, doc, opts);
     this.kind = "text";
@@ -1039,7 +1039,7 @@ class TextBinding extends BaseBinding {
       if (!d) continue;
       if (!this.canEdit) {
         this.denied();
-        this.#write(path, [{ from: d.from, to: d.from + d.insert.length, insert: crdt.text().slice(d.from, d.to) }]);
+        this.#write(path, [{ from: d.from, to: d.from + d.insert.length, insert: crdt.text().slice(d.from, d.to) }], false);
         continue;
       }
       const ops = [];
@@ -1077,9 +1077,11 @@ class TextBinding extends BaseBinding {
   }
 
   /** Writes changes into the project and the editor without adding them to the editor's undo history. */
-  #write(path, changes) {
+  #write(path, changes, fromRoom = true) {
     if (!changes.length) return;
     const web = this.web;
+    // the room does not say whether a person or their AI agent wrote it. Once: what the person allows then stays allowed.
+    if (fromRoom && !web.settings.agentChanged) markByAgent(web);
     this.applying = true;
     try {
       if (!web.has(path)) {

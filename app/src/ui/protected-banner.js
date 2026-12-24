@@ -32,7 +32,7 @@ export function protectedBanner(pane) {
  */
 export function internetBanner(pane) {
   const allow = h("button.of-btn", { type: "button" }, t("Allow internet and saving"));
-  const el = h("div.of-protbanner.hidden", { role: "status" }, h("sl-icon", { name: "shield-lock", "aria-hidden": "true" }), h("span", t("An AI agent changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.")), allow);
+  const el = h("div.of-protbanner.hidden", { role: "status" }, h("sl-icon", { name: "shield-lock", "aria-hidden": "true" }), h("span", t("An AI agent or someone in the room changed this website. Until you allow it, the preview has no internet, and what you enter in it is not saved.")), allow);
   const update = () => el.classList.toggle("hidden", !internetBlocked(pane.ws.doc));
   allow.addEventListener("click", () => {
     pane.ws.doc.web.internetOk = true; // until an agent changes the project again or it is closed
