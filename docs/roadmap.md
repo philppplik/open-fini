@@ -43,6 +43,9 @@ all studios, tools and skills per studio, print, digital and technical work, UX 
 Smart objects, smart effects, masks with rules and layer functions for all studios are planned in
 [concepts/smart-layer.md](concepts/smart-layer.md).
 
+One record of who changed what, with which AI, in all studios, with suggestions, version comparison and honest marks in
+exports, is planned in [concepts/provenance-and-history.md](concepts/provenance-and-history.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio

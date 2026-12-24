@@ -1,6 +1,6 @@
 # Concept: the smart layer
 
-Status: **plan**, not built. Checked on 2026-12-24 against `main` at 1.4.0-beta.2.
+Status: **approved for building** on 2026-12-24, not built yet. Checked against `main` at 1.4.0-beta.2.
 
 The wish: smart objects, smart filters, adjustment layers, real layer functions and smart masks, as people know them
 from Photoshop, but in every studio where they help, plus new ideas of our own.
@@ -455,7 +455,7 @@ the export reports it. An adjustment inside an isolated group only touches this 
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | BiRefNet: MIT weights, trained partly on data for non-commercial use; the authors consider commercial use allowed. Offer it? | Yes, as an optional download with this note; MODNet as the first choice for people |
+| 1 | BiRefNet: MIT weights, trained partly on data for non-commercial use; the authors consider commercial use allowed. Offer it? | **Decided: yes**, as an optional download inside OpenFini with this note on its training data. MODNet stays the first choice for people |
 | 2 | May rules with *Fix* change the design by themselves? | Only if a person or the assistant switched this rule on for this object; *Warn* is the default |
 | 3 | S1 to S4 in 1.4.0 or in 1.5? | 1.5, if 1.4.0 should be finished soon; S0 in beta.3 in any case |
 

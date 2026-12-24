@@ -8,6 +8,7 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/roadmap-next-major.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/roadmap-next-major.md): the plan toward 2.0 with a prioritized list, one-pull-request tasks and release waves.
 - [docs/concepts/proto-studio.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/proto-studio.md): the proposed Proto Studio for interface design and prototyping (frames, components, variants, auto layout, prototype links).
 - [docs/concepts/smart-layer.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/smart-layer.md): the plan for smart objects, effects and masks in all studios.
+- [docs/concepts/provenance-and-history.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/provenance-and-history.md): the plan for one record of changes and AI involvement in all studios.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
