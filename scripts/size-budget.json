@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
-  "shellJsGzipKiB": 3579,
+  "$comment": "Measured size plus about 2 KiB (shell 3584.8, total 4861.2; Proto pictures that look like the canvas). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
+  "shellJsGzipKiB": 3587,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4855
+  "totalGzipKiB": 4863
 }

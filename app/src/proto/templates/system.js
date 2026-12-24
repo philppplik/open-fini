@@ -10,7 +10,8 @@
 //   palette(brand, neutral) → { light: { token: hex }, dark: { token: hex } }   the color tokens (tested)
 //   icon(name, { size?, color? }) → a vector layer spec (ICONS: original 24 px stroke icons)
 //   contrast(a, b) → WCAG 2 contrast ratio of two hex colors
-import { bottomOf } from "./kit.js";
+import { createResolver } from "../../engine/proto/resolve.js";
+import { layout } from "../../engine/proto/layout.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -32,6 +33,13 @@ export function toHsl(hex) {
     h *= 60;
   }
   return { h, s: s * 100, l: l * 100 };
+}
+
+/** The lower edge of a top-level layer (laid out). */
+export function bottomOf(model, id) {
+  const r = createResolver(model).tree(id);
+  const y = model.nodes[id].y;
+  return (typeof y === "number" ? y : 0) + ((r && layout(r, { origin: true }).boxes.get(r.key)?.h) || 0);
 }
 
 /** { h, s, l } to #rrggbb. */
