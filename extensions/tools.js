@@ -7,5 +7,6 @@ export const EXTENSIONS = {
   "paper-maker": { name: "Calendar & Paper Maker", description: "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.", load: () => import("./paper-maker/src/lib.js") },
   "pattern-maker": { name: "Pattern Maker", description: "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.", load: () => import("./pattern-maker/src/lib.js") },
   "print-sheet": { name: "Cards on a Sheet", description: "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.", load: () => import("./print-sheet/src/lib.js") },
+  "social-sizes": { name: "Social Media Sizes", description: "Saves your page in all usual formats for posts, stories, covers and link previews at once.", load: () => import("./social-sizes/src/lib.js") },
   "technical-shapes": { name: "Technical Shapes", description: "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.", load: () => import("./technical-shapes/src/lib.js") },
 };

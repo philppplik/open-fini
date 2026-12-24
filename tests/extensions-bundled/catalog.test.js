@@ -32,6 +32,7 @@ const EXPECTED = {
   "openfini.technical-shapes": ["document.write", "vibe"],
   "openfini.infographics": ["document.write", "vibe"],
   "openfini.app-icons": ["document.read", "export", "files", "vibe"],
+  "openfini.social-sizes": ["document.read", "export", "files", "vibe"],
 };
 
 test("the committed packages and catalog are up to date (run: npm run ext:pack-all)", async () => {

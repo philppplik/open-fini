@@ -536,6 +536,49 @@
       "file": "packages/openfini.print-sheet-1.0.0.ofext"
     },
     {
+      "id": "openfini.social-sizes",
+      "name": "Social Media Sizes",
+      "description": "Saves your page in all usual formats for posts, stories, covers and link previews at once.",
+      "panels": [
+        "Social Media Sizes"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Formate für soziale Medien",
+          "description": "Speichert deine Seite auf einmal in allen üblichen Formaten für Beiträge, Storys, Titelbilder und Linkvorschauen.",
+          "panels": [
+            "Formate für soziale Medien"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "social",
+        "post",
+        "story",
+        "resize",
+        "banner"
+      ],
+      "preview": "previews/openfini.social-sizes.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "export",
+        "files",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.social-sizes-1.0.0.ofext"
+    },
+    {
       "id": "openfini.technical-shapes",
       "name": "Technical Shapes",
       "description": "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.",
