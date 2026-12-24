@@ -18,10 +18,13 @@
 //   fade       fades longer than the clip                              bar        a meter change that is not on a bar line
 //   cycle      buses that feed each other                              shared     an effect or instrument used twice
 //   curve      a curve for something that has no such control          limit      more than LIMITS allows
+//   missing-file  (warning) the bytes of a sound file are not in the document; everything else can be edited
 import { CLIPS_OF_TRACK, KIND_OF_MAP, LIMITS, MAPS, MASTER, SCHEMA_VERSION, SONG_FIELDS, checkCurve, countNotes, fieldsOf, isId, isObj, own } from "./model.js";
 import { barTicks, ticksToFrames } from "./time.js";
 
 export const MAX = 500;
+/** Clip types a track can hold. */
+const holds = (t) => (own(CLIPS_OF_TRACK, t.type) ? CLIPS_OF_TRACK[t.type] : []);
 const problem = (code, path, message, severity = "error") => ({ severity, code, path, message });
 
 /** Problems of the plain fields of an object. */
@@ -62,7 +65,7 @@ export function entryProblems(model, kind, id) {
   };
   if (kind === "curve") {
     const [target, control, extra] = id.split("/");
-    if (!isId(target) || !control || extra !== undefined) return [problem("id", path, "must be named <id>/<control>")];
+    if (!isId(target) || !control || control.length > 120 || extra !== undefined) return [problem("id", path, "must be named <id>/<control>")];
     const where = TARGETS.find((m) => own(model[m], target));
     if (!where) err("ref", "", `“${target}” does not exist`);
     else if (where === "tracks" && !["gain", "pan"].includes(control) && !(control.startsWith("send:") && (model.tracks[target].sends || []).some((s) => s.to === control.slice(5)))) err("curve", "", `a track has no control “${control}”`);
@@ -74,11 +77,12 @@ export function entryProblems(model, kind, id) {
   if (!isObj(e)) return [problem("type", path, "must be an object")];
   if (kind === "media") {
     if (typeof e.mime !== "string") err("missing", "mime", "is missing");
+    if (e.missing) out.push(problem("missing-file", path, `the file “${String(e.name || id).slice(0, 80)}” is not in this document and stays silent`, "warning"));
     return out;
   }
   const fields = fieldsOf(kind, e);
   fieldProblems(fields, e, `${path}.`, out);
-  for (const k of Object.keys(e)) if (!fields[k]) out.push(problem("unknown", `${path}.${k}`, "is not known to this version and is kept as it is", "warning"));
+  for (const k of Object.keys(e)) if (!own(fields, k)) out.push(problem("unknown", `${path}.${k}`, "is not known to this version and is kept as it is", "warning"));
   if (out.some((p) => p.severity === "error")) return out; // references of a malformed entry would only repeat the message
 
   if (kind === "track") {
@@ -95,7 +99,7 @@ export function entryProblems(model, kind, id) {
   } else if (kind === "clip") {
     const t = model.tracks[e.track];
     if (!t) ref("track", "tracks", e.track);
-    else if (!(CLIPS_OF_TRACK[t.type] || []).includes(e.type)) err("clip-track", "track", `a ${t.type} track cannot hold this clip`);
+    else if (!holds(t).includes(e.type)) err("clip-track", "track", `a ${t.type} track cannot hold this clip`);
     else if (t.type === "speech" && e.unit !== "frame") err("unit", "unit", "clips on a speech track stand on frames");
     if (e.type === "pattern") ref("pattern", "patterns", e.pattern);
     if (e.type === "design") ref("design", "designs", e.design);
@@ -114,7 +118,7 @@ export function entryProblems(model, kind, id) {
     if ((e.media === undefined) === (e.asset === undefined)) err("source", "", "needs either a file (media) or a built-in sound (asset)");
     else if (e.media !== undefined) ref("media", "media", e.media);
   } else if (kind === "frozen") {
-    ref("", "tracks", id, (t) => (CLIPS_OF_TRACK[t.type] || []).length > 0);
+    ref("", "tracks", id, (t) => holds(t).length > 0);
     ref("src", "sources", e.src);
   }
   return out;

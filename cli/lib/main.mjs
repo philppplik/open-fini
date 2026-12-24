@@ -70,6 +70,10 @@ function infoLines(c, r) {
     rows.push(["scene", `${plural(w.scenes, "scene")}, ${plural(w.nodes, "node")}, ${plural(w.meshes, "mesh", "meshes")} (${plural(w.faces, "face")}), ${plural(w.materials, "material")}, ${plural(w.cameras, "camera")}, ${plural(w.lights, "light")} (World schema ${w.schema})`]);
     if (w.channels) rows.push(["anim", `${plural(w.channels, "channel")}, ${plural(w.keyframes, "keyframe")}`]);
   }
+  if (i.sound) {
+    const s = i.sound;
+    rows.push(["song", `${s.seconds.toFixed(1)} s, ${s.bpm} BPM, ${plural(s.tracks, "track")}, ${plural(s.clips, "clip")}, ${plural(s.notes, "note")}, ${plural(s.effects, "effect")} (Sound schema ${s.schema})`]);
+  }
   if (i.comments) rows.push(["comments", String(i.comments)]);
   rows.push(["preview", i.thumbnail ? "yes" : "no"]);
   for (const [k, v] of rows) lines.push(`  ${c.dim(k.padEnd(8))} ${v}`);

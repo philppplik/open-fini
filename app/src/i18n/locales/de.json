@@ -7921,5 +7921,8 @@
   "Turn on Sound Studio": "Sound Studio einschalten",
   "Untitled sound": "Unbenannter Sound",
   "You can already build and save. The sound engine comes with one of the next versions.": "Du kannst schon bauen und speichern. Die Klangerzeugung kommt mit einer der nächsten Versionen.",
-  "The pattern of the selected track as a grid: one row per sound, one box per step. It comes with one of the next versions.": "Das Muster der ausgewählten Spur als Raster: eine Zeile pro Klang, ein Kästchen pro Schritt. Es kommt mit einer der nächsten Versionen."
+  "The pattern of the selected track as a grid: one row per sound, one box per step. It comes with one of the next versions.": "Das Muster der ausgewählten Spur als Raster: eine Zeile pro Klang, ein Kästchen pro Schritt. Es kommt mit einer der nächsten Versionen.",
+  "Song, {where}: {problem}": "Song, {where}: {problem}",
+  "The song has {count} more problems.": "Der Song hat {count} weitere Probleme.",
+  "The song was saved by a newer version of OpenFini (schema {schema}); this version opens it read-only.": "Der Song wurde mit einer neueren Version von OpenFini gespeichert (Schema {schema}); diese Version öffnet ihn schreibgeschützt."
 }
