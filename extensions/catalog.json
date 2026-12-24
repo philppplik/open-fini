@@ -307,6 +307,48 @@
       "file": "packages/openfini.color-vision-1.0.0.ofext"
     },
     {
+      "id": "openfini.css-studio",
+      "name": "CSS Effects",
+      "description": "Sets up gradients, soft shadows, frosted glass, cut-out shapes, buttons and growing text by eye and writes the CSS.",
+      "panels": [
+        "CSS Effects"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "CSS-Effekte",
+          "description": "Stellt Verläufe, weiche Schatten, Milchglas, ausgeschnittene Formen, Schaltflächen und mitwachsenden Text nach Augenmaß ein und schreibt das CSS.",
+          "panels": [
+            "CSS-Effekte"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "css",
+        "gradient",
+        "shadow",
+        "clip-path",
+        "glass",
+        "clamp",
+        "button"
+      ],
+      "preview": "previews/openfini.css-studio.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "code"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.css-studio-1.0.0.ofext"
+    },
+    {
       "id": "openfini.data-filler",
       "name": "Lorem & Data Filler",
       "description": "Fill text layers with realistic sample names, addresses, prices or lorem ipsum, and add sample lists, tables and cards to websites.",

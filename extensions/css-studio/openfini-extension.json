@@ -1,0 +1,43 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.css-studio",
+  "name": "CSS Effects",
+  "version": "1.0.0",
+  "description": "Sets up gradients, soft shadows, frosted glass, cut-out shapes, buttons and growing text by eye and writes the CSS.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "css",
+    "gradient",
+    "shadow",
+    "clip-path",
+    "glass",
+    "clamp",
+    "button"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "CSS Effects",
+        "icon": "magic",
+        "html": "panel/index.html",
+        "studios": [
+          "code"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}
