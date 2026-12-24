@@ -102,6 +102,9 @@ formatters, audits), the API-driven helpers against a recording mock API, the ca
 manifests, minimal permissions, plain-script check, gallery states), a fresh host that has zero extensions, and each
 package installed through the real `ExtensionHost` with the consent callback.
 
+`npm run journeys -- extension-` uses the extensions in a real browser through their panels: undo steps, selection, a panel
+behind another tab, a website audit, a 400 px window. `tests/journeys/extension-lib.mjs` opens a panel and looks inside.
+
 ## Honest limits
 
 - Extensions cannot read the Code editor's cursor or text selection; the Code tools work on project files and a

@@ -168,11 +168,14 @@ const flatten = (layers) => layers.flatMap((l) => (l.children ? flatten(l.childr
 export async function fillSelection(api, { kind = "auto", seed = 1 } = {}) {
   const { selection } = await api.document.readSelection();
   const targets = flatten(selection).filter((l) => l.type === "text");
-  for (const [i, layer] of targets.entries()) {
-    await api.document.callTool("set_style", { ids: [layer.id], text: fillValue(layer, { kind, seed, index: i }) });
-    // set_style renames a text layer after its new text; keep the designer's layer name (it drives "smart" fill)
-    if (layer.name) await api.document.callTool("set_style", { ids: [layer.id], name: layer.name });
-  }
+  if (!targets.length) return 0;
+  await api.document.group("Fill Text", async () => {
+    for (const [i, layer] of targets.entries()) {
+      await api.document.callTool("set_style", { ids: [layer.id], text: fillValue(layer, { kind, seed, index: i }) });
+      // set_style renames a text layer after its new text; keep the designer's layer name (it drives "smart" fill)
+      if (layer.name) await api.document.callTool("set_style", { ids: [layer.id], name: layer.name });
+    }
+  });
   return targets.length;
 }
 
@@ -183,11 +186,13 @@ export async function insertAvatars(api, { count = 4, seed = 1, size = 96 } = {}
   const colors = ["#c7d2fe", "#fecaca", "#bbf7d0", "#fde68a", "#bae6fd", "#fbcfe8"];
   const x0 = Math.max(0, ((info?.width || 800) - count * (size + 16)) / 2);
   const y0 = Math.max(0, ((info?.height || 600) - size) / 2);
-  for (let i = 0; i < count; i++) {
-    const x = x0 + i * (size + 16);
-    await api.document.callTool("add_shape", { type: "ellipse", x, y: y0, w: size, h: size, fill: r.pick(colors), name: "Avatar" });
-    await api.document.callTool("add_text", { text: initials(fullName(r)), x: x + size * 0.2, y: y0 + size * 0.3, w: size * 0.6, fontSize: Math.round(size * 0.32), fontWeight: 600, align: "center", color: "#1f2937", name: "Avatar initials" });
-  }
+  await api.document.group("Insert Avatars", async () => {
+    for (let i = 0; i < count; i++) {
+      const x = x0 + i * (size + 16);
+      await api.document.callTool("add_shape", { type: "ellipse", x, y: y0, w: size, h: size, fill: r.pick(colors), name: "Avatar" });
+      await api.document.callTool("add_text", { text: initials(fullName(r)), x: x + size * 0.2, y: y0 + size * 0.3, w: size * 0.6, fontSize: Math.round(size * 0.32), fontWeight: 600, align: "center", color: "#1f2937", name: "Avatar initials" });
+    }
+  });
   return count;
 }
 

@@ -7,6 +7,11 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
+- Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.
+- Extensions can only call the assistant's tools that read or change open documents. Tools that run programs, use the network, files, the clipboard or other tools are closed to them; before, some of these could be called without the question the assistant has to ask.
+- The assistant gets the result of an extension command, and the reason when it failed, instead of always "ok".
+- The list of available extensions uses the whole window, and the chart presets keep their layout.
 - **Code: work with files can be undone.** Deleting, renaming, importing and replacing in files take one Ctrl+Z, and a deleted file has an *Undo* button in its message; before, a deleted file was gone for good. Dropping a picture on the page no longer replaces another one with the same name. The first style of an element is one undo step.
 - **Code: new folders show up** in the Explorer and are saved with the document. Files with Windows line ends keep them, and selecting an element marks the right code; uploaded files in the old Windows encoding keep their umlauts.
 - **Vibe: chats keep their messages.** Starting to edit a message, then writing in another chat cut that chat off; a retry that could not start dropped the old answer. The list of chats no longer ends at 80, and two OpenFini windows no longer remove each other's chats from it.

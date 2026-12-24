@@ -45,8 +45,8 @@ async function doRename() {
   try {
     const plan = await runRename(openfini, renameOptions());
     const n = plan.filter((p) => p.changed).length;
+    await previewRename();
     say(n ? t("renamed", { n }) : t("noRename"));
-    previewRename();
   } catch (e) { say(e.message); }
 }
 
@@ -55,6 +55,13 @@ $("export").addEventListener("click", doExport);
 $("refresh").addEventListener("click", () => { previewExport(); previewRename(); });
 $("rename").addEventListener("click", doRename);
 for (const id of ["find", "replace", "prefix", "suffix", "caseMode", "start", "regex", "number", "numpre"]) $(id).addEventListener("input", previewRename);
-openfini.events.on("selectionChanged", () => { previewExport(); previewRename(); });
+let shownFor = "";
+openfini.events.on("selectionChanged", ({ ids }) => {
+  if (ids.join() === shownFor) return; // e.g. after a rename: the result stays readable
+  shownFor = ids.join();
+  previewExport();
+  previewRename();
+});
+openfini.document.readSelection().then((r) => { shownFor = r.selection.map((l) => l.id).join(); }, () => {});
 previewExport();
 previewRename();

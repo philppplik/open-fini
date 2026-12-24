@@ -2,7 +2,7 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.data-filler",
   "name": "Lorem & Data Filler",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Fill text layers with lorem ipsum, names, emails, addresses, dates and prices, deterministic by seed; fake-data lists, tables and card grids for the Code studio.",
   "icon": "icon.svg",
   "license": "MIT",

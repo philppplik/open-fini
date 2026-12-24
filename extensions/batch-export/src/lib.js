@@ -7,6 +7,7 @@ export const STRINGS = {
   exported: "Exported {n} files.",
   renamed: "Renamed {n} layers.",
   noRename: "No layer names would change.",
+  badRegex: "This is not a valid regular expression: {error}",
 };
 
 export const DEFAULT_TEMPLATE = "{name}@{scale}x";
@@ -94,6 +95,17 @@ export function applyCase(s, mode) {
     case "kebab": return words().join("-").toLowerCase();
     case "snake": return words().join("_").toLowerCase();
     default: return s;
+  }
+}
+
+/** Why a "find" expression cannot be used, or null. */
+export function regexError(o = {}) {
+  if (!o.find || !o.regex) return null;
+  try {
+    new RegExp(o.find);
+    return null;
+  } catch (err) {
+    return STRINGS.badRegex.replace("{error}", err.message.replace(/^Invalid regular expression:\s*/, ""));
   }
 }
 
@@ -186,7 +198,13 @@ export async function runExport(api, o) {
 /** Renames the selected layers (set_style name, one tool call per distinct new name). Returns the plan. */
 export async function runRename(api, o, { apply = true } = {}) {
   const { selection } = await api.document.readSelection();
+  const bad = regexError(o);
+  if (bad) throw new Error(bad);
   const plan = renamePlan(selection, o);
-  if (apply) for (const p of plan) if (p.changed) await api.document.callTool("set_style", { ids: [p.id], name: p.to });
+  if (apply && plan.some((p) => p.changed)) {
+    await api.document.group("Rename Layers", async () => {
+      for (const p of plan) if (p.changed) await api.document.callTool("set_style", { ids: [p.id], name: p.to });
+    });
+  }
   return plan;
 }

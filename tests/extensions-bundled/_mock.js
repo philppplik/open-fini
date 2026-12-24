@@ -1,11 +1,13 @@
 // A recording stand-in for the `openfini` extension API, for testing the API-driven helpers of bundled extensions.
 export function mockApi({ selection = [], layers = [], pages = [{ name: "Page 1", active: true, background: "#ffffff" }], studio = "vector", files = {}, tools = {} } = {}) {
   const calls = [];
+  const groups = [];
   const saved = [];
   const store = {};
   const fileMap = { ...files };
   const api = {
     calls,
+    groups,
     saved,
     fileMap,
     document: {
@@ -17,6 +19,7 @@ export function mockApi({ selection = [], layers = [], pages = [{ name: "Page 1"
         calls.push(["export", o]);
         return { data: new Uint8Array([1, 2, 3]), mime: "image/png", ext: o.format || "png", width: 10, height: 10, isolated: true };
       },
+      group: async (label, fn) => (groups.push(label), fn()),
       callTool: async (name, args) => {
         calls.push([name, args]);
         if (tools[name]) return tools[name](args);

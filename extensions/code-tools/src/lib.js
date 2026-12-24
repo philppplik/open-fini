@@ -117,7 +117,15 @@ export async function processFile(api, path, mode) {
 /** Inserts a snippet into the page. HTML goes into the body through insert_html; CSS/JS are appended to a project file. */
 export async function insertSnippet(api, snippet, { file } = {}) {
   const text = snippetText(snippet.body);
-  if (snippet.language === "html" && !file) return api.document.callTool("insert_html", { html: text });
+  if (snippet.language === "html" && !file) {
+    if (!/^\s*<!doctype\b|^\s*<html\b/i.test(text)) return api.document.callTool("insert_html", { html: text });
+    // a whole page cannot go into the body of another page: it becomes a new page of the project
+    const used = new Set((await api.document.callTool("list_files", {})).files.map((f) => f.path));
+    let path = "page.html";
+    for (let i = 2; used.has(path); i++) path = `page-${i}.html`;
+    await api.document.callTool("write_file", { path, content: `${text}\n` });
+    return { file: path, created: true };
+  }
   if (!file) throw new Error("Choose a file to add this snippet to.");
   const current = await readProjectFile(api, file);
   await api.document.callTool("write_file", { path: file, content: `${current.replace(/\s+$/, "")}\n\n${text}\n` });
