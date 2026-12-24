@@ -400,6 +400,49 @@
       "file": "packages/openfini.infographics-1.0.0.ofext"
     },
     {
+      "id": "openfini.mockup-frames",
+      "name": "Mockup Maker",
+      "description": "Shows your design on a phone, tablet, laptop or monitor, in a browser window or in a picture frame.",
+      "panels": [
+        "Mockup Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Mockups",
+          "description": "Zeigt dein Design auf Handy, Tablet, Laptop oder Monitor, in einem Browserfenster oder in einem Bilderrahmen.",
+          "panels": [
+            "Mockups"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "mockup",
+        "device",
+        "phone",
+        "presentation",
+        "frame"
+      ],
+      "preview": "previews/openfini.mockup-frames.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.mockup-frames-1.0.0.ofext"
+    },
+    {
       "id": "openfini.palette-pro",
       "name": "Palette Pro",
       "description": "Color palettes from your selection or a picture, matching harmonies, and a contrast checker that suggests readable colors.",
