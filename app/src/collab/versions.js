@@ -4,7 +4,9 @@
 // `versions.index` (array of meta), the bytes under `versions.data.<id>`, the thumbnail (PNG bytes from the .ofini) under
 // `versions.thumb.<id>`. Caps: MAX_PER_DOC versions per document and MAX_TOTAL_BYTES for all versions together; the
 // oldest automatic snapshots go first, then the oldest named ones. Versions made by or for an external agent (`by`) have
-// a small quota of their own (MAX_PER_AGENT per document) and only ever replace versions of the same agent. Nothing here leaves the device; "send version to
+// a small quota of their own (MAX_PER_AGENT per document) and only ever replace versions of the same agent. The copy that
+// OpenFini makes before an agent's changes (reason "agent") holds the person's work: it counts like the person's own
+// automatic versions, and nothing an agent does removes it. Nothing here leaves the device; "send version to
 // room" is a file transfer done by the session.
 //
 // Meta = { id, docId, docName, name, note, author, ts, bytes, auto: boolean, reason?: "restore"|"remote"|... }
@@ -20,6 +22,9 @@ const INDEX_KEY = "versions.index";
 const dataKey = (id) => `versions.data.${id}`;
 const thumbKey = (id) => `versions.thumb.${id}`;
 
+/** A version the agent made for itself, not the copy of the person's work before its changes. */
+const ofAgent = (v) => !!v.by && v.reason !== "agent";
+
 /**
  * Decides which versions to drop when `meta` is added.
  * @returns {{index:any[], evict:string[]}}
@@ -29,14 +34,14 @@ export function planAdd(index, meta, { maxPerDoc = MAX_PER_DOC, maxBytes = MAX_T
   const next = [...index, meta];
   const evict = [];
   // oldest first; automatic snapshots are dropped before named ones
-  const victims = (list) => [...list].sort((a, b) => (a.auto === b.auto ? a.ts - b.ts : a.auto ? -1 : 1)).sort((a, b) => !!b.by - !!a.by);
+  const victims = (list) => [...list].sort((a, b) => (a.auto === b.auto ? a.ts - b.ts : a.auto ? -1 : 1)).sort((a, b) => ofAgent(b) - ofAgent(a));
   const drop = (v) => {
     evict.push(v.id);
     next.splice(next.indexOf(v), 1);
   };
-  const ofDoc = next.filter((v) => v.docId === meta.docId && !v.by);
+  const ofDoc = next.filter((v) => v.docId === meta.docId && !ofAgent(v));
   for (const v of victims(ofDoc)) {
-    if (next.filter((x) => x.docId === meta.docId && !x.by).length <= maxPerDoc) break;
+    if (next.filter((x) => x.docId === meta.docId && !ofAgent(x)).length <= maxPerDoc) break;
     if (v.id !== meta.id) drop(v);
   }
   let total = next.reduce((s, v) => s + (v.bytes || 0), 0);
@@ -51,8 +56,8 @@ export function planAdd(index, meta, { maxPerDoc = MAX_PER_DOC, maxBytes = MAX_T
 
 /** An agent's version replaces the oldest ones of the same agent and document, and nothing else. */
 function planAgent(index, meta, maxBytes) {
-  const mine = index.filter((v) => v.by === meta.by && v.docId === meta.docId).sort((a, b) => a.ts - b.ts);
-  const evict = mine.splice(0, Math.max(0, mine.length + 1 - MAX_PER_AGENT));
+  const mine = index.filter((v) => ofAgent(v) && v.by === meta.by && v.docId === meta.docId).sort((a, b) => a.ts - b.ts);
+  const evict = ofAgent(meta) ? mine.splice(0, Math.max(0, mine.length + 1 - MAX_PER_AGENT)) : [];
   let total = [...index, meta].reduce((s, v) => s + (v.bytes || 0), 0) - evict.reduce((s, v) => s + (v.bytes || 0), 0);
   while (total > maxBytes && mine.length) {
     const v = mine.shift();
@@ -113,6 +118,7 @@ export function createVersionStore(kv, { now = () => Date.now(), newId = () => `
       if (name !== undefined) v.name = String(name).slice(0, 80);
       if (note !== undefined) v.note = String(note).slice(0, 500);
       v.auto = false;
+      delete v.by; // the person named it: it is theirs now
       await save([...idx]);
       return true;
     },

@@ -373,6 +373,38 @@ test("versions of an agent never replace versions of the person, of another agen
   assert.deepEqual([await count(undefined), await count("mcp:b"), await count(undefined, "other")], [MAX_PER_DOC, 0, 1]);
 });
 
+test("an agent cannot push out the copy of the person's work before its changes", async () => {
+  const { createVersionStore, MAX_PER_AGENT, MAX_PER_DOC } = await import("../../app/src/collab/versions.js");
+  const kv = new Map();
+  let n = 0;
+  const store = createVersionStore({ get: async (k) => kv.get(k), set: async (k, v) => void kv.set(k, v), del: async (k) => void kv.delete(k) }, { now: () => ++n, limits: { maxBytes: 1000 } });
+  const add = (o, size = 1) => store.add({ docId: "d", bytes: new Uint8Array(size), ...o });
+  const safety = { by: "mcp:a", reason: "agent", auto: true };
+  const kept = async () => (await store.list("d")).filter((v) => v.reason === "agent").length;
+  await add({ ...safety });
+  for (let i = 0; i < 40; i++) await add({ by: "mcp:a" });
+  assert.equal(await kept(), 1);
+  await assert.rejects(add({ by: "mcp:a" }, 1000), /no room/);
+  for (let i = 0; i < 40; i++) await add({ ...safety }); // more of them push out no older one either
+  assert.equal(await kept(), 41);
+  assert.equal((await store.list("d")).length, 41 + MAX_PER_AGENT);
+  // for the person's own versions they are ordinary automatic ones, but an agent's own go first when room is short
+  const named = await add({ name: "Mine" });
+  assert.equal(await kept(), MAX_PER_DOC - 1);
+  await add({ name: "Big" }, 1001 - MAX_PER_DOC);
+  assert.equal((await store.list("d")).filter((v) => v.by && v.reason !== "agent").length, 0);
+  assert.ok(await kept());
+  assert.ok(await store.get(named.id));
+  // a version that the person named is the person's
+  const other = await store.add({ docId: "e", by: "mcp:a", bytes: new Uint8Array(1) }).catch(() => null);
+  assert.equal(other, null, "no room");
+  await store.clear();
+  const { id } = await add({ by: "mcp:a" });
+  await store.rename(id, "Keep");
+  for (let i = 0; i < 20; i++) await add({ by: "mcp:a" });
+  assert.ok(await store.get(id));
+});
+
 test("save_version says whose version it is", async () => {
   const { app } = await setup("ver", { A: "write" });
   let got;
