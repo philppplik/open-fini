@@ -355,7 +355,7 @@ export class OfficeEditor {
     if (r.type === "break") return h("br", { "data-br": "" });
     if (r.type === "image") {
       const media = this.model.media[r.media];
-      return h("img.of-oed__img", { "data-obj": "", "data-media": r.media, "data-wrap": r.wrap, contenteditable: "false", draggable: "false", alt: r.alt || "", src: this.#mediaUrl(r.media, media), style: `width:${pt(r.width)};height:${pt(r.height)}` });
+      return h("img.of-oed__img", { "data-obj": "", "data-media": r.media, "data-chart": r.chart ? "" : undefined, "data-wrap": r.wrap, contenteditable: "false", draggable: "false", alt: r.alt || "", src: this.#mediaUrl(r.media, media), style: `width:${pt(r.width)};height:${pt(r.height)}` });
     }
     if (r.type === "textbox") {
       const box = h("span.of-oed__tbox", { "data-obj": "", "data-wrap": r.wrap, contenteditable: "false", title: "Text box (double-click to edit)", style: `width:${pt(r.width)};${r.fill ? `background:${r.fill};` : ""}${r.border ? `border:1px solid ${r.border};` : "border:0;"}` });
@@ -842,7 +842,8 @@ export class OfficeEditor {
         this.#selectAtom(box);
         return this.app.run("office.editTextBox");
       }
-      if (e.target.closest?.(".of-oed__img")) this.app.run("office.imageProperties");
+      const img = e.target.closest?.(".of-oed__img");
+      if (img) this.app.run(img.dataset.chart === undefined ? "office.imageProperties" : "office.editChart");
     });
     f.addEventListener("contextmenu", (e) => {
       if (e.shiftKey) return; // Shift + right-click: the browser's own menu (spelling suggestions)

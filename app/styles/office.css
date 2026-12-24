@@ -129,6 +129,10 @@
 .of-oed__table td, .of-oed__table th { padding: 2pt 5pt; vertical-align: top; text-align: left; font-weight: inherit; min-width: 12pt; }
 .of-oed__table[data-borders="none"] td, .of-oed__table[data-borders="none"] th { outline: 1px dashed rgba(128, 128, 128, 0.35); outline-offset: -1px; }
 .of-oed__table .is-header th { font-weight: 700; }
+.of-ochart__preview { background: #fff; border: 1px solid var(--of-border); border-radius: var(--of-radius); padding: 8px; }
+.of-ochart__preview svg { display: block; width: 100%; height: auto; max-height: 260px; }
+.of-ochart .of-grid__scroll { max-height: 190px; overflow: auto; }
+
 /* table tools: thin bars and buttons at the table in use (ui/office/table-tools.js) */
 .of-tt { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .of-tt[hidden], .of-tt [hidden] { display: none; }

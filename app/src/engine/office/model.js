@@ -22,7 +22,7 @@
 //                  design?: { style, header, banded, firstCol, total } }   (table style gallery, engine/office/design.js)
 //   Inline     = { text, b?, i?, u?, s?, va?: "sub"|"super", color?, highlight?, font?, size?, link?, ins?: author, del?: author,
 //                  fmt?: { author, old: marks } }   (tracked format change: the formatting before it)
-//              | { type: "break" } | { type: "image", media, width, height, alt?, wrap?: "left"|"right" } | { type: "footnote", id }
+//              | { type: "break" } | { type: "image", media, width, height, alt?, wrap?: "left"|"right", chart? } | { type: "footnote", id }
 //              | { type: "field", field: "page"|"pages"|"date" }
 //              | { type: "field", field: "seq", seq: "Figure" }                       (caption number, engine/office/refs.js)
 //              | { type: "field", field: "ref", to: bm, show: "label"|"number"|"text"|"full"|"page" }  (cross-reference)
@@ -31,6 +31,8 @@
 // `ins` / `del` / `fmt` and the paragraph keys `pchg` / `pins` / `pdel` mark tracked changes (the author's name);
 // accepting and rejecting them lives in engine/office/design.js.
 // Inline objects count as one character in offsets (a line break as "\n", the others as U+FFFC).
+
+import { normalizeChart } from "../layout/chart-data.js";
 
 export const OFFICE_VERSION = 1;
 export const OBJ = "\uFFFC";
@@ -219,13 +221,19 @@ export function normParaProps(p) {
   return o;
 }
 
+/** The data behind a chart picture (ui/office/chart-ui.js). */
+function normChart(c) {
+  const { type, title, data, options } = normalizeChart(c);
+  return { type, title: title.slice(0, 500), data, options };
+}
+
 const BM = /^[\w.-]{1,64}$/;
 function normInline(r, media, footnotes) {
   if (!r || typeof r !== "object") return null;
   if (r.type === "break") return { type: "break" };
   if (r.type === "image") {
     if (!r.media || !media[r.media]) return null;
-    return { type: "image", media: str(r.media, 64), width: clampNum(r.width, 1, 5000, 100), height: clampNum(r.height, 1, 5000, 100), ...(r.alt ? { alt: str(r.alt, 2000) } : {}), ...(r.wrap === "left" || r.wrap === "right" ? { wrap: r.wrap } : {}) };
+    return { type: "image", media: str(r.media, 64), width: clampNum(r.width, 1, 5000, 100), height: clampNum(r.height, 1, 5000, 100), ...(r.alt ? { alt: str(r.alt, 2000) } : {}), ...(r.wrap === "left" || r.wrap === "right" ? { wrap: r.wrap } : {}), ...(r.chart ? { chart: normChart(r.chart) } : {}) };
   }
   if (r.type === "textbox") {
     const fill = normColor(r.fill);

@@ -31,7 +31,7 @@ function register() {
     id: "office.image",
     priority: 45,
     matches: (ctx) => isOffice(ctx) && !!ctx.data.editor.el.querySelector(".of-oed__img.is-selected"),
-    items: () => ["office.imageProperties", "office.insertCaption"],
+    items: (ctx) => [...(ctx.data.editor.el.querySelector(".of-oed__img.is-selected[data-chart]") ? ["office.editChart"] : []), "office.imageProperties", "office.insertCaption"],
   });
   registerContextProvider({
     id: "office.ai",

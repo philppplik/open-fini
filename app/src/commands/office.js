@@ -76,6 +76,9 @@ export function registerOfficeCommands(app) {
     const anchor = ws().tableBtn.offsetParent ? ws().tableBtn : ws().toolbar;
     dlg().then((m) => m.tablePicker(app, anchor, (r, c) => ed().insertTable(r, c)));
   }, { icon: "table" });
+  const chart = () => import("../ui/office/chart-ui.js").then((m) => m.chartDialog(app, ws()));
+  def("office.insertChart", "Chart…", chart, { icon: "bar-chart" });
+  def("office.editChart", "Edit Chart…", chart, { enabled: (a) => live(a) && !!a.officeUI.editor.el.querySelector(".of-oed__img.is-selected[data-chart]") });
   def("office.insertLink", "Link…", () => dlg().then((m) => m.linkDialog(app, ws())), { shortcut: "Mod+K", icon: "link-45deg" });
   def("office.openLink", "Open Link", () => import("../ui/links.js").then((m) => m.openLink(ed().linkAt(), { app })), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });
   def("office.removeLink", "Remove Link", then(() => ed().setLink(null)), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });

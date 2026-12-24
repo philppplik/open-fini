@@ -25,7 +25,52 @@ const look = () => {
   };
 };
 
+const chartLook = async () => {
+  const app = window.openfini;
+  const ed = app.officeUI.editor;
+  const run = ed.model.blocks.flatMap((b) => b.runs || []).find((r) => r.type === "image");
+  const { rasterize } = await import("/src/ui/office/dialogs.js");
+  const png = run && Object.values(await rasterize(ed.model.media))[0];
+  const px = run && Object.values(await rasterize(ed.model.media, { rgba: true }))[0];
+  return { type: run?.chart?.type, title: run?.chart?.title, values: run?.chart?.data.series.map((s) => s.values), png: png?.length || 0, colors: px ? new Set(new Uint32Array(px.rgba.buffer)).size : 0, nodes: app.doc.pages.reduce((n, p) => n + (JSON.stringify(p.toJSON?.() ?? p.children ?? []).match(/"chart"/g)?.length || 0), 0) };
+};
+
 export const journeys = [{
+  name: "office-chart",
+  options: { studio: "office", lang: "en" },
+  async run(j) {
+    await installState(j);
+    await j.eval(officeFixture, "document");
+    await j.eval(async () => {
+      const app = window.openfini;
+      const M = await import("/src/engine/office/model.js");
+      const { commitOffice } = await import("/src/core/office.js");
+      const t = M.createTable(3, 2, 300);
+      [["Fruit", "Sold"], ["Pear", "3"], ["Apple", "20"]].forEach((r, i) => r.forEach((v, c) => (t.rows[i].cells[c].blocks = [M.para(v)])));
+      commitOffice(app.doc, "Table", { ...app.doc.office.model, blocks: [t, M.para("")] });
+      app.officeUI.editor.selectCells(0, 0, 0, 0, 0);
+    });
+    await j.run("office.insertChart");
+    await j.until(() => document.querySelector(".of-ochart__preview svg"), "chart preview");
+    await j.shot("chart-dialog");
+    await j.click("text=Insert", { within: "sl-dialog[open]" });
+    await j.until(() => document.querySelector(".of-oed__img[data-chart]"), "chart in the document");
+    let v = await j.eval(chartLook);
+    j.equal([v.type, v.values, v.nodes], ["column", [[3, 20]], 0], "numbers of the table at the caret, nothing on the hidden design page");
+    j.ok(v.png > 2000 && v.colors > 10, `Word and PDF get a drawn picture: ${v.png} bytes, ${v.colors} colors`);
+    await j.shot("chart-page");
+    await j.click(".of-oed__img[data-chart]", { count: 2 });
+    await j.until(() => document.querySelector(".of-ochart select"), "chart opened again");
+    await j.eval(() => {
+      const s = document.querySelector(".of-ochart select");
+      s.value = "pie";
+      s.dispatchEvent(new Event("change"));
+    });
+    await j.click("text=Apply", { within: "sl-dialog[open]" });
+    await j.until(() => window.openfini.officeUI.editor.model.blocks.some((b) => b.runs?.some((r) => r.chart?.type === "pie")), "type changed");
+    j.equal(await j.eval(() => window.openfini.commands.get("layout.insertChart").enabled(window.openfini)), false, "the page chart is not offered here");
+  },
+}, {
   name: "office-tables",
   options: { studio: "office", lang: "en" },
   async run(j) {
