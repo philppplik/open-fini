@@ -231,3 +231,114 @@ Today the options of the selected object appear in a bar on top (Vector), in a r
 The model behind it is `selectionBar(context)`: a list of command ids per kind of object. Kinds are open, so later
 non-destructive objects (smart objects, filters, adjustment layers, masks, planned separately) register their own
 actions without a second bar or a new panel system. The start page and the presets need no change for them either.
+
+## Office for reports and papers
+
+### Tables
+
+People expect a table to react to the mouse. The model stays, with small optional additions:
+
+| Addition | Type | Purpose |
+| --- | --- | --- |
+| `rows[].height` | points, minimum height | Drag a row border |
+| `cells[].borders` | four sides, each style, width, color | Borders per cell; the table's own value stays the default |
+| `cells[].formula` | text, for example `=SUM(ABOVE)` | Live totals; the shown value is stored next to it |
+| `table.align`, `table.width` | left, center, right; points or percent | Position and *Fit to page* |
+
+Interaction:
+
+* Drag a column or row border; with `Shift` only this column changes, otherwise the neighbor gives way, so the table
+  keeps its width. Double-click fits the content. *Table ▸ Size…* offers the same as numbers (keyboard, and WCAG 2.5.7).
+* A real cell selection: dragging marks cells, not text. `Shift` + arrows extend it cell by cell. Delete, typing,
+  copy, paste, color and alignment act on all marked cells. Clicking above a column or left of a row marks it.
+* "+" between rows and columns on hover and on focus. New columns share the existing width.
+* New tables start with a header row; the grid picker has a check box for it.
+* Formulas use the engine of Spreadsheet (`engine/layout/formula.js`): `SUM`, `AVERAGE`, `COUNT`, `MIN`, `MAX` with
+  `ABOVE`, `LEFT` or cell names.
+* Bigger calculations: *Insert ▸ Linked Sheet*, using the link that Presentation already has (`sheet-link.js`).
+
+### Charts
+
+Yes, native charts are possible with little risk: `engine/layout/chart-*` draws them, and
+`office/slides/chart-xml.js` writes and reads editable PowerPoint charts. Document gets a block
+`{ type: "chart", chart, width, height, align, alt }` and *Insert ▸ Chart…*, also as *Chart from This Table*, which stays
+linked to the table. DOCX uses the same chart part inside a drawing; ODT an embedded chart object, as ODP does. PDF and
+HTML get vector graphics with the alternative text. Drawings use the text box and picture functions of today plus
+*Insert ▸ Drawing*, which opens Vector and keeps the result editable.
+
+### Notes
+
+* Footnotes and endnotes share one store: `notes: { [id]: { kind: "foot" | "end", blocks } }`. Old `footnotes` are read
+  as before.
+* Footnotes sit at the foot of their page in the page view and in the PDF; endnotes at the end of the document or
+  section. Until the page view can do that, the list keeps its place and is named honestly.
+* A note is edited in place, with formatting and links; `Mod+Alt+F` inserts, `Escape` returns to the text.
+* Convert one or all notes to the other kind; numbering 1, i, a or symbols; restart per page or section.
+* DOCX (`w:footnote`, `w:endnote`) and ODT (`text:note-class`) keep the kind. Today endnotes arrive as footnotes.
+
+### Sources and citations
+
+A document carries its own sources, so it works for everyone who opens it:
+`sources: { [key]: <CSL-JSON item> }`, an inline run `{ type: "cite", items: [{ key, locator, prefix, suffix }] }` and a
+block `{ type: "bibliography" }`.
+
+* **Panel *Sources***: search, add by form, import BibTeX, RIS and CSL-JSON, find duplicates, see what is not cited.
+* **Insert Citation** (`Mod+Alt+C`, if free): type an author or title, press Enter, add a page if needed.
+* **Style**: APA, MLA, Chicago (author-date and notes), IEEE, Harvard, Vancouver, plus own `.csl` files. Changing the
+  style rewrites all citations and the bibliography.
+* **DOI lookup** is off until the user agrees, asks once per session, sends only the DOI to doi.org or Crossref, never a
+  mail address, and is blocked in offline mode. The result is shown before it is added.
+* **AI may never invent a source.** `document_citation` accepts only keys that exist in the document; an unknown one is
+  an error. The assistant can suggest where a source is missing.
+
+Style engine: citeproc-js is licensed CPAL or AGPL, and the CSL plugin of citation-js depends on it, so neither fits
+the MIT rule. The plan is an own interpreter for the part of CSL 1.0.2 that the six styles need, tested against
+expected output written for this purpose. The official style files are CC BY-SA 3.0: they can be shipped unchanged as
+separate data with their authors and a link to citationstyles.org ([decision 3](#owner-decisions)).
+
+Exchange: Word stores sources as `CITATION` and `BIBLIOGRAPHY` fields with a source list; Zotero stores CSL data in its
+own fields. Reading both keeps the citations live; writing uses Word's own form. A file goes back to Zotero only as
+visible text at first, and the export report says so.
+
+### Index
+
+There is no alphabetical index at all today; "Table of Contents" is the only list. Marking uses an inline run
+`{ type: "indexMark", main, sub, see, range, bold }`, which is invisible except when *Show marks* is on.
+
+* **Mark** the selection with `Mod+Alt+X`, if free: main entry, subentry, *see* and *see also*, only here or every
+  occurrence, a page range for a longer passage.
+* **Panel *Index***: all entries as a tree; rename, merge, jump to each place; hints such as "Color and Colour".
+* **Word list** (concordance): one term per line, also in the file form of LibreOffice.
+* **AI proposal**: suggests entries from headings and frequent terms; the user ticks what to keep. Nothing is marked
+  without that step.
+* **Block** `{ type: "index", columns, runIn, letters }`: page ranges joined ("12–15"), letters as headings, sorted by
+  the document language, updated before print and export.
+* DOCX uses `XE` and `INDEX` fields, ODT `text:alphabetical-index`. LibreOffice has no "see also" (its bug 47608), so
+  there it becomes text, and the export report names it.
+
+### Contents, figures and equations
+
+* One options dialog and a right-click menu for the table of contents: levels, title, dots, *Update*.
+* *List of Figures* and *List of Tables* from the captions that exist (`engine/office/refs.js`).
+* *Insert ▸ Equation*: typed as LaTeX or picked from a palette, stored as LaTeX, drawn as MathML, numbered and usable
+  in cross-references. OMML exchange is OF-10 in [ai-native-suite.md](ai-native-suite.md).
+
+### Academic templates
+
+Seminar paper, thesis (front matter with roman page numbers, main part, appendix), journal article in two columns, lab
+report, poster (opens in Layout). Each is a real document with styles, contents, sources and example text that explains
+itself. *Check Before Handing In* lists missing captions, sources without a citation, empty cross-references, missing
+alternative texts and heading jumps.
+
+### Data, files, AI and CLI
+
+* `normalizeDoc()` drops unknown block types today. The first package of the 1.5 papers work therefore keeps unknown
+  blocks as a locked placeholder and writes them back. **Released versions still lose them**, so files with new blocks
+  carry a newer document version, which already triggers the existing warning before saving.
+* Every new block has a plain fallback in Markdown, RTF and HTML, and a line in the export report.
+* Capabilities (one definition for command, assistant, MCP and `ofini`): `office.table.resize`, `office.table.formula`,
+  `office.chart.insert`, `office.note.insert`, `office.source.import`, `office.citation.insert`,
+  `office.index.mark`, `office.list.insert`, `office.check`.
+* CLI examples: `ofini office source import thesis.ofini refs.bib`, `ofini office check thesis.ofini --json`.
+* Skills: *Academic writing* (structure, sources only from the document), *Report with data* (table, chart, caption,
+  one sentence of meaning), *Index a book*.
