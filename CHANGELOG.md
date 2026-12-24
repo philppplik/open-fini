@@ -6,6 +6,22 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
+
+### Fixed
+- **Proto Studio shows frames as they are**:
+  - Frames no longer turn into gray boxes when you zoom out (only on pages with more than 5,000 layers).
+  - A frame that was moved or changed outside the view or while zoomed out no longer stays empty or shows its old state.
+  - Every page keeps its own view and fits into the canvas the first time; the lowest frames are no longer behind the tool bar.
+  - Turned frames have a turned outline and handles, show their real size, are clicked where they are drawn, and keep their size and place when you resize them or move layers inside them.
+  - Level and upright lines are visible, also in the preview and in HTML exports.
+  - Text typed over the edge of a frame no longer pushes the content of the frame away.
+  - Clicks hit the frame in front after a change of order. Outlines are sharp after a move to another screen.
+  - Component sets no longer collapse into a narrow column, and the ones in the templates no longer lie on top of each other.
+  - The opacity of picture and mesh gradient fills and reversed stacks work as set.
+- **Pictures of a Proto design look like the canvas** (PNG, JPG, WebP, PDF and SVG, also the ones the assistant sees): strokes, shadows, blur, blend modes, opacity, turned and clipped frames, gradients, picture fills, line ends and cut texts.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that

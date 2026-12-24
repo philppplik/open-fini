@@ -54,9 +54,11 @@ export function createOverlay(canvas) {
       const alpha = (alphas.get(e.parent) ?? 1) * (e.paint?.alpha ?? 1);
       alphas.set(e.key, alpha);
       if (b.w < 0.5 && b.h < 0.5) continue;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (e.clip) {
+      if (ctx.globalAlpha !== alpha) ctx.globalAlpha = alpha;
+      const k = e.clip;
+      const cut = !!k && (e.x < k.x - 0.5 || e.y < k.y - 0.5 || e.x + e.w > k.x + k.w + 0.5 || e.y + e.h > k.y + k.h + 0.5);
+      if (cut) {
+        ctx.save();
         const c = rectOf(cam, e.clip);
         ctx.beginPath();
         ctx.rect(c.x, c.y, c.w, c.h);
@@ -76,14 +78,15 @@ export function createOverlay(canvas) {
         } else if (e.rot) {
           path(cam, e);
           ctx.fill();
-        } else if (e.paint.radius && ctx.roundRect) {
+        } else if (e.paint.radius * cam.zoom > 1 && ctx.roundRect) {
           ctx.beginPath();
           ctx.roundRect(b.x, b.y, Math.max(0.5, b.w), Math.max(0.5, b.h), Math.min(e.paint.radius * cam.zoom, b.w / 2, b.h / 2));
           ctx.fill();
         } else ctx.fillRect(b.x, b.y, Math.max(0.5, b.w), Math.max(0.5, b.h));
       }
-      ctx.restore();
+      if (cut) ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 
   function draw(s) {
