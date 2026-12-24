@@ -6,6 +6,7 @@ This is the plan for the next stretch and the one list of all open work. It does
 adds what they do not cover and puts everything into one order:
 [suite tools and skills](suite-tools-and-skills.md) (S tasks), [Vibe Studio](vibe-studio-next.md) (V),
 [Code Studio](code-studio-ide.md) (C), [engines](optimization-native-engines.md) (E), [World Studio](world-studio.md) (T),
+[Sound Studio](sound-studio.md) (SO, proposed later and not yet part of the order below),
 [gap analysis](studio-gap-analysis.md) (PX, VE, LA, DO, SH, PR, WB, SC, PT, WO, X), [roadmap 2.0](roadmap-next-major.md) (R).
 
 **How to read it.** Facts about other projects were read on 2026-12-23 unless another date is given. Speed figures belong to
