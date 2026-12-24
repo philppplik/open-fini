@@ -1,6 +1,6 @@
 // Palette Pro panel UI. lib.js is prepended by the packer. `openfini` is the extension API.
 const $ = (id) => document.getElementById(id);
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 let source = [];
 let current = [];
 
@@ -11,11 +11,11 @@ function swatches(el, colors, onClick) {
     const b = document.createElement("button");
     b.type = "button";
     b.style.background = hex;
-    b.title = `${hex} (click to copy)`;
+    b.title = tr("{hex} (click to use)", { hex });
     b.setAttribute("role", "listitem");
     b.setAttribute("aria-label", hex);
     const label = document.createElement("span");
-    label.textContent = hex.slice(1);
+    label.textContent = hex;
     b.append(label);
     b.addEventListener("click", () => onClick(hex));
     return b;
@@ -42,13 +42,13 @@ async function fromSelection() {
     $("base").value = source[0];
     await openfini.storage.set("source", source);
     refresh();
-    say(`${source.length} colors read from ${selection.length} layers.`);
+    say(tr("{n, plural, one {# color} other {# colors}} found in the selection.", { n: source.length }));
   } catch (e) { say(e.message); }
 }
 
 async function fromImage() {
   try {
-    const [file] = await openfini.files.open({ description: "Image", extensions: ["png", "jpg", "jpeg", "webp", "gif"] });
+    const [file] = await openfini.files.open({ description: tr("Image"), extensions: ["png", "jpg", "jpeg", "webp", "gif"] });
     if (!file) return;
     const bmp = await createImageBitmap(new Blob([file.data]));
     const s = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
@@ -61,7 +61,7 @@ async function fromImage() {
     if (!source.length) return say(t("imageFailed"));
     $("base").value = source[0];
     refresh();
-    say(`${source.length} dominant colors from ${file.name}.`);
+    say(tr("{n, plural, one {# main color} other {# main colors}} found in {file}.", { n: source.length, file: file.name }));
   } catch (e) { say(e.code === "PERMISSION_DENIED" ? e.message : t("imageFailed")); }
 }
 
@@ -70,7 +70,7 @@ async function apply() {
     const { selection } = await openfini.document.readSelection();
     if (!selection.length) return say(t("noSelection"));
     const palette = current.length ? current : source;
-    await openfini.document.group("Apply Palette", async () => {
+    await openfini.document.group(tr("Apply Palette"), async () => {
       for (const g of assignPalette(selection.map((l) => l.id), palette)) await openfini.document.callTool("set_style", { ids: g.ids, fill: g.fill });
     });
     say(t("applied", { n: selection.length }));
@@ -82,16 +82,16 @@ function checkContrast() {
   const bg = $("bg").value;
   const ratio = contrastRatio(fg, bg);
   const w = wcagLevel(ratio);
-  const mark = (ok) => `<b class="${ok ? "ok" : "bad"}">${ok ? "Pass" : "Fail"}</b>`;
-  $("result").innerHTML = `<b>${ratio.toFixed(2)}:1</b> &mdash; ${w.level}<br>Normal text AA ${mark(w.aa)} &middot; AAA ${mark(w.aaa)}<br>Large text AA ${mark(w.aaLarge)} &middot; AAA ${mark(w.aaaLarge)}`;
+  const mark = (ok) => `<b class="${ok ? "ok" : "bad"}">${ok ? tr("Pass") : tr("Fail")}</b>`;
+  $("result").innerHTML = `<b>${ratio.toFixed(2)}:1</b> &mdash; ${w.level}<br>${tr("Normal text")} AA ${mark(w.aa)} &middot; AAA ${mark(w.aaa)}<br>${tr("Large text")} AA ${mark(w.aaLarge)} &middot; AAA ${mark(w.aaaLarge)}`;
   const fixes = w.aa ? [] : suggestFix(fg, bg, 4.5);
   $("fixes").replaceChildren(...fixes.map((f) => {
     const row = document.createElement("div");
     row.className = "fix";
-    row.innerHTML = `<span class="chip" style="background:${f.color}"></span><span>${f.color} is ${f.direction} &mdash; ${f.ratio}:1</span>`;
+    row.innerHTML = `<span class="chip" style="background:${f.color}"></span><span>${f.color} (${f.direction === "lighter" ? tr("lighter") : tr("darker")}) &mdash; ${f.ratio}:1</span>`;
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = "Use";
+    b.textContent = tr("Use");
     b.addEventListener("click", () => { $("fg").value = f.color; checkContrast(); });
     row.append(b);
     return row;
@@ -101,7 +101,7 @@ function checkContrast() {
 async function pairFromSelection() {
   const { selection } = await openfini.document.readSelection();
   const fills = selection.map((l) => l.fill).filter((f) => parseColor(f || ""));
-  if (fills.length < 2) return say("Select two layers with solid colors.");
+  if (fills.length < 2) return say(tr("Select two layers with solid colors."));
   $("fg").value = toHex(parseColor(fills[0]));
   $("bg").value = toHex(parseColor(fills[1]));
   checkContrast();
@@ -117,11 +117,11 @@ async function renderSaved() {
     swatches(holder, p.colors, copy);
     const use = document.createElement("button");
     use.type = "button";
-    use.textContent = `Use ${p.name}`;
+    use.textContent = tr("Use {name}", { name: p.name });
     use.addEventListener("click", () => { source = p.colors; $("base").value = p.colors[0]; refresh(); });
     const del = document.createElement("button");
     del.type = "button";
-    del.textContent = "Delete";
+    del.textContent = tr("Delete");
     del.addEventListener("click", async () => { saved.splice(i, 1); await openfini.storage.set("saved", saved); renderSaved(); });
     row.append(holder, use, del);
     return row;
@@ -132,14 +132,14 @@ async function savePalette() {
   const colors = current.length ? current : source;
   if (!colors.length) return;
   const saved = await openfini.storage.get("saved", []);
-  const next = Math.max(0, ...saved.map((p) => Number(/^Palette (\d+)$/.exec(p.name)?.[1]) || 0)) + 1; // names stay unique after a delete
-  saved.push({ name: `Palette ${next}`, colors });
+  const next = Math.max(0, ...saved.map((p) => Number(/ (\d+)$/.exec(p.name)?.[1]) || 0)) + 1; // names stay unique after a delete
+  saved.push({ name: `${tr("Palette")} ${next}`, colors });
   await openfini.storage.set("saved", saved.slice(-12));
   renderSaved();
 }
 
 async function boot() {
-  $("kind").replaceChildren(...Object.keys(HARMONIES).map((k) => Object.assign(document.createElement("option"), { value: k, textContent: k })));
+  $("kind").replaceChildren(...Object.keys(HARMONIES).map((k) => Object.assign(document.createElement("option"), { value: k, textContent: tr(HARMONY_NAMES[k]) })));
   $("kind").value = "analogous";
   source = await openfini.storage.get("source", []);
   if (source[0]) $("base").value = source[0];

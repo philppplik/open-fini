@@ -1,11 +1,12 @@
 // Accessibility Checker: pure audit logic for design documents (layer trees) and website projects (HTML/CSS text),
 // plus the API-driven runner. No imports except shared color math; `export` is stripped when packed.
 import { parseColor, toHex, contrastRatio, suggestFix } from "../../_shared/color.js";
+import { N_, tr } from "../../_shared/text.js";
 
 export const STRINGS = {
   title: "Accessibility Checker",
   clean: "No issues found.",
-  summary: "{errors} errors, {warnings} warnings, {info} notes",
+  summary: "{errors, plural, one {# error} other {# errors}}, {warnings, plural, one {# warning} other {# warnings}}, {info, plural, one {# note} other {# notes}}",
   fixed: "Fixed.",
   cannotFix: "This issue has no safe automatic fix.",
   noDoc: "Open a document first.",
@@ -73,17 +74,17 @@ export function auditDesign({ layers, pageBg = null, minFont = 12 }) {
     const l = e.layer;
     if (l.visible === false) continue;
     const name = l.name || l.type;
-    const where = `Layer “${name}”`;
+    const where = tr("Layer “{name}”", { name });
     if (l.type === "text") {
       if (l.fontSize && l.fontSize < minFont) {
-        out.push(issue({ rule: "min-font-size", severity: l.fontSize < 9 ? "error" : "warning", message: `Text is ${l.fontSize}px; keep body text at ${minFont}px or larger.`, where, layerId: l.id, fix: { label: `Set to ${minFont}px`, kind: "style", args: { ids: [l.id], fontSize: minFont } } }));
+        out.push(issue({ rule: "min-font-size", severity: l.fontSize < 9 ? "error" : "warning", message: tr("Text is {fontSize}px; keep body text at {minFont}px or larger.", { fontSize: l.fontSize, minFont }), where, layerId: l.id, fix: { label: tr("Set to {minFont}px", { minFont }), kind: "style", args: { ids: [l.id], fontSize: minFont } } }));
       }
       const fgRaw = typeof l.fill === "string" ? l.fill : null;
       if (!fgRaw || /gradient/.test(fgRaw)) {
-        out.push(issue({ rule: "contrast-unknown", severity: "info", message: "Text with a gradient fill: check its contrast by eye.", where, layerId: l.id }));
+        out.push(issue({ rule: "contrast-unknown", severity: "info", message: tr("Text with a gradient fill: check its contrast by eye."), where, layerId: l.id }));
       } else {
         const bg = backgroundBehind(flat, e, pageBg);
-        if (bg.kind === "image" || bg.kind === "gradient") out.push(issue({ rule: "contrast-unknown", severity: "info", message: `Text sits on ${bg.kind === "image" ? "an image" : "a gradient"} (“${bg.layer.name || bg.layer.type}”): contrast cannot be measured automatically.`, where, layerId: l.id }));
+        if (bg.kind === "image" || bg.kind === "gradient") out.push(issue({ rule: "contrast-unknown", severity: "info", message: bg.kind === "image" ? tr("Text sits on an image (“{name}”): contrast cannot be measured automatically.", { name: bg.layer.name || bg.layer.type }) : tr("Text sits on a gradient (“{name}”): contrast cannot be measured automatically.", { name: bg.layer.name || bg.layer.type }), where, layerId: l.id }));
         else {
           let fg = parseColor(fgRaw);
           if (fg) {
@@ -93,21 +94,21 @@ export function auditDesign({ layers, pageBg = null, minFont = 12 }) {
             const need = isLarge(l.fontSize || 16, l.fontWeight) ? 3 : 4.5;
             if (ratio < need) {
               const fix = op >= 1 ? suggestFix(fgRaw, toHex(bg.rgb), need)[0] : null;
-              out.push(issue({ rule: "contrast", severity: ratio < 3 ? "error" : "warning", message: `Contrast ${ratio.toFixed(2)}:1 against ${toHex(bg.rgb)}${bg.assumed ? " (page color not set, white assumed)" : ""}; ${need}:1 is required${need === 3 ? " for large text" : ""}.`, where, layerId: l.id, fix: fix ? { label: `Use ${fix.color} (${fix.ratio}:1)`, kind: "style", args: { ids: [l.id], fill: fix.color } } : undefined }));
+              out.push(issue({ rule: "contrast", severity: ratio < 3 ? "error" : "warning", message: tr(need === 3 ? N_("Contrast {ratio}:1 against {color}; {need}:1 is required for large text.") : N_("Contrast {ratio}:1 against {color}; {need}:1 is required."), { ratio: ratio.toFixed(2), color: toHex(bg.rgb), need }) + (bg.assumed ? ` ${tr("(page color not set, white assumed)")}` : ""), where, layerId: l.id, fix: fix ? { label: tr("Use {color} ({ratio}:1)", { color: fix.color, ratio: fix.ratio }), kind: "style", args: { ids: [l.id], fill: fix.color } } : undefined }));
             }
           }
         }
       }
-      if (!String(l.text || "").trim()) out.push(issue({ rule: "empty-text", severity: "info", message: "Empty text layer: screen readers and exports will skip it.", where, layerId: l.id }));
+      if (!String(l.text || "").trim()) out.push(issue({ rule: "empty-text", severity: "info", message: tr("Empty text layer: screen readers and exports will skip it."), where, layerId: l.id }));
     }
     if ((l.type === "image" || l.type === "pixel") && !String(l.alt || "").trim()) {
       const placeholder = `Image: ${name}`;
-      out.push(issue({ rule: "alt-text", severity: "warning", message: "Image has no alt text.", where, layerId: l.id, fix: { label: "Add a placeholder to edit", kind: "style", args: { ids: [l.id], alt: placeholder } } }));
+      out.push(issue({ rule: "alt-text", severity: "warning", message: tr("Image has no alt text."), where, layerId: l.id, fix: { label: tr("Add a placeholder to edit"), kind: "style", args: { ids: [l.id], alt: placeholder } } }));
     } else if (/^Image: /.test(l.alt || "")) {
-      out.push(issue({ rule: "alt-placeholder", severity: "info", message: "The alt text is still the placeholder; describe what the image shows.", where, layerId: l.id }));
+      out.push(issue({ rule: "alt-placeholder", severity: "info", message: tr("The alt text is still the placeholder; describe what the image shows."), where, layerId: l.id }));
     }
     if ((l.type === "chart" || l.type === "table") && !String(l.alt || "").trim() && l.type === "chart") {
-      out.push(issue({ rule: "alt-text", severity: "info", message: "Chart without alt text; a description is generated on export, but a short summary helps.", where, layerId: l.id }));
+      out.push(issue({ rule: "alt-text", severity: "info", message: tr("Chart without alt text; a description is generated on export, but a short summary helps."), where, layerId: l.id }));
     }
   }
   out.push(...readingOrderIssues(flat));
@@ -129,7 +130,7 @@ export function readingOrderIssues(flat) {
     if (stack[i] !== visual[i]) {
       const cur = stack[i].layer;
       const should = visual[i].layer;
-      out.push(issue({ rule: "reading-order", severity: "info", message: `Reading order: “${trunc(cur.text)}” comes before “${trunc(should.text)}” in the layer stack but appears after it on the page.`, where: `Layer “${cur.name || cur.type}”`, layerId: cur.id }));
+      out.push(issue({ rule: "reading-order", severity: "info", message: tr("Reading order: “{text}” comes before “{b}” in the layer stack but appears after it on the page.", { text: trunc(cur.text), b: trunc(should.text) }), where: `Layer “${cur.name || cur.type}”`, layerId: cur.id }));
       break;
     }
   }
@@ -223,11 +224,11 @@ export function auditHtml(file, src) {
   const addAttr = (el, name, value) => ({ kind: "replace", file, find: el.raw, occurrence: el.occurrence, replace: el.raw.replace(/\s*\/?>$/, (e) => ` ${name}="${value}"${e}`) });
   const isDoc = !!html || elements.some((e) => e.tag === "head");
   if (isDoc) {
-    if (html && !html.attrs.lang) out.push(issue({ rule: "html-lang", severity: "error", message: "The <html> element has no lang attribute.", ...base(html), fix: { label: 'Add lang="en"', ...addAttr(html, "lang", "en") } }));
-    if (!elements.some((e) => e.tag === "title" && textOf(e.inner))) out.push(issue({ rule: "doc-title", severity: "warning", message: "The page has no <title>.", file, line: 1, where: `${file}:1` }));
-    if (!elements.some((e) => e.tag === "main" || e.attrs.role === "main")) out.push(issue({ rule: "landmark-main", severity: "warning", message: "No <main> landmark: assistive technology cannot jump to the main content.", file, line: 1, where: `${file}:1` }));
+    if (html && !html.attrs.lang) out.push(issue({ rule: "html-lang", severity: "error", message: tr("The <html> element has no lang attribute."), ...base(html), fix: { label: tr("Add lang=\"en\""), ...addAttr(html, "lang", "en") } }));
+    if (!elements.some((e) => e.tag === "title" && textOf(e.inner))) out.push(issue({ rule: "doc-title", severity: "warning", message: tr("The page has no <title>."), file, line: 1, where: `${file}:1` }));
+    if (!elements.some((e) => e.tag === "main" || e.attrs.role === "main")) out.push(issue({ rule: "landmark-main", severity: "warning", message: tr("No <main> landmark: assistive technology cannot jump to the main content."), file, line: 1, where: `${file}:1` }));
     const vp = elements.find((e) => e.tag === "meta" && e.attrs.name === "viewport");
-    if (vp && /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(vp.attrs.content || "")) out.push(issue({ rule: "viewport-zoom", severity: "error", message: "The viewport meta tag disables zooming.", ...base(vp) }));
+    if (vp && /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(vp.attrs.content || "")) out.push(issue({ rule: "viewport-zoom", severity: "error", message: tr("The viewport meta tag disables zooming."), ...base(vp) }));
   }
   const labelFor = new Set(elements.filter((e) => e.tag === "label" && e.attrs.for).map((e) => e.attrs.for));
   const ids = {};
@@ -237,36 +238,36 @@ export function auditHtml(file, src) {
     if (el.script || el.svg) continue;
     const a = el.attrs;
     if (a.id) (ids[a.id] ||= []).push(el);
-    if (el.tag === "img" && !("alt" in a)) out.push(issue({ rule: "img-alt", severity: "error", message: "Image has no alt attribute.", ...base(el), fix: { label: "Add alt placeholder", ...addAttr(el, "alt", "TODO describe this image") } }));
-    else if (el.tag === "img" && /^TODO/i.test(a.alt || "")) out.push(issue({ rule: "alt-placeholder", severity: "warning", message: "The alt text is still a placeholder.", ...base(el) }));
+    if (el.tag === "img" && !("alt" in a)) out.push(issue({ rule: "img-alt", severity: "error", message: tr("Image has no alt attribute."), ...base(el), fix: { label: tr("Add alt placeholder"), ...addAttr(el, "alt", "TODO describe this image") } }));
+    else if (el.tag === "img" && /^TODO/i.test(a.alt || "")) out.push(issue({ rule: "alt-placeholder", severity: "warning", message: tr("The alt text is still a placeholder."), ...base(el) }));
     if (el.tag === "input" && !["hidden", "submit", "button", "reset", "image"].includes((a.type || "text").toLowerCase())) {
       const wrapped = elements.some((l) => l.tag === "label" && l.start < el.start && l.end <= el.start && l.inner != null && el.start < l.end + (l.inner?.length ?? 0) + 8);
       if (!a["aria-label"] && !a["aria-labelledby"] && !a.title && !(a.id && labelFor.has(a.id)) && !wrapped) {
         const hint = a.placeholder || a.name;
-        out.push(issue({ rule: "form-label", severity: "error", message: "Form field has no label.", ...base(el), fix: hint ? { label: `Add aria-label="${hint}"`, ...addAttr(el, "aria-label", hint) } : undefined }));
+        out.push(issue({ rule: "form-label", severity: "error", message: tr("Form field has no label."), ...base(el), fix: hint ? { label: tr("Add aria-label=\"{hint}\"", { hint }), ...addAttr(el, "aria-label", hint) } : undefined }));
       }
     }
-    if ((el.tag === "select" || el.tag === "textarea") && !a["aria-label"] && !a["aria-labelledby"] && !(a.id && labelFor.has(a.id))) out.push(issue({ rule: "form-label", severity: "error", message: `${el.tag} has no label.`, ...base(el) }));
-    if (el.tag === "button" && !textOf(el.inner) && !a["aria-label"] && !a["aria-labelledby"] && !a.title) out.push(issue({ rule: "button-name", severity: "error", message: "Button has no accessible name.", ...base(el) }));
+    if ((el.tag === "select" || el.tag === "textarea") && !a["aria-label"] && !a["aria-labelledby"] && !(a.id && labelFor.has(a.id))) out.push(issue({ rule: "form-label", severity: "error", message: tr("{tag} has no label.", { tag: el.tag }), ...base(el) }));
+    if (el.tag === "button" && !textOf(el.inner) && !a["aria-label"] && !a["aria-labelledby"] && !a.title) out.push(issue({ rule: "button-name", severity: "error", message: tr("Button has no accessible name."), ...base(el) }));
     if (el.tag === "a" && a.href !== undefined) {
       const text = textOf(el.inner);
-      if (!text && !a["aria-label"] && !a["aria-labelledby"] && !a.title) out.push(issue({ rule: "link-name", severity: "error", message: "Link has no text.", ...base(el) }));
-      else if (GENERIC_LINK.test(text) && !a["aria-label"]) out.push(issue({ rule: "link-text", severity: "warning", message: `Link text “${text}” does not say where the link goes.`, ...base(el) }));
+      if (!text && !a["aria-label"] && !a["aria-labelledby"] && !a.title) out.push(issue({ rule: "link-name", severity: "error", message: tr("Link has no text."), ...base(el) }));
+      else if (GENERIC_LINK.test(text) && !a["aria-label"]) out.push(issue({ rule: "link-text", severity: "warning", message: tr("Link text “{text}” does not say where the link goes.", { text }), ...base(el) }));
     }
     if (/^h[1-6]$/.test(el.tag)) {
       const level = Number(el.tag[1]);
       if (level === 1) h1s++;
-      if (level > lastHeading + 1) out.push(issue({ rule: "heading-order", severity: "warning", message: lastHeading ? `Heading level jumps from h${lastHeading} to h${level}.` : `The first heading is h${level}; start with h1.`, ...base(el) }));
+      if (level > lastHeading + 1) out.push(issue({ rule: "heading-order", severity: "warning", message: lastHeading ? tr("Heading level jumps from h{from} to h{to}.", { from: lastHeading, to: level }) : tr("The first heading is h{level}; start with h1.", { level }), ...base(el) }));
       lastHeading = level;
-      if (!textOf(el.inner)) out.push(issue({ rule: "heading-empty", severity: "warning", message: "Empty heading.", ...base(el) }));
+      if (!textOf(el.inner)) out.push(issue({ rule: "heading-empty", severity: "warning", message: tr("Empty heading."), ...base(el) }));
     }
-    if ("tabindex" in a && Number(a.tabindex) > 0) out.push(issue({ rule: "tabindex", severity: "warning", message: `tabindex="${a.tabindex}" changes the natural focus order; use 0 or -1.`, ...base(el), fix: { label: "Remove tabindex", kind: "replace", file, find: el.raw, occurrence: el.occurrence, replace: el.raw.replace(/\s+tabindex\s*=\s*("[^"]*"|'[^']*'|\S+)/i, "") } }));
-    if (el.tag === "iframe" && !a.title) out.push(issue({ rule: "iframe-title", severity: "warning", message: "iframe has no title.", ...base(el) }));
-    if (el.tag === "video" && !elements.some((t) => t.tag === "track" && t.start > el.start && t.start < (el.end ?? el.start) + (el.inner?.length ?? 0) + 1)) out.push(issue({ rule: "video-captions", severity: "info", message: "Video without a <track> for captions.", ...base(el) }));
-    if (a.onclick !== undefined && !["a", "button", "input", "select", "textarea", "summary"].includes(el.tag) && !a.role && a.tabindex === undefined) out.push(issue({ rule: "click-keyboard", severity: "warning", message: `<${el.tag}> has a click handler but is not keyboard accessible (use a button or add role and tabindex).`, ...base(el) }));
+    if ("tabindex" in a && Number(a.tabindex) > 0) out.push(issue({ rule: "tabindex", severity: "warning", message: tr("tabindex=\"{tabindex}\" changes the natural focus order; use 0 or -1.", { tabindex: a.tabindex }), ...base(el), fix: { label: tr("Remove tabindex"), kind: "replace", file, find: el.raw, occurrence: el.occurrence, replace: el.raw.replace(/\s+tabindex\s*=\s*("[^"]*"|'[^']*'|\S+)/i, "") } }));
+    if (el.tag === "iframe" && !a.title) out.push(issue({ rule: "iframe-title", severity: "warning", message: tr("iframe has no title."), ...base(el) }));
+    if (el.tag === "video" && !elements.some((t) => t.tag === "track" && t.start > el.start && t.start < (el.end ?? el.start) + (el.inner?.length ?? 0) + 1)) out.push(issue({ rule: "video-captions", severity: "info", message: tr("Video without a <track> for captions."), ...base(el) }));
+    if (a.onclick !== undefined && !["a", "button", "input", "select", "textarea", "summary"].includes(el.tag) && !a.role && a.tabindex === undefined) out.push(issue({ rule: "click-keyboard", severity: "warning", message: tr("<{tag}> has a click handler but is not keyboard accessible (use a button or add role and tabindex).", { tag: el.tag }), ...base(el) }));
   }
-  if (h1s > 1) out.push(issue({ rule: "multiple-h1", severity: "info", message: `The page has ${h1s} h1 headings.`, file, line: 1, where: `${file}:1` }));
-  for (const [id, list] of Object.entries(ids)) if (list.length > 1) out.push(issue({ rule: "duplicate-id", severity: "error", message: `The id “${id}” is used ${list.length} times.`, ...base(list[1]) }));
+  if (h1s > 1) out.push(issue({ rule: "multiple-h1", severity: "info", message: tr("The page has {h1s} h1 headings.", { h1s }), file, line: 1, where: `${file}:1` }));
+  for (const [id, list] of Object.entries(ids)) if (list.length > 1) out.push(issue({ rule: "duplicate-id", severity: "error", message: tr("The id “{id}” is used {length} times.", { id, length: list.length }), ...base(list[1]) }));
   for (const s of styles) out.push(...auditCss(file, s.css, s.line));
   return out;
 }
@@ -291,9 +292,9 @@ export function auditCss(file, css, lineOffset = 1) {
       const ratio = contrastRatio(fgColor, bgColor);
       const size = Number(/font-size\s*:\s*([\d.]+)px/i.exec(body)?.[1] || 0);
       const need = size >= 24 ? 3 : 4.5;
-      if (ratio != null && ratio < need) out.push(issue({ rule: "css-contrast", severity: ratio < 3 ? "error" : "warning", message: `“${sel}”: ${fgColor} on ${bgColor} has contrast ${ratio.toFixed(2)}:1 (${need}:1 needed).`, file, line, where: `${file}:${line}` }));
+      if (ratio != null && ratio < need) out.push(issue({ rule: "css-contrast", severity: ratio < 3 ? "error" : "warning", message: tr("“{sel}”: {fgColor} on {bgColor} has contrast {v}:1 ({need}:1 needed).", { sel, fgColor, bgColor, v: ratio.toFixed(2), need }), file, line, where: `${file}:${line}` }));
     }
-    if (/:focus/.test(sel) && /outline\s*:\s*(none|0)\b/i.test(body) && !/box-shadow|border/.test(body)) out.push(issue({ rule: "focus-outline", severity: "warning", message: `“${sel}” removes the focus outline without a replacement.`, file, line, where: `${file}:${line}` }));
+    if (/:focus/.test(sel) && /outline\s*:\s*(none|0)\b/i.test(body) && !/box-shadow|border/.test(body)) out.push(issue({ rule: "focus-outline", severity: "warning", message: tr("“{sel}” removes the focus outline without a replacement.", { sel }), file, line, where: `${file}:${line}` }));
   }
   return out;
 }
@@ -301,21 +302,21 @@ export function auditCss(file, css, lineOffset = 1) {
 // ===================================================================== report
 
 /** Markdown report of an audit. */
-export function toMarkdown({ title = "Accessibility report", target = "", issues, date = "" }) {
+export function toMarkdown({ title = tr("Accessibility report"), target = "", issues, date = "" }) {
   const s = summarize(issues);
   const lines = [`# ${title}`, ""];
-  if (target) lines.push(`**Checked:** ${target}  `);
-  if (date) lines.push(`**Date:** ${date}  `);
-  lines.push(`**Result:** ${s.errors} errors, ${s.warnings} warnings, ${s.info} notes`, "");
-  if (!issues.length) lines.push("No issues found by the automatic checks. Manual review is still needed (screen reader walkthrough, keyboard use, meaning of alt texts).", "");
+  if (target) lines.push(`**${tr("Checked")}:** ${target}  `);
+  if (date) lines.push(`**${tr("Date")}:** ${date}  `);
+  lines.push(`**${tr("Result")}:** ${tr(STRINGS.summary, s)}`, "");
+  if (!issues.length) lines.push(tr("No issues found by the automatic checks. Manual review is still needed (screen reader walkthrough, keyboard use, meaning of alt texts)."), "");
   for (const sev of ["error", "warning", "info"]) {
     const list = issues.filter((i) => i.severity === sev);
     if (!list.length) continue;
-    lines.push(`## ${{ error: "Errors", warning: "Warnings", info: "Notes" }[sev]} (${list.length})`, "");
-    for (const i of list) lines.push(`- **${i.rule}** at ${i.where}: ${i.message}${i.fix ? ` _Fix: ${i.fix.label}._` : ""}`);
+    lines.push(`## ${tr({ error: N_("Errors"), warning: N_("Warnings"), info: N_("Notes") }[sev])} (${list.length})`, "");
+    for (const i of list) lines.push(`- **${i.rule}** (${i.where}): ${i.message}${i.fix ? ` _${tr("Fix")}: ${i.fix.label}._` : ""}`);
     lines.push("");
   }
-  lines.push("---", "Generated by the OpenFini Accessibility Checker. Automatic checks cover a subset of WCAG 2.2; they cannot judge meaning, cognitive load or real assistive technology behavior.");
+  lines.push("---", tr("Generated by the OpenFini Accessibility Checker. Automatic checks cover a subset of WCAG 2.2; they cannot judge meaning, cognitive load or real assistive technology behavior."));
   return `${lines.join("\n")}\n`;
 }
 
@@ -325,9 +326,9 @@ export function toMarkdown({ title = "Accessibility report", target = "", issues
 export async function auditTarget(api) {
   const doc = (await api.document.info()).activeDocument;
   if (!doc) return { doc: null, page: null, target: "" };
-  if (doc.websiteProject) return { doc, page: null, target: `website project “${doc.name}”` };
+  if (doc.websiteProject) return { doc, page: null, target: tr("website project “{name}”", { name: doc.name }) };
   const page = doc.pages.find((p) => p.active) || doc.pages[0];
-  return { doc, page, target: `${doc.name}, page “${page.name}”` };
+  return { doc, page, target: tr("{name}, page “{page}”", { name: doc.name, page: page.name }) };
 }
 
 /** Runs the audit that fits the current studio. Resolves { kind, issues, target }. */
@@ -336,7 +337,7 @@ export async function runAudit(api) {
   const studio = await api.studio.current();
   if (studio === "code") return auditProject(api);
   const { doc, page, target } = await auditTarget(api);
-  if (!doc) throw new Error(STRINGS.noDoc);
+  if (!doc) throw new Error(tr(STRINGS.noDoc));
   const { layers } = await api.document.readLayers({ depth: 8 });
   return { kind: "design", target, issues: auditDesign({ layers, pageBg: page.background }) };
 }
@@ -367,18 +368,18 @@ async function readFile(api, path) {
 
 /** Applies the fix of an issue. Throws when there is none. */
 export async function applyFix(api, i) {
-  if (!i.fix) throw new Error(STRINGS.cannotFix);
+  if (!i.fix) throw new Error(tr(STRINGS.cannotFix));
   if (i.fix.kind === "style") return api.document.callTool("set_style", i.fix.args);
   if (i.fix.kind === "replace") {
     const text = await readFile(api, i.fix.file);
     let from = -1;
     for (let n = 0; n <= i.fix.occurrence; n++) {
       from = text.indexOf(i.fix.find, from + 1);
-      if (from < 0) throw new Error("The code changed since the audit; run it again.");
+      if (from < 0) throw new Error(tr("The code changed since the audit; run it again."));
     }
     return api.document.callTool("write_file", { path: i.fix.file, content: text.slice(0, from) + i.fix.replace + text.slice(from + i.fix.find.length) });
   }
-  throw new Error(STRINGS.cannotFix);
+  throw new Error(tr(STRINGS.cannotFix));
 }
 
 /**
@@ -401,7 +402,7 @@ export async function applyFixes(api, issues) {
         let from = -1;
         for (let n = 0; n <= fix.occurrence; n++) {
           from = text.indexOf(fix.find, from + 1);
-          if (from < 0) throw new Error("The code changed since the audit; run it again.");
+          if (from < 0) throw new Error(tr("The code changed since the audit; run it again."));
         }
         const same = spots.find((s) => s.from === from);
         // two fixes of one tag: only the first is written, the next audit offers the other

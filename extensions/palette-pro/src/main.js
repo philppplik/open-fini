@@ -1,5 +1,5 @@
 // Palette Pro background script: commands. Pure helpers come from lib.js (prepended by the packer).
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 
 async function selectionColors() {
   const { selection } = await openfini.document.readSelection();
@@ -7,25 +7,23 @@ async function selectionColors() {
 }
 
 async function activate(openfini) {
-  await openfini.commands.register("open", () => openfini.ui.openPanel("palette"));
-
   await openfini.commands.register("swatches", async (args) => {
     const sel = await selectionColors();
     const values = args?.base
       ? args
       : await openfini.ui.form({
-          title: "Insert palette swatches",
-          description: "Adds a row of color squares to the page.",
-          ok: "Insert",
+          title: tr("Insert palette swatches"),
+          description: tr("Adds a row of color squares to the page."),
+          ok: tr("Insert"),
           fields: [
-            { name: "base", label: "Base color", type: "text", default: sel.colors[0] || "#3b82f6" },
-            { name: "kind", label: "Harmony", type: "select", default: "analogous", options: Object.keys(HARMONIES) },
-            { name: "size", label: "Swatch size (px)", type: "number", default: 120, min: 16, max: 800 },
+            { name: "base", label: tr("Base color"), type: "text", default: sel.colors[0] || "#3b82f6" },
+            { name: "kind", label: tr("Harmony"), type: "select", default: "analogous", options: Object.keys(HARMONIES).map((value) => ({ value, label: tr(HARMONY_NAMES[value]) })) },
+            { name: "size", label: tr("Swatch size (px)"), type: "number", default: 120, min: 16, max: 800 },
           ],
         });
     if (!values) return null;
     const colors = harmony(values.base, values.kind, 5);
-    if (!colors.length) return openfini.ui.showMessage("That is not a valid color.", "error");
+    if (!colors.length) return openfini.ui.showMessage(tr("That is not a valid color."), "error");
     const info = await openfini.document.pageInfo();
     const size = values.size || 120;
     const x0 = Math.max(0, ((info?.width || 800) - colors.length * (size + 12)) / 2);
@@ -37,7 +35,7 @@ async function activate(openfini) {
   await openfini.commands.register("contrast", async () => {
     const { selection } = await openfini.document.readSelection();
     const fills = selection.map((l) => l.fill).filter((f) => parseColor(f || ""));
-    if (fills.length < 2) return openfini.ui.showMessage("Select two layers with solid colors (for example a text layer and the shape behind it).", "warning");
+    if (fills.length < 2) return openfini.ui.showMessage(tr("Select two layers with solid colors (for example a text layer and the shape behind it)."), "warning");
     const ratio = contrastRatio(fills[0], fills[1]);
     const w = wcagLevel(ratio);
     await openfini.ui.showMessage(t("contrastResult", { ratio: ratio.toFixed(2), level: w.level }), w.aa ? "success" : "warning");

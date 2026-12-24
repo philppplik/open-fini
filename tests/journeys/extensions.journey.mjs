@@ -1,7 +1,7 @@
 // The extensions that ship with OpenFini, used through their real panels: the sandbox, the undo steps, the selection and
 // what a person reads afterwards.
 import { installState, pageDesignFixture } from "./lib.mjs";
-import { installBundled, openPanel } from "./extension-lib.mjs";
+import { installBundled, openPanel, panelOf, watchFrames } from "./extension-lib.mjs";
 
 const status = (p) => p.eval(() => (document.getElementById("status") || document.getElementById("summary")).textContent);
 
@@ -48,7 +48,7 @@ export const journeys = [
       await j.until(() => window.openfini.page.root.children.filter((n) => n.name.startsWith("x-")).length === 3, "three renamed layers");
       j.equal((await steps(j)).length, 1, "undo steps after a rename");
       await j.eval(() => new Promise((r) => setTimeout(r, 400)));
-      j.equal(await status(batch), "Renamed 3 layers.", "the result stays readable");
+      j.equal(await status(batch), "3 layers renamed.", "the result stays readable");
 
       const filler = await openPanel(j, "data-filler");
       await filler.click("#avatars");
@@ -84,7 +84,7 @@ export const journeys = [
       await audit.click("#run");
       await audit.until(() => document.querySelectorAll("#issues li").length, "the issues");
       await audit.click("#fixall");
-      await audit.until(() => /Applied 3/.test(document.getElementById("summary").textContent), "three fixes");
+      await audit.until(() => /3 fixes applied/.test(document.getElementById("summary").textContent), "three fixes");
       const html = await text("index.html");
       j.equal([html.match(/alt="/g)?.length, /<html lang="en">/.test(html)], [2, true], "both images and the language are fixed");
       const tools = await openPanel(j, "code-tools");
@@ -97,13 +97,39 @@ export const journeys = [
     },
   },
   {
+    name: "extension-manager",
+    options: { studio: "layout", lang: "de" },
+    async run(j) {
+      await design(j, "layout");
+      await watchFrames(j);
+      const card = '[data-id="openfini.palette-pro"]';
+      await j.run("ext.manage");
+      await j.until((c) => document.querySelector(c), "the cards", 8000, card);
+      await j.click(`${card} .of-extcard__open`);
+      j.ok(await j.eval(() => /Layout/.test(document.querySelector(".of-extp__where").textContent)), "the page says where the panel is");
+      await j.click(".of-extp__main .of-btn");
+      await j.until(() => document.querySelectorAll(".of-ext-dialog li, .of-ext-dialog .of-ext-permrow").length >= 5, "the permissions");
+      await j.click(".of-ext-dialog .of-dialog__footer sl-button[variant=primary]");
+      await j.until(() => window.openfini.extensions.get("openfini.palette-pro"), "the installed extension");
+      j.equal(await j.eval(() => window.openfini.dock.isOpen("ext:openfini.palette-pro:palette")), false, "a new panel does not push itself into the dock");
+      await j.until(() => document.activeElement?.closest(".of-extp__main"), "the focus on the next step");
+      await j.key("Enter"); // Open
+      const p = await panelOf(j, "palette-pro");
+      j.equal(await p.eval(() => document.getElementById("from-sel").textContent), "Aus der Auswahl", "the panel speaks German");
+      await j.eval(() => import("/src/i18n/index.js").then((m) => m.setLocale("en")));
+      const q = await panelOf(j, "palette-pro");
+      await q.until(() => document.getElementById("from-sel").textContent === "From selection", "the panel in English");
+      j.equal(await j.eval(() => document.querySelector('iframe[data-ext="openfini.palette-pro"]')?.getBoundingClientRect().height > 100), true, "the panel stays in front");
+    },
+  },
+  {
     name: "extension-narrow",
     options: { studio: "layout", lang: "de", theme: "dark", view: { width: 400, height: 800 } },
     async run(j) {
       await design(j, "layout");
       await installBundled(j, "palette-pro");
       await j.click({ x: 250, y: 620 });
-      await j.run("ext:openfini.palette-pro:open");
+      await j.run("ext:openfini.palette-pro:panel:palette");
       await j.until(() => {
         const r = document.querySelector('iframe[data-ext="openfini.palette-pro"]')?.getBoundingClientRect();
         return r && r.left >= 0 && r.right <= innerWidth && r.height > 150;

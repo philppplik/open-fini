@@ -1,11 +1,15 @@
 // Batch Export & Rename: pure logic (file names, templates, bulk rename, ZIP writer). No OpenFini API in here.
-// The packer strips `export` and prepends this file to main.js / panel.js; keep it import-free.
+// The packer strips `export` and prepends this file to main.js / panel.js; its only import is the shared text helper.
+import { N_, tr } from "../../_shared/text.js";
+
+/** The ways to change upper and lower case, as people read them. */
+export const CASES = { keep: N_("Keep as is"), lower: N_("lower case"), upper: N_("UPPER CASE"), title: N_("Title Case"), kebab: N_("kebab-case"), snake: N_("snake_case") };
 
 export const STRINGS = {
   title: "Batch Export & Rename",
   nothing: "Nothing to export: select layers, or choose pages.",
-  exported: "Exported {n} files.",
-  renamed: "Renamed {n} layers.",
+  exported: "{n, plural, one {# file exported.} other {# files exported.}}",
+  renamed: "{n, plural, one {# layer renamed.} other {# layers renamed.}}",
   noRename: "No layer names would change.",
   badRegex: "This is not a valid regular expression: {error}",
 };
@@ -105,7 +109,7 @@ export function regexError(o = {}) {
     new RegExp(o.find);
     return null;
   } catch (err) {
-    return STRINGS.badRegex.replace("{error}", err.message.replace(/^Invalid regular expression:\s*/, ""));
+    return tr(STRINGS.badRegex, { error: err.message.replace(/^Invalid regular expression:\s*/, "") });
   }
 }
 
