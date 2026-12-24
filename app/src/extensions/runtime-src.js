@@ -114,6 +114,27 @@ function runtime() {
     }
   });
 
+  // navigator.clipboard is closed to frames of another origin, the older command is not
+  const copyText = async (text) => {
+    if (inWorker) throw new Error("ui.copyText works in panels only.");
+    const back = document.activeElement;
+    const area = document.createElement("textarea");
+    area.value = String(text);
+    area.setAttribute("aria-hidden", "true");
+    area.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      /* not allowed here */
+    }
+    area.remove();
+    back?.focus?.();
+    return ok;
+  };
+
   const need = (v, name) => {
     if (typeof v !== "function") throw new TypeError(`${name} must be a function`);
   };
@@ -135,6 +156,8 @@ function runtime() {
       form: (spec) => call("ui.form", spec),
       openPanel: (id) => call("ui.openPanel", { id }),
       setStatus: (text) => call("ui.setStatus", { text: String(text) }),
+      /** Panels only, right after a click or key: copies text and tells whether it worked. */
+      copyText,
     },
     document: {
       info: () => call("document.info"),
@@ -144,6 +167,16 @@ function runtime() {
       listTools: () => call("document.listTools"),
       callTool: (name, args) => call("document.callTool", { name, args: args || {} }),
       export: (opts) => call("document.export", opts || {}),
+      /** Runs `fn` so that all its document changes are one undo step (commands already are). */
+      async group(label, fn) {
+        need(fn, "fn");
+        const id = await call("document.beginGroup", { label: String(label) });
+        try {
+          return await fn();
+        } finally {
+          if (id) await call("document.endGroup", { id });
+        }
+      },
     },
     studio: { current: () => call("studio.current"), list: () => call("studio.list"), set: (id) => call("studio.set", { id }) },
     storage: {

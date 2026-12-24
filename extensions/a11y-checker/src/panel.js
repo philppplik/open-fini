@@ -51,9 +51,7 @@ async function fixAll() {
   const fixable = last.issues.filter((it) => it.fix);
   if (!fixable.length) return say("Nothing can be fixed automatically.");
   let n = 0;
-  for (const it of fixable) {
-    try { await applyFix(openfini, it); n++; } catch (e) { say(e.message); break; }
-  }
+  try { n = await applyFixes(openfini, fixable); } catch (e) { return say(e.message); }
   await run();
   say(`Applied ${n} fixes. ${$("summary").textContent}`);
 }
@@ -61,6 +59,7 @@ async function fixAll() {
 async function report() {
   try {
     if (!last.target) await run();
+    if (!last.target) return; // nothing was checked; run() said why
     const md = toMarkdown({ target: last.target, issues: last.issues, date: new Date().toISOString().slice(0, 10) });
     const res = await openfini.files.save({ name: "accessibility-report.md", data: md, mime: "text/markdown" });
     if (res.saved) say(t("report"));
@@ -71,4 +70,12 @@ $("run").addEventListener("click", run);
 $("fixall").addEventListener("click", fixAll);
 $("report").addEventListener("click", report);
 $("filter").addEventListener("change", render);
-openfini.storage.get("last", null).then((v) => { if (v) { last = v; render(); } });
+/** Results of another document or page are not shown: their layers do not exist here. */
+async function sync() {
+  const { target } = await auditTarget(openfini).catch(() => ({ target: "" }));
+  if (!last.target) last = (await openfini.storage.get("last", null)) || last;
+  if (last.target && last.target !== target) last = { target: "", issues: [] };
+  render();
+}
+openfini.events.on("documentChanged", (e) => { if (e.switched) sync(); });
+sync();

@@ -30,7 +30,7 @@ async function boot() {
   $("count").addEventListener("input", preview);
   $("fill").addEventListener("click", fill);
   $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 99999); preview(); });
-  $("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("preview").textContent); say("Copied."); } catch { say("Select the text and copy it."); } });
+  $("copy").addEventListener("click", async () => { say((await openfini.ui.copyText($("preview").textContent)) ? "Copied." : "Select the text and copy it."); });
   $("avatars").addEventListener("click", async () => { try { await insertAvatars(openfini, { count: 4, seed: seedOf() }); say("Avatars inserted."); } catch (e) { say(e.message); } });
   for (const b of document.querySelectorAll("[data-block]")) b.addEventListener("click", async () => { try { await insertHtmlBlock(openfini, { block: b.dataset.block, count: Math.min(30, Number($("count").value) || 6), seed: seedOf() }); say("Inserted."); } catch (e) { say(e.message); } });
   const apply = (studio) => { $("code").hidden = studio !== "code"; $("design").hidden = studio === "code"; $("fill").parentElement.parentElement.hidden = studio === "code"; };

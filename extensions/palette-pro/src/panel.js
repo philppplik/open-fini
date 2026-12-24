@@ -23,7 +23,7 @@ function swatches(el, colors, onClick) {
 }
 
 async function copy(hex) {
-  try { await navigator.clipboard.writeText(hex); say(t("copied", { hex })); } catch { say(hex); }
+  say((await openfini.ui.copyText(hex)) ? t("copied", { hex }) : hex);
 }
 
 function refresh() {
@@ -70,7 +70,9 @@ async function apply() {
     const { selection } = await openfini.document.readSelection();
     if (!selection.length) return say(t("noSelection"));
     const palette = current.length ? current : source;
-    for (const g of assignPalette(selection.map((l) => l.id), palette)) await openfini.document.callTool("set_style", { ids: g.ids, fill: g.fill });
+    await openfini.document.group("Apply Palette", async () => {
+      for (const g of assignPalette(selection.map((l) => l.id), palette)) await openfini.document.callTool("set_style", { ids: g.ids, fill: g.fill });
+    });
     say(t("applied", { n: selection.length }));
   } catch (e) { say(e.message); }
 }
@@ -130,7 +132,8 @@ async function savePalette() {
   const colors = current.length ? current : source;
   if (!colors.length) return;
   const saved = await openfini.storage.get("saved", []);
-  saved.push({ name: `Palette ${saved.length + 1}`, colors });
+  const next = Math.max(0, ...saved.map((p) => Number(/^Palette (\d+)$/.exec(p.name)?.[1]) || 0)) + 1; // names stay unique after a delete
+  saved.push({ name: `Palette ${next}`, colors });
   await openfini.storage.set("saved", saved.slice(-12));
   renderSaved();
 }

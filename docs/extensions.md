@@ -92,11 +92,13 @@ While offline mode is on (*Settings ▸ Security and privacy*), extensions canno
   origin (`network:https://api.example.com`, or `https://*.example.com`); the host fetches with no cookies, no redirects,
   a 5 MB response cap and a 30 s timeout, and refuses while offline mode is on.
 - **Documents go through the Vibe tool layer.** `openfini.document.callTool` runs the same tools the assistant uses
-  (validated against their schemas), read-only tools need `document.read`, all others `document.write`. Tools that use
-  the network (image generation), the assistant's internals and the extension tools themselves are not available. Every
-  extension command, import and tool call is folded into **one undo step**.
+  (validated against their schemas), read-only tools need `document.read`, all others `document.write`. Only tools that
+  read or change open documents are available, from a list in `permissions.js`: programs, files, network, clipboard,
+  settings, the assistant's internals and tools that run other tools are closed, also when a new one is added. Every
+  extension command, import, tool call and `document.group` is folded into **one undo step**. Tools that change given
+  layers leave the person's selection as it was.
 - **Watchdog** (`app/src/extensions/watchdog.js`, [ADR 0019](adr/0019-extension-workers-watchdog.md)). Every frame is
-  pinged every 5 s once it is ready; one that leaves three pings unanswered (15–20 s) is **stopped: not responding**.
+  pinged every 5 s once it is ready (a panel behind another tab has no document and is skipped); one that leaves three pings unanswered (15–20 s) is **stopped: not responding**.
   Stopping removes the frame, which terminates its worker. Every raw message (calls, logs, replies) passes a flood guard
   (burst 2000, 1000/s sustained; 2000 dropped within a second stop the extension), calls are rate-limited (burst 100,
   60/s), answers to host calls are capped at 8 MB, `activate()` must finish within 10 s, host-to-extension calls time
@@ -219,10 +221,12 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 | `ui.prompt(label, {title, value, ok})` | `ui` | → string or `null` |
 | `ui.form({title, description, ok, fields})` | `ui` | fields: `{name, label, type: text/number/boolean/select, default, min, max, options}` → values or `null` |
 | `ui.openPanel(id)`, `ui.setStatus(text)` | `ui` | |
+| `ui.copyText(text)` | none | panels only, right after a click or key; → whether it worked (`navigator.clipboard` is blocked in the sandbox) |
 | `document.info() / pageInfo() / readSelection() / readLayers(opts)` | `document.read` | |
 | `document.listTools()` | `document.read` | the tools you may call, with schemas |
 | `document.export({format, scale, ids, page})` | `export` | image bytes of layers or a page, see [bundled-extensions.md](bundled-extensions.md#the-export-permission-and-documentexport) |
 | `document.callTool(name, args)` | read tools: `document.read`; others: `document.write` | same tools as Vibe (`add_shape`, `add_text`, `set_style`, `apply_adjustment`, `insert_html`, …), undoable as one step |
+| `document.group(label, async () => {…})` | `document.write` | all changes inside are one undo step; commands, importers and Vibe tools already are, panels need it when one click makes several calls |
 | `studio.current() / list()` | none | `studio.set(id)` needs `ui` |
 | `storage.get/set/delete/keys/clear` | `storage` | JSON values |
 | `settings.get(key) / getAll() / onChange(fn)` | none | |

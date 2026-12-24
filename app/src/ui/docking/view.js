@@ -863,7 +863,7 @@ export function createDocking(app, hosts) {
     if (R?.root) commit(M.setCollapsed(L, r, collapsed ?? !R.collapsed));
   }
 
-  return { render, reveal, close, isOpen, toggleRegion, toggleDrawer: drawers.toggleAny, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
+  return { forget: (pid) => instances.delete(pid), render, reveal, close, isOpen, toggleRegion, toggleDrawer: drawers.toggleAny, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
 }
 
 /**

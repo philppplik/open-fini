@@ -2,7 +2,7 @@
   "$schema": "../../sdk/schema/openfini-extension.schema.json",
   "id": "openfini.batch-export",
   "name": "Batch Export & Rename",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Export layers or pages in several sizes and formats at once with a naming template, and bulk-rename layers.",
   "icon": "icon.svg",
   "license": "MIT",

@@ -321,17 +321,24 @@ export function toMarkdown({ title = "Accessibility report", target = "", issues
 
 // ===================================================================== API-driven operations
 
+/** What an audit of the current document would check, as shown to the person: { doc, page, target } (target "" without a document). */
+export async function auditTarget(api) {
+  const doc = (await api.document.info()).activeDocument;
+  if (!doc) return { doc: null, page: null, target: "" };
+  if (doc.websiteProject) return { doc, page: null, target: `website project “${doc.name}”` };
+  const page = doc.pages.find((p) => p.active) || doc.pages[0];
+  return { doc, page, target: `${doc.name}, page “${page.name}”` };
+}
+
 /** Runs the audit that fits the current studio. Resolves { kind, issues, target }. */
 export async function runAudit(api) {
   counter = 0;
   const studio = await api.studio.current();
   if (studio === "code") return auditProject(api);
-  const info = await api.document.info();
-  const doc = info.activeDocument;
+  const { doc, page, target } = await auditTarget(api);
   if (!doc) throw new Error(STRINGS.noDoc);
-  const page = doc.pages.find((p) => p.active) || doc.pages[0];
   const { layers } = await api.document.readLayers({ depth: 8 });
-  return { kind: "design", target: `${doc.name}, page “${page.name}”`, issues: auditDesign({ layers, pageBg: page.background }) };
+  return { kind: "design", target, issues: auditDesign({ layers, pageBg: page.background }) };
 }
 
 export async function auditProject(api) {
@@ -339,7 +346,7 @@ export async function auditProject(api) {
   const issues = [];
   for (const f of list.files) {
     const ext = f.path.split(".").pop().toLowerCase();
-    if (!["html", "htm", "css"].includes(ext)) continue;
+    if (!["html", "htm", "css"].includes(ext) || /\.min\.\w+$/.test(f.path)) continue; // minified copies repeat their source
     const text = await readFile(api, f.path);
     issues.push(...(ext === "css" ? auditCss(f.path, text) : auditHtml(f.path, text)));
   }
@@ -347,10 +354,10 @@ export async function auditProject(api) {
     const res = await api.document.callTool("check_problems", {});
     for (const p of res.problems || []) {
       const m = /^(\w+) ([^:]+): (.*)$/.exec(p);
-      if (m) issues.push(issue({ rule: "project-check", severity: m[1] === "error" ? "warning" : "info", message: m[3], file: m[2], where: m[2] }));
+      if (m && !/\b(alt|lang) attribute\b/.test(m[3])) issues.push(issue({ rule: "project-check", severity: m[1] === "error" ? "warning" : "info", message: m[3], file: m[2], where: m[2] }));
     }
   } catch { /* the problem engine is optional */ }
-  return { kind: "code", target: `website project (${list.files.length} files)`, issues: sortIssues(issues) };
+  return { kind: "code", target: (await auditTarget(api)).target, issues: sortIssues(issues) };
 }
 
 async function readFile(api, path) {
@@ -372,6 +379,40 @@ export async function applyFix(api, i) {
     return api.document.callTool("write_file", { path: i.fix.file, content: text.slice(0, from) + i.fix.replace + text.slice(from + i.fix.find.length) });
   }
   throw new Error(STRINGS.cannotFix);
+}
+
+/**
+ * Applies the fixes of many issues as one undo step. Fixes of a file are collected and written once, from the end of the
+ * file to its start so that no fix moves the place of another. Resolves the number of applied fixes.
+ */
+export async function applyFixes(api, issues) {
+  const style = issues.filter((i) => i.fix?.kind === "style");
+  const files = Map.groupBy ? Map.groupBy(issues.filter((i) => i.fix?.kind === "replace"), (i) => i.fix.file) : issues.filter((i) => i.fix?.kind === "replace").reduce((m, i) => m.set(i.fix.file, [...(m.get(i.fix.file) || []), i]), new Map());
+  let done = 0;
+  await api.document.group("Fix Accessibility", async () => {
+    for (const i of style) {
+      await applyFix(api, i);
+      done++;
+    }
+    for (const [file, list] of files) {
+      let text = await readFile(api, file);
+      const spots = [];
+      for (const { fix } of list) {
+        let from = -1;
+        for (let n = 0; n <= fix.occurrence; n++) {
+          from = text.indexOf(fix.find, from + 1);
+          if (from < 0) throw new Error("The code changed since the audit; run it again.");
+        }
+        const same = spots.find((s) => s.from === from);
+        // two fixes of one tag: only the first is written, the next audit offers the other
+        if (!same) spots.push({ from, fix });
+      }
+      for (const { from, fix } of spots.sort((a, b) => b.from - a.from)) text = text.slice(0, from) + fix.replace + text.slice(from + fix.find.length);
+      if (spots.length) await api.document.callTool("write_file", { path: file, content: text });
+      done += spots.length;
+    }
+  });
+  return done;
 }
 
 /** Selects the layer or element of an issue. Returns false when it could not be located. */
