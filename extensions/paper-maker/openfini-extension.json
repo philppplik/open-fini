@@ -1,0 +1,47 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.paper-maker",
+  "name": "Calendar & Paper Maker",
+  "version": "1.0.0",
+  "description": "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "calendar",
+    "planner",
+    "grid",
+    "ruled",
+    "music",
+    "print"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Calendar & Paper Maker",
+        "icon": "journal-text",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

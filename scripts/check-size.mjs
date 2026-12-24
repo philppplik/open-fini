@@ -16,9 +16,9 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const GROUPS = ["shell-js", "vendor-js", "on-demand", "css", "fonts", "images", "markup-data", "legal", "other"];
 /** Groups that do not count towards the "total download" budget. */
-/** `on-demand` holds large libraries (PDF import, KaTeX, the terminal's xterm.js, the extra Code editor languages, three.js for the World Studio, the manifold and meshoptimizer WebAssembly modules of its modifiers, SQLite for apps built in the Vibe Studio) that load only when a feature is used, the packages of the extensions that ship with OpenFini (fetched when someone installs one) and the one-file relay (tools/, saved on request); none of them is precached. */
+/** `on-demand` holds large libraries (PDF import, KaTeX, the terminal's xterm.js, the extra Code editor languages, three.js for the World Studio, the manifold and meshoptimizer WebAssembly modules of its modifiers, SQLite for apps built in the Vibe Studio) that load only when a feature is used, the extensions that ship with OpenFini (pictures and packages, fetched when someone opens the manager or installs one) and the one-file relay (tools/, saved on request); none of them is precached. */
 const EXCLUDED_FROM_TOTAL = new Set(["fonts", "legal", "on-demand"]);
-const ON_DEMAND = /^(vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite)\/|tools\/|extensions\/packages\/)/;
+const ON_DEMAND = /^(vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite)\/|tools\/|extensions\/)/;
 
 /**
  * @param {string} rel posix path relative to the build folder

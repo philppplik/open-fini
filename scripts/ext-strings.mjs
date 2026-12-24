@@ -29,6 +29,9 @@ function fromCode(code, out) {
 /** Has words to translate: not a number, a format or a language name. */
 const words = (s) => /[A-Za-z]{2}/.test(s) && !/^(PNG|JPG|WebP|SVG|PDF|HTML|CSS|JSON|html|css|js|javascript|json|my-card|https?:\S+)$/.test(s);
 
+/** Texts of the shared code, translated once in _shared/locales; the packer adds them to every extension that uses _shared. */
+const sharedLocale = (code) => JSON.parse(readFileSync(join(EXT_DIR, "_shared", "locales", `${code}.json`), "utf8"));
+
 export function extensionStrings(folder) {
   const dir = join(EXT_DIR, folder);
   const out = new Set();
@@ -36,6 +39,7 @@ export function extensionStrings(folder) {
   const keys = new Set(src.flatMap((c) => [...(/const STRINGS = \{([\s\S]*?)\n\};/.exec(c)?.[1] || "").matchAll(/^\s*(\w+): "/gm)].map((m) => m[1])));
   for (const c of src) fromCode(c, out);
   for (const f of new Set(src.flatMap(sharedImports))) fromCode(readFileSync(join(EXT_DIR, "_shared", f), "utf8"), out);
+  if (src.some((c) => sharedImports(c).includes("tools.js"))) for (const m of src.join("\n").matchAll(new RegExp(String.raw`(?<![\w.])(?:label|hint|placeholder|group|title): ${STR}`, "g"))) if (/[A-Z ]/.test(m[1])) out.add(lit(m[1])); // fields of kit controls
   for (const k of keys) out.delete(k);
   if (existsSync(join(dir, "panel"))) {
     for (const f of readdirSync(join(dir, "panel")).filter((x) => x.endsWith(".html"))) {
@@ -60,7 +64,8 @@ export function compareLocale(folder, code = "de") {
   const want = extensionStrings(folder);
   const file = join(EXT_DIR, folder, "locales", `${code}.json`);
   const have = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  return { missing: [...want].filter((s) => !have[s]), unused: Object.keys(have).filter((s) => !want.has(s)), have };
+  const shared = existsSync(join(EXT_DIR, folder, "src")) && readdirSync(join(EXT_DIR, folder, "src")).some((f) => sharedImports(readFileSync(join(EXT_DIR, folder, "src", f), "utf8")).length) ? sharedLocale(code) : {};
+  return { missing: [...want].filter((s) => !have[s] && !shared[s]), unused: Object.keys(have).filter((s) => !want.has(s)), have };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

@@ -136,4 +136,35 @@ export const journeys = [
       }, "the panel inside the window");
     },
   },
+  {
+    name: "extension-makers",
+    options: { studio: "layout" },
+    async run(j) {
+      await design(j, "layout");
+      await installBundled(j, "code-maker", "print-sheet");
+      const state = () => j.eval(() => ({ name: window.openfini.doc.name, layers: window.openfini.page.root.children.length, steps: window.openfini.doc.history.index }));
+      const before = await state();
+      const p = await openPanel(j, "code-maker");
+      await p.until(() => document.querySelectorAll(".k-notes li").length === 2, "the checks");
+      await p.click(".k-actions button.primary");
+      await p.until(() => document.querySelector(".k-note").textContent === "Inserted.", "the answer");
+      const after = await state();
+      j.equal([after.layers - before.layers, after.steps - before.steps], [1, 1], "one layer and one undo step");
+      const picked = await j.eval(() => window.openfini.selection[0] === window.openfini.page.root.children.at(-1));
+      j.ok(picked, "the code is selected");
+      await j.run("edit.undo");
+      j.equal((await state()).layers, before.layers, "undo takes it back");
+      // the assistant has the same tool
+      const r = await j.eval(async () => {
+        const t = (await window.openfini.extensions.vibeToolDefs()).find((x) => x.name.includes("code_maker"));
+        return { asks: !!t.needsApproval(), result: await t.run({ kind: "ean13", number: "400638133393" }) };
+      });
+      j.equal([r.asks, r.result.placed, r.result.data.content], [true, "layers", "4006381333931"], "the assistant's result");
+      const s = await openPanel(j, "print-sheet");
+      await s.until(() => document.querySelector(".k-notes li"), "the plan of the sheet");
+      await s.click(".k-actions button.primary");
+      await j.until(() => window.openfini.doc.name === "Print Sheet" && window.openfini.page.root.children.length === 1, "the sheet", 15000);
+      await j.until(() => window.openfini.doc.history.entries.length === 1, "one undo step in the new document");
+    },
+  },
 ];

@@ -137,7 +137,7 @@ async function collectCli() {
   const { COMMANDS } = await imp("cli/lib/main.mjs");
   const out = [];
   for (const [id, c] of Object.entries(COMMANDS)) {
-    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id, `CLI group ${id}`) });
+    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id === "extension" ? "app" : id, `CLI group ${id}`) });
     else out.push({ id, owner: id === "mcp" ? "proto" : "app" });
   }
   return out;
