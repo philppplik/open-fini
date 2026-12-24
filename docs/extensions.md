@@ -175,7 +175,7 @@ rejected.
 | Permission | Allows |
 | --- | --- |
 | `document.read` | `document.info/pageInfo/readSelection/readLayers/listTools` and read-only tools; the `documentChanged` and `selectionChanged` events |
-| `document.write` | every other document tool through `document.callTool` |
+| `document.write` | every other document tool through `document.callTool`, and `document.place` |
 | `ui` | `ui.*` (messages, dialogs, forms, panels, status) and `studio.set` |
 | `storage` | `storage.*`: a private key-value store (256 KB per value, 200 keys, 1 MB) |
 | `files` | `files.open` / `files.save`: always through the system file dialog |
@@ -233,6 +233,7 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 | `document.listTools()` | `document.read` | the tools you may call, with schemas |
 | `document.export({format, scale, ids, page})` | `export` | image bytes of layers or a page, see [bundled-extensions.md](bundled-extensions.md#the-export-permission-and-documentexport) |
 | `document.callTool(name, args)` | read tools: `document.read`; others: `document.write` | same tools as Vibe (`add_shape`, `add_text`, `set_style`, `apply_adjustment`, `insert_html`, …), undoable as one step |
+| `document.place({ svg \| data + mime, name, width, height, unit, x, y })` | `document.write` | puts a drawing or picture into whatever is open, as one undo step; see [Placing a drawing](#placing-a-drawing) |
 | `document.group(label, async () => {…})` | `document.write` | all changes inside are one undo step; commands, importers and Vibe tools already are, panels need it when one click makes several calls |
 | `i18n.t(text, params)`, `i18n.locale` | none | see [Translating your extension](#translating-your-extension) |
 | `panel.getState() / setState(value)` | none | panels only: what a panel remembers until OpenFini closes; it is loaded again whenever its tab moves |
@@ -252,6 +253,23 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 Panels get the same API, plus the OpenFini color variables (`--of-text`, `--of-bg-panel`, `--of-accent`, …) updated live
 with the theme, and a few base styles for `button`, `input` and headings.
 
+### Placing a drawing
+
+`await openfini.document.place({ svg, name: "Badge", width: 40, unit: "mm" })` works the same in every studio, so an extension does
+not need to know how each one stores pictures. It needs `document.write`, the permission people see as "Change your document".
+
+| Open | Result |
+| --- | --- |
+| Vector, Pixel, Layout, Proto | editable layers (`placed: "layers"`) |
+| nothing | a new Vector document with the drawing |
+| Document, Presentation, Whiteboard, Scene | a picture (`"image"`) |
+| a website | a file in `images/` and an `<img>` (`"file"`, with its `path`) |
+| Spreadsheet, World | an error with code `NOT_HERE`; offer to save a file instead |
+
+Pass `svg` (at most 3.5 million characters) or `data` with `mime` (PNG, JPEG, WebP). One of `width` and `height` is enough, and
+without them the drawing keeps its size unless the page is smaller. With `unit: "mm"` the resolution of the document counts.
+Filters, masks and clip paths of an SVG are not kept as layers.
+
 ### Panels with the kit
 
 `openfini.kit` builds a panel that looks and works like all others from a description: labeled controls, a live preview, buttons,
@@ -268,7 +286,7 @@ openfini.kit.panel({
   ],
   preview: (v) => dotsSvg(v),            // SVG text or an element; an error is shown as a hint
   actions: [{ label: "Insert", primary: true, undo: "Insert Dots", run: async (v) => {
-    await openfini.document.callTool("import_svg", { svg: dotsSvg(v) });
+    await openfini.document.place({ svg: dotsSvg(v), name: "Dots" });
     return "Inserted.";                  // shown below the buttons
   } }],
 });

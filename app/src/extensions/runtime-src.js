@@ -193,6 +193,7 @@ function runtime() {
       readLayers: (opts) => call("document.readLayers", opts || {}),
       listTools: () => call("document.listTools"),
       callTool: (name, args) => call("document.callTool", { name, args: args || {} }),
+      place: (opts) => call("document.place", opts || {}),
       export: (opts) => call("document.export", opts || {}),
       /** Runs `fn` so that all its document changes are one undo step (commands already are). */
       async group(label, fn) {

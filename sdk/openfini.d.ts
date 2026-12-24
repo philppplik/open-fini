@@ -217,9 +217,22 @@ export interface PageInfo {
   count: number;
   width: number;
   height: number;
+  /** Pixels per inch of a design; 96 elsewhere. */
+  dpi: number;
+  /** "design", "website", or the kind of office document ("document", "spreadsheet", "slides", "board", "proto", "scene", "world"). */
+  kind: string;
   studio: StudioId;
   website: boolean;
 }
+
+export type PlaceOptions = ({ svg: string } | { data: Uint8Array; mime: "image/png" | "image/jpeg" | "image/webp" }) & {
+  name?: string;
+  width?: number;
+  height?: number;
+  unit?: "px" | "mm";
+  x?: number;
+  y?: number;
+};
 
 export interface ToolInfo {
   name: string;
@@ -299,6 +312,12 @@ export interface OpenFiniApi {
     callTool<T = any>(name: string, args?: Record<string, unknown>): Promise<T>;
     /** Makes all document changes inside `fn` one undo step (panels; commands already are one). Needs "document.write". */
     group<T>(label: string, fn: () => T | Promise<T>): Promise<T>;
+    /**
+     * Puts a drawing (SVG) or a picture into whatever is open: editable layers in Vector, Pixel, Layout and Proto, a picture in
+     * Document, Presentation, Whiteboard and Scene, a file and an <img> in a website. One undo step. Needs "document.write".
+     * One of width and height is enough; `unit: "mm"` uses the resolution of the document. x and y are the center (design pages only).
+     */
+    place(options: PlaceOptions): Promise<{ placed: "layers" | "image" | "file"; id?: string | null; path?: string }>;
     /**
      * Renders layers or a whole page to image data (needs "export"; pair it with "files" to save the result).
      * `ids` renders those layers on their own, cropped to their bounds; without `ids` the page is rendered.

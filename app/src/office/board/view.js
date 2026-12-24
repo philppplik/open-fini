@@ -1311,13 +1311,17 @@ export function mountBoard(host, doc, app) {
     input.click();
   }
 
-  async function insertImageFile(file, at = null, i = 0) {
+  /** `known`: the size of a picture that createImageBitmap cannot measure (SVG). */
+  async function insertImageFile(file, at = null, i = 0, known = null) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 20 * 1024 * 1024) return app.toast(t("“{name}” is larger than 20 MB.", { name: file.name }), "warning");
     let w = 320;
     let hh = 240;
     let natural = [w, hh];
-    try {
+    if (known) {
+      natural = [known.w, known.h];
+      [w, hh] = natural;
+    } else try {
       const bmp = await createImageBitmap(new Blob([bytes], { type: file.type }));
       const s = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
       w = bmp.width * s;
@@ -1707,6 +1711,7 @@ export function mountBoard(host, doc, app) {
 
   // ------------------------------------------------------------------------------------------- instance
   const inst = {
+    insertImageFile,
     kind: "board",
     doc,
     el: root,
