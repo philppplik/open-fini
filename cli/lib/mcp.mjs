@@ -41,6 +41,18 @@ export function endpointPath(env = process.env, platform = process.platform, hom
 
 const TOKEN = /^[A-Za-z0-9_-]{32,128}$/;
 
+/** After a crash the file stays, and another program may have the port by now: it must not get the token. */
+function running(pid) {
+  if (pid == null) return true; // written by an older version
+  if (!Number.isInteger(pid) || pid < 1) return false;
+  try {
+    process.kill(pid, 0); // sends nothing, only asks
+    return true;
+  } catch (e) {
+    return e.code === "EPERM"; // it runs for another user
+  }
+}
+
 /** Reads and checks the endpoint file: the URL must be a loopback MCP endpoint (127.0.0.1, localhost or [::1]), so the
  * token never goes elsewhere. `token` is null unless the app still has the shared token of earlier versions. */
 export function readEndpoint(path) {
@@ -53,6 +65,7 @@ export function readEndpoint(path) {
   const url = String(data?.url || "");
   const token = data?.token == null ? null : String(data.token);
   if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}\/mcp$/.test(url) || (token !== null && !TOKEN.test(token))) return null;
+  if (!running(data.pid)) return null;
   return { url, token, pid: data.pid ?? null };
 }
 
@@ -194,6 +207,7 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
   let sessionId = null;
   let version = null;
   let streaming = null;
+  let hello = null; // the initialize message, to start a new session when the old one ended
   const headers = () => ({ Authorization: `Bearer ${endpoint.token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}), ...(version ? { "MCP-Protocol-Version": version } : {}) });
   const fail = (msg, text) => msg && "id" in msg && msg.id !== null && typeof msg.method === "string" && send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: text } });
 
@@ -211,6 +225,18 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
       }
     }
   }
+  /** A new session after the old one ended (long pause, restart of the server). */
+  async function renew() {
+    sessionId = null;
+    streaming = null;
+    const r = await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: hello });
+    await r.text();
+    sessionId = r.ok ? r.headers.get("mcp-session-id") : null;
+    if (!sessionId) return false;
+    await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
+    openStream();
+    return true;
+  }
   function openStream() {
     if (streaming || !sessionId) return;
     streaming = fetchImpl(endpoint.url, { method: "GET", headers: { ...headers(), Accept: "text/event-stream" } }).then((r) => (r.ok && r.body ? forwardSse(r.body) : null)).catch(() => {});
@@ -226,6 +252,7 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
       const msg = p.message;
       try {
         const r = await fetchImpl(endpoint.url, { method: "POST", headers: headers(), body: line });
+        if (msg?.method === "initialize") hello = line;
         if (msg?.method === "initialize" && r.ok) sessionId = r.headers.get("mcp-session-id") || sessionId;
         if (msg?.method === "notifications/initialized") {
           openStream();
@@ -235,6 +262,7 @@ export async function relayStdio(endpoint, { input = process.stdin, output = pro
         if (r.status === 202) return;
         if (r.status === 401) return fail(msg, REFUSED);
         if (r.status === 403) return fail(msg, "OpenFini refused the connection. Restart the client.");
+        if (r.status === 404 && hello && msg?.method !== "initialize" && (await renew())) return fail(msg, "The connection to OpenFini was renewed after a break. Documents may have changed: call get_state, then repeat the call.");
         if (r.status === 404) return fail(msg, "The OpenFini session ended (the server was restarted or the person ended the connection). Restart the client.");
         const type = r.headers.get("content-type") || "";
         if (type.includes("text/event-stream") && r.body) await forwardSse(r.body);

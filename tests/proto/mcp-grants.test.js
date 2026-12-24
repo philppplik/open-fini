@@ -341,8 +341,8 @@ test("the endpoint file may name the IPv6 loopback; other addresses stay refused
   try {
     const f = join(dir, "e.json");
     const tok = "b".repeat(64);
-    writeFileSync(f, JSON.stringify({ url: "http://[::1]:4100/mcp", token: tok, pid: 2 }));
-    assert.deepEqual(readEndpoint(f), { url: "http://[::1]:4100/mcp", token: tok, pid: 2 });
+    writeFileSync(f, JSON.stringify({ url: "http://[::1]:4100/mcp", token: tok, pid: process.pid }));
+    assert.deepEqual(readEndpoint(f), { url: "http://[::1]:4100/mcp", token: tok, pid: process.pid });
     for (const url of ["http://[::2]:4100/mcp", "http://[::]:4100/mcp", "http://[::1]/mcp", "http://[0:0:0:0:0:0:0:1]:4100/mcp", "http://[::ffff:127.0.0.1]:4100/mcp", "http://[::1]:4100/mcp/x"]) {
       writeFileSync(f, JSON.stringify({ url, token: tok }));
       assert.equal(readEndpoint(f), null, url);

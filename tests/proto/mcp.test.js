@@ -397,6 +397,30 @@ test("stdio serve and relay in process: the relay speaks Streamable HTTP to the 
     assert.ok(later.every((x) => x.headers["Mcp-Session-Id"] && x.headers["MCP-Protocol-Version"] === LATEST_PROTOCOL));
     assert.ok(seen.some((x) => x.method === "DELETE"), "the session is closed at the end");
 
+    // a session that ended (idle, restart) is renewed, and the agent is told to look again
+    const i3 = new PassThrough();
+    const o3 = new PassThrough();
+    let t3 = "";
+    const lines = () => t3.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    o3.on("data", (d) => (t3 += d));
+    let ended = false;
+    const d3 = relayStdio({ url: "http://127.0.0.1:1/mcp", token: "t".repeat(64) }, { input: i3, output: o3, fetchImpl: async (url, o) => {
+      if (o.method === "POST" && o.headers["Mcp-Session-Id"] && ended) {
+        ended = false;
+        return new Response("Unknown session", { status: 404 });
+      }
+      return fetchImpl(url, o);
+    } });
+    i3.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: LATEST_PROTOCOL, clientInfo: { name: "relay" } } })}\n`);
+    while (!lines().length) await new Promise((r) => setTimeout(r, 5));
+    ended = true;
+    i3.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
+    i3.end(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" })}\n`);
+    await d3;
+    assert.match(lines()[1].error.message, /renewed.*get_state/);
+    assert.ok(lines()[2].result.tools.length);
+    assert.equal(lines().length, 3, "the second greeting is not for the client");
+
     // serveStdio in process
     const i2 = new PassThrough();
     const o2 = new PassThrough();
@@ -420,8 +444,12 @@ test("endpoint file: per-platform location and only loopback URLs are trusted", 
   try {
     const f = join(dir, "e.json");
     const tok = "a".repeat(64);
-    writeFileSync(f, JSON.stringify({ url: "http://127.0.0.1:4100/mcp", token: tok, pid: 1 }));
-    assert.deepEqual(readEndpoint(f), { url: "http://127.0.0.1:4100/mcp", token: tok, pid: 1 });
+    writeFileSync(f, JSON.stringify({ url: "http://127.0.0.1:4100/mcp", token: tok, pid: process.pid }));
+    assert.deepEqual(readEndpoint(f), { url: "http://127.0.0.1:4100/mcp", token: tok, pid: process.pid });
+    for (const pid of [0x7ffffff0, "1", -1, 0]) {
+      writeFileSync(f, JSON.stringify({ url: "http://127.0.0.1:4100/mcp", token: tok, pid }));
+      assert.equal(readEndpoint(f), null, `the app that wrote it does not run any more: ${pid}`);
+    }
     for (const url of ["http://evil.example:4100/mcp", "https://127.0.0.1:4100/mcp", "http://127.0.0.1:4100/other", "http://127.0.0.1.evil.example/mcp"]) {
       writeFileSync(f, JSON.stringify({ url, token: tok }));
       assert.equal(readEndpoint(f), null, url);
