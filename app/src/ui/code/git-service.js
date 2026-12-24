@@ -3,6 +3,7 @@
 // repository's `.git` data is `web.gitFiles` and is saved inside the document (web/git/… entries).
 import { Emitter, debounce } from "../../core/util.js";
 import { realApp } from "../../core/real-app.js";
+import { contentRestored } from "../../core/security.js";
 
 const services = new WeakMap();
 export function gitServiceFor(app, web) {
@@ -58,6 +59,7 @@ export class GitService extends Emitter {
   }
   get io() {
     const web = this.web;
+    contentRestored(web); // a commit can hold pages of an agent
     return { write: (p, b) => void web.put(p, b), remove: (p) => void web.remove(p) };
   }
 

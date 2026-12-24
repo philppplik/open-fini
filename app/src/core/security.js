@@ -119,6 +119,16 @@ export function markByAgent(web) {
   web.internetOk = false;
 }
 
+/** Files get back what they once held (undo, redo, an old commit): perhaps pages of an agent that the person never saw. */
+export function contentRestored(web) {
+  if (web?.settings?.agentChanged) web.internetOk = false;
+}
+
+/** May this agent (id of its connection) change that document now? src/mcp/host.js knows; without it nobody may. */
+let mayChange = () => false;
+export const setAgentCheck = (fn) => (mayChange = fn);
+export const agentMayChange = (agent, docId) => !!mayChange(agent, docId);
+
 /** Flags a website project that came from a file or folder; other documents are left alone. */
 export function markUntrusted(prefs, doc) {
   if (prefs.protectedMode && doc?.web) doc.untrusted = true;

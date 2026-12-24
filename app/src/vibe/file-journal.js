@@ -24,6 +24,7 @@ import { Emitter } from "../core/util.js";
 import { createdProjects } from "../core/web.js";
 import { byAgent } from "../core/history.js";
 import { personActing } from "../core/person.js";
+import { contentRestored } from "../core/security.js";
 import { t } from "../i18n/index.js";
 
 export const LIMIT_BYTES = 64 * 1024 * 1024;
@@ -441,6 +442,7 @@ export class FileJournal extends Emitter {
       fn();
       done.push(back);
     };
+    for (const web of new Set([...items, ...entries].map((x) => x.doc.web))) contentRestored(web); // before the preview draws it
     try {
       const rest = new Set(items);
       const origin = new Map(); // doc → Map(current path → path before the renames)
