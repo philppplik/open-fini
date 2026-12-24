@@ -2,7 +2,7 @@
 // (docs/mcp-server.md, ADR 0045). It builds `host.suite` and `host.around` for engine/mcp/providers/suite.js, for the app
 // (src/mcp/host.js) and for one file without a window (cli/lib/mcp-file.mjs). No DOM.
 //
-//   createRunner({ app, documents(s), onOpen(s, doc), kind }) → { suite, around, activity }
+//   createRunner({ app, documents(s), onOpen(s, doc), saveVersion(doc, agent), kind }) → { suite, around, activity }
 //
 // How a grant for one document stays a grant for one document:
 //   * A tool never gets the app itself but a view of it (`viewOf`), in which the document of the call is the active one,
@@ -15,6 +15,7 @@ import { createOpenFiniTools, TOOL_GROUPS } from "../vibe/tools/index.js";
 import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
+import { byAgent } from "../core/history.js";
 import { REAL_APP } from "../core/real-app.js";
 import { WriteLock } from "../vibe/locks.js";
 import { FileJournal } from "../vibe/file-journal.js";
@@ -26,7 +27,9 @@ import { filesOf, programFile, secretFile } from "../engine/mcp/files.js";
 import { CATALOG } from "../engine/mcp/providers/proto.js";
 import { BUILTIN_SKILL_LIST, PACK_SKILL_LIST, hydrateSkill, renderSkill, slugify } from "../ai/skills.js";
 
-const MAX_LOG = 500;
+/** Kept entries of the activity for each agent: changes apart from the rest, so that no flood of reads hides a change. */
+const MAX_CHANGES = 300;
+const MAX_OTHERS = 100;
 const LOCK_WAIT_MS = 15000;
 
 /** Tool group → studio, for the search. Everything else is "all". */
@@ -77,7 +80,7 @@ const readable = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUppe
  * The app as one call sees it: `doc` is the document of the call whatever tab is in front, `docs` is what the agent may
  * see. Everything else is the real app; methods run with the view, so `page` and `selection` follow the document.
  */
-function viewOf(app, { doc, visible, opened, page = null }) {
+function viewOf(app, { doc, visible, opened, agent, page = null }) {
   const bound = { doc };
   const kept = new Map(); // OWN_STATE
   const ui = (key) => (app[key] && app[key].doc === bound.doc ? app[key] : null);
@@ -115,6 +118,7 @@ function viewOf(app, { doc, visible, opened, page = null }) {
       if (key === "page" && page && bound.doc === doc) return page;
       if (key === "docs") return [...new Set([...visible(), ...opened])].filter((d) => target.docs.includes(d));
       if (key === "officeUI" || key === "codeUI" || key === "protoUI" || key === "worldUI" || key === "sceneUI") return ui(key);
+      if (key === "agent") return agent;
       if (key === "vibeHub") return undefined; // chats, memory and keys of the assistant
       if (key === "prefs") return { ...target.prefs, aiReadSecrets: false }; // that setting is for OpenFini's assistant
       if (key === "hideSecrets") return true; // also in projects inside a document (vibe/disk-files.js ▸ hiddenFile)
@@ -133,7 +137,7 @@ function viewOf(app, { doc, visible, opened, page = null }) {
   });
 }
 
-export function createRunner({ app, documents, onOpen = () => {}, kind = "app", now = () => Date.now() }) {
+export function createRunner({ app, documents, onOpen = () => {}, saveVersion = null, kind = "app", now = () => Date.now() }) {
   const lock = new WriteLock();
   const journal = new FileJournal(app);
   const contexts = new WeakMap(); // session → what the tools remember between calls (checkpoints, snapshots)
@@ -212,7 +216,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
    */
   function toolsFor(s, doc, opened, name, page, still = () => {}) {
     const reads = catalog().get(name)?.cls === "read";
-    const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened, page });
+    const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened, page, agent: { chat: chatOf(s), name: agentName(s) } });
     let byName = null;
     const inner = (name) => {
       const x = catalog().get(name);
@@ -273,6 +277,28 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
 
   // ------------------------------------------------------------------------------------------ changes
 
+  const inVersion = new WeakMap(); // document → the person's last step that is in a version
+  /**
+   * The undo history has a size limit. Before the steps of an agent can push out steps of the person, the document is
+   * kept as an automatic version, once for each state the person made.
+   */
+  async function keepPersonSteps(s, doc) {
+    const h = doc.history;
+    const last = h.entries.slice(0, h.index).filter((e) => !byAgent(e)).pop();
+    const seen = inVersion.get(doc);
+    const open = !!last && !(seen?.entry === last && seen.time === last.time);
+    h.grace = open;
+    if (!open || !saveVersion || h.bytes <= h.limitBytes / 2) return;
+    const { time } = last;
+    try {
+      await saveVersion(doc, { chat: chatOf(s), name: agentName(s) });
+    } catch (err) {
+      throw new ToolError(`Nothing was changed: the undo history is nearly full, and OpenFini could not save a version first. ${err.message}`, { code: "no_space" });
+    }
+    inVersion.set(doc, { entry: last, time });
+    h.grace = false;
+  }
+
   /** Runs a change under the write lock; what it did becomes one undo step of the agent. */
   async function around(s, id, call, fn) {
     // the bridge gives a call 30 seconds; a change must not happen after the agent was told that it failed
@@ -289,6 +315,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     const doc = byId(id);
     try {
       if (doc.web?.disk) await (await diskOf(doc)).loadNamed(doc.web, call.input); // the undo needs the contents of before
+      await keepPersonSteps(s, doc);
     } catch (err) {
       release();
       throw err;
@@ -296,6 +323,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     const tag = { chat: chatOf(s), run: `mcp-run-${++seq}`, name: agentName(s) };
     const mark = historyMark(doc.history);
     doc.history.tag = tag;
+    doc.history.holding = true;
     const end = journal.begin(tag);
     try {
       return await fn();
@@ -311,6 +339,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
         if (top) top.tag = tag;
         call.run = tag.run;
       } else if (journal.count(tag.run)) call.run = tag.run;
+      doc.history.settle();
       release();
     }
   }
@@ -397,7 +426,8 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
 
   function record(s, call) {
     activity.push({ id: ++seq, at: now(), agent: agentId(s), tool: call.name, title: call.title || readable(call.name), scope: call.scope, ok: call.ok, ms: call.ms, doc: call.doc || null, docTitle: app.docs.find((d) => d.id === call.doc)?.name || "", ...(call.error ? { error: call.error } : {}), ...(call.run ? { run: call.run } : {}) });
-    if (activity.length > MAX_LOG) activity.splice(0, activity.length - MAX_LOG);
+    const alike = activity.filter((e) => e.agent === agentId(s) && !e.run === !call.run);
+    if (alike.length > (call.run ? MAX_CHANGES : MAX_OTHERS)) activity.splice(activity.indexOf(alike[0]), 1);
   }
 
   return {

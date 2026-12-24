@@ -299,3 +299,95 @@ test("resolving or answering a comment asks while a room is open, also through t
   assert.deepEqual(x.asked.map((q) => [q.tool, q.kind]), [["resolve_comment", "send"], ["proto_reply_comment", "send"], ["proto_reply_comment", "send"]]);
   assert.equal(x.asked[1].fields.find((f) => f.name === "text").value, "Done");
 });
+
+// ------------------------------------------------------------------ what only the person can bring back
+
+globalThis.window.addEventListener ||= () => {};
+const { setInterval: every } = globalThis;
+globalThis.setInterval = (...a) => every(...a).unref(); // the presence overlay of the collaboration runtime
+const stubVersions = async (app, saveVersion) => Object.assign((await import("../../app/src/ui/collab/runtime.js")).getCollab(app), { ready: Promise.resolve(), saveVersion });
+
+test("a flood of agent steps keeps the undo steps of the person", async () => {
+  const { A } = await setup("flood", { A: "write" });
+  const c = await client("flood");
+  for (let i = 0; i < 5; i++) personEdits(A);
+  const mine = () => A.history.entries.filter((e) => !e.tag).length;
+  const before = mine();
+  assert.ok(before);
+  A.history.limitEntries = 20;
+  for (let i = 0; i < 40; i++) assert.ok((await c.run("add_shape", RECT)).ok);
+  assert.equal(mine(), before);
+  assert.ok(A.history.entries.length <= 20);
+  // one call with more steps than the history holds is still one step
+  await c.run("run_plan", { steps: Array.from({ length: 40 }, () => ({ tool: "add_shape", args: RECT })) });
+  assert.equal(mine(), before);
+  while (A.undo());
+  assert.equal(A.pages[0].root.children.length, 0, "the joined steps go back completely");
+});
+
+test("before large agent changes push out the person's steps, the document is kept as a version, once", async () => {
+  const { app, A } = await setup("big", { A: "write" });
+  const c = await client("big");
+  const saved = [];
+  let full = true;
+  await stubVersions(app, async (doc, o) => {
+    if (full) throw new Error("No space left.");
+    saved.push([doc.id, o.auto, o.agent.name]);
+  });
+  personEdits(A);
+  A.history.entries.at(-1).bytes = 600;
+  A.history.bytes = 600;
+  A.history.limitBytes = 1000;
+  const n = A.pages[0].root.children.length;
+  const r = await c.run("add_shape", RECT);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /Nothing was changed.*No space left/);
+  assert.equal(A.pages[0].root.children.length, n);
+  full = false;
+  for (let i = 0; i < 3; i++) assert.ok((await c.run("add_shape", RECT)).ok);
+  assert.deepEqual(saved, [[A.id, true, "big"]]);
+  personEdits(A);
+  A.history.entries.at(-1).time += 5000;
+  await c.run("add_shape", RECT);
+  assert.equal(saved.length, 2, "a new state of the person");
+});
+
+test("versions of an agent never replace versions of the person, of another agent or of another document", async () => {
+  const { createVersionStore, MAX_PER_AGENT, MAX_PER_DOC } = await import("../../app/src/collab/versions.js");
+  const kv = new Map();
+  let n = 0;
+  const store = createVersionStore({ get: async (k) => kv.get(k), set: async (k, v) => void kv.set(k, v), del: async (k) => void kv.delete(k) }, { now: () => ++n, limits: { maxBytes: 1000 } });
+  const add = (docId, by, size = 1, auto = false) => store.add({ docId, by, auto, name: `${by || "person"}`, bytes: new Uint8Array(size) });
+  for (let i = 0; i < MAX_PER_DOC; i++) await add("d", undefined, 1, i % 2 === 0);
+  await add("d", "mcp:b");
+  await add("other", undefined);
+  for (let i = 0; i < 40; i++) await add("d", "mcp:a");
+  const count = async (by, doc = "d") => (await store.list(doc)).filter((v) => v.by === by).length;
+  assert.deepEqual([await count(undefined), await count("mcp:a"), await count("mcp:b"), await count(undefined, "other")], [MAX_PER_DOC, MAX_PER_AGENT, 1, 1]);
+  await assert.rejects(add("d", "mcp:a", 990), /no room for another version/);
+  assert.equal(await count("mcp:a"), MAX_PER_AGENT);
+  // the person needs the room: versions of agents go first
+  await add("d", undefined, 965);
+  assert.deepEqual([await count(undefined), await count("mcp:b"), await count(undefined, "other")], [MAX_PER_DOC, 0, 1]);
+});
+
+test("save_version says whose version it is", async () => {
+  const { app } = await setup("ver", { A: "write" });
+  let got;
+  await stubVersions(app, async (doc, o) => ((got = o.agent), { id: "v1", name: o.name, bytes: 1 }));
+  const r = await (await client("ver")).run("save_version", { name: "x" });
+  assert.ok(r.ok, r.text);
+  assert.deepEqual(got, { chat: `mcp:${ids.ver}`, name: "ver" });
+});
+
+test("reads and other agents cannot push a change out of the activity", async () => {
+  const { app } = await setup("loud", { A: "write" });
+  const c = await client("loud");
+  assert.ok((await c.run("add_shape", RECT)).ok);
+  for (let i = 0; i < 520; i++) await c.call("find_tools", { query: "x" });
+  const list = host.mcpActivity();
+  const change = list.find((e) => e.agent === ids.loud && e.run);
+  assert.ok(change, "the change is still there");
+  assert.ok(list.filter((e) => e.agent === ids.loud).length <= 101);
+  assert.equal((await host.undoActivity(change.id)).undone, 1);
+});

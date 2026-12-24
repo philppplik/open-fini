@@ -686,9 +686,9 @@ class CollabController {
 
   // ------------------------------------------------------------------ versions
 
-  async saveVersion(doc, { name = "", note = "", auto = false, reason } = {}) {
+  async saveVersion(doc, { name = "", note = "", auto = false, reason, agent } = {}) {
     const bytes = await saveOfini(doc);
-    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString()), note, author: (this.session?.profile || this.profile()).nick, auto, reason, bytes, thumb: await thumbOf(bytes) });
+    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString()), note, author: agent?.name || (this.session?.profile || this.profile()).nick, auto, reason, by: agent?.chat, bytes, thumb: await thumbOf(bytes) });
     this.changed("versions");
     return meta;
   }

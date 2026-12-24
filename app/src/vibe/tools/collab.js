@@ -26,7 +26,7 @@ export function collabTools(app) {
     }, ["name"], async (a) => {
       const doc = requireDoc(app);
       const c = await rt(app);
-      const v = await c.saveVersion(doc, { name: a.name, note: a.note || "" });
+      const v = await c.saveVersion(doc, { name: a.name, note: a.note || "", agent: app.agent });
       return { saved: v.id, name: v.name, bytes: v.bytes };
     }),
 

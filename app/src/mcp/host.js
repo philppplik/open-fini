@@ -278,6 +278,11 @@ function createAppHost(app) {
     documents,
     // the agent opened it, so it may work in it
     onOpen: (s, d) => saveClients(withDocScope(clientsNow(), idOf(s), d.id, "write", { title: d.name || "" }), idOf(s)),
+    saveVersion: async (doc, agent) => {
+      const c = (await import("../ui/collab/runtime.js")).getCollab(app);
+      await c.ready;
+      await c.saveVersion(doc, { auto: true, reason: "agent", agent, name: t("Before changes by {name}", { name: agent.name }) });
+    },
   }));
   return {
     kind: "app",
