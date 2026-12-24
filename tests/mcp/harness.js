@@ -103,7 +103,7 @@ export async function asking(app, documents, answers, { profile = "work", ...mor
   const asked = [];
   const r = createRunner({ app, documents });
   const suite = { ...r.suite, profile: () => ({ id: profile }), approve: (_s, q) => (asked.push(q), { answer: Promise.resolve().then(() => answers(q)), take: () => true }) };
-  const server = createMcpServer({ host: { kind: "app", documents, definitions: r.protoDefinitions, access: async () => "write", docAccess: async (_s, id) => documents().find((d) => d.id === id)?.access || "deny", revision: () => 0, around: r.around, suite, ...more } });
+  const server = createMcpServer({ host: { kind: "app", documents, definitions: r.protoDefinitions, access: async () => "write", docAccess: async (_s, id) => documents().find((d) => d.id === id)?.access || "deny", revision: () => 0, around: r.around, personActed: r.personActed, suite, ...more } });
   const s = server.session();
   let n = 0;
   const rpc = (method, params) => server.handle({ jsonrpc: "2.0", id: ++n, method, params }, s);

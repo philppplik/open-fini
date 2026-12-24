@@ -22,6 +22,8 @@
 //     in a live room like typing.
 import { Emitter } from "../core/util.js";
 import { createdProjects } from "../core/web.js";
+import { byAgent } from "../core/history.js";
+import { personActing } from "../core/person.js";
 import { t } from "../i18n/index.js";
 
 export const LIMIT_BYTES = 64 * 1024 * 1024;
@@ -135,6 +137,12 @@ export class FileJournal extends Emitter {
 
   #watch(doc, tag) {
     const { web } = doc;
+    // the person types while an external agent works
+    const byPerson = () => {
+      if (!byAgent({ tag }) || !personActing()) return false;
+      if (doc.history) doc.history.personSteps++;
+      return true;
+    };
     const shadow = new Map();
     for (const path of web.files.keys()) shadow.set(path, stateOf(web, path));
     let entry = web.entry;
@@ -158,9 +166,9 @@ export class FileJournal extends Emitter {
       web.on("load", ({ paths }) => {
         for (const p of paths) if (!pending.has(p)) shadow.set(p, stateOf(web, p));
       }),
-      web.on("text", (e) => touch(e.path, this.quiet || !!e.by)),
+      web.on("text", (e) => touch(e.path, this.quiet || !!e.by || byPerson())),
       web.on("tree", (e) => {
-        const foreign = this.quiet || !!e.by;
+        const foreign = this.quiet || !!e.by || byPerson();
         for (const p of e.kind === "rename" ? e.pairs.flat() : e.paths || (e.kind === "entry" ? [] : [e.path])) touch(p, foreign);
         if (e.kind === "rename" && !foreign) for (const [from, to] of e.pairs) this.#run(tag.run).renames.push({ doc, from, to });
       }),

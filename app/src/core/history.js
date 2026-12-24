@@ -1,6 +1,7 @@
 // Undo/redo history. An entry is a list of reversible ops: {undo(), redo()} plus an
 // approximate byte cost so pixel-heavy histories can be capped on low-memory devices.
 import { Emitter } from "./util.js";
+import { personActing } from "./person.js";
 
 /** Is this a step of an external agent (src/mcp/runner.js)? */
 export const byAgent = (e) => String(e?.tag?.chat || "").startsWith("mcp:");
@@ -21,6 +22,8 @@ export class History extends Emitter {
     this.trimmedRuns = new Set();
     /** While an agent's call runs nothing is dropped: the call becomes one step when it ends (`settle`). */
     this.holding = false;
+    /** Steps the person made while the agent's call runs. They have no tag and are never joined with the agent's. */
+    this.personSteps = 0;
     /** The person's steps are in no version yet: agents may use twice the bytes before the oldest steps go. */
     this.grace = false;
   }
@@ -39,6 +42,10 @@ export class History extends Emitter {
     this.entries.length = this.index;
     const last = this.entries[this.entries.length - 1];
     const now = Date.now();
+    if (this.holding && personActing()) {
+      Object.assign(entry, { tag: null, person: true });
+      this.personSteps++;
+    }
     if (entry.tag === undefined && this.tag) entry.tag = this.tag;
     if (entry.key && last && last.key === entry.key && now - last.time < 1200 && (last.tag || null) === (entry.tag || null)) {
       last.ops.push(...entry.ops);

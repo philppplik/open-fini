@@ -16,6 +16,7 @@ import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
 import { byAgent } from "../core/history.js";
+import { personDone } from "../core/person.js";
 import { markByAgent } from "../core/security.js";
 import { REAL_APP } from "../core/real-app.js";
 import { WriteLock } from "../vibe/locks.js";
@@ -340,10 +341,12 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
       release();
       throw err;
     }
+    await personDone(); // the click that allowed this call is over
     const tag = { chat: chatOf(s), run: `mcp-run-${++seq}`, name: agentName(s) };
     const mark = historyMark(doc.history);
     doc.history.tag = tag;
     doc.history.holding = true;
+    doc.history.personSteps = 0;
     const end = journal.begin(tag);
     try {
       return await fn();
@@ -351,12 +354,10 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
       doc.history.tag = null;
       end();
       const prefix = `MCP · ${agentName(s)}: `;
-      const added = doc.history.entries.slice(mark.before ? doc.history.entries.indexOf(mark.before) + 1 : 0, doc.history.index);
-      if (added.length) {
-        const label = added[0].label || "";
+      const first = doc.history.entries.slice(0, doc.history.index).find((e) => e.tag?.run === tag.run);
+      if (first) {
+        const label = first.label || "";
         mergeSince(doc.history, mark, label.startsWith(prefix) ? label : `${prefix}${call.title || readable(call.name)}`);
-        const top = doc.history.entries[doc.history.index - 1];
-        if (top) top.tag = tag;
         call.run = tag.run;
       } else if (journal.count(tag.run)) call.run = tag.run;
       doc.history.settle();
@@ -452,6 +453,8 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
 
   return {
     around,
+    /** Did the person work in the document during the call that just ran? */
+    personActed: (id) => app.docs.find((d) => d.id === id)?.history.personSteps > 0,
     record,
     /** The assistant's Proto tools, whose texts and schemas the proto_* tools of the server reuse. */
     protoDefinitions: () => protoTools(app),

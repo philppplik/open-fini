@@ -665,3 +665,62 @@ test("allowing the internet ends with the next change of an agent", async () => 
   await c.run("write_file", { path: "a.js", content: "fetch('https://example.org')" });
   assert.equal(internetBlocked(web), true);
 });
+
+// ------------------------------------------------------------------ the person works while an agent's call runs
+
+test("steps the person makes during a call stay theirs", async () => {
+  const { createRunner } = await import("../../app/src/mcp/runner.js");
+  const { personActs, personDone } = await import("../../app/src/core/person.js");
+  const { app, A } = await setup("meanwhile", { A: "write" });
+  const r = createRunner({ app, documents: () => [{ id: A.id, access: "write", writable: true }] });
+  const s = { client: { name: "x" }, agent: { id: "x" } };
+  const wait = () => new Promise((f) => setTimeout(f, 5));
+  const person = (label) => (personActs(), personEdits(A, label)); // as in the handler of a click
+  const call = { name: "add_shape", input: {} };
+  personActs(); // the click that allowed the call does not make it the person's
+  await r.around(s, A.id, call, async () => {
+    personEdits(A, "one");
+    personEdits(A, "two");
+    await wait();
+    person("PERSON");
+    await personDone();
+    personEdits(A, "three");
+    personEdits(A, "four");
+  });
+  assert.deepEqual(A.history.entries.map((e) => [e.tag?.chat || "", e.ops.length > 1]), [["mcp:x", true], ["", false], ["mcp:x", true]]);
+  assert.equal(A.history.entries[1].label, "PERSON");
+  assert.equal(r.personActed(A.id), true);
+  assert.match(r.suite.changes(A.id, s).map((c) => c.by).join(), /you,the person,you/);
+  r.record(s, { ...call, scope: "write", ok: true, doc: A.id });
+  assert.equal((await r.suite.undo(A.id, s, 1)).undone, 0, "the agent cannot go back over the person's step");
+  assert.equal(A.pages[0].root.children.length, 5);
+  // only the person did something: the agent gets no step
+  const only = { name: "add_shape", input: {} };
+  await r.around(s, A.id, only, async () => person("P2"));
+  assert.equal(only.run, undefined);
+  assert.equal(A.history.entries.at(-1).tag, null);
+});
+
+test("an agent looks again when the person worked during its call; files they typed stay out of its undo", async () => {
+  const { personActs, personDone } = await import("../../app/src/core/person.js");
+  const { FileJournal } = await import("../../app/src/vibe/file-journal.js");
+  const { app, A, web } = await setup("typing", { A: "write", Web: "write" });
+  const r = await asking(app, () => [{ id: A.id, access: "write", writable: true }], () => true);
+  const off = A.history.on("change", () => {
+    off();
+    personActs();
+    personEdits(A, "PERSON");
+  });
+  assert.ok((await r.run("add_shape", RECT, { document: A.id })).ok);
+  const next = await r.run("add_shape", RECT, { document: A.id });
+  assert.equal(next.code, "conflict");
+  assert.match(next.text, /the person: PERSON/);
+  await personDone();
+  const j = new FileJournal(app);
+  const end = j.begin({ chat: "mcp:x", run: "r1", name: "x" });
+  web.web.create("agent.txt", "a");
+  personActs();
+  web.web.create("person.txt", "p");
+  end();
+  assert.deepEqual(j.plan("r1").items.map((i) => i.path), ["agent.txt"]);
+});

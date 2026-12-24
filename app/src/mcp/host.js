@@ -312,6 +312,7 @@ function createAppHost(app) {
     },
     paused: (s) => !!clientsNow()[idOf(s)]?.paused,
     around: runner.around,
+    personActed: runner.personActed,
     async comments(id) {
       const doc = docById(app, id);
       const c = (await import("../ui/collab/comments-host.js")).getComments(app);

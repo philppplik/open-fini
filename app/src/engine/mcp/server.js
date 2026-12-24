@@ -196,10 +196,12 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
       alive(s);
       check?.(); // the person may have taken the permission back while the call waited
       guardVersion(s, doc, expected); // under the lock: nobody else changes it between the check and the change
+      const before = host.suite?.version(doc);
       try {
         return await fn();
       } finally {
         saw(s, doc);
+        if (host.personActed?.(doc)) s.seen.set(doc, before); // what the person did meanwhile is still to be looked at
       }
     };
     const out = host.around ? await host.around(s, doc, call, body) : await body();
