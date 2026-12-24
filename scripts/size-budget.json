@@ -1,5 +1,5 @@
 {
-  "$comment": "Agents in every studio (ADR 0045: MCP server, permission profiles, settings page, German texts; and the fixes of its security review; all loaded on demand, start-up flat; measured: shell 3602.2, start-up 307.6, total 4881.0): shellJs 3579 -> 3608, total 4855 -> 4887. Before: Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
+  "$comment": "Agents in every studio (ADR 0045: MCP server, permission profiles, settings page, German texts; and the fixes of its security review; all loaded on demand, start-up flat; measured: shell 3606.4, start-up 308.3, total 4885.4): shellJs 3579 -> 3608, total 4855 -> 4887. Before: Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand.",
   "shellJsGzipKiB": 3608,
   "startupJsGzipKiB": 312,
   "totalGzipKiB": 4887
