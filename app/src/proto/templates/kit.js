@@ -96,13 +96,13 @@ export function screen(place, name, w, h, children, o = {}) {
 
 /** The y below every top-level layer of a page (laid out), plus `gap`: where to add more components. */
 export function below(model, page, gap = 120) {
-  const res = createResolver(model);
   let y = 0;
-  for (const n of Object.values(model.nodes)) {
-    if (n.page !== page || n.parent != null) continue;
-    const r = res.tree(n.id);
-    const box = r && layout(r, { origin: true }).boxes.get(r.key);
-    y = Math.max(y, (typeof n.y === "number" ? n.y : 0) + (box?.h || 0));
-  }
+  for (const n of Object.values(model.nodes)) if (n.page === page && n.parent == null) y = Math.max(y, bottomOf(model, n.id));
   return Math.ceil(y + gap);
+}
+/** The lower edge of a top-level layer (laid out). */
+export function bottomOf(model, id) {
+  const r = createResolver(model).tree(id);
+  const y = model.nodes[id].y;
+  return (typeof y === "number" ? y : 0) + ((r && layout(r, { origin: true }).boxes.get(r.key)?.h) || 0);
 }

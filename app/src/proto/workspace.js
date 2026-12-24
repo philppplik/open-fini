@@ -65,6 +65,7 @@ import { createCodePanel } from "./panels/code.js";
 import { createRulers } from "./rulers.js";
 
 const isMod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
+const TOOL_BAR = 58; // px at the lower edge of the canvas that the tool bar covers
 const PANELS = ["proto-pages", "proto-layers", "proto-inspector", "proto-assets", "proto-variables", "proto-code"];
 export const clearProtoPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
 export { FRAME_PRESETS };
@@ -195,7 +196,7 @@ export function mountProto(host, doc, app) {
     } else fitted = false;
   }
   function fitPage() {
-    view.fit(null, { maxZoom: 1 });
+    view.fit(null, { maxZoom: 1, bottom: TOOL_BAR });
     auto = true; // after the camera event, which ends it
   }
   function panels() {
@@ -649,7 +650,7 @@ export function mountProto(host, doc, app) {
       api.zoomTo(stepZoom(view.camera.zoom, -1));
     },
     zoomToFit() {
-      view.fit(null, { maxZoom: 1 });
+      view.fit(null, { maxZoom: 1, bottom: TOOL_BAR });
     },
     zoomToSelection() {
       const r = unionRect(ctl.selection.map((id) => view.geo.get(id) || view.rootBox(id)));

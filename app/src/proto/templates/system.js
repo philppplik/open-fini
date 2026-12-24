@@ -10,7 +10,7 @@
 //   palette(brand, neutral) → { light: { token: hex }, dark: { token: hex } }   the color tokens (tested)
 //   icon(name, { size?, color? }) → a vector layer spec (ICONS: original 24 px stroke icons)
 //   contrast(a, b) → WCAG 2 contrast ratio of two hex colors
-import { below } from "./kit.js";
+import { bottomOf } from "./kit.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -236,7 +236,7 @@ export function designSystem(b, o = {}) {
   let y = 0;
   const place = (id) => {
     b.op({ op: "node.update", id, set: { x: 0, y } });
-    y = below(b.model, page, 80);
+    y = Math.ceil(bottomOf(b.model, id) + 80);
   };
   if (want.has("Button")) {
     const list = [];
