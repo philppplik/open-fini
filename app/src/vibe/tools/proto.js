@@ -501,7 +501,7 @@ export function protoTools(app, ctx = {}) {
         const ids = a.ids?.length ? a.ids : target.selection.length ? target.selection : Object.values(m.nodes).filter((n) => n.parent == null && ["frame", "component", "set"].includes(n.type)).map((n) => n.id);
         const missing = ids.filter((id) => !m.nodes[id]);
         if (missing.length) throw new Error(`There is no layer ${missing.map((x) => `“${x}”`).join(", ")}.`);
-        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design", exact: !!app.agent });
+        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design", by: String(app.agent?.chat || "").replace(/^mcp:/, "") });
         return report();
       }
       if (!ctl.link) throw new Error("The design is not linked to a Code project; use action link first.");

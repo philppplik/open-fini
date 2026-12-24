@@ -52,6 +52,7 @@ import { pageList } from "../engine/proto/tree.js";
 import { vibeStore } from "../vibe/store.js";
 import { redact } from "../core/log.js";
 import { REAL_APP } from "../core/real-app.js";
+import { setAgentCheck } from "../core/security.js";
 import { plain } from "../engine/mcp/protocol.js";
 import { askPerson } from "./prompt.js";
 import { t, N_ } from "../i18n/index.js";
@@ -118,6 +119,15 @@ export function mcpClients() {
 
 const idOf = (s) => s.agent.id;
 const isConfirmed = (s, id) => st.confirmed.get(s.id) === id;
+// a link that an agent made between a design and a website works only while the agent may change both (proto/code-link.js)
+setAgentCheck((id, docId) => {
+  const clients = clientsNow();
+  const c = Object.hasOwn(clients, id) ? clients[id] : null;
+  const scope = c && docScope(clients, id, docId);
+  const profile = profileOf(clients, id).id;
+  if (!c || c.blocked || c.paused || profile === "look" || scope === "deny") return false;
+  return scope === "write" || (profile === "free" && [...st.sessions.values()].some((s) => idOf(s) === id && isConfirmed(s, "free")));
+});
 /** The profile a connection really has: a stored elevated one only where the person confirmed it. */
 function profileFor(s) {
   const p = profileOf(clientsNow(), idOf(s));
