@@ -82,6 +82,9 @@ const sameKeys = (a, b) => {
 };
 const list = (v, path) => (Array.isArray(v) ? [...new Set(v)] : fail("type", path, "must be a list"));
 
+/** Maps whose ids are their own; curves and frozen copies are named after a part. */
+const OWN_IDS = MAPS.filter((k) => k !== "curves" && k !== "frozen");
+
 /** The working copy of one step: maps are copied at the first change, and the old values are kept for the inverse. */
 class Draft {
   constructor(model, random) {
@@ -89,7 +92,7 @@ class Draft {
     this.random = random;
     this.copied = new Set();
     this.old = new Map(); // map name (or "song") → Map(id → value before the step, undefined when it was missing)
-    this.gone = false;
+    this.wide = false; // something changed that entries elsewhere may depend on
   }
   remember(map, id, value) {
     if (!this.old.has(map)) this.old.set(map, new Map());
@@ -106,9 +109,12 @@ class Draft {
   put(map, id, value) {
     const old = own(this.m[map], id) ? this.m[map][id] : undefined;
     if (same(old, value)) return;
+    if (id === "__proto__") fail("id", map, "“__proto__” is not a valid id");
     this.remember(map, id, old);
+    // a removed entry may still be in use, and clips depend on the length of their file
+    if (value === undefined || (map === "sources" && old)) this.wide = true;
     if (!this.copied.has(map)) (this.m[map] = { ...this.m[map] }), this.copied.add(map);
-    if (value === undefined) delete this.m[map][id], (this.gone = true);
+    if (value === undefined) delete this.m[map][id];
     else this.m[map][id] = value;
   }
   drop(map, id) {
@@ -121,7 +127,7 @@ class Draft {
     else this.m[field] = value;
   }
   id(kind, wish) {
-    const taken = (x) => MAPS.some((k) => k !== "curves" && k !== "frozen" && own(this.m[k], x));
+    const taken = (x) => OWN_IDS.some((k) => own(this.m[k], x));
     if (wish === undefined || wish === null) return newId(ID_PREFIX[kind], taken, this.random);
     if (!isId(wish)) fail("id", "id", `“${wish}” is not a valid id`);
     return taken(wish) ? fail("exists", "id", `the id “${wish}” is already used`) : wish;
@@ -547,6 +553,7 @@ const OPS = {
   },
   restore(d, a) {
     const ids = [];
+    d.wide = true;
     for (const [map, values] of Object.entries(a)) {
       if (map === "op") continue;
       if (map !== "song" && !MAPS.includes(map)) fail("unknown", map, "is not a part of a song");
@@ -568,7 +575,7 @@ function run(d, op) {
   return OPS[op.op](d, op);
 }
 
-/** Checks what a step changed. References to something it removed can be anywhere, so then every reference is checked. */
+/** Checks what a step changed, and everything when other entries may depend on it (Draft.wide). */
 function check(d) {
   const problems = [];
   const song = [...(d.old.get("song")?.keys() || [])];
@@ -576,8 +583,9 @@ function check(d) {
   if (!problems.length) {
     for (const [map, old] of d.old) if (map !== "song") for (const id of old.keys()) if (own(d.m[map], id)) problems.push(...entryProblems(d.m, KIND_OF_MAP[map], id));
     if (!own(d.m.tracks, MASTER)) fail("master", "tracks.master", "the master track is missing");
-    // a new tempo or rate moves everything, and a removed entry may still be in use
-    if (d.gone || song.some((k) => k === "tempo" || k === "rate")) for (const map of MAPS) for (const id of Object.keys(d.m[map])) if (!d.old.get(map)?.has(id)) problems.push(...entryProblems(d.m, KIND_OF_MAP[map], id));
+    for (const [map, old] of d.old) if (OWN_IDS.includes(map)) for (const [id, was] of old) if (was === undefined && OWN_IDS.some((k) => k !== map && own(d.m[k], id))) fail("duplicate-id", `${map}.${id}`, "the id is also used elsewhere");
+    // a new tempo or rate moves everything
+    if (d.wide || song.some((k) => k === "tempo" || k === "rate")) for (const map of MAPS) for (const id of Object.keys(d.m[map])) if (!d.old.get(map)?.has(id)) problems.push(...entryProblems(d.m, KIND_OF_MAP[map], id));
     if (["tracks", "clips", "patterns"].some((k) => d.old.has(k))) problems.push(...limitProblems(d.m));
   }
   let errors = problems.filter((p) => p.severity === "error");

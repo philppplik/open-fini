@@ -18,6 +18,7 @@
 //   fade       fades longer than the clip                              bar        a meter change that is not on a bar line
 //   cycle      buses that feed each other                              shared     an effect or instrument used twice
 //   curve      a curve for something that has no such control          limit      more than LIMITS allows
+//   missing-file  (warning) the bytes of a sound file are not in the document; everything else can be edited
 import { CLIPS_OF_TRACK, KIND_OF_MAP, LIMITS, MAPS, MASTER, SCHEMA_VERSION, SONG_FIELDS, checkCurve, countNotes, fieldsOf, isId, isObj, own } from "./model.js";
 import { barTicks, ticksToFrames } from "./time.js";
 
@@ -62,7 +63,7 @@ export function entryProblems(model, kind, id) {
   };
   if (kind === "curve") {
     const [target, control, extra] = id.split("/");
-    if (!isId(target) || !control || extra !== undefined) return [problem("id", path, "must be named <id>/<control>")];
+    if (!isId(target) || !control || control.length > 120 || extra !== undefined) return [problem("id", path, "must be named <id>/<control>")];
     const where = TARGETS.find((m) => own(model[m], target));
     if (!where) err("ref", "", `“${target}” does not exist`);
     else if (where === "tracks" && !["gain", "pan"].includes(control) && !(control.startsWith("send:") && (model.tracks[target].sends || []).some((s) => s.to === control.slice(5)))) err("curve", "", `a track has no control “${control}”`);
@@ -74,6 +75,7 @@ export function entryProblems(model, kind, id) {
   if (!isObj(e)) return [problem("type", path, "must be an object")];
   if (kind === "media") {
     if (typeof e.mime !== "string") err("missing", "mime", "is missing");
+    if (e.missing) out.push(problem("missing-file", path, `the file “${String(e.name || id).slice(0, 80)}” is not in this document and stays silent`, "warning"));
     return out;
   }
   const fields = fieldsOf(kind, e);
