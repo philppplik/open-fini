@@ -332,7 +332,7 @@ alternative texts and heading jumps.
 
 ### Data, files, AI and CLI
 
-* `normalizeDoc()` drops unknown block types today. The first package of the 1.5 papers work therefore keeps unknown
+* `normalizeDoc()` drops unknown block types today. Package P0 therefore keeps unknown
   blocks as a locked placeholder and writes them back. **Released versions still lose them**, so files with new blocks
   carry a newer document version, which already triggers the existing warning before saving.
 * Every new block has a plain fallback in Markdown, RTF and HTML, and a line in the export report.
@@ -421,7 +421,8 @@ average), needs exceptions from the contrast rule, or hardly anyone who tries it
 
 ## Further ideas
 
-Benefit (B) and effort (E) from 1 to 5; sorted by benefit minus effort, then by benefit. Ideas of other plans are not repeated here.
+Benefit (B) and effort (E) from 1 to 5, sorted by benefit minus effort, then by benefit. Ideas of other plans are not
+repeated here.
 
 | # | Idea | B | E |
 | --- | --- | --- | --- |
@@ -433,8 +434,8 @@ Benefit (B) and effort (E) from 1 to 5; sorted by benefit minus effort, then by 
 | 6 | Same words everywhere: one list for *Frame*, *Page*, *Artboard*, *Slide*; a test for menu texts | 4 | 2 |
 | 7 | Paste that asks the right question: a table from the web into Document, Sheet or Layout with one small choice | 4 | 2 |
 | 8 | Quiet undo message after big steps: "42 cells changed · Undo" | 3 | 1 |
-| 9 | *Explain this file* on opening: what it is, who sent it, what is unusual, fonts missing | 4 | 3 |
-| 10 | Send to… with a live link: a chart from Sheet into Document, Slides and Layout stays up to date | 5 | 4 |
+| 9 | Send to… with a live link: a chart from Sheet into Document, Slides and Layout stays up to date | 5 | 4 |
+| 10 | *Explain this file* on opening: what it is, who sent it, what is unusual, fonts missing | 4 | 3 |
 | 11 | Templates from my own files: *Save as Template* in every studio, shown on the start page | 4 | 3 |
 | 12 | Practice files: the tour works in a sample document instead of pointing at buttons | 4 | 3 |
 | 13 | Export presets with purpose names: "For the print shop", "For email", "For Instagram" | 3 | 2 |
@@ -464,3 +465,108 @@ The best five in detail:
    minutes of work), thinned out over time, with a size limit and encrypted by the app lock. *File ▸ Versions* shows
    pictures; restoring creates a new version, nothing is lost. The manual *Save Version…* stays and appears in the
    same list.
+
+## Wave plan
+
+Each package is one pull request for one builder. Size: S (small), M (medium), L (large, still one go).
+
+### Wave 0: repair now
+
+For 1.4.0-beta.3. Unless noted: *Office ▸ Document ▸ New*, then *Insert ▸ Table…*, 3 × 3, with text in the cells.
+
+| Id | Do this | You get | Expected | Where |
+| --- | --- | --- | --- | --- |
+| Z1 | Cursor in the table, *Table ▸ Table Styles…*, click *Green* | The card is highlighted, the table is unchanged, no undo step | The table is styled | `ui/office/design-ui.js`, line 117: `t?.type` tests the translate function; must be `table?.type` |
+| Z2 | Drag from the first cell to the second cell of the second row, press Delete (or type X) | Only the first cell changes | All four are emptied; typed text goes into the first | `engine/office/model.js`, `deleteRange` |
+| Z3 | Headings in row 1, cursor in a number column, *Table ▸ Sort* | The headings are the last row | Headings stay on top | `ui/office/editor.js`, `insertTable` creates `header: false` |
+| Z4 | *Insert Column Right* once or twice | The table runs off the page and is cut; the right border is hidden from the start | The table keeps its width | `tableInsertCol`, `.of-oed__tablewrap` in `styles/office.css` |
+| Z5 | Table in an empty document, cursor at the start of the first cell, Enter, then Arrow Up | The cursor stays in the cell | A paragraph above the table | `ui/office/editor.js` |
+| Z6 | *Split Cell* on a cell that was never merged, then look at undo | One more undo step, nothing else | A short message, no step | `ui/office/editor.js`, `tableOp` |
+| Z7 | In a document, open the command palette, *Insert Chart…*, confirm | Nothing visible; an object was added to the hidden design page | Not offered here until Document has charts | `commands/data.js`, `enabled: hasDoc`; check *Insert Table…* and *Import CSV* there too |
+| Z8 | Labs: Proto on, new design, click the canvas, press Tab, Shift+Tab, Escape, F6 | The focus never leaves the canvas | Escape, then Tab, goes on to the panels | `proto/workspace.js`, line 397 |
+| Z9 | Open Document, Spreadsheet, Presentation, Whiteboard or Scene and look for *Window* | The menu does not exist | *Panels* and *Workspace* as in Vector | `ui/menus.js`, line 101 |
+| Z10 | *Help ▸ Security Check…*, scroll to *App lock* while it is off | The text "nullnull" | No text | `ui/security-center.js`: two `null` values given to `replaceChildren()` |
+| Z11 | Read the names of the controls in Pixel, Vector and Scene | Color chips, color picker, sliders and Scene number fields have none | Each has a name | The panels of these studios |
+| Z12 | Measure the contrast of the tab close icon, *Deselect* and the Scene track name | 2.83, 4.16 and 1.71 in light | At least 4.5 (icons 3) | `app/styles/` |
+
+Three builders in parallel: **W0-A** Z1 to Z7 (Office, M), **W0-B** Z8, Z11, Z12 (M), **W0-C** Z9, Z10 (S). Acceptance: one
+journey per line that fails before the change. One undo step for each table change.
+
+### Packages
+
+| Id | Package | Scope | Main files | Needs | Accepted when | Size | Version |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | Tables you can touch | Drag borders, size dialog, row heights, cell selection, "+", selection bar for tables, header option | `ui/office/editor.js`, `context-menu.js`, `engine/office/{model,docx,odt,pdf}.js`, `styles/office.css` | W0-A | Every action with mouse and keyboard; widths and heights survive DOCX and ODT; one undo step each | L | beta.3 |
+| S1 | Start page, part 1 | Shared module; Vector, Pixel, Layout, Code | new `ui/start-page.js`, `studios/registry.js`, `ui/shell.js`, `ui/code/start.js` | #249 merged | Same order in all four; no toolbox behind it; works offline; first document in two clicks | L | beta.3 |
+| Q1 | Accessibility checks | The six checks as a journey, list of known failures | `tests/journeys/`, `scripts/lib/` | none | Fails on a planted error of each kind; runs for all studios | M | beta.3 |
+| S2 | Start page, part 2 | Office, Scene, Proto, World, Vibe; Sound supplies its data | their start screens | S1 | Test: every studio has `start` data; old screens deleted | M | 1.4.0 |
+| L1 | Simple, Full, Focus | Presets, migration, aliases, switch in one place, D2 and D3 | `customize/toolbox-model.js`, `ui/docking/presets.js`, `studios/` | W0-C | Fixtures of old settings keep their layout; budgets met in Simple | L | 1.4.0 |
+| Q2 | Keyboard and size | `F6` regions, one stop per toolbar, 24 px targets, 200 %, desktop zoom, `forced-colors` | `ui/shell.js`, `ui/toolbox*`, `styles/`, `src-tauri/` | Q1, W0-B | At most 12 stops to the work in every studio; Q1 list is empty for these rules | L | 1.4.0 |
+| N1 | Notes | Endnotes, editing in place, formats, page foot in PDF | `engine/office/*`, `ui/office/editor.js` | T1, P0 | DOCX and ODT keep the kind; old files unchanged | L | 1.4.0 |
+| C1 | Charts in Document | Chart block, dialog, chart from table, all exports | `engine/office/*`, `engine/layout/chart-*`, `office/slides/chart-xml.js` | T1, P0 | Word and LibreOffice files keep an editable chart; alternative text asked for | L | 1.4.0 |
+| T2 | Table depth | Cell borders, formulas, linked sheet | `engine/office/model.js`, `engine/layout/formula.js` | T1 | A changed number changes the total; error shown in the cell | M | 1.5 |
+| P0 | Keep unknown content | Placeholder for unknown blocks, version step | `engine/office/model.js`, `core/ofini-migrate.js` | none | A block of a future kind survives open and save | S | 1.4.0 |
+| P1 | Sources | Store, panel, BibTeX, RIS, CSL-JSON, DOI with consent | new `engine/office/sources/` | P0 | Broken files are reported by line; no request without consent | L | 1.5 |
+| P2 | Citations and bibliography | Style engine, six styles, Word and Zotero reading | `engine/office/sources/`, `docx.js`, `odt.js` | P1, decision 3 | Expected output per style; unknown key is an error | L | 1.5 |
+| P3 | Index | Marks, panel, word list, block, XE and INDEX, AI proposal | `engine/office/index-*.js` | P0 | Ranges, subentries, see also; round trip in DOCX | L | 1.5 |
+| P4 | Lists, contents, equations | Lists of figures and tables, contents options, equations | `engine/office/refs.js`, `design.js` | P0 | Numbers and references stay right after moving | L | 1.5 |
+| P5 | Academic templates and check | Five templates, *Check Before Handing In*, skills | `office/`, `ai/` | P2 to P4 | Check finds each planted error | M | 1.5 |
+| V1 | Outgoing log and permissions page | See security | `ui/security-center.js`, network functions | none | Test finds a network call that bypasses the log | L | 1.5 |
+| V2 | Private document, file password | See security | `core/`, `capabilities/run.js` | decision 4 | Refused on every surface; damaged file explained | L | 1.5 |
+| V3 | Check before sharing, Fix it for me | One dialog, five fixes | `capabilities/`, export dialogs | V2 | Prepared files; same result in `ofini` | L | 1.5 |
+| H1 | What can I do here, search by intention | `F1` card, synonyms, reasons | `ui/command-palette.js`, commands | T1 (bar) | 100 phrases, right command in the first three | M | 1.4.0 |
+| H2 | Automatic versions | Time line, snapshots, limits | versions store of collaboration | none | Restore after a crash; limit respected | L | 1.5 |
+| G1 | Liquid look | Labs switch, probe, limits | `ui/glass.js`, new lazy module and style | Q1, decision 1 | Contrast test over hard backgrounds; 0 KiB at start | M | 1.5 |
+| D4 | More dockable panels | Timeline, preview, terminal, Proto variables | `ui/docking/`, studios | L1 | Saved layouts still load | L | 1.5 |
+
+Order and conflicts:
+
+```text
+beta.3   W0-A | W0-B | W0-C        then  T1 | S1 | Q1
+1.4.0    P0, then N1, then C1  (Office model, one after the other)
+         S2 | L1 | Q2 | H1      (L1 and Q2 both touch the shell: merge L1 first)
+1.5      P1 -> P2 -> P5 | P3 | P4 | V1 | V2 -> V3 | H2 | G1 | D4 | T2
+```
+
+T1, N1, C1, P0 and T2 share `engine/office/model.js` and must not run at the same time. If 1.4.0 has to come sooner, N1,
+C1 and H1 can move to 1.5; wave 0, T1, S1 and L1 should not.
+
+## Owner decisions
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | Liquid Glass again, as a Labs look with refraction only in Chromium engines? | Yes, small and switchable, after the accessibility checks exist. Not as the default |
+| 2 | Should new users start with *Simple*? Existing layouts stay | Yes |
+| 3 | Ship official citation style files (CC BY-SA 3.0) next to the MIT code, as unchanged data with notice? | Yes, six styles. Otherwise users load the files themselves |
+| 4 | A password for files that nobody can reset? | Yes, with a clear warning and off by default |
+
+## How this was checked
+
+The app was served from this commit and operated in headless Chromium at 1440 × 900 (zoom check at 720 × 450) with
+scripted mouse and keyboard; results come from the document model and from screenshots. Contrast was computed from
+styles.
+
+Not verified: other browsers and the desktop app; screen readers; reduced motion in practice; the spacing exception for
+small targets; Vibe's *Window* menu; files in real Word, LibreOffice and Zotero; the license of citeproc-rs (not
+clearly stated, therefore not used); whether photo exports keep place data. No users were observed: the ranks are a
+judgment.
+
+## Sources
+
+* Apple, Human Interface Guidelines, Materials: <https://developer.apple.com/design/human-interface-guidelines/materials>
+* Nielsen Norman Group, Liquid Glass (2025): <https://www.nngroup.com/articles/liquid-glass/>
+* Clear or tinted in 26.1: <https://www.macrumors.com/how-to/ios-26-1-reduce-liquid-glass-effects/>
+* Refraction in engines: <https://bugs.webkit.org/show_bug.cgi?id=245510>, <https://bugzilla.mozilla.org/show_bug.cgi?id=1808785>
+* WCAG 2.2, new criteria: <https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/>; target size:
+  <https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html>
+* CSL styles and their license: <https://github.com/citation-style-language/styles#licensing>
+* citeproc-js license: <https://github.com/Juris-M/citeproc-js>; citation-js: <https://github.com/citation-js/citation-js>
+* Crossref access: <https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/>
+* Zotero fields in Word: <https://www.zotero.org/support/kb/word_field_codes>
+* Word index fields: <https://support.microsoft.com/en-us/word/field-codes-xe-index-entry-field>,
+  <https://support.microsoft.com/en-au/word/field-codes-index-field>
+* LibreOffice word list for an index: <https://help.libreoffice.org/latest/en-US/text/swriter/01/04120250.html>; missing
+  "see also": <https://bugs.documentfoundation.org/show_bug.cgi?id=47608>
+
+The names of DOCX and ODT elements come from general knowledge of the standards; builders check them against the
+specification.

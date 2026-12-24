@@ -40,6 +40,10 @@ in [concepts/suite-tools-and-skills.md](concepts/suite-tools-and-skills.md): one
 all studios, tools and skills per studio, print, digital and technical work, UX budgets, a bug hunt and waves S1 to S4.
 [capabilities.md](capabilities.md) is generated from the code and shows what exists per studio today.
 
+How the suite gets simpler is planned in [concepts/suite-simplicity.md](concepts/suite-simplicity.md): repairs first, the
+same start page and the same three layouts in every studio, tables, charts, notes, sources and an index in Office,
+accessibility checks, visible security and a Labs look inspired by Liquid Glass.
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
