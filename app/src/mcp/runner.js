@@ -42,7 +42,7 @@ const STUDIO_OF = {
 /** Tools that open a new document from the one of the call; the others of that class need none. */
 const FROM_DOCUMENT = /_to_/;
 /** Tools without a document. */
-const NO_DOCUMENT = new Set(["list_templates", "list_libraries", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "import_palette_from_text", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "get_collab_status", "world_materials"]);
+const NO_DOCUMENT = new Set(["list_templates", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "world_materials"]);
 
 /** Changing tools that take data from another document: they see everything the agent may read. */
 const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart", "office_mail_merge"]);

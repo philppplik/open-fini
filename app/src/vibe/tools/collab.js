@@ -34,6 +34,8 @@ export function collabTools(app) {
       const c = app.collab;
       const s = c?.session;
       if (!s) return { inRoom: false, hint: "The user can start or join a room with Studio ▸ Collaborate…" };
+      // an external agent hears about documents only when the person gave them to it
+      const about = (p) => (!app.agent || app.docs.some((d) => d.name === p?.docName) ? { studio: p?.studio, document: p?.docName } : {});
       return {
         inRoom: true,
         state: s.state,
@@ -41,7 +43,7 @@ export function collabTools(app) {
         encrypted: true,
         myRole: s.myRole,
         isHost: s.isHost,
-        members: s.members.map((m) => ({ nickname: m.profile?.nick, role: s.room.roleOf(m.id), studio: m.presence?.studio, document: m.presence?.docName })),
+        members: s.members.map((m) => ({ nickname: m.profile?.nick, role: s.room.roleOf(m.id), ...about(m.presence) })),
         unread: s.chatStore.unread,
       };
     }, { readOnly: true }),

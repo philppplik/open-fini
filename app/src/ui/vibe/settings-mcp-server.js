@@ -17,7 +17,7 @@ const PROFILES = [
 ];
 const WARNING = {
   docs: N_("Until the time is over, “{name}” saves files and takes steps that cannot be undone in the documents you allowed, without asking you. Text inside a document can try to steer an agent."),
-  free: N_("Until the time is over, “{name}” reads and changes everything that is open in OpenFini, including documents you open later, without asking you. Text inside a document can try to steer an agent. Close documents it should not see."),
+  free: N_("Until the time is over, “{name}” reads and changes everything that is open in OpenFini, including documents you open later, without asking you. In a folder on your computer it changes the files themselves. Text inside a document can try to steer an agent. Close documents it should not see."),
 };
 const NOT_UNDONE = {
   gone: N_("This change was undone already, or it is too old."),
