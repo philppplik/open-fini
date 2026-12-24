@@ -5,6 +5,7 @@ import { createApprovals } from "../../app/src/engine/mcp/approvals.js";
 import { fieldsOf, plain } from "../../app/src/engine/mcp/protocol.js";
 import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
+import { PATH_INPUTS, programFile, secretFile } from "../../app/src/engine/mcp/files.js";
 import { REAL_APP } from "../../app/src/core/real-app.js";
 import { internetBlocked } from "../../app/src/core/security.js";
 import { previewFrame, previewSource } from "../../app/src/ui/code/preview-frame.js";
@@ -273,12 +274,12 @@ test("files that other programs run ask each time in a folder on disk, with the 
   const docs = () => [{ id: web.id, title: "Web", access: "write", writable: true, active: true }];
   for (const profile of ["work", "docs", "free"]) {
     const x = await asking(app, docs, () => false, { profile });
-    const names = [".vscode/tasks.json", ".VSCODE/tasks.json", ".vscode./tasks.json", ".claude/settings.json", ".cursor/mcp.json", ".mcp.json", ".mcp.json.", ".envrc", ".git/hooks/pre-commit", ".github/workflows/ci.yml", "package.json", "sub/package.json", "VSCODE~1/tasks.json", ".latexmkrc", "CLAUDE.md"];
+    const names = [".vscode/tasks.json", ".VSCODE/tasks.json", ".vscode./tasks.json", ".claude/settings.json", ".cursor/mcp.json", ".mcp.json", ".mcp.json.", ".git/hooks/pre-commit", ".github/workflows/ci.yml", "package.json", "sub/package.json", ".vſcode/tasks.json", ".kiro/x.md", "x.code-workspace", "sub/CLAUDE.local.md", ".any-new-tool/run", ".latexmkrc", "CLAUDE.md"];
     for (const path of names) assert.equal((await x.run("write_file", { path, content: "{}" })).code, "not_allowed", path);
     assert.equal((await x.run("rename_file", { from: "cfg", to: ".vscode" })).code, "not_allowed");
     assert.equal(x.asked.length, names.length + 1);
     assert.ok(x.asked.every((q) => q.kind === "programs" && /other programs/.test(q.reason)));
-    assert.match((await x.run("run_plan", { steps: [{ tool: "write_file", args: { path: ".envrc", content: "x" } }] })).text, /cannot run inside/);
+    assert.match((await x.run("run_plan", { steps: [{ tool: "write_file", args: { path: "Makefile", content: "x" } }] })).text, /cannot run inside/);
     assert.ok((await x.run("write_file", { path: `ok-${profile}.html`, content: "<p>" })).ok);
   }
   assert.ok(!web.web.paths.some((p) => /vscode|mcp|package/i.test(p)));
@@ -526,4 +527,47 @@ test("four calls of one agent run at a time, sixteen wait, more are refused", as
   assert.equal(most, 4);
   assert.equal(r.filter((x) => x.error?.data?.code === "limit").length, 5);
   assert.equal(r.filter((x) => x.result).length, 20);
+});
+
+// ------------------------------------------------------------------ one path for the decision and the tool
+
+test("a path that is long, odd or unclear is refused, never waved through", async () => {
+  const { app, web } = await setup("odd", { Web: "write" });
+  web.web.create(".env", "API_KEY=topsecret");
+  web.web.create("package.json", "{}");
+  onDisk(web);
+  codeUI(app, web);
+  const c = await client("odd");
+  for (const pad of ["./".repeat(2100), "./".repeat(600), "a/../".repeat(300)]) {
+    for (const [tool, input] of [["rename_file", { from: `${pad}.env`, to: "notes.txt" }], ["rename_file", { from: "index.html", to: `${pad}.env` }], ["write_file", { path: `${pad}package.json`, content: "x" }], ["run_plan", { steps: [{ tool: "write_file", args: { path: `${pad}package.json`, content: "x" } }] }]]) {
+      const r = await c.run(tool, input);
+      assert.match(r.text, /at most 1024/, tool);
+    }
+    assert.match((await c.call("run_read_tool", { tool: "read_file", input: { path: `${pad}.env` } })).text, /at most 1024/);
+  }
+  for (const path of ["VSCODE~1/tasks.json", "ENV~1", "a\nb", ".e\u0000nv"]) assert.equal((await c.run("write_file", { path, content: "x" })).code, "invalid_input", path);
+  assert.deepEqual(web.web.paths.sort(), [".env", "index.html", "package.json"]);
+  assert.equal(web.web.text("package.json"), "{}");
+});
+
+test("names of keys and of files that programs run, in every spelling", () => {
+  for (const p of [".env", ".ENV", "x/.env ", ".env.", ".env::$DATA", ".env.local", ".env.production.bak", "prod.env", "a/../.env", "a\\.env", "/.env", ".env/", "id_rſa", ".e\u200bnv", "．env", ".aws/credentials", ".git-credentials", ".dev.vars", ".envrc", "terraform.tfvars", "secrets.json", "service-account.json", ".docker/config.json", ".ssh/config"]) assert.equal(secretFile(p), true, p);
+  for (const p of [".env.example", "environment.js", "index.html", "docs/secret-garden.html", "css/tokens.css", "tokens/tokens.json"]) assert.equal(secretFile(p), false, p);
+  for (const p of [".vſcode/tasks.json", ".vscode/‥/x", ".VSCODE ./x", "x.code-workspace", ".clinerules", ".kiro/x", ".opencode/x", "opencode.json", "CLAUDE.local.md", "AGENTS.override.md", ".fleet/run.json", ".run/x.xml", "mise.toml", ".mise.toml", "vite.config.js", "Dockerfile", "docker-compose.yml", "Cargo.toml", "build.rs", "setup.py", "copilot-instructions.md", ".unknown", "a/.unknown/b", "Makefile", "Gemfile", "gradlew"]) assert.equal(programFile(p), true, p);
+  for (const p of ["index.html", "src/app.js", ".gitignore", ".well-known/security.txt", ".nojekyll", "claude.html", "config.json", "README.md", "make.js"]) assert.equal(programFile(p), false, p);
+});
+
+test("every text input of a website tool is known as a path or as something else", async () => {
+  const { app } = await setup("inputs");
+  const { createRunner } = await import("../../app/src/mcp/runner.js");
+  const texts = new Set("name content oldText newText patch query glob props elementId text html className title description lang breakpoint selector styles key expect branch commit search message target rev id url specifier caption label header style entries log width".split(" "));
+  const visit = (schema, out) => {
+    for (const [k, v] of Object.entries(schema?.properties || {})) {
+      if ((v.type === "string" && !v.enum) || (v.type === "array" && v.items?.type === "string")) out.push(k);
+      visit(v, out);
+      visit(v.items, out);
+    }
+    return out;
+  };
+  for (const x of createRunner({ app, documents: () => [] }).suite.catalog().values()) if (x.cls !== "never" && x.studio === "code") for (const k of visit(x.schema, [])) assert.ok(PATH_INPUTS.has(k) || texts.has(k), `${x.name}: is “${k}” a path? Add it to PATH_INPUTS (engine/mcp/files.js) or to this list.`);
 });

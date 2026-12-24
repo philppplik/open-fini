@@ -7,9 +7,9 @@
 //
 // A policy inside the page cannot stop the page from opening another address in its own frame. So the page is put into a
 // second frame, whose policy allows no address at all, and messages between the page and the app are passed on.
-import { secret } from "../../core/disk-text.js";
 import { OFFLINE_PREVIEW_CSP, withOfflinePreviewCsp } from "../../core/network.js";
 import { internetBlocked } from "../../core/security.js";
+import { secretFile } from "../../engine/mcp/files.js";
 
 /**
  * What a page can load from the project. A page that an agent wrote gets no files with keys: a tool that looks at the
@@ -17,8 +17,8 @@ import { internetBlocked } from "../../core/security.js";
  */
 export function previewSource(web, source) {
   if (!web.settings.agentChanged) return source;
-  const open = (fn) => fn && ((p, ...more) => (secret(String(p)) ? null : fn.call(source, p, ...more)));
-  return { ...source, list: () => source.list().filter((p) => !secret(p)), readText: open(source.readText), readBytes: open(source.readBytes) };
+  const open = (fn) => fn && ((p, ...more) => (secretFile(String(p)) ? null : fn.call(source, p, ...more)));
+  return { ...source, list: () => source.list().filter((p) => !secretFile(p)), readText: open(source.readText), readBytes: open(source.readBytes) };
 }
 
 const LOCKED_SANDBOX = "allow-scripts allow-forms"; // no popups, no dialogs, no downloads

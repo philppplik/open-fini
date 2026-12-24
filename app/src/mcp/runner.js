@@ -23,7 +23,7 @@ import { undoRun, undoRunCheck } from "../vibe/run-undo.js";
 import { historyMark, mergeSince } from "../extensions/history.js";
 import { toolClass } from "../engine/mcp/policy.js";
 import { ToolError } from "../engine/mcp/protocol.js";
-import { filesOf, programFile, secretFile } from "../engine/mcp/files.js";
+import { UnclearPath, filesOf, programFile, secretFile } from "../engine/mcp/files.js";
 import { CATALOG } from "../engine/mcp/providers/proto.js";
 import { BUILTIN_SKILL_LIST, PACK_SKILL_LIST, hydrateSkill, renderSkill, slugify } from "../ai/skills.js";
 
@@ -201,7 +201,13 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
 
   /** Refuses files with keys and passwords, whichever tool names them and whatever for. */
   function guardFiles(doc, input) {
-    const hit = doc?.web && filesOf(doc.web, input).find(secretFile);
+    let hit;
+    try {
+      hit = doc?.web && filesOf(doc.web, input).find(secretFile);
+    } catch (err) {
+      if (err instanceof UnclearPath) throw new ToolError(`${err.message} Nothing was done.`, { code: "invalid_input" });
+      throw err;
+    }
     if (hit) throw new ToolError(`“${hit}” usually holds keys or passwords. Agents cannot read, change, move or delete it. Continue without it.`, { code: "not_allowed" });
   }
   /** Sources of icons and pictures that the person turned on (assets/sources.js) can be websites. */

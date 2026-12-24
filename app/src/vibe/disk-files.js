@@ -12,6 +12,7 @@
 //     overwritten.
 import { normalizePath } from "../engine/web/paths.js";
 import { secret } from "../core/disk-text.js";
+import { secretFile } from "../engine/mcp/files.js";
 
 const MAX_FILES = 500;
 const MAX_BYTES = 64 * 1048576;
@@ -22,7 +23,7 @@ export { secret };
  * Files with keys and passwords stay out of requests: those of a folder on disk unless the person allows it, and for an
  * external agent (mcp/runner.js) always.
  */
-export const hiddenFile = (app, web, path) => !!(web?.disk || app.hideSecrets) && !app.prefs?.aiReadSecrets && secret(normalizePath(path));
+export const hiddenFile = (app, web, path) => (app.hideSecrets ? secretFile(path) : !!web?.disk && !app.prefs?.aiReadSecrets && secret(normalizePath(path)));
 
 export function named(web, input) {
   const out = new Set();
