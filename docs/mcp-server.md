@@ -112,7 +112,7 @@ ten for a document) replace only its own and never this one. Steps you make whil
 at them before its next change.
 
 **Websites an agent changed** have no internet in their preview, cannot open windows or download, and do not save what you enter in them,
-until you choose *Allow internet and saving* above the preview. This holds until an agent changes the website again.
+until you choose *Allow internet and saving* above the preview. This holds until an agent changes the website again or older content comes back (undo, redo, Git).
 
 **Files with keys** (such as `.env`) are closed to agents. In a folder on your computer, files that other programs run ask each time; this includes nearly
 every name that starts with a dot. See [security.md](security.md#mcp-server-for-coding-agents) for the rules and their limits.

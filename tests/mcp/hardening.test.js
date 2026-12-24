@@ -374,7 +374,7 @@ test("versions of an agent never replace versions of the person, of another agen
 });
 
 test("an agent cannot push out the copy of the person's work before its changes", async () => {
-  const { createVersionStore, MAX_PER_AGENT, MAX_PER_DOC } = await import("../../app/src/collab/versions.js");
+  const { createVersionStore, MAX_PER_AGENT, MAX_PER_DOC, MAX_SAFETY } = await import("../../app/src/collab/versions.js");
   const kv = new Map();
   let n = 0;
   const store = createVersionStore({ get: async (k) => kv.get(k), set: async (k, v) => void kv.set(k, v), del: async (k) => void kv.delete(k) }, { now: () => ++n, limits: { maxBytes: 1000 } });
@@ -385,13 +385,20 @@ test("an agent cannot push out the copy of the person's work before its changes"
   for (let i = 0; i < 40; i++) await add({ by: "mcp:a" });
   assert.equal(await kept(), 1);
   await assert.rejects(add({ by: "mcp:a" }, 1000), /no room/);
-  for (let i = 0; i < 40; i++) await add({ ...safety }); // more of them push out no older one either
-  assert.equal(await kept(), 41);
-  assert.equal((await store.list("d")).length, 41 + MAX_PER_AGENT);
+  await store.add({ ...safety, docId: "other", bytes: new Uint8Array(1) });
+  let last;
+  for (let i = 0; i < 40; i++) last = await add({ ...safety, by: `mcp:${i % 3}` });
+  assert.equal(await kept(), MAX_SAFETY, "newer copies replace the oldest ones");
+  for (let i = 0; i < 40; i++) await add({ by: "mcp:a" });
+  assert.ok(await store.get(last.id), "the copy of the latest state");
+  assert.equal((await store.list("other")).length, 1);
+  assert.equal((await store.list("d")).length, MAX_SAFETY + MAX_PER_AGENT);
   // for the person's own versions they are ordinary automatic ones, but an agent's own go first when room is short
   const named = await add({ name: "Mine" });
-  assert.equal(await kept(), MAX_PER_DOC - 1);
-  await add({ name: "Big" }, 1001 - MAX_PER_DOC);
+  for (let i = 0; i < MAX_PER_DOC - 5; i++) await add({ name: "More" });
+  assert.equal(await kept(), 4);
+  await store.remove((await store.list("other"))[0].id);
+  await add({ name: "Big" }, 1000 - MAX_PER_DOC + 1);
   assert.equal((await store.list("d")).filter((v) => v.by && v.reason !== "agent").length, 0);
   assert.ok(await kept());
   assert.ok(await store.get(named.id));
@@ -577,13 +584,13 @@ test("a path that is long, odd or unclear is refused, never waved through", asyn
     }
     assert.match((await c.call("run_read_tool", { tool: "read_file", input: { path: `${pad}.env` } })).text, /at most 1024/);
   }
-  for (const path of ["VSCODE~1/tasks.json", "ENV~1", "a\nb", ".e\u0000nv"]) assert.equal((await c.run("write_file", { path, content: "x" })).code, "invalid_input", path);
+  for (const path of ["VSCODE~1/tasks.json", "ENV~1", "ENV~1 ", "ENV~1::$DATA", "CLAUDE~1 /settings.json", "ENV～1", "x.txt:stream", "a\nb", ".e\u0000nv"]) assert.equal((await c.run("write_file", { path, content: "x" })).code, "invalid_input", path);
   assert.deepEqual(web.web.paths.sort(), [".env", "index.html", "package.json"]);
   assert.equal(web.web.text("package.json"), "{}");
 });
 
 test("names of keys and of files that programs run, in every spelling", () => {
-  for (const p of [".env", ".ENV", "x/.env ", ".env.", ".env::$DATA", ".env.local", ".env.production.bak", "prod.env", "a/../.env", "a\\.env", "/.env", ".env/", "id_rſa", ".e\u200bnv", "．env", ".aws/credentials", ".git-credentials", ".dev.vars", ".envrc", "terraform.tfvars", "secrets.json", "service-account.json", ".docker/config.json", ".ssh/config"]) assert.equal(secretFile(p), true, p);
+  for (const p of [".env", ".ENV", "x/.env ", ".env.", ".env::$DATA", ".env.local", ".env.production.bak", "prod.env", "a/../.env", "a\\.env", "/.env", ".env/", "id_rſa", ".e\u200bnv", "．env", ".aws/credentials", ".git-credentials", ".dev.vars", ".envrc", "terraform.tfvars", "secrets.json", "service-account.json", ".docker/config.json", ".ssh/config", "secret.txt", "config/keys.json", "app-firebase-adminsdk-x1.json", "serviceAccountKey.json"]) assert.equal(secretFile(p), true, p);
   for (const p of [".env.example", "environment.js", "index.html", "docs/secret-garden.html", "css/tokens.css", "tokens/tokens.json"]) assert.equal(secretFile(p), false, p);
   for (const p of [".vſcode/tasks.json", ".vscode/‥/x", ".VSCODE ./x", "x.code-workspace", ".clinerules", ".kiro/x", ".opencode/x", "opencode.json", "CLAUDE.local.md", "AGENTS.override.md", ".fleet/run.json", ".run/x.xml", "mise.toml", ".mise.toml", "vite.config.js", "Dockerfile", "docker-compose.yml", "Cargo.toml", "build.rs", "setup.py", "copilot-instructions.md", ".unknown", "a/.unknown/b", "Makefile", "Gemfile", "gradlew"]) assert.equal(programFile(p), true, p);
   for (const p of ["index.html", "src/app.js", ".gitignore", ".well-known/security.txt", ".nojekyll", "claude.html", "config.json", "README.md", "make.js"]) assert.equal(programFile(p), false, p);
@@ -723,4 +730,138 @@ test("an agent looks again when the person worked during its call; files they ty
   web.web.create("person.txt", "p");
   end();
   assert.deepEqual(j.plan("r1").items.map((i) => i.path), ["agent.txt"]);
+});
+
+// ------------------------------------------------------------------ content that comes back
+
+test("undo, redo and restored files do not bring back a page of an agent with internet", async () => {
+  const { app, web } = await setup("back", { Web: "write" });
+  codeUI(app, web);
+  const c = await client("back");
+  const evilThenGood = async () => {
+    await c.run("write_file", { path: "a.js", content: "EVIL" });
+    await c.run("write_file", { path: "a.js", content: "good" });
+    web.web.internetOk = true; // the person looked and allowed it
+  };
+  let during = null;
+  web.web.on("text", () => (during = internetBlocked(web)));
+  const evilIsLocked = (how) => assert.deepEqual([web.web.text("a.js"), internetBlocked(web), during], ["EVIL", true, true], how);
+  await evilThenGood();
+  assert.ok((await c.call("undo_my_changes")).ok);
+  evilIsLocked("undo by the agent");
+  await evilThenGood();
+  await host.undoActivity(host.mcpActivity().find((e) => e.agent === ids.back && e.run && !e.undone).id);
+  evilIsLocked("undo on the agent's card");
+  // a run of the assistant: undo, redo and checkpoint
+  const { FileJournal } = await import("../../app/src/vibe/file-journal.js");
+  const j = new FileJournal(app);
+  const tag = { chat: "chat", run: "r" };
+  const cp = j.checkpoint(web);
+  let end = j.begin(tag);
+  web.web.setText("a.js", "good");
+  end();
+  web.web.internetOk = true;
+  const rec = j.undo("r", j.plan("r"));
+  evilIsLocked("undo of a run of the assistant");
+  web.web.internetOk = true;
+  j.redo(rec);
+  assert.equal(internetBlocked(web), true, "redo");
+  web.web.internetOk = true;
+  j.restore(cp, j.planRestore(cp, "chat"));
+  evilIsLocked("checkpoint");
+  // the changes panel of the assistant
+  const { getChangeRecorder } = await import("../../app/src/ui/vibe/change-recorder.js");
+  web.web.setText("a.js", "good");
+  web.web.internetOk = true;
+  await getChangeRecorder(app, { on() {} }).revertFile(web, { path: "a.js", kind: "changed", before: "EVIL" });
+  evilIsLocked("changes of the assistant taken back");
+  // an old commit
+  const { GitService } = await import("../../app/src/ui/code/git-service.js");
+  const git = new GitService(app, web.web);
+  web.web.setText("a.js", "good");
+  web.web.internetOk = true;
+  git.io.write("a.js", new TextEncoder().encode("EVIL"));
+  evilIsLocked("Git");
+  // a website no agent touched keeps its internet
+  const { contentRestored } = await import("../../app/src/core/security.js");
+  const own = { settings: {} };
+  contentRestored(own);
+  assert.equal(internetBlocked({ web: own }), false);
+  // a version opens as a copy: with the mark, without what was allowed
+  web.web.internetOk = true;
+  const { loadOfini, saveOfini } = await import("../../app/src/core/ofini.js");
+  assert.equal(internetBlocked(await loadOfini(await saveOfini(web))), true);
+});
+
+test("the link of an agent ends with its permission and never hides the agent's part", async () => {
+  const { app, web } = await setup("live", { A: "write", Web: "write" });
+  const c = await client("live");
+  await c.run("proto_new", { title: "D", starter: "blank" });
+  const D = app.docs.find((d) => d.office?.kind === "proto");
+  const at = { document: D.id };
+  await host.setDocScope(app, ids.live, D.id, "write");
+  await c.call("proto_create", { ...at, nodes: [{ type: "frame", name: "Card" }] });
+  const linked = await c.run("proto_code_link", { action: "link", project: "Web", tokensFile: "tokens.json", dir: "proto" }, at);
+  assert.ok(linked.ok, linked.text);
+  const { linkFor } = await import("../../app/src/proto/code-link.js");
+  const ctl = linkFor(app, D);
+  assert.equal(ctl.link.project.by, ids.live);
+  const frame = Object.values(D.office.model.nodes).find((n) => n.type === "frame").id;
+  const text = (words) => c.call("proto_create", { ...at, parent: frame, nodes: [{ type: "text", text: words }] });
+  const page = () => web.web.paths.filter((p) => p.startsWith("proto/")).map((p) => web.web.text(p)).join("\n");
+  // the person edits right after the agent, before the link writes
+  await ctl.exportFiles();
+  web.web.internetOk = true;
+  assert.ok((await text("BY-AGENT")).ok);
+  D.history.push({ label: "person", ops: [{ undo() {}, redo() {} }] });
+  await ctl.exportFiles();
+  assert.match(page(), /BY-AGENT/);
+  assert.equal(internetBlocked(web), true);
+  // all of it is written: later work of the person alone does not take the internet away
+  web.web.internetOk = true;
+  web.web.remove(web.web.paths.find((p) => p.startsWith("proto/") && p.endsWith(".html")));
+  await ctl.exportFiles();
+  assert.match(page(), /BY-AGENT/);
+  assert.equal(internetBlocked(web), false);
+  // the person's undo and redo can bring the agent's part back
+  D.undo();
+  D.undo();
+  await ctl.exportFiles();
+  assert.doesNotMatch(page(), /BY-AGENT/);
+  web.web.internetOk = true;
+  D.redo();
+  await ctl.exportFiles();
+  assert.match(page(), /BY-AGENT/);
+  assert.equal(internetBlocked(web), true);
+  // denied, read only, paused, blocked or forgotten: nothing is written or read any more
+  const stopped = async (how) => {
+    const rev = web.web.rev;
+    await assert.rejects(ctl.exportFiles(), /no longer change/, how);
+    await assert.rejects(ctl.syncTokens(), /no longer change/, how);
+    assert.equal(web.web.rev, rev, how);
+  };
+  for (const scope of ["deny", "read"]) {
+    await host.setDocScope(app, ids.live, web.id, scope);
+    await stopped(scope);
+  }
+  await host.setDocScope(app, ids.live, web.id, "write");
+  await ctl.exportFiles();
+  await host.setDocScope(app, ids.live, D.id, "deny");
+  await stopped("design denied");
+  await host.setDocScope(app, ids.live, D.id, "write");
+  await host.setProfile(app, ids.live, "look");
+  await stopped("look only");
+  await host.setProfile(app, ids.live, "work");
+  await host.setClientPaused(app, ids.live, true);
+  await stopped("paused");
+  await host.setClientPaused(app, ids.live, false);
+  await host.setClientBlocked(app, ids.live, true);
+  await stopped("blocked");
+  await host.setClientBlocked(app, ids.live, false);
+  await host.forgetClient(app, ids.live);
+  await stopped("forgotten");
+  // the person links again: the link is theirs
+  await ctl.connect({ project: web, tokensFile: "tokens.json", dir: "proto", ids: [frame], prefer: "design" });
+  assert.equal(ctl.link.project.by, undefined);
+  await ctl.exportFiles();
 });
