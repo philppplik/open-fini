@@ -264,6 +264,49 @@
       "file": "packages/openfini.code-tools-1.1.0.ofext"
     },
     {
+      "id": "openfini.color-vision",
+      "name": "Color Vision Check",
+      "description": "Shows how people with a color vision deficiency see your design, finds colors they mix up and suggests better ones.",
+      "panels": [
+        "Color Vision Check"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Farbsehen prüfen",
+          "description": "Zeigt, wie Menschen mit Farbsehschwäche dein Design sehen, findet Farben, die sie verwechseln, und schlägt bessere vor.",
+          "panels": [
+            "Farbsehen prüfen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "color blind",
+        "accessibility",
+        "contrast",
+        "deuteranopia",
+        "check"
+      ],
+      "preview": "previews/openfini.color-vision.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.color-vision-1.0.0.ofext"
+    },
+    {
       "id": "openfini.data-filler",
       "name": "Lorem & Data Filler",
       "description": "Fill text layers with realistic sample names, addresses, prices or lorem ipsum, and add sample lists, tables and cards to websites.",
