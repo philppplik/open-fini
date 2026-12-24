@@ -428,10 +428,25 @@ export class PreviewPane extends Emitter {
     this.device.append(frame);
     this.layout();
     // an app with a database (appdata/module.js): the frame gets answers from this project's data, and from nothing else
-    if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web), (frame.srcdoc = html)));
+    if (usesData(this.web)) import("../../appdata/host.js").then((m) => (m.serveFrame(frame, this.web, { scratch: !!this.rehearsal }), (frame.srcdoc = html)));
     else frame.srcdoc = html;
     // fall back to swapping anyway if the bridge never reports (scripts blocked, page crashed …)
     this.pending.timer = setTimeout(() => this.#swap(frame), 2500);
+  }
+
+  /**
+   * An external agent tries the page out: a fresh page with a throwaway copy of its data, and afterwards the real one
+   * again. Resolves when the page is on screen. (The runner of the agent also takes the internet away meanwhile.)
+   */
+  async rehearse(on) {
+    if (on && usesData(this.web)) await (await import("../../appdata/host.js")).flushData(this.web);
+    this.rehearsal = on;
+    const shown = new Promise((done) => {
+      const timer = setTimeout(done, 4000);
+      const off = this.on("swap", () => (clearTimeout(timer), off(), done()));
+    });
+    this.rebuild();
+    if (this.pending) await shown;
   }
 
   #swap(frame, restored = false) {

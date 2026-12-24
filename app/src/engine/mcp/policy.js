@@ -70,6 +70,8 @@ const TOOLS = {
   evaluate: NO,
   // starts a TeX engine on the project's files, whose settings files can run any program
   latex_compile: NO,
+  // clicks and types in the page of an app, whose code can write its data and send it
+  preview_interact: W,
   // files on disk
   office_export: ask("export"), scene_export: ask("export"), world_export: ask("export"),
   // steps that the document's undo does not cover, or that other people see

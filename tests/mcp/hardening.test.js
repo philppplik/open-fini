@@ -391,3 +391,54 @@ test("reads and other agents cannot push a change out of the activity", async ()
   assert.ok(list.filter((e) => e.agent === ids.loud).length <= 101);
   assert.equal((await host.undoActivity(change.id)).undone, 1);
 });
+
+// ------------------------------------------------------------------ trying a page out
+
+test("preview_interact is a change, and runs on a page without internet and with a copy of its data", async () => {
+  const { app, web } = await setup("try", { Web: "write" });
+  const close = codeUI(app, web);
+  const log = [];
+  app.codeUI = Object.assign(app.codeUI, { built: true, view: "split", consoleLines: [], preview: {
+    rehearse: async (on) => log.push(on ? `copy, internet blocked: ${internetBlocked(web)}` : "real page"),
+    probe: async (op) => (log.push(op), { result: { done: "clicked" } }),
+  } });
+  const c = await client("try");
+  const input = { steps: [{ action: "click", selector: "button" }] };
+  await host.setProfile(app, ids.try, "look");
+  assert.match((await c.run("preview_interact", input)).text, /only read/);
+  assert.equal((await c.call("run_read_tool", { tool: "preview_interact", input })).ok, false);
+  assert.deepEqual(log, []);
+  await host.setProfile(app, ids.try, "work");
+  const r = await c.run("preview_interact", input);
+  assert.ok(r.ok, r.text);
+  assert.deepEqual(log, ["copy, internet blocked: true", "act", "state", "real page"]);
+  assert.equal(web.web.settings.agentChanged, undefined, "only looking around does not mark the project");
+  close?.();
+});
+
+// ------------------------------------------------------------------ other people
+
+test("the room is no business of an agent without a document, and other documents are not named", async () => {
+  const { app, A } = await setup("who");
+  const member = (docName) => ({ id: docName, profile: { nick: "Kim" }, presence: { studio: "vector", docName } });
+  app.collab = { session: { state: "open", myRole: "host", isHost: true, relayHost: "local", members: [member("A"), member("Salaries 2026")], room: { roleOf: () => "editor" }, chatStore: { unread: 0 } } };
+  let docs = [{ id: A.id, title: "A", access: "ask", active: true }];
+  const x = await asking(app, () => docs, () => false);
+  docs = [];
+  const none = await x.call("run_read_tool", { tool: "get_collab_status" });
+  assert.equal(none.ok, false);
+  assert.doesNotMatch(none.text, /Kim|Salaries/);
+  docs = [{ id: A.id, title: "A", access: "read", active: true }];
+  const some = await x.call("run_read_tool", { tool: "get_collab_status" });
+  assert.match(some.text, /Kim/);
+  assert.match(some.text, /"document":"A"/);
+  assert.doesNotMatch(some.text, /Salaries/);
+});
+
+test("a palette from text lands in the document of the call", async () => {
+  const { A } = await setup("pal", { A: "write" });
+  const n = A.swatches.length;
+  const r = await (await client("pal")).run("import_palette_from_text", { text: "#123456" });
+  assert.ok(r.ok, r.text);
+  assert.equal(A.swatches.length, n + 1);
+});
