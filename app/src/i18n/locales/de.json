@@ -7476,5 +7476,7 @@
   "Other programs on your computer run this file or follow what it says.": "Andere Programme auf deinem Computer führen diese Datei aus oder befolgen, was darin steht.",
   "Run “MCP: Open User Configuration” in VS Code and add this": "Führe in VS Code „MCP: Open User Configuration“ aus und füge das hinzu",
   "Token, when VS Code asks for it": "Token, wenn VS Code danach fragt",
-  "What the agent sent:": "Was der Agent gesendet hat:"
+  "What the agent sent:": "Was der Agent gesendet hat:",
+  "“{path}” usually holds keys or passwords. Choose another file or folder for the link.": "„{path}“ enthält meist Schlüssel oder Passwörter. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung.",
+  "Other programs on your computer run or follow “{path}”. Choose another file or folder for the link.": "Andere Programme auf deinem Computer führen „{path}“ aus oder richten sich danach. Wähle eine andere Datei oder einen anderen Ordner für die Verknüpfung."
 }

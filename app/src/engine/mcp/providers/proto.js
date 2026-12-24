@@ -188,6 +188,8 @@ export function protoProvider({ host, now, requireDoc }) {
       case "proto_apply_ops": {
         if (!Array.isArray(args.ops) || !args.ops.every((o) => isObj(o) && typeof o.op === "string")) throw new ToolError("ops must be a list of { op, …args } objects.");
         if (countNodes(args.ops.filter((o) => o.op === "node.create" || o.op === "batch")) > LIMITS.createNodes) throw new ToolError(`At most ${LIMITS.createNodes} layers per call.`);
+        // a link writes into another document, so it is made only by the tool that checks that document
+        if (JSON.stringify(args.ops).includes('"code.update"')) throw new ToolError("The link to a Code project is changed with proto_code_link (run_tool), not with raw operations.", { code: "not_allowed" });
         const tg = host.target(doc, s);
         const res = tg.run(args.ops, String(args.label || "Apply operations").slice(0, 80));
         return { ok: true, changed: !!res, ...(res?.ids ? { ids: res.ids.slice(0, 500) } : {}) };

@@ -27,6 +27,9 @@ import { apply as applyOp } from "../engine/proto/ops.js";
 import * as L from "../engine/proto/link.js";
 import { resolveRegion, lineDiff } from "../engine/proto/regions.js";
 import { realApp } from "../core/real-app.js";
+import { byAgent } from "../core/history.js";
+import { markByAgent } from "../core/security.js";
+import { pathOf, programFile, secretFile } from "../engine/mcp/files.js";
 import { opStep } from "./controller.js";
 
 const KIND = "proto";
@@ -37,6 +40,7 @@ const controllers = new WeakMap();
 export function findProject(app, project) {
   if (!project) return null;
   const docs = app.docs.filter((d) => d.web);
+  if (project.id) return docs.find((d) => d.id === project.id) || null; // made by an external agent: never another one with that name
   if (project.path) {
     const hit = docs.find((d) => d.path && String(d.path) === project.path);
     if (hit) return hit;
@@ -45,7 +49,7 @@ export function findProject(app, project) {
 }
 
 /** The project identity stored in a link. */
-export const projectRef = (doc) => ({ name: doc.name, ...(doc.path ? { path: String(doc.path) } : {}) });
+export const projectRef = (doc, exact = false) => ({ name: doc.name, ...(doc.path ? { path: String(doc.path) } : {}), ...(exact ? { id: doc.id } : {}) });
 
 /** True when the design `doc` is linked to the project document `codeDoc` (read from the model, no engine needed). */
 export function isLinkedTo(app, doc, codeDoc) {
@@ -186,7 +190,14 @@ class LinkController extends Emitter {
 
   // ------------------------------------------------------------------------------------------- project writes
 
+  /** The link never touches files with keys, nor files in a folder on disk that other programs run. */
+  #refuse(path, web = this.web) {
+    pathOf(path);
+    if (secretFile(path)) throw new Error(t("“{path}” usually holds keys or passwords. Choose another file or folder for the link.", { path }));
+    if (web?.disk && programFile(path)) throw new Error(t("Other programs on your computer run or follow “{path}”. Choose another file or folder for the link.", { path }));
+  }
   #read(path) {
+    this.#refuse(path);
     const f = this.web?.get(path);
     if (!f) return null;
     return typeof f.text === "string" ? f.text : f.bytes;
@@ -194,6 +205,10 @@ class LinkController extends Emitter {
   #write(path, content) {
     const web = this.web;
     if (!web) return;
+    this.#refuse(path);
+    // the design carries work of an external agent into the project (mcp/runner.js)
+    const h = this.doc.history;
+    if (byAgent({ tag: h.tag }) || byAgent(h.entries[h.index - 1])) markByAgent(web);
     if (web.has(path)) {
       if (typeof content === "string" && web.isText(path)) web.setText(path, content, "proto");
       else web.put(path, typeof content === "string" ? new TextEncoder().encode(content) : content);
@@ -203,8 +218,10 @@ class LinkController extends Emitter {
   // ------------------------------------------------------------------------------------------- link management
 
   /** Links the design (one undo step) and runs the first sync; `prefer` decides tokens that differ on both sides. */
-  async connect({ project, tokensFile, dir, format, live, css, ids, prefer = null }) {
-    const set = { project: projectRef(project), tokensFile: tokensFile ?? "", dir: dir ?? L.LINK_DEFAULTS.dir, format: format || "html", live: !!live, css: css !== false, links: Object.fromEntries((ids || []).map((id) => [id, {}])), sync: {} };
+  async connect({ project, tokensFile, dir, format, live, css, ids, prefer = null, exact = false }) {
+    if (tokensFile) for (const p of [tokensFile, L.companionPath(tokensFile)]) this.#refuse(p, project.web);
+    if (dir) this.#refuse(`${dir}/index.html`, project.web);
+    const set = { project: projectRef(project, exact), tokensFile: tokensFile ?? "", dir: dir ?? L.LINK_DEFAULTS.dir, format: format || "html", live: !!live, css: css !== false, links: Object.fromEntries((ids || []).map((id) => [id, {}])), sync: {} };
     this.#commit([L.linkOp(set)], t("Link to Code project"));
     this.#attach({ sync: false });
     await this.syncNow({ interactive: !prefer, prefer });
@@ -260,6 +277,7 @@ class LinkController extends Emitter {
     }
     this.syncing++;
     try {
+      this.#refuse(link.tokensFile);
       const before = this.prj.model;
       const fileText = this.web.text(link.tokensFile);
       const decided = new Map(this.decisions);
@@ -408,6 +426,7 @@ class LinkController extends Emitter {
     const link = this.link;
     const pdoc = this.project();
     if (!link || !pdoc) throw new Error(t("The linked Code project is not open."));
+    this.#refuse(`${link.dir}/index.html`);
     if (link.format !== "html") throw new Error(t("Refreshing from code works for the HTML + CSS format."));
     const files = pdoc.web.paths.filter((p) => p.startsWith(`${link.dir}/`) && /\.html?$/i.test(p)).map((p) => ({ path: p, text: pdoc.web.text(p) }));
     const at = L.locateNode(files, id);

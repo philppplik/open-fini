@@ -501,11 +501,12 @@ export function protoTools(app, ctx = {}) {
         const ids = a.ids?.length ? a.ids : target.selection.length ? target.selection : Object.values(m.nodes).filter((n) => n.parent == null && ["frame", "component", "set"].includes(n.type)).map((n) => n.id);
         const missing = ids.filter((id) => !m.nodes[id]);
         if (missing.length) throw new Error(`There is no layer ${missing.map((x) => `“${x}”`).join(", ")}.`);
-        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design" });
+        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design", exact: !!app.agent });
         return report();
       }
       if (!ctl.link) throw new Error("The design is not linked to a Code project; use action link first.");
-      if (a.action !== "unlink" && !C.findProject(app, ctl.link.project)) throw new Error(`The linked project “${ctl.link.project.name}” is not open, or you may not use it.`); // the controller sees every document
+      const linked = ctl.project(); // the controller sees every document, the tool only those of its caller
+      if (a.action !== "unlink" && !(linked && app.docs.includes(linked))) throw new Error(`The linked project “${ctl.link.project.name}” is not open, or you may not use it.`);
       if (a.action === "unlink") {
         ctl.unlink();
         return report();

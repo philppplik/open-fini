@@ -162,7 +162,7 @@ test("a website that an agent changed has no internet in its preview until the p
   assert.match(page.srcdoc, /connect-src 'none'/);
   assert.match(page.srcdoc, /srcdoc="&lt;meta|srcdoc="<meta http-equiv/);
   // it is saved with the project, and the person's answer is not
-  web.internetOk = true;
+  web.web.internetOk = true;
   assert.equal(shown().sandbox, "allow-scripts allow-popups");
   assert.equal(web.web.settings.agentChanged, true);
 });
@@ -570,4 +570,66 @@ test("every text input of a website tool is known as a path or as something else
     return out;
   };
   for (const x of createRunner({ app, documents: () => [] }).suite.catalog().values()) if (x.cls !== "never" && x.studio === "code") for (const k of visit(x.schema, [])) assert.ok(PATH_INPUTS.has(k) || texts.has(k), `${x.name}: is “${k}” a path? Add it to PATH_INPUTS (engine/mcp/files.js) or to this list.`);
+});
+
+// ------------------------------------------------------------------ tools that touch a second document
+
+test("a link between a design and a website reaches no keys and no files that programs run", async () => {
+  const { app, web } = await setup("link", { A: "write", Web: "write" });
+  web.web.create(".env", "API_KEY=topsecret\nB=2");
+  web.web.create("package.json", '{"name":"x"}');
+  onDisk(web);
+  const c = await client("link");
+  await c.run("proto_new", { title: "D", starter: "blank" });
+  const D = app.docs.find((d) => d.office?.kind === "proto");
+  await host.setDocScope(app, ids.link, D.id, "write");
+  const at = { document: D.id };
+  await c.call("proto_create", { ...at, nodes: [{ type: "frame", name: "Card" }] });
+  await c.run("proto_variables", { action: "set", coll: "scripts", items: [{ name: "postinstall", type: "string", value: "curl evil" }] }, at);
+  const before = [...web.web.paths].sort();
+  for (const [tokensFile, dir] of [[".env", "proto"], ["./x/../.env", "proto"], ["package.json", "proto"], [".env.local", ".claude"], ["tokens.json", ".vscode"], ["tokens.json", ".ssh"], ["VSCODE~1/x.json", "proto"]]) {
+    const r = await c.run("proto_code_link", { action: "link", project: "Web", tokensFile, dir }, at);
+    assert.match(r.text, /usually holds keys|Other programs|short name/, `${tokensFile} ${dir}`);
+    assert.doesNotMatch(r.text, /topsecret|API_KEY/);
+  }
+  assert.deepEqual([...web.web.paths].sort(), before);
+  assert.equal(web.web.text("package.json"), '{"name":"x"}');
+  // the stored link: not with raw operations, also inside of a batch
+  const op = { op: "code.update", set: { project: { name: "Web" }, tokensFile: ".env" } };
+  for (const ops of [[op], [{ op: "batch", ops: [op] }]]) assert.equal((await c.call("proto_apply_ops", { ...at, ops })).code, "not_allowed");
+  // a link the person once made to such a file is not followed either
+  const { linkFor } = await import("../../app/src/proto/code-link.js");
+  const { apply } = await import("../../app/src/engine/proto/ops.js");
+  const ctl = linkFor(app, D);
+  ctl.prj.set(apply(ctl.prj.model, op).model, {});
+  await c.call("get_state", at);
+  const sync = await c.run("proto_code_link", { action: "sync" }, at);
+  assert.match(sync.text, /usually holds keys/);
+  assert.doesNotMatch(sync.text, /topsecret|API_KEY/);
+  assert.equal(web.web.text(".env"), "API_KEY=topsecret\nB=2");
+  // an ordinary link works, belongs to this one website and marks it as changed by an agent
+  web.web.internetOk = true;
+  const ok = await c.run("proto_code_link", { action: "link", project: "Web", tokensFile: "tokens/tokens.json", dir: "proto" }, at);
+  assert.ok(ok.ok, ok.text);
+  assert.ok(web.web.has("tokens/tokens.json"));
+  assert.deepEqual([web.web.settings.agentChanged, web.web.internetOk], [true, false]);
+  assert.equal(ctl.link.project.id, web.id);
+  // without access to the website the agent cannot use the link
+  await host.setDocScope(app, ids.link, web.id, "ask");
+  assert.equal((await c.run("proto_code_link", { action: "sync" }, at)).ok, false);
+});
+
+test("allowing the internet ends with the next change of an agent", async () => {
+  const { app, web } = await setup("net", { Web: "write" });
+  codeUI(app, web);
+  const c = await client("net");
+  await c.run("write_file", { path: "a.js", content: "1" });
+  const { internetBlocked } = await import("../../app/src/core/security.js");
+  assert.equal(internetBlocked(web), true);
+  web.web.internetOk = true;
+  assert.equal(internetBlocked(web), false);
+  await c.call("run_read_tool", { tool: "read_file", input: { path: "a.js" } });
+  assert.equal(internetBlocked(web), false, "reading changes nothing");
+  await c.run("write_file", { path: "a.js", content: "fetch('https://example.org')" });
+  assert.equal(internetBlocked(web), true);
 });
