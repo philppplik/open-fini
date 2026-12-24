@@ -105,8 +105,8 @@ export function refreshCmykPreviews(doc) {
 export async function printPdf(app, pages, { standard = null, bleed = false, bleedPx, cropMarks = false, rasterDpi = 300, dryRun = false, lists: prepared, pdf = {} } = {}) {
   const doc = app.doc;
   const ctx = getColorContext(doc);
-  const lists = prepared || pdfPageLists(app, pages, { rasterDpi });
   const bleedOf = (p) => (bleedPx !== undefined ? bleedPx : bleed ? p.bleed || 0 : 0);
+  const lists = prepared || pdfPageLists(app, pages, { rasterDpi, bleed: Math.max(...pages.map(bleedOf)) });
   const flattened = [];
   if (standard === "x1a") {
     lists.forEach((dl, i) => {
