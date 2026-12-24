@@ -3,7 +3,8 @@ import { html, raw } from "../lib/html.js";
 import { mdInline } from "../lib/content.js";
 import { STUDIOS, SHIPPED } from "../lib/studios.js";
 import { classifyAsset, formatSize } from "../assets/js/platforms.js";
-import { GITHUB, icon, label, mark } from "./layout.js";
+import { GITHUB, icon, label } from "./layout.js";
+import { deal, doors, wayArt } from "./stories.js";
 
 const two = (n) => String(n).padStart(2, "0");
 
@@ -56,28 +57,40 @@ export function homePage(ctx) {
   const c = ctx.content("home");
   const m = c.meta;
   const news = changelog;
+  const part = (ids) => ids.map((id) => c.sections.find((x) => x.id === id));
   return html`
-<section class="hero wrap">
-  ${label(`${m.kicker} · MIT · ${t("label.version", { v: ctx.version })}`)}
-  <h1 class="display hero__title">${raw(mdInline(m.headline))}</h1>
-  <div class="hero__grid">
+<section class="hero hero--deal">
+  <div class="wrap hero__in">
     <div class="hero__copy">
+      ${label(`${m.kicker} · MIT · ${t("label.version", { v: ctx.version })}`)}
+      <h1 class="display hero__title">${raw(mdInline(m.headline))}</h1>
       <p class="lead">${m.lead}</p>
       <div class="actions">
         <a class="btn btn--primary" href="${u.page(lang, "download/")}" data-dl-cta="${t("cta.downloadFor")}">${icon(ctx, "download")}<span>${t("cta.download")}</span></a>
-        <a class="btn" href="${GITHUB.repo}">${t("cta.github")}</a>
+        <a class="btn" href="${u.page(lang, "vision/")}">${t("cta.vision")}</a>
       </div>
       <ul class="hero__facts" role="list">
         <li>Windows · macOS · Linux · PWA</li>
         <li>${facts.installer ? `${facts.installer} · Windows x64` : ""}</li>
       </ul>
     </div>
-    <figure class="launch" aria-hidden="true">
-      ${artwork(ctx, "", { eager: true })}
-      <span class="launch__bar"><span class="launch__fill"></span></span>
-      <span class="launch__foot">${mark("launch__mark")}<span>OpenFini</span><span class="launch__ver">${ctx.version}</span></span>
-    </figure>
+    ${deal(ctx, m)}
   </div>
+</section>
+
+<section class="section wrap" aria-labelledby="ways-title">
+  <div class="section__head">
+    <h2 class="display h2" id="ways-title">${m.ways_title}</h2>
+    <p class="section__lead">${m.ways_lead}</p>
+  </div>
+  <div class="ways">
+    ${part(["words", "hands", "others"]).map((s) => html`<div class="way way--${s.id}">
+      ${wayArt(ctx, s.id, m)}
+      <h3 class="way__h">${s.title}</h3>
+      <div class="prose prose--sm">${raw(s.html)}</div>
+    </div>`)}
+  </div>
+  <p class="ways__more"><a class="more" href="${u.page(lang, "vision/")}">${m.ways_more} →</a></p>
 </section>
 
 <section class="section wrap" aria-labelledby="strip-title">
@@ -92,13 +105,18 @@ export function homePage(ctx) {
     <a href="${u.page(lang, "studios/proto/")}">${studioCopy(ctx, "proto").meta.title} →</a></p>
 </section>
 
+<section class="section wrap" aria-labelledby="doors-title">
+  <div class="section__head"><h2 class="display h2" id="doors-title">${m.doors_title}</h2></div>
+  ${doors(ctx)}
+</section>
+
 <section class="section wrap" aria-labelledby="proof-title">
   <div class="section__head">
     ${label(t("home.proof.label"))}
     <h2 class="display h2" id="proof-title">${m.proof_title}</h2>
   </div>
   <div class="proof">
-    ${c.sections.map((s) => html`<div class="proof__col">
+    ${part(["light", "private", "open"]).map((s) => html`<div class="proof__col">
       <p class="proof__fig display">${fill(m.figures?.[s.id], facts)}</p>
       <p class="proof__cap">${m.captions?.[s.id]}</p>
       <h3 class="proof__h">${s.title}</h3>
@@ -137,7 +155,7 @@ function switcher(ctx, current) {
     <ol class="switcher__list wrap" role="list">
       ${STUDIOS.map((s) => {
         const c = studioCopy(ctx, s.id).meta;
-        return html`<li><a href="${u.page(lang, `studios/${s.id}/`)}" title="${c.title}"${raw(s.id === current ? ' aria-current="page"' : "")}${raw(s.planned ? " data-planned" : "")}>${icon(ctx, s.icon)}<span>${c.name}</span></a></li>`;
+        return html`<li><a href="${u.page(lang, `studios/${s.id}/`)}" title="${c.title}"${raw(s.id === current ? ' aria-current="page"' : "")}${raw(s.labs ? " data-labs" : "")}>${icon(ctx, s.icon)}<span>${c.name}</span></a></li>`;
       })}
     </ol>
   </nav>`;
@@ -156,15 +174,15 @@ ${switcher(ctx, null)}
 <ol class="rows wrap" role="list">
   ${STUDIOS.map((s, i) => {
     const c = studioCopy(ctx, s.id).meta;
-    return html`<li class="row${s.planned ? " row--planned" : ""}">
+    return html`<li class="row">
       <a class="row__link" href="${u.page(lang, `studios/${s.id}/`)}">
         <span class="row__n">${two(i + 1)}</span>
         <span class="row__body">
-          <span class="row__name display">${c.title}${s.planned ? html` <span class="badge">${t("label.comingIn", { v: s.planned })}</span>` : ""}</span>
+          <span class="row__name display">${c.title}${s.labs ? html` <span class="badge">${t("label.labs")}</span>` : ""}</span>
           <span class="row__for">${c.for}</span>
           <span class="row__out">${c.output}</span>
         </span>
-        <span class="row__thumb" aria-hidden="true">${s.planned ? artwork(ctx, "", { sizes: "320px" }) : shot(ctx, s.id, "", { sizes: "320px" })}</span>
+        <span class="row__thumb" aria-hidden="true">${shot(ctx, s.id, "", { sizes: "320px" })}</span>
       </a>
     </li>`;
   })}
@@ -184,7 +202,7 @@ export function studioPage(ctx, id) {
 ${switcher(ctx, id)}
 <article>
   <header class="page-head wrap">
-    ${label(`${t("label.studio")} ${two(i + 1)} / ${m.name}${s.planned ? ` · ${t("label.comingIn", { v: s.planned })}` : ""}`, s.planned ? "label--accent" : "")}
+    ${label(`${t("label.studio")} ${two(i + 1)} / ${m.name}${s.labs ? ` · ${t("label.labs")}` : ""}`, s.labs ? "label--accent" : "")}
     <h1 class="display h1">${m.title}</h1>
     <p class="lead">${m.lead}</p>
     <dl class="meta">
@@ -193,12 +211,12 @@ ${switcher(ctx, id)}
     </dl>
   </header>
   <figure class="figure wrap">
-    ${s.planned ? artwork(ctx, m.alt, { eager: true, sizes: "(min-width: 1240px) 1180px, 100vw" }) : shot(ctx, id, m.alt, { eager: true })}
-    <figcaption>${s.planned ? m.alt : t("studio.shotNote")}</figcaption>
+    ${shot(ctx, id, m.alt, { eager: true })}
+    <figcaption>${t("studio.shotNote")}</figcaption>
   </figure>
   <section class="section wrap" aria-labelledby="what">
-    ${label(s.planned ? t("studio.planned") : t("studio.features"))}
-    <h2 class="sr-only" id="what">${s.planned ? t("studio.planned") : t("studio.features")}</h2>
+    ${label(t("studio.features"))}
+    <h2 class="sr-only" id="what">${t("studio.features")}</h2>
     <div class="blocks">
       ${c.sections.map((sec, k) => html`<section class="block" id="${sec.id}">
         <span class="block__n">${two(k + 1)}</span>
@@ -215,7 +233,7 @@ ${switcher(ctx, id)}
     <aside class="note note--limits" aria-labelledby="limits">
       <h2 class="note__h" id="limits">${t("studio.limits")}</h2>
       <div class="prose prose--sm">${raw(ctx.md(m.limits))}</div>
-      <p><a class="more" href="${s.planned ? u.page("en", "docs/dev/concepts/proto-studio/") : u.page("en", "docs/dev/known-limits/")}">${s.planned ? "docs/concepts/proto-studio.md" : t("studio.limitsMore")} →</a></p>
+      <p><a class="more" href="${s.labs ? u.page("en", "docs/dev/proto-studio/") : u.page("en", "docs/dev/known-limits/")}">${s.labs ? "docs/proto-studio.md" : t("studio.limitsMore")} →</a></p>
     </aside>
   </section>
   ${s.docs ? html`<p class="wrap docs-link"><a class="btn" href="${u.page("en", `docs/${s.docs.toLowerCase()}/`)}">${t("studio.docs")}: ${m.title} →</a></p>` : ""}

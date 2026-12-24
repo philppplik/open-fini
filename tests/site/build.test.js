@@ -22,7 +22,7 @@ test("every template string exists in every language", () => {
     assert.deepEqual(r.extra, [], `${r.lang} has keys English does not`);
   }
   const t = translator(strings, "de");
-  assert.equal(t("label.comingIn", { v: "1.3.x" }), "Kommt mit 1.3.x");
+  assert.equal(t("label.version", { v: "1.3.3" }), "Version 1.3.3");
   assert.throws(() => t("no.such.key"));
 });
 
@@ -97,7 +97,7 @@ test("builds the whole site offline with both languages and no broken links", as
     assert.equal((home.match(/<h1\b/g) || []).length, 1);
     const de = readFileSync(join(out, "de", "studios", "proto", "index.html"), "utf8");
     assert.match(de, /<html lang="de-DE">/);
-    assert.match(de, /Kommt mit 1\.3\.x/);
+    assert.match(de, /Vorschau \(Labs\)/);
     // the download page is complete without JavaScript: the snapshot's files are in the table
     const dl = readFileSync(join(out, "download", "index.html"), "utf8");
     assert.match(dl, /_x64-setup\.exe/);

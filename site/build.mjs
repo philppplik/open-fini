@@ -75,7 +75,7 @@ function sprite() {
     const inner = svg.slice(open.index + open[0].length, svg.lastIndexOf("</svg>"));
     return `<symbol id="${id}"${keep}>${inner.trim()}</symbol>`;
   };
-  const studios = STUDIOS.filter((s) => !s.planned).map((s) => symbol(`s-${s.id}`, join(ROOT, "app/assets/icons", `${s.id}.svg`)));
+  const studios = STUDIOS.filter((s) => !s.labs).map((s) => symbol(`s-${s.id}`, join(ROOT, "app/assets/icons", `${s.id}.svg`)));
   const bi = ICONS.map((n) => symbol(n, join(ROOT, "app/vendor/shoelace/assets/icons", `${n}.svg`)));
   return `<svg xmlns="http://www.w3.org/2000/svg">${[...studios, ...bi].join("")}</svg>\n`;
 }
@@ -248,7 +248,7 @@ export async function build(opts) {
       if (!page.noindex) pages.push({ lang, path, langs: page.langs ?? LANGS });
     };
     const home = ctx.content("home");
-    add("", { title: home.meta.title, description: home.meta.description, body: homePage(ctx), fallback: home.fallback, jsonld: appJsonld(lang) });
+    add("", { title: home.meta.title, description: home.meta.description, body: homePage(ctx), fallback: home.fallback, story: "", jsonld: appJsonld(lang) });
     add("studios/", { title: t("studios.title"), description: home.meta.description, body: studiosIndexPage(ctx), section: "studios", card: "studios" });
     for (const s of STUDIOS) {
       const c = ctx.content(`studios/${s.id}`);

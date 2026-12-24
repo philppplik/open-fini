@@ -2,7 +2,8 @@
 // stage and ordinary steps of text that scroll past it. The page never takes over scrolling: this file only reads
 // where the page is and tells a scene how far it has come.
 //
-//   scene(el, { draw(p, z, i), smooth })   p: 0..1 over the whole scene · z: 0..n-1, resting at each step · i: nearest step
+//   scene(el, { draw(p, z, i, x, y), smooth })   p: 0..1 over the whole scene · z: 0..n-1, resting at each step ·
+//                                          i: nearest step · x: z without the rests · y: pixels scrolled into the scene
 //   onView(el, fn, margin)                 once, when an element comes near
 //   canvas2d(el) → { g, w, h }             a canvas in device pixels that follows its size
 //
@@ -67,8 +68,8 @@ export function scene(el, { draw, smooth = 0.012, hold = 0.24 } = {}) {
         const r = (n.querySelector(".step__t") ?? n).getBoundingClientRect();
         return r.top + y + r.height / 2;
       });
-      const head = parseFloat(getComputedStyle(stage).top) || 0;
-      eye = ((phone.matches ? head + stage.offsetHeight : head) + innerHeight) / 2;
+      const head = stage ? parseFloat(getComputedStyle(stage).top) || 0 : 0;
+      eye = ((phone.matches && stage ? head + stage.offsetHeight : head) + innerHeight) / 2;
     },
     tick(dt) {
       const y = scrollY;
@@ -84,7 +85,7 @@ export function scene(el, { draw, smooth = 0.012, hold = 0.24 } = {}) {
         el.dataset.at = String(i);
         steps.forEach((n, k) => n.classList.toggle("is-on", k === i));
       }
-      draw?.(clamp((cur - top) / range), rest(x, hold), i, x);
+      draw?.(clamp((cur - top) / range), rest(x, hold), i, x, cur - top);
       return cur !== y;
     },
   };

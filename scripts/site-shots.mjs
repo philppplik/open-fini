@@ -88,6 +88,7 @@ export const SCENES = [
   { id: "vibe", studio: "vibe" },
   { id: "office", studio: "office", setup: `await clickText("Report");` },
   { id: "scene", studio: "scene", setup: `await clickText("Animated title"); await sleep(800); for (let i = 0; i < 60; i++) openfini.run("scene.stepForward");` },
+  { id: "proto", studio: "vector", setup: `openfini.setPref("labsProto", true); await (await import("/src/proto/host.js")).newProtoFromTemplate(openfini, "mobile"); await sleep(1500);` },
 ];
 
 /** Helpers available to every `setup` snippet. */

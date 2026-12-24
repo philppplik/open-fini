@@ -2,6 +2,10 @@
 // is one continuous zoom; the places come from site/data/cafe.json through data-rect.
 import { clamp, ease, lift, mix, motion, ramp, scene } from "./scroll.js";
 
+// the first screen: the sentence has drawn the cup, scrolling pours the color in from below
+const dawn = document.querySelector("[data-dawn]");
+if (dawn && motion) scene(dawn, { smooth: 0.02, draw: (p, z, i, x, y) => dawn.style.setProperty("--f", ramp(y, 0, innerHeight * 0.4).toFixed(3)) });
+
 const zoom = document.querySelector("[data-zoom]");
 if (zoom && motion) {
   const stage = zoom.querySelector(".zoom__view");
