@@ -158,9 +158,23 @@ export const journeys = [{
     v = await until((x) => x.text[1] === "||y|", "cell split in two");
     await j.run("office.fitTableContent");
     v = await until((x) => x.total < x.room / 2, "fit to content");
+    // exact values: both in one undo step
+    const steps = () => j.eval(() => window.openfini.doc.history.index);
+    const n = await steps();
+    await j.run("office.tableSize");
+    await j.until(() => document.activeElement?.closest?.("sl-dialog[open]") && document.activeElement.type === "number", "size dialog with the width selected");
+    await j.type("30");
+    await j.key("Tab");
+    await j.type("20");
+    await j.key("Enter");
+    v = await until((x) => x.heights.includes(56.69), "row height set");
+    j.ok(v.cols.includes(85), `column width set: ${v.cols}`);
+    j.equal(await steps(), n + 1, "one undo step");
     // Table Styles changes the table
     await j.run("office.tableStyles");
     await j.until(() => document.querySelector("sl-dialog[open]"), "table styles");
+    await j.click("text=Green", { within: "sl-dialog[open]" });
+    await j.until(() => window.openfini.officeUI.editor.model.blocks.some((b) => b.design?.style === "green"), "style applied");
     await j.shot("tables-styles");
   },
 }];

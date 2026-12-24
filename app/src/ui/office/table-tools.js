@@ -55,13 +55,13 @@ export function fitToContent(ed, col = null) {
   ed.tableOp("colWidths", cols);
 }
 
-/** Sets the width of the grid columns c0..c1 in points; the table never grows past the page. */
-function setWidth(ed, rect, pt) {
+/** Column widths with the grid columns c0..c1 at `pt` points; the table never grows past the page. */
+function withWidth(ed, rect, pt) {
   const T = ed.model.blocks[rect.ti];
   const n = rect.c1 - rect.c0 + 1;
   const rest = sum(T.cols) - sum(T.cols.slice(rect.c0, rect.c1 + 1));
   const w = Math.max(12, Math.min(pt, Math.max(12, (Math.max(ed.textWidth(), sum(T.cols)) - rest) / n)));
-  ed.tableOp("colWidths", T.cols.map((v, c) => (c >= rect.c0 && c <= rect.c1 ? Math.round(w * 100) / 100 : v)));
+  return T.cols.map((v, c) => (c >= rect.c0 && c <= rect.c1 ? Math.round(w * 100) / 100 : v));
 }
 
 export function tableSizeDialog(app, ws) {
@@ -76,12 +76,15 @@ export function tableSizeDialog(app, ws) {
   const before = [w.value, hgt.value];
   const apply = (close) => {
     // one undo step for both
-    if (w.value !== before[0] && Number(w.value) > 0) setWidth(ed, rect, Number(w.value) * MM);
-    if (hgt.value !== before[1]) ed.tableOp("rowHeight", Number(hgt.value) * MM);
+    let next = T;
+    if (w.value !== before[0] && Number(w.value) > 0) next = { ...next, cols: withWidth(ed, rect, Number(w.value) * MM) };
+    if (hgt.value !== before[1]) for (let r = rect.r0; r <= rect.r1; r++) next = M.tableRowHeight(next, r, Number(hgt.value) * MM);
+    if (next !== T) ed.commit(M.replaceTop(ed.model, rect.ti, next), { label: "Table Size", sel: ed.sel });
     close();
     ed.focus();
   };
   let d;
+  for (const el of [w, hgt]) el.addEventListener("focus", () => el.select());
   for (const el of [w, hgt]) el.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), apply(d.close)));
   d = openDialog({
     title: t("Row Height and Column Width"),
@@ -99,6 +102,8 @@ export function attachTableTools(ws) {
   let picked = null; // { ti, axis, a, b }: chosen with a bar; the toolbar belongs to it
   let frame = 0;
   let drag = null;
+  let drawn = null; // what the overlay shows
+  let pressed = false;
 
   const zoom = () => ed.view.zoom || 1;
   /** Position of the table in the unscaled page area: column edges and row edges in pixels. */
@@ -164,7 +169,7 @@ export function attachTableTools(ws) {
     if (p.axis === "col")
       items = [word(t("Insert left"), op("colLeft")), word(t("Insert right"), op("colRight")), sep(),
         act("arrow-left", "Move column left", op("moveCol", -1), !p.a), act("arrow-right", "Move column right", op("moveCol", 1), p.b === T.cols.length - 1), sep(),
-        size(t("Width (mm)"), mm(T.cols[p.a]), (pt) => pt > 0 && setWidth(ed, rect, pt)), sep(), act("trash", "Delete column", op("deleteCol"))];
+        size(t("Width (mm)"), mm(T.cols[p.a]), (pt) => pt > 0 && ed.tableOp("colWidths", withWidth(ed, rect, pt))), sep(), act("trash", "Delete column", op("deleteCol"))];
     else if (p.axis === "row")
       items = [word(t("Insert above"), op("rowAbove")), word(t("Insert below"), op("rowBelow")), sep(),
         act("arrow-up", "Move row up", op("moveRow", -1), !p.a), act("arrow-down", "Move row down", op("moveRow", 1), p.b === T.rows.length - 1), sep(),
@@ -184,11 +189,15 @@ export function attachTableTools(ws) {
     mark(range);
     const m = ctx && measure(ctx.ti);
     host.hidden = !m;
-    if (!m) return (picked = null);
+    if (!m) return (drawn = picked = null);
     const rect = ed.tableRect(ctx);
     const p = current(rect, m.T);
     if (!p) picked = null;
     const { xs, ys, T } = m;
+    // unchanged: keep the elements, so a button does not vanish between press and click
+    const key = JSON.stringify([ctx.ti, xs, ys, p, zoom(), p && ws.scroller.scrollTop]);
+    if (drawn?.key === key && drawn.T === T && host.childElementCount > 1) return;
+    drawn = { key, T };
     const [x0, x1, y0, y1] = [xs[0], xs[xs.length - 1], ys[0], ys[ys.length - 1]];
     const box = (el, x, y, w, hh) => ((el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${hh}px`), el);
     const seg = (axis, i, on, title) => h(`button.of-tt__seg.is-${axis}`, { type: "button", tabindex: "-1", class: on ? "is-on" : "", title, "data-axis": axis, "data-i": String(i) });
@@ -228,8 +237,17 @@ export function attachTableTools(ws) {
     } else host.replaceChildren(...nodes);
   }
   const later = () => {
-    if (!frame) frame = requestAnimationFrame(() => ((frame = 0), ed.el.isConnected && !host.contains(document.activeElement) ? render() : null));
+    if (!frame) frame = requestAnimationFrame(() => ((frame = 0), ed.el.isConnected && !pressed && !host.contains(document.activeElement) ? render() : null));
   };
+  host.addEventListener("pointerdown", () => {
+    pressed = true;
+    const free = () => {
+      for (const type of ["pointerup", "pointercancel"]) window.removeEventListener(type, free);
+      pressed = false;
+      later();
+    };
+    for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, free);
+  });
 
   // ---- select with the bars: click, drag across, Shift+click
   let from = null;
