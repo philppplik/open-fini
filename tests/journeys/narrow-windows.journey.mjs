@@ -23,6 +23,8 @@ const VIEWS = [
   { name: "proto", studio: "proto", doc: "proto" },
   { name: "world-start", studio: "world" },
   { name: "world", studio: "world", doc: "world" },
+  { name: "sound-start", studio: "sound" },
+  { name: "sound", studio: "sound", doc: "sound" },
 ];
 
 /** Opens an empty document of a kind in the page. */
@@ -34,6 +36,7 @@ async function openDocument(kind, studio) {
   } else if (kind === "scene") await (await import("/src/scene/host.js")).newScene(app, { template: "title" });
   else if (kind === "proto") await (await import("/src/proto/host.js")).newProto(app, { starter: "desktop" });
   else if (kind === "world") await (await import("/src/world/host.js")).newWorld(app, { starter: "studio" });
+  else if (kind === "sound") await (await import("/src/sound/index.js")).newSound(app, { start: "song" });
   else await (await import("/src/ui/office/open.js")).createOfficeDocument(app, kind, {});
 }
 
@@ -99,7 +102,7 @@ const resize = async (j, width) => {
   await j.until((w) => window.innerWidth === w, `a window ${width} px wide`, 5000, width);
   await j.eval(() => new Promise((r) => setTimeout(r, 400))); // the header fits itself, drawers finish sliding
 };
-const prefs = { labsProto: true, labsWorld: true };
+const prefs = { labsProto: true, labsWorld: true, labsSound: true };
 
 export const journeys = [
   ...VIEWS.map((v) => ({

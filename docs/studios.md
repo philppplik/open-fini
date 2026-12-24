@@ -314,6 +314,12 @@ viewport, with GLB, glTF, OBJ, STL and PLY import and export. During the 1.4.x p
 Labs ▸ World Studio*; it is registered in `studios/world.js` and starts in the *More* menu. See the
 [World Studio guide](world-studio.md).
 
+## Sound studio (Labs)
+
+Beats, songs, speech and sound effects on tracks. Off by default: turn it on in *Settings ▸ Labs ▸ Sound Studio*; it is
+registered in `studios/sound.js` and starts in the *More* menu. This first version creates, changes, saves and opens
+songs; it makes no sound yet.
+
 ## Office studio
 
 A page-based word processor for Word (.docx), OpenDocument (.odt), RTF, HTML, Markdown and text documents, with

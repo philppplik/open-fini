@@ -20,24 +20,25 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 32 | 16 |
 | World | 224 | 15 | 4 | 15 | 9 | 0 | 26 |
+| Sound | 9 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 0 | 19 |
-| **Total** | **1097** | **441** | **153** | — | **105** | **32** | **77** |
+| **Total** | **1106** | **441** | **153** | — | **105** | **32** | **80** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
 ## Gaps
 
-* Studios without assistant tools of their own: none.
+* Studios without assistant tools of their own: Sound.
 * Studios without commands: none.
-* Studios with fewer than four skills: Pixel, Vibe, Presentation.
-* Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World.
+* Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
+* Studios without MCP tools: Vector, Pixel, Layout, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene, World, Sound.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
 * Assistant tools an external agent can call over MCP: 22 of 441.
 * Assistant tools no skill names: 126 of 441.
 * Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1097. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1106. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -146,6 +147,14 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (9): `studio-guide-world`, `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`, `world-camera-animation`, `world-game-assets`, `world-to-scene`
 * MCP tools (0): none
 * CLI commands (26): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world send`, `world render`, `world scene-get`, `world object-create`, `world object-update`, `world object-duplicate`, `world object-move`, `world object-delete`, `world arrangement-apply`, `world mesh-update`, `world material-apply`, `world light-update`, `world camera-update`, `world animation-apply`
+
+### Sound
+
+* Commands, sound (9): `sound.export`, `sound.play`, `sound.toStart`, `sound.track.audio`, `sound.track.bus`, `sound.track.delete`, `sound.track.duplicate`, `sound.track.pattern`, `sound.track.speech`
+* Assistant tools (0): none
+* Skills (0): none
+* MCP tools (0): none
+* CLI commands (3): `sound describe`, `sound validate`, `sound plan`
 
 ### Shared: Vector, Pixel, Layout
 

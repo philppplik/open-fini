@@ -37,6 +37,7 @@ export const OWNERS = [
   { id: "scene", label: "Scene", shares: [] },
   { id: "proto", label: "Proto", shares: [] },
   { id: "world", label: "World", shares: [] },
+  { id: "sound", label: "Sound", shares: [] },
   { id: "design", label: "Shared: Vector, Pixel, Layout", shared: true },
   { id: "office", label: "Shared: Office apps", shared: true },
   { id: "app", label: "Whole app", shared: true },
@@ -46,7 +47,7 @@ const OWNER_IDS = new Set(OWNERS.map((o) => o.id));
 // ------------------------------------------------------------------ ownership rules
 
 /** Command modules whose commands all belong to one owner. */
-const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe", "world.js": "world" };
+const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe", "world.js": "world", "sound.js": "sound" };
 /** Other commands by id prefix; an exact id in COMMAND_IDS wins. */
 const COMMAND_PREFIXES = {
   shape: "vector", bool: "vector",
@@ -63,7 +64,7 @@ const TOOL_GROUP_OWNERS = {
   Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code", "App builder": "vibe",
   "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code", "VS Code extensions": "code",
   "Tables and charts": "layout", "Pages and master pages": "layout", "Office documents": "document", "Office suite": "office", Presentation: "slides", Spreadsheets: "sheet",
-  Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
+  Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world", Sound: "sound",
   "Power tools": "design", "Design checks and assets": "design", Color: "design",
   Assistant: "vibe", Agents: "vibe", "Scripting and checks": "vibe", "Knowledge base": "vibe", "Model routing": "vibe", Attachments: "vibe",
   "Imported documents": "app", "System and files": "app", Extensions: "app", Web: "app", Utilities: "app", Terminal: "app", "Local files": "app", "Computer use": "app",
@@ -75,7 +76,7 @@ const TOOL_IDS = {
 };
 
 /** Skills by tag, first match wins; "office" only when no app tag is present. */
-const SKILL_TAGS = { vector: "vector", pixel: "pixel", layout: "layout", code: "code", latex: "code", web: "code", spreadsheet: "sheet", sheet: "sheet", slides: "slides", whiteboard: "board", board: "board", scene: "scene", proto: "proto", world: "world", document: "document", agents: "vibe", vibe: "vibe" };
+const SKILL_TAGS = { vector: "vector", pixel: "pixel", layout: "layout", code: "code", latex: "code", web: "code", spreadsheet: "sheet", sheet: "sheet", slides: "slides", whiteboard: "board", board: "board", scene: "scene", proto: "proto", world: "world", sound: "sound", document: "document", agents: "vibe", vibe: "vibe" };
 
 function owned(id, what) {
   if (!OWNER_IDS.has(id)) throw new Error(`capabilities: ${what} has no owner. Add a rule in scripts/capabilities.mjs.`);

@@ -22,7 +22,7 @@ import { validateSchema } from "../core/json-schema.js";
 export const ACCESS = Object.freeze(["read", "write", "destructive", "external", "exec"]);
 export const UNDO = Object.freeze(["step", "none", "external"]);
 export const VERBS = Object.freeze(["list", "get", "create", "update", "delete", "duplicate", "apply", "remove", "move", "convert", "check", "fix", "export", "import", "render", "override", "restore", "detach"]);
-export const SCOPES = Object.freeze(["vector", "pixel", "layout", "code", "vibe", "document", "sheet", "slides", "board", "scene", "proto", "world", "design", "office", "app"]);
+export const SCOPES = Object.freeze(["vector", "pixel", "layout", "code", "vibe", "document", "sheet", "slides", "board", "scene", "proto", "world", "sound", "design", "office", "app"]);
 /** Enabled-states a command may name; adapters/command.js implements them. */
 export const WHEN = Object.freeze(["doc", "pages", "page", "master", "masters"]);
 

@@ -6,7 +6,7 @@
 //   document.json → "office"   the model without binary media, plus `kind` when it is not "document" (additive field;
 //                              absent = "document", so every file written before the suite reads unchanged)
 //   office/media/<id>.<ext>          media of a "document" (word processor) model (unchanged path)
-//   office/<kind>/media/<id>.<ext>   media of every other kind ("sheet", "slides", "board", "scene" …)
+//   office/<kind>/media/<id>.<ext>   media of every other kind ("sheet", "slides", "board", "scene", "sound" …)
 // Every model may carry `media: { <id>: { id, mime, name?, w?, h?, bytes } }`; bytes travel as archive entries.
 //   office/world/mesh/<hex>.ofwm     World mesh bodies (engine/world/mesh-body.js): `meshes: { <id>: { hash, …, body } }`
 //                                    stores `body` as the part named by its SHA-256 (meshes with equal geometry share it)
@@ -18,7 +18,7 @@
 // use commitOffice for undo); models are treated as immutable values (a new object per change).
 import { Emitter } from "./util.js";
 
-const EXT = { "image/ktx2": "ktx2", "image/vnd.radiance": "hdr", "image/x-exr": "exr", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/flac": "flac" };
+const EXT = { "image/ktx2": "ktx2", "image/vnd.radiance": "hdr", "image/x-exr": "exr", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/flac": "flac", "audio/aiff": "aiff", "audio/aac": "aac" };
 // Media fields an app may add (the Scene Studio: kind, duration, hasAudio, and path, size, hash of referenced
 // media); plain values only, kept as they are.
 const extra = (m) => {

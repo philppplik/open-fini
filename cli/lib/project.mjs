@@ -31,7 +31,7 @@ const ASSET_EXT = { "application/vnd.iccprofile": "icc", "image/png": "png", "im
 const PX = 96 / 72;
 
 /** Kinds `ofini new` creates, in help order. */
-export const NEW_KINDS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"];
+export const NEW_KINDS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world", "sound"];
 /** Starter frames of `ofini new proto` (the sizes of the Proto Studio's start screen, proto/workspace.js). */
 const PROTO_FRAMES = { desktop: { name: "Desktop", w: 1440, h: 1024 }, phone: { name: "Phone", w: 390, h: 844 } };
 export const DESIGN_STUDIOS = new Set(["vector", "pixel", "layout"]);
@@ -98,7 +98,7 @@ export function readOfini(bytes, name = "document.ofini") {
 export async function officeModel(doc) {
   const prj = doc.office;
   if (!prj) return null;
-  if (prj.kind === "scene" || prj.kind === "proto" || prj.kind === "world") return prj.model;
+  if (prj.kind === "scene" || prj.kind === "proto" || prj.kind === "world" || prj.kind === "sound") return prj.model;
   const mod = await import(`../../app/src/office/${prj.kind}/app.js`).catch(() => null);
   const ensure = mod?.ensureModel || mod?.ensureDeck || mod?.ensureBoard;
   if (ensure) ensure(prj);
@@ -211,6 +211,7 @@ export async function templatesFor(kind) {
   }
   if (kind === "scene") return (await import("../../app/src/scene/model.js")).TEMPLATES.map((t) => ({ id: t.id, label: t.label }));
   if (kind === "world") return (await import("./world-model.mjs")).WORLD_TEMPLATES;
+  if (kind === "sound") return (await import("./sound.mjs")).SOUND_TEMPLATES;
   if (kind === "proto") {
     const { TEMPLATES } = await import("../../app/src/proto/templates/index.js");
     return [{ id: "blank", label: "Blank page" }, ...Object.entries(PROTO_FRAMES).map(([id, f]) => ({ id, label: `${f.name} frame (${f.w} × ${f.h})` })), ...TEMPLATES.map((t) => ({ id: t.id, label: t.label }))];
@@ -253,6 +254,10 @@ export async function createProject(kind, { template = "blank", title = "", size
     const { worldStarter, newWorldDoc } = await import("./world-model.mjs");
     const name = title || "Untitled world";
     return newWorldDoc(worldStarter({ title: name, template }), name);
+  }
+  if (kind === "sound") {
+    const name = title || "Untitled sound";
+    return (await import("./sound.mjs")).newSoundDoc(template, name);
   }
   if (kind === "proto") {
     const { protoStarter } = await import("./proto-model.mjs");
