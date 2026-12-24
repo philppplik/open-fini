@@ -215,7 +215,7 @@
 .of-modelpop__body .of-side__search { margin: 4px 0 6px; }
 
 /* side panel */
-.of-vside__body { height: 100%; overflow: auto; padding: 12px; background: var(--of-bg-bar); }
+.of-vside__body { height: 100%; overflow: auto; padding: 12px; }
 
 .of-vlead { margin: 0 0 12px; color: var(--of-text-dim); font-size: var(--of-fs-md); line-height: 1.5; }
 .of-vcard { border: 1px solid var(--of-border-soft); border-radius: var(--of-radius-card); background: var(--of-bg-panel); padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }

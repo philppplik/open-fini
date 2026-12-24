@@ -184,7 +184,7 @@ export function mountScene(host, doc, app) {
     h("div.of-scene-bin__adds",
       addBtn("fonts", "Text", () => api.addText()),
       addBtn("square", "Shape", () => api.addShape("rect")),
-      addBtn("palette", "Solid", () => api.addSolid()),
+      addBtn("palette", "Solid color", () => api.addSolid()),
       addBtn("layers-half", "Adjustment", () => api.addAdjustment()),
       addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null"))),
     compBar);

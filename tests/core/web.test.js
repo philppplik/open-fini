@@ -130,3 +130,31 @@ test("ensureWeb wires the dirty flag to the document", async () => {
   assert.ok(doc.modifiedAt > 0);
   assert.deepEqual(doc.events.at(-1), ["change", { web: true }]);
 });
+
+test("files in the old Windows encoding keep their umlauts, and pages name the encoding they are stored in", () => {
+  const w = sample();
+  const old = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  w.put("alt.html", old('<meta charset="iso-8859-1"><p>Grüße</p>'));
+  assert.equal(w.text("alt.html"), '<meta charset="utf-8"><p>Grüße</p>');
+  w.put("css/style.css", old('@charset "windows-1252"; a::after{content:"Größe"}'));
+  assert.equal(w.text("css/style.css"), '@charset "utf-8"; a::after{content:"Größe"}');
+  // a UTF-8 file is taken as it is
+  const text = '<meta charset="UTF-8"><p>Grüße</p>';
+  w.put("neu.html", new TextEncoder().encode(text));
+  assert.equal(w.text("neu.html"), text);
+});
+
+test("Windows line ends: edited as \\n, written back as \\r\\n", () => {
+  const read = (b) => new TextDecoder().decode(b);
+  const w = WebProject.fromFiles({ "index.html": "<p>\r\nA\r\n</p>", "mixed.txt": "a\r\nb\nc" });
+  assert.equal(w.text("index.html"), "<p>\nA\n</p>");
+  assert.equal(read(w.bytes("index.html")), "<p>\r\nA\r\n</p>");
+  w.setText("index.html", "<p>\nB\n</p>");
+  assert.equal(w.fileText("index.html"), "<p>\r\nB\r\n</p>");
+  const back = WebProject.fromManifest(w.manifest(), (p) => w.entries()[`web/files/${p}`]);
+  assert.equal(back.text("index.html"), "<p>\nB\n</p>");
+  assert.equal(read(back.bytes("index.html")), "<p>\r\nB\r\n</p>");
+  assert.equal(w.text("mixed.txt"), "a\nb\nc");
+  w.put("index.html", new TextEncoder().encode("x\ny"));
+  assert.equal(read(w.bytes("index.html")), "x\ny", "a replaced file brings its own line ends");
+});

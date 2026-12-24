@@ -200,6 +200,7 @@ export function createChat(vs) {
     const text = parseContextBlocks(textOfMessage(msg)).text;
     const i = session.chat.messages.indexOf(msg);
     editing = i >= 0 && retryPlan(session.chat.messages, i) ? i : -1;
+    editingIn = session.chat.messages;
     input.value = text;
     autosize();
     input.focus();
@@ -220,9 +221,7 @@ export function createChat(vs) {
   function retryAt(i) {
     const plan = retryPlan(session.chat.messages, i);
     if (!plan || session.running) return;
-    session.chat.messages = plan.keep;
-    session.emit("chat");
-    send(plan.text);
+    send(plan.text, plan.keep);
   }
   function retryLast() {
     if (session.running) return;
@@ -449,6 +448,7 @@ export function createChat(vs) {
   const chips = h("div.of-composer__chips");
   let files = [];
   let editing = -1; // index of a sent message being edited (sending forks the chat there)
+  let editingIn = null; // and the transcript it belongs to: in another chat the text is a new message
   const fileInput = h("input", { type: "file", multiple: true, style: { display: "none" }, accept: "image/*,.pdf,.ai,.psd,.psb,.idml,.sketch,.txt,.md,.csv,.json,.html,.css,.js,.svg,.xml,.yml,.yaml,.ts,.py,.sql" });
   const tip = (icon, label, onClick, extra = {}) => {
     const b = iconButton({ icon, label: t(label), onClick });
@@ -690,7 +690,7 @@ export function createChat(vs) {
   });
   sendBtn.addEventListener("click", () => (session.running ? session.abort() : send()));
 
-  async function send(override) {
+  async function send(override, keep = null) {
     const own = typeof override !== "string";
     let text = own ? input.value.trim() : override.trim();
     if (!text && !files.length && !(own && mentions.chips.length)) return;
@@ -705,13 +705,10 @@ export function createChat(vs) {
     const draft = input.value;
     const chipList = own ? mentions.chips.slice() : [];
     const message = own ? mentions.compose(text || (f.length ? "Please look at the attached files." : "")) : text;
-    if (own && editing >= 0) {
+    const edited = editing;
+    if (own) {
       // edit and resend: continue from the edited turn
-      const plan = retryPlan(session.chat.messages, editing);
-      if (plan) {
-        session.chat.messages = plan.keep;
-        session.emit("chat");
-      }
+      if (editing >= 0 && editingIn === session.chat.messages) keep = retryPlan(editingIn, editing)?.keep;
       editing = -1;
     }
     if (own) {
@@ -726,7 +723,7 @@ export function createChat(vs) {
     toBottom(true);
     input.focus({ preventScroll: true });
     try {
-      await session.send(message || "Please look at the attached files.", f);
+      await session.send(message || "Please look at the attached files.", f, keep);
     } catch (err) {
       // nothing was sent: give the draft back
       if (own && !input.value) {
@@ -735,8 +732,9 @@ export function createChat(vs) {
         for (const c of chipList) mentions.add(c);
         renderChips();
         autosize();
+        if (keep) editing = edited;
       }
-      note(err.message, "error", { label: "Try again", run: () => send(own ? undefined : override) });
+      note(err.message, "error", { label: "Try again", run: () => (own ? send() : send(override, keep)) });
     }
   }
 

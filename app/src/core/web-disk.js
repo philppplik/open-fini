@@ -275,6 +275,7 @@ export class DiskProject extends WebProject {
   create(path, content, opts = {}) {
     const f = super.create(path, content, opts);
     if (f.text !== undefined && this.forms.has(f.path)) f.enc = this.forms.get(f.path); // deleted before, and back by an undo
+    else if (f.eol === "crlf") f.enc = { encoding: "utf-8", bom: false, eol: "\r\n" };
     if (this.disk) this.#put(f);
     return f;
   }
@@ -377,6 +378,12 @@ export class DiskProject extends WebProject {
     return f;
   }
 
+  addFolder(path) {
+    const p = normalizePath(path);
+    if (!p) throw new Error("Enter a folder name.");
+    if (this.files.has(p)) throw new Error(`“${p}” is a file.`);
+    this.mkdir(p);
+  }
   mkdir(path) {
     const p = normalizePath(path);
     this.extraFolders.add(p);

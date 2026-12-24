@@ -69,7 +69,7 @@ kbd,
 }
 h1, h2, h3 { margin: 0; }
 .of-hint {
-  color: var(--of-text-faint);
+  color: var(--of-text-dim);
   font-size: var(--of-fs-sm);
   margin: 4px 0;
   line-height: 1.45;
@@ -435,7 +435,7 @@ sl-dropdown[open] > .of-menubtn {
 .of-grad__presets { display: grid; grid-template-columns: repeat(6, 28px); gap: 6px; padding: 4px; max-width: 220px; }
 .of-grad__preset { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--of-border); padding: 0; cursor: pointer; }
 .of-grad__preset:hover { box-shadow: 0 0 0 2px var(--of-accent); }
-.of-grad__preset--add { display: grid; place-items: center; background: var(--of-bg-raised); color: var(--of-text-muted, var(--of-text)); }
+.of-grad__preset--add { display: grid; place-items: center; background: var(--of-bg-raised); color: var(--of-text-dim); }
 .of-grad__presets-hint { grid-column: 1 / -1; }
 .of-grad-chip { width: 72px; height: 22px; border-radius: 4px; border: 1px solid var(--of-border); padding: 0; cursor: pointer; }
 .of-grad-pop { width: 280px; padding: 8px; }
@@ -505,7 +505,7 @@ sl-dropdown[open] > .of-menubtn {
 .of-doctab.active { background: var(--of-accent-soft); color: var(--of-text); font-weight: 600; }
 .of-doctab__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-doctab__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--of-accent); flex: none; }
-.of-doctab__close { width: 18px; height: 18px; border-radius: 4px; color: var(--of-text-faint); font-size: var(--of-fs-lg); line-height: 1; }
+.of-doctab__close { width: 18px; height: 18px; border-radius: 4px; color: var(--of-text-dim); font-size: var(--of-fs-lg); line-height: 1; }
 .of-doctab__close:hover { background: var(--of-active); color: var(--of-text); }
 .of-doctab__new { width: 26px; height: 26px; border-radius: 6px; color: var(--of-text-dim); display: grid; place-items: center; margin-bottom: 1px; }
 .of-doctab__new:hover { background: var(--of-hover); color: var(--of-text); }
@@ -736,6 +736,7 @@ sl-dropdown[open] > .of-menubtn {
 .of-layer__twist sl-icon { font-size: 10px; }
 .of-thumb { width: 26px; height: 26px; border-radius: 4px; background: repeating-conic-gradient(#6b6b73 0% 25%, #8a8a93 0% 50%) 0 0 / 8px 8px; flex: none; display: grid; place-items: center; overflow: hidden; }
 .of-thumb.icon { background: var(--of-bg-input); font-size: var(--of-fs-lg); color: var(--of-text-dim); border: 1px solid var(--of-border-soft); }
+.of-thumb.icon sl-icon { filter: drop-shadow(0 0 0.7px var(--of-text)); } /* a black layer in dark mode, a white one in light mode */
 .of-layer__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--of-fs-md); }
 .of-layer__rename { flex: 1; min-width: 0; height: 22px; background: var(--of-bg-input); border: 1px solid var(--of-accent); border-radius: 4px; padding: 0 6px; -webkit-user-select: text; user-select: text; }
 .of-layer__badge { color: var(--of-text-faint); font-size: var(--of-fs-sm); flex: none; }

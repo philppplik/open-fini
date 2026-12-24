@@ -71,6 +71,7 @@ export { FRAME_PRESETS };
 
 /** The in-app clipboard of Proto layers (shared by every open design). */
 let clipboard = null;
+let copiedMedia = null; // the images of the design copied from (by reference; pasting picks those it needs)
 
 /**
  * Reads the Proto model of a document once (older schemas migrate; a newer or invalid model opens read-only) and makes
@@ -323,6 +324,7 @@ export function mountProto(host, doc, app) {
   root.addEventListener("copy", (e) => {
     if (!clip || !onCanvas(e) || !ctl.selection.length) return;
     clipboard = E.copyNodes(prj.model, ctl.selection);
+    copiedMedia = prj.model.media;
     clip.writeClipEvent(e, clip.clipOf(prj.model, ctl.selection));
     e.preventDefault();
     app.emit("commands");
@@ -330,6 +332,7 @@ export function mountProto(host, doc, app) {
   root.addEventListener("cut", (e) => {
     if (!clip || !onCanvas(e) || !ctl.selection.length || info.readOnly) return;
     clipboard = E.copyNodes(prj.model, ctl.selection);
+    copiedMedia = prj.model.media;
     clip.writeClipEvent(e, clip.clipOf(prj.model, ctl.selection));
     e.preventDefault();
     api.deleteSelection();
@@ -662,6 +665,7 @@ export function mountProto(host, doc, app) {
     copy() {
       if (!ctl.selection.length) return false;
       clipboard = E.copyNodes(prj.model, ctl.selection);
+      copiedMedia = prj.model.media;
       const model = prj.model;
       const sel = ctl.selection.slice();
       import("./paste.js").then((P) => P.writeSystemClipboard(P.clipOf(model, sel))).catch(() => {});
@@ -672,6 +676,9 @@ export function mountProto(host, doc, app) {
       if (!api.copy()) return false;
       api.deleteSelection();
       return true;
+    },
+    get copiedMedia() {
+      return copiedMedia;
     },
     get canPaste() {
       // the system clipboard may hold something too (it is read when pasting)
@@ -709,7 +716,7 @@ export function mountProto(host, doc, app) {
         const sy = Math.min(...src.map((n) => n.y ?? 0));
         if (u && src.some((n) => m.nodes[n.id])) offset = [Math.round(u.x + u.w + 100 - sx), Math.round(u.y - sy)];
       }
-      const res = E.pasteNodes(m, clipboard, { parent, page: ctl.page, offset });
+      const res = E.pasteNodes(m, clipboard, { parent, page: ctl.page, offset, media: copiedMedia });
       if (!res) return null;
       const out = api.apply(res.op, t("Paste"));
       if (out) {

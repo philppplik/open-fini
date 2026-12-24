@@ -6,6 +6,20 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Code: work with files can be undone.** Deleting, renaming, importing and replacing in files take one Ctrl+Z, and a deleted file has an *Undo* button in its message; before, a deleted file was gone for good. Dropping a picture on the page no longer replaces another one with the same name. The first style of an element is one undo step.
+- **Code: new folders show up** in the Explorer and are saved with the document. Files with Windows line ends keep them, and selecting an element marks the right code; uploaded files in the old Windows encoding keep their umlauts.
+- **Vibe: chats keep their messages.** Starting to edit a message, then writing in another chat cut that chat off; a retry that could not start dropped the old answer. The list of chats no longer ends at 80, and two OpenFini windows no longer remove each other's chats from it.
+- Proto: layers copied to another design arrive with their components, variables, styles and images. Before, pasting was refused as soon as a layer used one of them, and a pasted component lost the connection between its properties and its layers.
+- Ctrl+S (⌘S) saves while you type a text on the Proto canvas and in multi-line fields of the panels, with what you just typed.
+- Umlauts and accents survive when an SVG or web page saved in an older Windows encoding is imported into Proto or opened as a drawing.
+- The PDF import dialog and the import report follow the language of the app.
+- Icons that were missing: headings 4 to 6 in the Code Studio elements, the Proto plugin commands and one entry of *What's New*.
+- Office: Ctrl+K opens the command palette in spreadsheets, slides and whiteboards; there it did nothing, because it is *Link* in text documents.
+- Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
+- Mail merge: file names of single letters have no double spaces where a character is not allowed.
+- German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that

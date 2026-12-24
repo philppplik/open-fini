@@ -249,20 +249,27 @@ class VibeStore extends Emitter {
   async loadChat(id) {
     return (await kvGet(K.chat(id))) || null;
   }
+  /**
+   * Changes the stored list of chats, not this window's copy of it: another window may have added some meanwhile.
+   * One change at a time, several chats can finish together.
+   */
+  #updateChats(fn) {
+    const run = async () => {
+      this.chats = fn(((await kvGet(K.chats)) || this.chats).slice());
+      await this.#save(K.chats, this.chats, "chats");
+    };
+    return (this.#chatsQueue = this.#chatsQueue.then(run, run));
+  }
+  #chatsQueue = Promise.resolve();
+
   async saveChat(chat) {
     const meta = { id: chat.id, title: chat.title, updated: Date.now(), model: chat.model || "", ...(chat.parent?.id ? { parent: chat.parent.id } : {}) };
-    const i = this.chats.findIndex((c) => c.id === chat.id);
-    if (i >= 0) this.chats[i] = meta;
-    else this.chats.unshift(meta);
-    this.chats.sort((a, b) => b.updated - a.updated);
-    this.chats = this.chats.slice(0, 80);
     await kvSet(K.chat(chat.id), chat);
-    await this.#save(K.chats, this.chats, "chats");
+    await this.#updateChats((list) => [meta, ...list.filter((c) => c.id !== chat.id)].sort((a, b) => b.updated - a.updated));
   }
   async deleteChat(id) {
-    this.chats = this.chats.filter((c) => c.id !== id);
     await kvDelete(K.chat(id));
-    await this.#save(K.chats, this.chats, "chats");
+    await this.#updateChats((list) => list.filter((c) => c.id !== id));
   }
 
   // ---- knowledge index (serialized by the RAG engine)

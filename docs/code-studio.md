@@ -24,7 +24,8 @@ Open it with the **Code** button in the header, **Alt+4**, *Studio ▸ Code Stud
   *Open Folder* as a one-file project (Markdown and LaTeX get a live preview). See [frameworks.md](frameworks.md#markdown).
 * **Import**: *Import a folder…* or *Import files…* on the start screen, or drag a folder onto the Explorer.
 * A new or imported project is stored **inside the `.ofini` document** (`web/files/…`) next to your design pages, so one file
-  holds the artwork *and* the site. Autosave and *Save* cover both.
+  holds the artwork *and* the site. Autosave and *Save* cover both, also empty folders. Deleting, renaming, importing and
+  *Replace all* are undone with Ctrl+Z.
 * An **opened folder** is edited [on disk](#folders-on-disk).
 
 ## Folders on disk

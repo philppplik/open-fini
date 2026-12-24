@@ -55,7 +55,7 @@ export function createAssetsPanel(ws) {
           ...assetMenuItems(ws, path),
           "-",
           { label: "Copy path", icon: "link-45deg", run: () => navigator.clipboard?.writeText(path) },
-          { label: "Delete", icon: "trash3", run: async () => ((await confirmDialog({ title: "Delete asset", message: `Delete “${path}”?`, ok: "Delete", danger: true })) ? web.remove(path) : null) },
+          { label: "Delete", icon: "trash3", run: async () => ((await confirmDialog({ title: "Delete asset", message: `Delete “${path}”?`, ok: "Delete", danger: true })) ? ws.removeFile(path) : null) },
         ] });
       });
       grid.append(t);
@@ -79,8 +79,10 @@ export function createAssetsPanel(ws) {
   }
   function background(path) {
     if (!ws.selection) return app.toast("Select an element first.", "warning", 1800);
-    const css = ws.ensureStylesheet(ws.page);
-    ws.setStyle({ "background-image": `url("${relativeRef(css, path)}")`, "background-size": "cover", "background-position": "center" });
+    ws.step(() => {
+      const css = ws.ensureStylesheet(ws.page);
+      ws.setStyle({ "background-image": `url("${relativeRef(css, path)}")`, "background-size": "cover", "background-position": "center" });
+    });
   }
 
   async function upload() {
@@ -89,7 +91,7 @@ export function createAssetsPanel(ws) {
   }
   async function add(entries) {
     try {
-      const res = await importInto(web, entries, { prefix: "assets", confirmReplace: (paths) => confirmDialog({ title: "Replace assets?", message: `${paths.length} asset${paths.length === 1 ? "" : "s"} already exist. Replace?`, ok: "Replace", cancel: "Keep existing" }) });
+      const res = await importInto(ws, entries, { prefix: "assets", confirmReplace: (paths) => confirmDialog({ title: "Replace assets?", message: `${paths.length} asset${paths.length === 1 ? "" : "s"} already exist. Replace?`, ok: "Replace", cancel: "Keep existing" }) });
       app.toast(`Added ${res.added + res.replaced} asset${res.added + res.replaced === 1 ? "" : "s"} to assets/.`, "success", 1800);
     } catch (err) {
       app.toast(err.message, "danger", 5000);
