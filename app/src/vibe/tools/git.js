@@ -5,6 +5,7 @@ import { gitServiceFor } from "../../ui/code/git-service.js";
 import { getSecret } from "../../ui/code/secrets.js";
 import { confirmDialog } from "../../ui/dialogs.js";
 import { vibeStore } from "../store.js";
+import { hiddenFile } from "../disk-files.js";
 
 const clip = (s, n = 12000) => (s.length > n ? `${s.slice(0, n)}\n… (${s.length - n} more characters)` : s);
 
@@ -53,17 +54,19 @@ export function gitTools(app) {
       path: S.str("File path; omit for all changed files"), staged: S.bool("Compare the staged version with HEAD"), commit: S.str("Show this commit's change instead (id or revision)"),
     }, [], async (a) => {
       const s = await svc();
+      const shown = (p) => !hiddenFile(app, s.web, p);
+      if (a.path && !shown(a.path)) throw new Error(`“${a.path}” usually holds keys or passwords, so it is not sent to the AI provider. Continue without it.`);
       if (a.commit) {
         const oid = s.repo.resolve(a.commit);
         if (!oid) throw new Error(`Unknown commit “${a.commit}”.`);
         const info = await s.commitInfo(oid);
-        const files = a.path ? info.changes.filter((c) => c.path === a.path) : info.changes;
+        const files = info.changes.filter((c) => (a.path ? c.path === a.path : shown(c.path)));
         const parts = [`${oid.slice(0, 7)} ${info.message.split("\n")[0]}`];
         for (const f of files.slice(0, 30)) parts.push(await s.unifiedDiff(f.path, { commit: oid }));
         return clip(parts.join("\n"));
       }
       const st = await s.refresh();
-      const list = a.path ? [a.path] : st.changes.map((c) => c.path);
+      const list = a.path ? [a.path] : st.changes.map((c) => c.path).filter(shown);
       const parts = [];
       for (const p of list.slice(0, 40)) {
         const c = st.changes.find((x) => x.path === p);

@@ -14,7 +14,7 @@ import { createViewportBar, createRulers, attachHandles } from "./viewport-ui.js
 import { t } from "../../i18n/index.js";
 import { bridgeSource } from "./bridge.js";
 import { internetBlocked, scriptsBlocked } from "../../core/security.js";
-import { previewFrame } from "./preview-frame.js";
+import { previewFrame, previewSource } from "./preview-frame.js";
 import { withOfflinePreviewCsp } from "../../core/network.js";
 import { internetBanner, protectedBanner } from "../protected-banner.js";
 import { usesData } from "../../appdata/module.js";
@@ -282,7 +282,7 @@ export class PreviewPane extends Emitter {
 
   /** Where the page's files come from: the project, plus what a single page loads from elsewhere (linked-files.js). */
   get files() {
-    return this.ws.linked?.source || this.web.live || this.web.source;
+    return previewSource(this.web, this.ws.linked?.source || this.web.live || this.web.source);
   }
 
   showPage(path) {

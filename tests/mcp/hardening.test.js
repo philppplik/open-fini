@@ -6,8 +6,9 @@ import { fieldsOf, plain } from "../../app/src/engine/mcp/protocol.js";
 import { WebProject } from "../../app/src/core/web.js";
 import { REAL_APP } from "../../app/src/core/real-app.js";
 import { internetBlocked } from "../../app/src/core/security.js";
-import { previewFrame } from "../../app/src/ui/code/preview-frame.js";
-import { asking, client, codeUI, host, personEdits, setup } from "./harness.js";
+import { previewFrame, previewSource } from "../../app/src/ui/code/preview-frame.js";
+import { WriteLock } from "../../app/src/vibe/locks.js";
+import { RECT, asking, client, codeUI, host, ids, onDisk, personEdits, setup } from "./harness.js";
 import { QUIET_MS, askPerson, guardInput } from "../../app/src/mcp/prompt.js";
 
 test.after(() => host.stopMcp({ prefs: {} }, { keepPref: true }));
@@ -162,4 +163,139 @@ test("a website that an agent changed has no internet in its preview until the p
   web.internetOk = true;
   assert.equal(shown().sandbox, "allow-scripts allow-popups");
   assert.equal(web.web.settings.agentChanged, true);
+});
+
+// ------------------------------------------------------------------ permissions taken back
+
+test("Pause, Revoke and Look only stop a change that waits for its turn", async () => {
+  const stops = {
+    pause: (app) => host.setClientPaused(app, ids.stop, true),
+    revoke: (app, A) => host.setDocScope(app, ids.stop, A.id, "deny"),
+    forgetGrant: (app, A) => host.setDocScope(app, ids.stop, A.id, null),
+    read: (app, A) => host.setDocScope(app, ids.stop, A.id, "read"),
+    look: (app) => host.setProfile(app, ids.stop, "look"),
+  };
+  for (const [what, stop] of Object.entries(stops)) {
+    const { app, A } = await setup("stop", { A: "write" });
+    await host.setProfile(app, ids.stop, "work");
+    await host.setClientPaused(app, ids.stop, false);
+    const lock = new WriteLock();
+    app.vibeHub = { lock };
+    const c = await client("stop");
+    const release = await lock.acquire("chat");
+    const p = c.run("add_shape", RECT);
+    await wait(30);
+    await stop(app, A);
+    release();
+    assert.equal((await p).ok, false, what);
+    assert.equal(A.pages[0].root.children.length, 0, what);
+    assert.equal(lock.busy, false);
+  }
+});
+
+test("Pause stops a plan between its steps, and a step that was agreed to", async () => {
+  const { app, A } = await setup("steps", { A: "write" });
+  const c = await client("steps");
+  let n = 0;
+  const insert = A.insert;
+  A.insert = function (...a) {
+    if (++n === 2) host.setClientPaused(app, ids.steps, true);
+    return insert.apply(this, a);
+  };
+  const steps = Array.from({ length: 6 }, () => ({ tool: "add_shape", args: RECT }));
+  const r = await c.run("run_plan", { steps, stopOnError: false });
+  assert.ok(A.pages[0].root.children.length < 6, r.text);
+  assert.ok(A.history.entries.length <= 1, "what it did is still one undo step");
+  // an answer that comes when the person has already taken the permission back
+  let access = "write";
+  const x = await asking(app, () => [{ id: A.id, title: "A", access, writable: true, active: true }], () => ((access = "deny"), true));
+  assert.equal((await x.run("add_comment", { text: "hi" })).ok, false);
+  assert.equal(x.asked.length, 1);
+});
+
+// ------------------------------------------------------------------ files
+
+test("files with keys stay closed, whichever tool names them and however they are written", async () => {
+  for (const disk of [true, false]) {
+    const { app, web } = await setup("keys", { Web: "write" });
+    web.web.create(".env", "API_KEY=topsecret");
+    web.web.create("conf/server.pem", "topsecret");
+    if (disk) onDisk(web);
+    app.prefs.aiReadSecrets = true; // the person's choice for OpenFini's assistant
+    codeUI(app, web);
+    const c = await client("keys");
+    const bad = [
+      ["read_file", { path: ".env" }], ["read_file", { path: "./x/../.ENV" }], ["read_file", { path: ".env. " }], ["render_markdown", { path: ".env" }],
+      ["rename_file", { from: ".env", to: "notes.txt" }], ["rename_file", { from: "conf", to: "public" }], ["rename_file", { from: "index.html", to: ".env.local" }],
+      ["write_file", { path: ".env", content: "x" }], ["edit_file", { path: ".env", oldText: "API", newText: "x" }], ["delete_file", { path: "conf" }],
+      ["git_diff", { path: ".env" }], ["get_page_outline", { page: ".env" }], ["add_comment", { text: "x", at: { path: ".env", line: 1 } }],
+      ["run_plan", { steps: [{ tool: "rename_file", args: { from: ".env", to: "a.txt" } }] }],
+    ];
+    for (const [tool, input] of bad) {
+      const r = await c.run(tool, input);
+      assert.match(r.text, /holds keys or passwords/, `${tool} ${JSON.stringify(input)}`);
+      assert.doesNotMatch(r.text, /topsecret/);
+    }
+    assert.deepEqual(web.web.paths.sort(), [".env", "conf/server.pem", "index.html"]);
+    assert.doesNotMatch((await c.call("run_read_tool", { tool: "file_search", input: { query: "secret" } })).text, /topsecret/);
+    // a page of an agent cannot load them either
+    const src = previewSource({ settings: { agentChanged: true } }, web.web.source);
+    assert.equal(src.readText(".env"), null);
+    assert.equal(src.readBytes("conf/server.pem"), null);
+    assert.ok(!src.list().includes(".env"));
+    assert.ok(src.readText("index.html"));
+  }
+});
+
+test("git_diff leaves files with keys out, named or not", async () => {
+  const { app, web } = await setup("diff", { Web: "write" });
+  codeUI(app, web);
+  web.web.create(".env", "API_KEY=one");
+  const { gitServiceFor } = await import("../../app/src/ui/code/git-service.js");
+  const git = gitServiceFor(app, web.web);
+  await git.ready();
+  await git.init({ branch: "main" });
+  await git.commit("first", { all: true });
+  web.web.setText(".env", "API_KEY=two");
+  web.web.setText("index.html", "<p>new</p>");
+  const c = await client("diff");
+  const diff = async (input) => (await c.call("run_read_tool", { tool: "git_diff", input })).text;
+  assert.match(await diff({}), /new/);
+  for (const input of [{}, { commit: "HEAD" }, { path: ".env" }, { path: ".env", commit: "HEAD" }]) assert.doesNotMatch(await diff(input), /API_KEY/);
+});
+
+test("files that other programs run ask each time in a folder on disk, with the reason", async () => {
+  const { app, web } = await setup("prog");
+  onDisk(web);
+  codeUI(app, web);
+  web.web.create("cfg/x.json", "{}");
+  const docs = () => [{ id: web.id, title: "Web", access: "write", writable: true, active: true }];
+  for (const profile of ["work", "docs", "free"]) {
+    const x = await asking(app, docs, () => false, { profile });
+    const names = [".vscode/tasks.json", ".VSCODE/tasks.json", ".vscode./tasks.json", ".claude/settings.json", ".cursor/mcp.json", ".mcp.json", ".mcp.json.", ".envrc", ".git/hooks/pre-commit", ".github/workflows/ci.yml", "package.json", "sub/package.json", "VSCODE~1/tasks.json", ".latexmkrc", "CLAUDE.md"];
+    for (const path of names) assert.equal((await x.run("write_file", { path, content: "{}" })).code, "not_allowed", path);
+    assert.equal((await x.run("rename_file", { from: "cfg", to: ".vscode" })).code, "not_allowed");
+    assert.equal(x.asked.length, names.length + 1);
+    assert.ok(x.asked.every((q) => q.kind === "programs" && /other programs/.test(q.reason)));
+    assert.match((await x.run("run_plan", { steps: [{ tool: "write_file", args: { path: ".envrc", content: "x" } }] })).text, /cannot run inside/);
+    assert.ok((await x.run("write_file", { path: `ok-${profile}.html`, content: "<p>" })).ok);
+  }
+  assert.ok(!web.web.paths.some((p) => /vscode|mcp|package/i.test(p)));
+});
+
+// ------------------------------------------------------------------ comments
+
+test("resolving or answering a comment asks while a room is open, also through the proto tools", async () => {
+  const { app, A } = await setup("room");
+  const { getComments } = await import("../../app/src/ui/collab/comments-host.js");
+  const th = getComments(app).addThread(A, { kind: "doc" }, "Please check");
+  const docs = () => [{ id: A.id, title: "A", access: "write", writable: true, active: true }];
+  const x = await asking(app, docs, () => false, { comments: async () => ({ threads: () => A.comments, authorId: "me", commit: () => true }) });
+  assert.ok((await x.run("resolve_comment", { thread_id: th.id })).ok);
+  assert.equal(x.asked.length, 0);
+  app.collab = { session: { state: "open" } };
+  const reply = { thread_id: th.id, text: "Done" };
+  for (const r of [await x.run("resolve_comment", { thread_id: th.id, reopen: true }), await x.run("proto_reply_comment", reply), await x.call("proto_reply_comment", { ...reply, document: A.id })]) assert.equal(r.ok, false, r.text);
+  assert.deepEqual(x.asked.map((q) => [q.tool, q.kind]), [["resolve_comment", "send"], ["proto_reply_comment", "send"], ["proto_reply_comment", "send"]]);
+  assert.equal(x.asked[1].fields.find((f) => f.name === "text").value, "Done");
 });

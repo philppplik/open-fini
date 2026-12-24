@@ -22,6 +22,7 @@ import { undoRun, undoRunCheck } from "../vibe/run-undo.js";
 import { historyMark, mergeSince } from "../extensions/history.js";
 import { toolClass } from "../engine/mcp/policy.js";
 import { ToolError } from "../engine/mcp/protocol.js";
+import { filesOf, programFile, secretFile } from "../engine/mcp/files.js";
 import { CATALOG } from "../engine/mcp/providers/proto.js";
 import { BUILTIN_SKILL_LIST, PACK_SKILL_LIST, hydrateSkill, renderSkill, slugify } from "../ai/skills.js";
 
@@ -42,6 +43,8 @@ const NO_DOCUMENT = new Set(["list_templates", "list_libraries", "search_package
 
 /** Changing tools that take data from another document: they see everything the agent may read. */
 const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart", "office_mail_merge"]);
+/** Tools whose result the other people of an open room see at once. */
+const SHARED = new Set(["resolve_comment", "proto_reply_comment"]);
 /** The one tool that connects two documents and changes both. */
 const CHANGES_OTHERS = new Set(["proto_code_link"]);
 
@@ -113,7 +116,8 @@ function viewOf(app, { doc, visible, opened, page = null }) {
       if (key === "docs") return [...new Set([...visible(), ...opened])].filter((d) => target.docs.includes(d));
       if (key === "officeUI" || key === "codeUI" || key === "protoUI" || key === "worldUI" || key === "sceneUI") return ui(key);
       if (key === "vibeHub") return undefined; // chats, memory and keys of the assistant
-      if (key === "prefs") return { ...target.prefs };
+      if (key === "prefs") return { ...target.prefs, aiReadSecrets: false }; // that setting is for OpenFini's assistant
+      if (key === "hideSecrets") return true; // also in projects inside a document (vibe/disk-files.js ▸ hiddenFile)
       if (Object.hasOwn(own, key)) return own[key];
       const v = Reflect.get(target, key, self);
       // the emitter keeps its listeners in a private field, which only the app object has
@@ -189,17 +193,41 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     return contexts.get(s);
   }
 
-  /** The tools for one call. What they find through `lookup` is limited to this document. */
-  function toolsFor(s, doc, opened, name, page) {
+  /** Refuses files with keys and passwords, whichever tool names them and whatever for. */
+  function guardFiles(doc, input) {
+    const hit = doc?.web && filesOf(doc.web, input).find(secretFile);
+    if (hit) throw new ToolError(`“${hit}” usually holds keys or passwords. Agents cannot read, change, move or delete it. Continue without it.`, { code: "not_allowed" });
+  }
+  /** The class of this one call when it is stricter than the class of the tool, else null. Refuses what is never allowed. */
+  function classFor(id, name, input) {
+    if (id) guardFiles(byId(id), input); // before the person is asked
+    if (SHARED.has(name)) return app.collab?.session?.state === "open" ? "ask:send" : null;
+    const web = id && byId(id).web;
+    return web?.disk && name !== "run_plan" && catalog().get(name)?.cls !== "read" && filesOf(web, input).some(programFile) ? "ask:programs" : null;
+  }
+
+  /**
+   * The tools for one call. What they find through `lookup` is limited to this document, and each step of a script or
+   * plan asks `still` first, so that Pause and a permission taken back stop it.
+   */
+  function toolsFor(s, doc, opened, name, page, still = () => {}) {
+    const reads = catalog().get(name)?.cls === "read";
     const view = viewOf(app, { doc, visible: () => visibleDocs(s, doc, name), opened, page });
     let byName = null;
     const inner = (name) => {
-      const x = s.closed ? null : catalog().get(name); // a script of an agent that was forgotten meanwhile stops
-      return x && (x.cls === "read" || x.cls === "write") ? byName.get(name) : undefined;
+      const x = catalog().get(name);
+      if (!x || !(x.cls === "read" || (x.cls === "write" && !reads))) return undefined;
+      const t = byName.get(name);
+      return t && { ...t, run: async (input, c) => {
+        still();
+        guardFiles(doc, input);
+        if (classFor(doc?.id, name, input)) throw new Error(`“${name}” asks the person here, so it cannot run inside a script or plan. Call it directly.`);
+        return t.run(input, c);
+      } };
     };
     const ctx = {
       ...contextOf(s), images: null, knowledge: null, memory: null, skills: [], attachments: () => [], files: journal, chatId: chatOf(s),
-      labelPrefix: `MCP · ${agentName(s)}`, lookup: inner, toolNames: () => [...byName.keys()].filter(inner), allowed: (name) => !!inner(name), policy: () => false,
+      labelPrefix: `MCP · ${agentName(s)}`, lookup: inner, toolNames: () => [...byName.keys()].filter((n) => inner(n)), allowed: (name) => !!inner(name), policy: () => false,
     };
     byName = new Map(createOpenFiniTools(view, ctx).map((t) => [t.name, t]));
     return byName;
@@ -223,11 +251,12 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     }
   }
 
-  async function run(s, id, name, input, page = null) {
+  async function run(s, id, name, input, { page = null, still } = {}) {
     const opened = [];
     const doc = id ? byId(id) : null;
+    guardFiles(doc, input);
     if (doc?.web && kind === "app" && STUDIO_OF[groupOf.get(name)] === "code" && app.doc !== doc) throw new Error("A website project has to be in front before its tools work. Call show_document first.");
-    const t = toolsFor(s, doc, opened, name, page).get(name);
+    const t = toolsFor(s, doc, opened, name, page, still).get(name);
     if (!t) throw new Error(`${name} is not available here.`);
     const reads = catalog().get(name).cls === "read";
     const webs = reads ? [] : [doc, ...(CHANGES_OTHERS.has(name) ? visibleDocs(s, doc, name) : [])].map((d) => d?.web).filter(Boolean);
@@ -313,12 +342,13 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
     return { undone: 1 };
   }
 
-  async function undo(id, s, count) {
+  async function undo(id, s, count, still = () => {}) {
     const doc = byId(id);
     let undone = 0;
     let reason;
     for (const e of activity.filter((x) => x.agent === agentId(s) && x.doc === id && x.run && !x.undone).reverse()) {
       if (undone >= count) break;
+      still();
       const r = await undoOne(doc, e.run);
       if (!r.undone) {
         reason = r.reason;
@@ -393,6 +423,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
       signature: (x) => tsSignature(forSearch(x)).replace(": Promise<any>", ""),
       run,
       question,
+      classFor,
       version: (id) => versionOf(byId(id)),
       changes,
       state,
@@ -404,7 +435,7 @@ export function createRunner({ app, documents, onOpen = () => {}, kind = "app", 
         const [name, args] = pictureOf(doc);
         const page = kindOf(doc) === "design" && a.page ? doc.pages[a.page - 1] : null; // the tool draws the page in front
         if (kindOf(doc) === "design" && a.page && !page) throw new ToolError(`There is no page ${a.page}. The document has ${doc.pages.length}.`, { code: "not_found" });
-        return (await run(s, id, name, args(a), page)).out;
+        return (await run(s, id, name, args(a), { page })).out;
       },
       undo,
       log: (s, limit) => activity.filter((e) => e.agent === agentId(s)).slice(-limit).reverse().map(({ at, tool, docTitle, ok, error, undone }) => ({ at: new Date(at).toISOString(), tool, ...(docTitle ? { document: docTitle } : {}), ok, ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })),

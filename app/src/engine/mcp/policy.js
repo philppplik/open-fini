@@ -29,7 +29,7 @@ const NO = "never";
 /** Kinds of "ask" that a person can waive with an elevated profile. Everything else asks every time, in every profile. */
 const WAIVABLE = new Set(["export", "history"]);
 /** Kinds that change the document or act in its name, so the agent needs the right to change it before it may even ask. */
-const NEEDS_WRITE = new Set(["history", "network", "publish"]);
+const NEEDS_WRITE = new Set(["history", "network", "publish", "programs"]);
 /** What the approval prompt and the refusal say about a kind. */
 export const ASK_REASON = Object.freeze({
   create: "it opens a new document in your window",
@@ -39,6 +39,7 @@ export const ASK_REASON = Object.freeze({
   send: "other people would see it",
   publish: "it publishes on the internet",
   logs: "it reads the app's own log",
+  programs: "other programs on this computer run such a file or follow it",
 });
 
 /** Group (vibe/tools/index.js ▸ TOOL_GROUPS) → [class of its reading tools, class of its changing tools], or "never". */

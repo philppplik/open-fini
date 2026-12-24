@@ -2,12 +2,24 @@
 // changed the project (mcp/runner.js sets `web.settings.agentChanged`), the page has no internet until the person allows
 // it for this preview: what an agent wrote could otherwise send away what is in the project.
 //
+//   previewSource(web, source) → source
 //   previewFrame(app, doc, html, { sandbox }) → { sandbox, srcdoc }
 //
 // A policy inside the page cannot stop the page from opening another address in its own frame. So the page is put into a
 // second frame, whose policy allows no address at all, and messages between the page and the app are passed on.
+import { secret } from "../../core/disk-text.js";
 import { OFFLINE_PREVIEW_CSP, withOfflinePreviewCsp } from "../../core/network.js";
 import { internetBlocked } from "../../core/security.js";
+
+/**
+ * What a page can load from the project. A page that an agent wrote gets no files with keys: a tool that looks at the
+ * page would show them to the agent.
+ */
+export function previewSource(web, source) {
+  if (!web.settings.agentChanged) return source;
+  const open = (fn) => fn && ((p, ...more) => (secret(String(p)) ? null : fn.call(source, p, ...more)));
+  return { ...source, list: () => source.list().filter((p) => !secret(p)), readText: open(source.readText), readBytes: open(source.readBytes) };
+}
 
 const LOCKED_SANDBOX = "allow-scripts allow-forms"; // no popups, no dialogs, no downloads
 const LOCKED_CSP = OFFLINE_PREVIEW_CSP.replace(/frame-src [^;]*/, "frame-src 'none'");

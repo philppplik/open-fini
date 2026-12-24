@@ -110,16 +110,16 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     return r;
   }
 
-  /** A connection the person forgot or blocked does nothing more, also when a call of it was still waiting. */
+  /** A connection the person forgot, blocked or paused does nothing more, also when a call of it was still waiting. */
   function alive(s) {
     if (s.closed) throw new RpcError(ERR.DENIED, "The OpenFini user ended this connection.");
+    if (host.paused?.(s)) throw new RpcError(ERR.DENIED, `The OpenFini user paused this client. Stop here and tell them; they can continue it in ${SETTINGS_PATH}.`);
   }
 
   async function requireScope(s, need) {
     const sc = await scopeOf(s);
     alive(s);
     if (sc === "deny") throw new RpcError(ERR.DENIED, `The OpenFini user did not allow this client. They can change that in ${SETTINGS_PATH}.`);
-    if (host.paused?.(s)) throw new RpcError(ERR.DENIED, `The OpenFini user paused this client. Stop here and tell them; they can continue it in ${SETTINGS_PATH}.`);
     if (!sc) throw new RpcError(ERR.DENIED, "Waiting for the OpenFini user to allow this client in the app. Ask them to answer the prompt, then try again.", { code: "waiting" });
     await host.refresh?.();
     if (need === "write" && sc !== "write") throw new RpcError(ERR.DENIED, `This client may only read. The OpenFini user can allow changes in ${SETTINGS_PATH}.`);
@@ -167,10 +167,11 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
   }
 
   /** Runs one change of a document: rate limit, version check, lock and history tags of the host, saving. */
-  async function change(s, doc, call, fn, { expected = null } = {}) {
+  async function change(s, doc, call, fn, { expected = null, check = null } = {}) {
     rateLimit(s);
     const body = async () => {
       alive(s);
+      check?.(); // the person may have taken the permission back while the call waited
       guardVersion(s, doc, expected); // under the lock: nobody else changes it between the check and the change
       try {
         return await fn();
@@ -185,7 +186,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
 
   // ------------------------------------------------------------------------------------------ tools
 
-  const core = { host, now, requireDoc, patient, change, saw, rateLimit, callTool };
+  const core = { host, now, alive, requireDoc, patient, change, saw, rateLimit, callTool };
   const proto = protoProvider(core);
   core.protoTools = proto.tools;
   const providers = [...(host.suite ? [suiteProvider(core)] : []), proto];
@@ -220,10 +221,11 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
         const { document, ...rest } = args;
         const doc = t.entry.noDoc ? null : p.docId(s, document);
         note.doc = doc;
-        if (doc) await requireDoc(s, doc, t.entry.scope);
+        const access = doc ? await requireDoc(s, doc, t.entry.scope) : null;
+        const pass = doc && main.permit ? await main.permit(s, { name, title: t.title, description: t.description, cls: t.entry.scope }, access, doc, rest) : null;
         if (doc && t.entry.scope === "write") {
           if (!t.entry.comments && !host.documents(s).find((d) => d.id === doc)?.writable) throw new ToolError("This design cannot be changed (it is read-only in OpenFini).");
-          out = await change(s, doc, note, () => p.run(s, t, doc, rest, note));
+          out = await change(s, doc, note, () => p.run(s, t, doc, rest, note), { expected: pass?.version, check: pass?.check });
         } else {
           out = await p.run(s, t, doc, rest, note);
           if (doc) saw(s, doc);

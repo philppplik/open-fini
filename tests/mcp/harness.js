@@ -126,3 +126,5 @@ export function codeUI(app, doc) {
   } } };
   return () => (app.codeUI = null);
 }
+/** Makes the project of `doc` a folder on disk, without a disk. */
+export const onDisk = (doc) => Object.assign(doc.web, { disk: {}, settle: async () => {}, load: async () => {}, sync: async () => {}, peekAll: async () => new Map(doc.web.paths.map((p) => [p, doc.web.text(p)])), edits: async (fn) => ({ result: await fn(), kept: [] }) });

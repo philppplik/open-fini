@@ -5,8 +5,9 @@
 // host.suite (src/mcp/runner.js builds it for the app and for `ofini mcp --file`):
 //   catalog() → Map(name → { name, title, description, schema, cls, group, studio, keywords, needsDoc })
 //   search(query, { studio, limit }, extra) → tools, best first      signature(tool) → one line
-//   run(s, docId | null, name, args) → { out, opened: [{ id, title }] }
+//   run(s, docId | null, name, args, { still }) → { out, opened: [{ id, title }] }
 //   question?(s, docId | null, name, args) → Promise<string>   what the tool itself asks a person, with the destination
+//   classFor?(docId | null, name, args) → class | null   the class of this one call when it is stricter than the tool's
 //   version(docId) → number          changes(docId, s) → [{ by, what, at }], newest first
 //   state(docId, s) → plain facts     outline(docId, s) → value      picture(docId, s, { page, id, maxSize }) → content
 //   undo(docId, s, steps) → { undone, reason? }     show?(docId, s)     log(s, limit) → entries
@@ -135,27 +136,48 @@ export function suiteProvider(core) {
     if (problems.length) throw new ToolError(`${problems.slice(0, 4).join("; ")}. The call is ${S.signature(t)}`, { code: "invalid_input", retry: true });
   }
 
-  async function permit(s, t, access, doc, input) {
+  /** Decides one call by what the person allows right now. Throws when it is refused. @returns the kind to ask about, or null */
+  function mayRun(s, t, cls, access, doc) {
     const canChange = docs(s).some((d) => (d.access || s.scope) === "write");
-    const d = decide(t.cls, { profile: S.profile(s).id, access, canChange });
-    if (d.do === "run") return null;
+    const d = decide(cls, { profile: S.profile(s).id, access, canChange });
     if (d.do === "refuse") {
       if (d.why === "profile") throw new ToolError(`You may only look. The person can allow changes in ${SETTINGS_PATH}.`, { code: "not_allowed" });
       if (d.why === "document") throw new ToolError(`You may only read “${about(s, doc)?.title || "this document"}”. The person can allow changes in ${SETTINGS_PATH}.`, { code: "not_allowed" });
       throw new ToolError(`OpenFini does not offer “${t.name}” to agents.`, { code: "not_allowed" });
     }
-    if (!S.approve) throw new ToolError(`“${t.name}” needs a person to agree, because ${ASK_REASON[d.kind]}, and nobody can be asked without the OpenFini window. Use the app, or the ofini command for this.`, { code: "needs_person" });
+    return d.do === "ask" ? d.kind : null;
+  }
+
+  /**
+   * Everything a call needs before it runs, with a question to the person when its class says so.
+   * @returns {{ check(): void, version: number | null }} `check` repeats the decision with the permissions of that moment:
+   *   it runs again under the lock, before each step of a script and after an answer. `version`: a yes was for this one
+   */
+  async function permit(s, t, access, doc, input) {
+    const cls = S.classFor?.(doc, t.name, input) || t.cls;
+    const check = (approved) => {
+      core.alive(s);
+      const now = doc ? about(s, doc) : null;
+      if (doc && !now) throw new ToolError("The person took back your permission for this document.", { code: "not_allowed" });
+      const kind = mayRun(s, t, cls, doc ? (now.access === "ask" ? "deny" : now.access || s.scope) : null, doc);
+      if (kind && !approved) throw new ToolError(`Your permission to run “${t.name}” without a question ended. Repeat the call; the person is asked.`, { code: "conflict", retry: true });
+    };
+    const kind = mayRun(s, t, cls, access, doc);
+    if (!kind) return { check: () => check(false), version: null };
+    const reason = ASK_REASON[kind];
+    if (!S.approve) throw new ToolError(`“${t.name}” needs a person to agree, because ${reason}, and nobody can be asked without the OpenFini window. Use the app, or the ofini command for this.`, { code: "needs_person" });
     const asksNow = async () => plain((await S.question?.(s, doc, t.name, input)) || "", 400);
     const asks = await asksNow();
     const at = doc ? S.version(doc) : null;
-    const question = S.approve(s, { tool: t.name, title: plain(t.title), asks, kind: d.kind, reason: ASK_REASON[d.kind], doc: doc ? { id: doc, title: plain(about(s, doc)?.title) } : null, fields: fieldsOf(input), input, version: at });
+    const question = S.approve(s, { tool: t.name, title: plain(t.title), asks, kind, reason, doc: doc ? { id: doc, title: plain(about(s, doc)?.title) } : null, fields: fieldsOf(input), input, version: at });
     const answer = await core.patient(question.answer);
     if (answer === null) throw new ToolError("The person has not answered yet. Tell them that OpenFini is waiting for them, then repeat exactly the same call.", { code: "waiting", retry: true });
     if (answer && !question.take()) return permit(s, t, access, doc, input); // another equal call used the answer
     if (!answer) throw new ToolError(`The person said no to “${t.name}”. Do not ask again; tell them what you wanted to do and why.`, { code: "not_allowed" });
     // the yes was for what the person saw
     if ((doc && S.version(doc) !== at) || (await asksNow()) !== asks) throw new ToolError("The document changed while the person was asked. Nothing was done. Call get_state, then repeat the call; the person is asked again.", { code: "conflict", retry: true });
-    return at;
+    check(true);
+    return { check: () => check(true), version: at };
   }
 
   const size = (v) => (typeof v === "string" ? v.length : JSON.stringify(v ?? null).length);
@@ -182,19 +204,20 @@ export function suiteProvider(core) {
     const doc = t.needsDoc || document ? docId(s, document) : null;
     note.doc = doc;
     const access = doc ? await core.requireDoc(s, doc, t.cls === "write" ? "write" : "read") : null;
-    const approved = await permit(s, t, access, doc, input);
+    const pass = await permit(s, t, access, doc, input);
+    const still = { still: pass.check };
     if (t.cls === "read") {
-      const { out } = await S.run(s, doc, t.name, input);
+      const { out } = await S.run(s, doc, t.name, input, still);
       if (doc) core.saw(s, doc);
       return answer(doc, out, doc ? { about: DATA_NOTE } : {});
     }
     if (doc && access === "write" && t.cls !== "create") {
       if (!about(s, doc)?.writable) throw new ToolError("This document cannot be changed: it is read-only in OpenFini.", { code: "not_allowed" });
-      const { out } = await core.change(s, doc, note, () => S.run(s, doc, t.name, input), { expected: version ?? approved });
+      const { out } = await core.change(s, doc, note, () => S.run(s, doc, t.name, input, still), { expected: version ?? pass.version, check: pass.check });
       return answer(doc, out);
     }
     core.rateLimit(s);
-    const { out, opened } = await S.run(s, doc, t.name, input);
+    const { out, opened } = await S.run(s, doc, t.name, input, still);
     for (const d of opened || []) core.saw(s, d.id);
     return answer(opened?.[0]?.id || doc, out, opened?.length ? { opened } : {});
   }
@@ -273,7 +296,7 @@ export function suiteProvider(core) {
         const doc = (note.doc = docId(s, a.document));
         await core.requireDoc(s, doc, "write");
         note.scope = "write";
-        const r = await S.undo(doc, s, a.steps || 1);
+        const r = await S.undo(doc, s, a.steps || 1, () => core.alive(s));
         core.saw(s, doc);
         await host.committed?.(doc, s);
         if (!r.undone) throw new ToolError(r.reason, { code: "conflict" });
@@ -379,6 +402,8 @@ export function suiteProvider(core) {
   return {
     id: "suite",
     guarded: true,
+    /** The same rules for the tools of another provider: `t` { name, title, description, cls }. */
+    permit,
     tools: () => own,
     extra,
     resolve,

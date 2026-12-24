@@ -383,6 +383,7 @@ const REASONS = {
   network: N_("It uses the internet."),
   send: N_("Other people will see it."),
   publish: N_("It publishes on the internet."),
+  programs: N_("Other programs on your computer run this file or follow what it says."),
   logs: N_("It reads OpenFini's own log, which can contain file names."),
 };
 /** Asks the user about one step of an agent (approvals.js). What the agent wrote is shown field by field, as data. */
