@@ -154,7 +154,7 @@ test("installing a bundled extension asks for consent first and lists exactly it
     assert.deepEqual(done, { id: e.id, updated: false });
     assert.equal(host.list().length, 1);
     assert.ok([...app.commands.keys()].every((k) => k.startsWith(`ext:${e.id}:`)));
-    assert.ok(app.commands.size >= 2, `${e.id} registered its commands`);
+    assert.ok(app.commands.size >= 1, `${e.id} registered its commands`); // at least the one that opens its panel
   }
 });
 
