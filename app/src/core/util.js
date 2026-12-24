@@ -139,6 +139,8 @@ export function h(tag, attrs, ...children) {
     }
   } else if (attrs != null) children.unshift(attrs);
   appendChildren(el, children);
+  // Shoelace keeps the real control in its shadow root, where a name on the element itself is not heard
+  if (name.startsWith("sl-") && attrs?.["aria-label"]) customElements.whenDefined(name).then(() => el.updateComplete).then(() => el.shadowRoot?.querySelector("input,button")?.setAttribute("aria-label", el.getAttribute("aria-label")));
   return el;
 }
 
@@ -149,6 +151,9 @@ function appendChildren(el, children) {
     else el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
 }
+
+/** The nodes to hand to the DOM's own append() and replaceChildren(), which print null and false as words. */
+export const kids = (...list) => list.filter((x) => x != null && x !== false);
 
 export function empty(el) {
   while (el.firstChild) el.removeChild(el.firstChild);

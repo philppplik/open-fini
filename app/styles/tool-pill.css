@@ -38,7 +38,7 @@
 .of-toolpill__btn:hover:not(:disabled) { background: var(--of-hover); }
 .of-toolpill__btn:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
 .of-toolpill__btn:disabled { opacity: 0.4; cursor: default; }
-.of-toolpill__btn.is-primary { background: var(--of-accent-soft); color: var(--of-accent); font-weight: 600; }
+.of-toolpill__btn.is-primary { background: var(--of-accent-soft); color: var(--of-text); font-weight: 600; }
 .of-toolpill__btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--of-accent) 28%, transparent); }
 @media (max-width: 640px) { .of-toolpill__text { display: none; } .of-toolpill { padding-left: 6px; } }
 @media (prefers-reduced-motion: reduce) { .of-toolpill { transition: none; } }

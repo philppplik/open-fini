@@ -505,7 +505,8 @@ sl-dropdown[open] > .of-menubtn {
 .of-doctab.active { background: var(--of-accent-soft); color: var(--of-text); font-weight: 600; }
 .of-doctab__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-doctab__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--of-accent); flex: none; }
-.of-doctab__close { width: 18px; height: 18px; border-radius: 4px; color: var(--of-text-faint); font-size: var(--of-fs-lg); line-height: 1; }
+.of-doctab__close { width: 18px; height: 18px; border-radius: 4px; color: var(--of-text-dim); font-size: var(--of-fs-lg); line-height: 1; }
+.of-doctab.active .of-doctab__close { color: var(--of-text); }
 .of-doctab__close:hover { background: var(--of-active); color: var(--of-text); }
 .of-doctab__new { width: 26px; height: 26px; border-radius: 6px; color: var(--of-text-dim); display: grid; place-items: center; margin-bottom: 1px; }
 .of-doctab__new:hover { background: var(--of-hover); color: var(--of-text); }

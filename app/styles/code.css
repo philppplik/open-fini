@@ -62,7 +62,7 @@
 .of-codebar__withbadge { position: relative; display: inline-flex; }
 .of-codebar__badge {
   position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
-  background: var(--of-danger); color: #fff; font: 700 9px/14px var(--of-font); text-align: center; pointer-events: none;
+  background: #c62832; color: #fff; font: 700 9px/14px var(--of-font); text-align: center; pointer-events: none;
 }
 .of-codebar__bps .of-seg__btn { padding: 0 7px; }
 

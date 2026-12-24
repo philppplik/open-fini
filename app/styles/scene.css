@@ -125,6 +125,7 @@
 .of-scene-tl__vbar, .of-scene-tl__hbar { scrollbar-width: thin; }
 .of-scene-tl__hname { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-scene-tl__head[data-kind="audio"] .of-scene-tl__hname { color: #34d399; }
+.sl-theme-light .of-scene-tl__head[data-kind="audio"] .of-scene-tl__hname { color: #047857; }
 .of-scene-tl__hbtn { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 3px; background: none; color: var(--of-text-dim); cursor: pointer; font-size: var(--of-fs-md); }
 .of-scene-tl__hbtn:hover { background: var(--of-hover); color: var(--of-text); }
 .of-scene-tl__hbtn[aria-pressed="true"] { color: var(--of-accent); }

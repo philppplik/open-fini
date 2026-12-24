@@ -357,6 +357,7 @@ export function mountProto(host, doc, app) {
   });
 
   // ------------------------------------------------------------------------------------------- keyboard
+  let leave = false;
   root.addEventListener("keydown", (e) => {
     const el = e.composedPath?.()[0] || e.target;
     if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest?.(".of-proto-layers")) return;
@@ -389,13 +390,15 @@ export function mountProto(host, doc, app) {
       case "Backspace":
         return done(), api.deleteSelection();
       case "Escape":
+        leave = !ctl.selection.length; // Escape, then Tab: out of the canvas from anywhere
         return done(), api.selectParent();
       case "Enter":
         if (!e.shiftKey && ctl.selection.length === 1 && prj.model.nodes[ctl.selection[0]]?.type === "text") return done(), api.editText(ctl.selection[0]);
         if (!e.shiftKey && ctl.selection.length === 1 && canEdit(prj.model.nodes[ctl.selection[0]])) return done(), api.editVector(ctl.selection[0]);
         return done(), e.shiftKey ? api.selectParent() : api.selectChildren();
       case "Tab":
-        return done(), selectSibling(e.shiftKey ? -1 : 1);
+        if ((leave && !ctl.selection.length) || !selectSibling(e.shiftKey ? -1 : 1)) return (leave = false); // the browser moves the focus on
+        return done();
       case "ArrowLeft":
       case "ArrowRight":
       case "ArrowUp":
@@ -442,9 +445,11 @@ export function mountProto(host, doc, app) {
     const id = ctl.selection[ctl.selection.length - 1];
     const n = m.nodes[id];
     const sibs = indexOf(m).get(n ? (n.parent ?? pageKey(n.page)) : pageKey(ctl.page));
-    if (!sibs.length) return;
-    const i = n ? sibs.indexOf(id) : -1;
-    ctl.select([sibs[(i + dir + sibs.length) % sibs.length]]);
+    // Tab walks from the first layer to the last and then on to the next control, Shift+Tab the other way
+    const i = n ? sibs.indexOf(id) : dir > 0 ? -1 : sibs.length;
+    if (!sibs[i + dir]) return false;
+    ctl.select([sibs[i + dir]]);
+    return true;
   }
 
   // ------------------------------------------------------------------------------------------- API
