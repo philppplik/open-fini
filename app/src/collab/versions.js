@@ -6,7 +6,7 @@
 // oldest automatic snapshots go first, then the oldest named ones. Versions made by or for an external agent (`by`) have
 // a small quota of their own (MAX_PER_AGENT per document) and only ever replace versions of the same agent. The copy that
 // OpenFini makes before an agent's changes (reason "agent") holds the person's work: it counts like the person's own
-// automatic versions, and nothing an agent does removes it. Nothing here leaves the device; "send version to
+// automatic versions, and only a newer copy of the same document replaces the oldest of them (MAX_SAFETY). Nothing here leaves the device; "send version to
 // room" is a file transfer done by the session.
 //
 // Meta = { id, docId, docName, name, note, author, ts, bytes, auto: boolean, reason?: "restore"|"remote"|... }
@@ -17,6 +17,7 @@
 //     .list(docId?)  .add({ doc meta, bytes, thumb })  .bytes(id)  .thumb(id)  .rename(id, name, note)  .remove(id)  .clear()
 export const MAX_PER_DOC = 30;
 export const MAX_PER_AGENT = 10;
+export const MAX_SAFETY = 10; // copies made before agents' changes, per document
 export const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 const INDEX_KEY = "versions.index";
 const dataKey = (id) => `versions.data.${id}`;
@@ -54,10 +55,13 @@ export function planAdd(index, meta, { maxPerDoc = MAX_PER_DOC, maxBytes = MAX_T
   return { index: next, evict };
 }
 
-/** An agent's version replaces the oldest ones of the same agent and document, and nothing else. */
+/**
+ * An agent's version replaces the oldest ones of the same agent and document, and nothing else. A copy of the person's
+ * work (made once for each state of theirs) replaces the oldest copies: the one of their latest state is the new one.
+ */
 function planAgent(index, meta, maxBytes) {
   const mine = index.filter((v) => ofAgent(v) && v.by === meta.by && v.docId === meta.docId).sort((a, b) => a.ts - b.ts);
-  const evict = ofAgent(meta) ? mine.splice(0, Math.max(0, mine.length + 1 - MAX_PER_AGENT)) : [];
+  const evict = ofAgent(meta) ? mine.splice(0, Math.max(0, mine.length + 1 - MAX_PER_AGENT)) : index.filter((v) => v.by && !ofAgent(v) && v.docId === meta.docId).sort((a, b) => a.ts - b.ts).slice(0, -(MAX_SAFETY - 1));
   let total = [...index, meta].reduce((s, v) => s + (v.bytes || 0), 0) - evict.reduce((s, v) => s + (v.bytes || 0), 0);
   while (total > maxBytes && mine.length) {
     const v = mine.shift();

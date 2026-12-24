@@ -58,6 +58,8 @@ const CHANGES_OTHERS = new Set(["proto_code_link"]);
 /** What tools keep on the app while they work: an agent gets its own, so the person's clipboard and text style stay. */
 const OWN_STATE = new Set(["clip", "textStyle", "tableSel", "sliceSel"]);
 
+const inVersion = new WeakMap(); // document → the person's last step that is in a version, also after the server starts again
+
 /** The selection and page of a document: getters of the app, plain fields of the stand-in without a window. */
 const OF_DOCUMENT = new Set(["selection", "activePage", "active"]);
 
@@ -298,7 +300,6 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
 
   // ------------------------------------------------------------------------------------------ changes
 
-  const inVersion = new WeakMap(); // document → the person's last step that is in a version
   /**
    * The undo history has a size limit. Before the steps of an agent can push out steps of the person, the document is
    * kept as an automatic version, once for each state the person made.
