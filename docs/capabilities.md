@@ -12,7 +12,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Pixel | 45 | 19 | 3 | 53 | 3 | 17 | 0 |
 | Layout | 50 | 20 | 9 | 54 | 10 | 20 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 53 | 0 |
-| Vibe | 13 | 37 | 22 | 37 | 2 | 5 | 0 |
+| Vibe | 13 | 39 | 24 | 39 | 2 | 5 | 0 |
 | Document | 108 | 28 | 6 | 37 | 8 | 28 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 19 | 0 |
@@ -23,8 +23,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Sound | 9 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
-| Whole app | 80 | 68 | 43 | — | 18 | 34 | 27 |
-| **Total** | **1119** | **441** | **153** | — | **105** | **374** | **87** |
+| Whole app | 80 | 68 | 43 | — | 18 | 34 | 28 |
+| **Total** | **1119** | **443** | **155** | — | **105** | **374** | **88** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -35,9 +35,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
 * Studios without MCP tools: Sound.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 352 of 441.
-* Assistant tools no skill names: 126 of 441.
-* Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
+* Assistant tools an external agent can call over MCP: 352 of 443.
+* Assistant tools no skill names: 128 of 443.
+* Size of all tool definitions together: about 102k tokens (4 characters per token, an estimate).
 * Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1119. The others have no link to a tool yet.
 
 ## Items per studio
@@ -87,9 +87,9 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, vibe (10): `vibe.newChat`, `vibe.stop`, `vibe.stopAll`, `vibe.tabActivity`, `vibe.tabCanvas`, `vibe.tabKnowledge`, `vibe.tabModels`, `vibe.tabSkills`, `vibe.tabTools`, `vibe.undoRun`
 * Commands, voice (3): `voice.close`, `voice.dictate`, `voice.talk`
-* Assistant tools (37): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
+* Assistant tools (39): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `suggest_capability`, `update_plan`, `task_ledger`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * Skills (2): `multi-agent-project-lead`, `studio-guide-vibe`
-* Assistant tools not offered over MCP (32): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `find_tools`, `call_tool`, `read_result`, `restore_checkpoint`, `propose_plan`, `create_app`, `check_app`, `run_app`
+* Assistant tools not offered over MCP (34): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `suggest_capability`, `update_plan`, `task_ledger`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `find_tools`, `call_tool`, `read_result`, `restore_checkpoint`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * CLI commands (0): none
 
 ### Document
@@ -196,7 +196,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools with names of their own (12): `list_documents`, `get_state`, `find_tools`, `describe_tools`, `run_read_tool`, `run_tool`, `take_picture`, `read_skill`, `undo_my_changes`, `show_document`, `read_log`, `list_studio_tools`
 * Assistant tools not offered over MCP (46): `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_security_status`, `run_doctor`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `get_save_target`, `read_chat`, `share_document`, `get_sharing_status`, `list_shared_documents`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
-* CLI commands (27): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `extension list`, `extension show`, `extension run`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `setup`, `version`, `help`, `completion`
+* CLI commands (28): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `studios`, `extension list`, `extension show`, `extension run`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `setup`, `version`, `help`, `completion`
 
 ## Registry reference
 
