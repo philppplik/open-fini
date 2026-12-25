@@ -5,6 +5,7 @@
 //   so rhythms on another grid stay visible and are never moved by themselves.
 //
 //   GRIDS, stepOf(p), stepsOf(p), cells(p, note) → Map(step → hit), rowsOf(instrument, p) → [{ note, name, role, pad }]
+//   soloRows(model, rows) → a model for the plan in which only these rows sound
 //   roleOf(pad, note)              kick | snare | hat | cymbal | tom | perc | bass: colors, variations and fills need it
 //   setCell(p, id, note, step, { velocity?, extras? } | null, { cycle? }) → ops
 //   paintCells(p, id, note, { <step>: { velocity?, extras? } | null }, { cycle? }) → ops       several cells at once
@@ -56,6 +57,19 @@ export function rowsOf(instrument, p) {
   const pads = instrument?.pads || {};
   const notes = new Set([...Object.keys(pads), ...Object.keys(p?.lanes || {})]);
   return [...notes].map(Number).sort((a, b) => a - b).map((note) => ({ note, name: pads[note]?.name || "", role: roleOf(pads[note], note), pad: pads[note] || null }));
+}
+/** The model with only some rows of a kit switched on: `rows` { <track>: [notes] }. Personal, so it never enters the song. */
+export function soloRows(model, rows = {}) {
+  const alone = Object.entries(rows).filter(([id, notes]) => notes.length && own(model.tracks, id) && model.instruments[model.tracks[id].inst]?.type === "drums");
+  if (!alone.length) return model;
+  const instruments = { ...model.instruments };
+  for (const [id, notes] of alone) {
+    const inst = instruments[model.tracks[id].inst];
+    const played = trackClips(model, id).flatMap((c) => Object.keys(model.patterns[c.pattern]?.lanes || {}));
+    const all = new Set([...Object.keys(inst.pads || {}), ...played]);
+    instruments[model.tracks[id].inst] = { ...inst, pads: Object.fromEntries([...all].map((n) => [n, notes.includes(Number(n)) ? inst.pads?.[n] || {} : { ...inst.pads?.[n], mute: true }])) };
+  }
+  return { ...model, instruments };
 }
 export const rolesOf = (instrument, p) => Object.fromEntries(rowsOf(instrument, p).map((r) => [r.note, r.role]));
 

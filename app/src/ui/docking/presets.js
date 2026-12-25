@@ -4,7 +4,7 @@
 // one column on the right with two tab groups, exactly the dock of OpenFini 1.1.
 import { fromSpec, mirror, setRegionSize } from "./model.js";
 
-/** Arrangements per studio and preset id: regions with their tab groups (see model.js ▸ fromSpec). */
+/** Arrangements per studio and preset id: regions with their tab groups (see model.js ▸ fromSpec). `narrow`: for windows where the docks are drawers. */
 export const PRESETS = {
   vector: {
     typography: { right: [["type", "appearance"], ["layers", "history"]] },
@@ -25,6 +25,13 @@ export const PRESETS = {
   scene: {
     motion: { left: [["scene-effects"]], right: [["scene-inspector"]], sizes: { left: 260, right: 360 } },
     audio: { left: [["scene-media"]], right: [["scene-inspector"]], sizes: { left: 232, right: 340 } },
+  },
+  sound: {
+    // pads and steps side by side with the timeline above them; in a narrow window they share one place
+    beat: {
+      left: [["sound-library"]], bottom: [["sound-pads"], ["sound-steps"]], sizes: { left: 216, bottom: 420 }, shares: { bottom: [0.32, 0.68] },
+      narrow: { left: [["sound-library"]], bottom: [["sound-pads", "sound-steps"]], sizes: { bottom: 440 } },
+    },
   },
   world: {
     modeling: { right: [["world-outliner"], ["world-properties"]], sizes: { right: 300 } },
@@ -55,7 +62,8 @@ export function essentialsSpec(studio) {
  * and where a reopened panel goes back to.
  */
 export function baseLayout(studioId, studio, state = {}) {
-  const spec = PRESETS[studioId]?.[state.preset] || essentialsSpec(studio);
+  const preset = PRESETS[studioId]?.[state.preset];
+  const spec = (preset?.narrow && globalThis.matchMedia?.("(max-width: 960px)").matches && preset.narrow) || preset || essentialsSpec(studio);
   let L = fromSpec(spec);
   if (Number.isFinite(state.width)) L = setRegionSize(L, "right", state.width);
   if (state.side === "left") L = mirror(L);

@@ -7,14 +7,17 @@
 //                                                     English text marked with N_. Equal `coalesce` texts merge (a drag)
 //   ws.plan() → the plan of the model with the current solo (cached)
 //   ws.session                                        personal, never saved: { tracks: [ids], clips: [ids], solo: [ids],
-//                                                     snap: ticks | 0, loop: [from, to] in ticks | null, view: {} }
+//                                                     snap: ticks | 0, loop: [from, to] in ticks | null, view: {},
+//                                                     rows: { <track>: [notes] } drums of a kit that are heard alone }
 //   ws.set(changes)                                   changes the session; ids that no longer exist are dropped by themselves
 //   ws.runtime                                        platform/sound/index.js
 //   ws.transport                                      { playing, position(), start(frames?), stop(), toggle(), seek(frames) }
+//   ws.trigger(track, note, velocity) → release()    plays a note at once, also while stopped
 //   ws.on(event, fn) → off()                          "model" | "session" | "transport" | "frame" (each picture while
 //                                                     playing) | "problem"
 //   ws.onKey(fn) → off()                              fn(event) → true when it used the key; the last one added is asked
-//                                                     first. Not called while a text field, a menu or a dialog has the keys
+//                                                     first. Not called while a text field, a menu or a dialog has the keys;
+//                                                     a focused button keeps only Space, Enter and the arrows
 //
 // A part is made by `mount…(ws) → { el, show?(), destroy?() }` and updates itself on the events above. Panels get their
 // place from the docking engine (ids "sound-…", ui/panels/index.js).
@@ -27,6 +30,7 @@ import { compilePlan } from "../engine/sound/plan.js";
 import { errorText, openModel } from "../engine/sound/validate.js";
 import { ticksToFrames } from "../engine/sound/time.js";
 import { own } from "../engine/sound/model.js";
+import { soloRows } from "../engine/sound/patterns.js";
 import { mountTransport } from "./transport/index.js";
 import { mountArrange, mountDetails } from "./arrange/index.js";
 import { mountMixer } from "./mixer/index.js";
@@ -50,7 +54,7 @@ export function mountSound(host, doc, app) {
   const events = new Emitter();
   const keys = [];
   const runtime = createSoundRuntime();
-  let planned = null; // { model, solo, plan }
+  let planned = null; // { model, solo, rows, plan }
   let loaded = null; // the plan the runtime has
   let raf = 0;
   let active = false;
@@ -62,7 +66,7 @@ export function mountSound(host, doc, app) {
     readOnly: opened.readOnly,
     newer: opened.newer,
     problems: opened.problems,
-    session: (prj.view.sound ||= { tracks: [], clips: [], solo: [], snap: 240, loop: null, view: {} }),
+    session: (prj.view.sound ||= { tracks: [], clips: [], solo: [], rows: {}, snap: 240, loop: null, view: {} }),
     model: () => prj.model,
     on: (event, fn) => events.on(event, fn),
     run(op, label, { coalesce = null } = {}) {
@@ -94,13 +98,23 @@ export function mountSound(host, doc, app) {
       return res.ids;
     },
     plan() {
-      if (planned?.model !== prj.model || planned.solo !== ws.session.solo) planned = { model: prj.model, solo: ws.session.solo, plan: compilePlan(prj.model, { solo: ws.session.solo }) };
+      const { solo, rows } = ws.session;
+      if (planned?.model !== prj.model || planned.solo !== solo || planned.rows !== rows) planned = { model: prj.model, solo, rows, plan: compilePlan(soloRows(prj.model, rows), { solo }) };
       return planned.plan;
     },
     set(changes) {
       Object.assign(ws.session, changes);
       events.emit("session", changes);
-      if (changes.solo) refresh();
+      if (changes.solo || changes.rows) refresh();
+      if (changes.loop !== undefined && runtime.playing) ws.transport.start(intoLoop(runtime.position())).catch(() => {});
+    },
+    trigger(track, note, velocity) {
+      if (ws.readOnly) return () => {};
+      if (loaded) return runtime.trigger(track, note, velocity);
+      let release = null;
+      let over = false;
+      refresh(true).then(() => ((release = runtime.trigger(track, note, velocity)), over && release()), (err) => app.toast(err.message, "danger", 6000));
+      return () => ((over = true), release?.());
     },
     onKey(fn) {
       keys.unshift(fn);
@@ -162,6 +176,11 @@ export function mountSound(host, doc, app) {
     loaded = plan;
     await (first ? runtime.load(plan, mediaOf) : runtime.patch(plan));
   }
+  /** The same place in the bar, inside the loop of the session. */
+  const intoLoop = (at) => {
+    const [a, b] = ws.session.loop?.map((x) => ticksToFrames(prj.model, x)) || [0, Infinity];
+    return at >= a && at < b ? at : a + ((((at - a) % (b - a)) + (b - a)) % (b - a));
+  };
   const mediaOf = async (id) => prj.model.media[prj.model.sources[id]?.media] || null;
 
   function frame() {
@@ -171,9 +190,11 @@ export function mountSound(host, doc, app) {
     raf = requestAnimationFrame(frame);
   }
 
-  const inField = (el) => !!el?.closest?.("input, textarea, select, button, [contenteditable=''], [contenteditable='true'], [role='menu'], sl-menu, sl-dialog, sl-select, sl-range, dialog");
+  const inField = (el) => !!el?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='menu'], sl-menu, sl-dialog, sl-select, sl-range, dialog");
+  /** Space, Enter and the arrows work the control that has the focus; letters stay free for pads and shortcuts. */
+  const ofControl = (e) => /^( |Enter|Arrow.*|Home|End)$/.test(e.key) && !!e.target?.closest?.("button, a, summary, [role='tab']");
   function onKeydown(e) {
-    if (e.defaultPrevented || inField(e.target) || document.querySelector("sl-dialog[open]")) return;
+    if (e.defaultPrevented || ofControl(e) || inField(e.target) || document.querySelector("sl-dialog[open]")) return;
     if (keys.some((fn) => fn(e))) return e.preventDefault();
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (e.code === "Space") ws.transport.toggle();
