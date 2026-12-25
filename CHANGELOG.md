@@ -7,6 +7,13 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Presentations designed like in a design program** ([guide](docs/office-slides.md#editor)):
+  - Smart guides with equal gaps, groups, align and distribute, crop, pictures cut to shapes, 22 shapes, icons, gradients, shadows, transparency and a *Format* panel; a small bar at the selection has what is needed most.
+  - *Layout suggestions* arrange the text and pictures you have as cards, steps, a panel or a large statement; color sets and font pairs change the whole presentation.
+  - Gradient, picture and video backgrounds, sections, several slides selected at once, format painter.
+  - New transitions, among them *Morph*, which moves objects from one slide to the next; slides can go on by themselves.
+  - Presenter view with an audience window for a second screen, all slides at a glance, a laser pointer and larger notes.
+  - PowerPoint and OpenDocument files keep these looks and bring in gradients, crops, freeforms, groups, sections and the graphics of masters and layouts.
 - **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
 - **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause, block and forget. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
 - **Agents cannot get around you**: questions start on *No* and show the real destination; *Pause* also stops what waits; files with keys stay closed, however their path is written; files that other programs run ask each time; a website that an agent changed has no internet in its preview and works on a copy of its data until you allow it; and your undo steps and versions are never replaced by an agent's ([details](docs/security.md#mcp-server-for-coding-agents)).

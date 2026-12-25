@@ -17,6 +17,13 @@ guide: [wiki ▸ Presentation App](../wiki/Presentation-App.md).
 | DOM rendering (canvas, thumbnails, show) | `app/src/office/slides/slide-dom.js` |
 | Editor UI | `app/src/office/slides/view.js` |
 | Slide show and presenter view | `app/src/office/slides/present.js` |
+| Look of objects: shapes, gradients, crops, effects, outlines (pure) | `app/src/office/slides/look.js` |
+| Groups, align, distribute, format painter (pure); smart guides | `app/src/office/slides/objects.js`, `guides.js` |
+| Layout suggestions, color sets, font pairs (pure) | `app/src/office/slides/suggest.js` |
+| Drag, resize, crop; Format panel and bar at the selection | `app/src/office/slides/gestures.js`, `look-panel.js` |
+| Icons, picture and video backgrounds (lazy) | `app/src/office/slides/insert.js` |
+| Slide transitions with morph | `app/src/office/slides/transitions.js` |
+| Looks in PowerPoint and OpenDocument files | `app/src/office/slides/drawingml.js`, `odf-look.js` |
 | Object animations: model, player, panel, file parts | `app/src/office/slides/anim.js`, `anim-player.js`, `anim-panel.js`, `anim-io.js` |
 | Charts from spreadsheet ranges (lazy) | `app/src/office/slides/sheet-link.js` |
 | Native chart parts (PowerPoint `c:chartSpace`, OpenDocument chart objects) | `app/src/office/slides/chart-xml.js` |
@@ -24,7 +31,7 @@ guide: [wiki ▸ Presentation App](../wiki/Presentation-App.md).
 | Menus | `app/src/studios/office.js` (`officeKinds: ["slides"]`) |
 | Vibe tools | `app/src/vibe/tools/office-slides.js` (group **Presentation**) |
 | Styles | `app/styles/office-slides.css` (linked at runtime by `view.js`) |
-| Tests | `tests/office/slides.test.js`, `tests/office/slides-depth.test.js`, `tests/office/slides-anim.test.js`, `tests/journeys/slide-animations.journey.mjs` |
+| Tests | `tests/office/slides.test.js`, `tests/office/slides-depth.test.js`, `tests/office/slides-anim.test.js`, `tests/office/slides-look.test.js`, `tests/office/slides-look-files.test.js`, `tests/journeys/slide-animations.journey.mjs`, `tests/journeys/slides-design.journey.mjs` |
 
 Everything is lazy. Start-up only gains the five menu rows; the commands, the context-menu providers and the stylesheet
 are added the first time a deck is shown.
@@ -35,16 +42,19 @@ Plain JSON, immutable values; every change is one `commitOffice` step (undo, his
 
 ```
 Deck    { version: 1, size: { w, h } (px, 96 per inch; 960 × 540 = 16:9), theme, meta: { title }, slides[], media{},
-          master: { elements[], footer: { text, date, autoDate, dateFormat, number, skipTitle } },
+          master: { elements[], background?, footer: { text, date, autoDate, dateFormat, number, skipTitle } },
           layouts: { <layout id>: [[role, x, y, w, h]] } }
-Slide   { id, ord, layout, background: null | { color } | { media }, elements[], notes, transition: { type, duration },
-          hidden?, hideMaster? }
+Slide   { id, ord, layout, background: null | { color } | { gradient } | { media, video? }, elements[], notes,
+          transition: { type, duration, dir?, after? }, section? (name of the section that starts here), hidden?,
+          hideMaster? }
 Element { id, z, type: text | shape | image | table | chart, x, y, w, h, rot, ph?, text?, style?, spans?, shape?, fill?,
-          stroke?, strokeWidth?, media?, rows?, chart?, source?, flipH?, flipV?, levels? }
+          stroke?, strokeWidth?, media?, rows?, chart?, source?, flipH?, flipV?, levels?,
+          gradient?, opacity?, shadow?, dash?, ends?, path?, crop?, mask?, group?, twin?, part? }   (look.js)
 Span    { start, end, bold?, italic?, underline?, color?, font?, size? }   offsets into text; overrides the element style
 ```
 
-* **Layouts** (`title`, `title-content`, `section`, `two-content`, `title-only`, `blank`) are placeholder boxes as
+* **Layouts** (`title`, `title-content`, `section`, `two-content`, `title-only`, `picture-right`, `picture-left`,
+  `quote`, `blank`) are placeholder boxes as
   fractions of the slide. `applyLayout` moves placeholders (`ph`: title, subtitle, body, body2) to the new boxes and keeps
   their text; other elements stay. `deck.layouts` holds the layouts the user edited (`layoutPh(deck, id)` returns the
   edited or built-in boxes); editing a layout re-applies it to every slide that uses it, `resetLayout` restores it.
@@ -94,16 +104,17 @@ Span    { start, end, bold?, italic?, underline?, color?, font?, size? }   offse
 | `.ppt` (97-2003) | | | the "convert first" dialog |
 
 Read: slides, size, theme colors and fonts, text boxes and placeholders (positions inherited from layout and master when
-the slide has none), basic shapes (rectangle, rounded rectangle, ellipse, triangle, diamond, arrow, line), pictures,
-tables (text), solid and picture backgrounds (slide, layout or master), speaker notes, fade and push-style transitions,
-hidden slides, group contents (ungrouped), bold, italic, underline, color, typeface and size runs inside a text box (as
+the slide has none), shapes and freeforms, gradients, transparency, shadows, dashes, arrowheads, pictures with crop, mask and
+outline, tables (text), solid, gradient and picture backgrounds (slide, layout or master), graphics of masters (they stay
+on the master when the file has one, otherwise they go onto the slides) and layouts, speaker notes, transitions with
+direction, length and automatic advance, morph, sections, hidden slides, groups (groups inside groups become one), bold, italic, underline, color, typeface and size runs inside a text box (as
 spans; the formatting that covers most characters becomes the box style), list levels (`lvl`, nested `text:list`),
 charts (PowerPoint chart parts and OpenDocument chart objects: type, title, categories, series names and cached
 values) and PowerPoint footer placeholders (the deck footer: footer text, slide numbers, fixed date or date field).
-The import report lists what was simplified (custom shapes, gradients, cropping, groups) and dropped (SmartArt,
+The import report lists what was simplified (rare preset shapes, other transitions) and dropped (SmartArt,
 embedded objects other than charts, media, EMF/WMF pictures).
 
-Write: a minimal valid package (one master, six layouts with the deck's edited boxes, theme, notes master, notes slides,
+Write: a minimal valid package (one master, nine layouts with the deck's edited boxes, theme, notes master, notes slides,
 media), so PowerPoint, Impress, Keynote and Google Slides open it. `exportDeck` prepares the deck first: master
 graphics become shapes on each slide; the footer becomes `dt`, `ftr` and `sldNum` placeholders in PowerPoint (with
 `a:fld` date and slide-number fields) and text boxes with `text:date` / `text:page-number` fields in OpenDocument.
@@ -112,12 +123,25 @@ charts with the theme's colors and fonts (`chart-xml.js`: a `ppt/charts/chartN.x
 `Object N/content.xml` chart object with a local data table); big number, progress and sparkline charts become
 tables of their data. Neither carries an embedded workbook, so editing the chart data in PowerPoint asks for the
 linked file. Spans become runs (`a:r` in PowerPoint, `text:span` in OpenDocument), list levels `lvl` with an indent
-per level or nested lists. The export notes say what changed. The chart parts were checked by round trips through
+per level or nested lists. Morph is written for new versions of PowerPoint with a fade for older ones; objects that belong together get the same
+`!!` name. What a format cannot hold is in the export notes: video backgrounds become their first picture; OpenDocument
+has no morph (saved as a fade), no sections and no pictures cut to a shape. The chart parts were checked by round trips through
 OpenFini's readers, not in every PowerPoint and Impress version. Codecs use the hardened ZIP and XML helpers of `engine/office/` (entry and
 size limits, no entity expansion, no path traversal).
 
 ## Editor
 
+* **Format panel** (`toggleLook`, toolbar, *Format ▸ Format Panel*): fill with color or gradient, stroke, effects, size and
+  position for the selection; without one, layout suggestions, background, transition, colors and fonts of the deck. A
+  small bar at the selection has the few things needed most.
+* **Layout suggestions** (`suggest.js`) arrange the present title, text and picture as cards, steps, panel, statement and
+  so on. Added objects are marked `part`, so the next suggestion replaces them and the text becomes one body again.
+* Color sets and font pairs change the whole deck; colors taken from the old theme, also as tints and in gradients,
+  follow (`applyTheme`).
+* **Sections** start at a slide (`section`); lists and sorter show headings that fold. Shift or Ctrl select several slides
+  for delete, duplicate, hide, move and transition.
+* Double-click a picture to crop; its side handles crop instead of distorting it. *Copy Format to Another Object* is the
+  format painter. Icons come from the sources of the Assets panel and become paths.
 * Thumbnails panel (drag to reorder, `Alt+↑/↓`, `Delete`, `Ctrl+D`), slide sorter (grid, drag, double-click opens).
 * Canvas: click / Shift-click / marquee selection, drag to move (snaps to slide edges, center and other objects; `Alt`
   disables snapping; `Shift` locks the axis), eight resize handles (`Shift` keeps proportions, pictures keep them by
@@ -168,9 +192,11 @@ so). In a room every animation is its own record (`anim:<slide>/<id>`).
 
 `F5` from the beginning, `Shift+F5` from the current slide, `Alt+F5` presenter view. Full screen when the browser allows
 it. Keys: next `→ ↓ Space Enter PageDown`, previous `← ↑ Backspace PageUp`, `Home`/`End`, number + `Enter` jumps, `B`/`W`
-black or white screen, `P` toggles the presenter view (current slide, next-slide preview, notes, timer, clock), `T`
-restarts the timer, `Esc` ends. Fade and slide-in transitions use the Web Animations API and are skipped under
-`prefers-reduced-motion`.
+black or white screen, `G` shows all slides, `L` is a laser pointer, `+`/`-` size the notes, `Shift+P` toggles the presenter view (current slide, next-slide preview, notes, timer, clock), `T`
+restarts the timer, `Esc` ends. *Audience window* in the presenter view opens the slides in a second window for a projector. Transitions
+use the Web Animations API and are skipped under `prefers-reduced-motion`. **Morph** pairs objects by `twin` (set when a
+slide is duplicated), id, title, picture or text; pairs move, turn and resize, everything else fades. Background videos
+play without sound in the show; everywhere else their first picture stands in.
 
 ## Collaboration
 
@@ -182,7 +208,8 @@ records (`blob:<id>/<i>`, collab/office-sync.js) and appear for the others once 
 ## Vibe
 
 Tools (group **Presentation**): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`,
-`slides_add_shape`, `slides_add_image` (attachment or data URI), `slides_apply_layout`, `slides_apply_theme`,
+`slides_add_shape`, `slides_edit_elements` (place, look, order, align, group of present objects), `slides_suggest_layout`,
+`slides_set_look` (color set, font pair, backgrounds), `slides_duplicate`, `slides_set_sections`, `slides_add_image` (attachment or data URI), `slides_apply_layout`, `slides_apply_theme`,
 `slides_reorder`, `slides_set_notes`, `slides_set_transition`, `slides_animate`, `slides_format_text` (mixed formatting, including font
 and size, by matched text or offsets), `slides_set_footer` (with `autoDate` and `dateFormat`), `slides_edit_master` (add/remove/clear master graphics, hide/show them per slide),
 `slides_edit_layout` (move or resize a layout placeholder, or reset), `slides_apply_design`, `slides_insert_chart` (from
@@ -194,12 +221,10 @@ footer and edited layouts. Slides are numbered from 1 or addressed by id; each c
 
 * No text autofit; numbered lists are not modeled (bullets only).
 * Charts in PowerPoint and OpenDocument files carry no embedded workbook; linked charts follow their spreadsheet only
-  while both are open. No SmartArt, audio or video.
+  while both are open. No SmartArt or audio; video only as a background.
 * Animations do not repeat, start with a click on another object, or run per word or letter. PDF and PNG show every
   object in its place.
 * One master per deck (a model with a master per slide group would touch every renderer and codec); layouts can be
   edited but not added.
-
-* Picture cropping, gradients and custom geometry are simplified on import.
 * PDF text uses the standard PDF fonts (like every PDF export in OpenFini).
-* The presenter view shares the window with the audience view (no separate audience window).
+* The audience window has not been tried with two real screens yet; mirroring the screen always works.
