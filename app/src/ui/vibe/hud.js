@@ -173,7 +173,8 @@ export function installHud(app, hub, live) {
       }
     })();
     const a = stage?.width > w ? stage : { left: 0, right: innerWidth, top: 88, bottom: innerHeight - 32 };
-    base = [(innerWidth - w) / 2, floor - he];
+    const row = document.querySelector(".of-pills").getBoundingClientRect();
+    base = [row.left + (row.width - w) / 2, floor - he];
     const spots = [
       [base[0] + state.dx, base[1] + state.dy],
       [a.left + 12, Math.min(floor, a.bottom - 12) - he],

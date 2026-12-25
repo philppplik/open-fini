@@ -75,7 +75,7 @@
 .of-skillform label small { color: var(--of-text-dim); font-weight: 400; }
 
 /* ---- AI progress pill (every studio) */
-.of-aipill { position: fixed; left: 50%; bottom: calc(var(--of-status-h, 24px) + 12px); transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 4px; max-width: min(520px, calc(100vw - 32px)); border-radius: 999px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); overflow: hidden; }
+.of-aipill { position: relative; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 4px; max-width: min(520px, 100%); border-radius: 999px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); overflow: hidden; }
 .of-aipill.hidden { display: none; }
 .of-aipill.waiting { border-color: var(--of-warn, #b45309); }
 .of-aipill { --of-shimmer-bg: var(--of-bg-raised); }
@@ -137,8 +137,6 @@
 .of-reduce-motion .of-aimark { animation: none; }
 .of-reduce-motion .of-follow__knob, .of-reduce-motion .of-follow__knob::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .of-aimark { animation: none; } .of-follow__knob, .of-follow__knob::after { transition: none; } }
-/* above the pill of the active tool (tool-pill.css) */
-body:has(.of-toolpill.is-in) .of-aipill { bottom: calc(var(--of-status-h, 24px) + 58px); }
 
 /* ---- voice bar (ui/voice-bar.js): takes the place of the AI pill while it is open */
 .of-voicebar { position: fixed; left: 50%; bottom: calc(var(--of-status-h, 24px) + 12px); transform: translateX(-50%); z-index: 1200; width: min(620px, calc(100vw - 24px)); padding: 8px 10px 6px; border-radius: 16px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); color: var(--of-text); }
