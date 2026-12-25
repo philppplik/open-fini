@@ -3,10 +3,12 @@
 // (scene/export.js ▸ exportSupport); the reasons for missing ones are shown.
 import { h, downloadName } from "../core/util.js";
 import { t } from "../i18n/index.js";
+import { activity } from "../core/activity.js";
 import { platform } from "../platform/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { duration, timecode } from "./model.js";
 import { exportScene, exportSupport, defaultBitrate } from "./export.js";
+import { exportProblem, saveProblem } from "./export-help.js";
 import { captionCues, formatSrt, formatVtt } from "./captions.js";
 
 const FORMATS = [
@@ -74,6 +76,9 @@ export async function sceneExportDialog(app) {
     bar, status);
   let abort = null;
   let busy = false;
+  const job = {}; // finished frames of an export that stopped: the next Export goes on with them
+  let ready = null; // a finished file that is not saved yet
+  for (const c of [format, size, fps, quality, range, sound]) c.addEventListener("input", () => (ready = null));
   const { dlg } = openDialog({
     title: t("Export Video"),
     body,
@@ -89,9 +94,11 @@ export async function sceneExportDialog(app) {
           abort = new AbortController();
           bar.style.display = "";
           status.textContent = t("Rendering…");
+          const task = activity.begin({ label: t("Rendering “{name}”", { name: app.doc.name }), cancel: () => abort?.abort() });
           const f = FORMATS.find((x) => x.id === format.value);
           try {
-            const res = await exportScene(ui.store, ui.model(), {
+            const res = (ready ||= await exportScene(ui.store, ui.model(), {
+              job,
               format: f.id,
               scale: +size.value,
               fps: +fps.value,
@@ -99,16 +106,33 @@ export async function sceneExportDialog(app) {
               audio: sound.checked,
               range: f.id === "png" ? { in: ui.state.t, out: ui.state.t + 1 } : range.value === "io" && model.range ? model.range : null,
               signal: abort.signal,
-              onProgress: (p) => (bar.value = Math.round(p * 100)),
-            });
+              onProgress: (p) => {
+                bar.value = Math.round(p * 100);
+                task.update({ progress: p });
+              },
+            }));
+            task.end();
             status.textContent = t("Saving…");
-            await platform.saveFile({ suggestedName: downloadName(app.doc.name, res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: f.filter, extensions: [res.ext] }] });
+            let saved;
+            try {
+              saved = await platform.saveFile({ suggestedName: downloadName(app.doc.name, res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: f.filter, extensions: [res.ext] }] });
+            } catch (err) {
+              if (err.name !== "AbortError") return void (status.textContent = `${saveProblem(err)} ${t("The finished file is kept: press Export to save it in another place.")}`);
+            }
+            if (!saved) return void (status.textContent = t("Not saved yet. Press Export to save the finished file."));
             for (const n of res.notes) app.toast(t(n), "warning", 7000);
             close();
           } catch (err) {
-            status.textContent = err.name === "AbortError" ? t("Export cancelled.") : t("The export failed: {message}", { message: err.message });
+            if (err.name === "AbortError") status.textContent = t("Export cancelled.");
+            else {
+              console.warn("Export:", err);
+              const help = exportProblem(err, { ...job, support, format: f.id });
+              if (help.format) (format.value = help.format), refresh();
+              status.textContent = `${help.text} ${help.next === "continue" ? t("Press Export to continue.") : t("Press Export to try again.")}`;
+            }
             bar.style.display = "none";
           } finally {
+            task.end();
             busy = false;
             abort = null;
           }

@@ -3,6 +3,8 @@
 // `openForeign` returns the opened document, `null` when it handled the file without opening a document (dialog,
 // cancel) and `undefined` when the file is not one of its formats.
 import { foreignFormatInfo } from "./foreign.js";
+import { t } from "../i18n/index.js";
+import { activity } from "./activity.js";
 
 export const FOREIGN_EXT = /\.(pdf|ai|eps|sketch|af|afdesign|afphoto|afpub|aftemplate|afpackage|afbrushes|afbook|indd|indt|fig|xd|cdr|pxd|kra|xcf)$/i;
 
@@ -13,7 +15,7 @@ export async function announceImport(app, doc, report, what) {
   if (report.by("flattened").length || report.by("dropped").length) {
     const { showImportReport } = await import("../ui/import-dialogs.js");
     showImportReport(report, app);
-  } else app.toast(`${what} opened (${report.summary()}). File ▸ Import Report… shows details.`, "success", 4200);
+  } else app.toast(t("{name} opened ({summary}). File ▸ Import Report… shows details.", { name: what, summary: report.localSummary() }), "success", 4200);
 }
 
 function present(app, doc, studio) {
@@ -29,13 +31,7 @@ export async function openPdfFile(app, file, { format = "PDF", offset = 0 } = {}
   const imp = await import("../core/import-pdf.js");
   const dialogs = await import("../ui/import-dialogs.js");
   const bytes = offset ? file.bytes.subarray(offset) : file.bytes;
-  app.status("Reading PDF…");
-  let src;
-  try {
-    src = await imp.openPdfWithPassword(bytes, dialogs.askPdfPassword);
-  } finally {
-    app.status("");
-  }
+  const src = await activity.run({ label: t("Reading “{name}”…", { name: file.name }) }, () => imp.openPdfWithPassword(bytes, dialogs.askPdfPassword));
   // `file.importOptions` (Vibe's open_attachment tool): import with the defaults plus these options, without the dialog
   const options = file.importOptions ? { ...imp.PDF_DEFAULTS, ...file.importOptions } : await dialogs.pdfImportDialog({ name: file.name, pages: src.pages, encrypted: src.encrypted });
   if (!options) {
@@ -61,13 +57,7 @@ export async function openPdfFile(app, file, { format = "PDF", offset = 0 } = {}
 export async function insertPdfFromFile(app, file) {
   const imp = await import("../core/import-pdf.js");
   const dialogs = await import("../ui/import-dialogs.js");
-  app.status("Reading PDF…");
-  let src;
-  try {
-    src = await imp.openPdfWithPassword(file.bytes, dialogs.askPdfPassword);
-  } finally {
-    app.status("");
-  }
+  const src = await activity.run({ label: t("Reading “{name}”…", { name: file.name }) }, () => imp.openPdfWithPassword(file.bytes, dialogs.askPdfPassword));
   const options = await dialogs.pdfImportDialog({ name: file.name, pages: src.pages, encrypted: src.encrypted, insert: true });
   if (!options) {
     src.destroy();

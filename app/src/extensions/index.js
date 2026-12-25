@@ -14,10 +14,10 @@ export async function initExtensions(app) {
   // an .ofext file opened from the OS or dropped on the window: unpack, validate and ask for consent
   app.installExtensionFile = async (file) => {
     if (/\.vsix$/i.test(file.name)) return (await import("../ui/extensions/vscode.js")).installVsixFile(app, file);
-    const [{ unpackExtension }, { consentDialog }] = await Promise.all([import("./zip.js"), import("../ui/extensions/dialogs.js")]);
+    const [{ unpackExtension }, { consentDialog }, { installed }] = await Promise.all([import("./zip.js"), import("../ui/extensions/dialogs.js"), import("../ui/extensions/install.js")]);
     try {
       const done = await host.install({ files: unpackExtension(file.bytes), source: { type: "file", name: file.name } }, consentDialog);
-      if (done) app.toast(done.updated ? "Extension updated." : "Extension installed. Find its commands under Studio ▸ Extension Commands.", "success", 3500);
+      installed(app, host, done);
       return !!done;
     } catch (err) {
       app.toast(err.message, "danger", 8000);

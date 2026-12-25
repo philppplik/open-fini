@@ -29,7 +29,7 @@ export function registerPdfCommands(app) {
     if (!nums || !nums.length) return a.toast("That page range is not valid.", "warning");
     try {
       a.status("Writing PDF…");
-      const { exportPdf } = await import("../core/io.js");
+      const { exportPdf } = await import("../core/export-vector.js");
       const bytes = await exportPdf(a, nums.map((n) => doc.pages[n - 1]));
       const res = await platform.saveFile({ suggestedName: downloadName(`${doc.name} pages ${text.replace(/\s+/g, "")}`, "pdf"), bytes, mime: "application/pdf", filters: PDF_FILTERS });
       if (res) a.toast(`Extracted ${nums.length} page${nums.length === 1 ? "" : "s"} to ${res.name}.`, "success", 2400);

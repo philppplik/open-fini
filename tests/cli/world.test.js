@@ -286,13 +286,32 @@ test("moving materials: the moment of a bake, a loop that does not fit, a previe
   assert.match((await json("world", "lint", "moving.ofini", "--rules", "animation")).findings[0].message, /repeats every 3 s/);
 });
 
+test("world send: a new film, an update of the same scene, a second clip, a copy", async () => {
+  await ok("new", "world", "send.ofini", "--template", "turntable");
+  const send = async (...a) => JSON.parse((await ok("world", "send", "send.ofini", "--to", "film.ofini", "--json", ...a)).out);
+  const first = await send();
+  assert.deepEqual([first.created, first.updated, first.start, first.linked], [true, false, 0, true]);
+  await ok("world", "apply", "send.ofini", "--ops", JSON.stringify({ op: "node.create", type: "mesh", id: "nmore", fields: { name: "More" } }), "--in-place");
+  const again = await send();
+  assert.deepEqual([again.created, again.updated, again.clip], [false, true, first.clip]);
+  const more = await send("--start", "10", "--from", "0", "--until", "1", "--transparent");
+  assert.deepEqual([more.updated, more.start, more.duration, more.transparent], [false, 10, 1, true]);
+  assert.equal(more.media, first.media);
+  const copy = await send("--copy", "--out", "other.ofini");
+  assert.equal(copy.linked, false);
+  assert.equal(existsSync(join(dir, "other.ofini")), true);
+  assert.equal((await ofini(["world", "send", "send.ofini", "--to", "film.ofini", "--camera", "nope"])).code, 2);
+  assert.notEqual((await ofini(["world", "send", "send.ofini", "--to", "send.ofini"])).code, 0);
+});
+
 test("world: the assistant's tools as commands (built from the registry)", async () => {
   assert.equal((await ofini(["new", "world", "isle.ofini", "--template", "empty"])).code, 0);
   const made = await ofini(["world", "object", "create", "isle.ofini", "--objects", '[{"type":"terrain","name":"Island","shape":"island"},{"type":"tree","name":"Tree","on":"Island"}]', "--in-place", "--json"]);
   assert.equal(made.code, 0, made.err);
   assert.equal(JSON.parse(made.out).ids.length, 2);
   assert.equal((await ofini(["world", "arrangement-apply", "isle.ofini", "--objects", "Tree", "--layout", "scatter", "--on", "Island", "--count", "9", "--in-place"])).code, 0);
-  assert.equal((await ofini(["world", "light-update", "isle.ofini", "--look", "sunset", "--out", "isle.glb"])).code, 0, "other formats through --out");
+  assert.equal((await ofini(["world", "light-update", "isle.ofini", "--look", "sunset", "--out", "isle.glb", "--texture-size", "32"])).code, 0, "other formats through --out");
+  assert.equal((await ofini(["world", "convert", "isle.ofini", "isle.obj", "--texture-size", "huge"])).code, 2);
   const text = (await ofini(["world", "scene-get", "isle.ofini", "--json"])).out;
   assert.match(text, /Island/);
   const wrong = await ofini(["world", "object-create", "isle.ofini", "--objects", '[{"type":"palace"}]', "--in-place"]);

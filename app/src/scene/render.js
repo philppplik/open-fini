@@ -185,7 +185,7 @@ function drawText(ctx, tx, anim) {
   ctx.restore();
 }
 
-// Compositions whose picture depends only on the model (no video inside, also through nesting): their rendered
+// Compositions whose picture depends only on the model (no video or 3D scene inside, also through nesting): their rendered
 // frames can be cached. A video frame shown by the viewer may lag the requested time, so video never is.
 const staticComps = new WeakMap(); // model.comps → Map(comp id → boolean)
 function isStaticComp(comps, id, seen = new Set()) {
@@ -195,7 +195,7 @@ function isStaticComp(comps, id, seen = new Set()) {
   if (seen.has(id)) return false;
   seen.add(id);
   const k = comps[id];
-  const ok = !!k && Object.values(k.clips).every((c) => c.type !== "video" && (c.type !== "comp" || isStaticComp(comps, c.comp, seen)));
+  const ok = !!k && Object.values(k.clips).every((c) => c.type !== "video" && c.type !== "world" && (c.type !== "comp" || isStaticComp(comps, c.comp, seen)));
   memo.set(id, ok);
   return ok;
 }

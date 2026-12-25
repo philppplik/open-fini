@@ -342,10 +342,52 @@ step by step in front of you, and each step is one *Undo*. The assistant
 * finds and changes materials, sets a complete light (day, golden hour, night, studio, product and others), places cameras
   that fit the subject, and makes things move;
 * looks at rendered pictures and checks for floating or hidden objects before it says that it is done;
-* sends the animation to the Scene Studio as a video clip, and exports files after asking you.
+* sends the animation to the Scene Studio as a linked clip, and exports files after asking you.
 
 The view switches from gray shapes to materials and light when there is something to see. If you choose another shading, it
 stays. The same functions work without a window: `ofini world object-create` and others ([command line](cli.md#world-scenes)).
+
+## Render and send
+
+**Send to Scene** in the toolbar puts the scene on the timeline of a film in the [Scene Studio](scene-studio.md#3d-scenes):
+the film used last, at its playhead, or a new one in the size and frame rate of the scene. The clip is linked. Send
+again after a change and the film gets the new version. The menu beside the button has the rest:
+
+| Item | What it does |
+| --- | --- |
+| **Render Animation…** | A video (MP4, WebM), GIF or PNG sequence: size (as in the scene, 16:9, 1:1, 9:16 or your own), frame rate, range, quality and camera. |
+| **Render Picture…** | A PNG of one moment. *Open in Pixel* makes a Pixel document instead, on request with depth, normals and objects as hidden layers. |
+| **Send to a New Film**, **Send an Unlinked Copy to Scene** | Variants of the button. |
+| **Picture of This Moment to Pixel** | The picture at the playhead as a Pixel document. |
+
+Every frame is drawn at its exact time, however long it takes, with the modifiers in their final level. A card shows the
+progress with *Cancel*, and you can keep working: the render uses the scene as it was when you started it. When it is
+done, *Save…* asks for the file. Videos and GIFs have no transparency; for that choose PNG images, or send the scene to a
+film. *Quality* sets how many samples are averaged per frame: more make edges and soft shadows smoother.
+
+### When something goes wrong
+
+A graphics card can stop, run out of memory or refuse a scene. The scene itself is never touched by that: it stays open,
+can be edited in the panels and saved. The studio first helps itself, then asks.
+
+| What happens | What the studio does by itself | What you see if that is not enough |
+| --- | --- | --- |
+| The 3D view does not start or stops | starts it again, then with WebGL 2 | a card in the view with *Try again* |
+| The view runs out of graphics memory, or stops twice within a minute | draws the view less sharp | a short note; renders keep their full quality |
+| The graphics card stops during a render | draws the frame again with a new start | the card says how many frames are finished; *Continue* goes on from there |
+| A picture is too large for the graphics memory | draws it in 4, then 16 parts, then with WebGL 2 | the card, with *Try again* or *Continue* |
+| This device cannot write the video format | nothing | a button for a format that works here: WebM or PNG pictures |
+| Writing the video stops | goes on from the last complete part, twice at most | the card, with *Continue* |
+| The disk is full or saving fails | keeps the finished file | *Save…* again, in another place |
+
+A render keeps its size and number of samples in all of this. A picture drawn in parts can differ from one drawn at once
+by rounding in a few pixels at edges. Finished frames are kept until you discard the card, close the export dialog or
+close OpenFini.
+
+**Frames with WebGL 2 are checked.** Some graphics drivers leave holes in a frame, mostly right after a camera cut. On
+the ones known for it, OpenFini clears the picture in a way that avoids the fault. On all others a few frames are drawn a
+second time and compared, for at most 3 % more work. If they differ, the rest is drawn the safe way, and a note asks you to
+look at the first frames.
 
 ## Import and export
 
@@ -379,10 +421,10 @@ STL or PLY with modifiers applied. Materials made of nodes are baked into images
 * A material reads at most ten different images at once. Images over 4096 pixels are shown smaller.
 * The exposure and post-processing have no keys, and paths come from the *Follow Path* circle or from files, not from the
   Vector Studio yet. Applying a transform and *Set Origin* skip animated objects.
-* No sculpting or UV editor, and
-  no image render command yet. 3D text, shapes from paths and particles are kept in files, but not shown.
+* A film clip or render has no ambient occlusion, bloom or other post-processing yet, and there is no shadow catcher.
+* No sculpting or UV editor. 3D text, shapes from paths and particles are kept in files, but not shown.
 * The studio needs WebGPU or WebGL 2. Without them it shows a simple software preview and the outliner, and the scene is
   read-only. *Settings ▸ Labs ▸ Renderer* can force WebGL 2.
-* If the graphics driver does not answer or the renderer fails, the viewport says so after at most 15 seconds and offers
-  *Try again* and *Use WebGL 2*. The scene stays open and editable in the panels, and can be saved.
+* If the graphics driver does not answer, it can take up to 30 seconds until the viewport says so, because WebGL 2 is
+  tried first ([When something goes wrong](#when-something-goes-wrong)).
 * Without the Labs switch a World file shows a card with the button *Turn on World Studio*. The file is not changed.

@@ -20,7 +20,7 @@ import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
 import { OfficeProject } from "../core/office.js";
-import { emptyModel, starterModel } from "../engine/sound/model.js";
+import { emptyModel, protectMaster, starterModel } from "../engine/sound/model.js";
 import { fillSoundMenus, registerSoundCommands } from "../commands/sound.js";
 import { SOUND_MENUS } from "../studios/sound.js";
 import { clearPanelSlots } from "../ui/panels/slots.js";
@@ -59,7 +59,7 @@ export function newSound(app, { start = "song", title = "" } = {}) {
   const name = title || t("Untitled sound");
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const doc = new Doc({ name, studio: KIND, width: 1920, height: 1080, pages: 1 });
-  doc.office = new OfficeProject(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed }), KIND);
+  doc.office = new OfficeProject(protectMaster(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed })), KIND);
   doc.history.clear();
   doc.saved = false;
   app.setStudio(KIND);

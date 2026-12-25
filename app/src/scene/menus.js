@@ -74,7 +74,7 @@ function clipItems(ui, data) {
   if (!c) return [];
   const one = ids.length === 1;
   const audio = ids.every((id) => m.clips[id]?.type === "audio");
-  const timed = ids.some((id) => ["video", "comp"].includes(m.clips[id]?.type));
+  const timed = ids.some((id) => M.TIMED_TYPES.includes(m.clips[id]?.type));
   const speedy = ids.some((id) => m.clips[id]?.speed !== undefined);
   const visual = ids.some((id) => m.clips[id] && m.clips[id].type !== "audio");
   const linked = ids.some((id) => m.clips[id]?.link);
@@ -136,7 +136,7 @@ function clipItems(ui, data) {
         { label: "Show Keyframes", shortcut: "U", run: () => ui.toggleTwirl(ids) },
       ],
     },
-    { label: "Add Markers at Beats", hidden: !c.media || c.type === "image", run: () => ui.beatMarkers(c.id) },
+    { label: "Add Markers at Beats", hidden: !c.media || c.type === "image" || c.type === "world", run: () => ui.beatMarkers(c.id) },
     { label: "Add Effect", icon: "stars", items: effectItems(ui, audio, ids) },
     {
       label: "Add Transition",
@@ -154,6 +154,7 @@ function clipItems(ui, data) {
     { label: "Detach Audio", hidden: !(c.type === "video" && c.link), run: () => ui.unlink([c.id]) },
     { label: "Pre-compose", icon: "collection", run: () => ui.precompose() },
     { label: "Open Composition", hidden: c.type !== "comp", run: () => ui.openCompClip(c.id) },
+    { label: "Edit in World", hidden: c.type !== "world", run: () => ui.editWorld(c.id) },
     "-",
     { label: "Rename…", disabled: !one, run: () => ui.rename(c.id) },
     { label: "Replace Media", hidden: !c.media || !one, disabled: !sameKind.length, items: sameKind.map((x) => ({ label: x.name, run: () => ui.replaceMedia(c.id, x.id) })), dynamic: true },

@@ -102,7 +102,7 @@ export function createServer({ root, spa = false, csp, notFound }) {
       if (file === null) return send(res, 400, "Bad request");
       // Development: the bundled extensions live in <repo>/extensions, outside app/ (the build copies them into dist/).
       if (absoluteRoot === join(projectRoot, "app")) {
-        const m = /^\/extensions\/(catalog\.json|packages\/[\w.-]+\.ofext)$/.exec(new URL(req.url ?? "/", "http://localhost").pathname);
+        const m = /^\/extensions\/(catalog\.json|packages\/[\w.-]+\.ofext|previews\/[\w.-]+\.(?:svg|png|webp))$/.exec(new URL(req.url ?? "/", "http://localhost").pathname);
         if (m) file = join(projectRoot, "extensions", m[1]);
         // the build writes build-info.json; without it the app would take itself for a very old version (and refuse
         // extensions that need a newer one)

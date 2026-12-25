@@ -230,6 +230,24 @@ graph offline.
 sequence as `.srt` or `.vtt`. Caption clips are text clips with a flag, so they are burned into the exported
 picture and can be styled like any text (`scene/captions.js`: four styles, words → cues).
 
+## 3D scenes
+
+A scene of the [World Studio](world-studio.md#render-and-send) can be a clip: *Send to Scene* there puts it on the
+timeline. It can be trimmed, split, sped up, reversed, animated and given effects like a video. It has no fixed length: a
+scene that loops goes round, others hold their last moment. In the inspector:
+
+* **Edit in World** (or double-click the clip) opens the original. Saving it updates the film, as one undo step here. When
+  the original is not at hand, the copy inside the film opens, and *File ▸ Save* writes it back.
+* **Camera** picks another camera than the scene's own with its cuts.
+* **Transparent background** shows the clips below around the 3D objects, for example over footage.
+* The badge says whether the original has changed: **Update** takes the new version for every clip that shows the scene,
+  with place, length and look unchanged. **Unlink** keeps the content and forgets the original.
+
+The viewer shows drafts of at most 960 pixels. They are drawn in the background while nothing plays, so the next playback
+only reads them; until then it shows the nearest one. The export draws every frame in full size at its exact time, larger
+when the clip is scaled up. The film contains the whole scene, so it stays complete without the original file. A scene
+that cannot be read or drawn shows its last picture with a note, and the export says so.
+
 ## Referenced media
 
 In the **desktop app**, imported video and sound files are **referenced**: the project stores the file's path, its
@@ -290,6 +308,11 @@ about 12 times real time (seeking: about 2 times). Other files (fragmented MP4, 
 seeked as before. Decoded frames can differ slightly in color from the preview player in Chromium (its color
 conversion), never in which frame is shown.
 
+If an export stops, the dialog says why and how many frames are finished; *Export* goes on from there while the dialog
+is open and the film and settings are the same. A finished file that was not saved is kept too. More on graphics
+problems: [World Studio ▸ When something goes wrong](world-studio.md#when-something-goes-wrong). In code,
+`options.job` (an object of the caller) holds the finished frames; pass it again to continue.
+
 `scene/export.js ▸ exportScene(store, model, options)` is the programmatic entry; `scene/mux.js` writes the
 containers (MP4: `ftyp`, `mdat`, `moov` with one sample per chunk; WebM: clusters at key frames plus cues).
 
@@ -300,16 +323,17 @@ Stored as the document's project of kind `"scene"` ([file-format.md](file-format
 (format 4), `path`, `size`, `hash` and `rel` on the media item and no archive entry.
 
 ```
-{ version: 4, title, width, height, fps, background,
+{ version: 5, title, width, height, fps, background,
   tracks:  [{ id, kind: "video" | "audio", name, muted, hidden, locked }],   // top first
   clips:   { <id>: Clip },
   markers: [{ id, t, name, color }],
   range:   { in, out } | null,
   comps:   { <id>: { id, name, width, height, tracks, clips, markers } },    // clips may use other comps
   media:   { <id>: { id, kind, mime, name, duration, w, h, hasAudio, bytes | path, size, hash } },
+  links:   { <mediaId>: { kind, name, version, doc?, path?, poster? } },      // format 5: linked 3D scenes (core/links.js)
   analysis: { <mediaId>: { transcript, shots, silence, beats, loudness, notes } } }   // source seconds; see Assistant
 
-Clip { id, track, type: video | audio | image | text | shape | solid | adjustment | comp, name,
+Clip { id, track, type: video | audio | image | world | text | shape | solid | adjustment | comp, name,
        start, dur,                 // seconds on the timeline, on the frame grid
        in, speed, media | comp,    // source offset, rate and source of media / composition clips
        x, y, sx, sy, rot, opacity, // animatable; x, y = center in sequence pixels (or in the parent's space)
@@ -318,6 +342,7 @@ Clip { id, track, type: video | audio | image | text | shape | solid | adjustmen
        remap?, collapse?,          // video and composition clips: time remap (animatable, seconds); comp: collapse
        crop, blend, mask, effects: [{ id, type, on, p }], tin, tout, fadeIn, fadeOut, muted,
        text: { … }, caption, shape: { … }, color,
+       view?,                      // format 5, world clips: { scene, camera, transparent }; null = the scene's own
        // format 3, all optional:
        label?, link?, off?,        // label color "#rrggbb", link group id, disabled (neither seen nor heard)
        rev?,                       // format 4, sound clips: the source range plays backwards
@@ -448,6 +473,9 @@ model ──frameState(model, t)──▶ layers ──compositor.render(ctx, �
 - `scene/view.js` owns the frame loop: one `requestAnimationFrame` loop while playing, one frame per change
   otherwise. While playing, the audio context's time is the clock.
 
+**Version 5** adds the media kind and clip type `world` (the media bytes are a whole World document) and `links`. An
+older OpenFini drops 3D scene clips when it opens such a file. In live collaboration links travel without file paths.
+
 ## Assistant
 
 The Vibe assistant edits scenes natively: 55 tools in four groups, each write call one undo step named
@@ -514,6 +542,7 @@ the logic on the first call.
 | `scene/render.js`, `scene/gl.js`, `scene/effects.js` | Compositor, WebGL pass, effect registry |
 | `scene/media.js`, `scene/audio.js`, `scene/frames.js` | Media store, audio engine, exact frames |
 | `scene/media-refs.js` | Referenced media: fingerprint, where to look for a file, reading it back, folder matching (pure apart from the injected reader) |
+| `scene/world-link.js`, `scene/world-frames.js`, `scene/world-ui.js` | 3D scenes: packing, facts and operations (pure); drafts, cache and final frames; editing and updating the original |
 | `scene/export.js`, `scene/mux.js`, `scene/gif.js`, `scene/export-dialog.js` | Export, containers, GIF, dialog |
 | `scene/demux.js`, `scene/decode.js` | Container readers (MP4 / MOV, WebM / MKV) and the sequential WebCodecs frame reader (export, playback cache) |
 | `scene/captions.js` | SRT / VTT, captions |

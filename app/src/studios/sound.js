@@ -23,7 +23,7 @@ export const SOUND_STUDIO = {
   // Sounds (left), Details (right), and Pads or Steps below the timeline. The mixer joins them with SO-A5
   top: ["sound-library", "sound-details"],
   bottom: ["sound-pads", "sound-steps"],
-  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps"]], sizes: { left: 216, right: 280, bottom: 340 } },
+  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps"]], sizes: { left: 216, right: 280, bottom: 264 } },
 };
 
 /** Menus of the Sound Studio (merged into ui/menus.js MENUS): the names; sound/index.js fills them on first use. */

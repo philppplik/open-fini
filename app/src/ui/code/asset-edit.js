@@ -125,7 +125,7 @@ async function writeAssetBack(app, doc, returnToCode) {
     let bytes;
     let notes = [];
     if (format === "svg") {
-      const r = io.exportSvg(app, page, { background: false });
+      const r = (await import("../../core/export-vector.js")).exportSvg(app, page, { background: false });
       bytes = new TextEncoder().encode(r.svg);
       notes = r.warnings || [];
     } else if (format === "ico") {

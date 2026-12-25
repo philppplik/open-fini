@@ -54,6 +54,8 @@ export const IMPLICIT = [
   { test: (p) => p === "ui/settings-dialog.js", re: new RegExp(String.raw`\bnum\(\s*"[\w.]+"\s*,\s*${STR}\s*,[^"\n]*"[^"\n]*"(?:\s*,\s*${STR})?`, "g") },
   { test: (p) => p === "ui/settings-dialog.js", re: new RegExp(String.raw`\}\]\s*,\s*${STR}[,)]`, "g") },
   // capability definitions: labels, confirmations and messages, marked with a local N_ (they run without the i18n runtime)
+  // extension permissions in plain words, marked with a local N_ (the validator also runs without the i18n runtime)
+  { test: (p) => p === "extensions/manifest.js", re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p.startsWith("capabilities/defs/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p.startsWith("commands/"), re: new RegExp(String.raw`\bregisterCommand\(\s*"[\w.\-]+"\s*,\s*\{\s*label:\s*${STR}`, "g") },
   // color management: button() labels (translated by ui/controls.js) and the preflight message templates of the pure
@@ -89,6 +91,8 @@ export const IMPLICIT = [
   { test: sceneFile, re: new RegExp(String.raw`\b(?:section|row|btn)\(\s*${STR}`, "g") },
   { test: sceneFile, re: new RegExp(String.raw`\b(?:ibtn|addBtn|animRow)\(\s*(?:id|"[\w-]+")\s*,\s*${STR}`, "g") },
   { test: sceneFile, re: /\b(?:commit(?:Seq|Draft)?|editSelected)\(([^,]*?),/g, inner: new RegExp(String.raw`(?:^\s*|[?:]\s*)${STR}`, "g") },
+  // World Studio: notes of the final renderer, which runs without the i18n runtime (translated by the dialogs)
+  { test: (p) => p === "world/render/steady.js", re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p === "scene/effects.js", re: new RegExp(String.raw`\b[PC]\(\s*${STR}`, "g") },
 ];
 

@@ -101,7 +101,7 @@ export default [
     input: schema({ title: S("Name of the scene", { minLength: 1, maxLength: 120 }), look: E(LOOKS, "Light to start with", { default: "studio" }), size: { type: "array", items: { type: "integer", minimum: 16, maximum: 8192 }, minItems: 2, maxItems: 2, description: "Picture size [width, height], default 1920 × 1080" } }, ["title"]),
     access: "write",
     undo: "none",
-    undoReason: "It opens a new document; close it to undo",
+    undoReason: "The clip is one undo step of the film; a new film can be closed",
     needsDoc: false,
     headless: false,
     headlessReason: "without a window use “ofini new world”",
@@ -342,28 +342,46 @@ export default [
   {
     id: "world.scene.convert",
     label: "Send to Scene Studio",
-    summary: "Renders the animation (or one moment with still) through the camera and opens it as a clip in a new Scene Studio project, ready for titles, sound, cuts and video export. The clip is a copy. Finish the World scene first; rendering takes a while.",
+    summary: "Puts the 3D scene into a film as a linked clip, ready for titles, sound, cuts and video export. The clip follows the World scene and is drawn in final quality when the film is exported, so nothing is rendered now. A film that shows this scene already gets the new version instead of a second clip; without a film a new one opens.",
     keywords: ["video", "movie", "clip", "mp4", "render", "film", "scene studio"],
-    input: schema({ still: B("One picture instead of a video"), start: N("Seconds, default the start of the timeline", 0), end: N("Seconds, default its end", 0), width: { type: "integer", minimum: 128, maximum: 3840, default: 1280, description: "Pixels; the height follows the picture format" }, fps: N("Frames per second, default the timeline's", 1, 60), camera: S("Another camera than the active one") }),
-    output: out({ seconds: { type: "number" }, frames: { type: "integer" } }),
+    input: schema({
+      still: B("One moment (start), held for five seconds, instead of the movement"),
+      start: N("First second of the 3D timeline, default its start", 0),
+      end: N("Last second of the 3D timeline, default its end", 0),
+      camera: S("Another camera than the active one with its cuts"),
+      transparent: B("Empty background, to put the objects over footage or a color"),
+      film: S("Name or id of an open film, or new; default the film used last"),
+      at: N("Second of the film where the clip starts; adds a further clip", 0),
+      linked: B("false: an independent copy that does not follow the World scene", { default: true }),
+      world: S("Name or id of another open World document than the active one"),
+    }),
+    output: out({ film: { type: "string" }, clip: { type: "string" }, seconds: { type: "number" }, created: { type: "boolean" }, updated: { type: "boolean" } }),
     access: "write",
     undo: "none",
     undoReason: "It opens a new document; close it to undo",
     headless: false,
-    headlessReason: "rendering needs the graphics card",
+    headlessReason: "without a window use “ofini world send”",
     surfaces: { tool: "world_to_scene", toolTitle: "Send the 3D animation to Scene Studio" },
     examples: [{ says: "I want to put music under it", input: {} }],
-    async run(ctx, { camera, ...a }) {
-      const { nodeOf, worldOf } = await import("./scene.js");
-      const w = worldOf(ctx);
-      if (!w.ws?.toScene) throw new CapabilityError("needs_window", "The scene is not shown. Ask the person to switch to it in World Studio.");
+    async run(ctx, { camera, transparent, start, end, film, at, world, still, linked }) {
+      const [{ nodeOf, worldOf }, { sendToScene }] = await Promise.all([import("./scene.js"), import("../../../world/render-out.js")]);
+      const open = (kind, ref, path) => {
+        const list = ctx.app.docs.filter((d) => d.office?.kind === kind);
+        const hit = list.find((d) => d.id === ref) || list.find((d) => d.name.toLowerCase() === ref.toLowerCase());
+        if (!hit) throw new CapabilityError("not_found", `${path}: no open document is called “${ref}”.`, { path, candidates: list.map((d) => ({ ref: d.id, name: d.name })) });
+        return hit;
+      };
+      const w = worldOf(world ? { ...ctx, doc: open("world", world, "world") } : ctx);
+      const target = !film ? null : film.toLowerCase() === "new" ? "new" : open("scene", film, "film");
       let r;
       try {
-        r = await w.ws.toScene({ ...a, ...(camera && { camera: nodeOf(w, camera, "camera") }), signal: ctx.signal });
+        r = await sendToScene(ctx.app, { doc: w.doc, model: w.model, film: target, view: { scene: w.scene, camera: camera ? nodeOf(w, camera, "camera") : null, transparent }, from: start ?? null, to: end ?? null, start: at ?? null, linked: linked !== false, still: !!still });
       } catch (e) {
+        if (e instanceof CapabilityError) throw e;
         throw new CapabilityError("failed", e.message);
       }
-      return { summary: `Opened “${r.name}” in Scene Studio with ${a.still ? "the picture" : `${r.seconds} s of video`} on its timeline.`, ...r, next: "The scene_ tools work on it now: scene_describe first." };
+      const seconds = r.film.office.model.clips[r.clip].dur;
+      return { summary: r.updated ? `“${r.film.name}” shows the new version of the scene.` : `The scene is on the timeline of “${r.film.name}” for ${seconds} s${r.created ? " (a new film)" : ""}.`, film: r.film.name, clip: r.clip, seconds, created: r.created, updated: r.updated, next: "The scene_ tools work on it now: scene_describe first." };
     },
   },
   {

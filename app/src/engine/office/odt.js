@@ -233,7 +233,8 @@ export function writeOdt(input, o = {}) {
     const headerRows = t.rows.findIndex((r) => !r.header);
     t.rows.forEach((row, r) => {
       if (r === 0 && headerRows > 0) x += "<table:table-header-rows>";
-      x += "<table:table-row>";
+      if (row.height) auto.push(`<style:style style:name="Table${n}.R${r + 1}" style:family="table-row"><style:table-row-properties style:min-row-height="${pt(row.height)}"/></style:style>`);
+      x += row.height ? `<table:table-row table:style-name="Table${n}.R${r + 1}">` : "<table:table-row>";
       for (let c = 0; c < t.cols.length; c++) {
         const g = grid[r][c];
         if (g && g.origin) {
@@ -461,6 +462,7 @@ function styleTable(root) {
       text: readTextProps(child(s, "style:text-properties")),
       cell: child(s, "style:table-cell-properties"),
       col: child(s, "style:table-column-properties"),
+      row: child(s, "style:table-row-properties"),
       graphic: child(s, "style:graphic-properties"),
       columns: child(child(s, "style:section-properties"), "style:columns"),
     });
@@ -951,6 +953,9 @@ function readTable(el, ctx) {
         for (let k = 0; k < repeat && rows.length < 2000; k++) {
           const row = { cells: [] };
           if (header) row.header = true;
+          const ra = ctx.lookup("table-row", r.attrs["table:style-name"])?.row?.attrs;
+          const height = lengthPt(ra?.["style:min-row-height"] || ra?.["style:row-height"]);
+          if (height > 0) row.height = height;
           for (const c of r.children) {
             if (typeof c === "string" || c.name !== "table:table-cell") continue;
             const st = ctx.lookup("table-cell", c.attrs["table:style-name"]);

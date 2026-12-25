@@ -7,6 +7,7 @@
 //   batch(ops) → op | null                             one op, a batch, or null for nothing
 //   isFlow(model, id) / layoutOf(model, id) / fixedSize(node, axis)
 //   setFields(model, ids, set, unset?) → op            the same fields on every layer (Design panel)
+//   keepSize(node, box) → fields                       fixed sizes for fill and relative ones (leaving a parent)
 //   moveBy(model, ids, dx, dy) → op                    absolute layers and top-level layers
 //   resizeTo(model, id, box, { from, measured, constraints }) → op   box relative to the parent; children follow
 //                                                                    their constraints
@@ -16,14 +17,18 @@
 //   reorder(model, ids, where)                         "forward" | "backward" | "front" | "back"
 //   reparent(model, ids, parent, { page, index, before, after }, box) → op   keeps world positions
 //   flowMove(model, ids, parent, index) → op           reorder inside (or into) an auto layout
-//   copyNodes(model, ids) → payload / pasteNodes(model, payload, { parent, page, offset, random }) → { op, ids }
+//   copyNodes(model, ids) → payload / pasteNodes(model, payload, { parent, page, offset, media, random }) → { op, ids }
+//                                                      the payload carries what the layers use (main components,
+//                                                      variables, styles), and pasting adds what the design lacks
 //   editText(model, id, text) → op / align(model, ids, edge, box) → op
 //   toParent(model, parentId, wx, wy, box) → { x, y }  a world point in the parent's coordinates
 import { field, isContainer } from "../../engine/proto/schema.js";
 import { indexOf, parentKey, pageKey, roots as rootIds, descendants } from "../../engine/proto/tree.js";
 import { keysBetween } from "../../collab/fractional.js";
 import { newId } from "../../engine/proto/ids.js";
+import { remap } from "../../engine/proto/ops.js";
 import { applyConstraints, guessDirection, editRuns } from "./math.js";
+import { ownRect, turnPoint } from "../geometry.js";
 
 const r2 = (v) => Math.round(v * 100) / 100 || 0;
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -66,6 +71,17 @@ function update(n, set, unset = []) {
 /** The same fields on every layer of `ids` (one batch). */
 export function setFields(model, ids, set, unset = []) {
   return batch(ids.map((id) => model.nodes[id]).filter(Boolean).map((n) => update(n, set, unset)));
+}
+
+/** Fields that keep the size of a layer that leaves an auto layout or its parent: fill and relative sizes become fixed. */
+export function keepSize(n, b) {
+  const out = {};
+  for (const [axis, own] of [["w", "rw"], ["h", "rh"]]) {
+    const mode = field(n, axis)?.mode;
+    const v = b?.[own] ?? b?.[axis];
+    if ((mode === "fill" || mode === "rel") && Number.isFinite(v)) out[axis] = sizeWith(field(n, axis), v);
+  }
+  return out;
 }
 
 /** Moves absolutely positioned and top-level layers by (dx, dy). Layers in an auto layout are left alone. */
@@ -338,10 +354,17 @@ export function reparent(model, ids, parent, where = {}, box = () => null) {
       const b = box(id);
       if (b && pb) {
         // the stored position is the unrotated top-left: keep the center where it is
-        const w = fixedSize(n, "w") ?? b.w;
-        const h = fixedSize(n, "h") ?? b.h;
-        set.x = r2(b.x + b.w / 2 - w / 2 - pb.x);
-        set.y = r2(b.y + b.h / 2 - h / 2 - pb.y);
+        const w = fixedSize(n, "w") ?? b.rw ?? b.w;
+        const h = fixedSize(n, "h") ?? b.rh ?? b.h;
+        const at = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        const c = pb.rot ? turnPoint(at, { x: pb.x + pb.w / 2, y: pb.y + pb.h / 2 }, -pb.rot) : at;
+        const o = ownRect(pb);
+        if (parent == null || n.parent !== parent) Object.assign(set, keepSize(n, b));
+        set.x = r2(c.x - w / 2 - o.x);
+        set.y = r2(c.y - h / 2 - o.y);
+        // out of or into a turned parent: the layer keeps its angle on the canvas
+        const rot = (b.rot ?? field(n, "rot")) - (pb.rot || 0);
+        if (Math.abs(rot - field(n, "rot")) > 0.004) set.rot = r2(((((rot + 180) % 360) + 360) % 360) - 180);
       }
     }
     if (n.parent == null && parent == null && !flow) continue;
@@ -365,6 +388,76 @@ export function flowMove(model, ids, parent, index) {
 }
 
 /** The clipboard payload of layers: their subtrees as plain JSON. */
+/**
+ * Everything `nodes` refer to outside themselves, so that they still work in another design: the main components of
+ * their instances, variables with their collections, and styles. Ids are looked up wherever they occur in the data
+ * (bindings, overrides, interactions, aliases ...), also in what was found that way.
+ */
+function dependencies(model, nodes) {
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const inside = new Set(nodes.map((n) => n.id));
+  const deps = { nodes: [], collections: {}, items: {}, styles: {} };
+  const done = new Set();
+  const queue = [...nodes];
+  const main = (id) => {
+    const n = model.nodes[id];
+    const set = n.type === "component" && model.nodes[n.parent]?.type === "componentSet" ? n.parent : id;
+    if (inside.has(set)) return;
+    for (const x of [set, ...descendants(model, set)]) {
+      inside.add(x);
+      const c = clone(model.nodes[x]);
+      if (x === set) {
+        c.parent = null;
+        delete c.pos;
+      }
+      deps.nodes.push(c);
+      queue.push(c);
+    }
+  };
+  while (queue.length) {
+    for (const id of JSON.stringify(queue.pop()).match(/[A-Za-z0-9_-]+/g) || []) {
+      if (done.has(id)) continue;
+      done.add(id);
+      if (has(model.nodes, id) && /^component/.test(model.nodes[id].type)) main(id);
+      for (const [kind, map] of [["collections", model.vars?.collections], ["items", model.vars?.items], ["styles", model.styles]]) {
+        if (has(map, id)) queue.push((deps[kind][id] = clone(map[id])));
+      }
+    }
+  }
+  const from = deps.nodes[0]?.page;
+  if (from) deps.page = { id: from, name: model.pages[from]?.name || "Components" };
+  return deps;
+}
+
+/** The operations that add what `payload` needs and `model` does not have yet (none within one design). */
+function addDependencies(model, payload, media) {
+  const ops = [];
+  const d = payload.deps || {};
+  const add = {};
+  for (const [kind, map] of [["collections", model.vars?.collections], ["items", model.vars?.items], ["styles", model.styles]]) {
+    const missing = Object.entries(d[kind] || {}).filter(([id]) => !map?.[id]);
+    if (missing.length) add[kind] = clone(Object.fromEntries(missing));
+  }
+  if (Object.keys(add).length) ops.push({ op: "restore", ...add });
+  const all = d.nodes || [];
+  const tops = all.filter((n) => n.parent == null && !model.nodes[n.id]);
+  if (tops.length && d.page) {
+    const page = d.page.id;
+    if (!model.pages[page]) ops.push({ op: "page.create", id: page, name: Object.values(model.pages).some((p) => p.name === d.page.name) ? "Components" : d.page.name });
+    const sibs = model.pages[page] ? indexOf(model).get(pageKey(page)) : [];
+    const keys = keysBetween(sibs.length ? model.nodes[sibs[sibs.length - 1]].ord : null, null, tops.length);
+    const take = new Set(tops.map((n) => n.id));
+    for (let more = true; more; ) {
+      more = false;
+      for (const n of all) if (!take.has(n.id) && take.has(n.parent)) more = !!take.add(n.id);
+    }
+    ops.push({ op: "node.insert", nodes: all.filter((n) => take.has(n.id)).map((n) => ({ ...clone(n), page, ...(n.parent == null ? { ord: keys[tops.indexOf(n)] } : {}) })) });
+  }
+  const text = media ? JSON.stringify([payload.nodes, all, d.styles || {}]) : "";
+  const pics = Object.entries(media || {}).filter(([id, m]) => m?.bytes && !model.media?.[id] && text.includes(`"${id}"`));
+  return [...pics.map(([id, m]) => ({ op: "media.put", id, media: m })), ...ops];
+}
+
 export function copyNodes(model, ids) {
   const list = rootIds(model, ids).filter((id) => model.nodes[id]);
   const ix = indexOf(model);
@@ -375,14 +468,15 @@ export function copyNodes(model, ids) {
   list.sort((a, b) => order(a) - order(b));
   const nodes = [];
   for (const id of list) for (const x of [id, ...descendants(model, id)]) nodes.push(clone(model.nodes[x]));
-  return { kind: "openfini/proto-layers", version: 1, roots: list, nodes };
+  return { kind: "openfini/proto-layers", version: 1, roots: list, nodes, deps: dependencies(model, nodes) };
 }
 
 /**
  * Pastes a clipboard payload into `parent` (null: the page's top level of `page`) in front of its children: new ids,
- * the original relative structure, positions moved by `offset` [dx, dy]. Returns { op, ids } (ids of the pasted roots).
+ * the original relative structure, positions moved by `offset` [dx, dy]. What the layers use and this design does not
+ * have (components, variables, styles, images of `media`: id → item) is added with them. Returns { op, ids } (ids of the pasted roots).
  */
-export function pasteNodes(model, payload, { parent = null, page, offset = [0, 0], random = Math.random } = {}) {
+export function pasteNodes(model, payload, { parent = null, page, offset = [0, 0], media = null, random = Math.random } = {}) {
   if (!payload || payload.kind !== "openfini/proto-layers" || !Array.isArray(payload.nodes) || !payload.nodes.length) return null;
   const pg = parent != null ? model.nodes[parent]?.page : page;
   if (!pg || !model.pages[pg]) return null;
@@ -415,10 +509,9 @@ export function pasteNodes(model, payload, { parent = null, page, offset = [0, 0
         n.y = r2((typeof n.y === "number" ? n.y : 0) + offset[1]);
       }
     } else n.parent = map.get(src.parent);
-    if (Array.isArray(n.proto)) n.proto = JSON.parse(JSON.stringify(n.proto).replace(/"to":"([^"]+)"/g, (m, id) => (map.has(id) ? `"to":"${map.get(id)}"` : m)));
-    return n;
+    return remap(n, map);
   });
-  return { op: { op: "node.insert", nodes }, ids: payload.roots.map((id) => map.get(id)) };
+  return { op: batch([...addDependencies(model, payload, media), { op: "node.insert", nodes }]), ids: payload.roots.map((id) => map.get(id)) };
 }
 
 /** The plain text of a text layer changed to `text` (runs keep their styles where the text did not change). */

@@ -42,7 +42,7 @@ export async function exportForExtension(app, p) {
   const bgOpt = background === undefined ? (ids ? null : undefined) : background;
   try {
     if (format === "svg") {
-      let { svg } = io.exportSvg(app, renderPage, { background: !ids });
+      let { svg } = (await import("../core/export-vector.js")).exportSvg(app, renderPage, { background: !ids });
       if (area) svg = svg.replace(/<svg ([^>]*)>/, (m, attrs) => `<svg ${attrs.replace(/width="[^"]*"/, `width="${Math.round(area.w * scale)}"`).replace(/height="[^"]*"/, `height="${Math.round(area.h * scale)}"`).replace(/viewBox="[^"]*"/, `viewBox="${area.x} ${area.y} ${area.w} ${area.h}"`)}>`);
       return { mime: "image/svg+xml", ext: "svg", width: Math.round((area?.w ?? page.w) * scale), height: Math.round((area?.h ?? page.h) * scale), data: new TextEncoder().encode(svg), isolated };
     }

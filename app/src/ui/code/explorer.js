@@ -36,30 +36,10 @@ export function createExplorer(ws) {
   const el = h("div.of-side__pane.of-explorer", head, list, info);
 
   const persist = () => (web.settings.expanded = [...expanded]);
-  const isDir = (p) => web.folders().includes(p) || (web.extraFolders || new Set()).has(p);
+  const isDir = (p) => web.folders().includes(p);
   const currentDir = () => (!selected ? "" : web.has(selected) ? dirname(selected) : selected);
 
   // ------------------------------------------------------------ rendering
-
-  function treeWithExtras() {
-    const tree = web.tree();
-    const extras = [...(web.extraFolders || [])].filter((f) => !web.folders().includes(f));
-    for (const f of extras) {
-      let level = tree;
-      let acc = "";
-      for (const part of f.split("/")) {
-        acc = acc ? `${acc}/${part}` : part;
-        let node = level.find((n) => n.type === "dir" && n.name === part);
-        if (!node) {
-          node = { name: part, path: acc, type: "dir", children: [] };
-          level.push(node);
-          level.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "en-US", { numeric: true }) : a.type === "dir" ? -1 : 1));
-        }
-        level = node.children;
-      }
-    }
-    return tree;
-  }
 
   /** Git status badge (A, M, D, U) for a file, or a dot for a folder that contains changes. */
   const gitBadge = (n) => {
@@ -69,7 +49,7 @@ export function createExplorer(ws) {
 
   function render() {
     empty(list);
-    const tree = treeWithExtras();
+    const tree = web.tree();
     const add = (nodes, depth) => {
       for (const n of nodes) {
         list.append(row(n, depth));
@@ -224,8 +204,7 @@ export function createExplorer(ws) {
   }
 
   function doRename(from, to) {
-    const pairs = web.rename(from, to);
-    ws.afterRename?.(pairs);
+    ws.renameFile(from, to);
     if (expanded.has(from)) {
       expanded.delete(from);
       expanded.add(to);
@@ -263,9 +242,11 @@ export function createExplorer(ws) {
       .filter(Boolean)
       .join("/");
     if (!path) return;
-    if (web.has(path)) return app.toast(`“${path}” is a file.`, "warning");
-    if (web.disk) web.mkdir(path);
-    else (web.extraFolders ||= new Set()).add(path);
+    try {
+      web.addFolder(path);
+    } catch (err) {
+      return app.toast(err.message, "warning");
+    }
     for (let d = path; d; d = dirname(d)) expanded.add(d);
     selected = path;
     persist();
@@ -275,10 +256,9 @@ export function createExplorer(ws) {
   async function remove(n) {
     const count = n.type === "dir" ? [...web.files.keys()].filter((p) => p.startsWith(`${n.path}/`)).length : 1;
     const where = !web.disk ? "" : ` ${web.disk.trash ? t("It goes to the trash of this computer.") : t("A browser has no trash: it is deleted from the disk for good.")}`;
-    const ok = await confirmDialog({ title: n.type === "dir" ? "Delete folder" : "Delete file", message: n.type === "dir" ? `Delete “${n.path}” and the ${count} file${count === 1 ? "" : "s"} inside it?${web.disk ? "" : " You can undo this with Edit → Undo only for open text files."}` + where : `Delete “${n.path}”?` + where, ok: "Delete", danger: true });
+    const ok = await confirmDialog({ title: n.type === "dir" ? "Delete folder" : "Delete file", message: n.type === "dir" ? `Delete “${n.path}” and the ${count} file${count === 1 ? "" : "s"} inside it?` + where : `Delete “${n.path}”?` + where, ok: "Delete", danger: true });
     if (!ok) return;
-    web.remove(n.path);
-    web.extraFolders?.delete(n.path);
+    ws.removeFile(n.path);
     if (selected === n.path) selected = null;
     render();
   }
@@ -296,7 +276,7 @@ export function createExplorer(ws) {
   }
   async function importFiles(entries, dir) {
     try {
-      const res = await importInto(web, entries, {
+      const res = await importInto(ws, entries, {
         prefix: dir,
         confirmReplace: (paths) => confirmDialog({ title: "Replace files?", message: `${paths.length} file${paths.length === 1 ? "" : "s"} already exist${paths.length === 1 ? "s" : ""} (${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ", …" : ""}). Replace ${paths.length === 1 ? "it" : "them"}?`, ok: "Replace", cancel: "Keep existing" }),
       });

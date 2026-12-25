@@ -197,8 +197,8 @@ test("markdown report summarizes by severity and mentions limits", () => {
   const issues = [{ rule: "contrast", severity: "error", where: "Layer “A”", message: "Low", fix: { label: "Use #000000" } }, { rule: "alt-text", severity: "warning", where: "index.html:3", message: "No alt" }];
   const md = toMarkdown({ target: "Doc", issues, date: "2026-10-20" });
   assert.match(md, /^# Accessibility report/);
-  assert.match(md, /\*\*Result:\*\* 1 errors, 1 warnings, 0 notes/);
-  assert.match(md, /## Errors \(1\)\n\n- \*\*contrast\*\* at Layer “A”: Low _Fix: Use #000000\._/);
+  assert.match(md, /\*\*Result:\*\* 1 error, 1 warning, 0 notes/);
+  assert.match(md, /## Errors \(1\)\n\n- \*\*contrast\*\* \(Layer “A”\): Low _Fix: Use #000000\._/);
   assert.match(md, /## Warnings \(1\)/);
   assert.match(toMarkdown({ issues: [] }), /No issues found/);
   assert.deepEqual(summarize(issues), { errors: 1, warnings: 1, info: 0 });

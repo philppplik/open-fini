@@ -5,10 +5,17 @@ import { ta } from "../i18n/dom.js";
 import { iconButton } from "./controls.js";
 import { STUDIOS } from "../studios/index.js";
 import { createErrorIndicator } from "./error-indicator.js";
+import { activity } from "../core/activity.js";
 import { canSaveAsSource, saveTarget } from "../core/source-format.js";
 
 export function createStatusBar(app) {
   const msg = h("span.of-status__msg");
+  const busy = h("span.of-busy", { hidden: true }); // what the app is busy with; its content is loaded on demand
+  let bar = null;
+  const showBusy = () => (bar ||= import("./activity-bar.js").then((m) => m.createActivityBar(app, busy)));
+  activity.on("change", showBusy);
+  activity.painter = async () => (await showBusy()).painted();
+  setTimeout(showBusy, 2500); // ready before the first long piece of work
   const info = h("span.of-status__info");
   const perf = h("span.of-status__perf", ta({ tip: "Low-power mode reduces effects and resolution to keep older devices responsive" }));
   // the file type File ▸ Save writes for the active document (.txt, .docx, .ofini ...)
@@ -21,7 +28,10 @@ export function createStatusBar(app) {
   // { icon: Bootstrap icon name }], tooltip, side: "left" | "right", priority, kind: "" | "warning" | "error", studios?, run? })
   const itemsL = h("span.of-status__items");
   const itemsR = h("span.of-status__items");
-  const el = h("footer.of-status", h("div.of-status__left", msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
+  const voiceText = h("span", t("Talk"));
+  const voice = h("button.of-status__item.of-status__voice", { type: "button", ...ta({ tip: "Talk to OpenFini", "aria-label": "Talk to OpenFini" }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
+  app.on("locale", () => (voiceText.textContent = t("Talk")));
+  const el = h("footer.of-status", h("div.of-status__left", busy, msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", voice, itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
   function renderItems() {
     const all = [...(app.statusItems?.values() || [])].filter((it) => !it.studios || it.studios.includes(app.studio)).sort((a, b) => (b.priority || 0) - (a.priority || 0));
     for (const [box, side] of [[itemsL, "left"], [itemsR, "right"]]) {

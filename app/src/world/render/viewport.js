@@ -8,9 +8,10 @@
 // second render to the canvas would replace the pipeline's frame on WebGPU) and drawn after the scene otherwise.
 //
 // Public API
-//   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onChange? (an image arrived: draw again), onLost?, onRestored?, onSafeMode? })
-//     → Promise<{ backend, sync, scene, overlay, picker, update(model, sceneId, { moving }), frame(camera?), frameViews(views), resize(w, h, dpr),
-//                 camera(), capture(options), problems(), stats(), dispose() }>
+//   createViewport({ canvas, preference?, render?, geometry?, live?, caps?, onChange? (an image arrived: draw again), onLost?, onRestored?, onSafeMode?, onFailed?, onTrouble? })
+//     → Promise<{ backend, sync, scene, overlay, picker, prepare(model, sceneId, onStep) (before the first update of a scene),
+//                 update(model, sceneId, { moving }), frame(camera?), frameViews(views), resize(w, h, dpr),
+//                 camera(), capture(options), problems(), loadingImage(textureId), stats(), dispose() }>
 import { loadThree } from "./three.js";
 import { createBackend } from "./backend.js";
 import { createSync } from "./sync.js";
@@ -43,6 +44,7 @@ export async function createViewport(o) {
       o.onChange?.();
     },
   });
+  let release = null; // what prepare() holds until the next update
   const sync = createSync(THREE, { geometry: o.geometry, live: o.live, texture: (id, m) => textures.get(m, id) });
   const env = createEnvironment(THREE);
   const overlay = createOverlay(THREE);
@@ -106,12 +108,17 @@ export async function createViewport(o) {
     scene,
     overlay,
     picker,
+    async prepare(next, sid, onStep) {
+      release?.();
+      release = await sync.prepare(next, sid, onStep);
+    },
     /** `moving`: a frame of a playing or scrubbed animation; the pipeline and its history stay unless the camera cuts. */
     update(next, sid, { moving = false } = {}) {
       const cut = model?.scenes?.[sceneId]?.camera !== next.scenes?.[sid || sceneId]?.camera;
       model = next;
       sceneId = sid || Object.keys(next.scenes || {})[0];
       sync.apply(next, sceneId);
+      release = void release?.();
       textures.sweep(next);
       const s = next.scenes?.[sceneId];
       backend.applySettings(next.renders?.[s?.render] || null);
@@ -134,6 +141,7 @@ export async function createViewport(o) {
       if (shaders !== warm) {
         // new shaders are built beside the running app; the last picture stays until they are ready
         warm = shaders;
+        o.onCompile?.();
         try {
           await (pipeline && scenePass ? scenePass.compileAsync(r) : r.compileAsync(scene, camera));
         } catch {
@@ -173,9 +181,10 @@ export async function createViewport(o) {
         r.setScissor(0, 0, size[0], size[1]);
       }
     },
-    resize(w, h, dpr = 1) {
+    /** `canvas: false`: only the proportions of the picture; it goes to a render target. */
+    resize(w, h, dpr = 1, { canvas = true } = {}) {
       size = [Math.max(1, w), Math.max(1, h)];
-      backend.resize(w, h, dpr);
+      if (canvas) backend.resize(w, h, dpr);
     },
     capture(opts = {}) {
       const s = backend.settings;
@@ -190,13 +199,15 @@ export async function createViewport(o) {
       if (ids.some((id) => !textures.get(model, id))) return null;
       return bakeTile(THREE, backend.renderer, entry, options, (id) => textures.get(model, id));
     },
+    /** True while an image of a material is on its way to the graphics card. */
+    loadingImage: (id) => textures.loading(id),
     stats() {
       const sy = sync.stats();
       const en = env.stats();
       return { ...sy, ...en, textures: en.textures + textures.stats().textures, gpuBytes: sy.geometryBytes + en.textureBytes + textures.stats().textureBytes, backend: backend.info() };
     },
     /** Images still on their way to the GPU. */
-    loading: () => Object.keys(model?.textures || {}).some((id) => textures.loading(id)),
+    loading: () => Object.keys(model?.textures || {}).filter((id) => textures.loading(id)).length,
     /** What materials could not show: { [materialId]: [{ node, socket?, code, message }] }; images still loading are left out. */
     problems() {
       const out = {};

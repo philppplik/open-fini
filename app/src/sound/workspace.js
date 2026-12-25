@@ -56,6 +56,7 @@ export function mountSound(host, doc, app) {
   const runtime = createSoundRuntime();
   let planned = null; // { model, solo, rows, plan }
   let loaded = null; // the plan the runtime has
+  let ready = false; // the runtime finished loading a first plan
   let raf = 0;
   let active = false;
 
@@ -110,7 +111,7 @@ export function mountSound(host, doc, app) {
     },
     trigger(track, note, velocity) {
       if (ws.readOnly) return () => {};
-      if (loaded) return runtime.trigger(track, note, velocity);
+      if (ready) return runtime.trigger(track, note, velocity);
       let release = null;
       let over = false;
       refresh(true).then(() => ((release = runtime.trigger(track, note, velocity)), over && release()), (err) => app.toast(err.message, "danger", 6000));
@@ -141,10 +142,8 @@ export function mountSound(host, doc, app) {
       toggle: () => (runtime.playing ? ws.transport.stop() : ws.transport.start()),
       async seek(frames) {
         if (ws.readOnly) return;
-        if (runtime.playing) return ws.transport.start(frames);
         await refresh(true);
-        await runtime.start(frames);
-        runtime.stop();
+        await runtime.seek(frames);
         events.emit("transport");
       },
     },
@@ -152,10 +151,13 @@ export function mountSound(host, doc, app) {
       active = true;
       document.addEventListener("keydown", onKeydown);
       publish();
+      setTimeout(warmUp, 300); // the picture first
+      for (const type of GESTURES) document.addEventListener(type, firstGesture, true);
     },
     deactivate() {
       active = false;
       document.removeEventListener("keydown", onKeydown);
+      for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
       if (runtime.playing) ws.transport.stop();
     },
     destroy() {
@@ -170,11 +172,29 @@ export function mountSound(host, doc, app) {
   /** Gives the runtime the current plan: always before playing, otherwise only when it already has one. */
   async function refresh(needed = false) {
     if (ws.readOnly || (!needed && !loaded)) return;
+    // one change at a time: while a fader moves, the engine gets the newest plan and not every one in between
+    while (sending) await sending.catch(() => {});
     const plan = ws.plan();
     if (plan === loaded) return;
     const first = !loaded;
     loaded = plan;
-    await (first ? runtime.load(plan, mediaOf) : runtime.patch(plan));
+    sending = (first ? runtime.load(plan, mediaOf) : runtime.patch(plan)).finally(() => (sending = null));
+    try {
+      await sending;
+      ready = true;
+    } catch (err) {
+      if (first) loaded = null; // the next try loads again
+      throw err;
+    }
+  }
+  let sending = null;
+  /**
+   * Loads the engine before the first note is asked for, so it is heard at once. The audio device may only be opened
+   * after a click or a key: right away when there was one, otherwise with the first one anywhere on the page.
+   */
+  function warmUp() {
+    if (ws.readOnly || !active) return;
+    refresh(true).then(() => navigator.userActivation?.hasBeenActive && active && runtime.wake()).catch(() => {}); // playing says what is wrong
   }
   /** The same place in the bar, inside the loop of the session. */
   const intoLoop = (at) => {
@@ -188,6 +208,12 @@ export function mountSound(host, doc, app) {
     if (!ws.session.loop && runtime.position() >= loaded.length) return ws.transport.stop();
     events.emit("frame");
     raf = requestAnimationFrame(frame);
+  }
+
+  const GESTURES = ["pointerdown", "keydown"];
+  function firstGesture() {
+    for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
+    warmUp();
   }
 
   const inField = (el) => !!el?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='menu'], sl-menu, sl-dialog, sl-select, sl-range, dialog");
@@ -223,6 +249,7 @@ export function mountSound(host, doc, app) {
       else {
         if (!parts.has(id)) parts.set(id, mount(ws));
         const p = parts.get(id);
+        if (id === "sound-pads" || id === "sound-steps") p.el.onpointerenter = warmUp; // the device rests after half a minute
         setPanelSlot(app, id, { el: p.el, show: p.show });
       }
     }

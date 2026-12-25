@@ -19,7 +19,7 @@ export const T = (d) => ({ anyOf: [{ type: "number" }, { type: "string" }], desc
 export const IDS = (d = "Clip ids from scene_describe") => ({ type: "array", items: { type: "string" }, minItems: 1, description: d });
 const OBJ = (d, props) => ({ type: "object", description: d, ...(props ? { properties: props } : {}) });
 const TEXT_STYLE = OBJ("Text style: font, size, weight (100-900), italic, color, align (left, center, right), lineHeight, tracking, stroke, strokeW, bg (box color), bgPad, bgRadius, shadow, boxW (wrap width, 0 = none), anim { in, inDur, out, outDur } with in/out from scene_catalog textAnimations");
-const PROPS = OBJ("Clip properties: name, x, y (layer center in sequence pixels), scale, sx, sy, rot (degrees), opacity (0-1), blend, crop { l, t, r, b } (fractions), mask { shape: rect|ellipse, x, y, w, h (fractions of the layer), feather, invert } or null, text (string), style (text style), shape { kind, w, h, fill, stroke, strokeW, radius, points }, color (solid), volume, pan, fadeIn, fadeOut, muted. A number replaces keyframes of that property.");
+const PROPS = OBJ("Clip properties: name, x, y (layer center in sequence pixels), scale, sx, sy, rot (degrees), opacity (0-1), blend, crop { l, t, r, b } (fractions), mask { shape: rect|ellipse, x, y, w, h (fractions of the layer), feather, invert } or null, text (string), style (text style), shape { kind, w, h, fill, stroke, strokeW, radius, points }, color (solid), volume, pan, fadeIn, fadeOut, muted, view (3D scene clips) { camera (id or null), transparent }. A number replaces keyframes of that property.");
 
 export function sceneTools(app, ctxS = {}) {
   return [
@@ -35,7 +35,7 @@ export function sceneTools(app, ctxS = {}) {
 
     tool("scene_catalog", "Lists what the scene tools accept: effects with their parameters and ranges, transitions, blend modes, easings, text animations, shapes, caption styles, animatable property paths and size presets.", {}, [], async () => (await ops()).catalog(), { readOnly: true }),
 
-    tool("scene_new", "Creates a new scene (video) document and opens it in the Scene Studio: template blank, vertical (9:16), square, title or lower-third, optional size and frame rate.", {
+    tool("scene_new", "Creates a new video project (timeline) and opens it in the Scene Studio. For 3D scenes use world_new. Templates: blank, vertical (9:16), square, title or lower-third, optional size and frame rate.", {
       template: S.str("blank (default), vertical, square, title or lower-third", { enum: ["blank", "vertical", "square", "title", "lower-third"] }),
       title: S.str("Document name"), width: S.num("Width in pixels"), height: S.num("Height in pixels"), fps: S.num("Frames per second (default 30)"),
     }, [], async (a) => {
@@ -88,7 +88,7 @@ export function sceneTools(app, ctxS = {}) {
       fit: S.str("fit (default, whole picture visible), fill (cover the frame) or none", { enum: ["fit", "fill", "none"] }), withAudio: S.bool("Place the sound of a video too (default true)"),
     }, ["media"], (a) => sceneEdit(app, "Place Media", async (m) => (await ops()).placeMedia(m, a))),
 
-    tool("scene_add_layer", "Adds a text, shape, solid color, adjustment (effects apply to everything below) or image layer from start for dur seconds, with properties and effects. Returns its id.", {
+    tool("scene_add_layer", "Adds a flat layer to the video from start for dur seconds: text, shape, solid color, image or adjustment (its effects apply to everything below). 3D objects come from World (world_to_scene). Returns its id.", {
       type: S.str("text, shape, solid, adjustment or image", { enum: ["text", "shape", "solid", "adjustment", "image"] }),
       start: T("Timeline start (default 0)"), dur: S.num("Duration in seconds (default 5)"), end: T("Timeline end instead of dur"),
       track: S.str("Video track id or name"), media: S.str("Image media id (type image)"),
@@ -126,7 +126,7 @@ export function sceneTools(app, ctxS = {}) {
       ids: IDS(), edge: S.str("in, out or both", { enum: ["in", "out", "both"] }), type: S.str("Transition type or none"), dur: S.num("Seconds (default 0.5)"),
     }, ["ids", "type"], (a) => sceneEdit(app, "Transition", async (m) => (await ops()).setTransitions(m, a))),
 
-    tool("scene_keyframes", "Animates one property of a clip with keyframes: x, y, sx, sy, rot, opacity, volume, pan or fx:<effect id>:<parameter>. keys [{ t, v, easing }] with t in seconds from the clip start (timeBase clip) or on the timeline; easing leaves the key: linear, ease, easeIn, easeOut, easeInOut, back, hold or [x1,y1,x2,y2]. mode set (add or change keys), replace (only these keys), remove (keys at those times), clear (constant value).", {
+    tool("scene_keyframes", "Animates one property of a video clip or flat layer with keyframes (objects of a 3D scene move with world_animate, in World): x, y, sx, sy, rot, opacity, volume, pan or fx:<effect id>:<parameter>. keys [{ t, v, easing }] with t in seconds from the clip start (timeBase clip) or on the timeline; easing leaves the key: linear, ease, easeIn, easeOut, easeInOut, back, hold or [x1,y1,x2,y2]. mode set (add or change keys), replace (only these keys), remove (keys at those times), clear (constant value).", {
       id: S.str("Clip id"), prop: S.str("Property path"),
       keys: { type: "array", items: { type: "object", properties: { t: T("Key time"), v: { description: "Value: number, [numbers] or #rrggbb" }, easing: { description: "Easing name or [x1, y1, x2, y2]" } }, required: ["t"] }, description: "Keyframes" },
       mode: S.str("set (default), replace, remove or clear", { enum: ["set", "replace", "remove", "clear"] }), timeBase: S.str("clip (default) or timeline", { enum: ["clip", "timeline"] }),

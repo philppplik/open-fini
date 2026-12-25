@@ -12,6 +12,7 @@ import { lane, starterModel } from "../../../app/src/engine/sound/model.js";
 import { CHUNK, neededChunks, planarChunk, toStereo } from "../../../app/src/platform/sound/chunks.js";
 import { createFeeder } from "../../../app/src/platform/sound/feeder.js";
 import { createHost } from "../../../app/src/platform/sound/host.js";
+import { createSoundRuntime } from "../../../app/src/platform/sound/index.js";
 import { renderPlan } from "../../../app/src/platform/sound/render.js";
 import { WasmEngine, hashId } from "../../../app/src/platform/sound/wasm.js";
 import { CASES, everything, hashSound, renderCase, wasm } from "./all.mjs";
@@ -183,4 +184,18 @@ test("the catalog names a main control for each effect of the engine", () => {
   assert.equal(catalog.effects.length, 10);
   for (const e of [...catalog.effects, catalog.drum, catalog.synth]) assert.ok(e.params.some((p) => p.id === e.main), e.id);
   assert.ok(catalog.drumVoices.includes("kick"));
+});
+
+test("the runtime without a device moves the playhead, also while playing, and stays inside the loop", async () => {
+  let clock = 0;
+  const rt = createSoundRuntime({ now: () => clock });
+  await rt.load(beat());
+  await rt.seek(9600);
+  assert.deepEqual([rt.position(), rt.playing], [9600, false]);
+  await rt.start(0, { loop: [0, 48000] });
+  clock = 500;
+  await rt.seek(36000);
+  clock = 1000;
+  assert.deepEqual([rt.position(), rt.playing], [12000, true]);
+  assert.equal(await rt.wake(), false);
 });

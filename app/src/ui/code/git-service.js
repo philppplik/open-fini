@@ -2,11 +2,13 @@
 // editor change markers and the Vibe tools. No DOM. The engine (app/src/engine/git) is loaded on first use; the
 // repository's `.git` data is `web.gitFiles` and is saved inside the document (web/git/… entries).
 import { Emitter, debounce } from "../../core/util.js";
+import { realApp } from "../../core/real-app.js";
+import { contentRestored } from "../../core/security.js";
 
 const services = new WeakMap();
 export function gitServiceFor(app, web) {
   let s = services.get(web);
-  if (!s) services.set(web, (s = new GitService(app, web)));
+  if (!s) services.set(web, (s = new GitService(realApp(app), web)));
   return s;
 }
 
@@ -49,14 +51,12 @@ export class GitService extends Emitter {
     const web = this.web;
     return {
       paths: () => [...web.files.keys()],
-      get: (p) => {
-        const f = web.files.get(p);
-        return f ? (typeof f.text === "string" ? f.text : f.bytes) : null;
-      },
+      get: (p) => web.fileText(p) ?? web.files.get(p)?.bytes ?? null,
     };
   }
   get io() {
     const web = this.web;
+    contentRestored(web); // a commit can hold pages of an agent
     return { write: (p, b) => void web.put(p, b), remove: (p) => void web.remove(p) };
   }
 
@@ -197,7 +197,7 @@ export class GitService extends Emitter {
       const h = this.repo.headFlat().get(path);
       if (!h) return null;
       const t = this._text(h.oid);
-      return typeof t === "string" ? t : null;
+      return typeof t === "string" ? t.replace(/\r\n?/g, "\n") : null;
     } catch {
       return null;
     }

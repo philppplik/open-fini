@@ -19,8 +19,11 @@ import { formatBytes, uid } from "./util.js";
 import { createCanvas, ctx2d } from "./doc.js";
 import { pageBoundsOf } from "./transform.js";
 import { canvasToBytes } from "./ofini.js";
+import { activity } from "./activity.js";
 import { singleFlight } from "./single-flight.js";
-import { exportRaster, prepareVectorDL, pdfPageLists, writePdf } from "./io.js";
+import { exportRaster } from "./io.js";
+import { pdfPageLists, writePdf } from "./export-vector.js";
+import { prepareVectorDL } from "./vector-dl.js";
 import { buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
 import { displayListToSVGResult } from "../engine/backends/svg.js";
 import { normalizeExportSettings, planExport, formatInfo, spreadGroups } from "../engine/export/options.js";
@@ -178,7 +181,8 @@ function svgFile(app, st, job, info, meta) {
   const doc = app.doc;
   const page = doc.pages[job.page];
   const renderPage = job.layer === null ? page : { ...page, root: { ...page.root, children: [info.layers[job.layer].node] } };
-  const dl = prepareVectorDL(buildPageDL(doc, renderPage), { rasterScale: Math.max(1, st.rasterDpi / (doc.dpi || 96)) });
+  const bg = st.svgBackground && job.layer === null ? page.bg : null;
+  const dl = prepareVectorDL(buildPageDL(doc, renderPage), { rasterScale: Math.max(1, st.rasterDpi / (doc.dpi || 96)), bg });
   const cache = new Map();
   const encodeImage = (ref) => {
     if (cache.has(ref)) return cache.get(ref);
@@ -200,7 +204,7 @@ function svgFile(app, st, job, info, meta) {
   const unitK = { px: 1, pt: 72, mm: 25.4, cm: 2.54, in: 1 }[st.svgUnit] / (st.svgUnit === "px" ? 1 : doc.dpi || 96);
   const whole = job.area.x === 0 && job.area.y === 0 && job.area.w === page.w && job.area.h === page.h;
   const r = displayListToSVGResult(dl, {
-    background: st.svgBackground && job.layer === null ? page.bg : null,
+    background: bg,
     encodeImage,
     conicImage: conicImageUrl,
     title: meta?.title || "",
@@ -213,7 +217,7 @@ function svgFile(app, st, job, info, meta) {
     viewBox: whole ? undefined : job.area,
     fontFace,
   });
-  return { bytes: new TextEncoder().encode(r.svg), warnings: r.warnings };
+  return { bytes: new TextEncoder().encode(r.svg), warnings: [...dl.warnings, ...r.warnings] };
 }
 
 // ------------------------------------------------------------------ PDF
@@ -274,7 +278,11 @@ async function pdfFile(app, st, job, meta) {
   await ensureHyphenation();
   await ensurePaintEngines();
   const pageObjs = job.pages.map((i) => doc.pages[i]);
-  let lists = pdfPageLists(app, pageObjs, { rasterDpi: st.rasterDpi }).map(cloneTree);
+  const bleedPx = st.bleed === "custom" ? (st.bleedMm / 25.4) * dpi : st.bleed === "document" ? undefined : 0;
+  // spreads: a picture must not reach into the page beside it
+  const around = st.spreads ? 0 : (bleedPx ?? Math.max(...pageObjs.map((p) => p.bleed || 0)));
+  let lists = pdfPageLists(app, pageObjs, { rasterDpi: st.rasterDpi, bleed: around }).map(cloneTree);
+  const warnings = lists.flatMap((l) => l.warnings);
   let groups = job.groups || pageObjs.map((_, k) => [job.pages[k]]);
   if (st.spreads) {
     const byIndex = new Map(job.pages.map((p, k) => [p, lists[k]]));
@@ -285,7 +293,6 @@ async function pdfFile(app, st, job, meta) {
   const std = st.standard !== "none" ? st.standard : null;
   const cmyk = !!std || st.pdfColor === "cmyk" || doc.settings.color?.mode === "cmyk";
   if (st.downsample || st.imageCompression !== "auto") await optimizeImages(lists, st, dpi, cmyk);
-  const bleedPx = st.bleed === "custom" ? (st.bleedMm / 25.4) * dpi : st.bleed === "document" ? undefined : 0;
   const fileName = `${job.name}.pdf`;
   const date = new Date();
   const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -304,10 +311,10 @@ async function pdfFile(app, st, job, meta) {
   };
   if (cmyk) {
     const r = await (await colorDoc()).printPdf(app, groupPages, { standard: std, bleed: st.bleed === "document", bleedPx, cropMarks: st.cropMarks, rasterDpi: st.rasterDpi, lists, pdf });
-    return { bytes: r.bytes, preflight: r.preflight };
+    return { bytes: r.bytes, preflight: r.preflight, warnings };
   }
   const bleed = bleedPx !== undefined ? bleedPx : Math.max(...groupPages.map((p) => p.bleed || 0));
-  return { bytes: await writePdf(app, lists, { ...pdf, bleed, cropMarks: st.cropMarks }), preflight: null };
+  return { bytes: await writePdf(app, lists, { ...pdf, bleed, cropMarks: st.cropMarks }), preflight: null, warnings };
 }
 
 // ------------------------------------------------------------------ run
@@ -335,6 +342,7 @@ export async function renderExport(app, settings) {
     if (f.kind === "pdf") {
       const r = await pdfFile(app, st, job, meta);
       preflight = r.preflight;
+      warnings.push(...r.warnings);
       files.push({ name, bytes: r.bytes, mime: f.mime });
     } else if (f.kind === "svg") {
       const r = svgFile(app, st, job, info, meta);
@@ -360,7 +368,7 @@ export const runExport = singleFlight((app, settings) => runExportNow(app, setti
 async function runExportNow(app, settings) {
   app.status?.(t("Exporting…"));
   try {
-    const out = await renderExport(app, settings);
+    const out = await activity.run({ label: t("Exporting “{name}”…", { name: app.doc.name }) }, () => renderExport(app, settings));
     if (out.warnings.length) app.toast(out.warnings.join(" "), "warning", 6000);
     if (settings.deliver) {
       await settings.deliver(out.files);

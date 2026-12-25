@@ -1,66 +1,93 @@
-// What the assistant is doing right now, in plain words, above the preview in the Canvas panel. Visible only during a run.
-//   nowText({ plan, fixing, waiting, last }) -> { text, step? }    pure
-//   createNowLine(session) -> HTMLElement
+// The state line above the composer: visible for as long as the open chat works, and never empty. It says what happens,
+// how long the run has worked, what is left of the plan, and what the person can do (run-line.js has the words).
+// A screen reader hears it at most every few seconds.
+//   createNowLine(app, hub, session, { reveal, seen }) → HTMLElement     (session = the hub's view of the active chat)
+//     reveal()  scrolls to what waits for the person and focuses it      seen()  whether it is in view already
 import { h } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t } from "../../i18n/index.js";
+import { iconEl } from "../toolbox.js";
+import { announcer } from "../announce.js";
+import { followSwitch, installLiveView } from "./live-view.js";
+import { lineOf, pointsOf } from "./run-line.js";
 
-const WORDS = {
-  thinking: N_("Thinking about the next part"),
-  text: N_("Writing an answer"),
-  create_app: N_("Setting up the app"),
-  create_website: N_("Setting up the website"),
-  new_document: N_("Setting up the document"),
-  run_app: N_("Getting the app to run"),
-  check_app: N_("Checking the app"),
-  screenshot: N_("Looking at the result"),
-  update_plan: N_("Planning the next step"),
-};
-const FILES = [
-  [/\.(css|scss)$/i, N_("Working on the look")],
-  [/\.(html?|jsx|tsx|vue|svelte|md)$/i, N_("Working on the page")],
-  [/\.(sql|sqlite|db)$|(^|\/)(db|data|schema)\.\w+$/i, N_("Working on the data")],
-  [/\.(m?js|ts|py)$/i, N_("Working on what it does")],
-];
+const ICON = { ask: "question-circle", wait: "stopwatch", check: "check2-circle" };
+const POINT = { done: "check2", active: "arrow-right", blocked: "exclamation-circle" };
+const set = (el, value) => el.textContent !== value && (el.textContent = value);
 
-export function nowText({ plan, fixing, waiting, last }) {
-  if (waiting) return { text: t("Waiting for your answer") };
-  if (fixing?.state === "checking") return { text: t("Checking the app") };
-  const list = plan || [];
-  const at = list.findIndex((s) => s.status === "active");
-  let text = t("Working on it");
-  if (last?.type === "thinking" || last?.type === "text") text = t(WORDS[last.type]);
-  else if (last?.type === "tool_start") {
-    const path = typeof last.input?.path === "string" ? last.input.path : "";
-    const file = /^(write|edit|format|delete|rename)_file$/.test(last.name) && FILES.find(([re]) => re.test(path));
-    if (file) text = t(file[1]);
-    else if (/^(read|list|get|find|search|describe|query)_/.test(last.name)) text = t("Looking at what is there");
-    else if (Object.hasOwn(WORDS, last.name)) text = t(WORDS[last.name]);
-  }
-  if (fixing?.state === "fixing") return { text: t("Fixing a problem"), detail: text };
-  return at >= 0 ? { text: String(list[at].text).slice(0, 160), step: t("Step {n} of {total}", { n: at + 1, total: list.length }), detail: text } : { text };
-}
-
-export function createNowLine(session) {
+export function createNowLine(app, hub, session, { reveal = () => {}, seen = () => true } = {}) {
+  const live = installLiveView(app, hub);
+  const mark = h("span.of-vnow__mark", { "aria-hidden": "true" });
   const text = h("strong");
   const small = h("small");
-  const el = h("div.of-vnow.hidden", { role: "status" }, h("sl-spinner", { "aria-hidden": "true" }), h("span", text, small));
-  let last = null;
-  const paint = () => {
-    el.classList.toggle("hidden", !session.running);
-    if (!session.running) return void (last = null);
-    const s = session.session;
-    const now = nowText({ plan: session.plan, fixing: session.fixing, waiting: !!(s.pendingPlan || s.pendingAsks.length || s.pendingApprovals.length), last });
-    const more = [now.step, now.detail].filter(Boolean).join(" · ");
-    // only real changes: screen readers announce every one
-    if (text.textContent !== now.text) text.textContent = now.text;
-    if (small.textContent !== more) small.textContent = more;
-  };
-  session.on("event", (ev) => {
-    if (!["thinking", "text", "tool_start"].includes(ev.type) || (ev.type === last?.type && ev.type !== "tool_start")) return;
-    last = ev;
+  const time = h("span.of-vnow__time", { title: t("Working time of this request") });
+  const spoken = h("span.of-sr-only", { role: "status" });
+  const say = announcer((s) => (spoken.textContent = s));
+  const act = h("button.of-btn.of-btn--sm.of-btn--primary", { type: "button", hidden: true });
+  const list = h("div.of-vnow__list", { id: "of-vnow-list", hidden: true });
+  const count = h("span");
+  const more = h("button.of-vnow__plan", { type: "button", hidden: true, "aria-expanded": "false", "aria-controls": list.id }, iconEl("list-check"), count);
+  const el = h("div.of-vnow.hidden", list, h("div.of-vnow__row", mark, h("span.of-vnow__text", text, small), time, more, followSwitch(live), act), spoken);
+  let tone = "";
+  let step = "";
+  let todo = null;
+  let timer = 0;
+  let drawn = "";
+
+  act.addEventListener("click", () => (todo === "retry" ? session.retryNow() : reveal()));
+  more.addEventListener("click", () => {
+    list.hidden = !list.hidden;
+    more.setAttribute("aria-expanded", String(!list.hidden));
     paint();
   });
-  for (const e of ["status", "chat", "plan", "fix", "propose", "plan-answer", "ask", "approval"]) session.on(e, paint);
+  list.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    more.click();
+    more.focus();
+  });
+
+  function paintList(p) {
+    const key = JSON.stringify([p.steps, p.points]);
+    if (key === drawn) return;
+    drawn = key;
+    const rows = (items) => h("ul", items.map((x) => h("li", { "data-state": x.status }, iconEl(POINT[x.status] || "circle"), h("span", x.text), x.evidence ? h("small", x.evidence) : null)));
+    list.replaceChildren(...[p.steps.length ? h("b", t("Plan")) : null, p.steps.length ? rows(p.steps) : null, p.points.length ? h("b", t("What must be true at the end")) : null, p.points.length ? rows(p.points) : null].filter(Boolean));
+  }
+
+  function paint() {
+    const s = session.session;
+    el.classList.toggle("hidden", !s?.running);
+    if (!s?.running) {
+      clearInterval(timer);
+      timer = 0;
+      return say("");
+    }
+    timer ||= setInterval(paint, 1000); // the time, the countdown and the silence
+    const now = live.now(s);
+    const line = lineOf({ status: s.runStatus, now, quiet: live.quiet(s) });
+    if (tone !== line.tone || !mark.firstChild) {
+      tone = el.dataset.tone = line.tone;
+      mark.replaceChildren(ICON[tone] ? iconEl(ICON[tone]) : h("sl-spinner"));
+    }
+    set(text, line.text);
+    set(small, line.hint || line.more);
+    small.classList.toggle("of-vnow__hint", !!line.hint);
+    set(time, line.time);
+    todo = line.act === "show" && seen() ? null : line.act;
+    act.hidden = !todo;
+    if (todo) set(act, todo === "retry" ? t("Try now") : t("Show"));
+    const p = pointsOf(s);
+    more.hidden = !p.total;
+    set(count, `${p.done}/${p.total}`);
+    more.setAttribute("aria-label", t("Plan: {done} of {total} done", { done: p.done, total: p.total }));
+    more.title = more.getAttribute("aria-label");
+    if (!p.total) list.hidden = true;
+    if (!list.hidden) paintList(p);
+    say(line.hint ? `${line.text}. ${line.hint}` : line.text, now.step !== step || line.tone === "ask"); // a new step of the plan is worth saying at once
+    step = now.step;
+  }
+  live.on("change", paint);
+  for (const e of ["status", "chat", "plan", "fix", "propose", "plan-answer", "ask", "approval", "run", "ledger"]) session.on(e, paint);
   paint();
   return el;
 }

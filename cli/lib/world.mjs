@@ -65,7 +65,14 @@ export async function saveWorld(ctx, { doc, state, input }, flags) {
     if (state.source !== "ofini") throw new UsageError("--in-place needs an .ofini scene; use --out.");
     return replaceFile(ctx, input.path, worldBytes(state, model));
   }
-  return (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force })).written[0];
+  return (await writeScene(ctx, state, model, flags.out, formatOf(flags.out, flags.out === "-" ? "ofini" : undefined), { force: !!flags.force, textures: textureSize(flags) })).written[0];
+}
+
+/** --texture-size of an export; the time grows with its square. */
+function textureSize(flags) {
+  const size = flags["texture-size"] === undefined ? 1024 : Number(flags["texture-size"]);
+  if (!(Number.isInteger(size) && size >= 16 && size <= 8192)) throw new UsageError("--texture-size needs a whole number from 16 to 8192.");
+  return size;
 }
 
 // ------------------------------------------------------------------------------------------------ writing
@@ -93,7 +100,7 @@ async function writeScene(ctx, state, model, out, format, o = {}) {
   if (format === "ofini") return { written: [writeOutput(ctx, out, worldBytes(state, model, basename(withoutExt(out))), { force: o.force })], report: null };
   let res;
   try {
-    const graphs = ["glb", "gltf", "obj"].includes(format) ? await bakeGraphs(model, o.scene) : { model, lines: [] };
+    const graphs = ["glb", "gltf", "obj"].includes(format) ? await bakeGraphs(model, o.scene, o.textures) : { model, lines: [] };
     res = await exportModel(graphs.model, { format, name: out === "-" ? undefined : basename(withoutExt(out)), scene: o.scene, nodes: o.nodes, up: o.up, units: o.units, quantize: o.quantize });
     res.report.baked = [...graphs.lines, ...(res.report.baked || [])];
   } catch (e) {
@@ -141,9 +148,10 @@ function decodeImages(model, material) {
 }
 
 /** glTF and OBJ know images, not nodes: materials that need it are baked for the export. */
-async function bakeGraphs(model, scene) {
+async function bakeGraphs(model, scene, size) {
   const { model: next, baked } = await bakeForExport(model, {
     scene,
+    size,
     meshOf: async (node) => (await evaluatedMesh(model, node))?.mesh || null,
     imagesFor: async (m, material) => decodeImages(m, material).images,
   });
@@ -378,7 +386,7 @@ async function cmdConvert(flags, args, ctx) {
   if (state.load.newer) assertWritable(state);
   let model = state.model;
   if (flags["apply-modifiers"]) model = await applyBake(ctx, model);
-  const r = await writeScene(ctx, state, model, dst, format, { force: !!flags.force, up: flags.up, units: flags.units });
+  const r = await writeScene(ctx, state, model, dst, format, { force: !!flags.force, up: flags.up, units: flags.units, textures: textureSize(flags) });
   if (ctx.out.json) ctx.out.data({ input: src, from: state.format, format, written: r.written, import: state.report || null, export: r.report });
   else sayWritten(ctx, r.written, [...reportLines(ctx.out.c, state.report), ...reportLines(ctx.out.c, r.report)]);
   return 0;
@@ -400,7 +408,7 @@ async function cmdExport(flags, args, ctx) {
     const nodes = flags.node ? findNodes(model, flags.node).map((n) => n.id) : undefined;
     let out = flags.out || `${withoutExt(f === "-" ? "scene" : f)}.${format}`;
     if (isDirOut(flags.out)) out = join(flags.out, `${basename(withoutExt(f))}.${format}`);
-    const r = await writeScene(ctx, state, model, out, format, { force: !!flags.force, scene, nodes, up: flags.up, units: flags.units });
+    const r = await writeScene(ctx, state, model, out, format, { force: !!flags.force, scene, nodes, up: flags.up, units: flags.units, textures: textureSize(flags) });
     if (!ctx.out.json) sayWritten(ctx, r.written, reportLines(ctx.out.c, r.report));
     return { code: 0, result: { file: f, format, written: r.written, report: r.report } };
   });
@@ -574,6 +582,57 @@ async function cmdMaterials(flags, args, ctx) {
 
 // ------------------------------------------------------------------------------------------------ apply
 
+/** The clip renders on export in the app; here the scene is packed, linked and placed (scene/world-link.js). */
+async function cmdSend(flags, args, ctx) {
+  needArgs(args, 1, "scene");
+  if (!flags.to) throw new UsageError("Name the film with --to <film.ofini>.");
+  const { input, state } = await open(ctx, args[0], flags);
+  assertWritable(state);
+  const [L, M, { loadOfini, saveOfini }, { Doc }, { OfficeProject }] = await Promise.all([import("../../app/src/scene/world-link.js"), import("../../app/src/scene/model.js"), import("../../app/src/core/ofini.js"), import("../../app/src/core/doc.js"), import("../../app/src/core/office.js")]);
+  const name = state.source === "ofini" && state.doc.name ? state.doc.name : basename(withoutExt(state.name));
+  const linked = !flags.copy && state.source === "ofini" && input.path !== "-";
+  const original = linked ? { id: state.doc.id, path: resolve(ctx.cwd, input.path), office: { kind: "world" } } : null;
+  const second = (k) => {
+    if (flags[k] === undefined) return null;
+    const v = Number(flags[k]);
+    if (!Number.isFinite(v) || v < 0) throw new UsageError(`--${k} takes seconds.`);
+    return v;
+  };
+  const cameras = L.worldFacts(state.model).cameras;
+  const camera = flags.camera ? cameras.find((c) => c.id === flags.camera || c.name.toLowerCase() === String(flags.camera).toLowerCase())?.id || flags.camera : null;
+  let plan;
+  try {
+    plan = L.renderPlan(state.model, { from: second("from"), to: second("until"), camera, transparent: flags.transparent || undefined });
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  const item = await L.worldItem(state.model, { id: original?.id, path: original?.path, name, linked });
+  const exists = existsSync(resolve(ctx.cwd, flags.to));
+  let doc;
+  if (exists) {
+    doc = await loadOfini(readInput(ctx, flags.to).bytes);
+    if (doc.office?.kind !== "scene") throw new CliError(`${flags.to} is not a film of the Scene Studio.`, EXIT.PROBLEMS);
+  } else {
+    const title = basename(withoutExt(flags.to));
+    doc = new Doc({ name: title, studio: "scene", width: item.facts.w, height: item.facts.h, pages: 1 });
+    doc.office = new OfficeProject(M.emptyScene({ width: item.facts.w, height: item.facts.h, fps: item.facts.fps, title }), "scene");
+  }
+  const film = exists ? M.normalizeScene(doc.office.model) : doc.office.model;
+  const start = second("start");
+  const whole = flags.from === undefined && flags.until === undefined;
+  const r = L.sendWorld(film, item, { original, view: plan.view, from: plan.from - (state.model.timeline?.start || 0), dur: item.facts.still && whole ? null : plan.to - plan.from, start, again: start !== null });
+  doc.office.model = r.model;
+  const bytes = await saveOfini(doc);
+  const out = flags.out || flags.to;
+  const written = out === flags.to && exists ? (replaceFile(ctx, out, bytes), out) : writeOutput(ctx, out, bytes, { force: !!flags.force });
+  if (written === "-") return EXIT.OK;
+  const c = r.model.clips[r.clip];
+  const report = { film: written, created: !exists, updated: r.updated, clip: r.clip, media: r.media, start: c.start, duration: c.dur, camera: c.view.camera, transparent: c.view.transparent, linked };
+  if (ctx.out.json) ctx.out.data(report);
+  else sayWritten(ctx, [written], [`  ${r.updated ? "Updated" : "Added"} “${name}” at ${fmt(c.start)} s for ${fmt(c.dur)} s (clip ${r.clip}${linked ? ", linked" : ""}).`]);
+  return EXIT.OK;
+}
+
 async function cmdApply(flags, args, ctx) {
   needArgs(args, 1, "file");
   if (!flags.ops && args.length < 2) throw new UsageError("Give the operations as a JSON file, - for standard input, or --ops '<json>'.");
@@ -717,6 +776,8 @@ async function cmdRender(flags, args, ctx) {
 
 const IO = { name: { type: "string", desc: "File name to assume for standard input (-)" }, "in-up": { type: "string", desc: "Up axis of a 3D input file: y or z (default per format)" }, "in-units": { type: "string", desc: "Units of a 3D input file: m, cm, mm, in or ft (default per format)" } };
 const FORCE = { force: { type: "bool", short: "f", desc: "Overwrite existing files" } };
+/** Also for the commands of the registry (capability-cli.mjs). */
+export const TEXTURES = { "texture-size": { type: "string", desc: "Edge of the images that materials made of nodes become in glTF and OBJ, in pixels (default 1024); smaller is much faster" } };
 const AXES = { up: { type: "string", desc: "Up axis of OBJ, STL and PLY output: y or z" }, units: { type: "string", desc: "Units of OBJ, STL and PLY output: m, cm, mm, in or ft" } };
 
 export const WORLD_SUMMARY = "3D scenes: info, outline, lint, convert, optimize, export, scripted edits and preview render (Labs)";
@@ -734,9 +795,9 @@ export const WORLD_COMMANDS = {
     run: cmdLint,
     examples: ["ofini world lint scene.ofini --profile print", "ofini world lint 'models/*.glb' --format sarif > world.sarif"],
   },
-  convert: { summary: "Convert between .ofini (World), GLB, glTF, OBJ, STL and PLY", usage: "ofini world convert <in> <out> [--up y|z] [--units m|cm|mm|in] [--apply-modifiers]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, "apply-modifiers": { type: "bool", desc: "Write meshes with their modifier stacks applied" } }, run: cmdConvert, examples: ["ofini world convert chair.glb chair.ofini", "ofini world convert scene.ofini part.stl --apply-modifiers"] },
+  convert: { summary: "Convert between .ofini (World), GLB, glTF, OBJ, STL and PLY", usage: "ofini world convert <in> <out> [--up y|z] [--units m|cm|mm|in] [--apply-modifiers]", flags: { ...IO, ...FORCE, ...AXES, ...TEXTURES, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, "apply-modifiers": { type: "bool", desc: "Write meshes with their modifier stacks applied" } }, run: cmdConvert, examples: ["ofini world convert chair.glb chair.ofini", "ofini world convert scene.ofini part.stl --apply-modifiers"] },
   optimize: { summary: "Smaller models: merge duplicates, weld, prune, simplify, quantize; with a report", usage: "ofini world optimize <in> <out> [--simplify 0.5|--max-tris <n>] [--meshopt] [--quantize] [--texture-max 2048] [--webp|--avif]", flags: { ...IO, ...FORCE, format: { type: "string", short: "t", desc: "Output format when the output name has no extension" }, simplify: { type: "string", desc: "Triangle ratio to keep, e.g. 0.5" }, "max-tris": { type: "string", desc: "Simplify to about this many triangles" }, meshopt: { type: "bool", desc: "Reorder for the vertex cache (skipped without the encoder)" }, quantize: { type: "bool", desc: "glTF and GLB: KHR_mesh_quantization" }, "texture-max": { type: "string", desc: "Largest image edge (needs an image codec: skipped headless)" }, webp: { type: "bool", desc: "Images as WebP (needs an image codec: skipped headless)" }, avif: { type: "bool", desc: "Images as AVIF (needs an image codec: skipped headless)" }, dedupe: { type: "bool", desc: "Merge equal meshes and materials (on by default)" }, prune: { type: "bool", desc: "Remove unused entries (on by default)" }, "no-dedupe": { type: "bool", desc: "Keep duplicates" }, "no-weld": { type: "bool", desc: "Keep duplicate vertices" }, "no-prune": { type: "bool", desc: "Keep unused entries" } }, run: cmdOptimize, examples: ["ofini world optimize scan.glb web.glb --max-tris 100000 --quantize"] },
-  export: { summary: "Export a scene or some nodes to GLB, glTF, OBJ, STL or PLY", usage: "ofini world export <file...> --format glb|gltf|obj|stl|ply [--scene <s>] [--node <ids>] [--bake] [--out <path>]", flags: { ...IO, ...FORCE, ...AXES, format: { type: "string", short: "t", desc: MODEL_FORMATS.join(", ") }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, node: { type: "string", desc: "Only these nodes and their children" }, bake: { type: "bool", desc: "Apply modifier stacks first" } }, run: cmdExport, examples: ["ofini world export scene.ofini --format glb", "ofini world export scene.ofini -t stl --node Box --bake -o box.stl"] },
+  export: { summary: "Export a scene or some nodes to GLB, glTF, OBJ, STL or PLY", usage: "ofini world export <file...> --format glb|gltf|obj|stl|ply [--scene <s>] [--node <ids>] [--bake] [--out <path>]", flags: { ...IO, ...FORCE, ...AXES, ...TEXTURES, format: { type: "string", short: "t", desc: MODEL_FORMATS.join(", ") }, out: { type: "string", short: "o", desc: "Output file, folder (ending in /) or - for standard output" }, scene: { type: "string", desc: "Scene id, name or number (default: the first)" }, node: { type: "string", desc: "Only these nodes and their children" }, bake: { type: "bool", desc: "Apply modifier stacks first" } }, run: cmdExport, examples: ["ofini world export scene.ofini --format glb", "ofini world export scene.ofini -t stl --node Box --bake -o box.stl"] },
   bake: { summary: "Bake a material's nodes into images: color, metal, roughness, normal, emission, height", usage: "ofini world bake <file> --material <id> [--size 2048] [--object <node>] [--seam 0.12] [--time <s>] [--out <folder>]", flags: { ...IO, ...FORCE, material: { type: "string", desc: "Material id or name" }, size: { type: "string", desc: "Edge of the maps in pixels (default 2048)" }, object: { type: "string", desc: "Bake on the UV map of this object instead of a repeating tile" }, seam: { type: "string", desc: "Part of the tile that crossfades to its other side, 0 to 0.5 (default 0.12)" }, time: { type: "string", desc: "Moment of a moving material in seconds (default: the start of the timeline)" }, out: { type: "string", short: "o", desc: "Output folder (default: <name>-bake)" } }, run: cmdBake, examples: ["ofini world bake scene.ofini --material Red --size 512"] },
   materials: {
     summary: "Starter materials: list, search, preview, or put one into a scene",
@@ -755,6 +816,14 @@ export const WORLD_COMMANDS = {
     examples: ["ofini world apply scene.ofini ops.json --in-place", "ofini world apply scene.ofini --ops '{\"op\":\"node.create\",\"type\":\"mesh\"}' -o out.ofini", "ofini world apply scene.ofini --ops '{\"op\":\"anim.turntable\",\"ids\":[\"n1\"]}' --in-place"],
   },
   diff: { summary: "Structural diff of two scenes; exit code 1 when they differ", usage: "ofini world diff <a> <b>", flags: { ...IO }, run: cmdDiff, examples: ["ofini world diff v1.ofini v2.ofini"] },
+  send: {
+    summary: "Put a scene on the timeline of a film (Scene Studio) as a linked clip, or update it there",
+    usage: "ofini world send <scene> --to <film.ofini> [--camera <id>] [--transparent] [--from <s>] [--until <s>] [--start <s>] [--copy] [--out <file>]",
+    flags: { ...IO, ...FORCE, to: { type: "string", desc: "The film; a new one is created when the file does not exist" }, camera: { type: "string", desc: "Camera id or name (default: the scene's camera with its cuts)" }, transparent: { type: "bool", desc: "No background, to put it over other clips" }, from: { type: "string", desc: "First second of the scene's timeline" }, until: { type: "string", desc: "Last second of the scene's timeline" }, start: { type: "string", desc: "Second of the film where it starts (adds a further clip)" }, copy: { type: "bool", desc: "An independent copy without a link" }, out: { type: "string", short: "o", desc: "Write the film here instead of changing it" } },
+    details: ["A film that shows this scene already gets its new version; clips keep their place, length and look."],
+    run: cmdSend,
+    examples: ["ofini world send shoe.ofini --to film.ofini", "ofini world send logo.ofini --to film.ofini --transparent --start 2"],
+  },
   render: {
     summary: "Render to PNG: --preview is the software rasterizer (approximate)",
     usage: "ofini world render <file> --preview [--camera <id>] [--size 1024x1024] [--time <s>] [--turntable <n>] [--out <file|folder>]",

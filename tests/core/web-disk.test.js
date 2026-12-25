@@ -224,3 +224,14 @@ test("copies that leave the folder have no files with keys", async () => {
   assert.deepEqual([...web.secrets].sort(), [".env", "server.key"]);
   assert.deepEqual(web.publicSource.list().sort(), [".env.example", "index.html"]);
 });
+
+test("new folders are made on disk, and new files keep Windows line ends", async () => {
+  const { mem, web } = await open();
+  web.addFolder("pages/drafts");
+  assert.throws(() => web.addFolder("index.html"), /is a file/);
+  web.create("w.txt", "a\r\nb\r\n");
+  await web.settle();
+  assert.ok(mem.has("pages/drafts"));
+  assert.equal(web.text("w.txt"), "a\nb\n");
+  assert.equal(mem.read("w.txt"), "a\r\nb\r\n");
+});

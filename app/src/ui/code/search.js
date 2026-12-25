@@ -135,13 +135,15 @@ export function createSearchPanel(ws) {
     if (!ok) return;
     await web.load?.([...files]);
     const replacement = state.regex ? state.replace : state.replace.replace(/\$/g, "$$$$");
-    for (const path of files) {
-      const old = web.text(path);
-      if (old == null) continue;
-      re.lastIndex = 0;
-      const next = old.replace(re, replacement);
-      if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });
-    }
+    ws.step(() => {
+      for (const path of files) {
+        const old = web.text(path);
+        if (old == null) continue;
+        re.lastIndex = 0;
+        const next = old.replace(re, replacement);
+        if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });
+      }
+    });
     ws.app.toast("Replaced.", "success", 1500);
     run.flush();
   }

@@ -76,6 +76,9 @@ export function registerOfficeCommands(app) {
     const anchor = ws().tableBtn.offsetParent ? ws().tableBtn : ws().toolbar;
     dlg().then((m) => m.tablePicker(app, anchor, (r, c) => ed().insertTable(r, c)));
   }, { icon: "table" });
+  const chart = () => import("../ui/office/chart-ui.js").then((m) => m.chartDialog(app, ws()));
+  def("office.insertChart", "Chart…", chart, { icon: "bar-chart" });
+  def("office.editChart", "Edit Chart…", chart, { enabled: (a) => live(a) && !!a.officeUI.editor.el.querySelector(".of-oed__img.is-selected[data-chart]") });
   def("office.insertLink", "Link…", () => dlg().then((m) => m.linkDialog(app, ws())), { shortcut: "Mod+K", icon: "link-45deg" });
   def("office.openLink", "Open Link", () => import("../ui/links.js").then((m) => m.openLink(ed().linkAt(), { app })), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });
   def("office.removeLink", "Remove Link", then(() => ed().setLink(null)), { enabled: (a) => live(a) && !!a.officeUI.editor.linkAt() });
@@ -115,6 +118,17 @@ export function registerOfficeCommands(app) {
   t("office.rowBelow", "Insert Row Below", "rowBelow");
   t("office.colLeft", "Insert Column Left", "colLeft");
   t("office.colRight", "Insert Column Right", "colRight");
+  const move = (op, arg) => () => (ed().tableOp(op, arg), ed().focus());
+  def("office.moveRowUp", "Move Row Up", move("moveRow", -1), { enabled: (a) => inTable(a) && a.officeUI.editor.tableRect().r0 > 0 });
+  def("office.moveRowDown", "Move Row Down", move("moveRow", 1), { enabled: (a) => inTable(a) && a.officeUI.editor.tableRect().r1 < a.officeUI.editor.tableContext().t.rows.length - 1 });
+  def("office.moveColLeft", "Move Column Left", move("moveCol", -1), { enabled: (a) => inTable(a) && a.officeUI.editor.tableRect().c0 > 0 });
+  def("office.moveColRight", "Move Column Right", move("moveCol", 1), { enabled: (a) => inTable(a) && a.officeUI.editor.tableRect().c1 < a.officeUI.editor.tableContext().t.cols.length - 1 });
+  const tools = () => import("../ui/office/table-tools.js");
+  for (const [id, label, what] of [["office.selectRow", "Select Row", "row"], ["office.selectColumn", "Select Column", "col"], ["office.selectTable", "Select Table", "table"]]) def(id, label, () => tools().then((m) => m.selectPart(ed(), what)), { enabled: inTable });
+  def("office.tableSize", "Row Height and Column Width…", () => tools().then((m) => m.tableSizeDialog(app, ws())), { enabled: inTable });
+  def("office.fitTableContent", "Fit Table to Content", () => tools().then((m) => m.fitToContent(ed())), { enabled: inTable });
+  def("office.paragraphAbove", "Insert Paragraph Above Table", () => ed().insertParagraphAt(ed().tableContext().ti), { enabled: inTable });
+  def("office.paragraphBelow", "Insert Paragraph Below Table", () => ed().insertParagraphAt(ed().tableContext().ti + 1), { enabled: inTable });
   t("office.deleteRow", "Delete Row", "deleteRow");
   t("office.deleteCol", "Delete Column", "deleteCol");
   t("office.deleteTable", "Delete Table", "deleteTable");

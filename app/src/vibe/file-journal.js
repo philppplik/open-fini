@@ -3,13 +3,14 @@
 // tab), so this journal keeps the content a run found. See docs/adr/0008-vibe-hub.md. No DOM.
 //
 // Public API (one journal per hub: hub.files)
-//   const end = journal.begin({ chat, run, task? })   // around one mutating tool call, under the hub's write lock; end()
+//   const end = journal.begin({ chat, run, task?, step?, undoes? })   // around one mutating tool call, under the hub's write lock; end()
 //   journal.count(run, { task, doc })                 // files that still differ from what the run found
 //   journal.docs(run, { task })                       // documents with journaled files of the run
 //   journal.expired(run)                              // its content was dropped (memory limit)
 //   journal.plan(run, { task })                       // { items, conflicts }: what an undo restores, what it must refuse
 //   journal.undo(run, plan, { task })                 // applies plan.items, returns a redo record
 //   journal.planRedo(rec) / journal.redo(rec)
+//   journal.planStep(step, doc) / journal.undoStep(step, plan, tag)   // one step, also with later changes on top (checkpoints.js)
 //   journal.checkpoint(doc) / journal.planRestore(cp, chat) / journal.restore(cp, plan)
 //   journal.on("expired", runIds)
 //
@@ -17,14 +18,21 @@
 //   - A run is restorable as a whole or not at all: the limits drop complete runs, oldest first, never parts of one.
 //   - A file is restored only when its content is one the run itself produced. Content from anybody else (the user,
 //     another chat, a room member) is a conflict that names the file; it is never overwritten.
+//   - The contents around single steps have a limit of their own; when it is reached, the oldest steps can no longer be
+//     undone alone, but their runs still can.
 //   - Edits by the user or a room member during a tool call (`by` on the project's events) are not the run's.
 //   - Undo writes through the editor when the project is open there: it is one normal, undoable edit per file and syncs
 //     in a live room like typing.
 import { Emitter } from "../core/util.js";
 import { createdProjects } from "../core/web.js";
+import { byAgent } from "../core/history.js";
+import { personActing } from "../core/person.js";
+import { contentRestored } from "../core/security.js";
 import { t } from "../i18n/index.js";
+import { CONFLICT, mergeText, without } from "./merge.js";
 
 export const LIMIT_BYTES = 64 * 1024 * 1024;
+export const LIMIT_STEP_BYTES = 32 * 1024 * 1024;
 export const LIMIT_RUNS = 200;
 const LIMIT_STEPS = 20000;
 
@@ -44,6 +52,14 @@ function same(a, b) {
   if (a.unread || b.unread) return a.unread === b.unread;
   if (a.bytes || b.bytes) return !!a.bytes && !!b.bytes && (a.bytes === b.bytes || (a.bytes.length === b.bytes.length && a.bytes.every((x, i) => x === b.bytes[i])));
   return a.text === b.text || lf(a.text) === lf(b.text);
+}
+
+/** `theirs` applied to `ours`, for file states. */
+function mergeState(base, ours, theirs) {
+  if (same(ours, theirs) || same(base, theirs)) return ours;
+  if (same(base, ours)) return theirs;
+  if ([base, ours, theirs].some((s) => typeof s?.text !== "string")) throw CONFLICT;
+  return { ...theirs, text: mergeText(base.text, ours.text, theirs.text) };
 }
 
 /** 53-bit content fingerprint (cyrb53) with the length; steps keep it instead of the content. */
@@ -90,17 +106,20 @@ const REASONS = {
 };
 
 export class FileJournal extends Emitter {
-  constructor(app, { limitBytes = LIMIT_BYTES, limitRuns = LIMIT_RUNS } = {}) {
+  constructor(app, { limitBytes = LIMIT_BYTES, limitRuns = LIMIT_RUNS, limitStepBytes = LIMIT_STEP_BYTES } = {}) {
     super();
     this.app = app;
     this.limitBytes = limitBytes;
     this.limitRuns = limitRuns;
-    /** One entry per file and tool call, oldest first: { seq, doc, path, chat, run, task, before, after (fingerprints), content? } */
+    this.limitStepBytes = limitStepBytes;
+    /** One entry per file and tool call, oldest first: { seq, doc, path, chat, run, task, before, after (fingerprints), content?, step?, undoes?, was?, now? } */
     this.steps = [];
     /** run id → { bytes, expired, entries: [{ doc, task, before, after }], renames: [{ doc, from, to }] } */
     this.runs = new Map();
     this.redos = []; // redo records that still hold content, oldest first
     this.bytes = 0;
+    this.held = []; // steps that still have `was` and `now`, oldest first
+    this.stepBytes = 0;
     this.seq = 0;
     this.quiet = false; // our own undo and redo writes are not edits of the call that may be running
   }
@@ -135,6 +154,12 @@ export class FileJournal extends Emitter {
 
   #watch(doc, tag) {
     const { web } = doc;
+    // the person types while an external agent works
+    const byPerson = () => {
+      if (!byAgent({ tag }) || !personActing()) return false;
+      if (doc.history) doc.history.personSteps++;
+      return true;
+    };
     const shadow = new Map();
     for (const path of web.files.keys()) shadow.set(path, stateOf(web, path));
     let entry = web.entry;
@@ -158,11 +183,11 @@ export class FileJournal extends Emitter {
       web.on("load", ({ paths }) => {
         for (const p of paths) if (!pending.has(p)) shadow.set(p, stateOf(web, p));
       }),
-      web.on("text", (e) => touch(e.path, this.quiet || !!e.by)),
+      web.on("text", (e) => touch(e.path, this.quiet || !!e.by || byPerson())),
       web.on("tree", (e) => {
-        const foreign = this.quiet || !!e.by;
+        const foreign = this.quiet || !!e.by || byPerson();
         for (const p of e.kind === "rename" ? e.pairs.flat() : e.paths || (e.kind === "entry" ? [] : [e.path])) touch(p, foreign);
-        if (e.kind === "rename" && !foreign) for (const [from, to] of e.pairs) this.#run(tag.run).renames.push({ doc, from, to });
+        if (e.kind === "rename" && !foreign) for (const [from, to] of e.pairs) this.#run(tag.run).renames.push({ doc, from, to, step: tag.step });
       }),
     ];
     return {
@@ -174,7 +199,7 @@ export class FileJournal extends Emitter {
       end: () => {
         offs.forEach((f) => f());
         for (const path of [...pending.keys()]) flush(path);
-        if (web.entry !== entry) this.#run(tag.run).entries.push({ doc, task: tag.task, before: entry, after: web.entry });
+        if (web.entry !== entry) this.#run(tag.run).entries.push({ doc, task: tag.task, step: tag.step, before: entry, after: web.entry });
       },
     };
   }
@@ -184,9 +209,11 @@ export class FileJournal extends Emitter {
     return this.runs.get(id);
   }
 
-  #push(doc, path, { chat, run, task }, before, after) {
+  #push(doc, path, { chat, run, task, step: id, undoes }, before, after) {
     const r = this.#run(run);
-    const step = { seq: ++this.seq, doc, path, chat, run, task, before: sig(before), after: sig(after) };
+    const step = { seq: ++this.seq, doc, path, chat, run, task, before: sig(before), after: sig(after), step: id, undoes, was: before, now: after };
+    this.held.push(step);
+    this.stepBytes += sizeOf(before) + sizeOf(after);
     // the content is needed once per file: where the run (or one of its tasks) first touched it
     if (!r.expired && !this.steps.some((s) => s.run === run && s.doc === doc && s.path === path && s.task === task)) {
       step.content = before;
@@ -197,6 +224,12 @@ export class FileJournal extends Emitter {
   }
 
   #trim() {
+    while (this.held.length && this.stepBytes > this.limitStepBytes) {
+      const s = this.held.shift();
+      this.stepBytes -= sizeOf(s.was) + sizeOf(s.now);
+      delete s.was;
+      delete s.now;
+    }
     while (this.redos.length && this.bytes > this.limitBytes) this.dropRedo(this.redos[0]);
     const live = [...this.runs].filter(([, r]) => !r.expired);
     const gone = [];
@@ -366,6 +399,63 @@ export class FileJournal extends Emitter {
     Object.assign(rec, { expired: true, bytes: 0, steps: [], items: rec.items.map(({ doc, path }) => ({ doc, path })) });
   }
 
+  // ------------------------------------------------------------ undo of one step
+
+  /** Documents with journaled files of a step. */
+  stepDocs(step) {
+    return [...new Set(this.steps.filter((s) => s.step === step).map((s) => s.doc))];
+  }
+
+  /**
+   * What the files look like without this step, later changes kept. `blocked` names what is in the way:
+   * { by: a journal step, or null for an edit of the person, path } | { lost: true, path } (contents no longer kept).
+   */
+  planStep(step, doc) {
+    const items = [];
+    const blocked = [];
+    for (const path of new Set(this.steps.filter((s) => s.step === step && s.doc === doc).map((s) => s.path))) {
+      const all = this.steps.filter((s) => s.doc === doc && s.path === path);
+      const mine = all.filter((s) => s.step === step);
+      const later = all.filter((s) => s.seq > mine[0].seq);
+      if (mine.length > 1) {
+        blocked.push({ by: null, path }); // somebody edited the file while the step was working on it
+        continue;
+      }
+      if (mine[0].was === undefined || mine[0].was?.unread) {
+        blocked.push({ lost: true, path });
+        continue;
+      }
+      const cur = stateOf(doc.web, path);
+      const r = without({ before: mine[0].was, after: mine[0].now }, later.map((s) => ({ id: s.step || `#${s.seq}`, undoes: s.undoes, before: s.was, after: s.now, step: s })), cur, mergeState, same);
+      if ("by" in r) blocked.push({ by: r.by?.step || null, path });
+      else if (!same(r.value, cur)) items.push({ doc, path, cur, to: r.value ?? null });
+    }
+    // a file that goes away again may be used by something a later step wrote
+    const since = this.steps.find((s) => s.step === step)?.seq || 0;
+    for (const { path } of items.filter((i) => !i.to)) {
+      const name = path.split("/").pop();
+      const user = this.steps.find((s) => s.doc === doc && s.seq > since && s.path !== path && s.step !== step && s.now?.text?.includes(name) && !s.was?.text?.includes(name) && stateOf(doc.web, s.path)?.text?.includes(name));
+      if (user) blocked.push({ by: user, path });
+    }
+    const conflicts = [];
+    const clear = this.#clear(items, conflicts);
+    return { items: clear, blocked: [...blocked, ...conflicts.map((c) => ({ taken: true, path: c.path }))] };
+  }
+
+  /** Writes a plan of planStep. The writes are a step of their own (`tag`), so they can be taken back the same way. */
+  undoStep(step, plan, tag) {
+    const { doc } = plan.items[0];
+    const runs = [...this.runs.values()];
+    const renames = runs.flatMap((r) => r.renames).filter((x) => x.step === step && x.doc === doc);
+    const entries = runs.flatMap((r) => r.entries).filter((x) => x.step === step && x.doc === doc);
+    const end = this.begin(tag);
+    try {
+      this.#write(plan.items, renames, entries.map((e) => ({ doc, from: e.after, to: e.before })).reverse());
+    } finally {
+      end();
+    }
+  }
+
   // ------------------------------------------------------------ checkpoints
 
   /** The files of a project now (references, not copies: memory grows only with what changes later). */
@@ -433,6 +523,7 @@ export class FileJournal extends Emitter {
       fn();
       done.push(back);
     };
+    for (const web of new Set([...items, ...entries].map((x) => x.doc.web))) contentRestored(web); // before the preview draws it
     try {
       const rest = new Set(items);
       const origin = new Map(); // doc → Map(current path → path before the renames)
