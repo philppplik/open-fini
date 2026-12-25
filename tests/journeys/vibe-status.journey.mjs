@@ -216,4 +216,49 @@ const elsewhere = [["", { view: { width: 1280, height: 800 } }], ["-dark", { vie
   },
 }));
 
-export const journeys = [...chat, ...elsewhere];
+// the pill of the assistant and the pill of the selection share one row (ui/pill-row.js)
+const WIDE = { width: 1280, height: 800 };
+const pills = [["", { view: WIDE }], ["-dark", { view: WIDE, theme: "dark" }], ["-german", { view: WIDE, lang: "de" }], ["-390", { view: { width: 390, height: 780 } }], ["-390-german", { view: { width: 390, height: 780 }, lang: "de" }]].map(([name, options]) => ({
+  name: `vibe-pills${name}`,
+  options,
+  async run(j) {
+    await installState(j);
+    await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
+    await j.eval(model, [{ text: "I start with the picture area.", calls: [box("Picture area with a very long name for a layer", 60)] }, { text: "Done." }]);
+    await j.eval(() => window.sim.hub.active.setOverrides({ approval: "auto" }));
+    await j.eval(() => window.sim.send("Draw a frame"));
+    await next(j);
+    const boxes = () => {
+      const r = (s) => [...document.querySelectorAll(s)].filter(window.jt.visible).map((e) => e.getBoundingClientRect())[0]?.toJSON();
+      return { ai: r(".of-aipill"), sel: r(".of-toolpill.is-in"), row: r(".of-pills"), hud: r(".of-aihud"), area: r(".of-canvasarea"), foot: r(".of-status") };
+    };
+    for (const studio of ["vector", "layout", "pixel"]) {
+      await j.eval(async (s) => {
+        await window.openfini.setStudio(s);
+        const { doc } = window.openfini;
+        let first;
+        doc.walkAll((n) => void (n.name?.startsWith("Picture") && (first = n)));
+        window.openfini.select([first]);
+      }, studio);
+      await j.until(() => document.querySelector(".of-toolpill.is-in") && document.querySelector(".of-aipill:not(.hidden)"), `both pills in ${studio}`);
+      await j.eval(() => new Promise((r) => setTimeout(r, 700)));
+      const b = await j.eval(boxes);
+      const seen = JSON.stringify(b);
+      j.ok(b.ai.top === b.sel.top && b.ai.height === b.sel.height && b.ai.right < b.sel.left, `side by side, one height, in ${studio} ${seen}`);
+      j.ok(Math.abs((b.ai.left + b.sel.right) / 2 - (b.area.left + b.area.right) / 2) <= 1, `centered over the work area in ${studio} ${seen}`);
+      j.ok(b.ai.left >= b.area.left && b.sel.right <= b.area.right + 1 && b.sel.bottom <= b.foot.top && (!b.hud || b.hud.bottom <= b.ai.top || b.hud.top >= b.ai.bottom), `inside, and nothing covered, in ${studio} ${seen}`);
+      await j.shot(studio);
+    }
+    // a pixel selection has five actions: they stay reachable
+    await j.eval(() => window.openfini.run("select.all"));
+    await j.until(() => document.querySelector(".of-toolpill.is-in[data-kind=pixel-selection]"), "the pill of the pixel selection");
+    await j.eval(() => new Promise((r) => setTimeout(r, 700)));
+    const b = await j.eval(boxes);
+    j.ok(b.ai.left >= b.area.left && b.sel.right <= b.area.right + 1 && (b.ai.top === b.sel.top || b.ai.bottom <= b.sel.top) && b.sel.bottom <= b.foot.top, `a tidy stack at the least ${JSON.stringify(b)}`);
+    await j.shot("pixel-selection");
+    await next(j);
+    await j.until(() => !document.querySelector(".of-aipill:not(.hidden)"), "the end");
+  },
+}));
+
+export const journeys = [...chat, ...elsewhere, ...pills];
