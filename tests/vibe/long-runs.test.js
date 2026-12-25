@@ -343,3 +343,36 @@ test("a sub-agent that runs out of steps reports what is open, and says so", asy
   assert.match(wait, /4 of 9 boxes, 5 open/);
   assert.match(wait, /\\"incomplete\\":true/);
 });
+
+test("a question waits with its choices; in “Work through” it is parked and answered later", async () => {
+  const ask = (extra = {}) => ({ calls: [{ name: "ask_user", input: { question: "Which size?", options: [{ label: "A4", description: "Print" }, "Square"], assumption: "A4", ...extra } }] });
+  const c = scriptedChat((n) => (n === 1 ? ask() : { text: "Done." }));
+  c.session.on("ask", (q) => {
+    assert.deepEqual([q.options, q.choices[0].description, q.allowText], [["A4", "Square"], "Print", true]);
+    assert.equal(c.session.runStatus.state, "question");
+    assert.equal(c.hub.lock.holder ?? null, null, "other chats can work meanwhile");
+    q.resolve("Square");
+  });
+  await c.session.send("A flyer");
+  assert.match(JSON.stringify(c.provider.requests[1].messages.at(-1)), /answer[^}]*Square/);
+
+  const d = scriptedChat((n) => (n === 1 ? ask() : { text: "Done." }));
+  d.session.setOverrides({ autonomy: "through" });
+  await d.session.send("A flyer");
+  assert.match(JSON.stringify(d.provider.requests[1].messages.at(-1)), /goOnWith[^,]*A4/);
+  assert.equal(d.session.parked[0].question, "Which size?");
+  await d.session.answerParked(d.session.parked[0].id, "Square");
+  assert.match(d.provider.requests.at(-1).messages.at(-1).content, /Which size\?.*Square/);
+});
+
+test("a permission is never parked, nor any question while the computer is used", async () => {
+  for (const [input, computer] of [[{ question: "Send it?", kind: "permission" }, ""], [{ question: "Send it?" }, "rules"]]) {
+    const c = scriptedChat((n) => (n === 1 ? { calls: [{ name: "ask_user", input }] } : { text: "Done." }));
+    c.session.setOverrides({ autonomy: "through" });
+    let asked = 0;
+    c.session.on("run", () => (c.session.computerPrompt = computer));
+    c.session.on("ask", (q) => (asked++, q.resolve("No")));
+    await c.session.send("Write the mail");
+    assert.equal(asked, 1);
+  }
+});

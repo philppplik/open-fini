@@ -60,12 +60,19 @@ export function metaTools(app, ctx) {
       return { ok: true, ...r, note: "Saved as a draft (disabled). The user can review, edit and enable it in Settings ▸ Artificial intelligence ▸ Skills." };
     }, { needsApproval: (a) => `Save a new skill draft “${a.name}”?` }),
 
-    tool("ask_user", "Asks the user a clarifying question and waits for the answer. Use it sparingly, only when a missing detail would change the result a lot.", {
-      question: S.str("The question"), options: { type: "array", items: { type: "string" }, description: "Optional quick answers" },
+    tool("ask_user", "Asks the user one question with short choices and waits for the answer. Ask when a wrong guess would cost much: audience, format, brand colors, which of two readings of the request is meant, whether existing work may be replaced. Do not ask about matters of taste you can decide, and never ask what a tool can tell you. Put related questions into one. Give 2 to 4 choices, the one you recommend first, and in “assumption” what you will do without an answer. When the user wants you to work through, the question is noted, you get your own assumption back at once and go on with it. A question for permission (kind permission) always waits.", {
+      question: S.str("One clear question in the user's language, with the reason when it is not obvious", { minLength: 3 }),
+      options: { type: "array", maxItems: 6, description: "Short choices, the recommended one first", items: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: false, properties: { label: S.str("The choice, a few words"), description: S.str("What it means, one short sentence") }, required: ["label"] }] } },
+      allowText: S.bool("The user may also write an answer of their own (default true)"),
+      assumption: S.str("What you will do when nobody answers"),
+      kind: S.str("choice (default), or permission: something that costs money, deletes, sends, publishes or cannot be undone", { enum: ["choice", "permission"] }),
     }, ["question"], async (a) => {
       if (!ctx.ask) throw new Error("The user cannot be asked right now.");
-      return { answer: await ctx.ask(a.question, a.options || []) };
-    }),
+      const choices = (a.options || []).map((o) => (typeof o === "string" ? { label: o } : o));
+      const r = await ctx.ask({ question: a.question, choices, allowText: a.allowText !== false || !choices.length, assumption: a.assumption || "", permission: a.kind === "permission" });
+      if (r.parked) return { parked: true, id: r.id, goOnWith: r.assumption, note: "The user wants you to work through. The question is noted and shown at the end with this assumption. Go on with it. It is not a permission: actions that need approval still ask." };
+      return { answer: r.answer };
+    }, { waitsForUser: true }),
 
     tool("update_plan", "Shows the user a checklist of the steps you will take and their status. Update it as you progress on multi-step work.", {
       steps: { type: "array", items: { type: "object", properties: { text: { type: "string" }, status: { type: "string", enum: ["pending", "active", "done"] } }, required: ["text", "status"] }, minItems: 1, description: "Every step with its status" },

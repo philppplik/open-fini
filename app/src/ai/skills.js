@@ -410,6 +410,16 @@ The user wants answers and advice only. Do not call tools that change the docume
 First inspect with read-only tools, then reply with a short numbered plan and wait for the user to approve it. Do not change anything until they say go.`,
 };
 
+// How much Vibe does by itself. What needs approval is a matter of the mode above and never changes with the level.
+const LEVELS = {
+  ask: `## How independent you work: ask often
+Say in one or two lines what you will do before each larger part, and ask with ask_user (short choices, your recommendation first) whenever the user may care about the choice.`,
+  balanced: `## How independent you work: balanced
+Do the whole request without stopping for details. Ask with ask_user when a wrong guess would cost much: audience, format, brand, replacing existing work. Decide matters of taste yourself and say what you chose.`,
+  through: `## How independent you work: work through
+The user is away and expects finished work, also when it takes hours. Do not stop to report. Questions you ask are noted with your assumption and shown at the end. Only a permission for something that costs money, deletes, sends or publishes waits for the user; meanwhile that waiting is right, never look for a way around it.`,
+};
+
 function renderDoc(doc) {
   if (!doc) return "";
   if (typeof doc === "string") return doc.slice(0, 4000);
@@ -438,7 +448,7 @@ function renderDoc(doc) {
  * @returns {string}
  */
 const LANGUAGE_NAMES = { en: "English", de: "German" };
-export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowledgeHint, mode = "balanced", extra, language, compact = false } = {}) {
+export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowledgeHint, mode = "balanced", level, extra, language, compact = false } = {}) {
   const parts = [];
   // models on this device have little room (ai/local.js): only what they need to use the tools and stay safe
   if (compact) {
@@ -492,6 +502,7 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
     ].join("\n"),
   );
   parts.push(MODES[mode] || MODES.balanced);
+  if (LEVELS[level]) parts.push(LEVELS[level]);
   const cat = skillsCatalog(skills);
   if (cat) parts.push(`## Skills\n${cat}`);
   if (knowledgeHint) parts.push(`## Knowledge base\n${knowledgeHint}`);

@@ -35,7 +35,7 @@ import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
 import { RunControl, levelOf } from "./run-control.js";
 import { MessageQueue } from "./message-queue.js";
-import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent } from "./ledger.js";
+import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
 const MAX_TEXT_ATTACHMENT = 60_000;
 // tools a skill restriction never blocks: the assistant must still be able to talk, plan and load skills
@@ -202,6 +202,32 @@ export class VibeSession extends Emitter {
     this.#ledgerChanged();
     this.emit("parked", this.parked);
     return this.steer(`${t("About your question “{question}”:", { question: q.question })} ${answer}`);
+  }
+
+  /**
+   * A question of the assistant. In the level "Work through" it does not stop the run: it is noted with the assumption the
+   * assistant goes on with. Never for a permission, and never while the assistant uses the computer, where asking is what
+   * keeps it from doing something final (vibe/computer-policy.js).
+   */
+  #ask({ question, choices = [], allowText = true, assumption = "", permission = false }) {
+    if (levelOf(this.settings()) === "through" && !permission && !this.computerPrompt && !this.hidden && this.chat.ledger) {
+      const q = parkQuestion(this.chat.ledger, { question, options: choices.map((c) => c.label), assumption: assumption || (choices[0] ? choices[0].label : "Your own sensible choice; note it with task_ledger (decisions).") });
+      this.#ledgerChanged();
+      this.emit("parked", this.parked);
+      return Promise.resolve({ parked: true, id: q.id, assumption: q.assumption });
+    }
+    return new Promise((resolve) => {
+      const endWait = this.status_.wait("question", { question });
+      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, chatId: this.id, resolve: (v) => {
+        endWait();
+        this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
+        this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
+        resolve({ answer: v });
+      } };
+      this.pendingAsks.push(q);
+      this.#setStatus("approval");
+      this.emit("ask", q);
+    });
   }
 
   #ledgerChanged() {
@@ -397,6 +423,7 @@ export class VibeSession extends Emitter {
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
+      level: this.hidden ? undefined : levelOf(s),
       extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
@@ -569,18 +596,7 @@ export class VibeSession extends Emitter {
         this.hub.emit("skill-draft", skill);
         return { name: skill.name };
       },
-      ask: (question, options) => new Promise((resolve) => {
-        const endWait = this.status_.wait("question", { question });
-        const q = { question, options, chatId: this.id, resolve: (v) => {
-          endWait();
-          this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
-          this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
-          resolve(v);
-        } };
-        this.pendingAsks.push(q);
-        this.#setStatus("approval");
-        this.emit("ask", q);
-      }),
+      ask: (q) => this.#ask(q),
       // the card answers with { plan, edited }, or null for "not now"; the write lock is not held meanwhile (see #wrap)
       proposePlan: (plan) => new Promise((resolve) => {
         const endWait = this.status_.wait("question", { question: plan.title });
