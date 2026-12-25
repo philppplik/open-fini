@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0).",
-  "shellJsGzipKiB": 3758,
+  "$comment": "Set for the third part of 1.4.0-beta.3 to the measured size plus about 2 KiB: the sound engine (Rust as WebAssembly, loaded with a song), long runs of the assistant with its status, transcript and queue, the World worker, Markdown of models in Office, settings pages with a search. Start-up unchanged (measured: 308.9).",
+  "shellJsGzipKiB": 3869,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4964
+  "totalGzipKiB": 5183
 }
