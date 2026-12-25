@@ -52,6 +52,24 @@ SHA-256 of the shipped files against this table.
 Clipper2's Boost Software License and linalg's Unlicense do not require a notice for compiled object code
 such as `manifold.wasm`; they are listed for completeness.
 
+### Engines built from this repository
+
+OpenFini builds these from `engines/` with `npm run engines:build`; `app/vendor/engines/*.json` pins the compiler and the
+SHA-256, and `tests/sound/engine/engine.test.js` checks the shipped file against this table.
+
+| Module | Built with | SHA-256 |
+| --- | --- | --- |
+| `app/vendor/engines/of-sound.wasm` (the sound engine) | Rust 1.99.1, `wasm32-unknown-unknown` | `0abd2f7709ff057432b270349ab3094204f783b1ec1edcf4e33a5fd380921d56` |
+
+The sound engine contains code of other projects, changed and condensed. All of it is under the MIT license (full text below);
+every file names its origin in its first lines.
+
+| Component | Version | License | Where | Copyright / source |
+| --- | --- | --- | --- | --- |
+| [FilmCraft](https://github.com/storytold/filmcraft): filters, smoothed values, oversampling, loudness, dynamics, reverb network (`crates/audio-dsp/src/{biquad,smooth,oversample,loudness}.rs`, `effects/{dynamics,time}.rs`) | commit `323d3456cd12bc3e4134421c413b636dd5064d9b` | MIT OR Apache-2.0, used under MIT | `engines/crates/of-sound-dsp/src`: `filter.rs`, `gain.rs`, `oversample.rs`, `loudness.rs`, `effects/dynamics.rs`, `effects/reverb.rs` | Copyright (c) 2026 ArtCraft Team and the FilmCraft contributors |
+| [LoopCraft](https://github.com/storytold/loopcraft): oscillators, noise, envelope, state-variable filter (`crates/dsp/src/lib.rs`) | commit `e456d56931fcd4a1f4af742370f46c0fc076e8d1` | MIT OR Apache-2.0, used under MIT | `engines/crates/of-sound-dsp/src`: `osc.rs`, `filter.rs` | Copyright (c) 2026 ArtCraft Team and the LoopCraft contributors |
+| [libm](https://github.com/rust-lang/compiler-builtins) (sine, logarithm and power functions that give the same bits on every system) | 0.2.16 | MIT | compiled into `of-sound.wasm` | © 2018 Jorge Aparicio and the Rust libm contributors; parts derived from musl, © 2005-2020 Rich Felker and others: full text in `app/vendor/engines/libm-LICENSE.txt` |
+
 ## Credits (no code included)
 
 - **Sea glass** look: design inspiration from [mweinbach/SeaGlass](https://github.com/mweinbach/SeaGlass) (Android; the
