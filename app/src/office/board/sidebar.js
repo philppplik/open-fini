@@ -328,13 +328,13 @@ export function createBoardSidebar(ctx) {
     // text
     if (els.some((e) => typeof e.text === "string" || e.type === "text")) {
       kids.push(h("p.of-bside__label", t("Text")));
-      kids.push(h("div.of-bside__grid",
+      kids.push(
         field(t("Font"), select(el.font || "hand", [["hand", t("Handwritten")], ["sans", t("Sans serif")], ["serif", t("Serif")], ["mono", t("Monospace")]], (v) => commitAll("Change Style", (e) => (e.type === "text" ? { font: v, ...M.textBox(e.text, e.fontSize, (s, z) => ctx.measure(s, z, v)) } : { font: v })), t("Font"))),
         field(t("Size"), numIn(el.fontSize || 20, (v) => commitAll("Change Style", (e) => {
           const fontSize = Math.max(6, Math.min(400, v));
           return e.type === "text" ? { fontSize, ...M.textBox(e.text, fontSize, (s, z) => ctx.measure(s, z, e.font)) } : { fontSize };
         }), { min: 6, max: 400, label: t("Font size") })),
-        field(t("Align"), select(el.align || "center", [["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], (v) => commitAll("Change Style", () => ({ align: v })), t("Text alignment")))));
+        field(t("Align"), select(el.align || "center", [["left", t("Left")], ["center", t("Center")], ["right", t("Right")]], (v) => commitAll("Change Style", () => ({ align: v })), t("Text alignment"))));
     }
     // connectors
     if (els.some((e) => M.LINEAR.includes(e.type))) {

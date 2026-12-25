@@ -17,7 +17,7 @@ const look = () => {
     notes: by("sticky").map((e) => ({ text: e.text, x: e.x, y: e.y, inFrame: !!e.frame })),
     rects: by("rect").length,
     arrows: by("arrow").map((e) => ({ x: Math.round(e.x), start: els.find((x) => x.id === e.start?.id)?.type || null, end: els.find((x) => x.id === e.end?.id)?.type || null, inFrame: !!e.frame })),
-    ring: getComputedStyle(document.querySelector(".of-board__stage")).boxShadow !== "none",
+    ring: ((c) => c.boxShadow !== "none" || c.outlineStyle !== "none")(getComputedStyle(document.querySelector(".of-board__stage"))),
   };
 };
 
@@ -99,5 +99,11 @@ export const journeys = [{
     v = await j.eval(look);
     j.equal(v.notes[0], note, "Escape takes the drag back");
     await j.shot("board");
+
+    // beside an open panel the style controls are still in the bar
+    await j.eval(() => window.openfini.officeUI.showSidebar("properties"));
+    await j.until(() => document.querySelector(".of-board").clientWidth < 1100, "side panel");
+    await j.until(() => document.querySelector('.of-board .of-tk-ribbon > [data-group="style"]')?.offsetWidth > 0, "style controls in the bar");
+    await j.shot("panel");
   },
 }];

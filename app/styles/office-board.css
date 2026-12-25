@@ -5,6 +5,7 @@
 .of-board .of-tk-ribbon { flex: none; }
 .of-board__body { position: relative; flex: 1; min-height: 0; display: flex; }
 .of-board__stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+.of-board .of-board__stage:focus-visible { outline: none; } /* the general rule for [tabindex] would frame the board after every shortcut */
 .of-board__stage[data-ring]:focus { box-shadow: inset 0 0 0 2px var(--of-accent); }
 .of-board__scene, .of-board__overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .of-board__stage[data-tool="pen"], .of-board__stage[data-tool="highlighter"], .of-board__stage[data-tool="rect"], .of-board__stage[data-tool="ellipse"],
@@ -22,7 +23,7 @@
   line-height: 1.25; outline: 1px dashed var(--of-accent); outline-offset: 2px; white-space: pre-wrap; word-break: break-word;
 }
 
-.of-board__select { height: 26px; max-width: 120px; }
+.of-board__select { height: 26px; max-width: 88px; padding-left: 5px; text-overflow: ellipsis; } /* the style controls stay in the bar beside an open side panel */
 
 .of-board__pages {
   flex: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 8px;
@@ -155,7 +156,7 @@
 .of-bside__grid .of-bside__field > span { width: auto; min-width: 14px; }
 .of-bside__num-in { width: 100%; }
 .of-bside__colorrow { display: flex; align-items: center; gap: 8px; }
-.of-bside__color { width: 36px; height: 26px; padding: 1px; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm, 4px); background: none; }
+.of-bside__color { flex: none; width: 36px; height: 26px; padding: 1px; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm, 4px); background: none; }
 .of-bside__check { display: inline-flex; align-items: center; gap: 5px; color: var(--of-text); }
 .of-bside__checks { display: flex; gap: 14px; margin-top: 4px; }
 

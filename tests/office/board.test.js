@@ -239,7 +239,7 @@ test("rotate handle stem: a single text box (corner handles only) still has a st
 });
 
 test("connector ends: a frame takes them at its edge only, shapes anywhere", () => {
-  let m = M.createBoard();
+  let m = M.emptyModel();
   const page = m.pages[0].id;
   m = M.addElements(m, [M.makeElement("frame", { id: "f", page, x: 0, y: 0, w: 400, h: 300 }), M.makeElement("rect", { id: "r", page, x: 100, y: 100, w: 80, h: 60 })]);
   const at = (x, y, o) => M.bindTargetAt(m, page, x, y, o)?.id || null;
@@ -250,7 +250,7 @@ test("connector ends: a frame takes them at its edge only, shapes anywhere", () 
 });
 
 test("align and distribute move groups and frames as one and leave locked elements", () => {
-  let m = M.createBoard();
+  let m = M.emptyModel();
   const page = m.pages[0].id;
   const el = (type, id, x, y, extra = {}) => M.makeElement(type, { id, page, x, y, w: 100, h: 100, ...extra });
   m = M.addElements(m, [el("frame", "f", 0, 0), el("sticky", "in", 10, 10, { w: 20, h: 20, frame: "f" }), el("rect", "a", 300, 50, { group: "g" }), el("rect", "b", 420, 60, { group: "g" }), el("rect", "l", 700, 90, { locked: true })]);

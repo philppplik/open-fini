@@ -101,7 +101,8 @@ export function mountBoard(host, doc, app) {
     { id: "shapes", label: N_("Shapes"), items: TOOLS.slice(6, 11).map(toolBtn) },
     { id: "insert", label: N_("Insert"), items: TOOLS.slice(11, 15).map(toolBtn) },
     { id: "review", label: N_("Review"), items: [toolBtn(TOOLS[15]), sideBtn] },
-    { id: "style", label: N_("Style"), items: [strokePick.el, fillPick.el, fillSel, widthSel, dashSel, fontSel, roughBtn] },
+    { id: "style", label: N_("Style"), items: [strokePick.el, fillPick.el, fillSel, widthSel, dashSel, roughBtn] },
+    { id: "text", label: N_("Text"), items: [fontSel] },
     {
       id: "arrange",
       label: N_("Arrange"),
