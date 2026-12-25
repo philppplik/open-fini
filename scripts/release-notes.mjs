@@ -50,7 +50,8 @@ export const releaseTitle = (version, section) => `OpenFini ${version}${section?
 
 /** The notes GitHub generates, folded, without their heading and comment. */
 export function foldPulls(pulls) {
-  const text = pulls.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "").trim();
+  // Without a comment's start mark nothing of it can be left, also when it is nested or never closed.
+  const text = pulls.replace(/\r\n/g, "\n").split("<!--").map((part, i) => (i ? part.split("-->").slice(1).join("-->") : part)).join("").trim();
   const link = text.match(/\*\*Full Changelog\*\*: (\S+)/)?.[1];
   const list = text.replace(/^## What's Changed\s*$/m, "").replace(/\*\*Full Changelog\*\*: \S+/, "").trim();
   return [list && `<details>\n<summary>Pull requests in this version</summary>\n\n${list}\n\n</details>`, link && `[Compare all changes](${link})`].filter(Boolean).join("\n\n");

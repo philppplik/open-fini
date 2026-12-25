@@ -264,7 +264,9 @@ const cases = {
   },
 };
 
-cases[q.get("case")]().then(
+const run = new Map(Object.entries(cases)).get(q.get("case"));
+if (typeof run !== "function") throw new Error("Unknown case");
+run().then(
   (r) => (window.__result = r),
   (err) => (window.__result = { error: String(err?.code || err?.stack || err) }),
 );
