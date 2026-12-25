@@ -1,6 +1,6 @@
 // Dialogs of the Office Studio: new document (page presets and templates), page setup, header & footer, link, table
 // picker and borders, paragraph, styles, image properties, document properties, word count and export.
-import { t, N_, locale, formatNumber } from "../../i18n/index.js";
+import { t, N_, locale, formatNumber, t as tr } from "../../i18n/index.js";
 import { h, downloadName } from "../../core/util.js";
 import * as M from "../../engine/office/model.js";
 import * as D from "../../engine/office/design.js";
@@ -11,7 +11,7 @@ const field = (label, input) => h("label.of-ofield", h("span", label), input);
 const num = (value, { min = 0, max = 2000, step = 0.1 } = {}) => h("input.of-oinput", { type: "number", value: String(Math.round(value * 100) / 100), min, max, step });
 const text = (value = "", attrs = {}) => h("input.of-oinput", { type: "text", value, ...attrs });
 const sel = (options, value) => {
-  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, label)));
+  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, t(label))));
   s.value = value;
   return s;
 };
@@ -42,12 +42,12 @@ export function templateModel(id, size, orientation) {
   const d = M.createDocument({ size, orientation });
   const P = (t, s = "Normal", extra) => M.para(t, s, extra);
   if (id === "letter") {
-    d.blocks = [P("Your Name"), P("Street and number"), P("City, ZIP"), P(""), P("Recipient Name"), P("Company"), P("Street and number"), P("City, ZIP"), P(""), P(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), "Normal", { props: { align: "right" } }), P(""), P([{ text: "Subject: ", b: true }, { text: "Your subject", b: true }]), P(""), P("Dear Ms. / Mr. …,"), P("Write your letter here."), P(""), P("Sincerely,"), P(""), P("Your Name")];
+    d.blocks = [P("Your Name"), P("Street and number"), P("City, ZIP"), P(""), P("Recipient Name"), P("Company"), P("Street and number"), P("City, ZIP"), P(""), P(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), "Normal", { props: { align: "right" } }), P(""), P([{ text: tr("Subject: "), b: true }, { text: tr("Your subject"), b: true }]), P(""), P("Dear Ms. / Mr. …,"), P("Write your letter here."), P(""), P("Sincerely,"), P(""), P("Your Name")];
   } else if (id === "report") {
     const t = M.createTable(3, 3, d.page.width - d.page.margins.left - d.page.margins.right, { header: true });
     ["Item", "Value", "Notes"].forEach((v, i) => (t.rows[0].cells[i].blocks = [P([{ text: v, b: true }])]));
     d.blocks = [P("Report Title", "Title"), P("Subtitle or date", "Subtitle"), M.heading(1, "Summary"), P("State the main finding in one or two sentences."), M.heading(1, "Background"), P("Context and goals."), M.heading(2, "Details"), P("Supporting points:"), P("First point", "List", { list: { kind: "bullet", level: 0, id: "l1" } }), P("Second point", "List", { list: { kind: "bullet", level: 0, id: "l1" } }), t, M.heading(1, "Next steps"), P("What happens next.")];
-    d.footer = [P([{ text: "Page " }, { type: "field", field: "page" }, { text: " of " }, { type: "field", field: "pages" }], "Normal", { props: { align: "center" } })];
+    d.footer = [P([{ text: tr("Page ") }, { type: "field", field: "page" }, { text: " of " }, { type: "field", field: "pages" }], "Normal", { props: { align: "center" } })];
   } else if (id === "invoice") {
     const w = d.page.width - d.page.margins.left - d.page.margins.right;
     const t = M.createTable(5, 4, w, { header: true });
@@ -55,7 +55,7 @@ export function templateModel(id, size, orientation) {
     ["Description", "Quantity", "Unit price", "Amount"].forEach((v, i) => cell(0, i, v, true));
     [["Service or product", "1", "0.00", "0.00"], ["", "", "", ""], ["", "", "", ""]].forEach((row, r) => row.forEach((v, c) => cell(r + 1, c, v)));
     ["Total", "", "", "0.00"].forEach((v, i) => cell(4, i, v, true));
-    d.blocks = [P("Invoice", "Title"), P("Your Company · Street · City · email@example.com"), P(""), P([{ text: "Bill to: ", b: true }, { text: "Customer name, address" }]), P([{ text: "Invoice no.: ", b: true }, { text: "2026-001" }]), P([{ text: "Date: ", b: true }, { text: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) }]), P(""), t, P(""), P("Payment due within 14 days. Bank details: …"), P("Thank you for your business.")];
+    d.blocks = [P("Invoice", "Title"), P("Your Company · Street · City · email@example.com"), P(""), P([{ text: tr("Bill to: "), b: true }, { text: tr("Customer name, address") }]), P([{ text: tr("Invoice no.: "), b: true }, { text: "2026-001" }]), P([{ text: tr("Date: "), b: true }, { text: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) }]), P(""), t, P(""), P("Payment due within 14 days. Bank details: …"), P("Thank you for your business.")];
   } else if (id === "memo") {
     const L = (k, v) => P([{ text: `${k}: `, b: true }, { text: v }]);
     d.blocks = [P("Memo", "Title"), L("To", "Recipients"), L("From", "Your Name"), L("Date", new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })), L("Subject", "Topic"), P(""), M.heading(1, "Summary"), P("The key message in two sentences."), M.heading(1, "Details"), P("Background, options and the recommendation.")];
@@ -63,7 +63,7 @@ export function templateModel(id, size, orientation) {
     const B = (t, id) => P(t, "List", { list: { kind: "bullet", level: 0, id } });
     d.blocks = [P("Meeting Notes", "Title"), P(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), "Subtitle"), M.heading(1, "Attendees"), B("Name", "a1"), M.heading(1, "Agenda"), P("First topic", "List", { list: { kind: "number", level: 0, id: "g1" } }), P("Second topic", "List", { list: { kind: "number", level: 0, id: "g1" } }), M.heading(1, "Decisions"), B("Decision", "d1"), M.heading(1, "Action items"), B("Owner: task, due date", "t1")];
   } else if (id === "resume") {
-    d.blocks = [P("Your Name", "Title"), P("City · email@example.com · +1 555 0100 · linkedin.com/in/you", "Subtitle"), M.heading(1, "Experience"), P([{ text: "Job Title, Company", b: true }, { text: " — 2021 to today" }]), P("Achievement with a measurable result", "List", { list: { kind: "bullet", level: 0, id: "e1" } }), P("Another achievement", "List", { list: { kind: "bullet", level: 0, id: "e1" } }), M.heading(1, "Education"), P([{ text: "Degree, School", b: true }, { text: " — 2017 to 2021" }]), M.heading(1, "Skills"), P("Skill one · Skill two · Skill three")];
+    d.blocks = [P("Your Name", "Title"), P("City · email@example.com · +1 555 0100 · linkedin.com/in/you", "Subtitle"), M.heading(1, "Experience"), P([{ text: tr("Job Title, Company"), b: true }, { text: tr(" — 2021 to today") }]), P("Achievement with a measurable result", "List", { list: { kind: "bullet", level: 0, id: "e1" } }), P("Another achievement", "List", { list: { kind: "bullet", level: 0, id: "e1" } }), M.heading(1, "Education"), P([{ text: tr("Degree, School"), b: true }, { text: " — 2017 to 2021" }]), M.heading(1, "Skills"), P("Skill one · Skill two · Skill three")];
   }
   if (["newsletter", "proposal", "paper", "flyer"].includes(id)) return designedTemplate(id, d);
   return polishTemplate(id, M.normalizeDoc(d));
@@ -87,18 +87,18 @@ function designedTemplate(id, d) {
   const P = (t, s = "Normal", extra) => M.para(t, s, extra);
   const w = d.page.width - d.page.margins.left - d.page.margins.right;
   const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long" });
-  const pageFooter = [P([{ text: "Page " }, { type: "field", field: "page" }, { text: " of " }, { type: "field", field: "pages" }], "Normal", { props: { align: "center" } })];
+  const pageFooter = [P([{ text: tr("Page ") }, { type: "field", field: "page" }, { text: " of " }, { type: "field", field: "pages" }], "Normal", { props: { align: "center" } })];
   if (id === "newsletter") {
     const t = M.createTable(4, 3, (w - 36) / 2, { header: true });
     [["Date", "Event", "Where"], ["Mon", "Kickoff", "Hall A"], ["Wed", "Workshop", "Room 2"], ["Fri", "Social", "Garden"]].forEach((row, r) => row.forEach((v, c) => (t.rows[r].cells[c].blocks = [P(v)])));
-    const box = D.textBox({ text: "In this issue\n• Feature story\n• News in brief\n• Upcoming events", width: 120, wrap: "right", fill: "#e6f4f1", border: "#0d9488" });
+    const box = D.textBox({ text: tr("In this issue\n• Feature story\n• News in brief\n• Upcoming events"), width: 120, wrap: "right", fill: "#e6f4f1", border: "#0d9488" });
     d.blocks = [
       P("Community Newsletter", "Title", { props: { align: "center" } }),
       P(`Issue 1 · ${date}`, "Subtitle", { props: { align: "center" } }),
       { type: "rule" },
       D.sectionBreak({ columns: 2, start: "continuous" }),
       M.heading(1, "Feature story"),
-      P([box, { text: "Open with the most important story of the issue. Two or three sentences that make readers want to continue: who, what, when and why it matters to them." }]),
+      P([box, { text: tr("Open with the most important story of the issue. Two or three sentences that make readers want to continue: who, what, when and why it matters to them.") }]),
       P("Add a second paragraph with details, a quote from someone involved and where readers can learn more."),
       M.heading(2, "News in brief"),
       P("Short item one: one or two sentences.", "List", { list: { kind: "bullet", level: 0, id: "nb" } }),
@@ -119,11 +119,11 @@ function designedTemplate(id, d) {
     d.blocks = [
       P("Title of the Paper", "Title", { props: { align: "center" } }),
       P("Author Name · Institution · author@example.edu", "Subtitle", { props: { align: "center" } }),
-      P([{ text: "Abstract. ", b: true }, { text: "One paragraph of 150 to 250 words: the question, the method, the main result and why it matters." }], "Normal", { props: { indentLeft: 36, indentRight: 36, align: "justify" } }),
-      P([{ text: "Keywords: ", b: true }, { text: "first, second, third" }], "Normal", { props: { indentLeft: 36, indentRight: 36 } }),
+      P([{ text: tr("Abstract. "), b: true }, { text: tr("One paragraph of 150 to 250 words: the question, the method, the main result and why it matters.") }], "Normal", { props: { indentLeft: 36, indentRight: 36, align: "justify" } }),
+      P([{ text: tr("Keywords: "), b: true }, { text: "first, second, third" }], "Normal", { props: { indentLeft: 36, indentRight: 36 } }),
       D.tocBlock({ levels: 2 }),
       M.heading(1, "1. Introduction"),
-      P([{ text: "Context, the gap in existing work and the contribution of this paper." }, { type: "footnote", id: fn }], "Normal", { props: { align: "justify" } }),
+      P([{ text: tr("Context, the gap in existing work and the contribution of this paper.") }, { type: "footnote", id: fn }], "Normal", { props: { align: "justify" } }),
       M.heading(1, "2. Method"),
       P("Data, participants or materials and the procedure.", "Normal", { props: { align: "justify" } }),
       M.heading(1, "3. Results"),
@@ -142,12 +142,12 @@ function designedTemplate(id, d) {
     return doc;
   }
   if (id === "flyer") {
-    const box = D.textBox({ text: "Saturday, June 6\n10 am to 4 pm\nCity Park, Main Gate", width: 170, wrap: "right", fill: "#fff1e6", border: "#ea580c" });
+    const box = D.textBox({ text: tr("Saturday, June 6\n10 am to 4 pm\nCity Park, Main Gate"), width: 170, wrap: "right", fill: "#fff1e6", border: "#ea580c" });
     d.blocks = [
-      P([{ text: "SUMMER FAIR", size: 54, b: true }], "Title", { props: { align: "center", spaceAfter: 0 } }),
+      P([{ text: tr("SUMMER FAIR"), size: 54, b: true }], "Title", { props: { align: "center", spaceAfter: 0 } }),
       P("Music · Food · Games for all ages", "Subtitle", { props: { align: "center" } }),
       { type: "rule" },
-      P([box, { text: "Join us for a day of live music, local food stands and activities for the whole family. Entry is free; bring friends and neighbors.", size: 14 }]),
+      P([box, { text: tr("Join us for a day of live music, local food stands and activities for the whole family. Entry is free; bring friends and neighbors."), size: 14 }]),
       D.sectionBreak({ columns: 3, start: "continuous" }),
       M.heading(2, "Music"),
       P("Three local bands from noon."),
@@ -156,7 +156,7 @@ function designedTemplate(id, d) {
       M.heading(2, "Games"),
       P("Treasure hunt at 2 pm."),
       D.sectionBreak({ columns: 1, start: "continuous" }),
-      P([{ text: "More information: example.org/fair", b: true }], "Normal", { props: { align: "center", spaceBefore: 18 } }),
+      P([{ text: tr("More information: example.org/fair"), b: true }], "Normal", { props: { align: "center", spaceBefore: 18 } }),
     ];
     return D.applyStyleSet(D.applyTheme(M.normalizeDoc(d), "bold"), "airy");
   }

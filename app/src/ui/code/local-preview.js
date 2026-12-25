@@ -173,9 +173,9 @@ export class LocalPreview {
     const prefs = this.app.prefs;
     if (prefs.codePreviewLan) {
       const ok = await confirmDialog({
-        title: "Network preview",
-        message: "LAN preview is on: every device in your network that knows the address can open this project while the preview runs. Only continue on a network you trust.",
-        ok: "Allow network access",
+        title: t("Network preview"),
+        message: t("LAN preview is on: every device in your network that knows the address can open this project while the preview runs. Only continue on a network you trust."),
+        ok: t("Allow network access"),
         danger: true,
       });
       if (!ok) return null;

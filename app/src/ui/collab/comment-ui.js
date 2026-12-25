@@ -400,8 +400,8 @@ export function installCommentUI(app, c) {
     const { runQuickAction } = await import("../../vibe/quick-actions.js");
     await runQuickAction(app, {
       label: "Resolve comment",
-      prompt: `Address the comment thread ${th.id} of the open document: call get_comment_context with thread_id "${th.id}" to read the exact place, make the precise edit with the right tools, then reply_comment with what you changed and resolve_comment. If the comment is a question or needs a decision, reply with an answer or question instead and leave it open.`,
-      extra: `Comment (${th.nick || "Unknown author"}): ${threadTitle(th)}`,
+      prompt: /* i18n-ignore: prompt */ `Address the comment thread ${th.id} of the open document: call get_comment_context with thread_id "${th.id}" to read the exact place, make the precise edit with the right tools, then reply_comment with what you changed and resolve_comment. If the comment is a question or needs a decision, reply with an answer or question instead and leave it open.`,
+      extra: /* i18n-ignore: context for the model */ `Comment (${th.nick || "Unknown author"}): ${threadTitle(th)}`,
     });
   }
 

@@ -15,7 +15,7 @@ const check = (label, on) => {
   return { el: h("label.of-ocheck", c, label), get: () => c.checked };
 };
 const sel = (options, value) => {
-  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, label)));
+  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, t(label))));
   s.value = value;
   return s;
 };
@@ -40,7 +40,7 @@ export function designDialog(app, ws) {
       return b;
     });
     const setCards = D.STYLE_SETS.map((st) => {
-      const b = h("button.of-odesign__card", { type: "button" }, h("strong", st.label), h("span", { style: "font-size:12px" }, `Line spacing ${st.normal.lineHeight}, ${st.normal.spaceAfter} pt after${st.normal.align === "justify" ? ", justified" : ""}`));
+      const b = h("button.of-odesign__card", { type: "button" }, h("strong", st.label), h("span", { style: "font-size:12px" }, `${t("Line spacing {lineHeight}, {spaceAfter} pt after", { lineHeight: st.normal.lineHeight, spaceAfter: st.normal.spaceAfter })}${st.normal.align === "justify" ? `, ${t("justified")}` : ""}`));
       b.addEventListener("click", () => {
         ed.commit(D.applyStyleSet(ws.prj.model, st.id), { label: `Style Set: ${st.label}`, sel: ed.sel });
         render();
@@ -363,7 +363,7 @@ export function tableAction(app, ws, op) {
   if (!ctx) return app.toast(t("Put the caret in a table first."), "warning");
   const m = ws.prj.model;
   const width = m.page.width - m.page.margins.left - m.page.margins.right;
-  const labels = { sortAsc: "Sort Ascending", sortDesc: "Sort Descending", distribute: "Distribute Columns", fit: "Fit Table to Page", total: "Add Total Row" };
+  const labels = { sortAsc: "Sort Ascending", sortDesc: "Sort Descending", distribute: "Distribute Columns", fit: t("Fit Table to Page"), total: "Add Total Row" };
   try {
     let next;
     if (op === "sortAsc" || op === "sortDesc") next = D.tableSort(ctx.t, ctx.col, { desc: op === "sortDesc" }, m.theme);

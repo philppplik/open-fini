@@ -18,7 +18,7 @@ export function createStudioBar(app) {
   const shedIds = () => (shed > 0 ? app.visibleStudios.filter((id) => id !== app.studio).slice(-shed) : []);
 
   function tip(s) {
-    const name = t("{studio} Studio", { studio: s.label });
+    const name = t("{studio} Studio", { studio: t(s.label) });
     return s.blurb ? `${name} — ${t(s.blurb)}` : name;
   }
 

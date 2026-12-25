@@ -9,24 +9,24 @@
 //   openAiSettings(app, tab)                    opens Settings at Artificial intelligence ▸ tab
 // Invariants: one panel instance per tab and app (they subscribe to vibeStore once); remounting just moves the element.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { vibeStore } from "../../vibe/store.js";
 import { getVibeHub } from "../../vibe/hub.js";
 
 export const AI_TABS = [
-  { id: "models", icon: "cpu", label: "Models and connections" },
-  { id: "tools", icon: "tools", label: "Tools and MCP" },
+  { id: "models", icon: "cpu", label: N_("Models and connections") },
+  { id: "tools", icon: "tools", label: N_("Tools and MCP") },
   { id: "web", icon: "globe2", label: "Web access" },
   { id: "terminal", icon: "terminal", label: "Terminal" },
   { id: "files", icon: "folder2-open", label: "Local files" },
   { id: "computer", icon: "display", label: "Computer use" },
   { id: "mcp", icon: "diagram-3", label: "MCP server" },
-  { id: "skills", icon: "mortarboard", label: "Skills" },
-  { id: "knowledge", icon: "journal-text", label: "Knowledge" },
+  { id: "skills", icon: "mortarboard", label: N_("Skills") },
+  { id: "knowledge", icon: "journal-text", label: N_("Knowledge") },
   { id: "memory", icon: "lightbulb", label: "Memory" },
   { id: "voice", icon: "volume-up", label: "Voice" },
-  { id: "logging", icon: "card-text", label: "Logging and actions" },
+  { id: "logging", icon: "card-text", label: N_("Logging and actions") },
 ];
 
 const LOADERS = {
@@ -124,7 +124,7 @@ export function aiSettingsPanels(app, tab) {
       body.replaceChildren(p.el);
       p.show?.();
     } catch (err) {
-      body.replaceChildren(h("div.of-empty", err?.message || String(err)));
+      body.replaceChildren(h("div.of-empty", tm(err?.message || String(err))));
     }
   }
   show(st.tab);

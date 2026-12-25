@@ -11,7 +11,7 @@
 //   { popover, chipsEl, chips, update(), handleKey(e) → handled, close(), add(chip), clear(), compose(text) → string,
 //     isOpen(), recentPrompts(), rememberPrompt(text) }
 import { h, empty } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { detectTrigger, rankItems, groupResults, highlightParts, composeMessage, chipLabel } from "./mentions.js";
 import { localBounds, worldMatrix } from "../../core/nodes.js";
@@ -22,12 +22,12 @@ const GROUPS = {
   selection: { label: "Selection", icon: "cursor" },
   comments: { label: "Comments", icon: "chat-quote" },
   layers: { label: "Layers", icon: "layers" },
-  files: { label: "Project files", icon: "folder2-open" },
-  documents: { label: "Open documents", icon: "files" },
-  attachments: { label: "Attachments", icon: "paperclip" },
+  files: { label: N_("Project files"), icon: "folder2-open" },
+  documents: { label: N_("Open documents"), icon: "files" },
+  attachments: { label: N_("Attachments"), icon: "paperclip" },
   members: { label: "Room members", icon: "people" },
   commands: { label: "Commands", icon: "terminal" },
-  skills: { label: "Skills", icon: "mortarboard" },
+  skills: { label: N_("Skills"), icon: "mortarboard" },
   recent: { label: "Recent prompts", icon: "clock-history" },
   tools: { label: "Tools", icon: "tools" },
 };

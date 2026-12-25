@@ -861,6 +861,9 @@ sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
 @media (max-width: 640px) {
   :root { --of-tools-w: 44px; }
   .of-tool { width: 32px; height: 32px; }
+  /* long labels wrap instead of ending in "…" or outside the window */
+  .of-seg, .of-newdoc__studio { flex-wrap: wrap; max-width: 100%; }
+  .of-status__left:has(.of-status__msg:not(:empty)) + .of-status__mid { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

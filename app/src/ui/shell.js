@@ -30,7 +30,7 @@ export function createShell(app, root) {
 
   // ---- header: brand, menus, studio switcher, quick actions
   // The brand opens the application menu: settings, save all, shortcuts, about …
-  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": "OpenFini menu" }), "aria-haspopup": "menu" }, h("span.of-brand__logo", h("img", { src: "./icons/mark-white.svg", alt: "", width: 16, height: 16 })), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
+  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": t("OpenFini menu") }), "aria-haspopup": "menu" }, h("span.of-brand__logo", h("img", { src: "./icons/mark-white.svg", alt: "", width: 16, height: 16 })), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
   const brand = h("sl-dropdown.of-brandmenu", { distance: 4, hoist: true }, brandBtn);
   brand.addEventListener("sl-show", (e) => {
     if (e.target !== brand) return;
@@ -43,7 +43,7 @@ export function createShell(app, root) {
   const theme = iconButton({ icon: "circle-half", label: "Toggle light / dark", onClick: () => app.run("view.theme") });
   const dockToggle = iconButton({ icon: "layout-sidebar-inset-reverse", label: "Show / hide panels", cls: "of-dock-toggle", onClick: () => app.dock?.toggleDrawer() });
   // Export is a popup (formats, slices, website) available from every studio — not a studio of its own.
-  const exportBtn = h("button.of-export-btn", { type: "button", ...ta({ tip: "Export… (formats, slices, website)", "aria-label": "Export" }), "data-shortcut": "Mod+Shift+E" }, iconEl("box-arrow-up"), tspan("Export"));
+  const exportBtn = h("button.of-export-btn", { type: "button", ...ta({ tip: "Export… (formats, slices, website)", "aria-label": t("Export") }), "data-shortcut": "Mod+Shift+E" }, iconEl("box-arrow-up"), tspan("Export"));
   exportBtn.addEventListener("click", () => app.run("file.export"));
   const header = h("header.of-header", brand, createMenubar(app), studioBar.el, h("div.of-header__actions", undo, redo, theme, exportBtn, dockToggle));
 
@@ -107,7 +107,7 @@ export function createShell(app, root) {
     if (app.studio !== "office" && !app.officeUI) return;
     import("../office/host.js").then((m) => m.syncOfficeSuite(app, officeArea)).catch((err) => {
       console.error(err);
-      app.toast(`Office Studio could not be loaded: ${err.message}`, "danger", 6000);
+      app.toast(t("Office Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
     });
   };
   for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncOffice);
@@ -206,7 +206,7 @@ export function createShell(app, root) {
     layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;
-    document.title = d ? `${d.saved ? "" : "• "}${d.name} — OpenFini` : "OpenFini";
+    document.title = d ? /* i18n-ignore: names */ `${d.saved ? "" : "• "}${d.name} — OpenFini` : "OpenFini";
   }
   for (const ev of ["studio", "doc", "docs", "docchange", "saved", "locale"]) app.on(ev, sync);
   sync();
@@ -262,7 +262,7 @@ function createWelcome(app) {
   const recent = h("div.of-welcome__recent");
   // one card per registered studio (a studio registered later adds its card)
   const card = (s) => {
-    const b = h("button.of-welcome__card", { type: "button" }, h("span.of-welcome__icon", iconEl(studioIconSpec(s))), h("strong", t("{studio} Studio", { studio: s.label })), h("span", t(s.blurb)));
+    const b = h("button.of-welcome__card", { type: "button" }, h("span.of-welcome__icon", iconEl(studioIconSpec(s))), h("strong", t("{studio} Studio", { studio: t(s.label) })), h("span", t(s.blurb)));
     b.addEventListener("click", () => app.emit("dialog", { id: "new", studio: s.id }));
     return b;
   };

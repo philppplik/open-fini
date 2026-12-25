@@ -1,6 +1,7 @@
 // Git for a website project, as one service object used by the Source Control panel, the Explorer decorations, the
 // editor change markers and the Vibe tools. No DOM. The engine (app/src/engine/git) is loaded on first use; the
 // repository's `.git` data is `web.gitFiles` and is saved inside the document (web/git/… entries).
+import { t } from "../../i18n/index.js";
 import { Emitter, debounce } from "../../core/util.js";
 
 const services = new WeakMap();
@@ -93,10 +94,10 @@ export class GitService extends Emitter {
   decoration(path) {
     const c = this._byPath?.get(path);
     if (!c) return null;
-    if (c.conflict) return { letter: "!", kind: "conflict", title: "Merge conflict" };
-    if (c.unstaged === "U") return { letter: "U", kind: "untracked", title: "Untracked" };
+    if (c.conflict) return { letter: "!", kind: "conflict", title: t("Merge conflict") };
+    if (c.unstaged === "U") return { letter: "U", kind: "untracked", title: t("Untracked") };
     const code = c.unstaged || c.staged;
-    return { letter: code, kind: code === "A" ? "added" : code === "D" ? "deleted" : "modified", title: `${c.staged ? "Staged: " : ""}${statusLabel(code)}` };
+    return { letter: code, kind: code === "A" ? "added" : code === "D" ? "deleted" : "modified", title: c.staged ? t("Staged: {status}", { status: t(statusLabel(code)) }) : t(statusLabel(code)) };
   }
   folderDecorated(dir) {
     if (!this._byPath) return false;
@@ -201,7 +202,7 @@ export class GitService extends Emitter {
   }
   async unifiedDiff(path, kind) {
     const d = await this.diffFor(path, kind);
-    if (d.binary) return `Binary file ${path} differs.\n`;
+    if (d.binary) return t("Binary file {path} differs.\n", { path });
     return this.G.unifiedDiff(path, d.oldMissing ? null : d.oldText, d.newMissing ? null : d.newText) || "";
   }
 
@@ -298,7 +299,7 @@ export class GitService extends Emitter {
     if (this.transportFor(remote.url) === "github-api") {
       const gh = G.parseGitHubRepo(remote.url);
       res = await G.pushToGitHub(r, new G.GitHubApi({ token, fetch: (...a) => fetch(...a), signal }), { owner: gh.owner, name: gh.name, branch, onProgress });
-      res.message = res.pushed ? `Pushed ${res.pushed} commit${res.pushed === 1 ? "" : "s"} to GitHub.` : "Everything is up to date.";
+      res.message = res.pushed ? t("Pushed {n, plural, one {# commit} other {# commits}} to GitHub.", { n: res.pushed }) : t("Everything is up to date.");
     } else {
       res = await G.pushRemote(r, { url: remote.url, fetch: (...a) => fetch(...a), headers: token ? { Authorization: G.basicAuth("x-access-token", token) } : {}, proxy: this.remoteSettings.proxy, branch, signal, onProgress });
     }

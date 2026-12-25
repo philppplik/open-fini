@@ -57,7 +57,7 @@ export function mountToolPill(app, host) {
       enabled: app.prefs.toolPill !== false,
       hasDoc: on,
       studio,
-      tool: tool ? { id: tool.id, label: tool.constructor.label, pill } : null,
+      tool: tool ? { id: tool.id, label: t(tool.constructor.label), pill } : null,
       mask: on ? maskInfo() : null,
       selectionCount: on ? (app.selection || []).length : 0,
       activeName: app.selection?.length === 1 ? app.selection[0].name : "",

@@ -91,7 +91,7 @@ export async function showUpdateDialog(app, { noCheck = false } = {}) {
     footer.replaceChildren(...buttons);
   }
 
-  const dialog = openDialog({ key: "update-available", title: "Software update", width: 480, body: h("div", body, footer) });
+  const dialog = openDialog({ key: "update-available", title: t("Software update"), width: 480, body: h("div", body, footer) });
   close = dialog.close;
   const unsub = flow.subscribe(render);
   dialog.dlg.addEventListener("sl-after-hide", (e) => e.target === dialog.dlg && unsub());

@@ -111,7 +111,7 @@ export function numField({ label = "", value = 0, min = -Infinity, max = Infinit
   let cur = value;
   const input = h("input.of-num__input", { type: "text", inputMode: "decimal", value: fmt(value, precision), spellcheck: false, "aria-label": t(title || label) });
   const lab = label ? h("span.of-num__label", { "data-tip": title ? t(title) : undefined }, t(label)) : null;
-  const un = unit ? h("span.of-num__unit", unit) : null;
+  const un = unit ? h("span.of-num__unit", t(unit)) : null;
   const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}` }, lab, input, un);
   const commit = (v, final) => {
     v = clamp(v, min, max);
@@ -248,7 +248,7 @@ export function switchField({ label, value = false, onChange, cls = "" } = {}) {
 }
 
 export function section(title, content, { open = true, actions } = {}) {
-  const d = h("details.of-section", { open }, h("summary", h("span", title), actions || null), h("div.of-section__body", content));
+  const d = h("details.of-section", { open }, h("summary", h("span", typeof title === "string" ? t(title) : title), actions || null), h("div.of-section__body", content));
   return d;
 }
 
@@ -411,7 +411,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
   let lastGroup = null;
   for (const c of schema) {
     if (c.group && c.group !== lastGroup) {
-      wrap.append(h("div.of-form__group", c.group));
+      wrap.append(h("div.of-form__group", t(c.group)));
       lastGroup = c.group;
     }
     const v = params[c.key] ?? c.default;
@@ -457,7 +457,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
       case "curve": {
         const f = curveEditor({ value: v, onInput: input, onChange: change });
         setters.set(c.key, f.set);
-        field = h("div.of-curve-wrap", h("span.of-slider__label", c.label), f.el);
+        field = h("div.of-curve-wrap", h("span.of-slider__label", t(c.label)), f.el);
         break;
       }
       case "point": {
@@ -467,13 +467,13 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
           fx.set((p?.x ?? 0.5) * 100);
           fy.set((p?.y ?? 0.5) * 100);
         });
-        field = h("div.of-row", h("span.of-slider__label", c.label), fx.el, fy.el);
+        field = h("div.of-row", h("span.of-slider__label", t(c.label)), fx.el, fy.el);
         break;
       }
       default:
         continue;
     }
-    if (c.hint) field.setAttribute("data-tip", c.hint);
+    if (c.hint) field.setAttribute("data-tip", t(c.hint));
     wrap.append(field);
   }
   wrap.update = (p) => {

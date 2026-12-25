@@ -1,7 +1,7 @@
 // Models tab ▸ Ollama: detect the server, test the connection with a clear verdict, show the exact OLLAMA_ORIGINS fix
 // for this operating system (browser only), list every model with its capabilities and pull a model with progress.
 import { h, empty } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { platform } from "../../platform/index.js";
 import { testOllama, detectOllama, originFixes, detectOs, normalizeOllamaBase, describeOllamaModel, createOllamaFetch, OLLAMA_DEFAULT_BASES } from "../../ai/index.js";
 import { createOllamaProvider } from "../../ai/providers/ollama.js";
@@ -36,7 +36,7 @@ export function createOllamaTools({ getBase, setBase, getKey, cloud = false }) {
       const f = fixes[key];
       const btn = h("button.of-btn", { type: "button" }, t("Copy command"));
       btn.addEventListener("click", () => copy(f.command, btn));
-      fix.append(h("details", { open: key === mine }, h("summary", f.title), h("ol", f.steps.map((s) => h("li", s))), btn));
+      fix.append(h("details", { open: key === mine }, h("summary", tm(f.title)), h("ol", f.steps.map((s) => h("li", tm(s)))), btn));
     }
   }
 

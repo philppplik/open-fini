@@ -77,7 +77,7 @@ export function confirmDialog({ title = "Confirm", message, ok = "OK", cancel = 
   });
 }
 
-export function promptDialog({ title = "Enter a value", label = "", value = "", ok = "OK", type = "text" } = {}) {
+export function promptDialog({ title = t("Enter a value"), label = "", value = "", ok = "OK", type = "text" } = {}) {
   label = label ? t(label) : label;
   return new Promise((resolve) => {
     let done = false;
@@ -206,7 +206,7 @@ export function newDocumentDialog(app, { studio = app.studio === "code" ? "vecto
   const bg = colorField({ value: "#ffffff", alpha: false, label: t("Background"), onChange: (c) => (state.bg = c) });
   const transparent = switchField({ label: t("Transparent background"), value: false, onChange: (v) => (state.transparent = v) });
   const studioSeg = segmented(
-    listStudios().filter((s) => s.document || s.newDocument).map((s) => ({ value: s.id, label: t("{studio} studio — {blurb}", { studio: s.label, blurb: t(s.blurb) }), text: s.label })),
+    listStudios().filter((s) => s.document || s.newDocument).map((s) => ({ value: s.id, label: t("{studio} studio — {blurb}", { studio: t(s.label), blurb: t(s.blurb) }), text: s.label })),
     state.studio,
     (v) => {
       if (STUDIOS[v]?.newDocument) {

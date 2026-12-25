@@ -96,7 +96,7 @@ export class OfficeWorkspace {
       return b;
     };
     const select = (label, options, onChange, cls = "") => {
-      const s = h("select.of-otb__select", { "aria-label": label, "data-tip": label, class: cls }, options.map(([v, text]) => h("option", { value: v }, text)));
+      const s = h("select.of-otb__select", { "aria-label": label, "data-tip": label, class: cls }, options.map(([v, text]) => h("option", { value: v }, t(text))));
       s.addEventListener("change", () => {
         onChange(s.value);
         ed.focus();
@@ -142,18 +142,18 @@ export class OfficeWorkspace {
     const color = colorIn(t("Text color"), (v) => ed.setMarks({ color: v }, "Text Color"), "#c00000");
     const hl = colorIn(t("Highlight color"), (v) => ed.setMarks({ highlight: v }, "Highlight"), "#ffff00");
     this.align = {
-      left: btn("text-left", t("Align left"), () => ed.setParagraph({ align: "left" }), "Mod+L"),
-      center: btn("text-center", t("Center"), () => ed.setParagraph({ align: "center" }), "Mod+E"),
-      right: btn("text-right", t("Align right"), () => ed.setParagraph({ align: "right" }), "Mod+R"),
-      justify: btn("justify", t("Justify"), () => ed.setParagraph({ align: "justify" }), "Mod+J"),
+      left: btn("text-left", t("Align left"), () => ed.setParagraph({ align: "left" }), t("Mod+L")),
+      center: btn("text-center", t("Center"), () => ed.setParagraph({ align: "center" }), t("Mod+E")),
+      right: btn("text-right", t("Align right"), () => ed.setParagraph({ align: "right" }), t("Mod+R")),
+      justify: btn("justify", t("Justify"), () => ed.setParagraph({ align: "justify" }), t("Mod+J")),
     };
-    this.bul = btn("list-ul", t("Bulleted list"), () => ed.toggleList("bullet"), "Mod+Shift+L");
-    this.num = btn("list-ol", t("Numbered list"), () => ed.toggleList("number"), "Mod+Shift+N");
+    this.bul = btn("list-ul", t("Bulleted list"), () => ed.toggleList("bullet"), t("Mod+Shift+L"));
+    this.num = btn("list-ol", t("Numbered list"), () => ed.toggleList("number"), t("Mod+Shift+N"));
     const out = glyph("⇤", t("Decrease indent"), () => ed.indent(-1), "Shift+Tab");
     const inn = glyph("⇥", t("Increase indent"), () => ed.indent(1), "Tab");
     this.spacing = select(t("Line spacing"), SPACING(), (v) => ed.setParagraph({ lineHeight: Number(v) }, "Line Spacing"));
-    const clear = btn("eraser", t("Clear formatting"), () => ed.clearFormatting(), "Mod+Space");
-    const link = btn("link-45deg", t("Link…"), () => this.app.run("office.insertLink"), "Mod+K");
+    const clear = btn("eraser", t("Clear formatting"), () => ed.clearFormatting(), t("Mod+Space"));
+    const link = btn("link-45deg", t("Link…"), () => this.app.run("office.insertLink"), t("Mod+K"));
     const img = btn("image", t("Insert image…"), () => this.app.run("office.insertImage"));
     const table = keep(iconButton({ icon: "table", label: "Insert table", onClick: (e, b) => import("./dialogs.js").then((m) => m.tablePicker(this.app, b, (r, c) => ed.insertTable(r, c))) }));
     const pb = glyph("⤓", t("Page break"), () => ed.insertPageBreak(), "Mod+Enter");
@@ -169,7 +169,7 @@ export class OfficeWorkspace {
       (this.webBtn = keep(h("button.of-otb__segbtn", { type: "button", "aria-pressed": "false", onclick: () => this.app.run("office.webLayout") }, t("Web")))));
     this.zoomSel = select(t("Zoom"), [["0.5", "50%"], ["0.75", "75%"], ["1", "100%"], ["1.25", "125%"], ["1.5", "150%"], ["2", "200%"], ["width", t("Page width")]], (v) => (v === "width" ? ed.zoomToWidth() : ed.setZoom(Number(v))));
     const sideBtn = btn("layout-sidebar-inset", t("Show / hide outline and styles"), () => this.toggleSidebar());
-    const findBtn = btn("search", t("Find and replace"), () => this.find.open(false), "Mod+F");
+    const findBtn = btn("search", t("Find and replace"), () => this.find.open(false), t("Mod+F"));
     this.tableBtn = table;
     // like the other Office apps: one row, and what does not fit is behind "…" (the last groups first)
     this.toolbar = ribbon([

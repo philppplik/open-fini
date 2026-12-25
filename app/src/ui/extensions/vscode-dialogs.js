@@ -70,7 +70,7 @@ export function vscodeConsent({ manifest, compat, source = {}, existing }) {
       buttons: [
         { label: "Cancel", onClick: (close) => (finish({ ok: false }), close()) },
         {
-          label: existing ? "Update" : "Install",
+          label: existing ? t("Update") : "Install",
           variant: "primary",
           onClick: (close) => {
             const network = String(net.value || "")

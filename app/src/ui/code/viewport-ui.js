@@ -9,7 +9,7 @@
 // pure arithmetic (clamping, snapping, ticks, markers) lives in engine/web/viewport.js and is unit-tested.
 import { h, empty } from "../../core/util.js";
 import { ta, tspan } from "../../i18n/dom.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { iconButton } from "../controls.js";
 import { promptDialog } from "../dialogs.js";
 import { DEVICE_PRESETS, UNITS, VIEWPORT_LIMITS, parseSizeInput, nudgeSize, matchPreset, rulerTicks, describeBox } from "../../engine/web/index.js";
@@ -85,7 +85,7 @@ export function createViewportBar(pv) {
   sbBtn.setAttribute("aria-pressed", "false");
 
   // device presets + saved sizes
-  const presetSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__preset", ...ta({ "aria-label": "Device size" }) });
+  const presetSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__preset", ...ta({ "aria-label": t("Device size") }) });
   let guard = false;
   function renderPresets() {
     empty(presetSel);
@@ -96,7 +96,7 @@ export function createViewportBar(pv) {
         group = p.group;
         presetSel.append(h("sl-divider"), h("small.of-vp__group", t(GROUPS[p.group])));
       }
-      presetSel.append(h("sl-option", { value: p.id }, `${p.label}`, h("span.of-vp__dim", { slot: "suffix" }, `${p.w}×${p.h}`)));
+      presetSel.append(h("sl-option", { value: p.id }, t(p.label), h("span.of-vp__dim", { slot: "suffix" }, `${p.w}×${p.h}`)));
     }
     const saved = savedSizes(pv);
     if (saved.length) presetSel.append(h("sl-divider"), h("small.of-vp__group", t("Saved sizes")));
@@ -135,7 +135,7 @@ export function createViewportBar(pv) {
   }
 
   // zoom
-  const zoomSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__zoom", ...ta({ "aria-label": "Zoom" }) });
+  const zoomSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__zoom", ...ta({ "aria-label": t("Zoom") }) });
   const zoomOpts = [{ v: "fit", l: t("Fit") }, ...ZOOMS.map((n) => ({ v: String(n / 100), l: `${n}%` }))];
   for (const z of zoomOpts) zoomSel.append(h("sl-option", { value: z.v }, z.l));
   const zoomExtra = h("sl-option", { value: "x", class: "hidden" }, "");
@@ -143,7 +143,7 @@ export function createViewportBar(pv) {
   zoomSel.addEventListener("sl-change", () => !guard && zoomSel.value !== "x" && pv.setZoom(zoomSel.value === "fit" ? "fit" : Number(zoomSel.value)));
 
   // width slider: snaps to breakpoint markers within 6 px unless Alt is held; the zoom stays put while dragging
-  const slider = h("input.of-vp__slider", { type: "range", min: VIEWPORT_LIMITS.sliderMin, max: VIEWPORT_LIMITS.sliderMax, step: 1, ...ta({ "aria-label": "Viewport width slider (snaps to breakpoints, hold Alt to disable)" }) });
+  const slider = h("input.of-vp__slider", { type: "range", min: VIEWPORT_LIMITS.sliderMin, max: VIEWPORT_LIMITS.sliderMax, step: 1, ...ta({ "aria-label": t("Viewport width slider (snaps to breakpoints, hold Alt to disable)") }) });
   slider.addEventListener("pointerdown", () => (pv.dragging = { scale: pv.scale }));
   const release = () => {
     if (!pv.dragging) return;
@@ -156,10 +156,10 @@ export function createViewportBar(pv) {
   slider.addEventListener("input", () => pv.resizeTo({ w: Number(slider.value) }, { snap: true }));
 
   // measure options (only while the tool is on)
-  const unitSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__unit", ...ta({ "aria-label": "Measurement unit" }) });
+  const unitSel = h("sl-select", { size: "small", hoist: true, class: "of-vp__unit", ...ta({ "aria-label": t("Measurement unit") }) });
   for (const u of UNITS) unitSel.append(h("sl-option", { value: u }, u === "%" ? t("% of parent") : u));
   unitSel.addEventListener("sl-change", () => !guard && pv.setMeasureOptions({ unit: unitSel.value }));
-  const ppiIn = h("input.of-vp__num.of-vp__ppi", { type: "text", inputMode: "numeric", autocomplete: "off", ...ta({ "aria-label": "Screen density for physical units, in pixels per inch (96 = CSS reference)", tip: "Pixels per inch used for mm, cm, in and pt (96 = CSS reference)" }) });
+  const ppiIn = h("input.of-vp__num.of-vp__ppi", { type: "text", inputMode: "numeric", autocomplete: "off", ...ta({ "aria-label": t("Screen density for physical units, in pixels per inch (96 = CSS reference)"), tip: "Pixels per inch used for mm, cm, in and pt (96 = CSS reference)" }) });
   const ppiCommit = () => {
     const v = Number(ppiIn.value.replace(",", "."));
     if (v >= 20 && v <= 1000) pv.setMeasureOptions({ ppi: v });
@@ -175,7 +175,7 @@ export function createViewportBar(pv) {
   const detailsChk = check("Spacing values", (v) => pv.setMeasureOptions({ details: v }));
   const dprChk = check("Device pixels", (v) => pv.setMeasureOptions({ dprAware: v }));
   dprChk.el.title = t("Count physical screen pixels (CSS pixels × device pixel ratio) for mm, cm, in and pt. Off = CSS reference pixels.");
-  const readout = h("button.of-vp__readout", { type: "button", ...ta({ "aria-label": "Copy the measured size" }) });
+  const readout = h("button.of-vp__readout", { type: "button", ...ta({ "aria-label": t("Copy the measured size") }) });
   readout.addEventListener("click", () => {
     const r = describe();
     if (r) pv.copyMeasure(r.size.text);
@@ -184,7 +184,7 @@ export function createViewportBar(pv) {
     "div.of-vp__row.of-vp__measure.hidden",
     h("span.of-vp__title", tspan("Measure")),
     unitSel,
-    h("span.of-vp__ppi-wrap", ppiIn, h("span.of-vp__dim", "ppi")),
+    h("span.of-vp__ppi-wrap", ppiIn, h("span.of-vp__dim", t("ppi"))),
     detailsChk.el,
     dprChk.el,
     readout,
@@ -211,7 +211,7 @@ export function createViewportBar(pv) {
     slider,
     pv.label,
   );
-  const el = h("div.of-vp", { role: "group", ...ta({ "aria-label": "Viewport" }) }, row1, measureRow);
+  const el = h("div.of-vp", { role: "group", ...ta({ "aria-label": t("Viewport") }) }, row1, measureRow);
 
   function sync() {
     const w = pv.vw;
@@ -261,7 +261,7 @@ export function createViewportBar(pv) {
     dprChk.el.classList.toggle("hidden", !PHYSICAL.has(m.unit));
     if (m.on) {
       const r = describe();
-      readout.textContent = r ? `${r.tag} · ${r.size.text}${m.details ? ` · margin ${r.margin.text} · padding ${r.padding.text}` : ""}` : t("Hover an element");
+      readout.textContent = r ? `${r.tag} · ${r.size.text}${m.details ? ` · ${t("margin {margin} · padding {padding}", { margin: r.margin.text, padding: r.padding.text })}` : ""}` : t("Hover an element");
       readout.disabled = !r;
     }
   }
@@ -279,7 +279,7 @@ export function createRulers(pv) {
   const hc = h("canvas");
   const vc = h("canvas");
   const marks = h("div.of-ruler__marks");
-  const hr = h("div.of-ruler.of-ruler--h", { role: "group", ...ta({ "aria-label": "Horizontal ruler with breakpoint markers" }) }, hc, marks);
+  const hr = h("div.of-ruler.of-ruler--h", { role: "group", ...ta({ "aria-label": t("Horizontal ruler with breakpoint markers") }) }, hc, marks);
   const vr = h("div.of-ruler.of-ruler--v", { "aria-hidden": "true" }, vc);
   let markKey = "";
   let markEls = [];
@@ -296,7 +296,7 @@ export function createRulers(pv) {
     markKey = key;
     empty(marks);
     markEls = list.map((m) => {
-      const b = h("button.of-ruler__mark", { type: "button", class: m.source === "css" ? "css" : "", "data-px": String(m.px), ...ta({ "aria-label": `${m.label} px`, tip: `${m.label} px: click to set the width` }) });
+      const b = h("button.of-ruler__mark", { type: "button", class: m.source === "css" ? "css" : "", "data-px": String(m.px), ...ta({ "aria-label": `${tm(m.label)} px`, tip: t("{label} px: click to set the width", { label: t(m.label) }) }) });
       b.addEventListener("click", () => pv.resizeTo({ w: m.px }, { snap: false }));
       marks.append(b);
       return { b, px: m.px };

@@ -2,7 +2,7 @@
 // composer (mention chips for @ / ! / slash via composer-mentions.js, icon toolbar, message toolbars via message-actions.js).
 import { h, empty } from "../../core/util.js";
 import { iconButton } from "../controls.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm, formatNumber } from "../../i18n/index.js";
 import { ta, tspan } from "../../i18n/dom.js";
 import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
@@ -31,11 +31,11 @@ const IDEA_GROUP_LABELS = { app: N_("App"), vector: N_("Vector studio"), pixel: 
 
 export function createChat(vs) {
   const { app, session } = vs;
-  const scroller = h("div.of-vchat__scroll", { role: "log", ...ta({ "aria-label": "Conversation" }), tabindex: "0" });
+  const scroller = h("div.of-vchat__scroll", { role: "log", ...ta({ "aria-label": t("Conversation") }), tabindex: "0" });
   const thread = h("div.of-vchat__thread");
   const pending = h("div.of-vchat__tail.hidden", h("div.of-vmsg.of-vmsg--assistant", h("div.of-vmsg__avatar", markEl()), h("span.of-vpending.of-shimmer", t("Thinking…"))));
   scroller.append(thread, pending);
-  const jump = h("button.of-vjump.hidden", { type: "button", ...ta({ "aria-label": "Jump to latest message" }) }, iconEl("arrow-down"), tspan("Jump to latest"));
+  const jump = h("button.of-vjump.hidden", { type: "button", ...ta({ "aria-label": t("Jump to latest message") }) }, iconEl("arrow-down"), tspan("Jump to latest"));
   // where a right-click AI chat came from (chat.target, vibe/quick-actions.js): "Go to selection" jumps back
   const targetBar = h("div.of-vtarget.hidden", { role: "note" });
   const paintTarget = () => {
@@ -118,7 +118,7 @@ export function createChat(vs) {
 
   let msgIndex = -1; // index in session.chat.messages of the message being rendered (-1: live, not stored yet)
   registerVibeContext(vs);
-  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, "Cancelled by you.") });
+  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, t("Cancelled by you.")) });
 
   // ------------------------------------------------------------ transcript
   let cur = null; // current assistant bubble { body, text, all, tail, group, thinking }
@@ -185,7 +185,7 @@ export function createChat(vs) {
         body.append(h("div.of-vmsg__text", at > 0 ? p.text.slice(0, at).trim() : p.text));
         if (at > 0) body.append(checkNote(p.text.slice(at)));
         if (p.chips.length) body.append(h("div.of-mchips.of-mchips--sent", { role: "list", "aria-label": t("Targets sent with this message") }, p.chips.map((c) => h("span.of-mchip", { role: "listitem", class: `of-mchip--${c.kind}` }, iconEl(CHIP_ICON[c.kind] || "at"), h("span", c.kind === "tool" ? `!${c.label}` : c.kind === "skill" ? `/${c.label}` : `@${c.label}`)))));
-      } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: "Attached image" }));
+      } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: t("Attached image") }));
     }
     const index = session.chat.messages.indexOf(msg);
     const uel = markContext(h("div.of-vmsg.of-vmsg--user", body), "vibe-message", { role: "user", index, el: body });
@@ -279,7 +279,7 @@ export function createChat(vs) {
             tools.add(bb, b.id, b.name, b.input);
             const r = results.get(b.id);
             if (r) tools.end(b.id, r.content, r.isError, null);
-            else tools.end(b.id, "Aborted by the user.", true, null);
+            else tools.end(b.id, /* i18n-ignore: tool result */ "Aborted by the user.", true, null);
           }
         }
       }
@@ -425,7 +425,7 @@ export function createChat(vs) {
       e.stopPropagation();
       if (e.key === "Enter") answer(input.value.trim());
     });
-    const card = h("div.of-ask", { role: "group", ...ta({ "aria-label": "Question from Vibe" }) }, h("div.of-ask__q", iconEl("question-circle"), h("span", q.question)), h("div.of-ask__row", ...(q.options || []).map((o) => h("button.of-btn", { type: "button", onclick: () => answer(o) }, o)), input, h("button.of-btn.of-btn--primary", { type: "button", onclick: () => answer(input.value.trim()) }, "Send")));
+    const card = h("div.of-ask", { role: "group", ...ta({ "aria-label": t("Question from Vibe") }) }, h("div.of-ask__q", iconEl("question-circle"), h("span", q.question)), h("div.of-ask__row", ...(q.options || []).map((o) => h("button.of-btn", { type: "button", onclick: () => answer(o) }, o)), input, h("button.of-btn.of-btn--primary", { type: "button", onclick: () => answer(input.value.trim()) }, t("Send"))));
     b.body.append(card);
     follow();
     setTimeout(() => input.focus({ preventScroll: true }), 50);
@@ -451,7 +451,7 @@ export function createChat(vs) {
   }
 
   // ------------------------------------------------------------ composer
-  const input = h("textarea.of-composer__in", { rows: 1, ...ta({ placeholder: "Ask Vibe to design, edit or build something…  (@ files and layers, / skills, ! tools)", "aria-label": "Message Vibe" }) });
+  const input = h("textarea.of-composer__in", { rows: 1, ...ta({ placeholder: "Ask Vibe to design, edit or build something…  (@ files and layers, / skills, ! tools)", "aria-label": t("Message Vibe") }) });
   const chips = h("div.of-composer__chips");
   let files = [];
   let editing = -1; // index of a sent message being edited (sending forks the chat there)
@@ -464,12 +464,12 @@ export function createChat(vs) {
     return b;
   };
   // one attach button: a click opens a small menu (file or a screenshot of the current page); the prompt library lives in the "/" menu
-  const attach = tip("paperclip", "Attach files or images", () => openAttachMenu(attach), { "aria-haspopup": "menu" });
-  const mic = tip("mic", "Dictate (speech input)", () => dictate());
-  const toolsBtn = tip("tools", "Tools for this chat", () => openToolsPopover(toolsBtn), { "aria-haspopup": "dialog" });
+  const attach = tip("paperclip", t("Attach files or images"), () => openAttachMenu(attach), { "aria-haspopup": "menu" });
+  const mic = tip("mic", t("Dictate (speech input)"), () => dictate());
+  const toolsBtn = tip("tools", t("Tools for this chat"), () => openToolsPopover(toolsBtn), { "aria-haspopup": "dialog" });
   // what the next request sends (context-panel.js, lazy): tokens per item, drop items, memory for this chat
   const ctxBtn = tip("stack", "Context window", () => import("./context-panel.js").then((m) => m.openContextPanel(vs, ctxBtn, { draft: input.value })), { "aria-haspopup": "dialog" });
-  const sendBtn = h("button.of-composer__send", { type: "button", ...ta({ "aria-label": "Send" }) }, iconEl("arrow-up"));
+  const sendBtn = h("button.of-composer__send", { type: "button", ...ta({ "aria-label": t("Send") }) }, iconEl("arrow-up"));
   const paintSend = () => {
     const running = session.running;
     const can = running || !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
@@ -509,8 +509,8 @@ export function createChat(vs) {
     { name: "screenshot", hint: t("Attach a screenshot of the current page"), run: () => attachScreenshot() },
     { name: "prompt-library", hint: t("Prompt library: recent and saved prompts, templates"), run: () => openLibrary(input) },
     { name: "clear", hint: t("Clear the draft and its chips"), run: () => { input.value = ""; mentions.clear(); files = []; renderChips(); } },
-    { name: "stop-all", hint: t("Stop every running chat and sub-agent"), run: () => app.toast(`Stopped ${vs.hub.stopAll()} chat(s).`, "primary", 1500) },
-    { name: "create-skill", hint: t("Turn what Vibe did in this chat into a reusable skill (draft)"), run: () => (input.value = "Distill the workflow you performed in this chat into a reusable skill: call create_skill with a concrete numbered workflow (exact tools and arguments that worked), rules with numbers, {{param}} placeholders for what changes between uses (declare them in params), token-saving tips and a ## Verify section. Keep it under 120 lines.") },
+    { name: "stop-all", hint: t("Stop every running chat and sub-agent"), run: () => app.toast(t("Stopped {hub} chat(s).", { hub: vs.hub.stopAll() }), "primary", 1500) },
+    { name: "create-skill", hint: t("Turn what Vibe did in this chat into a reusable skill (draft)"), run: () => (input.value = /* i18n-ignore: prompt */ "Distill the workflow you performed in this chat into a reusable skill: call create_skill with a concrete numbered workflow (exact tools and arguments that worked), rules with numbers, {{param}} placeholders for what changes between uses (declare them in params), token-saving tips and a ## Verify section. Keep it under 120 lines.") },
     { name: "skills", hint: t("Manage skills (Settings ▸ Artificial intelligence ▸ Skills)"), run: () => vs.openTab("skills") },
     { name: "tools", hint: t("Manage tools and MCP servers (Settings ▸ Artificial intelligence ▸ Tools)"), run: () => vs.openTab("tools") },
     ...(skillCache.length ? skillCache : vs.skills() || []).map((s) => ({ skill: true, name: s.name, hint: `${s.argumentHint ? `[${s.argumentHint}] ` : s.params?.length ? `[${s.params.map((p) => p.name).join(", ")}] ` : ""}${s.description}`, run: (rest) => useSkill(s, rest) })),
@@ -550,9 +550,9 @@ export function createChat(vs) {
       const s = best.skill;
       suggestEl.replaceChildren(
         iconEl("mortarboard"),
-        h("span", "Use skill ", h("strong", s.name), "?"),
-        h("button.of-btn.of-btn--sm", { type: "button", onclick: () => { suggestEl.classList.add("hidden"); useSkill(s).then(() => autosize()); } }, "Use"),
-        h("button.of-skillsug__x", { type: "button", "aria-label": `Do not suggest ${s.name} again in this chat`, onclick: () => { dismissed.add(s.name); hide(); } }, "×"),
+        h("span", t("Use this skill?"), " ", h("strong", s.name)),
+        h("button.of-btn.of-btn--sm", { type: "button", onclick: () => { suggestEl.classList.add("hidden"); useSkill(s).then(() => autosize()); } }, t("Use")),
+        h("button.of-skillsug__x", { type: "button", "aria-label": t("Do not suggest {name} again in this chat", { name: s.name }), onclick: () => { dismissed.add(s.name); hide(); } }, "×"),
       );
       suggestEl.classList.remove("hidden");
     }, 300);
@@ -564,7 +564,7 @@ export function createChat(vs) {
     chipUrls.forEach((u) => URL.revokeObjectURL(u));
     chipUrls = [];
     paintSend();
-    files.forEach((f, i) => chips.append(h("span.of-chip2", { title: f.name }, /^image\//.test(f.type) ? h("img", { src: (chipUrls[i] = URL.createObjectURL(f)), alt: "" }) : iconEl("file-earmark"), h("span.of-chip2__name", f.name),/\.(pdf|ai|psd|psb|idml|sketch)$/i.test(f.name) ? h("button", { type: "button", class: "of-chip2__open", title: "Import this file into OpenFini so the assistant can work with it", onclick: async () => { try { await app.openFile({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), mime: f.type }); } catch (err) { app.toast(err.message, "danger", 5000); } } }, "Open as document") : null, h("button", { type: "button", "aria-label": `Remove ${f.name}`, onclick: () => { files.splice(i, 1); renderChips(); } }, "×"))));
+    files.forEach((f, i) => chips.append(h("span.of-chip2", { title: f.name }, /^image\//.test(f.type) ? h("img", { src: (chipUrls[i] = URL.createObjectURL(f)), alt: "" }) : iconEl("file-earmark"), h("span.of-chip2__name", f.name),/\.(pdf|ai|psd|psb|idml|sketch)$/i.test(f.name) ? h("button", { type: "button", class: "of-chip2__open", title: t("Import this file into OpenFini so the assistant can work with it"), onclick: async () => { try { await app.openFile({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), mime: f.type }); } catch (err) { app.toast(err.message, "danger", 5000); } } }, t("Open as document")) : null, h("button", { type: "button", "aria-label": t("Remove {name}", { name: f.name }), onclick: () => { files.splice(i, 1); renderChips(); } }, "×"))));
   }
   function addFiles(list) {
     for (const f of list) if (files.length < 8) files.push(f);
@@ -631,11 +631,11 @@ export function createChat(vs) {
     }
   };
   const TEMPLATES = [
-    ["Vector", "Design a clean logo for {name}: three variations with different color schemes."],
-    ["Pixel", "Brighten the shadows, add warmth and a subtle vignette with adjustment layers."],
-    ["Layout", "Lay out a one-page flyer for {event}: headline, date, place and a call to action."],
-    ["Code", "Add a responsive navigation bar with a mobile menu to the website."],
-    ["Office", "Proofread the document, fix grammar and keep my tone."],
+    ["Vector", t("Design a clean logo for {name}: three variations with different color schemes.")],
+    ["Pixel", t("Brighten the shadows, add warmth and a subtle vignette with adjustment layers.")],
+    ["Layout", t("Lay out a one-page flyer for {event}: headline, date, place and a call to action.")],
+    ["Code", t("Add a responsive navigation bar with a mobile menu to the website.")],
+    ["Office", t("Proofread the document, fix grammar and keep my tone.")],
   ];
   function openLibrary(anchor) {
     const r = anchor.getBoundingClientRect();
@@ -711,7 +711,7 @@ export function createChat(vs) {
     const f = own ? files : [];
     const draft = input.value;
     const chipList = own ? mentions.chips.slice() : [];
-    const message = own ? mentions.compose(text || (f.length ? "Please look at the attached files." : "")) : text;
+    const message = own ? mentions.compose(text || (f.length ? t("Please look at the attached files.") : "")) : text;
     const edited = editing;
     if (own) {
       // edit and resend: continue from the edited turn
@@ -730,7 +730,7 @@ export function createChat(vs) {
     toBottom(true);
     input.focus({ preventScroll: true });
     try {
-      await session.send(message || "Please look at the attached files.", f, keep);
+      await session.send(message || t("Please look at the attached files."), f, keep);
     } catch (err) {
       // nothing was sent: give the draft back
       if (own && !input.value) {
@@ -741,7 +741,7 @@ export function createChat(vs) {
         autosize();
         if (keep) editing = edited;
       }
-      note(err.message, "error", { label: "Try again", run: () => (own ? send() : send(override, keep)) });
+      note(tm(err.message), "error", { label: "Try again", run: () => (own ? send() : send(override, keep)) });
     }
   }
 
@@ -834,7 +834,7 @@ export function createChat(vs) {
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
-    modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${t(p?.label || "Provider")} · ${s.model.split("/").pop()}` : "Demo (offline)"}${ov.model ? " (this chat)" : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
+    modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${t(p?.label || "Provider")} · ${s.model.split("/").pop()}` : t("Demo (offline)")}${ov.model ? ` ${t("(this chat)")}` : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
     modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${t(MODES[s.approval])}${ov.approval ? ` ${t("(this chat)")}` : ""}`));
     paintVoice();
     thinkPill.replaceChildren(iconEl("lightbulb"), h("span", t(THINKING[s.reasoning] || THINKING.off)));
@@ -916,7 +916,7 @@ export function createChat(vs) {
         if (session.running && !tools.running()) showPending(true);
         break;
       case "retry":
-        note(`The provider is busy — retrying (${ev.attempt})…`);
+        note(t("The provider is busy — retrying ({attempt})…", { attempt: ev.attempt }));
         break;
       case "route_retry":
         note(t("{target} did not answer — trying again in {s} s…", { target: ev.target, s: Math.max(1, Math.round((ev.delayMs || 0) / 1000)) }));
@@ -956,7 +956,7 @@ export function createChat(vs) {
   };
   session.on("error", (err) => {
     settleRun();
-    note(err.message || String(err), "error", { label: "Retry", run: retryLast });
+    note(tm(err.message || String(err)), "error", { label: t("Retry"), run: retryLast });
     finishBubble(cur, true);
     cur = null;
     runSummary(vs.hub.active?.runId); // what was done before the problem can be undone
@@ -965,12 +965,12 @@ export function createChat(vs) {
     settleRun();
     finishBubble(cur, true);
     cur = null;
-    if (res.stopReason === "max_steps") note("Stopped after the maximum number of steps. Say “continue” to go on.");
-    else if (res.stopReason === "aborted") note("Stopped.");
+    if (res.stopReason === "max_steps") note(t("Stopped after the maximum number of steps. Say “continue” to go on."));
+    else if (res.stopReason === "aborted") note(t("Stopped."));
     // provider failures end the run with stopReason "error" (no exception): show them instead of an empty reply
-    else if (res.stopReason === "error") note(res.error || "The request failed.", "error", { label: "Retry", run: retryLast });
+    else if (res.stopReason === "error") note(res.error || t("The request failed."), "error", { label: t("Retry"), run: retryLast });
     const u = res.usage;
-    if (u?.input || u?.output) thread.append(h("div.of-vusage", `${u.input?.toLocaleString("en-US") || 0} tokens in · ${u.output?.toLocaleString("en-US") || 0} out · ${res.steps || 1} step${res.steps === 1 ? "" : "s"}`));
+    if (u?.input || u?.output) thread.append(h("div.of-vusage", t("{input} tokens in · {output} out · {n, plural, one {# step} other {# steps}}", { input: formatNumber(u.input || 0), output: formatNumber(u.output || 0), n: res.steps || 1 })));
     runSummary(vs.hub.active?.runId);
     if (res.stopReason !== "aborted") speakReply();
     follow();

@@ -414,6 +414,10 @@
 .of-palette__item.active { background: var(--of-accent); color: var(--of-on-accent); }
 .of-palette__item.active .of-palette__hint, .of-palette__item.active sl-icon { color: color-mix(in srgb, var(--of-on-accent) 80%, transparent); }
 .of-palette__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .of-palette__item { height: auto; min-height: 30px; padding-block: 4px; }
+  .of-palette__label { white-space: normal; }
+}
 .of-palette__hint { margin-left: auto; padding-left: 12px; color: var(--of-text-faint); font: 11px var(--of-mono); white-space: nowrap; }
 .of-palette__sp { width: 14px; }
 

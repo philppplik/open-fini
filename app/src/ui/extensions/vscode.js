@@ -8,14 +8,14 @@
 //   installVsixFile(app, {name, bytes})   install flow for a .vsix handed over by the OS or a drop (consent first)
 //   pickAndInstallVsix(app)          file picker flow
 import { h, empty, optVal, optDecode } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, localeTag, tm } from "../../i18n/index.js";
 import { button } from "../controls.js";
 import { confirmDialog } from "../dialogs.js";
 import { platform } from "../../platform/index.js";
 import { vscodeConsent, compatBadge, contributionSummary } from "./vscode-dialogs.js";
 
 const STATE = { idle: ["Idle", "dim"], active: ["Running", "ok"], activating: ["Starting…", "dim"], error: ["Stopped", "bad"], disabled: ["Disabled", "dim"], declarative: ["Contributions only", "dim"] };
-const compact = (n) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
+const compact = (n) => new Intl.NumberFormat(localeTag(), { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
 
 async function hostOf(app) {
   if (typeof app.vscodeHost !== "function") throw new Error(t("Extensions are not running (safe mode, or they failed to load)."));
@@ -47,7 +47,7 @@ export async function installVsixFile(app, file) {
 }
 
 export async function pickAndInstallVsix(app) {
-  const files = await platform.openFiles({ accept: [{ description: "VS Code extension", extensions: ["vsix"] }], multiple: false });
+  const files = await platform.openFiles({ accept: [{ description: t("VS Code extension"), extensions: ["vsix"] }], multiple: false });
   if (files.length) await installVsixFile(app, files[0]);
 }
 
@@ -120,7 +120,7 @@ async function installedDetails(app, host, ext) {
   if (ext.compat.runsCode && ext.rec.enabled !== false) actions.append(button(ext.state === "active" ? "Restart" : "Start", () => guard(app, () => host.restart(ext.id)), { icon: "arrow-repeat" }));
   if (ext.rec.source?.type === "openvsx")
     actions.append(
-      button("Check for update", () =>
+      button(t("Check for update"), () =>
         guard(app, async () => {
           const r = await host.checkUpdate(ext.id, vscodeConsent);
           app.toast(r.updated ? t("Updated to {v}.", { v: r.latest }) : r.latest === r.current ? t("{name} is up to date ({v}).", { name: m.displayName, v: r.current }) : t("Update skipped."), "primary", 3000);
@@ -140,7 +140,7 @@ async function installedDetails(app, host, ext) {
         const b = button(th.label, () => {
           app.setPref("themeId", th.id);
           app.setPref("theme", th.mode);
-          app.toast(t("Theme “{name}” applied.", { name: th.label }), "success", 1800);
+          app.toast(t("Theme “{name}” applied.", { name: t(th.label) }), "success", 1800);
         }, { icon: "palette", title: th.adjusted.length ? t("{n} colors adjusted for contrast", { n: th.adjusted.length }) : t("Use this theme") });
         return b;
       })),
@@ -177,7 +177,7 @@ async function installedDetails(app, host, ext) {
     box.append(h("h3", t("Network access")));
     const ta = h("sl-textarea", { size: "small", rows: 2, value: (ext.rec.network || []).join("\n"), placeholder: "https://api.example.com", "help-text": t("Origins this extension may reach (one per line). Empty: no network. Offline mode always blocks it.") });
     ta.addEventListener("keydown", (e) => e.stopPropagation());
-    box.append(ta, h("div.of-ext-actions", button("Save network access", () => guard(app, async () => {
+    box.append(ta, h("div.of-ext-actions", button(t("Save network access"), () => guard(app, async () => {
       await host.setNetwork(ext.id, String(ta.value || "").split(/\s+/).map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean));
       app.toast(t("Saved. Restart the extension to apply it."), "success", 2500);
     }))));
@@ -188,7 +188,7 @@ async function installedDetails(app, host, ext) {
   box.append(h("h3", t("License")), h("p", m.license || t("Not declared")));
   if (license) box.append(h("details.of-ext-src", h("summary", t("License text")), h("pre", license.slice(0, 40_000))));
   for (const [ch, text] of ext.output) box.append(h("h3", t("Output: {name}", { name: ch })), h("pre.of-ext-log", text.slice(-20_000) || " "));
-  box.append(h("h3", t("Log")), h("pre.of-ext-log", ext.logs.length ? ext.logs.slice(-60).map((l) => `${new Date(l.t).toLocaleTimeString("en-US")} ${l.level.toUpperCase().padEnd(5)} ${l.text}`).join("\n") : t("No log entries.")));
+  box.append(h("h3", t("Log")), h("pre.of-ext-log", ext.logs.length ? ext.logs.slice(-60).map((l) => `${new Date(l.t).toLocaleTimeString(localeTag())} ${l.level.toUpperCase().padEnd(5)} ${l.text}`).join("\n") : t("No log entries.")));
   return box;
 }
 
@@ -214,7 +214,7 @@ async function registryDetails(app, host, item, onInstalled) {
   if (d.deprecated) box.append(h("p.of-ext-warn", t("This extension is marked as deprecated on Open VSX.")));
   const actions = h("div.of-ext-actions");
   actions.append(
-    button(installed ? "Reinstall / update" : "Install", () =>
+    button(installed ? t("Reinstall / update") : "Install", () =>
       guard(app, async () => {
         app.status(t("Downloading {name}…", { name: d.displayName }));
         const done = await host.installFromOpenVsx(d.namespace, d.name, vscodeConsent);
@@ -309,7 +309,7 @@ export function renderVscodeTab(app, container) {
   function drawBar() {
     empty(seg);
     seg.append(segBtn("installed", `Installed (${host?.list().length ?? 0})`), segBtn("registry", "Open VSX"));
-    bar.replaceChildren(seg, query, category, button("Search", () => search(), { icon: "search" }), h("span.of-ext-toolbar__sp"), button("Install .vsix…", () => pickAndInstallVsix(app), { icon: "file-earmark-zip" }));
+    bar.replaceChildren(seg, query, category, button("Search", () => search(), { icon: "search" }), h("span.of-ext-toolbar__sp"), button(t("Install .vsix…"), () => pickAndInstallVsix(app), { icon: "file-earmark-zip" }));
   }
 
   async function draw() {
@@ -359,7 +359,7 @@ export function renderVscodeTab(app, container) {
         search();
       } else draw();
     })
-    .catch((err) => pane.replaceChildren(h("div.of-empty", err.message)));
+    .catch((err) => pane.replaceChildren(h("div.of-empty", tm(err.message))));
   drawBar();
   return { refresh: () => draw(), dispose: () => off() };
 }

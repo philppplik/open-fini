@@ -1,4 +1,5 @@
 // Layers panel: tree of the active page with drag & drop, visibility/lock toggles and layer controls.
+import { t } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { emptyHint } from "../empty-hint.js";
 import { BLEND_MODES } from "../../core/effects.js";
@@ -14,7 +15,7 @@ const TYPE_ICON = {
 };
 
 export function createLayersPanel(app) {
-  const list = h("div.of-layers__list", { role: "tree", "aria-label": "Layers" });
+  const list = h("div.of-layers__list", { role: "tree", "aria-label": t("Layers") });
   const blend = selectField({ label: "", value: "normal", options: BLEND_MODES, onChange: (v) => setProp(app, "blend", v, "Blend Mode"), cls: "of-layers__blend" });
   const opacity = sliderField({ label: "", value: 100, min: 0, max: 100, step: 1, unit: "%", onInput: (v) => applyOpacity(v), onChange: (v) => applyOpacity(v), cls: "of-layers__opacity" });
   const applyOpacity = (v) => setProp(app, "opacity", v / 100, "Opacity");
@@ -63,7 +64,7 @@ export function createLayersPanel(app) {
   /** Mask chip: click to paint on the mask instead of the layer (click again to go back). */
   function maskBadge(node) {
     const editing = app.isSelected(node) && app.state?.maskTarget;
-    const b = h("button.of-layer__mask", { type: "button", class: editing ? "active" : "", "data-tip": editing ? "Editing mask — click to edit the layer" : "Click to edit the layer mask", "aria-label": "Edit layer mask" }, h("sl-icon", { name: "circle-half" }));
+    const b = h("button.of-layer__mask", { type: "button", class: editing ? "active" : "", "data-tip": editing ? t("Editing mask — click to edit the layer") : t("Click to edit the layer mask"), "aria-label": t("Edit layer mask") }, h("sl-icon", { name: "circle-half" }));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!app.isSelected(node)) app.select([node]);
@@ -78,9 +79,9 @@ export function createLayersPanel(app) {
     const hasKids = node.children && node.children.length > 0;
     const open = node._open ?? node.type === "group";
     const name = h("span.of-layer__name", node.name);
-    const twist = h("button.of-layer__twist", { type: "button", class: hasKids ? (open ? "open" : "") : "empty", tabIndex: -1, "aria-label": open ? "Collapse" : "Expand" }, h("sl-icon", { name: "chevron-right" }));
-    const eye = h("button.of-layer__toggle", { type: "button", "aria-label": node.visible ? "Hide" : "Show", class: node.visible ? "" : "off" }, h("sl-icon", { name: node.visible ? "eye" : "eye-slash" }));
-    const lock = h("button.of-layer__toggle", { type: "button", "aria-label": node.locked ? "Unlock" : "Lock", class: node.locked ? "on" : "off" }, h("sl-icon", { name: node.locked ? "lock-fill" : "unlock" }));
+    const twist = h("button.of-layer__twist", { type: "button", class: hasKids ? (open ? "open" : "") : "empty", tabIndex: -1, "aria-label": open ? t("Collapse") : t("Expand") }, h("sl-icon", { name: "chevron-right" }));
+    const eye = h("button.of-layer__toggle", { type: "button", "aria-label": node.visible ? t("Hide") : t("Show"), class: node.visible ? "" : "off" }, h("sl-icon", { name: node.visible ? "eye" : "eye-slash" }));
+    const lock = h("button.of-layer__toggle", { type: "button", "aria-label": node.locked ? t("Unlock") : t("Lock"), class: node.locked ? "on" : "off" }, h("sl-icon", { name: node.locked ? "lock-fill" : "unlock" }));
     const r = h(
       "div.of-layer",
       {
@@ -92,7 +93,7 @@ export function createLayersPanel(app) {
       thumb(node),
       name,
       node.mask ? maskBadge(node) : null,
-      node.fx?.length ? h("sl-icon.of-layer__badge", { name: "stars", title: "Effects" }) : null,
+      node.fx?.length ? h("sl-icon.of-layer__badge", { name: "stars", title: t("Effects") }) : null,
       eye,
       lock,
     );
@@ -221,7 +222,7 @@ export function createLayersPanel(app) {
     const page = app.page;
     if (app.state?.group) rows.push(h("div.of-layers__crumb", h("button.of-btn", { onclick: () => app.exitGroup() }, "← ", app.state.group.name)));
     walkRows(page.root, 0, rows);
-    if (!rows.length) rows.push(emptyHint(app, { icon: "layers", title: "No layers yet", text: "Draw a shape, type some text or drop an image on the canvas. Each object appears here.", plain: "No layers yet. Draw a shape or add a layer." }));
+    if (!rows.length) rows.push(emptyHint(app, { icon: "layers", title: t("No layers yet"), text: t("Draw a shape, type some text or drop an image on the canvas. Each object appears here."), plain: t("No layers yet. Draw a shape or add a layer.") }));
     list.append(...rows);
     syncControls();
   }

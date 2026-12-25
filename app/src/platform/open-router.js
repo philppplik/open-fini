@@ -2,6 +2,7 @@
 // launch, the PWA file handler and share target) into the app. Everything goes through app.openFile(), so every
 // format the app can open works the same from the OS as from File > Open. Folders ({ isDir: true }) go to
 // ui/open-folder.js openFolderPath().
+import { t } from "../i18n/index.js";
 import { platform } from "./index.js";
 import { typeOfName } from "./file-types.js";
 import { LARGE_FILE_BYTES, samePath } from "./open-paths.js";
@@ -34,13 +35,13 @@ async function openOne(app, file) {
 
   if (type?.kind === "extension") {
     if (typeof app.installExtensionFile === "function") return app.installExtensionFile(file);
-    app.toast(`“${file.name}” is an OpenFini extension package. This version cannot install extensions from a file yet.`, "warning", 6000);
+    app.toast(t("“{name}” is an OpenFini extension package. This version cannot install extensions from a file yet.", { name: file.name }), "warning", 6000);
     return;
   }
 
   const large = file.bytes.length >= LARGE_FILE_BYTES;
   busy++;
-  app.status(large ? `Opening ${file.name} (${mb(file.bytes.length)})…` : `Opening ${file.name}…`);
+  app.status(large ? t("Opening {name} ({size})…", { name: file.name, size: mb(file.bytes.length) }) : `Opening ${file.name}…`);
   try {
     await app.openFile(file);
   } catch (err) {
@@ -55,7 +56,7 @@ async function openOne(app, file) {
         // fall through to the original message
       }
     }
-    app.toast(err?.message || `Could not open ${file.name}.`, "danger", 6000);
+    app.toast(err?.message || t("Could not open {name}.", { name: file.name }), "danger", 6000);
   } finally {
     busy--;
     app.status("");
@@ -74,7 +75,7 @@ export async function routeOpenedFiles(app, files) {
 export async function installOpenWith(app) {
   const onProgress = (event) => {
     const { phase, count, names } = event.detail || {};
-    if (phase === "start") app.status(count === 1 ? `Reading ${names?.[0] ?? "file"}…` : `Reading ${count} files…`);
+    if (phase === "start") app.status(count === 1 ? t("Reading {name}…", { name: names?.[0] ?? t("file") }) : t("Reading {count} files…", { count }));
     else if (busy === 0) app.status("");
   };
   window.addEventListener("openfini:open-progress", onProgress);

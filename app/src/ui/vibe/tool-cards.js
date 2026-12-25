@@ -3,7 +3,7 @@
 // approval state and "Used N tools" groups for consecutive calls.
 import { markContext } from "../context-menu/index.js";
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, t as tr, localeTag } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { hostsOf, WEB_TOOL_NAMES, ONCE_ONLY_TOOLS } from "../../vibe/web-hosts.js";
 import { toolTitle, summarizeArgs, formatDuration, formatJson, resultParts, endStatus, groupLabel, STATUS_LABEL } from "./tool-format.js";
@@ -40,7 +40,7 @@ export function copyButton(getText, label = "Copy") {
 // ---------------------------------------------------------------- JSON view (collapsible)
 function scalar(v) {
   if (typeof v === "string") {
-    const s = v.length > 2000 ? `${v.slice(0, 2000)}… (${(v.length - 2000).toLocaleString("en-US")} more characters)` : v;
+    const s = v.length > 2000 ? `${v.slice(0, 2000)}… (${(v.length - 2000).toLocaleString(localeTag())} more characters)` : v;
     return h("span.of-jv.str", s);
   }
   return h(`span.of-jv.${v === null ? "nul" : typeof v}`, String(v));
@@ -56,7 +56,7 @@ function jsonNode(v, key, depth) {
     if (body.firstChild) return;
     if (depth > 6) return body.append(h("span.of-jv.str", formatJson(v, 400)));
     for (const [ek, ev] of entries.slice(0, MAX_NODES)) body.append(jsonNode(ev, ek, depth + 1));
-    if (entries.length > MAX_NODES) body.append(h("div.of-jmore", `… ${entries.length - MAX_NODES} more`));
+    if (entries.length > MAX_NODES) body.append(h("div.of-jmore", tr("… {length} more", { length: entries.length - MAX_NODES })));
   };
   if (node.open) fill();
   node.addEventListener("toggle", fill);
@@ -69,7 +69,7 @@ export function jsonView(value) {
 // ---------------------------------------------------------------- lightbox
 function openLightbox(src, alt, opener) {
   const img = h("img", { src, alt });
-  const close = h("button.of-lightbox__close", { type: "button", "aria-label": "Close image" }, iconEl("x-lg"));
+  const close = h("button.of-lightbox__close", { type: "button", "aria-label": tr("Close image") }, iconEl("x-lg"));
   const box = h("div.of-lightbox", { role: "dialog", "aria-modal": "true", "aria-label": alt }, img, close);
   const done = () => {
     box.remove();
@@ -158,8 +158,8 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     r.title.classList.toggle("of-shimmer", status === "running");
     const icon = status === "running" ? h("sl-spinner") : iconEl(STATUS_ICON[status] || "check2");
     r.stat.replaceChildren(icon);
-    r.stat.setAttribute("title", STATUS_LABEL[status]);
-    r.sr.textContent = STATUS_LABEL[status];
+    r.stat.setAttribute("title", tr(STATUS_LABEL[status]));
+    r.sr.textContent = tr(STATUS_LABEL[status]);
     refreshGroup(r.group);
   }
 
@@ -181,22 +181,22 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
             /* plain text below */
           }
         }
-        body.append(h("pre.of-tcall__txt", t.length > 4000 ? `${t.slice(0, 4000)}\n… (${(t.length - 4000).toLocaleString("en-US")} more characters)` : t));
+        body.append(h("pre.of-tcall__txt", t.length > 4000 ? `${t.slice(0, 4000)}\n… (${(t.length - 4000).toLocaleString(localeTag())} more characters)` : t));
       }
       if (images.length) {
         const row = h("div.of-tcall__imgs");
         images.forEach((im, i) => {
           const src = `data:${im.mime};base64,${im.data}`;
-          const alt = `Result image ${i + 1} of ${images.length}`;
-          const btn = h("button.of-tcall__thumb", { type: "button", "aria-label": `${alt}: open larger` }, h("img", { src, alt: "", loading: "lazy" }));
+          const alt = tr("Result image {value} of {n}", { value: i + 1, n: images.length });
+          const btn = h("button.of-tcall__thumb", { type: "button", "aria-label": tr("{alt}: open larger", { alt }) }, h("img", { src, alt: "", loading: "lazy" }));
           btn.addEventListener("click", () => openLightbox(src, alt, btn));
           row.append(btn);
         });
         body.append(row);
       }
-      if (!body.firstChild) body.append(h("div.of-tcall__none", "No output"));
+      if (!body.firstChild) body.append(h("div.of-tcall__none", tr("No output")));
       d.append(sec("Result", texts.length ? () => texts.join("\n\n") : null, body));
-    } else d.append(h("div.of-tcall__none", "Waiting for the result…"));
+    } else d.append(h("div.of-tcall__none", tr("Waiting for the result…")));
     r.built = true;
   }
 
@@ -266,7 +266,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       const had = box.contains(document.activeElement);
       box.remove(); // the decision lives on in the card status and in the Activity log
       r.approval = null;
-      r.head.title = ok ? "Allowed by you" : "Declined by you";
+      r.head.title = ok ? tr("Allowed by you") : tr("Declined by you");
       if (had) r.head.focus({ preventScroll: true });
       if (ok && always && WEB_TOOL_NAMES.has(req.name)) {
         // web tools: "always" means this domain only, never the whole tool
@@ -281,10 +281,10 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       if (r.status === "awaiting") setStatus(r, "running");
       req.resolve(ok);
     };
-    const allow = h("button.of-btn.of-btn--primary", { type: "button", onclick: () => finish(true) }, "Allow");
-    const always = ONCE_ONLY_TOOLS.has(req.name) ? null : h("button.of-btn", { type: "button", onclick: () => finish(true, true) }, WEB_TOOL_NAMES.has(req.name) ? "Always allow this domain" : "Always allow");
-    const row = h("div.of-approval__actions", allow, always, h("button.of-btn", { type: "button", onclick: () => finish(false) }, "Decline"));
-    const box = h("div.of-approval", { role: "group", "aria-label": `Approval needed for ${r.titleText}` }, h("div.of-approval__title", iconEl("shield-lock"), h("strong", "Approval needed")), h("div.of-approval__reason", req.reason || `Allow “${r.titleText}”?`), jsonView(req.input ?? {}), row);
+    const allow = h("button.of-btn.of-btn--primary", { type: "button", onclick: () => finish(true) }, tr("Allow"));
+    const always = ONCE_ONLY_TOOLS.has(req.name) ? null : h("button.of-btn", { type: "button", onclick: () => finish(true, true) }, WEB_TOOL_NAMES.has(req.name) ? tr("Always allow this domain") : tr("Always allow"));
+    const row = h("div.of-approval__actions", allow, always, h("button.of-btn", { type: "button", onclick: () => finish(false) }, tr("Decline")));
+    const box = h("div.of-approval", { role: "group", "aria-label": tr("Approval needed for {titleText}", { titleText: r.titleText }) }, h("div.of-approval__title", iconEl("shield-lock"), h("strong", tr("Approval needed"))), h("div.of-approval__reason", req.reason || tr("Allow “{titleText}”?", { titleText: r.titleText })), jsonView(req.input ?? {}), row);
     r.el.insertBefore(box, r.detail);
     r.approval = box;
     setStatus(r, "awaiting");
@@ -308,7 +308,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       t.done = true;
       thinkers.delete(t);
       label.classList.remove("of-shimmer");
-      label.textContent = "Thought";
+      label.textContent = tr("Thought");
       secs.textContent = ms === -1 ? "" : formatDuration(Math.max(1000, Math.round((ms ?? Date.now() - t.t0) / 1000) * 1000));
       el.classList.add("finished");
     };
@@ -343,12 +343,12 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const list = h("div.of-tagent__list");
     const text = h("div.of-tagent__text");
     const body = h("div.of-tagent__body", { id: `of-ta${++uidn}`, hidden: true }, text, list);
-    const title = h("span.of-tagent__title", `Agent: ${agent.role}`);
+    const title = h("span.of-tagent__title", tr("Agent: {role}", { role: agent.role }));
     const sum = h("span.of-tagent__sum");
     const stat = h("span.of-tagent__stat");
     const sr = h("span.of-sr-only");
     const head = h("button.of-tagent__head", { type: "button", "aria-expanded": "false", "aria-controls": body.id }, iconEl("chevron-right"), iconEl("people"), title, sum, stat, sr);
-    const cancel = h("button.of-tagent__cancel", { type: "button", "aria-label": `Cancel agent ${agent.role}`, title: "Cancel this agent" }, iconEl("x-lg"));
+    const cancel = h("button.of-tagent__cancel", { type: "button", "aria-label": tr("Cancel agent {role}", { role: agent.role }), title: tr("Cancel this agent") }, iconEl("x-lg"));
     cancel.addEventListener("click", () => cancelAgent?.(agent.id));
     const el = h("div.of-tagent", h("div.of-tagent__row", head, cancel), body);
     a = { el, head, body, list, text, title, sum, stat, sr, cancel, bubble: { body: list, tail: null, group: null }, open: false };

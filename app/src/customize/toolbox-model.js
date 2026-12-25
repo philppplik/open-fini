@@ -3,6 +3,7 @@
 // A toolbox *entry* is { id, group: string[] | null } as returned by studios/index.js `toolboxFor`. Its `key` is the id of the
 // first member and identifies the slot when ordering. The per-studio config is { hidden: toolId[], order: key[], ungroup: key[] }.
 
+import { t } from "../i18n/index.js";
 const norm = (cfg) => ({ hidden: cfg?.hidden || [], order: cfg?.order || [], ungroup: cfg?.ungroup || [] });
 
 /** Applies "show as separate buttons" to the groups listed in cfg.ungroup. */
@@ -140,35 +141,35 @@ export function builtinWorkspaces(studio, panels) {
   const closed = panels.closed || [];
   // `preset` names the arrangement in ui/docking/presets.js (loaded with the dock); without one the panels keep the Essentials places
   const only = (preset, ...ids) => ({ hidden: all.filter((p) => !ids.includes(p)), side: "right", width: null, ...(preset ? { preset } : {}) });
-  const out = [{ name: "Essentials", description: closed.length ? "Every panel of the studio; the panels you open on demand start closed." : "Every panel of the studio.", state: { hidden: closed.slice(), side: "right", width: null } }];
+  const out = [{ name: "Essentials", description: closed.length ? t("Every panel of the studio; the panels you open on demand start closed.") : t("Every panel of the studio."), state: { hidden: closed.slice(), side: "right", width: null } }];
   const add = (name, description, state) => out.push({ name, description, state });
   if (studio === "vector") {
-    add("Typography", "Type, appearance, layers and history.", only("typography", "type", "appearance", "layers", "history"));
+    add("Typography", t("Type, appearance, layers and history."), only("typography", "type", "appearance", "layers", "history"));
     add("Minimal", "Layers only.", only("", "layers"));
   } else if (studio === "pixel") {
-    add("Photography", "Histogram, info, adjustments, color, layers and history.", only("photography", "histogram", "info", "navigator", "adjustments", "color", "layers", "history"));
-    add("Painting", "Brush on the left; color, layers and history on the right.", only("painting", "brush", "color", "layers", "history"));
+    add("Photography", t("Histogram, info, adjustments, color, layers and history."), only("photography", "histogram", "info", "navigator", "adjustments", "color", "layers", "history"));
+    add("Painting", t("Brush on the left; color, layers and history on the right."), only("painting", "brush", "color", "layers", "history"));
   } else if (studio === "layout") {
-    add("Typography", "Type, styles, pages and layers.", only("typography", "type", "styles", "pages", "layers"));
-    add("Data", "Data, color and layers.", only("data", "data", "color", "layers"));
-    add("Review", "Comments, pages and history.", only("review", "comments", "pages", "history"));
+    add("Typography", t("Type, styles, pages and layers."), only("typography", "type", "styles", "pages", "layers"));
+    add("Data", t("Data, color and layers."), only("data", "data", "color", "layers"));
+    add("Review", t("Comments, pages and history."), only("review", "comments", "pages", "history"));
   } else if (studio === "code") {
-    add("Review", "Explorer and Source Control, comments first, then style and settings; Problems below.", only("review", "code-explorer", "code-git", "code-problems", "comments", "style", "element"));
-    add("Focus", "The editor with the Explorer, no other panels.", only("focus", "code-explorer"));
+    add("Review", t("Explorer and Source Control, comments first, then style and settings; Problems below."), only("review", "code-explorer", "code-git", "code-problems", "comments", "style", "element"));
+    add("Focus", t("The editor with the Explorer, no other panels."), only("focus", "code-explorer"));
   } else if (studio === "scene") {
-    add("Motion", "Effects and Inspector.", only("motion", "scene-effects", "scene-inspector"));
-    add("Audio", "Media and Inspector, a wider Inspector for levels and mixing.", only("audio", "scene-media", "scene-inspector"));
+    add("Motion", t("Effects and Inspector."), only("motion", "scene-effects", "scene-inspector"));
+    add("Audio", t("Media and Inspector, a wider Inspector for levels and mixing."), only("audio", "scene-media", "scene-inspector"));
   } else if (studio === "world") {
-    add("Modeling", "Outliner and Properties beside a large viewport.", only("modeling", "world-outliner", "world-properties"));
-    add("Shading", "Rendered shading with Assets, Properties and Scene.", only("shading", "world-assets", "world-properties", "world-scene"));
-    add("Animation", "The camera view with Outliner and Properties.", only("animation", "world-outliner", "world-properties"));
-    add("Sculpting", "The largest viewport with Properties only.", only("sculpting", "world-properties"));
-    add("UV", "Outliner and Properties on the left.", only("uv", "world-outliner", "world-properties"));
-    add("Render", "The camera view with rendered shading and the Scene panel.", only("render", "world-scene", "world-outliner"));
+    add("Modeling", t("Outliner and Properties beside a large viewport."), only("modeling", "world-outliner", "world-properties"));
+    add("Shading", t("Rendered shading with Assets, Properties and Scene."), only("shading", "world-assets", "world-properties", "world-scene"));
+    add("Animation", t("The camera view with Outliner and Properties."), only("animation", "world-outliner", "world-properties"));
+    add("Sculpting", t("The largest viewport with Properties only."), only("sculpting", "world-properties"));
+    add("UV", t("Outliner and Properties on the left."), only("uv", "world-outliner", "world-properties"));
+    add("Render", t("The camera view with rendered shading and the Scene panel."), only("render", "world-scene", "world-outliner"));
   } else if (studio === "office:document") {
-    add("Review", "The outline on the left; styles hidden.", only("review", "doc-outline"));
+    add("Review", t("The outline on the left; styles hidden."), only("review", "doc-outline"));
   } else if (studio === "office:board") {
-    add("Review", "Comments and outline, open on the right.", only("review", "board-comments", "board-outline"));
+    add("Review", t("Comments and outline, open on the right."), only("review", "board-comments", "board-outline"));
   }
   return out;
 }
@@ -178,7 +179,7 @@ export function allWorkspaces(studio, panels, saved = {}) {
   const list = builtinWorkspaces(studio, panels).map((w) => ({ ...w, builtin: true }));
   for (const [name, state] of Object.entries(saved || {})) {
     const i = list.findIndex((w) => w.name === name);
-    const w = { name, description: "Saved by you.", state, builtin: false };
+    const w = { name, description: t("Saved by you."), state, builtin: false };
     if (i >= 0) list[i] = w;
     else list.push(w);
   }
