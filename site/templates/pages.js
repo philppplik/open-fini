@@ -4,7 +4,7 @@ import { mdInline } from "../lib/content.js";
 import { STUDIOS, SHIPPED } from "../lib/studios.js";
 import { classifyAsset, formatSize } from "../assets/js/platforms.js";
 import { GITHUB, icon, label } from "./layout.js";
-import { deal, doors, wayArt } from "./stories.js";
+import { deal, doors, status, wayArt } from "./stories.js";
 
 const two = (n) => String(n).padStart(2, "0");
 
@@ -32,23 +32,27 @@ function studioCopy(ctx, id) {
 
 // ------------------------------------------------------------------------------------------------ home
 
-function strip(ctx) {
+/** One project, a piece from every studio: the pictures come from the files themselves (scripts/lib/site-set.mjs). */
+function table(ctx, m) {
   const { u, lang } = ctx;
-  return html`<ol class="strip" role="list">
-    ${SHIPPED.map((s, i) => {
-      const c = studioCopy(ctx, s.id).meta;
-      return html`<li class="strip__item">
-        <a class="strip__link" href="${u.page(lang, `studios/${s.id}/`)}">
-          ${shot(ctx, s.id, "", { sizes: "(min-width: 760px) 70vw, 85vw" })}
-          <span class="strip__v" aria-hidden="true"><span class="strip__n">${two(i + 1)}</span>${c.name}</span>
-          <span class="strip__cap">
-            <span class="strip__n">${two(i + 1)}</span>
-            <span class="strip__name">${c.title}</span>
-            <span class="strip__for">${c.for}</span>
-          </span>
-        </a>
-      </li>`;
-    })}
+  const pic = (name, w, h, cls = "") => html`<img class="${cls}" src="${u.asset(`stories/${name}.webp`)}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`;
+  const own = (name, w, h, cls) => pic(`set/${name}.${lang}`, w, h, cls);
+  const cells = [
+    ["pixel", html`<span class="wipe">${pic("set/photo", 1200, 675)}${pic("set/photo-before", 1200, 675, "wipe__top")}</span>`],
+    ["vector", pic("cafe/logo", 1000, 1000)],
+    ["layout", html`${pic(`cafe/poster.${lang}`, 1000, 1414)}${own("menu", 800, 1131)}`],
+    ["office", html`${own("letter", 800, 1131)}${own("slides", 1000, 563)}`],
+    ["vibe", own("app", 480, 1039)],
+    ["code", pic(`cafe/site.${lang}`, 1600, 1000)],
+    ["world", pic(`home/world.${lang}`, 900, 506)],
+    ["scene", pic(`cafe/film.${lang}`, 1600, 900)],
+    ["proto", own("prototype", 1100, 750)],
+  ];
+  return html`<ol class="table" role="list">
+    ${cells.map(([id, art]) => html`<li class="table__c table__c--${id}"><a href="${u.page(lang, `studios/${id}/`)}">
+      <span class="table__art" aria-hidden="true">${art}</span>
+      <span class="table__cap"><strong>${id === "world" ? "World" : studioCopy(ctx, id).meta.name}</strong> <span>${m.table[id]}</span>${id === "world" ? status(ctx, "world") : id === "vibe" ? status(ctx, "app-builder") : ""}</span>
+    </a></li>`)}
   </ol>`;
 }
 
@@ -99,7 +103,7 @@ export function homePage(ctx) {
     <h2 class="display h2" id="strip-title">${m.strip_title}</h2>
     <p class="section__lead">${m.strip_lead}</p>
   </div>
-  ${strip(ctx)}
+  ${table(ctx, m)}
   <p class="next-line">${icon(ctx, "bounding-box")}<span class="label label--inline">${t("home.proto.label")}</span>
     <span>${raw(mdInline(m.proto))}</span>
     <a href="${u.page(lang, "studios/proto/")}">${studioCopy(ctx, "proto").meta.title} →</a></p>

@@ -13,10 +13,20 @@ ways_lead: >
   Sie müssen sich nicht entscheiden. Die meisten Projekte brauchen alle drei, und dazwischen muss nichts umgewandelt
   werden.
 ways_more: Ein Projekt vom ersten Satz bis zum Ende begleiten
-strip_title: Sieben Studios teilen sich ein Dokument.
+strip_title: Ein Café. Aus jedem Studio ein Stück.
 strip_lead: >
-  Wechseln Sie jederzeit. Ein Dokument kann Vektorformen, Pixelebenen, fließenden Text und ein Website-Projekt
-  mischen, und Exportieren ist in jedem Studio ein Knopf in der Kopfzeile.
+  Das Café Aurora gibt es nicht, aber alles, was es braucht. Jedes Bild stammt aus einer echten OpenFini-Datei,
+  entstanden in dem Studio, das darunter steht.
+table:
+  pixel: Hafenbild, vorher und nachher
+  vector: Logo
+  layout: Plakat und Karte
+  office: Brief und Folien
+  vibe: App zum Vorbestellen
+  code: Website
+  world: Hafen in 3D
+  scene: Film zur Eröffnung
+  proto: Entwurf zum Durchklicken
 proto: "**Proto Studio** für Oberflächen und Prototypen ist eine Vorschau, die Sie in den Einstellungen unter Labs einschalten."
 doors_title: Was damit alles geht
 proof_title: Leicht, privat und offen, mit Absicht.

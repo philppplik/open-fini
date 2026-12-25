@@ -225,7 +225,7 @@ async function set(browser, base, enc) {
         const u = new Uint8Array(await (await c.convertToBlob()).arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s);`);
       await enc(Buffer.from(row, "base64"), pic("prototype"), 1100, 0.84);
     });
-    await step({ studio: "code", lang, dpr: 3 }, async (p) => {
+    await step({ studio: "code", lang, h: 2000, dpr: 2 }, async (p) => {
       await p.run(`${appSetup(lang)} return 1;`);
       await keep(`app.${lang}`, await p.save());
       await p.run(`openfini.run("code.previewMode"); await sleep(1500); return 1;`);

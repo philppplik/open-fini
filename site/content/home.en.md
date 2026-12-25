@@ -12,10 +12,20 @@ ways_title: Three ways to work. One file.
 ways_lead: >
   You do not have to choose one. Most projects need all three, and nothing has to be converted in between.
 ways_more: Follow one project from the first sentence to the end
-strip_title: Seven studios share one document.
+strip_title: One café. A piece from every studio.
 strip_lead: >
-  Switch at any time. One document can mix vector shapes, pixel layers, flowing text and a website project, and
-  Export is a button in the header of every studio.
+  Café Aurora does not exist, but everything it needs does. Each picture comes from a real OpenFini file, made in the
+  studio named below it.
+table:
+  pixel: harbor picture, before and after
+  vector: logo
+  layout: poster and menu
+  office: letter and slides
+  vibe: app for ordering ahead
+  code: website
+  world: harbor in 3D
+  scene: opening film
+  proto: clickable draft
 proto: "**Proto Studio**, for interfaces and prototypes, is a preview you switch on under Settings, Labs."
 doors_title: What you can do with it
 proof_title: Light, private and open, by design.

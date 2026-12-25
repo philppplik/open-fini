@@ -153,7 +153,7 @@ html:not(.motion) .hand .scene__stage { display: none; }
 .door__name { font-size: clamp(1.8rem, 1.3rem + 2vw, 3.1rem); line-height: 1.05; }
 .door__text { color: var(--dim); max-width: 52ch; }
 .door a:hover .door__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .12em; }
-@media (min-width: 860px) { .door a { grid-template-columns: 5fr 6fr auto; align-items: baseline; } }
+@media (min-width: 860px) { .door a { grid-template-columns: 5fr 6fr 9.5rem; align-items: baseline; } }
 
 .note-line { max-width: 74ch; color: var(--dim); font-size: 14.5px; }
 .fig-cap { margin-top: 10px; font: 12px/1.55 var(--mono); color: var(--faint); }
@@ -363,4 +363,47 @@ html:not(.motion) .dock .scene__stage { display: none; }
   .ways { grid-template-columns: repeat(3, 1fr); }
   .way { padding: 32px 32px 0; border-bottom: 0; border-left: 1px solid var(--border-soft); }
   .way:first-child { padding-left: 0; border-left: 0; }
+}
+
+/* ------------------------------------------------------------------ home: one piece from every studio */
+.table { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(12, 1fr); }
+.table__c { grid-column: span 12; }
+.table__c a { display: grid; grid-template-rows: 1fr auto; height: 100%; color: inherit; text-decoration: none; }
+.table__art { display: flex; align-items: center; justify-content: center; gap: 4%; height: clamp(230px, 27vw, 340px); padding: 26px; overflow: hidden; border-radius: 10px; background: var(--mat, var(--canvas)); }
+.table__art img { min-width: 0; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 4px; transition: transform .5s cubic-bezier(.2, .8, .3, 1); }
+.table__cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 2px 16px; color: var(--dim); font-size: 15px; }
+.table__cap strong { color: var(--text); font: 400 1.3rem/1.2 var(--display); }
+.table a:hover .table__cap strong { color: var(--link); }
+.table__c--vector { --mat: #141a3a; }
+.table__c--code { --mat: #e0b98a; }
+.table__c--layout { --mat: #b8432a; }
+.table__c--office { --mat: #7fb8a8; }
+.table__c--vibe { --mat: #3a3170; }
+.table__c--proto { --mat: #f2a27e; }
+.table__c--pixel .table__art, .table__c--world .table__art, .table__c--scene .table__art { padding: 0; }
+.table__c--scene { --mat: #141a3a; }
+.table__c--scene .table__art img { width: 100%; height: auto; border-radius: 0; }
+.table__c--world img, .wipe img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.table__c--layout img, .table__c--office img, .table__c--vibe img { box-shadow: 0 12px 34px -12px rgba(0, 0, 0, .5); }
+.table__c--office .table__art { gap: 0; }
+.table__c--office img:first-child { max-height: 100%; max-width: 45%; }
+.table__c--office img:last-child { max-width: 66%; margin-left: -12%; }
+.table__c--layout img { max-width: 46%; }
+.table__c--vibe img { max-height: 125%; align-self: flex-start; border-radius: 14px; }
+.wipe { position: relative; display: block; width: 100%; height: 100%; }
+.wipe .wipe__top { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
+.wipe::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #fff; }
+@media (min-width: 600px) and (max-width: 959px) { .table__c { grid-column: span 6; } .table__c--pixel { grid-column: span 12; } }
+@media (min-width: 960px) {
+  .table__c--pixel, .table__c--office, .table__c--world { grid-column: span 5; }
+  .table__c--vector, .table__c--vibe { grid-column: span 3; }
+  .table__c--layout, .table__c--code, .table__c--scene { grid-column: span 4; }
+  .table__c--proto { grid-column: span 3; }
+}
+@media (hover: hover) { .motion .table a:hover .table__art > img { transform: translateY(-6px) scale(1.02); } }
+@supports (animation-timeline: view()) {
+  .motion .wipe__top { animation: wipe linear both; animation-timeline: view(); animation-range: cover 25% cover 75%; }
+  .motion .wipe::after { animation: wipe-line linear both; animation-timeline: view(); animation-range: cover 25% cover 75%; }
+  @keyframes wipe { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
+  @keyframes wipe-line { from { left: 100%; } to { left: 0; } }
 }

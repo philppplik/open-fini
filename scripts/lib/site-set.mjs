@@ -171,6 +171,7 @@ input { width: 100%; padding: 11px 13px; border: 1.5px solid var(--night); borde
 form > button { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 99px; background: var(--coral); color: var(--night); font: inherit; font-weight: 650; }
 h2 { margin: 4px 0 6px; font-size: 18px; }
 #orders li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid #d9c9b2; }
+#orders b { white-space: nowrap; }
 `,
     "app.js": `import { db } from "./data.js";
 

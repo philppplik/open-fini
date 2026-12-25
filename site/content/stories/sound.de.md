@@ -20,7 +20,7 @@ states_title: Ehrlich gesagt, so weit sind wir
 states_lead: Ein Konzept, ein Fundament und eine Engine in Arbeit. Herunterladen können Sie davon noch nichts.
 cta_title: Sehen Sie beim Wachsen zu.
 cta_lead: Plan, Code und Diskussion sind öffentlich. Wenn Sie Musik machen oder Sprache schneiden, sagen Sie uns, was fehlt.
-docs: https://github.com/philppplik/open-fini/pull/246
+docs: https://github.com/philppplik/open-fini/blob/main/docs/concepts/sound-studio.md
 docs_label: Plan auf GitHub lesen (Englisch)
 ---
 
