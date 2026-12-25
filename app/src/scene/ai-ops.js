@@ -9,6 +9,7 @@
 //   captionsText, catalog
 // Times may be seconds or time codes ("1:23.5", "00:01:23:12"); tracks may be ids or names ("V1", "Captions").
 import * as M from "./model.js";
+import { resizeSeq } from "./format.js";
 import { EFFECTS } from "./effects.js";
 import { EASING_NAMES, EASING_PRESETS, isTrack, valueAt } from "./keyframes.js";
 import { CAPTION_STYLES, captionCues, captionsToClips, formatSrt, formatVtt, parseSubtitles } from "./captions.js";
@@ -467,14 +468,7 @@ export function tracks(m, a) {
 }
 
 /** Positions and scales follow a size change, so the picture keeps its composition. */
-export function resize(m, w, h) {
-  const fx = w / m.width;
-  const fy = h / m.height;
-  const k = Math.min(fx, fy);
-  const scaleV = (v, f) => (isTrack(v) ? { kf: v.kf.map((q) => ({ ...q, v: q.v * f })) } : v * f);
-  const clips = Object.fromEntries(Object.entries(m.clips).map(([id, c]) => [id, c.type === "audio" ? c : { ...c, x: scaleV(c.x, fx), y: scaleV(c.y, fy), sx: scaleV(c.sx, k), sy: scaleV(c.sy, k) }]));
-  return M.normalizeScene({ ...m, width: w, height: h, clips });
-}
+export const resize = (m, w, h) => M.normalizeScene(resizeSeq(m, w, h));
 
 export function sequenceFormat(m, a) {
   let next = m;

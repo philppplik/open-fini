@@ -92,7 +92,7 @@ export function drawChart(ctx, s, { font }) {
         ctx.arc(x, y, size * 0.32, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        text(r.l, x + size, y + size * 0.35, { align: "left", a: q, max: W / 2 - x - size * 4.6 });
+        text(r.l, x + size, y + size * 0.35, { align: "left", a: q, max: Math.max(size * 2, W / 2 - x - size * (k.noValues ? 1 : 1.4) - (k.noValues ? 0 : fmt(r.v).length * size * 0.62)) });
         if (!k.noValues) text(fmt(r.v * q), W / 2, y + size * 0.35, { align: "right", weight: 700, a: q });
       }
     });
@@ -198,7 +198,7 @@ export function drawChart(ctx, s, { font }) {
   ctx.restore();
   const col = W / n;
   data.forEach((r, i) => {
-    const on = clamp01((edge - pts[i][0]) / (W * 0.06) + 0.2);
+    const on = clamp01((q * 1.06 - i / Math.max(1, n - 1)) / 0.06);
     if (foot) text(r.l, pts[i][0], base + size * 1.3, { a: clamp01(p * 3 - i / n), max: col * 0.96 });
     if (on <= 0) return;
     const last = i === n - 1;

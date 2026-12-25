@@ -54,6 +54,42 @@ const once = (el, ok, fail, ms = 15000) =>
     el.addEventListener(fail, onFail);
   });
 
+/**
+ * Whether an MP4 / MOV or WebM / MKV file has a sound track, read from its headers; null when that cannot be told.
+ * Browsers without `audioTracks` would otherwise put an empty sound clip under every silent recording.
+ */
+export function hasSoundTrack(bytes) {
+  const b = bytes;
+  const tag = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+  const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+  const find = (s, a, e) => {
+    for (let i = a; i <= e - s.length; i++) {
+      let j = 0;
+      while (j < s.length && b[i + j] === s.charCodeAt(j)) j++;
+      if (j === s.length) return i;
+    }
+    return -1;
+  };
+  if (b.length > 12 && tag(4) === "ftyp") {
+    for (let i = 0; i + 8 <= b.length; ) {
+      let size = u32(i);
+      if (size === 1) size = u32(i + 8) * 2 ** 32 + u32(i + 12);
+      if (size === 0) size = b.length - i;
+      if (size < 8) return null;
+      if (tag(i + 4) === "moov") {
+        const end = Math.min(b.length, i + size);
+        // each track names its kind in an "hdlr" box: 8 bytes after the name
+        for (let p = i; (p = find("hdlr", p, end)) >= 0; p += 4) if (tag(p + 12) === "soun") return true;
+        return false;
+      }
+      i += size;
+    }
+    return null;
+  }
+  if (b.length > 64 && u32(0) === 0x1a45dfa3) return find("A_", 0, Math.min(b.length, 1 << 16)) >= 0 ? true : find("V_", 0, Math.min(b.length, 1 << 16)) >= 0 ? false : null;
+  return null;
+}
+
 /** Reads what the timeline needs to know about a file. Throws a readable error when the browser cannot decode it. */
 export async function probeMedia(bytes, name, mime = "") {
   const kind = mediaKind(name, mime);
@@ -85,7 +121,7 @@ export async function probeMedia(bytes, name, mime = "") {
         item.w = el.videoWidth;
         item.h = el.videoHeight;
         if (!item.w) throw new Error(`“${name}” has no picture this browser can decode.`);
-        item.hasAudio = el.mozHasAudio ?? (el.audioTracks ? el.audioTracks.length > 0 : true); // refined when the sound is decoded
+        item.hasAudio = el.mozHasAudio ?? (el.audioTracks ? el.audioTracks.length > 0 : hasSoundTrack(bytes) ?? true); // refined when the sound is decoded
       }
     }
   } finally {

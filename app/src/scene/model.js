@@ -749,6 +749,25 @@ export function splitClip(m, id, t) {
   return { model: { ...m, clips: { ...m.clips, [a.id]: a, [b.id]: b } }, id: b.id };
 }
 
+/**
+ * Copies refer to copies: rewrites what the clips `ids` point at (parent, stick, hug, matte) with `map` (old id → new
+ * id); references to clips that are not in the sequence are dropped.
+ */
+export function remapRefs(m, ids, map) {
+  const clips = { ...m.clips };
+  const to = (id) => map.get(id) || (clips[id] ? id : null);
+  for (const id of ids) {
+    const { parent, stick, hug, matte, ...c } = clips[id];
+    if (parent && to(parent)) c.parent = to(parent);
+    if (stick && to(stick.to)) c.stick = { ...stick, to: to(stick.to) };
+    if (matte && to(matte.clip)) c.matte = { ...matte, clip: to(matte.clip) };
+    const list = hug?.to.map(to).filter(Boolean);
+    if (list?.length) c.hug = { ...hug, to: list };
+    clips[id] = c;
+  }
+  return { ...m, clips };
+}
+
 /** Splits every clip under `t` (optionally only on some tracks). Returns the ids of the new halves. */
 export function splitAll(m, t, trackIds = null) {
   const ids = [];
@@ -889,13 +908,15 @@ export function duplicateClips(m, ids, at = null) {
   let next = m;
   const out = [];
   const links = new Map();
+  const ids2 = new Map();
   for (const c of src) {
     const link = c.link ? links.get(c.link) || links.set(c.link, newId("l")).get(c.link) : undefined;
     const r = addClip(next, { ...c, id: undefined, link, start: base + (c.start - first), effects: c.effects.map((e) => ({ ...e, id: undefined })) });
     next = r.model;
     out.push(r.id);
+    ids2.set(c.id, r.id);
   }
-  return { model: next, ids: out };
+  return { model: remapRefs(next, out, ids2), ids: out };
 }
 
 // ---------------------------------------------------------------------------------------------- animation and effects

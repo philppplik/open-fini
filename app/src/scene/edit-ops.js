@@ -62,6 +62,7 @@ export function pasteClips(m, board, at, { track = null } = {}) {
   const ids = [];
   let skipped = 0;
   const links = new Map();
+  const copies = new Map();
   const target = track ? M.trackOf(m, track) : null;
   for (const c of board.clips) {
     if ((c.media !== undefined && !next.media[c.media]) || (c.type === "comp" && !next.comps?.[c.comp])) {
@@ -78,11 +79,12 @@ export function pasteClips(m, board, at, { track = null } = {}) {
       const r = M.addClip(next, { ...props, id: undefined, link, track: tk?.id, start: at + c.start, effects: c.effects.map((e) => ({ ...e, id: undefined })) });
       next = r.model;
       ids.push(r.id);
+      if (c.id) copies.set(c.id, r.id);
     } catch {
       skipped++;
     }
   }
-  return { model: next, ids, skipped };
+  return { model: M.remapRefs(next, ids, copies), ids, skipped };
 }
 
 // ---------------------------------------------------------------------------------------------- time
