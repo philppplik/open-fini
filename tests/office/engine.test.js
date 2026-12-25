@@ -465,3 +465,10 @@ test(".ofini: the office model round-trips through the manifest with images as s
   assert.deepEqual([...doc.media.img1.bytes], [...PNG]);
   assert.equal(doc.blocks.length, sample().blocks.length);
 });
+
+test("xml: find returns the first match in document order", async () => {
+  const { parseXml, find, attr } = await import("../../app/src/engine/office/xml.js");
+  const doc = parseXml('<r><g><s n="1"/><s n="2"/></g><s n="3"><s n="4"/></s></r>');
+  assert.equal(attr(find(doc, "s"), "n"), "1");
+  assert.equal(attr(find(find(doc, "r").children[1], "s"), "n"), "4", "the element itself does not count");
+});
