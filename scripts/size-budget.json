@@ -1,6 +1,6 @@
 {
-  "$comment": "Raised for the assistant of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3699.1, total 4896.2): long runs with a task ledger and checks, repaired tool calls and errors that show the way, the studio map, search without a key, suggested capabilities, messages during a run. Most of it is loaded with Vibe or on demand. The start-up budget did not change (measured: 309.9).",
-  "shellJsGzipKiB": 3701,
+  "$comment": "Raised for the visible side of the assistant in 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3756.0, total 4961.9). About 40 KiB: the 3D island template is built in a worker, whose bundle holds its own copy of that code, so opening it no longer blocks the app. The rest: activity in the status bar, the state line, live transcript, pointer, queue and summary of Vibe, loaded with Vibe. The start-up budget did not change (measured: 310.8).",
+  "shellJsGzipKiB": 3758,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4898
+  "totalGzipKiB": 4964
 }
