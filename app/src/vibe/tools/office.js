@@ -177,7 +177,7 @@ export function officeTools(app) {
   };
 
   return [
-    tool("office_new_document", "Creates a new Office Studio text document (Word-style, with pages) and switches to the Office Studio. Optional template: blank, letter, report, invoice, memo, meeting, resume, newsletter (designed: two columns, text box, styled table), proposal (table of contents, budget table), paper (academic: abstract, numbered sections, references) or flyer (event: big title, details box, three columns). Every template except blank comes with a theme.", {
+    tool("office_new_document", "Creates a new text document (Word-style, with pages) from a designed template and opens it in the Office studio. Templates: blank, letter, report, invoice, memo, meeting, resume, newsletter (designed: two columns, text box, styled table), proposal (table of contents, budget table), paper (academic: abstract, numbered sections, references) or flyer (event: big title, details box, three columns). Every template except blank comes with a theme.", {
       title: S.str("Document name"),
       size: S.str("Paper size", { enum: ["A4", "Letter", "Legal", "A5"] }),
       orientation: S.str("portrait or landscape", { enum: ["portrait", "landscape"] }),

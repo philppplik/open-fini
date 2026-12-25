@@ -71,6 +71,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini extension <command>` | Tools of the built-in extensions: `list`, `show`, `run` ([below](#extensions)) |
+| `ofini studios [name]` | What each studio is for, what it is not for, and how work moves between them |
 | `ofini app <command>` | Works in the documents of the running desktop app: `list`, `state`, `find`, `describe`, `run`, `picture`, `log` ([below](#working-in-the-running-app)) |
 | `ofini mcp [--file <file> [--write]] [--studio <list>]` | MCP server for agents over stdio: relays to the desktop app, or serves one file without it ([below](#mcp-server)) |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |

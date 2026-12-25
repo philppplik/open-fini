@@ -42,7 +42,7 @@ export const PAGES = {
   ai: [
     { id: "features", label: N_("AI features"), groups: ["AI features"] },
     { id: "chat", label: N_("Chat appearance"), groups: ["Chat appearance"], keywords: "bubble font size avatar" },
-    { id: "models", caption: N_("Models"), label: N_("Models and connections"), panel: "models", keywords: "provider api key openrouter openai anthropic gemini deepseek xai ollama lm studio account fallback route vault passphrase", find: ["Connections", "Image generation", "Knowledge search (optional)"] },
+    { id: "models", caption: N_("Models"), label: N_("Models and connections"), panel: "models", keywords: "provider api key openrouter openai anthropic gemini deepseek xai ollama lm studio account fallback route vault passphrase", find: ["Connections", "Image generation", "Knowledge search (optional)", "Standing instructions", N_("Steps in one run"), "Chats running at the same time", "Sub-agent model", "Steps per sub-agent"] },
     { id: "local", label: N_("On this device"), panel: "local", keywords: "local offline private free download llama gguf model", find: [N_("Private AI on this device")] },
     { id: "skills", caption: N_("Assistant"), label: N_("Skills"), panel: "skills", keywords: "skill instructions import export pack" },
     { id: "knowledge", label: N_("Knowledge"), panel: "knowledge", keywords: "documents search rag embedding index", find: ["Test search"] },
@@ -50,7 +50,7 @@ export const PAGES = {
     { id: "voice", label: N_("Voice"), panel: "voice", keywords: "speech read aloud speed engine", find: [N_("Read Vibe's replies aloud"), N_("Expressive reading"), N_("Only voices that run on this device")] },
     { id: "tools", caption: N_("Tools and agents"), label: N_("Tools and MCP"), panel: "tools", keywords: "mcp servers custom tools node extension", find: ["Your tools", "MCP servers"] },
     { id: "mcp", label: N_("MCP server"), panel: "mcp", keywords: "claude code cursor vs code token port agent proto" },
-    { id: "web", caption: N_("Permissions"), label: N_("Web access"), panel: "web", keywords: "search internet domain fetch download searxng brave", find: [N_("Allow the assistant to use the web"), N_("Web search backend"), N_("Always allowed"), N_("Blocked"), N_("Timeout (seconds)")] },
+    { id: "web", caption: N_("Permissions"), label: N_("Web access"), panel: "web", keywords: "search internet domain fetch download searxng brave wikipedia", find: [N_("Allow the assistant to use the web"), N_("Web search backend"), N_("Always allowed"), N_("Blocked"), N_("Timeout (seconds)")] },
     { id: "terminal", label: N_("Terminal"), panel: "terminal", keywords: "command program shell run", find: [N_("Allow the assistant to run commands"), N_("Allowed programs"), N_("Denied programs"), N_("Time limit (seconds)")] },
     { id: "files", label: N_("Local files"), panel: "files", keywords: "folder grant read write disk", find: [N_("Allow the assistant to use local files"), N_("Granted folders"), N_("Audit log")] },
     { id: "computer", label: N_("Computer use"), panel: "computer", keywords: "screen mouse keyboard screenshot control", find: [N_("Allow the assistant to use this computer")] },

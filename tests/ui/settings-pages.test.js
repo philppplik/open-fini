@@ -56,6 +56,7 @@ test("the search finds settings on every page, also inside panels, in both langu
   assert.equal(first("allowed programs").page, "ai.terminal");
   assert.equal(first("webzugriff").page, "ai.web");
   assert.equal(first("tex engine").page, "code.latex");
+  for (const q of ["steps in one run", "standing instructions", "steps per sub-agent"]) assert.equal(first(q).page, "ai.models");
   assert.equal(first("language").source, "Language");
   assert.ok(searchSettings(index, "font size").some((e) => e.source === "Font size" && e.page === "code.editor"));
   assert.deepEqual(searchSettings(index, "zzzz"), []);
