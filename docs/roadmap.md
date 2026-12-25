@@ -49,6 +49,9 @@ Smart objects, smart effects, masks with rules and layer functions for all studi
 One record of who changed what, with which AI, in all studios, with suggestions, version comparison and honest marks in
 exports, is planned in [concepts/provenance-and-history.md](concepts/provenance-and-history.md).
 
+The next Code Studio, with a calm bar, motion for the web, shared parts and tools for whole applications, is planned in
+[concepts/code-studio-next.md](concepts/code-studio-next.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
