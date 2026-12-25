@@ -122,3 +122,107 @@ export const journeys = [{
     await j.shot("narrow");
   },
 }];
+
+/** A ten slide pitch, made with the commands and panels a person uses. */
+async function pitch() {
+  const app = window.openfini;
+  const v = app.officeUI;
+  const M = await import("/src/office/slides/model.js");
+  const { commitOffice } = await import("/src/core/office.js");
+  const text = [
+    ["title", { title: "Greenhouse", subtitle: "Fresh vegetables from the roof next door" }],
+    ["title-content", { title: "The problem", body: "Long ways: a tomato travels 1,700 km\nWaste: a third never reaches a plate\nTaste: picked green, ripened in a truck" }],
+    ["title-content", { title: "Our answer", body: "Roofs become gardens\nSensors do the watering\nNeighbors harvest" }],
+    ["title-only", { title: "How it works" }],
+    ["title-content", { title: "Market", body: "12,000 flat roofs in the city\n38 restaurants within one kilometer\n4 supermarkets as partners" }],
+    ["title-content", { title: "Business model", body: "Subscription: 24 per box\nRestaurants: weekly delivery\nWorkshops: every Saturday" }],
+    ["title-content", { title: "Where we are", body: "Two roofs\n140 subscribers\nWaiting list since May" }],
+    ["two-content", { title: "Team", body: "Mina: gardening\nJo: software", body2: "Kim: sales\nAnd 20 volunteers" }],
+    ["section", { title: "We grow with you", subtitle: "250,000 for the next five roofs" }],
+  ];
+  const d = app.doc.office.model;
+  commitOffice(app.doc, "Text", { ...d, slides: M.fixOrder(text.map(([l, t]) => ({ ...M.makeSlide(d, l, t), ord: undefined })), "ord") });
+  await window.jt.quiet();
+  v.goTo(v.deck.slides[0].id);
+}
+const idea = async (n, id) => {
+  const v = window.openfini.officeUI;
+  v.goTo(v.deck.slides[n].id);
+  v.toggleLook(true);
+  document.querySelector(`[data-idea="${id}"]`).click();
+  await window.jt.quiet();
+};
+
+journeys.push({
+  name: "slides-pitch",
+  options: { studio: "office" },
+  async run(j) {
+    await j.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await installState(j);
+    await j.eval(officeFixture, "slides");
+    await j.eval(pitch);
+    for (const [n, id] of [[0, "statement-color"], [1, "cards"], [2, "steps"], [4, "panel"], [5, "cards-color"], [6, "steps"], [8, "statement-color"]]) await j.eval(idea, n, id);
+    // colors and fonts of the whole deck with one click each
+    await j.click('[aria-label="Forest"]');
+    await j.click('[aria-label="Georgia, Inter"]');
+    j.equal(await j.eval(() => [window.openfini.officeUI.deck.theme.accent, window.openfini.officeUI.deck.theme.heading]), ["#15803d", "Georgia"], "colors and fonts");
+    j.equal(await j.eval(() => window.openfini.officeUI.deck.slides[8].background.gradient.stops[0].color), "#15803d", "a gradient in theme colors follows");
+
+    // a morph: the slide, a copy, the objects moved in the copy
+    await j.eval(async () => {
+      const v = window.openfini.officeUI;
+      v.goTo(v.deck.slides[3].id);
+      for (const s of ["ellipse", "hexagon", "arrow"]) {
+        await window.openfini.run("slides.insertShape", { shape: s });
+      }
+      await window.openfini.run("slides.align", { how: "left" });
+      await window.openfini.run("slides.duplicateSlide");
+      const M = await import("/src/office/slides/model.js");
+      const free = v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id);
+      v.commit("Move", M.updateElements(v.deck, v.slide.id, free, (e) => ({ x: 80 + free.indexOf(e.id) * 290, y: 260, w: 220, h: 180 })));
+      await window.openfini.run("slides.transition", { type: "morph", duration: 2 });
+    });
+    j.equal(await j.eval(() => window.openfini.officeUI.deck.slides.length), 10, "ten slides");
+
+    // sections in the list and the sorter
+    await j.eval(async () => {
+      const v = window.openfini.officeUI;
+      const M = await import("/src/office/slides/model.js");
+      let d = v.deck;
+      for (const [i, section] of [[0, "Opening"], [3, "How it works"], [7, "Company"]]) d = M.updateSlide(d, d.slides[i].id, { section });
+      v.commit("Section", d);
+    });
+    await j.shot("editor");
+    await j.click('[data-section]:not(:first-child)');
+    j.equal(await j.eval(() => document.querySelectorAll(".of-sl-thumbs .of-sl-thumb").length), 7, "a closed section shows only the current slide");
+    await j.run("slides.formatPanel");
+    await j.run("slides.sorter");
+    await j.shot("sorter");
+    await j.run("slides.sorter");
+
+    // the show: half way through the morph the object is between its two places
+    await j.eval(() => window.openfini.officeUI.goTo(window.openfini.officeUI.deck.slides[3].id));
+    await j.run("slides.presentCurrent");
+    await j.until(() => document.querySelector(".of-sl-show"), "the show");
+    await j.key("ArrowRight");
+    await j.until(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.(".of-sl-show")).length > 3, "morph runs");
+    await j.eval(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.(".of-sl-show")).forEach((a) => (a.pause(), (a.currentTime = 1000))));
+    await j.shot("morph");
+    await j.eval(() => document.getAnimations().forEach((a) => a.effect?.target?.closest?.(".of-sl-show") && a.finish()));
+    await j.until(() => document.querySelectorAll(".of-sl-show__screen > *").length === 1, "one slide after the morph");
+    j.ok(await j.eval(() => !document.querySelector(".of-sl-show__slide").style.backgroundImage.includes("undefined") && [...document.querySelectorAll(".of-sl-show__slide .of-sl-el")].every((n) => getComputedStyle(n).opacity === "1")), "everything is there");
+
+    // presenter view and all slides at a glance
+    await j.key("Shift+P");
+    await j.until(() => document.querySelector(".of-sl-show.is-presenter"), "presenter view");
+    await j.shot("presenter");
+    await j.key("g");
+    await j.until(() => document.querySelectorAll(".of-sl-show__cell").length === 10, "all slides");
+    await j.shot("overview");
+    await j.key("ArrowRight");
+    await j.key("Enter");
+    j.equal(await j.eval(() => document.querySelector(".of-sl-show__counter").textContent), "Slide 6 of 10", "jump to a slide");
+    await j.key("Escape");
+    j.ok(await j.eval(() => !document.querySelector(".of-sl-show")), "the show ends");
+  },
+});

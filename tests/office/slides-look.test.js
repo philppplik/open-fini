@@ -83,6 +83,11 @@ test("a new theme recolors objects in the old theme's colors, other colors stay"
   const d = M.applyTheme(deck, to.id);
   assert.equal(el(d, 0).fill, to.accent);
   assert.equal(el(d, 1).fill, "#123456");
+  const tint = L.mixColor(deck.theme.accent, deck.theme.bg, 0.22);
+  const y = deckWith({ fill: tint }, { fill: deck.theme.accent, style: { color: "#ffffff" } });
+  const bold = M.applyTheme(y.deck, "bold");
+  assert.equal(y.el(bold, 0).fill, L.mixColor(bold.theme.accent, bold.theme.bg, 0.22), "steps of a color follow");
+  assert.equal(y.el(bold, 1).style.color, "#111827", "lettering stays readable on yellow");
 });
 
 test("pictures: a side handle crops instead of distorting, crop mode keeps the picture in place", () => {

@@ -54,7 +54,7 @@ export function registerSlidesCommands(app) {
     if (f) await (await import("../office/slides/insert.js")).setBackgroundVideo(v(), f.bytes, f.name);
   }, { icon: "film" });
   def("slides.backgroundAll", "Use This Background on All Slides", deckOp("Slide Background", (d, s) => ({ ...d, slides: d.slides.map((x) => M.normSlide({ ...x, background: s.background })) })), { icon: "files", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
-  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", v().slideIds().reduce((d, id) => M.updateSlide(d, id, (s) => ({ transition: { ...s.transition, ...(o || { type: "none" }), ...(o?.type === "morph" && s.transition.duration < 0.8 ? { duration: 0.8 } : {}) } })), v().deck)), { icon: "collection" });
+  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", v().slideIds().reduce((d, id) => M.updateSlide(d, id, (s) => ({ transition: { ...s.transition, ...(o?.type === "morph" && s.transition.duration < 0.8 ? { duration: 0.8 } : {}), ...(o || { type: "none" }) } })), v().deck)), { icon: "collection" });
   def("slides.transitionAll", "Use This Transition on All Slides", deckOp("Transition", (d, s) => ({ ...d, slides: d.slides.map((x) => ({ ...x, transition: { ...s.transition } })) })), { icon: "files" });
   def("slides.section", "Section…", async () => {
     const view = v();

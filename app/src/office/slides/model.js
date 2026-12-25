@@ -35,7 +35,7 @@ import { keyBetween, isKey } from "../../collab/fractional.js";
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { localeTag } from "../../i18n/index.js";
 import { animsOf, normAnims } from "./anim.js";
-import { SHAPES, normLook, normGradient, luma } from "./look.js";
+import { SHAPES, normLook, normGradient, luma, mixColor, inkOn } from "./look.js";
 export { SHAPES, shapePath, outline } from "./look.js";
 export { align, distribute, group, ungroup, withGroups } from "./objects.js";
 
@@ -608,6 +608,9 @@ export function applyLayout(deck, slideId, layoutId) {
   });
 }
 
+/** The steps between a theme color and another color that the app itself uses. */
+const STEPS = [0.2, 0.22, 0.3, 0.35, 0.4, 0.45, 0.55, 0.6, 0.7, 0.75, 0.8, 0.88];
+
 /** Gives the deck a theme. Objects in one of the old theme's colors take the new color of the same role. */
 export function applyTheme(deck, themeId, overrides = {}) {
   const t = theme(themeId);
@@ -615,12 +618,23 @@ export function applyTheme(deck, themeId, overrides = {}) {
   const from = deck.theme, to = next.theme;
   const map = new Map(["text", "bg", "accent2", "accent"].filter((k) => from?.[k] && from[k] !== to[k]).map((k) => [from[k], to[k]]));
   if (!map.size) return next;
+  // the lighter and darker steps that color pickers, gradients and suggestions make from the theme follow, too
+  for (const role of ["accent2", "accent"]) for (const k of STEPS) for (const [a, b] of [[from.bg, to.bg], ["#ffffff", "#ffffff"], ["#000000", "#000000"]]) {
+    const old = mixColor(from[role], a, k);
+    if (!map.has(old)) map.set(old, mixColor(to[role], b, k));
+  }
   const c = (v) => map.get(v) || v;
   const grad = (g) => g && { ...g, stops: g.stops.map((s) => ({ ...s, color: c(s.color) })) };
+  /** Lettering chosen to be readable on a filled object is chosen again for its new color. */
+  const ink = (e) => {
+    const old = e.gradient?.stops[0].color || e.fill;
+    return old && e.style?.color === inkOn(old) && c(old) !== old ? { style: { ...e.style, color: inkOn(c(old)) } } : null;
+  };
   const el = (e) => ({
     ...e, ...(e.fill ? { fill: c(e.fill) } : {}), ...(e.stroke ? { stroke: c(e.stroke) } : {}), ...(e.gradient ? { gradient: grad(e.gradient) } : {}),
     ...(e.style?.color ? { style: { ...e.style, color: c(e.style.color) } } : {}),
     ...(e.spans ? { spans: e.spans.map((s) => (s.color ? { ...s, color: c(s.color) } : s)) } : {}),
+    ...ink(e),
   });
   const bg = (b) => (b?.color ? { color: c(b.color) } : b?.gradient ? { gradient: grad(b.gradient) } : b);
   return { ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, ...(next.master.background ? { background: bg(next.master.background) } : {}), elements: next.master.elements.map(el) } };

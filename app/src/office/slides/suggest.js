@@ -99,7 +99,10 @@ export function suggest(deck, slideId) {
   const fit = (box, mask) => normElement({ ...c.visual, ...(c.visual.type === "image" ? { ...box, rot: 0, mask: mask || null, crop: media?.w ? coverCrop(media.w, media.h, box.w, box.h) : null } : { ...box }) });
   const visual = (box, mask) => (c.visual ? [fit(box, mask)] : []);
   const out = [];
+  const hit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const offer = (id, name, elements, extra = {}) => {
+    // free objects stay where they are: an arrangement that would lie on one of them is none
+    if (id !== "classic" && c.rest.some((r) => elements.some((e) => e.w * e.h < W * H * 0.95 && hit(r, e) > 0.1 * r.w * r.h))) return;
     const kept = fixOrder([...elements, ...c.rest].map((e) => ({ ...e, z: undefined })), "z");
     out.push({ id, name, slide: normSlide({ ...s, ...extra, elements: kept, anims: (s.anims || []).filter((a) => kept.some((e) => e.id === a.el)) }) });
   };
@@ -127,10 +130,10 @@ export function suggest(deck, slideId) {
     const size = Math.min(...c.paras.map((p) => textSize([p], { w: cw - 20, h: ch - 16 }, [22, 20, 18, 16, 14, 12])));
     const cell = (i) => ({ x: x0 + (i % cols) * (cw + gap), y: y0 + Math.floor(i / cols) * (ch + gap), w: cw, h: ch });
     const head = [...title(u(0.06, 0.06, 0.88, 0.16)), ...sub(u(0.06, 0.22, 0.88, 0.08))];
-    offer("cards", N_("Cards"), [...head, ...c.paras.map((p, i) => item({ ...cell(i), fill: soft, text: p, spans: lead(p), style: { size, align: "left", valign: "middle", color: t.text } }))]);
+    offer("cards", N_("Cards"), [...head, ...c.paras.map((p, i) => item({ ...cell(i), fill: soft, text: p, spans: lead(p), style: { size, align: "center", valign: "middle", color: t.text } }))]);
     offer("cards-color", N_("Colored cards"), [...head, ...c.paras.map((p, i) => {
       const fill = i % 2 ? mixColor(t.accent, t.bg, dark ? 0.35 : 0.22) : t.accent;
-      return item({ ...cell(i), fill, text: p, spans: lead(p), style: { size, align: "left", valign: "middle", color: inkOn(fill) } });
+      return item({ ...cell(i), fill, text: p, spans: lead(p), style: { size, align: "center", valign: "middle", color: inkOn(fill) } });
     })]);
     const rh = Math.min(H * 0.17, (H * 0.92 - y0) / n), d = Math.round(Math.min(44, rh * 0.72));
     offer("steps", N_("Numbered steps"), [...head,
@@ -142,8 +145,9 @@ export function suggest(deck, slideId) {
   }
 
   if (c.title) {
+    const alone = !n && !c.visual;
     const on = inkOn(t.accent);
-    offer("panel", N_("Colored panel"), [deco({ ...u(0, 0, 0.36, 1), fill: t.accent }), ...title(u(0.03, 0.12, 0.3, 0.5), { color: on, valign: "top", size: textSize([c.title.text || "Title"], u(0, 0, 0.27, 0.46), [36, 32, 28, 24, 20]) }), ...sub(u(0.03, 0.66, 0.3, 0.26), { color: on }), ...(c.visual ? [...visual(n ? u(0.41, 0.08, 0.54, 0.44) : u(0.41, 0.08, 0.54, 0.84)), ...body(u(0.41, 0.56, 0.54, 0.38))] : body(u(0.41, 0.1, 0.54, 0.82), { valign: "middle" }))]);
+    if (!alone) offer("panel", N_("Colored panel"), [deco({ ...u(0, 0, 0.36, 1), fill: t.accent }), ...title(u(0.03, 0.12, 0.3, 0.5), { color: on, valign: "top", size: textSize([c.title.text || "Title"], u(0, 0, 0.27, 0.46), [36, 32, 28, 24, 20]) }), ...sub(u(0.03, 0.66, 0.3, 0.26), { color: on }), ...(c.visual ? [...visual(n ? u(0.41, 0.08, 0.54, 0.44) : u(0.41, 0.08, 0.54, 0.84)), ...body(u(0.41, 0.56, 0.54, 0.38))] : body(u(0.41, 0.1, 0.54, 0.82), { valign: "middle" }))]);
     if (!c.visual && n <= 1) {
       const big = { align: "center", valign: "bottom", size: textSize([c.title.text || "Title"], u(0, 0, 0.84, 0.4), [72, 60, 54, 48, 44, 40, 36, 32]) };
       const center = [...title(u(0.08, 0.14, 0.84, 0.42), big), deco({ x: Math.round(W / 2 - 40), y: Math.round(H * 0.6), w: 80, h: 5, fill: t.accent2 }), ...sub(u(0.12, 0.65, 0.76, 0.2), { align: "center" }), ...body(u(0.12, 0.65, 0.76, 0.26), { align: "center", bullets: false })];
