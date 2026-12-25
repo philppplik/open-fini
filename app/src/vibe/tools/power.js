@@ -12,6 +12,7 @@ import { tool, S, paintSummary, nodeText, nodesById, requireDoc } from "./helper
 import { pageBounds } from "../../core/transform.js";
 import { exportRaster } from "../../core/io.js";
 import { validateSchema } from "../../ai/agent.js";
+import { explain, prepareCall } from "../../ai/tool-args.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
 import { queryFacts, page as pageList, resolveRefs, resultValue, sceneText, gridCells, distribute, nearest } from "../query.js";
 
@@ -145,7 +146,7 @@ export function powerTools(app, ctx) {
           const t = lookup(s.tool);
           const args = resolveRefs(s.args || {}, results);
           const problems = validateSchema(args, t.inputSchema, "args");
-          if (problems.length) throw new Error(`Invalid args for ${s.tool}: ${problems.slice(0, 4).join("; ")}`);
+          if (problems.length) throw new Error(explain(s.tool, args, t.inputSchema, problems, "args"));
           const r = await t.run(args, { ...(c || {}), id: `${c?.id || "plan"}.${sid}`, name: s.tool });
           const v = resultValue(r);
           results[sid] = v;
@@ -167,6 +168,15 @@ export function powerTools(app, ctx) {
       const steps = json.length > 30000 ? out.map((x) => ({ id: x.id, tool: x.tool, ok: x.ok, ...(x.error ? { error: x.error } : {}), ...(x.result && typeof x.result === "object" && x.result.id ? { id_: x.result.id } : {}) })) : out;
       return { ok: !failed, completed: out.filter((x) => x.ok).length, of: a.steps.length, failed, steps, undo: merged ? "one history step" : "per step" };
     }, {
+      prepare: (a) => {
+        const notes = [];
+        const steps = a.steps.map((s, i) => {
+          const r = prepareCall(ctx, s.tool, s.args);
+          notes.push(...r.notes.map((n) => `step ${s.id || i + 1}, ${n}`));
+          return r.notes.length ? { ...s, tool: r.name, args: r.args } : s;
+        });
+        return { input: { ...a, steps }, notes };
+      },
       needsApproval: (a) => {
         const needs = [];
         for (const s of a.steps || []) {
@@ -252,7 +262,7 @@ export function powerTools(app, ctx) {
       return { matched: ids.length, ids: ids.slice(0, 200) };
     }),
 
-    tool("evaluate", "Runs a short JavaScript snippet in a sandbox (no network, no DOM of the app, time-limited) for math, color conversions, layout grids or data shaping. The snippet is an async function body with (args, openfini); `await openfini.call(name, args)` may call READ-ONLY OpenFini tools (e.g. query_layers). Return a JSON-serializable value. Use it instead of doing arithmetic in your head.", {
+    tool("evaluate", "Computes something with a short JavaScript snippet, optionally from the open document: math, colors, grids, data shaping. It changes nothing (to change the document in a loop use run_script). Sandboxed, no network, time-limited. The snippet is an async function body with (args, openfini); `await openfini.call(name, args)` may call READ-ONLY OpenFini tools (e.g. query_layers). Return a JSON-serializable value. Use it instead of doing arithmetic in your head.", {
       code: S.str("Function body, e.g. const cols = 3; return Array.from({length: cols}, (_, i) => 80 + i * 320);"),
       args: { type: "object", description: "Values passed in as `args`" },
       timeoutSeconds: S.num("Time limit (default 5, max 20)", { minimum: 1, maximum: 20 }),

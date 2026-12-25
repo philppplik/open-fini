@@ -54,7 +54,7 @@ const TURNS = [
   { calls: [["ask_user", { question: "Which format do you need?", options: [{ label: "A5", description: "Handout, 148 × 210 mm" }, { label: "A4", description: "Notice board, 210 × 297 mm" }] }]] },
   { error: "Overloaded" },
   { text: "The size is set. Here is what I did:\n\n- Headline and date\n- Picture area", calls: [["task_ledger", { points: [{ id: "p1", status: "done", evidence: "48 pt" }, { id: "p2", status: "blocked", evidence: "no date given" }], open: ["The date is missing"] }], box("Frame", 200)] },
-  { calls: [["describe_page", {}]] },
+  { calls: [["describe_page", {}], ["suggest_capability", { id: "higgsfield", reason: "A short video of the market could go with the flyer." }]] },
   { text: "The flyer is ready. Only the date is missing." },
 ];
 
@@ -141,8 +141,9 @@ const chat = [["", { view: { width: 1280, height: 860 } }], ["-dark", { view: { 
       await j.eval(() => new Promise((r) => setTimeout(r, 400)));
     }
     await j.until(() => !window.sim.hub.active.running, "the end");
-    await j.until(() => document.querySelector(".of-vend") && document.querySelector(".of-vsum"), "the summary");
-    j.ok(await j.eval(() => /date/i.test(document.querySelector(".of-vend").innerText)), "the open point is named");
+    await j.until(() => document.querySelector(".of-vend[data-reason]") && document.querySelector(".of-vsum"), "the summary");
+    j.ok(await j.eval(() => /date/i.test(document.querySelector(".of-vend[data-reason]").innerText)), "the open point is named");
+    j.ok(await j.eval(() => { const c = document.querySelector(".of-vsuggest"); return /https:\/\/mcp\.higgsfield/.test(c?.innerText) && c.scrollWidth <= c.clientWidth + 1; }), "the suggestion with its address");
     j.equal(await j.eval(line), "", "the state line is gone");
     await j.eval(() => new Promise((r) => setTimeout(r, 200)));
     await j.shot("summary");

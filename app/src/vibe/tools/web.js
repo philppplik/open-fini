@@ -43,7 +43,7 @@ export function webTools(app) {
   const hidden = (path) => !app.prefs.aiReadSecrets && secret(path);
 
   return [
-    tool("create_website", "Creates a new website project (in a new document) from a template or from your own files, and opens the Code studio. Templates: blank, landing, portfolio, blog, docs, link-in-bio, plus framework, Markdown and PWA starters, static sites, apps, games and library starters (call list_templates).", {
+    tool("create_website", "Creates a new website project (HTML, CSS, JavaScript) from a template or from your own files, and opens the Code studio. For an app with a database use create_app; to only design how it looks, Proto. Templates: blank, landing, portfolio, blog, docs, link-in-bio, plus framework, Markdown and PWA starters, static sites, apps, games and library starters (call list_templates).", {
       name: S.str("Project name"), template: S.str("Template id", { enum: [...E.TEMPLATES.map((t) => t.id), ...E.STARTERS.map((t) => t.id)] }),
       files: { type: "object", description: "Optional { path: text } files that replace/extend the template (e.g. {'index.html': '…', 'css/style.css': '…'})", additionalProperties: { type: "string" } },
     }, [], async (a) => {

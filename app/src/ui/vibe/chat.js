@@ -908,9 +908,15 @@ export function createChat(vs) {
     const r = modePill.getBoundingClientRect();
     const own = session.overrides?.approval;
     const toggle = (key, label) => ({ label, checked: vibeStore.settings[key] !== false, run: () => vibeStore.saveSettings({ [key]: vibeStore.settings[key] === false }) });
-    showContextMenu(app, r.left, r.top - 230, [
+    // how long it works before it comes back; never changes what needs a yes
+    const level = session.settings().autonomy ?? null;
+    const LEVELS = [[null, t("Automatic")], ["ask", t("Ask often")], ["balanced", t("Ask when it matters")], ["through", t("Work through, note questions for later")]];
+    showContextMenu(app, r.left, Math.max(8, r.top - 370), [
       ...Object.entries(MODES).map(([k, v]) => ({ label: t(v), checked: (own || vibeStore.settings.approval) === k, run: () => (own ? session.setOverrides({ approval: k }) : vibeStore.saveSettings({ approval: k })) })),
       { label: own ? t("Use the default mode in this chat") : t("Pin this mode to this chat (then changes apply only here)"), run: () => session.setOverrides({ approval: own ? null : vibeStore.settings.approval }) },
+      "-",
+      { label: t("How independently Vibe works"), disabled: true },
+      ...LEVELS.map(([k, label]) => ({ label, checked: level === k, run: () => (session.overrides?.autonomy ? session.setOverrides({ autonomy: k }) : vibeStore.saveSettings({ autonomy: k })) })),
       "-",
       toggle("planApps", t("Show a plan before building an app")),
       toggle("autoFix", t("Fix errors in apps automatically")),
@@ -1028,6 +1034,11 @@ export function createChat(vs) {
     // auto-saved memories come with Undo (restores the previous text of an updated memory, else deletes it)
     if (n.kind === "memory" && n.memory) return note(n.text, "info", { label: t("Undo"), run: () => (n.memory.previous ? vibeStore.updateMemory(n.memory.id, n.memory.previous) : vibeStore.deleteMemory(n.memory.id)).catch(() => {}) });
     note(n.text, n.kind === "mcp" ? "error" : "info");
+  });
+  session.on("suggestion", async (s) => {
+    const { suggestCard } = await import("./suggest-card.js");
+    thread.append(suggestCard(app, s));
+    follow();
   });
   const settleRun = () => {
     showPending(false);

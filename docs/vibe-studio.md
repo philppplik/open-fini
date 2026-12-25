@@ -192,6 +192,49 @@ the AI pill). Right-click a chat to stop only that chat, pin the current model t
   hidden while you are in Vibe Studio and only the open chat works.
 - Token usage per chat is shown under each answer and in Models ▸ Engine when the provider reports it.
 
+## Long runs
+
+Vibe works until the job is finished, not until a number of steps is used up. A run ends for a reason, and says which:
+
+- **Finished and checked.** For larger jobs Vibe writes down what must be true at the end (the task list with its points). When it says
+  "done", OpenFini compares the points with the document; open points go back to work.
+- **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
+  on with, and shown at the end. Answer it later and Vibe adjusts.
+- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
+- **It goes in circles.** The same call failed or repeated again and again.
+- **You pressed Stop.** This works at once, also while Vibe waits for the network.
+
+| How independent | Working time | Steps | Tokens |
+| --- | --- | --- | --- |
+| Ask often | 45 minutes | 120 | 1.5 million |
+| Balanced | 2 hours | 400 | 5 million |
+| Work through | 12 hours | 3000 | 30 million |
+
+Cloud models are paid by tokens: a limit of cost can be set as well (it works when the provider lists prices). How independent Vibe works
+never changes what needs your approval: costs, deleting, messages, publishing and programs ask in every level.
+
+When the service is busy or the network is away, the run waits and goes on by itself. After closing the app, an unfinished job can be
+continued from its chat; what was done stays. Write while Vibe works: *now* reaches it at the next step, *afterwards* waits in a queue you
+can change. For developers: [vibe-run-events.md](vibe-run-events.md).
+
+## Which studio for what
+
+The assistant, the task planner, the MCP server and `ofini studios` use the same table (`app/src/ai/studio-map.js`).
+
+| Studio | For | Not for (use) |
+| --- | --- | --- |
+| Vector | logos, icons, illustrations, posters, social graphics: shapes, paths and text that stay sharp at every size | photo editing (pixel); documents of many pages (layout); app or website interfaces (proto) |
+| Pixel | photos and painted or generated pictures: correction, retouching, cutting out, filters | logos and icons (vector); moving pictures (scene) |
+| Layout | designed pages for print and PDF: brochures, magazines, flyers with several pages, master pages, merged certificates | running text such as letters and reports (document); presentations (slides) |
+| Code | websites and web apps that run: HTML, CSS, JavaScript, Markdown and LaTeX files with a live preview | trying out how an interface looks (proto); a website as a picture (vector) |
+| Office document | text to read and edit: letters, reports, contracts, papers (Word files) | pages where the design leads (layout); calculations (sheet) |
+| Office spreadsheet | numbers: tables with formulas, budgets, analysis, charts from data (Excel files) | a table inside a text or a page (document) |
+| Office slides | presentations a person gives, with notes, transitions and object animations (PowerPoint files) | videos (scene); one single graphic (vector) |
+| Office whiteboard | thinking together: sticky notes, mind maps, flow charts, diagrams, plots | finished illustrations (vector); clickable interfaces (proto) |
+| Proto | interfaces of apps and websites as a design: screens, components, variables, clickable prototypes | code that runs (code); posters and logos (vector); presentations (slides) |
+| World | everything in 3D: objects, rooms, products, materials, light, cameras, and ALL movement of 3D objects and 3D cameras | titles, sound, cuts, video files (scene); flat drawings that only look like 3D (vector) |
+| Scene | video on a timeline: cutting footage, sound, captions, titles, transitions, 2D motion graphics, video export | building or animating 3D objects and 3D cameras: it only shows a World scene as a finished clip (world); slides a person presents (slides); one still picture (pixel) |
+
 ## Sub-agents
 
 For bigger jobs the assistant can delegate focused parts to **sub-agents** (`spawn_agent`): each runs in parallel with
@@ -631,7 +674,9 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
 - **Approval per domain.** Each call shows the domain and the exact arguments: *Allow*, *Always allow this domain*
   (adds it to the allowlist in settings) or *Decline*. These tools ask in every permission mode, also in Auto, and the
   per-tool *Always allow* does not apply to them. Domains on the blocklist are refused even when approved.
-- **Search backends.** Web search: Wikipedia (default, no key, articles only), DuckDuckGo (no key, desktop app;
+- **Search backends.** Web search: Open knowledge (default, no key: Wikipedia in your
+  language and English; for technical questions Stack Overflow, for research papers Crossref; each request goes only to the services the
+  approval names, and the result says that this is not the whole web), Wikipedia (articles only), DuckDuckGo (no key, desktop app;
   falls back to Wikipedia in the browser), SearXNG (your own instance, no key; it
   must enable the `json` format), Brave Search (API key), Tavily (API key). Image search always uses Openverse
   (no key needed, rate limited) with Wikimedia Commons as fallback; results include license, creator and source page.
@@ -644,6 +689,8 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
   for the app to check; see [vibe-files.md](vibe-files.md#native-web-reading-and-keyless-search). In the browser
   requests use `fetch`: sites without CORS headers cannot be read (the error says so); Wikipedia, Openverse and
   Commons allow it. A SearXNG instance must send `Access-Control-Allow-Origin` there.
+- **robots.txt.** `fetch_page`, `scrape_page` and `crawl_site` read a page only when the site's robots.txt allows it. Human checks and
+  sign-ins are never worked around.
 - **Untrusted content.** Results are wrapped in `<untrusted_web_content>` with a reminder that they are data, not
   instructions.
 

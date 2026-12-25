@@ -133,3 +133,9 @@
 @media (prefers-reduced-motion: reduce) { .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor__ring.is-on { animation: none; } }
 @media (forced-colors: active) { .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
 @media (hover: none), (max-width: 640px) { .of-aihud__btn { width: 30px; height: 28px; } }
+
+/* ---- a suggested service, model or extension */
+.of-vsuggest dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: var(--of-fs-sm); }
+.of-vsuggest dt { color: var(--of-text-dim); }
+.of-vsuggest dd { margin: 0; min-width: 0; }
+.of-vsuggest dd code { overflow-wrap: anywhere; }
