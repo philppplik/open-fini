@@ -17,6 +17,8 @@
 // Public API
 //   createSync(THREE, { geometry?, live?, texture?, settings? }) → {
 //     root: THREE.Group, apply(model, sceneId), rebuild(model, sceneId), invalidate(ids), objectFor(id), idOf(object),
+//     prepare(model, sceneId, onStep(done, total)) → Promise<release()>   builds the geometries and materials of a scene in
+//                                     short slices, so the page stays alive; `apply` then finds them. Call release() after it.
 //     moveGeometry(mesh, positions)   new vertex positions for a MeshData of the resolver, in place (dragging)
 //     camera(aspect) → THREE.Camera | null (the scene camera), stats(), dispose() }
 //   lightIntensity(light) → the three.js intensity of a model light (physical units, glTF's KHR_lights_punctual)
@@ -26,6 +28,7 @@ import { imagesOf, objectRandom } from "../../engine/world/material/graph.js";
 import { createMaterialCache } from "./materials.js";
 
 const RAD = Math.PI / 180;
+const SLICE = 24; // ms of work between two breaths of the page
 let ltcReady = false;
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -286,6 +289,30 @@ export function createSync(THREE, o = {}) {
       }
   }
 
+  async function prepare(next, sid, onStep = () => {}) {
+    model ||= next;
+    const list = Object.values(next.nodes || {}).filter((n) => n?.scene === sid && ["mesh", "text3d", "shape3d"].includes(n.type) && !recs.has(n.id));
+    const keys = [];
+    const held = [];
+    let slice = performance.now();
+    for (let i = 0; i < list.length && model === next; i++) {
+      const data = meshDataOf(list[i]);
+      if (data) {
+        acquireGeometry(data);
+        keys.push(data.key);
+      }
+      for (const id of list[i].mats || []) if (next.materials?.[id]) held.push(mats.acquire(next.materials[id]));
+      if (performance.now() - slice < SLICE) continue;
+      onStep(i + 1, list.length);
+      await new Promise((r) => setTimeout(r));
+      slice = performance.now();
+    }
+    return () => {
+      keys.forEach(releaseGeometry);
+      held.forEach((m) => mats.release(m));
+    };
+  }
+
   /** Projects a model revision of one scene. */
   function apply(next, sid) {
     const before = model;
@@ -345,6 +372,7 @@ export function createSync(THREE, o = {}) {
   return {
     root,
     apply,
+    prepare,
     rebuild(next, sid) {
       for (const id of [...recs.keys()]) remove(id);
       return apply(next, sid);

@@ -4,6 +4,7 @@ import { h, downloadName } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
+import { activity } from "../core/activity.js";
 import { OPEN_FILTERS, PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
 import { addRecent, getRecents, getRecentBytes, saveSession, loadSession } from "../core/storage.js";
 import { pick } from "../engine/hit.js";
@@ -29,7 +30,12 @@ export function registerFileCommands(app) {
   // Opens a file (router below) and records where it came from, so File ▸ Save can write it back in the same format.
   async function openFile(file) {
     const before = new Set(app.docs);
-    const res = await openFileRoute(file);
+    // PDFs, archives and extensions ask something first and show their own progress
+    const asks = /\.(pdf|ai|eps|zip|ofext|vsix)$/i.test(file.name);
+    const res = await (asks ? openFileRoute(file) : activity.run({ label: t("Opening “{name}”…", { name: file.name }) }, async (a) => {
+      if (file.bytes?.length > 4e6) await a.painted(); // reading a large file can block the page
+      return openFileRoute(file);
+    }));
     const doc = res?.pages ? res : app.docs.find((d) => !before.has(d));
     if (doc && !doc.source && !/\.ofini$/i.test(file.name) && !doc.path && !ofiniDocs.has(doc)) {
       doc.source = describeSource(file, doc);
@@ -160,7 +166,7 @@ export function registerFileCommands(app) {
     }
   }
   async function writeOfini(a, doc, forceDialog) {
-    const bytes = await saveOfini(doc);
+    const bytes = await activity.run({ label: t("Saving “{name}”…", { name: doc.name }) }, () => saveOfini(doc));
     let res;
     if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, bytes);
     // browser: write to the file it was opened from or last saved to; ask again when that is not allowed any more
