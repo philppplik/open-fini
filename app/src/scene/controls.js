@@ -145,7 +145,7 @@ export function checkValue(ctl, v, model = null) {
     const rows = chartRows(v);
     return rows.length ? rows : fail("needs rows such as “Mon: 12”, one per line, or [{ l: \"Mon\", v: 12 }].");
   }
-  if (v && model && model.media[v]?.kind !== "image") fail(`needs the id of a picture in the media bin, not “${v}”.`);
+  if (v && model && !["image", "video"].includes(model.media[v]?.kind)) fail(`needs the id of a picture or video in the media bin, not “${v}”.`);
   return v ? String(v) : "";
 }
 

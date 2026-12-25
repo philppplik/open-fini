@@ -861,7 +861,7 @@ export function createTimeline(ui) {
   });
 
   // media and effects dragged from the bin
-  const DRAG_TYPES = ["application/x-ofini-scene-media", "application/x-ofini-scene-comp", "application/x-ofini-scene-effect", "application/x-ofini-scene-preset"];
+  const DRAG_TYPES = ["application/x-ofini-scene-media", "application/x-ofini-scene-comp", "application/x-ofini-scene-template", "application/x-ofini-scene-effect", "application/x-ofini-scene-preset"];
   canvas.addEventListener("dragover", (e) => {
     const types = [...e.dataTransfer.types];
     if (DRAG_TYPES.some((x) => types.includes(x))) {
@@ -886,6 +886,13 @@ export function createTimeline(ui) {
       const m = ui.seqModel();
       guide = null;
       ui.placeComp(comp, { start: snapped(m, x2t(x), null), track: hh.row && hh.row.kind === "track" && hh.row.tk.kind === "video" && !hh.row.tk.locked ? hh.row.tk.id : null });
+      return;
+    }
+    const tpl = e.dataTransfer.getData("application/x-ofini-scene-template");
+    if (tpl) {
+      e.preventDefault();
+      guide = null;
+      ui.addTemplate?.(tpl, { start: snapped(ui.seqModel(), x2t(x), null), track: hh.row && hh.row.kind === "track" && hh.row.tk.kind === "video" && !hh.row.tk.locked ? hh.row.tk.id : null });
       return;
     }
     const id = e.dataTransfer.getData("application/x-ofini-scene-media");

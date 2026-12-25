@@ -13,7 +13,7 @@ import { valuedModel } from "./controls.js";
 import { sequence, MAX_NESTING } from "./model.js";
 import { isTrack } from "./keyframes.js";
 import { createCompositor, makeCanvas } from "./render.js";
-import { repeatCopy } from "./draw.js";
+import { repeatCopy, picTime } from "./draw.js";
 
 // A clip at a source time: a composition used twice at different times shows the same clip at two times.
 const keyOf = (clipId, time) => `${clipId}@${Math.round((time ?? 0) * 1e5)}`;
@@ -37,7 +37,10 @@ function wanted(model, t, seq, out = new Map(), depth = 0) {
     for (const layer of list) {
       const c = layer.clip;
       if (c.type === "video" || c.type === "image" || c.type === "world") out.set(keyOf(c.id, layer.time), { media: c.media, time: layer.time ?? 0, ...(c.type === "world" ? { clip: c } : {}) });
-      else if (c.type === "shape" && c.shape.pic && model.media[c.shape.pic]) out.set(`pic ${c.shape.pic}`, { media: c.shape.pic, time: 0 });
+      else if (c.type === "shape" && c.shape.pic && model.media[c.shape.pic]) {
+        const time = picTime(model, c.shape.pic, layer.local);
+        out.set(`pic ${c.shape.pic}@${time}`, { media: c.shape.pic, time });
+      }
       else if (c.type === "comp" && depth < MAX_NESTING && model.comps[c.comp]) wanted(c.vals ? valuedModel(model, c) : model, layer.time, c.comp, out, depth + 1);
     }
   }
@@ -47,7 +50,7 @@ function wanted(model, t, seq, out = new Map(), depth = 0) {
 export function createExactRenderer(store, { fast = false } = {}) {
   const frames = new Map(); // keyOf(clip id, time) → bitmap for the frame being drawn
   const owned = new Set();
-  const comp = createCompositor({ provider: { source: (media, time, clip) => frames.get(clip?.type === "shape" ? `pic ${media}` : keyOf(clip?.id, time)) || null } });
+  const comp = createCompositor({ provider: { source: (media, time, clip) => frames.get(clip?.type === "shape" ? `pic ${media}@${time}` : keyOf(clip?.id, time)) || null } });
   let canvas = null;
   return {
     get canvas() {

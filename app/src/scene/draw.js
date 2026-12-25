@@ -244,6 +244,12 @@ export function drawRichShape(ctx, s, picture) {
   if (s.dash > 0) ctx.setLineDash([]);
 }
 
+/** Source time of the picture that fills a shape: a video plays from the start of the clip and repeats. */
+export function picTime(model, id, local) {
+  const md = model.media[id];
+  return md?.kind === "video" && md.duration > 0 ? Math.max(0, local) % md.duration : 0;
+}
+
 /** Outline of a path mask in the box [x, y, w, h]. */
 export function traceMask(ctx, k, x, y, w, h) {
   const kx = w / k.vw;

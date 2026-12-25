@@ -7,7 +7,7 @@
 //   createInspector(ui) → { el, render(), focusText(id), reveal() }      `ui` = the workspace (scene/view.js)
 // Invariant: render() never steals focus from a field the user is typing in (the panel is rebuilt only when the
 // selection or the clip's structure changes; values and keyframe states update in place).
-import { EASE_LABEL } from "./ease-labels.js";
+import { EASE_LABEL, EASE_CURVES } from "./ease-labels.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { linkBadge } from "../ui/link-badge.js";
@@ -16,6 +16,7 @@ import { valueAt, isTrack, EASING_PRESETS } from "./keyframes.js";
 import { EFFECTS, effectParams } from "./effects.js";
 import { LABEL_COLORS, PROP_LABEL } from "./props.js";
 import { parentCycle } from "./rig.js";
+import { createMotionSections } from "./inspector-motion.js";
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const folded = new Set(); // section titles folded by the user (all scenes)
@@ -174,6 +175,8 @@ export function createInspector(ui) {
     return b;
   }
 
+  const motion = createMotionSections({ ui, section, row, num, slider, color, select, check, btn, animRow, animColor, keyCtl, clipNow, valueOf, rebuild: () => ((shape = ""), render()) });
+
   function clipPanel(c) {
     const id = c.id;
     const m = ui.seqModel();
@@ -190,6 +193,9 @@ export function createInspector(ui) {
       h("div.of-scene-insp__btns",
         check(N_("Enabled"), () => !clip().off, () => ui.toggleEnabled([id]), N_("Disabled clips are neither seen nor heard (Shift+E)")),
         c.link ? btn("Unlink", () => ui.unlink([id]), "link-45deg") : null)));
+
+    // a template: its named controls come first
+    out.unshift(...motion.controls(c));
 
     // a 3D scene: edit it, its camera, and where it came from
     if (c.type === "world") {
@@ -243,14 +249,16 @@ export function createInspector(ui) {
         animRow(id, "Outline width", "text.strokeW", { min: 0, max: 200 }),
         row("Background", color({ get: tx("bg"), set: setT("bg"), none: true }), num({ get: tx("bgPad"), set: setT("bgPad"), min: 0, max: 400, title: N_("Padding") }), num({ get: tx("bgRadius"), set: setT("bgRadius"), min: 0, max: 400, title: N_("Corner radius") })),
         row("Wrap width", num({ get: tx("boxW"), set: setT("boxW"), min: 0, max: 16000, step: 10 })),
+        ...motion.textRows(c),
         row("Animate in", anim("in"), num({ get: () => clip().text.anim.inDur, set: (v) => upd({ text: { anim: { inDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" })),
         row("Animate out", anim("out"), num({ get: () => clip().text.anim.outDur, set: (v) => upd({ text: { anim: { outDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" }))));
+      out.push(motion.textMotion(c));
     }
     if (c.type === "shape") {
       const sh = (k) => () => clip().shape[k];
       const setS = (k) => (v) => upd({ shape: { [k]: v } }, "Change Shape");
       out.push(section(N_("Shape"),
-        row("Kind", select({ get: sh("kind"), set: setS("kind"), options: [{ value: "rect", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }, { value: "line", label: "Line" }, { value: "polygon", label: "Polygon" }, { value: "star", label: "Star" }] })),
+        row("Kind", select({ get: sh("kind"), set: (v) => motion.setKind(id, v), options: [{ value: "rect", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }, { value: "line", label: "Line" }, { value: "polygon", label: "Polygon" }, { value: "star", label: "Star" }, { value: "path", label: "Path" }, { value: "arc", label: "Arc" }, { value: "chart", label: "Chart" }] })),
         animRow(id, "Width", "shape.w", { min: 1, max: 16000 }),
         animRow(id, "Height", "shape.h", { min: 1, max: 16000 }),
         c.shape.fill ? animColor(id, "Fill", "shape.fill") : null,
@@ -258,7 +266,9 @@ export function createInspector(ui) {
         row("Outline", color({ get: sh("stroke"), set: (v) => upd({ shape: { stroke: v, strokeW: v ? (typeof clip().shape.strokeW === "number" ? clip().shape.strokeW : 0) || 6 : clip().shape.strokeW } }), none: true })),
         animRow(id, "Outline width", "shape.strokeW", { min: 0, max: 400 }),
         c.shape.kind === "rect" ? animRow(id, "Corner radius", "shape.radius", { min: 0, max: 8000 }) : null,
-        c.shape.kind === "polygon" || c.shape.kind === "star" ? row("Points", num({ get: sh("points"), set: setS("points"), min: 3, max: 64 })) : null));
+        c.shape.kind === "polygon" || c.shape.kind === "star" ? row("Points", num({ get: sh("points"), set: setS("points"), min: 3, max: 64 })) : null,
+        ...motion.shapeRows(c)));
+      out.push(...motion.shapeSections(c));
     }
     if (c.type === "solid") out.push(section(N_("Solid color"), row("Color", color({ get: () => clip().color, set: (v) => upd({ color: v }, "Change Color") }))));
     if (c.type === "comp") {
@@ -301,6 +311,7 @@ export function createInspector(ui) {
             ui.commitSeq("Link Scale", M.setProp(ui.seqModel(), id, "sy", clip().sx));
           }),
           btn("Reset", () => ui.resetTransform(id)))));
+      out.push(...motion.layout(c));
       // behaviors (scene/rig.js): wiggle, loop and spin on top of the keyframes
       const addBeh = select({ get: () => "", set: (v) => v && ui.addBehavior(v, [id]), options: [{ value: "", label: "Add behavior…" }, { value: "wiggle-position", label: "Wiggle position" }, { value: "wiggle-rotation", label: "Wiggle rotation" }, { value: "wiggle-scale", label: "Wiggle scale" }, { value: "loop", label: "Loop keyframes" }, { value: "pingpong", label: "Ping-pong keyframes" }, { value: "spin", label: "Spin" }], title: N_("Add behavior") });
       const behRows = (c.beh || []).map((b) => {
@@ -321,7 +332,8 @@ export function createInspector(ui) {
       const mask = () => clip().mask;
       const setMask = (patch) => upd({ mask: patch === null ? null : { shape: "rect", x: 0, y: 0, w: 1, h: 1, feather: 0, invert: false, ...mask(), ...patch } }, "Change Mask");
       out.push(section(N_("Mask"),
-        row("Shape", select({ get: () => mask()?.shape || "none", set: (v) => setMask(v === "none" ? null : { shape: v }), options: [{ value: "none", label: "None" }, { value: "rect", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }] })),
+        row("Shape", select({ get: () => mask()?.shape || "none", set: (v) => setMask(v === "none" ? null : { shape: v, ...(v === "path" && !mask()?.d ? { d: "M50 0L100 50L50 100L0 50Z", vw: 100, vh: 100 } : {}) }), options: [{ value: "none", label: "None" }, { value: "rect", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }, { value: "path", label: "Path" }] })),
+        c.mask?.shape === "path" ? h("div.of-scene-insp__btns", btn("Edit points", () => ui.editPath({ id, what: "mask" }), "bezier2")) : null,
         c.mask ? animRow(id, "Left edge", "mask.x", { step: 1, unit: "%", scale: 100 }) : null,
         c.mask ? animRow(id, "Top edge", "mask.y", { step: 1, unit: "%", scale: 100 }) : null,
         c.mask ? animRow(id, "Width", "mask.w", { step: 1, unit: "%", scale: 100 }) : null,
@@ -335,7 +347,12 @@ export function createInspector(ui) {
           select({ get: () => clip()[key]?.type || "none", set: (v) => ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, edge, v === "none" ? null : v, clip()[key]?.dur || 0.5)), options: [{ value: "none", label: "None" }, ...M.TRANSITION_TYPES.map((x) => ({ value: x, label: TRANS_LABEL[x] }))] }),
           num({ get: () => clip()[key]?.dur || 0.5, set: (v) => clip()[key] && ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, edge, clip()[key].type, v)), min: 0.04, max: 30, step: 0.05, unit: "s" }));
       };
-      out.push(section(N_("Transitions"), trans("in"), trans("out")));
+      out.push(motion.matte(c));
+      const tinted = ["in", "out"].filter((e) => ["panels", "dip-black", "dip-white", "flash"].includes(c[e === "in" ? "tin" : "tout"]?.type));
+      out.push(section(N_("Transitions"), trans("in"), trans("out"), ...tinted.map((e) => {
+        const key = e === "in" ? "tin" : "tout";
+        return row(e === "in" ? "Color in" : "Color out", color({ get: () => clip()[key]?.color || "#ffffff", set: (v) => clip()[key] && ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, e, clip()[key].type, clip()[key].dur, v), { coalesce: `scene:${id}:${key}` }) }));
+      })));
     }
     if (c.volume !== undefined) {
       const db = (g) => (g > 0 ? 20 * Math.log10(g) : -Infinity);
@@ -348,6 +365,14 @@ export function createInspector(ui) {
         animRow(id, "Pan", "pan", { min: -1, max: 1, step: 1, scale: 100 }),
         row("Fade in / out", num({ get: () => clip().fadeIn, set: (v) => upd({ fadeIn: v }, "Change Fade"), min: 0, max: 600, step: 0.1, unit: "s" }), num({ get: () => clip().fadeOut, set: (v) => upd({ fadeOut: v }, "Change Fade"), min: 0, max: 600, step: 0.1, unit: "s" })),
         check(N_("Mute"), () => clip().muted, () => ui.toggleMute([id]))));
+    }
+
+    // the sound that belongs to this picture
+    const partner = c.type === "video" && c.link ? Object.values(m.clips).find((x) => x.link === c.link && x.type === "audio") : null;
+    if (partner) {
+      out.push(section(N_("Sound of this clip"),
+        animRow(partner.id, "Volume", "volume", { min: 0, max: 4, step: 1, unit: "%", scale: 100 }),
+        h("div.of-scene-insp__btns", check(N_("Mute"), () => clipNow(partner.id)?.muted, () => ui.toggleMute([partner.id])), btn("All sound settings", () => ui.select([partner.id])), btn("Unlink", () => ui.unlink([id]), "link-45deg"))));
     }
 
     // effect stack: order (top first), on / off, fold, reset, remove; keyframeable parameters
@@ -414,7 +439,11 @@ export function createInspector(ui) {
           ui.commitSeq("Change Easing", next);
         },
         options: [...EASING_PRESETS.map((n) => ({ value: n, label: EASE_LABEL[n] })), ...(cur === "custom" ? [{ value: "custom", label: "Custom curve" }] : [])],
-      })), h("div.of-scene-insp__btns", btn("Graph editor", () => ui.toggleGraph(true), "bezier2"))));
+      })), motion.curves((e) => {
+        let next = ui.seqModel();
+        for (const q of keyed) next = M.setEasing(next, id, q, e, { at: ui.state.t });
+        ui.commitSeq("Change Easing", next);
+      }, EASE_CURVES), h("div.of-scene-insp__btns", btn("Graph editor", () => ui.toggleGraph(true), "bezier2"))));
     }
     return out;
   }
@@ -495,12 +524,12 @@ export function createInspector(ui) {
   function render() {
     const m = ui.seqModel();
     const ids = [...ui.state.sel].filter((id) => m.clips[id]);
-    const c = ids.length === 1 ? m.clips[ids[0]] : null;
+    const c = m.clips[ui.primary ? ui.primary() : ids.length === 1 ? ids[0] : ""] || null;
     const local = c ? ui.state.t - c.start : 0;
     const keyState = c ? M.animatedPaths(c).map((p) => (M.propValue(c, p).kf.some((f) => Math.abs(f.t - local) < 0.5 / m.fps) ? "1" : "0")).join("") : "";
     const uniform = c && c.type !== "audio" ? JSON.stringify(c.sx) === JSON.stringify(c.sy) && !ui.state.splitScale?.has(c.id) : true;
     const key = c
-      ? `${c.id}|${c.type}|${c.media || ""}|${ui.model().links?.[c.media]?.version || ""}|${c.type === "world" ? ui.store.problems().get(c.media) || "" : ""}|${!!ui.model().links?.[c.media]?.doc}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${M.animatedPaths(c).join()}|${keyState}`
+      ? `${c.id}|${c.type}|${c.media || ""}|${ui.model().links?.[c.media]?.version || ""}|${c.type === "world" ? ui.store.problems().get(c.media) || "" : ""}|${!!ui.model().links?.[c.media]?.doc}|${c.remap !== undefined}|${!!c.collapse}|${c.effects.map((e) => e.id + e.type + e.on + foldedFx.has(e.id) + Object.keys(e.p).join("")).join()}|${c.mask?.shape}|${!!c.link}|${(c.beh || []).map((b) => b.id).join()}|${c.parent || ""}|${uniform}|${c.shape?.kind}|${!!c.shape?.fill}|${motion.keyOf(c)}|${M.animatedPaths(c).join()}|${keyState}`
       : ids.length
         ? `multi${ids.join()}`
         : `seq|${ui.seq}|${m.name || ""}|${m.markers.map((k) => k.id + k.t + k.name).join()}|${m.width}x${m.height}|${M.duration(m)}`;
@@ -522,7 +551,12 @@ export function createInspector(ui) {
     refresh() {
       shape = "";
     },
-    focusText: (id) => el.querySelector(`textarea[data-scene-text="${id}"]`)?.focus(),
+    focusText(id) {
+      render();
+      const ta = el.querySelector(`textarea[data-scene-text="${id}"]`);
+      ta?.focus();
+      ta?.select();
+    },
     reveal() {
       el.scrollTop = 0;
       el.querySelector("input, select, button")?.focus({ preventScroll: true });
@@ -531,6 +565,6 @@ export function createInspector(ui) {
 }
 
 const ANIM_LABEL = { none: N_("None"), fade: N_("Fade"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), pop: N_("Pop"), typewriter: N_("Typewriter"), chars: N_("Letter by letter"), words: N_("Word by word"), blur: N_("Blur") };
-export const TRANS_LABEL = { fade: N_("Fade"), dissolve: N_("Cross dissolve"), "dip-black": N_("Dip to black"), "dip-white": N_("Dip to white"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "wipe-left": N_("Wipe left"), "wipe-right": N_("Wipe right"), "wipe-up": N_("Wipe up"), "wipe-down": N_("Wipe down"), zoom: N_("Zoom"), blur: N_("Blur") };
+export const TRANS_LABEL = { fade: N_("Fade"), dissolve: N_("Cross dissolve"), "dip-black": N_("Dip to black"), "dip-white": N_("Dip to white"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "wipe-left": N_("Wipe left"), "wipe-right": N_("Wipe right"), "wipe-up": N_("Wipe up"), "wipe-down": N_("Wipe down"), zoom: N_("Zoom"), blur: N_("Blur"), "push-left": N_("Push left"), "push-right": N_("Push right"), "push-up": N_("Push up"), "push-down": N_("Push down"), iris: N_("Iris"), clock: N_("Clock wipe"), "barn-h": N_("Doors open sideways"), "barn-v": N_("Doors open up and down"), blinds: N_("Blinds"), diagonal: N_("Diagonal wipe"), "whip-left": N_("Whip left"), "whip-right": N_("Whip right"), panels: N_("Color panels"), flash: N_("Flash") };
 const BEH_LABEL = { wiggle: N_("Wiggle"), loop: N_("Loop"), spin: N_("Spin") };
 const BLEND_LABEL = { normal: N_("Normal"), multiply: N_("Multiply"), screen: N_("Screen"), overlay: N_("Overlay"), darken: N_("Darken"), lighten: N_("Lighten"), "color-dodge": N_("Color dodge"), "color-burn": N_("Color burn"), "hard-light": N_("Hard light"), "soft-light": N_("Soft light"), difference: N_("Difference"), exclusion: N_("Exclusion"), hue: N_("Hue"), saturation: N_("Saturation"), color: N_("Color"), luminosity: N_("Luminosity"), lighter: N_("Linear dodge (add)") };

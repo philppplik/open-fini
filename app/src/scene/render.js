@@ -21,7 +21,7 @@ import { ease } from "./keyframes.js";
 import { createPixelPass } from "./gl.js";
 import { valuedModel } from "./controls.js";
 import { isRich } from "./type.js";
-import { makeCanvas, fontOf, roundRect, layoutText, textSize, drawRichText, drawRichShape, isRichShape, traceMask, contentGeom, repeatCopy, fillReveal, drawPanels, panelEdges } from "./draw.js";
+import { makeCanvas, fontOf, roundRect, layoutText, textSize, drawRichText, drawRichShape, isRichShape, traceMask, contentGeom, repeatCopy, fillReveal, drawPanels, panelEdges, picTime } from "./draw.js";
 export { makeCanvas, fontOf, layoutText, textSize, contentGeom } from "./draw.js";
 
 /** Path of a shape centered on the origin. */
@@ -145,7 +145,7 @@ function isStaticComp(comps, id, seen = new Set()) {
   if (seen.has(id)) return false;
   seen.add(id);
   const k = comps[id];
-  const ok = !!k && Object.values(k.clips).every((c) => c.type !== "video" && c.type !== "world" && (c.type !== "comp" || isStaticComp(comps, c.comp, seen)));
+  const ok = !!k && Object.values(k.clips).every((c) => c.type !== "video" && c.type !== "world" && !c.shape?.pic && (c.type !== "comp" || isStaticComp(comps, c.comp, seen)));
   memo.set(id, ok);
   return ok;
 }
@@ -249,7 +249,7 @@ export function createCompositor({ provider }) {
       const shape = c.hug ? { ...c.shape, w: g.w, h: g.h } : c.shape;
       if (!(shape.w > 0 && shape.h > 0)) return true;
       if (isRichShape(shape)) {
-        const pic = shape.pic && model.media[shape.pic] ? provider.source(shape.pic, 0, c) : null;
+        const pic = shape.pic && model.media[shape.pic] ? provider.source(shape.pic, picTime(model, shape.pic, layer.local), c) : null;
         if (shape.pic && !pic && opts.stat) opts.stat.miss = true;
         drawRichShape(ctx, shape, pic);
       } else drawShape(ctx, shape);

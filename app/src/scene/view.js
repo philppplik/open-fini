@@ -192,9 +192,12 @@ export function mountScene(host, doc, app) {
     h("div.of-scene-bin__adds",
       addBtn("fonts", "Text", () => api.addText()),
       addBtn("square", "Shape", () => api.addShape("rect")),
+      addBtn("bezier2", "Path", () => api.editPath({ what: "new" })),
+      addBtn("bar-chart", "Chart", () => api.addShape("chart")),
       addBtn("palette", "Solid color", () => api.addSolid()),
       addBtn("layers-half", "Adjustment", () => api.addAdjustment()),
-      addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null"))),
+      addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null")),
+      addBtn("collection", "Templates", () => api.showBinTab("templates"))),
     compBar);
   const fxPane = h("div.of-scene-bin__pane");
   // Media and Effects are separate dockable panels (docs/workspaces.md); the effects browser is built when it first shows
@@ -438,7 +441,51 @@ export function mountScene(host, doc, app) {
       await api.toggleGraph(true);
       graph?.solo?.(path);
     },
+    // ---- templates (scene/template-panel.js, scene/templates/)
+    /** Adds a template (its id, or a composition) at the playhead or at `start` as one step. @returns the clip id */
+    async addTemplate(what, { start = state.t, track = null, values = null } = {}) {
+      try {
+        const m = model();
+        const [{ insertTemplate }, { buildTemplate }, { templateLang }] = await Promise.all([import("./templates/use.js"), import("./templates/index.js"), import("./template-panel.js")]);
+        const comp = typeof what === "string" ? await buildTemplate(what, { w: m.width, h: m.height, lang: templateLang() }) : what;
+        const r = insertTemplate(rootModel(), api.seq, comp, { start, track, values });
+        api.commit("Add Template", r.model);
+        api.select([r.id]);
+        return r.id;
+      } catch (err) {
+        api.toast(err.message);
+        return null;
+      }
+    },
+    /** The composition the template commands mean: the selected clip's, or the open one. */
+    templateComp() {
+      const c = model().clips[api.primary()];
+      return c?.type === "comp" ? c.comp : api.seq !== "main" ? api.seq : null;
+    },
+    async saveTemplate(id = api.templateComp()) {
+      try {
+        const { toTemplateFile } = await import("./templates/use.js");
+        const text = toTemplateFile(rootModel(), id);
+        await platform.saveFile({ bytes: new TextEncoder().encode(text), suggestedName: `${rootModel().comps[id].name.replace(/[\\/:*?"<>|]+/g, "_")}.scenetemplate.json`, mime: "application/json", filters: [{ name: "Scene template", extensions: ["json"] }] });
+      } catch (err) {
+        if (err?.name !== "AbortError") api.toast(err.message);
+      }
+    },
+    async openTemplateFile() {
+      const [f] = await platform.openFiles({ accept: [{ description: "Scene template", extensions: ["json"] }], multiple: false }).catch(() => []);
+      if (!f) return;
+      try {
+        const { readTemplateFile } = await import("./templates/use.js");
+        await api.addTemplate(readTemplateFile(textOf(f.bytes)));
+      } catch (err) {
+        api.toast(err.message);
+      }
+    },
     showBinTab(which) {
+      if (which === "templates") {
+        ensureTemplates().then(() => templates.focusSearch());
+        return app.dock?.reveal("scene-templates");
+      }
       const fx = which === "effects";
       if (fx) ensureBrowser();
       app.dock?.reveal(fx ? "scene-effects" : "scene-media");
@@ -859,6 +906,7 @@ export function mountScene(host, doc, app) {
       cancelAnimationFrame(raf);
       offChange();
       worldLinks?.destroy();
+      templates?.destroy();
       timeline.destroy();
       graph?.destroy();
       ro.disconnect();
@@ -877,6 +925,13 @@ export function mountScene(host, doc, app) {
       fxPane.append(browser.el);
     }
   };
+  const tplPanel = h("div.of-scene-bin", { role: "region", "aria-label": t("Templates") });
+  let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
+  let templatesReady = null;
+  const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
+    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), onPick: (comp, id) => api.addTemplate(id), drag: true });
+    tplPanel.append(templates.el);
+  }));
   let worldLinks = null;
   let worldLinksReady = null;
   const useWorldLinks = () => (worldLinksReady ||= import("./world-ui.js").then((m) => {
@@ -897,6 +952,7 @@ export function mountScene(host, doc, app) {
   /** Media, Effects and Inspector are dockable panels: this scene gives them its content (ui/panels/slots.js). */
   function publishPanels() {
     setPanelSlot(app, "scene-media", { el: mediaPanel });
+    setPanelSlot(app, "scene-templates", { el: tplPanel, show: () => ensureTemplates().then(() => templates.refresh()) });
     setPanelSlot(app, "scene-effects", { el: fxPanel, show: ensureBrowser });
     setPanelSlot(app, "scene-inspector", { el: inspector.el, show: () => inspector.render() });
   }
@@ -1557,6 +1613,12 @@ export function mountScene(host, doc, app) {
   resolveRefs().catch((err) => app.toast(err.message, "danger", 6000));
   requestAnimationFrame(() => {
     if (M.duration(model()) > 0) timeline.fit();
+    // a scene made from a template opens with the template selected, at a moment that shows it
+    const only = Object.values(model().clips);
+    if (only.length === 1 && rootModel().comps[only[0].comp]?.controls) {
+      if (!state.t) state.t = M.snapT(model(), only[0].dur * 0.5);
+      api.select([only[0].id]);
+    }
     requestDraw();
   });
   return api;
