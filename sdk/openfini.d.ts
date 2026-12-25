@@ -232,6 +232,8 @@ export type PlaceOptions = ({ svg: string } | { data: Uint8Array; mime: "image/p
   unit?: "px" | "mm";
   x?: number;
   y?: number;
+  /** Opens a new design document with a page of exactly `width` x `height` first (only with svg). */
+  newDocument?: boolean;
 };
 
 export interface ToolInfo {

@@ -3,6 +3,8 @@
 //
 //   options: { svg | data (bytes) + mime, name, width?, height?, unit? "px"|"mm", x?, y? }
 //       width/height  size on the page; one of them is enough. Default: the size in the SVG, at most 80 % of the page
+//       newDocument   opens a new design document with a page of exactly this size first. In one call, because the studio can
+//                     change and with it the panel that asked, which could then not place anything any more
 //       x, y          center on the page in px (Vector, Pixel, Layout only); default: the middle of the page
 //   → { placed: "layers"|"image"|"file", id?, path?, larger? }   larger: it sticks out of the page
 //
@@ -94,6 +96,14 @@ export async function placeForExtension(app, params, runTool, placeSvg = appPlac
   const pos = (key) => (o[key] === undefined || o[key] === null ? undefined : v.num(o[key], key, { min: -1e6, max: 1e6 }));
   const x = pos("x");
   const y = pos("y");
+  if (o.newDocument === true) {
+    if (o.svg === undefined || !len("width") || !len("height")) throw bad("newDocument needs svg, width and height.");
+    const side = (n) => Math.max(1, Math.round(unit === "mm" ? (n / 25.4) * 96 : n));
+    const studio = unit === "mm" ? "layout" : ["vector", "pixel", "layout"].includes(app.studio) ? app.studio : "vector";
+    if (Math.max(side(o.width), side(o.height)) > 16000) throw bad("A page can be at most 16,000 px wide and high.");
+    v.str(o.svg, "svg", { max: 3_500_000, min: 10 }); // before a document is opened for nothing
+    await runTool("new_document", { name, width: side(o.width), height: side(o.height), studio });
+  }
   const doc = app.doc;
   const canvas = !doc || (!!doc.pages && !!app.page && !doc.web && !doc.office);
   const px = unit === "mm" ? (canvas && doc ? doc.dpi || 96 : 96) / 25.4 : 1;

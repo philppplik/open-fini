@@ -27,6 +27,17 @@ Spreadsheet and World):
 | [Box & Envelope Maker](../extensions/box-maker/README.md) | `openfini.box-maker` | makers, packaging designers | cutting patterns for boxes, trays, lids, sleeves and envelopes |
 | [Technical Shapes](../extensions/technical-shapes/README.md) | `openfini.technical-shapes` | engineers, teachers, laser and 3D printing | gears, bolts, bolt circles, rulers, protractors |
 
+**Digital graphics.** These work with the design that is open in Vector, Pixel or Layout; Infographic Maker works in every studio
+that can hold a picture:
+
+| Extension | Id | Who needs it | What it does |
+| --- | --- | --- | --- |
+| [App Icon Set](../extensions/app-icons/README.md) | `openfini.app-icons` | everybody who publishes a website or an app | one design as favicon.ico, home screen icons, web manifest, all phone sizes, ICO and ICNS, in one ZIP file |
+| [Social Media Sizes](../extensions/social-sizes/README.md) | `openfini.social-sizes` | clubs, shops, creators | the page as post, story, link preview and covers at once; warns when much is cut off |
+| [Color Vision Check](../extensions/color-vision/README.md) | `openfini.color-vision` | everybody who uses color to tell things apart | shows the page with a color vision deficiency, finds mixed-up colors and changes them |
+| [Infographic Maker](../extensions/infographics/README.md) | `openfini.infographics` | reports, posters, project plans | people and squares out of 100, treemap, funnel, pyramid, time plan |
+| [Mockup Maker](../extensions/mockup-frames/README.md) | `openfini.mockup-frames` | designers, shops | the design on a phone, tablet, laptop, monitor, in a browser window or picture frame |
+
 ## Permissions
 
 Each extension declares only what it needs (a test fails when a manifest asks for more than the table below).
@@ -41,7 +52,8 @@ Each extension declares only what it needs (a test fails when a manifest asks fo
 | `ui` | x | x | x | x | x |
 
 The makers need only `document.write` (insert) and `vibe` (offer the same function to the assistant); Cards on a Sheet also reads the
-open design (`document.read`, `export`).
+open design (`document.read`, `export`), as do the extensions for digital graphics. App Icon Set and Social Media Sizes save files
+(`files`) and cannot change your document.
 
 No bundled extension needs the network or `commands`. The five above also work through the Vibe assistant without extra tools:
 `list_extensions` shows the commands of installed extensions and `run_extension_command` runs them (the user is asked to

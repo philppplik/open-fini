@@ -53,17 +53,10 @@ export function schemaOf(controls) {
 
 const plainNotes = (notes) => (notes || []).map((n) => ({ kind: n.kind, text: n.text }));
 
-/** Opens a new document with a page of the size of a drawing. */
-export function newPage(openfini, r) {
-  const px = (n) => Math.max(1, Math.round(r.unit === "mm" ? (n / 25.4) * 96 : n));
-  return openfini.document.callTool("new_document", { name: r.title || r.name, width: px(r.width), height: px(r.height), studio: r.unit === "mm" ? "layout" : "vector" });
-}
-
 /** Puts the result of a tool where it belongs: a drawing into the document, files through the save dialog. */
 export async function deliver(openfini, r) {
   if (r.svg) {
-    if (r.fresh) await newPage(openfini, r);
-    const placed = await openfini.document.place({ svg: r.svg, name: r.name, width: r.width, height: r.height, unit: r.unit });
+    const placed = await openfini.document.place({ svg: r.svg, name: (r.fresh && r.title) || r.name, ...(r.fresh && { newDocument: true }), width: r.width, height: r.height, unit: r.unit });
     return { ...placed, width: r.width, height: r.height, unit: r.unit || "px", ...(r.data && { data: r.data }), notes: plainNotes(r.notes) };
   }
   if (r.files) {

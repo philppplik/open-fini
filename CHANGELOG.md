@@ -7,6 +7,12 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **New extensions for digital graphics**:
+  - *App Icon Set*: one design as every icon file for a website, a phone app or a computer program.
+  - *Social Media Sizes*: your page as post, story, link preview and covers at once.
+  - *Color Vision Check*: see your design as people with a color vision deficiency do, and repair colors they mix up.
+  - *Infographic Maker*: people out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.
+  - *Mockup Maker*: your design on a phone, tablet, laptop, monitor, in a browser window or picture frame.
 - **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
   - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
   - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
