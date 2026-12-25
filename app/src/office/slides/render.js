@@ -10,6 +10,7 @@
 //   slideToPng(deck, slide, { width }) → Promise<Uint8Array>
 //   deckToPngZip(deck, { width }) → Promise<Uint8Array>   one PNG per visible slide
 import * as M from "./model.js";
+import * as L from "./look.js";
 import { renderChart } from "../../engine/layout/chart-render.js";
 
 export const TEXT_PAD = { x: 9.6, y: 4.8 };
@@ -29,7 +30,18 @@ export function elementMatrix(e) {
 }
 
 const solid = (color, alpha = 1) => (color ? { type: "solid", color, alpha } : null);
-const strokeOf = (color, width) => (color && width ? { paint: solid(color), width, cap: "butt", join: "miter", miterLimit: 4, dash: null, dashOffset: 0 } : null);
+const strokeOf = (color, width, dash = null) => (color && width ? { paint: solid(color), width, cap: "butt", join: "miter", miterLimit: 4, dash: L.dashArray(dash, width), dashOffset: 0 } : null);
+const ID = [1, 0, 0, 1, 0, 0];
+const path = (d, fill, stroke, m = ID) => ({ t: "path", d, rule: "nonzero", fill, stroke, m });
+
+/** A picture's items in the element's local box: crop and mask clip it, then its outline. */
+function pictureItems(e, img) {
+  const b = L.cropBox(e);
+  const pic = { t: "image", img, m: [b.w / img.width, 0, 0, b.h / img.height, b.x, b.y], smooth: true };
+  const d = M.outline(e);
+  const stroke = strokeOf(e.stroke, e.strokeWidth, e.dash);
+  return [e.crop || e.mask ? { t: "group", items: [pic], m: ID, opacity: 1, blend: "normal", clip: { d, rule: "nonzero", m: ID }, isolate: false } : pic, ...(stroke ? [path(d, null, stroke)] : [])];
+}
 
 /** Bullet characters by list level (all in the PDF standard fonts' character set). */
 export const BULLETS = ["•", "–", "»"];
@@ -127,44 +139,61 @@ function textRuns(deck, e, measureFn, box) {
   return runs;
 }
 
-/** One slide as a display list in slide px. `images`: Map media id → ImageRef. */
-export function slideDisplayList(deck, slide, images, measureFn) {
+/**
+ * One slide as a display list in slide px. `images`: Map media id → ImageRef. `shadow(e, items)`: replaces the shadow
+ * effect of an object by items drawn below it (PDF, which has no blur).
+ */
+export function slideDisplayList(deck, slide, images, measureFn, { shadow = null } = {}) {
   const { w: W, h: H } = deck.size;
-  const items = [{ t: "path", d: M.shapePath("rect", W, H), rule: "nonzero", fill: solid(slide.background?.color || deck.theme.bg), stroke: null, m: [1, 0, 0, 1, 0, 0] }];
+  const items = [{ t: "path", d: M.shapePath("rect", W, H), rule: "nonzero", fill: slide.background?.gradient ? L.gradientPaint(slide.background.gradient, W, H) : solid(slide.background?.color || deck.theme.bg), stroke: null, m: ID }];
   const bgImg = slide.background?.media && images.get(slide.background.media);
   if (bgImg) items.push({ t: "image", img: bgImg, m: [W / bgImg.width, 0, 0, H / bgImg.height, 0, 0], smooth: true });
   for (const e of M.renderElements(deck, slide)) {
-    const m = elementMatrix(e);
-    if (e.type === "chart") {
-      for (const it of chartItems(deck, e, measureFn)) items.push({ ...it, m: mul(m, it.m) });
+    const own = elementItems(deck, e, images, measureFn);
+    if (e.opacity === undefined && !e.shadow) {
+      items.push(...own);
       continue;
     }
-    if (e.type === "image") {
-      const img = images.get(e.media);
-      if (img) items.push({ t: "image", img, m: mul(m, [e.w / img.width, 0, 0, e.h / img.height, 0, 0]), smooth: true });
-      continue;
-    }
-    if (e.type === "table") {
-      const rows = e.rows.length, cols = e.rows[0].length;
-      const cw = e.w / cols, rh = e.h / rows;
-      e.rows.forEach((r, ri) => r.forEach((text, ci) => {
-        const cm = mul(m, [1, 0, 0, 1, ci * cw, ri * rh]);
-        const head = e.header && ri === 0;
-        items.push({ t: "path", d: M.shapePath("rect", cw, rh), rule: "nonzero", fill: solid(head ? deck.theme.accent : e.fill), stroke: strokeOf(e.stroke, 1), m: cm });
-        const cell = { ...e, text, ph: undefined, w: cw, h: rh, style: { ...e.style, bullets: false, valign: "middle", bold: head || e.style.bold, color: head ? "#ffffff" : e.style.color } };
-        const runs = textRuns(deck, cell, measureFn, { w: cw, h: rh });
-        if (runs.length) items.push({ t: "text", runs, m: cm });
-      }));
-      continue;
-    }
-    if (e.type === "shape" || e.fill || (e.stroke && e.strokeWidth)) {
-      const shape = e.type === "shape" ? e.shape : "rect";
-      items.push({ t: "path", d: M.shapePath(shape, e.w, e.h), rule: "nonzero", fill: shape === "line" ? null : solid(e.fill), stroke: strokeOf(e.stroke, e.strokeWidth), m });
-    }
-    const runs = textRuns(deck, e, measureFn, e);
-    if (runs.length) items.push({ t: "text", runs, m });
+    const fx = e.shadow && !shadow ? [{ type: "dropShadow", color: "#000000", alpha: e.shadow.alpha, blur: e.shadow.blur, dx: e.shadow.x, dy: e.shadow.y }] : null;
+    items.push({ t: "group", items: [...(e.shadow && shadow ? shadow(e, own) : []), ...own], m: ID, opacity: e.opacity ?? 1, blend: "normal", clip: null, isolate: true, ...(fx ? { fx } : {}) });
   }
   return { width: W, height: H, items };
+}
+
+/** What one object draws, in slide px, without its opacity and shadow. */
+function elementItems(deck, e, images, measureFn) {
+  const items = [];
+  const m = elementMatrix(e);
+  if (e.type === "chart") {
+    for (const it of chartItems(deck, e, measureFn)) items.push({ ...it, m: mul(m, it.m) });
+    return items;
+  }
+  if (e.type === "image") {
+    const img = images.get(e.media);
+    if (img) for (const it of pictureItems(e, img)) items.push({ ...it, m: mul(m, it.m) });
+    return items;
+  }
+  if (e.type === "table") {
+    const rows = e.rows.length, cols = e.rows[0].length;
+    const cw = e.w / cols, rh = e.h / rows;
+    e.rows.forEach((r, ri) => r.forEach((text, ci) => {
+      const cm = mul(m, [1, 0, 0, 1, ci * cw, ri * rh]);
+      const head = e.header && ri === 0;
+      items.push({ t: "path", d: M.shapePath("rect", cw, rh), rule: "nonzero", fill: solid(head ? deck.theme.accent : e.fill), stroke: strokeOf(e.stroke, 1), m: cm });
+      const cell = { ...e, text, ph: undefined, w: cw, h: rh, style: { ...e.style, bullets: false, valign: "middle", bold: head || e.style.bold, color: head ? "#ffffff" : e.style.color } };
+      const runs = textRuns(deck, cell, measureFn, { w: cw, h: rh });
+      if (runs.length) items.push({ t: "text", runs, m: cm });
+    }));
+    return items;
+  }
+  if (e.type === "shape" || e.fill || e.gradient || (e.stroke && e.strokeWidth)) {
+    const line = e.type === "shape" && e.shape === "line";
+    items.push(path(M.outline(e), line ? null : e.gradient ? L.gradientPaint(e.gradient, e.w, e.h) : solid(e.fill), strokeOf(e.stroke, e.strokeWidth, e.dash), m));
+    if (L.arrowHeads(e)) items.push(path(L.arrowHeads(e), solid(e.stroke), null, m));
+  }
+  const runs = textRuns(deck, e, measureFn, e);
+  if (runs.length) items.push({ t: "text", runs, m });
+  return items;
 }
 
 /** Display-list items of a chart element in its local box (0..w, 0..h). `measureFn(font, text)` measures text. */
@@ -211,8 +240,28 @@ const visible = (deck) => deck.slides.filter((s) => !s.hidden);
 export async function deckToPdf(deck, { title = "" } = {}) {
   const [{ measure }, { displayListsToPdf }] = await Promise.all([import("../../core/fonts.js"), import("../toolkit/export.js")]);
   const images = await decodeImages(deck, { rgba: true });
-  const pages = visible(deck).map((s) => slideDisplayList(deck, s, images, measure));
-  return displayListsToPdf(pages.length ? pages : [slideDisplayList(deck, deck.slides[0], images, measure)], { title });
+  const { renderToCanvas } = await import("../../engine/backends/canvas.js");
+  const opts = { shadow: (e, items) => shadowImage(deck.size, e, items, renderToCanvas) };
+  const pages = visible(deck).map((s) => slideDisplayList(deck, s, images, measure, opts));
+  return displayListsToPdf(pages.length ? pages : [slideDisplayList(deck, deck.slides[0], images, measure, opts)], { title });
+}
+
+let shadows = 0;
+/** The shadow of an object as a picture item. */
+function shadowImage({ w, h }, e, items, renderToCanvas) {
+  const { x, y, blur, alpha } = e.shadow;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(w);
+  c.height = Math.ceil(h);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (blur) ctx.filter = `blur(${blur / 2}px)`;
+  ctx.drawImage(renderToCanvas({ width: w, height: h, items }, { scale: 1 }), x, y);
+  ctx.filter = "none";
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = `rgb(0 0 0 / ${alpha})`;
+  ctx.fillRect(0, 0, c.width, c.height);
+  const img = { id: `shadow-${++shadows}`, width: c.width, height: c.height, source: c, rgba: ctx.getImageData(0, 0, c.width, c.height).data };
+  return [{ t: "image", img, m: [w / c.width, 0, 0, h / c.height, 0, 0], smooth: true }];
 }
 
 async function pngOf(deck, slide, images, width) {

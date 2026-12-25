@@ -7,13 +7,16 @@
 //               skipTitle (bool: no footer on "title" layout slides) } }
 //   Ph      = [role, fx, fy, fw, fh]: a layout's placeholder box as fractions of the slide; `layouts` holds only the
 //               layouts the user edited (the rest come from LAYOUTS)
-//   Slide   = { id, ord (fractional key), layout, background: null | { color } | { media }, elements: Element[],
-//               notes: string, transition: { type: "none"|"fade"|"slide", duration: s }, hidden?: true,
+//   Slide   = { id, ord (fractional key), layout, background: null | { color } | { gradient } | { media, video? }
+//               (video: a media id; `media` is its still picture), elements: Element[], section?: string (a section
+//               with this name starts here), notes: string, transition: { type (TRANSITIONS), duration: s }, hidden?: true,
 //               hideMaster?: true (no master graphics; the footer stays), anims?: Anim[] (object animations, anim.js) }
 //   Element = { id, z (fractional key), type: "text"|"shape"|"image"|"table"|"chart", x, y, w, h, rot (degrees), ph?,
 //               text?: string ("\n" separates paragraphs), style?: TextStyle, spans?: Span[], levels?: number[]
 //               (list level 0-8 per paragraph; missing = 0),
-//               shape?: "rect"|"roundRect"|"ellipse"|"triangle"|"diamond"|"arrow"|"line", fill?, stroke?, strokeWidth?,
+//               shape? (look.js ▸ SHAPES), fill?, stroke?, strokeWidth?, dash?, gradient? (wins over fill), opacity?,
+//               shadow?, path? (shape "path"), crop?, mask? (image), group? (elements with one group id belong
+//               together), twin? (the element this one was copied from with its slide; pairs objects for Morph),
 //               media? (image), rows?: string[][] (table), flipH?, flipV?,
 //               chart? (engine/layout/chart-data.js definition with a data snapshot), source?: { doc, sheet, range } }
 //   TextStyle = { font?, size (pt), color?, bold?, italic?, underline?, align: "left"|"center"|"right"|"justify",
@@ -31,6 +34,9 @@ import { keyBetween, isKey } from "../../collab/fractional.js";
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { localeTag } from "../../i18n/index.js";
 import { animsOf, normAnims } from "./anim.js";
+import { SHAPES, normLook, normGradient, luma } from "./look.js";
+export { SHAPES, shapePath, outline } from "./look.js";
+export { align, distribute, group, ungroup, withGroups } from "./objects.js";
 
 export const SLIDES_VERSION = 1;
 export const SIZES = { "16:9": { w: 960, h: 540 }, "4:3": { w: 960, h: 720 }, "16:10": { w: 960, h: 600 } };
@@ -57,7 +63,6 @@ export const LAYOUTS = [
   { id: "title-only", name: "Title only", ph: [["title", 0.06, 0.06, 0.88, 0.16]] },
   { id: "blank", name: "Blank", ph: [] },
 ];
-export const SHAPES = ["rect", "roundRect", "ellipse", "triangle", "diamond", "arrow", "line"];
 export const PH_ROLES = ["title", "subtitle", "body", "body2"];
 export const CHART_KINDS = ["column", "bar", "line", "area", "pie", "donut", "stacked-column", "scatter"];
 export const MASTER_ID = "@master";
@@ -65,7 +70,7 @@ export const LAYOUT_PREFIX = "@layout:";
 export const SPAN_KEYS = ["bold", "italic", "underline", "color", "font", "size"];
 export const MAX_LEVEL = 8;
 export const DATE_FORMATS = ["short", "long", "full"];
-export const TRANSITIONS = ["none", "fade", "slide"];
+export const TRANSITIONS = ["none", "fade", "slide", "wipe", "cover", "zoom", "morph"];
 
 const PH_STYLE = {
   title: { size: 40, bold: true, align: "left", valign: "middle" },
@@ -134,6 +139,7 @@ export function normElement(e) {
   if (e?.ph) out.ph = String(e.ph).slice(0, 16);
   if (e?.flipH) out.flipH = true;
   if (e?.flipV) out.flipV = true;
+  Object.assign(out, normLook(e || {}, type));
   if (type === "text" || type === "shape") {
     out.text = typeof e.text === "string" ? e.text : "";
     out.style = normStyle(e.style, out.ph);
@@ -145,8 +151,11 @@ export function normElement(e) {
     const levels = normLevels(e.levels, out.text);
     if (levels.length) out.levels = levels;
   }
-  if (type === "shape") out.shape = SHAPES.includes(e.shape) ? e.shape : "rect";
-  if (type === "image") out.media = String(e.media || "");
+  if (type === "shape") out.shape = SHAPES.includes(e.shape) && (e.shape !== "path" || out.path) ? e.shape : "rect";
+  if (type === "image") {
+    out.media = String(e.media || "");
+    if (color(e.stroke) && num(e.strokeWidth) > 0) Object.assign(out, { stroke: color(e.stroke), strokeWidth: clamp(num(e.strokeWidth), 0, 100) });
+  }
   if (type === "table") {
     const rows = Array.isArray(e.rows) && e.rows.length ? e.rows : [[""]];
     const cols = Math.max(1, ...rows.map((r) => (Array.isArray(r) ? r.length : 0)));
@@ -164,6 +173,14 @@ export function normElement(e) {
   return out;
 }
 
+function normBackground(bg) {
+  if (!bg) return null;
+  const gradient = normGradient(bg.gradient);
+  if (gradient) return { gradient };
+  if (color(bg.color)) return { color: color(bg.color) };
+  return bg.media ? { media: String(bg.media), ...(bg.video ? { video: String(bg.video) } : {}) } : null;
+}
+
 export function normSlide(s) {
   const bg = s?.background;
   const anims = normAnims(s?.anims, newId);
@@ -171,10 +188,11 @@ export function normSlide(s) {
     id: typeof s?.id === "string" && s.id ? s.id.slice(0, 64) : newId("s"),
     ord: s?.ord,
     layout: layoutOf(s?.layout).id,
-    background: bg && color(bg.color) ? { color: color(bg.color) } : bg?.media ? { media: String(bg.media) } : null,
+    background: normBackground(bg),
     elements: fixOrder((Array.isArray(s?.elements) ? s.elements : []).map(normElement), "z"),
     notes: typeof s?.notes === "string" ? s.notes : "",
     transition: { type: TRANSITIONS.includes(s?.transition?.type) ? s.transition.type : "none", duration: clamp(num(s?.transition?.duration, 0.5), 0.1, 5) },
+    ...(typeof s?.section === "string" && s.section.trim() ? { section: s.section.trim().slice(0, 120) } : {}),
     ...(s?.hidden ? { hidden: true } : {}),
     ...(s?.hideMaster ? { hideMaster: true } : {}),
     ...(anims.length ? { anims: fixOrder(anims, "ord") } : {}),
@@ -420,7 +438,7 @@ export function duplicateSlide(deck, id) {
   if (i < 0) return { deck, id: null };
   const s = deck.slides[i];
   const ids = new Map(s.elements.map((e) => [e.id, newId()]));
-  const copy = { ...s, id: newId("s"), ord: undefined, elements: s.elements.map((e) => ({ ...e, id: ids.get(e.id) })), anims: copyAnims(animsOf(s), ids) };
+  const copy = { ...s, id: newId("s"), ord: undefined, elements: s.elements.map((e) => ({ ...e, id: ids.get(e.id), twin: e.twin || e.id })), section: undefined, anims: copyAnims(animsOf(s), ids) };
   return { deck: insertSlide(deck, copy, i + 1), id: copy.id };
 }
 
@@ -473,9 +491,19 @@ export function deleteElements(deck, slideId, ids) {
   return updateSlide(deck, slideId, (s) => ({ elements: fixOrder(s.elements.filter((e) => !set.has(e.id)), "z"), anims: s.anims?.filter((a) => !set.has(a.el)) }));
 }
 
+/** Copies of grouped objects form groups of their own. */
+export function regroup(els) {
+  const names = new Map();
+  return els.map((e) => {
+    if (!e.group) return e;
+    if (!names.has(e.group)) names.set(e.group, newId("g"));
+    return { ...e, group: names.get(e.group) };
+  });
+}
+
 export function duplicateElements(deck, slideId, ids, offset = 16) {
   const s = slideById(deck, slideId);
-  const copies = s.elements.filter((e) => ids.includes(e.id)).map((e) => ({ ...e, id: newId(), z: undefined, x: e.x + offset, y: e.y + offset }));
+  const copies = regroup(s.elements.filter((e) => ids.includes(e.id)).map((e) => ({ ...e, id: newId(), z: undefined, twin: undefined, x: e.x + offset, y: e.y + offset })));
   const map = new Map(s.elements.filter((e) => ids.includes(e.id)).map((e, i) => [e.id, copies[i].id]));
   const next = updateSlide(deck, slideId, (x) => ({ elements: fixOrder([...x.elements, ...copies], "z"), anims: [...(x.anims || []), ...copyAnims(animsOf(x), map)] }));
   return { deck: next, ids: copies.map((c) => c.id) };
@@ -498,25 +526,6 @@ export function arrange(deck, slideId, ids, how) {
       if (set.has(list[i].id) && j >= 0 && j < list.length && !set.has(list[j].id)) [list[i], list[j]] = [list[j], list[i]];
     }
     return list;
-  });
-}
-
-/** Aligns elements to each other (2+) or to the slide (1): left, center, right, top, middle, bottom. */
-export function align(deck, slideId, ids, how) {
-  const s = slideById(deck, slideId);
-  const els = s.elements.filter((e) => ids.includes(e.id));
-  if (!els.length) return deck;
-  const box = els.length === 1 ? { x: 0, y: 0, w: deck.size.w, h: deck.size.h } : bounds(els);
-  return updateElements(deck, slideId, ids, (e) => {
-    switch (how) {
-      case "left": return { x: box.x };
-      case "center": return { x: Math.round(box.x + (box.w - e.w) / 2) };
-      case "right": return { x: box.x + box.w - e.w };
-      case "top": return { y: box.y };
-      case "middle": return { y: Math.round(box.y + (box.h - e.h) / 2) };
-      case "bottom": return { y: box.y + box.h - e.h };
-      default: return {};
-    }
   });
 }
 
@@ -551,9 +560,22 @@ export function applyLayout(deck, slideId, layoutId) {
   });
 }
 
+/** Gives the deck a theme. Objects in one of the old theme's colors take the new color of the same role. */
 export function applyTheme(deck, themeId, overrides = {}) {
   const t = theme(themeId);
-  return normalizeDeck({ ...deck, theme: { ...t, ...overrides, id: t.id } });
+  const next = normalizeDeck({ ...deck, theme: { ...t, ...overrides, id: t.id } });
+  const from = deck.theme, to = next.theme;
+  const map = new Map(["text", "bg", "accent2", "accent"].filter((k) => from?.[k] && from[k] !== to[k]).map((k) => [from[k], to[k]]));
+  if (!map.size) return next;
+  const c = (v) => map.get(v) || v;
+  const grad = (g) => g && { ...g, stops: g.stops.map((s) => ({ ...s, color: c(s.color) })) };
+  const el = (e) => ({
+    ...e, ...(e.fill ? { fill: c(e.fill) } : {}), ...(e.stroke ? { stroke: c(e.stroke) } : {}), ...(e.gradient ? { gradient: grad(e.gradient) } : {}),
+    ...(e.style?.color ? { style: { ...e.style, color: c(e.style.color) } } : {}),
+    ...(e.spans ? { spans: e.spans.map((s) => (s.color ? { ...s, color: c(s.color) } : s)) } : {}),
+  });
+  const bg = (b) => (b?.color ? { color: c(b.color) } : b?.gradient ? { gradient: grad(b.gradient) } : b);
+  return { ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, elements: next.master.elements.map(el) } };
 }
 
 export function addMedia(deck, { bytes, mime, name = "", w = 0, h = 0 }) {
@@ -565,7 +587,7 @@ export function addMedia(deck, { bytes, mime, name = "", w = 0, h = 0 }) {
 export function pruneMedia(deck) {
   const used = new Set();
   for (const s of deck.slides) {
-    if (s.background?.media) used.add(s.background.media);
+    for (const id of [s.background?.media, s.background?.video]) if (id) used.add(id);
     for (const e of s.elements) if (e.media) used.add(e.media);
   }
   for (const e of deck.master?.elements || []) if (e.media) used.add(e.media);
@@ -791,11 +813,6 @@ export function slideChart(deck, e) {
   const dark = luma(t.bg) < 0.45;
   return { ...e.chart, options: { ...e.chart.options, fontFamily: t.body, textColor: t.text, theme: dark ? "dark" : "light", palette: e.chart.options.palette === "default" ? [t.accent, t.accent2, "#64748b", "#10b981", "#ef4444", "#8b5cf6"] : e.chart.options.palette, background: null } };
 }
-const luma = (hex) => {
-  const v = parseInt(String(hex || "#ffffff").slice(1), 16);
-  return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
-};
-
 /** Replaces a chart element's data snapshot (refresh from its spreadsheet). */
 export function setChartData(deck, slideId, elementId, chart) {
   return updateElements(deck, slideId, [elementId], (e) => ({ chart: { ...e.chart, ...chart, options: { ...e.chart.options, ...(chart.options || {}) } } }));
@@ -835,32 +852,6 @@ export function exportDeck(deck, now = new Date()) {
 
 // ---------------------------------------------------------------- geometry (shared by the DOM, PDF and PNG renderers)
 
-const K = 0.5523;
-/** Outline of a shape in a w×h box as display-list path commands ([["M", x, y], ["L" …], ["C" …], ["Z"]]). */
-export function shapePath(shape, w, h) {
-  switch (shape) {
-    case "ellipse": {
-      const rx = w / 2, ry = h / 2;
-      return [["M", w, ry], ["C", w, ry + ry * K, rx + rx * K, h, rx, h], ["C", rx - rx * K, h, 0, ry + ry * K, 0, ry], ["C", 0, ry - ry * K, rx - rx * K, 0, rx, 0], ["C", rx + rx * K, 0, w, ry - ry * K, w, ry], ["Z"]];
-    }
-    case "roundRect": {
-      const r = Math.min(w, h) * 0.16667, c = r * (1 - K);
-      return [["M", r, 0], ["L", w - r, 0], ["C", w - c, 0, w, c, w, r], ["L", w, h - r], ["C", w, h - c, w - c, h, w - r, h], ["L", r, h], ["C", c, h, 0, h - c, 0, h - r], ["L", 0, r], ["C", 0, c, c, 0, r, 0], ["Z"]];
-    }
-    case "triangle":
-      return [["M", w / 2, 0], ["L", w, h], ["L", 0, h], ["Z"]];
-    case "diamond":
-      return [["M", w / 2, 0], ["L", w, h / 2], ["L", w / 2, h], ["L", 0, h / 2], ["Z"]];
-    case "arrow": {
-      const head = Math.min(w * 0.5, h);
-      return [["M", 0, h * 0.25], ["L", w - head, h * 0.25], ["L", w - head, 0], ["L", w, h / 2], ["L", w - head, h], ["L", w - head, h * 0.75], ["L", 0, h * 0.75], ["Z"]];
-    }
-    case "line":
-      return [["M", 0, 0], ["L", w, h]];
-    default:
-      return [["M", 0, 0], ["L", w, 0], ["L", w, h], ["L", 0, h], ["Z"]];
-  }
-}
 export const pathToSvg = (d) => d.map(([c, ...a]) => c + a.map((v) => Math.round(v * 100) / 100).join(" ")).join("");
 
 /** Effective text style: theme fonts and colors fill the gaps. */

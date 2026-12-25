@@ -13,6 +13,10 @@ import { officeItemAnchor } from "../../collab/anchors.js";
 import { setPanelSlot } from "../../ui/panels/slots.js";
 import { ribbon, button, colorPicker, fontControls, dragGesture, officeContextMenu, openDialog } from "../toolkit/ui.js";
 import * as M from "./model.js";
+import * as L from "./look.js";
+import * as O from "./objects.js";
+import * as G from "./gestures.js";
+import { createSelectionBar, createLookPanel, shapeMenu, themeColors } from "./look-panel.js";
 import { MediaUrls, slideNode, scaledSlide, elementNode } from "./slide-dom.js";
 
 let stylesLoaded = false;
@@ -22,16 +26,6 @@ function ensureStyles() {
   document.head.append(h("link", { rel: "stylesheet", href: new URL("styles/office-slides.css", document.baseURI).href }));
 }
 
-const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
-const SHAPE_ITEMS = [
-  { value: "rect", label: "Rectangle", icon: "square" },
-  { value: "roundRect", label: "Rounded rectangle", icon: "app" },
-  { value: "ellipse", label: "Ellipse", icon: "circle" },
-  { value: "triangle", label: "Triangle", icon: "triangle" },
-  { value: "diamond", label: "Diamond", icon: "diamond" },
-  { value: "arrow", label: "Arrow", icon: "arrow-right" },
-  { value: "line", label: "Line", icon: "slash-lg" },
-];
 const ALIGN_ITEMS = [
   { value: "left", label: "Align left edges", icon: "align-start" },
   { value: "center", label: "Align centers", icon: "align-center" },
@@ -40,6 +34,9 @@ const ALIGN_ITEMS = [
   { value: "top", label: "Align tops", icon: "align-top" },
   { value: "middle", label: "Align middles", icon: "align-middle" },
   { value: "bottom", label: "Align bottoms", icon: "align-bottom" },
+  "-",
+  { value: "distributeH", label: "Distribute horizontally", icon: "distribute-horizontal" },
+  { value: "distributeV", label: "Distribute vertically", icon: "distribute-vertical" },
 ];
 const EXPORT_ITEMS = [
   { value: "pptx", label: "PowerPoint presentation (.pptx)" },
@@ -72,6 +69,7 @@ export class SlidesView {
     this.sel = new Set();
     this.mode = "normal";
     this.scale = 1;
+    this.zoom = 1;
     this.thumbCache = new Map(); // slide id → { slide, theme, node }
     this.editing = null;
     this.build();
@@ -99,16 +97,18 @@ export class SlidesView {
 
   build() {
     const cmd = (icon, label, id, args) => button({ icon, label, onClick: () => this.run(id, args) });
+    const theme = () => themeColors(this.deck);
     this.fonts = fontControls({ onFamily: (font) => this.run("slides.format", { style: { font } }), onSize: (size) => this.run("slides.format", { style: { size } }) });
-    this.textColor = colorPicker({ label: "Text color", icon: "fonts", value: "#000000", onPick: (color) => this.run("slides.format", { style: { color } }) });
-    this.fillColor = colorPicker({ label: "Fill color", icon: "paint-bucket", value: null, allowNone: true, onPick: (fill) => this.run("slides.format", { fill }) });
-    this.lineColor = colorPicker({ label: "Outline color", icon: "border-style", value: null, allowNone: true, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
-    this.bgColor = colorPicker({ label: "Slide background", icon: "image-alt", value: null, allowNone: true, onPick: (color) => this.run("slides.background", { color }) });
+    this.textColor = colorPicker({ label: "Text color", icon: "fonts", value: "#000000", theme, onPick: (color) => this.run("slides.format", { style: { color } }) });
+    this.fillColor = colorPicker({ label: "Fill color", icon: "paint-bucket", value: null, allowNone: true, theme, onPick: (fill) => this.run("slides.format", { fill, gradient: null }) });
+    this.lineColor = colorPicker({ label: "Outline color", icon: "border-style", value: null, allowNone: true, theme, onPick: (stroke) => this.run("slides.format", { stroke, ...(stroke ? { strokeWidth: Math.max(1, this.selected[0]?.strokeWidth || 0) } : {}) }) });
+    this.bgColor = colorPicker({ label: "Slide background", icon: "image-alt", value: null, allowNone: true, theme, onPick: (color) => this.run("slides.background", { color }) });
     this.toggles = {
       bold: button({ icon: "type", label: "Bold", toggle: true, onClick: () => this.run("slides.bold") }),
       italic: button({ icon: "type-italic", label: "Italic", toggle: true, onClick: () => this.run("slides.italic") }),
       underline: button({ icon: "type-underline", label: "Underline", toggle: true, onClick: () => this.run("slides.underline") }),
       bullets: button({ icon: "list-ul", label: "Bullets", toggle: true, onClick: () => this.run("slides.bullets") }),
+      look: button({ icon: "sliders", label: "Format panel", toggle: true, onClick: () => this.run("slides.formatPanel") }),
       anims: button({ icon: "list-ol", label: "Animations panel", toggle: true, onClick: () => this.run("slides.animations") }),
       sorter: button({ icon: "grid-3x3-gap", label: "Slide sorter", toggle: true, onClick: () => this.run("slides.sorter") }),
     };
@@ -124,19 +124,22 @@ export class SlidesView {
       ] },
       { id: "insert", label: "Insert", items: [
         cmd("fonts", "Text box", "slides.insertText"),
-        menuButton({ icon: "square", label: "Shape", items: SHAPE_ITEMS, onPick: (shape) => this.run("slides.insertShape", { shape }) }),
+        shapeMenu({ icon: "square", label: "Shape", shapes: L.SHAPES.filter((s) => s !== "path"), onPick: (shape) => this.run("slides.insertShape", { shape }) }),
+        cmd("star", "Icon…", "slides.insertIcon"),
         cmd("image", "Picture…", "slides.insertImage"),
         cmd("table", "Table", "slides.insertTable"),
         cmd("bar-chart", "Chart from spreadsheet…", "slides.insertChart"),
       ] },
       { id: "text", label: "Text", items: [this.fonts.el, this.toggles.bold, this.toggles.italic, this.toggles.underline, this.textColor.el, cmd("text-left", "Align left", "slides.alignLeft"), cmd("text-center", "Center", "slides.alignCenter"), cmd("text-right", "Align right", "slides.alignRight"), this.toggles.bullets, cmd("text-indent-right", "Decrease list level", "slides.levelDown"), cmd("text-indent-left", "Increase list level", "slides.levelUp")] },
-      { id: "shape", label: "Shape", items: [this.fillColor.el, this.lineColor.el] },
+      { id: "shape", label: "Shape", items: [this.fillColor.el, this.lineColor.el, this.toggles.look] },
       { id: "arrange", label: "Arrange", items: [
         cmd("front", "Bring to front", "slides.front"),
         cmd("back", "Send to back", "slides.back"),
         cmd("layer-forward", "Bring forward", "slides.forward"),
         cmd("layer-backward", "Send backward", "slides.backward"),
-        menuButton({ icon: "align-center", label: "Align", items: ALIGN_ITEMS, onPick: (how) => this.run("slides.align", { how }) }),
+        menuButton({ icon: "align-center", label: "Align", items: ALIGN_ITEMS, onPick: (how) => (how.startsWith("distribute") ? this.run(`slides.${how}`) : this.run("slides.align", { how })) }),
+        cmd("intersect", "Group", "slides.group"),
+        cmd("union", "Ungroup", "slides.ungroup"),
         cmd("arrow-clockwise", "Rotate 90°", "slides.rotate"),
       ] },
       { id: "design", label: "Design", items: [
@@ -159,7 +162,8 @@ export class SlidesView {
     this.notes = h("textarea.of-sl-notes", { "aria-label": t("Speaker notes"), placeholder: t("Click to add speaker notes"), spellcheck: "true" });
     this.bannerText = h("span");
     this.banner = h("div.of-sl-banner", { hidden: true, role: "status" }, h("sl-icon", { name: "layout-wtf", "aria-hidden": "true" }), this.bannerText, h("sl-button", { size: "small", onclick: () => this.run("slides.closeMaster") }, t("Close master view")));
-    this.main = h("div.of-sl-main", this.banner, this.stage, this.notes);
+    this.bar = createSelectionBar(this);
+    this.main = h("div.of-sl-main", this.banner, this.stage, this.notes, this.bar.el);
     this.row = h("div.of-sl-row", this.main); // the Animations panel opens beside the canvas
     this.split = { el: this.row }; // the slide thumbnails are a dockable panel (slides-thumbs, docs/workspaces.md)
     this.sorter = h("div.of-sl-sorter", { role: "listbox", "aria-label": t("Slide sorter"), hidden: true, tabindex: "0" });
@@ -199,6 +203,7 @@ export class SlidesView {
     this.syncControls();
     this.anims?.refresh();
     if (this.anims) this.drawSelection();
+    this.look?.refresh();
     this.app.emit("officestatus");
   }
 
@@ -241,27 +246,36 @@ export class SlidesView {
     if (!this.canvas) return;
     const { w, h: hh } = this.deck.size;
     const pad = 32;
-    const s = Math.max(0.05, Math.min((this.stage.clientWidth - pad) / w, (this.stage.clientHeight - pad) / hh));
+    const s = Math.max(0.05, Math.min((this.stage.clientWidth - pad) / w, (this.stage.clientHeight - pad) / hh)) * this.zoom;
     this.scale = Number.isFinite(s) && s > 0 ? s : 1;
     this.canvas.style.transform = `scale(${this.scale})`;
     this.frame.style.width = `${w * this.scale}px`;
     this.frame.style.height = `${hh * this.scale}px`;
     this.canvas.style.setProperty("--of-sl-inv", String(1 / this.scale));
+    this.stage.classList.toggle("is-zoomed", this.zoom > 1);
+    this.bar.update();
+  }
+
+  /** Zooms the canvas; 1 fits the slide into the window. `at`: the point (client px) that stays in place. */
+  setZoom(z, at = null) {
+    const p = at && this.toSlide(at);
+    this.zoom = Math.max(1, Math.min(8, z));
+    this.fit();
+    if (!p) return;
+    const r = this.canvas.getBoundingClientRect();
+    this.stage.scrollLeft += r.left + p.x * this.scale - at.clientX;
+    this.stage.scrollTop += r.top + p.y * this.scale - at.clientY;
+    this.bar.update();
   }
 
   drawSelection() {
     if (!this.overlay) return;
-    const els = this.selected;
-    this.overlay.replaceChildren(...els.map((e) => {
-      const box = h("div.of-sl-sel", { "data-id": e.id, style: { left: `${e.x}px`, top: `${e.y}px`, width: `${e.w}px`, height: `${Math.max(e.h, 1)}px`, transform: `rotate(${e.rot || 0}deg)` } });
-      if (els.length === 1 && !this.editing) {
-        for (const k of HANDLES) box.append(h(`div.of-sl-handle.is-${k}`, { "data-handle": k, "aria-hidden": "true" }));
-        box.append(h("div.of-sl-handle.is-rot", { "data-handle": "rot", "aria-hidden": "true" }));
-      }
-      return box;
-    }));
+    if (this.cropping && !this.sel.has(this.cropping)) this.cropping = null;
+    this.guides = null;
+    this.overlay.replaceChildren(...G.selectionFrames(this));
     if (this.anims && !this.editing) drawAnimMarks(this, this.overlay, this.anims.current);
     for (const n of this.canvas.querySelectorAll(".of-sl-el")) n.classList.toggle("is-selected", this.sel.has(n.dataset.id));
+    this.bar.update();
   }
 
   syncControls() {
@@ -301,14 +315,16 @@ export class SlidesView {
     const i = M.slideIndex(this.deck, this.cur) + d;
     if (i >= 0 && i < this.deck.slides.length) this.goTo(this.deck.slides[i].id);
   }
-  select(ids, add = false) {
+  /** `deep`: exactly these objects; otherwise the other members of their groups come along. */
+  select(ids, add = false, deep = false) {
     this.lastTextSel = null;
     if (!add) this.sel.clear();
-    for (const id of ids) this.sel.add(id);
+    for (const id of deep ? ids : O.withGroups(this.slide, ids)) this.sel.add(id);
     this.stopPreview();
     this.anims?.follow();
     this.drawSelection();
     this.syncControls();
+    this.look?.follow();
     this.app.emit("officestatus");
   }
 
@@ -396,26 +412,39 @@ export class SlidesView {
       if (ev.button !== 0 || this.editing?.node.contains(ev.target)) return;
       if (this.editing) this.finishEditing();
       const handle = ev.target.closest?.(".of-sl-handle");
-      if (handle) return this.startHandle(ev, handle.dataset.handle);
+      if (handle) return G.startHandle(this, ev, handle.dataset.handle);
+      if (ev.target.closest?.(".of-sl-crop-grip")) return G.moveCrop(this, ev);
       const elNode = ev.target.closest?.(".of-sl-el");
       if (!elNode || !this.canvas.contains(elNode)) {
         if (this.canvas?.contains(ev.target) || ev.target === st || ev.target === this.frame) this.startMarquee(ev);
         return;
       }
       const id = elNode.dataset.id;
+      if (this.painter) return this.paintFormat(id);
+      if (this.cropping === id) return G.moveCrop(this, ev);
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
-        if (this.sel.has(id)) this.sel.delete(id);
-        else this.sel.add(id);
-        this.select([...this.sel]);
+        const own = O.withGroups(this.slide, [id]);
+        if (this.sel.has(id)) this.select([...this.sel].filter((x) => !own.includes(x)), false, true);
+        else this.select([id], true);
       } else if (!this.sel.has(id)) this.select([id]);
       st.focus({ preventScroll: true });
-      this.startMove(ev);
+      G.startMove(this, ev);
     });
+    st.addEventListener("wheel", (ev) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      this.setZoom(this.zoom * Math.exp(-ev.deltaY / 300), ev);
+    }, { passive: false });
+    st.addEventListener("scroll", () => this.bar.update(), { passive: true });
     st.addEventListener("dblclick", (ev) => {
       // pointer capture during the first click retargets the event to the stage: hit-test the point instead
       const hit = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
       const elNode = hit.closest?.(".of-sl-el");
-      if (elNode) this.editText(elNode.dataset.id, hit.closest("td, th"));
+      if (!elNode || this.cropping) return void G.endCrop(this);
+      const e = this.slide.elements.find((x) => x.id === elNode.dataset.id);
+      if (e?.type === "image") return G.startCrop(this, e.id);
+      if (e?.group && (e.type === "chart" || (e.type === "shape" && e.shape === "line"))) return this.select([e.id], false, true);
+      this.editText(elNode.dataset.id, hit.closest("td, th"));
     });
     st.addEventListener("contextmenu", (ev) => {
       const elNode = ev.target.closest?.(".of-sl-el");
@@ -424,6 +453,10 @@ export class SlidesView {
       officeContextMenu(this.app, ev, "office-slides", { view: this, target: this.sel.size ? "element" : "slide" });
     });
     st.addEventListener("keydown", (ev) => this.onKey(ev));
+    // the frame shows where the keyboard is after Tab, not after a shortcut during work with the mouse
+    st.addEventListener("keyup", (ev) => ev.key === "Tab" && ev.target === st && !this.sel.size && (st.dataset.ring = "1"));
+    st.addEventListener("blur", () => delete st.dataset.ring);
+    st.addEventListener("pointerdown", () => delete st.dataset.ring, true);
     st.addEventListener("paste", (ev) => this.onPaste(ev));
     st.addEventListener("dragover", (ev) => ev.dataTransfer?.types?.includes("Files") && ev.preventDefault());
     st.addEventListener("drop", async (ev) => {
@@ -437,6 +470,11 @@ export class SlidesView {
 
   /** Live preview of element boxes during a gesture (DOM only); the model changes once at the end. */
   preview(boxes) {
+    const all = this.overlay.querySelector(".of-sl-sel.is-all");
+    if (all && boxes.length > 1) {
+      const b = M.bounds(boxes.map((x) => x[1]));
+      Object.assign(all.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+    }
     for (const [id, b] of boxes) {
       for (const n of [this.canvas.querySelector(`.of-sl-el[data-id="${CSS.escape(id)}"]`), this.overlay.querySelector(`.of-sl-sel[data-id="${CSS.escape(id)}"]`)]) {
         if (!n) continue;
@@ -445,10 +483,12 @@ export class SlidesView {
         n.style.width = `${b.w}px`;
         n.style.height = `${Math.max(1, b.h)}px`;
         n.style.transform = `rotate(${b.rot || 0}deg)${n.classList.contains("of-sl-el") && (b.flipH || b.flipV) ? ` scale(${b.flipH ? -1 : 1}, ${b.flipV ? -1 : 1})` : ""}`;
-        const svg = n.querySelector?.(":scope > .of-sl-svg");
-        if (svg && (b.w !== svg.width.baseVal.value || b.h !== svg.height.baseVal.value)) {
-          const e = this.slide.elements.find((x) => x.id === id);
-          svg.replaceWith(elementNode(this.deck, { ...e, ...b }, this.urls).querySelector(".of-sl-svg"));
+        const e = this.slide.elements.find((x) => x.id === id);
+        if (n.classList.contains("of-sl-sel")) {
+          if (this.cropping === id) n.querySelector(".of-sl-ghost")?.replaceWith(G.ghost(this, { ...e, ...b }));
+        } else if (e && (b.w !== e.w || b.h !== e.h || b.crop !== e.crop || n.dataset.resized)) {
+          n.dataset.resized = "1"; // outlines, crops and lettering follow the new size
+          n.replaceChildren(...elementNode(this.deck, { ...e, ...b }, this.urls, { hints: true }).childNodes);
         }
       }
     }
@@ -458,94 +498,24 @@ export class SlidesView {
     const st = this.stage;
     st.setPointerCapture?.(ev.pointerId);
     const start = this.toSlide(ev);
-    const move = (e) => onMove(this.toSlide(e), start, e);
+    const move = (e) => {
+      this.busy = true;
+      this.bar.el.hidden = true;
+      onMove(this.toSlide(e), start, e);
+    };
     const up = (e) => {
+      this.busy = false;
+      this.cancelGesture = null;
       st.removeEventListener("pointermove", move);
       st.removeEventListener("pointerup", up);
       st.removeEventListener("pointercancel", up);
+      if (e.type === "cancel") return this.renderStage();
       onEnd(this.toSlide(e), start, e);
     };
+    this.cancelGesture = () => up({ type: "cancel" });
     st.addEventListener("pointermove", move);
     st.addEventListener("pointerup", up);
     st.addEventListener("pointercancel", up);
-  }
-
-  snap(v, targets, tol = 6 / this.scale) {
-    for (const tv of targets) if (Math.abs(v - tv) <= tol) return tv - v;
-    return null;
-  }
-
-  startMove(ev) {
-    const els = this.selected;
-    const starts = new Map(els.map((e) => [e.id, { ...e }]));
-    const { w, h: hh } = this.deck.size;
-    const others = this.slide.elements.filter((e) => !this.sel.has(e.id));
-    const xs = [0, w / 2, w, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
-    const ys = [0, hh / 2, hh, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
-    const b0 = M.bounds(els);
-    let last = null;
-    this.gesture(ev, (p, s, e) => {
-      let dx = p.x - s.x, dy = p.y - s.y;
-      if (!last && Math.hypot(dx, dy) * this.scale < 3) return;
-      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
-      if (!e.altKey) {
-        const sx = [b0.x + dx, b0.x + dx + b0.w / 2, b0.x + dx + b0.w].map((v) => this.snap(v, xs)).find((v) => v != null);
-        const sy = [b0.y + dy, b0.y + dy + b0.h / 2, b0.y + dy + b0.h].map((v) => this.snap(v, ys)).find((v) => v != null);
-        if (sx != null) dx += sx;
-        if (sy != null) dy += sy;
-      }
-      last = { dx: Math.round(dx), dy: Math.round(dy) };
-      this.preview(els.map((el) => [el.id, { ...starts.get(el.id), x: starts.get(el.id).x + last.dx, y: starts.get(el.id).y + last.dy }]));
-    }, () => {
-      if (!last || (!last.dx && !last.dy)) return;
-      this.commit("Move", M.updateElements(this.deck, this.slide.id, [...starts.keys()], (el) => ({ x: starts.get(el.id).x + last.dx, y: starts.get(el.id).y + last.dy })));
-    });
-  }
-
-  startHandle(ev, kind) {
-    const e = this.selected[0];
-    if (!e) return;
-    const rad = ((e.rot || 0) * Math.PI) / 180;
-    const cos = Math.cos(rad), sin = Math.sin(rad);
-    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-    let next = null;
-    ev.stopPropagation();
-    this.gesture(ev, (p, s, pe) => {
-      if (kind === "rot") {
-        let a = (Math.atan2(p.y - cy, p.x - cx) * 180) / Math.PI + 90;
-        if (!pe.shiftKey) {
-          const snapTo = Math.round(a / 15) * 15;
-          if (Math.abs(snapTo - a) < 4) a = snapTo;
-        }
-        next = { ...e, rot: Math.round(((a % 360) + 360) % 360) };
-      } else {
-        // pointer delta in the element's own (unrotated) frame
-        const dx = p.x - s.x, dy = p.y - s.y;
-        const lx = dx * cos + dy * sin, ly = -dx * sin + dy * cos;
-        let L = 0, T = 0, R = e.w, B = e.h;
-        if (kind.includes("w")) L += lx;
-        if (kind.includes("e")) R += lx;
-        if (kind.includes("n")) T += ly;
-        if (kind.includes("s")) B += ly;
-        const keep = pe.shiftKey !== (e.type === "image") && kind.length === 2 && e.h > 0;
-        if (keep) {
-          const ratio = e.w / e.h;
-          const w2 = Math.abs(R - L), h2 = Math.abs(B - T);
-          if (w2 / ratio > h2) kind.includes("n") ? (T = B - w2 / ratio) : (B = T + w2 / ratio);
-          else kind.includes("w") ? (L = R - h2 * ratio) : (R = L + h2 * ratio);
-        }
-        const flipH = R < L, flipV = B < T && e.shape === "line";
-        const w = Math.max(e.shape === "line" ? 1 : 8, Math.abs(R - L)), hh = Math.max(e.shape === "line" ? 0 : 8, Math.abs(B - T));
-        const mx = (L + R) / 2 - e.w / 2, my = (T + B) / 2 - e.h / 2;
-        const ncx = cx + mx * cos - my * sin, ncy = cy + mx * sin + my * cos;
-        next = { ...e, x: Math.round(ncx - w / 2), y: Math.round(ncy - hh / 2), w: Math.round(w), h: Math.round(hh), ...(flipH ? { flipH: !e.flipH } : {}), ...(flipV ? { flipV: !e.flipV } : {}) };
-      }
-      this.preview([[e.id, next]]);
-    }, () => {
-      if (!next) return;
-      const { x, y, w, h: hh, rot, flipH, flipV } = next;
-      this.commit(kind === "rot" ? "Rotate" : "Resize", M.updateElements(this.deck, this.slide.id, [e.id], { x, y, w, h: hh, rot, flipH, flipV }));
-    });
   }
 
   startMarquee(ev) {
@@ -572,7 +542,7 @@ export class SlidesView {
     const e = this.slide.elements.find((x) => x.id === id);
     if (!e || e.type === "image" || e.type === "chart" || (e.type === "shape" && e.shape === "line")) return;
     this.finishEditing();
-    this.select([id]);
+    this.select([id], false, true);
     const node = this.canvas.querySelector(`.of-sl-el[data-id="${CSS.escape(id)}"]`);
     let target;
     if (e.type === "table") {
@@ -747,17 +717,30 @@ export class SlidesView {
       const [dx, dy] = arrows[k];
       this.commit("Move", M.updateElements(this.deck, this.slide.id, [...this.sel], (e) => ({ x: e.x + dx, y: e.y + dy })), { coalesce: `nudge:${[...this.sel].join(",")}` });
     } else if ((k === "Delete" || k === "Backspace") && this.sel.size) this.run("slides.delete");
-    else if (k === "Escape") this.select([]);
+    else if (k === "Escape") {
+      if (this.cancelGesture) this.cancelGesture();
+      else if (this.painter) this.setPainter(null);
+      else if (!G.endCrop(this)) this.select([]);
+    } else if (k === "Enter" && this.cropping) G.endCrop(this);
     else if (k === "Enter" && this.sel.size === 1) this.editText([...this.sel][0]);
     else if (k === "Tab" && this.slide.elements.length) {
       const els = this.slide.elements;
-      const i = els.findIndex((e) => this.sel.has(e.id));
-      this.select([els[(i + (ev.shiftKey ? els.length - 1 : 1) + els.length) % els.length].id]);
-      if (i < 0 && ev.shiftKey) this.select([els.at(-1).id]);
+      const step = ev.shiftKey ? -1 : 1;
+      const mine = els.map((e, i) => (this.sel.has(e.id) ? i : -1)).filter((i) => i >= 0);
+      let i = mine.length ? mine.at(step) + step : step > 0 ? 0 : els.length - 1;
+      if (step > 0 && mine.length) i = mine.at(-1) + 1;
+      else if (mine.length) i = mine[0] - 1;
+      this.select([els[(i + els.length) % els.length].id]);
     } else if (k === "PageDown" || (!this.sel.size && (k === "ArrowDown" || k === "ArrowRight"))) this.step(1);
     else if (k === "PageUp" || (!this.sel.size && (k === "ArrowUp" || k === "ArrowLeft"))) this.step(-1);
     else if (mod && k.toLowerCase() === "a") this.select(this.slide.elements.map((e) => e.id));
     else if (mod && k.toLowerCase() === "d") this.run("slides.duplicate");
+    else if (mod && k.toLowerCase() === "g") this.run(ev.shiftKey ? "slides.ungroup" : "slides.group");
+    else if (mod && ev.shiftKey && k.toLowerCase() === "c") this.run("slides.copyFormat");
+    else if (mod && ev.shiftKey && k.toLowerCase() === "v") this.run("slides.pasteFormat");
+    else if (mod && (k === "+" || k === "=")) this.setZoom(this.zoom * 1.25);
+    else if (mod && k === "-") this.setZoom(this.zoom / 1.25);
+    else if (mod && k === "0") this.setZoom(1);
     else if (mod && k.toLowerCase() === "c") this.run("slides.copy");
     else if (mod && k.toLowerCase() === "x") this.run("slides.cut");
     else if (mod && ["b", "i", "u"].includes(k.toLowerCase())) this.run({ b: "slides.bold", i: "slides.italic", u: "slides.underline" }[k.toLowerCase()]);
@@ -804,8 +787,8 @@ export class SlidesView {
     if (!clipboard) return;
     let deck = { ...this.deck, media: { ...this.deck.media, ...clipboard.media } };
     const ids = [];
-    for (const e of clipboard.elements) {
-      const r = M.addElement(deck, this.slide.id, { ...e, id: M.newId(), x: e.x + 16, y: e.y + 16 });
+    for (const e of M.regroup(clipboard.elements)) {
+      const r = M.addElement(deck, this.slide.id, { ...e, id: M.newId(), twin: undefined, x: e.x + 16, y: e.y + 16 });
       deck = r.deck;
       ids.push(r.id);
     }
@@ -830,10 +813,21 @@ export class SlidesView {
     this.editText(id);
   }
 
+  /** The middle of the slide, or beside it when something was just put there. */
+  freeSpot(w, hh) {
+    const at = { x: Math.round((this.deck.size.w - w) / 2), y: Math.round((this.deck.size.h - hh) / 2) };
+    while (at.x + w < this.deck.size.w && this.slide.elements.some((e) => Math.abs(e.x - at.x) < 4 && Math.abs(e.y - at.y) < 4)) {
+      at.x += 24;
+      at.y += 24;
+    }
+    return at;
+  }
+
   insertShape(shape = "rect") {
-    const { w, h: hh } = this.deck.size;
     const line = shape === "line";
-    this.insertElement("Insert Shape", { type: "shape", shape, x: Math.round(w / 2 - 100), y: Math.round(hh / 2 - (line ? 0 : 75)), w: 200, h: line ? 0 : 150, fill: line ? null : this.deck.theme.accent, stroke: line ? this.deck.theme.text : null, strokeWidth: line ? 3 : 0, style: { align: "center", valign: "middle", color: line ? null : "#ffffff" } });
+    const square = ["ellipse", "star", "heart", "ring", "plus", "pentagon", "octagon", "diamond"].includes(shape);
+    const w = square ? 160 : 200, hh = line ? 0 : square ? 160 : shape === "pill" ? 64 : 130;
+    this.insertElement("Insert Shape", { type: "shape", shape, ...this.freeSpot(w, hh), w, h: hh, fill: line ? null : this.deck.theme.accent, stroke: line ? this.deck.theme.text : null, strokeWidth: line ? 3 : 0, style: { align: "center", valign: "middle", color: line ? null : L.inkOn(this.deck.theme.accent) } });
   }
 
   insertTable(rows = 3, cols = 3) {
@@ -858,7 +852,7 @@ export class SlidesView {
   // ------------------------------------------------------------------ formatting helpers used by commands
 
   /** Applies a patch to the selection, or to every text element of the slide when nothing is selected. */
-  format(patch, label = "Format") {
+  format(patch, label = "Format", opts) {
     const ts = this.lastTextSel;
     if (ts && ts.slide === this.slide.id && patch.style && !patch.fill && !patch.stroke && Object.keys(patch.style).every((k) => M.SPAN_KEYS.includes(k))) {
       this.lastTextSel = null;
@@ -867,8 +861,65 @@ export class SlidesView {
     const ids = this.sel.size ? [...this.sel] : patch.style ? this.slide.elements.filter((e) => e.style).map((e) => e.id) : [];
     if (!ids.length) return;
     if (this.editing) this.finishEditing();
-    this.commit(label, M.updateElements(this.deck, this.slide.id, ids, patch));
+    this.commit(label, M.updateElements(this.deck, this.slide.id, ids, (e) => this.fitPatch(e, patch)), opts);
   }
+  /** Leaves out what an object cannot have: a fill for lines and pictures, a mask for anything but pictures. */
+  fitPatch(e, patch) {
+    const p = { ...patch };
+    if (e.type === "image" || e.type === "chart" || (e.type === "shape" && e.shape === "line")) (delete p.fill, delete p.gradient);
+    if (e.type !== "image") (delete p.mask, delete p.crop);
+    if (e.type === "image" && e.w !== undefined && "mask" in p && ["ellipse", "ring", "star", "heart", "pentagon", "octagon", "plus"].includes(p.mask) && !e.mask) {
+      // round and star shapes start from a square part of the picture
+      const m = this.deck.media[e.media], side = Math.min(e.w, e.h);
+      if (m?.w) Object.assign(p, { crop: L.refitCrop(e, m.w, m.h, side, side), x: Math.round(e.x + (e.w - side) / 2), y: Math.round(e.y + (e.h - side) / 2), w: side, h: side });
+    }
+    if (p.style && !e.style) delete p.style;
+    return p;
+  }
+
+  // ------------------------------------------------------------------ format painter, crop, picture backgrounds
+
+  /** With a format in hand the next click on an object applies it; Escape puts it down. */
+  setPainter(f) {
+    this.painter = f;
+    this.stage.classList.toggle("is-painting", !!f);
+    if (f) this.app.toast(t("Click an object to give it this look."), "primary", 3000);
+    this.bar.update();
+  }
+  paintFormat(id) {
+    const f = this.painter;
+    this.setPainter(null);
+    this.select([id]);
+    this.commit("Paste Format", O.applyFormat(this.deck, this.slide.id, [...this.sel], f));
+  }
+  toggleCrop() {
+    if (this.cropping) G.endCrop(this);
+    else G.startCrop(this, this.selected.find((e) => e.type === "image")?.id);
+  }
+  setCrop(crop) {
+    const e = this.selected[0];
+    const f = L.cropBox(e);
+    this.commit("Crop", M.updateElements(this.deck, this.slide.id, [e.id], crop ? { crop } : { crop: null, x: Math.round(e.x + f.x), y: Math.round(e.y + f.y), w: Math.round(f.w), h: Math.round(f.h) }));
+  }
+  /** Makes a picture fill the whole slide, behind everything else. */
+  fillSlide() {
+    const e = this.selected.find((x) => x.type === "image");
+    const m = e && this.deck.media[e.media];
+    if (!e) return;
+    const { w, h: hh } = this.deck.size;
+    const d = M.updateElements(this.deck, this.slide.id, [e.id], { x: 0, y: 0, w, h: hh, rot: 0, mask: null, crop: m?.w ? L.coverCrop(m.w, m.h, w, hh) : null });
+    this.commit("Fill the Slide", M.arrange(d, this.slide.id, [e.id], "back"));
+  }
+  async replaceImage(bytes, name) {
+    const { sniffImage, imageSize } = await import("../../engine/office/media.js");
+    const e = this.selected.find((x) => x.type === "image");
+    const mime = sniffImage(bytes, name);
+    if (!e || !mime) return this.app.toast(t("“{name}” is not a picture OpenFini can place.", { name }), "warning");
+    const sz = imageSize(bytes, mime) || { w: 0, h: 0 };
+    const m = M.addMedia(this.deck, { bytes, mime, name, w: sz.w, h: sz.h });
+    this.commit("Replace Picture", M.updateElements(m.deck, this.slide.id, [e.id], { media: m.id, crop: L.coverCrop(sz.w, sz.h, e.w, e.h) }));
+  }
+
   toggleStyle(key, label) {
     const ts = this.lastTextSel;
     if (ts && ts.slide === this.slide.id && M.SPAN_KEYS.includes(key)) {
@@ -1021,6 +1072,7 @@ export class SlidesView {
   toggleAnimations(on = !this.anims) {
     if (on === !!this.anims) return;
     if (on) {
+      this.toggleLook(false);
       if (this.host.parentElement?.classList.contains("has-comments")) this.showComments?.(null, { toggle: true }); // one panel at a time
       this.anims = createAnimPanel(this);
       this.row.append(this.anims.el);
@@ -1032,6 +1084,25 @@ export class SlidesView {
       this.stage.focus();
     }
     this.toggles.anims.setAttribute("aria-pressed", String(on));
+    this.fit();
+    this.drawSelection();
+  }
+
+  /** The Format panel: the look of the selection, or of the slide. */
+  toggleLook(on = !this.look) {
+    if (on === !!this.look) return;
+    if (on) {
+      this.toggleAnimations(false);
+      if (this.host.parentElement?.classList.contains("has-comments")) this.showComments?.(null, { toggle: true });
+      this.look = createLookPanel(this);
+      this.row.append(this.look.el);
+      this.look.refresh();
+    } else {
+      this.look.el.remove();
+      this.look = null;
+      this.stage.focus();
+    }
+    this.toggles.look.setAttribute("aria-pressed", String(on));
     this.fit();
     this.drawSelection();
   }
