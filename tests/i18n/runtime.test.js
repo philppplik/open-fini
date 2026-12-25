@@ -79,3 +79,12 @@ test("new sheets are named in the language of the interface", async () => {
   assert.equal(defaultSheetName(2), "Tabelle2");
   await initI18n({ search: "", languages: ["en"] });
 });
+
+test("a long text of a foreign service cannot stall the translation of finished messages", async () => {
+  const { finished } = await import("../../app/src/i18n/finished.js");
+  const catalog = { "{a} · {b} · {c} · {d}": "{a} · {b} · {c} · {d}", "Saved {name}": "{name} gespeichert" };
+  assert.equal(finished("Saved a.txt", catalog, "de", (x) => x), "a.txt gespeichert");
+  const t0 = performance.now();
+  assert.equal(finished(" · ".repeat(50_000) + "\n", catalog, "de", (x) => x), null);
+  assert.ok(performance.now() - t0 < 500);
+});

@@ -117,16 +117,17 @@ export function readText(node, text) {
   return { value: value + (params.length ? literal(rest) : unescapeJs(rest)), params };
 }
 
-const PLURAL = /^\s*\(?([^?]+?)\)?\s*(===|==|!==|!=|>)\s*1\s*\?\s*("[^"]*")\s*:\s*("[^"]*")\s*$/;
+const PLURAL = /^\(?([^?]+?)\)? ?(===|==|!==|!=|>) ?1 ?\? ?("[^"]*") ?: ?("[^"]*")$/; // on code in one line
 
 /** `${n} layer${n === 1 ? "" : "s"}` is one plural message: "{n, plural, one {# layer} other {# layers}}". */
 export function mergePlurals({ value, params }) {
   let plural = false;
-  for (const q of params.filter((p) => PLURAL.test(p.code))) {
-    const m = PLURAL.exec(q.code);
+  const line = (code) => code.trim().replace(/\s+/g, " ");
+  for (const q of params.filter((p) => PLURAL.test(line(p.code)))) {
+    const m = PLURAL.exec(line(q.code));
     let [one, other] = [JSON.parse(m[3]), JSON.parse(m[4])];
     if (m[2] === "!==" || m[2] === "!=" || m[2] === ">") [one, other] = [other, one];
-    const count = params.find((p) => p.code.trim() === m[1].trim());
+    const count = params.find((p) => line(p.code) === m[1].trim());
     const found = count && new RegExp(`\\{${count.name}\\}((?:(?!\\{)[\\s\\S])*?)\\{${q.name}\\}([\\p{L}]*)`, "u").exec(value);
     if (found) {
       value = `${value.slice(0, found.index)}{${count.name}, plural, one {#${found[1]}${one}${found[2]}} other {#${found[1]}${other}${found[2]}}}${value.slice(found.index + found[0].length)}`;
