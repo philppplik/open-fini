@@ -1,12 +1,17 @@
 // Batch Export & Rename: pure logic (file names, templates, bulk rename, ZIP writer). No OpenFini API in here.
-// The packer strips `export` and prepends this file to main.js / panel.js; keep it import-free.
+// The packer strips `export` and prepends this file to main.js / panel.js; its only import is the shared text helper.
+import { N_, tr } from "../../_shared/text.js";
+
+/** The ways to change upper and lower case, as people read them. */
+export const CASES = { keep: N_("Keep as is"), lower: N_("lower case"), upper: N_("UPPER CASE"), title: N_("Title Case"), kebab: N_("kebab-case"), snake: N_("snake_case") };
 
 export const STRINGS = {
   title: "Batch Export & Rename",
   nothing: "Nothing to export: select layers, or choose pages.",
-  exported: "Exported {n} files.",
-  renamed: "Renamed {n} layers.",
+  exported: "{n, plural, one {# file exported.} other {# files exported.}}",
+  renamed: "{n, plural, one {# layer renamed.} other {# layers renamed.}}",
   noRename: "No layer names would change.",
+  badRegex: "This is not a valid regular expression: {error}",
 };
 
 export const DEFAULT_TEMPLATE = "{name}@{scale}x";
@@ -94,6 +99,17 @@ export function applyCase(s, mode) {
     case "kebab": return words().join("-").toLowerCase();
     case "snake": return words().join("_").toLowerCase();
     default: return s;
+  }
+}
+
+/** Why a "find" expression cannot be used, or null. */
+export function regexError(o = {}) {
+  if (!o.find || !o.regex) return null;
+  try {
+    new RegExp(o.find);
+    return null;
+  } catch (err) {
+    return tr(STRINGS.badRegex, { error: err.message.replace(/^Invalid regular expression:\s*/, "") });
   }
 }
 
@@ -186,7 +202,13 @@ export async function runExport(api, o) {
 /** Renames the selected layers (set_style name, one tool call per distinct new name). Returns the plan. */
 export async function runRename(api, o, { apply = true } = {}) {
   const { selection } = await api.document.readSelection();
+  const bad = regexError(o);
+  if (bad) throw new Error(bad);
   const plan = renamePlan(selection, o);
-  if (apply) for (const p of plan) if (p.changed) await api.document.callTool("set_style", { ids: [p.id], name: p.to });
+  if (apply && plan.some((p) => p.changed)) {
+    await api.document.group("Rename Layers", async () => {
+      for (const p of plan) if (p.changed) await api.document.callTool("set_style", { ids: [p.id], name: p.to });
+    });
+  }
   return plan;
 }

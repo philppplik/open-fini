@@ -19,7 +19,7 @@ export const T = (d) => ({ anyOf: [{ type: "number" }, { type: "string" }], desc
 export const IDS = (d = "Clip ids from scene_describe") => ({ type: "array", items: { type: "string" }, minItems: 1, description: d });
 const OBJ = (d, props) => ({ type: "object", description: d, ...(props ? { properties: props } : {}) });
 const TEXT_STYLE = OBJ("Text style: font, size, weight (100-900), italic, color, align (left, center, right), lineHeight, tracking, stroke, strokeW, bg (box color), bgPad, bgRadius, shadow, boxW (wrap width, 0 = none), anim { in, inDur, out, outDur } with in/out from scene_catalog textAnimations");
-const PROPS = OBJ("Clip properties: name, x, y (layer center in sequence pixels), scale, sx, sy, rot (degrees), opacity (0-1), blend, crop { l, t, r, b } (fractions), mask { shape: rect|ellipse, x, y, w, h (fractions of the layer), feather, invert } or null, text (string), style (text style), shape { kind, w, h, fill, stroke, strokeW, radius, points }, color (solid), volume, pan, fadeIn, fadeOut, muted. A number replaces keyframes of that property.");
+const PROPS = OBJ("Clip properties: name, x, y (layer center in sequence pixels), scale, sx, sy, rot (degrees), opacity (0-1), blend, crop { l, t, r, b } (fractions), mask { shape: rect|ellipse, x, y, w, h (fractions of the layer), feather, invert } or null, text (string), style (text style), shape { kind, w, h, fill, stroke, strokeW, radius, points }, color (solid), volume, pan, fadeIn, fadeOut, muted, view (3D scene clips) { camera (id or null), transparent }. A number replaces keyframes of that property.");
 
 export function sceneTools(app, ctxS = {}) {
   return [

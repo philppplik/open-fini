@@ -2,13 +2,16 @@
 // something drawable or audible. One store per open scene document; nothing here is saved.
 //
 //   probeMedia(bytes, name, mime)        → { kind, mime, name, duration, w, h, hasAudio, bytes }   (import)
-//   createMediaStore(getModel, onReady)  → store
+//   createMediaStore(getModel, onReady, { preference })  → store   `preference()`: the renderer for 3D scene clips
 //     store.source(mediaId, time, clip)  → <video> | ImageBitmap | null   the compositor's provider (viewer)
 //     store.setPlaying(playing, rate)    video elements follow the transport; time-remapped clips play from a cache
 //                                        of decoded frames around the playhead (filled ahead in the playing direction)
 //     store.frameAt(mediaId, time, { fast }) → Promise<CanvasImageSource|null>   frame-accurate (export, analysis,
 //                                        tools); `fast` decodes sequentially with WebCodecs (scene/decode.js) where it can
 //     store.releaseReaders()             closes the export's decoders
+//     store.worldLoad(mediaId)           → Promise<{ model, facts }>   the 3D scene of an item (scene/world-frames.js)
+//     store.problems()                   Map media id → why a 3D scene could not be drawn
+//     store.worldNotes()                 what the 3D renderer had to do differently (English, for t())
 //     store.audio(mediaId)               → Promise<AudioBuffer|null>         decoded once, cached
 //     store.peaks(mediaId)               → Promise<{ rate, data: Float32Array }|null>   waveform (100 values / s)
 //     store.thumb(mediaId, time, h)      → canvas | null (returns null and calls onReady when it becomes available)
@@ -96,7 +99,7 @@ export async function probeMedia(bytes, name, mime = "") {
   return item;
 }
 
-export function createMediaStore(getModel, onReady = () => {}) {
+export function createMediaStore(getModel, onReady = () => {}, { preference = () => "auto" } = {}) {
   const urls = new Map(); // media id → object URL
   const images = new Map(); // media id → ImageBitmap | "loading" | "failed"
   const videos = new Map(); // clip id → { el, media }
@@ -111,6 +114,17 @@ export function createMediaStore(getModel, onReady = () => {}) {
   let rate = 1;
   let dead = false;
   let actx = null;
+
+  // 3D scene clips: their frames come from the World renderer, loaded with the first one
+  let worlds = null;
+  let worldsReady = null;
+  const useWorlds = () => (worldsReady ||= import("./world-frames.js").then((m) => {
+    worlds = m.createWorldFrames({ getModel, onReady, preference });
+    if (dead) worlds.destroy();
+    else worlds.setPlaying(playing);
+    onReady();
+    return worlds;
+  }));
 
   const urlOf = (id) => {
     if (!urls.has(id)) {
@@ -285,9 +299,10 @@ export function createMediaStore(getModel, onReady = () => {}) {
 
   // one hidden element per media item for frame-accurate reads; requests are serialized. `fast`: decode the file
   // sequentially with WebCodecs where it can (the export: frames are asked for in increasing time)
-  function frameAt(id, time, { fast = false } = {}) {
+  function frameAt(id, time, { fast = false, ...world } = {}) {
     const md = getModel().media[id];
     if (!md) return Promise.resolve(null);
+    if (md.kind === "world") return useWorlds().then((w) => w.frame(id, time, { width: md.w, height: md.h, ...world }));
     if (fast && md.kind === "video" && md.bytes) {
       const rd = readerOf(readers, id);
       return rd.p.then(async (reader) => {
@@ -382,17 +397,19 @@ export function createMediaStore(getModel, onReady = () => {}) {
     return peakCache.get(id);
   }
 
-  function thumb(id, time, h = 40) {
+  function thumb(id, time, h = 40, clip = null) {
     const md = getModel().media[id];
     if (!md || md.kind === "audio") return null;
     const t = md.kind === "image" ? 0 : Math.round(time * 2) / 2;
-    const key = `${id}@${t}@${h}`;
+    const view = md.kind === "world" ? `@${md.duration}@${JSON.stringify(clip?.view || 0)}` : "";
+    const key = `${id}@${t}@${h}${view}`;
     const got = thumbs.get(key);
     if (got) return got === "loading" ? null : got;
     thumbs.set(key, "loading");
-    frameAt(id, t).then((src) => {
+    const tw = Math.max(1, Math.round((h * md.w) / (md.h || 1)));
+    frameAt(id, t, view ? { clip, width: tw * 2, height: h * 2, samples: 4 } : undefined).then((src) => {
       if (!src || dead) return thumbs.delete(key);
-      const w = Math.max(1, Math.round((h * md.w) / (md.h || 1)));
+      const w = tw;
       const c = document.createElement("canvas");
       c.width = w;
       c.height = h;
@@ -429,10 +446,12 @@ export function createMediaStore(getModel, onReady = () => {}) {
     source(id, time, clip) {
       const md = getModel().media[id];
       if (!md) return null;
+      if (md.kind === "world") return worlds ? worlds.source(id, time, clip) : void useWorlds() || null;
       return md.kind === "image" ? image(id) : md.kind === "video" ? video(id, time, clip) : null;
     },
     setPlaying(on, playRate = 1) {
       playing = on;
+      worlds?.setPlaying(on);
       rate = playRate;
       if (!on) for (const v of videos.values()) if (!v.el.paused) v.el.pause();
     },
@@ -443,6 +462,7 @@ export function createMediaStore(getModel, onReady = () => {}) {
      */
     prune(liveClipIds) {
       const now = performance.now();
+      worlds?.prune(liveClipIds);
       for (const [key, v] of videos) {
         if (!liveClipIds.has(key) || (videos.size > 12 && now - (v.used || 0) > 20000)) {
           v.el.pause();
@@ -472,12 +492,17 @@ export function createMediaStore(getModel, onReady = () => {}) {
       release(id);
     },
     frameAt,
+    worldLoad: (id) => useWorlds().then((w) => w.load(id)),
+    problems: () => worlds?.problems || new Map(),
+    worldNotes: () => worlds?.notes() || [],
+    worldStats: () => worlds?.stats() || null,
     audio,
     peaks,
     thumb,
     url: urlOf,
     destroy() {
       dead = true;
+      worlds?.destroy();
       for (const id of [...caches.keys(), ...cacheReaders.keys()]) dropCache(id);
       for (const r of readers.values()) r.r?.close();
       readers.clear();

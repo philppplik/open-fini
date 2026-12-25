@@ -66,9 +66,10 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini unpack <file> [folder]` | Unpacks a project into a folder (`--pretty` indents `document.json` for diffs in Git) |
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
-| `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `render` ([below](#world-scenes)) |
+| `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
+| `ofini extension <command>` | Tools of the built-in extensions: `list`, `show`, `run` ([below](#extensions)) |
 | `ofini mcp [--file <design> [--write]]` | MCP server for Proto designs over stdio: relays to the desktop app, or serves one file headless ([below](#mcp-server)) |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
 | `ofini version` | Version, document format, JavaScript engine and platform |
@@ -242,6 +243,7 @@ the format's defaults). `ofini new world <file> [--template empty|studio|product
 | `ofini world materials <file> --add <id> [--to nodes] (--out \| --in-place)` | Puts a starter material into a scene and gives it to objects |
 | `ofini world apply <file> <ops.json\|->` | World operations as one all-or-nothing batch (`--out`, `--in-place` or `--dry-run`; `--seed`) |
 | `ofini world diff <a> <b>` | Structural diff; exit code 1 when they differ |
+| `ofini world send <scene> --to <film.ofini> [--camera] [--transparent] [--from S] [--until S] [--start S] [--copy] [--out]` | Puts the scene on the timeline of a film as a linked clip; a film that shows it already gets the new version |
 | `ofini world render <file> --preview [--camera] [--size WxH] [--time S] [--turntable N] [--out]` | PNG from the software rasterizer (approximate); `--time` shows the animation at that second |
 
 Current limits:
@@ -303,6 +305,23 @@ ofini world render shot.ofini --preview --turntable 36 --out frames/
 ofini world convert chair.glb chair.stl
 ofini world lint 'scenes/*.ofini' --format sarif > world.sarif   # CI annotations
 ```
+
+## Extensions
+
+`ofini extension run <extension>[/tool] [name=value…]` runs the tools of the extensions that ship with OpenFini
+([list](bundled-extensions.md)) with the options, limits and checks of their panels. Drawings are written as SVG.
+
+```bash
+ofini extension list                               # extensions and tools
+ofini extension show code-maker                    # options, defaults and allowed values
+ofini extension run code-maker kind=wifi network=Cafe password=secret -o wifi.svg
+ofini extension run box-maker kind=tray length=80 width=60 height=25 -o tray.svg
+ofini extension run pattern-maker/css kind=waves   # text goes to standard output
+```
+
+`name=@file` takes the value from a text file, `--args '{"size":40}'` takes JSON, `--json` returns the result with its checks. Exit code 1
+means that a check failed (for example a QR code lighter than its background); warnings are printed and keep exit code 0. Tools marked
+`(app)` work on an open document and end with exit code 4.
 
 ## MCP server
 

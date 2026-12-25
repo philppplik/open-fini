@@ -2,6 +2,15 @@
 // Installing always shows the user the permission dialog; the assistant can never consent on the user's behalf.
 import { tool, S } from "./helpers.js";
 
+/** The declared commands, and "open" for an extension with a panel. */
+function commandsOf(m) {
+  const c = m?.contributes;
+  if (!c) return [];
+  const list = c.commands.map((x) => ({ id: x.id, title: x.title, studios: x.studios }));
+  if (c.panels?.length && !list.some((x) => x.id === "open")) list.push({ id: "open", title: "Open Panel", studios: c.panels[0].studios });
+  return list;
+}
+
 export function extensionTools(app) {
   const host = async () => {
     await app.extensionsReady;
@@ -21,7 +30,7 @@ export function extensionTools(app) {
           state: e.state,
           error: e.error || undefined,
           permissions: e.rec.granted,
-          commands: (e.manifest?.contributes.commands || []).map((c) => ({ id: c.id, title: c.title, studios: c.studios })),
+          commands: commandsOf(e.manifest),
           vibeTools: h.vibeToolInfos().filter((t) => t.ext === e.id).map((t) => t.name),
         })),
       };
@@ -33,9 +42,9 @@ export function extensionTools(app) {
       const h = await host();
       const ext = h.get(a.extension);
       if (!ext?.valid || ext.state === "disabled") throw new Error(`“${a.extension}” is not installed or not enabled. Call list_extensions.`);
-      if (!ext.manifest.contributes.commands.some((c) => c.id === a.command)) throw new Error(`“${a.extension}” has no command “${a.command}”.`);
-      await h.runCommand(a.extension, a.command, a.args);
-      return { ok: true };
+      if (!commandsOf(ext.manifest).some((c) => c.id === a.command)) throw new Error(`“${a.extension}” has no command “${a.command}”.`);
+      const result = await h.runCommand(a.extension, a.command, a.args, { strict: true });
+      return { ok: true, ...(result == null ? {} : { result }) };
     }, { needsApproval: (a) => `Run the command “${a.command}” of the extension “${a.extension}”?` }),
 
     tool("install_extension_from_url", "Downloads an OpenFini extension package (.ofext, https only) and installs it. The user always sees the extension's permissions and must confirm in a dialog; you cannot approve for them.", {

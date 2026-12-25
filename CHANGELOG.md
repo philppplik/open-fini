@@ -6,6 +6,47 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
+  - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
+  - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
+  - *Calendar & Paper Maker*: calendars, plans, ruled, squared, dotted, isometric and music paper.
+  - *Cards on a Sheet*: business cards, labels or name badges on one sheet with crop marks.
+  - *Box & Envelope Maker*: cutting patterns that fit your content.
+  - *Technical Shapes*: gears, bolts, discs with holes, rulers and protractors in exact millimeters.
+- `ofini extension list | show | run`: the tools of the built-in extensions on the command line ([guide](docs/cli.md#extensions)).
+- **Talk to OpenFini** ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app), [ADR 0046](docs/adr/0046-voice-control.md)): press *Talk* at the bottom of the window and say "open World Studio", "make the headline bigger", "undo that" or "stop", in German or English. These commands need no language model. Everything else goes to the assistant, which answers in short spoken sentences. "No, the other one" corrects it. Deleting, sharing and other risky actions wait until you name the thing or click; the microphone is off until you press it.
+- **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
+- **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
+- **World Studio and Scene Studio: a graphics problem is no dead end** ([user guide](docs/world-studio.md#when-something-goes-wrong)): the 3D view and final renders start again, draw in parts or change to WebGL 2 by themselves. If that is not enough, a sentence says what happened and one button goes on. A stopped export continues with its finished frames, and a file that could not be saved is kept.
+- **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
+
+### Changed
+- For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
+- **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
+- Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
+- For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
+
+### Fixed
+- **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
+- **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
+- Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.
+- Extensions can only call the assistant's tools that read or change open documents. Tools that run programs, use the network, files, the clipboard or other tools are closed to them; before, some of these could be called without the question the assistant has to ask.
+- The assistant gets the result of an extension command, and the reason when it failed, instead of always "ok".
+- The list of available extensions uses the whole window, and the chart presets keep their layout.
+- **Code: work with files can be undone.** Deleting, renaming, importing and replacing in files take one Ctrl+Z, and a deleted file has an *Undo* button in its message; before, a deleted file was gone for good. Dropping a picture on the page no longer replaces another one with the same name. The first style of an element is one undo step.
+- **Code: new folders show up** in the Explorer and are saved with the document. Files with Windows line ends keep them, and selecting an element marks the right code; uploaded files in the old Windows encoding keep their umlauts.
+- **Vibe: chats keep their messages.** Starting to edit a message, then writing in another chat cut that chat off; a retry that could not start dropped the old answer. The list of chats no longer ends at 80, and two OpenFini windows no longer remove each other's chats from it.
+- Proto: layers copied to another design arrive with their components, variables, styles and images. Before, pasting was refused as soon as a layer used one of them, and a pasted component lost the connection between its properties and its layers.
+- Ctrl+S (⌘S) saves while you type a text on the Proto canvas and in multi-line fields of the panels, with what you just typed.
+- Umlauts and accents survive when an SVG or web page saved in an older Windows encoding is imported into Proto or opened as a drawing.
+- The PDF import dialog and the import report follow the language of the app.
+- Icons that were missing: headings 4 to 6 in the Code Studio elements, the Proto plugin commands and one entry of *What's New*.
+- Office: Ctrl+K opens the command palette in spreadsheets, slides and whiteboards; there it did nothing, because it is *Link* in text documents.
+- Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
+- Mail merge: file names of single letters have no double spaces where a character is not allowed.
+- German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that
@@ -163,6 +204,11 @@ could get lost while saving and closing, and graphics memory that grew with ever
 - The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
+
+## [1.3.3] — Security update for LaTeX projects
+
+### Fixed
+- **Security: compiling a LaTeX project no longer runs its settings file.** latexmk runs a `latexmkrc` in the project as a program, so a project from somebody else could start code on your computer. The desktop app now ignores such files ([user guide](docs/latex.md)).
 
 ## [1.3.2] — Your work stays safe
 

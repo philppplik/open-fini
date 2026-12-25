@@ -12,6 +12,9 @@ export const DEFAULT_VOICE = () => ({
   stt: "system", // off | system (the browser's or OS recognizer, as the microphone button always used; Chromium sends audio to an online service) | local (downloaded model)
   sttModel: "", // id from SPEECH_MODELS for stt = local
   voiceMode: false, // voice chat: speak replies and send dictated messages when you stop talking
+  lang: "", // the language spoken to the voice bar ("" = the language of the interface)
+  answers: true, // the voice bar reads short answers aloud
+  told: false, // the person has read where speech becomes text and started listening
 });
 export const normalizeVoice = (v) => ({ ...DEFAULT_VOICE(), ...(v || {}) });
 

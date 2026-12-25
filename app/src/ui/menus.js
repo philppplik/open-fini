@@ -244,6 +244,7 @@ export function createMenubar(app) {
       dd.classList.toggle("hidden", !show || !!app.customize?.isMenuHidden(dd.dataset.menu));
     }
   };
+  app.on("openmenu", (label) => (label ? dropdowns.find((dd) => dd.dataset.menu === label)?.show() : openDd?.hide())); // voice control
   app.on("locale", () => {
     for (const b of bar.querySelectorAll(".of-menubtn")) b.textContent = t(b.dataset.src);
   });

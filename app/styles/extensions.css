@@ -1,6 +1,5 @@
 /* Extensions: manager dialog, consent dialog, contributed dock panels. Uses the --of-* tokens, so it follows every theme. */
 
-.of-ext { display: flex; flex-direction: column; gap: 10px; height: min(640px, 70vh); }
 .of-ext-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .of-ext-toolbar__sp { flex: 1; }
 .of-ext-body { display: grid; grid-template-columns: 270px 1fr; gap: 12px; min-height: 0; flex: 1; }
@@ -37,15 +36,16 @@
 .of-ext-consent__src { color: var(--of-text-dim); font-size: var(--of-fs-sm); word-break: break-all; }
 .of-ext-consent__warn, .of-ext-warn { padding: 8px 10px; border-radius: var(--of-radius-sm); background: var(--of-bg-input); border: 1px solid var(--of-border-soft); font-size: var(--of-fs-sm); }
 .of-ext-perms { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.of-ext-perm { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: start; }
+.of-ext-perm { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
+.of-ext-perm sl-icon { margin-top: 2px; font-size: 16px; color: var(--of-text-dim); }
+.of-ext-perm.risk-high sl-icon { color: var(--of-danger); }
 .of-ext-perm small { display: block; }
-.of-ext-perm__risk { text-align: center; font-size: var(--of-fs-xs); padding: 2px 0; border-radius: 4px; border: 1px solid var(--of-border); color: var(--of-text-dim); }
-.of-ext-perm.risk-high .of-ext-perm__risk { color: var(--of-danger); border-color: var(--of-danger); }
-.of-ext-perm.risk-medium .of-ext-perm__risk { color: var(--of-accent); border-color: var(--of-accent); }
 .of-ext-form { display: grid; gap: 12px; }
 
 /* contributed dock panels */
 .of-extpanel { height: 100%; min-height: 160px; display: flex; }
+.of-extpanel__stopped { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; }
+.of-extpanel__stopped p { margin: 0 0 4px; color: var(--of-text-dim); }
 .of-extpanel__frame { flex: 1; width: 100%; border: 0; background: var(--of-bg-panel); color-scheme: normal; }
 
 /* VS Code extension views (ui/extensions/vscode-views.js): tree views reuse the Explorer rows, webviews are frames */
@@ -63,20 +63,52 @@
 
 /* sl-dialog width (openDialog's inline --width does not reach the custom property) */
 .of-ext-manager { --width: min(980px, 94vw); }
-.of-ext-dialog { --width: min(560px, 94vw); }
+.of-ext-dialog { --width: min(480px, 94vw); }
 
-/* Available extensions gallery (ui/extensions/gallery.js) */
-.of-ext-gallery { overflow: auto; min-height: 0; flex: 1; }
-.of-ext-gallery[hidden], .of-ext-body[hidden] { display: none; }
-.of-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.of-gallery__card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--of-border); border-radius: var(--of-radius); background: var(--of-bg-raised); }
-.of-gallery__card p { margin: 0; color: var(--of-text-dim); font-size: var(--of-fs-sm); flex: 1; }
-.of-gallery__head { display: flex; gap: 10px; align-items: center; }
-.of-gallery__head sl-icon { font-size: 26px; color: var(--of-accent); }
-.of-gallery__head h3 { margin: 0; font-size: 14px; }
-.of-gallery__head small { color: var(--of-text-faint); }
-.of-gallery__chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
-.of-gallery__studio, .of-gallery__perm { font-size: 10px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--of-border-soft); color: var(--of-text-dim); }
-.of-gallery__perm.risk-medium { border-color: var(--of-accent); }
-.of-gallery__perm.risk-high { border-color: var(--of-danger); }
-.of-gallery__foot { display: flex; justify-content: flex-end; }
+/* the manager: head, cards, the page of one extension (ui/extensions/manager.js, detail.js) */
+.of-extm { display: flex; flex-direction: column; gap: 12px; height: min(660px, 72vh, 100dvh - 190px); container-type: inline-size; }
+.of-extm__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.of-extm__search { flex: 1 1 180px; min-width: 0; }
+.of-extm__studio { flex: 0 1 150px; min-width: 110px; }
+.of-extm__list { flex: 1; min-height: 0; overflow: auto; padding: 2px 4px 12px 2px; }
+.of-extm__list[hidden], .of-ext-vscode[hidden] { display: none; }
+.of-extm__back { margin-bottom: 10px; }
+.of-ext-vscode { flex: 1; min-height: 0; overflow: auto; }
+.of-extcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.of-extcard { position: relative; display: flex; flex-direction: column; border: 1px solid var(--of-border-soft); border-radius: var(--of-radius); background: var(--of-bg-raised); overflow: hidden; }
+.of-extcard:hover { border-color: var(--of-border); }
+.of-extcard .of-extp__pic { aspect-ratio: 2 / 1; border: 0; border-bottom: 1px solid var(--of-border-soft); border-radius: 0; }
+.of-extcard__body { flex: 1; display: grid; gap: 4px; align-content: start; padding: 10px 12px 4px; }
+.of-extcard h3 { margin: 0; font-size: 14px; }
+.of-extcard__open { all: unset; cursor: pointer; font-weight: 600; }
+.of-extcard__open::after { content: ""; position: absolute; inset: 0; } /* the whole card opens the page */
+.of-extcard__open:focus-visible::after { outline: 2px solid var(--of-accent); outline-offset: -2px; border-radius: var(--of-radius); }
+.of-extcard p { margin: 0; color: var(--of-text-dim); font-size: var(--of-fs-sm); }
+.of-extcard small { color: var(--of-text-dim); }
+.of-extcard__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 30px; padding: 6px 12px 10px; }
+.of-extcard__foot > :not(.of-ext-badge) { position: relative; z-index: 1; }
+.of-extcard__foot .of-ext-badge { margin-right: auto; }
+.of-extp__pic { display: grid; place-items: center; background: var(--of-bg-app); border: 1px solid var(--of-border-soft); border-radius: var(--of-radius); overflow: hidden; color: var(--of-accent); font-size: 34px; }
+.of-extp__pic img { width: 100%; height: 100%; object-fit: cover; }
+.of-extp { max-width: 760px; }
+.of-extp h2 { margin: 0 0 4px; font-size: 18px; }
+.of-extp h2:focus-visible { outline: none; } /* it only takes the focus so that a screen reader starts here */
+.of-extp h3 { margin: 20px 0 6px; font-size: var(--of-fs-sm); color: var(--of-text-dim); }
+.of-extp__head { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
+.of-extp__head .of-extp__pic { aspect-ratio: 2 / 1; align-self: start; }
+.of-extp__head p { margin: 0 0 12px; }
+.of-extp__main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.of-extp__on { display: inline-flex; align-items: center; gap: 8px; }
+.of-extp__where { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.of-extp__where li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+.of-extp__where sl-icon { margin-top: 2px; color: var(--of-text-dim); }
+.of-extp__where small { display: block; color: var(--of-text-dim); }
+.of-extp__error { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--of-danger); border-radius: var(--of-radius-sm); }
+.of-extp__error p { margin: 4px 0 0; white-space: pre-wrap; }
+.of-extp__foot { margin-top: 24px; }
+.of-extp__dev { margin-top: 20px; border-top: 1px solid var(--of-border-soft); padding-top: 10px; }
+.of-extp__dev > summary { cursor: pointer; color: var(--of-text-dim); }
+div.of-ext-perm { grid-template-columns: 20px 1fr auto; padding: 6px 0; border-bottom: 1px solid var(--of-border-soft); }
+@container (max-width: 520px) {
+  .of-extp__head { grid-template-columns: 1fr; }
+}

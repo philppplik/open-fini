@@ -20,6 +20,7 @@ import { vibeStore } from "./store.js";
 import { VibeSession } from "./session.js";
 import { WriteLock } from "./locks.js";
 import { FileJournal } from "./file-journal.js";
+import { Checkpoints } from "./checkpoints.js";
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
 const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs", "propose", "plan-answer", "fix"];
@@ -67,10 +68,13 @@ export class SessionView extends Emitter {
   undoTask(id) { return this.session.undoTask(id); }
   settings() { return this.session.settings(); }
   setOverrides(p) { return this.session.setOverrides(p); }
-  send(text, files) { return this.session.send(text, files); }
+  send(text, files, keep) { return this.session.send(text, files, keep); }
   abort() { return this.session.abort(); }
   undoLastRun(o) { return this.session.undoLastRun(o); }
   redoLastRun() { return this.session.redoLastRun(); }
+  stepsOf(run) { return this.session.stepsOf(run); }
+  undoStep(step, o) { return this.session.undoStep(step, o); }
+  undoRunAlone() { return this.session.undoRunAlone(); }
   get lastUndo() { return this.session.lastUndo; }
   get undone() { return this.session.undone; }
   runExpired(rec) { return this.session.runExpired(rec); }
@@ -96,6 +100,7 @@ export class VibeHub extends Emitter {
     this.files.on("expired", () => {
       for (const s of this.sessions.values()) s.emit("runs", s.runs);
     });
+    this.steps = new Checkpoints(app, this.files); // every changing call as a step that can be undone alone
     this.checkApp = null; // (doc, signal) -> { problems, note? }: set by the Vibe Studio (ui/vibe/app-check.js)
     this.mcp = new Map(); // server id -> { client, tools, error }
     this.knowledge = null;

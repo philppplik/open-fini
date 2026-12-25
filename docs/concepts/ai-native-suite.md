@@ -6,6 +6,7 @@ This is the plan for the next stretch and the one list of all open work. It does
 adds what they do not cover and puts everything into one order:
 [suite tools and skills](suite-tools-and-skills.md) (S tasks), [Vibe Studio](vibe-studio-next.md) (V),
 [Code Studio](code-studio-ide.md) (C), [engines](optimization-native-engines.md) (E), [World Studio](world-studio.md) (T),
+[Sound Studio](sound-studio.md) (SO, proposed later and not yet part of the order below),
 [gap analysis](studio-gap-analysis.md) (PX, VE, LA, DO, SH, PR, WB, SC, PT, WO, X), [roadmap 2.0](roadmap-next-major.md) (R).
 
 **How to read it.** Facts about other projects were read on 2026-12-23 unless another date is given. Speed figures belong to
@@ -236,7 +237,7 @@ layers 1 and 2 and the same tools, so the realtime model gets the compact tool l
 **Risks.** False commands (undo, repeat-the-object rule), accents and German compound words (a test set of 100 spoken
 commands per language), battery (always listening only with VAD), WebView differences (audio capture on Linux: test first).
 
-**Tasks:** VC-1 to VC-6.
+**Tasks:** VC-1 to VC-6. VC-1 to VC-3 are built: [vibe-voice.md](../vibe-voice.md#hands-free-talking-to-the-app), [ADR 0046](../adr/0046-voice-control.md).
 
 ## 4. Local models made easy
 

@@ -4,7 +4,7 @@
 import { installState, officeFixture, pageCheckUndo, pageDesignFixture } from "./lib.mjs";
 
 // Not edits: how the document is shown, opening and saving, other windows, help, and the undo commands themselves.
-const NOT_EDITS = /^(view|help|studio|file|vibe|ext|window|workspace|customize|collab|settings|security|tool|comments|world)\.|^edit\.(undo|redo|preferences)$|^(office|scene|proto|board|sheet|slides|code)\.(home|undo|redo|export.*|import.*|present.*|play.*|zoom.*|find|replace|properties|open.*)$/;
+const NOT_EDITS = /^(view|help|studio|file|vibe|voice|ext|window|workspace|customize|collab|settings|security|tool|comments|world)\.|^edit\.(undo|redo|preferences)$|^(office|scene|proto|board|sheet|slides|code)\.(home|undo|redo|export.*|import.*|present.*|play.*|zoom.*|find|replace|properties|open.*)$/;
 
 /** Runs every enabled command once with `select` applied first. Collects all problems before failing. */
 async function sweep(j, { fixture, args = [], select, selections, only = /./, allow = {} }) {

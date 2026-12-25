@@ -251,3 +251,21 @@ test("the bin entry runs in a separate Node process with exit codes", () => {
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
   assert.equal(pkg.bin.ofini, "cli/ofini.mjs");
 });
+
+test("extension list, show and run use the tools of the built-in extensions", async () => {
+  const list = json(await ofini("extension", "list", "--json")).extensions;
+  assert.ok(list.some((e) => e.id === "code-maker" && e.tools[0].tool === "make"));
+  const show = await ofini("extension", "show", "code-maker");
+  assert.match(show.out, /ean13/);
+  assert.equal(json(await ofini("extension", "show", "openfini.code-maker/make", "--json")).inputSchema.type, "object");
+  const run = await ofini("extension", "run", "code-maker", "kind=ean13", "number=400638133393", "-o", "ean.svg");
+  assert.equal(run.code, 0, run.err);
+  assert.match(readFileSync(p("ean.svg"), "utf8"), /^<svg /);
+  assert.equal((await ofini("extension", "run", "code-maker", "-o", "ean.svg")).code, 3, "an existing file stays");
+  writeFileSync(p("text.txt"), "from a file");
+  const data = json(await ofini("extension", "run", "code-maker", "content=@text.txt", "--args", '{"size":40}', "--json"));
+  assert.deepEqual([data.width, data.data.content], [40, "from a file"]);
+  assert.equal((await ofini("extension", "run", "code-maker", "color=#ffffff")).code, 1, "a failed check");
+  for (const bad of [["nope"], ["code-maker/nope"], ["code-maker", "size"], ["code-maker", "colour=#fff"], ["code-maker", "kind=ean13", "number=1"], ["code-maker", "--args", "{"]]) assert.equal((await ofini("extension", "run", ...bad)).code, 2, bad.join(" "));
+  assert.equal((await ofini("extension", "run", "print-sheet")).code, 4, "needs an open document");
+});

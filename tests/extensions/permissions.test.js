@@ -57,6 +57,23 @@ test("tool classification keeps assistant internals and networked tools away fro
   assert.equal(classifyTool(null), "denied");
 });
 
+test("an extension cannot reach tools that run programs, use the network, files, the clipboard or other tools", async () => {
+  const { createOpenFiniTools } = await import("../../app/src/vibe/tools/index.js");
+  const all = createOpenFiniTools({ on() {}, emit() {}, docs: [], prefs: {}, commands: new Map() }, {});
+  const open = all.filter((t) => classifyTool(t) !== "denied");
+  assert.ok(open.length > 150, `${open.length} tools stay open`);
+  const closed = ["run_command", "call_tool", "run_plan", "run_script", "evaluate", "run_code", "http_request", "web_search", "fetch_page", "crawl_site", "scrape_page", "download_image", "add_library", "computer", "clipboard_read", "local_read_file", "local_write_file", "git_push", "publish_site", "run_app", "latex_compile", "set_setting", "get_settings", "get_app_logs", "export_document", "office_export", "scene_export", "scene_import_media", "world_export", "spawn_agent", "create_tool", "create_skill", "remember", "recall_memory", "rag_search", "rag_add_source", "install_vscode_extension", "run_extension_command", "preview_interact", "layout_master_delete", "board_add_comment", "generate_image", "edit_image", "search_packages"];
+  for (const name of closed) {
+    const t = all.find((x) => x.name === name);
+    if (t) assert.equal(classifyTool(t), "denied", name);
+  }
+  assert.deepEqual(open.filter((t) => t.alwaysAsk).map((t) => t.name), [], "no tool that always asks the person first");
+  // a typo in the list would close a tool without anybody noticing
+  const src = (await import("node:fs")).readFileSync(new URL("../../app/src/extensions/permissions.js", import.meta.url), "utf8");
+  const listed = /`(get_document_info[^`]+)`/.exec(src)[1].split(/\s+/);
+  assert.deepEqual(listed.filter((n) => !all.some((t) => t.name === n)), []);
+});
+
 test("vibe tool names are prefixed, valid and at most 64 characters", () => {
   assert.equal(vibeToolName("acme.grid-tools", "make_grid"), "ext_acme_grid_tools_make_grid");
   const long = vibeToolName(`${"a".repeat(30)}.${"b".repeat(40)}`, "some_tool_name");

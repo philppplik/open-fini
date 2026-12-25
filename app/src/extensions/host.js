@@ -7,14 +7,15 @@ import { kvGet, kvSet, kvDelete } from "../core/storage.js";
 import { platform } from "../platform/index.js";
 import { registerTheme } from "../ui/themes.js";
 import { PANELS, registerPanel } from "../ui/panels/index.js";
-import { STUDIOS } from "../studios/index.js";
+import { STUDIOS, onStudioRegistered } from "../studios/index.js";
 import { validateManifest, checkPackageFiles, API_VERSION, STUDIO_IDS } from "./manifest.js";
-import { localizeManifest } from "./i18n.js";
-import { localeTag, t } from "../i18n/index.js";
+import { localizeManifest, loadMessages } from "./i18n.js";
+import { localeTag, t, N_ } from "../i18n/index.js";
 import { createDispatcher, RpcError, v } from "./rpc.js";
 import { classifyTool, vibeToolName, findShortcutConflict, hasPermission, originOf } from "./permissions.js";
 import { buildMainDocument, buildPanelDocument } from "./html.js";
 import { RUNTIME_SRC } from "./runtime-src.js";
+import { KIT_SRC } from "./kit-src.js";
 import { createSandbox } from "./sandbox.js";
 import { recordHang, WATCHDOG } from "./watchdog.js";
 import { historyMark, mergeSince } from "./history.js";
@@ -25,7 +26,15 @@ const MAX_LOGS = 200;
 const dec = new TextDecoder();
 const THEME_VARS = ["--of-font", "--of-mono", "--of-radius", "--of-radius-sm", "--of-accent", "--of-accent-strong", "--of-accent-soft", "--of-danger", "--of-ok", "--of-bg-app", "--of-bg-bar", "--of-bg-panel", "--of-bg-raised", "--of-bg-input", "--of-border", "--of-border-soft", "--of-text", "--of-text-dim", "--of-text-faint", "--of-hover", "--of-active"];
 const KIND_VARIANT = { info: "primary", success: "success", warning: "warning", error: "danger" };
+/** Texts of the shared controls (kit-src.js); an extension does not have to translate them. */
+const KIT_TEXT = [N_("Preview"), N_("More options"), N_("Something went wrong."), N_("No document is open"), N_("Open or create a document to use this panel.")];
+const kitText = () => Object.fromEntries(KIT_TEXT.map((text) => [text, t(text)]));
 const jsonSafe = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
+/** The dock definitions a panel of `studio` belongs to: the studio's own, or one per Office app (ui/studios `docks`). */
+const dockDefsOf = (studio) => {
+  const s = STUDIOS[studio]; // Proto and World are there only when they are switched on
+  return s ? [[studio, s], ...Object.entries(s.docks || {}).map(([k, def]) => [`${studio}:${k}`, def])] : [];
+};
 const slugId = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 /** Offline-mode kill switch of the security work (core/network.js), with a tiny fallback while it is absent. */
@@ -43,7 +52,6 @@ export class ExtensionHost extends Emitter {
     this.safeMode = false;
     this.toolMap = null;
     this._toolsPromise = null;
-    this._gen = 0;
     const throttled = (name, payload) => {
       for (const ext of this.exts.values()) {
         if (ext.state === "disabled" || !ext.subs.has(name) || ext.pendingEvents.has(name)) continue;
@@ -62,6 +70,7 @@ export class ExtensionHost extends Emitter {
       this.#fire(`onStudio:${id}`);
     });
     app.on("prefs", () => requestAnimationFrame(() => this.#pushTheme()));
+    app.on("locale", () => this.#relocalize());
   }
 
   // ------------------------------------------------------------------ loading and persistence
@@ -98,6 +107,21 @@ export class ExtensionHost extends Emitter {
     return this.exts.get(id) || null;
   }
 
+  /** The app's language changed: names, menus and open panels of every extension follow. */
+  #relocalize() {
+    this.quiet = true; // the dock is drawn once at the end, so that every open panel keeps its place and stays in front
+    for (const old of [...this.exts.values()]) {
+      if (!old.valid) continue;
+      this.#unregister(old);
+      const ext = this.#add(old.rec);
+      Object.assign(ext, { logs: old.logs, dirHandle: old.dirHandle, watch: old.watch, watching: old.watching, panelState: old.panelState });
+    }
+    this.quiet = false;
+    this.#announce();
+    this.emit("change");
+    this.#fireStart();
+  }
+
   /** Validates the stored record again (manifest, files, engine) and creates the runtime entry. */
   #add(rec) {
     const res = validateManifest(localizeManifest(rec.raw, rec.files, localeTag()), { hostVersion: this.hostVersion }); // %key% placeholders from locales/<code>.json
@@ -108,7 +132,7 @@ export class ExtensionHost extends Emitter {
     rec.granted = granted;
     const ext = {
       id: rec.id,
-      name: rec.raw?.name || rec.id,
+      name: manifest?.name || rec.raw?.name || rec.id,
       rec,
       manifest,
       valid: !errors.length,
@@ -116,6 +140,8 @@ export class ExtensionHost extends Emitter {
       error: errors.length ? errors.slice(0, 5).join("\n") : null,
       frame: null,
       panels: new Set(),
+      panelEls: new Set(), // { el, open } of the panels in the dock, to show why one is empty after a stop
+      panelState: new Map(), // openfini.panel.setState, by panel id
       subs: new Set(),
       pendingEvents: new Set(),
       logs: [],
@@ -164,7 +190,6 @@ export class ExtensionHost extends Emitter {
     ext.registered = true;
     const { app } = this;
     const c = ext.manifest.contributes;
-    const gen = ++this._gen;
     const keys = new Map(c.keybindings.map((k) => [k.command, k]));
     for (const cmd of c.commands) {
       const full = `ext:${ext.id}:${cmd.id}`;
@@ -189,16 +214,34 @@ export class ExtensionHost extends Emitter {
       ext.unreg.push(() => app.commands.delete(full));
     }
     for (const p of c.panels) {
-      const pid = `ext:${ext.id}:${p.id}:${gen}`;
+      const open = `ext:${ext.id}:panel:${p.id}`; // for the command palette; the menu lists panels itself
+      app.registerCommand(open, { label: c.panels.length > 1 ? t("{name}: Open {panel}", { name: ext.name, panel: p.title }) : t("{name}: Open Panel", { name: ext.name }), icon: p.icon, studios: p.studios, ext: ext.id, run: () => void this.openPanel(ext.id, p.id) });
+      ext.unreg.push(() => app.commands.delete(open));
+      const pid = `ext:${ext.id}:${p.id}`; // the saved panel layout refers to it, so it stays the same
       registerPanel(pid, { title: p.title, icon: p.icon, ext: ext.id, create: () => this.#panel(ext, p) });
-      const places = p.studios.map((s) => [s, p.location || (s === "code" ? "top" : "bottom")]);
-      for (const [s, loc] of places) STUDIOS[s][loc].push(pid);
+      // Panels start closed: with twenty extensions the dock would be nothing but tabs. The menu entry, the manager and
+      // the extension itself open them, and the saved layout remembers it.
+      const places = [];
+      const place = (studio) => {
+        for (const [, def] of p.studios.includes(studio) ? dockDefsOf(studio) : []) {
+          const loc = p.location || (studio === "code" ? "top" : "bottom");
+          places.push([def, loc]);
+          def[loc] = [...(def[loc] || []), pid];
+          def.closed = [...(def.closed || []), pid];
+        }
+      };
+      p.studios.forEach(place);
+      ext.unreg.push(onStudioRegistered((def) => places.some(([d]) => d === def) || place(def.id)));
       ext.declared.add(`panel:${p.id}`);
       ext.panelIds ||= new Map();
       ext.panelIds.set(p.id, pid);
       ext.unreg.push(() => {
         delete PANELS[pid];
-        for (const [s, loc] of places) STUDIOS[s][loc] = STUDIOS[s][loc].filter((x) => x !== pid);
+        app.dock?.forget?.(pid);
+        for (const [def, loc] of places) {
+          def[loc] = def[loc].filter((x) => x !== pid);
+          def.closed = def.closed.filter((x) => x !== pid);
+        }
       });
     }
     for (const t of c.themes) {
@@ -210,14 +253,13 @@ export class ExtensionHost extends Emitter {
         this.#log(ext, "warn", `Theme “${t.label}” was rejected: ${err.message}`);
       }
     }
-    app.emit("commands");
-    app.dock?.render?.();
-    this.app.emit("extensions:vibe");
+    this.#announce();
   }
 
   #unregister(ext) {
     if (!ext.registered) return;
     ext.registered = false;
+    ext.panelEls.clear();
     for (const off of ext.unreg.splice(0)) {
       try {
         off();
@@ -226,6 +268,12 @@ export class ExtensionHost extends Emitter {
       }
     }
     this.#stopFrames(ext);
+    this.#announce();
+  }
+
+  /** Menus, the dock and the assistant take over what is registered now. */
+  #announce() {
+    if (this.quiet) return;
     this.app.emit("commands");
     this.app.dock?.render?.();
     this.app.emit("extensions:vibe");
@@ -252,9 +300,9 @@ export class ExtensionHost extends Emitter {
         const tpl = c.templates.map((t) => ({ label: t.label, run: run(() => this.newFromTemplate(ext.id, t.id)) }));
         const imp = c.importers.map((i) => ({ label: i.title, run: run(() => this.pickAndImport(ext.id, i)) }));
         const exp = c.exporters.map((i) => ({ label: i.title, run: () => this.runCommand(ext.id, i.command) }));
-        if (tpl.length) out.push({ label: `New from ${ext.name}`, items: tpl });
-        if (imp.length) out.push({ label: `Import with ${ext.name}`, items: imp });
-        if (exp.length) out.push({ label: `Export with ${ext.name}`, items: exp });
+        if (tpl.length) out.push({ label: t("New from {name}", { name: ext.name }), items: tpl });
+        if (imp.length) out.push({ label: t("Import with {name}", { name: ext.name }), items: imp });
+        if (exp.length) out.push({ label: t("Export with {name}", { name: ext.name }), items: exp });
       }
     }
     return out.length ? ["-", ...out] : [];
@@ -266,9 +314,24 @@ export class ExtensionHost extends Emitter {
     for (const ext of this.exts.values()) {
       if (!this.#enabled(ext)) continue;
       const items = ext.manifest.contributes.commands.filter((c) => !c.studios || c.studios.includes(studio)).map((c) => `ext:${ext.id}:${c.id}`);
-      if (items.length) out.push({ label: ext.name, items });
+      const panels = ext.manifest.contributes.panels.filter((p) => p.studios.includes(studio)).map((p) => ({ label: t("Open Panel"), icon: p.icon, run: () => this.openPanel(ext.id, p.id) }));
+      if (items.length || panels.length) out.push({ label: ext.name, items: [...panels, ...(panels.length && items.length ? ["-"] : []), ...items] });
     }
     return out;
+  }
+
+  /** Shows a panel of an extension (the first one by default), in the first studio that has it when this one does not. */
+  openPanel(id, panelId) {
+    const ext = this.exts.get(id);
+    const def = ext && this.#enabled(ext) && ext.manifest.contributes.panels.find((x) => !panelId || x.id === panelId);
+    if (!def) return false;
+    if (!def.studios.includes(this.app.studio)) {
+      const to = def.studios.find((s) => STUDIOS[s]);
+      if (!to) return false;
+      this.app.setStudio(to);
+    }
+    this.app.dock?.reveal(ext.panelIds.get(def.id));
+    return true;
   }
 
   /** Code studio snippets of all enabled extensions for one language. */
@@ -320,7 +383,7 @@ export class ExtensionHost extends Emitter {
   }
 
   #config(ext, extra = {}) {
-    return { id: ext.id, version: ext.manifest.version, apiVersion: API_VERSION, settings: this.settingsOf(ext), theme: this.themeVars(), ...extra };
+    return { id: ext.id, version: ext.manifest.version, apiVersion: API_VERSION, settings: this.settingsOf(ext), theme: this.themeVars(), locale: localeTag(), messages: { ...kitText(), ...loadMessages(ext.rec.files, localeTag()) }, ...extra };
   }
 
   async activate(id) {
@@ -378,6 +441,7 @@ export class ExtensionHost extends Emitter {
     ext.frame?.destroy();
     ext.frame = null;
     for (const p of ext.panels) p.destroy();
+    this.#endGroup(ext);
     ext.panels.clear();
     ext.subs.clear();
     ext.declaredTools = null;
@@ -394,6 +458,7 @@ export class ExtensionHost extends Emitter {
   #kill(ext, reason, { hang = false, where = "" } = {}) {
     if (ext.state === "error" || ext.state === "disabled") return;
     this.#stopFrames(ext);
+    for (const p of ext.panelEls) this.#stoppedPanel(ext, p);
     ext.state = "error";
     ext.hung = hang;
     ext.error = `Stopped: ${reason}.`;
@@ -438,24 +503,65 @@ export class ExtensionHost extends Emitter {
   // ------------------------------------------------------------------ running things
 
   async #undoScope(ext, label, fn) {
-    const app = this.app;
-    const doc = app.doc;
-    if (ext.scope || !doc) return fn();
-    ext.scope = { doc };
-    const mark = historyMark(doc.history);
+    const end = this.#beginScope(ext, label);
     try {
       return await fn();
     } finally {
-      ext.scope = null;
-      if (app.doc === doc || app.docs.includes(doc)) {
-        if (mergeSince(doc.history, mark, label)) app.emit("render");
-      }
+      end?.();
     }
   }
 
-  async runCommand(id, cmdId, args) {
+  /** Starts folding history entries into one step; returns the function that ends it, or null inside an open scope. */
+  #beginScope(ext, label) {
+    const app = this.app;
+    const doc = app.doc;
+    if (ext.scope || !doc) return null;
+    const scope = (ext.scope = { doc });
+    const mark = historyMark(doc.history);
+    const open = [...app.docs];
+    return () => {
+      if (ext.scope !== scope) return;
+      ext.scope = null;
+      if (app.docs.includes(doc) && mergeSince(doc.history, mark, label)) app.emit("render");
+      // a document the extension opened: what it put there is one step too
+      for (const d of app.docs) if (!open.includes(d) && d.history) mergeSince(d.history, { before: null }, label);
+    };
+  }
+
+  /**
+   * `document.group(label, fn)` of a panel: one undo step for several tool calls. The function runs in the sandbox, so
+   * the host only gets its start and end; a group that never ends is closed after a minute or with the frames.
+   */
+  #beginGroup(ext, label) {
+    const end = this.#beginScope(ext, `${ext.name}: ${label}`);
+    if (!end) return null; // inside a command or another group: already one step
+    const id = (ext.groupSeq = (ext.groupSeq || 0) + 1);
+    const timer = setTimeout(() => this.#endGroup(ext, id), 60_000);
+    ext.group = { id, end: () => (clearTimeout(timer), end()) };
+    return id;
+  }
+  #endGroup(ext, id = ext.group?.id) {
+    if (!ext.group || ext.group.id !== id) return;
+    const { end } = ext.group;
+    ext.group = null;
+    end();
+  }
+
+  /** The style and transform tools select what they changed (useful for the assistant); an extension keeps the selection. */
+  async #keepSelection(name, args, run) {
+    const { app } = this;
+    const doc = app.doc;
+    const before = app.selection.slice();
+    const res = await run();
+    const keeps = Array.isArray(args?.ids) && !/^select|^delete|^duplicate|group|boolean/.test(name);
+    if (keeps && before.length && app.doc === doc && before.every((n) => doc.find?.(n.id) === n) && before.some((n, i) => app.selection[i] !== n)) app.select(before);
+    return res;
+  }
+
+  async runCommand(id, cmdId, args, { strict = false } = {}) {
     const ext = this.exts.get(id);
     const cmd = ext?.manifest?.contributes.commands.find((c) => c.id === cmdId);
+    if (ext && !cmd && cmdId === "open" && this.openPanel(id)) return null; // every extension with a panel can be opened
     if (!ext || !cmd) throw new Error(`Unknown extension command ${id}:${cmdId}`);
     try {
       this.#fire(`onCommand:${cmdId}`);
@@ -465,6 +571,7 @@ export class ExtensionHost extends Emitter {
       return res;
     } catch (err) {
       this.#log(ext, "error", `${cmd.title}: ${err.message}`);
+      if (strict) throw err; // the assistant gets the reason instead of a notification
       if (err.code !== "STOPPED") this.app.toast(`${ext.name}: ${err.message}`, "danger", 6000); // a stop has its own notification
       return null;
     }
@@ -484,10 +591,12 @@ export class ExtensionHost extends Emitter {
     const map = await this.#tools();
     const tool = map.get(name);
     if (!tool || classifyTool(tool) === "denied") throw new RpcError("BAD_REQUEST", `Unknown or unavailable tool “${name}”.`);
+    // the tools say it in the assistant's words ("use new_document first"); a person reads this one
+    if (ext && !this.app.doc && !/^(new_document|create_website|\w+_new(_document)?|calculate|convert_\w+|date_calc|encode_text|decode_text|make_palette|type_scale|column_grid|render_markdown|list_\w+|get_document_info)$/.test(name)) throw new RpcError("NO_DOCUMENT", t("No document is open. Open or create one first."));
     const { validateSchema } = await import("../ai/agent.js");
     const errors = validateSchema(args, tool.inputSchema);
     if (errors.length) throw new RpcError("BAD_REQUEST", `Invalid arguments for ${name}: ${errors.slice(0, 3).join("; ")}`);
-    const run = () => tool.run(args, {});
+    const run = () => (ext ? this.#keepSelection(name, args, () => tool.run(args, {})) : tool.run(args, {}));
     return jsonSafe(ext ? await this.#undoScope(ext, `${ext.name}: ${name}`, run) : await run());
   }
 
@@ -561,8 +670,7 @@ export class ExtensionHost extends Emitter {
       const def = ext.manifest.contributes.panels.find((x) => x.id === id);
       const pid = ext.panelIds?.get(id);
       if (!def || !pid) throw new RpcError("BAD_REQUEST", `The panel “${id}” is not declared in contributes.panels.`);
-      if (!def.studios.includes(app.studio)) app.setStudio(def.studios[0]);
-      app.dock?.reveal(pid);
+      this.openPanel(ext.id, id);
       return null;
     };
     H["ui.setStatus"] = (p) => (app.status(v.str(p.text, "text", { max: 200 })), null);
@@ -570,17 +678,31 @@ export class ExtensionHost extends Emitter {
     H["document.pageInfo"] = () => {
       const d = app.doc;
       const pg = app.page;
-      if (!d || !pg) return null;
-      return { name: d.name, index: d.pages.indexOf(pg), count: d.pages.length, width: Math.round(pg.w), height: Math.round(pg.h), studio: app.studio, website: !!d.web };
+      if (!d) return null;
+      if (!pg) return { name: d.name, index: 0, count: 0, width: 0, height: 0, dpi: 96, kind: d.web ? "website" : d.office?.kind || "", studio: app.studio, website: !!d.web };
+      return { name: d.name, index: d.pages.indexOf(pg), count: d.pages.length, width: Math.round(pg.w), height: Math.round(pg.h), dpi: d.dpi || 96, kind: d.web ? "website" : d.office?.kind || "design", studio: app.studio, website: !!d.web };
     };
     H["document.readSelection"] = () => this.runTool("get_selection", {});
     H["document.readLayers"] = (p) => this.runTool("list_layers", v.obj(p));
     H["document.listTools"] = async () => [...(await this.#tools()).values()].filter((t) => classifyTool(t) !== "denied").map((t) => ({ name: t.name, description: t.description, readOnly: !!t.readOnly, inputSchema: t.inputSchema }));
     H["document.callTool"] = (p) => this.runTool(v.str(p.name, "name", { max: 64 }), v.obj(p.args, "args"), { ext });
+    H["document.beginGroup"] = (p) => this.#beginGroup(ext, v.str(p.label ?? "Edit", "label", { max: 80, min: 1 }));
+    H["document.endGroup"] = (p) => (this.#endGroup(ext, v.num(p.id, "id", { min: 0, max: 1e9 })), null);
+    H["document.place"] = async (p) => {
+      const { placeForExtension } = await import("./place-api.js");
+      return this.#undoScope(ext, `${ext.name}: ${String(p?.name || "Drawing").slice(0, 60)}`, () => placeForExtension(app, p, (name, args) => this.runTool(name, args)));
+    };
     H["document.export"] = async (p) => (await import("./export-api.js")).exportForExtension(app, p);
+    H["panel.getState"] = (_p, meta) => jsonSafe(ext.panelState.get(this.#panelOf(ext, meta)));
+    H["panel.setState"] = (p, meta) => {
+      const value = jsonSafe(p.value);
+      if (JSON.stringify(value).length > 64 * 1024) throw new RpcError("QUOTA", "The state of a panel may be at most 64 KB.");
+      ext.panelState.set(this.#panelOf(ext, meta), value);
+      return null;
+    };
     H["studio.current"] = () => app.studio;
-    H["studio.list"] = () => STUDIO_IDS.map((id) => ({ id, label: STUDIOS[id].label }));
-    H["studio.set"] = (p) => (app.setStudio(v.oneOf(p.id, "id", STUDIO_IDS)), null);
+    H["studio.list"] = () => STUDIO_IDS.filter((id) => STUDIOS[id]).map((id) => ({ id, label: STUDIOS[id].label }));
+    H["studio.set"] = (p) => (app.setStudio(v.oneOf(p.id, "id", STUDIO_IDS.filter((id) => STUDIOS[id]))), null);
     H["storage.get"] = async (p) => jsonSafe((await this.#data(ext))[v.str(p.key, "key", { max: 100, min: 1 })]);
     H["storage.set"] = async (p) => {
       const data = await this.#data(ext);
@@ -714,14 +836,40 @@ export class ExtensionHost extends Emitter {
 
   // ------------------------------------------------------------------ panels
 
+  #panelOf(ext, meta) {
+    const id = [...ext.panels].find((sb) => sb === meta?.sandbox)?.panelId;
+    if (!id) throw new RpcError("BAD_REQUEST", "Only a panel has a state; a background script uses storage.");
+    return id;
+  }
+
+  /** In place of a stopped panel: what happened and a way to go on, instead of an empty area. */
+  #stoppedPanel(ext, { el }) {
+    const box = document.createElement("div");
+    box.className = "of-extpanel__stopped";
+    box.setAttribute("role", "alert");
+    const title = document.createElement("strong");
+    title.textContent = t("{name} was stopped", { name: ext.name });
+    const text = document.createElement("p");
+    text.textContent = t("It did not answer or used too much. Your document is not affected.");
+    const again = document.createElement("sl-button");
+    again.size = "small";
+    again.textContent = t("Restart");
+    again.addEventListener("click", () => this.restart(ext.id).catch((err) => this.app.toast(err.message, "danger", 5000)));
+    box.append(title, text, again);
+    el.replaceChildren(box);
+  }
+
   #panel(ext, p) {
     const el = document.createElement("div");
     el.className = "of-extpanel";
-    const doc = buildPanelDocument({ config: this.#config(ext, { panelId: p.id }), runtimeSrc: RUNTIME_SRC, html: dec.decode(ext.rec.files[p.html]), htmlPath: p.html, files: ext.rec.files });
+    const doc = buildPanelDocument({ config: this.#config(ext, { panelId: p.id }), runtimeSrc: RUNTIME_SRC, kitSrc: KIT_SRC, html: dec.decode(ext.rec.files[p.html]), htmlPath: p.html, files: ext.rec.files });
     const sb = this.#sandbox(ext, doc, `${ext.name}: ${p.title}`, false);
     sb.frame.className = "of-extpanel__frame";
+    sb.frame.dataset.ext = ext.id;
     el.append(sb.frame);
+    sb.panelId = p.id;
     ext.panels.add(sb);
+    ext.panelEls.add({ el });
     return { el };
   }
 
@@ -840,7 +988,7 @@ export class ExtensionHost extends Emitter {
     } catch (err) {
       throw new Error(`openfini-extension.json is not valid JSON: ${err.message}`);
     }
-    const res = validateManifest(raw, { hostVersion: this.hostVersion });
+    const res = validateManifest(localizeManifest(raw, files, localeTag()), { hostVersion: this.hostVersion });
     const missing = res.ok ? checkPackageFiles(res.manifest, Object.keys(files)) : [];
     const errors = [...res.errors.map((e) => e.message), ...missing];
     if (errors.length) throw new Error(`This extension cannot be installed:\n${errors.slice(0, 8).map((e) => `• ${e}`).join("\n")}`);
@@ -877,6 +1025,8 @@ export class ExtensionHost extends Emitter {
       this.exts.delete(manifest.id);
     }
     const ext = this.#add(rec);
+    if (existing) ext.panelState = existing.panelState;
+    else this.#startClosed(ext);
     ext.dirHandle = pkg.dirHandle || existing?.dirHandle || null;
     await this.#persist(ext);
     this.#log(ext, "info", `${existing ? `Updated to ${manifest.version}` : `Installed ${manifest.version}`} (${rec.source.type})`);
@@ -885,6 +1035,17 @@ export class ExtensionHost extends Emitter {
       this.#fireStart();
     }
     return { id: manifest.id, updated: !!existing };
+  }
+
+  /** A layout the person arranged before this extension existed does not open its panels. */
+  #startClosed(ext) {
+    const cz = this.app.customize;
+    const stored = this.app.prefs?.layout || {};
+    if (!cz) return;
+    for (const p of ext.manifest.contributes.panels) {
+      const pid = ext.panelIds?.get(p.id);
+      for (const [key] of p.studios.flatMap(dockDefsOf)) if (pid && stored[key] && !(stored[key].hidden || []).includes(pid)) cz.setLayout(key, { ...stored[key], hidden: [...(stored[key].hidden || []), pid] }, { keepDock: true });
+    }
   }
 
   async uninstall(id) {

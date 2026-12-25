@@ -12,18 +12,18 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Pixel | 45 | 19 | 3 | 53 | 3 | 0 | 0 |
 | Layout | 50 | 20 | 9 | 54 | 10 | 0 | 16 |
 | Code | 134 | 60 | 25 | 60 | 13 | 0 | 0 |
-| Vibe | 10 | 37 | 22 | 37 | 2 | 0 | 0 |
+| Vibe | 13 | 37 | 22 | 37 | 2 | 0 | 0 |
 | Document | 95 | 28 | 6 | 37 | 8 | 0 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 0 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 0 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 0 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 32 | 16 |
-| World | 218 | 15 | 4 | 15 | 9 | 0 | 25 |
+| World | 224 | 15 | 4 | 15 | 9 | 0 | 26 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
-| Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1088** | **441** | **153** | — | **105** | **32** | **73** |
+| Whole app | 80 | 68 | 43 | — | 18 | 0 | 19 |
+| **Total** | **1097** | **441** | **153** | — | **105** | **32** | **77** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -37,7 +37,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 22 of 441.
 * Assistant tools no skill names: 126 of 441.
 * Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1088. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1097. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -85,6 +85,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ### Vibe
 
 * Commands, vibe (10): `vibe.newChat`, `vibe.stop`, `vibe.stopAll`, `vibe.tabActivity`, `vibe.tabCanvas`, `vibe.tabKnowledge`, `vibe.tabModels`, `vibe.tabSkills`, `vibe.tabTools`, `vibe.undoRun`
+* Commands, voice (3): `voice.close`, `voice.dictate`, `voice.talk`
 * Assistant tools (37): `search_knowledge`, `remember`, `recall_memory`, `forget_memory`, `use_skill`, `create_skill`, `ask_user`, `update_plan`, `create_tool`, `spawn_agent`, `wait_agent`, `list_agents`, `plan_work`, `work_task`, `blackboard`, `cancel_agent`, `list_attachments`, `open_attachment`, `get_model_route`, `set_model_route`, `rag_add_source`, `rag_search`, `rag_list`, `rag_remove`, `run_script`, `find_tools`, `call_tool`, `read_result`, `checkpoint`, `restore_checkpoint`, `visual_diff`, `measure_layers`, `find_replace`, `propose_plan`, `create_app`, `check_app`, `run_app`
 * Skills (2): `multi-agent-project-lead`, `studio-guide-vibe`
 * MCP tools (0): none
@@ -140,11 +141,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### World
 
-* Commands, world (218): `world.add.box`, `world.add.camera`, `world.add.capsule`, `world.add.cone`, `world.add.cylinder`, `world.add.disc`, `world.add.empty`, `world.add.grid`, `world.add.heart`, `world.add.icosphere`, `world.add.knot`, `world.add.light.area`, `world.add.light.hemi`, `world.add.light.point`, `world.add.light.spot`, `world.add.light.sun`, `world.add.mascot`, `world.add.plane`, `world.add.prism`, `world.add.pyramid`, `world.add.rounded-box`, `world.add.sphere`, `world.add.stairs`, `world.add.star`, `world.add.torus`, `world.add.tube`, `world.addMenu`, `world.anim.auto`, `world.anim.clear`, `world.anim.cut`, `world.anim.dolly`, `world.anim.followPath`, `world.anim.key`, `world.anim.key.location`, `world.anim.key.rotation`, `world.anim.key.scale`, `world.anim.lookAt`, `world.anim.marker`, `world.anim.nextKey`, `world.anim.orbit`, `world.anim.play`, `world.anim.prevKey`, `world.anim.timeline`, `world.anim.turntable`, `world.apply.all`, `world.apply.location`, `world.apply.rotation`, `world.apply.scale`, `world.clearParent`, `world.cursorReset`, `world.cursorToSelected`, `world.delete`, `world.deselect`, `world.duplicate`, `world.duplicateLinked`, `world.edit.boundary`, `world.edit.checker`, `world.edit.done`, `world.edit.edges`, `world.edit.faces`, `world.edit.less`, `world.edit.linked`, `world.edit.loop`, `world.edit.material`, `world.edit.more`, `world.edit.nonManifold`, `world.edit.normal`, `world.edit.random`, `world.edit.ring`, `world.edit.sharp`, `world.edit.toggle`, `world.edit.vertices`, `world.export.glb`, `world.export.gltf`, `world.export.obj`, `world.export.ply`, `world.export.stl`, `world.grid.axonometric`, `world.grid.dimetric`, `world.grid.hex`, `world.grid.isometric`, `world.grid.polar`, `world.grid.rect`, `world.grid.square`, `world.grid.toggle`, `world.grid.triangular`, `world.group`, `world.hide`, `world.import`, `world.join`, `world.keymap.blender`, `world.keymap.simple`, `world.localSpace`, `world.material.bake`, `world.material.nodes`, `world.material.show`, `world.mesh.adjust`, `world.mesh.bevel`, `world.mesh.bevelVertices`, `world.mesh.bisect`, `world.mesh.bridge`, `world.mesh.clearSeam`, `world.mesh.clearSharp`, `world.mesh.crease`, `world.mesh.deleteEdges`, `world.mesh.deleteFaces`, `world.mesh.deleteOnlyFaces`, `world.mesh.deleteVertices`, `world.mesh.dissolveEdges`, `world.mesh.dissolveFaces`, `world.mesh.dissolveLimited`, `world.mesh.dissolveVertices`, `world.mesh.duplicate`, `world.mesh.edgeSlide`, `world.mesh.extrude`, `world.mesh.extrudeIndividual`, `world.mesh.extrudeNormals`, `world.mesh.fill`, `world.mesh.flipNormals`, `world.mesh.gridFill`, `world.mesh.hull`, `world.mesh.inset`, `world.mesh.knife`, `world.mesh.loopCut`, `world.mesh.markSeam`, `world.mesh.markSharp`, `world.mesh.mergeActive`, `world.mesh.mergeCenter`, `world.mesh.mergeCursor`, `world.mesh.mergeDistance`, `world.mesh.mirror`, `world.mesh.poke`, `world.mesh.recalcNormals`, `world.mesh.rip`, `world.mesh.screw`, `world.mesh.separateLoose`, `world.mesh.separateMaterial`, `world.mesh.separateSelected`, `world.mesh.shadeFlat`, `world.mesh.shadeSmooth`, `world.mesh.smooth`, `world.mesh.solidify`, `world.mesh.spin`, `world.mesh.split`, `world.mesh.subdivide`, `world.mesh.symmetrize`, `world.mesh.triangulate`, `world.mesh.trisToQuads`, `world.mesh.workplane`, `world.normalSpace`, `world.origin.bottom`, `world.origin.cursor`, `world.origin.geometry`, `world.overlay.marks`, `world.overlay.normals`, `world.overlay.orientation`, `world.overlay.stats`, `world.parent`, `world.pivot.active`, `world.pivot.bounds`, `world.pivot.cursor`, `world.pivot.individual`, `world.pivot.median`, `world.prop.connected`, `world.prop.constant`, `world.prop.linear`, `world.prop.root`, `world.prop.sharp`, `world.prop.smooth`, `world.prop.sphere`, `world.prop.toggle`, `world.rename`, `world.selectAll`, `world.selectChildren`, `world.selectInvert`, `world.selectParent`, `world.shading.material`, `world.shading.rendered`, `world.shading.solid`, `world.shading.wireframe`, `world.shading.xray`, `world.shape.box`, `world.shape.circle`, `world.shape.lasso`, `world.snap`, `world.snap.edge`, `world.snap.face`, `world.snap.grid`, `world.snap.vertex`, `world.toggleLock`, `world.tool.move`, `world.tool.rotate`, `world.tool.scale`, `world.tool.select`, `world.transform.move`, `world.transform.rotate`, `world.transform.scale`, `world.unhideAll`, `world.view.alignCamera`, `world.view.back`, `world.view.bottom`, `world.view.camera`, `world.view.fly`, `world.view.frameAll`, `world.view.frameSelected`, `world.view.front`, `world.view.left`, `world.view.local`, `world.view.lookThrough`, `world.view.opposite`, `world.view.ortho`, `world.view.quad`, `world.view.right`, `world.view.top`, `world.workplane.front`, `world.workplane.ground`, `world.workplane.side`, `world.workplane.view`
+* Commands, world (224): `world.add.box`, `world.add.camera`, `world.add.capsule`, `world.add.cone`, `world.add.cylinder`, `world.add.disc`, `world.add.empty`, `world.add.grid`, `world.add.heart`, `world.add.icosphere`, `world.add.knot`, `world.add.light.area`, `world.add.light.hemi`, `world.add.light.point`, `world.add.light.spot`, `world.add.light.sun`, `world.add.mascot`, `world.add.plane`, `world.add.prism`, `world.add.pyramid`, `world.add.rounded-box`, `world.add.sphere`, `world.add.stairs`, `world.add.star`, `world.add.torus`, `world.add.tube`, `world.addMenu`, `world.anim.auto`, `world.anim.clear`, `world.anim.cut`, `world.anim.dolly`, `world.anim.followPath`, `world.anim.key`, `world.anim.key.location`, `world.anim.key.rotation`, `world.anim.key.scale`, `world.anim.lookAt`, `world.anim.marker`, `world.anim.nextKey`, `world.anim.orbit`, `world.anim.play`, `world.anim.prevKey`, `world.anim.timeline`, `world.anim.turntable`, `world.apply.all`, `world.apply.location`, `world.apply.rotation`, `world.apply.scale`, `world.clearParent`, `world.cursorReset`, `world.cursorToSelected`, `world.delete`, `world.deselect`, `world.duplicate`, `world.duplicateLinked`, `world.edit.boundary`, `world.edit.checker`, `world.edit.done`, `world.edit.edges`, `world.edit.faces`, `world.edit.less`, `world.edit.linked`, `world.edit.loop`, `world.edit.material`, `world.edit.more`, `world.edit.nonManifold`, `world.edit.normal`, `world.edit.random`, `world.edit.ring`, `world.edit.sharp`, `world.edit.toggle`, `world.edit.vertices`, `world.export.glb`, `world.export.gltf`, `world.export.obj`, `world.export.ply`, `world.export.stl`, `world.grid.axonometric`, `world.grid.dimetric`, `world.grid.hex`, `world.grid.isometric`, `world.grid.polar`, `world.grid.rect`, `world.grid.square`, `world.grid.toggle`, `world.grid.triangular`, `world.group`, `world.hide`, `world.import`, `world.join`, `world.keymap.blender`, `world.keymap.simple`, `world.localSpace`, `world.material.bake`, `world.material.nodes`, `world.material.show`, `world.mesh.adjust`, `world.mesh.bevel`, `world.mesh.bevelVertices`, `world.mesh.bisect`, `world.mesh.bridge`, `world.mesh.clearSeam`, `world.mesh.clearSharp`, `world.mesh.crease`, `world.mesh.deleteEdges`, `world.mesh.deleteFaces`, `world.mesh.deleteOnlyFaces`, `world.mesh.deleteVertices`, `world.mesh.dissolveEdges`, `world.mesh.dissolveFaces`, `world.mesh.dissolveLimited`, `world.mesh.dissolveVertices`, `world.mesh.duplicate`, `world.mesh.edgeSlide`, `world.mesh.extrude`, `world.mesh.extrudeIndividual`, `world.mesh.extrudeNormals`, `world.mesh.fill`, `world.mesh.flipNormals`, `world.mesh.gridFill`, `world.mesh.hull`, `world.mesh.inset`, `world.mesh.knife`, `world.mesh.loopCut`, `world.mesh.markSeam`, `world.mesh.markSharp`, `world.mesh.mergeActive`, `world.mesh.mergeCenter`, `world.mesh.mergeCursor`, `world.mesh.mergeDistance`, `world.mesh.mirror`, `world.mesh.poke`, `world.mesh.recalcNormals`, `world.mesh.rip`, `world.mesh.screw`, `world.mesh.separateLoose`, `world.mesh.separateMaterial`, `world.mesh.separateSelected`, `world.mesh.shadeFlat`, `world.mesh.shadeSmooth`, `world.mesh.smooth`, `world.mesh.solidify`, `world.mesh.spin`, `world.mesh.split`, `world.mesh.subdivide`, `world.mesh.symmetrize`, `world.mesh.triangulate`, `world.mesh.trisToQuads`, `world.mesh.workplane`, `world.normalSpace`, `world.origin.bottom`, `world.origin.cursor`, `world.origin.geometry`, `world.overlay.marks`, `world.overlay.normals`, `world.overlay.orientation`, `world.overlay.stats`, `world.parent`, `world.pivot.active`, `world.pivot.bounds`, `world.pivot.cursor`, `world.pivot.individual`, `world.pivot.median`, `world.prop.connected`, `world.prop.constant`, `world.prop.linear`, `world.prop.root`, `world.prop.sharp`, `world.prop.smooth`, `world.prop.sphere`, `world.prop.toggle`, `world.rename`, `world.render.still`, `world.render.video`, `world.selectAll`, `world.selectChildren`, `world.selectInvert`, `world.selectParent`, `world.send.copy`, `world.send.new`, `world.send.pixel`, `world.send.scene`, `world.shading.material`, `world.shading.rendered`, `world.shading.solid`, `world.shading.wireframe`, `world.shading.xray`, `world.shape.box`, `world.shape.circle`, `world.shape.lasso`, `world.snap`, `world.snap.edge`, `world.snap.face`, `world.snap.grid`, `world.snap.vertex`, `world.toggleLock`, `world.tool.move`, `world.tool.rotate`, `world.tool.scale`, `world.tool.select`, `world.transform.move`, `world.transform.rotate`, `world.transform.scale`, `world.unhideAll`, `world.view.alignCamera`, `world.view.back`, `world.view.bottom`, `world.view.camera`, `world.view.fly`, `world.view.frameAll`, `world.view.frameSelected`, `world.view.front`, `world.view.left`, `world.view.local`, `world.view.lookThrough`, `world.view.opposite`, `world.view.ortho`, `world.view.quad`, `world.view.right`, `world.view.top`, `world.workplane.front`, `world.workplane.ground`, `world.workplane.side`, `world.workplane.view`
 * Assistant tools (15): `world_describe`, `world_screenshot`, `world_lint`, `world_materials`, `world_new`, `world_create`, `world_edit`, `world_arrange`, `world_mesh`, `world_material`, `world_light`, `world_camera`, `world_animate`, `world_to_scene`, `world_export`
 * Skills (9): `studio-guide-world`, `world-scene-building`, `world-product-shot`, `world-low-poly`, `world-materials`, `world-lighting`, `world-camera-animation`, `world-game-assets`, `world-to-scene`
 * MCP tools (0): none
-* CLI commands (25): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world render`, `world scene-get`, `world object-create`, `world object-update`, `world object-duplicate`, `world object-move`, `world object-delete`, `world arrangement-apply`, `world mesh-update`, `world material-apply`, `world light-update`, `world camera-update`, `world animation-apply`
+* CLI commands (26): `world info`, `world tree`, `world inspect`, `world validate`, `world lint`, `world convert`, `world optimize`, `world export`, `world bake`, `world materials`, `world apply`, `world diff`, `world send`, `world render`, `world scene-get`, `world object-create`, `world object-update`, `world object-duplicate`, `world object-move`, `world object-delete`, `world arrangement-apply`, `world mesh-update`, `world material-apply`, `world light-update`, `world camera-update`, `world animation-apply`
 
 ### Shared: Vector, Pixel, Layout
 
@@ -184,7 +185,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools (68): `get_document_info`, `new_document`, `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_app_logs`, `get_diagnostics`, `get_security_status`, `run_doctor`, `get_import_report`, `list_pdf_pages`, `describe_document_pages`, `extract_pdf_text`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `list_supported_formats`, `import_palette_from_text`, `export_palette`, `list_export_options`, `export_document`, `get_save_target`, `list_versions`, `save_version`, `get_collab_status`, `read_chat`, `post_chat_message`, `share_document`, `get_sharing_status`, `list_shared_documents`, `list_comments`, `get_comment_context`, `add_comment`, `reply_comment`, `resolve_comment`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools (0): none
-* CLI commands (16): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `setup`, `version`, `help`, `completion`
+* CLI commands (19): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `extension list`, `extension show`, `extension run`, `setup`, `version`, `help`, `completion`
 
 ## Registry reference
 
@@ -567,7 +568,7 @@ Examples:
 
 Opens a new, empty 3D scene with a camera and light. Use it when no World scene is open; keep the open one when the person wants to change it.
 
-* Access: write, changes the document. No undo: It opens a new document; close it to undo.
+* Access: write, changes the document. No undo: The clip is one undo step of the film; a new film can be closed.
 * Where: tool `world_new`
 * Needs the window: without a window use “ofini new world”
 
@@ -849,20 +850,23 @@ Examples:
 
 ### Send to Scene Studio (`world.scene.convert`)
 
-Renders the animation (or one moment with still) through the camera and opens it as a clip in a new Scene Studio project, ready for titles, sound, cuts and video export. The clip is a copy. Finish the World scene first; rendering takes a while.
+Puts the 3D scene into a film as a linked clip, ready for titles, sound, cuts and video export. The clip follows the World scene and is drawn in final quality when the film is exported, so nothing is rendered now. A film that shows this scene already gets the new version instead of a second clip; without a film a new one opens.
 
 * Access: write, changes the document. No undo: It opens a new document; close it to undo.
 * Where: tool `world_to_scene`
-* Needs the window: rendering needs the graphics card
+* Needs the window: without a window use “ofini world send”
 
 | Input | Type | Description |
 | --- | --- | --- |
-| `still` | boolean | One picture instead of a video |
-| `start` | number | Seconds, default the start of the timeline |
-| `end` | number | Seconds, default its end |
-| `width` | integer | Pixels; the height follows the picture format Default: `1280` |
-| `fps` | number | Frames per second, default the timeline's |
-| `camera` | string | Another camera than the active one |
+| `still` | boolean | One moment (start), held for five seconds, instead of the movement |
+| `start` | number | First second of the 3D timeline, default its start |
+| `end` | number | Last second of the 3D timeline, default its end |
+| `camera` | string | Another camera than the active one with its cuts |
+| `transparent` | boolean | Empty background, to put the objects over footage or a color |
+| `film` | string | Name or id of an open film, or new; default the film used last |
+| `at` | number | Second of the film where the clip starts; adds a further clip |
+| `linked` | boolean | false: an independent copy that does not follow the World scene Default: `true` |
+| `world` | string | Name or id of another open World document than the active one |
 
 Examples:
 

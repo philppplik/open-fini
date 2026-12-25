@@ -56,6 +56,20 @@ const CONTAINER_TAGS = new Set(["div", "section", "header", "footer", "main", "n
 export const SIDE_PANELS = { explorer: "code-explorer", add: "code-add", outline: "code-navigator", search: "code-search", git: "code-git", assets: "code-assets", libs: "code-libs" };
 const ALL_CODE_PANELS = [...Object.values(SIDE_PANELS), "code-problems", "code-console", "code-terminal"];
 
+/** Undo of one changed file: puts `other` (null: no file) in its place and keeps what was there for the way back. */
+function swap(web, path, other) {
+  const turn = () => {
+    const f = web.get(path);
+    const now = f && { ...f };
+    if (!other) web.remove(path);
+    else if (!now) web.create(path, other.eol === "crlf" ? other.text.replace(/\n/g, "\r\n") : (other.text ?? other.bytes), { mime: other.mime });
+    else if (typeof other.text === "string") web.setText(path, other.text, "api");
+    else web.put(path, other.bytes);
+    other = now;
+  };
+  return { undo: turn, redo: turn };
+}
+
 export class CodeWorkspace extends Emitter {
   constructor(app, doc) {
     super();
@@ -67,7 +81,7 @@ export class CodeWorkspace extends Emitter {
     this.view = "split";
     this.sideTab = "explorer";
     this.consoleLines = [];
-    this.opStack = []; // visual operations: { files: [path] }
+    this.opStack = []; // visual and file operations: [{ undo, redo }, …] in the order they happened (see step)
     this.redoStack = [];
     this.clip = null;
     this.styleSelector = null; // chosen selector in the style panel (".hero") or "" for inline
@@ -111,6 +125,7 @@ export class CodeWorkspace extends Emitter {
     this.view = web.settings.view || "split";
     this.editors = new CodeEditors({ app: this.app, web, model: this.model, keys: this.#editorKeys() });
     // Source Control: the service is cheap; the engine and the panel load when a repository exists or the pane opens
+    this.editors.onApply = (path) => this.#op && !this.#added.has(path) && this.#op.push(this.#textEdit(path));
     this.git = gitServiceFor(this.app, web);
     this.protoLink = createProtoLink(this); // linked Proto designs: region badges, Explorer states, Open in Proto
     this.editors.extraExtensions = (path) => [gitGutter(path, (p) => this.git.baseText(p)), syncHighlight, this.protoLink.marks];
@@ -417,7 +432,7 @@ export class CodeWorkspace extends Emitter {
   }
   afterRename(pairs) {
     // a folder on disk: pages and styles are read first, and the files this changes are written like the rename itself
-    if (this.web.disk && !this.web.trackers.size) return this.web.loadMatching((p) => /\.(html?|css)$/i.test(p)).then(() => this.web.edits(() => this.#updateReferences(pairs))).catch((err) => this.app.toast(err.message, "danger", 6000));
+    if (this.web.disk && !this.web.trackers.size) return this.web.loadMatching((p) => /\.(html?|css)$/i.test(p)).then(() => this.web.edits(() => this.step(() => this.#updateReferences(pairs)))).catch((err) => this.app.toast(err.message, "danger", 6000));
     this.#updateReferences(pairs);
   }
   #updateReferences(pairs) {
@@ -550,15 +565,86 @@ export class CodeWorkspace extends Emitter {
 
   // ------------------------------------------------------------ visual edits
 
-  #record(files) {
-    this.opStack.push({ files: [...new Set(files)] });
+  #record(op) {
+    this.opStack.push(op);
     if (this.opStack.length > 200) this.opStack.shift();
     this.redoStack.length = 0;
+  }
+  #textEdit(path) {
+    return { undo: () => this.editors.undo(path), redo: () => this.editors.redo(path) };
   }
 
   /** Text edits made elsewhere (Vibe's undo of a run): one Ctrl+Z outside the editor takes them back together. */
   recordEdit(files) {
-    this.#record(files);
+    this.#record([...new Set(files)].map((f) => this.#textEdit(f)));
+  }
+
+  /**
+   * Runs `fn` and makes everything it changes in the project one undo step: edits through the editors and files that
+   * were added, replaced, renamed or removed. Steps inside a step join it.
+   */
+  step(fn) {
+    if (this.#op) return fn();
+    const { web } = this;
+    const op = (this.#op = []);
+    // a folder on disk: files change there at once and deleted ones are in the trash; only edits of texts are undone here
+    if (web.disk) {
+      try {
+        return fn();
+      } finally {
+        this.#op = null;
+        if (op.length) this.#record(op);
+      }
+    }
+    const was = new Map([...web.files].map(([p, f]) => [p, { ...f }]));
+    const { entry } = web;
+    const off = web.on("tree", (e) => {
+      if (e.kind === "add") op.push(swap(web, e.path, null)), this.#added.add(e.path);
+      else if (e.kind === "replace") op.push(swap(web, e.path, was.get(e.path)));
+      else if (e.kind === "remove") {
+        for (const p of e.paths) op.push(swap(web, p, was.get(p)));
+        if (e.dirs.length) op.push({ undo: () => e.dirs.forEach((d) => web.addFolder(d)), redo: () => e.dirs.forEach((d) => web.remove(d)) });
+      }
+      else if (e.kind === "rename") op.push({ undo: () => web.rename(e.to, e.from), redo: () => web.rename(e.from, e.to) });
+    });
+    const offText = web.on("text", (e) => e.origin === "api" && !this.#added.has(e.path) && op.push(swap(web, e.path, was.get(e.path))));
+    try {
+      return fn();
+    } finally {
+      off();
+      offText();
+      this.#op = null;
+      this.#added.clear();
+      if (entry !== web.entry) op.unshift({ undo: () => web.setEntry(entry), redo() {} });
+      if (op.length) this.#record(op);
+    }
+  }
+  #op = null;
+  #added = new Set(); // files the running step created: taking the file away takes its text along
+
+  /** Deletes a file or folder and offers to take that back. */
+  removeFile(path) {
+    if (this.web.disk) return void this.web.remove(path);
+    const open = this.editors.open.filter((p) => p === path || p.startsWith(`${path}/`));
+    const { active } = this.editors;
+    const last = this.opStack.at(-1);
+    this.step(() => this.web.remove(path));
+    const op = this.opStack.at(-1);
+    if (op === last) return;
+    // first in the list: undo runs backwards, and the tabs can only open when the files are there again
+    op.unshift({
+      undo: () => {
+        for (const p of open) if (p !== active) this.editors.openFile(p);
+        if (active) this.editors.openFile(active);
+      },
+      redo() {},
+    });
+    this.app.toast(t("“{name}” was deleted.", { name: path }), "neutral", 8000, { label: t("Undo"), run: () => this.#undoOp(op) });
+  }
+
+  /** Renames or moves a file or folder and updates the links to it. */
+  renameFile(from, to) {
+    this.step(() => this.afterRename(this.web.rename(from, to)));
   }
 
   /**
@@ -580,8 +666,7 @@ export class CodeWorkspace extends Emitter {
     }
     const changes = Array.isArray(out) ? out : out?.changes;
     if (!changes?.length) return false;
-    this.#record([file]);
-    this.editors.applyChanges(file, changes);
+    this.step(() => this.editors.applyChanges(file, changes));
     const at = Array.isArray(out) ? null : out?.at;
     if (select === "new" && at != null) {
       const np = this.model.html(file);
@@ -640,6 +725,9 @@ export class CodeWorkspace extends Emitter {
   }
 
   insertElement(def, parentId, index) {
+    return this.step(() => this.#insertElement(def, parentId, index));
+  }
+  #insertElement(def, parentId, index) {
     const file = this.page;
     if (!file) return false;
     const parsed = this.model.html(file);
@@ -657,13 +745,8 @@ export class CodeWorkspace extends Emitter {
       this.app.toast(err.message, "warning", 3200);
       return false;
     }
-    const files = [file];
     this.editors.applyChanges(file, plan.html.changes);
-    if (cssFile && plan.css?.length) {
-      this.editors.applyChanges(cssFile, plan.css);
-      files.push(cssFile);
-    }
-    this.#record(files);
+    if (cssFile && plan.css?.length) this.editors.applyChanges(cssFile, plan.css);
     const np = this.model.html(file);
     const ne = np ? E.elementAtOffset(np, plan.html.at) : null;
     if (ne) this.selectElement(ne.id, { reveal: true, scroll: true });
@@ -694,10 +777,10 @@ export class CodeWorkspace extends Emitter {
       const list = [...files].filter((f) => f && typeof f.name === "string");
       if (!list.length) return;
       const entries = list.map((file) => ({ path: E.sanitizeFileName(file.name) || "file", file }));
-      const res = await importInto(this.web, entries, { prefix: "assets" });
-      for (const e of entries) {
-        const path = `assets/${e.path}`;
-        if (!this.web.has(path) || !/^image\//.test(e.file.type || E.mimeOf(path))) continue;
+      const res = await importInto(this, entries, { prefix: "assets" });
+      for (const [i, e] of entries.entries()) {
+        const path = res.paths[i];
+        if (!path || !/^image\//.test(e.file.type || E.mimeOf(path))) continue;
         const alt = e.path.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
         this.insertElement({ id: "asset-image", label: "Image", icon: "image", description: "", html: `<img src="${E.relativeRef(this.page, path)}" alt="${alt}" loading="lazy">` }, parentId, index);
         index = parentId === undefined ? index : index + 1;
@@ -820,6 +903,9 @@ export class CodeWorkspace extends Emitter {
       this.preview.live(cur.el.id, props);
       return true;
     }
+    return this.step(() => this.#setStyle(cur, props));
+  }
+  #setStyle(cur, props) {
     let t = this.styleTarget();
     if (!t.selector && (t.bp.media || t.classes.length === 0) && this.styleSelector !== "") {
       // style through a class: create `tag-N` when the element has none
@@ -837,7 +923,6 @@ export class CodeWorkspace extends Emitter {
     const parsed = this.model.css(file);
     const changes = E.setDeclarations(parsed, { selector: t.selector, media: t.media }, props);
     if (!changes.length) return false;
-    this.#record([file]);
     this.editors.applyChanges(file, changes);
     return true;
   }
@@ -885,9 +970,14 @@ export class CodeWorkspace extends Emitter {
   /** Undo for the studio: the editor's own history when it has focus, else the last visual operation. */
   undo() {
     if (this.editors.hasFocus()) return this.editors.undo();
-    const op = this.opStack.pop();
-    if (!op) return this.editors.undo();
-    for (const f of op.files) this.editors.undo(f);
+    const op = this.opStack.at(-1);
+    return op ? this.#undoOp(op) : this.editors.undo();
+  }
+  #undoOp(op) {
+    const i = this.opStack.indexOf(op);
+    if (i < 0) return false; // already taken back
+    this.opStack.splice(i, 1);
+    for (const part of [...op].reverse()) part.undo();
     this.redoStack.push(op);
     this.#after();
     return true;
@@ -896,7 +986,7 @@ export class CodeWorkspace extends Emitter {
     if (this.editors.hasFocus()) return this.editors.redo();
     const op = this.redoStack.pop();
     if (!op) return this.editors.redo();
-    for (const f of op.files) this.editors.redo(f);
+    for (const part of op) part.redo();
     this.opStack.push(op);
     this.#after();
     return true;

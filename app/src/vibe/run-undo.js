@@ -13,10 +13,21 @@
 
 import { t } from "../i18n/index.js";
 
+/** Step ids that count for nothing: undone on their own (checkpoints.js), and the entries that undid them. */
+export function deadSteps(history) {
+  const dead = new Set();
+  for (let i = history.index - 1; i >= 0; i--) {
+    const tag = history.entries[i].tag;
+    if (tag?.undoes && !dead.has(tag.step)) dead.add(tag.step).add(tag.undoes);
+  }
+  return dead;
+}
+
 /** Number of applied entries of `runId` that are still in the history. */
 export function runSteps(history, runId) {
+  const dead = deadSteps(history);
   let n = 0;
-  for (let i = 0; i < history.index; i++) if (history.entries[i].tag?.run === runId) n++;
+  for (let i = 0; i < history.index; i++) if (history.entries[i].tag?.run === runId && !dead.has(history.entries[i].tag.step)) n++;
   return n;
 }
 
@@ -74,8 +85,9 @@ const isTask = (tag, runId, taskId) => tag?.run === runId && tag?.task === taskI
 
 /** Number of applied entries of task `taskId` of run `runId` in the history. */
 export function taskSteps(history, runId, taskId) {
+  const dead = deadSteps(history);
   let n = 0;
-  for (let i = 0; i < history.index; i++) if (isTask(history.entries[i].tag, runId, taskId)) n++;
+  for (let i = 0; i < history.index; i++) if (isTask(history.entries[i].tag, runId, taskId) && !dead.has(history.entries[i].tag.step)) n++;
   return n;
 }
 

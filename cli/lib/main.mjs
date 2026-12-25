@@ -17,6 +17,7 @@ import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFil
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
 import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
 import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
+import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
 import { SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
 
@@ -578,6 +579,7 @@ export const COMMANDS = {
   proto: { summary: PROTO_SUMMARY, usage: "ofini proto <command> [options] <file...>", flags: {}, subcommands: PROTO_COMMANDS, run: null, examples: ["ofini proto tree app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto lint 'designs/*.ofini' --format sarif > lint.sarif", "ofini proto help render"] },
   layout: { summary: LAYOUT_SUMMARY, usage: "ofini layout <command> [options] <file>", flags: {}, subcommands: LAYOUT_COMMANDS, run: null, examples: ["ofini layout page-list book.ofini", "ofini help layout page-create"] },
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
+  extension: { summary: EXTENSION_SUMMARY, usage: "ofini extension <command> [options]", flags: {}, subcommands: EXTENSION_COMMANDS, run: null, examples: ["ofini extension list", "ofini extension show code-maker", "ofini extension run code-maker kind=wifi network=Cafe password=secret -o wifi.svg"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
   setup: { ...SETUP_COMMAND, run: cmdSetup },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },

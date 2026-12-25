@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { registerTheme, unregisterTheme, listThemes, getTheme, validateTheme, resolveVars, applyTheme, contrast, composite, readableOn, ensureContrast, SURFACES, THEME_VARS, DEFAULT_VARS, onThemesChanged } from "../../app/src/ui/themes.js";
@@ -153,4 +153,16 @@ test("surface styles: the optional `surface` field is validated and kept, and gl
       }
     }
   }
+});
+
+test("the style sheets use only variables that exist (or give a fallback on purpose)", () => {
+  // a misspelled name silently takes its fallback, which fits one of the two modes at best
+  const dir = join(root, "app", "styles");
+  const css = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+  const src = join(root, "app", "src");
+  const js = readdirSync(src, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(src, f), "utf8")).join("\n"); // some are set there
+  const defined = new Set([...css.matchAll(/(--of-[\w-]+)\s*:/g), ...js.matchAll(/(?<!var\()(--of-[\w-]+)/g)].map((m) => m[1]));
+  const color = /var\((--of-[\w-]+),\s*(?:#[0-9a-f]{3,8}|rgba?\(|var\(--of-text)/g;
+  const unknown = [...css.matchAll(color)].map((m) => m[1]).filter((name) => !defined.has(name));
+  assert.deepEqual([...new Set(unknown)], []);
 });

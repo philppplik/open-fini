@@ -60,7 +60,7 @@ test("the pinned three.js bundle and its license are vendored and listed", () =>
   assert.ok(readFileSync(bundle, "utf8").slice(0, 300).includes(`(${THREE_VERSION})`));
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.equal(pkg.devDependencies.three, THREE_VERSION, "package.json pins the same version");
-  assert.match(readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), new RegExp(`three\\.js.*${THREE_VERSION.replace(/\./g, "\\.")}`));
+  assert.match(readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), new RegExp(`three\\.js.*${THREE_VERSION.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
 });
 
 test("the vendored bundle is on demand: not precached, not in the total budget", async () => {
@@ -69,4 +69,10 @@ test("the vendored bundle is on demand: not precached, not in the total budget",
   // the precache exclusion line of build.mjs lists the on-demand vendor folders: /^vendor\/(pdfjs|…|three|…)\//
   const line = readFileSync(join(root, "scripts", "build.mjs"), "utf8").split("\n").find((l) => l.includes("large and on demand")) || "";
   assert.ok(line.slice(line.indexOf("(") + 1, line.indexOf(")")).split("|").includes("three"), "build.mjs keeps it out of the precache manifest");
+});
+
+test("three.js still has the frame counter that final frames advance (render/capture.js, newMoment)", () => {
+  const three = readFileSync(new URL("../../../app/vendor/three/three.webgpu.js", import.meta.url), "utf8");
+  assert.match(three, /this\._nodes=new /);
+  assert.match(three, /nodes\.nodeFrame\.update\(\)/);
 });

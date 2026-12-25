@@ -3,7 +3,7 @@
 // verify every block's error correction, parse byte mode).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { encodeQR, qrToText, qrToSvgPath, formatBits, rsRemainder } from "../../app/src/collab/qr.js";
+import { encodeQR, qrToText, qrToSvgPath, dataCodewords, formatBits, rsRemainder } from "../../app/src/collab/qr.js";
 
 test("qr: Reed-Solomon and format bits match the reference values", () => {
   // thonky.com QR tutorial, 1-M "HELLO WORLD": data codewords → 10 error correction codewords
@@ -26,8 +26,8 @@ const MASKS = [
   (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
   (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
-const BLOCKS = { L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4], M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5] };
-const ECC = { L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18], M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26] };
+const BLOCKS = { L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4], M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5], Q: [1, 1, 2, 2, 4, 4, 6, 6, 8, 8], H: [1, 1, 2, 4, 4, 4, 5, 6, 8, 8] };
+const ECC = { L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18], M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26], Q: [13, 22, 18, 26, 18, 24, 18, 22, 20, 24], H: [17, 28, 22, 16, 22, 28, 26, 26, 24, 28] };
 const TOTAL = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346];
 
 function decode(qr) {
@@ -40,7 +40,7 @@ function decode(qr) {
   for (let i = 9; i < 15; i++) bitsAt.push([14 - i, 8]);
   bitsAt.forEach(([x, y], i) => (fmt |= (m[y][x] ? 1 : 0) << i));
   const data = (fmt ^ 0x5412) >>> 10;
-  const ecl = (data >>> 3) === 1 ? "L" : "M";
+  const ecl = "MLHQ"[data >>> 3];
   const mask = data & 7;
   const bits = [];
   for (let right = size - 1; right >= 1; right -= 2) {
@@ -113,4 +113,20 @@ test("qr: version information (version 7+) and output helpers", () => {
   assert.match(qrToSvgPath(encodeQR("hi")), /^M\d+ \d+h1v1h-1z/);
   // 140 bytes at L need version 7 (version 6 holds 136 data codewords, version 7 holds 156)
   assert.equal(encodeQR("z".repeat(140), { ecl: "L" }).version, 7);
+});
+
+test("qr: capacities of every version and level match ISO/IEC 18004 table 7; Q and H decode back", () => {
+  const CAP = {
+    L: [19, 34, 55, 80, 108, 136, 156, 194, 232, 274, 324, 370, 428, 461, 523, 589, 647, 721, 795, 861],
+    M: [16, 28, 44, 64, 86, 108, 124, 154, 182, 216, 254, 290, 334, 365, 415, 453, 507, 563, 627, 669],
+    Q: [13, 22, 34, 48, 62, 76, 88, 110, 132, 154, 180, 206, 244, 261, 295, 325, 367, 397, 445, 485],
+    H: [9, 16, 26, 36, 46, 60, 66, 86, 100, 122, 140, 158, 180, 197, 223, 253, 283, 313, 341, 385],
+  };
+  ["L", "M", "Q", "H"].forEach((l, e) => CAP[l].forEach((n, i) => assert.equal(dataCodewords(i + 1, e), n, `${l} version ${i + 1}`)));
+  for (const ecl of ["Q", "H"]) for (const n of [5, 40, 90, 115]) {
+    const back = decode(encodeQR("z".repeat(n), { ecl }));
+    assert.deepEqual([back.text.length, back.ecl], [n, ecl]);
+  }
+  assert.equal(encodeQR("x".repeat(600), { ecl: "M", maxVersion: 20 }).size, 93);
+  assert.throws(() => encodeQR("x".repeat(600)), /too long/);
 });

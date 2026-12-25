@@ -9,6 +9,15 @@ reviews the draft and publishes it by hand. Nothing becomes public automatically
 OpenFini uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`, with an optional
 pre-release suffix such as `0.3.0-beta.1`.
 
+| Number | When | Tag | On the releases page |
+| --- | --- | --- | --- |
+| Minor, `1.4.0` | New features | on `main` | *Latest* |
+| Patch, `1.3.4` | Only fixes for the current release | on `release/1.3.4`, branched from the last tag; the fix goes to `main` as well | *Latest* |
+| Beta, `1.4.0-beta.2` | Trying out the next minor version, counted from 1 | on `main` | *Pre-release*, never offered as an update |
+
+Patches of the current release can therefore appear between betas of the next one. Every published version stays; a number
+is never used twice, and at most one draft is open at a time.
+
 - While the major version is `0`, minor releases may change behavior or file formats; patch releases
   only fix bugs.
 - A tag is the version with a leading `v`: `v0.3.0`. Tags with a suffix (`v0.3.0-beta.1`) are
@@ -27,15 +36,15 @@ The release workflow runs the same check against the tag and stops if they diffe
 
 ## Changelog
 
-Release notes come from the pull requests merged since the previous release: GitHub generates them
-when the draft is created and groups them by label (`.github/release.yml`). The text from
-`.github/release-body.md` (install table and first-launch hints for unsigned builds) is placed above
-them.
+Title and text of a release come from its section in `CHANGELOG.md`, `## [1.4.0] — Theme in a few words`:
+`scripts/release-notes.mjs` turns it into "OpenFini 1.4.0 — Theme in a few words" with the highlights of `app/src/ui/whats-new.js`, the install table of
+`.github/release-body.md` and, folded, every change in detail and the pull requests that GitHub lists by label (`.github/release.yml`). A tag
+without a section stops the workflow.
 
 - Give every pull request a label: `enhancement`, `bug`, `packaging`, `ci`, `dependencies` or
   `documentation`. Use `skip-changelog` to leave one out.
-- Edit the draft before publishing: write two or three sentences at the top about what matters most
-  and mention anything users must do (file format changes, breaking behavior).
+- Read the draft before publishing: two or three sentences at the top about what matters most help, and anything users
+  must do (file format changes, breaking behavior) belongs there.
 
 ## Checklist
 

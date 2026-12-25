@@ -1,12 +1,13 @@
 // Palette Pro: pure color math (no OpenFini API). Imported by the tests; `scripts/pack-extensions.mjs` strips the
-// `export` keywords and prepends this file to main.js and panel.js, so keep it free of imports and top-level side effects.
+// `export` keywords and prepends this file to main.js and panel.js, so keep it free of top-level side effects.
+import { N_, tr } from "../../_shared/text.js";
 
 /** All user-visible strings of the extension in one object (translated later). */
 export const STRINGS = {
   title: "Palette Pro",
   noSelection: "Select one or more layers first.",
   noColors: "The selection has no solid fill colors.",
-  applied: "Palette applied to {n} layers.",
+  applied: "{n, plural, one {Palette applied to # layer.} other {Palette applied to # layers.}}",
   copied: "Copied {hex}",
   imageFailed: "That image could not be read.",
   contrastResult: "Contrast {ratio}:1 ({level})",
@@ -23,6 +24,9 @@ export const HARMONIES = {
   analogous: [-30, 0, 30],
   monochromatic: null,
 };
+
+/** Names of the harmonies as people read them. */
+export const HARMONY_NAMES = { complementary: N_("Complementary"), "split-complementary": N_("Split complementary"), triadic: N_("Triadic"), tetradic: N_("Tetradic (square)"), analogous: N_("Analogous"), monochromatic: N_("Monochromatic") };
 
 /** Palette of hex colors for a base color and harmony name. */
 export function harmony(base, kind = "complementary", count = 5) {

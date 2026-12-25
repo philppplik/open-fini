@@ -13,6 +13,8 @@ const TIMEOUT_MS = 20000;
 export function createLibraryManager(ws) {
   const app = ws.app;
   const web = ws.web;
+  const step = (fn) => (ws.step ? ws.step(fn) : fn()); // one undo step
+  const apply = (path, changes) => step(() => ws.editors.applyChanges(path, changes));
 
   function assertNetwork(url) {
     if (app.network?.assert) app.network.assert("cdn", url);
@@ -110,7 +112,7 @@ export function createLibraryManager(ws) {
       }
       const changes = addLibraryToPage(ws.model.html(page), spec);
       if (!changes.length) return { page, added: false };
-      ws.editors.applyChanges(page, changes);
+      apply(page, changes);
       return { page, added: true };
     },
 
@@ -125,7 +127,7 @@ export function createLibraryManager(ws) {
       if (lib.kind === "import") throw new Error("This library is imported from JavaScript. Remove the import in the code.");
       const changes = removeLibraryFromPage(parsed, lib);
       if (!changes.length) return false;
-      ws.editors.applyChanges(lib.file, changes);
+      apply(lib.file, changes);
       return true;
     },
 
@@ -142,11 +144,11 @@ export function createLibraryManager(ws) {
         const text = web.text(lib.file);
         const changes = [{ from: lib.start, to: lib.end, insert: url }];
         if (text.slice(lib.start, lib.end) !== lib.url) throw new Error("The file changed; reload the list and try again.");
-        ws.editors.applyChanges(lib.file, changes);
+        apply(lib.file, changes);
         return url;
       }
       const changes = retargetLibrary(ws.model.html(lib.file), lib, url);
-      if (changes.length) ws.editors.applyChanges(lib.file, changes);
+      if (changes.length) apply(lib.file, changes);
       return url;
     },
 
@@ -157,15 +159,12 @@ export function createLibraryManager(ws) {
     async vendor(lib) {
       if (lib.vendored || !/^https?:\/\//i.test(lib.url)) throw new Error("This library is already part of the project.");
       const res = await vendorFromUrl(lib.url, (u) => request(u, "bytes"), { allowHost: (u) => /^https:\/\//i.test(u) && isAllowedCdnUrl(u) });
-      for (const [path, bytes] of Object.entries(res.files)) web.put(path, bytes);
-      if (lib.kind === "import") {
-        const ref = vendoredRef(lib.file, res.entry);
-        ws.editors.applyChanges(lib.file, [{ from: lib.start, to: lib.end, insert: ref }]);
-      } else {
-        const ref = vendoredRef(lib.file, res.entry);
-        const changes = retargetLibrary(ws.model.html(lib.file), lib, ref);
-        if (changes.length) ws.editors.applyChanges(lib.file, changes);
-      }
+      const ref = vendoredRef(lib.file, res.entry);
+      step(() => {
+        for (const [path, bytes] of Object.entries(res.files)) web.put(path, bytes);
+        const changes = lib.kind === "import" ? [{ from: lib.start, to: lib.end, insert: ref }] : retargetLibrary(ws.model.html(lib.file), lib, ref);
+        if (changes.length) apply(lib.file, changes);
+      });
       return { entry: res.entry, files: Object.keys(res.files), warnings: res.warnings };
     },
 
@@ -189,7 +188,7 @@ export function createLibraryManager(ws) {
       const p = pagePath(page);
       const parsed = ws.model.html(p);
       if (parsed.elements.some((e) => e.tag === "link" && (e.attrs.find((a) => a.name === "href")?.value || "") === url)) return { page: p, url, added: false };
-      ws.editors.applyChanges(p, [
+      apply(p, [
         ...addLibraryToPage(parsed, { kind: "style", url }),
       ]);
       return { page: p, url, added: true };
@@ -198,7 +197,7 @@ export function createLibraryManager(ws) {
     importMapEntry(page, specifier, url) {
       const p = pagePath(page);
       const changes = setImportMapEntry(ws.model.html(p), specifier, url);
-      if (changes.length) ws.editors.applyChanges(p, changes);
+      if (changes.length) apply(p, changes);
       return p;
     },
   };

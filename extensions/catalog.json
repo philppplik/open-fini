@@ -4,9 +4,30 @@
     {
       "id": "openfini.a11y-checker",
       "name": "Accessibility Checker",
-      "description": "Audits the open document: text contrast, font sizes, alt text and reading order in designs; alt text, labels, headings, landmarks, links, focus and CSS contrast in websites. One-click fixes and a Markdown report.",
-      "version": "1.0.0",
-      "engines": ">=0.4.0",
+      "description": "Finds what makes a design or website hard to use for some people, such as weak contrast or missing descriptions, fixes much of it and writes a report.",
+      "panels": [
+        "Accessibility"
+      ],
+      "commands": [
+        "Check Accessibility",
+        "Export Accessibility Report…"
+      ],
+      "text": {
+        "de": {
+          "name": "Barrierefreiheit prüfen",
+          "description": "Findet, was ein Design oder eine Website für manche Menschen schwer nutzbar macht, etwa schwachen Kontrast oder fehlende Beschreibungen, behebt vieles davon und schreibt einen Bericht.",
+          "panels": [
+            "Barrierefreiheit"
+          ],
+          "commands": [
+            "Barrierefreiheit prüfen",
+            "Bericht zur Barrierefreiheit speichern…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.a11y-checker.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -20,15 +41,36 @@
         "layout",
         "code"
       ],
-      "icon": "universal-access",
-      "file": "packages/openfini.a11y-checker-1.0.0.ofext"
+      "icon": "universal-access-circle",
+      "file": "packages/openfini.a11y-checker-1.1.0.ofext"
     },
     {
       "id": "openfini.batch-export",
       "name": "Batch Export & Rename",
-      "description": "Export layers or pages in several sizes and formats at once with a naming template, and bulk-rename layers.",
-      "version": "1.0.0",
-      "engines": ">=0.4.0",
+      "description": "Export layers or pages in several sizes and formats in one go, named by a pattern, and rename many layers at once.",
+      "panels": [
+        "Batch Export"
+      ],
+      "commands": [
+        "Batch Export…",
+        "Batch Rename Layers…"
+      ],
+      "text": {
+        "de": {
+          "name": "Stapelexport und Umbenennen",
+          "description": "Ebenen oder Seiten in mehreren Größen und Formaten auf einmal exportieren, nach einem Muster benannt, und viele Ebenen auf einmal umbenennen.",
+          "panels": [
+            "Stapelexport"
+          ],
+          "commands": [
+            "Stapelexport…",
+            "Ebenen im Stapel umbenennen…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.batch-export.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -41,15 +83,130 @@
         "pixel",
         "layout"
       ],
-      "icon": "images",
-      "file": "packages/openfini.batch-export-1.0.0.ofext"
+      "icon": "box-arrow-up-right",
+      "file": "packages/openfini.batch-export-1.1.0.ofext"
+    },
+    {
+      "id": "openfini.box-maker",
+      "name": "Box & Envelope Maker",
+      "description": "Draws cutting patterns for folding boxes, trays, lids, sleeves and envelopes that fit your content, with cut and fold lines.",
+      "panels": [
+        "Box & Envelope Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Schachteln und Umschläge",
+          "description": "Zeichnet Schnittmuster für Faltschachteln, Schalen, Deckel, Banderolen und Umschläge, die zu deinem Inhalt passen, mit Schnitt- und Falzlinien.",
+          "panels": [
+            "Schachteln und Umschläge"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "packaging",
+        "dieline",
+        "box",
+        "envelope",
+        "fold",
+        "cut"
+      ],
+      "preview": "previews/openfini.box-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.box-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.code-maker",
+      "name": "QR & Barcode Maker",
+      "description": "Makes QR codes for links, Wi-Fi, contacts and payments, and barcodes for products, and checks whether they can be printed and scanned.",
+      "panels": [
+        "QR & Barcode Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "QR- und Barcodes",
+          "description": "Erstellt QR-Codes für Links, WLAN, Kontakte und Zahlungen sowie Barcodes für Produkte und prüft, ob sie sich drucken und scannen lassen.",
+          "panels": [
+            "QR- und Barcodes"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "qr",
+        "barcode",
+        "ean",
+        "upc",
+        "wifi",
+        "print"
+      ],
+      "preview": "previews/openfini.code-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.code-maker-1.0.0.ofext"
     },
     {
       "id": "openfini.code-tools",
       "name": "Code Snippets & Formatter",
-      "description": "Code studio: a snippet pack, Format document for HTML, CSS, JS and JSON, Sort CSS properties, Minify, and a manager for your own snippets.",
-      "version": "1.0.0",
-      "engines": ">=0.4.0",
+      "description": "Ready-made and own snippets, and tidying, sorting or shrinking HTML, CSS, JavaScript and JSON files.",
+      "panels": [
+        "Code Tools"
+      ],
+      "commands": [
+        "Format Document…",
+        "Sort CSS Properties…",
+        "Minify File…"
+      ],
+      "text": {
+        "de": {
+          "name": "Code-Snippets und Formatierer",
+          "description": "Fertige und eigene Snippets, dazu HTML-, CSS-, JavaScript- und JSON-Dateien ordnen, sortieren oder verkleinern.",
+          "panels": [
+            "Code-Werkzeuge"
+          ],
+          "commands": [
+            "Dokument formatieren…",
+            "CSS-Eigenschaften sortieren…",
+            "Datei verkleinern…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.code-tools.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -59,15 +216,42 @@
       "studios": [
         "code"
       ],
-      "icon": "braces",
-      "file": "packages/openfini.code-tools-1.0.0.ofext"
+      "icon": "text-indent-left",
+      "file": "packages/openfini.code-tools-1.1.0.ofext"
     },
     {
       "id": "openfini.data-filler",
       "name": "Lorem & Data Filler",
-      "description": "Fill text layers with lorem ipsum, names, emails, addresses, dates and prices, deterministic by seed; fake-data lists, tables and card grids for the Code studio.",
-      "version": "1.0.0",
-      "engines": ">=0.4.0",
+      "description": "Fill text layers with realistic sample names, addresses, prices or lorem ipsum, and add sample lists, tables and cards to websites.",
+      "panels": [
+        "Data Filler"
+      ],
+      "commands": [
+        "Fill Selected Text with Placeholder Data…",
+        "Insert Initials Avatars…",
+        "Insert HTML List with Fake Data…",
+        "Insert HTML Table with Fake Data…",
+        "Insert HTML Card Grid with Fake Data…"
+      ],
+      "text": {
+        "de": {
+          "name": "Blindtext und Beispieldaten",
+          "description": "Texte mit glaubwürdigen Namen, Adressen, Preisen oder Lorem ipsum füllen und Websites um Listen, Tabellen und Karten mit Beispieldaten ergänzen.",
+          "panels": [
+            "Beispieldaten"
+          ],
+          "commands": [
+            "Ausgewählten Text mit Beispieldaten füllen…",
+            "Avatare mit Initialen einfügen…",
+            "HTML-Liste mit Beispieldaten einfügen…",
+            "HTML-Tabelle mit Beispieldaten einfügen…",
+            "HTML-Karten mit Beispieldaten einfügen…"
+          ]
+        }
+      },
+      "preview": "previews/openfini.data-filler.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -79,15 +263,38 @@
         "layout",
         "code"
       ],
-      "icon": "magic",
-      "file": "packages/openfini.data-filler-1.0.0.ofext"
+      "icon": "text-paragraph",
+      "file": "packages/openfini.data-filler-1.1.0.ofext"
     },
     {
       "id": "openfini.palette-pro",
       "name": "Palette Pro",
-      "description": "Color palettes from your selection or an image, harmonies, a WCAG contrast checker with fix suggestions, and one-click apply.",
-      "version": "1.0.0",
-      "engines": ">=0.4.0",
+      "description": "Color palettes from your selection or a picture, matching harmonies, and a contrast checker that suggests readable colors.",
+      "panels": [
+        "Palette Pro"
+      ],
+      "commands": [
+        "Palette Pro: Palette from Selection",
+        "Palette Pro: Insert Harmony Swatches…",
+        "Palette Pro: Check Contrast of Selection"
+      ],
+      "text": {
+        "de": {
+          "name": "Palette Pro",
+          "description": "Farbpaletten aus der Auswahl oder einem Bild, passende Harmonien und eine Kontrastprüfung, die gut lesbare Farben vorschlägt.",
+          "panels": [
+            "Palette Pro"
+          ],
+          "commands": [
+            "Palette Pro: Palette aus der Auswahl",
+            "Palette Pro: Farbfelder einfügen…",
+            "Palette Pro: Kontrast der Auswahl prüfen"
+          ]
+        }
+      },
+      "preview": "previews/openfini.palette-pro.svg",
+      "version": "1.1.0",
+      "engines": ">=1.4.0-beta.2",
       "permissions": [
         "document.read",
         "document.write",
@@ -100,8 +307,189 @@
         "pixel",
         "layout"
       ],
-      "icon": "palette",
-      "file": "packages/openfini.palette-pro-1.0.0.ofext"
+      "icon": "eyedropper",
+      "file": "packages/openfini.palette-pro-1.1.0.ofext"
+    },
+    {
+      "id": "openfini.paper-maker",
+      "name": "Calendar & Paper Maker",
+      "description": "Makes calendars, weekly plans, habit trackers and ruled, squared, dotted, isometric or music paper in the exact size.",
+      "panels": [
+        "Calendar & Paper Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Kalender und Papier",
+          "description": "Erstellt Kalender, Wochenpläne, Listen zum Abhaken von Gewohnheiten sowie liniertes, kariertes, gepunktetes, isometrisches oder Notenpapier in der genauen Größe.",
+          "panels": [
+            "Kalender und Papier"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "calendar",
+        "planner",
+        "grid",
+        "ruled",
+        "music",
+        "print"
+      ],
+      "preview": "previews/openfini.paper-maker.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.paper-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.pattern-maker",
+      "name": "Pattern Maker",
+      "description": "Draws patterns that repeat without a seam, such as dots, gingham, waves, fish scales and terrazzo, in your colors.",
+      "panels": [
+        "Pattern Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Muster",
+          "description": "Zeichnet Muster ohne sichtbare Naht in deinen Farben, zum Beispiel Punkte, Vichy-Karo, Wellen, Schuppen und Terrazzo.",
+          "panels": [
+            "Muster"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "pattern",
+        "texture",
+        "background",
+        "seamless",
+        "wallpaper"
+      ],
+      "preview": "previews/openfini.pattern-maker.svg",
+      "tools": 2,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.pattern-maker-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.print-sheet",
+      "name": "Cards on a Sheet",
+      "description": "Puts many business cards, labels, tickets or name badges on one sheet of paper, with crop marks for cutting.",
+      "panels": [
+        "Cards on a Sheet"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Karten auf einem Bogen",
+          "description": "Setzt viele Visitenkarten, Etiketten, Tickets oder Namensschilder auf einen Bogen Papier, mit Schnittmarken.",
+          "panels": [
+            "Karten auf einem Bogen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "imposition",
+        "n-up",
+        "business card",
+        "label",
+        "crop marks",
+        "bleed"
+      ],
+      "preview": "previews/openfini.print-sheet.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.print-sheet-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.technical-shapes",
+      "name": "Technical Shapes",
+      "description": "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.",
+      "panels": [
+        "Technical Shapes"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Technische Formen",
+          "description": "Zeichnet Zahnräder, Schrauben, Scheiben mit Löchern, Lineale und Winkelmesser in genauen Millimetern, für Zeichnungen, Laserschneider und 3D-Drucker.",
+          "panels": [
+            "Technische Formen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "gear",
+        "bolt",
+        "flange",
+        "ruler",
+        "engineering",
+        "cad"
+      ],
+      "preview": "previews/openfini.technical-shapes.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.technical-shapes-1.0.0.ofext"
     }
   ]
 }

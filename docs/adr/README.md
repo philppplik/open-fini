@@ -45,3 +45,6 @@ in place and are marked as such.
 | [0040](0040-folders-on-disk.md) | Opened folders are edited on disk: explicit save, versions on every write, conflicts as a choice, path checks in Rust; a single page loads its linked files | Accepted |
 | [0041](0041-vibe-app-builder.md) | Apps in the Vibe Studio: an approved plan before any change, SQLite data as a project file, errors repaired within limits in the same run | Accepted |
 | [0042](0042-local-models.md) | OpenFini downloads and runs local models itself with a pinned llama.cpp server under the process host | Accepted |
+| [0043](0043-vibe-steps-and-live-view.md) | Undo of single assistant steps as new edits with named blockers; a live line, marks and *Follow* through small studio adapters | Accepted |
+| [0044](0044-sound-engine.md) | One sound engine for all studios, written in Rust (WebAssembly and native), with the document model in JavaScript | Proposed |
+| [0046](0046-voice-control.md) | Voice control calls registry functions with a local grammar; risky actions are confirmed by naming the thing; one bar for all studios | Accepted |

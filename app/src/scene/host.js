@@ -2,7 +2,7 @@
 // the start screen when the active document is not a scene. Mounted by ui/shell.js on studio / document changes
 // (lazy: nothing of the Scene Studio is start-up code except its registration in studios/scene.js).
 //
-// Public API: syncScene(app, area), newScene(app, { template, title, preset }), isScene(doc)
+// Public API: syncScene(app, area), newScene(app, { template, title, model }), isScene(doc)
 // App state it owns: app.sceneUI (the workspace instance of the active scene document, or null). Emits "scenestatus".
 // Invariants: one workspace per document, created on first activation and destroyed when the document closes; a
 // document that is not a scene never mounts a workspace (the start screen offers to create one).
@@ -24,8 +24,7 @@ const live = new Set();
 let area = null;
 
 /** Creates a new scene document from a template and opens it in the Scene Studio. */
-export function newScene(app, { template = "blank", title = "" } = {}) {
-  const model = templateScene(template, { title });
+export function newScene(app, { template = "blank", title = "", model = templateScene(template, { title }) } = {}) {
   const name = title || t("Untitled scene");
   const doc = new Doc({ name, studio: "scene", width: model.width, height: model.height, pages: 1 });
   doc.office = new OfficeProject(model, "scene");

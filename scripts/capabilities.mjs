@@ -54,7 +54,7 @@ const COMMAND_PREFIXES = {
   layout: "layout", table: "layout", chart: "layout", text: "layout",
   edit: "design", assets: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
   office: "document",
-  file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app",
+  file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app", voice: "app",
 };
 const COMMAND_IDS = { "doc.addPage": "layout", "doc.deletePage": "layout", "doc.duplicatePage": "layout", "doc.addMaster": "layout", "view.clipShadows": "pixel", "view.clipHighlights": "pixel", "code.assetSaveBack": "design" };
 
@@ -137,7 +137,7 @@ async function collectCli() {
   const { COMMANDS } = await imp("cli/lib/main.mjs");
   const out = [];
   for (const [id, c] of Object.entries(COMMANDS)) {
-    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id, `CLI group ${id}`) });
+    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id === "extension" ? "app" : id, `CLI group ${id}`) });
     else out.push({ id, owner: id === "mcp" ? "proto" : "app" });
   }
   return out;

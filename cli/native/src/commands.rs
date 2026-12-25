@@ -7,6 +7,7 @@ pub const COMMANDS: &[&str] = &[
     "validate",
     "doctor",
     "export",
+    "extension",
     "convert",
     "formats",
     "extract",

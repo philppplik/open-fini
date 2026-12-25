@@ -12,6 +12,7 @@ import { isTextDocumentName } from "../core/text-docs.js";
 import { markUntrusted } from "../core/security.js";
 import { log } from "../core/log.js";
 import { singleFlight } from "../core/single-flight.js";
+import { textOf } from "../core/text-encoding.js";
 import { describeSource, sourceSnapshot } from "../core/source-format.js";
 
 const SAVE_FILTERS = [{ name: "OpenFini document", extensions: ["ofini"] }];
@@ -99,7 +100,7 @@ export function registerFileCommands(app) {
     }
     if (mime === "image/svg+xml") {
       app.setStudio("vector");
-      return placeSvg(app, new TextDecoder().decode(file.bytes), file.name, { asNewDoc: true });
+      return placeSvg(app, textOf(file.bytes), file.name, { asNewDoc: true });
     }
     if (mime.startsWith("image/")) return openImageAsDocument(app, file);
     throw new Error(`“${file.name}” is not a file OpenFini can open.`);
