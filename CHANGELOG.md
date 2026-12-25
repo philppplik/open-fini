@@ -6,12 +6,12 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
 ### Added
-- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*): songs, beats, speech and effects on tracks, with drum voices, a synthesizer, effects and an engine of its own that plays on your device. New songs end in a limiter, so a loud mix does not distort. `ofini sound` describes and checks songs. It is unfinished; known faults and gaps:
-  - Sound files cannot be imported or exported yet. The engine itself needs 31 to 39 seconds for a large song (three minutes, 24 tracks), longer than planned.
-  - The mixer and parts of the timeline are missing, and the assistant has no tools for sound yet.
-  - If a click on a pad is the very first click after a restart, the sound can come up to a quarter of a second late.
-  - Tested in Chromium only; not with Firefox, Safari or real audio hardware.
+- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*, [guide](docs/studios.md)): *New ▸ Beat* opens a beat that plays. Sixteen pads for mouse, touch, keyboard and MIDI, a step grid with chance, rolls and swing, ten drum kits and sixty patterns, all made by an engine of its own on your device without recorded samples. Hits can be recorded into the grid, a beat becomes a whole song with one click, and *Export* writes a WAV file. `ofini sound` describes and checks songs. Many parts are still missing, see *Known faults*.
 - **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
 - **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
 - The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
@@ -68,6 +68,7 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- Desktop app: *Dock Back* closes the window of a panel; it brought the panel back but left an empty window open. A reload no longer leaves old panel windows behind. Proven on Windows x64, not yet on Windows on ARM.
 - **German everywhere.** About 4,000 texts stayed English in the German interface: shortcuts, toolbox, layout, profiles, security, extensions and export dialogs, tool and effect names, context menus, history steps, import notes and errors. They are translated now. One word per thing: a flow in Proto is an *Ablauf*, a panel a *Bedienfeld*, and the app addresses you as *du* throughout. Dates, numbers and the search bar of the code editor follow the language too.
 - **New documents, pages, sheets and layers are named in your language** ("Seite 1", "Tabelle1", "Rechteck"). Existing files keep their names.
 - Longer German labels wrap instead of ending in "…" in the settings and on narrow windows.
@@ -122,6 +123,16 @@ All notable changes to OpenFini are documented here. The format follows
 - Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
 - Mail merge: file names of single letters have no double spaces where a character is not allowed.
 - German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
+### Known faults
+
+- **Sound Studio (preview)**: no recording, no import of sound files, no mixer and no MP3 or FLAC; clips cannot be moved or cut in the timeline yet; the assistant has no tools for sound. Large songs take 31 to 39 seconds to export (three minutes, 24 tracks). If a pad is the very first click after a restart, its sound can come up to a quarter of a second late. The length of a repeating row and the solo of a row are not saved, and kit names keep the language in which the beat was made.
+- **World Studio to Scene Studio**: finished films have no glow or ambient occlusion and no transparency, and older versions of OpenFini drop the 3D clips when they open such a film. On graphics cards whose driver fault is not known yet, the first frames can have holes; a note asks you to look at them.
+- **`ofini world` exports** with node materials still take many minutes at the full texture size; `--texture-size 256` is much faster.
+- **Undo of single steps of the assistant** is gone after a restart, and it does not notice when other code still needs what a step had added.
+- **Talk to OpenFini**: Chrome, Edge and the Windows app usually send speech to an online service of the browser's maker; the bar says so. Things can be named by voice in Vector, Pixel and Layout only. Sound from another program can trigger a harmless command while *Keep listening* is on.
+- **Proto Studio**: SVG files have no inner shadows and no background blur, and the opacity of a picture fill works only when it is the only fill of a layer.
+- **Not tested**: Firefox and Safari, macOS and Linux in daily use, a real microphone, MIDI devices, screen readers, printing on paper, and runs of the assistant over hours with a paid AI service.
 
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
