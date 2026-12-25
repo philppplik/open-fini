@@ -249,7 +249,7 @@
 .of-vconn, .of-vtool { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--of-border-soft); }
 .of-vconn:first-of-type, .of-vtool:first-of-type { border-top: 0; }
 .of-vconn > div:first-child, .of-vtool > div:first-child { min-width: 0; display: flex; flex-direction: column; }
-.of-vconn small, .of-vtool small { color: var(--of-text-dim); font-size: var(--of-fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-vconn small, .of-vtool small { color: var(--of-text-dim); font-size: var(--of-fs-xs); overflow-wrap: anywhere; }
 .of-vtool code { font: 12px var(--of-mono); color: var(--of-accent); }
 .of-vrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .of-vform { display: flex; flex-direction: column; gap: 10px; }

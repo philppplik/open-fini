@@ -105,7 +105,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
     post({ type: "console", level: "error", text: (e.message || "Error") + (e.lineno ? "  (line " + e.lineno + ")" : "") });
   });
   window.addEventListener("unhandledrejection", function (e) {
-    post({ type: "console", level: "error", text: "Unhandled promise rejection: " + fmt(e.reason, 0) });
+    post({ type: "console", level: "error", text: /* i18n-ignore: console output */ "Unhandled promise rejection: " + fmt(e.reason, 0) });
   });
 
   // ---------------------------------------------------------------- overlay

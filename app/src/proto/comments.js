@@ -7,6 +7,7 @@
 //
 //   createCommentLayer(ws) → { anchorAt(world, deep?), currentAnchor(), reveal(anchor), refresh(), destroy() }
 //   createCommentTool(ws) → tool                    (tools/index.js)
+import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { protoAnchor, pinNumbers, resolvePin } from "../collab/anchors.js";
 import { filterThreads } from "../collab/comments.js";
@@ -16,7 +17,7 @@ const host = (app) => import("../ui/collab/comments-host.js").then((m) => m.getC
 
 export function createCommentLayer(ws, canvasHost) {
   const app = ws.app;
-  const layer = h("div.of-proto__pins", { "aria-label": "Comments" });
+  const layer = h("div.of-proto__pins", { "aria-label": t("Comments") });
   canvasHost.append(layer);
   let c = null; // the comments host
   let ui = null; // the inline comment UI

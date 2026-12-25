@@ -6,6 +6,7 @@
 //                                       words = { slide: (n) => text } (translated by the caller)
 //   describeAnchor(anchor, model, valueOf) → { exists, … } for collab/comment-context.js ▸ officeItem
 //   itemAnchor(model, { cell, slide, element }) → anchor (assistant tools); throws a plain message
+import { t } from "../i18n/index.js";
 import { slideTitle } from "./slides/model.js";
 import { parseRef } from "./toolkit/selection.js";
 
@@ -70,8 +71,8 @@ export function describeAnchor(a, model, valueOf = null) {
     return { exists: true, sheet: c.sheet.name, cell: c.ref, ...(cell?.f ? { formula: cell.f } : {}), value: value ?? null };
   }
   const s = slideOf(a, model);
-  if (s) return { exists: !s.gone, slide: s.index + 1, slideId: s.slide.id, slideTitle: slideTitle(s.slide), ...(s.element ? { element: { id: s.element.id, type: s.element.type, ...(s.element.text ? { text: s.element.text.slice(0, 1200) } : {}) } } : {}), ...(s.gone ? { note: "The object was deleted; the comment belongs to its slide now." } : {}) };
-  return { exists: false, note: "The place of this comment was deleted." };
+  if (s) return { exists: !s.gone, slide: s.index + 1, slideId: s.slide.id, slideTitle: slideTitle(s.slide), ...(s.element ? { element: { id: s.element.id, type: s.element.type, ...(s.element.text ? { text: s.element.text.slice(0, 1200) } : {}) } } : {}), ...(s.gone ? { note: t("The object was deleted; the comment belongs to its slide now.") } : {}) };
+  return { exists: false, note: t("The place of this comment was deleted.") };
 }
 
 export function itemAnchor(model, { cell, slide, element }) {

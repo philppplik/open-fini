@@ -1,5 +1,6 @@
 // Data Merge dialog: load a CSV file, preview records in the document, export one PDF with a copy of the
 // document per record. `<<Field Name>>` markers in any text are replaced by the record's values.
+import { t as tr } from "../i18n/index.js";
 import { h, empty, downloadName } from "../core/util.js";
 import { openDialog } from "./dialogs.js";
 import { button, numField } from "./controls.js";
@@ -73,19 +74,19 @@ export function dataMergeDialog(app) {
     empty(recBox);
     empty(fieldsBox);
     const used = docFields();
-    info.textContent = used.length ? `The document uses ${used.length} merge field${used.length > 1 ? "s" : ""}. Type <<Field Name>> into any text to add more.` : "Add markers like <<First Name>> to your text first, then load a CSV file with matching column names.";
+    info.textContent = used.length ? tr("The document uses {n, plural, one {# merge field} other {# merge fields}}. Type <<Field Name>> into any text to add more.", { n: used.length }) : tr("Add markers like <<First Name>> to your text first, then load a CSV file with matching column names.");
     for (const f of used) fieldsBox.append(h("span.of-fieldchip", { class: st.table && !st.table.headers.includes(f) ? "missing" : "" }, `<<${f}>>`));
     if (!st.table) return;
     const t = st.table;
-    status.textContent = `${t.records.length} record${t.records.length === 1 ? "" : "s"} · columns: ${t.headers.join(", ")}`;
-    const idx = numField({ label: "Preview record", value: st.index + 1, min: 1, max: Math.max(1, t.records.length), precision: 0, wide: true, onChange: (v) => {
+    status.textContent = tr("{n, plural, one {# record} other {# records}} · columns: {headers}", { n: t.records.length, headers: t.headers.join(", ") });
+    const idx = numField({ label: tr("Preview record"), value: st.index + 1, min: 1, max: Math.max(1, t.records.length), precision: 0, wide: true, onChange: (v) => {
       st.index = Math.round(v) - 1;
       applyRecord(t.records[st.index]);
     } });
-    recBox.append(idx.el, h("div.of-row", button("Reset preview", restore)));
+    recBox.append(idx.el, h("div.of-row", button(tr("Reset preview"), restore)));
   }
 
-  const loadBtn = button("Load CSV file…", async () => {
+  const loadBtn = button(tr("Load CSV file…"), async () => {
     const files = await platform.openFiles({ accept: [{ name: "Data files", extensions: ["csv", "tsv", "txt"] }], multiple: false });
     if (!files.length) return;
     const text = textOf(files[0].bytes);
@@ -101,9 +102,9 @@ export function dataMergeDialog(app) {
   });
 
   async function exportAll(close) {
-    if (!st.table?.records.length) return app.toast("Load a CSV file first.", "warning");
+    if (!st.table?.records.length) return app.toast(tr("Load a CSV file first."), "warning");
     close();
-    app.status("Merging…");
+    app.status(tr("Merging…"));
     try {
       const all = [];
       for (const rec of st.table.records) {
@@ -113,10 +114,10 @@ export function dataMergeDialog(app) {
       restore();
       const bytes = await writePdf(app, all, {});
       const r = await platform.saveFile({ suggestedName: downloadName(`${doc.name}-merged`, "pdf"), bytes, mime: "application/pdf", filters: [{ name: "PDF", extensions: ["pdf"] }] });
-      if (r) app.toast(`Exported ${st.table.records.length} merged copies to ${r.name}.`, "success");
+      if (r) app.toast(tr("Exported {n} merged copies to {name}.", { n: st.table.records.length, name: r.name }), "success");
     } catch (err) {
       restore();
-      app.toast(err.message || "Merge export failed.", "danger", 6000);
+      app.toast(err.message || tr("Merge export failed."), "danger", 6000);
     } finally {
       app.status("");
     }
@@ -124,13 +125,13 @@ export function dataMergeDialog(app) {
 
   render();
   openDialog({
-    title: "Data Merge",
+    title: tr("Data Merge"),
     width: 540,
     body: h("div.of-form", info, fieldsBox, loadBtn, status, recBox),
     onClose: restore,
     buttons: [
       { label: "Close", onClick: (c) => c() },
-      { label: "Export merged PDF", variant: "primary", onClick: (close) => exportAll(close) },
+      { label: tr("Export merged PDF"), variant: "primary", onClick: (close) => exportAll(close) },
     ],
   });
 }

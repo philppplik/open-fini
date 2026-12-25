@@ -2,6 +2,7 @@
 //
 // An *entry* describes one rebindable thing: { id, kind: "command" | "tool", label, group, studios?, defaults: string[], singleKey? }.
 // *Overrides* are { [id]: string[] }: the complete list (0-2 chords) that replaces the defaults; [] means "unassigned".
+import { N_, t } from "../i18n/index.js";
 import { normalizeChord, isSingleKeyChord } from "./chords.js";
 
 export const MAX_CHORDS = 2;
@@ -73,15 +74,15 @@ function store(overrides, entry, chords) {
  */
 export function setChords(entries, overrides, id, chords, { conflict = "unassign" } = {}) {
   const entry = entries.find((e) => e.id === id);
-  if (!entry) return { overrides, affected: [], error: `Unknown command “${id}”.` };
+  if (!entry) return { overrides, affected: [], error: t("Unknown command “{id}”.", { id }) };
   const clean = [];
   for (const raw of chords) {
     const c = normalizeChord(raw);
     if (!c) return { overrides, affected: [], error: `“${raw}” is not a valid shortcut.` };
-    if (entry.singleKey && !isSingleKeyChord(c)) return { overrides, affected: [], error: "Tool shortcuts are a single key without modifiers (for example B or F2)." };
+    if (entry.singleKey && !isSingleKeyChord(c)) return { overrides, affected: [], error: t("Tool shortcuts are a single key without modifiers (for example B or F2).") };
     if (!clean.includes(c)) clean.push(c);
   }
-  if (clean.length > MAX_CHORDS) return { overrides, affected: [], error: `At most ${MAX_CHORDS} shortcuts per command.` };
+  if (clean.length > MAX_CHORDS) return { overrides, affected: [], error: t("At most {MAX_CHORDS} shortcuts per command.", { MAX_CHORDS }) };
   const before = effective(entry, overrides);
   const lost = before.filter((c) => !clean.includes(c));
   let next = store(overrides, entry, clean);
@@ -118,7 +119,7 @@ export function validateOverrides(raw) {
   const errors = [];
   const overrides = {};
   if (raw == null) return { ok: true, overrides, errors };
-  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, overrides, errors: ["Shortcuts must be an object of command id to a list of shortcuts."] };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, overrides, errors: [t("Shortcuts must be an object of command id to a list of shortcuts.")] };
   const keys = Object.keys(raw);
   if (keys.length > 2000) errors.push("Too many shortcut entries.");
   for (const id of keys.slice(0, 2000)) {
@@ -161,11 +162,11 @@ export function filterEntries(entries, overrides, { query = "", studio = "", cha
 // Neutral layouts built from generic key names. They only name command ids; ids that do not exist are skipped.
 
 export const KEYMAP_PRESETS = [
-  { id: "default", name: "Default", description: "OpenFini's own shortcuts.", shortcuts: {} },
+  { id: "default", name: "Default", description: N_("OpenFini's own shortcuts."), shortcuts: {} },
   {
     id: "classic",
     name: "Classic",
-    description: "Ctrl+Y for redo, Ctrl+D duplicates, Ctrl+Shift+A deselects, Ctrl+Alt+Shift variants for the rarer file and layer commands.",
+    description: N_("Ctrl+Y for redo, Ctrl+D duplicates, Ctrl+Shift+A deselects, Ctrl+Alt+Shift variants for the rarer file and layer commands."),
     shortcuts: {
       "edit.redo": ["Mod+Y", "Mod+Shift+Z"],
       "edit.duplicate": ["Mod+D"],
@@ -177,7 +178,7 @@ export const KEYMAP_PRESETS = [
   {
     id: "compact",
     name: "Compact",
-    description: "Function keys for view and file actions, so one hand can stay on the mouse.",
+    description: N_("Function keys for view and file actions, so one hand can stay on the mouse."),
     shortcuts: {
       "view.fit": ["F2"],
       "view.fitAll": ["F3"],
@@ -191,7 +192,7 @@ export const KEYMAP_PRESETS = [
   {
     id: "editor",
     name: "Editor-style",
-    description: "For the Code studio: familiar text-editor keys such as Ctrl+Shift+K for delete, Ctrl+Shift+D for duplicate and Ctrl+Shift+I for format.",
+    description: N_("For the Code studio: familiar text-editor keys such as Ctrl+Shift+K for delete, Ctrl+Shift+D for duplicate and Ctrl+Shift+I for format."),
     shortcuts: {
       "code.deleteElement": ["Delete", "Mod+Shift+K"],
       "code.duplicateElement": ["Mod+Shift+D"],
@@ -232,9 +233,9 @@ export function parseKeymap(text) {
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, overrides: {}, errors: ["The file is not valid JSON."] };
+    return { ok: false, overrides: {}, errors: [t("The file is not valid JSON.")] };
   }
-  if (!json || typeof json !== "object" || Array.isArray(json)) return { ok: false, overrides: {}, errors: ["The file does not contain a keymap."] };
-  if (json.format !== undefined && json.format !== "openfini-keymap") return { ok: false, overrides: {}, errors: [`Unsupported file format “${String(json.format).slice(0, 30)}”.`] };
+  if (!json || typeof json !== "object" || Array.isArray(json)) return { ok: false, overrides: {}, errors: [t("The file does not contain a keymap.")] };
+  if (json.format !== undefined && json.format !== "openfini-keymap") return { ok: false, overrides: {}, errors: [t("Unsupported file format “{json}”.", { json: String(json.format).slice(0, 30) })] };
   return validateOverrides(json.format ? json.shortcuts : json);
 }
