@@ -59,7 +59,7 @@ export class CapabilityRegistry {
   }
 }
 
-const LOADERS = { layout: () => import("./defs/layout/index.js"), world: () => import("./defs/world/index.js") };
+const LOADERS = { layout: () => import("./defs/layout/index.js"), world: () => import("./defs/world/index.js"), sound: () => import("./defs/sound/index.js") };
 export const STUDIOS_WITH_CAPABILITIES = Object.freeze(Object.keys(LOADERS));
 
 /** The registry of one studio's built-in capabilities (loaded once). */

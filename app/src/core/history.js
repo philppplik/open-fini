@@ -1,6 +1,10 @@
 // Undo/redo history. An entry is a list of reversible ops: {undo(), redo()} plus an
 // approximate byte cost so pixel-heavy histories can be capped on low-memory devices.
 import { Emitter } from "./util.js";
+import { personActing } from "./person.js";
+
+/** Is this a step of an external agent (src/mcp/runner.js)? */
+export const byAgent = (e) => String(e?.tag?.chat || "").startsWith("mcp:");
 
 export class History extends Emitter {
   /** @param {{limitBytes?:number, limitEntries?:number}} [o] */
@@ -16,6 +20,12 @@ export class History extends Emitter {
     this.tag = null;
     /** Runs (tag.run) that lost applied entries to the limits or clear(): they can no longer be undone completely. */
     this.trimmedRuns = new Set();
+    /** While an agent's call runs nothing is dropped: the call becomes one step when it ends (`settle`). */
+    this.holding = false;
+    /** Steps the person made while the agent's call runs. They have no tag and are never joined with the agent's. */
+    this.personSteps = 0;
+    /** The person's steps are in no version yet: agents may use twice the bytes before the oldest steps go. */
+    this.grace = false;
   }
 
   get canUndo() {
@@ -32,6 +42,10 @@ export class History extends Emitter {
     this.entries.length = this.index;
     const last = this.entries[this.entries.length - 1];
     const now = Date.now();
+    if (this.holding && personActing()) {
+      Object.assign(entry, { tag: null, person: true });
+      this.personSteps++;
+    }
     if (entry.tag === undefined && this.tag) entry.tag = this.tag;
     if (entry.key && last && last.key === entry.key && now - last.time < 1200 && (last.tag || null) === (entry.tag || null)) {
       last.ops.push(...entry.ops);
@@ -51,8 +65,40 @@ export class History extends Emitter {
     this.emit("change", this);
   }
 
+  /** Ends `holding`. */
+  settle() {
+    this.holding = false;
+    this.#trim();
+    this.emit("change", this);
+  }
+
+  /** Joins neighboring steps of agents, oldest first, so that agents never push out the steps of the person. */
+  #joinAgentSteps() {
+    for (let i = 0; i + 1 < this.index && this.entries.length > this.limitEntries; ) {
+      const [a, b] = [this.entries[i], this.entries[i + 1]];
+      if (!byAgent(a) || !byAgent(b)) {
+        i++;
+        continue;
+      }
+      for (const e of [a, b]) if (e.tag.run) this.trimmedRuns.add(e.tag.run);
+      const same = a.tag.chat === b.tag.chat;
+      this.entries.splice(i, 2, {
+        label: b.label, ops: [...a.ops, ...b.ops], bytes: (a.bytes || 0) + (b.bytes || 0), key: null, time: b.time,
+        tag: { chat: same ? a.tag.chat : "mcp:several", name: same ? b.tag.name : "several agents" },
+        touched: new Set([...(a.touched || []), ...(b.touched || [])]), structure: !!(a.structure || b.structure), meta: !!(a.meta || b.meta),
+      });
+      this.index--;
+    }
+  }
+
   #trim() {
-    while (this.entries.length > 1 && (this.entries.length > this.limitEntries || this.bytes > this.limitBytes)) {
+    if (this.holding) return;
+    if (this.entries.length > this.limitEntries) this.#joinAgentSteps();
+    // steps of agents do not count: after the joining there is at most one between two others
+    let count = this.entries.length > this.limitEntries ? this.entries.filter((e) => !byAgent(e)).length : 0;
+    const limitBytes = this.limitBytes * (this.grace ? 2 : 1);
+    while (this.entries.length > 1 && (count > this.limitEntries || this.bytes > limitBytes)) {
+      if (!byAgent(this.entries[0])) count--;
       const e = this.entries.shift();
       if (this.index && e.tag?.run) this.trimmedRuns.add(e.tag.run);
       this.bytes -= e.bytes || 0;

@@ -1,0 +1,45 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.app-icons",
+  "name": "App Icon Set",
+  "version": "1.0.0",
+  "description": "Turns one design into every icon file for a website, a phone app or a computer program.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "icon",
+    "favicon",
+    "app",
+    "ico",
+    "icns",
+    "manifest"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "export",
+    "files",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "App Icon Set",
+        "icon": "app",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

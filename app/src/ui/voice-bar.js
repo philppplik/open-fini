@@ -2,6 +2,8 @@
 // being done and Stop. It also carries the questions (confirmations, choices, questions of the assistant), the switch
 // between commands and dictation, and a field to type into, so that nobody is stuck without a microphone.
 // While it is open the AI pill hides (styles/vibe-engine.css): there is one status display, not two.
+// The bar covers nothing: the studio above it gets smaller by its height, so the field a person writes in and the place
+// where the assistant works stay visible.
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
@@ -56,6 +58,19 @@ export function createVoiceBar(app, voice) {
   // the bar never takes the focus from the text field the person writes in
   el.addEventListener("mousedown", (e) => !e.target.closest("input") && e.preventDefault());
   document.body.append(el);
+
+  // room for the bar: more at once, less only after a moment, so that the studio does not jump with every sentence
+  const root = document.documentElement.style;
+  let room = 0;
+  let less = 0;
+  const setRoom = (px) => root.setProperty("--of-voicebar-h", `${(room = px)}px`);
+  const size = new ResizeObserver(() => {
+    clearTimeout(less);
+    const need = Math.ceil(el.offsetHeight) + 12; // and a gap above and below
+    if (need >= room) setRoom(need);
+    else less = setTimeout(setRoom, 1500, need);
+  });
+  size.observe(el);
 
   function showForm(on) {
     form.hidden = !on;
@@ -141,6 +156,9 @@ export function createVoiceBar(app, voice) {
   voice.on("tell", () => ((telling = true), schedule()));
   voice.on("close", () => {
     clearTimeout(timer);
+    clearTimeout(less);
+    size.disconnect();
+    root.removeProperty("--of-voicebar-h");
     el.remove();
   });
   paint();

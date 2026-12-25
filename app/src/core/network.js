@@ -98,10 +98,8 @@ export const OFFLINE_PREVIEW_CSP = "default-src 'none'; script-src data: 'unsafe
 export function withOfflinePreviewCsp(html, offline) {
   if (!offline || typeof html !== "string") return html;
   const meta = `<meta http-equiv="Content-Security-Policy" content="${OFFLINE_PREVIEW_CSP}">`;
-  if (html.includes(OFFLINE_PREVIEW_CSP)) return html;
-  const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + meta + html.slice(head.index + head[0].length);
-  const doctype = /<!doctype[^>]*>/i.exec(html);
-  if (doctype) return html.slice(0, doctype.index + doctype[0].length) + `<head>${meta}</head>` + html.slice(doctype.index + doctype[0].length);
-  return `<head>${meta}</head>${html}`;
+  // before everything of the page: a "<head>" or this very policy inside a comment must not move or skip it. The parser
+  // starts the head for it and takes the page's own <html> and <head> as part of the same document.
+  const at = /^\s*<!doctype[^>]*>/i.exec(html)?.[0].length || 0;
+  return html.startsWith(meta, at) ? html : html.slice(0, at) + meta + html.slice(at);
 }

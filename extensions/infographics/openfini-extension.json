@@ -1,0 +1,47 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.infographics",
+  "name": "Infographic Maker",
+  "version": "1.0.0",
+  "description": "Draws people and squares out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "infographic",
+    "treemap",
+    "funnel",
+    "waffle",
+    "gantt",
+    "data"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Infographic Maker",
+        "icon": "people",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

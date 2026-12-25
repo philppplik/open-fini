@@ -92,7 +92,61 @@ const node = (name) => {
   return hit && { m: hit.m, w: hit.w, h: hit.h, fill: hit.fill, visible: hit.visible };
 };
 
+/** What the bar lies over: the main area (the marks of the assistant are clipped to its canvas) and text fields. */
+const under = () => {
+  const b = document.querySelector(".of-voicebar").getBoundingClientRect();
+  const over = (r) => r.width && r.height && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+  const list = [...document.querySelectorAll(".of-canvasarea, :is(input, textarea, select, [contenteditable=true]):not(.of-voicebar *)")];
+  return { inside: b.top >= 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, covered: list.filter((el) => el.checkVisibility({ visibilityProperty: true }) && over(el.getBoundingClientRect())).map((el) => el.getAttribute("aria-label") || el.placeholder || el.className) };
+};
+const resize = async (j, width) => {
+  await j.s("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
+  await j.until((w) => window.innerWidth === w, `a window ${width} px wide`, 5000, width);
+  await j.eval(() => new Promise((r) => setTimeout(r, 400)));
+};
+
 export const journeys = [
+  {
+    name: "voice-room",
+    async run(j) {
+      const clear = async (what) => j.equal(await j.eval(under), { inside: true, covered: [] }, what);
+      await flyer(j);
+      await j.eval(scripted);
+      await j.eval(() => window.openfini.setStudio("vibe"));
+      await j.until(() => document.querySelector(".of-composer textarea, .of-composer [contenteditable]"), "the message box");
+      await j.eval(() => void window.openfini.run("voice.talk"));
+      await j.until(() => window.v.bar().buttons.includes("Start listening"), "the bar at its largest");
+      for (const width of [390, 768, 1024, 1280]) {
+        await resize(j, width);
+        await clear(`Vibe Studio at ${width} px`);
+        await j.shot(`vibe-${width}`);
+      }
+      // the assistant works at the bottom of the page: the place stays visible, also in a narrower window
+      await j.eval(() => window.openfini.setStudio("vector"));
+      await j.eval(() => window.v.click("Start listening"));
+      await j.eval(() => { const make = window.v.hub.create.bind(window.v.hub); window.v.hub.create = (o) => { const s = make(o); s.setOverrides({ approval: "auto" }); return s; }; });
+      await j.eval(() => window.v.model([["add_shape", { type: "rect", x: 500, y: 480, w: 200, h: 100, name: "Sticker" }], "wait"]));
+      await say(j, "design a funny little sticker for the corner");
+      await j.until(() => window.v.go, "the assistant at work");
+      const seen = () => {
+        const m = document.querySelector(".of-aimark")?.getBoundingClientRect();
+        const c = window.openfini.cv.stage.getBoundingClientRect();
+        const [x, y] = m ? [m.left + m.width / 2, m.top + m.height / 2] : [];
+        return !!m && x > c.left && x < c.right && y > c.top && y < c.bottom;
+      };
+      for (const width of [1280, 768, 390]) {
+        await resize(j, width);
+        await j.until(seen, `the place of the assistant in view at ${width} px`, 3000);
+        await clear(`Vector Studio at ${width} px`);
+        await j.shot(`place-${width}`);
+      }
+      await j.eval(() => window.v.go());
+      await j.until(() => !window.v.hub.running.length, "the end");
+      await j.eval(() => window.v.click("Close voice control"));
+      j.equal(await j.eval(() => document.documentElement.style.getPropertyValue("--of-voicebar-h")), "", "the room is given back");
+      j.equal(await j.eval(() => Math.round(document.querySelector(".of-layout").getBoundingClientRect().bottom - document.querySelector(".of-status").getBoundingClientRect().bottom)), 0, "the status bar is at the bottom");
+    },
+  },
   {
     name: "voice-commands",
     async run(j) {

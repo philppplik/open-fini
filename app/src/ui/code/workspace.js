@@ -1,6 +1,7 @@
 // The Code studio workspace of one document: file explorer, code editor, live preview with a visual designer,
 // outline, element palette, search, assets and the console. This module owns the state that the parts share
 // (selected element, style target, undo of visual operations) and every operation that changes the project.
+import { contentRestored } from "../../core/security.js";
 import { Emitter, h, empty, debounce } from "../../core/util.js";
 import { ensureWeb } from "../../core/web.js";
 import * as E from "../../engine/web/index.js";
@@ -977,6 +978,7 @@ export class CodeWorkspace extends Emitter {
     const i = this.opStack.indexOf(op);
     if (i < 0) return false; // already taken back
     this.opStack.splice(i, 1);
+    contentRestored(this.web); // whole files come back too, perhaps pages of an agent
     for (const part of [...op].reverse()) part.undo();
     this.redoStack.push(op);
     this.#after();
@@ -986,6 +988,7 @@ export class CodeWorkspace extends Emitter {
     if (this.editors.hasFocus()) return this.editors.redo();
     const op = this.redoStack.pop();
     if (!op) return this.editors.redo();
+    contentRestored(this.web);
     for (const part of op) part.redo();
     this.opStack.push(op);
     this.#after();

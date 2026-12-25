@@ -201,8 +201,9 @@ The **Object** menu and the canvas context menu (right-click) have the layout an
 | Show/Hide, Lock/Unlock (locked layers cannot be selected on the canvas) | Ctrl+Shift+H, Ctrl+Shift+L |
 | Rename | F2 |
 
-Every action is one undo step (Ctrl+Z, Ctrl+Shift+Z). Frame names are drawn above the frames. Far zoomed out, small
-frames are drawn as simplified boxes until you zoom in again; that keeps very large pages smooth.
+Every action is one undo step (Ctrl+Z, Ctrl+Shift+Z). Frame names are drawn above the frames. Every page keeps
+its own view. On very large pages (more than 5,000 layers), small frames are drawn as simplified boxes when you zoom far out;
+that keeps them smooth.
 
 ## Rulers, guides and layout grids
 
@@ -447,7 +448,8 @@ without a fill have the canvas color behind them, a filled frame its own.
 | JPG | Become white: the format has no transparency |
 | PDF | No background is drawn: viewers and printers show white paper. The page is a picture, not vectors |
 
-SVG comes from the layout solver, as with `ofini proto render`: no inner shadows and no background blur. The longest side
+SVG comes from the layout solver, as with `ofini proto render`: no inner shadows and no background blur. The other formats show the same as the
+canvas. The longest side
 of a pixel picture is limited to 16,384 px.
 
 ### Transparent canvas

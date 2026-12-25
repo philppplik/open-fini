@@ -135,7 +135,7 @@ function kit(api) {
     const values = Object.fromEntries(controls.filter((c) => c.name).map((c) => [c.name, c.default ?? (c.type === "switch" ? false : c.options ? c.options[0]?.value : "")]));
     const fields = new Map();
     const root = h("main", { class: "k-panel" });
-    const view = h("div", { class: "k-preview", role: "img", "aria-label": t("Preview") });
+    const view = h("div", { class: "k-preview", role: "group", "aria-label": t("Preview") });
     const note = h("p", { class: "k-note", role: "status", "aria-live": "polite", hidden: true });
     const say = (text, kind = "info") => {
       note.textContent = text || "";

@@ -45,6 +45,50 @@
       "file": "packages/openfini.a11y-checker-1.1.0.ofext"
     },
     {
+      "id": "openfini.app-icons",
+      "name": "App Icon Set",
+      "description": "Turns one design into every icon file for a website, a phone app or a computer program.",
+      "panels": [
+        "App Icon Set"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "App-Symbole",
+          "description": "Macht aus einem Design alle Symboldateien für eine Website, eine Handy-App oder ein Computerprogramm.",
+          "panels": [
+            "App-Symbole"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "icon",
+        "favicon",
+        "app",
+        "ico",
+        "icns",
+        "manifest"
+      ],
+      "preview": "previews/openfini.app-icons.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "export",
+        "files",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.app-icons-1.0.0.ofext"
+    },
+    {
       "id": "openfini.batch-export",
       "name": "Batch Export & Rename",
       "description": "Export layers or pages in several sizes and formats in one go, named by a pattern, and rename many layers at once.",
@@ -220,6 +264,49 @@
       "file": "packages/openfini.code-tools-1.1.0.ofext"
     },
     {
+      "id": "openfini.color-vision",
+      "name": "Color Vision Check",
+      "description": "Shows how people with a color vision deficiency see your design, finds colors they mix up and suggests better ones.",
+      "panels": [
+        "Color Vision Check"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Farbsehen prüfen",
+          "description": "Zeigt, wie Menschen mit Farbsehschwäche dein Design sehen, findet Farben, die sie verwechseln, und schlägt bessere vor.",
+          "panels": [
+            "Farbsehen prüfen"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "color blind",
+        "accessibility",
+        "contrast",
+        "deuteranopia",
+        "check"
+      ],
+      "preview": "previews/openfini.color-vision.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.color-vision-1.0.0.ofext"
+    },
+    {
       "id": "openfini.data-filler",
       "name": "Lorem & Data Filler",
       "description": "Fill text layers with realistic sample names, addresses, prices or lorem ipsum, and add sample lists, tables and cards to websites.",
@@ -265,6 +352,95 @@
       ],
       "icon": "text-paragraph",
       "file": "packages/openfini.data-filler-1.1.0.ofext"
+    },
+    {
+      "id": "openfini.infographics",
+      "name": "Infographic Maker",
+      "description": "Draws people and squares out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.",
+      "panels": [
+        "Infographic Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Infografiken",
+          "description": "Zeichnet Personen und Quadrate von 100, Treemaps, Trichter, Pyramiden und Zeitpläne aus ein paar Zeilen Text.",
+          "panels": [
+            "Infografiken"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "infographic",
+        "treemap",
+        "funnel",
+        "waffle",
+        "gantt",
+        "data"
+      ],
+      "preview": "previews/openfini.infographics.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.write",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout",
+        "code",
+        "office",
+        "scene",
+        "proto"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.infographics-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.mockup-frames",
+      "name": "Mockup Maker",
+      "description": "Shows your design on a phone, tablet, laptop or monitor, in a browser window or in a picture frame.",
+      "panels": [
+        "Mockup Maker"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Mockups",
+          "description": "Zeigt dein Design auf Handy, Tablet, Laptop oder Monitor, in einem Browserfenster oder in einem Bilderrahmen.",
+          "panels": [
+            "Mockups"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "mockup",
+        "device",
+        "phone",
+        "presentation",
+        "frame"
+      ],
+      "preview": "previews/openfini.mockup-frames.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "document.write",
+        "export",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.mockup-frames-1.0.0.ofext"
     },
     {
       "id": "openfini.palette-pro",
@@ -444,6 +620,49 @@
       ],
       "icon": "puzzle",
       "file": "packages/openfini.print-sheet-1.0.0.ofext"
+    },
+    {
+      "id": "openfini.social-sizes",
+      "name": "Social Media Sizes",
+      "description": "Saves your page in all usual formats for posts, stories, covers and link previews at once.",
+      "panels": [
+        "Social Media Sizes"
+      ],
+      "commands": [],
+      "text": {
+        "de": {
+          "name": "Formate für soziale Medien",
+          "description": "Speichert deine Seite auf einmal in allen üblichen Formaten für Beiträge, Storys, Titelbilder und Linkvorschauen.",
+          "panels": [
+            "Formate für soziale Medien"
+          ],
+          "commands": []
+        }
+      },
+      "keywords": [
+        "social",
+        "post",
+        "story",
+        "resize",
+        "banner"
+      ],
+      "preview": "previews/openfini.social-sizes.svg",
+      "tools": 1,
+      "version": "1.0.0",
+      "engines": ">=1.4.0-beta.2",
+      "permissions": [
+        "document.read",
+        "export",
+        "files",
+        "vibe"
+      ],
+      "studios": [
+        "vector",
+        "pixel",
+        "layout"
+      ],
+      "icon": "puzzle",
+      "file": "packages/openfini.social-sizes-1.0.0.ofext"
     },
     {
       "id": "openfini.technical-shapes",

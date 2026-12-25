@@ -37,6 +37,7 @@ export class OfficeWorkspace {
     });
     this.#build();
     this.#refreshPanels();
+    import("./table-tools.js").then((m) => m.attachTableTools(this));
   }
 
   /** Shows a comment: selects its text (ui/collab/comments-host.js ▸ reveal). */

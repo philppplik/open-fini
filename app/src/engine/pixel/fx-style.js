@@ -221,13 +221,16 @@ const INK_RGB = [
  * @param {number} angle screen rotation in degrees
  * @param {'gray'|'cmyk'} mode
  * @param {number} mix 0..1 blend with the original
+ * @param {{scale?:number, x?:number, y?:number}} [at] zoom, and where the image starts on the page (px of the image):
+ *   the dots keep their place while the view scrolls
  * @returns {typeof img}
  */
-export function halftone(img, size, angle, mode, mix) {
+export function halftone(img, size, angle, mode, mix, { scale = 1, x: ox = 0, y: oy = 0 } = {}) {
   const W = img.width;
   const H = img.height;
   const d = img.data;
-  const s = Math.max(2, size);
+  const flat = scale < 1 && size < 3; // dots smaller than the pixels: only their tone shows
+  const s = flat ? size : Math.max(2, size);
   const cmyk = mode === "cmyk";
   const nInk = cmyk ? 4 : 1;
   const bl = boxBlurImage(img, s * 0.5, s * 0.5, 1, createImage(W, H));
@@ -245,11 +248,11 @@ export function halftone(img, size, angle, mode, mix) {
   const half = Math.SQRT1_2;
   const inv = 1 / s;
   for (let y = 0; y < H; y++) {
-    const py = y + 0.5;
+    const py = y + 0.5 + oy;
     for (let x = 0; x < W; x++) {
       const j = (y * W + x) * 4;
       if (d[j + 3] === 0) continue;
-      const px = x + 0.5;
+      const px = x + 0.5 + ox;
       let or = 255, og = 255, ob = 255;
       for (let ink = 0; ink < nInk; ink++) {
         const c = cs[ink], sv = sn[ink];
@@ -257,8 +260,8 @@ export function halftone(img, size, angle, mode, mix) {
         const v = -px * sv + py * c;
         const cu = Math.round(u * inv) * s;
         const cv = Math.round(v * inv) * s;
-        let ix = Math.round(cu * c - cv * sv - 0.5);
-        let iy = Math.round(cu * sv + cv * c - 0.5);
+        let ix = Math.round(cu * c - cv * sv - 0.5 - ox);
+        let iy = Math.round(cu * sv + cv * c - 0.5 - oy);
         ix = ix < 0 ? 0 : ix > Wm ? Wm : ix;
         iy = iy < 0 ? 0 : iy > Hm ? Hm : iy;
         const k = (iy * W + ix) * 4;
@@ -284,6 +287,7 @@ export function halftone(img, size, angle, mode, mix) {
         // radius giving the right ink coverage: circles up to touching (r = s/2), then growing to fill the cell corners
         const rad = am <= 0.7854 ? s * Math.sqrt(am / Math.PI) : s * (0.5 + ((am - 0.7854) / 0.2146) * (half - 0.5));
         let cov = rad - dist + 0.5;
+        if (flat) cov = am;
         if (cov <= 0) continue;
         if (cov > 1) cov = 1;
         if (cmyk) {

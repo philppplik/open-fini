@@ -152,7 +152,7 @@ class Solver {
     const { tokens, strut, wrap } = this.tokens(r);
     const lines = [];
     let cur = null;
-    const open = () => (cur = { segs: [], content: 0, trailing: 0, lh: strut.lh, fonts: [strut.font] });
+    const open = () => (cur = { segs: [], content: 0, trailing: 0, lh: strut.lh, fonts: [strut] });
     const close = () => {
       lines.push(cur);
       cur = null;
@@ -163,7 +163,7 @@ class Solver {
       if (tok.kind === "space") cur.trailing += w;
       else (cur.content = x + w), (cur.trailing = 0);
       cur.lh = Math.max(cur.lh, tok.lh);
-      cur.fonts.push(tok.font);
+      cur.fonts.push(tok);
     };
     if (!tokens.length) return { lines: [], strut };
     open();
@@ -215,15 +215,46 @@ class Solver {
     return { max, min };
   }
 
+  /** The last line of a text with a line limit: cut so that "…" fits. */
+  ellipsis(r, line, w) {
+    const segs = line.segs.map((s) => ({ ...s }));
+    const fontOf = (s) => this.fontOf(textStyleOf(r.node), r.node.text?.runs?.[s.run]?.s || {});
+    while (segs.length) {
+      const s = segs[segs.length - 1];
+      const font = fontOf(s);
+      const chars = [...s.text];
+      const track = chars.length ? (s.w - this.measurer.measure(font, s.text)) / chars.length : 0;
+      const dots = this.measurer.measure(font, "…") + track;
+      for (let n = chars.length; n > 0; n--) {
+        const text = chars.slice(0, n).join("");
+        const tw = this.measurer.measure(font, text) + track * n;
+        if (s.x + tw + dots > w + EPS && (n > 1 || segs.length > 1)) continue;
+        segs[segs.length - 1] = { ...s, text: `${text}…`, w: tw + dots };
+        return { ...line, segs, content: s.x + tw + dots };
+      }
+      segs.pop();
+    }
+    return line;
+  }
+
   layoutText(r, w) {
     const t = this.tokens(r);
     const { lines, strut } = this.lines(r, t.wrap ? w : INF);
     let y = 0;
     const out = [];
     const shown = t.maxLines ? lines.slice(0, t.maxLines) : lines;
+    if (shown.length < lines.length) shown[shown.length - 1] = this.ellipsis(r, shown[shown.length - 1], w);
     for (const l of shown) {
-      const m = this.measurer.metrics(strut.font);
-      const baseline = y + (l.lh - (m.ascent + m.descent)) / 2 + m.ascent;
+      // like browsers: whole-pixel ascent and descent, the space above rounded down; the lowest baseline of the line wins
+      const baseline =
+        y +
+        Math.max(
+          ...l.fonts.map((f) => {
+            const m = this.measurer.metrics(f.font);
+            const a = Math.round(m.ascent);
+            return a + Math.floor((f.lh - (a + Math.round(m.descent))) / 2);
+          }),
+        );
       const free = w - l.content;
       const x = t.align === "center" ? free / 2 : t.align === "right" ? free : 0;
       out.push({ x, y, w: l.content, h: l.lh, baseline, segs: l.segs.filter((s) => s.text.trim() || s.x < l.content) });

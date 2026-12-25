@@ -1,6 +1,6 @@
 // Settings ▸ Security and privacy: the security check, offline mode, app lock, protected mode, privacy tools
 // (clear data, "what is stored" inventory) and the integrity check. Returns a section for settings-dialog.js.
-import { h, formatBytes } from "../core/util.js";
+import { h, formatBytes, kids } from "../core/util.js";
 import { button } from "./controls.js";
 import { openDialog, confirmDialog } from "./dialogs.js";
 import { securityOverview, collectInventory } from "../core/env.js";
@@ -179,12 +179,12 @@ function checkPanel(app, rerenderSection) {
       return h(`div.of-sec__row.lv-${x.level}`, h("sl-icon", { name: icon, "aria-hidden": "true" }), h("div", h("div", h("span.of-sec__lv", label), " ", h("strong", x.label)), h("div.of-hint", x.detail), f ? button(f[0], f[1]) : null));
     });
     const exts = o.status.extensions;
-    host.replaceChildren(
+    host.replaceChildren(...kids(
       h("p.of-sec__sum", { role: "status" }, c.warn ? `${c.warn} item${c.warn === 1 ? "" : "s"} need attention, ${c.ok} fine.` : `Nothing needs attention (${c.ok} checks fine).`),
       ...rows,
       exts.length ? h("details.of-sec__ext", h("summary", "Extension permissions"), h("ul", exts.map((e) => h("li", h("strong", e.name), ` ${e.version} — ${e.enabled ? "enabled" : "disabled"}: ${e.permissions.length ? e.permissions.join(", ") : "no special permissions"}`)))) : null,
       h("div.of-sec__acts", button("Run the check again", draw)),
-    );
+    ));
   };
   draw();
   return host;
@@ -203,12 +203,12 @@ function lockControls(app, rerender) {
     hide.checked = !!app.prefs.appLockOnHide;
     hide.addEventListener("sl-change", () => app.setPref("appLockOnHide", hide.checked));
     const wrap = (label, hint, ctl) => h("div.of-set__row", h("div", h("div.of-set__label", label), h("div.of-set__hint", hint)), h("div.of-set__ctl", ctl));
-    host.replaceChildren(
+    host.replaceChildren(...kids(
       wrap("App lock", on ? "On. The autosaved session, recent files, stored AI keys and chats are encrypted with your passphrase (AES-GCM, PBKDF2-SHA256). A forgotten passphrase cannot be recovered." : "Off. Ask for a passphrase on start and encrypt the autosaved session, recent files and stored AI keys and chats on this device.", on ? [button("Lock now", () => lock.lockNow(app)), button("Change passphrase…", async () => ((await lock.changePassphrase(app)), rerender())), button("Turn off…", async () => ((await lock.disableLock(app)), rerender()), { cls: "of-btn--danger" })] : button("Turn on…", async () => ((await lock.enableLock(app)), rerender()), { variant: "primary" })),
       on ? wrap("Lock after inactivity", "Locks when you have not used the mouse or keyboard for this long.", minutes) : null,
       on ? wrap("Lock when the window is hidden", "Locks when you switch to another tab or minimize the window.", hide) : null,
       h("p.of-hint", "Honest limits: the lock protects data stored on this device, for example from another person using this computer or a copied profile. It does not protect against malware, a compromised operating system or someone watching you type, and your open documents stay in memory while the app is locked. Documents saved as files are not encrypted."),
-    );
+    ));
   })();
   return host;
 }

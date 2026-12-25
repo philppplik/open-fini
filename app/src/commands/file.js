@@ -92,7 +92,7 @@ export function registerFileCommands(app) {
       doc.saved = true;
       ofiniDocs.add(doc);
       markUntrusted(app.prefs, doc); // protected mode: website scripts stay off in the preview until enabled
-      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world"].includes(doc.studio) ? doc.studio : "vector");
+      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world", "sound"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage());
       addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r));
@@ -106,8 +106,8 @@ export function registerFileCommands(app) {
     throw new Error(`“${file.name}” is not a file OpenFini can open.`);
   }
   app.openFile = openFile;
-  // a World scene or Proto design while its Labs switch is off: a card says how to open it
-  app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
+  // a World scene, Proto design or Sound file while its Labs switch is off: a card says how to open it
+  app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto) || (d?.office?.kind === "sound" && !app.prefs.labsSound)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
     const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true });
@@ -198,7 +198,7 @@ export function registerFileCommands(app) {
 
   // The export dialog (and its zip, slices, website and publish tabs) loads on first use, not at start-up.
   const exportUI = () => import("../ui/export-dialog.js");
-  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export.glb") : a.studio === "proto" && a.protoUI ? a.run("proto.exportImage") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
+  def("file.export", "Export…", (a) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export.glb") : a.studio === "sound" && a.soundUI ? a.run("sound.export") : a.studio === "proto" && a.protoUI ? a.run("proto.exportImage") : a.studio === "office" && a.doc?.office ? a.run("office.export") : exportUI().then((m) => m.exportDialog(a))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
   for (const [fmt, label] of [["png", N_("Export as PNG")], ["jpeg", N_("Export as JPEG")], ["webp", N_("Export as WebP")], ["svg", N_("Export as SVG")], ["pdf", N_("Export as PDF")]]) {
     def(`file.export${fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}`, label, (a) => a.studio === "proto" && a.protoUI ? a.run("proto.exportImage", fmt === "jpeg" ? "jpg" : fmt) : exportUI().then((m) => m.runExport(a, { format: fmt, scope: "page", scale: 1, quality: 0.9, transparent: false, bleed: false, marks: false, rasterDpi: 200 })).catch((e) => a.toast(e.message, "danger", 6000)), { enabled: hasDoc });
   }

@@ -289,8 +289,9 @@ test("operations never mutate their input", () => {
 
 test("every built-in workspace uses registered panels and a known arrangement", async () => {
   // a Labs studio registers with its switch; its workspaces are checked like the others
-  const [{ registerStudio, hasStudio }, { WORLD_STUDIO }] = await Promise.all([import("../../app/src/studios/registry.js"), import("../../app/src/studios/world.js")]);
+  const [{ registerStudio, hasStudio }, { WORLD_STUDIO }, { SOUND_STUDIO }] = await Promise.all([import("../../app/src/studios/registry.js"), import("../../app/src/studios/world.js"), import("../../app/src/studios/sound.js")]);
   if (!hasStudio("world")) registerStudio(WORLD_STUDIO);
+  if (!hasStudio("sound")) registerStudio(SOUND_STUDIO);
   for (const [studio, presets] of Object.entries(PRESETS)) {
     assert.ok(dockDef(studio), studio);
     for (const [id, spec] of Object.entries(presets)) {

@@ -33,6 +33,7 @@ import { protoPresence, followCamera } from "../../proto/presence.js";
 import { cleanText, LIMITS, canDo } from "../../collab/protocol.js";
 import { randomB64u } from "../../collab/crypto.js";
 import { canShareLive } from "../../core/live-kinds.js";
+import { realApp } from "../../core/real-app.js";
 import { confirmDialog, openDialog } from "../dialogs.js";
 
 const AVATAR_KEY = "collab.avatar";
@@ -42,7 +43,7 @@ let controller = null;
 
 /** The controller of this window (created on first use). */
 export function getCollab(app) {
-  if (!controller) controller = new CollabController(app);
+  if (!controller) controller = new CollabController(realApp(app));
   return controller;
 }
 
@@ -685,9 +686,9 @@ class CollabController {
 
   // ------------------------------------------------------------------ versions
 
-  async saveVersion(doc, { name = "", note = "", auto = false, reason } = {}) {
+  async saveVersion(doc, { name = "", note = "", auto = false, reason, agent } = {}) {
     const bytes = await saveOfini(doc);
-    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString()), note, author: (this.session?.profile || this.profile()).nick, auto, reason, bytes, thumb: await thumbOf(bytes) });
+    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString()), note, author: agent?.name || (this.session?.profile || this.profile()).nick, auto, reason, by: agent?.chat, bytes, thumb: await thumbOf(bytes) });
     this.changed("versions");
     return meta;
   }
@@ -711,7 +712,7 @@ class CollabController {
     restored.name = t("{name} (version {version})", { name: meta.docName || restored.name, version: meta.name });
     restored.saved = false;
     markUntrusted(app.prefs, restored);
-    app.setStudio(["pixel", "layout", "code", "office", "scene", "proto"].includes(restored.studio) ? restored.studio : "vector");
+    app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "sound"].includes(restored.studio) ? restored.studio : "vector");
     app.openDoc(restored);
     requestAnimationFrame(() => app.cv?.fitPage?.());
     if (inPlace) app.toast("This kind of document is restored as a copy.", "primary", 3500);
@@ -778,7 +779,7 @@ class CollabController {
       if (!doc.name || doc.name === "Untitled") doc.name = transfer.name.replace(/\.ofini$/i, "");
       doc.saved = false;
       markUntrusted(app.prefs, doc);
-      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto"].includes(doc.studio) ? doc.studio : "vector");
+      app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "sound"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage?.());
       return doc;

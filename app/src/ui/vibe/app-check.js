@@ -2,7 +2,7 @@
 // Loaded on demand with the first app.
 //
 // Public API
-//   appDocument(app, doc) -> { html, problems }     the page with the reporter; problems: missing files and syntax
+//   appDocument(app, doc) -> { html, sandbox, problems }     the page with the reporter; problems: missing files and syntax
 //   watchFrame(frame, onProblem) -> off             errors of a frame that shows such a page, as Problems (vibe/feedback.js)
 //   checkApp(app, doc, signal) -> { problems, note? }
 //     opens the app in a hidden frame with a COPY of its data and waits until it is quiet; Node apps: the server's output
@@ -12,12 +12,12 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { buildPreview } from "../../engine/web/index.js";
 import { scriptsBlocked } from "../../core/security.js";
-import { withOfflinePreviewCsp } from "../../core/network.js";
+import { previewFrame } from "../code/preview-frame.js";
 import { toDataUrl } from "../code/preview.js";
 import { appMeta, usesData } from "../../appdata/module.js";
 import { problem, dedupe } from "../../vibe/feedback.js";
 
-export const FRAME_SANDBOX = "allow-scripts allow-forms allow-modals";
+const FRAME_SANDBOX = "allow-scripts allow-forms allow-modals";
 const QUIET = 700; // no news for this long after loading: the app has settled
 const LONGEST = 8000;
 
@@ -80,7 +80,8 @@ export function appDocument(app, doc) {
     makeAssetUrl: toDataUrl,
   });
   const problems = res.diagnostics.filter((d) => d.severity === "error" || d.code === "preview/missing-file").map((d) => problem({ source: "file", text: d.message, file: d.file, line: d.line }));
-  return { html: withOfflinePreviewCsp(res.html, app.network?.offline), problems: dedupe(problems), blocked };
+  const { sandbox, srcdoc: html } = previewFrame(app, doc, res.html, { sandbox: FRAME_SANDBOX });
+  return { html, sandbox, problems: dedupe(problems), blocked };
 }
 
 const fromFrame = (m) => problem({ source: m.kind === "network" ? "network" : "page", text: String(m.text ?? ""), file: /app\/([^?#]+)$/.exec(String(m.file || ""))?.[1] || "", line: m.line });
@@ -121,7 +122,7 @@ export async function checkApp(app, doc, signal) {
   const page = appDocument(app, doc);
   if (page.blocked) return { problems: page.problems, note: page.problems.length ? undefined : t("Scripts are switched off for this project, so the app could not be checked.") };
   const found = [...page.problems];
-  const frame = h("iframe", { sandbox: FRAME_SANDBOX, title: t("App check"), "aria-hidden": "true", tabindex: "-1", referrerpolicy: "no-referrer", style: "position:fixed;left:0;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;z-index:-1;border:0" });
+  const frame = h("iframe", { sandbox: page.sandbox, title: t("App check"), "aria-hidden": "true", tabindex: "-1", referrerpolicy: "no-referrer", style: "position:fixed;left:0;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;z-index:-1;border:0" });
   let news = Date.now();
   let ready = false;
   let look = "";
