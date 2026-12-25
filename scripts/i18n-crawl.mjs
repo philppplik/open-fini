@@ -250,7 +250,6 @@ const page = {
       window.crawl.scan(`settings ${s.id}`);
       for (const d of document.querySelectorAll("sl-dialog[open] details:not([open]), sl-dialog[open] sl-details:not([open])")) d.open = true;
       for (const tab of document.querySelectorAll("sl-dialog[open] [role=tab], sl-dialog[open] sl-tab")) {
-        if (tab.id === "of-vset-voice") continue; // the speech functions end the page of a headless browser
         tab.click();
         await new Promise((r) => setTimeout(r, 200));
         window.crawl.scan(`settings ${s.id}`);

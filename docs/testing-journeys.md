@@ -15,6 +15,9 @@ npm run journeys -- --root dist        # test the production build
 choice. The runner starts its own server on a free port, every journey gets a fresh browser profile, and nothing outside
 your computer can be reached. CI runs all journeys on Ubuntu.
 
+`chrome-headless-shell` has no speech service: `SpeechRecognition.available()` ends its page, so `scripts/lib/cdp.mjs`
+answers that one call there. Chrome, Edge and WebView2 answer it themselves.
+
 ## Writing one
 
 Journeys live in `tests/journeys/*.journey.mjs`; each file exports a `journeys` array. Files called `tmp*` are a good
