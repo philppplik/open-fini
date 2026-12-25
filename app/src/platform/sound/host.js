@@ -29,7 +29,7 @@ export function createHost(code, post, rate) {
           engine.stop();
           (playing = false), (start = null);
         }
-        const error = engine[m.t](m.plan);
+        const error = m.t === "load" ? engine.load(m.plan) : engine.patch(m.plan);
         loaded ||= !error;
         post({ t: "done", seq: m.seq, error });
       } else if (m.t === "start") start = m;

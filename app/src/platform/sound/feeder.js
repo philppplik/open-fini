@@ -20,7 +20,7 @@ export async function decodeFile(file, source) {
 export function createFeeder({ post, files, decode, missing }) {
   let plan = null;
   const open = new Map(); // id/rate/frames → promise of read(index) or null
-  const sent = new Map(); // "index/hash" → { id, index }
+  const sent = new Map(); // "index/id" → { id, index, there: promise, kept once the piece is on its way }
   const name = (s) => `${s.id}/${s.rate}/${s.frames}`;
 
   function reader(s) {
@@ -64,14 +64,18 @@ export function createFeeder({ post, files, decode, missing }) {
       const wanted = new Map([...need.values()].map((c) => [`${c.index}/${p.sources[c.source].id}`, c]));
       for (const [key, c] of sent) if (!wanted.has(key)) sent.delete(key), post({ t: "drop", source: hashId(c.id), index: c.index });
       await Promise.all(
-        [...wanted].map(async ([key, c]) => {
+        [...wanted].map(([key, c]) => {
+          // a piece somebody else asked for may still be read: wait for it as well
+          if (sent.has(key)) return sent.get(key).there;
           const s = p.sources[c.source];
-          if (sent.has(key)) return;
-          sent.set(key, { id: s.id, index: c.index });
-          const read = await reader(s);
-          const data = read && (await read(c.index));
-          // meanwhile the song may have changed
-          if (data && sent.has(key)) post({ t: "chunk", source: hashId(s.id), index: c.index, data }, [data.buffer]);
+          const piece = { id: s.id, index: c.index };
+          sent.set(key, piece);
+          return (piece.there = (async () => {
+            const read = await reader(s);
+            const data = read && (await read(c.index));
+            // meanwhile the song may have changed
+            if (data && sent.get(key) === piece) post({ t: "chunk", source: hashId(s.id), index: c.index, data }, [data.buffer]);
+          })());
         }),
       );
     },

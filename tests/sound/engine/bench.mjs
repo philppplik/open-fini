@@ -4,9 +4,9 @@
 //   node tests/sound/engine/bench.mjs
 import { encodePlan } from "../../../app/src/engine/sound/plan-bin.js";
 import { diffPlan } from "../../../app/src/engine/sound/plan.js";
-import { renderPlan } from "../../../app/src/platform/sound/render.js";
+import { neededChunks } from "../../../app/src/platform/sound/chunks.js";
 import { fileURLToPath } from "node:url";
-import { WasmEngine } from "../../../app/src/platform/sound/wasm.js";
+import { WasmEngine, hashId } from "../../../app/src/platform/sound/wasm.js";
 import { pcmFor, wasm } from "./all.mjs";
 
 export function bigSong(seconds = 180) {
@@ -78,17 +78,28 @@ async function main() {
   const [encode, bytes] = ms(() => encodePlan(plan));
   const engine = new WasmEngine(code);
   const [load] = ms(() => engine.load(bytes));
+  // The same 10 seconds several times; the quickest run of every piece of 0.2 seconds is what the engine needs when
+  // other programs do not take the processor away.
   const pcm = pcmFor(plan);
-  await pcm("s0", 0), await pcm("s1", 0), await pcm("s2", 0), await pcm("s3", 0); // made before the clock runs
-  const cpu = process.cpuUsage();
-  const t = performance.now();
-  const out = await renderPlan(code, plan, { pcm });
-  const took = (performance.now() - t) / 1000;
-  const used = process.cpuUsage(cpu);
-  const busy = (used.user + used.system) / 1e6; // without the time other programs took
-  const top = out.channels[0].reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  const pieces = Array(50).fill(Infinity);
+  let whole = 0;
+  let top = 0;
+  for (let round = 0; round < 6; round++) {
+    const e = new WasmEngine(code);
+    e.load(bytes);
+    for (const c of neededChunks(plan, 0, 10 * plan.rate).values()) e.putChunk(hashId(plan.sources[c.source].id), c.index, await pcm(plan.sources[c.source].id, c.index));
+    e.start(0, null);
+    for (let p = 0; p < pieces.length; p++) {
+      const [t] = ms(() => {
+        for (let i = 0; i < 75; i++) top = Math.max(top, e.process()[9]);
+      });
+      pieces[p] = Math.min(pieces[p], t);
+      whole += t;
+    }
+  }
+  const quiet = pieces.reduce((a, b) => a + b) / 1000 / 10;
   console.log(`${effects} effects, ${plan.notes.length} notes, ${plan.clips.length} clips, peak ${top.toFixed(2)}`);
-  console.log(`3 minutes in ${took.toFixed(1)} s: ${busy.toFixed(1)} s of processor time, ${((busy / 180) * 100).toFixed(1)} % of one core`);
+  console.log(`undisturbed ${(quiet * 100).toFixed(1)} % of one core, so 3 minutes export in ${(quiet * 180).toFixed(1)} s; measured with everything else that runs here: ${((whole / 60000) * 100).toFixed(1)} %`);
   const next = structuredClone(plan);
   next.nodes.find((n) => n.id === "t3").params.gain = -9;
   const [diff, patch] = ms(() => encodePlan(diffPlan(plan, next)));

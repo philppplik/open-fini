@@ -148,6 +148,22 @@ test("the feeder sends each piece once, takes it back later and names what is mi
   assert.ok(posts.some((m) => m.t === "drop" && m.index === 0 && m.source === hashId("a")));
 });
 
+test("who asks for a piece that is still being read waits for it, so a song never starts without its recordings", async () => {
+  const plan = { rate: 48000, sources: [{ id: "a", rate: 48000, frames: 1000, channels: 1 }], clips: [{ at: 0, len: 1000, in: 0, frames: 1000, source: 0, speed: 1, stretch: 1, semitones: 0 }], nodes: [] };
+  const posted = [];
+  let decoded;
+  const feeder = createFeeder({ post: (m) => posted.push(m.t), files: async () => ({ bytes: new Uint8Array(1) }), decode: () => new Promise((done) => (decoded = done)), missing: assert.fail });
+  feeder.setPlan(plan);
+  feeder.update(0); // load
+  let ready = false;
+  const start = feeder.update(0).then(() => (ready = true));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(ready, false);
+  decoded([new Float32Array(1000)]);
+  await start;
+  assert.deepEqual(posted, ["chunk"]);
+});
+
 test("the catalog names a main control for each effect of the engine", () => {
   assert.equal(catalog.effects.length, 10);
   for (const e of [...catalog.effects, catalog.drum, catalog.synth]) assert.ok(e.params.some((p) => p.id === e.main), e.id);

@@ -23,7 +23,12 @@ self.onmessage = async ({ data: m }) => {
     }
     return self.postMessage({ t: "sound", channels }, channels.map((c) => c.buffer));
   }
-  if (m.t === "pcm") return void asked.get(m.key)?.(m.data);
+  if (m.t === "pcm") {
+    const done = asked.get(m.key);
+    asked.delete(m.key);
+    if (typeof done === "function") done(m.data);
+    return;
+  }
   if (m.t === "abort") return rendering?.abort();
   if (m.t === "render") {
     rendering = new AbortController();

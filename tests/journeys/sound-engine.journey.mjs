@@ -70,13 +70,22 @@ const play = async (prefer) => {
   const shift = first(l) - first(channels[0]);
   let different = 0;
   const n = channels[0].length - plan.rate / 2;
-  for (let i = 0; i < n; i++) if (l[i + shift] !== channels[0][i] || r[i + shift] !== channels[1][i]) different++;
+  // The AudioWorklet gives exactly the samples of the export. The fallback goes through AudioBufferSourceNode, and Chromium
+  // reads that at a place that is a hair beside the sample: about one in 120,000 differs by 4e-12 (measured without our
+  // engine). 1e-9 is -180 dB.
+  const limit = rt.kind === "worklet" ? 0 : 1e-9;
+  let most = 0;
+  for (let i = 0; i < n; i++) {
+    const off = Math.max(Math.abs(l[i + shift] - channels[0][i]), Math.abs(r[i + shift] - channels[1][i]));
+    most = Math.max(most, off);
+    if (!(off <= limit)) different++;
+  }
   const top = channels[0].reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   let tail = 0;
   for (const x of l.subarray(-2400)) tail = Math.max(tail, Math.abs(x));
   window.take = [l.slice(shift, shift + n), r.slice(shift, shift + n)];
   rt.dispose();
-  return { kind: rt.kind, problems, compared: n, different, top, tail, took, started, jumps, stopped, peak: meters.master.peak[0], lufs: meters.master.lufs, strips: Object.keys(meters.tracks).length };
+  return { kind: rt.kind, problems, compared: n, different, most, top, tail, took, started, jumps, stopped, peak: meters.master.peak[0], lufs: meters.master.lufs, strips: Object.keys(meters.tracks).length };
 };
 
 const journey = (prefer, kind) => ({
@@ -107,4 +116,101 @@ const journey = (prefer, kind) => ({
   },
 });
 
-export const journeys = [journey("worklet", "worklet"), journey("worker", "worker"), journey("page", "worker")];
+/** The things that go wrong: no AudioWorklet module, a missing file, a crash; and pads while the song rests. */
+const trouble = async () => {
+  const [{ createSoundRuntime }, { compilePlan }, { starterModel, emptyModel }, { applyAll }] = await Promise.all([import("/src/platform/sound/index.js"), import("/src/engine/sound/plan.js"), import("/src/engine/sound/model.js"), import("/src/engine/sound/ops.js")]);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const loud = (rt) => Math.max(...rt.meters().master.peak);
+  const out = {};
+
+  // pads: from the call to the first sample at the device
+  let rt = createSoundRuntime();
+  const plan = compilePlan(starterModel("beat"));
+  await rt.load(plan);
+  await wait(500);
+  const tap = window.lastTap;
+  out.pads = [];
+  for (let i = 0; i < 8; i++) {
+    const at = tap.blocks.length;
+    const t = performance.now();
+    rt.trigger("t1", 38, 120)();
+    while (!tap.blocks.slice(at).some(([l]) => l.some((x) => Math.abs(x) > 1e-4))) await wait(1);
+    out.pads.push(Math.round(performance.now() - t));
+    await wait(700);
+  }
+
+  // a change while playing keeps the place, a seek jumps, a loop turns
+  await rt.start(0, { loop: [0, 24000] });
+  await wait(900);
+  out.inLoop = rt.position() < 24000 && loud(rt) > -60;
+  const next = structuredClone(plan);
+  next.nodes.find((n) => n.kind === "strip" && n.id !== "master").params.mute = true;
+  await rt.patch(next);
+  await wait(400);
+  out.muted = loud(rt);
+  rt.dispose();
+
+  // the module of the AudioWorklet cannot be loaded
+  const add = AudioWorklet.prototype.addModule;
+  AudioWorklet.prototype.addModule = function (url, ...rest) {
+    return /worklet\.js/.test(url) ? Promise.reject(new Error("blocked")) : add.call(this, url, ...rest);
+  };
+  rt = createSoundRuntime();
+  await rt.load(plan);
+  await rt.start(0);
+  await wait(900);
+  out.fallback = [rt.kind, loud(rt) > -60, rt.position() > 20000];
+  rt.dispose();
+  AudioWorklet.prototype.addModule = add;
+
+  // one recording is there (a WAV of a tone at another rate), the other one is missing
+  const wav = (rate, n) => {
+    const b = new DataView(new ArrayBuffer(44 + 2 * n));
+    [...`RIFF____WAVEfmt `].forEach((c, i) => b.setUint8(i, c.charCodeAt(0)));
+    b.setUint32(4, 36 + 2 * n, true), b.setUint32(16, 16, true), b.setUint16(20, 1, true), b.setUint16(22, 1, true), b.setUint32(24, rate, true), b.setUint32(28, rate * 2, true), b.setUint16(32, 2, true), b.setUint16(34, 16, true);
+    [...`data`].forEach((c, i) => b.setUint8(36 + i, c.charCodeAt(0)));
+    b.setUint32(40, 2 * n, true);
+    for (let i = 0; i < n; i++) b.setInt16(44 + 2 * i, 16000 * Math.sin((2 * Math.PI * 441 * i) / rate), true);
+    return new Uint8Array(b.buffer);
+  };
+  const source = (id, name) => ({ op: "source.create", id, media: { mime: "audio/wav", name }, fields: { name, rate: 44100, channels: 1, frames: 88200, license: "own", origin: "imported" } });
+  const song = applyAll(emptyModel({ title: "Files", seed: 1 }), [source("s1", "a.wav"), source("s2", "b.wav"), { op: "track.create", id: "t1", type: "audio", fields: { name: "A" } }, { op: "track.create", id: "t2", type: "audio", fields: { name: "B" } }, { op: "clip.create", id: "c1", track: "t1", fields: { src: "s1", at: 0, frames: 88200 } }, { op: "clip.create", id: "c2", track: "t2", fields: { src: "s2", at: 0, frames: 88200 } }], { random: Math.random }).model;
+  const files = async (id) => (id === "s1" ? { mime: "audio/wav", name: "a.wav", bytes: wav(44100, 88200) } : null);
+  rt = createSoundRuntime();
+  const problems = [];
+  rt.onProblem((p) => problems.push([p.code, p.source || p.track || ""].join(" ")));
+  const files2 = compilePlan(song);
+  await rt.load(files2, files);
+  await rt.start(0);
+  await wait(700);
+  out.file = Math.round(loud(rt));
+  out.missing = [...problems];
+  const { channels } = await rt.renderOffline(files2);
+  let ups = 0;
+  for (let i = 1; i < 48000; i++) if (channels[0][i - 1] <= 0 && channels[0][i] > 0) ups++;
+  out.exported = [channels[0].length, ups];
+  rt.dispose();
+  return out;
+};
+
+export const journeys = [
+  journey("worklet", "worklet"),
+  journey("worker", "worker"),
+  journey("page", "worker"),
+  {
+    name: "sound-engine-trouble",
+    options: { studio: "vector" },
+    async run(j) {
+      await j.eval(tap);
+      await j.click({ x: 640, y: 400 });
+      const r = await j.eval(trouble);
+      if (process.env.SOUND_EVIDENCE) console.log(JSON.stringify(r));
+      j.equal(r.pads.length, 8, "every pad sounded");
+      j.equal([r.inLoop, r.muted < -200], [true, true], "the loop turns, a muted track is silent");
+      j.equal(r.fallback, ["worker", true, true], "without the AudioWorklet the worker plays");
+      j.equal([r.file, r.missing], [-6, ["missing-source s2"]], "one file plays, the other one is named once");
+      // a second begins and ends at a crossing, so one more or less is the same tone
+      j.equal([r.exported[0], Math.abs(r.exported[1] - 441) <= 1], [96000, true], "a file of 44.1 kHz keeps its pitch");
+    },
+  },
+];
