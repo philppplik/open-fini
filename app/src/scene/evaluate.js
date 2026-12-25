@@ -29,7 +29,8 @@ export function transitionState(type, p, edge = "in", color = null) {
   if (m) {
     const [axis, sign] = DIR[m[2]];
     const k = ease(m[1] === "whip" ? [0.7, 0, 0.1, 1] : QUART, Math.max(0, Math.min(1, p)));
-    return { ...NO_FX, [axis]: (out ? -1 : 1) * sign * (1 - k), ...(m[1] === "whip" ? { smear: Math.sin(Math.PI * k) * 0.12 } : {}) };
+    const seam = out ? 0 : 0.008 * k * (1 - k); // the new picture lies a hair over the old one, so no line shows between them
+    return { ...NO_FX, [axis]: (out ? -1 : 1) * sign * (1 - k - seam), ...(m[1] === "whip" ? { smear: Math.sin(Math.PI * k) * 0.12 } : {}) };
   }
   if (CLIPPED.includes(type)) return { ...NO_FX, clip: { kind: type, q: ease(QUART, Math.max(0, Math.min(1, p))) } };
   switch (type) {
