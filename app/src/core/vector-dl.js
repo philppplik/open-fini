@@ -10,12 +10,10 @@
 // * An adjustment inside an isolated layer or group (opacity, blend mode, "selected layer only") stays inside it.
 import { createCanvas, ctx2d } from "./doc.js";
 import { uid } from "./util.js";
+import { MAX_SIDE, MAX_PIXELS } from "./export-limits.js";
 import { invert, mul, ident, rectUnion } from "./math.js";
 import { t } from "../i18n/index.js";
 import { renderToCanvas, itemBounds, interiorBounds, rectOfTransformed, dlHasAdjust } from "../engine/backends/canvas.js";
-
-export const MAX_SIDE = 16384;
-export const MAX_PIXELS = 140e6;
 
 const isGroup = (it) => it.t === "group";
 const isolated = (g) => !!(g.isolate || g.fx || g.mask || g.opacity !== 1 || g.blend !== "normal");
