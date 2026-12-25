@@ -9,6 +9,7 @@ const G = "guides";
 const K = "knowledge";
 const P = "proto";
 const W = "world";
+const S = "sound"; // rows arrive with the skills (task SO-A6)
 export const PACK_SKILLS = [
   ["studio-guide-vector", G, "How to work in the Vector studio: start, tool order, coordinates, ids, undo and verification."],
   ["studio-guide-pixel", G, "How to work in the Pixel studio: non-destructive adjustments, selections, native photo edits and how to check them."],
@@ -61,11 +62,12 @@ export const PACK_SKILLS = [
 
 export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", world: "studio-guide-world", vibe: "studio-guide-vibe" };
 
-/** @param {"guides"|"knowledge"|"proto"|"world"} pack */
+/** @param {"guides"|"knowledge"|"proto"|"world"|"sound"} pack */
 export async function loadPack(pack) {
   if (pack === G) return (await import("./studio-guides.js")).STUDIO_GUIDES;
   if (pack === K) return (await import("./openfini-knowledge.js")).KNOWLEDGE_SKILLS;
   if (pack === P) return (await import("./proto.js")).PROTO_SKILLS;
   if (pack === W) return (await import("./world.js")).WORLD_SKILLS;
+  if (pack === S) return (await import("./sound.js")).SOUND_SKILLS;
   throw new Error(`Unknown skill pack "${pack}".`);
 }

@@ -9,6 +9,22 @@ All notable changes to OpenFini are documented here. The format follows
 ### Added
 - **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
 - **Scene Studio: animated templates** ([guide](docs/scene-studio.md#templates)) on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+- **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
+- **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause, block and forget. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
+- **Agents cannot get around you**: questions start on *No* and show the real destination; *Pause* also stops what waits; files with keys stay closed, however their path is written; files that other programs run ask each time; a website that an agent changed has no internet in its preview and works on a copy of its data until you allow it; and your undo steps and versions are never replaced by an agent's ([details](docs/security.md#mcp-server-for-coding-agents)).
+- **Every agent has a connection of its own**: *Connect an agent* shows the setup with its token once; the app keeps only a hash. No agent can use the permissions of another by taking its name, and *Forget* ends a token at once. Programs you set up before go on as *Earlier connection* and ask again for each document.
+- **`ofini mcp --file` serves every kind of `.ofini` file**, not only Proto designs, and **`ofini app`** works in the documents of the running app from a script ([docs](docs/cli.md#working-in-the-running-app)).
+- **Tables in Document that can be adjusted** ([guide](docs/office-studio.md#editing)): select rows, columns or the whole table with bars at
+  its edge, insert, move and delete with a small toolbar, drag column and row borders, or type exact sizes. All of it is also in the *Table*
+  menu. Row heights are new and are kept, like column widths, in DOCX, ODT, RTF and HTML files.
+- **Charts in Document**: *Insert ▸ Chart…*, from the table at the caret or typed numbers; a double-click edits the chart.
+- **Window menu** in the Office and Scene studios.
+- **New extensions for digital graphics**:
+  - *App Icon Set*: one design as every icon file for a website, a phone app or a computer program.
+  - *Social Media Sizes*: your page as post, story, link preview and covers at once.
+  - *Color Vision Check*: see your design as people with a color vision deficiency do, and repair colors they mix up.
+  - *Infographic Maker*: people out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.
+  - *Mockup Maker*: your design on a phone, tablet, laptop, monitor, in a browser window or picture frame.
 - **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
   - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
   - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
@@ -24,6 +40,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
@@ -31,6 +48,31 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Fixed
 - **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+- Desktop builds can update themselves from this version on: update files are signed, and a beta finds the next stable release. A stable release without update files is no longer reported as a failed check ([docs](docs/updates.md#pre-releases)).
+- The voice bar covers nothing any more: the studio above makes room for it, so the message box and the place where the assistant is working stay visible, also in narrow windows ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app)).
+- **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
+  a new table moved its headings; a new column pushed the table over the page edge; *Split Cell* did nothing on a normal cell; nothing
+  could be written above a table at the start of a document; the right border was cut off.
+- **SVG pictures in documents** were missing in PDF, Word and Rich Text exports.
+- **Accessibility**: Tab, Shift+Tab and Escape lead out of the canvas in Proto; color chips, sliders and number fields have names for screen
+  readers; hints, tab close buttons, the *Deselect* button and track names reach the contrast of WCAG AA.
+- *Settings ▸ Security* and other places showed the word “null”.
+- **Adjustments and live filters**:
+  - *Apply to the selected layer only* works on pictures, shapes and text; it stopped with an error before.
+  - SVG and PDF exports keep shapes and real text. Only what lies below an adjustment becomes a picture (with masks: only the layers in the masked area; inside an isolated group: only this group), and a note says so.
+  - PNG, JPG, SVG and PDF show a page with adjustments like the editor: the page color stays as it is.
+  - *Halftone* and *Add Noise* look the same at every zoom, while scrolling and in exports. At 100 % nothing changes for existing files.
+- **Proto Studio shows frames as they are**:
+  - Frames no longer turn into gray boxes when you zoom out (only on pages with more than 5,000 layers).
+  - A frame that was moved or changed outside the view or while zoomed out no longer stays empty or shows its old state.
+  - Every page keeps its own view and fits into the canvas the first time; the lowest frames are no longer behind the tool bar.
+  - Turned frames have a turned outline and handles, show their real size, are clicked where they are drawn, and keep their size and place when you resize them or move layers inside them.
+  - Level and upright lines are visible, also in the preview and in HTML exports.
+  - Text typed over the edge of a frame no longer pushes the content of the frame away.
+  - Clicks hit the frame in front after a change of order. Outlines are sharp after a move to another screen.
+  - Component sets no longer collapse into a narrow column, and the ones in the templates no longer lie on top of each other.
+  - The opacity of picture and mesh gradient fills and reversed stacks work as set.
+- **Pictures of a Proto design look like the canvas** (PNG, JPG, WebP, PDF and SVG, also the ones the assistant sees): strokes, shadows, blur, blend modes, opacity, turned and clipped frames, gradients, picture fills, line ends and cut texts.
 - **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.

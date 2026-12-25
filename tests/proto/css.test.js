@@ -354,3 +354,27 @@ test("helpers: number formatting, colors, layout defaults, placements and the bo
   assert.equal(boxModel(tree, null).pos, "root");
   assert.deepEqual(declsToText([["width", "1px"], ["height", "2px"]]), "width: 1px; height: 2px;");
 });
+
+test("the canvas clips without a scrollable box, a level line keeps its place, a hugging root has its own width", () => {
+  const model = {
+    schema: 1,
+    meta: { title: "t", created: "2026-11-23T00:00:00Z", unit: "px", app: "OpenFini" },
+    pages: { p1: { id: "p1", name: "Page", ord: "V", bg: "#ffffff", flows: [] } },
+    nodes: {
+      f: { id: "f", type: "frame", name: "F", page: "p1", parent: null, ord: "V", w: { mode: "hug" }, h: { mode: "hug" }, clip: true, layout: { type: "flex", dir: "row", wrap: true, reverseZ: true } },
+      l: { id: "l", type: "line", name: "L", page: "p1", parent: "f", ord: "V", w: fx(100), h: fx(0), strokes: [{ color: "#000000", w: 2, align: "center" }] },
+      i: { id: "i", type: "image", name: "I", page: "p1", parent: "f", ord: "W", w: fx(10), h: fx(10), opacity: 0.5, fills: [{ type: "image", media: "m", opacity: 0.5 }] },
+    },
+    vars: { collections: {}, items: {} }, styles: {}, breakpoints: [], code: { links: {}, tokensFile: null }, media: { m: { mime: "image/png", name: "a.png", w: 1, h: 1 } },
+  };
+  const r = createResolver(model);
+  const css = treeCss(r.tree("f"), { resolver: r, model, root: "origin", clip: "clip" });
+  const f = declsToObject(css.get("f").decls);
+  assert.equal(f.overflow, "clip");
+  assert.equal(f.width, "max-content");
+  assert.equal(f.isolation, "isolate", "z-indexes of the stack stay inside");
+  assert.equal(css.get("l").svg.y2, "0", "not 100% of the 1 px the browser needs to draw it");
+  assert.equal(css.get("l").svg.x2, "100%");
+  assert.equal(declsToObject(css.get("i").decls).opacity, "0.25", "the opacity of the only picture");
+  assert.equal(declsToObject(treeCss(r.tree("f"), { resolver: r, model }).get("f").decls).overflow, "hidden", "exports");
+});

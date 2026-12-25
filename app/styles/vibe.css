@@ -35,7 +35,7 @@
 .of-vmsg { display: flex; gap: 12px; }
 .of-vmsg--user { justify-content: flex-end; }
 .of-vmsg--user .of-vmsg__body { background: var(--of-accent-soft); padding: 9px 14px; border-radius: 16px 16px 4px 16px; max-width: 86%; }
-.of-vmsg__avatar { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--of-accent-soft); color: var(--of-accent); border: 1px solid color-mix(in srgb, var(--of-accent) 35%, transparent); font-size: var(--of-fs-lg); margin-top: 2px; }
+.of-vmsg__avatar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: var(--of-text); font-size: 20px; margin-top: 2px; }
 .of-vmsg--assistant .of-vmsg__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .of-vmsg__text { white-space: pre-wrap; word-break: break-word; line-height: 1.55; font-size: 14px; }
 .of-vmsg--assistant .of-vmsg__text { white-space: normal; }
@@ -171,7 +171,7 @@
 
 /* empty state */
 .of-vempty { margin: 8vh auto 0; max-width: 640px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.of-vempty__logo { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; color: var(--of-on-accent); background: var(--of-accent); }
+.of-vempty__logo { width: 56px; height: 56px; display: grid; place-items: center; font-size: 48px; color: var(--of-text); }
 .of-vempty h1 { margin: 8px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .of-vempty p { margin: 0; color: var(--of-text-dim); line-height: 1.5; max-width: 520px; }
 .of-vempty__ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; width: 100%; text-align: left; }

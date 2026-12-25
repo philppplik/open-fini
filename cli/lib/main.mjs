@@ -16,8 +16,10 @@ import { exportProject, formatsFor, formatFromName, projectText } from "./export
 import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
 import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
+import { SOUND_COMMANDS, SOUND_SUMMARY } from "./sound.mjs";
 import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
 import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
+import { APP_COMMANDS, APP_SUMMARY } from "./app.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
 import { SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
 
@@ -68,6 +70,10 @@ function infoLines(c, r) {
     const w = i.world;
     rows.push(["scene", `${plural(w.scenes, "scene")}, ${plural(w.nodes, "node")}, ${plural(w.meshes, "mesh", "meshes")} (${plural(w.faces, "face")}), ${plural(w.materials, "material")}, ${plural(w.cameras, "camera")}, ${plural(w.lights, "light")} (World schema ${w.schema})`]);
     if (w.channels) rows.push(["anim", `${plural(w.channels, "channel")}, ${plural(w.keyframes, "keyframe")}`]);
+  }
+  if (i.sound) {
+    const s = i.sound;
+    rows.push(["song", `${s.seconds.toFixed(1)} s, ${s.bpm} BPM, ${plural(s.tracks, "track")}, ${plural(s.clips, "clip")}, ${plural(s.notes, "note")}, ${plural(s.effects, "effect")} (Sound schema ${s.schema})`]);
   }
   if (i.comments) rows.push(["comments", String(i.comments)]);
   rows.push(["preview", i.thumbnail ? "yes" : "no"]);
@@ -286,7 +292,7 @@ async function cmdFormats(flags, args, ctx) {
     return 0;
   }
   const { importableExtensions } = await import("./project.mjs");
-  const kinds = [["design (vector, pixel, layout)", "svg, pdf, txt"], ["website (code)", "zip"], ["document", "docx, odt, rtf, html, md, txt, pdf"], ["sheet", "xlsx, ods, csv, tsv, pdf"], ["slides", "pptx, odp, pdf"], ["board", "excalidraw, tldraw, svg, pdf"], ["scene", "(project only)"], ["proto", "(project only)"], ["world", "glb, gltf, obj, stl, ply"]];
+  const kinds = [["design (vector, pixel, layout)", "svg, pdf, txt"], ["website (code)", "zip"], ["document", "docx, odt, rtf, html, md, txt, pdf"], ["sheet", "xlsx, ods, csv, tsv, pdf"], ["slides", "pptx, odp, pdf"], ["board", "excalidraw, tldraw, svg, pdf"], ["scene", "(project only)"], ["proto", "(project only)"], ["world", "glb, gltf, obj, stl, ply"], ["sound", "(project only)"]];
   const imports = [...new Set(importableExtensions().map((e) => e[0]))].join(", ");
   if (ctx.out.json) ctx.out.data({ export: Object.fromEntries(kinds.map(([k, v]) => [k, v.split(", ")])), always: ["ofini", "json"], import: imports.split(", "), needsApp: ["png", "jpg", "webp", "avif", "gif", "tiff", "mp4", "webm", "psd"] });
   else {
@@ -572,7 +578,7 @@ export const COMMANDS = {
   formats: { summary: "List export and import formats (for a file: what it can become)", usage: "ofini formats [file]", flags: { ...IO_FLAGS }, run: cmdFormats, examples: ["ofini formats", "ofini formats budget.ofini"] },
   extract: { summary: "Extract pictures and media, text or the document JSON", usage: "ofini extract <file> (--assets [--out dir] | --text | --json) [--out file]", flags: { ...IO_FLAGS, ...FORCE, assets: { type: "bool", desc: "Write embedded pictures, pixel layers, media and website files to a folder" }, text: { type: "bool", desc: "Print the text" }, json: { type: "bool", desc: "Print document.json, indented" }, out: { type: "string", short: "o", desc: "Output folder (--assets) or file" } }, run: cmdExtract, examples: ["ofini extract brochure.ofini --assets", "ofini extract brochure.ofini --text > brochure.txt", "ofini extract brochure.ofini --json -o brochure.json"] },
   ls: { summary: "List the parts inside a project file", usage: "ofini ls <file>", flags: { ...IO_FLAGS }, run: cmdLs, examples: ["ofini ls poster.ofini"] },
-  new: { summary: "Create an empty project from the app's templates", usage: "ofini new <kind> <file> [--template <id>] [--size <size>] [--pages <n>]", flags: { ...FORCE, template: { type: "string", desc: "Template id (ofini new --list)" }, title: { type: "string", desc: "Document title (default: the file name)" }, size: { type: "string", desc: `Page size for vector, pixel, layout (frame size for proto): ${SIZE_PRESETS.slice(0, 6).join(", ")}, … or WxH[px|mm|in|pt]` }, pages: { type: "string", desc: "Number of pages (vector, pixel, layout)" }, list: { type: "bool", short: "l", desc: "List kinds and templates" } }, run: cmdNew, examples: ["ofini new vector logo.ofini", "ofini new layout flyer.ofini --size a5 --pages 2", "ofini new sheet budget.ofini --template budget", "ofini new code site.ofini --template landing", "ofini new proto app.ofini --template phone", "ofini new proto site.ofini --template marketing", "ofini new world scene.ofini --template product", "ofini new --list"] },
+  new: { summary: "Create an empty project from the app's templates", usage: "ofini new <kind> <file> [--template <id>] [--size <size>] [--pages <n>]", flags: { ...FORCE, template: { type: "string", desc: "Template id (ofini new --list)" }, title: { type: "string", desc: "Document title (default: the file name)" }, size: { type: "string", desc: `Page size for vector, pixel, layout (frame size for proto): ${SIZE_PRESETS.slice(0, 6).join(", ")}, … or WxH[px|mm|in|pt]` }, pages: { type: "string", desc: "Number of pages (vector, pixel, layout)" }, list: { type: "bool", short: "l", desc: "List kinds and templates" } }, run: cmdNew, examples: ["ofini new vector logo.ofini", "ofini new layout flyer.ofini --size a5 --pages 2", "ofini new sheet budget.ofini --template budget", "ofini new code site.ofini --template landing", "ofini new proto app.ofini --template phone", "ofini new proto site.ofini --template marketing", "ofini new world scene.ofini --template product", "ofini new sound jingle.ofini --template song", "ofini new --list"] },
   pack: { summary: "Pack a folder (from unpack) into an .ofini file", usage: "ofini pack <folder> [file.ofini]", flags: { ...FORCE }, run: cmdPack, examples: ["ofini pack poster poster.ofini"] },
   unpack: { summary: "Unpack an .ofini file into a folder", usage: "ofini unpack <file> [folder]", flags: { ...IO_FLAGS, ...FORCE, pretty: { type: "bool", desc: "Indent document.json (for diffs in Git)" } }, run: cmdUnpack, examples: ["ofini unpack poster.ofini --pretty"] },
   diff: { summary: "Compare two projects structurally; exit code 1 when they differ", usage: "ofini diff <a> <b>", flags: {}, run: cmdDiff, examples: ["ofini diff v1.ofini v2.ofini"] },
@@ -580,6 +586,8 @@ export const COMMANDS = {
   layout: { summary: LAYOUT_SUMMARY, usage: "ofini layout <command> [options] <file>", flags: {}, subcommands: LAYOUT_COMMANDS, run: null, examples: ["ofini layout page-list book.ofini", "ofini help layout page-create"] },
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
   extension: { summary: EXTENSION_SUMMARY, usage: "ofini extension <command> [options]", flags: {}, subcommands: EXTENSION_COMMANDS, run: null, examples: ["ofini extension list", "ofini extension show code-maker", "ofini extension run code-maker kind=wifi network=Cafe password=secret -o wifi.svg"] },
+  sound: { summary: SOUND_SUMMARY, usage: "ofini sound <command> [options] <file>", flags: {}, subcommands: SOUND_COMMANDS, run: null, examples: ["ofini sound describe jingle.ofini", "ofini sound validate jingle.ofini", "ofini sound plan jingle.ofini"] },
+  app: { summary: APP_SUMMARY, usage: "ofini app <command> [options]", flags: {}, subcommands: APP_COMMANDS, run: null, examples: ["ofini app state", "ofini app find align layers", "ofini app picture -o now.png"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
   setup: { ...SETUP_COMMAND, run: cmdSetup },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },

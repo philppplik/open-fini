@@ -4,6 +4,7 @@
 // Public API
 //   named(web, input)            paths of files (also below named folders) a tool call mentions
 //   withDisk(docs, input, fn)    loads them, runs fn, writes the changed files; adds a note about files that stay unsaved
+//   hiddenFile(app, web, path)   stays out of AI requests
 //   secret(path)                 a file that usually holds keys or passwords
 // Rules
 //   * A file with unsaved edits of the person is never saved by a tool call: the change is in the editor, the note says so.
@@ -11,11 +12,18 @@
 //     overwritten.
 import { normalizePath } from "../engine/web/paths.js";
 import { secret } from "../core/disk-text.js";
+import { secretFile } from "../engine/mcp/files.js";
 
 const MAX_FILES = 500;
 const MAX_BYTES = 64 * 1048576;
 
 export { secret };
+
+/**
+ * Files with keys and passwords stay out of requests: those of a folder on disk unless the person allows it, and for an
+ * external agent (mcp/runner.js) always.
+ */
+export const hiddenFile = (app, web, path) => (app.hideSecrets ? secretFile(path) : !!web?.disk && !app.prefs?.aiReadSecrets && secret(normalizePath(path)));
 
 export function named(web, input) {
   const out = new Set();

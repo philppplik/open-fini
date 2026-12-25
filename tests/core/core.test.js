@@ -292,3 +292,38 @@ test("clone/equal ignore runtime keys", () => {
   assert.equal(b._tmp, undefined);
   assert.ok(equal(a, { x: 1, n: [1, { y: 2 }] }));
 });
+
+test("any layer can get a first child; undo brings back exactly the earlier state", async () => {
+  const { addNodes, reparent } = await import("../../app/src/core/ops.js");
+  const { flattenDoc } = await import("../../app/src/collab/tree-crdt.js");
+  const { saveOfini, loadOfini } = await import("../../app/src/core/ofini.js");
+  const doc = new Doc({ name: "Nested", width: 200, height: 100 });
+  const root = doc.pages[0].root;
+  const rect = createNode("rect", { w: 50, h: 50 });
+  const adjust = createNode("adjust", { effect: { group: "adjustment", id: "invert" } });
+  doc.insert(rect, root);
+  const keys = () => Object.keys(rect).filter((k) => !k.startsWith("_")).sort();
+  const before = keys();
+  addNodes({ doc, select() {} }, adjust, { parent: rect });
+  assert.deepEqual(rect.children, [adjust]);
+  assert.equal(adjust._parent, rect);
+  assert.equal(flattenDoc(doc).get(rect.id).props.get("children"), "[]", "members of a session get the list too");
+  const back = await loadOfini(await saveOfini(doc));
+  assert.equal(back.pages[0].root.children[0].children[0].effect.id, "invert");
+  const copy = doc.cloneNode(rect);
+  assert.equal(copy.children.length, 1);
+  assert.notEqual(copy.children[0].id, adjust.id);
+  doc.undo();
+  assert.deepEqual(keys(), before);
+  doc.redo();
+  assert.deepEqual(rect.children, [adjust]);
+  doc.undo();
+  // moved in instead of added
+  const other = createNode("rect", { w: 10, h: 10 });
+  doc.insert(other, root);
+  doc.tx("Move", () => reparent(doc, other, rect));
+  assert.deepEqual(rect.children, [other]);
+  doc.undo();
+  assert.deepEqual(keys(), before);
+  assert.equal(other._parent, root);
+});

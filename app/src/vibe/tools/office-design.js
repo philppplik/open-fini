@@ -268,7 +268,7 @@ export function officeDesignTools(app) {
         next = { ...t, cols: widths.map((w) => Math.max(4, Math.min(2000, Number(w) || 72))) };
       } else if (action === "insert_row") (inRange(row, t.rows.length, "row"), (next = restyle(M.tableInsertRow(t, row, true))));
       else if (action === "delete_row") (inRange(row, t.rows.length, "row"), (next = restyle(M.tableDeleteRow(t, row))));
-      else if (action === "insert_column") (inRange(column, t.cols.length, "column"), (next = restyle(M.tableInsertCol(t, column, true))));
+      else if (action === "insert_column") (inRange(column, t.cols.length, "column"), (next = restyle(M.tableInsertCol(t, column, true, width))));
       else if (action === "delete_column") (inRange(column, t.cols.length, "column"), (next = restyle(M.tableDeleteCol(t, column))));
       else if (action === "header") next = restyle({ ...t, rows: t.rows.map((r, i) => (i === 0 ? (on ? { ...r, header: true } : { cells: r.cells }) : r)), ...(t.design ? { design: { ...t.design, header: !!on } } : {}) });
       if (!next) throw new Error("That would remove the last row or column; delete the whole table with office_replace_text or ask the user.");

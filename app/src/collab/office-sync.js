@@ -54,14 +54,24 @@ const unb64 = (s) => {
   return out;
 };
 
+const chunkCache = new WeakMap(); // bytes → chunk records (media bytes never change): every edit asks for them again
+function chunksOf(bytes) {
+  let list = chunkCache.get(bytes);
+  if (!list) {
+    const n = Math.ceil(bytes.length / BLOB_CHUNK);
+    list = Array.from({ length: n }, (_, i) => ({ n, size: bytes.length, d: b64(bytes.subarray(i * BLOB_CHUNK, (i + 1) * BLOB_CHUNK)) }));
+    chunkCache.set(bytes, list);
+  }
+  return list;
+}
+
 /** Chunk records of every media item whose bytes the adapter does not carry itself. */
 export function blobRecords(model, inline = 0) {
   const out = {};
   for (const [id, m] of Object.entries(model?.media || {})) {
     const bytes = m?.bytes;
     if (!(bytes instanceof Uint8Array) || bytes.length <= inline || bytes.length > BLOB_MAX) continue;
-    const n = Math.ceil(bytes.length / BLOB_CHUNK);
-    for (let i = 0; i < n; i++) out[`${BLOB}${id}/${i}`] = { n, size: bytes.length, d: b64(bytes.subarray(i * BLOB_CHUNK, (i + 1) * BLOB_CHUNK)) };
+    chunksOf(bytes).forEach((c, i) => (out[`${BLOB}${id}/${i}`] = c));
   }
   return out;
 }

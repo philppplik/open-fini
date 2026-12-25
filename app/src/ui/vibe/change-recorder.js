@@ -18,6 +18,7 @@
 //   - Records live in memory only (bounded to the last MAX_CALLS calls); chats loaded from storage have no diffs.
 //   - Every revert is one undoable step (doc.tx / one editor transaction / one Office commit).
 import { Emitter } from "../../core/util.js";
+import { contentRestored } from "../../core/security.js";
 import { exportRaster } from "../../core/io.js";
 import { commitOffice } from "../../core/office.js";
 import { snapshotNodes, touchedOnly, sameLayer, computeSet, combineCalls, statOf, officeParagraphs, revertPatch, revertBlock, MAX_LAYERS } from "./changes.js";
@@ -155,6 +156,7 @@ export function getChangeRecorder(app, hub) {
     },
 
     async setFileText(doc, path, text) {
+      contentRestored(doc.web);
       const ws = app.codeUI;
       if (ws?.doc === doc && ws.editors?.applyChanges && doc.web.has(path)) {
         const { trimmedChange } = await import("../code/util.js");
@@ -168,6 +170,7 @@ export function getChangeRecorder(app, hub) {
       if (!doc?.web) throw new Error("The website project is no longer open.");
       if (f.binary) throw new Error("Binary files cannot be restored from the chat.");
       if (f.kind === "added") {
+        contentRestored(doc.web);
         if (doc.web.has(f.path)) doc.web.remove(f.path);
       } else await api.setFileText(doc, f.path, f.before);
       app.emit("docchange", {});

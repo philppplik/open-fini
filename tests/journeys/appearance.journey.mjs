@@ -64,7 +64,7 @@ const areas = {
   },
   scene: { studio: "scene", make: (j) => j.eval(officeFixture, "scene") },
   slides: { studio: "office", make: (j) => j.eval(officeFixture, "slides") },
-  proto: { studio: "proto", make: (j) => j.eval(officeFixture, "proto"), also: async (j) => j.ok(await j.eval(() => parseFloat(getComputedStyle(document.querySelector(".of-proto-design__sec + .of-proto-design__note")).marginLeft)) >= 8, "the hint keeps a distance to the edge") },
+  proto: { studio: "proto", make: (j) => j.eval(officeFixture, "proto"), also: async (j) => j.ok(await j.eval(() => ((c) => parseFloat(c.marginLeft) + parseFloat(c.paddingLeft))(getComputedStyle(document.querySelector(".of-proto-design__sec + .of-proto-design__note")))) >= 8, "the hint keeps a distance to the edge") },
   vibe: {
     studio: "vibe",
     make: (j) => j.eval(settle, 1500),

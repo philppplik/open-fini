@@ -345,6 +345,7 @@ export function skillsCatalog(skills) {
   if (packs.some((s) => s.pack === "guides")) packLines.push(`- Studio guides (load the one for a studio before your first edits there): ${packs.filter((s) => s.pack === "guides").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "proto")) packLines.push(`- Proto Studio skills (screens, components, tokens, audits): ${packs.filter((s) => s.pack === "proto").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "world")) packLines.push(`- World Studio skills (3D): ${packs.filter((s) => s.pack === "world").map((s) => s.name).join(", ")}`);
+  if (packs.some((s) => s.pack === "sound")) packLines.push(`- Sound Studio skills: ${packs.filter((s) => s.pack === "sound").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "knowledge")) packLines.push(`- OpenFini knowledge (questions about the app itself: features, formats, shortcuts, settings, privacy, help): ${packs.filter((s) => s.pack === "knowledge").map((s) => s.name).join(", ")}`);
   const lines = skills.filter((s) => !s.pack).map((s) => {
     const d = (s.description || "").replace(/\s+/g, " ").trim();
@@ -393,6 +394,7 @@ const STUDIO_NOTES = {
   scene: "You are working in the Scene Studio: video editing and motion design on a timeline (tracks, clips, keyframes, effects, captions, sound). Call scene_describe first and load studio-guide-scene; every tool call is one undo step. Look at your work with scene_render_frame; understand footage with scene_transcribe, scene_analyze_audio, scene_detect_shots and scene_sample_frames before you cut.",
   proto: "You are working in the Proto Studio (Labs preview): app and web interface design on a canvas that is real HTML and CSS (frames with auto layout, components with variants, variables with modes). Call proto_describe first and load studio-guide-proto; every tool call is one undo step. Build whole screens with one proto_create call (whole apps: proto_design_system, then proto_app), look with proto_screenshot and finish with proto_lint and proto_a11y.",
   world: "You are working in the World Studio (Labs preview): 3D scenes with objects, materials, light, cameras and movement, in meters with Y up. Call world_describe first and load studio-guide-world; every tool call is one undo step. Build in steps a person can follow, look with world_screenshot after each larger one, and finish with world_lint.",
+  sound: "You are working in the Sound Studio (Labs preview): songs, beats, speech and sound effects on tracks. This version has no assistant tools for sound and plays nothing yet, so say that plainly instead of promising a result; you can still help with ideas, chords, rhythms and structure in words.",
   export: "You are working in the Export studio: choosing formats, sizes and quality. Explain trade-offs briefly.",
   vibe: "You can drive every studio (Vector, Pixel, Layout, Code) through tools. Pick the studio that fits the task and say what you are doing.",
 };

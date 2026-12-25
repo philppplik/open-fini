@@ -1,6 +1,8 @@
 // Batch Export & Rename: pure logic (file names, templates, bulk rename, ZIP writer). No OpenFini API in here.
-// The packer strips `export` and prepends this file to main.js / panel.js; its only import is the shared text helper.
+// The packer strips `export` and prepends this file to main.js / panel.js; it imports only shared code.
 import { N_, tr } from "../../_shared/text.js";
+import { crc32, zipStore } from "../../_shared/zip.js";
+export { crc32, zipStore };
 
 /** The ways to change upper and lower case, as people read them. */
 export const CASES = { keep: N_("Keep as is"), lower: N_("lower case"), upper: N_("UPPER CASE"), title: N_("Title Case"), kebab: N_("kebab-case"), snake: N_("snake_case") };
@@ -117,47 +119,6 @@ export function regexError(o = {}) {
 export function renamePlan(layers, o) {
   const to = renameNames(layers.map((l) => l.name || ""), o);
   return layers.map((l, i) => ({ id: l.id, from: l.name || "", to: to[i], changed: (l.name || "") !== to[i] }));
-}
-
-// ---- ZIP (store only) -------------------------------------------------------------------------------------------
-
-export function crc32(bytes) {
-  let crc = ~0;
-  for (let i = 0; i < bytes.length; i++) {
-    let c = (crc ^ bytes[i]) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return ~crc >>> 0;
-}
-
-/** Uncompressed ZIP of { path: Uint8Array } (images are already compressed). */
-export function zipStore(files) {
-  const enc = new TextEncoder();
-  const parts = [];
-  const central = [];
-  let offset = 0;
-  const u16 = (n) => [n & 255, (n >> 8) & 255];
-  const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
-  for (const [name, data] of Object.entries(files)) {
-    const nb = enc.encode(name);
-    const crc = crc32(data);
-    const local = Uint8Array.from([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)]);
-    parts.push(local, nb, data);
-    central.push(Uint8Array.from([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nb);
-    offset += local.length + nb.length + data.length;
-  }
-  const cdSize = central.reduce((s, b) => s + b.length, 0);
-  const count = Object.keys(files).length;
-  const end = Uint8Array.from([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(count), ...u16(count), ...u32(cdSize), ...u32(offset), 0, 0]);
-  const all = [...parts, ...central, end];
-  const out = new Uint8Array(all.reduce((s, b) => s + b.length, 0));
-  let p = 0;
-  for (const b of all) {
-    out.set(b, p);
-    p += b.length;
-  }
-  return out;
 }
 
 // ---- API-driven operations (take the `openfini` object so tests can pass a mock) ----------------------------------

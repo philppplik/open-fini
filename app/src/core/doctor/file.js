@@ -20,6 +20,9 @@ import { summarize } from "../../engine/proto/tree.js";
 import { loadModel as loadWorld, bodyProblems } from "../../engine/world/format.js";
 import { summarize as summarizeWorld } from "../../engine/world/tree.js";
 import { partName } from "../../engine/world/mesh-body.js";
+import { openModel as openSound } from "../../engine/sound/validate.js";
+import { countNotes } from "../../engine/sound/model.js";
+import { songLength } from "../../engine/sound/plan.js";
 
 const N_ = (s) => s; // marks text for the i18n extractor (this module does not import the i18n runtime)
 
@@ -513,6 +516,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
   const office = isObj(json.office) ? json.office : null;
   let proto = null;
   let world = null;
+  let sound = null;
   if (office) for (const m of Object.values(isObj(office.media) ? office.media : {})) if (isObj(m) && typeof m.file === "string") officeFiles.add(m.file);
   // World mesh bodies are parts named by their hash (office/world/mesh/<hex>.ofwm)
   if (office?.kind === "world") for (const m of Object.values(isObj(office.meshes) ? office.meshes : {})) if (isObj(m) && partName(m.hash)) officeFiles.add(partName(m.hash));
@@ -569,13 +573,15 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
     for (const [mid, m] of Object.entries(media)) {
       if (isObj(m) && m.file === undefined && typeof m.path === "string" && m.path) continue; // referenced Scene media: the file is outside the document
       if (!isObj(m) || typeof m.file !== "string" || !safeEntryName(m.file) || !E[m.file]) {
-        const f = add("office-media-missing", "warning", N_("The media file “{file}” is listed but missing."), { file: String(m?.name || m?.file || mid).slice(0, 120) }, "office");
+        // a song keeps the entry: without it the sources and clips that use the file would point nowhere
+        const f = add("office-media-missing", "warning", N_("The media file “{file}” is listed but missing."), { file: String(m?.name || m?.file || mid).slice(0, 120) }, office.kind === "sound" ? undefined : "office");
         if (fixNow(f)) delete media[mid], (st.jsonDirty = true);
       } else if (E[m.file].length > LARGE_PART) add("asset-large", "info", N_("The picture “{asset}” is {size} MiB; large embedded files slow down saving, autosave and collaboration."), { asset: m.name || mid, size: MiB(E[m.file].length) });
     }
     if (office.kind === "scene") checkScene(office, { add, fixNow, st });
     if (office.kind === "proto") proto = checkProto(office, { add });
     if (office.kind === "world") world = checkWorld(office, E, { add });
+    if (office.kind === "sound") sound = checkSound(office, { add });
   } else if (json.office !== undefined && json.office !== null) {
     const f = add("structure", "warning", N_("The document field “{field}” is missing or has the wrong type."), { field: "office" }, "structure");
     if (fixNow(f)) delete json.office, (st.jsonDirty = true);
@@ -612,6 +618,7 @@ function analyze(bytes, { name = "document.ofini", limits = DOCTOR_LIMITS, apply
     officeMedia: office ? Object.keys(isObj(office.media) ? office.media : {}).length : 0,
     ...(proto ? { proto } : {}),
     ...(world ? { world } : {}),
+    ...(sound ? { sound } : {}),
     comments: Array.isArray(json.comments) ? json.comments.length : 0,
     thumbnail: !!E["thumbnail.png"],
     parts: st.order.filter((k) => E[k]).length,
@@ -664,6 +671,27 @@ function checkWorld(raw, E, { add }) {
   if (errors.length > SHOWN) add("world-invalid", "error", N_("The World scene has {count} more problems."), { count: errors.length - SHOWN });
   for (const p of res.warnings.slice(0, SHOWN)) add("world-warning", "warning", N_("World scene, {where}: {problem}"), { where: p.path, problem: p.message });
   return summarizeWorld(res.model);
+}
+
+/**
+ * Sound Studio songs (engine/sound/validate.js): schema, fields, references, routing and limits, each with its path.
+ * Nothing is repaired: the studio opens such a song locked, and which clip or track to give up is for a person to say.
+ */
+function checkSound(raw, { add }) {
+  const { model, newer, problems } = openSound(raw);
+  if (newer) {
+    add("sound-newer", "warning", N_("The song was saved by a newer version of OpenFini (schema {schema}); this version opens it read-only."), { schema: model.schema });
+    return null;
+  }
+  const SHOWN = 20;
+  const found = problems.filter((p) => p.code !== "missing-file"); // office-media-missing says it already
+  const errors = found.filter((p) => p.severity === "error");
+  for (const p of errors.slice(0, SHOWN)) add("sound-invalid", "error", N_("Song, {where}: {problem}"), { where: p.path || "office", problem: p.message });
+  if (errors.length > SHOWN) add("sound-invalid", "error", N_("The song has {count} more problems."), { count: errors.length - SHOWN });
+  for (const p of found.filter((x) => x.severity === "warning").slice(0, SHOWN)) add("sound-warning", "warning", N_("Song, {where}: {problem}"), { where: p.path, problem: p.message });
+  if (errors.length) return null;
+  const count = (map) => Object.keys(model[map]).length;
+  return { schema: model.schema, seconds: songLength(model) / model.rate, bpm: model.tempo[0].bpm, tracks: count("tracks") - 1, clips: count("clips"), notes: countNotes(model), patterns: count("patterns"), effects: count("effects"), sources: count("sources") };
 }
 
 /** Scene projects: compositions that contain themselves (directly or through others) and clips without a source. */

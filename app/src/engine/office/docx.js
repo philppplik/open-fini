@@ -300,7 +300,7 @@ export function writeDocx(input, o = {}) {
     let x = `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((a, c) => a + c, 0))}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${t.cols.map((c) => `<w:gridCol w:w="${tw(c)}"/>`).join("")}</w:tblGrid>`;
     const grid = tableGrid(t);
     t.rows.forEach((row, r) => {
-      x += `<w:tr>${row.header ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}`;
+      x += `<w:tr>${row.header || row.height ? `<w:trPr>${row.height ? `<w:trHeight w:val="${tw(row.height)}" w:hRule="atLeast"/>` : ""}${row.header ? "<w:tblHeader/>" : ""}</w:trPr>` : ""}`;
       for (let c = 0; c < t.cols.length; ) {
         const g = grid[r][c];
         if (!g) {
@@ -1348,6 +1348,8 @@ function readTable(tbl, ctx) {
   for (const tr of children(tbl, "tr")) {
     const row = { cells: [] };
     if (find(child(tr, "trPr"), "tblHeader")) row.header = true;
+    const height = fromTw(attr(child(child(tr, "trPr"), "trHeight"), "val"));
+    if (height > 0) row.height = height;
     let col = Number(attr(child(child(tr, "trPr"), "gridBefore"), "val") || 0);
     const tcs = [];
     for (const c of tr.children) {

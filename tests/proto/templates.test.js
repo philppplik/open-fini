@@ -7,6 +7,8 @@ import { TEMPLATES, buildTemplate } from "../../app/src/proto/templates/index.js
 import { validate } from "../../app/src/engine/proto/validate.js";
 import { connections } from "../../app/src/engine/proto/interactions.js";
 import { stringify } from "../../app/src/engine/proto/serialize.js";
+import { createResolver } from "../../app/src/engine/proto/resolve.js";
+import { layout } from "../../app/src/engine/proto/layout.js";
 import { icon } from "../../app/src/proto/templates/system.js";
 
 const CREATED = "2027-01-01T00:00:00.000Z";
@@ -94,4 +96,17 @@ test("the mobile template sets the Dark mode on its dark screens", async () => {
 test("icons keep the flags of arc commands when they are scaled", () => {
   const d = icon("users", { size: 20 }).d;
   assert.match(d, /a 2\.92 2\.92 0 1 0 0 5\.83/);
+});
+
+test("no template places top-level layers over each other", async () => {
+  for (const { id } of TEMPLATES) {
+    const m = await buildTemplate(id);
+    const res = createResolver(m);
+    const boxes = Object.values(m.nodes).filter((n) => n.parent == null).map((n) => {
+      const r = res.tree(n.id);
+      const b = layout(r, { origin: true }).boxes.get(r.key);
+      return { name: n.name, page: n.page, x: n.x, y: n.y, w: b.w, h: b.h };
+    });
+    for (const a of boxes) for (const b of boxes) if (a !== b && a.page === b.page) assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h, `${id}: ${a.name} and ${b.name} overlap`);
+  }
 });

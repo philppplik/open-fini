@@ -1,0 +1,250 @@
+{
+ "expect": {
+  "code": "limit",
+  "path": "tracks.master.fx"
+ },
+ "model": {
+  "schema": 1,
+  "title": "Empty",
+  "rate": 48000,
+  "start": "song",
+  "tempo": [
+   {
+    "at": 0,
+    "bpm": 120
+   }
+  ],
+  "meter": [
+   {
+    "at": 0,
+    "num": 4,
+    "den": 4
+   }
+  ],
+  "key": null,
+  "chords": [],
+  "swing": 0.5,
+  "seed": 1,
+  "sections": {},
+  "tracks": {
+   "master": {
+    "type": "master",
+    "name": "Master",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": [
+     "f0",
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f7",
+     "f8",
+     "f9",
+     "f10",
+     "f11",
+     "f12",
+     "f13",
+     "f14",
+     "f15",
+     "f16",
+     "f17",
+     "f18",
+     "f19",
+     "f20",
+     "f21",
+     "f22",
+     "f23",
+     "f24",
+     "f25",
+     "f26",
+     "f27",
+     "f28",
+     "f29",
+     "f30",
+     "f31",
+     "f32"
+    ]
+   }
+  },
+  "clips": {},
+  "patterns": {},
+  "instruments": {},
+  "effects": {
+   "f0": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f1": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f2": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f3": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f4": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f5": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f6": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f7": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f8": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f9": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f10": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f11": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f12": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f13": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f14": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f15": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f16": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f17": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f18": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f19": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f20": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f21": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f22": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f23": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f24": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f25": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f26": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f27": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f28": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f29": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f30": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f31": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   },
+   "f32": {
+    "type": "eq",
+    "on": true,
+    "params": {}
+   }
+  },
+  "curves": {},
+  "designs": {},
+  "markers": {},
+  "sources": {},
+  "media": {},
+  "frozen": {}
+ }
+}

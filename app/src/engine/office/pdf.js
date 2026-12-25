@@ -182,7 +182,7 @@ export function layoutPages(input, o = {}) {
         return { g, paras, h };
       }),
     );
-    const rowH = t.rows.map((row, r) => Math.max(14, ...cellLayouts[r].filter((c) => c.g && c.g.rowspan === 1).map((c) => c.h)));
+    const rowH = t.rows.map((row, r) => Math.max(14, row.height || 0, ...cellLayouts[r].filter((c) => c.g && c.g.rowspan === 1).map((c) => c.h)));
     // rows that span grow the last row they cover when needed
     t.rows.forEach((row, r) => {
       for (const c of cellLayouts[r]) {

@@ -98,6 +98,15 @@ test("plugin missing or not configured falls back to the release page without an
   assert.deepEqual([(await f.check()).phase, f.state.reason], ["manual", "unconfigured"]);
 });
 
+test("a stable release without latest.json is no failure: the release list decides", async () => {
+  const f = mk({
+    check: async () => {
+      throw new Error("Could not fetch a valid release JSON from the remote"); // the plugin's answer to a 404
+    },
+  });
+  assert.deepEqual([(await f.check()).phase, f.state.reason], ["manual", "no-manifest"]);
+});
+
 test("web build has no native updater", async () => {
   assert.equal((await createUpdateFlow({ native: null }).check()).phase, "web");
 });

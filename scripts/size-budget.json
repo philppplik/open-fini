@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the first part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3670.7, total 4866.5): final renders and World clips in Scene, recovery from graphics faults, watching and undoing single steps of the assistant, voice control, the extension manager and panel controls. Extension packages now count as on demand. Then 37 KiB more for motion design in Scene (paths, text animation, charts, repeaters, mattes, template library; measured: shell 3708.2, total 4908.6); the drawing code of the templates is on demand. The start-up budget did not change (measured: 310.0).",
-  "shellJsGzipKiB": 3711,
+  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0). Then 37 KiB more for motion design in Scene (paths, text motion, controls, charts, repeaters, the template library; measured shell 3793.1, total 5003.2, start-up 308.0); template packs load on demand and are not part of the shell.",
+  "shellJsGzipKiB": 3796,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4911
+  "totalGzipKiB": 5006
 }
