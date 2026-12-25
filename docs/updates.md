@@ -2,8 +2,8 @@
 
 The desktop app can update itself: **Help ▸ Check for Updates** (and *Settings ▸ About ▸ Check for updates*) shows the new
 version, its date and release notes, then **Download and install** with a progress bar, then **Restart now** or **Later**.
-It uses the official Tauri v2 updater plugin. Until the owner adds a signing key (below) the app behaves as before and
-points to the release page; nothing breaks and no error is shown.
+It uses the official Tauri v2 updater plugin. Release builds carry the signing key since 1.4.0-beta.3. Builds without it
+(older versions, forks) point to the release page; nothing breaks and no error is shown.
 
 ## How it works
 
@@ -61,12 +61,26 @@ without the user choosing *Restart now*. Offline mode blocks the check; a networ
 The first release built with the key cannot update older installs (they have no updater); from the next release on, apps
 update themselves.
 
+## Pre-releases
+
+- **Stable users never get a pre-release.** The app asks for the *latest* release, and GitHub never gives that name to a
+  pre-release. The `latest.json` of a beta is only attached to the beta, nobody asks for it. This depends on the mark
+  *Set as a pre-release*, which the workflow sets for every tag with a suffix: leave it on when you publish.
+- **A beta finds the stable release.** `1.4.0-beta.3` is older than `1.4.0`, so *Check for Updates* offers 1.4.0 once it is
+  published. A smaller patch such as 1.3.4 is not offered (no downgrade).
+- **A beta does not announce the next beta.** Testers get it from the release page.
+- **Until a stable release has `latest.json`** the address answers 404. The app then compares with the release list and
+  says that it is up to date, or opens the release page.
+- *Latest* must be the highest stable version. After a patch for an older line, set it back (*Set as the latest release*).
+
 ## Verifying
 
 - After the release build, the draft release has `latest.json` and `*.sig` files next to the installers. Check that
   `latest.json` has all six platform entries and the right version.
-- Publish the release, then open `https://github.com/philppplik/open-fini/releases/latest/download/latest.json`.
-- Install the previous signed release, choose *Check for Updates*: it should show the new version, download, and restart.
+- Publish the release, then open `https://github.com/philppplik/open-fini/releases/latest/download/latest.json`. After a
+  stable release it shows the new version. After a pre-release it must not: it still shows the last stable version, or 404
+  as long as no stable release was built with the key.
+- Stable releases: install the previous signed release (or a signed beta), choose *Check for Updates*: it should show the new version, download, and restart.
 - Negative test: edit a `.sig` in a copy of the release; the app must refuse with the signature message.
 
 ## Security
