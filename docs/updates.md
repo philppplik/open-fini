@@ -53,7 +53,9 @@ without the user choosing *Restart now*. Offline mode blocks the check; a networ
    endpoint, `bundle.createUpdaterArtifacts`) for the build; the updater plugin is registered only because that public key
    is present (`src-tauri/src/updater.rs`). Without the secret or the variable the workflow prints a warning, builds the
    release exactly as before and skips update artifacts and `latest.json`.
-4. Lose the private key and installed apps can never be updated in place again (they would need a manual reinstall with a
+4. Run the workflow **Update signing key** (*Actions* tab). It signs a test file and verifies it, so a wrong password or a
+   key that does not belong to the public key shows before a release.
+5. Lose the private key and installed apps can never be updated in place again (they would need a manual reinstall with a
    new public key), so back it up. Do not rotate it casually.
 
 The first release built with the key cannot update older installs (they have no updater); from the next release on, apps
