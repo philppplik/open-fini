@@ -2,7 +2,7 @@
 // and print PDF export (PDF/X-1a, PDF/X-4, CMYK documents) with its preflight. See docs/color-management.md.
 import { createColorContext, normalizeColorSettings } from "../engine/color/context.js";
 import { preflight, hasTransparency } from "../engine/color/preflight.js";
-import { pdfPageLists, writePdf, rasterizeList } from "./io.js";
+import { pdfPageLists, writePdf, rasterizeList } from "./export-vector.js";
 
 const cache = new WeakMap();
 

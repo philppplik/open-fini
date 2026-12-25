@@ -68,8 +68,9 @@ const compare = async () => {
   c.drawImage(l, 0, 0);
   const editor = c.getImageData(0, 0, 800, 600).data;
   const png = await io.exportRaster(app, { scale: 2 });
-  const svg = io.exportSvg(app);
-  const pdf = await window.at.pdf(await io.exportPdf(app, [app.page]));
+  const vector = await import("/src/core/export-vector.js");
+  const svg = vector.exportSvg(app);
+  const pdf = await window.at.pdf(await vector.exportPdf(app, [app.page]));
   return {
     png: window.at.off(editor, await window.at.pixels(png.bytes, png.mime, 800, 600)),
     svg: window.at.off(editor, await window.at.pixels(svg.svg, "image/svg+xml", 800, 600)),
