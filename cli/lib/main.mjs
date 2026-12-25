@@ -19,6 +19,7 @@ import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
 import { SOUND_COMMANDS, SOUND_SUMMARY } from "./sound.mjs";
 import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
 import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
+import { APP_COMMANDS, APP_SUMMARY } from "./app.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
 import { SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
 
@@ -586,6 +587,7 @@ export const COMMANDS = {
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
   extension: { summary: EXTENSION_SUMMARY, usage: "ofini extension <command> [options]", flags: {}, subcommands: EXTENSION_COMMANDS, run: null, examples: ["ofini extension list", "ofini extension show code-maker", "ofini extension run code-maker kind=wifi network=Cafe password=secret -o wifi.svg"] },
   sound: { summary: SOUND_SUMMARY, usage: "ofini sound <command> [options] <file>", flags: {}, subcommands: SOUND_COMMANDS, run: null, examples: ["ofini sound describe jingle.ofini", "ofini sound validate jingle.ofini", "ofini sound plan jingle.ofini"] },
+  app: { summary: APP_SUMMARY, usage: "ofini app <command> [options]", flags: {}, subcommands: APP_COMMANDS, run: null, examples: ["ofini app state", "ofini app find align layers", "ofini app picture -o now.png"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
   setup: { ...SETUP_COMMAND, run: cmdSetup },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },

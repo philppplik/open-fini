@@ -131,7 +131,7 @@ export function commentTools(app) {
       const c = await host(app);
       const { canvasAnchor, codeAnchor, officeAnchor } = await import("../../collab/anchors.js");
       const { pageBounds } = await import("../../core/transform.js");
-      let anchor = c.currentAnchor();
+      let anchor = c.currentAnchor(app);
       const at = a.at || {};
       const node = a.layer_id ? doc.find(a.layer_id) : null;
       if (a.layer_id && !node) throw new Error(`There is no layer with id “${a.layer_id}”. Call list_layers to see the current ids.`);

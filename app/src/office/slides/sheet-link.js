@@ -7,9 +7,12 @@
 // values; header row = series names, first column = categories; also behind the sheet_chart_data Vibe tool).
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 
-/** Open spreadsheet document by name (exact, then case-insensitive). */
-export function findSheetDoc(app, name) {
-  const all = (app.docs || []).filter((d) => d.office?.kind === "sheet");
+/**
+ * Open spreadsheet document by name (exact, then case-insensitive). A chart that an external agent made has the id too:
+ * it never follows another spreadsheet with the same name.
+ */
+export function findSheetDoc(app, name, id = "") {
+  const all = (app.docs || []).filter((d) => d.office?.kind === "sheet" && (!id || d.id === id));
   const hit = all.find((d) => d.name === name) || all.find((d) => d.name.toLowerCase() === String(name || "").toLowerCase());
   if (!hit) throw new Error(`No open spreadsheet named “${name}”. Open spreadsheets: ${all.map((d) => d.name).join(", ") || "none"}.`);
   return hit;
@@ -19,8 +22,8 @@ export function findSheetDoc(app, name) {
  * Builds a chart definition from a range of an open spreadsheet (default: the used range of the sheet).
  * @returns {Promise<{ chart: object, source: { doc, sheet, range }, rows: number, cols: number }>}
  */
-export async function chartFromSheet(app, { spreadsheet, sheet = "", range = "", type = "column", title = "", seriesIn = "columns" }) {
-  const src = findSheetDoc(app, spreadsheet);
+export async function chartFromSheet(app, { spreadsheet, sheet = "", range = "", type = "column", title = "", seriesIn = "columns", id = "" }) {
+  const src = findSheetDoc(app, spreadsheet, id);
   const { loadOfficeApp } = await import("../index.js");
   await loadOfficeApp("sheet");
   const [{ ensureModel, calcFor }, SM, D, sel] = await Promise.all([import("../sheet/app.js"), import("../sheet/model.js"), import("../sheet/depth.js"), import("../toolkit/selection.js")]);
@@ -37,11 +40,11 @@ export async function chartFromSheet(app, { spreadsheet, sheet = "", range = "",
   const data = D.sheetChartData(wb, { sheet: sh.name, range: a1, seriesIn }, (sid, r, c) => calc.get(sid, r, c));
   if (!data.series.some((s) => s.values.some((v) => v != null))) throw new Error(`${a1} on “${sh.name}” has no numbers to chart. Put series names in the first row and categories in the first column.`);
   const chart = normalizeChart({ type, title, data: { categories: data.categories, series: data.series }, options: { legend: "auto", radius: 2 } });
-  return { chart, source: { doc: src.name, sheet: sh.name, range: a1 }, rows: data.categories.length, cols: data.series.length };
+  return { chart, source: { doc: src.name, sheet: sh.name, range: a1, ...(id || app.agent ? { id: src.id } : {}) }, rows: data.categories.length, cols: data.series.length };
 }
 
-/** Re-reads every chart of a deck whose spreadsheet is open. Returns { deck, updated, missing: [doc names] }. */
-export async function refreshDeckCharts(app, deck) {
+/** Re-reads every chart of a deck whose spreadsheet is open (`byName`: the person asked, so the name is enough). Returns { deck, updated, missing: [doc names] }. */
+export async function refreshDeckCharts(app, deck, { byName = false } = {}) {
   const M = await import("./model.js");
   let next = deck;
   let updated = 0;
@@ -50,7 +53,7 @@ export async function refreshDeckCharts(app, deck) {
     for (const e of s.elements) {
       if (e.type !== "chart" || !e.source) continue;
       try {
-        const r = await chartFromSheet(app, { spreadsheet: e.source.doc, sheet: e.source.sheet, range: e.source.range, type: e.chart.type, title: e.chart.title });
+        const r = await chartFromSheet(app, { id: byName ? "" : e.source.id, spreadsheet: e.source.doc, sheet: e.source.sheet, range: e.source.range, type: e.chart.type, title: e.chart.title });
         next = M.setChartData(next, s.id, e.id, { data: r.chart.data });
         updated++;
       } catch {

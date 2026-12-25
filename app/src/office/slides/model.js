@@ -159,7 +159,7 @@ export function normElement(e) {
   if (type === "chart") {
     out.chart = normalizeChart(e.chart);
     const src = e.source;
-    if (src && typeof src === "object" && src.range) out.source = { doc: String(src.doc || "").slice(0, 200), sheet: String(src.sheet || "").slice(0, 100), range: String(src.range).slice(0, 40) };
+    if (src && typeof src === "object" && src.range) out.source = { doc: String(src.doc || "").slice(0, 200), sheet: String(src.sheet || "").slice(0, 100), range: String(src.range).slice(0, 40), ...(src.id ? { id: String(src.id).slice(0, 80) } : {}) };
   }
   return out;
 }

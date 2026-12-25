@@ -1,8 +1,8 @@
-// Read models and the SVG import of the MCP tools that the in-app assistant has no tool for (engine/proto/mcp/server.js):
+// Read models and the SVG import of the MCP tools that the in-app assistant has no tool for (providers/proto.js):
 // proto_get_geometry (solver boxes), proto_get_variables, proto_get_components and proto_write_svg. Pure; loaded on
 // the first call.
-import { layoutNode } from "../layout.js";
-import { ancestors } from "../tree.js";
+import { layoutNode } from "../../proto/layout.js";
+import { ancestors } from "../../proto/tree.js";
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -83,7 +83,7 @@ export function componentsOf(model) {
 
 /** Operations that import SVG markup (one undo step), placed like proto_write_html places HTML. */
 export async function svgOps(model, a, defaultPage) {
-  const I = await import("../import/index.js");
+  const I = await import("../../proto/import/index.js");
   if (typeof a.svg !== "string" || !a.svg.trim()) throw new Error("Pass svg (SVG markup).");
   if (a.parent && !model.nodes[a.parent]) throw new Error(`There is no layer “${a.parent}”. Call proto_get_tree for the ids.`);
   const parentNode = a.parent ? model.nodes[a.parent] : null;

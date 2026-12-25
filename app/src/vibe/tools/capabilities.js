@@ -7,7 +7,8 @@ import layout from "../../capabilities/defs/layout/index.js";
 import world from "../../capabilities/defs/world/index.js";
 import sound from "../../capabilities/defs/sound/index.js";
 
-const registry = new CapabilityRegistry([...layout, ...world, ...sound]);
+/** Every built-in capability; the MCP server takes access classes and examples from here (src/mcp/runner.js). */
+export const registry = new CapabilityRegistry([...layout, ...world, ...sound]);
 
 export function capabilityTools(app) {
   return toTools(registry, app);

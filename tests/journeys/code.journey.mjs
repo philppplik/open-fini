@@ -40,8 +40,11 @@ export const journeys = [
       j.equal(await j.eval(() => window.ws.editors.active), "notes.txt", "and its tab");
       await remove();
       await j.eval(() => document.activeElement?.blur());
+      // an agent changed the project earlier and the person allowed its preview the internet (docs/security.md)
+      await j.eval(() => Object.assign(window.ws.web, { internetOk: true }).settings.agentChanged = true);
       await j.key("Mod+Z");
       j.equal(await files(j), before, "so does Ctrl+Z");
+      j.equal(await j.eval(() => window.ws.web.internetOk), false, "a file that comes back takes the internet from the preview");
       await j.key("Mod+Shift+Z");
       j.ok(!(await files(j))["notes.txt"], "Ctrl+Shift+Z deletes it again");
     },
