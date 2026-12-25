@@ -9,9 +9,9 @@
 .open { padding-block: clamp(44px, 8vw, 120px) clamp(36px, 6vw, 88px); }
 .open__text { display: grid; gap: clamp(18px, 2.4vw, 30px); align-content: center; }
 .open .label { margin: 0; }
-.open__title { font-size: clamp(2.7rem, 1.1rem + 6.4vw, 7rem); line-height: .98; letter-spacing: -.025em; max-width: 15ch; text-wrap: balance; }
+.open__title { font-size: clamp(2.7rem, 1.1rem + 6.4vw, 7rem); line-height: .98; letter-spacing: -.025em; max-width: 7.5em; text-wrap: balance; }
 .open__title em { display: block; }
-.open .lead { max-width: 56ch; }
+.open .lead { max-width: 35.28em; }
 
 /* a first screen with something in it: text on the left, the subject on the right, the next part just in view */
 @media (min-width: 860px) {
@@ -26,7 +26,7 @@
 [data-theme="dark"] .dawn { --cup: #f8ecda; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dawn { --cup: #f8ecda; } }
 .dawn__art { display: grid; justify-items: center; align-content: center; gap: 0; min-width: 0; }
-.typed { font: 400 clamp(1.35rem, 1rem + 1.3vw, 2.1rem)/1.2 var(--display); text-align: center; text-wrap: balance; max-width: 22ch; }
+.typed { font: 400 clamp(1.35rem, 1rem + 1.3vw, 2.1rem)/1.2 var(--display); text-align: center; text-wrap: balance; max-width: 11em; }
 .typed__w { white-space: nowrap; }
 .typed__caret { display: inline-block; width: 2px; height: 1em; margin-left: -.18em; vertical-align: -.14em; background: var(--accent); }
 .dawn__cup { display: block; width: auto; height: min(64vh, 760px); max-width: 100%; overflow: visible; }
@@ -151,11 +151,11 @@ html:not(.motion) .hand .scene__stage { display: none; }
 .door { border-bottom: var(--rule); }
 .door a { display: grid; gap: 4px 28px; padding: 22px 0; color: var(--text); text-decoration: none; }
 .door__name { font-size: clamp(1.8rem, 1.3rem + 2vw, 3.1rem); line-height: 1.05; }
-.door__text { color: var(--dim); max-width: 52ch; }
+.door__text { color: var(--dim); max-width: 32.76em; }
 .door a:hover .door__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .12em; }
 @media (min-width: 860px) { .door a { grid-template-columns: 5fr 6fr 9.5rem; align-items: baseline; } }
 
-.note-line { max-width: 74ch; color: var(--dim); font-size: 14.5px; }
+.note-line { max-width: 46.62em; color: var(--dim); font-size: 14.5px; }
 .fig-cap { margin-top: 10px; font: 12px/1.55 var(--mono); color: var(--faint); }
 
 /* ------------------------------------------------------------------ AI: four askers, one document */
@@ -208,7 +208,7 @@ html:not(.motion) .relay .scene__stage { display: none; }
 html:not(.motion) .relay .step:nth-child(even) .relay__f { order: 0; }
 
 /* ------------------------------------------------------------------ voice: words cross the line, the page changes */
-.when { display: grid; gap: 8px; justify-items: start; max-width: 48ch; color: var(--dim); font-size: 15.5px; }
+.when { display: grid; gap: 8px; justify-items: start; max-width: 30.24em; color: var(--dim); font-size: 15.5px; }
 .say { display: grid; gap: 18px; align-content: center; min-width: 0; }
 .say__doc { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 22px 60px -20px rgba(0, 0, 0, .55); }
 .say__h { font: 400 58px var(--display); fill: #141a3a; }
@@ -319,6 +319,7 @@ html:not(.motion) .dock .scene__stage { display: none; }
 .hero--deal { padding-block: 0; background: var(--canvas) radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1.2px) 0 0 / 24px 24px; border-bottom: 1px solid var(--border); overflow: hidden; }
 .hero__in { display: grid; gap: 36px; align-items: center; padding-block: clamp(36px, 5vw, 64px); }
 .hero--deal .hero__title { font-size: clamp(2.5rem, 1.2rem + 3.6vw, 4.9rem); line-height: 1; }
+@media (min-width: 860px) { .hero--deal .hero__title { max-width: 7.2em; } }
 .hero--deal .label { margin: 0; }
 .deal { position: relative; width: 100%; aspect-ratio: 10 / 9; }
 .deal__i { position: absolute; height: auto; border-radius: 6px; box-shadow: 0 14px 44px -14px rgba(0, 0, 0, .55); }
