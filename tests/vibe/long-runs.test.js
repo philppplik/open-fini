@@ -376,3 +376,24 @@ test("a permission is never parked, nor any question while the computer is used"
     assert.equal(asked, 1);
   }
 });
+
+test("a “now” message is read while sub-agents still work, and their results are collected afterwards", async () => {
+  let release;
+  const gate = new Promise((r) => (release = r));
+  let main = 0;
+  const task = (id) => ({ id, title: id, studio: "vector" });
+  const c = scriptedChat(async (n, r) => {
+    if (/You are a Vibe sub-agent/.test(r.system)) return await gate, { text: "part done" };
+    main++;
+    if (main === 1) return { calls: [{ name: "plan_work", input: { goal: "g", tasks: [task("a"), task("b")], review: false } }] };
+    if (main === 2) return assert.equal(r.messages.at(-1).content, "Use blue"), release(), { calls: [{ name: "work_task", input: { action: "wait" } }] };
+    return { text: "Done." };
+  });
+  const run = c.session.send("two parts");
+  await until(() => c.provider.requests.length >= 3);
+  c.session.steer("Use blue");
+  await run;
+  const all = JSON.stringify(c.session.chat.messages);
+  assert.match(all, /The tasks go on\. The user wrote something/);
+  assert.match(all, /part done/);
+});

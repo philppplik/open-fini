@@ -275,7 +275,7 @@ export class AgentManager {
    * @param {string[]} [ids]
    * @param {{timeoutMs?:number, signal?:AbortSignal}} [o]
    */
-  async wait(ids, { timeoutMs = 600000, signal } = {}) {
+  async wait(ids, { timeoutMs = 600000, signal, interrupt } = {}) {
     const list = ids?.length ? ids.map((id) => this.agents.get(id) || null) : [...this.agents.values()];
     const unknown = ids?.filter((id) => !this.agents.has(id)) || [];
     if (unknown.length) throw new Error(`Unknown agent id(s): ${unknown.join(", ")}. Known: ${[...this.agents.keys()].join(", ") || "none"}.`);
@@ -283,9 +283,9 @@ export class AgentManager {
     const timeout = new Promise((r) => (timer = setTimeout(() => r("timeout"), timeoutMs)));
     const aborted = new Promise((r) => signal?.addEventListener("abort", () => r("aborted"), { once: true }));
     const all = Promise.all(list.map((a) => a.done));
-    const r = await Promise.race([all, timeout, aborted]);
+    const r = await Promise.race([all, timeout, aborted, ...(interrupt ? [interrupt.then(() => "message")] : [])]);
     clearTimeout(timer);
-    if (r === "timeout" || r === "aborted") return list.map((a) => a.result || { id: a.id, role: a.role, status: a.status, summary: r === "timeout" ? "Still running (wait timed out)." : "Waiting was stopped." });
+    if (typeof r === "string") return list.map((a) => a.result || { id: a.id, role: a.role, status: a.status, summary: { timeout: "Still running (wait timed out).", message: "Still running. The user wrote something: read it first, then wait again or cancel what is no longer wanted." }[r] || "Waiting was stopped." });
     return r;
   }
 

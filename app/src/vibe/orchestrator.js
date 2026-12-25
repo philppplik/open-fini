@@ -140,6 +140,21 @@ export class Orchestrator {
     return { goal: this.goal, tasks: this.tasks.map(({ id, title, studio, status, dependsOn, agentIds, summary, error, undone }) => ({ id, title, studio, status, dependsOn, agentIds, ...(summary ? { summary: summary.slice(0, 600) } : {}), ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })), blackboard: Object.fromEntries(this.blackboard), ...(this.reviewResult ? { review: this.reviewResult } : {}) };
   }
 
+  /** Like run(), but comes back early when `interrupt` resolves (a message of the user); the tasks go on. */
+  start(tasks, { interrupt, ...o } = {}) {
+    if (this.job && !this.jobDone) throw new Error("The tasks of this job are still running. Wait for them with work_task (action wait) before you plan new ones.");
+    this.jobDone = false;
+    this.job = this.run(tasks, o).finally(() => (this.jobDone = true));
+    this.job.catch(() => {});
+    return this.wait({ interrupt });
+  }
+
+  wait({ interrupt } = {}) {
+    if (!this.job) return Promise.resolve(this.status());
+    if (!interrupt) return this.job;
+    return Promise.race([this.job, interrupt.then(() => ({ ...this.status(), running: true, note: "The tasks go on. The user wrote something: read it first, act on it (work_task cancel stops a task), then collect the results with work_task, action wait." }))]);
+  }
+
   /** Plans and runs the tasks; resolves when every task is final. */
   async run(tasks, { goal = "", signal } = {}) {
     this.tasks = normalizePlan(tasks);

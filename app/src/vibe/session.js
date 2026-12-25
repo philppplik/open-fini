@@ -117,6 +117,7 @@ export class VibeSession extends Emitter {
     this.messages = new MessageQueue(this.chat.queue, (list) => {
       this.chat.queue = this.messages.items.map(({ id, text, mode, files }) => ({ id, text, mode, files: files.map((x) => x.name) }));
       this.emit("queue", list);
+      if (list.some((x) => x.mode === "now")) this.steered?.resolve();
       this.#save();
     });
   }
@@ -161,6 +162,15 @@ export class VibeSession extends Emitter {
   steer(text, files = []) {
     if (!this.running && !this.starting) return this.send(text, files);
     return this.messages.add(text, files, "now");
+  }
+  /** Resolves when a "now" message is waiting, so that waiting for sub-agents does not keep it from the model. */
+  #nextMessage() {
+    if (this.queue.some((x) => x.mode === "now")) return Promise.resolve();
+    if (!this.steered) {
+      this.steered = {};
+      this.steered.promise = new Promise((r) => (this.steered.resolve = () => ((this.steered = null), r())));
+    }
+    return this.steered.promise;
   }
   /** "Afterwards": a request of its own when this run has ended well. */
   enqueue(text, files = []) {
@@ -597,6 +607,7 @@ export class VibeSession extends Emitter {
         return { name: skill.name };
       },
       ask: (q) => this.#ask(q),
+      nextMessage: () => this.#nextMessage(),
       suggest: this.hidden ? null : (card) => this.emit("suggestion", card),
       // the card answers with { plan, edited }, or null for "not now"; the write lock is not held meanwhile (see #wrap)
       proposePlan: (plan) => new Promise((resolve) => {

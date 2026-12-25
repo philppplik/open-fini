@@ -23,7 +23,7 @@ export function agentTools(app, ctx) {
     tool("wait_agent", "Waits until sub-agents finish and returns their results: status, summary, artifacts {layers, files}, steps. Without ids it waits for all agents of this run. Check what they report before you build on it; “incomplete” means that something is still open: start another agent for the rest or do it yourself.", {
       ids: { type: "array", items: { type: "string" }, description: "Agent ids from spawn_agent (default: all)" },
       timeoutSeconds: S.num("Give up waiting after this many seconds (default 600)", { minimum: 1, maximum: 1800 }),
-    }, [], async (a, c) => ({ results: await mgr().wait(a.ids, { timeoutMs: (a.timeoutSeconds || 600) * 1000, signal: c?.signal }) }), { readOnly: true }),
+    }, [], async (a, c) => ({ results: await mgr().wait(a.ids, { timeoutMs: (a.timeoutSeconds || 600) * 1000, signal: c?.signal, interrupt: ctx.nextMessage?.() }) }), { readOnly: true }),
 
     tool("list_agents", "Lists the sub-agents of this run with their status (queued, running, done, error, cancelled).", {}, [], () => ({ agents: mgr().list(), usage: mgr().usage }), { readOnly: true }),
 
@@ -48,16 +48,17 @@ export function agentTools(app, ctx) {
     }, ["goal", "tasks"], async (a, c) => {
       const o = ctx.orchestrator?.({ review: a.review !== false });
       if (!o) throw new Error("Orchestration is only available inside Vibe chats.");
-      return o.run(a.tasks, { goal: a.goal, signal: c?.signal });
+      return o.start(a.tasks, { goal: a.goal, signal: c?.signal, interrupt: ctx.nextMessage?.() });
     }, { readOnly: true }),
 
-    tool("work_task", "Status, cancel or resume of the tasks of the current plan_work job. resume re-runs a cancelled, failed or skipped task (and the tasks skipped because of it) and waits for them.", {
-      action: { type: "string", enum: ["status", "cancel", "resume"], description: "What to do" },
+    tool("work_task", "Status, wait, cancel or resume of the tasks of the current plan_work job. wait collects the results after you were interrupted by a message. resume re-runs a cancelled, failed or skipped task (and the tasks skipped because of it) and waits for them.", {
+      action: { type: "string", enum: ["status", "wait", "cancel", "resume"], description: "What to do" },
       id: S.str("Task id (for cancel and resume)"),
     }, ["action"], async (a, c) => {
       const o = ctx.orchestrator?.();
       if (!o || !o.tasks.length) throw new Error("No plan_work job in this request. Call plan_work first.");
       if (a.action === "status") return o.status();
+      if (a.action === "wait") return o.wait({ interrupt: ctx.nextMessage?.() });
       if (!a.id) throw new Error("Give the task id.");
       if (a.action === "cancel") return { cancelled: o.cancel(a.id), ...o.status() };
       return o.resume(a.id, { signal: c?.signal });
