@@ -1,8 +1,9 @@
 // Agent loop: streams the model, executes tool calls, validates input, handles approval, retries, aborts.
 // Pure: talks to a provider object only (see providers/*), never to the DOM or network directly.
 
-import { abortError, isAbortError, makeId, sleep as defaultSleep, toBlocks } from "./util.js";
+import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
+import { createProgressGuard } from "./progress-guard.js";
 
 export { validateSchema };
 
@@ -124,6 +125,62 @@ export function compactMessages(messages, { maxChars = 200000, keepRecent = 6 } 
   return out;
 }
 
+/** What was done in the dropped part, from the calls themselves: no model writes it, and no tool output gets into it. */
+function digest(messages) {
+  const calls = new Map();
+  let failed = 0;
+  for (const m of messages) {
+    for (const b of toBlocks(m.content)) {
+      if (b.type === "tool_result" && b.isError) failed++;
+      if (b.type !== "tool_use") continue;
+      const c = calls.get(b.name) || { n: 0, targets: new Set() };
+      c.n++;
+      const i = b.input || {};
+      for (const v of [i.path, i.name, i.title, i.id]) if (typeof v === "string" && v && c.targets.size < 6) c.targets.add(v.replace(/\s+/g, " ").slice(0, 40));
+      calls.set(b.name, c);
+    }
+  }
+  if (!calls.size) return "";
+  return `Calls so far: ${[...calls].map(([n, c]) => `${n} ×${c.n}${c.targets.size ? ` (${[...c.targets].join(", ")}${c.n > c.targets.size ? ", …" : ""})` : ""}`).join("; ").slice(0, 3000)}${failed ? `; ${failed} failed` : ""}.`;
+}
+
+/** What the user wrote in the dropped part. The latest request stays nearly whole, earlier words are shortened. */
+function userWords(messages, dropped) {
+  const said = (m) => m.role === "user" && !m.auto && !toBlocks(m.content).some((b) => b.type === "tool_result");
+  const words = (m) => toBlocks(m.content).filter((b) => b.type === "text" && !b.fold).map((b) => b.text).join("\n").trim();
+  const request = messages.findLast((m) => said(m) && !m.steer);
+  const lines = dropped.filter((m) => m !== request && said(m)).slice(-12).map((m) => `- ${truncateText(words(m), 400).replace(/\n+/g, " ")}`);
+  return [lines.length ? `The user also wrote:\n${lines.join("\n")}` : "", dropped.includes(request) ? `The current request of the user:\n${truncateText(words(request), 8000)}` : ""].filter(Boolean).join("\n\n");
+}
+
+/**
+ * Makes room in a long transcript: first what compactMessages does, then the older steps are dropped as a whole. The first
+ * message and the latest ones stay; the words of the user and `note` (the task ledger) are kept where the cut is.
+ * @param {{role:string,content:any}[]} messages
+ * @param {{maxChars:number, keepRecent?:number, note?:string, full?:object[]}} o `full`: the transcript before any folding
+ */
+export function foldHistory(messages, { maxChars, keepRecent = 6, note = "", full = messages }) {
+  const total = (arr) => arr.reduce((n, m) => n + messageChars(m), 0);
+  const small = compactMessages(messages, { maxChars, keepRecent });
+  const folded = small.some((m) => Array.isArray(m.content) && m.content.some((b) => b.fold));
+  const isStep = (m) => m.role === "assistant";
+  const first = small.findIndex((m) => m.role === "user");
+  let size = total(small);
+  if (first < 0 || (size <= maxChars && !note && !folded)) return small;
+  // where the kept part begins: an answer of the model, so that every result keeps its call
+  let cut = first + 1;
+  if (size > maxChars) {
+    const lastStart = small.findLastIndex(isStep);
+    for (; cut < lastStart && (size > maxChars || !isStep(small[cut])); cut++) size -= messageChars(small[cut]);
+  }
+  const kept = small.slice(cut);
+  const dropped = full.slice(first + 1, full.length - kept.length);
+  const text = [dropped.length ? "[Earlier steps were shortened to make room. Look at the document when you need a detail; do not repeat finished work.]" : "", digest(dropped), userWords(full, dropped), note].filter(Boolean).join("\n\n");
+  const head = small[first];
+  const content = toBlocks(head.content).filter((b) => !b.fold);
+  return [...small.slice(0, first), { ...head, content: text ? [...content, { type: "text", text, fold: true }] : content }, ...kept];
+}
+
 // ------------------------------------------------------------------ the loop
 
 function normalizeResult(result, max, onLong) {
@@ -169,7 +226,16 @@ function schemaHint(schema) {
  * @param {ToolDef[]} [o.tools]
  * @param {(tool: ToolDef) => boolean} [o.advertise] which tools are listed for the model (default: all)
  * @param {(r: {id: string, name: string, text: string}) => string|void} [o.onTruncated] called with the full text of a result that was cut; its return value is appended as a note
- * @param {number} [o.maxSteps=24]
+ * @param {number} [o.maxSteps=24] Infinity: the run ends for a reason of its own (see the hooks below)
+ * @param {(m:object)=>void} [o.onMessage] every finished message of the transcript, as soon as it is complete
+ * @param {(s:{step:number,usage:object})=>any} [o.beforeStep] (may be async) before each request: { stop: reason } ends the run,
+ *   { say: string|object[] } adds a note of the app or messages of the user
+ * @param {(s:{text:string,truncated:boolean,step:number,calls:number})=>any} [o.onAnswer] (may be async) the model wants to stop:
+ *   { say } continues the run with that text, { stop: reason } names why it ends
+ * @param {(e:{attempt:number,category:string,retryAfterMs?:number,error:string,step:number})=>Promise<boolean>} [o.onOutage] waits for
+ *   a busy or unreachable service; true = try again
+ * @param {()=>string} [o.onCompact] text to keep when older steps are dropped (the task ledger)
+ * @param {(t:ToolDef, input:any)=>number} [o.toolTimeout] milliseconds without a sign of life after which a call is given up; 0 = never
  * @param {number} [o.maxTokens]
  * @param {number} [o.temperature]
  * @param {{effort:'low'|'medium'|'high'}} [o.reasoning]
@@ -182,7 +248,7 @@ function schemaHint(schema) {
  * @param {(ms:number, signal?:AbortSignal)=>Promise<void>} [o.sleep] injectable for tests
  * @param {object} [o.toolContext] extra fields merged into every tool `ctx`
  * @param {string|{name:string}} [o.toolChoice]
- * @returns {Promise<{messages:object[], stopReason:'end'|'max_steps'|'aborted'|'error', usage:{input:number,output:number,cachedInput?:number}, steps:number, error?:string}>}
+ * @returns {Promise<{messages:object[], stopReason:'end'|'max_steps'|'no_progress'|'aborted'|'error', reason?:string, usage:{input:number,output:number,cachedInput?:number}, steps:number, error?:string}>}
  */
 export async function runAgent(o) {
   const {
@@ -191,6 +257,12 @@ export async function runAgent(o) {
     system,
     tools = [],
     maxSteps = 24,
+    onMessage,
+    beforeStep,
+    onAnswer,
+    onOutage,
+    onCompact,
+    toolTimeout,
     maxTokens,
     temperature,
     reasoning,
@@ -200,11 +272,11 @@ export async function runAgent(o) {
     advertise,
     onTruncated,
     retries = 2,
-    contextBudget,
     maxResultChars = 60000,
     toolChoice,
     toolContext,
   } = o;
+  let { contextBudget } = o;
   const sleepFn = o.sleep || defaultSleep;
   const emit = (e) => {
     try {
@@ -214,7 +286,7 @@ export async function runAgent(o) {
       /* UI callbacks must never break the loop */
     }
   };
-  const history = [...(o.messages || [])];
+  let history = [...(o.messages || [])];
   const added = [];
   const usage = { input: 0, output: 0 };
   let cachedTotal = 0;
@@ -222,12 +294,25 @@ export async function runAgent(o) {
   const toolMap = new Map(tools.map((t) => [t.name, t]));
   // advertise(tool) === false keeps a tool callable but out of the list sent to the model (compact tool list)
   const specs = tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
-  let lastFail = { sig: "", count: 0 };
+  const guard = createProgressGuard();
+  let stuck = false;
+  let nudged = false;
+  let callCount = 0;
 
   const push = (m) => {
     history.push(m);
     added.push(m);
+    try {
+      onMessage?.(m);
+    } catch {
+      /* keeping a copy must never break the loop */
+    }
   };
+  /** Adds words of the app (a string) or messages of the user (as they are). */
+  const say = (x) => {
+    for (const m of [].concat(x)) push(typeof m === "string" ? { role: "user", content: m, auto: "check" } : m);
+  };
+  const full = () => [...(o.messages || []), ...added];
   const aborted = () => !!(signal && signal.aborted);
   const abortRace = (p) => {
     if (!signal) return p;
@@ -314,7 +399,13 @@ export async function runAgent(o) {
         return await consume(request);
       } catch (e) {
         if (isAbortError(e) || aborted()) throw abortError(signal);
-        if (e && e.retryable && attempt < retries) {
+        if (e?.category === "context_length") throw e;
+        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 60000);
+        if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
+          emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
+          continue;
+        }
+        if (!wait && e && e.retryable && attempt < retries) {
           const delay = e.retryAfterMs != null ? Math.min(e.retryAfterMs, 60000) : Math.min(30000, 1000 * 2 ** attempt);
           emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: delay });
           await sleepFn(delay, signal);
@@ -324,6 +415,24 @@ export async function runAgent(o) {
         throw e;
       }
     }
+  }
+
+  /** Runs a tool and gives up when it shows no sign of life for too long (a hidden window, a server that never answers). */
+  function watch(tool, input, ctx) {
+    const limit = toolTimeout ? toolTimeout(tool, input) : 0;
+    const p = Promise.resolve().then(() => tool.run(input, ctx));
+    if (!limit) return p;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const report = ctx.report;
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => reject(new Error(`${tool.name} gave no answer for ${Math.round(limit / 1000)} seconds. It may still finish. Look at the document before you call it again, and prefer a smaller step or another tool.`)), limit);
+      };
+      ctx.report = (text) => (arm(), report(text));
+      arm();
+      p.then(resolve, reject).finally(() => clearTimeout(timer));
+    });
   }
 
   async function execOne(call, stepNo, maxTokensStop, callErr) {
@@ -358,7 +467,7 @@ export async function runAgent(o) {
           }
           if (!isError) {
             const ctx = { ...(toolContext || {}), id, name, signal, step: stepNo, report: (text) => emit({ type: "tool_progress", id, name, text: String(text) }) };
-            const r = await abortRace(Promise.resolve().then(() => tool.run(input, ctx)));
+            const r = await abortRace(watch(tool, input, ctx));
             content = normalizeResult(r, maxResultChars, onTruncated ? (text) => onTruncated({ id, name, text }) : null);
           }
         } catch (e) {
@@ -368,15 +477,12 @@ export async function runAgent(o) {
       }
     }
     // loop guard
-    const sig = isError ? name + "\u0000" + JSON.stringify(input) : "";
-    if (isError && !aborted()) {
-      lastFail = lastFail.sig === sig ? { sig, count: lastFail.count + 1 } : { sig, count: 1 };
-      if (lastFail.count >= 3) {
-        const hint = `\n\nHint: this identical call has failed ${lastFail.count} times in a row. Stop repeating it. Change the arguments or your approach, or ask the user for help.`;
-        if (typeof content === "string") content += hint;
-        else content = [...content, { type: "text", text: hint }];
-      }
-    } else if (!isError) lastFail = { sig: "", count: 0 };
+    callCount++;
+    if (!aborted()) {
+      const g = guard.record({ name, input, isError, result: content });
+      stuck ||= g.stuck;
+      if (g.hint) content = typeof content === "string" && isError ? `${content}\n\n${g.hint}` : [...toBlocks(content), { type: "text", text: g.hint }];
+    }
     emit({ type: "tool_end", id, name, result: content, isError, ms: Date.now() - t0 });
     return { type: "tool_result", toolUseId: id, content, ...(isError ? { isError: true } : {}) };
   }
@@ -404,19 +510,49 @@ export async function runAgent(o) {
     return out;
   }
 
+  /** Shortens the working copy of the transcript. It stays short: the next steps append to it (and prompt caches stay valid). */
+  const fold = (tokens, room = 0.6) => {
+    const maxChars = tokens * 4;
+    const before = estimateTokens(history);
+    history = foldHistory(history, { maxChars: history.length > 12 ? maxChars * room : maxChars, note: onCompact?.() || "", full: full() });
+    emit({ type: "compacted", before, after: estimateTokens(history) });
+  };
+
+  async function ask() {
+    for (let round = 0; ; round++) {
+      if (contextBudget && estimateTokens(history) > contextBudget) fold(contextBudget);
+      try {
+        return await callModel(history);
+      } catch (e) {
+        // the transcript is too long for this model: shorten it and find out how much it takes
+        if (e?.category !== "context_length" || round >= 5) throw e;
+        const now = estimateTokens(history);
+        contextBudget = Math.floor(Math.min(contextBudget || Infinity, now) * 0.6);
+        fold(contextBudget, 1);
+        if (estimateTokens(history) >= now) throw e;
+      }
+    }
+  }
+
   // ---- main loop
   while (steps < maxSteps) {
     if (aborted()) return result("aborted");
-    steps++;
-    emit({ type: "step", n: steps });
-    let view = history;
-    if (contextBudget && estimateTokens(view) > contextBudget) view = compactMessages(view, { maxChars: contextBudget * 4 });
-    let res;
     try {
-      res = await callModel(view);
+      const b = beforeStep && (await abortRace(Promise.resolve(beforeStep({ step: steps + 1, usage: { ...usage } }))));
+      if (b?.say) say(b.say);
+      if (b?.stop) return result("max_steps", { reason: b.stop });
     } catch (e) {
       if (isAbortError(e) || aborted()) return result("aborted");
-      return result("error", { error: String((e && e.message) || e), errorInfo: e && { code: e.code, status: e.status } });
+      throw e;
+    }
+    steps++;
+    emit({ type: "step", n: steps });
+    let res;
+    try {
+      res = await ask();
+    } catch (e) {
+      if (isAbortError(e) || aborted()) return result("aborted");
+      return result("error", { error: String((e && e.message) || e), errorInfo: e && { code: e.code, status: e.status, category: e.category } });
     }
     const { message, stopReason, callErrors } = res;
     const content = toBlocks(message.content).slice();
@@ -434,10 +570,31 @@ export async function runAgent(o) {
     const calls = content.filter((b) => b.type === "tool_use");
     if (content.length) push({ role: "assistant", content });
     if (stopReason === "error" && !calls.length) return result("error", { error: "The model stopped with an error." });
-    if (!calls.length) return result("end", stopReason === "max_tokens" ? { truncated: true } : {});
+    if (!calls.length) {
+      const truncated = stopReason === "max_tokens";
+      const extra = truncated ? { truncated: true } : {};
+      if (!onAnswer) return result("end", extra);
+      let next;
+      try {
+        next = await abortRace(Promise.resolve(onAnswer({ text: textOf(content), truncated, step: steps, calls: callCount })));
+      } catch (e) {
+        if (isAbortError(e) || aborted()) return result("aborted");
+        throw e;
+      }
+      if (!next?.say) return result("end", { ...extra, ...(next?.stop ? { reason: next.stop } : {}) });
+      say(next.say);
+      continue;
+    }
     const results = await runTools(calls, steps, stopReason, callErrors);
     push({ role: "user", content: results });
     if (aborted()) return result("aborted");
+    if (stuck && onAnswer) {
+      if (nudged) return result("no_progress", { reason: "no_progress" });
+      nudged = true;
+      stuck = false;
+      guard.reset();
+      say("[Vibe check] You are going in circles: the last calls repeated themselves or failed. Stop and think. Look at the current state with a reading tool, say in one sentence what is in the way, then take a different route: another tool (find_tools), smaller steps, or a skill (use_skill). When it cannot be done, record the point as blocked and go on with the others.");
+    }
   }
   return result("max_steps");
 }

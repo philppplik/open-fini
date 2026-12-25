@@ -12,7 +12,7 @@ export function scriptedProvider(script) {
     requests,
     async *stream(request, { signal } = {}) {
       const step = ++n;
-      requests.push(request);
+      requests.push({ ...request, messages: [...request.messages] });
       await new Promise((r) => setTimeout(r, 0));
       if (signal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
       const a = (await script(step, request, signal)) || {};

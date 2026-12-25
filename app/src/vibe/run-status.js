@@ -7,7 +7,7 @@
 //   r.finish(reason, { message }) / r.snapshot() / r.activeMs()
 
 export const STATES = Object.freeze(["idle", "preparing", "thinking", "writing", "calling", "agents", "checking", "approval", "question", "network", "done", "stopped"]);
-/** Why a run ended. `complete` and `answered` are good ends; all others can be continued. */
+/** Why a run ended. `complete` (all points checked) and `answered` (nothing to check) are good ends; the others can be continued. */
 export const REASONS = Object.freeze(["complete", "answered", "question", "incomplete", "budget", "no_progress", "error", "stopped"]);
 const WAITS = ["approval", "question", "network"]; // the first one that is open is shown
 
@@ -118,7 +118,7 @@ export class RunStatus {
 
   /** Working time: waiting for the person or the network does not count. */
   activeMs() {
-    if (!this.started) return 0;
+    if (!this.runId) return 0;
     const open = this.waits.size ? this.now() - this.pausedAt : 0;
     return (this.ended || this.now()) - this.started - this.paused - open;
   }

@@ -74,6 +74,18 @@ export function metaTools(app, ctx) {
       return { ok: true };
     }, { readOnly: true }),
 
+    tool("task_ledger", "The list of what must be true when the job is finished. OpenFini keeps it outside the conversation, so it survives long runs, and compares it with the result before the run may end. For any job with more than a few steps: write the points right after your first look, one checkable sentence each (“Page 3 has the price table with 4 rows”). Set a point to done only after you looked at the result, and say in evidence how you checked. Set it to blocked or dropped with the reason when it cannot or need not be met. Record decisions you made for the user, and loose ends. Returns the points that are still open. Without arguments it returns the whole ledger.", {
+      goal: S.str("The goal in one or two sentences (only when it changes)"),
+      points: { type: "array", maxItems: 40, description: "Points to add or change; the others stay as they are", items: { type: "object", additionalProperties: false, properties: { id: S.str("Id such as p3 (to change a point)"), text: S.str("What must be true"), status: S.str("open, done, blocked or dropped", { enum: ["open", "done", "blocked", "dropped"] }), evidence: S.str("How you checked it, or why it is blocked or dropped") } } },
+      decisions: { type: "array", maxItems: 20, description: "Choices you made for the user", items: { type: "object", additionalProperties: false, properties: { text: S.str("The choice"), why: S.str("The reason") }, required: ["text"] } },
+      open: { type: "array", maxItems: 30, items: { type: "string" }, description: "Loose ends, as a complete new list" },
+    }, [], (a) => {
+      if (!ctx.ledger) throw new Error("The task ledger is only available inside Vibe chats.");
+      if (!Object.keys(a).length) return ctx.ledger.text() || "The ledger is empty.";
+      const r = ctx.ledger.update(a);
+      return { ok: true, done: `${r.done} of ${r.total}`, stillOpen: r.open, ...(r.notes.length ? { notes: r.notes } : {}) };
+    }, { readOnly: true }),
+
     tool("create_tool", "Creates a reusable custom tool (JavaScript) that appears for future requests. The code runs sandboxed as an async function body with (args, openfini) where `await openfini.call(toolName, args)` invokes any OpenFini tool. Return a JSON-serializable value.", {
       name: S.str("snake_case name", { pattern: "^[a-z][a-z0-9_]{2,40}$" }), description: S.str("What it does and when to use it"),
       inputSchema: { type: "object", description: "JSON Schema of the arguments" }, code: S.str("Function body, e.g. const r = await openfini.call('add_shape', {type:'rect', ...}); return r;"),

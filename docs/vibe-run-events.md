@@ -45,7 +45,7 @@ sends `run`, `ledger`, `queue` and `parked` again, so a listener never has to as
 waiting for the person or the network does not count. A limit of 0 means "no limit"; `cost` is US dollars or `null` when
 the prices of the model are not known.
 
-`reason`: `complete` (every point done and checked), `answered` (a reply, nothing to check), `question` (the reply ends with
+`reason`: `complete` (every point done and checked), `answered` (the assistant ended by itself and no points were written down: a reply or a small change), `question` (the reply ends with
 a question), `incomplete` (points are open and the model did not get further), `budget`, `no_progress` (the same thing
 failed or repeated), `error`, `stopped`. All but the first two have `canContinue: true`.
 
