@@ -2,7 +2,7 @@
 // The model chosen in the model menu is always the primary; the targets listed here are tried after it, in order
 // (see ai/routing.js). Everything is stored in vibeStore.settings: routes: [route], activeRoute: route.id | null.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { routePresets, addTargets, moveTarget } from "../../vibe/route-presets.js";
 import { iconEl } from "../toolbox.js";
@@ -162,7 +162,7 @@ export function createRoutesCard(vs) {
         testResults = await glue.testRouteTargets(vs.hub, ai.resolveRoute({ ...s, activeRoute: ROUTE_ID, routes: [{ ...route, id: ROUTE_ID }] }));
         showResults();
       } catch (e) {
-        out.replaceChildren(h("li.bad", e.message));
+        out.replaceChildren(h("li.bad", tm(e.message)));
       }
       test.disabled = false;
     });

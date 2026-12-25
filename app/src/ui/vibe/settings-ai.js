@@ -9,7 +9,7 @@
 //   openAiSettings(app, tab)                    opens Settings at Artificial intelligence ▸ tab
 // Invariants: one panel instance per tab and app (they subscribe to vibeStore once); remounting just moves the element.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { getVibeHub } from "../../vibe/hub.js";
 
@@ -80,7 +80,7 @@ export function aiSettingsPanel(app, tab) {
       root.replaceChildren(p.el);
       p.show?.();
     } catch (err) {
-      root.replaceChildren(h("div.of-empty", err?.message || String(err)));
+      root.replaceChildren(h("div.of-empty", tm(err?.message || String(err))));
     }
   })();
   return root;

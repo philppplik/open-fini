@@ -1,4 +1,5 @@
 // Fuzzy search and ranking for the command palette. Pure functions (no DOM), unit tested in tests/ui.
+import { t as tr } from "../i18n/index.js";
 
 /** Score of one query word against `text` (lowercase); -1 when it does not match. Substrings beat scattered letters. */
 function wordScore(w, t) {
@@ -37,7 +38,7 @@ export function fuzzyScore(query, text) {
   return total;
 }
 
-const SECTIONS = { file: "File", edit: "Edit", arrange: "Arrange", align: "Arrange", distribute: "Arrange", shape: "Shape", bool: "Shape", view: "View", studio: "Studio", help: "Help", code: "Code", vibe: "Vibe", pixel: "Pixel", select: "Select", layer: "Layer", layout: "Layout", text: "Text", doc: "Document", filter: "Filter", adjust: "Adjust" };
+const SECTIONS = { file: "File", edit: "Edit", arrange: "Arrange", align: "Arrange", distribute: "Arrange", shape: "Shape", bool: "Shape", view: "View", studio: "Studio", help: "Help", code: "Code", vibe: "Vibe", pixel: "Pixel", select: "Select", layer: "Layer", layout: "Layout", text: "Text", doc: "Document", filter: "Filter", adjust: "Adjust", tool: "Tools", ext: "Extensions", collab: "Collaboration" };
 
 /** "file.saveAs" → "File"; unknown prefixes are capitalized. */
 export function sectionOf(id) {
@@ -68,7 +69,7 @@ export function rankCommands(entries, query, { studio = "", recent = [], limit =
     if (q) {
       const byLabel = fuzzyScore(q, e.label);
       const byId = fuzzyScore(q, idWords(e.id));
-      const bySection = fuzzyScore(q, `${sectionOf(e.id)} ${e.label}`);
+      const bySection = fuzzyScore(q, `${tr(sectionOf(e.id))} ${e.label}`);
       const byShortcut = e.shortcut && normShortcut(e.shortcut).includes(normShortcut(q)) && q.length > 1 ? 40 : -1;
       const byKeyword = e.keywords?.includes(q.toLowerCase()) ? 100 : -1; // other words for it, from the capability catalog
       const best = Math.max(byLabel, byId * 0.6, bySection * 0.8, byShortcut, byKeyword);
@@ -78,7 +79,7 @@ export function rankCommands(entries, query, { studio = "", recent = [], limit =
     const r = recentIndex.get(e.id);
     if (r !== undefined) score += Math.max(0, 24 - r * 2);
     if (e.studios && e.studios.includes(studio)) score += q ? 12 : 30; // this studio's own commands first
-    out.push({ id: e.id, label: e.label, shortcut: e.shortcut, section: sectionOf(e.id), score, recent: r !== undefined });
+    out.push({ id: e.id, label: e.label, shortcut: e.shortcut, section: tr(sectionOf(e.id)), score, recent: r !== undefined });
   }
   out.sort((a, b) => b.score - a.score || (q ? 0 : a.section.localeCompare(b.section)) || a.label.localeCompare(b.label));
   return out.slice(0, limit);

@@ -1,10 +1,12 @@
 // The Data panel (right dock, Layout studio): table, cell and chart controls for the selection, plus the
 // insert shortcuts when nothing is selected.
+import { t as tr, t } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { numField, selectField, switchField, button, segmented, colorField, section } from "../controls.js";
 import { isChart, editChart } from "../../core/data-nodes.js";
 import * as A from "../../core/table-actions.js";
 import { PRESET_IDS, TABLE_PRESETS, resolveStyle } from "../../engine/layout/table-styles.js";
+import { PALETTE_LABELS } from "./palette-labels.js";
 import { CHART_TYPES, PALETTE_IDS, normalizeChart, resolveData, describeChart, paletteOf } from "../../engine/layout/chart-data.js";
 import { rangeName } from "../../engine/layout/format.js";
 
@@ -37,30 +39,30 @@ export function createDataPanel(app) {
   function insertSection() {
     return h(
       "div.of-form",
-      h("p.of-hint", "Tables and charts are normal objects: edit them here, on the canvas, or ask the Vibe assistant. Everything exports as vector graphics."),
-      h("div.of-row", button("Insert table…", () => app.run("layout.insertTable"), { variant: "primary" }), button("Insert chart…", () => app.run("layout.insertChart"), { variant: "primary" })),
-      h("div.of-row", button("Import CSV…", () => app.run("layout.importTable")), button("Paste from clipboard", () => app.run("edit.paste"))),
-      h("p.of-hint", "Shortcuts: B = Table tool, H = Chart tool. In a table: click a cell, type, Tab / arrows to move, drag borders to resize."),
+      h("p.of-hint", tr("Tables and charts are normal objects: edit them here, on the canvas, or ask the Vibe assistant. Everything exports as vector graphics.")),
+      h("div.of-row", button(tr("Insert table…"), () => app.run("layout.insertTable"), { variant: "primary" }), button(tr("Insert chart…"), () => app.run("layout.insertChart"), { variant: "primary" })),
+      h("div.of-row", button(tr("Import CSV…"), () => app.run("layout.importTable")), button(tr("Paste from clipboard"), () => app.run("edit.paste"))),
+      h("p.of-hint", tr("Shortcuts: B = Table tool, H = Chart tool. In a table: click a cell, type, Tab / arrows to move, drag borders to resize.")),
     );
   }
 
   // ------------------------------------------------------------------ table
   function tableSection(node) {
     const st = () => resolveStyle(node.tstyle);
-    const styleOpts = () => [{ value: "custom", label: "Custom" }, ...PRESET_IDS.map((id) => ({ value: id, label: TABLE_PRESETS[id].name })), ...Object.entries(app.doc.tableStyles || {}).map(([id, s]) => ({ value: id, label: `${s.name} (saved)` }))];
+    const styleOpts = () => [{ value: "custom", label: "Custom" }, ...PRESET_IDS.map((id) => ({ value: id, label: tr(TABLE_PRESETS[id].name) })), ...Object.entries(app.doc.tableStyles || {}).map(([id, s]) => ({ value: id, label: `${s.name} (saved)` }))];
     const preset = selectField({ label: "Style", value: node.styleId || "custom", options: styleOpts(), onChange: (v) => v !== "custom" && run(() => A.applyStylePreset(app, v)) });
     bind(() => preset.set(node.styleId || "custom"));
-    const save = button("Save style…", async () => {
+    const save = button(tr("Save style…"), async () => {
       const { promptDialog } = await import("../dialogs.js");
-      const name = await promptDialog({ title: "Save table style", label: "Name", value: "My table style" });
+      const name = await promptDialog({ title: tr("Save table style"), label: "Name", value: t("My table style") });
       if (name) {
         const id = A.saveTableStyle(app, name);
-        app.toast(`Saved “${name}”. It now appears in the Style list of every table in this document.`, "success");
+        app.toast(tr("Saved “{name}”. It now appears in the Style list of every table in this document.", { name }), "success");
         A.applyStylePreset(app, id);
         rebuild();
       }
     });
-    const del = button("Delete saved", () => {
+    const del = button(tr("Delete saved"), () => {
       const id = node.styleId;
       if (id && app.doc.tableStyles?.[id]) {
         A.deleteTableStyle(app, id);
@@ -88,36 +90,36 @@ export function createDataPanel(app) {
       h("div.of-row", preset.el),
       h("div.of-row", save, del),
       h("div.of-row", num("Header rows", () => node.headerRows, (v) => A.tableEdit(app, "Header Rows", (m) => (m.headerRows = Math.round(v))), { min: 0, max: 5 }).el, num("Header cols", () => node.headerCols, (v) => A.tableEdit(app, "Header Columns", (m) => (m.headerCols = Math.round(v))), { min: 0, max: 5 }).el),
-      sw("Alternate row shading (zebra)", () => !!st().zebra, (v) => A.patchStyle(app, { zebra: v })).el,
+      sw(t("Alternate row shading (zebra)"), () => !!st().zebra, (v) => A.patchStyle(app, { zebra: v })).el,
       h("div.of-row", sw("Row lines", () => st().hLines, (v) => A.patchStyle(app, { hLines: v })).el, sw("Column lines", () => st().vLines, (v) => A.patchStyle(app, { vLines: v })).el),
       sw("Outer frame", () => st().outer, (v) => A.patchStyle(app, { outer: v })).el,
       h("div.of-row", ps("headFill", "Header fill"), ps("headColor", "Header text")),
       h("div.of-row", ps("altFill", "Zebra fill"), ps("borderColor", "Lines")),
       h("div.of-row", ps("color", "Text"), num("Line", () => st().borderWidth, (v) => A.patchStyle(app, { borderWidth: v }), { min: 0, max: 12, precision: 1, step: 0.5 }).el),
       h("div.of-row", num("Font size", () => st().size, (v) => A.patchStyle(app, { size: v }, "Table Font Size", { coalesce: "tsize" }), { min: 6, max: 96 }).el, num("Pad X", () => st().padX, (v) => A.patchStyle(app, { padX: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el, num("Pad Y", () => st().padY, (v) => A.patchStyle(app, { padY: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el),
-      sw("Rows grow with their text", () => node.autoHeight !== false, (v) => A.tableEdit(app, "Row Height", (m) => (m.autoHeight = v))).el,
-      sw("Repeat header rows when split across pages", () => node.repeatHeader !== false, (v) => app.doc.set(node, { repeatHeader: v }, "Repeat Header")).el,
+      sw(t("Rows grow with their text"), () => node.autoHeight !== false, (v) => A.tableEdit(app, "Row Height", (m) => (m.autoHeight = v))).el,
+      sw(t("Repeat header rows when split across pages"), () => node.repeatHeader !== false, (v) => app.doc.set(node, { repeatHeader: v }, "Repeat Header")).el,
     );
     const rowsCols = h(
       "div.of-form",
       h("div.of-btnrow", ...["table.rowAbove", "table.rowBelow", "table.dupRow", "table.moveRowUp", "table.moveRowDown", "table.deleteRows"].map((id) => cmdBtn(id))),
       h("div.of-btnrow", ...["table.colLeft", "table.colRight", "table.dupCol", "table.moveColLeft", "table.moveColRight", "table.deleteCols"].map((id) => cmdBtn(id))),
       h("div.of-btnrow", ...["table.distributeRows", "table.distributeCols", "table.fit"].map((id) => cmdBtn(id))),
-      h("p.of-hint", "Rows and columns apply to the selected cells. Drag a cell border on the canvas to resize (Shift keeps the table width)."),
+      h("p.of-hint", tr("Rows and columns apply to the selected cells. Drag a cell border on the canvas to resize (Shift keeps the table width).")),
     );
     const data = h(
       "div.of-form",
       h("div.of-btnrow", ...["table.sortAsc", "table.sortDesc"].map((id) => cmdBtn(id))),
-      h("div.of-btnrow", button("Import CSV…", () => app.run("layout.importTable")), cmdBtn("table.exportCSV"), cmdBtn("table.flow")),
-      textField({ label: "Alt text (exported to SVG)", value: node.alt || "", multiline: true, onCommit: (v) => app.doc.set(node, { alt: v }, "Alt Text") }).el,
-      h("p.of-hint", "Formulas start with =. Functions: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, PRODUCT, MEDIAN, ROUND, ABS, SQRT, IF, AND, OR, NOT. Example: =SUM(B2:B5) or =B2*1.19."),
+      h("div.of-btnrow", button(tr("Import CSV…"), () => app.run("layout.importTable")), cmdBtn("table.exportCSV"), cmdBtn("table.flow")),
+      textField({ label: tr("Alt text (exported to SVG)"), value: node.alt || "", multiline: true, onCommit: (v) => app.doc.set(node, { alt: v }, "Alt Text") }).el,
+      h("p.of-hint", tr("Formulas start with =. Functions: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, PRODUCT, MEDIAN, ROUND, ABS, SQRT, IF, AND, OR, NOT. Example: =SUM(B2:B5) or =B2*1.19.")),
     );
-    return [section("Table", header), section("Rows and columns", rowsCols), cellSection(node), section("Data", data, { open: false })];
+    return [section("Table", header), section(tr("Rows and columns"), rowsCols), cellSection(node), section("Data", data, { open: false })];
   }
 
   function cmdBtn(id) {
     const c = app.commands.get(id);
-    const b = button(c?.label?.replace(/\(s\)/, "").replace(" Evenly", "").replace(" by Column", "").replace("Export Table as ", "Export ").replace(" Across Pages", " over pages") || id, () => app.run(id), { cls: "of-btn--small" });
+    const b = button(c?.label?.replace(/\(s\)/, "").replace(" Evenly", "").replace(" by Column", "").replace(/^Export Table as /, "Export ").replace(" Across Pages", " over pages") || id, () => app.run(id), { cls: "of-btn--small" });
     b.title = c?.label || id;
     return b;
   }
@@ -130,7 +132,7 @@ export function createDataPanel(app) {
     };
     const rect = () => A.selRect(app, node);
     const status = h("div.of-hint.of-data__status");
-    const formula = textField({ label: "Cell content (type = for a formula)", onCommit: (v) => {
+    const formula = textField({ label: tr("Cell content (type = for a formula)"), onCommit: (v) => {
       const s = app.tableSel;
       const r = rect();
       if (r) run(() => A.setCellText(app, s && !s.all ? Math.min(s.ar, s.fr) : r.r0, s && !s.all ? Math.min(s.ac, s.fc) : r.c0, v));
@@ -139,7 +141,7 @@ export function createDataPanel(app) {
       const r = rect();
       const s = app.tableSel;
       const all = !s || s.all;
-      status.textContent = all ? "Cells: the whole table (click a cell on the canvas to select)" : `Cells: ${rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 })}`;
+      status.textContent = all ? tr("Cells: the whole table (click a cell on the canvas to select)") : tr("Cells: {rangeName}", { rangeName: rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 }) });
       formula.set(all ? "" : first().v);
       formula.input.disabled = all;
     });
@@ -151,34 +153,34 @@ export function createDataPanel(app) {
       return b;
     };
     const align = segmented([{ value: "left", label: "Align left", icon: "text-left" }, { value: "center", label: "Align center", icon: "text-center" }, { value: "right", label: "Align right", icon: "text-right" }], first().align || "", (v) => fmt({ align: v }, "Cell Alignment"));
-    const valign = segmented([{ value: "top", label: "Align top", icon: "align-top" }, { value: "middle", label: "Align middle", icon: "align-middle" }, { value: "bottom", label: "Align bottom", icon: "align-bottom" }], first().valign || "middle", (v) => fmt({ valign: v }, "Cell Alignment"));
+    const valign = segmented([{ value: "top", label: "Align top", icon: "align-top" }, { value: "middle", label: tr("Align middle"), icon: "align-middle" }, { value: "bottom", label: "Align bottom", icon: "align-bottom" }], first().valign || "middle", (v) => fmt({ valign: v }, "Cell Alignment"));
     bind(() => (align.set(first().align || ""), valign.set(first().valign || "middle")));
-    const tcolor = colorField({ label: "Text", value: first().color || "#111827", alpha: false, onChange: (c) => fmt({ color: c }, "Cell Text Color") });
+    const tcolor = colorField({ label: "Text", value: first().color || "#111827", alpha: false, onChange: (c) => fmt({ color: c }, t("Cell Text Color")) });
     const fill = colorField({ label: "Fill", value: first().fill || "#ffffff", alpha: false, onChange: (c) => fmt({ fill: c }, "Cell Fill") });
     bind(() => (tcolor.set(first().color || "#111827"), fill.set(first().fill || "#ffffff")));
-    const size = numField({ label: "Size", value: first().size || 0, min: 0, max: 200, precision: 0, wide: true, title: "Font size for these cells (0 = table default)", onChange: (v) => fmt({ size: v || null }, "Cell Font Size") });
-    const pad = numField({ label: "Padding", value: first().pad ?? 0, min: 0, max: 60, precision: 0, wide: true, title: "Padding for these cells (0 = table default)", onChange: (v) => fmt({ pad: v || null }, "Cell Padding") });
+    const size = numField({ label: "Size", value: first().size || 0, min: 0, max: 200, precision: 0, wide: true, title: tr("Font size for these cells (0 = table default)"), onChange: (v) => fmt({ size: v || null }, t("Cell Font Size")) });
+    const pad = numField({ label: "Padding", value: first().pad ?? 0, min: 0, max: 60, precision: 0, wide: true, title: tr("Padding for these cells (0 = table default)"), onChange: (v) => fmt({ pad: v || null }, "Cell Padding") });
     bind(() => (size.set(first().size || 0), pad.set(first().pad || 0)));
     // borders
     const bw = { where: "all", width: 1, color: "#111827" };
     const where = selectField({ label: "Borders", value: "all", options: ["all", "outer", "inner", "top", "bottom", "left", "right", "none"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })), onChange: (v) => (bw.where = v) });
     const width = numField({ label: "Width", value: 1, min: 0, max: 12, precision: 1, step: 0.5, wide: true, onChange: (v) => (bw.width = v) });
     const bcolor = colorField({ label: "Color", value: bw.color, alpha: false, onChange: (c) => (bw.color = c) });
-    const applyB = button("Apply borders", () => run(() => A.borderSelection(app, bw.where, bw.where === "none" || !bw.width ? null : { w: bw.width, c: bw.color })));
+    const applyB = button(tr("Apply borders"), () => run(() => A.borderSelection(app, bw.where, bw.where === "none" || !bw.width ? null : { w: bw.width, c: bw.color })));
     // number format
     const nf = { type: "auto", decimals: 2, currency: "USD", prefix: "", suffix: "", thousands: true, negative: "minus", dateStyle: "medium" };
     const col = () => node.colFmt?.[rect().c0] || null;
-    const useCell = switchField({ label: "Selected cells only (not the whole column)", value: false });
+    const useCell = switchField({ label: tr("Selected cells only (not the whole column)"), value: false });
     const pushFmt = () => {
       const spec = nf.type === "auto" && !nf.prefix && !nf.suffix ? null : { ...nf, decimals: nf.type === "auto" ? undefined : nf.decimals };
       run(() => (useCell.sw.checked ? A.setCellFormat(app, spec) : A.setColumnFormat(app, spec)));
     };
     const ftype = selectField({ label: "Number format", value: "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent"], ["compact", "Compact (1.2K)"], ["date", "Date"], ["text", "Text"]].map(([value, label]) => ({ value, label })), onChange: (v) => ((nf.type = v), pushFmt()) });
-    const fdec = numField({ label: "Decimals", value: 2, min: 0, max: 8, precision: 0, wide: true, onChange: (v) => ((nf.decimals = Math.round(v)), pushFmt()) });
+    const fdec = numField({ label: tr("Decimals"), value: 2, min: 0, max: 8, precision: 0, wide: true, onChange: (v) => ((nf.decimals = Math.round(v)), pushFmt()) });
     const fcur = selectField({ label: "Currency", value: "USD", options: CUR.map((c) => ({ value: c, label: c })), onChange: (v) => ((nf.currency = v), pushFmt()) });
     const fpre = textField({ label: "Prefix", onCommit: (v) => ((nf.prefix = v), pushFmt()) });
-    const fsuf = textField({ label: "Suffix", onCommit: (v) => ((nf.suffix = v), pushFmt()) });
-    const fneg = switchField({ label: "Negative in parentheses", value: false, onChange: (v) => ((nf.negative = v ? "parens" : "minus"), pushFmt()) });
+    const fsuf = textField({ label: tr("Suffix"), onCommit: (v) => ((nf.suffix = v), pushFmt()) });
+    const fneg = switchField({ label: tr("Negative in parentheses"), value: false, onChange: (v) => ((nf.negative = v ? "parens" : "minus"), pushFmt()) });
     bind(() => {
       const f = (useCell.sw.checked ? first().fmt : col()) || {};
       Object.assign(nf, { type: f.type || "auto", decimals: f.decimals ?? 2, currency: f.currency || "USD", prefix: f.prefix || "", suffix: f.suffix || "", negative: f.negative || "minus", dateStyle: f.dateStyle || "medium" });
@@ -247,17 +249,17 @@ export function createDataPanel(app) {
     bind(() => {
       const c = chart();
       const t = c.source && app.doc.find(c.source.tableId);
-      linked.textContent = c.source ? (t ? `Data: linked to table “${t.name}” (updates live).` : "Data: linked table is missing, showing the last values.") : "Data: stored in the chart.";
+      linked.textContent = c.source ? (t ? tr("Data: linked to table “{name}” (updates live).", { name: t.name }) : tr("Data: linked table is missing, showing the last values.")) : tr("Data: stored in the chart.");
     });
     const fnum = (key) => (chart().options.numFmt || {})[key];
-    const setFmt = (patch) => opt("numFmt", { ...(chart().options.numFmt || { type: "number" }), ...patch }, "Chart Number Format");
-    const ftype = selectField({ label: "Number format", value: (chart().options.numFmt || {}).type || "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent (×100)"], ["compact", "Compact"]].map(([value, label]) => ({ value, label })), onChange: (v) => (v === "auto" ? opt("numFmt", null, "Chart Number Format") : setFmt({ type: v })) });
-    const fdec = numField({ label: "Decimals", value: fnum("decimals") ?? 0, min: 0, max: 6, precision: 0, wide: true, onChange: (v) => setFmt({ decimals: Math.round(v) }) });
+    const setFmt = (patch) => opt("numFmt", { ...(chart().options.numFmt || { type: "number" }), ...patch }, t("Chart Number Format"));
+    const ftype = selectField({ label: "Number format", value: (chart().options.numFmt || {}).type || "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent (×100)"], ["compact", "Compact"]].map(([value, label]) => ({ value, label })), onChange: (v) => (v === "auto" ? opt("numFmt", null, t("Chart Number Format")) : setFmt({ type: v })) });
+    const fdec = numField({ label: tr("Decimals"), value: fnum("decimals") ?? 0, min: 0, max: 6, precision: 0, wide: true, onChange: (v) => setFmt({ decimals: Math.round(v) }) });
     const fpre = textField({ label: "Prefix", value: fnum("prefix") || "", onCommit: (v) => setFmt({ prefix: v }) });
-    const fsuf = textField({ label: "Suffix", value: fnum("suffix") || "", onCommit: (v) => setFmt({ suffix: v }) });
+    const fsuf = textField({ label: tr("Suffix"), value: fnum("suffix") || "", onCommit: (v) => setFmt({ suffix: v }) });
     bind(() => (ftype.set((chart().options.numFmt || {}).type || "auto"), fdec.set(fnum("decimals") ?? 0), fpre.set(fnum("prefix") || ""), fsuf.set(fnum("suffix") || "")));
     // colors
-    const pal = selectField({ label: "Palette", value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: id[0].toUpperCase() + id.slice(1) })), onChange: (v) => opt("palette", v, "Chart Palette") });
+    const pal = selectField({ label: tr("Palette"), value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: tr(PALETTE_LABELS[id] || id) })), onChange: (v) => opt("palette", v, "Chart Palette") });
     const strip = h("div.of-datadlg__swatches");
     const seriesBox = h("div.of-form");
     const drawSeries = () => {
@@ -277,11 +279,11 @@ export function createDataPanel(app) {
     bind(() => (pal.set(typeof chart().options.palette === "string" ? chart().options.palette : "default"), drawSeries()));
     const bg = colorField({ label: "Background", value: chart().options.background || "#ffffff", alpha: false, onChange: (c) => opt("background", c, "Chart Background") });
     bind(() => bg.set(chart().options.background || "#ffffff"));
-    const alt = textField({ label: "Alt text (SVG title / description)", value: node.alt || "", multiline: true, placeholder: describeChart(chart(), resolveData(chart(), () => null).data), onCommit: (v) => app.doc.set(node, { alt: v }, "Alt Text") });
+    const alt = textField({ label: tr("Alt text (SVG title / description)"), value: node.alt || "", multiline: true, placeholder: describeChart(chart(), resolveData(chart(), () => null).data), onCommit: (v) => app.doc.set(node, { alt: v }, "Alt Text") });
     bind(() => alt.set(node.alt || ""));
     const main = h(
       "div.of-form",
-      h("div.of-row", button("Edit data…", () => app.run("chart.editData"), { variant: "primary" }), button("Gallery…", () => app.run("chart.gallery"))),
+      h("div.of-row", button(tr("Edit data…"), () => app.run("chart.editData"), { variant: "primary" }), button(tr("Gallery…"), () => app.run("chart.gallery"))),
       linked,
       type.el,
       txt("Title", () => chart().title, (v) => top("title", v, "Chart Title")),
@@ -299,12 +301,12 @@ export function createDataPanel(app) {
     );
     const axes = h(
       "div.of-form",
-      txt("Horizontal axis title", () => chart().options.xTitle, (v) => opt("xTitle", v, "Axis Title")),
-      txt("Vertical axis title", () => chart().options.yTitle, (v) => opt("yTitle", v, "Axis Title")),
+      txt(t("Horizontal axis title"), () => chart().options.xTitle, (v) => opt("xTitle", v, "Axis Title")),
+      txt(t("Vertical axis title"), () => chart().options.yTitle, (v) => opt("yTitle", v, "Axis Title")),
       sw("Gridlines", "gridlines"),
       h("div.of-row", optionalNum("Min", "min"), optionalNum("Max", "max")),
-      sw("Logarithmic value axis", "log"),
-      sel("Sort categories", "sort", [{ value: "none", label: "As entered" }, { value: "asc", label: "Ascending" }, { value: "desc", label: "Descending" }]),
+      sw(t("Logarithmic value axis"), "log"),
+      sel("Sort categories", "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
     );
     const marks = h(
       "div.of-form",
@@ -313,15 +315,15 @@ export function createDataPanel(app) {
       h("div.of-row", fdec.el, h("div.of-row", fpre.el, fsuf.el)),
       sw("Smooth lines", "smooth"),
       sw("Markers", "markers"),
-      sw("Color each category (single series)", "varyColors"),
+      sw(t("Color each category (single series)"), "varyColors"),
       h("div.of-row", num("Corner radius", "radius", { min: 0, max: 40 }), num("Gap %", "gap", { min: 0, max: 90, scaleIn: (v) => Math.round((v ?? 0.35) * 100), scaleOut: (v) => v / 100 })),
-      num("Bar overlap %", "overlap", { min: -50, max: 100, scaleIn: (v) => Math.round((v ?? 0) * 100), scaleOut: (v) => v / 100 }),
-      h("div.of-row", num("Donut hole %", "innerRadius", { min: 20, max: 90, scaleIn: (v) => Math.round((v ?? 0.62) * 100), scaleOut: (v) => v / 100 }), num("Start angle", "startAngle", { min: -360, max: 360 })),
-      txt("Center text (donut / ring)", () => chart().options.centerLabel, (v) => opt("centerLabel", v, "Chart Center Text")),
-      optionalNum("Target (progress / ring, default 100)", "target"),
+      num(t("Bar overlap %"), "overlap", { min: -50, max: 100, scaleIn: (v) => Math.round((v ?? 0) * 100), scaleOut: (v) => v / 100 }),
+      h("div.of-row", num(t("Donut hole %"), "innerRadius", { min: 20, max: 90, scaleIn: (v) => Math.round((v ?? 0.62) * 100), scaleOut: (v) => v / 100 }), num("Start angle", "startAngle", { min: -360, max: 360 })),
+      txt(t("Center text (donut / ring)"), () => chart().options.centerLabel, (v) => opt("centerLabel", v, t("Chart Center Text"))),
+      optionalNum(t("Target (progress / ring, default 100)"), "target"),
     );
-    const a11y = h("div.of-form", alt.el, h("p.of-hint", "Leave empty to use the automatic description. The text becomes the chart's <desc> in SVG exports."));
-    return [section("Chart", main), section("Colors and layout", style), section("Axes", axes, { open: false }), section("Labels and shapes", marks, { open: false }), section("Accessibility", a11y, { open: false })];
+    const a11y = h("div.of-form", alt.el, h("p.of-hint", tr("Leave empty to use the automatic description. The text becomes the chart's <desc> in SVG exports.")));
+    return [section("Chart", main), section(tr("Colors and layout"), style), section("Axes", axes, { open: false }), section(tr("Labels and shapes"), marks, { open: false }), section("Accessibility", a11y, { open: false })];
   }
 
   // ------------------------------------------------------------------ assembly

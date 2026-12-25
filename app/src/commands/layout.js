@@ -1,4 +1,5 @@
 // Layout-studio commands: pages, linked text frames, fields, tables, table of contents.
+import { t } from "../i18n/index.js";
 import { h, clone, uid } from "../core/util.js";
 import { createNode, walk } from "../core/nodes.js";
 import { addNodes } from "../core/ops.js";
@@ -25,7 +26,7 @@ export function registerLayoutCommands(app) {
   // ---- linked frames
   def("layout.linkFrames", "Link Text Frames", (a) => {
     const frames = textFrames(a).filter((n) => n.w != null);
-    if (frames.length < 2) return a.toast("Select two or more text frames to link.", "warning");
+    if (frames.length < 2) return a.toast(t("Select two or more text frames to link."), "warning");
     const doc = a.doc;
     const sid = frames[0].storyId;
     doc.tx("Link Frames", () => {
@@ -42,7 +43,7 @@ export function registerLayoutCommands(app) {
       const order = [...new Set([...existing, ...frames])];
       order.forEach((f, i) => doc.set(f, { flowIndex: i, linked: true }));
     });
-    a.toast(`Linked ${frames.length} frames — text now flows through them.`, "success");
+    a.toast(t("Linked {n} frames — text now flows through them.", { n: frames.length }), "success");
   }, { enabled: (a) => textFrames(a).length >= 2 });
 
   def("layout.unlinkFrames", "Unlink Text Frame", (a) => {
@@ -97,7 +98,7 @@ export function registerLayoutCommands(app) {
 
   def("layout.addFlowFrame", "Flow Text into a New Frame", (a) => {
     const f = textFrames(a).find((n) => n.w != null);
-    if (!f) return a.toast("Select a text frame first.", "warning");
+    if (!f) return a.toast(t("Select a text frame first."), "warning");
     const node = addFlow(a, f);
     a.setActivePage(node._page);
     a.select([node]);
@@ -106,7 +107,7 @@ export function registerLayoutCommands(app) {
 
   def("layout.autoflow", "Autoflow Text into New Pages", (a) => {
     let f = textFrames(a).find((n) => n.w != null);
-    if (!f) return a.toast("Select the last text frame of a story.", "warning");
+    if (!f) return a.toast(t("Select the last text frame of a story."), "warning");
     let guard = 0;
     while (guard++ < 60) {
       const chain = a.doc.framesOfStory(f.storyId);
@@ -116,7 +117,7 @@ export function registerLayoutCommands(app) {
       f = addFlow(a, last);
       getStoryLayout(a.doc, f);
     }
-    a.toast(`Story now spans ${a.doc.framesOfStory(f.storyId).length} frame(s).`, "success");
+    a.toast(t("Story now spans {n, plural, one {# frame} other {# frames}}.", { n: a.doc.framesOfStory(f.storyId).length }), "success");
   }, { enabled: (a) => textFrames(a).some((n) => n.w != null) });
 
   // ---- fields
@@ -134,7 +135,7 @@ export function registerLayoutCommands(app) {
     }
     const p = a.page;
     a.doc.tx(`Insert ${label}`, () => {
-      const node = addTextNode(a, { text: "#", x: p.w / 2 - 20, y: p.h - (p.margins.bottom || 40) - 24, w: 60, h: 28, defaults: { char: { fontSize: 14 }, para: { align: "center" } }, label: `Insert ${label}` });
+      const node = addTextNode(a, { text: "#", x: p.w / 2 - 20, y: p.h - (p.margins.bottom || 40) - 24, w: 60, h: 28, defaults: { char: { fontSize: 14 }, para: { align: "center" } }, label: t("Insert {label}", { label }) });
       const entry = a.doc.stories[node.storyId];
       a.doc.setStory(node.storyId, T.applyCharAttrs(entry.story, 0, T.storyLength(entry.story), { field }), `Insert ${label}`);
     });
@@ -155,7 +156,7 @@ export function registerLayoutCommands(app) {
 function generateToc(app) {
   const doc = app.doc;
   const headings = Object.entries(doc.styles.paragraph).filter(([, s]) => /^heading\s*[1-3]$/i.test(s.name));
-  if (!headings.length) return app.toast("Define paragraph styles named “Heading 1–3” first (Styles panel ▸ Add defaults).", "warning", 6000);
+  if (!headings.length) return app.toast(t("Define paragraph styles named “Heading 1–3” first (Styles panel ▸ Add defaults)."), "warning", 6000);
   const level = new Map(headings.map(([id, s]) => [id, parseInt(s.name.replace(/\D/g, ""), 10)]));
   const entries = [];
   const seen = new Set();
@@ -186,7 +187,7 @@ function generateToc(app) {
       });
     });
   });
-  if (!entries.length) return app.toast("No headings found in the document.", "warning");
+  if (!entries.length) return app.toast(t("No headings found in the document."), "warning");
   const page = app.page;
   const m = page.margins || {};
   const width = page.w - (m.left || 40) - (m.right || 40);
@@ -196,12 +197,12 @@ function generateToc(app) {
   }));
   doc.tx("Table of Contents", () => {
     for (const n of [...page.root.children]) if (n.toc) doc.remove(n);
-    const title = { runs: [{ text: "Contents", attrs: { fontSize: 32, fontWeight: 700 } }], attrs: { spaceAfter: 14 } };
+    const title = { runs: [{ text: t("Contents"), attrs: { fontSize: 32, fontWeight: 700 } }], attrs: { spaceAfter: 14 } };
     const node = addTextNode(app, { text: "", x: m.left || 40, y: m.top || 40, w: width, h: page.h - (m.top || 40) - (m.bottom || 40), label: "Table of Contents", defaults: { char: { fontSize: 15 }, para: { align: "left" } } });
     doc.setStory(node.storyId, { paragraphs: [title, ...paragraphs] }, "Table of Contents");
     doc.set(node, { toc: true, name: "Table of Contents" });
   });
-  app.toast(`Table of contents with ${entries.length} entries created.`, "success");
+  app.toast(t("Table of contents with {n} entries created.", { n: entries.length }), "success");
 }
 
 export { uid };

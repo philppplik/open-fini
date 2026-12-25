@@ -2,6 +2,7 @@
 // it offers. Loaded only by the Doctor dialog and the run_doctor Vibe tool (both lazy). Nothing here reads key values,
 // file contents or paths into the result; AI providers are checked for configuration, and reachability is a plain
 // request to the provider's own address without credentials (skipped in offline mode).
+import { t } from "../../i18n/index.js";
 import { kvKeys, kvGetRaw, kvDelete, kvGet, kvSet, getRecents } from "../storage.js";
 import { getDefaultPrefs } from "../app.js";
 import { platform } from "../../platform/index.js";
@@ -117,7 +118,7 @@ async function aiStatus(app) {
   for (const p of vibeStore.providers || []) {
     const preset = PROVIDER_PRESETS.find((x) => x.id === p.preset);
     const url = p.baseUrl || preset?.baseUrl || "";
-    const entry = { label: p.label || preset?.label || "Provider", local: /\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(url), hasKey: !!vibeStore.getKey(p.id), needsKey: preset ? !!preset.needsKey : false, urlOk: providerUrlOk(url) };
+    const entry = { label: p.label || preset?.label || t("Provider"), local: /\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(url), hasKey: !!vibeStore.getKey(p.id), needsKey: preset ? !!preset.needsKey : false, urlOk: providerUrlOk(url) };
     if (!offline && entry.urlOk && url && app.network?.allowed?.("ai") !== false) {
       // a credential-free request to the provider's origin: any HTTP answer (even 401/404) means it is reachable
       entry.reachable = await safe(() => withTimeout(fetch(new URL(url).origin, { method: "HEAD", mode: "no-cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" }).then(() => true), 4000), false);

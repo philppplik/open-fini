@@ -1,5 +1,6 @@
 // Window commands: pop-out windows (docs/multi-window.md) and the recent-files list.
 // Ids: window.popout, window.popoutStudio, window.new, window.returnToMain, file.clearRecent.
+import { t } from "../i18n/index.js";
 import { parsePopoutParams } from "../platform/popout.js";
 import { clearRecents, restoreRecents, setRecentLimit, trimRecents } from "../core/storage.js";
 import { confirmDialog } from "../ui/dialogs.js";
@@ -27,7 +28,7 @@ export function registerWindowCommands(app) {
     const snap = await clearRecents();
     a.emit("recents", []);
     if (!snap.list.length) return true;
-    a.toast(`Cleared ${snap.list.length} recent file${snap.list.length === 1 ? "" : "s"}.`, "neutral", 6000, { label: "Undo", run: async () => a.emit("recents", await restoreRecents(snap)) });
+    a.toast(t("Cleared {n, plural, one {# recent file} other {# recent files}}.", { n: snap.list.length }), "neutral", 6000, { label: "Undo", run: async () => a.emit("recents", await restoreRecents(snap)) });
     return true;
   }, { icon: "trash" });
 }

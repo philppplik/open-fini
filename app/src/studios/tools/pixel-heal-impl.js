@@ -78,7 +78,7 @@ export class PatchImpl {
     if (this.drag) {
       this.drag.dx = e.x - this.drag.x;
       this.drag.dy = e.y - this.drag.y;
-      app.status(`Δ ${Math.round(this.drag.dx)}, ${Math.round(this.drag.dy)} px`);
+      app.status(t("Δ {drag}, {drag2} px", { drag: Math.round(this.drag.dx), drag2: Math.round(this.drag.dy) }));
     } else if (this.pts) {
       const n = this.pts.length;
       if (Math.hypot(e.x - this.pts[n - 2], e.y - this.pts[n - 1]) * app.view.zoom < 2) return;
@@ -181,7 +181,7 @@ export class ObjectEraserImpl {
     g.stroke();
     this.working = true;
     this.strokes = [{ pts, size: this.size }];
-    busy(app, t("Erasing the object…"), async () => (await ops()).contentAwareFill(app, { area, method: this.opts.method, grow: Number(this.opts.grow) || 0, label: "Object Eraser" })).finally(() => {
+    busy(app, t("Erasing the object…"), async () => (await ops()).contentAwareFill(app, { area, method: this.opts.method, grow: Number(this.opts.grow) || 0, label: t("Object Eraser") })).finally(() => {
       this.working = false;
       this.strokes = [];
       app.requestOverlay();

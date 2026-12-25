@@ -317,7 +317,7 @@ export class VibeHub extends Emitter {
         entry.error = err.message;
         entry.tools = null;
         entry.connecting = null;
-        session?.emit("notice", { kind: "mcp", text: `MCP server “${srv.name}” is unavailable: ${err.message}` });
+        session?.emit("notice", { kind: "mcp", text: t("MCP server “{name}” is unavailable: {message}", { name: srv.name, message: err.message }) });
       }
     }
     return out;
