@@ -29,6 +29,9 @@ own deploy; the site links to it).
 /studios/vector/       one page per studio: vector, pixel, layout, code, vibe, office, scene
                        (office has sections for Document, Spreadsheet, Presentation, Whiteboard;
                         a "proto" page is added when the Proto Studio ships)
+/studios/world/        story page: World Studio; /studios/sound/ the same for Sound Studio
+/vision/               story page: one project from a sentence to a professional's hands
+/ai/  /voice/  /extensions/   story pages: AI connections, hands-free work, extensions
 /features/             Everything that is not a studio: files and formats, collaboration, extensions,
                        customization, privacy and security, performance, CLI, accessibility
 /download/             OS-detected primary button + all installers + PWA + package managers + checksums

@@ -11,6 +11,7 @@ import { html, raw } from "../../site/lib/html.js";
 import { LANGS, loadStrings, missingKeys, translator, urls } from "../../site/lib/i18n.js";
 import { STUDIOS } from "../../site/lib/studios.js";
 import { githubSlug, linkResolver, rewriteWikiLinks } from "../../site/lib/docs.js";
+import { STORIES } from "../../site/templates/stories.js";
 import { parseRoadmap } from "../../site/lib/extras.js";
 
 const SITE = new URL("../../site/", import.meta.url);
@@ -69,6 +70,13 @@ test("builds the whole site offline with both languages and no broken links", as
     const paths = ["", "studios/", ...STUDIOS.map((s) => `studios/${s.id}/`), "features/", "download/", "changelog/", "roadmap/", "community/", "press/", "privacy/"];
     for (const p of paths) {
       for (const prefix of ["", "de/"]) assert.ok(existsSync(join(out, prefix, p, "index.html")), `${prefix}${p}`);
+    }
+    for (const s of STORIES) {
+      for (const prefix of ["", "de/"]) assert.ok(existsSync(join(out, prefix, s.path, "index.html")), `${prefix}${s.path}`);
+      assert.ok(existsSync(join(out, "assets", "social", `${s.id}.jpg`)), s.id);
+      const page = readFileSync(join(out, s.path, "index.html"), "utf8");
+      assert.doesNotMatch(page, /\{(beta|next)\}/, `${s.id}: versions are filled in`);
+      assert.doesNotMatch(page, /(?:src|srcset|poster)="https?:/, `${s.id}: nothing is loaded from elsewhere`);
     }
     for (const f of ["404.html", "sitemap.xml", "robots.txt", "feed.xml", "favicon.svg", "assets/icons.svg", "assets/site.css", "assets/js/site.js", "assets/search.json", "press/openfini-press-kit.zip", "de/docs/index.html"]) {
       assert.ok(existsSync(join(out, f)), f);

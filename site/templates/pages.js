@@ -1,10 +1,10 @@
 // Page bodies. Each function returns trusted HTML for layout(); copy comes from site/content, strings from site/i18n.
 import { html, raw } from "../lib/html.js";
 import { mdInline } from "../lib/content.js";
-import { STUDIOS, SHIPPED } from "../lib/studios.js";
+import { STUDIOS } from "../lib/studios.js";
 import { classifyAsset, formatSize } from "../assets/js/platforms.js";
 import { GITHUB, icon, label } from "./layout.js";
-import { deal, doors, status, wayArt } from "./stories.js";
+import { cells, deal, doors, status, storyCopy, wayArt } from "./stories.js";
 
 const two = (n) => String(n).padStart(2, "0");
 
@@ -167,13 +167,12 @@ function switcher(ctx, current) {
 
 export function studiosIndexPage(ctx) {
   const { t, u, lang } = ctx;
-  const intro = ctx.content("home").meta;
   return html`
 ${switcher(ctx, null)}
 <section class="page-head wrap">
   ${label(t("studios.label"))}
   <h1 class="display h1">${t("studios.title")}</h1>
-  <p class="lead">${intro.strip_lead}</p>
+  <p class="lead">${t("studios.lead")}</p>
 </section>
 <ol class="rows wrap" role="list">
   ${STUDIOS.map((s, i) => {
@@ -187,6 +186,20 @@ ${switcher(ctx, null)}
           <span class="row__out">${c.output}</span>
         </span>
         <span class="row__thumb" aria-hidden="true">${shot(ctx, s.id, "", { sizes: "320px" })}</span>
+      </a>
+    </li>`;
+  })}
+  ${["world", "sound"].map((id, i) => {
+    const m = storyCopy(ctx, id).meta;
+    return html`<li class="row">
+      <a class="row__link" href="${u.page(lang, `studios/${id}/`)}">
+        <span class="row__n">${two(STUDIOS.length + i + 1)}</span>
+        <span class="row__body">
+          <span class="row__name display">${m.name}</span>
+          <span class="row__for">${m.teaser}</span>
+          <span class="row__out">${status(ctx, id)}</span>
+        </span>
+        <span class="row__thumb" aria-hidden="true">${id === "world" ? html`<span class="art"><img src="${u.asset(`stories/home/world.${lang}.webp`)}" width="900" height="506" alt="" loading="lazy" decoding="async"></span>` : cells("steps")}</span>
       </a>
     </li>`;
   })}

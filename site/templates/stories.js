@@ -327,7 +327,7 @@ function sayDoc(ctx, m, at = {}) {
     <g data-p="logo" transform="translate(56 34) scale(${1 + 0.75 * v("logo")})"><g transform="scale(.1)">${MARK.map((d, i) => html`<path d="${d}" fill="${i < 3 ? "#5fcfb4" : i < 5 ? "#141a3a" : "#f2785c"}"/>`)}</g></g>
     <g data-p="head" transform="translate(60 296) scale(${1 + 0.36 * v("head")})"><text class="say__h" x="0" y="0">${m.name_line}</text></g>
     <g data-p="button"><rect x="60" y="430" width="200" height="60" rx="30" fill="#f2785c"/><rect data-p="blue" x="60" y="430" width="200" height="60" rx="30" fill="#2f6bff" opacity="${v("blue")}"/><text class="say__b" x="160" y="467" text-anchor="middle" fill="${v("blue") > 0.5 ? "#ffffff" : "#141a3a"}">${m.button}</text></g>
-    <g data-p="photo" transform="translate(${-90 * v("left")} 0)"><image href="${ctx.u.asset(`stories/home/world.${ctx.lang}.webp`)}" x="530" y="150" width="330" height="340" preserveAspectRatio="xMidYMid slice"/><rect data-p="frame" x="527" y="147" width="336" height="346" fill="none" stroke="#6a53e8" stroke-width="4" stroke-dasharray="10 7" opacity="${v("ask")}"/></g>
+    <g data-p="photo" transform="translate(${-145 * v("left")} 0)"><image href="${ctx.u.asset(`stories/home/world.${ctx.lang}.webp`)}" x="530" y="150" width="330" height="340" preserveAspectRatio="xMidYMid slice"/><rect data-p="frame" x="527" y="147" width="336" height="346" fill="none" stroke="#6a53e8" stroke-width="4" stroke-dasharray="10 7" opacity="${v("ask")}"/></g>
   </svg>`;
 }
 
@@ -410,12 +410,12 @@ ${closing(ctx, "world", m)}
 // ------------------------------------------------------------------------------------------------ sound
 
 /** One arrangement of the 64 boxes as a picture (the page's script draws the same ones on a canvas). */
-function cells(name) {
+export function cells(name) {
   return html`<svg class="cells__still" viewBox="0 0 1000 560" aria-hidden="true">${Array.from({ length: 64 }, (_, i) => {
     const [x, y, w, h, on, alpha] = box(name, i);
     if (alpha < 0.05) return "";
     const ink = INKS[name === "pads" ? (i * 7) % 4 : name === "speech" ? 3 : i >> 4];
-    return html`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(10, w / 3, h / 3)}" fill="${on ? ink : "none"}" fill-opacity="${on * 0.85}"${raw(on === 1 ? "" : ' stroke="var(--border)" stroke-width="2"')}/>`;
+    return html`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(10, w / 3, h / 3)}" fill="${on ? ink : "none"}" fill-opacity="${on * 0.85}"${raw(on === 1 ? "" : ' stroke="var(--dim)" stroke-opacity=".4" stroke-width="2"')}/>`;
   })}</svg>`;
 }
 

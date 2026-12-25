@@ -2,7 +2,7 @@ name: Website
 
 # Builds the website (site/, docs/concepts/website.md) and deploys it to GitHub Pages.
 # Pull requests build it and run the quality gates (internal links, HTML validation, axe-core on every page,
-# Lighthouse budgets on four pages); they never deploy. Deploys happen only from main, and only when
+# Lighthouse budgets on ten pages); they never deploy. Deploys happen only from main, and only when
 # Pages is enabled for the repository (Settings > Pages > Source: GitHub Actions); until then the deploy
 # job is skipped with a notice instead of failing.
 

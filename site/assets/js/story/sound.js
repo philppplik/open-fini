@@ -11,7 +11,7 @@ function field(canvas) {
   c.draw = (z, t) => {
     const { g, w, h } = c;
     const k = Math.min(w / (FIELD[0] + 40), h / (FIELD[1] + 40));
-    const line = token("--border");
+    const line = token("--dim");
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.el.width, c.el.height);
     const d = c.el.width / w;
@@ -40,6 +40,7 @@ function field(canvas) {
         g.globalAlpha = alpha;
       }
       if (on < 0.98) {
+        g.globalAlpha = alpha * 0.4;
         g.strokeStyle = line;
         g.lineWidth = 2;
         g.stroke();
@@ -52,6 +53,14 @@ function field(canvas) {
       g.fillRect(16 + (t % 16) * 60.6, 0, 3, FIELD[1]);
     }
     g.globalAlpha = 1;
+  };
+  /** The box under a point of the canvas, in one arrangement. */
+  c.hit = (name, px, py) => {
+    const { w, h } = c;
+    const k = Math.min(w / (FIELD[0] + 40), h / (FIELD[1] + 40));
+    const x = (px - (w - FIELD[0] * k) / 2) / k;
+    const y = (py - (h - FIELD[1] * k) / 2) / k;
+    return Array.from({ length: 64 }, (_, i) => i).find((i) => { const [bx, by, bw, bh] = box(name, i); return x >= bx - 5 && x <= bx + bw + 5 && y >= by - 10 && y <= by + bh + 10; });
   };
   return c;
 }
@@ -161,6 +170,14 @@ if (el && motion) {
     btn.classList.toggle("is-on", on);
     loop();
   };
+  // in the grid a click switches a box on or off, and the beat follows
+  c.el.addEventListener("click", (e) => {
+    if (Math.abs(z - 1) > 0.25) return;
+    const i = c.hit("steps", e.offsetX, e.offsetY);
+    if (i === undefined) return;
+    BEAT[i >> 4][i & 15] ^= 1;
+    draw();
+  });
   btn.addEventListener("click", () => set(!beat.on));
   document.addEventListener("visibilitychange", () => document.hidden && beat.on && set(false));
   new IntersectionObserver(([e]) => { if (!e.isIntersecting && beat.on) set(false); }).observe(el);

@@ -30,15 +30,17 @@ function talk(root, say) {
     const x0 = w * LINE;
     const mid = h * 0.36;
     const on = token("--link");
-    const dim = token("--border");
+    const dim = token("--dim");
     g.clearRect(0, 0, w, h);
     for (let x = 0; x < w; x += 6) {
       const px = Math.round((now * per) / 6) * 6 - x0 + x; // bars stay with the sound, not with the screen
       const a = loud(px / per);
       const half = 1.5 + a * mid * 0.92;
       g.fillStyle = x <= x0 ? on : dim;
+      g.globalAlpha = x <= x0 ? 1 : 0.4;
       g.fillRect(x, mid - half, 3, half * 2);
     }
+    g.globalAlpha = 1;
     const size = w < 560 ? 21 : 30;
     g.font = `400 ${size}px ${getComputedStyle(doc.querySelector(".say__h")).fontFamily}`;
     g.textBaseline = "alphabetic";
@@ -70,7 +72,7 @@ function talk(root, say) {
     parts.logo.setAttribute("transform", `translate(56 34) scale(${1 + 0.75 * no})`);
     parts.blue.setAttribute("opacity", p(3));
     parts.word.setAttribute("fill", p(3) > 0.5 ? "#ffffff" : "#141a3a");
-    parts.photo.setAttribute("transform", `translate(${-90 * p(4)} 0)`);
+    parts.photo.setAttribute("transform", `translate(${-145 * p(4)} 0)`);
     const q = say.length > 5 ? p(5) * (1 - p(6)) : 0;
     parts.frame.setAttribute("opacity", q);
     if (ask) ask.style.opacity = q;
