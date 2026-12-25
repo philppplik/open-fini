@@ -22,6 +22,9 @@ import { badgeText } from "./changes.js";
 import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
 import { createNowLine } from "./now-line.js";
+import { createQueueList } from "./queue-list.js";
+import { createStream } from "./stream-text.js";
+import { endCard, resumeCard } from "./run-end.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
 
@@ -33,7 +36,8 @@ export function createChat(vs) {
   const { app, session } = vs;
   const scroller = h("div.of-vchat__scroll", { role: "log", ...ta({ "aria-label": "Conversation" }), tabindex: "0" });
   const thread = h("div.of-vchat__thread");
-  const pending = h("div.of-vchat__tail.hidden", h("div.of-vmsg.of-vmsg--assistant", h("div.of-vmsg__avatar", markEl()), h("span.of-vpending.of-shimmer", t("Thinking…"))));
+  let pendingText;
+  const pending = h("div.of-vchat__tail.hidden", { "aria-hidden": "true" }, h("div.of-vmsg.of-vmsg--assistant", h("div.of-vmsg__avatar", markEl()), (pendingText = h("span.of-vpending.of-shimmer")))); // keeps its height during a run: nothing jumps when it comes and goes
   scroller.append(thread, pending);
   const jump = h("button.of-vjump.hidden", { type: "button", ...ta({ "aria-label": "Jump to latest message" }) }, iconEl("arrow-down"), tspan("Jump to latest"));
   // where a right-click AI chat came from (chat.target, vibe/quick-actions.js): "Go to selection" jumps back
@@ -118,7 +122,7 @@ export function createChat(vs) {
 
   let msgIndex = -1; // index in session.chat.messages of the message being rendered (-1: live, not stored yet)
   registerVibeContext(vs);
-  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, "Cancelled by you.") });
+  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, "Cancelled by you."), describe: (call) => (call.name === "ask_user" ? t("A question for you") : vs.hub.describeTool?.(call)) });
 
   // ------------------------------------------------------------ transcript
   let cur = null; // current assistant bubble { body, text, all, tail, group, thinking }
@@ -149,16 +153,42 @@ export function createChat(vs) {
       b.textEl = h("div.of-vmsg__text");
       b.body.append(b.textEl);
       b.all.push("");
+      if (msgIndex < 0) b.stream = createStream(b.textEl, { instant: reduced, onGrow: follow });
     }
     b.all[b.all.length - 1] = b.text;
-    b.textEl.replaceChildren(renderMarkdown(b.text));
+    if (b.stream) b.stream.push(delta);
+    else b.textEl.replaceChildren(renderMarkdown(b.text));
     follow();
   }
   function endText() {
     if (cur) {
+      cur.stream?.finish();
+      cur.stream = null;
       cur.text = "";
       cur.textEl = null;
     }
+  }
+  /** The model writes its answer again (event "retry"): the unfinished text goes. */
+  function dropText() {
+    if (!cur?.textEl) return;
+    const el = cur.textEl;
+    endText();
+    el.remove();
+    cur.all.pop();
+  }
+  /** What waits for the person: a question, an approval or a plan. */
+  const waiting = () => [...thread.querySelectorAll(".of-approval, .of-ask:not(.resolved), .of-plan:not(.resolved)")].at(-1);
+  const inView = (el) => {
+    const r = el.getBoundingClientRect();
+    const o = scroller.getBoundingClientRect();
+    return r.height > 0 && r.bottom <= o.bottom + 2 && r.bottom > o.top + 24;
+  };
+  function reveal() {
+    const el = waiting();
+    if (!el) return;
+    for (let g = el.closest(".of-tgroup"); g; g = null) if (!g.classList.contains("open")) g.querySelector(".of-tgroup__head").click();
+    el.scrollIntoView({ block: el.offsetHeight > scroller.clientHeight ? "end" : "center", behavior: "auto" });
+    el.querySelector("button, input, textarea")?.focus({ preventScroll: true });
   }
   /** The errors of an app that went back to the assistant: one line, the text on demand. */
   function checkNote(text) {
@@ -167,6 +197,11 @@ export function createChat(vs) {
     return h("details.of-vcheck", h("summary", iconEl("wrench"), h("span", t("{n, plural, one {The app reported # problem} other {The app reported # problems}}", { n }))), h("pre", list));
   }
   function userBubble(msg) {
+    if (msg.auto || (isCheck(msg) && !/<app-output>|reported \d+ problems/.test(textOfMessage(msg)))) {
+      const going = msg.auto === "continue";
+      thread.append(h("details.of-vcheck", h("summary", iconEl(going ? "play-circle" : "check2-circle"), h("span", going ? t("Continued") : t("OpenFini compared the result with the task"))), h("pre", textOfMessage(msg))));
+      return follow();
+    }
     if (isCheck(msg)) {
       thread.append(checkNote(textOfMessage(msg)));
       return follow();
@@ -189,6 +224,7 @@ export function createChat(vs) {
     }
     const index = session.chat.messages.indexOf(msg);
     const uel = markContext(h("div.of-vmsg.of-vmsg--user", body), "vibe-message", { role: "user", index, el: body });
+    if (msg.steer) body.prepend(h("small.of-vmsg__steer", t("said while Vibe was working")));
     if (session.chat.pins?.includes(index)) uel.classList.add("of-vmsg--pinned");
     uel.dataset.index = String(index);
     body.append(messageToolbar(vs, { role: "user", index: () => session.chat.messages.indexOf(msg), el: uel, getText: () => parseContextBlocks(textOfMessage(msg)).text, getMarkdown: () => messageMarkdown(msg), onEdit: () => editMessage(msg) }));
@@ -414,21 +450,41 @@ export function createChat(vs) {
     const b = assistantBubble();
     endText();
     breakTools(b);
+    const free = q.allowText !== false;
+    const choices = q.choices?.length ? q.choices : (q.options || []).map((label) => ({ label }));
     const input = h("input.of-ask__in", { type: "text", ...ta({ placeholder: "Your answer…" }), "aria-label": q.question });
-    const answer = (v) => {
-      if (!v) return;
+    const close = (v) => {
       card.classList.add("resolved");
       card.querySelector(".of-ask__row").replaceChildren(h("em", v));
+    };
+    const answer = (v) => {
+      if (!v) return;
+      close(v);
       q.resolve(v);
     };
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter") answer(input.value.trim());
     });
-    const card = h("div.of-ask", { role: "group", ...ta({ "aria-label": "Question from Vibe" }) }, h("div.of-ask__q", iconEl("question-circle"), h("span", q.question)), h("div.of-ask__row", ...(q.options || []).map((o) => h("button.of-btn", { type: "button", onclick: () => answer(o) }, o)), input, h("button.of-btn.of-btn--primary", { type: "button", onclick: () => answer(input.value.trim()) }, "Send")));
+    const card = h("div.of-ask", { role: "group", ...ta({ "aria-label": "Question from Vibe" }) }, h("div.of-ask__q", iconEl("question-circle"), h("span", q.question)), h("div.of-ask__row", ...choices.map((o) => h("button.of-btn.of-ask__choice", { type: "button", onclick: () => answer(o.label) }, h("span", o.label), o.description ? h("small", o.description) : null)), free ? input : null, free ? h("button.of-btn.of-btn--primary", { type: "button", onclick: () => answer(input.value.trim()) }, t("Send")) : null));
+    asks.set(q, close);
     b.body.append(card);
     follow();
-    setTimeout(() => input.focus({ preventScroll: true }), 50);
+    // never out of the hands of someone who is writing
+    setTimeout(() => !composerBusy() && card.querySelector(free ? "input" : "button")?.focus({ preventScroll: true }), 50);
+  }
+  const asks = new Map(); // question → closes its card
+  const composerBusy = () => document.activeElement?.closest?.(".of-composer") && !!input.value.trim();
+  /** Requests can be answered elsewhere too: in the live transcript, by voice, by Stop. */
+  function syncRequests() {
+    const s = session.session;
+    tools.syncApprovals(s.pendingApprovals.map((r) => r.id));
+    for (const [q, close] of asks) {
+      if (s.pendingAsks.includes(q)) continue;
+      asks.delete(q);
+      const card = [...thread.querySelectorAll(".of-ask:not(.resolved)")].find((c) => c.querySelector(".of-ask__q span")?.textContent === q.question);
+      if (card) close(q.answer || t("Answered"));
+    }
   }
 
   function emptyState() {
@@ -470,15 +526,19 @@ export function createChat(vs) {
   // what the next request sends (context-panel.js, lazy): tokens per item, drop items, memory for this chat
   const ctxBtn = tip("stack", "Context window", () => import("./context-panel.js").then((m) => m.openContextPanel(vs, ctxBtn, { draft: input.value })), { "aria-haspopup": "dialog" });
   const sendBtn = h("button.of-composer__send", { type: "button", ...ta({ "aria-label": "Send" }) }, iconEl("arrow-up"));
+  // while a run is active: Stop stays, and a draft can be said now (Enter) or kept for afterwards
+  const stopBtn = h("button.of-composer__send.running", { type: "button", hidden: true, "aria-label": t("Stop"), title: t("Stop (Esc)"), onclick: () => session.abort() }, iconEl("stop-fill"));
+  const laterBtn = h("button.of-btn.of-btn--sm.of-composer__later", { type: "button", hidden: true, title: t("Send it when this run has ended (Ctrl+Enter)"), onclick: () => send(undefined, null, "after") }, t("Afterwards"));
   const paintSend = () => {
-    const running = session.running;
-    const can = running || !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
-    sendBtn.replaceChildren(iconEl(running ? "stop-fill" : "arrow-up")); // Stop is always visible during a run
-    sendBtn.classList.toggle("running", running);
+    const { running } = session;
+    const can = !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
+    stopBtn.hidden = !running;
+    laterBtn.hidden = !running || !can;
+    sendBtn.hidden = running && !can;
     sendBtn.classList.toggle("idle", !can);
     sendBtn.setAttribute("aria-disabled", String(!can));
-    sendBtn.setAttribute("aria-label", running ? t("Stop") : t("Send"));
-    sendBtn.title = running ? t("Stop (Esc)") : t("Send (Enter)");
+    sendBtn.setAttribute("aria-label", running ? t("Say it now") : t("Send"));
+    sendBtn.title = running ? t("Say it now: Vibe reads it at its next step (Enter)") : t("Send (Enter)");
   };
   const modelPill = h("button.of-pill-btn", { type: "button", "aria-haspopup": "dialog", "data-tip": t("Model for this chat") });
   const modePill = h("button.of-pill-btn", { type: "button", ...ta({ tip: "How much Vibe may do without asking" }) });
@@ -516,8 +576,8 @@ export function createChat(vs) {
     ...(skillCache.length ? skillCache : vs.skills() || []).map((s) => ({ skill: true, name: s.name, hint: `${s.argumentHint ? `[${s.argumentHint}] ` : s.params?.length ? `[${s.params.map((p) => p.name).join(", ")}] ` : ""}${s.description}`, run: (rest) => useSkill(s, rest) })),
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
-  const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), sendBtn), mentions.popover, mentions.live);
-  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
+  const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), laterBtn, stopBtn, sendBtn), mentions.popover, mentions.live);
+  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()) }), createQueueList(session, { note }), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
 
   // grows with the text up to 40% of the panel height (max 220 px), then scrolls inside
   const autosize = () => {
@@ -692,16 +752,18 @@ export function createChat(vs) {
     if (e.key === "Escape" && session.running) return session.abort();
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      send();
+      send(undefined, null, e.ctrlKey || e.metaKey ? "after" : "now");
     }
   });
-  sendBtn.addEventListener("click", () => (session.running ? session.abort() : send()));
+  sendBtn.addEventListener("click", () => send());
 
-  async function send(override, keep = null) {
+  /** `when`: during a run "now" (read at the next step) or "after" (a request of its own when the run has ended). */
+  async function send(override, keep = null, when = "now") {
     const own = typeof override !== "string";
     let text = own ? input.value.trim() : override.trim();
     if (!text && !files.length && !(own && mentions.chips.length)) return;
-    if (session.running) return;
+    const { running } = session;
+    if (running && !own) return;
     speech?.stopSpeaking();
     // typed "@selection" without a chip still works (older habit): it becomes a selection chip
     if (own && /(^|\s)@selection\b/.test(text) && app.selection.length && !mentions.chips.some((c) => c.kind === "selection")) {
@@ -715,7 +777,7 @@ export function createChat(vs) {
     const edited = editing;
     if (own) {
       // edit and resend: continue from the edited turn
-      if (editing >= 0 && editingIn === session.chat.messages) keep = retryPlan(editingIn, editing)?.keep;
+      if (!running && editing >= 0 && editingIn === session.chat.messages) keep = retryPlan(editingIn, editing)?.keep;
       editing = -1;
     }
     if (own) {
@@ -729,6 +791,7 @@ export function createChat(vs) {
     suggestEl.classList.add("hidden");
     toBottom(true);
     input.focus({ preventScroll: true });
+    if (running) return void (when === "after" ? session.enqueue(message, f) : session.steer(message, f));
     try {
       await session.send(message || "Please look at the attached files.", f, keep);
     } catch (err) {
@@ -741,7 +804,7 @@ export function createChat(vs) {
         autosize();
         if (keep) editing = edited;
       }
-      note(err.message, "error", { label: "Try again", run: () => (own ? send() : send(override, keep)) });
+      note(err.message, "error", { label: t("Try again"), run: () => (own ? send() : send(override, keep)) });
     }
   }
 
@@ -861,17 +924,33 @@ export function createChat(vs) {
   session.on("status", paintPills);
 
   // ------------------------------------------------------------ session events
+  const TAIL = { preparing: N_("Getting ready…"), thinking: N_("Thinking…"), checking: N_("Checking the result…"), network: N_("Waiting for the AI service…") };
+  let quietTail = true;
+  function paintTail() {
+    const word = TAIL[session.runStatus?.state];
+    const on = session.running && !quietTail && !!word;
+    pending.classList.toggle("hidden", !session.running);
+    pending.classList.toggle("quiet", !on);
+    if (on && pendingText.textContent !== t(word)) pendingText.textContent = t(word);
+  }
   const showPending = (on) => {
-    pending.classList.toggle("hidden", !on);
+    quietTail = !on;
+    paintTail();
     if (on) follow();
   };
+  const resume = () => {
+    const card = resumeCard(session, { fail: (err) => note(err.message, "error") });
+    if (card) thread.append(card), follow();
+  };
+  session.on("run", () => (paintTail(), syncRequests()));
   session.on("chat", () => {
     paintTarget();
     paintThread();
     renderHistory();
     // switching to a chat that is still working: its live events are replayed next (hub SessionView)
-    if (session.running) showPending(true);
-    else runSummary(vs.hub.active?.runId);
+    asks.clear();
+    showPending(session.running);
+    if (!session.running) runSummary(vs.hub.active?.runId), resume();
     paintPills();
     suggest();
   });
@@ -915,11 +994,12 @@ export function createChat(vs) {
         decorateCard(ev.id);
         if (session.running && !tools.running()) showPending(true);
         break;
-      case "retry":
-        note(`The provider is busy — retrying (${ev.attempt})…`);
+      case "tool_note":
+        tools.note(ev.id, ev.notes);
         break;
-      case "route_retry":
-        note(t("{target} did not answer — trying again in {s} s…", { target: ev.target, s: Math.max(1, Math.round((ev.delayMs || 0) / 1000)) }));
+      case "retry": // the state line has said why
+        dropText();
+        showPending(true);
         break;
       case "agent_status":
         tools.agentStatus(ev.agent);
@@ -951,12 +1031,23 @@ export function createChat(vs) {
   });
   const settleRun = () => {
     showPending(false);
+    endText();
     tools.settle();
     if (cur) endThinking(cur);
   };
+  /** The end of a run: what came out, what is open, how to go on. */
+  function ended() {
+    const status = session.runStatus;
+    const card = endCard(session, status, { fail: (err) => note(err.message, "error") });
+    if (!card) return false;
+    if (status.reason === "error") card.querySelector(".of-vend__acts")?.append(h("button.of-btn.of-btn--sm", { type: "button", onclick: () => (card.remove(), retryLast()) }, t("Start again")));
+    thread.append(card);
+    follow();
+    return true;
+  }
   session.on("error", (err) => {
     settleRun();
-    note(err.message || String(err), "error", { label: "Retry", run: retryLast });
+    if (!ended()) note(err.message || String(err), "error", { label: t("Try again"), run: retryLast });
     finishBubble(cur, true);
     cur = null;
     runSummary(vs.hub.active?.runId); // what was done before the problem can be undone
@@ -965,12 +1056,10 @@ export function createChat(vs) {
     settleRun();
     finishBubble(cur, true);
     cur = null;
-    if (res.stopReason === "max_steps") note("Stopped after the maximum number of steps. Say “continue” to go on.");
-    else if (res.stopReason === "aborted") note("Stopped.");
-    // provider failures end the run with stopReason "error" (no exception): show them instead of an empty reply
-    else if (res.stopReason === "error") note(res.error || "The request failed.", "error", { label: "Retry", run: retryLast });
+    ended();
     const u = res.usage;
-    if (u?.input || u?.output) thread.append(h("div.of-vusage", `${u.input?.toLocaleString("en-US") || 0} tokens in · ${u.output?.toLocaleString("en-US") || 0} out · ${res.steps || 1} step${res.steps === 1 ? "" : "s"}`));
+    const n = (x) => (x || 0).toLocaleString(app.i18n?.locale?.() || "en-US");
+    if (u?.input || u?.output) thread.append(h("div.of-vusage", t("{input} tokens in · {output} out", { input: n(u.input), output: n(u.output) })));
     runSummary(vs.hub.active?.runId);
     if (res.stopReason !== "aborted") speakReply();
     follow();
