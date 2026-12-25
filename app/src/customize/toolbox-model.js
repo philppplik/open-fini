@@ -165,6 +165,8 @@ export function builtinWorkspaces(studio, panels) {
     add("Sculpting", "The largest viewport with Properties only.", only("sculpting", "world-properties"));
     add("UV", "Outliner and Properties on the left.", only("uv", "world-outliner", "world-properties"));
     add("Render", "The camera view with rendered shading and the Scene panel.", only("render", "world-scene", "world-outliner"));
+  } else if (studio === "sound") {
+    add("Beat", "Pads and step grid, large; the timeline above them.", only("beat", "sound-library", "sound-pads", "sound-steps"));
   } else if (studio === "office:document") {
     add("Review", "The outline on the left; styles hidden.", only("review", "doc-outline"));
   } else if (studio === "office:board") {

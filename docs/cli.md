@@ -329,7 +329,7 @@ means that a check failed (for example a QR code lighter than its background); w
 
 ## Sound
 
-`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview: songs make no sound yet).
+`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview; the app plays them and exports WAV, the command line does not yet).
 `ofini new sound <file> [--template blank|song|beat|speech|effect]` creates one.
 
 | Command | What it does |
