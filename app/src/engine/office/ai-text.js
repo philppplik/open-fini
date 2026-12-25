@@ -132,7 +132,7 @@ export function texToHtml(tex) {
     return out;
   };
   const plainLength = (x) => x.replace(/<[^>]+>|&\w+;/g, "x").trim().length;
-  const paren = (x) => (/[\s+\-−=×·/]/.test(x.replace(/<[^>]+>/g, "").trim()) && plainLength(x) > 1 ? `(${x.trim()})` : x);
+  const paren = (x) => (/[\s+\-−=×·/]/.test(x.split(/<[^>]*>/).join("").trim()) && plainLength(x) > 1 ? `(${x.trim()})` : x);
   function atom() {
     const c = src[i++];
     if (c === undefined) return "";
