@@ -1,6 +1,6 @@
 # Concept: export for every purpose
 
-Status: **plan**, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
+Status: **plan**, working decisions made, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
 
 Export is the end of every project. It must be easy ("a picture for the web, please") and exact ("PDF/X-4, FOGRA51, 3 mm bleed, black
 overprints"). Related: [export.md](../export.md) (today's reference), [color-management.md](../color-management.md),
@@ -288,15 +288,15 @@ The dialog says "Needs the desktop app" at the option, never after pressing *Exp
 | EX6 | Print 1: outlines, overprint, spot tints, plate preview, ink | `engine/backends/pdf.js`, `engine/color/` | EX3 | Files opened in two foreign readers show plates and overprint | L |
 | EX7 | Tagged PDF and PDF/A | `engine/backends/pdf.js`, `engine/office/` | EX1 | Test program passes for ten documents; screen reader order tried | L, two parts |
 | EX8 | Video options, loudness, captions, chapters, versions | `scene/export.js`, `mux.js`, `audio.js` | EX2, #268 | Values read back by an independent program; loudness ±0.5 LU | L |
-| EX9 | Native encoders, HEVC, AV1, 10 bit, pieces on disk | new `src-tauri/crates/of-media` | EX8 | 10 minutes 1080p on Windows and macOS faster than WebCodecs, sound in time | L, two parts |
+| EX9 | Native encoders, HEVC, AV1, 10 bit, pieces on disk; own encoder for VP9 or AV1 and Opus | new `src-tauri/crates/of-media` | EX8 | 10 minutes 1080p on Windows and macOS faster than WebCodecs, sound in time | L, two parts |
 | EX10 | FFmpeg of the user | process host, `scene/` | EX9 | Never called without choice; missing program explained | M |
 | EX11 | Office depth: notes, handouts, EPUB, sheet to page | `office/*` | EX2 | EPUB passes a public checker; handouts equal the preview | L |
 | EX12 | 3D for the web and print, passes | `engine/world/formats/` | EX2 | Same picture in a foreign viewer; 3MF in two slicers | L |
 | EX13 | OpenTimelineIO, FCPXML | new `scene/exchange/` | EX2 | Cuts and times equal after a round trip through OTIO | M |
 | EX14 | Batch, document presets, `ofini` jobs, tools | `cli/`, `vibe/tools/` | EX4 | Same job gives the same bytes in app and `ofini`, where both can write | M |
 
-**Order:** EX1, then EX2 and EX3 together, then EX4 and EX5. After that EX6, EX8, EX11, EX12 by different agents. EX7 and EX9 are long and start early beside
-them. EX1 and EX6 both touch print options, one after the other.
+**Order:** CN1 of [code-studio-next.md](code-studio-next.md) first, then EX1, because both touch the *Publish* and *Export* button. After EX1: EX2, EX3 and EX5
+side by side. Then EX4, EX6, EX8, EX11 and EX12 by different agents. EX7 starts early, beside them; EX9 follows EX8. EX1 and EX6 both touch print options, one after the other.
 
 ### Brief EX1: one dialog
 
@@ -331,10 +331,13 @@ them. EX1 and EX6 both touch print options, one after the other.
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | No own encoder for H.264, HEVC and AAC; only that of the system or browser, and an FFmpeg the person has installed? | Yes, because of licenses and patents |
-| 2 | Tagged PDF and PDF/A early, although they are not very visible? | Yes: offices and schools need them, and few free programs do it well |
+Working decisions of 2026-12-25. The owner can still change them.
+
+1. **No own encoder for H.264, HEVC and AAC.** OpenFini uses that of the system or browser, or an FFmpeg the person installed. The formats
+   without license fees (AV1, VP9, Opus) are the way that always works. Today they also depend on the system in some places (Linux, older
+   Safari), so EX9 adds an encoder of our own for one video format (VP9 or AV1) and for Opus on the desktop. The dialog says clearly when a format
+   is missing on this computer, why, and what works instead.
+2. **Tagged PDF and PDF/A come early** (EX7).
 
 ## Not verified
 
