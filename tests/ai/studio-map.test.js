@@ -34,3 +34,9 @@ test("the prompt stays small: a core for large models, a line for small ones", (
   const small = buildSystemPrompt({ compact: true });
   assert.ok(small.includes(STUDIO_LINE) && small.length < 1500);
 });
+
+test("the table in the documentation is the same", async () => {
+  const { readFileSync } = await import("node:fs");
+  const doc = readFileSync("docs/vibe-studio.md", "utf8");
+  for (const r of studioRows()) assert.ok(doc.includes(`| ${r.name} | ${r.makes} | ${r.notFor.map((n) => `${n.what} (${n.use})`).join("; ")} |`), r.id);
+});

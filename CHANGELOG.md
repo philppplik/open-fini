@@ -7,6 +7,12 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Vibe works on long jobs by itself** ([user guide](docs/vibe-studio.md#long-runs)): a run no longer ends after 24 steps. It keeps a list of what must be true at the end, checks it against the document before it says "done", waits when the service is busy, and can be continued after a limit or after closing the app. Costs, deleting, messages and publishing still ask.
+- **Vibe asks when a wrong guess would cost much**, with short choices. When it works through alone, it notes the question and its assumption instead.
+- Messages you write while Vibe works reach it at the next step, or wait in a queue.
+- Web search without a key asks Wikipedia, Stack Overflow and Crossref. Pages are read only when the site's robots.txt allows it.
+- Vibe can point to a service, model or extension that would make something possible, with cost and privacy. It connects nothing by itself.
+- `ofini studios`: what each studio is for and how work moves between them.
 - **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
   - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
   - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
@@ -22,12 +28,15 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- Vibe's tool calls fail less often: harmless mistakes (a number as text, another name for the same field) are corrected, and other errors show the corrected call. The assistant knows better which studio is for what, so 3D movement is made in World and not in Scene.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.
+- Stop also works while Vibe prepares a request, and a message sent during a run is no longer lost.
 - **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.
