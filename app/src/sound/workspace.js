@@ -158,10 +158,12 @@ export function mountSound(host, doc, app) {
       document.addEventListener("keydown", onKeydown);
       publish();
       setTimeout(warmUp, 300); // the picture first
+      for (const type of GESTURES) document.addEventListener(type, firstGesture, true);
     },
     deactivate() {
       active = false;
       document.removeEventListener("keydown", onKeydown);
+      for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
       if (runtime.playing) ws.transport.stop();
     },
     destroy() {
@@ -191,10 +193,13 @@ export function mountSound(host, doc, app) {
     }
   }
   let sending = null;
-  /** Loads the engine and opens the audio device before the first note is asked for, so it is heard at once. */
+  /**
+   * Loads the engine before the first note is asked for, so it is heard at once. The audio device may only be opened
+   * after a click or a key: right away when there was one, otherwise with the first one anywhere on the page.
+   */
   function warmUp() {
-    if (ws.readOnly || !active || !navigator.userActivation?.hasBeenActive) return;
-    refresh(true).then(() => active && runtime.wake()).catch(() => {}); // playing says what is wrong
+    if (ws.readOnly || !active) return;
+    refresh(true).then(() => navigator.userActivation?.hasBeenActive && active && runtime.wake()).catch(() => {}); // playing says what is wrong
   }
   /** The same place in the bar, inside the loop of the session. */
   const intoLoop = (at) => {
@@ -213,6 +218,12 @@ export function mountSound(host, doc, app) {
   const inField = (el) => !!el?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='menu'], sl-menu, sl-dialog, sl-select, sl-range, dialog");
   /** Space, Enter and the arrows work the control that has the focus; letters stay free for pads and shortcuts. */
   const ofControl = (e) => /^( |Enter|Arrow.*|Home|End)$/.test(e.key) && !!e.target?.closest?.("button, a, summary, [role='tab']");
+  const GESTURES = ["pointerdown", "keydown"];
+  function firstGesture() {
+    for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
+    warmUp();
+  }
+
   function onKeydown(e) {
     if (e.defaultPrevented || ofControl(e) || inField(e.target) || document.querySelector("sl-dialog[open]")) return;
     if (keys.some((fn) => fn(e))) return e.preventDefault();
