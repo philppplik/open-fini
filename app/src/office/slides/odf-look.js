@@ -27,6 +27,7 @@ const PLAIN = ["rect", "roundRect", "ellipse", "triangle", "diamond", "arrow"];
 export function geometryOdf(e) {
   const type = TYPE[e.shape] || "rectangle";
   const flips = `${e.flipH ? ' draw:mirror-horizontal="true"' : ""}${e.flipV ? ' draw:mirror-vertical="true"' : ""}`;
+  if (e.shape === "roundRect" && e.radius != null) return `<draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="${type}"${flips} draw:modifiers="${Math.round(e.radius * 21600)}"/>`;
   if (PLAIN.includes(e.shape) || !TYPE[e.shape]) return `<draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="${type}"${flips}/>`;
   const k = 21600 / Math.max(e.w, e.h, 1);
   const d = shapePath(e.shape, e.w, e.h, e.path).map(([c, ...a]) => [c, ...a.map((v) => Math.round(v * k))].join(" ")).join(" ");
@@ -163,6 +164,8 @@ export function pathOf(d, viewBox) {
 }
 
 export function readGeometryOdf(type, g) {
+  const m = type === "round-rectangle" ? parseFloat(attr(g, "draw:modifiers")) : NaN;
+  if (Number.isFinite(m)) return { shape: "roundRect", radius: m / 21600, known: true };
   if (IN[type]) return { shape: IN[type], known: true };
   const d = attr(g, "draw:enhanced-path");
   // the commands of enhanced paths that are the same in SVG; formulas and other arcs have no equivalent

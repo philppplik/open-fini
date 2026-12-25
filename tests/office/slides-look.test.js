@@ -200,3 +200,16 @@ test("Vibe: designs a slide, edits objects, sets look, sections and a morph", as
   assert.equal(deck().theme.heading, "Inter");
   assert.match(r.hint, /#111827/);
 });
+
+test("suggestions: headings and numbers of cards come back as the paragraphs they were", () => {
+  let deck = M.createDeck({ template: "blank" });
+  for (const [body, idea] of [["12,000 roofs in the city\n38 % less water\n4 partners", "numbers"], ["Fast: opens in one second\nSafe: stays on your device", "cards"]]) {
+    const r = M.addSlide(deck, { layout: "title-content", text: { title: "T", body } });
+    const o = S.suggest(r.deck, r.id).find((x) => x.id === idea);
+    assert.ok(o, idea);
+    assert.ok(o.slide.elements.filter((e) => e.part === "item").every((e) => e.text.includes("\n") && e.spans[0].size > e.style.size));
+    deck = M.updateSlide(r.deck, r.id, o.slide);
+    assert.equal(S.contentOf(M.slideById(deck, r.id)).paras.join("\n"), body);
+  }
+  assert.equal(S.suggest(deck, M.addSlide(deck, { layout: "title-content", text: { title: "T", body: "One\n2 things" } }).id).length, 0);
+});

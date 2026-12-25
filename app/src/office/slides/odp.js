@@ -258,7 +258,7 @@ export function readOdp(bytes, { report, flat = false, comments = [] } = {}) {
           if (!geo.known) report?.flattened("Shapes without an equivalent became rectangles.");
           const ctx = ctxOf(el, null);
           const t = textOf(el, { ...ctx, valign: "middle" });
-          out.push({ type: "shape", shape: geo.shape, ...(geo.path ? { path: geo.path } : {}), flipH: attr(g, "draw:mirror-horizontal") === "true", flipV: attr(g, "draw:mirror-vertical") === "true", ...boxOf(el), ...paint(ctx.graphic, true), text: t.text, style: { ...t.style, align: t.text ? t.style.align : "center" } });
+          out.push({ type: "shape", shape: geo.shape, ...(geo.path ? { path: geo.path } : {}), radius: geo.radius, flipH: attr(g, "draw:mirror-horizontal") === "true", flipV: attr(g, "draw:mirror-vertical") === "true", ...boxOf(el), ...paint(ctx.graphic, true), text: t.text, style: { ...t.style, align: t.text ? t.style.align : "center" } });
         } else if (el.name === "draw:line") {
           const x1 = len(attr(el, "svg:x1")), y1 = len(attr(el, "svg:y1")), x2 = len(attr(el, "svg:x2")), y2 = len(attr(el, "svg:y2"));
           const ctx = ctxOf(el, null);

@@ -7,6 +7,7 @@
 //   Path     = { d (absolute M L C Q Z commands), w, h (the box of `d`) }, the outline of shape "path" (icons)
 //   Crop     = { l, t, r, b } cut from each side as fractions of the picture (0..0.95)
 //
+//   radius   = corners of a rounded rectangle as a share of its shorter side, 0..0.5 (default 0.167)
 //   part     = "deco" | "item": added by a layout suggestion (suggest.js), replaced by the next one
 //   ends     = "end" | "start" | "both", the arrowheads of a line
 //
@@ -68,6 +69,7 @@ export function normLook(e, type) {
   }
   if ((box || type === "image") && DASHES.includes(e.dash)) out.dash = e.dash;
   if (type === "shape" && e.shape === "line" && ENDS.includes(e.ends)) out.ends = e.ends;
+  if ((e.shape === "roundRect" || out.mask === "roundRect") && Number.isFinite(e.radius)) out.radius = r2(clamp(e.radius, 0, 0.5));
   const op = clamp(num(e.opacity, 1), 0, 1);
   if (op < 1) out.opacity = r2(op);
   if (e.shadow && typeof e.shadow === "object") {
@@ -112,12 +114,15 @@ const scaled = (cmds, sx, sy) => cmds.map(([c, ...a]) => [c, ...a.map((v, i) => 
 const HEART = [["M", 0.5, 1], ["C", 0.2, 0.75, 0, 0.55, 0, 0.3], ["C", 0, 0.12, 0.13, 0, 0.28, 0], ["C", 0.38, 0, 0.46, 0.06, 0.5, 0.16], ["C", 0.54, 0.06, 0.62, 0, 0.72, 0], ["C", 0.87, 0, 1, 0.12, 1, 0.3], ["C", 1, 0.55, 0.8, 0.75, 0.5, 1], ["Z"]];
 const CLOUD = [["M", 0.24, 1], ["C", 0.1, 1, 0, 0.88, 0, 0.72], ["C", 0, 0.57, 0.08, 0.46, 0.19, 0.44], ["C", 0.2, 0.18, 0.34, 0, 0.52, 0], ["C", 0.66, 0, 0.77, 0.11, 0.81, 0.29], ["C", 0.92, 0.31, 1, 0.46, 1, 0.64], ["C", 1, 0.85, 0.9, 1, 0.77, 1], ["Z"]];
 
+/** Corner radius of a rounded rectangle as a share of its shorter side, unless `radius` says otherwise. */
+export const ROUND = 0.16667;
+
 /** Outline of a shape in a w×h box as display-list path commands. */
-export function shapePath(shape, w, h, path = null) {
+export function shapePath(shape, w, h, path = null, radius = ROUND) {
   const m = Math.min(w, h);
   switch (shape) {
     case "ellipse": return oval(0, 0, w, h);
-    case "roundRect": return rounded(w, h, m * 0.16667);
+    case "roundRect": return rounded(w, h, m * radius);
     case "pill": return rounded(w, h, m / 2);
     case "triangle": return poly([[w / 2, 0], [w, h], [0, h]]);
     case "diamond": return poly([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]]);
@@ -180,7 +185,7 @@ export function parsePath(d) {
 }
 
 /** The outline an element is filled, clipped and cast a shadow with. */
-export const outline = (e) => (e.type === "image" ? shapePath(e.mask || "rect", e.w, e.h) : shapePath(e.type === "shape" ? e.shape : "rect", e.w, e.h, e.path));
+export const outline = (e) => (e.type === "image" ? shapePath(e.mask || "rect", e.w, e.h, null, e.radius) : shapePath(e.type === "shape" ? e.shape : "rect", e.w, e.h, e.path, e.radius));
 
 /** The arrowheads of a line (closed triangles in its stroke color), or null. */
 export function arrowHeads(e) {

@@ -34,6 +34,8 @@ for (const [format, trip] of Object.entries(FORMATS)) {
       { type: "shape", shape: "line", ...box, stroke: "#112233", strokeWidth: 3, dash: "dot", ends: "both" },
       { type: "shape", shape: "path", ...box, fill: "#aa0000", path: { d: "M0 0L24 0L24 12C24 20 12 24 0 24Z", w: 24, h: 24 } },
     ] }, { background: { gradient: radial }, elements: [] }]);
+    const round = trip(deckOf([{ elements: [{ type: "shape", shape: "roundRect", radius: 0.07, ...box, fill: "#aa0000" }] }])).slides[0].elements[0];
+    assert.deepEqual([round.shape, round.radius], ["roundRect", 0.07]);
     const back = trip(d);
     const [a, b, line, path] = back.slides[0].elements;
     assert.deepEqual(back.slides[0].background.gradient, linear);

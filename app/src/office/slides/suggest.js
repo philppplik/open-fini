@@ -40,6 +40,16 @@ export function applyFonts(deck, id) {
 
 // ---------------------------------------------------------------- reading a slide
 
+const NUMBER = /^([€$£]?\d[\d.,:/]*\s?(?:%|€|\$|£|k|M|x|×|h|km|°C?|\+)?)(?=\s|$)\s*(.*)$/s;
+const LEAD = /^([^:\n]{2,32}): (\S.*)$/s;
+/** The text of a card, whose first line is a heading or a number, as the paragraph it came from. */
+function joined(text) {
+  const i = text.indexOf("\n");
+  if (i < 0) return text;
+  const head = text.slice(0, i);
+  return `${head}${NUMBER.exec(head)?.[2] === "" ? " " : ": "}${text.slice(i + 1)}`;
+}
+
 const VISUAL = new Set(["image", "chart", "table"]);
 /** Sorts a slide's objects into title, subtitle, body paragraphs, the main visual and everything that stays. */
 export function contentOf(slide) {
@@ -55,7 +65,7 @@ export function contentOf(slide) {
       c.visual = e;
     } else c.rest.push(e);
   }
-  c.paras = [...c.body, ...c.items].flatMap((e) => e.text.split("\n")).map((s) => s.trim()).filter(Boolean);
+  c.paras = [...c.body.map((e) => e.text), ...c.items.map((e) => joined(e.text))].flatMap((x) => x.split("\n")).map((s) => s.trim()).filter(Boolean);
   return c;
 }
 
@@ -66,9 +76,11 @@ function bodyBox(c, box, style = {}) {
   return normElement({ ...(from || {}), id: from?.id, type: "text", ph: "body", group: undefined, ...box, text: whole ? from.text : c.paras.join("\n"), spans: whole ? from.spans : undefined, levels: whole ? from.levels : undefined, style: { ...(from?.style || {}), bullets: true, valign: "top", align: "left", size: textSize(c.paras, box), color: null, ...style } });
 }
 /** The largest of a few letter sizes (pt) that lets the paragraphs fit into a box, by an estimate of their width. */
-export function textSize(paras, box, sizes = [26, 24, 22, 20, 18, 16, 14, 12]) {
+export function textSize(paras, box, sizes = [28, 26, 24, 22, 20, 18, 16, 14, 12]) {
+  const word = Math.max(0, ...paras.flatMap((p) => p.split(/\s+/)).map((x) => x.length));
   for (const s of sizes) {
     const px = s * (4 / 3);
+    if (word * px * 0.58 > box.w - 10 && s !== sizes.at(-1)) continue; // no word breaks in two
     const perLine = Math.max(4, Math.floor((box.w - 50) / (px * 0.52)));
     const lines = paras.reduce((n, p) => n + Math.ceil(p.length / perLine), 0);
     if (lines * px * 1.25 <= box.h - 10) return s;
@@ -80,6 +92,12 @@ export function textSize(paras, box, sizes = [26, 24, 22, 20, 18, 16, 14, 12]) {
 
 const deco = (o) => normElement({ type: "shape", shape: "rect", strokeWidth: 0, ...o, part: "deco" });
 const item = (o) => normElement({ type: "shape", shape: "roundRect", strokeWidth: 0, ...o, part: "item" });
+/** A card of "Fast: opens in one second" (heading and text) or of a plain paragraph. `size` is that of the text. */
+function card(p, size, color, o) {
+  const m = LEAD.exec(p);
+  const text = m ? `${m[1]}\n${m[2]}` : p;
+  return item({ radius: 0.07, ...o, text, spans: m ? [{ start: 0, end: m[1].length, bold: true, size: Math.round(size * 1.25) }] : undefined, style: { size, align: "center", valign: "middle", color } });
+}
 /** "Fast: open in one second" → the part before the colon in bold. */
 const lead = (p) => (/^[^:]{2,32}: \S/.test(p) ? [{ start: 0, end: p.indexOf(":"), bold: true }] : undefined);
 
@@ -127,27 +145,37 @@ export function suggest(deck, slideId) {
     const cols = n <= 4 ? (n === 4 ? 2 : n) : 3, rows = Math.ceil(n / cols);
     const gap = Math.round(W * 0.025), x0 = Math.round(W * 0.06), y0 = Math.round(H * (c.sub ? 0.32 : 0.27));
     const cw = Math.round((W - 2 * x0 - gap * (cols - 1)) / cols), ch = Math.round((H * 0.92 - y0 - gap * (rows - 1)) / rows);
-    const size = Math.min(...c.paras.map((p) => textSize([p], { w: cw - 20, h: ch - 16 }, [22, 20, 18, 16, 14, 12])));
+    const size = Math.min(...c.paras.map((p) => textSize(p.split(/: (?=\S)/), { w: (cw - 20) / (LEAD.test(p) ? 1.25 : 1), h: ch * 0.7 }, [ 26, 24, 22, 20, 18, 16, 14, 12])));
     const cell = (i) => ({ x: x0 + (i % cols) * (cw + gap), y: y0 + Math.floor(i / cols) * (ch + gap), w: cw, h: ch });
     const head = [...title(u(0.06, 0.06, 0.88, 0.16)), ...sub(u(0.06, 0.22, 0.88, 0.08))];
-    offer("cards", N_("Cards"), [...head, ...c.paras.map((p, i) => item({ ...cell(i), fill: soft, text: p, spans: lead(p), style: { size, align: "center", valign: "middle", color: t.text } }))]);
+    offer("cards", N_("Cards"), [...head, ...c.paras.map((p, i) => card(p, size, t.text, { ...cell(i), fill: soft }))]);
     offer("cards-color", N_("Colored cards"), [...head, ...c.paras.map((p, i) => {
       const fill = i % 2 ? mixColor(t.accent, t.bg, dark ? 0.35 : 0.22) : t.accent;
-      return item({ ...cell(i), fill, text: p, spans: lead(p), style: { size, align: "center", valign: "middle", color: inkOn(fill) } });
+      return card(p, size, inkOn(fill), { ...cell(i), fill });
     })]);
-    const rh = Math.min(H * 0.17, (H * 0.92 - y0) / n), d = Math.round(Math.min(44, rh * 0.72));
+    const numbers = c.paras.map((p) => NUMBER.exec(p));
+    if (n <= 4 && numbers.every((m) => m?.[2])) {
+      const nw = (W - 2 * x0) / n;
+      const large = Math.min(...numbers.map((m) => textSize([m[1]], { w: nw - 20, h: 200 }, [72, 60, 54, 48, 44, 40, 36, 32, 28])));
+      offer("numbers", N_("Large numbers"), [...head, ...numbers.flatMap((m, i) => [
+        ...(i ? [deco({ x: Math.round(x0 + nw * i), y: Math.round(H * 0.4), w: 2, h: Math.round(H * 0.36), fill: mixColor(t.accent, t.bg, 0.6) })] : []),
+        item({ type: "text", x: Math.round(x0 + nw * i), y: Math.round(H * 0.32), w: Math.round(nw), h: Math.round(H * 0.52), text: `${m[1].trim()}\n${m[2]}`, spans: [{ start: 0, end: m[1].trim().length, bold: true, size: large, color: t.accent }], style: { size: 22, align: "center", valign: "middle" } }),
+      ])]);
+    }
+    const rh = Math.min(H * 0.21, (H * 0.92 - y0) / n), d = Math.round(Math.min(64, rh * 0.62));
+    const step = Math.min(...c.paras.map((p) => textSize([p], { w: W * 0.8, h: rh }, [28, 26, 24, 22, 20, 18, 16, 14])));
     offer("steps", N_("Numbered steps"), [...head,
       deco({ x: x0 + d / 2 - 1.5, y: Math.round(y0 + rh / 2), w: 3, h: Math.round(rh * (n - 1)), fill: mixColor(t.accent, t.bg, 0.6) }),
       ...c.paras.flatMap((p, i) => [
         normElement({ type: "shape", shape: "ellipse", x: x0, y: Math.round(y0 + rh * i + (rh - d) / 2), w: d, h: d, fill: t.accent, text: String(i + 1), style: { size: Math.round(d * 0.4), bold: true, align: "center", valign: "middle", color: inkOn(t.accent) }, part: "deco" }),
-        item({ type: "text", x: x0 + d + 14, y: Math.round(y0 + rh * i), w: W - 2 * x0 - d - 14, h: Math.round(rh), text: p, spans: lead(p), style: { size: Math.min(22, textSize([p], { w: W * 0.8, h: rh }, [22, 20, 18, 16, 14])), valign: "middle" } }),
+        item({ type: "text", x: x0 + d + 20, y: Math.round(y0 + rh * i), w: W - 2 * x0 - d - 20, h: Math.round(rh), text: p, spans: lead(p), style: { size: step, valign: "middle" } }),
       ])]);
   }
 
   if (c.title) {
     const alone = !n && !c.visual;
     const on = inkOn(t.accent);
-    if (!alone) offer("panel", N_("Colored panel"), [deco({ ...u(0, 0, 0.36, 1), fill: t.accent }), ...title(u(0.03, 0.12, 0.3, 0.5), { color: on, valign: "top", size: textSize([c.title.text || "Title"], u(0, 0, 0.27, 0.46), [36, 32, 28, 24, 20]) }), ...sub(u(0.03, 0.66, 0.3, 0.26), { color: on }), ...(c.visual ? [...visual(n ? u(0.41, 0.08, 0.54, 0.44) : u(0.41, 0.08, 0.54, 0.84)), ...body(u(0.41, 0.56, 0.54, 0.38))] : body(u(0.41, 0.1, 0.54, 0.82), { valign: "middle" }))]);
+    if (!alone) offer("panel", N_("Colored panel"), [deco({ ...u(0, 0, 0.36, 1), fill: t.accent }), ...title(u(0.03, 0.12, 0.3, 0.5), { color: on, valign: "top", size: textSize([c.title.text || "Title"], u(0, 0, 0.27, 0.46), [36, 32, 28, 24, 20]) }), ...sub(u(0.03, 0.66, 0.3, 0.26), { color: on }), ...(c.visual ? [...visual(n ? u(0.41, 0.08, 0.54, 0.44) : u(0.41, 0.08, 0.54, 0.84)), ...body(u(0.41, 0.56, 0.54, 0.38))] : body(u(0.41, 0.1, 0.54, 0.82), { valign: "middle", size: textSize(c.paras, u(0, 0, 0.5, 0.6), [30, 28, 26, 24, 22, 20, 18, 16, 14, 12]) }))]);
     if (!c.visual && n <= 1) {
       const big = { align: "center", valign: "bottom", size: textSize([c.title.text || "Title"], u(0, 0, 0.84, 0.4), [72, 60, 54, 48, 44, 40, 36, 32]) };
       const center = [...title(u(0.08, 0.14, 0.84, 0.42), big), deco({ x: Math.round(W / 2 - 40), y: Math.round(H * 0.6), w: 80, h: 5, fill: t.accent2 }), ...sub(u(0.12, 0.65, 0.76, 0.2), { align: "center" }), ...body(u(0.12, 0.65, 0.76, 0.26), { align: "center", bullets: false })];

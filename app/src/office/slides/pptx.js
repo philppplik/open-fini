@@ -297,7 +297,7 @@ function readTree(tree, ctx, map) {
           const own = xfrmBox(xf);
           const g = X.readGeometry(pr, own);
           const fade = attr(find(find(child(n, "blipFill"), "blip"), "alphaModFix"), "amt");
-          out.push({ type: "image", media: id, ...place(own), crop: X.readSrcRect(child(n, "blipFill")), ...(g.shape !== "path" ? { mask: g.shape } : {}), ...strokeOf(pr, null, ctx), shadow: X.readShadow(pr), ...(fade != null ? { opacity: Number(fade) / 100000 } : {}) });
+          out.push({ type: "image", media: id, ...place(own), crop: X.readSrcRect(child(n, "blipFill")), ...(g.shape !== "path" ? { mask: g.shape, radius: g.radius } : {}), ...strokeOf(pr, null, ctx), shadow: X.readShadow(pr), ...(fade != null ? { opacity: Number(fade) / 100000 } : {}) });
         }
         if (find(n, "videoFile") || find(n, "audioFile")) ctx.report?.dropped("Audio and video were left out (their poster pictures are kept).");
       } else if (n.local === "graphicFrame") {
@@ -402,7 +402,7 @@ function readShape(sp, ctx, place) {
   const opacity = fill ? X.readAlpha(fillEl) : line.stroke ? X.readAlpha(child(child(spPr, "ln"), "solidFill")) : X.readAlpha(find(child(sp, "txBody"), "solidFill"));
   const tx = readText(child(sp, "txBody"), ctx, role);
   const isText = !!ph || attr(find(nv, "cNvSpPr"), "txBox") === "1" || (shape === "rect" && !fill && !line.stroke);
-  return { type: isText && shape === "rect" ? "text" : "shape", shape, ...(role ? { ph: role } : {}), ...place(box), fill, ...line, ...(gradient ? { gradient } : {}), ...(geometry.path ? { path: geometry.path } : {}), ends: X.readEnds(child(spPr, "ln")), shadow: X.readShadow(spPr), opacity, text: tx.text, ...(tx.spans ? { spans: tx.spans } : {}), ...(tx.levels ? { levels: tx.levels } : {}), style: tx.style };
+  return { type: isText && shape === "rect" ? "text" : "shape", shape, ...(role ? { ph: role } : {}), ...place(box), fill, ...line, ...(gradient ? { gradient } : {}), ...(geometry.path ? { path: geometry.path } : {}), radius: geometry.radius, ends: X.readEnds(child(spPr, "ln")), shadow: X.readShadow(spPr), opacity, text: tx.text, ...(tx.spans ? { spans: tx.spans } : {}), ...(tx.levels ? { levels: tx.levels } : {}), style: tx.style };
 }
 
 const ALIGN = { l: "left", ctr: "center", r: "right", just: "justify", dist: "justify" };

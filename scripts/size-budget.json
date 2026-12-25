@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0).",
-  "shellJsGzipKiB": 3758,
+  "$comment": "Shell and total raised for free design in presentations: Format panel, guides, crop, layout suggestions, morph, presenter window, looks in PowerPoint and OpenDocument files (measured: shell 3792.8, total 5002.3; start-up unchanged). Before that: Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0).",
+  "shellJsGzipKiB": 3796,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4964
+  "totalGzipKiB": 5006
 }

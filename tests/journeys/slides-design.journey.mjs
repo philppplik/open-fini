@@ -137,7 +137,7 @@ async function pitch() {
     ["title-content", { title: "Market", body: "12,000 flat roofs in the city\n38 restaurants within one kilometer\n4 supermarkets as partners" }],
     ["title-content", { title: "Business model", body: "Subscription: 24 per box\nRestaurants: weekly delivery\nWorkshops: every Saturday" }],
     ["title-content", { title: "Where we are", body: "Two roofs\n140 subscribers\nWaiting list since May" }],
-    ["two-content", { title: "Team", body: "Mina: gardening\nJo: software", body2: "Kim: sales\nAnd 20 volunteers" }],
+    ["title-content", { title: "Team", body: "Mina: gardening\nJo: software\nKim: sales" }],
     ["section", { title: "We grow with you", subtitle: "250,000 for the next five roofs" }],
   ];
   const d = app.doc.office.model;
@@ -161,7 +161,7 @@ journeys.push({
     await installState(j);
     await j.eval(officeFixture, "slides");
     await j.eval(pitch);
-    for (const [n, id] of [[0, "statement-color"], [1, "cards"], [2, "steps"], [4, "panel"], [5, "cards-color"], [6, "steps"], [8, "statement-color"]]) await j.eval(idea, n, id);
+    for (const [n, id] of [[0, "statement-color"], [1, "cards"], [2, "steps"], [4, "numbers"], [5, "cards-color"], [6, "panel"], [7, "cards"], [8, "statement-color"]]) await j.eval(idea, n, id);
     // colors and fonts of the whole deck with one click each
     await j.click('[aria-label="Forest"]');
     await j.click('[aria-label="Georgia, Inter"]');
@@ -175,9 +175,12 @@ journeys.push({
       for (const s of ["ellipse", "hexagon", "arrow"]) {
         await window.openfini.run("slides.insertShape", { shape: s });
       }
-      await window.openfini.run("slides.align", { how: "left" });
-      await window.openfini.run("slides.duplicateSlide");
+      const words = ["Sun", "Sensors", "Harvest"];
+      v.commit("Text", (await import("/src/office/slides/model.js")).updateElements(v.deck, v.slide.id, v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id), (e) => ({ text: words[v.slide.elements.filter((x) => x.type === "shape").findIndex((x) => x.id === e.id)] })));
       const M = await import("/src/office/slides/model.js");
+      const shapes = v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id);
+      v.commit("Move", M.updateElements(v.deck, v.slide.id, shapes, (e) => ({ x: 80, y: 150 + shapes.indexOf(e.id) * 122, w: 150, h: 104 })));
+      await window.openfini.run("slides.duplicateSlide");
       const free = v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id);
       v.commit("Move", M.updateElements(v.deck, v.slide.id, free, (e) => ({ x: 80 + free.indexOf(e.id) * 290, y: 260, w: 220, h: 180 })));
       await window.openfini.run("slides.transition", { type: "morph", duration: 2 });

@@ -3,7 +3,7 @@
 //
 //   writing: fillXml(e), lineXml(e), effectXml(e), geometryXml(e) → { xml, box }, srcRectXml(crop), transitionXml(t, morph)
 //   reading: readGradient(gradFill, color), readAlpha(fill), readShadow(spPr), readDash(ln), readEnds(ln),
-//            readGeometry(spPr, box) → { shape, path?, box, known }, readSrcRect(blipFill), readTransition(root)
+//            readGeometry(spPr, box) → { shape, path?, radius?, box, known }, readSrcRect(blipFill), readTransition(root)
 import { child, children, find, findAll, attr } from "../../engine/office/xml.js";
 import { normCrop, normGradient, normPath, parsePath } from "./look.js";
 
@@ -84,7 +84,7 @@ export function geometryXml(e) {
   const shape = e.type === "image" ? e.mask || "rect" : e.type === "shape" ? e.shape : "rect";
   if (shape === "path") return { xml: e.path ? customXml(e.path) : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', box: e };
   const m = Math.min(e.w, e.h) || 1;
-  const gd = { pill: [["adj", 50000]], hexagon: [["adj", 29000], ["vf", 115470]], arrow: [["adj1", 50000], ["adj2", frac(Math.min(e.w * 0.5, e.h) / m)]], doubleArrow: [["adj1", 50000], ["adj2", frac(Math.min(e.w * 0.4, e.h / 2) / m)]], speech: [["adj1", -30000], ["adj2", 75000], ["adj3", 16667]] }[shape];
+  const gd = { roundRect: e.radius == null ? null : [["adj", frac(e.radius)]], pill: [["adj", 50000]], hexagon: [["adj", 29000], ["vf", 115470]], arrow: [["adj1", 50000], ["adj2", frac(Math.min(e.w * 0.5, e.h) / m)]], doubleArrow: [["adj1", 50000], ["adj2", frac(Math.min(e.w * 0.4, e.h / 2) / m)]], speech: [["adj1", -30000], ["adj2", 75000], ["adj3", 16667]] }[shape];
   const av = gd ? `<a:avLst>${gd.map(([n, v]) => `<a:gd name="${n}" fmla="val ${v}"/>`).join("")}</a:avLst>` : "<a:avLst/>";
   // a picture's box is its frame: a bubble as a mask keeps it, with the pointer inside
   if (shape === "speech" && e.type === "image") return { xml: '<a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom>', box: e };
@@ -229,6 +229,7 @@ export function readGeometry(spPr, box) {
   const adj = (n) => Number(/(-?\d+)/.exec(attr(findAll(geom, "gd").find((g) => attr(g, "name") === n), "fmla") || "")?.[1] ?? NaN);
   let shape = IN[prst] || "rect";
   if (prst === "roundRect" && adj("adj") >= 45000) shape = "pill";
+  else if (prst === "roundRect" && Number.isFinite(adj("adj"))) return { shape, radius: adj("adj") / 100000, box, known: true };
   // our bubble has its pointer at the bottom left, inside its box
   if (shape === "speech") return { shape, box: adj("adj2") > 50000 ? speechBox(box, true) : box, known: true };
   return { shape, box, known: prst in IN };
