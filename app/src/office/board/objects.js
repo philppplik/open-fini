@@ -14,7 +14,7 @@
 //   portal  { target: page id, name }   a card that opens another page (a sub-board); render.js adds a preview
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { renderChart } from "../../engine/layout/chart-render.js";
-import { t } from "../../i18n/index.js";
+import { t, t as tr } from "../../i18n/index.js";
 
 export const OBJECT_TYPES = ["table", "chart", "plot", "math", "portal"];
 const IDENT = [1, 0, 0, 1, 0, 0];
@@ -114,7 +114,7 @@ export function compileExpr(src, vars = ["x"]) {
     if (t.k === "id") {
       if (isOp("(")) {
         const f = Object.hasOwn(FN, t.v) ? FN[t.v] : null;
-        if (!f) fail(`Unknown function “${t.v}”`);
+        if (!f) fail(tr("Unknown function “{value}”", { value: t.v }));
         i++;
         const args = [expr()];
         while (isOp(",")) {
@@ -134,7 +134,7 @@ export function compileExpr(src, vars = ["x"]) {
         const a = power();
         return (s) => f(a(s));
       }
-      fail(`Unknown name “${t.v}”`);
+      fail(tr("Unknown name “{value}”", { value: t.v }));
     }
     return fail(`Unexpected “${t.v}”`);
   }

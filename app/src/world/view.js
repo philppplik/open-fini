@@ -31,7 +31,7 @@
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
 // wireframe see-through. Shading is view state: the model is never changed for it.
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, tm } from "../i18n/index.js";
 import * as G from "./grid.js";
 import { bakePlan } from "../engine/world/material/bake.js";
 import { stackRunner } from "./material/images.js";
@@ -230,6 +230,7 @@ export function createView(host, o) {
       { role: "alert", onpointerdown: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
       h("b", worked ? t("The 3D view stopped") : t("The 3D view did not start")),
       h("p", err?.code === "timeout" ? t("The graphics driver does not answer. Your scene is safe and can be saved.") : t("The renderer reported a problem. Your scene is safe and can be saved.")),
+      err?.code === "timeout" ? null : h("p.of-world__fail-detail", tm(err?.message || String(err))),
       h("div", button(t("Try again"), true, () => ((helped = []), (coarse = 0), o.onRestart?.(), start(wanted()))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
     );
     host.append(failure);

@@ -1,4 +1,5 @@
 // Vibe Studio commands (the workspace itself is loaded lazily; these only act once it exists).
+import { t, N_ } from "../i18n/index.js";
 export function registerVibeCommands(app) {
   const vibe = () => app.vibe;
   const live = (a) => a.studio === "vibe" && !!a.vibe?.vs?.chat;
@@ -12,8 +13,8 @@ export function registerVibeCommands(app) {
   app.registerCommand("voice.dictate", { label: "Dictate into a Text Field", icon: "input-cursor-text", run: voice({ dictate: true }) });
   app.registerCommand("voice.close", { label: "Close Voice Control", icon: "x-lg", enabled: (a) => !!a.voice, run: (a) => a.voice.close() });
   // global kill switch: every chat, quick action and sub-agent (works in every studio)
-  app.registerCommand("vibe.stopAll", { label: "Stop All AI Tasks", icon: "stop-fill", run: (a) => a.toast(`Stopped ${a.vibeHub?.stopAll() || 0} AI task(s).`, "primary", 1600), enabled: (a) => !!a.vibeHub?.running.length });
-  for (const [id, label] of [["canvas", "Canvas"], ["activity", "Activity"], ["models", "Models and Connections"], ["tools", "Tools and MCP"], ["skills", "Skills"], ["knowledge", "Knowledge and Memory"]]) {
-    def(`vibe.tab${id[0].toUpperCase()}${id.slice(1)}`, `Show ${label}`, () => vibe().vs.openTab(id));
+  app.registerCommand("vibe.stopAll", { label: "Stop All AI Tasks", icon: "stop-fill", run: (a) => a.toast(t("Stopped {n, plural, one {# AI task} other {# AI tasks}}.", { n: a.vibeHub?.stopAll() || 0 }), "primary", 1600), enabled: (a) => !!a.vibeHub?.running.length });
+  for (const [id, label] of [["canvas", "Canvas"], ["activity", "Activity"], ["models", N_("Models and Connections")], ["tools", N_("Tools and MCP")], ["skills", "Skills"], ["knowledge", N_("Knowledge and Memory")]]) {
+    def(`vibe.tab${id[0].toUpperCase()}${id.slice(1)}`, () => t("Show {label}", { label: t(label) }), () => vibe().vs.openTab(id));
   }
 }

@@ -21,6 +21,7 @@
 //                                                      variables, styles), and pasting adds what the design lacks
 //   editText(model, id, text) → op / align(model, ids, edge, box) → op
 //   toParent(model, parentId, wx, wy, box) → { x, y }  a world point in the parent's coordinates
+import { t } from "../../i18n/index.js";
 import { field, isContainer } from "../../engine/proto/schema.js";
 import { indexOf, parentKey, pageKey, roots as rootIds, descendants } from "../../engine/proto/tree.js";
 import { keysBetween } from "../../collab/fractional.js";
@@ -248,7 +249,7 @@ export function removeAutoLayout(model, id, box = () => null) {
 export function group(model, ids) {
   const list = rootIds(model, ids).filter((id) => model.nodes[id]);
   if (!list.length) return null;
-  return { op: "node.wrap", ids: list, layout: "none", fields: { name: "Group" } };
+  return { op: "node.wrap", ids: list, layout: "none", fields: { name: t("Group") } };
 }
 
 /** Ungroups a frame: its children move to its parent at their places, and the frame is deleted. */
@@ -423,7 +424,7 @@ function addDependencies(model, payload, media) {
   const tops = all.filter((n) => n.parent == null && !model.nodes[n.id]);
   if (tops.length && d.page) {
     const page = d.page.id;
-    if (!model.pages[page]) ops.push({ op: "page.create", id: page, name: Object.values(model.pages).some((p) => p.name === d.page.name) ? "Components" : d.page.name });
+    if (!model.pages[page]) ops.push({ op: "page.create", id: page, name: Object.values(model.pages).some((p) => p.name === d.page.name) ? t("Components") : d.page.name });
     const sibs = model.pages[page] ? indexOf(model).get(pageKey(page)) : [];
     const keys = keysBetween(sibs.length ? model.nodes[sibs[sibs.length - 1]].ord : null, null, tops.length);
     const take = new Set(tops.map((n) => n.id));

@@ -26,7 +26,7 @@ export async function sceneExportDialog(app) {
   const model = ui.model();
   const support = await exportSupport();
   const sel = (options, value) => {
-    const s = h("select.of-scene-insp__sel", options.map((o) => h("option", { value: String(o.value), ...(o.disabled ? { disabled: true } : {}) }, o.label)));
+    const s = h("select.of-scene-insp__sel", options.map((o) => h("option", { value: String(o.value), ...(o.disabled ? { disabled: true } : {}) }, t(o.label))));
     s.value = String(value);
     return s;
   };

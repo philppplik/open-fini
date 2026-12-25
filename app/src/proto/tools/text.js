@@ -13,7 +13,7 @@ import { placement } from "./draw.js";
 import { outline } from "./common.js";
 
 /** The layer name a text gets from its content (the first line, at most 40 characters). */
-export const nameFromText = (text) => (String(text).split("\n").find((l) => l.trim()) || "").trim().slice(0, 40) || "Text";
+export const nameFromText = (text) => (String(text).split("\n").find((l) => l.trim()) || "").trim().slice(0, 40) || t("Text");
 
 export function createTextTool(ws) {
   let st = null;
@@ -44,7 +44,7 @@ export function createTextTool(ws) {
       const pb = where.parent != null ? ws.box(where.parent) || { x: 0, y: 0 } : { x: 0, y: 0 };
       const model = ws.model();
       const fields = {
-        name: "Text",
+        name: t("Text"),
         w: drag ? { mode: "fixed", value: Math.max(8, Math.round(Math.abs(s.w1.x - s.w0.x))) } : { mode: "hug" },
         h: { mode: "hug" },
         text: { runs: [{ t: "", s: {} }], style: { ...DEFAULT_TEXT_STYLE, lineHeight: { pct: 150 } }, autoSize: drag ? "height" : "width", maxLines: null },

@@ -1,5 +1,6 @@
 // Table and chart commands (Layout studio): insert, edit rows / columns / cells, import / export CSV, flow across
 // pages, chart data. The heavy UI (dialogs, panel) is loaded on first use.
+import { t } from "../i18n/index.js";
 import { downloadName } from "../core/util.js";
 import { pick } from "../engine/hit.js";
 import { toLocal } from "../core/transform.js";
@@ -21,7 +22,7 @@ export function pasteTextAsTable(app, text) {
   const matrix = parseTextMatrix(text, { delimiter: text.includes("\t") ? "\t" : "auto" });
   if (matrix.length < 2 || matrix[0].length < 2) return false;
   A.tableFromMatrix(app, matrix, { header: true });
-  app.toast(`Pasted ${matrix.length} × ${matrix[0].length} cells as a table.`, "success");
+  app.toast(t("Pasted {rows} × {cols} cells as a table.", { rows: matrix.length, cols: matrix[0].length }), "success");
   app.emit("revealpanel", "data");
   return true;
 }
@@ -60,7 +61,7 @@ export function registerDataCommands(app) {
     const text = tableToCSV(node, { mode: "values" });
     const bytes = new TextEncoder().encode(`﻿${text}\n`);
     const r = await platform.saveFile({ suggestedName: downloadName(node.name || "table", "csv"), bytes, mime: "text/csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
-    if (r) a.toast(`Exported the table to ${r.name}.`, "success");
+    if (r) a.toast(t("Exported the table to {name}.", { name: r.name }), "success");
   }, { enabled: hasTable });
 
   def("chart.editData", "Edit Chart Data…", async (a) => (await dialogs()).chartDataDialog(a, a.selection[0]), { enabled: hasChart });

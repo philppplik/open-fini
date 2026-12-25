@@ -324,7 +324,7 @@ class LinkController extends Emitter {
     const pick = (key, options, value) => {
       choices.set(key, value);
       const s = h("select.of-proto-link__pick", { "aria-label": t("Choice") });
-      for (const [v, label] of options) s.append(h("option", { value: v, selected: v === value }, label));
+      for (const [v, label] of options) s.append(h("option", { value: v, selected: v === value }, t(label)));
       s.addEventListener("change", () => choices.set(key, s.value));
       return s;
     };

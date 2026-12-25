@@ -143,12 +143,12 @@ export function registerFileCommands(app) {
     if (!doc) return;
     if (doc.formatNewer && !doc.formatNewerAck) {
       // the file came from a newer OpenFini: saving with this version can drop what it does not understand
-      const ok = await confirmDialog({ title: "Saved by a newer version", message: `“${doc.name}” was saved by a newer version of OpenFini. Saving it here may remove features this version cannot show. Use Save As to keep the original untouched, or continue.`, ok: "Save anyway", cancel: "Cancel" });
+      const ok = await confirmDialog({ title: "Saved by a newer version", message: t("“{name}” was saved by a newer version of OpenFini. Saving it here may remove features this version cannot show. Use Save As to keep the original untouched, or continue.", { name: doc.name }), ok: "Save anyway", cancel: "Cancel" });
       if (!ok) return;
       doc.formatNewerAck = true;
     }
     if (a.studio === "code" && a.prefs.codeFormatOnSave && a.codeUI?.built) a.codeUI.editors.format();
-    a.status("Saving…");
+    a.status(t("Saving…"));
     try {
       // an image opened from a Code studio project is written back into that project (ui/code/asset-edit.js)
       if (doc.assetLink && !forceDialog) return void (await (await import("../ui/code/asset-edit.js")).saveAssetBack(a, doc));
