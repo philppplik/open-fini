@@ -201,12 +201,12 @@ export function createModelsPanel(vs) {
     instr.value = s.extraInstructions || "";
     instr.addEventListener("change", () => vibeStore.saveSettings({ extraInstructions: instr.value.trim() }));
     instr.addEventListener("keydown", (e) => e.stopPropagation());
-    const steps = h("input.of-vfield__in", { type: "number", min: 1, max: 100, value: String(s.maxSteps || 24) });
-    steps.addEventListener("change", () => vibeStore.saveSettings({ maxSteps: Math.max(1, Math.min(100, Number(steps.value) || 24)) }));
+    const steps = h("input.of-vfield__in", { type: "number", min: 0, max: 5000, value: s.runSteps ?? "", placeholder: t("Automatic") });
+    steps.addEventListener("change", () => vibeStore.saveSettings({ runSteps: steps.value.trim() === "" ? null : Math.max(0, Math.min(5000, Math.round(Number(steps.value)) || 0)) }));
     steps.addEventListener("keydown", (e) => e.stopPropagation());
     const shots = h("input", { type: "checkbox", checked: s.sendScreenshots !== false });
     shots.addEventListener("change", () => vibeStore.saveSettings({ sendScreenshots: shots.checked }));
-    el.append(h("div.of-vcard", h("strong", "Assistant behavior"), h("p.of-hint", "Applies to every chat and to right-click AI actions."), field("Standing instructions", instr, "Added to every request."), field("Maximum steps per request", steps, "Stops runaway loops."), h("label.of-vrow", shots, h("span", "Let the assistant look at screenshots of my pages (sent to the provider)"))));
+    el.append(h("div.of-vcard", h("strong", "Assistant behavior"), h("p.of-hint", "Applies to every chat and to right-click AI actions."), field("Standing instructions", instr, "Added to every request."), field(t("Steps in one run"), steps, t("Empty: Vibe chooses by how independently it works. 0: no limit. When a limit is reached, the run pauses and you can continue it.")), h("label.of-vrow", shots, h("span", "Let the assistant look at screenshots of my pages (sent to the provider)"))));
 
     // engine: concurrent chats, sub-agents, skills (vibe/hub.js, vibe/agents.js)
     const num = (key, min, max, def) => {
@@ -225,8 +225,8 @@ export function createModelsPanel(vs) {
       field("Chats running at the same time", num("maxChats", 1, 8, 4)),
       field("Sub-agents running at once per chat", num("maxAgents", 1, 6, 3), "More are queued."),
       field("Sub-agent model", text(s.agentModel, (v) => vibeStore.saveSettings({ agentModel: v }), "Same as the chat"), "A cheaper or faster model id on the chat's provider, e.g. gpt-4o-mini."),
-      field("Steps per sub-agent", num("agentSteps", 1, 40, 12)),
-      field("Sub-agent budget per request (steps)", num("agentBudgetSteps", 4, 400, 80), "All sub-agents of one request share it; they are stopped when it is spent."),
+      field("Steps per sub-agent", num("agentSteps", 1, 400, 40)),
+      field("Sub-agent budget per request (steps)", num("agentBudgetSteps", 4, 5000, 400), "All sub-agents of one request share it; they are stopped when it is spent."),
       check("enforceSkillTools", "Enforce tool restrictions of skills that ask for it (enforce-tools)"),
       check("suggestSkills", "Suggest a matching skill while I type"),
       (() => {
