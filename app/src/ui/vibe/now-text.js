@@ -1,8 +1,8 @@
 // What the assistant is doing, in plain words: "Placing the headline on page 2". Pure (no DOM), never a tool name.
 //   doing({ name, input }, doc?, page?) → string                     one tool call; `page` = the page in front
-//   nowText({ plan, fixing, waiting, last, doc, page }) → { text, step?, detail? }   the Now line of a run
+//   nowText({ plan, fixing, waiting, status, last, doc, page }) → { text, step?, detail? }   the Now line of a run
 //   stepText(step) → string                                          the same words for a finished step (the list of steps)
-// `last` is the latest event of the run: { type: "thinking" | "text" | "tool_start", name?, input? }.
+// `status`: session.runStatus (docs/vibe-run-events.md). `last` is the latest event of the run: { type: "thinking" | "text" | "tool_start", name?, input? }.
 import { t, N_ } from "../../i18n/index.js";
 import { touchedNodes } from "../../vibe/step-ops.js";
 import { nameOf, pageOf } from "./places.js";
@@ -30,7 +30,7 @@ const SENTENCES = [
   [/^(new_document|office_new|office_new_document|scene_new|proto_new|world_new)$/, N_("Setting up the document")],
   [/^run_app$/, N_("Getting the app to run")],
   [/^check_app$/, N_("Checking the app")],
-  [/^(update_plan|propose_plan)$/, N_("Planning the next step")],
+  [/^(update_plan|propose_plan|task_ledger)$/, N_("Planning the next step")],
   [/^(ask_user)$/, N_("Waiting for your answer")],
   [/^(run_plan|run_script|batch|apply_patch|edit_pixels|data_merge|proto_app)$/, MANY],
   [/screenshot|^scene_render_frame|^(visual_diff|compare_|lint_|preflight|check_|fix_design|world_lint|proto_(lint|a11y|critique|fix))/, CHECKING],
@@ -141,12 +141,18 @@ export function doing({ name = "", input }, doc = null, page = null) {
   return at.kind === "page" ? t("{doing} on page {n}", { doing: text, n: at.n }) : t("{doing} in “{name}”", { doing: text, name: at.name });
 }
 
-export function nowText({ plan, fixing, waiting, last, doc, page }) {
-  if (waiting) return { text: t("Waiting for your answer") };
+/** What a state means when there is nothing more to say about it. */
+const STATES = { preparing: N_("Getting ready"), checking: N_("Checking the result"), network: N_("Waiting for the AI service") };
+
+export function nowText({ plan, fixing, waiting, status, last, doc, page }) {
+  if (waiting) return { text: status?.state === "approval" ? t("Waiting for your OK") : t("Waiting for your answer") };
   if (fixing?.state === "checking") return { text: t("Checking the app") };
+  if (STATES[status?.state]) return { text: t(STATES[status.state]) };
+  const busy = status?.state === "agents" ? status.agents.filter((a) => a.status === "running" || a.status === "queued").length : 0;
+  if (busy) return { text: t("{n, plural, one {# helper is working} other {# helpers are working}}", { n: busy }) };
   const list = plan || [];
   const at = list.findIndex((s) => s.status === "active");
-  const text = last?.type === "thinking" ? t("Thinking about the next part") : last?.type === "text" ? t("Writing an answer") : last?.type === "tool_start" ? doing(last, doc, page) : t("Working on it");
+  const text = last?.type === "thinking" ? (status && status.progress.steps <= 1 ? t("Thinking about your request") : t("Thinking about the next part")) : last?.type === "text" ? t("Writing an answer") : last?.type === "tool_start" ? doing(last, doc, page) : t("Working on it");
   if (fixing?.state === "fixing") return { text: t("Fixing a problem"), detail: text };
   return at >= 0 ? { text: String(list[at].text).slice(0, 160), step: t("Step {n} of {total}", { n: at + 1, total: list.length }), detail: text } : { text };
 }

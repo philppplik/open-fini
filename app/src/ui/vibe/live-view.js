@@ -4,6 +4,7 @@
 //
 //   const live = installLiveView(app, hub)     also hub.live
 //   live.now(session) → { text, step?, detail? }
+//   live.quiet(session) → ms                   how long nothing has been heard from the model or the tool
 //   live.following / live.setFollow(on)        the switch; live.canFollow: there is a canvas to follow on
 //   live.release()                            lets go of the view (the person looks elsewhere)
 //   live.on("change")                          sentence, place or switch changed
@@ -12,15 +13,18 @@
 //   - Following ends with the first pan, zoom, click, key or edit of the person on the canvas, and stays off until they
 //     switch it on again or, when they did not switch it off themselves, until the next request.
 //   - The view moves only when the place is not visible already, and never selects or changes anything.
-//   - Marks are decoration: hidden from assistive technology, no pointer events, gone a moment after the work. Nothing
+//   - The pointer (ai-cursor.js) stands on something the assistant is changing or reading right now, or not at all.
+//   - Marks and pointer are decoration: hidden from assistive technology, no pointer events, gone a moment after the work. Nothing
 //     runs while no chat does.
 import { Emitter, h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
-import { nowText } from "./now-text.js";
+import { doing, nowText } from "./now-text.js";
 import { placeOfCall, placeOfStep } from "./places.js";
 import { adapterFor } from "./live-adapters.js";
+import { anchorOf, createAiCursor } from "./ai-cursor.js";
 
 const STAY = 3500; // ms a mark stays after a step
+const HOLD = 1500; // ms the name of a step stays before "thinking" replaces it: most pauses are shorter
 const MAX_MARKS = 8;
 const SAID = ["thinking", "text", "tool_start"];
 const PAD = 3;
@@ -31,6 +35,8 @@ export class LiveView extends Emitter {
     this.app = app;
     this.hub = hub;
     this.last = new WeakMap(); // session → its latest event with a sentence
+    this.heard = new WeakMap(); // session → time of its latest event
+    this.said = "";
     this.following = true;
     this.off = false; // the person switched following off
     this.place = null;
@@ -41,7 +47,11 @@ export class LiveView extends Emitter {
     this.could = null; // canFollow at the last look
     this.timer = 0;
     this.raf = 0;
+    this.cursor = createAiCursor();
+    this.label = ""; // what is done at the place, in words
+    this.anchor = null; // { el, until }: a button or panel the call is about
     this.layer = h("div.of-aimarks", { "aria-hidden": "true" });
+    hub.describeTool = (call) => doing(call, app.doc, app.doc?.office ? null : app.page);
     hub.on("activity", ({ session, ev }) => this.#activity(session, ev));
     hub.steps.on("step", (s) => this.#step(s));
     for (const ev of ["studio", "doc", "page"]) app.on?.(ev, () => ((this.base = null), (this.seen = this.#edit()), this.emit("change")));
@@ -73,18 +83,39 @@ export class LiveView extends Emitter {
 
   now(s) {
     const { app } = this;
-    return nowText({ plan: s.plan, fixing: s.fixing, waiting: !!(s.pendingPlan || s.pendingAsks.length || s.pendingApprovals.length), last: this.last.get(s), doc: app.doc, page: app.doc?.office ? null : app.page });
+    const status = s.runStatus;
+    let last = this.last.get(s);
+    if (status.state === "thinking" && (last?.type !== "tool_start" || last.name === "ask_user" || Date.now() - status.since > HOLD)) last = { type: "thinking" };
+    return nowText({ status, plan: s.plan, fixing: s.fixing, waiting: !!(s.pendingPlan || s.pendingAsks.length || s.pendingApprovals.length), last, doc: app.doc, page: app.doc?.office ? null : app.page });
+  }
+
+  quiet(s) {
+    const { state, since } = s.runStatus;
+    return ["thinking", "writing", "calling", "preparing"].includes(state) ? Date.now() - Math.max(this.heard.get(s) || 0, since) : 0;
   }
 
   // ------------------------------------------------------------ the work
 
+  /** Every event counts as a sign of life; the hub only passes on some of them. */
+  #listen(s) {
+    if (this.heard.has(s)) return;
+    this.heard.set(s, Date.now());
+    s.on("event", () => this.heard.set(s, Date.now()));
+  }
+
   #activity(s, ev) {
+    this.#listen(s);
     const said = ev && !ev.agentId && SAID.includes(ev.type);
     if (said && (ev.type === "tool_start" || ev.type !== this.last.get(s)?.type)) {
       this.last.set(s, ev);
-      if (ev.type === "tool_start" && s === this.session) this.#at(placeOfCall(ev.name, ev.input, this.app.doc));
+      if (ev.type === "tool_start" && s === this.session) {
+        this.label = this.hub.describeTool(ev);
+        this.#at(placeOfCall(ev.name, ev.input, this.app.doc));
+        this.#anchorAt(ev.name);
+      }
       this.emit("change");
     }
+    if (!ev && s.runStatus.state === "preparing") this.last.delete(s); // the words of an earlier run
     if (!ev) this.#running();
   }
 
@@ -108,7 +139,17 @@ export class LiveView extends Emitter {
 
   #step(step) {
     if (step.undoes || (this.session && step.chat !== this.session.id)) return;
+    this.label = this.hub.describeTool(step);
     this.#at(placeOfStep(step, this.hub.files, this.app.doc));
+    this.#anchorAt(step.name); // the button may be there only now
+    this.done = true;
+  }
+
+  #anchorAt(name) {
+    const el = anchorOf(name === "call_tool" ? "" : name);
+    if (!el) return;
+    this.anchor = { el, until: Date.now() + STAY };
+    this.raf ||= requestAnimationFrame(() => this.#draw());
   }
 
   #at(place) {
@@ -167,6 +208,8 @@ export class LiveView extends Emitter {
     const cam = this.#try((a) => a.camera?.(this.app));
     if (this.following && cam && this.base && cam[0] === this.base[0] && cam[1] !== this.base[1]) this.release();
     if (cam) this.base = cam;
+    const said = this.session ? this.now(this.session).text : "";
+    if (said !== this.said) (this.said = said), this.emit("change");
     if (this.could !== this.canFollow) (this.could = this.canFollow), this.emit("change");
     this.#show();
   }
@@ -197,13 +240,30 @@ export class LiveView extends Emitter {
 
   // ------------------------------------------------------------ marks
 
+  /** Puts the pointer on the first visible mark, else on the button the call is about. */
+  #point(marks, box) {
+    const m = marks.map((r) => [r.left + r.width - Math.min(14, r.width / 2), r.top + r.height - Math.min(12, r.height / 2)]).find(([x, y]) => x > box.left && x < box.right - 4 && y > box.top && y < box.bottom - 4);
+    const a = !m && this.anchor && Date.now() < this.anchor.until && this.anchor.el.isConnected ? this.anchor.el.getBoundingClientRect() : null;
+    if (m) this.cursor.point(m[0], m[1], this.label);
+    else if (a?.width) this.cursor.point(a.left + a.width / 2, a.top + a.height * 0.6, this.label, true);
+    else {
+      this.cursor.hide();
+      return false;
+    }
+    if (this.done) this.cursor.tap();
+    this.done = false;
+    return true;
+  }
+
   #draw() {
     this.raf = 0;
     const show = this.place && this.place.doc === this.app.doc && Date.now() < this.until;
     let top = 0;
+    let box = null;
     const list = (show && this.#try((a) => {
       const o = a.el(this.app).getBoundingClientRect();
       top = o.top;
+      box = o;
       this.layer.style.clipPath = `inset(${o.top}px ${Math.max(0, innerWidth - o.right)}px ${Math.max(0, innerHeight - o.bottom)}px ${o.left}px)`;
       return a.rects(this.app, this.place).slice(0, MAX_MARKS).filter((r) => [r.left, r.top, r.width, r.height].every(Number.isFinite));
     })) || [];
@@ -216,7 +276,9 @@ export class LiveView extends Emitter {
       el.style.height = `${Math.round(Math.max(2, r.height) + PAD * 2)}px`;
     });
     while (this.layer.children.length > list.length) this.layer.lastChild.remove();
-    if (show) this.raf = requestAnimationFrame(() => this.#draw());
+    const on = this.#point(list, box);
+    this.layer.classList.toggle("has-cursor", on);
+    if (show || on) this.raf = requestAnimationFrame(() => this.#draw());
     else this.layer.remove();
   }
 }

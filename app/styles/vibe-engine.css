@@ -78,6 +78,7 @@
 .of-aipill { position: fixed; left: 50%; bottom: calc(var(--of-status-h, 24px) + 12px); transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 4px; max-width: min(520px, calc(100vw - 32px)); border-radius: 999px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); overflow: hidden; }
 .of-aipill.hidden { display: none; }
 .of-aipill.waiting { border-color: var(--of-warn, #b45309); }
+.of-aipill { --of-shimmer-bg: var(--of-bg-raised); }
 .of-aipill__open { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 4px 8px; border-radius: 999px; font-size: var(--of-fs-md); color: var(--of-text); }
 .of-aipill__open sl-icon { color: var(--of-accent); flex: none; }
 .of-aipill__open:hover { background: var(--of-hover); }
@@ -85,11 +86,12 @@
 .of-aipill__stop { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; color: var(--of-text-dim); }
 .of-aipill__stop:hover { color: var(--of-danger); background: var(--of-hover); }
 .of-aipill__bar { position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--of-accent) 14%, transparent); }
-.of-aipill__fill { display: block; height: 100%; width: 0; background: var(--of-accent); transition: width 0.3s ease; }
+.of-aipill__fill { display: block; height: 100%; background: var(--of-accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.3s ease; }
+.of-aipill__bar.hidden { display: none; }
 .of-aipill__bar.indeterminate .of-aipill__fill { width: 30%; animation: of-aipill-slide 1.4s ease-in-out infinite; }
 @keyframes of-aipill-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-.of-reduce-motion .of-aipill__bar.indeterminate .of-aipill__fill { animation: none; width: 100%; opacity: 0.5; }
-@media (prefers-reduced-motion: reduce) { .of-aipill__bar.indeterminate .of-aipill__fill { animation: none; width: 100%; opacity: 0.5; } .of-aipill__fill { transition: none; } }
+:is(.of-reduce-motion, .of-low-power) .of-aipill__bar.indeterminate .of-aipill__fill { animation: none; width: 100%; transform: none; opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .of-aipill__bar.indeterminate .of-aipill__fill { animation: none; width: 100%; transform: none; opacity: 0.5; } .of-aipill__fill { transition: none; } }
 
 /* Model routing: fallback chain editor and provider health (ui/vibe/panel-routes.js) */
 .of-vroute__list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
