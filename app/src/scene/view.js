@@ -929,7 +929,7 @@ export function mountScene(host, doc, app) {
   let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
   let templatesReady = null;
   const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
-    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), onPick: (comp, id) => api.addTemplate(id), drag: true });
+    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), onPick: (comp, id) => api.addTemplate(id), drag: true, assets: true });
     tplPanel.append(templates.el);
   }));
   let worldLinks = null;

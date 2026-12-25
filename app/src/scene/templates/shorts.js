@@ -137,7 +137,7 @@ function cat(S) {
   for (const [r, z, d] of [[-38, 0.85, 0], [36, 0.9, 0.4], [-12, 1.15, 0.8], [14, 1, 1.2]]) S.path(leaf, { x: px, y: sill - 96 * u, pin: { x: 0.5, y: 1 }, vw: 100, vh: 200, w: 74 * z * u, fill: z > 1 ? "#4C8B5B" : "#35704A", rot: swing(dur, r - 2, r + 2, 2.6, d) });
   S.path("M0 0H140L118 120H22Z", { x: px, y: sill, pin: { x: 0.5, y: 1 }, vw: 140, vh: 120, w: 130 * u, fill: wall.mix("#ffffff", 0.35) });
   // the cat from behind: body, tail over the sill, head that follows the bird
-  const C = S.group({ x: cx - ww * 0.2, y: sill + 4 * u, s: (S.tall ? 1.15 : 1.12) * u });
+  const C = S.group({ x: cx - ww * (S.wide || S.tall ? 0.2 : 0.29), y: sill + 4 * u, s: (S.tall ? 1.15 : 1.12) * u });
   const K = { parent: C };
   S.path("M0 0C6 80 -60 120 -26 180S70 200 60 150", { ...K, vw: 100, vh: 200, w: 100, x: 118, y: -26, pin: { x: 0.5, y: 0 }, stroke: fur, strokeW: 34, d2: "M0 0C6 80 60 110 30 180S-60 210 -66 160", morph: k([0, 0, E.sway], [1.6, 1, E.sway], [3, 0.1, E.sway], [3.5, 0.8, E.sway], [4, 0.1, E.sway], [4.6, 0.9, E.sway], [5.2, 0.1, E.sway], [7, 1, E.sway], [9, 0, E.sway], [dur, 0.7]) });
   S.path("M150 0C226 0 262 110 280 220C300 330 268 372 150 372S0 330 20 220C38 110 74 0 150 0Z", { ...K, vw: 300, vh: 372, w: 290, x: 0, y: 0, pin: { x: 0.5, y: 1 }, fill: fur, sx: swing(dur, 1, 1.025, 1.7) });
@@ -149,7 +149,10 @@ function cat(S) {
   // whiskers and the collar catch the light
   for (const s of [-1, 1]) S.path("M0 0L46 -10M0 12L48 14", { ...E1, vw: 48, vh: 24, w: 48, x: s * 118, y: 24, sx: s, stroke: fur, strokeW: 4 });
   S.path("M0 0C40 26 100 26 140 0", { ...K, vw: 140, vh: 22, w: 150, x: 0, y: -312, stroke: bird, strokeW: 15 });
-  S.text(text, { at: 8.4, x: S.tall ? cx : cx + ww * (S.wide ? 0.2 : 0.24), y: S.tall ? H * 0.82 : H * 0.92, size: (S.tall ? 118 : S.wide ? 84 : 76) * u, weight: 700, track: -0.04, color: frame, fitW: W * 0.86, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.9, step: 0.1 }] });
+  // the words keep clear of the tail: below it in tall pictures, beside it in the others
+  const beside = S.tall ? {} : { pin: { x: 0, y: 0.5 }, align: "left" };
+  const tx = S.tall ? cx : S.wide ? cx + 10 * u : cx - 20 * u;
+  S.text(text, { at: 8.4, x: tx, y: S.tall ? H * 0.82 : S.portrait ? H * 0.89 : H * 0.915, ...beside, size: (S.tall ? 118 : 84) * u, weight: 700, track: -0.04, color: frame, fitW: S.tall ? W * 0.86 : Math.min(W - tx - 60 * u, 800 * u), ani: [{ by: "word", y: 1.25, clip: true, dur: 0.9, step: 0.1 }] });
   S.adjustment({ effects: [{ type: "grain", p: { amount: 0.05 } }] });
 }
 

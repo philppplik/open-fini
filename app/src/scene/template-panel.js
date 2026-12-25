@@ -2,23 +2,35 @@
 // same cards. A card draws a real frame of the template with the engine and plays it while the pointer or the
 // keyboard focus is on it. Loaded on first use; a template's drawing code loads when its card comes into view.
 //
-//   createTemplateGrid({ format: () => ({ w, h }), onPick(comp, id), drag }) → { el, refresh(), destroy() }
+//   createTemplateGrid({ format: () => ({ w, h }), onPick(comp, id), drag, assets }) → { el, refresh(), destroy() }
 import { h } from "../core/util.js";
 import { t, N_, locale } from "../i18n/index.js";
-import { TEMPLATE_LIST, CATEGORIES, buildTemplate } from "./templates/index.js";
+import { TEMPLATE_LIST, ASSET_LIST, CATEGORIES, ASSET_CATEGORIES, buildTemplate } from "./templates/index.js";
 import { createCompositor } from "./render.js";
 import * as M from "./model.js";
 
-const CATEGORY_LABEL = { opener: N_("Titles"), type: N_("Moving type"), brand: N_("Logos and end cards"), lower: N_("Lower thirds and overlays"), promo: N_("Promos"), data: N_("Numbers"), explain: N_("Explainers"), short: N_("Short animations"), loop: N_("Backgrounds and music") };
+const CATEGORY_LABEL = { opener: N_("Titles"), type: N_("Moving type"), brand: N_("Logos and end cards"), lower: N_("Lower thirds and overlays"), promo: N_("Promos"), data: N_("Numbers"), explain: N_("Explainers"), short: N_("Short animations"), loop: N_("Backgrounds and music"), figure: N_("Figures and things"), mark: N_("Marks and highlights"), block: N_("Numbers and building blocks") };
 export const templateLang = () => (String(locale() || "en").startsWith("de") ? "de" : "en");
 export const nameOf = (x) => x.name[templateLang() === "de" ? 1 : 0];
 const aboutOf = (x) => x.about[templateLang() === "de" ? 1 : 0];
 
-export function createTemplateGrid({ format, onPick, drag = false }) {
+/** `assets`: also offer single assets, as a second tab; a search looks through both. */
+export function createTemplateGrid({ format, onPick, drag = false, assets = false }) {
   const compositor = createCompositor({ provider: { source: () => null } });
   const search = h("input.of-scene-insp__text.of-scene-tpl__search", { type: "search", placeholder: t("Search templates"), "aria-label": t("Search templates") });
   const list = h("div.of-scene-tpl__list");
-  const el = h("div.of-scene-tpl", search, list);
+  let kind = "templates";
+  const tabs = assets && h("div.of-scene-tpl__tabs", { role: "group", "aria-label": t("Kind") }, ...[["templates", N_("Templates")], ["assets", N_("Single assets")]].map(([id, label]) => {
+    const b = h("button", { type: "button", "aria-pressed": String(id === kind) }, t(label));
+    b.addEventListener("click", () => {
+      kind = id;
+      for (const x of tabs.children) x.setAttribute("aria-pressed", String(x === b));
+      render();
+      list.scrollTop = 0;
+    });
+    return b;
+  }));
+  const el = h("div.of-scene-tpl", tabs || null, search, list);
   const built = new Map(); // "id|w|h|lang" → Promise<model>
   
   const shapeCards = () => {
@@ -31,13 +43,13 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
     const { w, h: hh } = format();
     const key = `${x.id}|${w}|${hh}|${templateLang()}`;
     if (!built.has(key))
-      built.set(key, buildTemplate(x.id, { w, h: hh, lang: templateLang() }).then((comp) => ({ comp, model: M.normalizeScene({ width: comp.width, height: comp.height, fps: 30, background: x.overlay ? "#3a4150" : "#000000", tracks: comp.tracks, clips: comp.clips }) })));
+      built.set(key, buildTemplate(x.id, { w, h: hh, lang: templateLang() }).then((comp) => ({ comp, model: M.normalizeScene({ width: comp.width, height: comp.height, fps: 30, background: x.asset ? "#66758a" : x.overlay ? "#3a4150" : "#000000", tracks: comp.tracks, clips: comp.clips }) })));
     return built.get(key);
   };
 
   function card(x) {
     const cv = h("canvas", { "aria-hidden": "true" });
-    const add = h("button.of-scene-tpl__card", { type: "button", title: aboutOf(x), draggable: drag ? "true" : undefined }, h("span.of-scene-tpl__pic", cv), h("b", nameOf(x)), h("span", aboutOf(x)));
+    const add = h(`button.of-scene-tpl__card${x.asset ? ".is-asset" : ""}`, { type: "button", title: aboutOf(x), draggable: drag ? "true" : undefined }, h("span.of-scene-tpl__pic", cv), h("b", nameOf(x)), h("span", aboutOf(x)));
     let got = null;
     let shown = "";
     let token = 0;
@@ -106,11 +118,12 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
 
   function render() {
     const q = search.value.trim().toLowerCase();
-    const hits = TEMPLATE_LIST.filter((x) => !q || [...x.name, ...x.about, t(CATEGORY_LABEL[x.category])].join(" ").toLowerCase().includes(q));
+    const all = !assets ? TEMPLATE_LIST : q ? [...TEMPLATE_LIST, ...ASSET_LIST] : kind === "assets" ? ASSET_LIST : TEMPLATE_LIST;
+    const hits = all.filter((x) => !q || [...x.name, ...x.about, t(CATEGORY_LABEL[x.category])].join(" ").toLowerCase().includes(q));
     seen?.disconnect();
     list.replaceChildren(
       ...(hits.length
-        ? Object.keys(CATEGORIES).flatMap((cat) => {
+        ? Object.keys({ ...CATEGORIES, ...ASSET_CATEGORIES }).flatMap((cat) => {
             const xs = hits.filter((x) => x.category === cat);
             if (!xs.length) return [];
             const cards = xs.map(card);

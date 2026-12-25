@@ -65,8 +65,7 @@ class Ref {
 
 const CLIP_KEYS = new Set(["x", "y", "sx", "sy", "rot", "opacity", "ax", "ay", "pin", "stick", "hug", "rep", "matte", "mp", "mask", "parent", "beh", "blend", "mblur", "effects", "tin", "tout", "off", "name", "vals", "st", "in", "speed", "remap", "collapse"]);
 
-export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fps = 30 }) {
-  const u = Math.min(w, h) / 1080;
+export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fps = 30, u = Math.min(w, h) / 1080 }) {
   const controls = [];
   const targets = new Map();
   const layers = [];

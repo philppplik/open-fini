@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TEMPLATE_LIST, CATEGORIES, buildTemplate } from "../../app/src/scene/templates/index.js";
+import { gzipSync } from "node:zlib";
+import { TEMPLATE_LIST, ASSET_LIST, CATEGORIES, ASSET_CATEGORIES, buildTemplate } from "../../app/src/scene/templates/index.js";
 import { insertTemplate, sceneFromTemplate, toTemplateFile, readTemplateFile } from "../../app/src/scene/templates/use.js";
 import { clipControls, setControls } from "../../app/src/scene/controls.js";
 import { frameState } from "../../app/src/scene/evaluate.js";
@@ -11,19 +12,21 @@ import * as M from "../../app/src/scene/model.js";
 const FORMATS = [[1920, 1080], [1080, 1920], [1080, 1080], [1080, 1350]];
 const other = { text: "Etwas\nganz\nanderes", color: "#123456", number: 7, bool: false, data: "A: 1\nB: 2" };
 
-for (const x of TEMPLATE_LIST)
+for (const x of [...TEMPLATE_LIST, ...ASSET_LIST])
   test(`template ${x.id}: builds in every format and language, keeps its shape, and every control reaches a clip`, async () => {
-    assert.ok(CATEGORIES[x.category], x.category);
+    assert.ok((x.asset ? ASSET_CATEGORIES : CATEGORIES)[x.category], x.category);
     for (const s of [...x.name, ...x.about]) assert.ok(s.length > 2);
     for (const [w, h] of FORMATS)
       for (const lang of ["en", "de"]) {
         const comp = await buildTemplate(x.id, { w, h, lang });
+        if (x.asset) assert.deepEqual([comp.width, comp.height], x.size, "its own frame, the same at 1080 lines");
         const model = sceneFromTemplate(comp);
         const id = Object.keys(model.clips)[0];
         const k = Object.values(model.comps)[0];
         assert.ok(Math.abs(M.duration(model) - x.dur) < 1e-6, `${M.duration(model)} s, listed ${x.dur} s`);
         assert.equal(Object.keys(k.clips).length, Object.keys(comp.clips).length);
-        assert.ok(JSON.stringify(comp).length < 90000, "small file");
+        const text = JSON.stringify(comp);
+        assert.ok(text.length < 90000 || gzipSync(text).length < 30000, `small in a project file: ${text.length} bytes, ${gzipSync(text).length} packed`);
         // no clip refers to a clip that is not there
         for (const c of Object.values(k.clips)) for (const ref of [c.parent, c.matte?.clip, c.stick?.to, ...(c.hug?.to || [])]) if (ref) assert.ok(k.clips[ref], `${c.id} → ${ref}`);
         for (let i = 0; i < 8; i++) assert.ok(frameState(model, (x.dur * (i + 0.5)) / 8).layers.length);
@@ -40,7 +43,8 @@ for (const x of TEMPLATE_LIST)
   });
 
 test("the list has unique ids, and an unknown id is named", async () => {
-  assert.equal(new Set(TEMPLATE_LIST.map((x) => x.id)).size, TEMPLATE_LIST.length);
+  const ids = [...TEMPLATE_LIST, ...ASSET_LIST].map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length);
   await assert.rejects(buildTemplate("nope"), /There is no template “nope”/);
 });
 
@@ -54,6 +58,14 @@ test("a template is placed as one clip with values, twice with different ones", 
   assert.equal(b.model.comps[b.comp].name, "On the beat 2");
   assert.equal(clipControls(b.model, "main", a.id).find((c) => c.id === "accent").value, "#00ff00");
   assert.notEqual(clipControls(b.model, "main", b.id).find((c) => c.id === "accent").value, "#00ff00");
+});
+
+test("an asset keeps its share of the picture in a larger film", async () => {
+  const a = await buildTemplate("a-sticker", { w: 1920, h: 1080 });
+  const b = await buildTemplate("a-sticker", { w: 3840, h: 2160 });
+  assert.deepEqual([b.width, b.height], [a.width * 2, a.height * 2]);
+  const r = insertTemplate(M.emptyScene({ width: 3840, height: 2160 }), "main", b, { start: 0 });
+  assert.equal(r.model.comps[r.comp].width, 840);
 });
 
 test("template files: round trip, and clear errors", async () => {

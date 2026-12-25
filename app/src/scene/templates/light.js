@@ -142,35 +142,6 @@ function vinyl(S) {
   }
 }
 
-/** Endless hills of stripes: a background that loops. */
-function dunes(S) {
-  const { W, H, u, L, dur } = S;
-  const sky = S.color("sky", L("Sky", "Himmel"), "#FFD9C2");
-  const near = S.color("near", L("Front", "Vorne"), "#3A1D5C");
-  const far = S.color("far", L("Back", "Hinten"), "#FF8C61");
-  const sun = S.color("sun", L("Sun", "Sonne"), "#FFF3D6");
-  S.solid(sky, { fill2: far.mix("#ffffff", 0.35), ang: 90 });
-  const d = Math.min(W, H) * 0.42;
-  S.circle(d, { x: W * 0.68, y: k([0, H * 0.34, E.sway], [dur / 2, H * 0.31, E.sway], [dur, H * 0.34]), fill: sun, effects: [{ type: "glow", p: { intensity: 0.5, radius: 60 * u } }] });
-  const n = 7;
-  for (let i = 0; i < n; i++) {
-    const q = i / (n - 1);
-    const len = W * (1.5 - q * 0.5);
-    const amp = (40 + q * 96) * u;
-    const y = H * (0.42 + q * 0.42);
-    const h = H - y + 260 * u;
-    // two whole waves, shifted by exactly one of them, so that the end meets the start
-    let p = `M0 ${amp}`;
-    for (let j = 0; j < 3; j++) p += `C${len * (j + 0.25)} ${-amp * 0.9} ${len * (j + 0.3)} ${amp * (1.2 + q)} ${len * (j + 0.5)} ${amp * 1.5}S${len * (j + 0.8)} ${amp * (1.9 - q * 0.6)} ${len * (j + 1)} ${amp}`;
-    p += `V${h}H0Z`;
-    const w = len * 3;
-    const off = -len * ((i * 0.37) % 1);
-    const o = { vw: w, vh: h, w, pin: { x: 0, y: 0 }, x: k([0, off, E.lin], [dur, off - len]), y };
-    S.path(p, { ...o, fill: far.mix(near, Math.pow(q, 0.8)), fill2: far.mix(near, Math.min(1, q + 0.3)), ang: 90, effects: [{ type: "shadow", p: { x: 0, y: -8 * u, blur: 40 * u, color: "#2A0F3D", opacity: 0.25 } }] });
-  }
-  S.adjustment(grain(0.05));
-}
-
 /** A field of dots; a ring of size runs through it. It loops. */
 function dots(S) {
   const { W, H, cx, cy, u, L, dur } = S;
@@ -204,6 +175,5 @@ export const lights = {
   light: { build: light, dur: 7, stretch: [3.6, 1.3] },
   board: { build: board, dur: 6, stretch: [3.2, 0.1] },
   vinyl: { build: vinyl, dur: 10, stretch: null },
-  dunes: { build: dunes, dur: 8, stretch: null },
   dots: { build: dots, dur: 4, stretch: null },
 };

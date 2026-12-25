@@ -62,17 +62,17 @@ function route(S) {
   const park = S.color("park", L("Parks", "Parks"), "#BFD8A6");
   const ink = S.color("ink", L("Text", "Schrift"), "#22303C");
   const hot = S.color("accent", L("Route", "Strecke"), "#E8452C");
-  const a = S.words("from", L("From", "Von"), L("Lisbon", "Lissabon"));
-  const b = S.words("to", L("To", "Nach"), "Porto");
-  const km = S.number("km", L("Kilometers", "Kilometer"), 313);
-  const day = S.words("day", L("Line above", "Zeile darüber"), L("Day 3", "Tag 3"));
+  const a = S.words("from", L("From", "Von"), L("Old harbor", "Alter Hafen"));
+  const b = S.words("to", L("To", "Nach"), L("Market hall", "Markthalle"));
+  const km = S.number("km", L("Kilometers", "Kilometer"), 3.2, { step: 0.1 });
+  const day = S.words("day", L("Line above", "Zeile darüber"), L("A walk", "Ein Spaziergang"));
   // the map is a square of 2400 units; its middle part is always in view
   const go = 1.3;
   const arrive = 4.6;
   const base = (Math.max(W, H) / 1600) * (S.wide ? 0.82 : 0.9);
-  const A = S.tall ? [880, 1620] : [560, 1330];
-  const B = S.tall ? [1520, 760] : [1700, 940];
-  const way = S.tall ? `M${A[0]} ${A[1]}C1300 1600 1420 1420 1220 1240S980 940 1200 860S1440 860 ${B[0]} ${B[1]}` : `M${A[0]} ${A[1]}C760 1440 960 1400 980 1210S1120 930 1280 1040S1540 1200 ${B[0]} ${B[1]}`;
+  const A = S.tall ? [970, 1440] : S.wide ? [560, 1330] : [880, 1360];
+  const B = S.tall ? [1360, 700] : S.wide ? [1700, 940] : [1530, 780];
+  const way = S.wide ? `M${A[0]} ${A[1]}C760 1440 960 1400 980 1210S1120 930 1280 1040S1540 1200 ${B[0]} ${B[1]}` : `M${A[0]} ${A[1]}C1200 1500 1420 1360 1240 1160S960 930 1130 840S${B[0] - 90} 880 ${B[0]} ${B[1]}`;
   const map = S.group({ x: k([0, cx + 260 * u, E.out], [1.6, cx + 60 * u, E.sway], [arrive, cx + (S.wide ? -20 : 50) * u, E.sway], [dur, cx + (S.wide ? -30 : 56) * u]), y: k([0, cy + 200 * u, E.out], [1.6, cy], [dur, cy]), s: k([0, base * 1.7, E.out], [1.6, base * 1.02, E.sway], [arrive, base * 1.08, E.sway], [dur, base * 1.12]), rot: k([0, -14, E.out], [1.8, -7, E.sway], [dur, -3]) });
   const M = { parent: map, vw: 2400, vh: 2400, w: 2400, x: 0, y: 0 };
   S.solid(land);
@@ -113,7 +113,7 @@ function route(S) {
   const left = -cw / 2 + 46 * u;
   S.rect({ ...C, x: 0, y: 0, w: cw, h: ch, radius: 34 * u, fill: "#ffffff", effects: [{ type: "shadow", p: { x: 0, y: 14 * u, blur: 40 * u, color: "#22303C", opacity: 0.24 } }] });
   S.text(day, { ...C, x: left, y: -ch / 2 + 62 * u, pin: pin0, align: "left", size: 34 * u, weight: 700, color: hot, fitW: cw - 92 * u });
-  S.text("{n}", { ...C, id: "km", x: left - 4 * u, y: 8 * u, pin: pin0, align: "left", size: 136 * u, weight: 800, track: -0.055, color: ink, n: k([go, 0, E.inOut], [arrive, km]), post: " km", fitW: cw - 92 * u });
+  S.text("{n}", { ...C, id: "km", x: left - 4 * u, y: 8 * u, pin: pin0, align: "left", size: 136 * u, weight: 800, track: -0.055, color: ink, n: k([go, 0, E.inOut], [arrive, km]), dec: 1, grp: L("", "."), post: " km", fitW: cw - 92 * u });
   S.rect({ ...C, x: left, y: ch / 2 - 50 * u, pin: pin0, w: cw - 92 * u, h: 12 * u, radius: 6 * u, fill: ink.mix("#ffffff", 0.86) });
   S.rect({ ...C, x: left, y: ch / 2 - 50 * u, pin: pin0, w: k([go, 12 * u, E.inOut], [arrive, cw - 92 * u]), h: 12 * u, radius: 6 * u, fill: hot });
 }

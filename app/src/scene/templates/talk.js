@@ -123,56 +123,6 @@ function chat(S) {
   }
 }
 
-/** A terminal window types its commands and answers. */
-function terminal(S) {
-  const { W, H, cx, cy, u, L, dur } = S;
-  const back = S.color("back", L("Background", "Hintergrund"), "#FF7A59");
-  const second = S.color("second", L("Second color", "Zweite Farbe"), "#7B5CFF");
-  const win = S.color("window", L("Window", "Fenster"), "#15131F");
-  const hot = S.color("accent", L("Highlight", "Hervorhebung"), "#5CF2B8");
-  const bar = S.words("bar", L("Window title", "Fenstertitel"), "ofini");
-  const cmd = S.words("cmd", L("Commands (one per line)", "Befehle (einer pro Zeile)"), "ofini new poster\nofini export --all", { lines: true });
-  const res = S.words("out", L("Answers (three per command)", "Antworten (drei pro Befehl)"), L("Page 1 ready\nColors loaded\nFonts loaded\nposter.pdf\nposter.png\nposter.svg", "Seite 1 bereit\nFarben geladen\nSchriften geladen\nposter.pdf\nposter.png\nposter.svg"), { lines: true });
-  const last = S.words("last", L("Last line", "Letzte Zeile"), L("Done in 0.8 s", "Fertig in 0,8 s"));
-  S.solid(back, { fill2: second, ang: k([0, 30, E.sway], [dur, 70]) });
-  const R = Math.max(W, H);
-  S.circle(R * 0.8, { x: k([0, W * 0.9, E.sway], [dur, W * 0.7]), y: H * 0.1, fill: "#FFD37A", fill2: "#FFD37A00", grad: "radial", opacity: 0.7 });
-  const ww = S.wide ? 1360 * u : W - 90 * u;
-  const wh = S.wide ? 800 * u : S.tall ? 1180 * u : 900 * u;
-  const g = S.group({ x: cx, y: k([0, H * 1.5, E.out], [1, cy]), rot: k([0, 9, E.out], [1.1, 0]), s: k([1, 1, E.sway], [dur, 1.03]) });
-  const P = { parent: g };
-  S.rect({ ...P, x: 0, y: 0, w: ww, h: wh, radius: 34 * u, fill: win, effects: [{ type: "shadow", p: { x: 0, y: 40 * u, blur: 90 * u, color: "#1A0B2E", opacity: 0.5 } }] });
-  S.rect({ ...P, x: 0, y: -wh / 2 + 88 * u, w: ww, h: 2 * u, fill: "#ffffff", opacity: 0.1 });
-  ["#FF6058", "#FFBE2E", "#2ACA44"].forEach((c, i) => S.circle(24 * u, { ...P, x: -ww / 2 + (52 + i * 42) * u, y: -wh / 2 + 45 * u, fill: c }));
-  S.text(bar, { ...P, x: 0, y: -wh / 2 + 45 * u, size: 30 * u, weight: 600, color: "#ffffff", opacity: 0.55, fitW: ww * 0.5 });
-  const size = (S.wide ? 46 : 48) * u;
-  const x0 = -ww / 2 + 62 * u;
-  const lh = (S.wide ? 67 : S.tall ? 112 : 77) * u;
-  let y = -wh / 2 + 88 * u + lh * 0.85;
-  const pin = { x: 0, y: 0.5 };
-  const row = (str, at, o = {}) => S.text(str, { ...P, at, x: x0, y, pin, align: "left", size, weight: 500, color: "#ffffff", fitW: ww - 170 * u, ...o });
-  const starts = [1.1, 4];
-  starts.forEach((t0, c) => {
-    S.path("M0 0L50 50L0 100", { ...P, at: t0 - 0.1, x: x0 + 10 * u, y, vw: 50, vh: 100, w: 17 * u, stroke: hot, strokeW: 7 * u });
-    row(cmd.line(c), t0, { x: x0 + 52 * u, weight: 600, ani: [{ by: "char", o: 0, dur: 0.02, step: 0.055, e: "hold" }] });
-    y += lh;
-    for (let i = 0; i < 3; i++) {
-      const t1 = t0 + 1.35 + i * 0.32;
-      S.circle(size * 0.62, { ...P, at: t1, x: x0 + 14 * u, y, fill: hot.a("30"), s: k([0, 0, E.back], [0.35, 1]) });
-      S.path("M0 22L18 40L52 0", { ...P, at: t1 + 0.1, x: x0 + 14 * u, y, vw: 52, vh: 40, w: 17 * u, stroke: hot, strokeW: 5 * u, trimE: k([0, 0, E.out], [0.3, 1]) });
-      row(res.line(c * 3 + i), t1, { x: x0 + 52 * u, opacity: 0.72, ani: [{ by: "all", x: -0.4, o: 0, dur: 0.4 }] });
-      y += lh * 0.92;
-    }
-    y += lh * 0.12;
-  });
-  // the result, with a line that fills
-  const t2 = 6.7;
-  row(last, t2, { id: "last", color: hot, weight: 700, ani: [{ by: "char", o: 0, dur: 0.02, step: 0.04, e: "hold" }] });
-  S.rect({ ...P, at: 5, x: x0, y: wh / 2 - 46 * u, pin, h: 8 * u, radius: 4 * u, w: ww - 124 * u, sx: k([0, 0, E.inOut], [1.6, 1]), fill: hot });
-  // the block cursor waits behind the last line
-  S.rect({ ...P, at: t2 + 0.9, stick: { to: "last", x: 1, y: 0.5 }, x: x0 + 16 * u, y, pin, w: size * 0.5, h: size * 1.05, fill: "#ffffff", opacity: k(...Array.from({ length: 8 }, (_, i) => [i * 0.42, i % 2 ? 0 : 0.9, E.hold])) });
-}
-
 /** Calm: a quotation is read word by word. */
 function quote(S) {
   const { W, H, cx, u, L, dur } = S;
@@ -180,11 +130,10 @@ function quote(S) {
   const ink = S.color("ink", L("Text", "Schrift"), "#26231E");
   const hot = S.color("accent", L("Quotation mark", "Anführungszeichen"), "#B4532A");
   const text = S.words("text", L("Quotation", "Zitat"), L("Simple is not where you start. It is where you arrive when you stay with it.", "Einfach ist nicht der Anfang. Einfach ist, wo man ankommt, wenn man dranbleibt."), { lines: true });
-  const who = S.words("who", L("Name", "Name"), "Ada Winter");
+  const who = S.words("who", L("Name", "Name"), L("Hazel Oakbench", "Hanna Hobelbank"));
   const role = S.words("role", L("What the person does", "Was die Person macht"), L("Furniture maker", "Möbelbauerin"));
   const pic = S.media("pic", L("Portrait (picture)", "Porträt (Bild)"));
   const m = (S.wide ? 180 : 100) * u;
-  const read = dur - 3; // reading time
   S.solid(paper);
   // light from a window wanders over the wall
   const win = S.group({ x: k([0, W * 0.62, E.lin], [dur, W * 0.74]), y: H * 0.5, rot: 14 });
@@ -192,10 +141,9 @@ function quote(S) {
   const MARK = "M0 100V58C0 24 18 4 44 0V20C30 24 24 34 24 50H44V100ZM56 100V58C56 24 74 4 100 0V20C86 24 80 34 80 50H100V100Z";
   const top = S.wide ? H * 0.17 : S.tall ? H * 0.2 : H * 0.13;
   S.path(MARK, { x: m, y: top, pin: { x: 0, y: 0 }, w: 120 * u, fill: hot, s: k([0.2, 0, E.out], [1.1, 1]), rot: k([0.2, -20, E.out], [1.1, 0]) });
-  const words = 15;
-  S.text(text, { x: m, y: top + 180 * u, pin: { x: 0, y: 0 }, align: "left", size: (S.wide ? 96 : S.tall ? 98 : 78) * u, weight: 500, track: -0.035, lineHeight: 1.14, color: ink, boxW: W - m * 2, fitH: H * (S.wide ? 0.4 : S.tall ? 0.42 : 0.44), ani: [{ by: "word", o: 0.14, dur: 0.5, step: read / words / 1.25, at: 0.9, e: [0.33, 1, 0.68, 1] }, { by: "all", edge: "out", o: 0, dur: 0.5 }] });
+  S.text(text, { x: m, y: top + 180 * u, pin: { x: 0, y: 0 }, align: "left", size: (S.wide ? 96 : S.tall ? 98 : 78) * u, weight: 500, track: -0.035, lineHeight: 1.14, color: ink, boxW: W - m * 2, fitH: H * (S.wide ? 0.4 : S.tall ? 0.42 : 0.44), ani: [{ by: "word", o: 0.14, dur: 0.5, step: 0.22, at: 0.7, e: [0.33, 1, 0.68, 1] }, { by: "all", edge: "out", o: 0, dur: 0.5 }] });
   const by = H - (S.tall ? H * 0.17 : 150 * u);
-  const t1 = Math.min(read, 3.4);
+  const t1 = 3.4;
   const d = 120 * u;
   S.circle(d, { at: t1, x: m + d / 2, y: by, fill: hot, s: k([0, 0, E.out], [0.8, 1]) });
   S.circle(d * 0.34, { at: t1, x: m + d / 2, y: by - d * 0.13, fill: paper, s: k([0.2, 0, E.out], [0.9, 1]) });
@@ -211,6 +159,5 @@ function quote(S) {
 export const talk = {
   explain: { build: explain, dur: 11, stretch: null },
   chat: { build: chat, dur: 8.6, stretch: null },
-  terminal: { build: terminal, dur: 9, stretch: null },
-  quote: { build: quote, dur: 9, stretch: [5.5, 0.6] },
+  quote: { build: quote, dur: 10, stretch: [5.5, 0.6] },
 };

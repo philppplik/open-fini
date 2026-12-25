@@ -3,12 +3,16 @@
 import { k, E } from "./kit.js";
 
 const pinL = { x: 0, y: 0.5 };
-const area = (S) => ({ m: (S.wide ? 110 : 70) * S.u, base: S.H - (S.tall ? S.H * 0.2 : S.wide ? 150 * S.u : 170 * S.u), room: S.wide ? S.W * 0.6 : S.W - 260 * S.u });
-const names = (S) => [S.words("name", S.L("Name", "Name"), S.L("Mara Lindholm", "Mara Lindholm")), S.words("role", S.L("Role", "Rolle"), S.L("Marine biologist", "Meeresbiologin"))];
+// On a phone everything is larger, and it stays clear of the zones where the apps put their own words and buttons:
+// the lowest quarter and the right edge.
+const big = (S) => S.u * (S.tall ? 1.32 : S.portrait ? 1.15 : 1);
+const area = (S) => ({ m: (S.wide ? 110 : 70) * S.u, base: S.H - (S.tall ? S.H * 0.29 : S.wide ? 150 * S.u : 170 * S.u), room: S.wide ? S.W * 0.6 : S.W - (S.tall ? 300 : 260) * S.u });
+const names = (S) => [S.words("name", S.L("Name", "Name"), S.L("Marina Seawater", "Marina Meerwasser")), S.words("role", S.L("Role", "Rolle"), S.L("Marine biologist", "Meeresbiologin"))];
 
 /** Two slabs that open from one edge. */
 function slab(S) {
-  const { u, dur } = S;
+  const { dur } = S;
+  const u = big(S);
   const hot = S.color("accent", S.L("First slab", "Erste Fläche"), "#FF5A36");
   const dark = S.color("second", S.L("Second slab", "Zweite Fläche"), "#14161C");
   const [name, role] = names(S);
@@ -27,7 +31,8 @@ function slab(S) {
 
 /** A thin line grows, the words slide out from behind it. */
 function hairline(S) {
-  const { u, dur } = S;
+  const { dur } = S;
+  const u = big(S);
   const ink = S.color("ink", S.L("Text", "Schrift"), "#FFFFFF");
   const hot = S.color("accent", S.L("Line", "Linie"), "#FFD84D");
   const [name, role] = names(S);
@@ -42,7 +47,8 @@ function hairline(S) {
 
 /** A soft card with a picture that unfolds from a circle. */
 function card(S) {
-  const { u, dur, L } = S;
+  const { dur, L } = S;
+  const u = big(S);
   const paper = S.color("paper", L("Card", "Karte"), "#FFFFFF");
   const ink = S.color("ink", L("Text", "Schrift"), "#16181D");
   const hot = S.color("accent", L("Circle", "Kreis"), "#5B5BF0");
@@ -67,20 +73,21 @@ function card(S) {
   S.circle(d, { x: cx, y: base, fill: null, pic, s: life });
   const tx = m + h + 6 * u;
   const ani = (t) => [{ by: "word", y: 0.5, o: 0, dur: 0.6, step: 0.06, at: 0.62 + t }, { by: "all", edge: "out", o: 0, dur: 0.2, at: 0.66 }];
-  S.text(name, { id: "nm", x: tx, y: base - 26 * u, pin: pinL, align: "left", size: 58 * u, weight: 700, track: -0.035, color: ink, fitW: room * 0.86, ani: ani(0) });
-  S.text(role, { id: "rl", x: tx, y: base + 34 * u, pin: pinL, align: "left", size: 34 * u, weight: 500, color: ink.mix("#FFFFFF", 0.42), fitW: room * 0.86, ani: ani(0.12) });
+  S.text(name, { id: "nm", x: tx, y: base - 26 * u, pin: pinL, align: "left", size: 58 * u, weight: 700, track: -0.035, color: ink, fitW: S.wide ? room * 0.86 : S.W - tx - (S.tall ? 190 : 120) * S.u, ani: ani(0) });
+  S.text(role, { id: "rl", x: tx, y: base + 34 * u, pin: pinL, align: "left", size: 34 * u, weight: 500, color: ink.mix("#FFFFFF", 0.42), fitW: S.wide ? room * 0.86 : S.W - tx - (S.tall ? 190 : 120) * S.u, ani: ani(0.12) });
 }
 
 /** A news band: a label, and a line of text that runs through. */
 function ticker(S) {
-  const { W, H, u, L, dur } = S;
+  const { W, H, L, dur } = S;
+  const u = big(S);
   const hot = S.color("accent", L("Label", "Etikett"), "#E4002B");
   const paper = S.color("paper", L("Band", "Band"), "#FFFFFF");
   const label = S.words("label", L("Label text", "Text des Etiketts"), L("Live", "Live"));
   const text = S.words("text", L("Running text", "Laufender Text"), L("The night train to the coast runs again   •   Tickets from Monday   •   First ride on June 1", "Der Nachtzug an die Küste fährt wieder   •   Karten ab Montag   •   Erste Fahrt am 1. Juni"));
   const speed = S.number("speed", L("Distance (picture widths)", "Weg (Bildbreiten)"), 1.6, { min: 0, max: 20, step: 0.1 });
   const h = 104 * u;
-  const y = H - (S.tall ? H * 0.16 : 118 * u);
+  const y = H - (S.tall ? H * 0.27 : 118 * u);
   const o = dur - 0.6;
   const up = k([0, 0, E.out], [0.6, 1], [o, 1, E.in], [o + 0.5, 0]);
   S.rect({ x: W / 2, y: y + h / 2, pin: { x: 0.5, y: 1 }, w: W + 4, h, fill: paper, sy: up });
@@ -97,7 +104,8 @@ function ticker(S) {
 
 /** Points at something in the picture: a pulse, a line with a bend, a label. */
 function callout(S) {
-  const { W, H, u, L, dur } = S;
+  const { W, H, L, dur } = S;
+  const u = big(S);
   const ink = S.color("ink", L("Text", "Schrift"), "#FFFFFF");
   const box = S.color("box", L("Label", "Etikett"), "#10131A");
   const hot = S.color("accent", L("Point and line", "Punkt und Linie"), "#3DF0A2");
@@ -112,13 +120,13 @@ function callout(S) {
   const pop = k([0, 0, E.back], [0.4, 1], [o + 0.35, 1, E.in], [o + 0.65, 0]);
   S.circle(44 * u, { ...P, x: 0, y: 0, fill: box, s: pop });
   S.circle(26 * u, { ...P, x: 0, y: 0, fill: hot, s: pop });
-  const lx = 200 * u;
+  const lx = (S.wide ? 200 : 96) * u;
   const ly = -230 * u;
-  S.path("M0 230L120 0H200", { ...P, vw: 200, vh: 230, w: 200 * u, x: 100 * u, y: ly / 2, stroke: hot, strokeW: 6 * u, trimE: k([0.25, 0, E.inOut], [0.9, 1], [o + 0.1, 1, E.inOut], [o + 0.5, 0]) });
+  S.path("M0 230L120 0H200", { ...P, vw: 200, vh: 230, w: lx, h: 230 * u, x: lx / 2, y: ly / 2, stroke: hot, strokeW: 6 * u, trimE: k([0.25, 0, E.inOut], [0.9, 1], [o + 0.1, 1, E.inOut], [o + 0.5, 0]) });
   S.rect({ ...P, x: lx, y: ly - 18 * u, pin: { x: 0, y: 0.18 }, hug: { to: ["t1", "t2"], w: 80 * u, h: null }, w: 10, h: 182 * u, radius: 22 * u, fill: box, sx: k([0.75, 0, E.out], [1.3, 1], [o - 0.1, 1, E.inOut], [o + 0.3, 0]) });
   const ani = (t) => [{ by: "word", y: 0.6, o: 0, dur: 0.6, step: 0.05, at: 1 + t }, { by: "all", edge: "out", o: 0, dur: 0.2, at: 0.65 }];
-  S.text(head, { ...P, id: "t1", x: lx + 40 * u, y: ly + 8 * u, pin: pinL, align: "left", size: 56 * u, weight: 700, track: -0.03, color: ink, fitW: Math.min(640 * u, W * 0.8 - 250 * u), ani: ani(0) });
-  S.text(text, { ...P, id: "t2", x: lx + 40 * u, y: ly + 72 * u, pin: pinL, align: "left", size: 34 * u, weight: 500, color: ink, opacity: 0.78, fitW: Math.min(640 * u, W * 0.8 - 250 * u), ani: ani(0.12) });
+  S.text(head, { ...P, id: "t1", x: lx + 40 * u, y: ly + 8 * u, pin: pinL, align: "left", size: 56 * u, weight: 700, track: -0.03, color: ink, fitW: Math.min(640 * u, S.wide ? W * 0.8 - 280 * u : W * 0.8 - 176 * u), ani: ani(0) });
+  S.text(text, { ...P, id: "t2", x: lx + 40 * u, y: ly + 72 * u, pin: pinL, align: "left", size: 34 * u, weight: 500, color: ink, opacity: 0.78, fitW: Math.min(640 * u, S.wide ? W * 0.8 - 280 * u : W * 0.8 - 176 * u), ani: ani(0.12) });
 }
 
 /** Spoken words as large captions: each word jumps in with the accent color and settles. */
@@ -130,10 +138,12 @@ function spoken(S) {
   const text = S.words("text", L("Lines (one per line)", "Zeilen (eine pro Zeile)"), L("I tried this\nfor thirty days\nand it changed\nmy mornings", "Ich habe das\ndreißig Tage getestet\nund mein Morgen\nist ein anderer"), { lines: true });
   const n = 4;
   const each = dur / n;
-  const y = S.tall ? H * 0.68 : H * 0.8;
-  const size = (S.wide ? 118 : 122) * u;
+  const y = S.tall ? H * 0.6 : S.wide ? H * 0.8 : H * 0.74;
+  const size = (S.wide ? 118 : S.tall ? 176 : 146) * u;
+  // narrow pictures break a line instead of making it small
+  const fit = S.wide ? { fitW: W * 0.88 } : { fitW: W * (S.tall ? 0.8 : 0.86), fitH: size * 2.3, lineHeight: 0.98 };
   for (let i = 0; i < n; i++) {
-    const T = { at: i * each, dur: each, x: cx, y, size, weight: 900, track: -0.035, caps: true, fitW: W * 0.88, rot: i % 2 ? 1.5 : -1.5, s: k([0, 1, E.lin], [each, 1.04]) };
+    const T = { at: i * each, dur: each, x: cx, y, size, weight: 900, track: -0.035, caps: true, ...fit, rot: i % 2 ? 1.5 : -1.5, s: k([0, 1, E.lin], [each, 1.04]) };
     const step = Math.min(0.24, (each - 0.45) / 4);
     const hop = (o) => [{ by: "word", y: 0.42, s: 0.72, o: 0, dur: 0.3, step, e: E.back, ...o }];
     S.text(text.line(i), { ...T, color: edge, stroke: edge, strokeW: 26 * u, ani: hop({}) });
@@ -143,55 +153,61 @@ function spoken(S) {
 
 /** A follow button: the pointer comes, clicks, and the button answers. */
 function follow(S) {
-  const { W, u, L, dur } = S;
+  const { W, L, dur } = S;
+  const u = S.tall ? S.u * 1.25 : S.u;
   const paper = S.color("paper", L("Card", "Karte"), "#FFFFFF");
   const hot = S.color("accent", L("Button", "Knopf"), "#FF2E63");
-  const name = S.words("name", L("Name", "Name"), "@lindholm.sea");
+  const name = S.words("name", L("Name", "Name"), L("@your.name", "@dein.name"));
   const sub = S.words("sub", L("Line below", "Zeile darunter"), L("New film every Friday", "Jeden Freitag ein neuer Film"));
   const go = S.words("go", L("Button before", "Knopf vorher"), L("Follow", "Folgen"));
   const done = S.words("done", L("Button after", "Knopf nachher"), L("Following", "Gefolgt"));
-  const letter = S.words("letter", L("Letter in the circle", "Buchstabe im Kreis"), "L");
+  const letter = S.words("letter", L("Letter in the circle", "Buchstabe im Kreis"), L("Y", "D"));
   const pic = S.media("pic", L("Picture in the circle", "Bild im Kreis"));
   const { base } = area(S);
-  const cw = Math.min(W - 100 * u, 960 * u);
-  const ch = 196 * u;
+  // a phone gets the button below the name, over the whole width
+  const two = S.tall;
+  const cw = two ? 640 * u : Math.min(W - 100 * u, 960 * u);
+  const ch = (two ? 356 : 196) * u;
+  const ay = two ? -74 * u : 0;
   const o = dur - 0.6;
   const click = 1.75;
   const g = S.group({ x: W / 2, y: k([0, base + 420 * u, E.out], [0.8, base], [o, base, E.in], [o + 0.55, base + 420 * u]), rot: k([0, -5, E.out], [0.9, 0], [o, 0, E.in], [o + 0.5, 4]) });
   const P = { parent: g };
-  S.rect({ ...P, x: 0, y: 0, w: cw, h: ch, radius: ch / 2, fill: paper, effects: [{ type: "shadow", p: { x: 0, y: 14 * u, blur: 40 * u, color: "#0B1020", opacity: 0.34 } }] });
-  const ax = -cw / 2 + ch / 2;
+  S.rect({ ...P, x: 0, y: 0, w: cw, h: ch, radius: 98 * u, fill: paper, effects: [{ type: "shadow", p: { x: 0, y: 14 * u, blur: 40 * u, color: "#0B1020", opacity: 0.34 } }] });
+  const ax = -cw / 2 + 98 * u;
   const d = 144 * u;
-  S.circle(d + 14 * u, { ...P, x: ax, y: 0, fill: null, stroke: hot, strokeW: 6 * u, trimE: k([0.6, 0, E.inOut], [1.4, 1]), rot: -90 });
-  S.circle(d - 6 * u, { ...P, x: ax, y: 0, fill: hot.mix("#FFC27A", 0.45), fill2: hot, ang: 60 });
-  S.text(letter, { ...P, x: ax, y: 0, size: 76 * u, weight: 800, color: "#ffffff", fitW: d * 0.7 });
-  S.circle(d - 6 * u, { ...P, x: ax, y: 0, fill: null, pic });
-  const tx = ax + ch / 2 + 6 * u;
-  const bw = 268 * u;
-  const bx = cw / 2 - bw / 2 - 40 * u;
-  const room = bx - bw / 2 - tx - 26 * u;
-  S.text(name, { ...P, x: tx, y: -24 * u, pin: pinL, align: "left", size: 50 * u, weight: 700, track: -0.035, color: paper.on(), fitW: room });
-  S.text(sub, { ...P, x: tx, y: 32 * u, pin: pinL, align: "left", size: 32 * u, weight: 500, color: paper.on(), opacity: 0.6, fitW: room });
+  S.circle(d + 14 * u, { ...P, x: ax, y: ay, fill: null, stroke: hot, strokeW: 6 * u, trimE: k([0.6, 0, E.inOut], [1.4, 1]), rot: -90 });
+  S.circle(d - 6 * u, { ...P, x: ax, y: ay, fill: hot.mix("#FFC27A", 0.45), fill2: hot, ang: 60 });
+  S.text(letter, { ...P, x: ax, y: ay, size: 76 * u, weight: 800, color: "#ffffff", fitW: d * 0.7 });
+  S.circle(d - 6 * u, { ...P, x: ax, y: ay, fill: null, pic });
+  const tx = ax + 104 * u;
+  const bw = two ? cw - 72 * u : 268 * u;
+  const bx = two ? 0 : cw / 2 - bw / 2 - 40 * u;
+  const by = two ? 92 * u : 0;
+  const room = two ? cw / 2 - tx - 40 * u : bx - bw / 2 - tx - 26 * u;
+  S.text(name, { ...P, x: tx, y: ay - 24 * u, pin: pinL, align: "left", size: 50 * u, weight: 700, track: -0.035, color: paper.on(), fitW: room });
+  S.text(sub, { ...P, x: tx, y: ay + 32 * u, pin: pinL, align: "left", size: 32 * u, weight: 500, color: paper.on(), opacity: 0.6, fitW: room });
   const press = k([click - 0.12, 1, E.soft], [click, 0.9, E.back], [click + 0.4, 1]);
-  for (let i = 0; i < 2; i++) S.rect({ ...P, at: click, x: bx, y: 0, w: 9 * u, h: 30 * u, radius: 5 * u, fill: i ? hot : hot.mix("#FFC27A", 0.6), rep: { n: 14, mode: "radial", rot: i * 13, r: k([0, 60 * u, E.out], [0.7, (190 + i * 34) * u]) }, sy: k([0, 1, E.out], [0.7, 0]) });
-  S.rect({ ...P, until: click, x: bx, y: 0, w: bw, h: 100 * u, radius: 50 * u, fill: hot, s: press });
-  S.text(go, { ...P, until: click, x: bx, y: 0, size: 42 * u, weight: 700, color: hot.on(), fitW: bw - 50 * u, s: press });
+  for (let i = 0; i < 2; i++) S.rect({ ...P, at: click, x: bx, y: by, w: 9 * u, h: 30 * u, radius: 5 * u, fill: i ? hot : hot.mix("#FFC27A", 0.6), rep: { n: 14, mode: "radial", rot: i * 13, r: k([0, 60 * u, E.out], [0.7, (190 + i * 34) * u]) }, sy: k([0, 1, E.out], [0.7, 0]) });
+  S.rect({ ...P, until: click, x: bx, y: by, w: bw, h: 100 * u, radius: 50 * u, fill: hot, s: press });
+  S.text(go, { ...P, until: click, x: bx, y: by, size: 42 * u, weight: 700, color: hot.on(), fitW: bw - 50 * u, s: press });
   const after = k([0, 0.9, E.back], [0.4, 1]);
-  S.rect({ ...P, at: click, x: bx, y: 0, w: bw, h: 100 * u, radius: 50 * u, fill: hot.mix("#ffffff", 0.84), s: after });
-  S.path("M0 22L18 40L52 0", { ...P, at: click, x: bx - bw / 2 + 42 * u, y: 0, vw: 52, vh: 40, w: 28 * u, stroke: hot, strokeW: 8 * u, trimE: k([0.1, 0, E.out], [0.45, 1]) });
-  S.text(done, { ...P, at: click, x: bx + 24 * u, y: 0, size: 38 * u, weight: 700, color: hot, fitW: bw - 112 * u, s: after });
+  S.rect({ ...P, at: click, x: bx, y: by, w: bw, h: 100 * u, radius: 50 * u, fill: hot.mix("#ffffff", 0.84), s: after });
+  S.path("M0 22L18 40L52 0", { ...P, at: click, x: bx - bw / 2 + 42 * u, y: by, vw: 52, vh: 40, w: 28 * u, stroke: hot, strokeW: 8 * u, trimE: k([0.1, 0, E.out], [0.45, 1]) });
+  S.text(done, { ...P, at: click, x: bx + 24 * u, y: by, size: 38 * u, weight: 700, color: hot, fitW: bw - 112 * u, s: after });
   S.path("M0 0L0 82L22 64L38 100L56 92L40 57L68 55Z", { ...P, at: 0.9, until: click + 1, vw: 68, vh: 100, w: 52 * u, pin: { x: 0, y: 0 }, x: k([0, 300 * u + bx, E.inOut], [0.75, bx + 20 * u, E.hold], [1.1, bx + 20 * u, E.in], [1.8, bx + 380 * u]), y: k([0, 340 * u, E.inOut], [0.75, 6 * u, E.hold], [1.1, 6 * u, E.in], [1.8, 420 * u]), fill: "#16181D", stroke: "#ffffff", strokeW: 6 * u, s: k([0.73, 1, E.soft], [0.85, 0.82, E.back], [1.1, 1]) });
 }
 
 /** The length of the clip as a line with a runner; the chapters wait as dots. */
 function progress(S) {
-  const { W, H, u, L, dur } = S;
+  const { W, H, L, dur } = S;
+  const u = big(S);
   const hot = S.color("accent", L("Progress", "Fortschritt"), "#FF8A00");
   const ink = S.color("ink", L("Text and line", "Schrift und Linie"), "#FFFFFF");
   const label = S.words("chapters", L("Chapters (one per line)", "Kapitel (eins pro Zeile)"), L("Start\nBuild\nTest\nReady", "Start\nBauen\nTesten\nFertig"), { lines: true });
   const m = (S.wide ? 110 : 80) * u;
-  const y = H - (S.tall ? H * 0.17 : 120 * u);
-  const w = W - m * 2;
+  const y = H - (S.tall ? H * 0.27 : 120 * u);
+  const w = W - m * (S.tall ? 2.4 : 2);
   const n = 4;
   const a = 0.7;
   const b = dur - 0.7;
