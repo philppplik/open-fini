@@ -11,7 +11,7 @@
 // Style     { b, i, u, st (strike), color, fill, ha: left|center|right, va: top|middle|bottom, wrap, nf: number format
 //             code, font, size (pt), bd: { t, r, b, l } colors }
 // CfRule    { id, range, type: gt|lt|ge|le|eq|ne|between|contains|blank|notBlank|scale, a?, b?, style?, colors? }
-// Chart     { id, type: column|bar|line|pie|area|donut|…, range, title, r, c (anchor cell), w, h, seriesIn? }
+// Chart     { id, type: column|bar|line|pie|area|donut|…, range, title, r, c (anchor cell), w, h, seriesIn?, color? (first series) }
 // Depth features (optional fields: Workbook.names, Sheet.tables, validation, groups, page, sparks, pivots) are described and
 // edited in depth.js; shiftAxis below keeps their ranges in step with inserted and deleted rows and columns.
 // Public API: see the exports below (each documented). Invariants: sheet names are unique (case-insensitive) and

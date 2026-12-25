@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Aurora</title>
+  <meta name="description" content="Coffee, cinnamon buns and northern lights, at the end of the jetty.">
+  <meta name="theme-color" content="#141a3a">
+  <link rel="icon" href="img/mark.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#story">Skip to the content</a>
+
+  <header class="top">
+    <a class="brand" href="#top"><img src="img/mark.svg" width="44" height="44" alt="">Café Aurora</a>
+    <nav aria-label="Main">
+      <a href="#menu">Menu</a>
+      <a href="#evenings">Evenings</a>
+      <a href="#visit">Visit</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <picture>
+        <source media="(max-width: 700px)" srcset="img/harbor.webp" width="900" height="1125">
+        <img class="hero__pic" src="img/island.webp" width="2000" height="1250" alt="An island in the evening: a lighthouse, a windmill, lit windows and northern lights above the mountain.">
+      </picture>
+      <div class="hero__sky" aria-hidden="true"><i></i><i></i></div>
+      <div class="hero__text">
+        <h1>The harbor has a <em>new light.</em></h1>
+        <p>Coffee, cinnamon buns and the best seat for the northern lights. In the old boathouse, at the end of the jetty.</p>
+        <a class="button" href="#visit">Find the jetty</a>
+      </div>
+    </section>
+
+    <section class="story" id="story">
+      <div class="story__text">
+        <h2>We only wanted to repair the roof.</h2>
+        <p>The boathouse had been empty for eleven years. In March we patched the roof, in April we found the stove, and in May the first people sat on the jetty with a cup in their hands.</p>
+        <p>There are twelve seats inside and one long bench outside. If it is full, take your coffee down to the water. Just bring the cup back.</p>
+      </div>
+      <figure>
+        <img src="img/jetty.webp" width="1100" height="825" alt="A wooden jetty with a lamp and a blue rowing boat." loading="lazy">
+        <figcaption>The blue boat belongs to nobody. Sit in it.</figcaption>
+      </figure>
+    </section>
+
+    <section class="menu" id="menu">
+      <header>
+        <h2>Menu</h2>
+        <!-- one bun for each day, starting on Sunday; js/main.js shows today's -->
+        <p class="today" data-today="Apple cake with cardamom|Cinnamon bun|Poppy seed bun|Cardamom bun|Rye bread with plum jam|Cinnamon bun|Almond bun">Today from the oven: <b>Cinnamon bun</b></p>
+      </header>
+      <div class="menu__lists">
+        <div>
+          <h3>Coffee</h3>
+          <ul>
+            <li><span>Filter coffee</span><b>3.20</b></li>
+            <li><span>Flat white</span><b>3.90</b></li>
+            <li><span>Oat cappuccino</span><b>4.10</b></li>
+            <li><span>Hot chocolate</span><b>3.80</b></li>
+          </ul>
+        </div>
+        <div>
+          <h3>From the oven</h3>
+          <ul>
+            <li><span>Cinnamon bun</span><b>2.80</b></li>
+            <li><span>Cardamom bun</span><b>2.90</b></li>
+            <li><span>Apple cake</span><b>4.20</b></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Harbor breakfast</h3>
+          <ul>
+            <li><span>Bread, cheese, smoked salmon, egg</span><b>9.50</b></li>
+            <li><span>Porridge with berries</span><b>6.40</b></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="evenings" id="evenings">
+      <img src="img/fire.webp" width="1600" height="1200" alt="A campfire between palm trees, with the houses and the mountain behind it." loading="lazy">
+      <div class="evenings__text">
+        <h2>When it gets dark, we light the fire.</h2>
+        <ul>
+          <li><b>Thursday</b><span>Soup and stories from the harbor pilot</span></li>
+          <li><b>Friday</b><span>Songs, bring your own guitar</span></li>
+          <li><b>Saturday</b><span>Lights out at ten, for the sky</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="visit" id="visit">
+      <div class="visit__text">
+        <h2>Past the windmill, then follow your nose.</h2>
+        <!-- data-day: 0 is Sunday; data-open: from and to, on the clock. js/main.js marks today -->
+        <table>
+          <caption><span data-open-now="Open right now" data-closed-now="Closed at the moment">Opening hours</span></caption>
+          <tbody>
+            <tr data-days="1 2 3" data-open="9 18"><th scope="row">Monday to Wednesday</th><td>9 am to 6 pm</td></tr>
+            <tr data-days="4 5 6" data-open="9 22"><th scope="row">Thursday to Saturday</th><td>9 am to 10 pm</td></tr>
+            <tr data-days="0" data-open="10 17"><th scope="row">Sunday</th><td>10 am to 5 pm</td></tr>
+          </tbody>
+        </table>
+        <p>Old Boathouse, Jetty 3<br><a href="mailto:hello@cafe-aurora.example">hello@cafe-aurora.example</a></p>
+      </div>
+      <!-- the map is a drawing: open img/map.svg in Vector Studio to change it -->
+      <figure><img src="img/map.svg" width="900" height="720" alt="Map of the island: the ferry lands in the west, the path leads past the windmill and the village square to the jetty with Café Aurora in the south." loading="lazy"></figure>
+    </section>
+  </main>
+
+  <footer>
+    <img src="img/mark.svg" width="120" height="120" alt="">
+    <p class="footer__name">Café Aurora</p>
+    <p>See you on the jetty.</p>
+  </footer>
+</body>
+</html>

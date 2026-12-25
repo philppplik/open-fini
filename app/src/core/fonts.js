@@ -1,7 +1,7 @@
 // Font helpers: CSS font strings, canvas-based measurement for the layout engine, font loading.
 import { createCanvas } from "./doc.js";
 
-const SERIF = /^(times|georgia|garamond|palatino|baskerville|bodoni|cambria|book antiqua|didot|minion|playfair|lora|merriweather|source serif)/i;
+const SERIF = /^(times|georgia|garamond|palatino|baskerville|bodoni|domitian|cambria|book antiqua|didot|minion|playfair|lora|merriweather|source serif)/i;
 const MONO = /^(courier|consolas|menlo|monaco|lucida console|jetbrains|fira code|source code|sf mono|ibm plex mono|cascadia)/i;
 
 export const DEFAULT_FONT_FAMILY = "Inter";
@@ -116,7 +116,7 @@ if (typeof document !== "undefined" && document.fonts) {
 }
 
 const COMMON = [
-  "Inter", "Arial", "Helvetica", "Verdana", "Tahoma", "Trebuchet MS", "Segoe UI", "Calibri", "Candara",
+  "Inter", "Domitian", "Arial", "Helvetica", "Verdana", "Tahoma", "Trebuchet MS", "Segoe UI", "Calibri", "Candara",
   "Times New Roman", "Georgia", "Garamond", "Palatino Linotype", "Book Antiqua", "Cambria",
   "Courier New", "Consolas", "Lucida Console", "Impact", "Comic Sans MS", "Arial Black", "Futura", "Gill Sans",
   "Optima", "Baskerville", "Didot", "Avenir", "Menlo", "Monaco", "system-ui", "serif", "sans-serif", "monospace",

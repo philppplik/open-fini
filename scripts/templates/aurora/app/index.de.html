@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Aurora: vorbestellen</title>
+  <meta name="theme-color" content="#141a3a">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <img src="img/harbor.webp" width="900" height="560" alt="">
+    <h1>Guten Morgen.</h1>
+    <p>Jetzt bestellen, auf dem Steg abholen.</p>
+  </header>
+  <main>
+    <form id="order">
+      <h2>Worauf hast du Lust?</h2>
+      <ul id="items"></ul>
+      <div class="pay">
+        <label for="name">Dein Name</label>
+        <input id="name" autocomplete="given-name" required placeholder="Wir rufen dich, wenn es fertig ist">
+      </div>
+      <button class="go"><span>Bestellen</span><output id="sum"></output></button>
+    </form>
+    <section aria-live="polite">
+      <h2>Auf dem Tresen</h2>
+      <p id="none">Noch nichts bestellt. Mach du den Anfang.</p>
+      <ul id="orders"></ul>
+    </section>
+  </main>
+</body>
+</html>

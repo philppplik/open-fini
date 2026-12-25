@@ -1,0 +1,51 @@
+/* Colors and typefaces of Café Aurora: change them here, the app follows. */
+:root { --night: #141a3a; --cream: #f8ecda; --paper: #fdf6ec; --coral: #f2785c; --rust: #a83a22; --line: #dccbb3; --display: Domitian, Palatino, Georgia, serif; }
+@font-face { font-family: Domitian; src: url("fonts/domitian.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 100 900; src: url("fonts/inter.woff2") format("woff2"); }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--night); font: 16px/1.45 Inter, system-ui, sans-serif; }
+h1, h2 { margin: 0; font-family: var(--display); font-weight: 400; line-height: 1.05; }
+h2 { font-size: 1.75rem; }
+p { margin: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+
+header { position: relative; display: grid; align-content: end; min-height: 270px; padding: 24px; overflow: hidden; background: var(--night); color: var(--cream); }
+header img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+header::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--night) 4%, rgb(20 26 58 / 0.6) 40%, transparent 78%); }
+header h1, header p { position: relative; z-index: 1; }
+header h1 { font-size: clamp(2.7rem, 12vw, 4rem); }
+header p { margin-top: 6px; }
+
+main { display: grid; max-width: 1080px; margin: 0 auto; }
+form, section { padding: 28px 24px; }
+#items { margin-top: 10px; }
+#items li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.what b { display: block; font-size: 1.05rem; font-weight: 600; }
+.what span { font-size: 0.875rem; }
+.price { grid-row: 2; font-variant-numeric: tabular-nums; }
+.count { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 4px; }
+.count button { width: 44px; height: 44px; border: 1.5px solid var(--night); border-radius: 50%; background: none; font-size: 1.25rem; line-height: 1; }
+.count output { min-width: 2ch; text-align: center; font-weight: 650; }
+.picked .count button:last-child { background: var(--night); color: var(--cream); }
+.picked b { color: var(--rust); }
+
+.pay { display: grid; gap: 6px; padding: 20px 0 14px; }
+label { font-size: 0.875rem; }
+input { width: 100%; padding: 13px 15px; border: 1.5px solid var(--night); border-radius: 12px; background: var(--paper); color: inherit; font: inherit; }
+/* the button stays in reach at the bottom while the menu scrolls */
+.go { position: sticky; bottom: 14px; display: flex; justify-content: space-between; width: 100%; box-shadow: 0 0 0 8px var(--cream); padding: 15px 22px; border: 0; border-radius: 99px; background: var(--coral); font-weight: 650; }
+
+section { background: var(--paper); }
+#orders li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+#none { margin-top: 8px; }
+.done { flex: none; padding: 9px 16px; border: 1.5px solid var(--night); border-radius: 99px; background: none; }
+
+@media (min-width: 860px) {
+  header { min-height: 380px; padding: 40px max(24px, calc((100% - 1032px) / 2)); }
+  main { grid-template-columns: 3fr 2fr; gap: 24px; padding: 24px 0 60px; }
+  section { align-self: start; border-radius: 20px; }
+  .go { position: static; }
+}

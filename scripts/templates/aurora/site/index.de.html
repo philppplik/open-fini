@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Aurora</title>
+  <meta name="description" content="Kaffee, Zimtschnecken und Nordlicht, am Ende des Stegs.">
+  <meta name="theme-color" content="#141a3a">
+  <link rel="icon" href="img/mark.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#story">Zum Inhalt springen</a>
+
+  <header class="top">
+    <a class="brand" href="#top"><img src="img/mark.svg" width="44" height="44" alt="">Café Aurora</a>
+    <nav aria-label="Hauptmenü">
+      <a href="#karte">Karte</a>
+      <a href="#abende">Abende</a>
+      <a href="#hinkommen">Hinkommen</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <picture>
+        <source media="(max-width: 700px)" srcset="img/harbor.webp" width="900" height="1125">
+        <img class="hero__pic" src="img/island.webp" width="2000" height="1250" alt="Eine Insel am Abend: Leuchtturm, Windmühle, helle Fenster und Nordlicht über dem Berg.">
+      </picture>
+      <div class="hero__sky" aria-hidden="true"><i></i><i></i></div>
+      <div class="hero__text">
+        <h1>Der Hafen hat ein <em>neues Licht.</em></h1>
+        <p>Kaffee, Zimtschnecken und der beste Platz fürs Nordlicht. Im alten Bootshaus, am Ende des Stegs.</p>
+        <a class="button" href="#hinkommen">So findest du den Steg</a>
+      </div>
+    </section>
+
+    <section class="story" id="story">
+      <div class="story__text">
+        <h2>Eigentlich wollten wir nur das Dach flicken.</h2>
+        <p>Elf Jahre stand das Bootshaus leer. Im März haben wir das Dach geflickt, im April den alten Ofen gefunden, und im Mai saßen die Ersten mit einer Tasse in der Hand auf dem Steg.</p>
+        <p>Drinnen gibt es zwölf Plätze, draußen eine lange Bank. Wenn alles voll ist, nimm deinen Kaffee mit ans Wasser. Nur die Tasse hätten wir gern zurück.</p>
+      </div>
+      <figure>
+        <img src="img/jetty.webp" width="1100" height="825" alt="Ein Holzsteg mit einer Laterne und einem blauen Ruderboot." loading="lazy">
+        <figcaption>Das blaue Boot gehört niemandem. Setz dich rein.</figcaption>
+      </figure>
+    </section>
+
+    <section class="menu" id="karte">
+      <header>
+        <h2>Karte</h2>
+        <!-- one bun for each day, starting on Sunday; js/main.js shows today's -->
+        <p class="today" data-today="Apfelkuchen mit Kardamom|Zimtschnecke|Mohnschnecke|Kardamomknoten|Roggenbrot mit Pflaumenmus|Zimtschnecke|Mandelschnecke">Heute aus dem Ofen: <b>Zimtschnecke</b></p>
+      </header>
+      <div class="menu__lists">
+        <div>
+          <h3>Kaffee</h3>
+          <ul>
+            <li><span>Filterkaffee</span><b>3,20</b></li>
+            <li><span>Flat White</span><b>3,90</b></li>
+            <li><span>Cappuccino mit Hafer</span><b>4,10</b></li>
+            <li><span>Heiße Schokolade</span><b>3,80</b></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Aus dem Ofen</h3>
+          <ul>
+            <li><span>Zimtschnecke</span><b>2,80</b></li>
+            <li><span>Kardamomknoten</span><b>2,90</b></li>
+            <li><span>Apfelkuchen</span><b>4,20</b></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Hafenfrühstück</h3>
+          <ul>
+            <li><span>Brot, Käse, Räucherlachs, Ei</span><b>9,50</b></li>
+            <li><span>Porridge mit Beeren</span><b>6,40</b></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="evenings" id="abende">
+      <img src="img/fire.webp" width="1600" height="1200" alt="Ein Lagerfeuer zwischen Palmen, dahinter die Häuser und der Berg." loading="lazy">
+      <div class="evenings__text">
+        <h2>Wenn es dunkel wird, machen wir Feuer.</h2>
+        <ul>
+          <li><b>Donnerstag</b><span>Suppe und Geschichten vom Lotsen</span></li>
+          <li><b>Freitag</b><span>Lieder, bring deine Gitarre mit</span></li>
+          <li><b>Samstag</b><span>Um zehn geht das Licht aus, für den Himmel</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="visit" id="hinkommen">
+      <div class="visit__text">
+        <h2>An der Windmühle vorbei, dann immer der Nase nach.</h2>
+        <!-- data-day: 0 is Sunday; data-open: from and to, on the clock. js/main.js marks today -->
+        <table>
+          <caption><span data-open-now="Gerade geöffnet" data-closed-now="Gerade geschlossen">Öffnungszeiten</span></caption>
+          <tbody>
+            <tr data-days="1 2 3" data-open="9 18"><th scope="row">Montag bis Mittwoch</th><td>9 bis 18 Uhr</td></tr>
+            <tr data-days="4 5 6" data-open="9 22"><th scope="row">Donnerstag bis Samstag</th><td>9 bis 22 Uhr</td></tr>
+            <tr data-days="0" data-open="10 17"><th scope="row">Sonntag</th><td>10 bis 17 Uhr</td></tr>
+          </tbody>
+        </table>
+        <p>Altes Bootshaus, Steg 3<br><a href="mailto:hallo@cafe-aurora.example">hallo@cafe-aurora.example</a></p>
+      </div>
+      <!-- the map is a drawing: open img/map.svg in Vector Studio to change it -->
+      <figure><img src="img/map.svg" width="900" height="720" alt="Karte der Insel: Im Westen legt die Fähre an, der Weg führt an der Windmühle und am Dorfplatz vorbei zum Steg mit dem Café Aurora im Süden." loading="lazy"></figure>
+    </section>
+  </main>
+
+  <footer>
+    <img src="img/mark.svg" width="120" height="120" alt="">
+    <p class="footer__name">Café Aurora</p>
+    <p>Bis bald auf dem Steg.</p>
+  </footer>
+</body>
+</html>

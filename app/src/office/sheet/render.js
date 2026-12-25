@@ -87,6 +87,7 @@ export function chartModel(model, sheet, chart, calc, loc) {
   const header = matrix.length > 1 && matrix[0].slice(1).some((v) => typeof v === "string" && v !== "");
   const labelCol = matrix.length && matrix.some((row, i) => (header ? i > 0 : true) && typeof row[0] === "string" && row[0] !== "");
   const data = matrixToData(matrix, { header, labelCol, seriesIn: chart.seriesIn === "rows" ? "rows" : "columns" });
+  if (chart.color && data.series[0]) data.series[0] = { ...data.series[0], color: chart.color };
   return normalizeChart({ type: chart.type, title: chart.title || "", data, options: { legend: "auto", fontFamily: "Inter", radius: 2 } });
 }
 
