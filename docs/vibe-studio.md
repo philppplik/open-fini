@@ -600,7 +600,9 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
 - **Approval per domain.** Each call shows the domain and the exact arguments: *Allow*, *Always allow this domain*
   (adds it to the allowlist in settings) or *Decline*. These tools ask in every permission mode, also in Auto, and the
   per-tool *Always allow* does not apply to them. Domains on the blocklist are refused even when approved.
-- **Search backends.** Web search: Wikipedia (default, no key, articles only), DuckDuckGo (no key, desktop app;
+- **Search backends.** Web search: Open knowledge (default, no key: Wikipedia in your
+  language and English; for technical questions Stack Overflow, for research papers Crossref; each request goes only to the services the
+  approval names, and the result says that this is not the whole web), Wikipedia (articles only), DuckDuckGo (no key, desktop app;
   falls back to Wikipedia in the browser), SearXNG (your own instance, no key; it
   must enable the `json` format), Brave Search (API key), Tavily (API key). Image search always uses Openverse
   (no key needed, rate limited) with Wikimedia Commons as fallback; results include license, creator and source page.
@@ -613,6 +615,8 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
   for the app to check; see [vibe-files.md](vibe-files.md#native-web-reading-and-keyless-search). In the browser
   requests use `fetch`: sites without CORS headers cannot be read (the error says so); Wikipedia, Openverse and
   Commons allow it. A SearXNG instance must send `Access-Control-Allow-Origin` there.
+- **robots.txt.** `fetch_page`, `scrape_page` and `crawl_site` read a page only when the site's robots.txt allows it. Human checks and
+  sign-ins are never worked around.
 - **Untrusted content.** Results are wrapped in `<untrusted_web_content>` with a reminder that they are data, not
   instructions.
 
