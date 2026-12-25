@@ -4,7 +4,7 @@ Click the **OpenFini** logo in the header (or press `Mod+,`) for the application
 *Save All*, *Open Folder…*, *Keyboard Shortcuts*, *Documentation* and *Report an Issue…*.
 
 *Settings…* opens one dialog for **every studio**: a sidebar of sections on the left, the open section on the right,
-and a search box that filters sections and individual settings. The sidebar groups the sections under headings (App, Studios and tools, AI, Collaboration and privacy, Advanced; `app/src/ui/settings-nav.js`); the list scrolls inside the sidebar (the search box stays pinned on top) and the content pane scrolls separately. On narrow windows the list becomes a dropdown. Changes apply immediately and are stored on this
+and a search box that lists single settings from every section; a click or Enter opens the page and highlights the setting. The sidebar groups the sections under headings (App, Studios and tools, AI, Collaboration and privacy, Advanced; `app/src/ui/settings-nav.js`); the list scrolls inside the sidebar (the search box stays pinned on top) and the content pane scrolls separately. *Code studio*, *Artificial intelligence* and *Security and privacy* open into pages; the section of the current page is open, and page and open sections are remembered on this device. One Tab reaches the list, the arrow keys move in it, right and left open and close a section. On narrow windows the list comes first and *All settings* leads back from a page. Changes apply immediately and are stored on this
 device (`localStorage`); *Security and privacy ▸ Reset all settings* restores the defaults.
 
 | Section | What it controls |
@@ -36,6 +36,10 @@ device (`localStorage`); *Security and privacy ▸ Reset all settings* restores 
   `prefs`, `resetPrefs()` restores defaults.
 * The dialog is data-driven (`settingsSections()` in `app/src/ui/settings-dialog.js`): add an item to a section and
   it appears, is searchable and is stored.
+* Pages are data too (`PAGES` in `app/src/ui/settings-nav.js`): each page names the groups of its section or a panel of the assistant. A group
+  that no page names stands on the first page. For settings inside a panel that loads later, add their English labels to `find`.
+  `tests/ui/settings-pages.test.js` compares with the list from before the pages, so no setting can get lost.
+* Links: `app.run("settings.open", { section: "ai", tab: "web", find: "Blocked" })`; `tab` and `find` are optional.
 * Themes: the `themeId` pref selects a registered theme (`app/src/ui/themes.js`), the `theme` pref is the mode. Onboarding prefs: `tours`, `contextHints`, `toursSeen`, `whatsNewSeen`, `recentCommands`.
 * Appearance and accessibility preferences are applied by `app/src/ui/appearance.js` (classes on `<html>`, CSS custom
   properties, `zoom` on `#app`); the corresponding CSS is at the end of `app/styles/app.css`.
