@@ -327,22 +327,66 @@ a film in another program while the microphone is open.
 ## MCP server for coding agents
 
 Off by default and desktop only for the HTTP server (*Settings ▸ Artificial intelligence ▸ MCP server*;
-[mcp-server.md](mcp-server.md)). It lets agents such as Claude Code read and, if you allow it, change open Proto
-designs. `src-tauri/src/mcp_server.rs` binds the loopback address only (`127.0.0.1`, and `[::1]` on the same port
+[mcp-server.md](mcp-server.md)). It lets agents such as Claude Code read and, if you allow it, change open documents
+in every studio. `src-tauri/src/mcp_server.rs` binds the loopback address only (`127.0.0.1`, and `[::1]` on the same port
 when the system has IPv6), closes connections from any other address, and checks every request before the page sees it: the
 `Host` header must name this computer and port (DNS rebinding), a request with an `Origin` header other than the app's
 own is refused (web pages, CSRF), the body must be `application/json` with a `Content-Length` of at most 4 MiB, and
-`Authorization: Bearer` must carry the 256-bit token (constant-time comparison). Only the main window may start, stop
-or answer the server. Each client (by its name) is approved per design in a dialog that names the design (deny, read,
-read and change); it sees only the designs it was allowed (plus the active one while undecided, which asks), and each
-grant can be revoked, or the client blocked; write tools exist only after you allow changes, a write needs that
-design's change grant, and every change is one undo step named after the client and an AI log entry (comment replies
-are comments by *MCP · <client>*, shared with a room only when your role there may comment). The server reaches the
-allowed open Proto designs only: no files, no other documents, no settings, no network.
-The token is also in the endpoint file for `ofini mcp`, which is created with user-only permissions and removed when
-the server stops. `ofini mcp --file` serves only the file named on the command line, read-only unless `--write`, and
-writes through an exclusively created temporary file renamed over the original. Design text is untrusted for the
+`Authorization: Bearer` must carry the 256-bit token of a connection (only its SHA-256 is kept; constant-time comparison with every known one). Only the main window may start, stop
+or answer the server. Each agent has a connection with a token of its own; what a program calls itself decides nothing. It is
+approved per document in a dialog (deny, read, read and change) and sees only the documents it was allowed, plus the one
+in front while undecided, which asks. A permission profile per agent sets the rest: look only, work with me (default), free in chosen
+documents, free. The free ones need a confirmation, end within a day at the latest and do not carry over to a new connection. Saving files,
+steps without undo, internet, sending and publishing ask each time; internet, sending and publishing do so in every profile. Settings, keys, memory, shell, other files,
+screen control, extensions, other agents and the permissions themselves are not reachable in any profile; a tool that is not in the
+table `engine/mcp/policy.js` is not offered. A project that is a folder on disk is changed on disk, which the question says.
+Changes are one undo step named after the agent, listed with *Undo* in the settings and in the AI log, and refused when somebody else changed the document since the agent looked.
+Forgetting a connection ends its token, its sessions and waiting calls at once. The setup with the token is shown once; afterwards it is only in the
+settings of the program, where OpenFini cannot protect it. The one token that programs shared before 1.4.0 goes on as *Earlier connection*, without
+its old permissions, until you forget it; only this one is also in the endpoint file for `ofini mcp`, which is created with user-only permissions and
+removed when the server stops. `ofini mcp --file` serves only the file named on the command line, read-only unless `--write`, and
+writes through an exclusively created temporary file renamed over the original. Document text is untrusted for the
 agent too; OpenFini cannot stop an agent from obeying text it reads, so review its changes.
+
+A permission is checked again right before each change, and a yes counts for one call and one state of the document. Files whose names stand for
+keys and passwords (`.env`, `id_rsa`, `.git-credentials`, `.aws/`, `secrets.json`, …) are closed to agents. In a folder on disk, files that other programs
+run ask each time: every file and folder whose name starts with a dot, except a few harmless ones, and known names such as `package.json`,
+`Makefile` or `CLAUDE.md` (`engine/mcp/files.js`). The check and the tool use the same normalized path; names are compared without case, invisible
+characters and look-alike forms (Unicode NFKC), and a path that is too long or unclear (a short name such as `ENV~1`, a colon) is refused. A link
+between a design and a website does not touch files with keys or, in a folder on disk, files that other programs run, also when it syncs later. A
+link that an agent made stops in both directions while that agent may not change the design and the website (denied, read only, paused,
+blocked, forgotten); link them again to make it yours. A website that an agent changed has no internet in its preview and works on a copy of its
+data until you allow it. That ends when an agent changes the website again, when a link carries an agent's part of a design into it, and when files get
+back what they once held: undo by the agent or on its card, undo and redo in the editor or of the assistant, checkpoints, Git. An agent always
+tries a page out without internet and on a copy of its data.
+
+Undo steps, versions and the activity of agents have limits of their own. Before an agent's change OpenFini saves a version of the document when the
+undo history is more than half full (in bytes) and you made steps since the last such version; if that fails, nothing is changed. No agent
+can remove this version except by a newer one of the same kind, which is made only after you worked on the document again; the last ten of a
+document stay. Your own versions replace them when you reach the limit of 30 for a document.
+
+What this does not cover:
+
+* Files are judged by their names. Keys in a file with an ordinary name are readable, a program with its own file names without a dot is not
+  known, and ordinary source files of a project you build and start yourself run too: look at the changes first.
+* The preview without internet blocks requests, frames, navigation, windows, forms and downloads. It does not cover WebRTC and DNS prefetching, which
+  browsers do not put under a content security policy. *Open in browser* shows the page with your browser's rules and with internet.
+* *Pause* stops waiting calls and scripts between their steps. A single tool that already runs finishes; its change can be undone.
+* One call that adds more to the undo history than its limit (96 MB) allows can push out your oldest steps. A version is saved
+  before a call only as described above, so with a history that is less than half full there is none.
+* Steps you make while an agent's call runs are told apart by the mouse, pen or keyboard event they come from. What such an event only starts
+  (a dialog, a file that loads, a delayed save, an edit inside the website preview), and what you change with the mouse wheel, can end up in the agent's step, and is undone with it.
+* A design that you linked to a website yourself writes its code there after each change, also after one by an agent that may change only the design.
+* A link or chart that an agent made belongs to the document it was made with (its id in the `.ofini` file, which copies of the file share). For
+  another document, link the design again; *Refresh chart data* finds the spreadsheet by its name. While OpenFini has not loaded the
+  permissions of agents (MCP server off since the start), a link made by an agent waits.
+* In a shared room nobody sees whether a person or their agent wrote a change. The first live change of a website that arrives from the room takes
+  the internet and the saving from your preview, like a change by an agent. After you allow it, later changes from the room stay allowed.
+  Images and other binary files, and deleted files, are not sent live. A website you open from a room brings its mark along if the sender's copy
+  has one; otherwise protected mode applies.
+* Another program that runs as you can read the token files of your agents, or take the server's port after OpenFini ends. `ofini mcp` sends nothing
+  when the app that wrote the address no longer runs. It recognizes the app by its process id only: when OpenFini crashed and the system gave
+  that id to another program, this is not noticed, and the token goes to whatever listens on the old port. Programs set up with an address instead of `ofini` do not check it at all.
 
 ## ZIP files
 

@@ -5,7 +5,7 @@
 import { h } from "../../core/util.js";
 import { renderMarkdown } from "./markdown.js";
 
-const FENCE = /^\s*```/gm;
+const FENCE = /^[ \t]*```/gm;
 
 /** Up to where `text` cannot change its look any more: after a blank line, outside of code, before a plain paragraph or heading. */
 export function stableEnd(text, from = 0) {
@@ -23,7 +23,7 @@ export function closeOpen(text) {
   const line = text.slice(text.lastIndexOf("\n") + 1);
   if ((line.match(/`/g) || []).length % 2) return line.endsWith("`") ? text.slice(0, -1) : `${text}\``;
   if ((line.match(/\*\*/g) || []).length % 2) return line.endsWith("**") ? text.slice(0, -2) : `${text.replace(/\*$/, "")}**`;
-  return text.replace(/\[([^\]\n]*)\]\([^)\s]*$/, "$1");
+  return text.replace(/\[([^\]\n]{0,500})\]\([^)\s]*$/, "$1");
 }
 
 export function createStream(el, { instant = () => false, onGrow = () => {} } = {}) {

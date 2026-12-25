@@ -1,6 +1,6 @@
 {
-  "$comment": "Raised for the visible side of the assistant in 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3756.0, total 4961.9). About 40 KiB: the 3D island template is built in a worker, whose bundle holds its own copy of that code, so opening it no longer blocks the app. The rest: activity in the status bar, the state line, live transcript, pointer, queue and summary of Vibe, loaded with Vibe. The start-up budget did not change (measured: 310.8).",
-  "shellJsGzipKiB": 3758,
+  "$comment": "Set for the third part of 1.4.0-beta.3 to the measured size plus about 2 KiB: the sound engine (Rust as WebAssembly, loaded with a song), long runs of the assistant with its status, transcript and queue, the World worker, Markdown of models in Office, settings pages with a search. Start-up unchanged (measured: 308.9).",
+  "shellJsGzipKiB": 3869,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4964
+  "totalGzipKiB": 5183
 }

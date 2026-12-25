@@ -162,7 +162,7 @@ export function powerTools(app, ctx) {
       if (doc0 && app.doc === doc0) {
         merged = mergeSince(doc0.history, mark, a.label || "AI: Plan");
         const top = doc0.history.entries[doc0.history.index - 1];
-        if (merged && top && doc0.history.tag && !top.tag) top.tag = doc0.history.tag;
+        if (merged && top && doc0.history.tag && !top.tag && !top.person) top.tag = doc0.history.tag;
       }
       const json = JSON.stringify(out);
       const steps = json.length > 30000 ? out.map((x) => ({ id: x.id, tool: x.tool, ok: x.ok, ...(x.error ? { error: x.error } : {}), ...(x.result && typeof x.result === "object" && x.result.id ? { id_: x.result.id } : {}) })) : out;
@@ -257,7 +257,7 @@ export function powerTools(app, ctx) {
       if (app.doc === doc) {
         mergeSince(doc.history, mark, "AI: Apply to many");
         const top = doc.history.entries[doc.history.index - 1];
-        if (top && doc.history.tag && !top.tag) top.tag = doc.history.tag;
+        if (top && doc.history.tag && !top.tag && !top.person) top.tag = doc.history.tag;
       }
       return { matched: ids.length, ids: ids.slice(0, 200) };
     }),

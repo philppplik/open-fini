@@ -72,3 +72,14 @@ test("wrong options are refused before anything changes", async () => {
   await assert.rejects(run(design, { svg: SVG, unit: "inch" }));
   await assert.rejects(run(design, { svg: SVG, width: -1 }));
 });
+
+test("newDocument: the page has the size of the drawing, in the studio that is open", async () => {
+  const from = async (studio, options) => (await run({ ...design, studio }, { svg: SVG, name: "Card", newDocument: true, ...options })).calls;
+  const [opened, placed] = await from("pixel", { width: 400, height: 200 });
+  assert.deepEqual([opened.name, opened.args], ["new_document", { name: "Card", width: 400, height: 200, studio: "pixel" }]);
+  assert.equal(placed.name, "placeSvg");
+  assert.deepEqual((await from("scene", { width: 25.4, height: 50.8, unit: "mm" }))[0].args, { name: "Card", width: 96, height: 192, studio: "layout" });
+  assert.equal((await from("scene", { width: 10, height: 10 }))[0].args.studio, "vector");
+  await assert.rejects(from("layout", { width: 400 }), /width and height/);
+  await assert.rejects(from("layout", { width: 20000, height: 10 }), /16,000/);
+});

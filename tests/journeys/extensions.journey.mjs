@@ -167,4 +167,40 @@ export const journeys = [
       await j.until(() => window.openfini.doc.history.entries.length === 1, "one undo step in the new document");
     },
   },
+  {
+    name: "extension-pictures",
+    options: { studio: "vector" },
+    async run(j) {
+      await design(j, "vector");
+      await installBundled(j, "app-icons", "mockup-frames");
+      // the save dialog of the system is replaced: what would be written is kept
+      await j.eval(() => {
+        window.saved = [];
+        window.showSaveFilePicker = async (o) => ({ name: o.suggestedName, createWritable: async () => ({ write: async (d) => window.saved.push(new Blob([d])), close: async () => {}, abort: async () => {} }) });
+      });
+      const icons = await openPanel(j, "app-icons");
+      await icons.until(() => document.querySelectorAll(".k-result canvas").length === 8, "the icons in the preview");
+      await icons.click(".k-actions button.primary");
+      await icons.until(() => document.querySelector(".k-note").textContent === "Saved.", "the ZIP file", 15000);
+      const zip = await j.eval(async () => {
+        const u = new Uint8Array(await window.saved[0].arrayBuffer());
+        const d = new DataView(u.buffer);
+        const out = {};
+        for (let at = 0; d.getUint32(at, true) === 0x04034b50; ) {
+          const [n, len] = [d.getUint32(at + 18, true), d.getUint16(at + 26, true)];
+          const name = new TextDecoder().decode(u.subarray(at + 30, at + 30 + len));
+          const file = u.slice(at + 30 + len, at + 30 + len + n);
+          if (/png$|ico$/.test(name)) out[name] = await createImageBitmap(new Blob([file], { type: name.endsWith("ico") ? "image/x-icon" : "image/png" })).then((b) => b.width);
+          at += 30 + len + n;
+        }
+        return out;
+      });
+      j.equal(zip, { "website/favicon.ico": 48, "website/icon-192.png": 192, "website/icon-512.png": 512, "website/icon-maskable-512.png": 512, "website/apple-touch-icon.png": 180 }, "pictures in the ZIP file");
+      const m = await openPanel(j, "mockup-frames");
+      await m.until(() => document.querySelector(".k-svg"), "the preview");
+      await m.click(".k-actions button.primary");
+      await j.until(() => window.openfini.doc.name === "Mockup" && window.openfini.page.root.children.length === 1, "the mockup", 15000);
+      await j.until(() => window.openfini.doc.history.entries.length === 1, "one undo step in the new document");
+    },
+  },
 ];

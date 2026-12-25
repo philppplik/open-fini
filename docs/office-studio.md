@@ -38,12 +38,22 @@ recognized and you get an honest explanation instead of a broken import (see [No
   *Format ▸ Update Style to Match Selection*) makes the caret paragraph's direct formatting part of its style.
 * **Outline**: the *Outline* tab lists the headings; click one to jump there.
 * **Lists**: bullets and numbers with nine levels (`Tab` / `Shift+Tab`); `Enter` in an empty item ends the list.
-* **Tables**: insert with the grid picker; `Tab` moves to the next cell (and adds a row at the end). *Table* menu or
-  right-click: insert / delete rows and columns, merge (select across cells) and split cells, header row, cell
-  shading, borders, **Table Styles…** (see below), *Sort Rows Ascending / Descending by This Column* (numbers sort
+* **Tables**: insert with the grid picker; `Tab` moves to the next cell (and adds a row at the end). The table with the
+  caret shows thin bars at its top and left edge: click one to select the column or row (drag or Shift+click for
+  several), the corner for the whole table. A small toolbar then inserts, moves, sizes and deletes. The two **+**
+  buttons add a row or column at the end. **Drag a border** to change a column width or row height (Escape cancels),
+  double-click a column border to fit the column to its text. With several cells selected, `Delete` empties them,
+  typing replaces them, `Backspace` on the whole table removes it, and copying keeps the cells. To write above a table
+  that starts the document, press the up arrow in its first row (or Enter at its very start). *Table* menu or
+  right-click: the same by keyboard, exact sizes with *Size ▸ Row Height and Column Width…*, merge (select across
+  cells) and split cells, header row, cell shading, borders, **Table Styles…** (see below), *Sort Rows Ascending / Descending by This Column* (numbers sort
   numerically; the header and a total row stay put), *Add Total Row* (sums every numeric column, keeping decimals
   and thousands separators), *Distribute Columns Evenly* and *Fit Table to Page Width*. Sorting and totals refuse
   tables with merged cells.
+* **Charts**: *Insert ▸ Chart…* draws columns, bars, lines, areas, pies and more from the table at the caret or from
+  numbers you type or paste; double-click the chart to change it. The chart is a picture with its numbers behind it:
+  `.ofini` keeps both, DOCX, ODT, RTF, HTML and PDF keep the picture (not an editable Word chart). It does not follow
+  later changes of the table.
 * **Images**: *Insert ▸ Image…*, paste, or drag and drop PNG, JPEG, GIF, WebP or SVG. Images are inline (they flow
   with the text). Double-click an image for its size, alternative text and **text wrapping** (in line, float left or
   float right with the text flowing around it).
@@ -205,6 +215,12 @@ style sets, table styles, sections, text boxes, a table of contents, captions an
 `accessibility-check-document`, `translate-document-keeping-format`, `meeting-notes`, `design-document`. With AI enabled, the editor's right-click menu has *AI ▸
 Improve writing, Fix spelling and grammar, Summarize, Translate…, Change tone…* for the selection (or the whole
 document).
+
+Text that a model writes goes through one translation (`app/src/engine/office/ai-text.js`) before it enters a document, whichever way it
+comes: tools of Vibe, agents and MCP clients, or *Insert into the document* in the chat. Headings, lists, tables, quotes, links, code and
+footnotes become real content, formulas become readable text, a literal `\n` becomes a line break and a fence around the whole answer goes.
+Presentation keeps bold, italic and list levels; Spreadsheet, Whiteboard, notes and comments get plain text. Text you type is never changed;
+pasted Markdown is only offered for formatting.
 
 ## Architecture
 

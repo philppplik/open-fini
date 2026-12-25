@@ -50,6 +50,7 @@ export class LiveView extends Emitter {
     this.base = null; // what the camera looked like after our last move
     this.seen = null; // latest edit in the document's history
     this.could = null; // canFollow at the last look
+    this.size = null; // of the canvas at the last look
     this.timer = 0;
     this.raf = 0;
     this.next = 0;
@@ -243,6 +244,15 @@ export class LiveView extends Emitter {
     const cam = this.#try((a) => a.camera?.(this.app));
     if (this.following && cam && this.base && cam[0] === this.base[0] && cam[1] !== this.base[1]) this.release();
     if (cam) this.base = cam;
+    // the canvas got another size (a narrower window, the voice bar): the place may be outside now
+    const o = this.#try((a) => a.el(this.app).getBoundingClientRect());
+    const size = o && `${Math.round(o.width)}x${Math.round(o.height)}`;
+    if (size && this.size && size !== this.size && this.place) {
+      this.pending = true;
+      this.until = Math.max(this.until, Date.now() + 1200);
+      this.raf ||= requestAnimationFrame(() => this.#draw());
+    }
+    this.size = size;
     const said = this.session ? this.now(this.session).text : "";
     if (said !== this.said) (this.said = said), this.emit("change");
     if (this.could !== this.canFollow) (this.could = this.canFollow), this.emit("change");

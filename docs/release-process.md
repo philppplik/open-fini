@@ -13,7 +13,7 @@ pre-release suffix such as `0.3.0-beta.1`.
 | --- | --- | --- | --- |
 | Minor, `1.4.0` | New features | on `main` | *Latest* |
 | Patch, `1.3.4` | Only fixes for the current release | on `release/1.3.4`, branched from the last tag; the fix goes to `main` as well | *Latest* |
-| Beta, `1.4.0-beta.2` | Trying out the next minor version, counted from 1 | on `main` | *Pre-release*, never offered as an update |
+| Beta, `1.4.0-beta.2` | Trying out the next minor version, counted from 1 | on `main` | *Pre-release*, never offered as an update ([why](updates.md#pre-releases)) |
 
 Patches of the current release can therefore appear between betas of the next one. Every published version stays; a number
 is never used twice, and at most one draft is open at a time.
@@ -65,7 +65,7 @@ Release
       A failed matrix job can be re-run on its own; uploads replace earlier files of the same name.
 - [ ] Open the **draft** release. Expect these assets: `OpenFini_<v>_x64-setup.exe`, `.msi` (stable
       releases only), `OpenFini_<v>_arm64-setup.exe`, two `.dmg`, three Linux packages for each of
-      x64 and ARM64, `OpenFini-<v>-pwa.zip`, `openfini-relay.mjs` (the one-file collaboration relay) and
+      x64 and ARM64, the update files (`latest.json` with all six platforms, two `.app.tar.gz`, `.sig` files), `OpenFini-<v>-pwa.zip`, `openfini-relay.mjs` (the one-file collaboration relay) and
       `SHA256SUMS.txt`.
 - [ ] Run the branded Windows installer once (wizard pages render with the sidebar and header, the
       "Windows integration" page works, finish-page checkboxes, uninstall with and without "Delete the
@@ -73,10 +73,13 @@ Release
 - [ ] Download and start at least one installer per operating system. On a machine without the
       development tools: install, double-click a `.ofini` file, check the window title and an
       "Open With" from the file manager, then uninstall.
-- [ ] Edit the notes and click **Publish release** (tick *Set as a pre-release* if the tag has a suffix).
+- [ ] Edit the notes and click **Publish release** (*Set as a pre-release* must be ticked if the tag has a suffix, or
+      stable users are offered the beta).
 
 After publishing
 
+- [ ] `gh api repos/philppplik/open-fini/releases/latest --jq .tag_name` names the highest **stable** version, also after a
+      pre-release or a patch for an older line. Installed apps ask for this one ([updates.md](updates.md#pre-releases)).
 - [ ] Pages already redeployed from the push to `main`; confirm the hosted app shows the new version.
       Existing PWA users see the "update ready" prompt.
 - [ ] Update the status column in `docs/platform-support.md` for platforms you verified.
@@ -145,9 +148,9 @@ Packages are not signed. Users verify downloads with `SHA256SUMS.txt`. The workf
 build provenance attestation for the release assets (`gh attestation verify <file> --repo
 philppplik/open-fini`).
 
-## In-app updates (optional)
+## In-app updates
 
-With the secret `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) and the variable
+The key is set since 1.4.0-beta.3; the workflow *Update signing key* proves that it fits. With the secret `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) and the variable
 `TAURI_UPDATER_PUBKEY` the workflow builds signed update artifacts and attaches `latest.json` to the release; without them it
 warns and releases as before. Setup and verification: [updates.md](updates.md).
 

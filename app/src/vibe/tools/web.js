@@ -2,7 +2,7 @@
 import { tool, S } from "./helpers.js";
 import { Doc } from "../../core/doc.js";
 import { ensureWeb, createdProjects } from "../../core/web.js";
-import { secret } from "../disk-files.js";
+import { hiddenFile } from "../disk-files.js";
 import * as E from "../../engine/web/index.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,9 +39,6 @@ export function webTools(app) {
     return `${e.tag}${E.getAttr(e, "id") ? `#${E.getAttr(e, "id")}` : ""}${cls.length ? `.${cls.join(".")}` : ""}${text ? ` “${text}”` : ""}`;
   };
 
-  // files with keys and passwords of a folder on disk stay out of requests unless the person allows it
-  const hidden = (path) => !app.prefs.aiReadSecrets && secret(path);
-
   return [
     tool("create_website", "Creates a new website project (HTML, CSS, JavaScript) from a template or from your own files, and opens the Code studio. For an app with a database use create_app; to only design how it looks, Proto. Templates: blank, landing, portfolio, blog, docs, link-in-bio, plus framework, Markdown and PWA starters, static sites, apps, games and library starters (call list_templates).", {
       name: S.str("Project name"), template: S.str("Template id", { enum: [...E.TEMPLATES.map((t) => t.id), ...E.STARTERS.map((t) => t.id)] }),
@@ -72,7 +69,7 @@ export function webTools(app) {
       path: S.str("File path, e.g. css/style.css"), startLine: S.num("First line", { minimum: 1 }), endLine: S.num("Last line", { minimum: 1 }),
     }, ["path"], async (a) => {
       const ws = await workspace({ show: false });
-      if (ws.web.disk && hidden(E.normalizePath(a.path))) throw new Error(`“${a.path}” usually holds keys or passwords, so it is not sent to the AI provider. The user can allow it in Settings ▸ Code studio. Continue without it.`);
+      if (hiddenFile(app, ws.web, a.path)) throw new Error(`“${a.path}” usually holds keys or passwords, so it is not sent to the AI provider. The user can allow it in Settings ▸ Code studio. Continue without it.`);
       const text = ws.web.text(a.path);
       if (text == null) throw new Error(`“${a.path}” does not exist or is not a text file. Call list_files.`);
       const lines = text.split("\n");
@@ -133,7 +130,7 @@ export function webTools(app) {
     }, ["query"], async (a) => {
       const ws = await workspace({ show: false });
       const { searchFiles } = await import("../utility-lib.js");
-      const files = ws.web.disk ? [...(await ws.web.peekAll())].filter(([p]) => !hidden(p)).map(([path, text]) => ({ path, text })) : ws.web.paths.filter((p) => ws.web.isText(p)).map((p) => ({ path: p, text: ws.web.text(p) }));
+      const files = ws.web.disk ? [...(await ws.web.peekAll())].filter(([p]) => !hiddenFile(app, ws.web, p)).map(([path, text]) => ({ path, text })) : ws.web.paths.filter((p) => ws.web.isText(p) && !hiddenFile(app, ws.web, p)).map((p) => ({ path: p, text: ws.web.text(p) }));
       const matches = searchFiles(files, a.query, { regex: a.regex, caseSensitive: a.caseSensitive, glob: a.glob, max: a.max || 50 });
       return { matches, files: files.length, note: matches.length ? undefined : "No matches." };
     }, { readOnly: true }),

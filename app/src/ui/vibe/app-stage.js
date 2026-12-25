@@ -12,15 +12,19 @@ import { iconEl } from "../toolbox.js";
 import { platform } from "../../platform/index.js";
 import { appMeta, usesData } from "../../appdata/module.js";
 import { dedupe, reportText } from "../../vibe/feedback.js";
-import { appDocument, watchFrame, FRAME_SANDBOX } from "./app-check.js";
+import { internetBlocked } from "../../core/security.js";
+import { internetBanner } from "../protected-banner.js";
+import { appDocument, watchFrame } from "./app-check.js";
 
 const where = (p) => (p.file ? `${p.file}${p.line ? `:${p.line}` : ""}: ` : "");
 
 export function createAppStage(vs, wrap, size) {
   const { app, session } = vs;
   const strip = h("div.of-vapp.hidden", { role: "status" });
-  const card = h("div.of-vappcard.hidden");
   let doc = null;
+  const listeners = [];
+  const banner = internetBanner({ ws: { get doc() { return doc; } }, on: (_e, f) => listeners.push(f), rebuild: () => ((shown = ""), api.render(doc)) });
+  const card = h("div.of-vappcard.hidden");
   let shown = ""; // what the frame shows: data the app writes does not reload it
   let problems = [];
   let server = null;
@@ -31,9 +35,9 @@ export function createAppStage(vs, wrap, size) {
   const drop = (x) => (x?.off(), x?.frame.remove());
 
   /** Loads a version of the page and swaps it in. */
-  async function show(html, first) {
+  async function show({ html, sandbox }, first) {
     const { web } = doc;
-    const frame = h("iframe.of-vcv__site", { sandbox: FRAME_SANDBOX, title: t("App preview"), referrerpolicy: "no-referrer" });
+    const frame = h("iframe.of-vcv__site", { sandbox, title: t("App preview"), referrerpolicy: "no-referrer" });
     let found = first;
     let ready;
     const loaded = new Promise((r) => (ready = r));
@@ -47,7 +51,7 @@ export function createAppStage(vs, wrap, size) {
     if (live) frame.classList.add("waiting");
     wrap.append(frame);
     size();
-    if (usesData(web)) (await import("../../appdata/host.js")).serveFrame(frame, web);
+    if (usesData(web)) (await import("../../appdata/host.js")).serveFrame(frame, web, { scratch: internetBlocked(doc) });
     frame.srcdoc = html;
     if (live) await Promise.race([loaded, new Promise((r) => setTimeout(r, 1500))]);
     if (doc?.web !== web) return drop(next);
@@ -126,8 +130,8 @@ export function createAppStage(vs, wrap, size) {
     paint();
   }
 
-  return {
-    strip,
+  const api = {
+    strip: h("div.of-vapps", banner, strip),
     card,
     reload: () => ((shown = ""), doc && (problems = [])),
     async render(next) {
@@ -146,16 +150,18 @@ export function createAppStage(vs, wrap, size) {
       if (node) {
         drop(live);
         live = null;
+        banner.classList.add("hidden");
         await renderServer(next);
         return "card";
       }
       server = null;
       const page = appDocument(app, doc);
-      const key = page.html;
+      const key = `${internetBlocked(doc)} ${page.html}`;
       if (key !== shown) {
         shown = key;
-        await show(page.html, page.problems);
+        await show(page, page.problems);
       }
+      listeners.forEach((f) => f());
       paint();
       return "site";
     },
@@ -165,8 +171,10 @@ export function createAppStage(vs, wrap, size) {
       doc = null;
       server = null;
       shown = "";
+      banner.classList.add("hidden");
       strip.classList.add("hidden");
       card.classList.add("hidden");
     },
   };
+  return api;
 }

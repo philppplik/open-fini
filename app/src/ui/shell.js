@@ -31,7 +31,7 @@ export function createShell(app, root) {
 
   // ---- header: brand, menus, studio switcher, quick actions
   // The brand opens the application menu: settings, save all, shortcuts, about …
-  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": "OpenFini menu" }), "aria-haspopup": "menu" }, h("span.of-brand__logo", h("img", { src: "./icons/mark-white.svg", alt: "", width: 16, height: 16 })), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
+  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": "OpenFini menu" }), "aria-haspopup": "menu" }, h("span.of-logo.of-brand__logo", { "aria-hidden": "true" }), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
   const brand = h("sl-dropdown.of-brandmenu", { distance: 4, hoist: true }, brandBtn);
   brand.addEventListener("sl-show", (e) => {
     if (e.target !== brand) return;
@@ -157,6 +157,19 @@ export function createShell(app, root) {
   };
   for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncWorld);
 
+  // Sound Studio (Labs: studios/sound.js, sound/index.js), loaded on first use like the others
+  const soundArea = h("div.of-soundarea", { hidden: true });
+  canvasArea.append(soundArea);
+  const syncSound = () => {
+    soundArea.hidden = app.studio !== "sound";
+    if (app.studio !== "sound" && !app.soundUI) return;
+    import("../sound/index.js").then((m) => m.syncSound(app, soundArea)).catch((err) => {
+      console.error(err);
+      app.toast(t("The Sound Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
+    });
+  };
+  for (const ev of ["studio", "doc", "docs"]) app.on(ev, syncSound);
+
   let codeModule = null;
   let mountedCode = null;
   async function syncCode() {
@@ -209,7 +222,7 @@ export function createShell(app, root) {
     undo.disabled = !app.isEnabled("edit.undo");
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
-    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world");
+    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world" || app.studio === "sound");
     layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;
@@ -247,7 +260,7 @@ export function createShell(app, root) {
         return newDocumentDialog(app, d);
       }
       case "preferences":
-        return preferencesDialog(app, d.section, { tab: d.tab });
+        return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
       case "about":
         return aboutDialog(app);
       case "shortcuts":
@@ -282,7 +295,7 @@ function createWelcome(app) {
   const el = h(
     "div.of-welcome",
     h("div.of-welcome__inner",
-      h("img", { src: "./icons/icon.svg", alt: "", width: 84, height: 84 }),
+      h("span.of-logo", { "aria-hidden": "true" }),
       h("h1", "OpenFini"),
       h("p", { "data-i18n": "Design, code and publish — in one lightweight app." }, t("Design, code and publish — in one lightweight app.")),
       cards,

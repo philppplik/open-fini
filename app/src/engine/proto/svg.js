@@ -3,10 +3,10 @@
 //
 // The layer is resolved (engine/proto/resolve.js: instances, variables in the chosen modes, styles) and laid out by the
 // pure solver (engine/proto/layout.js) inside its top-level frame, so fill and hug sizes come out as on the canvas;
-// then every visible layer is drawn from the resolved fields: fills (solid, linear and radial gradients, images),
+// then every visible layer is drawn from the resolved fields: fills (solid, gradients, meshes, images),
 // strokes (inside, center, outside, per-side widths), corner radii, drop shadows, layer blur, opacity, blend modes,
 // rotation, clipping, vector paths and lines, and text from the solver's lines. The result is **approximate**: text
-// uses the PDF base-14 metrics (no kerning, no real fonts), conic gradients are drawn with their first color, inner
+// uses the PDF base-14 metrics (no kerning, no real fonts), conic gradients are drawn as wedges, inner
 // shadows, shadow spread and background blur are left out. Those omissions are listed in `notes`.
 //
 // Public API
@@ -18,7 +18,9 @@
 //   withModes(model, topId, modes) → model
 import { createResolver } from "./resolve.js";
 import { layout } from "./layout.js";
-import { textStyleOf, fontStack, hexAlpha } from "./css.js";
+import { textStyleOf, fontStack, hexAlpha, bordersOf, visibleStrokes, layoutOf, nodeCss, fadedMesh } from "./css.js";
+import { fillsMarkup } from "./codegen/svg-fills.js";
+import { meshPng } from "../paint/mesh-image.js";
 import { field } from "./schema.js";
 import { ancestors } from "./tree.js";
 
@@ -40,15 +42,23 @@ function paint(attr, hex, opacity = 1) {
   return `${attr}="${c.slice(0, 7)}" ${attr}-opacity="${f(a)}"`;
 }
 
+/** Corner radii made to fit the box as CSS does: all shrink by the same factor. */
+function fitRadii(w, h, radii) {
+  const [a, b, c, d] = radii;
+  const k = Math.min(1, w / (a + b || 1), w / (c + d || 1), h / (a + d || 1), h / (b + c || 1));
+  return radii.map((r) => r * k);
+}
+
 /** A rounded rectangle as SVG: a <rect> for equal radii, a path otherwise. */
 function roundRect(x, y, w, h, radii, attrs) {
   w = Math.max(0, w);
   h = Math.max(0, h);
-  const lim = Math.min(w, h) / 2;
-  const [tl, tr, br, bl] = radii.map((r) => Math.max(0, Math.min(lim, r)));
+  const [tl, tr, br, bl] = fitRadii(w, h, radii);
   if (tl === tr && tr === br && br === bl) return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"${tl ? ` rx="${f(tl)}"` : ""} ${attrs}/>`;
-  const d = `M${f(x + tl)} ${f(y)}H${f(x + w - tr)}${tr ? `A${f(tr)} ${f(tr)} 0 0 1 ${f(x + w)} ${f(y + tr)}` : ""}V${f(y + h - br)}${br ? `A${f(br)} ${f(br)} 0 0 1 ${f(x + w - br)} ${f(y + h)}` : ""}H${f(x + bl)}${bl ? `A${f(bl)} ${f(bl)} 0 0 1 ${f(x)} ${f(y + h - bl)}` : ""}V${f(y + tl)}${tl ? `A${f(tl)} ${f(tl)} 0 0 1 ${f(x + tl)} ${f(y)}` : ""}Z`;
-  return `<path d="${d}" ${attrs}/>`;
+  return `<path d="${roundPath(x, y, w, h, [tl, tr, br, bl])}" ${attrs}/>`;
+}
+function roundPath(x, y, w, h, [tl, tr, br, bl]) {
+  return `M${f(x + tl)} ${f(y)}H${f(x + w - tr)}${tr ? `A${f(tr)} ${f(tr)} 0 0 1 ${f(x + w)} ${f(y + tr)}` : ""}V${f(y + h - br)}${br ? `A${f(br)} ${f(br)} 0 0 1 ${f(x + w - br)} ${f(y + h)}` : ""}H${f(x + bl)}${bl ? `A${f(bl)} ${f(bl)} 0 0 1 ${f(x)} ${f(y + h - bl)}` : ""}V${f(y + tl)}${tl ? `A${f(tl)} ${f(tl)} 0 0 1 ${f(x + tl)} ${f(y)}` : ""}Z`;
 }
 
 function radiiOf(node) {
@@ -79,44 +89,30 @@ class Painter {
     this.notes.add(s);
   }
 
+  /** The outline of a box layer as path data. */
+  outline(r, b) {
+    if (r.type !== "ellipse") return roundPath(b.x, b.y, b.w, b.h, fitRadii(b.w, b.h, radiiOf(r.node)));
+    const [rx, ry] = [b.w / 2, b.h / 2];
+    return `M${f(b.x)} ${f(b.y + ry)}A${f(rx)} ${f(ry)} 0 1 1 ${f(b.x + b.w)} ${f(b.y + ry)}A${f(rx)} ${f(ry)} 0 1 1 ${f(b.x)} ${f(b.y + ry)}Z`;
+  }
+
   /** The SVG shape of a layer's outline (for fills, clips and shadows), offset by `grow` on every side. */
   shape(r, b, attrs, grow = 0) {
     if (r.type === "ellipse") return `<ellipse cx="${f(b.x + b.w / 2)}" cy="${f(b.y + b.h / 2)}" rx="${f(Math.max(0, b.w / 2 + grow))}" ry="${f(Math.max(0, b.h / 2 + grow))}" ${attrs}/>`;
-    const radii = radiiOf(r.node).map((x) => (x > 0 ? Math.max(0, x + grow) : 0));
+    const radii = fitRadii(b.w, b.h, radiiOf(r.node)).map((x) => (x > 0 ? Math.max(0, x + grow) : 0));
     return roundRect(b.x - grow, b.y - grow, b.w + 2 * grow, b.h + 2 * grow, radii, attrs);
   }
 
-  gradient(fill, b) {
-    const stops = (Array.isArray(fill.stops) ? fill.stops : [])
-      .map((s) => {
-        const c = hexAlpha(s?.color, numOr(fill.opacity, 1));
-        if (!c) return null;
-        const op = c.length === 9 ? ` stop-opacity="${f(parseInt(c.slice(7), 16) / 255)}"` : "";
-        return `<stop offset="${f(Math.max(0, Math.min(1, numOr(s.at, 0))))}" stop-color="${c.slice(0, 7)}"${op}/>`;
-      })
-      .filter(Boolean);
-    if (!stops.length) return null;
-    const id = this.id("g");
-    if (fill.type === "linear") {
-      // CSS angles: 0deg points up, 90deg right; the gradient line spans the box's projection on that direction
-      const a = (numOr(fill.angle, 180) * Math.PI) / 180;
-      const dx = Math.sin(a);
-      const dy = -Math.cos(a);
-      const len = Math.abs(b.w * dx) + Math.abs(b.h * dy);
-      const cx = b.x + b.w / 2;
-      const cy = b.y + b.h / 2;
-      this.defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(cx - (dx * len) / 2)}" y1="${f(cy - (dy * len) / 2)}" x2="${f(cx + (dx * len) / 2)}" y2="${f(cy + (dy * len) / 2)}">${stops.join("")}</linearGradient>`);
-    } else {
-      // radial: an ellipse through the farthest corner (CSS `radial-gradient(at x y, …)`), in box units
-      const [px, py] = Array.isArray(fill.center) ? [numOr(fill.center[0], 0.5), numOr(fill.center[1], 0.5)] : [0.5, 0.5];
-      const r = Math.hypot(Math.max(px, 1 - px), Math.max(py, 1 - py));
-      this.defs.push(`<radialGradient id="${id}" cx="${f(px)}" cy="${f(py)}" r="${f(r)}">${stops.join("")}</radialGradient>`);
-    }
-    return `url(#${id})`;
-  }
-
-  imageFill(r, b, fill) {
+  /** A picture or mesh fill of the box `b`, clipped to an SVG shape. */
+  imageFill(shape, b, fill) {
     const media = this.model.media?.[fill.media];
+    if (fill.type === "mesh") {
+      const bytes = meshPng(fadedMesh(fill));
+      if (!bytes) return "";
+      const id = this.id("c");
+      this.defs.push(`<clipPath id="${id}">${shape}</clipPath>`);
+      return `<image href="data:image/png;base64,${bytesToBase64(bytes)}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" preserveAspectRatio="none" clip-path="url(#${id})"/>`;
+    }
     if (!isObj(media)) return "";
     let href;
     const mode = this.opts.media || "embed";
@@ -127,15 +123,15 @@ class Painter {
     const [px, py] = Array.isArray(fill.pos) ? fill.pos : [0.5, 0.5];
     const al = (v) => (numOr(v, 0.5) < 0.34 ? "Min" : numOr(v, 0.5) > 0.66 ? "Max" : "Mid");
     const clip = this.id("c");
-    this.defs.push(`<clipPath id="${clip}">${this.shape(r, b, "")}</clipPath>`);
+    this.defs.push(`<clipPath id="${clip}">${shape}</clipPath>`);
     const op = numOr(fill.opacity, 1) < 1 ? ` opacity="${f(numOr(fill.opacity, 1))}"` : "";
     if (fit === "none" || fit === "tile") {
       const w = numOr(media.w, b.w);
       const h = numOr(media.h, b.h);
       if (fit === "tile") {
         const pat = this.id("p");
-        this.defs.push(`<pattern id="${pat}" patternUnits="userSpaceOnUse" x="${f(b.x)}" y="${f(b.y)}" width="${f(w)}" height="${f(h)}"><image href="${esc(href)}" width="${f(w)}" height="${f(h)}"/></pattern>`);
-        return this.shape(r, b, `fill="url(#${pat})"${op}`);
+        this.defs.push(`<pattern id="${pat}" patternUnits="userSpaceOnUse" x="${f(b.x + (b.w - w) * numOr(px, 0.5))}" y="${f(b.y + (b.h - h) * numOr(py, 0.5))}" width="${f(w)}" height="${f(h)}"><image href="${esc(href)}" width="${f(w)}" height="${f(h)}"/></pattern>`);
+        return `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="url(#${pat})" clip-path="url(#${clip})"${op}/>`;
       }
       return `<image href="${esc(href)}" x="${f(b.x + (b.w - w) * numOr(px, 0.5))}" y="${f(b.y + (b.h - h) * numOr(py, 0.5))}" width="${f(w)}" height="${f(h)}" clip-path="url(#${clip})"${op}/>`;
     }
@@ -143,54 +139,54 @@ class Painter {
     return `<image href="${esc(href)}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" preserveAspectRatio="${par}" clip-path="url(#${clip})"${op}/>`;
   }
 
-  /** Fills of a box layer, bottom to top. */
+  /** Fills of a box layer, bottom to top. Gradients and pictures lie inside its border, as in CSS. */
   fills(r, b) {
-    const out = [];
-    for (const fill of Array.isArray(r.node.fills) ? r.node.fills : []) {
-      if (!isObj(fill) || fill.visible === false) continue;
+    const [t, rt, bt, l] = bordersOf(r);
+    const pad = { x: b.x + l, y: b.y + t, w: Math.max(0, b.w - l - rt), h: Math.max(0, b.h - t - bt) };
+    return this.fillList(r).map((fill) => {
       if (fill.type === "solid") {
         const p = paint("fill", fill.color, numOr(fill.opacity, 1));
-        if (p) out.push(this.shape(r, b, p));
-      } else if (fill.type === "linear" || fill.type === "radial") {
-        const g = this.gradient(fill, b);
-        if (g) out.push(this.shape(r, b, `fill="${g}"`));
-      } else if (fill.type === "conic") {
-        this.note("conic gradients are drawn with their first color");
-        const s = Array.isArray(fill.stops) ? fill.stops.find((x) => hexAlpha(x?.color)) : null;
-        const p = s && paint("fill", s.color, numOr(fill.opacity, 1));
-        if (p) out.push(this.shape(r, b, p));
-      } else if (fill.type === "image") out.push(this.imageFill(r, b, fill));
-    }
-    return out.join("");
+        return p ? this.shape(r, b, p) : "";
+      }
+      if (fill.type === "image" || fill.type === "mesh") return this.imageFill(this.shape(r, b, ""), pad, fill);
+      return `<g transform="translate(${f(pad.x)} ${f(pad.y)})">${fillsMarkup({ fills: [fill], d: this.outline(r, { ...b, x: -l, y: -t }), rule: "nonzero", w: pad.w, h: pad.h })}</g>`;
+    }).join("");
   }
 
+  fillList(r) {
+    return (Array.isArray(r.node.fills) ? r.node.fills : []).filter((x) => isObj(x) && x.visible !== false);
+  }
+
+  /** The stroke dash of a dashed CSS border `w` px wide. */
+  dash(s) {
+    if (!Array.isArray(s.dash) || !s.dash.length) return "";
+    return s.w >= 3 ? ` stroke-dasharray="${f(s.w * 2)} ${f(s.w)}"` : ` stroke-dasharray="${f(s.w * 3)} ${f(s.w * 2)}"`;
+  }
+
+  /** The border (first inside stroke) and the outline (first center stroke); the others are rings (boxShadows). */
   strokes(r, b) {
     const out = [];
-    for (const s of Array.isArray(r.node.strokes) ? r.node.strokes : []) {
-      if (!isObj(s) || s.visible === false) continue;
-      const w = Math.max(0, numOr(s.w, 1));
-      const align = s.align === "center" || s.align === "outside" ? s.align : "inside";
-      const dash = Array.isArray(s.dash) && s.dash.length ? ` stroke-dasharray="${s.dash.map((d) => f(Math.max(0, numOr(d, 0)))).join(" ")}"` : "";
-      const p = paint("stroke", s.color);
-      if (!p) continue;
-      if (Array.isArray(s.sides) && s.sides.length === 4 && new Set(s.sides.map((x) => numOr(x, 0))).size > 1) {
+    const strokes = visibleStrokes(r.node);
+    const inside = strokes.find((s) => (s.align || "inside") === "inside");
+    const center = strokes.find((s) => s.align === "center");
+    if (inside) {
+      const w = numOr(inside.w, 1);
+      if (Array.isArray(inside.sides) && inside.sides.length === 4 && new Set(inside.sides.map((x) => numOr(x, 0))).size > 1) {
         // per-side widths: four strips (inside, as the CSS border; corner radii are not followed)
-        const [t, rr, bb, l] = s.sides.map((x) => Math.max(0, numOr(x, 0)));
-        const c = paint("fill", s.color);
+        const [t, rr, bb, l] = bordersOf(r);
+        const c = paint("fill", inside.color);
         const strip = (x, y, sw, sh) => (sw > 0 && sh > 0 ? `<rect x="${f(x)}" y="${f(y)}" width="${f(sw)}" height="${f(sh)}" ${c}/>` : "");
         out.push(strip(b.x, b.y, b.w, t) + strip(b.x + b.w - rr, b.y, rr, b.h) + strip(b.x, b.y + b.h - bb, b.w, bb) + strip(b.x, b.y, l, b.h));
-        continue;
-      }
-      if (!w) continue;
-      const grow = align === "inside" ? -w / 2 : align === "outside" ? w / 2 : 0;
-      out.push(this.shape(r, b, `fill="none" ${p} stroke-width="${f(w)}"${dash}`, grow));
+      } else out.push(this.shape(r, b, `fill="none" ${paint("stroke", inside.color)} stroke-width="${f(w)}"${this.dash(inside)}`, -w / 2));
     }
+    if (center) out.push(this.shape(r, b, `fill="none" ${paint("stroke", center.color)} stroke-width="${f(center.w)}"${this.dash(center)}`));
     return out.join("");
   }
 
-  /** Drop shadows of a box layer: blurred copies of its outline under the fills. */
+  /** Drop shadows and outside strokes of a box layer: copies of its outline under the fills, not under the layer itself. */
   shadows(r, b) {
     const out = [];
+    let reach = 10;
     for (const e of Array.isArray(r.node.effects) ? r.node.effects : []) {
       if (!isObj(e) || e.visible === false || e.type !== "shadow") continue;
       if (e.inset) {
@@ -204,12 +200,28 @@ class Painter {
       let filter = "";
       if (blur > 0) {
         const id = this.id("s");
-        this.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${f(blur / 2)}"/></filter>`);
+        const m = blur * 1.5 + 2;
+        const g = b.w && b.h ? [b.x - m - Math.max(0, numOr(e.spread, 0)), b.y - m - Math.max(0, numOr(e.spread, 0)), b.w + 2 * (m + Math.max(0, numOr(e.spread, 0))), b.h + 2 * (m + Math.max(0, numOr(e.spread, 0)))] : [b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m];
+        this.defs.push(`<filter id="${id}" filterUnits="userSpaceOnUse" x="${f(g[0])}" y="${f(g[1])}" width="${f(g[2])}" height="${f(g[3])}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${f(blur / 2)}"/></filter>`);
         filter = ` filter="url(#${id})"`;
       }
+      reach = Math.max(reach, blur * 2 + Math.abs(numOr(e.x, 0)) + Math.abs(numOr(e.y, 0)) + Math.abs(numOr(e.spread, 0)) + 10);
       out.push(`<g transform="translate(${f(numOr(e.x, 0))} ${f(numOr(e.y, 0))})"${filter}>${this.shape(r, b, p, numOr(e.spread, 0))}</g>`);
     }
-    return out.join("");
+    const rings = [];
+    let far = 0;
+    for (const s of visibleStrokes(r.node)) {
+      if (s.align !== "outside") continue;
+      far += numOr(s.w, 1);
+      rings.unshift(this.shape(r, b, paint("fill", s.color), far));
+    }
+    out.push(...rings);
+    if (!out.length) return "";
+    if (this.fillList(r).some((x) => x.type === "solid" && hexAlpha(x.color, numOr(x.opacity, 1))?.length === 7)) return out.join("");
+    reach += far;
+    const id = this.id("c");
+    this.defs.push(`<clipPath id="${id}"><path clip-rule="evenodd" d="M${f(b.x - reach)} ${f(b.y - reach)}h${f(b.w + 2 * reach)}v${f(b.h + 2 * reach)}h${f(-b.w - 2 * reach)}Z${this.outline(r, b)}"/></clipPath>`);
+    return `<g clip-path="url(#${id})">${out.join("")}</g>`;
   }
 
   /** A filter for layer blur and the drop shadows of vectors and text (as `filter: drop-shadow()` in css.js). */
@@ -219,7 +231,7 @@ class Painter {
     for (const e of Array.isArray(r.node.effects) ? r.node.effects : []) {
       if (!isObj(e) || e.visible === false) continue;
       if (e.type === "blur" && numOr(e.radius, 0) > 0) {
-        parts.push(`<feGaussianBlur in="${src}" stdDeviation="${f(numOr(e.radius, 0) / 2)}" result="b${parts.length}"/>`);
+        parts.push(`<feGaussianBlur in="${src}" stdDeviation="${f(numOr(e.radius, 0))}" result="b${parts.length}"/>`);
         src = `b${parts.length - 1}`;
       } else if (e.type === "backgroundBlur") this.note("background blur is left out");
     }
@@ -239,27 +251,41 @@ class Painter {
     return ` filter="url(#${id})"`;
   }
 
+  /** A vector or line as in the browser (css.js ▸ svgOf): every fill, caps, joins and arrowheads. */
   vector(r, b) {
-    const node = r.node;
-    const fills = Array.isArray(node.fills) ? node.fills.filter((x) => isObj(x) && x.visible !== false) : [];
-    const solid = [...fills].reverse().find((x) => x.type === "solid");
-    const s = (Array.isArray(node.strokes) ? node.strokes : []).find((x) => isObj(x) && x.visible !== false);
-    const stroke = s ? `${paint("stroke", s.color) || 'stroke="none"'} stroke-width="${f(Math.max(0, numOr(s.w, 1)))}"${Array.isArray(s.dash) && s.dash.length ? ` stroke-dasharray="${s.dash.map((d) => f(numOr(d, 0))).join(" ")}"` : ""}` : 'stroke="none"';
-    if (r.type === "line") return `<line x1="${f(b.x)}" y1="${f(b.y)}" x2="${f(b.x + b.w)}" y2="${f(b.y + b.h)}" ${stroke}/>`;
-    const d = typeof node.d === "string" ? node.d : "";
-    if (!d) return "";
-    const fill = solid ? paint("fill", solid.color, numOr(solid.opacity, 1)) || 'fill="none"' : 'fill="none"';
-    return `<path transform="translate(${f(b.x)} ${f(b.y)})" d="${esc(d)}" fill-rule="${node.rule === "evenodd" ? "evenodd" : "nonzero"}" ${fill} ${stroke}/>`;
+    const v = nodeCss(r, {}).svg;
+    const s = visibleStrokes(r.node)[0];
+    const color = s && paint("stroke", s.color);
+    const ends = `${v.cap ? ` stroke-linecap="${v.cap}"` : ""}${v.join ? ` stroke-linejoin="${v.join}"` : ""}`;
+    const stroke = color ? `${color} stroke-width="${v.strokeWidth}"${v.dash ? ` stroke-dasharray="${v.dash}"` : ""}${ends}` : 'stroke="none"';
+    let out;
+    if (r.type === "line") out = `<line x1="0" y1="0" x2="${f(b.w)}" y2="${f(b.h)}" ${stroke}/>`;
+    else {
+      if (!v.d) return "";
+      const fills = this.fillList(r);
+      const d = `d="${esc(v.d)}" fill-rule="${v.rule}"`;
+      if (fills.every((x) => x.type === "solid")) {
+        const top = fills[fills.length - 1];
+        out = fills.slice(0, -1).map((x) => `<path ${d} ${paint("fill", x.color, numOr(x.opacity, 1)) || 'fill="none"'}/>`).join("") + `<path ${d} ${(top && paint("fill", top.color, numOr(top.opacity, 1))) || 'fill="none"'} ${stroke}/>`;
+      } else {
+        const box = { x: 0, y: 0, w: b.w, h: b.h };
+        out = fills.map((x) => (x.type === "image" || x.type === "mesh" ? this.imageFill(`<path ${d.replace("fill-rule", "clip-rule")}/>`, box, x) : fillsMarkup({ fills: [x], d: v.d, rule: v.rule, w: b.w, h: b.h }))).join("") + (color ? `<path ${d} fill="none" ${stroke}/>` : "");
+      }
+    }
+    if (color && v.arrows?.fill) out += `<path d="${v.arrows.fill}" ${paint("fill", s.color)}/>`;
+    if (color && v.arrows?.line) out += `<path d="${v.arrows.line}" fill="none" ${color} stroke-width="${v.strokeWidth}" stroke-linecap="${v.cap || "round"}" stroke-linejoin="round"/>`;
+    return `<g transform="translate(${f(b.x)} ${f(b.y)})">${out}</g>`;
   }
 
   text(r, b) {
     if (!Array.isArray(b.lines) || !b.lines.length) return "";
     const base = textStyleOf(r.node);
     const runs = Array.isArray(r.node.text?.runs) ? r.node.text.runs : [];
-    const s0 = (Array.isArray(r.node.strokes) ? r.node.strokes : []).find((x) => isObj(x) && x.visible !== false);
+    const s0 = visibleStrokes(r.node)[0];
     const strokeAttr = s0 ? ` ${paint("stroke", s0.color) || ""} stroke-width="${f(Math.max(0, numOr(s0.w, 1)))}"` : "";
     const out = [];
     for (const line of b.lines) {
+      let start = true;
       const spans = line.segs.map((seg) => {
         const s = { ...base, ...(isObj(runs[seg.run]?.s) ? runs[seg.run].s : {}) };
         const attrs = [`x="${f(b.x + line.x + seg.x)}"`, `font-family="${esc(fontStack(s.font))}"`, `font-size="${f(Math.max(0.5, numOr(s.size, 16)))}"`];
@@ -268,7 +294,9 @@ class Painter {
         if (numOr(s.tracking, 0)) attrs.push(`letter-spacing="${f(numOr(s.tracking, 0))}"`);
         if (s.decoration === "underline" || s.decoration === "strike") attrs.push(`text-decoration="${s.decoration === "strike" ? "line-through" : "underline"}"`);
         attrs.push(paint("fill", s.color) || 'fill="#000000"');
-        return `<tspan ${attrs.join(" ")}>${esc(seg.text)}</tspan>`;
+        const t = s.case === "upper" ? seg.text.toUpperCase() : s.case === "lower" ? seg.text.toLowerCase() : s.case === "title" && start ? seg.text.charAt(0).toUpperCase() + seg.text.slice(1) : seg.text;
+        start = /\s$/.test(seg.text);
+        return `<tspan ${attrs.join(" ")}>${esc(t)}</tspan>`;
       });
       out.push(`<text y="${f(b.y + line.baseline)}" xml:space="preserve"${strokeAttr}>${spans.join("")}</text>`);
     }
@@ -286,7 +314,7 @@ class Painter {
     if (blend && blend !== "normal" && BLEND_OK.test(blend)) attrs.push(`style="mix-blend-mode:${blend}"`);
     const rot = numOr(field(node, "rot"), 0);
     if (rot) attrs.push(`transform="rotate(${f(rot)} ${f(b.x + b.w / 2)} ${f(b.y + b.h / 2)})"`);
-    const path = r.type === "vector" || r.type === "line";
+    const path = r.type === "vector" || r.type === "line" || r.type === "boolean";
     const filter = this.layerFilter(r, path || r.type === "text");
     let body = "";
     if (path) body = this.vector(r, b);
@@ -296,10 +324,14 @@ class Painter {
       if (r.type !== "text") body += this.strokes(r, b);
       if (r.type === "text") body += this.text(r, b);
     }
-    let kids = r.children.map((c) => this.node(c, boxes)).join("");
+    const order = CONTAINERS.has(r.type) && layoutOf(node).reverseZ ? [...r.children].reverse() : r.children;
+    let kids = r.type === "boolean" ? "" : order.map((c) => this.node(c, boxes)).join("");
     if (kids && CONTAINERS.has(r.type) && (field(node, "clip") === true || field(node, "scroll") !== "none")) {
       const id = this.id("c");
-      this.defs.push(`<clipPath id="${id}">${this.shape(r, b, "")}</clipPath>`);
+      // what a frame cuts off, it cuts inside its border
+      const [t, rt, bt, l] = bordersOf(r);
+      const even = t === rt && rt === bt && bt === l;
+      this.defs.push(`<clipPath id="${id}">${even ? this.shape(r, b, "", -t) : roundRect(b.x + l, b.y + t, b.w - l - rt, b.h - t - bt, radiiOf(node).map((x) => Math.max(0, x - Math.max(t, rt, bt, l))), "")}</clipPath>`);
       kids = `<g clip-path="url(#${id})">${kids}</g>`;
     }
     return `<g ${attrs.join(" ")}${filter}>${body}${kids}</g>`;

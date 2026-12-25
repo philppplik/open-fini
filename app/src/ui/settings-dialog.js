@@ -16,7 +16,7 @@ import { openLink } from "./links.js";
 import { updateRows } from "./update-check.js";
 import { withCustomization, resetButton, sectionResetButton } from "./customize/sections.js";
 import { studiosSettings } from "./studio-settings.js";
-import { groupSections } from "./settings-nav.js";
+import { groupSections, settingsPages, resolvePage, searchIndex, searchSettings } from "./settings-nav.js";
 import { t, detected } from "../i18n/index.js";
 import { LOCALES, localeInfo } from "../i18n/locales.js";
 
@@ -289,8 +289,6 @@ export function settingsSections(app) {
           ],
         },
         { title: "Chat appearance", items: [{ type: "custom", label: "Chat bubbles", render: () => bubbleSettingsHost(app) }] },
-        // Vibe's models, tools, skills and knowledge (formerly side-panel tabs of Vibe Studio), loaded lazily
-        { title: "Vibe Studio", items: [{ type: "custom", label: "Models, tools, skills and knowledge", render: () => aiPanelsHost(app) }] },
       ],
     },
     securitySection(app),
@@ -310,11 +308,11 @@ export function settingsSections(app) {
       label: "Labs",
       icon: "stars",
       lead: "Previews of features that are still being built. They may change, and files made with them may need a newer version later.",
-      keywords: "labs preview experimental beta world 3d proto prototype interface design figma fig import",
+      keywords: "labs preview experimental beta world 3d proto prototype interface design figma fig import sound audio music beat podcast",
       groups: [
         {
           title: "Studios",
-          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats, songs, podcasts and sound effects. An early look: you can build and save songs, but they make no sound yet. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
         },
         {
           title: "World Studio",
@@ -367,7 +365,6 @@ export function settingsSections(app) {
   ]);
 }
 
-/** Chat bubble settings with a live preview (lazy: ui/vibe/bubble-settings.js). */
 /** A Code studio editor settings block (ui/code/editor-settings.js, loaded on demand). */
 function codeEditorBlock(exportName, app) {
   const host = h("div");
@@ -375,18 +372,17 @@ function codeEditorBlock(exportName, app) {
   return host;
 }
 
+/** Chat bubble settings with a live preview (lazy: ui/vibe/bubble-settings.js). */
 function bubbleSettingsHost(app) {
   const host = h("div.of-set__bubbles");
   import("./vibe/bubble-settings.js").then((m) => host.replaceChildren(m.bubbleSettingsPane(app)));
   return host;
 }
 
-let aiTab = null; // sub-tab requested by settings.open { section: "ai", tab }
-function aiPanelsHost(app) {
+/** A panel of the assistant's settings (models, tools, voice …), loaded on demand. */
+function aiPanelHost(app, tab) {
   const host = h("div.of-set__aihost");
-  const tab = aiTab;
-  aiTab = null;
-  import("./vibe/settings-ai.js").then((m) => host.replaceChildren(m.aiSettingsPanels(app, tab)));
+  import("./vibe/settings-ai.js").then((m) => host.replaceChildren(m.aiSettingsPanel(app, tab)));
   return host;
 }
 
@@ -492,67 +488,250 @@ function row(app, item, rerender) {
   return h("div.of-set__row", h("div", h("div.of-set__label", tr(item.label)), item.hint ? h("div.of-set__hint", tr(item.hint)) : null), h("div.of-set__ctl", ctl, resetButton(app, item, rerender)));
 }
 
-export function settingsDialog(app, sectionId = "general", { tab = null } = {}) {
-  aiTab = tab;
-  const sections = settingsSections(app);
-  let current = sections.some((s) => s.id === sectionId) ? sectionId : "general";
+const NAV_KEY = "of-settings-nav"; // { page, open: [section ids] }: where the user was, on this device only
+let shown = null; // the open dialog
+const readNav = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(NAV_KEY) || "{}");
+    return { page: typeof v.page === "string" ? v.page : null, open: Array.isArray(v.open) ? v.open : [] };
+  } catch {
+    return { page: null, open: [] };
+  }
+};
+
+/**
+ * The settings. `sectionId` and `tab` name the place ("ai" and "web", or "ai.web"); without them the last page opens.
+ * `find`: English label of a setting to scroll to and highlight.
+ */
+export function settingsDialog(app, sectionId = null, { tab = null, find = null } = {}) {
+  // a link inside the open dialog moves it instead of opening a second one
+  if (shown?.root.isConnected && shown.root.closest("sl-dialog")?.open) return shown.go(sectionId, tab, find);
+  const pages = settingsPages(settingsSections(app));
+  const saved = readNav();
+  let current = (resolvePage(pages, sectionId, tab) || (sectionId ? null : resolvePage(pages, saved.page)) || resolvePage(pages, "general") || pages[0]).id;
+  const pageOf = (id) => pages.find((p) => p.id === id);
+  const open = new Set(sectionId ? [] : saved.open);
+  open.add(pageOf(current).section);
+  const remember = () => {
+    try {
+      localStorage.setItem(NAV_KEY, JSON.stringify({ page: current, open: [...open] }));
+    } catch {
+      /* the place is optional */
+    }
+  };
+
   const nav = h("nav.of-set__nav", { "aria-label": t("Settings sections") });
-  const body = h("div.of-set__body", { role: "region", "aria-live": "polite" });
+  const body = h("div.of-set__body", { role: "region", "aria-label": t("Settings") });
   const search = h("input.of-set__search", { type: "search", placeholder: t("Search settings"), "aria-label": t("Search settings"), spellcheck: false });
-  // the search box lives OUTSIDE the re-rendered tab list: rebuilding it per keystroke dropped the focus after one letter
+  // the search box lives OUTSIDE the re-rendered list: rebuilding it per keystroke dropped the focus after one letter
   const tabs = h("div.of-set__tabs");
-  nav.append(search, tabs);
+  const found = h("div.of-set__status", { role: "status" });
+  nav.append(search, found, tabs);
+  const root = h("div.of-set", nav);
   let query = "";
 
-  const matches = (s) => !query || `${tr(s.label)} ${s.label} ${s.keywords || ""} ${s.groups.flatMap((g) => g.items.map((i) => `${tr(i.label) || ""} ${tr(i.hint) || ""}`)).join(" ")}`.toLowerCase().includes(query);
-
-  // narrow windows: the section list collapses into this dropdown (CSS shows one or the other)
-  const pick = h("select.of-set__pick", { "aria-label": t("Settings sections") });
-  pick.addEventListener("change", () => select(pick.value));
-  nav.prepend(pick);
-  function select(id) {
+  function select(id, { focus = false, find: label = null } = {}) {
     current = id;
-    renderNav();
+    open.add(pageOf(id).section);
+    remember();
+    root.classList.add("is-page"); // narrow windows show the list or the page
+    const inList = tabs.contains(document.activeElement);
+    if (!query) renderNav();
+    if (inList && !query) tabs.querySelector('[aria-current="page"]')?.focus(); // the list was drawn again
     renderBody();
+    if (label) locate(label);
+    else if (focus && narrow()) body.querySelector(".of-set__back")?.focus();
+  }
+  const narrow = () => getComputedStyle(back).display !== "none";
+  const back = h("button.of-set__back", { type: "button" }, iconEl("arrow-left"), h("span", t("All settings")));
+  back.addEventListener("click", () => {
+    root.classList.remove("is-page");
+    (tabs.querySelector('[aria-current="page"]') || tabs.querySelector(".of-set__tab"))?.focus();
+  });
+
+  // ---------------------------------------------------------------- the list: a tree with one tab stop
+  function item(label, { icon = null, page = null, sub = false, expands = null }) {
+    const active = page === current;
+    const holds = expands && pageOf(current).section === expands;
+    const isOpen = expands && open.has(expands);
+    const b = h("button.of-set__tab", {
+      type: "button", role: "treeitem", title: label, tabindex: "-1",
+      class: [sub ? "of-set__tab--sub" : "", active || (holds && !isOpen) ? "active" : ""].filter(Boolean).join(" "),
+      "aria-current": active ? "page" : undefined, "aria-expanded": expands ? String(isOpen) : undefined, "aria-level": sub ? "2" : "1", "aria-selected": String(active),
+    }, icon ? iconEl(icon) : null, h("span", label), expands ? iconEl("chevron-right") : null);
+    b.dataset.nav = page || expands;
+    b.addEventListener("click", () => (expands ? toggle(expands) : select(page, { focus: true })));
+    return b;
+  }
+  function toggle(section) {
+    if (open.has(section)) {
+      open.delete(section);
+      remember();
+      renderNav();
+    } else {
+      open.add(section);
+      // in a wide window the first page opens with its section; a narrow one shows the pages to choose from
+      if (!narrow() && pageOf(current).section !== section) select(pages.find((p) => p.section === section).id);
+      else {
+        remember();
+        renderNav();
+      }
+    }
+    tabs.querySelector(`[data-nav="${CSS.escape(section)}"]`)?.focus();
   }
   function renderNav() {
+    const top = tabs.scrollTop;
     empty(tabs);
-    empty(pick);
-    for (const g of groupSections(sections.filter(matches))) {
-      tabs.append(h("div.of-set__group-title", { role: "presentation" }, tr(g.title)));
-      const og = h("optgroup", { label: tr(g.title) });
+    found.textContent = "";
+    if (query) return renderHits();
+    tabs.setAttribute("role", "tree");
+    tabs.setAttribute("aria-label", t("Settings sections"));
+    const sections = [...new Map(pages.map((p) => [p.section, { id: p.section, label: p.parent || p.label, icon: p.icon, pages: pages.filter((x) => x.section === p.section) }])).values()];
+    for (const g of groupSections(sections)) {
+      const box = h("div.of-set__navgroup", { role: "group", "aria-label": tr(g.title) }, h("div.of-set__group-title", { "aria-hidden": "true" }, tr(g.title)));
       for (const s of g.sections) {
-        const label = tr(s.label);
-        const b = h("button.of-set__tab", { type: "button", title: label, class: s.id === current ? "active" : "", "aria-current": s.id === current ? "page" : undefined }, iconEl(s.icon), h("span", label));
-        b.addEventListener("click", () => select(s.id));
-        tabs.append(b);
-        og.append(h("option", { value: s.id }, label));
+        if (!s.pages[0].parent) {
+          box.append(item(tr(s.label), { icon: s.icon, page: s.pages[0].id }));
+          continue;
+        }
+        const head = item(tr(s.label), { icon: s.icon, expands: s.id });
+        box.append(head);
+        if (!open.has(s.id)) continue;
+        const sub = h("div.of-set__sub", { role: "group", id: `of-set-sub-${s.id}`, "aria-label": tr(s.label) });
+        head.setAttribute("aria-owns", sub.id);
+        for (const p of s.pages) {
+          if (p.caption) sub.append(h("div.of-set__caption", { "aria-hidden": "true" }, tr(p.caption)));
+          sub.append(item(tr(p.label), { page: p.id, sub: true }));
+        }
+        box.append(sub);
       }
-      pick.append(og);
-      pick.value = current;
+      tabs.append(box);
+    }
+    tabs.scrollTop = top;
+    const here = tabs.querySelector('[aria-current="page"]') || tabs.querySelector(".of-set__tab.active") || tabs.querySelector(".of-set__tab");
+    here.tabIndex = 0;
+    requestAnimationFrame(() => tabs.contains(here) && here.scrollIntoView({ block: "nearest" }));
+  }
+  const rows = () => [...tabs.querySelectorAll(".of-set__tab")];
+  const go = (b) => {
+    if (!b) return;
+    for (const x of rows()) x.tabIndex = x === b ? 0 : -1;
+    b.focus();
+  };
+  tabs.addEventListener("focusin", (e) => e.target.matches(".of-set__tab") && rows().forEach((x) => (x.tabIndex = x === e.target ? 0 : -1)));
+  tabs.addEventListener("keydown", (e) => {
+    const b = e.target.closest(".of-set__tab");
+    if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
+    const list = rows();
+    const i = list.indexOf(b);
+    const expanded = b.getAttribute("aria-expanded");
+    if (e.key === "ArrowDown") go(list[i + 1]);
+    else if (e.key === "ArrowUp") i ? go(list[i - 1]) : search.focus();
+    else if (e.key === "Home") go(list[0]);
+    else if (e.key === "End") go(list.at(-1));
+    else if (e.key === "ArrowRight" && expanded === "false") toggle(b.dataset.nav);
+    else if (e.key === "ArrowRight" && expanded === "true") go(list[i + 1]);
+    else if (e.key === "ArrowLeft" && expanded === "true") toggle(b.dataset.nav);
+    else if (e.key === "ArrowLeft" && b.classList.contains("of-set__tab--sub")) go(list.slice(0, i).reverse().find((x) => x.hasAttribute("aria-expanded")));
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  // ---------------------------------------------------------------- search
+  let index = null;
+  function renderHits() {
+    index ||= searchIndex(pages, tr);
+    const hits = searchSettings(index, query);
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", t("Search results"));
+    found.textContent = hits.length ? t("{n, plural, one {# setting found} other {# settings found}}", { n: hits.length }) : t("No settings match “{query}”.", { query });
+    if (!hits.length) tabs.append(h("div.of-set__empty", found.textContent));
+    hits.forEach((e, i) => {
+      const b = h("button.of-set__tab.of-set__hit", { type: "button", tabindex: i ? "-1" : "0", title: e.hint || e.label }, h("span", h("b", e.label), h("small", e.isPage ? e.hint || t("Page") : e.path)));
+      b.addEventListener("click", () => select(e.page, { focus: true, find: e.isPage ? null : e.source }));
+      tabs.append(b);
+    });
+    tabs.scrollTop = 0;
+  }
+  /** Scrolls to a setting, marks it for a moment and focuses its control. Panels load late, so it waits for them. */
+  let looking = 0;
+  async function locate(source) {
+    const run = ++looking;
+    const names = [source, tr(source)];
+    const byText = () => [...body.querySelectorAll(".of-set__label, h3, h4, strong, summary, label > span, legend, sl-switch, sl-checkbox")].find((el) => names.some((n) => el.textContent.trim().startsWith(n)));
+    for (let i = 0; i < 60 && run === looking && body.isConnected; i++) {
+      const el = [...body.querySelectorAll("[data-setting]")].find((x) => x.dataset.setting === source) || byText() || (i > 24 ? body.querySelector(".of-vset .of-vcard") : null); // hidden until its feature is on: show the switch
+      if (!el) {
+        await new Promise((r) => setTimeout(r, 50));
+        continue;
+      }
+      const target = el.closest(".of-set__row, .of-vfield, .of-vcard__head") || el;
+      target.scrollIntoView({ block: "center" });
+      // blocks above that load later push the setting away: keep it in place until the user scrolls
+      const keep = new ResizeObserver(() => target.isConnected && target.scrollIntoView({ block: "center" }));
+      for (const x of body.children) keep.observe(x);
+      const stop = () => keep.disconnect();
+      for (const type of ["wheel", "pointerdown", "keydown"]) body.addEventListener(type, stop, { once: true, passive: true });
+      setTimeout(stop, 2400);
+      target.classList.add("is-hit");
+      setTimeout(() => target.classList.remove("is-hit"), 2400);
+      const field = "sl-switch, sl-select, sl-input, sl-checkbox, input, select, textarea, button";
+      const ctl = target.matches(field) ? target : target.querySelector(field);
+      if (!ctl) return;
+      // a Shoelace control takes the focus only once it is drawn
+      if (ctl.localName.includes("-")) await customElements.whenDefined(ctl.localName).then(() => ctl.updateComplete);
+      if (run === looking) ctl.focus({ preventScroll: true });
+      return;
     }
   }
+
   function renderBody() {
     empty(body);
-    let s = sections.find((x) => x.id === current);
-    if (!s || !matches(s)) s = sections.find(matches);
-    if (!s) return body.append(h("div.of-set__empty", t("No settings match “{query}”.", { query })));
-    current = s.id;
-    body.append(h("div.of-set__head", h("h2", tr(s.label)), sectionResetButton(app, s, renderBody)), h("p.of-set__lead", tr(s.lead) || ""));
-    if (s.custom) body.append(s.custom());
-    for (const g of s.groups) {
+    const p = pageOf(current);
+    body.append(back, h("div.of-set__head", h("div", p.parent ? h("div.of-set__crumb", tr(p.parent)) : null, h("h2", tr(p.label))), sectionResetButton(app, p, renderBody)));
+    if (p.lead) body.append(h("p.of-set__lead", tr(p.lead)));
+    if (p.custom) body.append(p.custom());
+    if (p.panel) body.append(aiPanelHost(app, p.panel));
+    for (const g of p.groups) {
       const items = g.items.filter((i) => !i.when || i.when());
       if (!items.length) continue;
-      body.append(h("section.of-set__group", h("h3", tr(g.title)), items.map((i) => row(app, i, renderBody))));
+      const built = items.map((i) => {
+        const el = row(app, i, renderBody);
+        if (el?.dataset && i.label) el.dataset.setting = i.label;
+        return el;
+      });
+      // a page with one group of the same name needs no second title
+      body.append(h("section.of-set__group", { "aria-label": tr(g.title) }, g.title === p.label && p.groups.length === 1 ? null : h("h3", tr(g.title)), built));
     }
     body.scrollTop = 0;
   }
   search.addEventListener("input", () => {
     query = search.value.trim().toLowerCase();
     renderNav();
-    renderBody();
   });
-  search.addEventListener("keydown", (e) => e.stopPropagation());
+  search.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      go(tabs.querySelector('.of-set__tab[tabindex="0"]'));
+    } else if (e.key === "Enter" && query) tabs.querySelector(".of-set__hit")?.click();
+    else if (e.key === "Escape" && search.value) {
+      e.preventDefault();
+      search.value = query = "";
+      renderNav();
+    }
+  });
+  if (sectionId) root.classList.add("is-page");
+  shown = {
+    root,
+    go(section, tabId, label) {
+      const p = resolvePage(pages, section, tabId);
+      if (!p) return;
+      search.value = query = "";
+      select(p.id, { focus: true, find: label });
+    },
+  };
   renderNav();
   renderBody();
   // keep the controls in step when a preference changes elsewhere (for example the View menu)
@@ -566,6 +745,9 @@ export function settingsDialog(app, sectionId = "general", { tab = null } = {}) 
     search.placeholder = t("Search settings");
     search.setAttribute("aria-label", t("Search settings"));
     nav.setAttribute("aria-label", t("Settings sections"));
+    body.setAttribute("aria-label", t("Settings"));
+    back.lastChild.textContent = t("All settings");
+    index = null;
     renderNav();
     renderBody();
   });
@@ -576,6 +758,7 @@ export function settingsDialog(app, sectionId = "general", { tab = null } = {}) 
   closeBtn.addEventListener("click", () => closeDlg());
   const done = h("sl-button", { variant: "primary", size: "medium" }, t("Done"));
   done.addEventListener("click", () => closeDlg());
-  const main = h("div.of-set__main", closeBtn, body, h("div.of-set__foot", done));
-  ({ close: closeDlg } = openDialog({ title: t("Settings"), body: h("div.of-set", nav, main), width: 980, cls: "of-settings", noHeader: true }));
+  root.append(h("div.of-set__main", body, h("div.of-set__foot", done)), closeBtn);
+  ({ close: closeDlg } = openDialog({ title: t("Settings"), body: root, width: 980, cls: "of-settings", noHeader: true }));
+  if (find) locate(find);
 }

@@ -15,8 +15,8 @@ const TYPE_ICON = {
 
 export function createLayersPanel(app) {
   const list = h("div.of-layers__list", { role: "tree", "aria-label": "Layers" });
-  const blend = selectField({ label: "", value: "normal", options: BLEND_MODES, onChange: (v) => setProp(app, "blend", v, "Blend Mode"), cls: "of-layers__blend" });
-  const opacity = sliderField({ label: "", value: 100, min: 0, max: 100, step: 1, unit: "%", onInput: (v) => applyOpacity(v), onChange: (v) => applyOpacity(v), cls: "of-layers__opacity" });
+  const blend = selectField({ name: "Blend mode", value: "normal", options: BLEND_MODES, onChange: (v) => setProp(app, "blend", v, "Blend Mode"), cls: "of-layers__blend" });
+  const opacity = sliderField({ name: "Opacity", value: 100, min: 0, max: 100, step: 1, unit: "%", onInput: (v) => applyOpacity(v), onChange: (v) => applyOpacity(v), cls: "of-layers__opacity" });
   const applyOpacity = (v) => setProp(app, "opacity", v / 100, "Opacity");
 
   const footer = h(

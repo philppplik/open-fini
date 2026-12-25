@@ -696,6 +696,19 @@ export function exportOfficeDialog(app, ws, preset = "docx") {
   });
 }
 
+/** Browsers decode SVG only through an image element, not with createImageBitmap. */
+async function decodeSvg(m) {
+  const url = URL.createObjectURL(new Blob([m.bytes], { type: m.mime }));
+  try {
+    const img = new Image(m.w || 300, m.h || 200);
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Renders SVG / non-JPEG images to PNG or RGBA for writers that need them (DOCX fallback, RTF, PDF). */
 export async function rasterize(media, { rgba = false } = {}) {
   const out = {};
@@ -704,8 +717,10 @@ export async function rasterize(media, { rgba = false } = {}) {
     if (!rgba && m.mime !== "image/svg+xml") continue;
     if (rgba && m.mime === "image/jpeg") continue;
     try {
-      const bmp = await createImageBitmap(new Blob([m.bytes], { type: m.mime }));
-      const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+      const svg = m.mime === "image/svg+xml";
+      const bmp = await (svg ? decodeSvg(m) : createImageBitmap(new Blob([m.bytes], { type: m.mime })));
+      // vectors: sharp in print
+      const scale = Math.min(svg ? 3 : 1, 2400 / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale));
       const hh = Math.max(1, Math.round(bmp.height * scale));
       const c = new OffscreenCanvas(w, hh);

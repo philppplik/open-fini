@@ -233,7 +233,7 @@ return promises. Typings: [`sdk/openfini.d.ts`](../sdk/openfini.d.ts). Errors ar
 | `document.listTools()` | `document.read` | the tools you may call, with schemas |
 | `document.export({format, scale, ids, page})` | `export` | image bytes of layers or a page, see [bundled-extensions.md](bundled-extensions.md#the-export-permission-and-documentexport) |
 | `document.callTool(name, args)` | read tools: `document.read`; others: `document.write` | same tools as Vibe (`add_shape`, `add_text`, `set_style`, `apply_adjustment`, `insert_html`, …), undoable as one step |
-| `document.place({ svg \| data + mime, name, width, height, unit, x, y })` | `document.write` | puts a drawing or picture into whatever is open, as one undo step; see [Placing a drawing](#placing-a-drawing) |
+| `document.place({ svg \| data + mime, name, width, height, unit, x, y, newDocument })` | `document.write` | puts a drawing or picture into whatever is open, as one undo step; see [Placing a drawing](#placing-a-drawing) |
 | `document.group(label, async () => {…})` | `document.write` | all changes inside are one undo step; commands, importers and Vibe tools already are, panels need it when one click makes several calls |
 | `i18n.t(text, params)`, `i18n.locale` | none | see [Translating your extension](#translating-your-extension) |
 | `panel.getState() / setState(value)` | none | panels only: what a panel remembers until OpenFini closes; it is loaded again whenever its tab moves |
@@ -269,6 +269,9 @@ not need to know how each one stores pictures. It needs `document.write`, the pe
 Pass `svg` (at most 3.5 million characters) or `data` with `mime` (PNG, JPEG, WebP). One of `width` and `height` is enough, and
 without them the drawing keeps its size unless the page is smaller. With `unit: "mm"` the resolution of the document counts.
 Filters, masks and clip paths of an SVG are not kept as layers.
+
+`newDocument: true` (with `svg`, `width` and `height`) first opens a design document with a page of exactly that size. Use it instead of
+opening a document and placing afterwards: the studio can change in between, and a panel that is not shown there is closed.
 
 ### Panels with the kit
 

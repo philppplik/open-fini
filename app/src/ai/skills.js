@@ -346,6 +346,7 @@ export function skillsCatalog(skills) {
   if (packs.some((s) => s.pack === "guides")) packLines.push(`- Studio guides (load the one for a studio before your first edits there): ${packs.filter((s) => s.pack === "guides").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "proto")) packLines.push(`- Proto Studio skills (screens, components, tokens, audits): ${packs.filter((s) => s.pack === "proto").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "world")) packLines.push(`- World Studio skills (3D): ${packs.filter((s) => s.pack === "world").map((s) => s.name).join(", ")}`);
+  if (packs.some((s) => s.pack === "sound")) packLines.push(`- Sound Studio skills: ${packs.filter((s) => s.pack === "sound").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "knowledge")) packLines.push(`- OpenFini knowledge (questions about the app itself: features, formats, shortcuts, settings, privacy, help): ${packs.filter((s) => s.pack === "knowledge").map((s) => s.name).join(", ")}`);
   const lines = skills.filter((s) => !s.pack).map((s) => {
     const d = (s.description || "").replace(/\s+/g, " ").trim();

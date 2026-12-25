@@ -11,9 +11,11 @@
 //       svg, children, paint } built from css.js output (the single source of CSS).
 //   planPatch(prev, next) → ops
 //       Keyed patch from one description to the next: create, remove, style, attrs, text, svg, children (order).
-//   cullState({ box, view, zoom, hiddenSince, now, detachAfter }) → "live" | "hidden" | "detached" | "lod" | "block"
+//   cullState({ box, reach, view, zoom, simplify, hiddenSince, now, detachAfter }) → "live" | "hidden" | "detached" |
+//       "lod" | "block"
 //       How a top-level layer is drawn: live DOM, kept but skipped (`content-visibility: hidden`), detached far
-//       away, or detached and drawn on the overlay as simplified geometry (zoomed out).
+//       away, or detached and drawn on the overlay as simplified geometry (zoomed out, only on pages with more than
+//       LIVE_LAYERS layers: everywhere else the design looks the same at every zoom).
 //   estimateBox(node) → { x, y, w, h }   the design-time box of a top-level layer (before it was ever measured)
 import { indexOf, pageKey } from "../engine/proto/tree.js";
 
@@ -23,6 +25,8 @@ export const LOD_ZOOM = 0.25;
 export const BLOCK_ZOOM = 0.05;
 /** On-screen size (stage pixels) under which a frame is drawn simplified below LOD_ZOOM. */
 export const LOD_PIXELS = 160;
+/** Pages up to this many layers are always drawn in full: the browser pans and zooms them smoothly. */
+export const LIVE_LAYERS = 5000;
 /** Offscreen layers are detached from the DOM after this many milliseconds. */
 export const DETACH_AFTER = 10000;
 
@@ -89,7 +93,7 @@ export function changedRoots(prev, next, pageId) {
   return { all: false, roots, order };
 }
 
-/** The first visible solid fill color of a resolved node (for the simplified drawing), or null. */
+/** Fill color and shape of a resolved node for the simplified drawing (a gradient shows as its middle stop). */
 function paintOf(r) {
   const fills = Array.isArray(r.node.fills) ? r.node.fills : [];
   let fill = null;
@@ -100,11 +104,18 @@ function paintOf(r) {
       break;
     }
     if (isObj(f) && f.visible !== false && f.type !== "solid") {
-      fill = "#c4c4cc";
+      const stops = Array.isArray(f.stops) ? f.stops : [];
+      fill = stops[stops.length >> 1]?.color || "#c4c4cc";
+      if (typeof fill !== "string") fill = "#c4c4cc";
       break;
     }
   }
-  return { fill, text: r.type === "text", ellipse: r.type === "ellipse" };
+  const v = r.node.radius;
+  const paint = { fill, text: r.type === "text", ellipse: r.type === "ellipse" };
+  const radius = Array.isArray(v) ? Math.max(0, ...v.filter(Number.isFinite)) : Number.isFinite(v) ? v : 0;
+  if (radius > 0) paint.radius = radius;
+  if (Number.isFinite(r.node.opacity) && r.node.opacity < 1) paint.alpha = Math.max(0, r.node.opacity);
+  return paint;
 }
 
 /**
@@ -127,6 +138,7 @@ export function entriesFor(root, css) {
       text: c.text || null,
       svg: c.svg || null,
       children: r.children.map((k) => k.key),
+      rot: Number.isFinite(r.node.rot) ? r.node.rot : 0,
       paint: paintOf(r),
     });
     for (const k of r.children) visit(k, r.key);
@@ -213,14 +225,15 @@ const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b
 
 /**
  * How a top-level layer is drawn.
- * @param {{ box: {x,y,w,h}|null, view: {x,y,w,h}, near?: {x,y,w,h}, zoom: number, hiddenSince?: number|null, now?: number, detachAfter?: number }} o
- *   `view` is the visible world rect, `near` the rect (view plus a margin) inside which layers stay live.
+ * @param {{ box: {x,y,w,h}|null, reach?: {x,y,w,h}|null, view: {x,y,w,h}, near?: {x,y,w,h}, zoom: number, simplify?: boolean, hiddenSince?: number|null, now?: number, detachAfter?: number }} o
+ *   `view` is the visible world rect, `near` the rect (view plus a margin) inside which layers stay live; `reach` the
+ *   box with the children that stick out of it.
  */
-export function cullState({ box, view, near = view, zoom, hiddenSince = null, now = 0, detachAfter = DETACH_AFTER }) {
+export function cullState({ box, reach = null, view, near = view, zoom, simplify = true, hiddenSince = null, now = 0, detachAfter = DETACH_AFTER }) {
   if (!box) return "live"; // never measured: render it once to learn its size
-  if (zoom < BLOCK_ZOOM) return "block";
-  if (zoom < LOD_ZOOM && Math.max(box.w, box.h) * zoom < LOD_PIXELS) return "lod";
-  if (intersects(box, near)) return "live";
+  if (simplify && zoom < BLOCK_ZOOM) return "block";
+  if (simplify && zoom < LOD_ZOOM && Math.max(box.w, box.h) * zoom < LOD_PIXELS) return "lod";
+  if (intersects(reach || box, near)) return "live";
   if (hiddenSince != null && now - hiddenSince >= detachAfter) return "detached";
   return "hidden";
 }

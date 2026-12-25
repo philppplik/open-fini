@@ -84,7 +84,7 @@ async function editWith(app, label, fn, ctx = {}) {
 }
 
 export function protoTools(app, ctx = {}) {
-  // ctx.labelPrefix: the undo label prefix ("Vibe" by default; "MCP · <client>" for the MCP server, engine/proto/mcp/)
+  // ctx.labelPrefix: the undo label prefix ("Vibe" by default; "MCP · <client>" for the MCP server, engine/mcp/)
   const edit = (a, label, fn) => editWith(a, label, fn, ctx);
   return [
     tool("proto_describe", "Outline of the active Proto design (Proto Studio): pages, one line per layer (id, type, name, size w×h as px/hug/fill/%, @x,y for absolute layers, flex/grid with gap, pad, align, justify, fill, stroke, radius, text with size/weight/color, instance values, style references, modes, $variable bindings), components with variants and properties, variable collections with their modes and values, styles. Call it first and after edits; pass root for a subtree.", {
@@ -501,10 +501,12 @@ export function protoTools(app, ctx = {}) {
         const ids = a.ids?.length ? a.ids : target.selection.length ? target.selection : Object.values(m.nodes).filter((n) => n.parent == null && ["frame", "component", "set"].includes(n.type)).map((n) => n.id);
         const missing = ids.filter((id) => !m.nodes[id]);
         if (missing.length) throw new Error(`There is no layer ${missing.map((x) => `“${x}”`).join(", ")}.`);
-        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design" });
+        await ctl.connect({ project: pdoc, tokensFile: a.tokensFile ?? "tokens/tokens.json", dir: a.dir ?? "proto", format: a.format || "html", live: a.live !== false, css: true, ids, prefer: a.prefer || "design", by: String(app.agent?.chat || "").replace(/^mcp:/, "") });
         return report();
       }
       if (!ctl.link) throw new Error("The design is not linked to a Code project; use action link first.");
+      const linked = ctl.project(); // the controller sees every document, the tool only those of its caller
+      if (a.action !== "unlink" && !(linked && app.docs.includes(linked))) throw new Error(`The linked project “${ctl.link.project.name}” is not open, or you may not use it.`);
       if (a.action === "unlink") {
         ctl.unlink();
         return report();

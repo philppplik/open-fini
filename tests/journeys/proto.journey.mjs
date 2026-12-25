@@ -92,7 +92,7 @@ export const journeys = [
         ]);
         const proto = Object.values(app.protoUI.model().nodes).filter((n) => n.type === "text").map((n) => n.text.runs.map((r) => r.t).join(""));
         await app.openFile({ name: "c.svg", bytes: bytes(svg) });
-        return { proto, vector: (await import("/src/core/io.js")).exportSvg(app, app.doc.pages[0]).svg.includes("Grüße") };
+        return { proto, vector: (await import("/src/core/export-vector.js")).exportSvg(app, app.doc.pages[0]).svg.includes("Grüße") };
       });
       j.equal(got.proto.sort(), ["Grüße", "Schöne Grüße"], "the texts in Proto");
       j.ok(got.vector, "the text of the SVG opened in Vector");

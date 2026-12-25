@@ -41,7 +41,12 @@ export function createInspector(ui) {
     });
     return h("section.of-scene-insp__sec", head, body);
   };
-  const row = (label, ...controls) => h("label.of-scene-insp__row", { title: t(label) }, h("span", t(label)), h("div.of-scene-insp__ctl", ...controls.filter(Boolean)));
+  const row = (label, ...controls) => {
+    const el = h("label.of-scene-insp__row", { title: t(label) }, h("span", t(label)), h("div.of-scene-insp__ctl", ...controls.filter(Boolean)));
+    // a label names only its first control: say the row's name on each one
+    for (const c of el.querySelectorAll("input, select, textarea")) if (!c.getAttribute("aria-label")) c.setAttribute("aria-label", t(label));
+    return el;
+  };
 
   function num({ get, set, min = -Infinity, max = Infinity, step = 1, unit = "", scale = 1, title = "" }) {
     const inp = h("input.of-scene-insp__num", { type: "number", step: String(step), ...(title ? { title: t(title), "aria-label": t(title) } : {}), ...(Number.isFinite(min) ? { min: String(min * scale) } : {}), ...(Number.isFinite(max) ? { max: String(max * scale) } : {}) });

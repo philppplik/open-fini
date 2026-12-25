@@ -138,9 +138,14 @@
 .of-reduce-motion .of-follow__knob, .of-reduce-motion .of-follow__knob::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .of-aimark { animation: none; } .of-follow__knob, .of-follow__knob::after { transition: none; } }
 
-/* ---- voice bar (ui/voice-bar.js): takes the place of the AI pill while it is open */
-.of-voicebar { position: fixed; left: 50%; bottom: calc(var(--of-status-h, 24px) + 12px); transform: translateX(-50%); z-index: 1200; width: min(620px, calc(100vw - 24px)); padding: 8px 10px 6px; border-radius: 16px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); color: var(--of-text); }
-body:has(.of-toolpill.is-in) .of-voicebar { bottom: calc(var(--of-status-h, 24px) + 58px); }
+/* ---- voice bar (ui/voice-bar.js): takes the place of the AI pill while it is open. It lies over nothing: the last row of
+   the layout grows by its height (--of-voicebar-h, kept by voice-bar.js), and what floats at the bottom moves up. */
+body { --of-status-own: var(--of-status-h); }
+body:has(.of-voicebar) .of-layout { --of-status-h: calc(var(--of-status-own) + var(--of-voicebar-h, 0px)); }
+body:has(.of-voicebar) .of-status { align-self: end; height: var(--of-status-own); }
+body:has(.of-voicebar) :is(.of-live-cards, .of-live-bar, .of-safebanner, .of-aibar, .of-world-job, .of-nudge, .of-whatsthis__banner) { margin-bottom: var(--of-voicebar-h, 0px); }
+body:has(.of-voicebar) .of-proto-player, body:has(.of-voicebar) sl-dialog::part(base) { bottom: calc(var(--of-status-own) + var(--of-voicebar-h, 0px)); }
+.of-voicebar { position: fixed; left: 50%; bottom: calc(var(--of-status-h, 24px) + 6px); max-height: 50vh; overflow-y: auto; transform: translateX(-50%); z-index: 1200; width: min(620px, calc(100vw - 24px)); padding: 8px 10px 6px; border-radius: 16px; background: var(--of-bg-raised); border: 1px solid var(--of-border); box-shadow: var(--of-shadow); color: var(--of-text); }
 body:has(.of-voicebar) .of-aipill { display: none; }
 .of-voicebar[data-state="ask"] { border-color: var(--of-warn, #b45309); }
 .of-voicebar[data-state="listening"] { border-color: var(--of-accent); }

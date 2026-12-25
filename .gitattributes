@@ -6,3 +6,5 @@
 *.icns binary
 app/vendor/** linguist-vendored
 *.ofext binary
+*.ofsp binary
+*.wasm binary

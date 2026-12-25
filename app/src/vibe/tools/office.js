@@ -66,25 +66,45 @@ export function officeTools(app) {
     if (app.officeUI?.doc === d) app.officeUI.editor.commit(next, { label: `Vibe: ${label}` });
     else commitOffice(d, `Vibe: ${label}`, next);
   };
-  const inlineRuns = async (text) => {
-    // inline Markdown (**bold**, *italic*, `code`, [link](url)) for a single paragraph
-    if (!/[*_`[\\]/.test(text)) return [{ text }];
-    const { readMarkdown } = await import("../../engine/office/markdown.js");
-    const p = readMarkdown(text.replace(/\n/g, " ")).doc.blocks.find((b) => b.type === "paragraph");
-    return p ? p.runs : [{ text }];
-  };
+  const aiText = () => import("../../engine/office/ai-text.js"); // Markdown that models write → real content
   const toBlocks = async (specs) => {
+    const { aiRuns, aiLines, aiDocument, hasBlocks, normalizeAi, adopt: adoptInto } = await aiText();
     const out = [];
     const ids = {};
     let prevKind = null;
-    for (const s of specs) {
+    // a "paragraph" that holds headings, lists or several paragraphs, or a list item with several lines
+    const flat = specs.flatMap((s) => {
+      const type = s.type || "paragraph";
+      const text = String(s.text ?? "");
+      if (type === "paragraph" && !s.style && hasBlocks(normalizeAi(text))) return [{ doc: aiDocument(text) }];
+      if (type === "bullet" || type === "number") {
+        const r = aiLines(text, { bullets: "keep" });
+        const lines = text.includes("\n") || r.text.includes("\n") ? r.text.split("\n").filter((l) => l.trim()) : [text];
+        return lines.map((l) => {
+          const lead = /^([ \t]*)(?:[-*+•]|\d{1,3}[.)])[ \t]+(?=\S)/.exec(l);
+          return { ...s, type, text: lead ? l.slice(lead[0].length) : l, level: (s.level | 0) + (lead && lines.length > 1 ? Math.ceil(lead[1].replace(/\t/g, "    ").length / 4) : 0) };
+        });
+      }
+      return [{ ...s, type, text: type === "code" ? text : text.replace(/^ {0,3}#{1,6}[ \t]+/, "") }];
+    });
+    let extra = { media: {}, footnotes: {}, blocks: [] };
+    for (const s of flat) {
+      if (s.doc) {
+        const got = adoptInto(extra, s.doc);
+        extra = got.model;
+        out.push(...got.blocks);
+        prevKind = null;
+        continue;
+      }
       const type = s.type || "paragraph";
       if (type === "pageBreak" || type === "rule") {
         out.push({ type });
         prevKind = null;
         continue;
       }
-      const runs = await inlineRuns(String(s.text ?? ""));
+      let runs = type === "code" ? [] : aiRuns(String(s.text ?? ""));
+      // "**Title**" as a heading: the style is bold already
+      if (/^(heading|title)$/.test(type) && runs.every((r) => !M.isText(r) || r.b)) runs = runs.map(({ b: _, ...r }) => r);
       const style = s.style || null;
       if (type === "bullet" || type === "number") {
         if (prevKind !== type) ids[type] = M.uid("v");
@@ -96,7 +116,7 @@ export function officeTools(app) {
       const map = { heading: `Heading${Math.max(1, Math.min(6, s.level || 1))}`, title: "Title", subtitle: "Subtitle", quote: "Quote", code: "Code", paragraph: "Normal" };
       out.push(M.para(type === "code" ? [{ text: String(s.text ?? "") }] : runs, style || map[type] || "Normal"));
     }
-    return out;
+    return { ...extra, blocks: out };
   };
   const insertAt = (m, blocks, { position = "end", index }) => {
     let at = m.blocks.length;
@@ -116,6 +136,32 @@ export function officeTools(app) {
     for (let k = list.length - 1; k > 0; k--) if (list[k].type === "table" && list[k - 1].type === "table") list.splice(k, 0, M.para(""));
     if (list[list.length - 1].type !== "paragraph") list.push(M.para(""));
     return { doc: { ...m, blocks: list }, at };
+  };
+  /** Replaces matches with text that has Markdown marks: a whole paragraph by blocks, a part of it by formatted text. */
+  const replaceRich = (T, m, found, replace) => {
+    const doc = T.hasBlocks(T.normalizeAi(replace)) ? T.aiDocument(replace) : null;
+    const order = found.slice().sort((a, b) => M.comparePos({ path: b.path, offset: b.from }, { path: a.path, offset: a.from }));
+    for (const f of order) {
+      const p = M.getBlock(m, f.path);
+      if (p.style === "Code") {
+        m = M.replaceMatches(m, [f], replace);
+        continue;
+      }
+      const whole = f.path.length === 1 && f.from === 0 && f.to === M.paraLength(p);
+      if (doc && whole) {
+        const r = T.adopt(m, doc);
+        const only = r.blocks.length === 1 && M.headingLevel(m, p) > 0; // a heading stays on its level
+        const blocks = r.blocks.map((b, i) => (b.type === "paragraph" && (only || (b.style === "Normal" && !b.list && (i === 0 || !M.headingLevel(m, p)))) ? { ...p, ...(p.list && i ? { list: undefined } : {}), runs: b.runs } : b));
+        m = { ...r.model, blocks: [...m.blocks.slice(0, f.path[0]), ...blocks, ...m.blocks.slice(f.path[0] + 1)] };
+        continue;
+      }
+      // inside a line: paragraphs of the replacement become lines
+      const lines = doc ? T.aiParas(replace) : [T.aiRuns(replace)];
+      const marks = M.marksAt(p.runs, f.from + 1);
+      const runs = lines.flatMap((l, i) => [...(i ? [{ type: "break" }] : []), ...l]).filter((r) => r.type !== "footnote" && r.type !== "image").map((r) => (M.isText(r) ? { ...marks, ...r } : r));
+      m = M.setBlock(m, f.path, { ...p, runs: M.mergeRuns(M.insertRuns(M.deleteRuns(p.runs, f.from, f.to), f.from, runs)) });
+    }
+    return m;
   };
   const hfText = (list) => list.map((p) => p.runs.map((r) => (M.isText(r) ? r.text : r.type === "field" ? `{${r.field.toUpperCase()}}` : "")).join("")).join(" / ");
   const describe = (m, b, i, refs) => {
@@ -193,17 +239,10 @@ export function officeTools(app) {
       blocks: { type: "array", description: "Blocks to insert", items: { type: "object", properties: { type: { type: "string", enum: BLOCK_TYPES }, text: { type: "string" }, level: { type: "number", description: "Heading level 1-6, or list level 0-8" }, style: { type: "string", description: "Named style id (overrides type)" } }, required: ["type"] } },
       ...POSITION,
     }, [], async ({ markdown, blocks, position = "end", index }) => {
-      let add;
-      let media = {};
-      if (markdown) {
-        const { readMarkdown } = await import("../../engine/office/markdown.js");
-        const d = readMarkdown(markdown).doc;
-        add = d.blocks.filter((b, k, a) => !(k === a.length - 1 && b.type === "paragraph" && !b.runs.length));
-        media = d.media;
-      } else if (blocks?.length) add = await toBlocks(blocks);
-      else throw new Error("Pass `markdown` or `blocks`.");
-      const m = model();
-      const r = insertAt({ ...m, media: { ...m.media, ...media } }, add, { position, index });
+      const { aiDocument, adopt } = await aiText();
+      if (!markdown && !blocks?.length) throw new Error("Pass `markdown` or `blocks`.");
+      const { model: base, blocks: add } = adopt(model(), markdown ? aiDocument(markdown) : await toBlocks(blocks));
+      const r = insertAt(base, add, { position, index });
       await commit("Insert", r.doc);
       return { inserted: add.length, at: r.at };
     }),
@@ -221,7 +260,10 @@ export function officeTools(app) {
       if (!found.length && !regex && find.includes("\n")) throw new Error("Matches cannot span paragraphs: replace one paragraph at a time.");
       if (!found.length) return { replaced: 0, hint: "No match. Check the exact text with office_read_document or office_find." };
       if (!all) found = found.slice(0, 1);
-      await commit("Replace Text", M.replaceMatches(m, found, replace, { query: find, regex, caseSensitive }));
+      const T = await aiText();
+      // marks in the search text or in a code paragraph are meant as written
+      const rich = !regex && !T.hasInline(find) && (T.hasInline(replace) || replace.includes("\n") || T.unescapeBreaks(replace) !== replace || (T.hasBlocks(replace) && !T.hasBlocks(find)));
+      await commit("Replace Text", rich ? replaceRich(T, m, found, replace) : M.replaceMatches(m, found, replace, { query: find, regex, caseSensitive }));
       return { replaced: found.length };
     }),
 
@@ -297,7 +339,8 @@ export function officeTools(app) {
       const cols = Math.max(1, ...rows.map((r) => r.length));
       const width = m.page.width - m.page.margins.left - m.page.margins.right;
       const t = M.createTable(rows.length, cols, width, { header });
-      t.rows.forEach((row, r) => row.cells.forEach((cell, c) => (cell.blocks = [M.para(header && r === 0 ? [{ text: String(rows[r][c] ?? ""), b: true }] : String(rows[r][c] ?? ""))])));
+      const { aiRuns } = await aiText();
+      t.rows.forEach((row, r) => row.cells.forEach((cell, c) => (cell.blocks = [M.para(aiRuns(String(rows[r][c] ?? "")).map((x) => (header && r === 0 && M.isText(x) ? { ...x, b: true } : x)))])));
       if (Array.isArray(columnWidths) && columnWidths.length === cols) t.cols = columnWidths.map((w) => Math.max(12, Number(w) || 72));
       if (!borders) t.borders = { ...t.borders, style: "none" };
       const r = insertAt(m, [t], { position, index });
@@ -328,7 +371,9 @@ export function officeTools(app) {
       page.orientation = orient;
       for (const [k, v] of Object.entries(margins || {})) if (Number.isFinite(v) && v >= 0) page.margins[k] = (v * 72) / 25.4;
       const next = { ...m, page };
-      const { fromFieldText } = await import("../../ui/office/dialogs.js");
+      const { fromFieldText: field } = await import("../../ui/office/dialogs.js");
+      const { aiPlain } = await aiText();
+      const fromFieldText = (s, align) => field(aiPlain(s), align);
       if (header !== undefined) next.header = header ? fromFieldText(header, headerAlign) : [];
       if (footer !== undefined) next.footer = footer ? fromFieldText(footer, footerAlign) : [];
       for (const [v, o] of [["First", firstPage], ["Even", evenPages]]) {

@@ -11,7 +11,7 @@ Decision record: [ADR 0010](adr/0010-collaboration-e2e-relay.md). Security summa
 | Live in a room | Not live (by design, in this release) |
 | --- | --- |
 | Chat: messages, @mentions with autocomplete and notification, replies, threads, reactions, edit/delete, typing indicator, links that jump to a layer, page or code line | — |
-| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects and one-file text documents (character-level merge in every text file), every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents and Proto designs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | Placed image data of Vector and Layout documents (image assets) is not live: it travels with the snapshot and on *Resync*. In the Code studio, creating text files is live; deleting or renaming files and binary files are not. Office kinds added by extensions without a collaboration adapter are shared as copies. |
+| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects and one-file text documents (character-level merge in every text file), every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents, Proto designs (Labs) and Sound Studio songs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | Placed image data of Vector and Layout documents (image assets) is not live: it travels with the snapshot and on *Resync*. In the Code studio, creating text files is live; deleting or renaming files and binary files are not. Office kinds added by extensions without a collaboration adapter are shared as copies. |
 | Files (encrypted, chunked, up to 25 MB, allow-listed types, never opened automatically) | Documents shared as a *copy* are snapshots: members choose *Open*, *Open as copy* or *Update my copy* (a version of the old copy is saved first). |
 | Activity feed: "Hana · Move · 3 layers on Page 2 · Jump · Show", generated from each member's own edits (can be turned off); it is the "who changed what" feed of live documents too | Undo across people: Undo only reverts your own steps. |
 | Comments on layers, pages, text and code lines: threads, replies, resolve/reopen, @mentions, synced between members who have the same document (same document id) open | Comments written before you joined are only in documents you share. |
@@ -64,6 +64,7 @@ cancels.
 Document, Spreadsheet and Presentation show their comments beside the page: the panel appears with the first open comment
 when the window is wide enough, and closes when everything is resolved. Its close button and *View ▸ Comments* override
 that for the open document. Texts are highlighted with a pin in the page margin, cells get a corner, objects a pin.
+In Document and Code these marks are part of the scrolled page, so they move with the text in every frame.
 
 * `Ctrl+Alt+M` comments the selection, or answers when the cell or object already has an open comment.
   `Ctrl+Alt+PageDown` / `PageUp` go to the next and previous comment in reading order.
@@ -204,6 +205,7 @@ app/src/collab/                 pure, Node-tested (tests/collab/)
 app/src/core/live-kinds.js      which documents can be shared live (used by the start-up share commands)
 app/src/scene/collab.js         the Scene Studio's records adapter
 app/src/proto/collab.js         the Proto Studio's records adapter (layers in field groups, tree repair)
+app/src/sound/collab.js         the Sound Studio's records adapter (fits concurrent edits together)
 app/src/proto/presence.js       Proto canvas presence: payload, follow camera, pointers and selection outlines
   qr.js            tiny QR encoder (relay terminal and join-link QR codes)
 app/src/ui/collab/              lazy UI (loads on the first collab.* command)
@@ -340,6 +342,7 @@ remove members: start a new room. Same-device rooms share one profile (nickname)
 | Office ▸ Whiteboard | yes (records) | element, page | elements over 64 KiB JSON (*Resync*) |
 | Scene Studio | yes (records) | clip, track list, marker list, composition | analysis results over 64 KiB |
 | Proto Studio (Labs) | yes (records) | part of a layer (structure, geometry, layout, look, content, component, prototype), page, variable collection, variable, style, media item | layers over 64 KiB JSON (*Resync*) |
+| Sound Studio (Labs) | yes (records) | clip; part of a track (volume, position, mute, effects, sends, output, instrument, name); 16 beats of one pattern row or curve; instrument, effect, section, marker, sound file; each song setting | sound files over 32 MB (*Resync*); solo, selection and playback are personal |
 | Office kinds registered by extensions without a `collabAdapter` | copy only | — | everything: there is no record model to merge |
 | Vibe studio, settings, workspaces | not documents | — | — |
 
@@ -372,7 +375,7 @@ should use the same version.
   document every 2 minutes) under *Versions*. Text never conflicts: concurrent typing merges character by character.
 * **Undo** only reverts your own steps; other people's edits are never in your undo history. In the Office apps and
   the Scene Studio, Undo and Redo apply only the records of your step on top of the current document, so edits other
-  people made after your step stay; the Proto Studio replays the inverse of your operation on the current design
+  people made after your step stay (the Sound Studio does the same); the Proto Studio replays the inverse of your operation on the current design
   (`proto/controller.js ▸ opStep`) (Undo used to restore the whole older document and send that to the room).
   Pixel: Undo restores the rectangle of your stroke, including what others painted inside it since.
 
@@ -441,6 +444,13 @@ layers of a missing page are hidden, layers whose parent is missing or cannot ho
 page, and a parent cycle from concurrent moves is broken at the layer with the smallest id. Presence carries the Proto
 page, the pointer and the visible rectangle in design coordinates and the selected layer ids; the others' pointers
 and selection outlines are a drawing layer on the canvas overlay (`view.overlay.addLayer`).
+
+**Songs (`sound/collab.js`).** Malformed records are ignored. The song is valid after every message: what fits badly
+after concurrent edits is settled the same way on every replica. Clips, curves and frozen copies that lead nowhere are
+hidden, a lost instrument becomes the default synth, a lost output leads to the master, and a circle of buses is cut
+at a fixed place. Hidden records stay in the shared view and come back when they fit again, for example when the
+deletion of their track is undone. Deleting a track wins over renaming it. A song that is locked (newer, or with an
+error) cannot be edited together.
 
 **Pixel tiles (`collab/pixel-sync.js`).** After a local step that touched a pixel layer, its bitmap is hashed in
 128 × 128 tiles and changed tiles are sent as `pixel` ops `{o:"px", id, W, H, s, x, y, w, h, d, c}` (`d` = deflated

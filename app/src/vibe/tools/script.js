@@ -130,16 +130,16 @@ export function scriptTools(app, ctx) {
           const start = historyPos(h, mark.before);
           if (start < 0) undo = "could not revert: the history was trimmed; use undo";
           else {
-            while (h.index > start && doc0.undo()) { /* revert the script's entries */ }
+            while (h.index > start && !h.entries[h.index - 1].person && doc0.undo()) { /* revert the script's entries */ }
             for (const e of h.entries.splice(h.index)) h.bytes -= e.bytes || 0;
             h.emit?.("change", h);
             app.emit("render");
-            undo = "reverted (dry run)";
+            undo = h.index > start ? "partly reverted: the person changed the document meanwhile, the steps before that stay" : "reverted (dry run)";
           }
         } else if (h.index > historyPos(h, mark.before) && historyPos(h, mark.before) >= 0) {
           const merged = mergeSince(h, mark, a.label || "AI: Script");
           const top = h.entries[h.index - 1];
-          if (top && h.tag && !top.tag) top.tag = h.tag;
+          if (top && h.tag && !top.tag && !top.person) top.tag = h.tag;
           undo = merged || top ? "one history step" : "per step";
         }
       } else if (doc0 !== app.doc) undo = "the script switched documents; undo per document";

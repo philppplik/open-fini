@@ -388,3 +388,20 @@ test("proto_vector: boolean, network, shape, offset, simplify, outline stroke an
   assert.ok(!Object.values(model().nodes).some((n) => n.type === "boolean"));
   assert.deepEqual(validate(model()).errors, []);
 });
+
+test("the picture of a layer paints in the order and with the groups of CSS", async () => {
+  const { paintList } = await import("../../app/src/proto/ai-render.js");
+  const { run, model } = protoApp({ starter: "blank" });
+  const c = await run("proto_create", { nodes: [{ type: "frame", ref: "f", name: "F", w: 100, h: 100, children: [{ type: "rect", ref: "a", w: 10, h: 10 }, { type: "rect", ref: "b", w: 10, h: 10 }] }] });
+  const { apply } = await import("../../app/src/engine/proto/ops.js");
+  const id = c.refs.f;
+  const st = (w, align, more = {}) => ({ color: "#000000", w, align, ...more });
+  const m = apply(model(), { op: "node.update", id, set: { rot: 30, opacity: 0.5, clip: true, layout: { type: "flex", reverseZ: true }, strokes: [st(4, "inside"), st(3, "outside"), st(9, "center", { visible: false })], effects: [{ type: "blur", radius: 5 }] } }).model;
+  const { items } = paintList(m, id);
+  assert.deepEqual(items.map((i) => (i.k === "layer" ? i.key : i.k)), [id, "clip", c.refs.b, "end", c.refs.a, "end", "unclip", "end"], "children between the frame and its end, the first of a reversed stack on top");
+  const f = items[0];
+  assert.deepEqual([f.rot, f.alpha, f.blur, f.group], [30, 0.5, 5, true], "the frame turns, fades and blurs with its children");
+  assert.equal(f.strokes.length, 2, "hidden strokes are left out");
+  assert.deepEqual(f.shadows.map((s) => s.spread), [3], "an outside stroke is a ring");
+  assert.deepEqual([items[1].x, items[1].w], [4, 92], "clipped inside the border");
+});

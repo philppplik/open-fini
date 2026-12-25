@@ -788,7 +788,7 @@ studio by studio, Scene last (after S2.8).
 
 | Id | Task | Size | Depends | Files | Done when |
 | --- | --- | --- | --- | --- | --- |
-| AG-1 | Four permission profiles with time limit, per agent; self-approval impossible | M | S1.4 | `engine/mcp/`, `ui/vibe/settings-mcp-server.js`, `docs/security.md` | Tests try to raise the profile through text, tools and files, and fail |
+| AG-1 (built, [ADR 0045](../adr/0045-agents-in-every-studio.md)) | Four permission profiles with time limit, per agent; self-approval impossible | M | S1.4 | `engine/mcp/`, `ui/vibe/settings-mcp-server.js`, `docs/security.md` | Tests try to raise the profile through text, tools and files, and fail |
 | AG-2 | State with versions, `events.wait`, `ofini log --follow --json` | M | S1.4, S3.1 | `engine/mcp/providers/`, `cli/lib/` | An agent notices a manual change and does not overwrite it |
 | AG-3 | `screenshot` for every studio, checkpoints, `batch` | M | S3.1, V0.1 | as above | Same picture tool everywhere; a batch is one undo step |
 | AG-4 | 20 agent evals across the studios | M | V0.4, S3.1 | new `tests/agents/` | Recorded baseline; the worst five tools improved |

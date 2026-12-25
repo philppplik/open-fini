@@ -81,7 +81,8 @@ document units and independent of the zoom level, so panning and zooming never r
 * **PDF backend** — a compact PDF 1.7 writer with transparency groups, shadings, JPEG pass-through, and
   embedded fonts.
 * Features a vector backend cannot express (live effects, masks, adjustments) are **rasterized per group**
-  at export time; everything else stays vector.
+  at export time (`core/vector-dl.js`): an adjustment takes only what lies below it into the picture; everything else stays
+  vector.
 
 ### The viewport
 
