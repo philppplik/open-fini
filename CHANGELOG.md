@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
+- **Scene Studio: animated templates** ([guide](docs/scene-studio.md#templates)) on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
 - **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
   - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
   - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
@@ -28,6 +30,7 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
 - **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
 - **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
 - Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.

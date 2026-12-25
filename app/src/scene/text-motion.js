@@ -18,10 +18,13 @@ export function withTextMotion(m, id, edge, preset, over = {}) {
   return M.updateClip(m, id, { text: { ani: ani.length ? ani : undefined, anim } });
 }
 
-const same = (a, b) => ["by", "x", "y", "s", "rot", "o", "blur", "clip", "order"].every((k) => (a[k] ?? null) === (b[k] ?? null));
+const KEYS = ["x", "y", "s", "rot", "o", "blur", "clip"];
 export function motionOf(c, edge) {
   const ani = (c.text?.ani || []).find((a) => edgeOf(a) === edge);
   if (!ani) return { id: null, ani: null };
-  const id = Object.keys(TEXT_PRESETS).find((p) => !!TEXT_PRESETS[p].loop === (edge === "loop") && same({ ...textPreset(p, edge)[0], order: undefined, by: undefined }, { ...ani, order: undefined, by: undefined }));
+  const same = (p, keys) => keys.every((q) => (textPreset(p, edge)[0][q] ?? null) === (ani[q] ?? null));
+  const list = Object.keys(TEXT_PRESETS).filter((p) => !!TEXT_PRESETS[p].loop === (edge === "loop"));
+  // changed pieces or order still belong to the preset; an exact match wins
+  const id = list.find((p) => same(p, [...KEYS, "by", "order"])) || list.find((p) => same(p, KEYS));
   return { id: id || "custom", ani };
 }

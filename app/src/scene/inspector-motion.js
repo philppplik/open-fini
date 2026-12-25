@@ -25,8 +25,8 @@ const dataText = (rows) => (rows || []).map((r) => `${r.l}: ${String(r.v).replac
 
 export function createMotionSections({ ui, section, row, num, color, select, check, btn, animRow, clipNow, keep, rebuild }) {
   const patch = (id, p, label, key = "") => ui.commitSeq(label, M.updateClip(ui.seqModel(), id, p), { coalesce: `scene:${id}:${key || Object.keys(p).join()}` });
-  const text = (id, p, label = "Change Text Style") => patch(id, { text: p }, label, `text:${Object.keys(p).join()}`);
-  const shape = (id, p, label = "Change Shape") => patch(id, { shape: p }, label, `shape:${Object.keys(p).join()}`);
+  const text = (id, p, label = N_("Change Text Style")) => patch(id, { text: p }, label, `text:${Object.keys(p).join()}`);
+  const shape = (id, p, label = N_("Change Shape")) => patch(id, { shape: p }, label, `shape:${Object.keys(p).join()}`);
   const others = (id, ok = () => true) => M.clipList(ui.seqModel()).filter((c) => c.id !== id && c.type !== "audio" && c.type !== "adjustment" && ok(c));
   const pick = (list, none) => [{ value: "", label: none }, ...list.map((c) => ({ value: c.id, label: c.name || c.type }))];
   // a text field (one line, or a box of `rows` lines) that follows undo and changes made elsewhere
@@ -88,7 +88,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       c.text.accent ? h("p.of-scene-insp__hint", t("Put words between *stars* to show them in the accent color.")) : null,
       check(N_("Counter"), () => clipNow(id)?.text.n !== undefined, (on) => {
         const q = clipNow(id);
-        if (!on) return text(id, { n: undefined, text: q.text.text.replace("{n}", "100") }, "Counter");
+        if (!on) return text(id, { n: undefined, text: q.text.text.replace("{n}", "100") }, N_("Counter"));
         const end = +(/\d+/.exec(q.text.text)?.[0] ?? 100);
         const words = q.text.text.includes("{n}") ? q.text.text : /\d+/.test(q.text.text) ? q.text.text.replace(/\d+/, "{n}") : "{n}";
         let m = M.updateClip(ui.seqModel(), id, { text: { text: words, n: { kf: [{ t: 0, v: 0, e: [0.16, 1, 0.3, 1] }, { t: Math.min(2, q.dur * 0.6), v: end }] } } });
@@ -107,7 +107,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       const options = [{ value: "", label: N_("None") }, ...Object.entries(TEXT_PRESETS).filter(([, p]) => !!p.loop === (edge === "loop")).map(([value, p]) => ({ value, label: p.label })), ...(now().id === "custom" ? [{ value: "custom", label: N_("Own settings") }] : [])];
       const change = (p) => {
         const list = (clipNow(id).text.ani || []).map((a) => ((a.edge || "in") === edge ? { ...a, ...p } : a));
-        text(id, { ani: list }, "Animate Text");
+        text(id, { ani: list }, N_("Animate Text"));
       };
       const get = (k, d) => () => now().ani?.[k] ?? d;
       return [
@@ -116,7 +116,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
         now().ani ? row("Time and delay", num({ get: get("dur", 0.6), set: (v) => change({ dur: v }), min: 0.02, max: 60, step: 0.05, unit: "s", title: N_("Time of each piece") }), num({ get: get("step", 0), set: (v) => change({ step: v }), min: 0, max: 10, step: 0.01, unit: "s", title: N_("Delay from piece to piece") })) : null,
       ];
     };
-    return section(N_("Text motion"), ...edgeRows("in", "Comes in"), ...edgeRows("loop", "Keeps moving"), ...edgeRows("out", "Goes out"));
+    return section(N_("Text motion"), ...edgeRows("in", N_("Comes in")), ...edgeRows("loop", N_("Keeps moving")), ...edgeRows("out", N_("Goes out")));
   }
 
   // ------------------------------------------------------------------------------------------- shapes
@@ -147,7 +147,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
     const s = c.shape;
     const out = [];
     if (s.kind === "chart") {
-      const chart = (p) => shape(id, { chart: { ...clipNow(id).shape.chart, ...p } }, "Change Chart");
+      const chart = (p) => shape(id, { chart: { ...clipNow(id).shape.chart, ...p } }, N_("Change Chart"));
       const now = (k) => () => clipNow(id)?.shape.chart[k];
       out.push(section(N_("Chart"),
         row("Kind", select({ get: now("type"), set: (v) => chart({ type: v }), options: CHART_TYPES.map((x) => ({ value: x, label: CHART_LABEL[x] })) })),
@@ -185,11 +185,11 @@ export function createMotionSections({ ui, section, row, num, color, select, che
   function layout(c) {
     const id = c.id;
     const rep = () => clipNow(id)?.rep;
-    const setRep = (p) => patch(id, { rep: p === null ? null : { n: 5, mode: "line", x: 80, y: 0, ...rep(), ...p } }, "Repeat Layer", `rep:${Object.keys(p || {}).join()}`);
+    const setRep = (p) => patch(id, { rep: p === null ? null : { n: 5, mode: "line", x: 80, y: 0, ...rep(), ...p } }, N_("Repeat Layer"), `rep:${Object.keys(p || {}).join()}`);
     const r = c.rep;
-    const pin = (axis) => ({ get: () => (clipNow(id)?.pin?.[axis] ?? 0.5) * 100, set: (v) => patch(id, { pin: { x: 0.5, y: 0.5, ...clipNow(id).pin, [axis]: v / 100 } }, "Pin Layer"), min: 0, max: 100, step: 50, unit: "%" });
+    const pin = (axis) => ({ get: () => (clipNow(id)?.pin?.[axis] ?? 0.5) * 100, set: (v) => patch(id, { pin: { x: 0.5, y: 0.5, ...clipNow(id).pin, [axis]: v / 100 } }, N_("Pin Layer")), min: 0, max: 100, step: 50, unit: "%" });
     const hugTo = () => clipNow(id)?.hug?.to[0] || "";
-    const setHug = (p) => patch(id, { hug: p && { to: [hugTo()], w: 60, h: 30, ...clipNow(id).hug, ...p } }, "Fit Around");
+    const setHug = (p) => patch(id, { hug: p && { to: [hugTo()], w: 60, h: 30, ...clipNow(id).hug, ...p } }, N_("Fit Around"));
     const list = others(id);
     return [
       section(N_("Copies"),
@@ -205,8 +205,8 @@ export function createMotionSections({ ui, section, row, num, color, select, che
         r ? row("Scatter", num({ get: () => rep()?.jx || 0, set: (v) => setRep({ jx: v }), min: 0, title: N_("Scatter X") }), num({ get: () => rep()?.jy || 0, set: (v) => setRep({ jy: v }), min: 0, title: N_("Scatter Y") }), num({ get: () => rep()?.jr || 0, set: (v) => setRep({ jr: v }), min: 0, unit: "°", title: N_("Scatter turn") })) : null),
       section(N_("Path and layout"),
         c.mp ? animRow(id, "Progress", "mp.p", { step: 1, unit: "%", scale: 100 }) : null,
-        c.mp ? check(N_("Turn along the path"), () => clipNow(id)?.mp?.orient, (v) => patch(id, { mp: { ...clipNow(id).mp, orient: v || undefined } }, "Motion Path")) : null,
-        h("div.of-scene-insp__btns", ...(c.mp ? [btn("Edit points", () => ui.editPath({ id, what: "motion" }), "bezier2"), btn("Remove path", () => patch(id, { mp: null }, "Remove Motion Path"))] : [btn("Draw motion path", () => ui.editPath({ id, what: "motion-new" }), "bezier2")])),
+        c.mp ? check(N_("Turn along the path"), () => clipNow(id)?.mp?.orient, (v) => patch(id, { mp: { ...clipNow(id).mp, orient: v || undefined } }, N_("Motion Path"))) : null,
+        h("div.of-scene-insp__btns", ...(c.mp ? [btn("Edit points", () => ui.editPath({ id, what: "motion" }), "bezier2"), btn("Remove path", () => patch(id, { mp: null }, N_("Remove Motion Path")))] : [btn("Draw motion path", () => ui.editPath({ id, what: "motion-new" }), "bezier2")])),
         row("Anchored at", num({ ...pin("x"), title: N_("0 % keeps the left edge in place, 100 % the right one") }), num({ ...pin("y"), title: N_("0 % keeps the top edge in place, 100 % the bottom one") })),
         c.type === "shape" && c.shape.kind === "rect" && list.length ? row("Fits around", select({ get: hugTo, set: (v) => (v ? setHug({ to: [v] }) : setHug(null)), options: pick(list, N_("Nothing")), title: N_("The rectangle takes the size of another layer plus a margin") })) : null,
         c.hug ? row("Margin", num({ get: () => clipNow(id)?.hug?.w ?? 0, set: (v) => setHug({ w: v }) }), num({ get: () => clipNow(id)?.hug?.h ?? 0, set: (v) => setHug({ h: v }) })) : null),
@@ -218,8 +218,8 @@ export function createMotionSections({ ui, section, row, num, color, select, che
     const now = () => clipNow(id)?.matte;
     const list = others(id, (x) => x.start < M.clipEnd(c) && M.clipEnd(x) > c.start && x.matte?.clip !== id);
     return section(N_("Matte"),
-      row("Shown through", select({ get: () => now()?.clip || "", set: (v) => patch(id, { matte: v ? { mode: "alpha", ...now(), clip: v } : null }, "Set Matte"), options: pick(list, N_("Nothing")) })),
-      c.matte ? row("Uses", select({ get: () => now()?.mode, set: (v) => patch(id, { matte: { ...now(), mode: v } }, "Set Matte"), options: MATTE })) : h("p.of-scene-insp__hint", t("Shows this layer only where another layer is, for example a video inside a text.")));
+      row("Shown through", select({ get: () => now()?.clip || "", set: (v) => patch(id, { matte: v ? { mode: "alpha", ...now(), clip: v } : null }, N_("Set Matte")), options: pick(list, N_("Nothing")) })),
+      c.matte ? row("Uses", select({ get: () => now()?.mode, set: (v) => patch(id, { matte: { ...now(), mode: v } }, N_("Set Matte")), options: MATTE })) : h("p.of-scene-insp__hint", t("Shows this layer only where another layer is, for example a video inside a text.")));
   }
 
   /** Buttons with small drawings of easing curves. */

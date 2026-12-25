@@ -176,7 +176,7 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
         tracks,
         clips,
         markers: [],
-        controls: normControls(controls.map((c) => ({ ...c, targets: targets.get(c.id) }))),
+        controls: normControls(controls.filter((c) => targets.get(c.id).length).map((c) => ({ ...c, targets: targets.get(c.id) }))),
         ...(stretch ? { stretch: { a: stretch[0], b: stretch[1] } } : {}),
         tpl: id,
       };
