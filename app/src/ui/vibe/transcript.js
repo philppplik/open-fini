@@ -9,7 +9,7 @@ const MAX_TEXT = 700;
 const SILENT = new Set(["update_plan", "propose_plan", "task_ledger", "ask_user", "wait_agent", "find_tools"]);
 
 /** Markdown as plain words: the transcript is read at a glance. */
-export const plain = (s) => s.replace(/```[\s\S]*?(```|$)/g, " … ").replace(/^#{1,6}\s+|^\s*[-*+]\s+|^>\s?/gm, "").replace(/\*\*|__|`/g, "").replace(/\[([^\]]*)\]\([^)]*\)?/g, "$1").replace(/\s+/g, " ").trim();
+export const plain = (s) => s.replace(/```[\s\S]*?(```|$)/g, " … ").replace(/^#{1,6}\s+|^[ \t]*[-*+]\s+|^>\s?/gm, "").replace(/\*\*|__|`/g, "").replace(/\[([^\]]{0,500})\]\([^)]*\)?/g, "$1").replace(/\s+/g, " ").trim();
 
 export function createTranscript(label) {
   const lines = [];

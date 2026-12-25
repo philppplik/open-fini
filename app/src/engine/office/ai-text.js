@@ -49,13 +49,13 @@ export function dropFences(text) {
   let s = String(text ?? "");
   if (!s.includes("```")) return s;
   const whole = /^\s*```[ \t]*(markdown|md|text|txt|plaintext|)[ \t]*\n([\s\S]*?)\n?```\s*$/i.exec(s);
-  if (whole && !/^\s*```/m.test(whole[2]) && (whole[1] || looksLikeMarkdown(whole[2]))) return whole[2];
+  if (whole && !/^[ \t]*```/m.test(whole[2]) && (whole[1] || looksLikeMarkdown(whole[2]))) return whole[2];
   // ```markdown around text that has code blocks of its own
   const outer = /^\s*```[ \t]*(?:markdown|md)[ \t]*\n([\s\S]*?)\n```\s*$/i.exec(s);
-  if (outer && (outer[1].match(/^\s*```/gm) || []).length % 2 === 0) return outer[1];
-  if ((s.match(/^\s*```/gm) || []).length % 2) {
+  if (outer && (outer[1].match(/^[ \t]*```/gm) || []).length % 2 === 0) return outer[1];
+  if ((s.match(/^[ \t]*```/gm) || []).length % 2) {
     if (/^\s*```[ \t]*(markdown|md|text|txt)?[ \t]*\n/i.test(s)) s = s.replace(/^\s*```[^\n]*\n/, "");
-    else s = s.replace(/\n\s*```\s*$/, "");
+    else if (/\n[ \t]*```$/.test(s.trimEnd())) s = s.trimEnd().slice(0, -3).trimEnd();
   }
   return s;
 }
@@ -69,8 +69,8 @@ const guard = (s) =>
   outsideCode(s, (part) => part
     .replace(NO_TAG, "\\<") // List<String>, a <b
     .replace(/(?<=[\w)\]])\*(?=[\w([])(?<!\*\*)(?!\*)/g, "\\*") // 5*3*2
-    .replace(/\\\(([\s\S]+?)\\\)/g, (m, x) => `$${x.trim()}$`) // \( … \) and \[ … \]
-    .replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => ["$$", x.trim(), "$$"].join(""))
+    .replace(/\\\(([\s\S]{1,2000}?)\\\)/g, (m, x) => `$${x.trim()}$`) // \( … \) and \[ … \]
+    .replace(/\\\[([\s\S]{1,2000}?)\\\]/g, (m, x) => ["$$", x.trim(), "$$"].join(""))
     .replace(/__([a-z]+)__/g, "\\_\\_$1\\_\\_") // __init__
     // "**Note: **text" and "**Note:**text" are no bold text by the rules of Markdown
     .replace(/\*\*([^\s*][^*\n]*)\*\*(\w?)/g, (m, x, next) => {
@@ -81,18 +81,18 @@ const guard = (s) =>
 /** Markdown that a model wrote, tidied so that the Markdown reader understands it. */
 export function normalizeAi(text) {
   const s = dropFences(unescapeBreaks(dropFences(String(text ?? "").replace(/\r\n?/g, "\n"))));
-  const numbers = new Set([...s.matchAll(/^\s*(\d{1,9})[.)]\s/gm)].map((m) => Number(m[1])));
+  const numbers = new Set([...s.matchAll(/^[ \t]*(\d{1,9})[.)]\s/gm)].map((m) => Number(m[1])));
   return outsideCode(guard(s), (part) => part
     .replace(/^( {0,3}#{2,6})(?=[^\s#])/gm, "$1 ") // "##Title"
-    .replace(/^(\s*)[•·▪‣◦][ \t]+/gm, "$1- ")
+    .replace(/^([ \t]*)[•·▪‣◦][ \t]+/gm, "$1- ")
     // a date or a year at the start of a line is no list
-    .replace(/^(\s*)(\d{1,9})([.)])(?=\s+(\S+))/gm, (m, sp, n, dot, word) => (MONTH.test(word) || (Number(n) !== 1 && !numbers.has(n - 1) && !numbers.has(Number(n) + 1)) ? `${sp}${n}\\${dot}` : m)));
+    .replace(/^([ \t]*)(\d{1,9})([.)])(?=\s+(\S+))/gm, (m, sp, n, dot, word) => (MONTH.test(word) || (Number(n) !== 1 && !numbers.has(n - 1) && !numbers.has(Number(n) + 1)) ? `${sp}${n}\\${dot}` : m)));
 }
 
 // ------------------------------------------------------------------------------------------------ detection
 
-const INLINE = /\*\*[^\s*][^*]*\*\*|__[^\s_][^_]*__|(?<![\w*])\*[^\s*][^*\n]*\*(?![\w*])|(?<![\w_])_[^\s_][^_\n]*_(?![\w_])|~~[^~\n]+~~|`[^`\n]+`|!?\[[^\]\n]+\]\([^)\s]+(?: "[^"\n]*")?\)|\\\(|\\\[|(?<![\w$\\])\$(?!\s)[^$\n]+(?<!\s)\$(?!\d)|<\/?(?:b|i|u|em|strong|br|sub|sup|mark|code)\s*\/?>|\\[*_`#~[\]<>|]/i;
-const BLOCK = /^ {0,3}#{1,6}[ \t]+\S|^ {0,3}#{2,6}[^\s#]|^[ \t]*[-*+•][ \t]+\S|^[ \t]*\d{1,3}[.)][ \t]+\S|^ {0,3}>[ \t]?\S|^ {0,3}(?:```|~~~)|^ {0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*$|^\s*\|?[ \t]*:?-{2,}:?[ \t]*\|[-:| \t]*$|^\$\$|^\[\^[^\]]+\]:/m;
+const INLINE = /\*\*[^\s*][^*]*\*\*|__[^\s_][^_]*__|(?<![\w*])\*[^\s*][^*\n]*\*(?![\w*])|(?<![\w_])_[^\s_][^_\n]*_(?![\w_])|~~[^~\n]+~~|`[^`\n]+`|!?\[[^\]\n]{1,500}\]\([^)\s]+(?: "[^"\n]*")?\)|\\\(|\\\[|(?<![\w$\\])\$(?!\s)[^$\n]+(?<!\s)\$(?!\d)|<\/?(?:b|i|u|em|strong|br|sub|sup|mark|code)\s*\/?>|\\[*_`#~[\]<>|]/i;
+const BLOCK = /^ {0,3}#{1,6}[ \t]+\S|^ {0,3}#{2,6}[^\s#]|^[ \t]*[-*+•][ \t]+\S|^[ \t]*\d{1,3}[.)][ \t]+\S|^ {0,3}>[ \t]?\S|^ {0,3}(?:```|~~~)|^ {0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*$|^[ \t]*(?:\|[ \t]*)?:?-{2,}:?[ \t]*\|[-:| \t]*$|^\$\$|^\[\^[^\]]+\]:/m;
 
 export const hasInline = (text) => INLINE.test(String(text ?? ""));
 /** True for text with headings, lists, tables, quotes, code blocks or several paragraphs. */
@@ -103,13 +103,13 @@ export function looksLikeMarkdown(text) {
   const s = String(text ?? "").slice(0, 200_000);
   const plain = s.split(CODE).filter((_, i) => i % 2 === 0).join("");
   const count = (re) => (plain.match(re) || []).length;
-  const code = count(/[;{}]\s*$/gm) + count(/^\s*(?:import|from|def|class|function|const|let|var|return|if|for|#include|#!\/)\b.*$/gm);
+  const code = count(/[;{}]\s*$/gm) + count(/^[ \t]*(?:import|from|def|class|function|const|let|var|return|if|for|#include|#!\/)\b.*$/gm);
   const lines = Math.max(1, count(/^.*\S.*$/gm));
   if (code / lines > 0.2) return false;
   const headings = count(/^ {0,3}#{1,6}[ \t]+\S/gm);
   const items = count(/^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+\S/gm);
-  const inline = count(/\*\*[^\s*][^*\n]*\*\*|\[[^\]\n]+\]\(https?:[^)\s]+\)|~~[^~\n]+~~/g);
-  const table = /^\s*\|?[ \t]*:?-{2,}:?[ \t]*\|[-:| \t]*$/m.test(plain);
+  const inline = count(/\*\*[^\s*][^*\n]*\*\*|\[[^\]\n]{1,500}\]\(https?:[^)\s]+\)|~~[^~\n]+~~/g);
+  const table = /^[ \t]*(?:\|[ \t]*)?:?-{2,}:?[ \t]*\|[-:| \t]*$/m.test(plain);
   return table || inline > 0 || headings > 1 || (headings === 1 && lines > 1) || items > 2 || (/^```/m.test(s) && lines > 1);
 }
 
@@ -283,7 +283,7 @@ export function aiLines(text, { bullets = "dot" } = {}) {
       continue;
     }
     const table = !fence && /^\s*\|.*\|\s*$/.test(line);
-    if (!fence && /-{2,}/.test(line) && /^\s*\|?[ \t]*:?-{2,}:?[ \t]*(\|[-:| \t]*)?$/.test(line)) continue; // a rule or the line under a table head
+    if (!fence && /-{2,}/.test(line) && /^\s*(?:\|[ \t]*)?:?-{2,}:?[ \t]*(\|[-:| \t]*)?$/.test(line)) continue; // a rule or the line under a table head
     let body = line;
     let level = 0;
     let head = false;
