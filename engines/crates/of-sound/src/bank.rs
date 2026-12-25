@@ -136,12 +136,17 @@ impl Sincs {
         let row = phase as usize;
         let mix = (phase - row as f64) as f32;
         let (a, b) = (&rows[row], &rows[(row + 1).min(PHASES)]);
-        for (out, w) in out.iter_mut().zip(&w) {
+        for (ch, w) in w.iter().enumerate().take(sound.channels) {
             let mut acc = [0.0f32; 4];
-            for i in 0..TAPS {
-                acc[i & 3] += w[i] * (a[i] + (b[i] - a[i]) * mix);
+            for n in (0..TAPS).step_by(4) {
+                for i in 0..4 {
+                    acc[i] += w[n + i] * (a[n + i] + (b[n + i] - a[n + i]) * mix);
+                }
             }
-            *out = (acc[0] + acc[2]) + (acc[1] + acc[3]);
+            out[ch] = (acc[0] + acc[2]) + (acc[1] + acc[3]);
+        }
+        if sound.channels == 1 {
+            out[1] = out[0];
         }
         here
     }

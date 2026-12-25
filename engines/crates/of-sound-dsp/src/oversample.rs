@@ -94,11 +94,16 @@ const HALF: usize = 12;
 /// filters of 47 taps; every other coefficient is zero.
 #[derive(Clone, Debug)]
 pub struct Doubler {
-    c: [f32; HALF],
-    up: [f32; 2 * HALF],
-    down: [f32; 2 * HALF],
-    middle: [f32; HALF],
+    /// The filter without its zeros and its middle.
+    c: [f32; SPAN],
+    /// Written twice, so the last samples always lie next to each other, the newest first.
+    up: [f32; 2 * SPAN],
+    down: [f32; 2 * SPAN],
+    middle: [f32; 2 * SPAN],
+    at: usize,
 }
+
+const SPAN: usize = 2 * HALF;
 
 impl Default for Doubler {
     fn default() -> Self {
@@ -108,42 +113,50 @@ impl Default for Doubler {
 
 impl Doubler {
     /// Delay of the whole trip in samples of the outer rate.
-    pub const DELAY: usize = 2 * HALF - 1;
+    pub const DELAY: usize = SPAN - 1;
 
     pub fn new() -> Self {
-        let c: [f64; HALF] = std::array::from_fn(|i| {
+        let half: [f64; HALF] = std::array::from_fn(|i| {
             let m = (2 * i + 1) as f64;
-            windowed_sinc(m / 2.0, m / (2 * HALF) as f64, 8.0)
+            windowed_sinc(m / 2.0, m / SPAN as f64, 8.0)
         });
-        let sum: f64 = c.iter().sum::<f64>() * 2.0;
-        Doubler { c: c.map(|x| (x / sum) as f32), up: [0.0; 2 * HALF], down: [0.0; 2 * HALF], middle: [0.0; HALF] }
+        let sum: f64 = half.iter().sum::<f64>() * 2.0;
+        let c = std::array::from_fn(|i| (half[if i < HALF { HALF - 1 - i } else { i - HALF }] / sum) as f32);
+        Doubler { c, up: [0.0; 2 * SPAN], down: [0.0; 2 * SPAN], middle: [0.0; 2 * SPAN], at: 0 }
     }
 
     pub fn reset(&mut self) {
-        *self = Doubler { c: self.c, ..Doubler::new() };
+        *self = Doubler { c: self.c, up: [0.0; 2 * SPAN], down: [0.0; 2 * SPAN], middle: [0.0; 2 * SPAN], at: 0 };
     }
 
-    /// Sum over the symmetric window whose newest sample is at index 0.
-    #[inline]
-    fn fir(c: &[f32; HALF], past: &[f32; 2 * HALF]) -> f32 {
+    #[inline(always)]
+    fn put(ring: &mut [f32; 2 * SPAN], at: usize, x: f32) {
+        let x = flush32(x);
+        ring[at] = x;
+        ring[at + SPAN] = x;
+    }
+
+    #[inline(always)]
+    fn fir(c: &[f32; SPAN], ring: &[f32; 2 * SPAN], at: usize) -> f32 {
         let mut acc = [0.0f32; 4];
-        for i in 0..HALF {
-            acc[i & 3] += c[i] * (past[HALF - 1 - i] + past[HALF + i]);
+        let past = &ring[at..at + SPAN];
+        for (c, x) in c.as_chunks::<4>().0.iter().zip(past.as_chunks::<4>().0) {
+            for i in 0..4 {
+                acc[i] += c[i] * x[i];
+            }
         }
         (acc[0] + acc[2]) + (acc[1] + acc[3])
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn process(&mut self, x: f32, mut f: impl FnMut(f32) -> f32) -> f32 {
-        self.up.copy_within(0..2 * HALF - 1, 1);
-        self.up[0] = flush32(x);
-        let on = f(self.up[HALF]); // the sample itself, then the value between it and the next
-        let between = f(Self::fir(&self.c, &self.up));
-        self.down.copy_within(0..2 * HALF - 1, 1);
-        self.down[0] = flush32(between);
-        self.middle.copy_within(0..HALF - 1, 1);
-        self.middle[0] = flush32(on);
-        0.5 * (self.middle[HALF - 1] + Self::fir(&self.c, &self.down))
+        self.at = if self.at == 0 { SPAN - 1 } else { self.at - 1 };
+        let at = self.at;
+        Self::put(&mut self.up, at, x);
+        // the sample itself, then the value between it and the next
+        Self::put(&mut self.middle, at, f(self.up[at + HALF]));
+        Self::put(&mut self.down, at, f(Self::fir(&self.c, &self.up, at)));
+        0.5 * (self.middle[at + HALF - 1] + Self::fir(&self.c, &self.down, at))
     }
 }
 

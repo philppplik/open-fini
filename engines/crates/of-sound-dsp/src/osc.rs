@@ -41,7 +41,7 @@ impl Noise {
     }
 }
 
-#[inline]
+#[inline(always)]
 fn poly_blep(t: f32, dt: f32) -> f32 {
     if t < dt {
         let x = t / dt;
@@ -65,7 +65,7 @@ impl Osc {
         Osc { phase: phase - phase.floor() }
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn next(&mut self, wave: Wave, inc: f64) -> f32 {
         let inc = inc.clamp(0.0, 0.5);
         let (t, dt) = (self.phase as f32, inc as f32);

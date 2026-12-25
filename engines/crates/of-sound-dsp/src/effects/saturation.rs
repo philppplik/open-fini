@@ -16,7 +16,7 @@ params! {
 }
 pub const MAIN: usize = DRIVE;
 
-#[inline]
+#[inline(always)]
 fn shape(kind: usize, x: f32) -> f32 {
     match kind {
         0 => tanh(x),

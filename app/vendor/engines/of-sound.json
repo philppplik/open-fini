@@ -2,6 +2,6 @@
   "engine": "of-sound",
   "version": "0.1.0",
   "rust": "1.99.1",
-  "bytes": 264806,
-  "sha256": "4170891551b4fdbdaed9505726f39dc2594f6a90795c706c2860382a2298f014"
+  "bytes": 266359,
+  "sha256": "0abd2f7709ff057432b270349ab3094204f783b1ec1edcf4e33a5fd380921d56"
 }
