@@ -7,7 +7,7 @@
 //
 // Sources: the command modules (app/src/commands, collected with a stub app like scripts/wiki-shortcuts.mjs), the
 // assistant's tool set (app/src/vibe/tools), the skills and skill packs (app/src/ai), the MCP catalog
-// (app/src/engine/proto/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
+// (app/src/engine/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
 // CLI commands share one definition. Commands registered by
 // extensions, one command per tool or studio, and the entries of dynamic menus (filters, adjustments) are not counted.
 //
@@ -112,12 +112,20 @@ export async function collectCommands() {
 async function collectTools(catalog) {
   const { createOpenFiniTools, TOOL_GROUPS } = await imp("app/src/vibe/tools/index.js");
   const groupOf = new Map(Object.entries(TOOL_GROUPS).flatMap(([g, names]) => names.map((n) => [n, g])));
+  const { toolClass } = await imp("app/src/engine/mcp/policy.js");
+  const access = await registryAccess();
   const overMcp = new Set(catalog.map((c) => c.from).filter(Boolean));
   return createOpenFiniTools({ prefs: {}, docs: [], on() {}, emit() {} }, {}).map((t) => {
     const group = groupOf.get(t.name);
     const size = JSON.stringify({ name: t.name, description: t.description, input_schema: t.inputSchema }).length;
-    return { id: t.name, group, owner: owned(TOOL_IDS[t.name] || TOOL_GROUP_OWNERS[group], `tool ${t.name} (group ${group})`), readOnly: !!t.readOnly, asks: !!t.needsApproval, mcp: overMcp.has(t.name), size };
+    return { id: t.name, group, owner: owned(TOOL_IDS[t.name] || TOOL_GROUP_OWNERS[group], `tool ${t.name} (group ${group})`), readOnly: !!t.readOnly, asks: !!t.needsApproval, mcp: overMcp.has(t.name) ? "proto" : toolClass(t.name, group, !!t.readOnly, access.get(t.name)) === "never" ? null : "suite", size };
   });
+}
+
+/** Tool name → access class of its capability (as in app/src/mcp/runner.js). */
+async function registryAccess() {
+  const { registry } = await imp("app/src/vibe/tools/capabilities.js");
+  return new Map([...registry.tools()].map(([name, caps]) => [name, caps[0].access]));
 }
 
 async function collectSkills() {
@@ -139,7 +147,7 @@ async function collectCli() {
   const out = [];
   for (const [id, c] of Object.entries(COMMANDS)) {
     if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id === "extension" ? "app" : id, `CLI group ${id}`) });
-    else out.push({ id, owner: id === "mcp" ? "proto" : "app" });
+    else out.push({ id, owner: "app" });
   }
   return out;
 }
@@ -166,9 +174,16 @@ export function renderModules(caps) {
 }
 
 export async function collect() {
-  const { CATALOG } = await imp("app/src/engine/proto/mcp/server.js");
-  const mcp = CATALOG.map((c) => ({ id: c.name, owner: owned(c.name.split("_")[0], `MCP tool ${c.name}`), scope: c.scope }));
-  return { commands: await collectCommands(), tools: await collectTools(CATALOG), skills: await collectSkills(), mcp, cli: await collectCli(), capabilities: await collectCapabilities() };
+  const { CATALOG } = await imp("app/src/engine/mcp/server.js");
+  const { SUITE_TOOLS } = await imp("app/src/engine/mcp/providers/suite.js");
+  const tools = await collectTools(CATALOG);
+  // over MCP: the entry tools, the proto_* tools of the server, and every assistant tool the policy offers
+  const mcp = [
+    ...SUITE_TOOLS.map((id) => ({ id, owner: "app", own: true })),
+    ...CATALOG.map((c) => ({ id: c.name, owner: owned(c.name.split("_")[0], `MCP tool ${c.name}`), scope: c.scope, own: true })),
+    ...tools.filter((t) => t.mcp === "suite").map((t) => ({ id: t.id, owner: t.owner })),
+  ];
+  return { commands: await collectCommands(), tools, skills: await collectSkills(), mcp, cli: await collectCli(), capabilities: await collectCapabilities() };
 }
 
 // ------------------------------------------------------------------ the page
@@ -191,7 +206,7 @@ export function render(inv, reference) {
     L.push(`| ${o.label} | ${of("commands", o.id).length} | ${t.length} | ${t.filter((x) => x.readOnly).length} | ${withShared} | ${of("skills", o.id).length} | ${of("mcp", o.id).length} | ${of("cli", o.id).length} |`);
   }
   L.push(`| **Total** | **${inv.commands.length}** | **${inv.tools.length}** | **${inv.tools.filter((x) => x.readOnly).length}** | — | **${inv.skills.length}** | **${inv.mcp.length}** | **${inv.cli.length}** |`, "");
-  L.push("*Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.", "");
+  L.push("*Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.", "");
 
   L.push("## Gaps", "");
   const studios = OWNERS.filter((o) => !o.shared);
@@ -222,7 +237,9 @@ export function render(inv, reference) {
     else line("Commands", []);
     line("Assistant tools", of("tools", o.id).map((x) => x.id));
     line("Skills", of("skills", o.id).map((x) => x.id));
-    line("MCP tools", of("mcp", o.id).map((x) => x.id));
+    const own = of("mcp", o.id).filter((x) => x.own);
+    if (own.length) line("MCP tools with names of their own", own.map((x) => x.id));
+    line("Assistant tools not offered over MCP", of("tools", o.id).filter((x) => !x.mcp).map((x) => x.id));
     line("CLI commands", of("cli", o.id).map((x) => x.id));
     L.push("");
   }

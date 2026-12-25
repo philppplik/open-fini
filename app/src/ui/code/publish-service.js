@@ -1,12 +1,13 @@
 // Publishing a website project: profiles (saved with the project, without secrets), the dry-run plan, pre-publish checks,
 // the deploy itself and the deploy history. No DOM; used by the Publish tab and by the Vibe tools.
 import { uid } from "../../core/util.js";
+import { realApp } from "../../core/real-app.js";
 import { getSecret, setSecret } from "./secrets.js";
 
 const MAX_HISTORY = 40;
 
 export function publishServiceFor(app, web) {
-  return (web._publish ||= new PublishService(app, web));
+  return (web._publish ||= new PublishService(realApp(app), web));
 }
 
 export class PublishService {

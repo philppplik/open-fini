@@ -13,7 +13,6 @@ import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { showContextMenu } from "../menus.js";
 import { scriptsBlocked } from "../../core/security.js";
-import { withOfflinePreviewCsp } from "../../core/network.js";
 import { exportRaster } from "../../core/io.js";
 import { layerIcon } from "./layer-icons.js";
 import { layerBounds } from "./composer-mentions.js";
@@ -208,7 +207,7 @@ export function createCanvasPanel(vs) {
         }
         apps?.leave();
         site.classList.remove("hidden");
-        const [{ buildPreview }, { toDataUrl }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js")]);
+        const [{ buildPreview }, { toDataUrl }, { previewFrame }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js"), import("../code/preview-frame.js")]);
         const entry = doc.web.settings?.page && doc.web.has(doc.web.settings.page) ? doc.web.settings.page : doc.web.entry;
         // a folder on disk: contents arrive when the page asks for them, then this is drawn again
         if (doc.web.disk) {
@@ -220,7 +219,7 @@ export function createCanvasPanel(vs) {
           makeScriptUrl: (code) => `data:text/javascript;charset=utf-8,${encodeURIComponent(scriptsBlocked(app.prefs, doc) ? "" : code)}`,
           makeAssetUrl: toDataUrl,
         });
-        site.srcdoc = withOfflinePreviewCsp(res.html, app.network?.offline);
+        site.srcdoc = previewFrame(app, doc, res.html, { sandbox: "" }).srcdoc;
         sizeSite();
         return;
       }

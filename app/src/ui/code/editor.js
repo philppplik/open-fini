@@ -4,6 +4,7 @@
 import * as CM from "../../../vendor/codemirror/codemirror.js";
 import { languageSupport, waitsForModes, whenModesLoaded } from "./languages.js";
 import { Emitter, h, empty, formatBytes } from "../../core/util.js";
+import { contentRestored } from "../../core/security.js";
 import { languageOf, parseHtml, parseCss, resolveRef, dirname, formatText, formatRange, canFormat, minifyText, canMinify, FORMAT_PRESETS } from "../../engine/web/index.js";
 import { expandHtml, expandCss, abbreviationBefore } from "../../engine/web/emmet.js";
 import { tailwindClasses, BOOTSTRAP_CLASSES, TAILWIND_VARIANTS, splitVariant, attributeOptions, htmxValues } from "../../engine/web/index.js";
@@ -169,6 +170,7 @@ export class CodeEditors extends Emitter {
           const cur = self.active;
           if (cur) {
             self.states.set(cur, u.state);
+            if (u.transactions.some((t) => t.isUserEvent("undo") || t.isUserEvent("redo"))) contentRestored(web);
             web.setText(cur, u.state.doc.toString(), origin, editedBy(u.transactions));
             self.emit("doc", { path: cur, origin });
           }
@@ -643,6 +645,7 @@ export class CodeEditors extends Emitter {
       },
       dispatch(tr) {
         self.states.set(path, tr.state);
+        contentRestored(self.web); // undo and redo only
         self.web.setText(path, tr.state.doc.toString(), "visual", "user");
         self.emit("doc", { path, origin: "visual" });
       },
