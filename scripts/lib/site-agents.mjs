@@ -12,11 +12,15 @@ const TEXT = {
   en: { date: "Opening on 1 May, 9 am", rows: [["Filter coffee", "3.20 €"], ["Cinnamon bun", "2.80 €"], ["Harbor breakfast", "9.50 €"]], button: "How to find us" },
   de: { date: "Eröffnung am 1. Mai, 9 Uhr", rows: [["Filterkaffee", "3,20 €"], ["Zimtschnecke", "2,80 €"], ["Hafenfrühstück", "9,50 €"]], button: "So finden Sie uns" },
 };
-/** What the last request asks for: the page for guests who speak the other language. */
-const OTHER = { en: "de", de: "en" };
+/** The translation of the last request, as a small model on a computer without a connection wrote it: Qwen3.5 0.8B, the
+ *  smallest one OpenFini 1.4 offers, in llama.cpp, temperature 0, answer as a JSON list. Mistakes included. */
+const LOCAL = {
+  en: ["Am 1. Mai um 09:00 Uhr", "Kaffeefilter", "3,20 €", "Kuchen mit Zimt", "2,80 €", "Frühstück am Hafen", "9,50 €", "Wie man uns findet"],
+  de: ["Opening at 9:00 on May 1st", "Filter Coffee", "3.20 €", "Zimtischnecke", "2.80 €", "Hafenfrühstück", "9.50 €", "Find us here"],
+};
 
 const page = (t) => `<style>*{box-sizing:border-box;margin:0}.p{width:390px;height:680px;background:#ffffff;display:flex;flex-direction:column;padding:56px 28px 32px;gap:20px}
-.h{display:flex;flex-direction:column;gap:6px;align-items:center}.logo{width:190px;height:180px}h1{font:400 48px/1.1 Palatino Linotype;color:#1c1d22;text-align:center}.d{font:600 18px/1.4 Inter;color:#55565e;text-align:center}
+.h{display:flex;flex-direction:column;gap:6px;align-items:center}.logo{width:190px;height:180px}h1{font:400 48px/1.1 Domitian;color:#1c1d22;text-align:center}.d{font:600 18px/1.4 Inter;color:#55565e;text-align:center}
 .m{display:flex;flex-direction:column}.r{display:flex;justify-content:space-between;padding:18px 0;border-top:1px solid #c9cad2}.r span{font:500 19px/1.3 Inter;color:#1c1d22}.r b{font:600 19px/1.3 Inter;color:#1c1d22}
 .b{background:#1c1d22;color:#ffffff;border-radius:28px;padding:17px;text-align:center;font:600 18px/1.2 Inter}</style>
 <div class="p"><div class="h"><div class="logo">${markSvg().replace('width="1000" height="1000"', 'width="190" height="190"').replaceAll("url(#a)", "#5fcfb4").replaceAll("#f8ecda", "#e0b98a")}</div><h1>Café Aurora</h1><p class="d">${t.date}</p></div>
@@ -63,9 +67,8 @@ export async function agents(root, lang) {
     const lint = await ofini("proto", "lint", "cafe.ofini");
     const fix = await ofini("proto", "lint", "--fix", "--in-place", "cafe.ofini");
     await keep();
-    const to = TEXT[OTHER[lang]];
     const from = [t.date, ...t.rows.flat(), t.button];
-    const into = [to.date, ...to.rows.flat(), to.button];
+    const into = LOCAL[lang];
     const at = await ids(...from);
     await call("proto_update", { updates: at.map((id, i) => ({ id, set: { text: into[i] } })) });
     await keep();

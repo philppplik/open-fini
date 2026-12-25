@@ -2,6 +2,8 @@
 // real studios from the sources below (scripts/site-stories.mjs): the logo in Vector, the poster in Layout, the 3D scene
 // in World (the Aurora Isle template with the poster on a board), the title card in Scene and the page in Code.
 
+import { outline } from "./lettering.mjs";
+
 export const TEXT = {
   en: { sentence: "We are opening a small café by the harbor in May.", kicker: "The harbor has a new light", day: "1 May", open: "Opening day, from 9 am", foot: "Coffee · cinnamon buns · northern lights", film: "Coffee with\nnorthern lights", nav: ["Menu", "Harbor", "Opening day"], lead: "Fresh coffee, warm cinnamon buns and the best seat for the northern lights. Come by on 1 May.", cta: "See the menu", items: [["Filter coffee", "3.20"], ["Cinnamon bun", "2.80"], ["Harbor breakfast", "9.50"]] },
   de: { sentence: "Wir eröffnen im Mai ein kleines Café am Hafen.", kicker: "Der Hafen hat ein neues Licht", day: "1. Mai", open: "Eröffnung ab 9 Uhr", foot: "Kaffee · Zimtschnecken · Nordlicht", film: "Kaffee mit\nNordlicht", nav: ["Karte", "Hafen", "Eröffnung"], lead: "Frischer Kaffee, warme Zimtschnecken und der beste Platz fürs Nordlicht. Kommen Sie am 1. Mai vorbei.", cta: "Zur Karte", items: [["Filterkaffee", "3,20"], ["Zimtschnecke", "2,80"], ["Hafenfrühstück", "9,50"]] },
@@ -33,14 +35,15 @@ export function markSvg({ draft = false } = {}) {
 
 const add = (svg, x, y, name) => `await tool("import_svg", ${JSON.stringify({ svg, x, y, name })});`;
 const text = (o) => `await tool("add_text", ${JSON.stringify(o)});`;
-const SERIF = "Palatino Linotype";
+/** Display words are outlines of Domitian (lettering.mjs), so the files look the same on every computer. */
+const letters = (words, x, y, size, color, name) => `await tool("add_path", ${JSON.stringify({ d: outline(words, { x, y, size, align: "center" }).d, name, fill: color })});`;
 
 /** Vector Studio: mark and name on a night square, 1000 × 1000. */
 export const logoSetup = ({ draft = false } = {}) => `
   await tool("new_document", { name: "Café Aurora logo", width: 1000, height: 1000, studio: "vector" });
   await tool("add_shape", { type: "rect", x: 0, y: 0, w: 1000, h: 1000, radius: 0, name: "Night", fill: "${NIGHT}" });
   ${add(markSvg({ draft }).replace('width="1000" height="1000"', 'width="700" height="700"'), 500, 385, "Mark")}
-  ${text({ text: "Café Aurora", x: 0, y: draft ? 760 : 750, w: 1000, fontFamily: draft ? "Georgia" : SERIF, fontSize: draft ? 118 : 132, fontWeight: 400, color: CREAM, align: "center", name: "Name" })}
+  ${draft ? text({ text: "Café Aurora", x: 0, y: 768, w: 1000, fontFamily: "Inter", fontSize: 112, fontWeight: 600, color: CREAM, align: "center", name: "Name" }) : letters("Café Aurora", 500, 878, 132, CREAM, "Name (lettering)")}
   await sleep(300); openfini.run("edit.deselect");`;
 
 /** Layout Studio: the opening poster, 1000 × 1414. The logo page lies on it at 94.3 % (x 28.5, y 127). */
@@ -58,10 +61,10 @@ export const posterSetup = (lang) => {
   await tool("new_document", { name: "Café Aurora poster", width: 1000, height: 1414, studio: "layout" });
   await tool("add_shape", { type: "rect", x: 0, y: 0, w: 1000, h: 1414, radius: 0, name: "Sky", fill: { type: "linear", angle: 90, stops: [{ offset: 0, color: "${NIGHT}" }, { offset: 0.62, color: "#2b2559" }, { offset: 0.86, color: "#b04a63" }, { offset: 1, color: "#f29a5c" }] } });
   ${aurora}
-  ${text({ text: t.kicker, x: 0, y: 92, w: 1000, fontFamily: SERIF, fontSize: 40, color: CREAM, align: "center", name: "Kicker" })}
+  ${letters(t.kicker, 500, 134, 40, CREAM, "Kicker (lettering)")}
   ${add(markSvg().replace('width="1000" height="1000"', 'width="660" height="660"'), 500, 490, "Mark")}
-  ${text({ text: "Café Aurora", x: 0, y: 834, w: 1000, fontFamily: SERIF, fontSize: 124.5, color: CREAM, align: "center", name: "Name" })}
-  ${text({ text: t.day, x: 0, y: 1012, w: 1000, fontFamily: SERIF, fontSize: 150, color: "#ffffff", align: "center", name: "Date" })}
+  ${letters("Café Aurora", 500, 955, 124.5, CREAM, "Name (lettering)")}
+  ${letters(t.day, 500, 1158, 150, "#ffffff", "Date (lettering)")}
   ${text({ text: t.open, x: 0, y: 1206, w: 1000, fontFamily: "Inter", fontSize: 34, fontWeight: 600, color: "#ffffff", align: "center", name: "Opening" })}
   ${text({ text: t.foot, x: 0, y: 1318, w: 1000, fontFamily: "Inter", fontSize: 27, fontWeight: 600, color: "${NIGHT}", align: "center", name: "Footer" })}
   await sleep(300); openfini.run("edit.deselect");`;
@@ -69,6 +72,9 @@ export const posterSetup = (lang) => {
 
 // Where one piece lies inside the next, as fractions [x, y, w, h] of the outer one.
 export const LOGO_RECT = [0.0285, 127 / 1414, 0.943, 943 / 1414];
+
+/** The film: six seconds that begin and end at the same place; the still is its middle. */
+export const FILM = { seconds: 6, still: 3 };
 
 // The board stands parallel to the picture plane of the Harbor camera, so the poster is an exact rectangle in the shot.
 const CAM = { eye: [6.2, 1.25, 8.6], fov: 38, yaw: 37.47, forward: [-0.6084, -0.7936], D: 4.3, right: 0.62, y: 1.06, w: 0.78 };
@@ -99,34 +105,60 @@ export const boardSetup = (posterPng) => `
   const im = await importImage(ws, file, { srgb: true });
   ws.apply({ op: "batch", ops: [...im.ops, E.linkImage(ws.model().materials[node.mats[0]], "baseColor", im.texture, { alpha: false })] }, "Poster");
   await tool("world_edit", { action: "update", objects: ["Harbor target"], set: { position: at(7, 0, ${CAM.eye[1]}) } });
-  ws.lookThrough("nharborcam");`;
+  // six seconds along the jetty and back: the camera passes its place on the still in the middle of the film
+  const keys = [];
+  for (let i = 0; i <= 24; i++) { const p = at(0, 0.34 * Math.sin((2 * Math.PI * (i / 4 - ${FILM.still})) / ${FILM.seconds}), ${CAM.eye[1]}); keys.push({ op: "anim.key", id: "nharborcam", t: i / 4, set: { "xf.p.0": p[0], "xf.p.2": p[2] }, ease: "linear" }); }
+  const A = await import("/src/engine/world/anim-ops.js");
+  ws.apply({ op: "batch", ops: A.applyScript(ws.model(), keys, {}).ops ?? keys }, "Camera along the jetty");
+  ws.lookThrough("nharborcam"); ws.animation.seek(${FILM.still});`;
 
 export const FILM_RECT = [70 / 1920, 209 / 1080, 1160 / 1920, 652.5 / 1080];
 
-/** Scene Studio: a title card with the picture from World; returns the frame as base64 PNG. */
-export const filmSetup = (lang, worldPng) => {
+/** World Studio's own way into Scene Studio: renders the camera move and opens a new scene with the clip. */
+export const toSceneSetup = () => `
+  const { toScene } = await import("/src/world/to-scene.js");
+  await toScene(openfini, openfini.worldUI, { camera: "nharborcam", start: 0, end: ${FILM.seconds}, width: 1160, fps: 30 });
+  await sleep(1500);`;
+
+/** Scene Studio: the moving harbor with three titles; returns the middle frame as PNG and the film as MP4, both base64. */
+export const filmSetup = (lang) => {
   const t = TEXT[lang];
-  const layer = (o) => `await tool("scene_add_layer", ${JSON.stringify({ start: 0, dur: 6, ...o })});`;
+  const svg = (lines, size, color, lead = 1.12) => {
+    const w = 640;
+    const h = Math.round(size * lead * lines.length + size * 0.3);
+    return { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path fill="${color}" d="${lines.map((l, i) => outline(l, { x: w / 2, y: size * (0.95 + i * lead), size, align: "center" }).d).join("")}"/></svg>` };
+  };
+  const titles = [["name", "Name (lettering)", svg(["Café Aurora"], 84, "#ffb27c"), 322, 0.3], ["line", "Line (lettering)", svg(t.film.split("\n"), 76, CREAM), 508, 0.8], ["date", "Date (lettering)", svg([t.day], 128, "#ffffff"), 724, 1.4]];
   return `
-  const file = new File([await (await fetch("data:image/png;base64,${worldPng}")).blob()], "harbor.png", { type: "image/png" });
-  const T = (await import("/src/vibe/tools/index.js")).createOpenFiniTools(openfini, { attachments: () => [{ name: "harbor.png", type: "image/png", file }] });
-  await tool("scene_new", { title: "Café Aurora film", width: 1920, height: 1080, fps: 30 });
-  await sleep(500);
-  ${layer({ type: "solid", color: "#141a3a", name: "Night" })}
-  const media = await T.find((x) => x.name === "scene_import_media").run({ attachment: "harbor.png" });
-  const id = media.id || media.media?.id || media.media?.[0]?.id || media.ids?.[0] || JSON.stringify(media).match(/"(?:id|media)":"([^"]+)"/)[1];
-  await tool("scene_add_layer", { type: "image", media: id, start: 0, dur: 6, name: "Harbor", scale: 1160 / 1920, x: 650, y: 535.25 });
-  ${layer({ type: "text", text: "Café Aurora", style: { font: "Palatino Linotype", size: 84, weight: 400, color: "#ffb27c", align: "center", anim: { in: "none", out: "none" } }, x: 1572, y: 322, name: "Name" })}
-  ${layer({ type: "text", text: t.film, style: { font: "Palatino Linotype", size: 78, weight: 400, color: "#f8ecda", align: "center", lineHeight: 1.12, anim: { in: "none", out: "none" } }, x: 1572, y: 508, name: "Line" })}
-  ${layer({ type: "text", text: t.day, style: { font: "Palatino Linotype", size: 128, weight: 400, color: "#ffffff", align: "center", anim: { in: "none", out: "none" } }, x: 1572, y: 724, name: "Date" })}
-  ${layer({ type: "shape", shape: { kind: "rect", w: 1920, h: 10, fill: "#f2785c" }, x: 960, y: 1075, name: "Line below" })}
+  const S = await import("/src/scene/ai-runtime.js");
+  const T = (await import("/src/vibe/tools/index.js")).createOpenFiniTools(openfini, { attachments: () => files.map((file) => ({ name: file.name, type: file.type, file })) });
+  const files = ${JSON.stringify(titles.map(([id, , g]) => [id, g.svg]))}.map(([id, s]) => new File([s], id + ".svg", { type: "image/svg+xml" }));
+  await tool("scene_set_format", { width: 1920, height: 1080, background: "${NIGHT}", title: "Café Aurora film" });
+  const m = () => openfini.doc.office.model;
+  const clip = Object.values(m().clips)[0];
+  await tool("scene_update_clips", { ids: [clip.id], props: { x: 650, y: 535.25, scale: 1 } });
+  for (const [id, name, y, at] of ${JSON.stringify(titles.map(([id, name, , y, at]) => [id, name, y, at]))}) {
+    const before = new Set(Object.keys(m().media));
+    await T.find((x) => x.name === "scene_import_media").run({ attachment: id + ".svg" });
+    const media = Object.keys(m().media).find((k) => !before.has(k));
+    const had = new Set(Object.keys(m().clips));
+    await tool("scene_add_layer", { type: "image", media, start: 0, dur: ${FILM.seconds}, name, x: 1572, y });
+    const c = Object.keys(m().clips).find((k) => !had.has(k));
+    await tool("scene_keyframes", { id: c, prop: "opacity", keys: [{ t: at, v: 0, easing: "easeOut" }, { t: at + 0.7, v: 1 }, { t: ${FILM.seconds} - 0.6, v: 1, easing: "easeIn" }, { t: ${FILM.seconds} - 0.1, v: 0 }] });
+    await tool("scene_keyframes", { id: c, prop: "y", keys: [{ t: at, v: y + 26, easing: "easeOut" }, { t: at + 0.7, v: y }] });
+  }
+  await tool("scene_add_layer", { type: "shape", shape: { kind: "rect", w: 1920, h: 10, fill: "#f2785c" }, x: 960, y: 1075, start: 0, dur: ${FILM.seconds}, name: "Line below" });
   await sleep(1500);
-  const frame = await tool("scene_render_frame", { times: [2], maxSize: 1600 });
-  return frame[1].data;`;
+  const frame = await tool("scene_render_frame", { times: [${FILM.still}], maxSize: 1600 });
+  const ctx = await S.sceneTarget(openfini);
+  const { exportScene } = await import("/src/scene/export.js");
+  const film = await exportScene(ctx.store, ctx.model(), { format: "mp4", scale: 0.5, quality: 0.62, audio: false });
+  let b = ""; for (let i = 0; i < film.bytes.length; i += 32768) b += String.fromCharCode(...film.bytes.subarray(i, i + 32768));
+  return { frame: frame[1].data, film: btoa(b), ext: film.ext };`;
 };
 
-/** Code Studio: the café's page. The title card comes from Scene, as a JPEG inside an SVG file (text files only). */
-export const siteFiles = (lang, filmJpg) => {
+/** Code Studio: the café's page (text files). The film, its still and the font are added as files of the project. */
+export const siteFiles = (lang) => {
   const t = TEXT[lang];
   const name = lang === "de" ? "karte" : "menu";
   return {
@@ -146,7 +178,7 @@ export const siteFiles = (lang, filmJpg) => {
     </nav>
   </header>
   <main>
-    <img class="film" src="img/film.svg" alt="${t.film.replace("\n", " ")}">
+    <video class="film" src="media/film.mp4" poster="media/film.jpg" width="960" height="540" autoplay muted loop playsinline aria-label="${t.film.replace("\n", " ")}"></video>
     <section class="intro">
       <h1>${t.kicker}</h1>
       <p>${t.lead}</p>
@@ -156,10 +188,17 @@ export const siteFiles = (lang, filmJpg) => {
   <ul class="menu" id="${name}">
     ${t.items.map(([a, b]) => `<li><span>${a}</span><b>${b} €</b></li>`).join("\n    ")}
   </ul>
+  <script>
+    // people who asked for less motion see the still and start the film themselves
+    const film = document.querySelector(".film");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { film.autoplay = false; film.pause(); film.controls = true; }
+  </script>
 </body>
 </html>
 `,
-    "css/style.css": `:root {
+    "css/style.css": `/* Domitian, SIL Open Font License 1.1: see fonts/Domitian-OFL.txt */
+@font-face { font-family: Domitian; src: url("../fonts/domitian.woff2") format("woff2"); }
+:root {
   --night: ${NIGHT};
   --cream: ${CREAM};
   --coral: #f2785c;
@@ -167,19 +206,18 @@ export const siteFiles = (lang, filmJpg) => {
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--cream); color: var(--night); font: 20px/1.5 Inter, system-ui, sans-serif; }
 header { display: flex; align-items: center; justify-content: space-between; padding: 18px 60px; background: var(--night); color: var(--cream); }
-.brand { display: flex; align-items: center; gap: 12px; color: inherit; font: 34px "Palatino Linotype", Palatino, serif; text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 12px; color: inherit; font: 34px Domitian, Georgia, serif; text-decoration: none; }
 .brand img { width: 52px; }
 nav { display: flex; gap: 34px; }
 nav a { color: inherit; text-decoration: none; }
 main { display: grid; grid-template-columns: 820px 1fr; gap: 56px; align-items: center; padding: 60px; }
-.film { display: block; width: 100%; border-radius: 14px; }
-h1 { margin: 0; font: 400 58px/1.05 "Palatino Linotype", Palatino, serif; }
+.film { display: block; width: 100%; height: auto; border-radius: 14px; }
+h1 { margin: 0; font: 400 58px/1.05 Domitian, Georgia, serif; }
 .intro p { margin: 22px 0 30px; }
 .button { padding: 14px 26px; border-radius: 99px; background: var(--coral); color: var(--night); font-weight: 650; text-decoration: none; display: inline-block; }
 .menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px; margin: 10px 0 0; padding: 0 60px; list-style: none; }
 .menu li { display: flex; justify-content: space-between; border-top: 2px solid var(--night); padding-top: 14px; font-size: 24px; }
 `,
     "img/mark.svg": markSvg(),
-    "img/film.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"><image href="data:image/jpeg;base64,${filmJpg}" width="1600" height="900"/></svg>`,
   };
 };

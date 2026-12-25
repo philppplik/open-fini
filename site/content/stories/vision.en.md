@@ -121,7 +121,7 @@ MP4, WebM and images
 
 MP4, WebM, GIF, WAV
 
-## 3D, in the 1.4 beta {three}
+## 3D, in the {beta} beta {three}
 
 GLB, glTF, OBJ, STL, PLY
 
@@ -135,28 +135,28 @@ Invite people to a room: chat, comments on exactly the spot you mean, everyone's
 other person sees. With *Edit together (beta)* several people change the document at once. The connection runs over a
 relay you start yourself and is encrypted end to end. There is no OpenFini server in between.
 
-## Say it, see it, change it {state-assistant now}
+## Say it, see it, change it {state-assistant assistant}
 
 The assistant works in Vector, Pixel, Layout, Code, Office and Scene, with the model you connect. It is off until you
 switch it on.
 
-## Professional tools in the same file {state-pro now}
+## Professional tools in the same file {state-pro studios}
 
 Node editing, masks and curves, master pages, a graph editor for keyframes, Git and an integrated code editor. All of
 it is part of the free app.
 
-## 3D scenes {state-world beta}
+## 3D scenes {state-world world}
 
 World Studio is a preview: usable and full of tools, but still changing.
 
-## AI without the internet {state-local beta}
+## AI without the internet {state-local private-ai}
 
 A model that OpenFini downloads and runs on your computer.
 
-## Hands-free {state-voice dev}
+## Hands-free {state-voice hands-free}
 
-Dictation exists. Speaking to the whole app is built and planned for the next beta, 1.4.0-beta.3.
+Dictation exists. Speaking to the whole app is built and planned for the next beta, {next}.
 
-## Sound {state-sound dev}
+## Sound {state-sound sound}
 
 Scene can mix audio. A studio for music, speech and effects is being built.

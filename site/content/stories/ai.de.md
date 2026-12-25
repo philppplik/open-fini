@@ -11,7 +11,7 @@ history: Schritte in der Datei
 note: >
   Die Seite, die Sie hier sehen, ist ein echter OpenFini-Entwurf. Für diese Geschichte hat ein Skript ihn Schritt für
   Schritt geändert, über denselben MCP-Server und denselben Befehl, die auch Agenten und Menschen benutzen. Im Terminal
-  steht, was der Befehl wirklich ausgegeben hat. Ein anderes KI-Programm war nicht beteiligt. Die Sprechblasen und die
+  steht, was der Befehl wirklich ausgegeben hat. Die Übersetzung stammt unverändert von Qwen3.5 0.8B auf unserem Computer. Ein anderes KI-Programm war nicht beteiligt. Die Sprechblasen und die
   Liste der Schritte sind gezeichnet.
 models_title: Wo gedacht wird
 models_lead: KI ist aus, bis Sie sie einschalten. Dann bestimmen Sie, wohin Ihre Anfrage geht.
@@ -28,75 +28,76 @@ docs: site-en:docs/dev/mcp-server/
 docs_label: MCP-Anleitung lesen (Englisch)
 ---
 
-## Sie fragen den Assistenten. {assistant now}
+## Sie fragen den Assistenten. {assistant assistant}
 
 > Mach eine Handyseite für das Café: Logo, Eröffnungstag, drei Dinge von der Karte.
 
 Er baut die Seite aus echten Ebenen. Nichts davon ist ein flaches Bild, Sie können also jederzeit von Hand
 weitermachen.
 
-## Ihr eigener Agent kommt dazu. {agent now}
+## Ihr eigener Agent kommt dazu. {agent mcp-proto}
 
 > Sie soll zu einer Nacht mit Nordlicht passen.
 
 Ein Programmier-Agent wie Claude Code verbindet sich über MCP, einen offenen Standard. OpenFini fragt Sie vorher.
 Heute geht das mit Entwürfen im Proto Studio.
 
-## Nur ist das Datum jetzt kaum zu lesen. {lint now}
+## Nur ist das Datum jetzt kaum zu lesen. {lint cli}
 
 Der neue Hintergrund hat die graue Zeile unter dem Namen verschluckt. Eine Prüfung im Terminal findet sie und sagt,
 wie schlimm es ist.
 
-## Ein Befehl bringt das in Ordnung. {fix now}
+## Ein Befehl bringt das in Ordnung. {fix cli}
 
 Das Datum ist wieder lesbar, und die Abstände stimmen. Dieselbe Prüfung kann auch automatisch laufen, sobald jemand
 den Entwurf ändert.
 
-## Ein Modell ohne Internet übersetzt. {local beta}
+## Ein Modell ohne Internet übersetzt. {local private-ai}
 
 > Übersetze die Seite ins Englische.
 
-Die Beta von 1.4 lädt ein Sprachmodell herunter und führt es auf Ihrem Computer aus. Es ist kleiner als die großen
-Modelle im Netz, reicht aber für Texte und einfache Schritte, und nichts verlässt Ihr Gerät.
+Die Beta von {beta} lädt ein Sprachmodell herunter und führt es auf Ihrem Computer aus. Es ist kleiner als die großen
+Modelle im Netz, dafür verlässt nichts Ihr Gerät. Das hier ist eine echte Antwort des kleinsten Modells, 0,8 GB
+groß. Sehen Sie genau hin: Bei der Zimtschnecke und beim Hafenfrühstück ist es gescheitert.
 
-## Und wenn es Ihnen nicht gefällt? {undo now}
+## Das letzte Wort haben Sie. {undo assistant}
 
-Dann nehmen Sie es zurück. Jede Anfrage ist ein Schritt im Verlauf, ganz gleich, von wem sie kam. Scrollen Sie nach
+Nehmen Sie es zurück, oder verbessern Sie die zwei Wörter von Hand. Jede Anfrage ist ein Schritt im Verlauf, ganz gleich, von wem sie kam. Scrollen Sie nach
 oben, dann sehen Sie dabei zu.
 
-## Ein Dienst Ihrer Wahl {model-cloud now}
+## Ein Dienst Ihrer Wahl {model-cloud own-key}
 
 Sie tragen Ihren eigenen Schlüssel ein. Anfragen gehen direkt von Ihrem Gerät zu diesem Anbieter, ohne einen
 OpenFini-Server dazwischen.
 
-## Ollama oder LM Studio {model-own now}
+## Ollama oder LM Studio {model-own own-model}
 
 Wenn bei Ihnen schon Modelle laufen, auf dem Computer oder im eigenen Netz, benutzt OpenFini diese.
 
-## Ein privates Modell aus der App {model-local beta}
+## Ein privates Modell aus der App {model-local private-ai}
 
 Ein Klick lädt das Modell und das Programm dafür herunter, zwischen 0,8 und 7 GB. Danach geht es auch offline.
 
-## Gar keiner {model-none now}
+## Gar keiner {model-none studios}
 
 Die Studios sind ohne KI vollständig. Sie werden auch nicht ständig daran erinnert.
 
-## Der Assistent in der App {way-assistant now}
+## Der Assistent in der App {way-assistant assistant}
 
 Er arbeitet in Vector, Pixel, Layout, Code, Office und Scene, sieht, was Sie ausgewählt haben, und kann Werkzeuge
 anderer MCP-Server benutzen, die Sie verbinden.
 
-## Der Befehl `ofini` {way-cli now}
+## Der Befehl `ofini` {way-cli cli}
 
 Prüft, repariert, wandelt um und legt Dateien an, alles im Terminal. In 1.3.3 braucht er Node.js und den Quellcode;
-die Beta von 1.4 installiert ihn zusammen mit der Desktop-App.
+die Beta von {beta} installiert ihn zusammen mit der Desktop-App.
 
-## Agenten im Proto Studio {way-mcp now}
+## Agenten im Proto Studio {way-mcp mcp-proto}
 
 Einen Entwurf lesen, Bildschirmfotos machen, ihn prüfen und ändern, wenn Sie es erlauben. Der Server ist nur auf Ihrem
 eigenen Computer erreichbar.
 
-## Agenten in allen Studios {way-all dev}
+## Agenten in allen Studios {way-all mcp-all}
 
 Dasselbe für Bilder, Layouts, Dokumente, Filme und Code, mit Rechten, die Sie je Agent festlegen. Das ist geschrieben
 und wird gerade auf Sicherheit geprüft. Wir veröffentlichen es, wenn das abgeschlossen ist.

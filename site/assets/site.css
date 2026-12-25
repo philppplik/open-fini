@@ -2,6 +2,10 @@
    toggle that sets [data-theme]. "The studio at night": calm surfaces, hairline borders like the app's panels, the
    artwork and real screenshots as the only saturated things. docs/concepts/website.md */
 
+/* headlines: Domitian (SIL OFL 1.1). The fallback is scaled to its width, so nothing moves when the font arrives. */
+@font-face { font-family: "Domitian"; src: url("fonts/domitian-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Domitian"; src: url("fonts/domitian-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Domitian Fallback"; src: local("Georgia"); size-adjust: 94%; ascent-override: 77%; descent-override: 29%; line-gap-override: 21%; }
 @font-face {
   font-family: "Inter";
   src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
@@ -13,7 +17,7 @@
 :root {
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* a book face from the system: Palatino on Windows, macOS and most Linux desktops (URW P052), Georgia as last resort */
-  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, "Book Antiqua", Georgia, serif;
+  --display: "Domitian", "Domitian Fallback", Georgia, serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
   --bg: #e9eaee;

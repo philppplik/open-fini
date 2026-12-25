@@ -1,5 +1,8 @@
 // Reads a version's section from CHANGELOG.md (Keep a Changelog) for the "What is new" block on the home page.
 
+import { readFileSync } from "node:fs";
+import { WHATS_NEW } from "../../app/src/ui/whats-new.js";
+
 /**
  * @param {string} text CHANGELOG.md
  * @returns {{ version: string, title: string, body: string }[]} released versions, newest first
@@ -47,4 +50,18 @@ export function highlights(section, max = 4) {
     if (items.length >= max) break;
   }
   return items;
+}
+
+/**
+ * The app's own "What's new" titles for a version in another language, from the app's translations. The site says "Sie",
+ * so lines that address the reader as "du" are left out. Null when there is nothing in that language.
+ * @returns {{ title: string|null, items: string[] }|null}
+ */
+export function ownNews(version, lang, max = 4) {
+  const entry = WHATS_NEW.find((v) => v.version === version);
+  if (lang === "en" || !entry) return null;
+  const words = JSON.parse(readFileSync(new URL(`../../app/src/i18n/locales/${lang}.json`, import.meta.url), "utf8"));
+  const say = (s) => (words[s] && !/\b(du|dich|dir|dein\w*)\b/i.test(words[s]) ? words[s] : null);
+  const items = entry.items.map((i) => say(i.title)).filter(Boolean).slice(0, max);
+  return items.length ? { title: say(entry.title), items } : null;
 }

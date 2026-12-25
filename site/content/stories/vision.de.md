@@ -125,7 +125,7 @@ MP4, WebM und Bilder
 
 MP4, WebM, GIF, WAV
 
-## 3D, in der Beta von 1.4 {three}
+## 3D, in der Beta von {beta} {three}
 
 GLB, glTF, OBJ, STL, PLY
 
@@ -140,28 +140,28 @@ Beteiligten und *Folgen*, um zu sehen, was die andere Person sieht. Mit *Gemeins
 das Dokument gleichzeitig. Die Verbindung läuft über ein Relay, das Sie selbst starten, und ist Ende-zu-Ende
 verschlüsselt. Einen OpenFini-Server gibt es dazwischen nicht.
 
-## Sagen, sehen, ändern {state-assistant now}
+## Sagen, sehen, ändern {state-assistant assistant}
 
 Der Assistent arbeitet in Vector, Pixel, Layout, Code, Office und Scene, mit dem Modell, das Sie verbinden. Er ist aus,
 bis Sie ihn einschalten.
 
-## Werkzeuge für Profis in derselben Datei {state-pro now}
+## Werkzeuge für Profis in derselben Datei {state-pro studios}
 
 Knotenbearbeitung, Masken und Gradationskurven, Musterseiten, ein Kurveneditor für Keyframes, Git und ein eingebauter
 Code-Editor. Alles gehört zur kostenlosen App.
 
-## 3D-Szenen {state-world beta}
+## 3D-Szenen {state-world world}
 
 Das World Studio ist eine Vorschau: benutzbar und voller Werkzeuge, aber noch in Bewegung.
 
-## KI ohne Internet {state-local beta}
+## KI ohne Internet {state-local private-ai}
 
 Ein Modell, das OpenFini herunterlädt und auf Ihrem Computer ausführt.
 
-## Freihändig {state-voice dev}
+## Freihändig {state-voice hands-free}
 
-Diktieren geht heute. Mit der ganzen App zu sprechen ist gebaut und für die nächste Beta 1.4.0-beta.3 vorgesehen.
+Diktieren geht heute. Mit der ganzen App zu sprechen ist gebaut und für die nächste Beta {next} vorgesehen.
 
-## Klang {state-sound dev}
+## Klang {state-sound sound}
 
 Scene kann Ton mischen. Ein Studio für Musik, Sprache und Effekte ist im Bau.

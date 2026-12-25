@@ -121,6 +121,19 @@ export function lift(el, stage) {
   });
 }
 
+/** Short films play once, when they are in view; the person can start and stop them at any time. */
+if (motion) {
+  for (const v of document.querySelectorAll("[data-film]")) {
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !v.dataset.seen) {
+        v.dataset.seen = "1";
+        v.play().catch(() => {});
+      } else if (!e.isIntersecting) v.pause();
+    }, { threshold: 0.6 });
+    io.observe(v);
+  }
+}
+
 export function canvas2d(el) {
   const g = el.getContext("2d");
   const c = { g, w: 0, h: 0, el, changed: null };

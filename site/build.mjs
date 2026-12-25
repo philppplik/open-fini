@@ -13,7 +13,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadContent, md } from "./lib/content.js";
-import { highlights, parseChangelog } from "./lib/changelog.js";
+import { highlights, ownNews, parseChangelog } from "./lib/changelog.js";
 import { LANGS, LOCALES, loadStrings, missingKeys, translator, urls } from "./lib/i18n.js";
 import { loadGoodFirstIssues, loadRelease } from "./lib/release.js";
 import { collectDocs, linkResolver, renderDoc } from "./lib/docs.js";
@@ -127,8 +127,10 @@ export async function build(opts) {
   const issues = await loadGoodFirstIssues({ offline: opts.offline, token: process.env.GITHUB_TOKEN, log });
   const perf = performanceFacts(readFileSync(join(ROOT, "docs", "performance.md"), "utf8"));
   const versions = parseChangelog(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"));
-  const section = versions.find((v) => v.version === release?.version) ?? versions[0];
-  const changelog = section ? { version: section.version, title: section.title, items: highlights(section) } : null;
+  // the newest version that is published: a preview if there is one, never a version that is only in the changelog
+  const published = new Set([release?.version, ...[...(release?.history ?? []).map((h) => h.tag), ...(release?.previews ?? [])].map((x) => x.replace(/^v/, ""))]);
+  const section = versions.find((v) => published.has(v.version)) ?? versions[0];
+  const changelog = section ? { version: section.version, title: section.title, items: highlights(section), own: Object.fromEntries(LANGS.map((l) => [l, ownNews(section.version, l)])) } : null;
   const installer = release?.assets.find((a) => classifyAsset(a.name)?.kind === "exe" && classifyAsset(a.name)?.arch === "x64");
   const dates = new Map((release?.history ?? []).map((h) => [h.tag.replace(/^v/, ""), h.publishedAt]));
 
@@ -137,6 +139,7 @@ export async function build(opts) {
   cpSync(join(SITE, "assets"), join(opts.out, "assets"), { recursive: true });
   cpSync(join(SITE, "static"), opts.out, { recursive: true });
   mkdirSync(join(opts.out, "assets", "fonts"), { recursive: true });
+  cpSync(join(ROOT, "site/fonts"), join(opts.out, "assets/fonts"), { recursive: true });
   for (const f of ["inter-latin-wght-normal.woff2", "Inter-OFL.txt"]) cpSync(join(ROOT, "app/vendor/fonts", f), join(opts.out, "assets/fonts", f));
   cpSync(join(ROOT, "app/icons/icon.svg"), join(opts.out, "favicon.svg"));
   cpSync(join(ROOT, "app/icons/apple-touch-icon.png"), join(opts.out, "apple-touch-icon.png"));

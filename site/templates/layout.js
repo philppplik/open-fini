@@ -128,6 +128,7 @@ ${langs.length > 1 ? html`${langs.map((l) => html`<link rel="alternate" hreflang
 <link rel="icon" href="${u.base}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${u.base}apple-touch-icon.png">
 <link rel="preload" href="${u.asset("fonts/inter-latin-wght-normal.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${u.asset("fonts/domitian-latin-400-normal.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${u.asset(`site.css?v=${ctx.cacheKey}`)}">
 ${story !== undefined ? html`<link rel="stylesheet" href="${u.asset(`story.css?v=${ctx.cacheKey}`)}">` : ""}
 <script>${raw(THEME_BOOT)}</script>

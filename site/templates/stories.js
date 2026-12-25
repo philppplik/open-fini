@@ -5,25 +5,40 @@ import { readFileSync } from "node:fs";
 import { html, raw } from "../lib/html.js";
 import { mdInline } from "../lib/content.js";
 import { icon, label } from "./layout.js";
+import { INKS, box } from "../assets/js/story/cells.js";
 import { markSvg } from "../../scripts/lib/site-cafe.mjs";
 
 const AGENTS = JSON.parse(readFileSync(new URL("../data/agents.json", import.meta.url), "utf8"));
+const STATUS = JSON.parse(readFileSync(new URL("../data/status.json", import.meta.url), "utf8"));
 const CAFE = JSON.parse(readFileSync(new URL("../data/cafe.json", import.meta.url), "utf8"));
 
-/** The pages in the order of the story. `path` is the same in both languages. `state`: now, beta or dev. */
+/** The pages in the order of the story. `path` is the same in both languages.
+ *  `feature` names the entry of site/data/status.json that the page is about, when it is not simply available. */
 export const STORIES = [
   { id: "vision", path: "vision/" },
   { id: "ai", path: "ai/" },
-  { id: "voice", path: "voice/" },
-  { id: "world", path: "studios/world/", section: "studios" },
-  { id: "sound", path: "studios/sound/", section: "studios" },
+  { id: "voice", path: "voice/", feature: "hands-free" },
+  { id: "world", path: "studios/world/", section: "studios", feature: "world" },
+  { id: "sound", path: "studios/sound/", section: "studios", feature: "sound" },
   { id: "extensions", path: "extensions/" },
 ];
 
-export const storyCopy = (ctx, id) => ctx.content(`stories/${id}`);
+/** The copy of a story page, with {beta} and {next} filled in from site/data/status.json. */
+export function storyCopy(ctx, id) {
+  const c = ctx.content(`stories/${id}`);
+  const fill = (s) => (typeof s === "string" ? s.replace(/\{(beta|next)\}/g, (_, k) => STATUS[k]) : s);
+  return { ...c, meta: Object.fromEntries(Object.entries(c.meta).map(([k, v]) => [k, fill(v)])), intro: fill(c.intro), sections: c.sections.map((s) => ({ ...s, title: fill(s.title), html: fill(s.html) })) };
+}
 
-/** A status mark: now, beta or dev. */
-export const status = (ctx, state) => html`<span class="st st--${state}">${ctx.t(`st.${state}`)}</span>`;
+/** Where a feature stands: now, beta or dev (site/data/status.json). */
+export function stateOf(feature) {
+  const state = STATUS.features[feature];
+  if (!state) throw new Error(`site: "${feature}" is not in site/data/status.json`);
+  return state;
+}
+
+/** The status mark of a feature. */
+export const status = (ctx, feature) => html`<span class="st st--${stateOf(feature)}">${ctx.t(`st.${stateOf(feature)}`, { beta: STATUS.beta })}</span>`;
 
 /** Two-tone headline from the front matter: "plain *emphasis*". */
 export const headline = (m) => raw(mdInline(m.headline));
@@ -71,7 +86,7 @@ export function doors(ctx, current = null) {
     return html`<li class="door"><a href="${u.page(lang, s.path)}">
       <span class="door__name display">${m.name}</span>
       <span class="door__text">${m.teaser}</span>
-      ${m.state ? status(ctx, m.state) : ""}
+      ${s.feature ? status(ctx, s.feature) : ""}
     </a></li>`;
   })}</ul>`;
 }
@@ -121,11 +136,11 @@ function cafeLayers(ctx) {
   const l = ctx.lang;
   return [
     { id: "wish", aspect: [16, 7], rect: [0.16, 0.76, 0.68, 0.16] },
-    { id: "logo", studio: "vector", state: "now", src: cafe(ctx, "logo"), size: [1000, 1000], rect: CAFE.logo },
-    { id: "poster", studio: "layout", state: "now", src: cafe(ctx, "poster", l), size: [1000, 1414], rect: CAFE.poster },
-    { id: "world", studio: "world", state: "beta", src: cafe(ctx, "world", l), size: [1600, 900], rect: CAFE.world },
-    { id: "film", studio: "scene", state: "now", src: cafe(ctx, "film", l), size: [1600, 900], rect: CAFE.film[l] },
-    { id: "site", studio: "code", state: "now", src: cafe(ctx, "site", l), size: [1600, 1000], rect: CAFE.site[l] },
+    { id: "logo", studio: "vector", state: "studios", src: cafe(ctx, "logo"), size: [1000, 1000], rect: CAFE.logo },
+    { id: "poster", studio: "layout", state: "studios", src: cafe(ctx, "poster", l), size: [1000, 1414], rect: CAFE.poster },
+    { id: "world", studio: "world", state: "world", src: cafe(ctx, "world", l), size: [1600, 900], rect: CAFE.world },
+    { id: "film", studio: "scene", state: "studios", src: cafe(ctx, "film", l), size: [1600, 900], rect: CAFE.film[l] },
+    { id: "site", studio: "code", state: "studios", src: cafe(ctx, "site", l), size: [1600, 1000], rect: CAFE.site[l] },
     { id: "app", src: cafe(ctx, "app", l), size: [2160, 1350], rect: null },
   ];
 }
@@ -299,5 +314,195 @@ ${closing(ctx, "ai", m)}
 </article>`;
 }
 
+// ------------------------------------------------------------------------------------------------ voice
+
+/** The sentence a step quotes, as plain text. */
+const quoted = (s) => (/<blockquote>\s*<p>([\s\S]*?)<\/p>/.exec(s.html)?.[1] ?? "").replace(/<[^>]+>/g, "");
+
+/** A drawn page of the café. `at` says how far each spoken change has come (0..1); voice.js moves the same parts. */
+function sayDoc(ctx, m, at = {}) {
+  const v = (k) => at[k] ?? 0;
+  return html`<svg class="say__doc" viewBox="0 0 900 560" aria-hidden="true">
+    <rect width="900" height="560" rx="14" fill="#f8ecda"/>
+    <g data-p="logo" transform="translate(56 34) scale(${1 + 0.75 * v("logo")})"><g transform="scale(.1)">${MARK.map((d, i) => html`<path d="${d}" fill="${i < 3 ? "#5fcfb4" : i < 5 ? "#141a3a" : "#f2785c"}"/>`)}</g></g>
+    <g data-p="head" transform="translate(60 296) scale(${1 + 0.36 * v("head")})"><text class="say__h" x="0" y="0">${m.name_line}</text></g>
+    <g data-p="button"><rect x="60" y="430" width="200" height="60" rx="30" fill="#f2785c"/><rect data-p="blue" x="60" y="430" width="200" height="60" rx="30" fill="#2f6bff" opacity="${v("blue")}"/><text class="say__b" x="160" y="467" text-anchor="middle" fill="${v("blue") > 0.5 ? "#ffffff" : "#141a3a"}">${m.button}</text></g>
+    <g data-p="photo" transform="translate(${-90 * v("left")} 0)"><image href="${ctx.u.asset(`stories/home/world.${ctx.lang}.webp`)}" x="530" y="150" width="330" height="340" preserveAspectRatio="xMidYMid slice"/><rect data-p="frame" x="527" y="147" width="336" height="346" fill="none" stroke="#6a53e8" stroke-width="4" stroke-dasharray="10 7" opacity="${v("ask")}"/></g>
+  </svg>`;
+}
+
+export function voicePage(ctx) {
+  const { t, u, lang } = ctx;
+  const c = storyCopy(ctx, "voice");
+  const m = c.meta;
+  const steps = pick(c, ["start", "bigger", "no", "blue", "left", "delete", "stop"]);
+  const after = [{}, { head: 1 }, { logo: 1 }, { logo: 1, blue: 1 }, { logo: 1, blue: 1, left: 1 }, { logo: 1, blue: 1, left: 1, ask: 1 }, { logo: 1, blue: 1, left: 1 }];
+  const say = steps.map(quoted);
+  const art = html`<div class="say say--open" data-say-open="${JSON.stringify(say.slice(1, 4))}" aria-hidden="true"><canvas class="say__wave"></canvas>${sayDoc(ctx, m, after[3])}</div>`;
+  const rows = (ids) => html`<dl class="states states--two">${pick(c, ids).map((s) => html`<div><dt>${s.title}</dt><dd>${raw(s.html)}</dd></div>`)}</dl>`;
+  return html`<article class="story">
+<div class="dots">${opening(ctx, m, m.name, html`<p class="when">${status(ctx, "hands-free")}<span>${m.when}</span></p>`, art)}</div>
+<section class="scene scene--side voice" data-say="${JSON.stringify(say)}" aria-label="${m.title}">
+  <div class="scene__stage" aria-hidden="true"><div class="say"><canvas class="say__wave"></canvas>${sayDoc(ctx, m)}<p class="say__ask">${m.ask}</p></div></div>
+  <ol class="steps" role="list">${steps.map((s, i) => html`<li class="step">
+    <div class="step__t"><h2 class="step__h">${s.title}</h2><div class="prose">${raw(s.html)}</div></div>
+    <figure class="step__fig say__still">${sayDoc(ctx, m, after[i])}</figure>
+  </li>`)}</ol>
+</section>
+<div class="wrap zoom__note"><p class="note-line">${m.note}</p></div>
+<section class="section wrap" aria-labelledby="well">
+  <div class="section__head"><h2 class="display h2" id="well">${m.well_title}</h2><p class="section__lead">${m.well_lead}</p></div>
+  <div class="sixty" aria-hidden="true">${Array.from({ length: 60 }, (_, i) => html`<i class="${i < 52 ? "is-right" : "is-on"}" style="--i:${i}"></i>`)}</div>
+  <dl class="tally"><div><dt>${m.well_1}</dt><dd>52</dd></div><div><dt>${m.well_2}</dt><dd>8</dd></div><div><dt>${m.well_3}</dt><dd>0</dd></div></dl>
+  <p class="note-line">${m.well_note}</p>
+</section>
+<section class="section wrap" aria-labelledby="where">
+  <div class="section__head"><h2 class="display h2" id="where">${m.where_title}</h2><p class="section__lead">${m.where_lead}</p></div>
+  ${rows(["where-text", "where-action", "where-local"])}
+</section>
+${states(ctx, c, m)}
+${closing(ctx, "voice", m)}
+</article>`;
+}
+
+// ------------------------------------------------------------------------------------------------ world
+
+const TURN = JSON.parse(readFileSync(new URL("../data/turn.json", import.meta.url), "utf8"));
+const two = (n) => String(n).padStart(2, "0");
+
+/** A short film: plays by itself, once, when it comes into view and motion is welcome (scroll.js); always has controls. */
+const film = (ctx, src, poster, w, h, label) => html`<video class="film" src="${ctx.u.asset(src)}" poster="${ctx.u.asset(poster)}" width="${w}" height="${h}" muted playsinline controls preload="none" data-film aria-label="${label}"></video>`;
+
+export function worldPage(ctx) {
+  const { u, lang } = ctx;
+  const c = storyCopy(ctx, "world");
+  const m = c.meta;
+  const still = { wireframe: 14, solid: 33, material: 56, rendered: 78, turn: 95 };
+  const steps = pick(c, Object.keys(still));
+  const src = (look, i, small) => u.asset(`stories/world/${small ? "s/" : ""}${look}-${two(i)}.webp`);
+  const win = (theme) => html`<img class="shot__img shot__img--${theme}" src="${u.asset(`stories/app/world-${theme}.webp`)}" width="2160" height="1350" alt="${m.window_alt}" loading="lazy" decoding="async">`;
+  return html`<article class="story">
+<div class="dots">${opening(ctx, m, m.name, html`<p class="when">${status(ctx, "world")}<span>${m.when}</span></p>`, html`<div class="isle isle--open" aria-hidden="true"><img src="${src("wireframe", 0)}" srcset="${src("wireframe", 0, true)} 480w, ${src("wireframe", 0)} 960w" sizes="(min-width: 860px) 50vw, 100vw" width="960" height="540" alt="" fetchpriority="high"><canvas></canvas></div>`)}</div>
+<section class="scene scene--full turn" data-turn="${JSON.stringify({ frames: TURN.frames, looks: TURN.looks, base: u.asset("stories/world/") })}" aria-label="Aurora Isle">
+  <div class="scene__stage isle" aria-hidden="true"><canvas></canvas></div>
+  <ol class="steps" role="list">${steps.map((s) => {
+    const look = s.id === "turn" ? "rendered" : s.id;
+    return html`<li class="step">
+    <div class="step__t"><h2 class="step__h">${s.title}</h2><div class="prose">${raw(s.html)}</div></div>
+    <figure class="step__fig"><img src="${src(look, still[s.id])}" width="960" height="540" alt="" loading="lazy" decoding="async"></figure>
+  </li>`;
+  })}</ol>
+</section>
+<div class="wrap zoom__note"><p class="note-line">${m.note}</p></div>
+<section class="section wrap" aria-labelledby="window">
+  <div class="section__head"><h2 class="display h2" id="window">${m.window_title}</h2><p class="section__lead">${m.window_lead}</p></div>
+  <span class="shot">${win("dark")}${win("light")}</span>
+</section>
+<section class="section wrap" aria-labelledby="film">
+  <div class="section__head"><h2 class="display h2" id="film">${m.film_title}</h2><p class="section__lead">${m.film_lead}</p></div>
+  ${film(ctx, `stories/cafe/film.${lang}.mp4`, `stories/cafe/film.${lang}.webp`, 960, 540, m.film_alt)}
+</section>
+${states(ctx, c, m)}
+${closing(ctx, "world", m)}
+</article>`;
+}
+
+// ------------------------------------------------------------------------------------------------ sound
+
+/** One arrangement of the 64 boxes as a picture (the page's script draws the same ones on a canvas). */
+function cells(name) {
+  return html`<svg class="cells__still" viewBox="0 0 1000 560" aria-hidden="true">${Array.from({ length: 64 }, (_, i) => {
+    const [x, y, w, h, on, alpha] = box(name, i);
+    if (alpha < 0.05) return "";
+    const ink = INKS[name === "pads" ? (i * 7) % 4 : name === "speech" ? 3 : i >> 4];
+    return html`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(10, w / 3, h / 3)}" fill="${on ? ink : "none"}" fill-opacity="${on * 0.85}"${raw(on === 1 ? "" : ' stroke="var(--border)" stroke-width="2"')}/>`;
+  })}</svg>`;
+}
+
+export function soundPage(ctx) {
+  const c = storyCopy(ctx, "sound");
+  const m = c.meta;
+  const steps = pick(c, ["pads", "steps", "notes", "speech", "song"]);
+  return html`<article class="story">
+<div class="dots">${opening(ctx, m, m.name, html`<p class="when">${status(ctx, "sound")}<span>${m.when}</span></p>`, html`<div class="cells cells--open" aria-hidden="true"><canvas></canvas>${cells("steps")}</div>`)}</div>
+<section class="scene scene--side beat" data-cells aria-label="${m.title}">
+  <div class="scene__stage cells"><canvas aria-hidden="true"></canvas>
+    <p class="cells__bar"><button class="btn cells__play" type="button" data-play="${m.play}" data-stop="${m.stop}"><span>${m.play}</span></button> <span>${m.play_hint}</span></p></div>
+  <ol class="steps" role="list">${steps.map((s) => html`<li class="step">
+    <div class="step__t"><h2 class="step__h">${s.title}</h2><div class="prose">${raw(s.html)}</div></div>
+    <figure class="step__fig">${cells(s.id)}</figure>
+  </li>`)}</ol>
+</section>
+<div class="wrap zoom__note"><p class="note-line">${m.note}</p></div>
+<section class="section wrap" aria-labelledby="starts">
+  <div class="section__head"><h2 class="display h2" id="starts">${m.starts_title}</h2><p class="section__lead">${m.starts_lead}</p></div>
+  <div class="ways ways--four">${pick(c, ["start-song", "start-beat", "start-speech", "start-effect"]).map((s) => html`<div class="way"><h3 class="way__h">${s.title}</h3><div class="prose prose--sm">${raw(s.html)}</div></div>`)}</div>
+</section>
+${states(ctx, c, m)}
+${closing(ctx, "sound", m)}
+</article>`;
+}
+
+// ------------------------------------------------------------------------------------------------ extensions
+
+const PANELS = ["palette-pro", "batch-export", "data-filler", "a11y-checker"];
+/** Drawings for the tools that are not released: what each one makes. */
+const NEXT = {
+  "next-qr": () => Array.from({ length: 27 }, (_, i) => html`<rect x="${14 + i * 6.4}" y="20" width="${[2, 4.6, 3.2][(i * 7 + (i >> 2)) % 3]}" height="${i % 13 === 0 ? 104 : 92}"/>`),
+  "next-box": () => html`<path class="ln" d="M70 14H130V48H70ZM70 48H130V92H70ZM70 92H130V126H70ZM30 48H70V92H30ZM130 48H170V92H130Z"/><path class="ln ln--dash" d="M70 48H130M70 92H130M70 48V92M130 48V92"/>`,
+  "next-gear": () => {
+    const pts = [];
+    for (let i = 0; i < 14; i++) for (const [a, r] of [[-0.3, 44], [-0.17, 58], [0.17, 58], [0.3, 44]]) { const t = ((i + a) / 14) * 2 * Math.PI; pts.push(`${(100 + r * Math.cos(t)).toFixed(1)} ${(70 + r * Math.sin(t)).toFixed(1)}`); }
+    return html`<path class="ln" d="M${pts.join("L")}Z"/><circle class="ln" cx="100" cy="70" r="14"/>`;
+  },
+  "next-pattern": () => Array.from({ length: 28 }, (_, i) => html`<path class="ln" d="M${16 + (i % 7) * 24} ${38 + Math.floor(i / 7) * 28}a12 12 0 0 1 24 0"/>`),
+  "next-cards": () => html`${Array.from({ length: 6 }, (_, i) => html`<rect class="ln" x="${40 + (i % 2) * 62}" y="${20 + (i >> 1) * 36}" width="58" height="32"/>`)}<path class="ln" d="M40 8V15M98 8V15M102 8V15M160 8V15M28 20H35M28 52H35M28 56H35M28 88H35M28 92H35M28 124H35"/>`,
+  "next-calendar": () => Array.from({ length: 35 }, (_, i) => html`<rect class="${i === 18 ? "" : "ln"}" x="${32 + (i % 7) * 20}" y="${22 + Math.floor(i / 7) * 20}" width="16" height="16"/>`),
+};
+
+export function extensionsPage(ctx) {
+  const { u } = ctx;
+  const c = storyCopy(ctx, "extensions");
+  const m = c.meta;
+  const pic = (name, cls, w, h, lazy = true) => ["dark", "light"].map((theme) => html`<img class="shot__img shot__img--${theme} ${cls}" src="${u.asset(`stories/ext/${name}-${theme}.webp`)}" width="${w}" height="${h}" alt="" decoding="async"${raw(lazy ? ' loading="lazy"' : "")}>`);
+  const manifest = `{
+  "id": "me.hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "engines": { "openfini": ">=1.0.0" },
+  "main": "main.js",
+  "permissions": ["document.write", "ui"],
+  "contributes": {
+    "commands": [{ "id": "hello", "title": "Say hello" }]
+  }
+}`;
+  return html`<article class="story">
+<div class="dots">${opening(ctx, m, m.name, "", html`<div class="plug" aria-hidden="true">${pic("before", "plug__win", 2160, 1350, false)}<div class="plug__dock">${pic("palette-pro", "plug__p", 606, 764, false)}</div></div>`)}</div>
+<section class="scene scene--side dock" data-dock aria-label="${m.title}">
+  <div class="scene__stage" aria-hidden="true"><div class="dock__win">${pic("before", "", 2160, 1350)}<div class="dock__slot">${PANELS.map((p) => html`<div class="dock__p">${pic(p, "", 606, 764)}</div>`)}</div></div></div>
+  <ol class="steps" role="list">${pick(c, PANELS).map((s) => html`<li class="step">
+    <div class="step__t"><p class="step__top">${status(ctx, s.icon)}</p><h2 class="step__h">${s.title}</h2><div class="prose">${raw(s.html)}</div></div>
+    <figure class="step__fig dock__still">${pic(s.id, "", 606, 764)}</figure>
+  </li>`)}</ol>
+</section>
+<div class="wrap zoom__note"><p class="note-line">${m.note}</p></div>
+<section class="section wrap split" aria-labelledby="rights">
+  <div class="section__head"><h2 class="display h2" id="rights">${m.rights_title}</h2><p class="section__lead">${m.rights_lead}</p></div>
+  <div class="rights"><p class="label">${m.rights_from}</p><dl>${pick(c, ["right-read", "right-write", "right-files", "right-ui"]).map((s, i) => html`<div style="--i:${i}"><dt>${s.title}</dt><dd>${raw(s.html)}</dd><span class="rights__sw" aria-hidden="true"></span></div>`)}</dl></div>
+</section>
+<section class="section wrap" aria-labelledby="next">
+  <div class="section__head"><h2 class="display h2" id="next">${m.next_title}</h2><p class="section__lead">${m.next_lead}</p><p>${status(ctx, "more-extensions")}</p></div>
+  <ul class="tools" role="list">${Object.entries(NEXT).map(([id, draw]) => { const [s] = pick(c, [id]); return html`<li class="tool"><svg viewBox="0 0 200 140" aria-hidden="true">${draw()}</svg><h3 class="way__h">${s.title}</h3><div class="prose prose--sm">${raw(s.html)}</div></li>`; })}</ul>
+  <p class="note-line">${m.next_note}</p>
+</section>
+<section class="section wrap split" aria-labelledby="own">
+  <div class="section__head"><h2 class="display h2" id="own">${m.own_title}</h2><p class="section__lead">${m.own_lead}</p></div>
+  <figure class="own"><figcaption class="label">${m.own_file}</figcaption><pre class="ask ask--term" translate="no" tabindex="0"><code>${manifest}</code></pre></figure>
+</section>
+${states(ctx, c, m)}
+${closing(ctx, "extensions", m)}
+</article>`;
+}
+
 /** Page bodies by story id; build.mjs adds one page per entry. */
-export const STORY_PAGES = { vision: visionPage, ai: aiPage };
+export const STORY_PAGES = { vision: visionPage, ai: aiPage, voice: voicePage, world: worldPage, sound: soundPage, extensions: extensionsPage };

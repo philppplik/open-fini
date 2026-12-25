@@ -150,7 +150,7 @@
   "press.artworkCaption": "Release-Artwork, 1600 × 670 px. Logos, Bildschirmfotos und Textdateien sind im ZIP.",
   "studio.more": "Weitere Studios",
   "st.now": "Verfügbar",
-  "st.beta": "In der Beta von 1.4",
+  "st.beta": "In der Beta von {beta}",
   "st.dev": "In Entwicklung",
   "nav.vision": "Die Idee",
   "footer.explore": "Entdecken",

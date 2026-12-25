@@ -3,7 +3,7 @@
 //
 //   node scripts/site-stories.mjs                    everything (about ten minutes with a graphics card)
 //   node scripts/site-stories.mjs --only cafe,world  parts: cafe, home, world, ext, app
-//   node scripts/site-stories.mjs --app ../other     takes the pictures from the app of another checkout
+//   node scripts/site-stories.mjs --app ../other     takes the window pictures of the vision page from another checkout
 //
 // cafe   the example project of the vision page, piece by piece (scripts/lib/site-cafe.mjs), in English and German;
 //        site/data/cafe.json says where each piece lies inside the next one, and the studios' own .ofini files go
@@ -23,7 +23,7 @@ import { evaluate, launchBrowser, newPage, sleep, waitFor } from "./lib/cdp.mjs"
 import { zipSync } from "../app/vendor/fflate/fflate.js";
 import { PAGE_HELPERS } from "./site-shots.mjs";
 import { agents } from "./lib/site-agents.mjs";
-import { TEXT, boardSetup, filmSetup, logoSetup, posterSetup, siteFiles, BOARD_RECT, FILM_RECT, LOGO_RECT } from "./lib/site-cafe.mjs";
+import { FILM, TEXT, boardSetup, filmSetup, logoSetup, posterSetup, siteFiles, toSceneSetup, BOARD_RECT, FILM_RECT, LOGO_RECT } from "./lib/site-cafe.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "site", "assets", "stories");
@@ -89,11 +89,11 @@ async function openIsle(browser, base, opts) {
   return page;
 }
 
-async function cafe(browser, base, enc) {
+async function cafe(browser, base, enc, windows) {
   const dir = join(OUT, "cafe");
   const rects = { logo: LOGO_RECT, poster: BOARD_RECT, world: FILM_RECT, film: {}, site: {} };
-  const step = async (opts, fn) => {
-    const page = await open(browser, base, opts);
+  const step = async (opts, fn, from = base) => {
+    const page = await open(browser, from, opts);
     try { return await fn(page); } finally { await page.close(); }
   };
   const own = {}; // name in the ZIP → the studio's own file
@@ -105,44 +105,46 @@ async function cafe(browser, base, enc) {
   for (const lang of Object.keys(TEXT)) {
     const poster = await step({ studio: "layout" }, async (p) => { await p.run(posterSetup(lang)); own["2-poster.ofini"] = await p.save(); return exportPage(p, 1.2); });
     await enc(poster, join(dir, `poster.${lang}.webp`), 1000, 0.86);
-    const world = await (async () => {
+    const { world, frame, film } = await (async () => {
       const page = await openIsle(browser, base, { w: 1920, h: 1080 });
       try {
         await page.run(FULL_VIEW);
-        console.log("site-stories: island ready");
         await page.run(`${boardSetup(b64(poster))} return 1;`);
-        console.log("site-stories: board placed");
         await sleep(5000);
         own["3-harbor-world.ofini"] = await page.save();
-        return await page.shot();
+        const world = await page.shot();
+        await page.run(`${toSceneSetup()} return 1;`);
+        const r = await page.run(filmSetup(lang));
+        own["4-film.ofini"] = await page.save();
+        return { world, frame: Buffer.from(r.frame, "base64"), film: Buffer.from(r.film, "base64") };
       } finally { await page.close(); }
     })();
     await enc(world, join(dir, `world.${lang}.webp`), 1600, 0.8);
-    const film = await step({ studio: "scene" }, async (p) => {
-      const frame = Buffer.from(await p.run(filmSetup(lang, b64(world))), "base64");
-      own["4-film.ofini"] = await p.save();
-      return frame;
-    });
-    await enc(film, join(dir, `film.${lang}.webp`), 1600, 0.82);
-    const jpg = await enc(film, null, 1280, 0.82, "image/jpeg");
+    await enc(frame, join(dir, `film.${lang}.webp`), 1600, 0.82);
+    await writeFile(join(dir, `film.${lang}.mp4`), film);
+    console.log(`site-stories: film ${lang} ${(film.length / 1024).toFixed(0)} KB, ${FILM.seconds} s`);
+    const jpg = await enc(frame, null, 960, 0.82, "image/jpeg");
+    const files = siteFiles(lang);
+    const extra = { "media/film.mp4": film, "media/film.jpg": jpg, "fonts/domitian.woff2": await readFile(join(root, "site/fonts/domitian-latin-400-normal.woff2")), "fonts/Domitian-OFL.txt": await readFile(join(root, "site/fonts/Domitian-OFL.txt")) };
+    const website = `
+        await tool("create_website", { name: "Café Aurora", template: "blank", files: ${JSON.stringify(files)} });
+        for (const [path, data] of Object.entries(${JSON.stringify(Object.fromEntries(Object.entries(extra).map(([n, b]) => [n, b64(b)])))})) { const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); openfini.doc.web.create(path, path.endsWith(".txt") ? new TextDecoder().decode(bytes) : bytes); }
+        await sleep(1500); await tool("set_code_layout", { layout: "bottom" }); await tool("set_viewport", { width: 1440, height: 900 }); await sleep(3500);`;
+    await step({ studio: "code", w: 1440, h: 900, lang }, async (p) => { await p.run(website); own["5-website.ofini"] = await p.save(); });
     await step({ studio: "code", w: 1440, h: 900, lang, dpr: 2 }, async (p) => {
-      await p.run(`
-        await tool("create_website", { name: "Café Aurora", template: "blank", files: ${JSON.stringify(siteFiles(lang, b64(jpg)))} });
-        await sleep(1500); await tool("set_code_layout", { layout: "bottom" }); await tool("set_viewport", { width: 1440, height: 900 }); await sleep(2500);`);
-      own["5-website.ofini"] = await p.save();
+      await p.run(website);
       const box = await evaluate(p.s, `(() => { const r = [...document.querySelectorAll("iframe")].map((f) => f.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return [r.x, r.y, r.width, r.height]; })()`);
       rects.site[lang] = box.map((v, i) => v / (i % 2 ? 900 : 1440));
       await enc(await p.shot(), join(dir, `app.${lang}.webp`), 2160, 0.8);
-    });
+    }, windows);
     // the finished page by itself, as a visitor sees it
     const page = await newPage(browser.cdp);
     try {
       const { s } = page;
       await s("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1.25, mobile: false });
-      const files = siteFiles(lang, b64(jpg));
       const { frameTree } = await s("Page.getFrameTree");
-      const html = files["index.html"].replace('<link rel="stylesheet" href="css/style.css">', `<style>${files["css/style.css"]}</style>`)
-        .replace('src="img/mark.svg"', `src="data:image/svg+xml;base64,${b64(files["img/mark.svg"])}"`).replace('src="img/film.svg"', `src="data:image/svg+xml;base64,${b64(files["img/film.svg"])}"`);
+      const html = files["index.html"].replace('<link rel="stylesheet" href="css/style.css">', `<style>${files["css/style.css"].replace("../fonts/domitian.woff2", `data:font/woff2;base64,${b64(extra["fonts/domitian.woff2"])}`)}</style>`)
+        .replace('src="img/mark.svg"', `src="data:image/svg+xml;base64,${b64(files["img/mark.svg"])}"`).replace(/<video[^>]*><\/video>/, `<img class="film" src="data:image/jpeg;base64,${b64(jpg)}" alt="">`);
       await s("Page.setDocumentContent", { frameId: frameTree.frame.id, html });
       await sleep(900);
       rects.film[lang] = await evaluate(s, `(() => { const r = document.querySelector(".film").getBoundingClientRect(); return [r.x / 1440, r.y / 900, r.width / 1440, r.height / 900]; })()`);
@@ -166,7 +168,7 @@ async function ai(browser, base, enc) {
       try {
         await page.s("Emulation.setDeviceMetricsOverride", { width: 390, height: 680, deviceScaleFactor: 2, mobile: false });
         const { frameTree } = await page.s("Page.getFrameTree");
-        await page.s("Page.setDocumentContent", { frameId: frameTree.frame.id, html: `<style>body{margin:0}svg{display:block}</style>${svg.slice(svg.indexOf("<svg"))}` });
+        await page.s("Page.setDocumentContent", { frameId: frameTree.frame.id, html: `<style>@font-face{font-family:Domitian;src:url(data:font/woff2;base64,${b64(await readFile(join(root, "site/fonts/domitian-latin-400-normal.woff2")))})}body{margin:0}svg{display:block}</style>${svg.slice(svg.indexOf("<svg"))}` });
         await sleep(300);
         await enc(Buffer.from((await page.s("Page.captureScreenshot", { format: "png" })).data, "base64"), join(OUT, "ai", `state-${i}.${lang}.webp`), 780, 0.86);
       } finally { await page.close(); }
@@ -184,14 +186,16 @@ async function home(browser, base, enc) {
   }
 }
 
-/** One turn of the island's camera. Each look covers a part of it and overlaps with the next, where the page wipes. */
-export const TURN = { frames: 60, looks: [["wireframe", 0, 15], ["solid", 11, 28], ["material", 24, 42], ["rendered", 38, 60]] };
+/** Less than half a turn of the island's camera (site/data/turn.json, which the page reads too). Each look covers a part
+ *  of it and overlaps with the next, where the page wipes from one to the other. */
+const TURN = JSON.parse(await readFile(join(root, "site", "data", "turn.json"), "utf8"));
 
 async function world(browser, base, enc) {
   const page = await openIsle(browser, base, { w: 1600, h: 900 });
   try {
     await page.run(FULL_VIEW);
-    for (const [look, from, to] of TURN.looks) {
+    for (const [look, from, last] of TURN.looks) {
+      const to = last + 1;
       const plain = look === "wireframe" || look === "solid";
       await page.run(`const ws = openfini.worldUI;
         // beams and smoke are light, not shape: they would hide the island as solid gray bodies
@@ -200,21 +204,21 @@ async function world(browser, base, enc) {
         ws.setShading("${look}"); return 1;`);
       await sleep(5000);
       for (let i = from; i < to; i++) {
-        await page.run(`openfini.worldUI.animation.seek(${(i * 24) / TURN.frames}); for (let k = 0; k < 6; k++) await new Promise(requestAnimationFrame); return 1;`);
+        await page.run(`openfini.worldUI.animation.seek(${(24 * (TURN.from + (TURN.degrees * i) / (TURN.frames - 1))) / 360}); for (let k = 0; k < 6; k++) await new Promise(requestAnimationFrame); return 1;`);
         await sleep(260);
         const png = await page.shot();
         const name = `${look}-${String(i).padStart(2, "0")}.webp`;
-        await enc(png, join(OUT, "world", name), 960, look === "wireframe" ? 0.5 : 0.62);
-        await enc(png, join(OUT, "world", "s", name), 480, look === "wireframe" ? 0.45 : 0.6);
+        await enc(png, join(OUT, "world", name), 960, look === "wireframe" ? 0.3 : 0.5);
+        await enc(png, join(OUT, "world", "s", name), 480, look === "wireframe" ? 0.3 : 0.5);
       }
     }
   } finally { await page.close(); }
 }
 
 /** Windows of the studios with the island: the World Studio as it opens it, in both themes. */
-async function app(browser, base, enc) {
+async function app(browser, base, enc, windows) {
   for (const theme of ["dark", "light"]) {
-    const page = await openIsle(browser, base, { w: 1440, h: 900, dpr: 1.5, theme });
+    const page = await openIsle(browser, windows, { w: 1440, h: 900, dpr: 1.5, theme });
     try { await enc(await page.shot(), join(OUT, "app", `world-${theme}.webp`), 2160, 0.8); } finally { await page.close(); }
   }
 }
@@ -253,16 +257,16 @@ async function main() {
   const only = at > 0 ? process.argv[at + 1].split(",") : Object.keys(PARTS);
   for (const d of ["cafe", "home", "ai", "world/s", "ext", "app"]) await mkdir(join(OUT, d), { recursive: true });
   const other = process.argv.indexOf("--app");
-  const server = createServer({ root: join(other > 0 ? resolve(process.argv[other + 1]) : root, "app") });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const servers = [root, ...(other > 0 ? [resolve(process.argv[other + 1])] : [])].map((r) => createServer({ root: join(r, "app") }));
+  for (const s of servers) await new Promise((r) => s.listen(0, "127.0.0.1", r));
+  const [base, windows = base] = servers.map((s) => `http://127.0.0.1:${s.address().port}`);
   const browser = await launchBrowser(GPU);
   try {
     const enc = await encoder(browser, base);
-    for (const name of only) await PARTS[name](browser, base, enc);
+    for (const name of only) await PARTS[name](browser, base, enc, windows);
   } finally {
     await browser.close();
-    server.close();
+    for (const s of servers) s.close();
   }
 }
 

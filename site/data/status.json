@@ -1,0 +1,28 @@
+{
+  "about": "Where each part of OpenFini stands, for the marks on the website (docs/website.md, \"Story pages\"). When something is released, change it here only: now, beta or dev. The words are in site/i18n (st.now, st.beta, st.dev); {beta} and {next} in them and in the copy come from here.",
+  "beta": "1.4",
+  "next": "1.4.0-beta.3",
+  "features": {
+    "studios": "now",
+    "assistant": "now",
+    "own-key": "now",
+    "own-model": "now",
+    "cli": "now",
+    "mcp-proto": "now",
+    "mcp-all": "dev",
+    "private-ai": "beta",
+    "world": "beta",
+    "world-film": "beta",
+    "world-render": "dev",
+    "voice-chat": "now",
+    "dictation": "now",
+    "hands-free": "dev",
+    "collab": "now",
+    "sound-in-scene": "now",
+    "sound": "dev",
+    "extensions": "now",
+    "code-extensions": "now",
+    "extension-manager": "dev",
+    "more-extensions": "dev"
+  }
+}

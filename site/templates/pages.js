@@ -56,7 +56,7 @@ export function homePage(ctx) {
   const { t, u, lang, facts, release, changelog } = ctx;
   const c = ctx.content("home");
   const m = c.meta;
-  const news = changelog;
+  const news = changelog && { ...changelog, ...changelog.own[lang], foreign: lang !== "en" && !changelog.own[lang] };
   const part = (ids) => ids.map((id) => c.sections.find((x) => x.id === id));
   return html`
 <section class="hero hero--deal">
@@ -130,10 +130,10 @@ ${news
   <div class="news__head">
     ${label(t("home.new.label"))}
     <h2 class="display h2" id="news-title">${t("home.new.title", { v: news.version })}</h2>
-    <p class="section__lead">${news.title}</p>
+    ${news.title && !(lang !== "en" && news.title === changelog.title) ? html`<p class="section__lead">${news.title}</p>` : ""}
     <a class="more" href="${u.page(lang, "changelog/")}#${news.version.replace(/[^\w]+/g, "-")}">${t("home.new.all")} →</a>
   </div>
-  <ol class="news__list" role="list"${raw(lang === "en" ? "" : ' lang="en"')}>${news.items.map((it, i) => html`<li><span class="news__n">${two(i + 1)}</span>${it}</li>`)}</ol>
+  <ol class="news__list" role="list"${raw(news.foreign ? ' lang="en"' : "")}>${news.items.map((it, i) => html`<li><span class="news__n">${two(i + 1)}</span>${it}</li>`)}</ol>
 </section>`
   : ""}
 
