@@ -33,8 +33,11 @@ function template(key) {
   }
 }
 
+const LONGEST = 2000; // our own messages are short; a pattern with several gaps takes seconds on a long text of a foreign service
+
 /** The translation of a finished message, or null when no message of the catalog fits. `tm` translates the parts. */
 export function finished(message, catalog, locale, tm) {
+  if (message.length > LONGEST) return null;
   if (source !== catalog) {
     source = catalog;
     templates = Object.keys(catalog).filter((k) => k.includes("{")).map(template).filter(Boolean).sort((a, b) => b.weight - a.weight);
