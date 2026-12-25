@@ -1,5 +1,5 @@
 // Appearance panel: fill, stroke, shape parameters and live effects of the selection.
-import { h, empty, clone, frameScheduler } from "../../core/util.js";
+import { h, empty, clone, frameScheduler, kids } from "../../core/util.js";
 import { solid, linearGradient, radialGradient, conicGradient, defaultStroke, hasFillStroke, isShape } from "../../core/nodes.js";
 import { toHex6, colorAlpha, parseColor } from "../../core/color.js";
 import { LAYER_FX, FX_ORDER, newFx } from "../../core/effects.js";
@@ -79,11 +79,11 @@ function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app
     const t = fillTypeOf(f);
     if (t === "mesh") {
       // the grid is edited on the canvas; the panel offers the color model and the tool
-      body.append(
+      body.append(...kids(
         h("div.of-row", switchField({ label: N_("Smooth colors"), value: f.smooth !== false, onChange: (v) => commit({ ...current, smooth: v }, true) }).el),
         h("div.of-row", h("span.of-hint", tr(N_("{rows} × {cols} patches"), { rows: f.rows, cols: f.cols }))),
         app ? h("div.of-row", button(N_("Edit with the Mesh Gradient tool"), () => app.setTool("mesh-gradient"), { icon: "pencil" })) : null,
-      );
+      ));
     } else if (t === "solid") {
       solidField = colorField({
         value: f.alpha < 1 ? toHex6(f.color) : f.color,

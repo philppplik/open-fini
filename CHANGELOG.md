@@ -7,6 +7,11 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Tables in Document that can be adjusted** ([guide](docs/office-studio.md#editing)): select rows, columns or the whole table with bars at
+  its edge, insert, move and delete with a small toolbar, drag column and row borders, or type exact sizes. All of it is also in the *Table*
+  menu. Row heights are new and are kept, like column widths, in DOCX, ODT, RTF and HTML files.
+- **Charts in Document**: *Insert ▸ Chart…*, from the table at the caret or typed numbers; a double-click edits the chart.
+- **Window menu** in the Office and Scene studios.
 - **New extensions for digital graphics**:
   - *App Icon Set*: one design as every icon file for a website, a phone app or a computer program.
   - *Social Media Sizes*: your page as post, story, link preview and covers at once.
@@ -35,6 +40,13 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
+  a new table moved its headings; a new column pushed the table over the page edge; *Split Cell* did nothing on a normal cell; nothing
+  could be written above a table at the start of a document; the right border was cut off.
+- **SVG pictures in documents** were missing in PDF, Word and Rich Text exports.
+- **Accessibility**: Tab, Shift+Tab and Escape lead out of the canvas in Proto; color chips, sliders and number fields have names for screen
+  readers; hints, tab close buttons, the *Deselect* button and track names reach the contrast of WCAG AA.
+- *Settings ▸ Security* and other places showed the word “null”.
 - **Adjustments and live filters**:
   - *Apply to the selected layer only* works on pictures, shapes and text; it stopped with an error before.
   - SVG and PDF exports keep shapes and real text. Only what lies below an adjustment becomes a picture (with masks: only the layers in the masked area; inside an isolated group: only this group), and a note says so.
