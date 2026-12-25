@@ -186,6 +186,7 @@ const elsewhere = [["", { view: { width: 1280, height: 800 } }], ["-dark", { vie
     await next(j);
     await j.until(() => document.querySelector(".of-aihud:not([hidden]) .of-aihud__acts"), "the question");
     j.ok(await j.eval(() => !document.activeElement.closest(".of-aihud")), "it does not take the focus");
+    j.ok(!/Waiting|question/i.test(await j.eval(() => document.querySelector(".of-aicursor.is-in")?.innerText || "")), "the pointer does not pretend to work at the question");
     await j.shot("question");
     await j.click(".of-aihud__acts .of-btn");
     await j.until(() => document.querySelector(".of-aihud").hidden, "the question to go");
@@ -203,6 +204,11 @@ const elsewhere = [["", { view: { width: 1280, height: 800 } }], ["-dark", { vie
     await j.until(() => document.querySelectorAll(".of-aihud p.is-step").length >= 3, "the third step");
     await j.click('.of-aihud [aria-expanded="false"]');
     await j.until(() => document.querySelector(".of-aihud.is-open"), "more lines");
+    await j.until(() => {
+      const a = document.querySelector(".of-aihud").getBoundingClientRect();
+      const b = document.querySelector(".of-aicursor.is-in .of-aicursor__label")?.getBoundingClientRect();
+      return !b || a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top;
+    }, "the transcript beside the words of the pointer");
     await j.shot("open");
     await next(j);
     await j.until(() => !window.sim.hub.active.running, "the end");

@@ -109,9 +109,7 @@ export class LiveView extends Emitter {
     if (said && (ev.type === "tool_start" || ev.type !== this.last.get(s)?.type)) {
       this.last.set(s, ev);
       if (ev.type === "tool_start" && s === this.session) {
-        this.label = this.hub.describeTool(ev);
-        this.#at(placeOfCall(ev.name, ev.input, this.app.doc));
-        this.#anchorAt(ev.name);
+        this.#label(ev, this.#at(placeOfCall(ev.name, ev.input, this.app.doc)), this.#anchorAt(ev.name));
       }
       this.emit("change");
     }
@@ -139,25 +137,30 @@ export class LiveView extends Emitter {
 
   #step(step) {
     if (step.undoes || (this.session && step.chat !== this.session.id)) return;
-    this.label = this.hub.describeTool(step);
-    this.#at(placeOfStep(step, this.hub.files, this.app.doc));
-    this.#anchorAt(step.name); // the button may be there only now
+    this.#label(step, this.#at(placeOfStep(step, this.hub.files, this.app.doc)), this.#anchorAt(step.name)); // the button may be there only now
     this.done = true;
+  }
+
+  /** The pointer names what was done at its place: a question or a plan has no place and does not change it. */
+  #label(call, ...found) {
+    if (found.some(Boolean)) this.label = this.hub.describeTool(call);
   }
 
   #anchorAt(name) {
     const el = anchorOf(name === "call_tool" ? "" : name);
-    if (!el) return;
+    if (!el) return false;
     this.anchor = { el, until: Date.now() + STAY };
     this.raf ||= requestAnimationFrame(() => this.#draw());
+    return true;
   }
 
   #at(place) {
-    if (!place || !(place.ids?.length || place.blocks || place.cells || place.file)) return;
+    if (!place || !(place.ids?.length || place.blocks || place.cells || place.file)) return false;
     this.place = place;
     this.pending = true;
     this.until = Date.now() + STAY;
     this.raf ||= requestAnimationFrame(() => this.#draw());
+    return true;
   }
 
   // ------------------------------------------------------------ following

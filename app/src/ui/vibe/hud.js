@@ -180,7 +180,7 @@ export function installHud(app, hub, live) {
       [a.right - w - 12, Math.min(floor, a.bottom - 12) - he],
       [(a.left + a.right - w) / 2, a.top + 12],
     ].map(([x, y]) => [clamp(Math.round(x), GAP, innerWidth - w - GAP), clamp(Math.round(y), GAP, innerHeight - he - GAP)]);
-    const taken = [writing(), ...above, ...[...document.querySelectorAll(".of-aimark")].map((m) => m.getBoundingClientRect())].filter(Boolean);
+    const taken = [writing(), ...above, ...[...document.querySelectorAll(".of-aimark, .of-aicursor.is-in .of-aicursor__label")].map((m) => m.getBoundingClientRect())].filter(Boolean);
     const ok = spots.map(([x, y]) => !taken.some((r) => hit({ left: x - 4, top: y - 4, right: x + w + 4, bottom: y + he + 4 }, r)));
     if (!ok[0]) free = 0;
     else free ||= Date.now();
