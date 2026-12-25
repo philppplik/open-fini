@@ -1,6 +1,6 @@
 # Concept: the next Code Studio
 
-Status: **plan**, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
+Status: **plan**, decisions made, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
 
 Two wishes: a calm interface, and enough depth for web design *and* whole applications. This page starts with the
 interface, because that can be built at once. It continues two older plans and does not repeat them:
@@ -316,11 +316,12 @@ files, one after the other.
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | New websites open in *Simple*, with preview and without code; code is one click away? | Yes. Folders and apps open with code |
-| 2 | One button at the top right for *Publish* and *Export* instead of two? | Yes |
-| 3 | May OpenFini offer the TypeScript server as a download (Microsoft, Apache-2.0)? | Yes, on the first question for types, with size and source shown, never by itself |
+Decided on 2026-12-25:
+
+1. New websites open in *Simple*, with preview and without code; code is one click away. Folders and apps open with code.
+2. One button at the top right for *Publish* and *Export*.
+3. The TypeScript server (Microsoft, Apache-2.0) is offered as a download at the first question for types. Source, size and license are
+   shown, and nothing is loaded without a yes.
 
 ## Not verified
 
