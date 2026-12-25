@@ -1,0 +1,279 @@
+{
+ "expect": {
+  "code": "ref",
+  "path": "clips.c1.pattern"
+ },
+ "model": {
+  "schema": 1,
+  "title": "Four bars",
+  "rate": 48000,
+  "start": "beat",
+  "tempo": [
+   {
+    "at": 0,
+    "bpm": 92
+   }
+  ],
+  "meter": [
+   {
+    "at": 0,
+    "num": 4,
+    "den": 4
+   }
+  ],
+  "key": null,
+  "chords": [],
+  "swing": 0.56,
+  "seed": 7411,
+  "sections": {},
+  "tracks": {
+   "master": {
+    "type": "master",
+    "name": "Master",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": []
+   },
+   "t1": {
+    "type": "pattern",
+    "name": "Drums",
+    "gain": 0,
+    "pan": 0,
+    "mute": false,
+    "fx": [],
+    "sends": [],
+    "out": "master",
+    "ord": "G",
+    "inst": "i1"
+   },
+   "t2": {
+    "type": "pattern",
+    "name": "Bass",
+    "gain": -4,
+    "pan": 0,
+    "mute": false,
+    "fx": [
+     "f1"
+    ],
+    "sends": [],
+    "out": "master",
+    "inst": "im0izyamp",
+    "ord": "d"
+   }
+  },
+  "clips": {
+   "c1": {
+    "type": "pattern",
+    "at": 0,
+    "gain": 0,
+    "len": 15360,
+    "track": "t1",
+    "pattern": "p9"
+   },
+   "c2": {
+    "type": "pattern",
+    "at": 3840,
+    "gain": 0,
+    "len": 10560,
+    "pattern": "p2",
+    "offset": 960,
+    "transpose": 2,
+    "track": "t2"
+   }
+  },
+  "patterns": {
+   "p1": {
+    "name": "A",
+    "len": 3840,
+    "lanes": {
+     "36": [
+      [
+       0,
+       96
+      ],
+      [
+       1200,
+       60,
+       {
+        "shift": -20
+       }
+      ],
+      [
+       1440,
+       96
+      ],
+      [
+       2400,
+       96
+      ]
+     ],
+     "38": [
+      [
+       960,
+       96
+      ],
+      [
+       2880,
+       96
+      ],
+      [
+       3600,
+       70,
+       {
+        "repeats": 3,
+        "len": 240
+       }
+      ]
+     ],
+     "39": [
+      [
+       960,
+       90
+      ],
+      [
+       2880,
+       100
+      ]
+     ],
+     "42": [
+      [
+       0,
+       96
+      ],
+      [
+       480,
+       60
+      ],
+      [
+       960,
+       96
+      ],
+      [
+       1440,
+       60
+      ],
+      [
+       1920,
+       96
+      ],
+      [
+       2400,
+       60
+      ],
+      [
+       2880,
+       96
+      ],
+      [
+       3360,
+       60
+      ],
+      [
+       3600,
+       60
+      ]
+     ],
+     "46": [
+      [
+       3360,
+       80,
+       {
+        "chance": 0.5
+       }
+      ]
+     ]
+    },
+    "humanize": {
+     "time": 12,
+     "velocity": 8
+    }
+   },
+   "p2": {
+    "len": 3840,
+    "lanes": {
+     "33": [
+      [
+       0,
+       100,
+       {
+        "len": 900
+       }
+      ],
+      [
+       1920,
+       90,
+       {
+        "len": 480
+       }
+      ]
+     ]
+    },
+    "swing": 0.5
+   }
+  },
+  "instruments": {
+   "i1": {
+    "type": "drums",
+    "params": {},
+    "pads": {
+     "36": {
+      "name": "Kick",
+      "voice": "kick"
+     },
+     "38": {
+      "name": "Snare",
+      "voice": "snare"
+     },
+     "39": {
+      "name": "Clap",
+      "src": "s1",
+      "gain": -3
+     },
+     "42": {
+      "name": "Hat",
+      "voice": "hat-closed",
+      "choke": 1
+     },
+     "46": {
+      "name": "Open hat",
+      "voice": "hat-open",
+      "choke": 1
+     }
+    }
+   },
+   "im0izyamp": {
+    "type": "synth",
+    "params": {}
+   }
+  },
+  "effects": {
+   "f1": {
+    "on": true,
+    "params": {
+     "amount": 0.4,
+     "style": "pump",
+     "soft": true
+    },
+    "key": "t1",
+    "type": "compressor"
+   }
+  },
+  "curves": {},
+  "designs": {},
+  "markers": {},
+  "sources": {
+   "s1": {
+    "asset": "kits/deep-house/clap@1",
+    "name": "Clap",
+    "rate": 48000,
+    "channels": 2,
+    "frames": 24000,
+    "license": "MIT",
+    "origin": "built-in"
+   }
+  },
+  "media": {},
+  "frozen": {}
+ }
+}

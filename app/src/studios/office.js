@@ -43,7 +43,7 @@ export const OFFICE_MENUS = [
     label: "Insert",
     studios: ["office"],
     officeKinds: ["document"],
-    items: ["collab.addCommentHere", "-", "office.insertImage", "office.insertTable", "office.insertLink", "-", "office.insertTextBox", "-", "office.insertPageBreak", "office.insertSectionBreak", "office.insertRule", "office.insertFootnote", "office.insertCaption", "office.insertCrossReference", "office.insertToc", "-", "office.insertPageNumber", "office.insertDate"],
+    items: ["collab.addCommentHere", "-", "office.insertImage", "office.insertTable", "office.insertChart", "office.insertLink", "-", "office.insertTextBox", "-", "office.insertPageBreak", "office.insertSectionBreak", "office.insertRule", "office.insertFootnote", "office.insertCaption", "office.insertCrossReference", "office.insertToc", "-", "office.insertPageNumber", "office.insertDate"],
   },
   {
     label: "Format",
@@ -55,7 +55,7 @@ export const OFFICE_MENUS = [
     label: "Table",
     studios: ["office"],
     officeKinds: ["document"],
-    items: ["office.insertTable", "-", "office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", "office.mergeCells", "office.splitCell", "-", "office.headerRow", "office.tableStyles", "office.cellShading", "office.tableBorders", "-", "office.sortAsc", "office.sortDesc", "office.totalRow", "office.distributeColumns", "office.fitTable"],
+    items: ["office.insertTable", "-", "office.rowAbove", "office.rowBelow", "office.colLeft", "office.colRight", "-", "office.deleteRow", "office.deleteCol", "office.deleteTable", "-", { label: "Select", items: ["office.selectRow", "office.selectColumn", "office.selectTable"] }, { label: "Move", items: ["office.moveRowUp", "office.moveRowDown", "office.moveColLeft", "office.moveColRight"] }, { label: "Size", items: ["office.tableSize", "-", "office.distributeColumns", "office.fitTableContent", "office.fitTable"] }, "-", "office.mergeCells", "office.splitCell", "-", "office.headerRow", "office.tableStyles", "office.cellShading", "office.tableBorders", "-", "office.sortAsc", "office.sortDesc", "office.totalRow", "-", "office.paragraphAbove", "office.paragraphBelow"],
   },
   {
     label: "View",

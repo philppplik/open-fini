@@ -79,7 +79,7 @@ export const journeys = [{
     await j.until(() => !document.querySelector("sl-dialog[open]"), "the dialog closes");
     await finish("doc");
     await j.click("text=Erstellen", { within: "sl-dialog[open]" });
-    await j.until((d) => window.openfini.doc.id !== d, "the letters open", 8000, id);
+    await j.until((d) => window.openfini.doc.id !== d && window.openfini.officeUI?.prj === window.openfini.doc.office, "the letters open", 8000, id);
     j.equal(await text(), ["Hallo Ada!", "London", "Ende", "Hallo Bo!", "Ende"], "all letters in one document");
   },
 }, ...["light", "dark"].map((theme) => ({

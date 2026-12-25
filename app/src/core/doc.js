@@ -364,12 +364,14 @@ export class Doc extends Emitter {
     return true;
   }
 
-  insert(node, parent, index = parent.children.length) {
+  insert(node, parent, index = parent.children?.length ?? 0) {
     const page = parent._page;
+    const bare = !parent.children; // only groups are born with a list; any layer can get a first child (an adjustment)
     const op = {
       added: node,
       parent,
       redo: () => {
+        parent.children ||= [];
         parent.children.splice(index, 0, node);
         this.#indexSubtree(node, page, parent, true);
         this.touch(parent);
@@ -377,6 +379,7 @@ export class Doc extends Emitter {
       undo: () => {
         const i = parent.children.indexOf(node);
         if (i >= 0) parent.children.splice(i, 1);
+        if (bare && !parent.children.length) delete parent.children;
         this.#indexSubtree(node, page, parent, false);
         this.touch(parent);
       },
@@ -414,7 +417,8 @@ export class Doc extends Emitter {
   }
 
   /** Moves a node under `parent` at `index`. Keeps the node's own transform (callers adjust `m` when changing spaces). */
-  move(node, parent, index) {
+  move(node, parent, index = parent.children?.length ?? 0) {
+    const bare = !parent.children;
     const from = node._parent;
     const fromIndex = from.children.indexOf(node);
     const toPage = parent._page;
@@ -425,6 +429,7 @@ export class Doc extends Emitter {
         if (i >= 0) from.children.splice(i, 1);
         let at = index;
         if (from === parent && i >= 0 && i < index) at = index - 1;
+        parent.children ||= [];
         parent.children.splice(Math.max(0, Math.min(parent.children.length, at)), 0, node);
         node._parent = parent;
         walk(node, (n) => {
@@ -436,6 +441,7 @@ export class Doc extends Emitter {
       undo: () => {
         const i = parent.children.indexOf(node);
         if (i >= 0) parent.children.splice(i, 1);
+        if (bare && !parent.children.length) delete parent.children;
         from.children.splice(fromIndex, 0, node);
         node._parent = from;
         walk(node, (n) => {

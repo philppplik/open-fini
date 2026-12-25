@@ -4,6 +4,7 @@ import { OFFICE_MENUS } from "../studios/office.js";
 import { SCENE_MENUS } from "../studios/scene.js";
 import { PROTO_MENUS } from "../studios/proto.js";
 import { WORLD_MENUS } from "../studios/world.js";
+import { SOUND_MENUS } from "../studios/sound.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { menuVisible } from "./menubar-select.js";
@@ -98,7 +99,8 @@ export const MENUS = [
   ...SCENE_MENUS,
   ...PROTO_MENUS,
   ...WORLD_MENUS,
-  { label: "Window", studios: [...DESIGN, "code", "proto", "world"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }] }, // ui/docking/view.js
+  ...SOUND_MENUS,
+  { label: "Window", studios: [...DESIGN, "code", "proto", "world", "sound", "office", "scene"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }, "-", "window.popout"] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
   { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
 ];

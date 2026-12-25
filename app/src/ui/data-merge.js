@@ -6,7 +6,7 @@ import { button, numField } from "./controls.js";
 import { parseCSV, mergeFields, mergeText, listFields, listTextFields } from "../engine/layout/data-merge.js";
 import { textOf } from "../core/text-encoding.js";
 import { platform } from "../platform/index.js";
-import { pdfPageLists, writePdf } from "../core/io.js";
+import { pdfPageLists, writePdf } from "../core/export-vector.js";
 
 export function dataMergeDialog(app) {
   const doc = app.doc;

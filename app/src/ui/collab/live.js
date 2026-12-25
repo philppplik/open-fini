@@ -31,7 +31,7 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { log } from "../../core/log.js";
 import { saveOfini, loadOfini } from "../../core/ofini.js";
-import { markUntrusted } from "../../core/security.js";
+import { markByAgent, markUntrusted } from "../../core/security.js";
 import { dlState } from "../../engine/dl.js";
 import { Doc, createCanvas, ctx2d } from "../../core/doc.js";
 import { TreeCRDT, flattenDoc, diffOps, validateTreeOp } from "../../collab/tree-crdt.js";
@@ -72,6 +72,7 @@ async function loadAdapter(doc) {
     let a = null;
     if (kind === "scene") a = (await import("../../scene/collab.js")).sceneCollabAdapter;
     else if (kind === "proto") a = (await import("../../proto/collab.js")).protoCollabAdapter;
+    else if (kind === "sound") a = (await import("../../sound/collab.js")).soundCollabAdapter;
     else {
       await import("../../office/index.js").then((m) => m.loadOfficeApp(kind)).catch(() => null);
       a = loadedOfficeApp(kind)?.collabAdapter || null;
@@ -359,7 +360,7 @@ class LiveManager {
   #open(doc) {
     doc.saved = false;
     markUntrusted(this.app.prefs, doc);
-    this.app.setStudio(["pixel", "layout", "code", "office", "scene", "proto"].includes(doc.studio) ? doc.studio : "vector");
+    this.app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "sound"].includes(doc.studio) ? doc.studio : "vector");
     this.app.openDoc(doc);
     requestAnimationFrame(() => this.app.cv?.fitPage?.());
   }
@@ -931,6 +932,8 @@ class OfficeBinding extends BaseBinding {
       this.app.toast("A change is too large to send live (for example a very long drawing). Others get it with Resync.", "warning", 6000);
     }
     this.send({ doc: this.doc.id, kind: "office" }, ops);
+    // something others made may fit again now (a clip on a track whose deletion was undone)
+    if (this.adapter.retryAfterLocal && ops.length && this.sync.unapplied.size) this.#set(this.sync.remote([], prj.model).model);
   }
 
   receive(sender, msg) {
@@ -996,7 +999,7 @@ function remoteSel(app, doc, prev, next) {
   return { anchor: map(sel.anchor), focus: map(sel.focus) };
 }
 
-class TextBinding extends BaseBinding {
+export class TextBinding extends BaseBinding {
   constructor(mgr, doc, opts) {
     super(mgr, doc, opts);
     this.kind = "text";
@@ -1039,7 +1042,7 @@ class TextBinding extends BaseBinding {
       if (!d) continue;
       if (!this.canEdit) {
         this.denied();
-        this.#write(path, [{ from: d.from, to: d.from + d.insert.length, insert: crdt.text().slice(d.from, d.to) }]);
+        this.#write(path, [{ from: d.from, to: d.from + d.insert.length, insert: crdt.text().slice(d.from, d.to) }], false);
         continue;
       }
       const ops = [];
@@ -1077,9 +1080,11 @@ class TextBinding extends BaseBinding {
   }
 
   /** Writes changes into the project and the editor without adding them to the editor's undo history. */
-  #write(path, changes) {
+  #write(path, changes, fromRoom = true) {
     if (!changes.length) return;
     const web = this.web;
+    // the room does not say whether a person or their AI agent wrote it. Once: what the person allows then stays allowed.
+    if (fromRoom && !web.settings.agentChanged) markByAgent(web);
     this.applying = true;
     try {
       if (!web.has(path)) {

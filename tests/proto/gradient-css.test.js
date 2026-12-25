@@ -87,3 +87,16 @@ test("CSS import reads repeats, midpoints and the blend space", () => {
   const f = Object.values(apply(m, op).model.nodes).flatMap((n) => n.fills || []).find((x) => x.type === "linear");
   assert.deepEqual(f, { type: "linear", angle: 90, space: "oklab", spread: "repeat", period: 0.2, stops: [{ at: 0, color: "#ff0000", mid: 0.3 }, { at: 1, color: "#0000ff" }] });
 });
+
+test("gradientPaint: repeats written out, clean fades to transparent, elliptical radial gradients", async () => {
+  const { gradientPaint } = await import("../../app/src/engine/proto/gradient.js");
+  const two = [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff" }];
+  const rep = gradientPaint({ type: "linear", angle: 90, spread: "repeat", period: 0.5, stops: two }, 100, 50);
+  assert.deepEqual(rep.stops.map((s) => s.at), [0, 0.5, 0.5, 1]);
+  assert.equal(Math.round(rep.x1), 100);
+  const fade = gradientPaint({ type: "linear", angle: 90, stops: [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff00" }] }, 100, 50);
+  assert.equal(fade.stops[4].color, "#ff000080", "half faded is still pure red, as in CSS");
+  const rad = gradientPaint({ type: "radial", stops: two }, 200, 100);
+  assert.equal(rad.rx / rad.ry, 2);
+  assert.equal(gradientPaint({ type: "conic", spread: "repeat", period: 0.4, stops: two }, 10, 10).stops.at(-1).at, 1);
+});

@@ -78,7 +78,7 @@ export async function showUpdateDialog(app, { noCheck = false } = {}) {
       case "manual":
         if (s.reason === "package") content = msg(t("This copy was installed with a package manager. Update it with your package manager."));
         else if (legacy?.status === "available") {
-          content = [h("p", { style: "margin:0" }, h("strong", t("Version {version} is available", { version: legacy.release.version })), " - ", t("You have {current}.", { current: legacy.current })), notes({ notes: legacy.release.notes }), h("p", { style: "margin:8px 0 0;opacity:.7" }, s.reason === "portable" ? t("This copy cannot update itself. Download the new version from the release page.") : t("In-app updates are not set up in this build. Download the new version from the release page."))];
+          content = [h("p", { style: "margin:0" }, h("strong", t("Version {version} is available", { version: legacy.release.version })), " - ", t("You have {current}.", { current: legacy.current })), notes({ notes: legacy.release.notes }), h("p", { style: "margin:8px 0 0;opacity:.7" }, s.reason === "unconfigured" ? t("In-app updates are not set up in this build. Download the new version from the release page.") : t("This copy cannot update itself. Download the new version from the release page."))];
           buttons = [btn(t("Close"), () => close()), btn(t("Open release page"), () => (openLink(legacy.release.url || RELEASES_PAGE), close()), "primary")];
         } else if (legacy?.status === "current") content = [h("p", { style: "margin:0" }, t("OpenFini {current} is up to date.", { current: legacy.current }))];
         else content = [h("p", { style: "margin:0" }, legacy?.reason || t("The check did not work."))];

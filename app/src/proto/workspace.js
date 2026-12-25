@@ -65,6 +65,7 @@ import { createCodePanel } from "./panels/code.js";
 import { createRulers } from "./rulers.js";
 
 const isMod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
+const TOOL_BAR = 58; // px at the lower edge of the canvas that the tool bar covers
 const PANELS = ["proto-pages", "proto-layers", "proto-inspector", "proto-assets", "proto-variables", "proto-code"];
 export const clearProtoPanels = (app) => PANELS.forEach((id) => setPanelSlot(app, id, null));
 export { FRAME_PRESETS };
@@ -111,6 +112,9 @@ export function mountProto(host, doc, app) {
   let previewing = false;
   let spaceDown = false;
   let fitted = !!state.cam;
+  let auto = !state.cam; // the view follows the size of the canvas until it is moved or something is edited
+  const cams = (state.cams ||= {}); // page id → its camera
+  let shownPage = null; // the page the camera belongs to
 
   // ------------------------------------------------------------------------------------------- controller
   const ctl = createController({
@@ -120,6 +124,7 @@ export function mountProto(host, doc, app) {
       if (ev === "page") {
         state.page = d;
         render();
+        showPage(d);
       }
       if (ev === "selection") onSelection();
       emit(ev, d);
@@ -181,6 +186,20 @@ export function mountProto(host, doc, app) {
     tool?.sync?.();
     panels();
   }
+  /** Every page keeps its own view; one that is shown for the first time fits into the canvas. */
+  function showPage(id) {
+    if (id === shownPage) return;
+    shownPage = id;
+    if (cams[id]) view.setCamera(cams[id]);
+    else if (view.size.w > 0) {
+      view.flush(); // measures the page, so the fit is right at once
+      fitPage();
+    } else fitted = false;
+  }
+  function fitPage() {
+    view.fit(null, { maxZoom: 1, bottom: TOOL_BAR });
+    auto = true; // after the camera event, which ends it
+  }
   function panels() {
     if (!active || !layers) return;
     layers.render();
@@ -201,12 +220,15 @@ export function mountProto(host, doc, app) {
   if (prj.model.code?.project) import("./code-link.js").then((m) => m.linkFor(app, doc)).catch((e) => console.error(e));
   const offChange = prj.on("change", () => {
     if (editing && !prj.model.nodes[editing.id] && !editing.creating) editing.finish();
+    auto = false;
     render();
     emit("change", prj.model);
     app.emit("protostatus");
   });
   view.on("camera", (cam) => {
+    auto = false;
     state.cam = cam;
+    if (shownPage) cams[shownPage] = cam;
     emit("camera", cam);
   });
   view.on("geometry", () => {
@@ -216,9 +238,16 @@ export function mountProto(host, doc, app) {
   view.on("frame", () => {
     if (!fitted && view.size.w > 0) {
       fitted = true;
-      view.fit(null, { maxZoom: 1 });
+      fitPage();
     }
   });
+
+  // panels that open, dock or get another width while the design is only looked at: keep all of it in view
+  view.on("size", ({ w }) => {
+    if (auto && fitted && active && w > 0) fitPage();
+  });
+  const touched = () => (auto = false);
+  for (const ev of ["pointerdown", "wheel", "keydown"]) root.addEventListener(ev, touched, { capture: true, passive: true });
 
   // ------------------------------------------------------------------------------------------- pointer input
   const stagePoint = (e) => {
@@ -360,6 +389,7 @@ export function mountProto(host, doc, app) {
   });
 
   // ------------------------------------------------------------------------------------------- keyboard
+  let leave = false;
   root.addEventListener("keydown", (e) => {
     const el = e.composedPath?.()[0] || e.target;
     if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest?.(".of-proto-layers")) return;
@@ -392,13 +422,15 @@ export function mountProto(host, doc, app) {
       case "Backspace":
         return done(), api.deleteSelection();
       case "Escape":
+        leave = !ctl.selection.length; // Escape, then Tab: out of the canvas from anywhere
         return done(), api.selectParent();
       case "Enter":
         if (!e.shiftKey && ctl.selection.length === 1 && prj.model.nodes[ctl.selection[0]]?.type === "text") return done(), api.editText(ctl.selection[0]);
         if (!e.shiftKey && ctl.selection.length === 1 && canEdit(prj.model.nodes[ctl.selection[0]])) return done(), api.editVector(ctl.selection[0]);
         return done(), e.shiftKey ? api.selectParent() : api.selectChildren();
       case "Tab":
-        return done(), selectSibling(e.shiftKey ? -1 : 1);
+        if ((leave && !ctl.selection.length) || !selectSibling(e.shiftKey ? -1 : 1)) return (leave = false); // the browser moves the focus on
+        return done();
       case "ArrowLeft":
       case "ArrowRight":
       case "ArrowUp":
@@ -445,9 +477,11 @@ export function mountProto(host, doc, app) {
     const id = ctl.selection[ctl.selection.length - 1];
     const n = m.nodes[id];
     const sibs = indexOf(m).get(n ? (n.parent ?? pageKey(n.page)) : pageKey(ctl.page));
-    if (!sibs.length) return;
-    const i = n ? sibs.indexOf(id) : -1;
-    ctl.select([sibs[(i + dir + sibs.length) % sibs.length]]);
+    // Tab walks from the first layer to the last and then on to the next control, Shift+Tab the other way
+    const i = n ? sibs.indexOf(id) : dir > 0 ? -1 : sibs.length;
+    if (!sibs[i + dir]) return false;
+    ctl.select([sibs[i + dir]]);
+    return true;
   }
 
   // ------------------------------------------------------------------------------------------- API
@@ -624,7 +658,7 @@ export function mountProto(host, doc, app) {
       api.zoomTo(stepZoom(view.camera.zoom, -1));
     },
     zoomToFit() {
-      view.fit(null, { maxZoom: 1 });
+      view.fit(null, { maxZoom: 1, bottom: TOOL_BAR });
     },
     zoomToSelection() {
       const r = unionRect(ctl.selection.map((id) => view.geo.get(id) || view.rootBox(id)));
@@ -781,6 +815,8 @@ export function mountProto(host, doc, app) {
     setPanelSlot(app, "proto-variables", { el: variables.el, show: () => variables.render(true) });
     setPanelSlot(app, "proto-code", { el: code.el, show: () => code.render() });
   }
+  shownPage = ctl.page;
+  if (state.cam) cams[shownPage] = state.cam;
   render();
   return api;
 }

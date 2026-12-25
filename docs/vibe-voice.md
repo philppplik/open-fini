@@ -21,6 +21,7 @@ intelligence ▸ Voice*. User guide: [vibe-studio.md](vibe-studio.md).
 Press **Talk** at the bottom of the window (`Ctrl+Alt+V`, `Cmd+Option+V` on a Mac) and speak. A bar shows what was heard,
 what is being done, and *Stop*. The microphone is off until you press it, and goes off again after one sentence. The first time, the
 bar says where speech is turned into text and waits for *Start listening*. While it listens, the microphone button is filled and pulses.
+The studio above makes room for the bar, so it never covers a text field or the place where the assistant is working.
 
 | You say | What happens |
 | --- | --- |

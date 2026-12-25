@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "title": "Empty",
+ "rate": 48000,
+ "start": "song",
+ "tempo": [
+  {
+   "at": 0,
+   "bpm": 120
+  }
+ ],
+ "meter": [
+  {
+   "at": 0,
+   "num": 4,
+   "den": 4
+  }
+ ],
+ "key": null,
+ "chords": [],
+ "swing": 0.5,
+ "seed": 1,
+ "sections": {},
+ "tracks": {
+  "master": {
+   "type": "master",
+   "name": "Master",
+   "gain": 0,
+   "pan": 0,
+   "mute": false,
+   "fx": []
+  }
+ },
+ "clips": {},
+ "patterns": {},
+ "instruments": {},
+ "effects": {},
+ "curves": {},
+ "designs": {},
+ "markers": {},
+ "sources": {},
+ "media": {},
+ "frozen": {}
+}

@@ -80,7 +80,7 @@ export function syncMasterCopies(doc, ops) {
         }
       }
     } else if (op.added && op.parent) {
-      for (const p of copies.get(op.parent.id) || []) if (op.added._parent === op.parent) record(() => doc.insert(linkedCopy(doc, op.added), p, Math.min(op.parent.children.indexOf(op.added), p.children.length)));
+      for (const p of copies.get(op.parent.id) || []) if (op.added._parent === op.parent) record(() => doc.insert(linkedCopy(doc, op.added), p, Math.min(op.parent.children.indexOf(op.added), p.children?.length ?? 0)));
     } else if (op.removed && !doc.find(op.removed.id)) {
       // an untouched copy goes with its master item; a changed one stays as a normal item
       for (const c of copies.get(op.removed.id) || []) {

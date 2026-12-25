@@ -20,6 +20,7 @@ import { t } from "../i18n/index.js";
 import { allowedBy, cleanCredit, licenseLabel } from "./credits.js";
 import { cleanSvg, AssetError } from "./svg.js";
 import { createAssetCache } from "./cache.js";
+import { realApp } from "../core/real-app.js";
 
 export { AssetError };
 /** Preference with the person's choices: { [source id]: { on?: boolean, url?: string } }. */
@@ -31,6 +32,7 @@ const ID = /^[a-z0-9][a-z0-9.:_-]{0,139}$/;
 
 /** The app's registry (one per app). Built-in sources are added here; extensions add theirs through the host. */
 export function assetSources(app) {
+  app = realApp(app);
   return (app.assetSources ||= createSources(app));
 }
 

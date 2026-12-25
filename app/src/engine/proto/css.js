@@ -28,6 +28,8 @@
 //   resolver    the resolver the tree came from (variable names for "css")
 //   root        "canvas" (default: a root is absolutely placed at its x and y), "origin" (at 0, 0) or "none"
 //   scroll      true: `scroll` becomes scrollable overflow (player, export); false (default, the canvas): clipped
+//   clip        "hidden" (default) or "clip": the overflow value of clipping layers without `scroll` (the canvas uses
+//               "clip", which cannot scroll while a text is typed at the edge)
 //   mediaUrl    (mediaId, media) → URL of an image fill (default "media/<id>.<ext>")
 //   meshUrl     (fill) → URL of a mesh gradient fill's image (the canvas and the player pass engine/paint/mesh-image.js
 //               ▸ meshDataUrl, the code export an asset); without it a mesh shows the mean color of its points
@@ -60,7 +62,7 @@ export const PROPERTIES = Object.freeze(
     "flex-direction", "flex-wrap", "column-gap", "row-gap", "align-items", "justify-content", "align-content", "justify-items",
     "grid-template-columns", "grid-template-rows", "grid-template-areas", "grid-auto-flow",
     "padding", "overflow", "overflow-x", "overflow-y",
-    "opacity", "mix-blend-mode", "transform",
+    "opacity", "isolation", "mix-blend-mode", "transform",
     "background-color", "background-image", "background-position", "background-size", "background-repeat",
     "border-width", "border-style", "border-color", "border-radius", "outline", "outline-offset", "box-shadow",
     "filter", "backdrop-filter",
@@ -123,7 +125,7 @@ export function bordersOf(r) {
   return [w, w, w, w];
 }
 
-const visibleStrokes = (node) => (Array.isArray(node.strokes) ? node.strokes.filter((s) => isObj(s) && s.visible !== false && numOr(s.w, 0) > 0 && typeof s.color === "string") : []);
+export const visibleStrokes = (node) => (Array.isArray(node.strokes) ? node.strokes.filter((s) => isObj(s) && s.visible !== false && numOr(s.w, 0) > 0 && typeof s.color === "string") : []);
 const strokeAlign = (s) => (s.align === "center" || s.align === "outside" ? s.align : "inside");
 const insideStroke = (node) => visibleStrokes(node).find((s) => strokeAlign(s) === "inside") || null;
 
@@ -240,6 +242,24 @@ const URL_SAFE = /^[A-Za-z0-9._~:/?#@!$&*+,=%-]+$/;
 const MIME_EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif", "image/svg+xml": "svg" };
 const defaultMediaUrl = (id, media) => `media/${id}.${MIME_EXT[media?.mime] || "bin"}`;
 const PNG_DATA = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** A mesh fill with its opacity in the points: a CSS background image has no opacity of its own. */
+export function fadedMesh(f) {
+  const op = numOr(f.opacity, 1);
+  if (op >= 1 || !Array.isArray(f.points)) return f;
+  return { ...f, opacity: 1, points: f.points.map((p) => ({ ...p, alpha: numOr(p?.alpha, 1) * Math.max(0, op) })) };
+}
+
+/**
+ * The opacity of a layer that shows nothing but one picture: the picture's own opacity, which CSS can only give to the
+ * whole layer.
+ */
+function pictureOpacity(r) {
+  const fills = (Array.isArray(r.node.fills) ? r.node.fills : []).filter((f) => isObj(f) && f.visible !== false);
+  if (fills.length !== 1 || fills[0].type !== "image" || r.children.length || !BOX_TYPES.has(r.type)) return 1;
+  if (visibleStrokes(r.node).length || (r.node.effects || []).some((e) => isObj(e) && e.visible !== false && e.type === "shadow")) return 1;
+  return Math.max(0, numOr(fills[0].opacity, 1));
+}
 
 /** The mean color of a mesh fill's points ("#rrggbb"), shown where no image of the mesh is available. */
 export function meshMean(f) {
@@ -372,8 +392,15 @@ function sizeDecls(o, r, parent, box, P, opts) {
       o.add("grid-column", line(cell.col, cell.colSpan));
       o.add("grid-row", line(cell.row, cell.rowSpan));
     }
+  } else if (pos === "root" && opts.root !== "none") {
+    // the canvas and the player lay a root out in a box without a size of its own: there `fit-content` would squeeze it
+    // to its narrowest width and percentages to nothing, so everything but a fixed size is the size of the content
+    if (w.mode === "fixed") plain("w", w, "w");
+    else o.add("width", "max-content");
+    if (h.mode === "fixed") plain("h", h, "h");
+    else o.add("height", "auto");
   } else {
-    // absolutely positioned layers and roots
+    // absolutely positioned layers and the root of an export
     const pl2 = box.place;
     if (!(pl2 && pl2.x.mode === "both")) {
       if (pl2 && pl2.x.mode === "scale") o.add("width", `${fmt(pl2.x.size)}%`);
@@ -466,7 +493,7 @@ function fillDecls(o, r, P, opts) {
       if (image) layers.push({ image });
     } else if (f.type === "mesh") {
       // a mesh gradient is drawn as an image stretched over the box (CSS has no mesh gradients)
-      const url = opts.meshUrl ? opts.meshUrl(f) : "";
+      const url = opts.meshUrl ? opts.meshUrl(fadedMesh(f)) : "";
       if (typeof url === "string" && url && (URL_SAFE.test(url) || PNG_DATA.test(url))) {
         layers.push({ image: `url("${url}")`, position: "0% 0%", size: "100% 100%", repeat: "no-repeat" });
         continue;
@@ -631,10 +658,12 @@ const PATH_DATA = /^[\d\s.,+\-a-zA-Z]+$/;
 
 /**
  * Gradient, image and mesh fills of an outline: the background declarations of a box that is clipped to the path, so
- * they look exactly like on any other layer (steps, conic, blend spaces). Solid fills stay plain SVG.
+ * they look exactly like on any other layer (steps, conic, blend spaces, fills that show through). Solid fills stay plain SVG.
  */
 function outlinePaint(r, P, opts, fills) {
-  if (!fills.some((f) => f.type !== "solid") || typeof r.node.d !== "string" || !PATH_DATA.test(r.node.d)) return null;
+  const top = fills[fills.length - 1];
+  const through = fills.length > 1 && hexAlpha(top.color, numOr(top.opacity, 1))?.length === 9;
+  if (!(through || fills.some((f) => f.type !== "solid")) || typeof r.node.d !== "string" || !PATH_DATA.test(r.node.d)) return null;
   const o = new Out();
   fillDecls(o, r, P, opts);
   if (!o.decls.length) return null;
@@ -661,7 +690,10 @@ function svgOf(r, P, opts) {
   if (paint) Object.assign(base, { fill: "none", paint, fills });
   const arrows = s ? arrowsOf(r, s) : null;
   if (arrows) base.arrows = arrows;
-  if (r.type === "line") return { kind: "line", x1: "0", y1: "0", x2: "100%", y2: "100%", ...base, fill: "none" };
+  // an SVG without a width or height is not drawn, so a level or upright line lies in one of at least 1 px (the reset of
+  // the canvas, codegen/lower.js) and ends at 0 on that axis
+  const end = (s) => (isObj(s) && s.mode === "fixed" && numOr(s.value, 0) <= 0 ? "0" : "100%");
+  if (r.type === "line") return { kind: "line", x1: "0", y1: "0", x2: end(field(node, "w")), y2: end(field(node, "h")), ...base, fill: "none" };
   return { kind: "path", d: typeof node.d === "string" ? node.d : "", rule: node.rule === "evenodd" ? "evenodd" : "nonzero", ...base };
 }
 
@@ -711,9 +743,13 @@ export function nodeCss(r, opts = {}) {
   if (opts.scroll && scroll !== "none") {
     o.add("overflow-x", scroll === "x" || scroll === "both" ? "auto" : "hidden");
     o.add("overflow-y", scroll === "y" || scroll === "both" ? "auto" : "hidden");
-  } else if (field(node, "clip") === true || (scroll !== "none" && CONTAINERS.has(r.type))) o.add("overflow", "hidden");
+  } else if (field(node, "clip") === true || (scroll !== "none" && CONTAINERS.has(r.type))) o.add("overflow", opts.clip === "clip" ? "clip" : "hidden");
   const opacity = numOr(field(node, "opacity"), 1);
-  if (opacity < 1 || r.bound?.opacity) o.add("opacity", P.num("opacity", Math.max(0, Math.min(1, opacity))));
+  const picture = pictureOpacity(r);
+  if (picture < 1) o.add("opacity", fmt(Math.max(0, Math.min(1, opacity * picture))));
+  else if (opacity < 1 || r.bound?.opacity) o.add("opacity", P.num("opacity", Math.max(0, Math.min(1, opacity))));
+  // the z-indexes of a reversed stack order its layers only, not those around it
+  if (CONTAINERS.has(r.type) && box.layout.reverseZ) o.add("isolation", "isolate");
   const blend = field(node, "blend");
   if (blend && blend !== "normal") o.add("mix-blend-mode", blend);
   const rot = numOr(field(node, "rot"), 0);

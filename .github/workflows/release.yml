@@ -299,7 +299,10 @@ jobs:
           # signed update artifacts exist; Windows entries point to the NSIS installer.
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
-          retryAttempts: 1
+          # Only the text of the update message in latest.json; title and text of the release exist already.
+          releaseBody: "What is new: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.tag }}"
+          # Six jobs write the same latest.json; one that collides reads it again and adds its entry.
+          retryAttempts: 2
 
   pwa:
     name: Package the PWA
