@@ -15,6 +15,8 @@ second panel. For creators and finance videos see the wishes for Scene; generate
 
 ## What the providers allow
 
+**How sure is this?** Read on the providers' own pages: Commons, Openverse, Pexels, Pixabay, Freesound, Unsplash, Envato Market (overview), Higgsfield (help page). **Marked with † = only from search summaries. Do not build on it before somebody has read the page itself.**
+
 | Provider | Official way | Key and limits | Rules that matter for us | Decision |
 | --- | --- | --- | --- | --- |
 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia/technical) | MediaWiki API: pictures, video, sound | No key. No fixed limit for reading, but [requests one after the other](https://www.mediawiki.org/wiki/API:Etiquette), a client name in `Api-User-Agent` | Download is the recommended way. License per file, credit usually needed | **ST1** |
@@ -24,8 +26,8 @@ second panel. For creators and finance videos see the wishes for Scene; generate
 | [Freesound](https://freesound.org/docs/api/overview.html) | API: sounds | Key per application; 60 a minute, 2,000 a day. Previews with key, originals only with sign-in (OAuth) | [Commercial use of the API](https://freesound.org/help/tos_api/) is agreed case by case. License per sound, some not for commercial use | **ST2**, own key, previews first |
 | [Unsplash](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) | API: pictures | Demo 50 an hour, after approval 1,000. The key must be secret; [own registration per person](https://unsplash.com/documentation) exists for programs like ours | Pictures must be shown **from their address**, for every use. Our documents hold copies and work offline | **Not now.** Ask Unsplash first; until then open the site |
 | [Envato Market](https://build.envato.com/api/) | API: search, own purchases | Sign-in or personal token | One's own purchases could be loaded | Later, on demand |
-| Envato subscription (Elements) | None found | – | [One registered project per use, no passing on as a file or in templates](https://help.elements.envato.com/hc/en-us/articles/360000628966) (from the search summary) | **ST3:** open site, download folder |
-| [Higgsfield](https://higgsfield.ai/creator-hub/help-center/integrations/what-is-higgsfield-mcp) | MCP server `https://mcp.higgsfield.ai/mcp`, also a paid API | Sign-in; every job costs credits | Results should be loaded and kept by oneself; the API keeps them at least seven days. Commercial use depends on the plan, to be read there | **ST5** through MCP |
+| Envato subscription (Elements) † | None found † | – | † [One registered project per use, no passing on as a file or in templates](https://help.elements.envato.com/hc/en-us/articles/360000628966) | **ST3:** open site, download folder |
+| [Higgsfield](https://higgsfield.ai/creator-hub/help-center/integrations/what-is-higgsfield-mcp) | MCP server `https://mcp.higgsfield.ai/mcp`, also a paid API | Sign-in; every job costs credits | Results should be loaded and kept by oneself; the API keeps them at least seven days. † Commercial use depends on the plan | **ST5** through MCP |
 
 Anything else (Mixkit, Coverr, Adobe Stock and others): open the site and drag, until an official way is checked.
 
@@ -111,9 +113,9 @@ the app asks before loading and never takes a preview with a watermark as the fi
 | --- | --- | --- | --- | --- | --- |
 | ST1 | Media kinds, Commons, Openverse, Pexels, panel in Vector, Pixel, Layout, Scene, Slides | see brief | — | See brief | L |
 | ST2 | Pixabay, Freesound; other studios; music and sounds with waveform | `assets/`, studio `place` adapters | ST1 | Same file placed and credited in all studios of the table | M |
-| ST3 | Download folder, opening sites, form for the license | `assets/inbox.js`, `platform/disk-*.js` | ST1 | A download appears within 5 seconds; nothing outside the folder is read | M |
+| ST3 | Download folder, opening sites, form for the license. **First read the Envato terms (†)** and correct the restrictions | `assets/inbox.js`, `platform/disk-*.js` | ST1 | A download appears within 5 seconds; nothing outside the folder is read | M |
 | ST4 | License checks, end credits clip, extensions, `ofini` | `assets/credits.js`, `extensions/`, `cli/` | ST1, EX3 | Each restriction is found in its test document | M |
-| ST5 | Generated media through MCP: Higgsfield as a ready connection, results in the panel with origin and costs | MCP client, `assets/` | ST1, PV-2 | Costs shown and confirmed before each job; result marked as AI | M |
+| ST5 | **First read the Higgsfield terms (†).** Generated media through MCP: Higgsfield as a ready connection, results in the panel with origin and costs | MCP client, `assets/` | ST1, PV-2 | Costs shown and confirmed before each job; result marked as AI | M |
 
 ST2 and ST3 can run side by side. ST1 and #268 both touch the media list of Scene: build ST1 after #268 is merged, or leave Scene for the end of the package.
 
@@ -136,10 +138,9 @@ ST2 and ST3 can run side by side. ST1 and #268 both touch the media list of Scen
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Each person uses their own free key for Pexels and others, instead of a shared one from us? | Yes. A key inside an open program is public, and one limit for everybody would be used up quickly. Commons works without a key |
-| 2 | Write to Unsplash, Envato and Freesound and ask for permission or a partnership? | Yes, a short letter each by the owner. Until there is an answer we only open their sites |
+Working decision of 2026-12-25, which the owner can still change: **each person uses their own free key** for Pexels and others. A key inside an open program is public, and one limit for everybody would be used up quickly. Commons works without a key.
+
+**Open for the owner:** write to Unsplash, Envato and Freesound and ask for permission or a partnership? Recommendation: yes, a short letter each. Until there is an answer we only open the site of Unsplash and Envato, and use Freesound only with each person's own key.
 
 ## Not verified
 

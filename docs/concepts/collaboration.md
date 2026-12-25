@@ -1,6 +1,6 @@
 # Concept: working together
 
-Status: **plan**, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
+Status: **plan**, working decisions made, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
 
 Comments, change tracking and live work are one thing: people (and their agents) work on the same document, at the same time or one after the other, and everybody
 can see who did what. Builds on [collaboration.md](../collaboration.md) (today's reference with protocol and threat model),
@@ -344,11 +344,12 @@ Only one package at a time may change `session.js` and `protocol.js`: CO1, CO5, 
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Invitations: must somebody be admitted, with the link valid for 7 days and one person by default? | Yes. One click more, but no silent readers |
-| 2 | Should the project run a public relay, so that *Get feedback* works for everyone at once? | Not now. It costs money and brings duties (abuse, data protection, availability). First desktop relay, files, own server; decide again when CO4 and CO5 are in use |
-| 3 | Pay for or ask for an outside security review before the word "beta" goes? | Yes, after CO5. Until then "beta" stays and the reason is written down |
+Working decisions of 2026-12-25. The owner can still change them.
+
+1. **Somebody must be admitted.** A link is valid for 7 days and for one person by default.
+2. **No public relay run by the project for now.** Desktop relay, files and own servers first; look at it again when CO4 and CO5 are in use.
+
+**Open for the owner:** an outside security review before the word "beta" goes. It costs money. Recommendation: yes, after CO5. Until then "beta" stays and the reason is written down.
 
 ## Not verified
 
