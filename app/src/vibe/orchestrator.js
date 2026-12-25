@@ -34,6 +34,8 @@ export const STUDIO_TOOLS = {
   vibe: ["knowledge"],
 };
 const MAX_TASKS = 12;
+const MAX_ROUNDS = 3; // agents that work on one task one after the other
+const TASK_TIMEOUT = 4 * 60 * 60 * 1000;
 const FINAL = new Set(["done", "error", "cancelled", "skipped"]);
 
 const str = (v, n = 400) => String(v ?? "").trim().slice(0, n);
@@ -182,9 +184,17 @@ export class Orchestrator {
       /* a missing guide never blocks a task */
     }
     try {
-      const a = this.o.manager.spawn({ role: `${t.studio}: ${t.title}`.slice(0, 40), task: taskPrompt(t, { goal: this.goal, guide, board: Object.fromEntries(this.blackboard) }), tools: [...STUDIO_TOOLS[t.studio], "knowledge", "blackboard", "read-only"], taskId: t.id });
-      t.agentIds.push(a.id);
-      const [r] = await this.o.manager.wait([a.id], { timeoutMs: 30 * 60 * 1000 });
+      const prompt = taskPrompt(t, { goal: this.goal, guide, board: Object.fromEntries(this.blackboard) });
+      const work = (more = "") => this.o.manager.spawn({ role: `${t.studio}: ${t.title}`.slice(0, 40), task: prompt + more, tools: [...STUDIO_TOOLS[t.studio], "knowledge", "blackboard", "read-only"], taskId: t.id });
+      let r;
+      // a task that runs out of steps goes on with a fresh agent instead of counting as done
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        const a = work(r ? `\n\nAnother agent worked on this task and ran out of steps. Look at what is there and finish it; do not start over. Its report:\n${r.summary.slice(0, 2000)}` : "");
+        t.agentIds.push(a.id);
+        [r] = await this.o.manager.wait([a.id], { timeoutMs: TASK_TIMEOUT });
+        if (!r.incomplete || r.status !== "done" || t.status === "cancelled") break;
+      }
+      if (r.incomplete) t.error = "Ran out of steps; parts may be missing.";
       t.summary = r.summary || "";
       t.artifacts = r.artifacts;
       if (t.status === "cancelled") return; // cancelled while running

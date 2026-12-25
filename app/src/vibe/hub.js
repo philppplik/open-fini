@@ -23,7 +23,7 @@ import { FileJournal } from "./file-journal.js";
 import { Checkpoints } from "./checkpoints.js";
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
-const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs", "propose", "plan-answer", "fix"];
+const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs", "propose", "plan-answer", "fix", "run", "ledger", "queue", "parked", "suggestion"];
 const MAX_IDLE_SESSIONS = 24;
 
 /**
@@ -51,7 +51,28 @@ export class SessionView extends Emitter {
     if (session.fixing) this.emit("fix", session.fixing);
     this.emit("status", session.running ? "running" : "idle");
     this.emit("runs", session.runs);
+    this.emit("run", session.runStatus);
+    this.emit("ledger", session.ledger);
+    this.emit("queue", session.queue);
+    this.emit("parked", session.parked);
   }
+  // long runs (docs/vibe-run-events.md)
+  get runStatus() { return this.session.runStatus; }
+  get ledger() { return this.session.ledger; }
+  get queue() { return this.session.queue; }
+  get parked() { return this.session.parked; }
+  get resumable() { return this.session.resumable; }
+  continueRun() { return this.session.continueRun(); }
+  retryNow() { return this.session.retryNow(); }
+  steer(text, files) { return this.session.steer(text, files); }
+  enqueue(text, files) { return this.session.enqueue(text, files); }
+  queueEdit(id, text) { return this.session.queueEdit(id, text); }
+  queueRemove(id) { return this.session.queueRemove(id); }
+  queueMove(id, index) { return this.session.queueMove(id, index); }
+  queueNow(id) { return this.session.queueNow(id); }
+  queueLater(id) { return this.session.queueLater(id); }
+  queueStart() { return this.session.queueStart(); }
+  answerParked(id, text) { return this.session.answerParked(id, text); }
   get id() { return this.session.id; }
   get chat() { return this.session.chat; }
   get running() { return this.session.running; }
@@ -102,6 +123,7 @@ export class VibeHub extends Emitter {
     });
     this.steps = new Checkpoints(app, this.files); // every changing call as a step that can be undone alone
     this.checkApp = null; // (doc, signal) -> { problems, note? }: set by the Vibe Studio (ui/vibe/app-check.js)
+    this.describeTool = null; // ({ name, input }, session) -> string: a better label for a call, set by the interface
     this.mcp = new Map(); // server id -> { client, tools, error }
     this.knowledge = null;
     this.projectSig = new Map();
@@ -170,12 +192,17 @@ export class VibeHub extends Emitter {
     return [...this.sessions.values()].filter((s) => s.running);
   }
   list() {
-    return [...this.sessions.values()].map((s) => ({ id: s.id, title: s.chat.title, status: s.status, hidden: s.hidden, running: s.running, pending: s.pendingApprovals.length + s.pendingAsks.length, activity: s.activity, empty: !s.chat.messages.length }));
+    return [...this.sessions.values()].map((s) => ({ id: s.id, title: s.chat.title, status: s.status, hidden: s.hidden, running: s.running, state: s.runStatus.state, pending: s.pendingApprovals.length + s.pendingAsks.length, activity: s.activity, empty: !s.chat.messages.length }));
   }
   /** Status of the session holding `chatId` ("idle" when none). */
   statusOf(chatId) {
     const s = [...this.sessions.values()].find((x) => x.chat.id === chatId);
     return s ? { status: s.status, pending: s.pendingApprovals.length + s.pendingAsks.length, running: s.running, id: s.id } : { status: "idle", pending: 0, running: false };
+  }
+  /** Stored chats whose run was cut off (the app was closed or crashed): offer to continue them. */
+  interrupted() {
+    const busy = new Set([...this.sessions.values()].filter((s) => s.running).map((s) => s.chat.id));
+    return vibeStore.chats.filter((c) => c.openRun && !busy.has(c.id)).map((c) => ({ id: c.id, title: c.title, at: c.openRun }));
   }
   sessionChanged(s) {
     this.emit("sessions", this.list());

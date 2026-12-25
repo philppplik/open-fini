@@ -3,6 +3,7 @@
 // shared services (knowledge index, MCP clients, the document write lock). The UI talks to the ACTIVE session through
 // the hub's SessionView, so it keeps using the same events as before:
 //   chat, message, event, approval, ask, plan, notice, done, error, status ("running" | "idle"), runs
+//   run, ledger, queue, parked, suggestion: long runs, see docs/vibe-run-events.md
 // Extra state for the hub: `status` ("idle" | "running" | "approval" | "done" | "error"), `activity` (current tool),
 // `pendingApprovals`, `pendingAsks`, `live` (events of the running request, replayed when the user switches to it).
 //
@@ -31,15 +32,43 @@ import { computerAvailable } from "./tools/computer.js";
 import { wantsPlan, mayRunBeforePlan, GATE_ERROR, PLAN_PROMPT, PLAN_AGAIN, APP_PROMPT } from "./plan.js";
 import { appMeta } from "../appdata/module.js";
 import { agentTurn } from "./agent-driver.js";
+import { RunStatus } from "./run-status.js";
+import { RunControl, levelOf } from "./run-control.js";
+import { MessageQueue } from "./message-queue.js";
+import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
 const MAX_TEXT_ATTACHMENT = 60_000;
 // tools a skill restriction never blocks: the assistant must still be able to talk, plan and load skills
-const ALWAYS_ALLOWED = new Set(["use_skill", "update_plan", "ask_user", "get_document_info", "screenshot"]);
+const ALWAYS_ALLOWED = new Set(["use_skill", "update_plan", "task_ledger", "ask_user", "get_document_info", "screenshot"]);
 // removed from the tool list when memory is off (globally or for this chat)
 const MEMORY_TOOLS = new Set(["remember", "recall_memory", "forget_memory"]);
 // only listed in the desktop app: a web page cannot see the screen or use the mouse and keyboard
 const COMPUTER_TOOLS = new Set(["computer", "computer_info"]);
+// looking at the result: resets "changed since the last look" of the check before "done"
+const LOOKS = /describe|screenshot|render_frame|^read_|_read_|^check_|lint|measure|preview_|visual_diff|compare_|^list_layers$|^query_layers$|^find_replace$|get_page_outline|inspect_|_a11y|accessibility|preflight/;
+/** What OpenFini itself looks at before it accepts "done", per open studio: tools that only read and need no arguments. */
+const FACTS = { vector: "lint_design", layout: "lint_design", pixel: "describe_page", code: "check_problems", app: "check_problems", scene: "scene_describe", proto: "proto_lint", world: "world_lint", document: "office_check_accessibility", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe" };
+const LOOK_WITH = { vector: "screenshot or describe_page", layout: "screenshot or describe_page", pixel: "screenshot", code: "check_problems and screenshot", app: "check_app", scene: "scene_render_frame", proto: "proto_screenshot", world: "world_screenshot", document: "office_read_document or office_screenshot", sheet: "sheet_read_range", slides: "office_screenshot", board: "office_screenshot" };
+// calls that wait for something else than the app: no limit, or a long one
+const NO_LIMIT = new Set(["ask_user", "propose_plan", "wait_agent", "plan_work", "work_task"]);
+const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_image|edit_image|^mcp_|^ext_|call_tool|add_source|crawl|to_scene|install|search_packages|computer/;
+const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
+const SAVE_EVERY = 5000;
+const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?\s*[.!]?\s*$/i;
 const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
+
+/** The transcript as it is stored: pictures of tools only for the newest steps. */
+function slim(messages, keep = 12) {
+  let n = 0;
+  const out = messages.slice();
+  for (let i = out.length - 1; i >= 0; i--) {
+    const m = out[i];
+    if (m.role !== "user" || !Array.isArray(m.content) || !m.content.some((b) => b.type === "tool_result" && Array.isArray(b.content) && b.content.some((x) => x.type === "image"))) continue;
+    if (++n <= keep) continue;
+    out[i] = { ...m, content: m.content.map((b) => (b.type === "tool_result" && Array.isArray(b.content) ? { ...b, content: b.content.map((x) => (x.type === "image" ? { type: "text", text: "[image omitted]" } : x)) } : b)) };
+  }
+  return out;
+}
 
 export class VibeSession extends Emitter {
   /**
@@ -76,6 +105,186 @@ export class VibeSession extends Emitter {
     this.pinnedDoc = null;
     this.usage = { input: 0, output: 0 };
     this.lastUndoError = "";
+    this.progress = []; // messages of the turn that runs, already saved but not yet part of chat.messages
+    this.control = null; // RunControl of the current run
+    this.status_ = new RunStatus({
+      describe: (call) => hub.describeTool?.(call, this),
+      onChange: (snap) => {
+        this.emit("run", snap);
+        hub.sessionActivity(this, null);
+      },
+    });
+    this.messages = new MessageQueue(this.chat.queue, (list) => {
+      this.chat.queue = this.messages.items.map(({ id, text, mode, files }) => ({ id, text, mode, files: files.map((x) => x.name) }));
+      this.emit("queue", list);
+      this.#save();
+    });
+  }
+
+  // ------------------------------------------------------------ long runs (docs/vibe-run-events.md)
+
+  /** What the run does right now (vibe/run-status.js). */
+  get runStatus() {
+    return this.status_.snapshot();
+  }
+  get ledger() {
+    return ledgerView(this.chat.ledger);
+  }
+  get queue() {
+    return this.messages.view();
+  }
+  get parked() {
+    return this.chat.ledger?.parked || [];
+  }
+  /** A run that was cut off, or that paused before the chat was opened again. */
+  get resumable() {
+    const r = this.chat.run;
+    if (!r || this.running || this.starting || (r.state !== "running" && !(r.canContinue && this.status_.state === "idle"))) return null;
+    return { goal: String(this.chat.ledger?.goal || r.request || "").slice(0, 300), ...settled(this.chat.ledger), at: r.at, reason: r.state === "running" ? "interrupted" : r.reason };
+  }
+
+  /** Goes on with the job where it stopped, with fresh limits. */
+  async continueRun() {
+    if (this.running || this.starting) return;
+    const held = await globalThis.navigator?.locks?.query?.().catch(() => null);
+    if (held?.held?.some((l) => l.name === this.#lockName())) throw new Error(t("This chat is working in another window."));
+    return this.send("[Vibe continue] Go on with the job where it stopped. Look at the current state first, then take the next open point. Do not repeat what is done.", [], null, { auto: "continue" });
+  }
+  #lockName() {
+    return `openfini-vibe-run-${this.chat.id}`;
+  }
+  retryNow() {
+    this.control?.retryNow();
+  }
+
+  /** "Now": the model reads the message at its next step. Without a run it is sent at once. */
+  steer(text, files = []) {
+    if (!this.running && !this.starting) return this.send(text, files);
+    return this.messages.add(text, files, "now");
+  }
+  /** "Afterwards": a request of its own when this run has ended well. */
+  enqueue(text, files = []) {
+    return this.messages.add(text, files, "after");
+  }
+  queueEdit(id, text) {
+    return this.messages.edit(id, text);
+  }
+  queueRemove(id) {
+    return this.messages.remove(id);
+  }
+  queueMove(id, index) {
+    return this.messages.move(id, index);
+  }
+  queueNow(id) {
+    return this.messages.mode(id, "now");
+  }
+  queueLater(id) {
+    return this.messages.mode(id, "after");
+  }
+  queueStart() {
+    if (this.running || this.starting) return undefined;
+    const x = this.messages.next();
+    if (!x) return undefined;
+    // a request that cannot start (no model, no key) must not lose the message
+    return this.send(x.text, x.files).catch((err) => {
+      this.messages.items.unshift(x);
+      this.messages.move(x.id, 0);
+      throw err;
+    });
+  }
+
+  /** The person's answer to a question that did not stop the run. */
+  answerParked(id, text) {
+    const q = this.parked.find((x) => x.id === id);
+    const answer = String(text || "").trim();
+    if (!q || !answer) return undefined;
+    q.answer = answer.slice(0, 1000);
+    this.#ledgerChanged();
+    this.emit("parked", this.parked);
+    return this.steer(`${t("About your question “{question}”:", { question: q.question })} ${answer}`);
+  }
+
+  /**
+   * A question of the assistant. In the level "Work through" it does not stop the run: it is noted with the assumption the
+   * assistant goes on with. Never for a permission, and never while the assistant uses the computer, where asking is what
+   * keeps it from doing something final (vibe/computer-policy.js).
+   */
+  #ask({ question, choices = [], allowText = true, assumption = "", permission = false }) {
+    if (levelOf(this.settings()) === "through" && !permission && !this.computerPrompt && !this.hidden && this.chat.ledger) {
+      const q = parkQuestion(this.chat.ledger, { question, options: choices.map((c) => c.label), assumption: assumption || (choices[0] ? choices[0].label : "Your own sensible choice; note it with task_ledger (decisions).") });
+      this.#ledgerChanged();
+      this.emit("parked", this.parked);
+      return Promise.resolve({ parked: true, id: q.id, assumption: q.assumption });
+    }
+    return new Promise((resolve) => {
+      const endWait = this.status_.wait("question", { question });
+      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, chatId: this.id, resolve: (v) => {
+        endWait();
+        this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
+        this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
+        resolve({ answer: v });
+      } };
+      this.pendingAsks.push(q);
+      this.#setStatus("approval");
+      this.emit("ask", q);
+    });
+  }
+
+  #ledgerChanged() {
+    this.status_.progress({ points: settled(this.chat.ledger) });
+    this.emit("ledger", this.ledger);
+    this.#save();
+  }
+
+  /**
+   * Stores the chat with what the running turn has done so far, at most every few seconds. Pictures from tools are kept
+   * for the newest steps only: hours of screenshots would make every save slower.
+   */
+  #save(now = false) {
+    if (this.hidden || !(this.chat.messages.length || this.progress.length)) return Promise.resolve();
+    if (!now && this.running) {
+      const due = (this.savedAt || 0) + SAVE_EVERY - Date.now();
+      if (due > 0) {
+        this.saveTimer ||= setTimeout(() => ((this.saveTimer = 0), this.#save(true)), due);
+        return Promise.resolve();
+      }
+    }
+    clearTimeout(this.saveTimer);
+    this.saveTimer = 0;
+    this.savedAt = Date.now();
+    if (this.chat.run && this.running) Object.assign(this.chat.run, { at: this.savedAt, steps: this.control?.steps || 0 });
+    return vibeStore.saveChat({ ...this.chat, messages: slim([...this.chat.messages, ...this.progress]) }).catch(() => {});
+  }
+
+  /** Messages of the person that arrive during a run, as part of the transcript. */
+  async #deliver(items) {
+    const out = [];
+    for (const x of items) {
+      const blocks = [...(x.files.length ? await this.#attachmentBlocks(x.files) : []), { type: "text", text: x.text }];
+      const m = { role: "user", content: blocks.length === 1 ? x.text : blocks, steer: true };
+      this.live.push({ type: "steer", text: x.text });
+      this.emit("message", m);
+      out.push(m);
+    }
+    return out;
+  }
+
+  /** What a checking tool says about the open document, for the check before "done". */
+  async #facts(tools) {
+    const name = FACTS[this.#context()];
+    const tool = tools.find((x) => x.name === name && x.readOnly);
+    if (!tool || !this.app.doc) return "";
+    const r = await tool.run({}, { signal: this.abortCtl?.signal, report() {} });
+    const text = typeof r === "string" ? r : JSON.stringify(Array.isArray(r) ? r.filter((b) => b.type === "text").map((b) => b.text) : r);
+    return `${name}: ${String(text).slice(0, 3000)}`;
+  }
+
+  /** Prices of the model, only asked for when the person set a limit in money. */
+  async #prices(provider, model) {
+    const list = await provider.listModels?.().catch(() => []);
+    const p = (list || []).find((m) => m.id === model)?.pricing || null;
+    if (!p) this.emit("notice", { kind: "info", text: t("This service does not list prices, so the limit in dollars cannot be checked. The other limits apply.") });
+    return p;
   }
 
   get id() {
@@ -96,13 +305,14 @@ export class VibeSession extends Emitter {
     const s = vibeStore.settings;
     const o = this.overrides || {};
     // o.disabledTools: tools switched off for this chat only (composer ▸ Tools popover); adds to the global list
-    return { ...s, ...(o.approval ? { approval: o.approval } : {}), ...(o.model ? { activeProvider: o.activeProvider ?? null, model: o.model } : {}), ...(o.disabledTools?.length ? { disabledTools: [...(s.disabledTools || []), ...o.disabledTools] } : {}) };
+    const run = Object.fromEntries(["autonomy", "runSteps", "runMinutes", "runTokens", "runCost"].filter((k) => o[k] != null).map((k) => [k, o[k]]));
+    return { ...s, ...run, ...(o.approval ? { approval: o.approval } : {}), ...(o.model ? { activeProvider: o.activeProvider ?? null, model: o.model } : {}), ...(o.disabledTools?.length ? { disabledTools: [...(s.disabledTools || []), ...o.disabledTools] } : {}) };
   }
   setOverrides(patch) {
     this.overrides = { ...this.overrides, ...patch };
     for (const k of Object.keys(this.overrides)) if (this.overrides[k] == null || this.overrides[k] === "") delete this.overrides[k];
     this.chat.overrides = this.overrides;
-    if (this.chat.messages.length) vibeStore.saveChat(this.chat).catch(() => {});
+    this.#save();
     this.hub.sessionChanged(this);
     this.emit("status", this.running ? "running" : "idle");
   }
@@ -213,7 +423,8 @@ export class VibeSession extends Emitter {
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
-      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
+      level: this.hidden ? undefined : levelOf(s),
+      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
   }
@@ -385,20 +596,13 @@ export class VibeSession extends Emitter {
         this.hub.emit("skill-draft", skill);
         return { name: skill.name };
       },
-      ask: (question, options) => new Promise((resolve) => {
-        const q = { question, options, chatId: this.id, resolve: (v) => {
-          this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
-          this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
-          resolve(v);
-        } };
-        this.pendingAsks.push(q);
-        this.#setStatus("approval");
-        this.emit("ask", q);
-      }),
+      ask: (q) => this.#ask(q),
       // the card answers with { plan, edited }, or null for "not now"; the write lock is not held meanwhile (see #wrap)
       proposePlan: (plan) => new Promise((resolve) => {
+        const endWait = this.status_.wait("question", { question: plan.title });
         const p = { plan, chatId: this.id, resolve: (r) => {
           if (this.pendingPlan !== p) return;
+          endWait();
           this.pendingPlan = null;
           if (r) {
             this.gate = false;
@@ -418,6 +622,18 @@ export class VibeSession extends Emitter {
       plan: (steps) => {
         this.plan = steps;
         this.emit("plan", steps);
+        if (!this.chat.ledger) return;
+        this.chat.ledger.steps = steps.map(({ text, status }) => ({ text, status }));
+        this.#ledgerChanged();
+      },
+      ledger: {
+        update: (patch) => {
+          const l = (this.chat.ledger ||= createLedger(""));
+          const notes = updateLedger(l, patch);
+          this.#ledgerChanged();
+          return { notes, ...settled(l), open: openPoints(l).map((p) => ({ id: p.id, text: p.text })) };
+        },
+        text: () => ledgerText(this.chat.ledger),
       },
       customTools: { save: async (t) => vibeStore.saveCustomTools([...vibeStore.customTools.filter((x) => x.name !== t.name), { ...t, enabled: true }]) },
       attachments: () => this.attachments,
@@ -485,17 +701,26 @@ export class VibeSession extends Emitter {
    * `keep` (retry, edit and resend): the start of the transcript the conversation continues from. The rest is dropped only
    * once the message is really sent: a request that cannot start (no model, locked keys, too many chats) loses nothing.
    */
-  async send(text, files = [], keep = null) {
-    if (this.running || this.starting) return;
+  async send(text, files = [], keep = null, { auto = "" } = {}) {
+    if (this.running || this.starting) return keep || auto ? undefined : this.enqueue(text, files);
     this.starting = true; // set synchronously: the hub must not reuse this chat while send() is still preparing
+    this.abortCtl = new AbortController(); // Stop works while the tools are still being put together
+    let good = false;
     try {
-      return await this.#send(text, files, keep);
+      const start = this.abortCtl.signal;
+      const stopped = new Promise((r) => start.addEventListener("abort", () => r("stopped"), { once: true }));
+      const run = this.#send(text, files, keep, auto, start);
+      const first = await Promise.race([run, stopped.then((x) => (this.running ? run : x))]);
+      good = first === "good";
+      run.catch(() => {});
     } finally {
       this.starting = false;
+      if (!this.running) this.abortCtl = null;
     }
+    if (good && !this.hidden && this.messages.items.length) setTimeout(() => this.queueStart()?.catch((err) => this.emit("error", err)), 0);
   }
 
-  async #send(text, files, keep) {
+  async #send(text, files, keep, auto, stop) {
     const app = this.app;
     const s = this.settings();
     const ai = await this.hub.ai();
@@ -513,37 +738,53 @@ export class VibeSession extends Emitter {
     const doc = app.doc;
     // a new app starts with a plan; an open gate stays until the person answers or switches plan mode off
     const planning = !this.hidden && s.planApps !== false;
-    const newApp = planning && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
+    // going on with an unfinished job keeps its ledger; any other message starts a new one
+    const goingOn = !!auto || (CONTINUE.test(text) && !!(this.chat.run?.canContinue || this.chat.run?.state === "running"));
+    const newApp = planning && !goingOn && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
     if (newApp || !planning) this.declined = false;
     this.gate = newApp || (planning && this.gate && !this.declined);
     const tools = await this.#buildTools();
     if (doc && !this.pinnedDoc) this.pinnedDoc = doc;
     const userBlocks = [...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
-    const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks };
+    const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks, ...(auto ? { auto } : {}) };
+    if (stop.aborted) return "stopped"; // Stop was pressed before anything was sent
+    this.#closeOpenCalls();
     if (keep) {
       this.chat.messages = keep;
       this.emit("chat");
     }
     this.chat.messages.push(userMsg);
+    const earlier = !goingOn && openPoints(this.chat.ledger).length ? this.chat.ledger : null;
+    const request = (goingOn && this.chat.run?.request) || text;
+    if (!goingOn || !this.chat.ledger) this.chat.ledger = createLedger(request.split("\n\n[Vibe context]\n")[0]);
     if (this.chat.title === "New chat") this.chat.title = text.split("\n\n[Vibe context]\n")[0].replace(/\s+/g, " ").slice(0, 48) || "New chat";
     this.chat.model = model;
     this.running = true;
     this.live = [];
     this.runId = uid("run");
+    this.chat.run = { id: this.runId, state: "running", at: Date.now(), request: request.slice(0, 20000), steps: 0 };
+    this.progress = [];
     this.plan = []; // the checklist of an earlier request says nothing about this one
     this.lastRun = { id: this.runId, title: text.slice(0, 40) };
     this.titles.set(this.runId, this.lastRun.title);
     this.#dropRedo();
-    this.abortCtl = new AbortController();
     this.#setStatus("running");
-    if (!this.hidden) vibeStore.saveChat(this.chat).catch(() => {});
+    let releaseLock = () => {};
+    // other windows can see that this chat is working (continueRun)
+    globalThis.navigator?.locks?.request?.(this.#lockName(), { ifAvailable: true }, (l) => l && new Promise((r) => (releaseLock = r)))?.catch?.(() => {});
+    this.#save(true);
     this.emit("message", userMsg);
+    this.status_.begin({ runId: this.runId });
+    this.emit("ledger", this.ledger);
+    this.emit("parked", this.parked);
 
     // computer use is on: the rules for it (screen text is untrusted, no secrets) go into the system prompt
     this.computerPrompt = s.computerUse?.enabled && computerAvailable() ? (await import("./computer-policy.js")).COMPUTER_PROMPT : "";
     const mem = await this.#memoryFor(text).catch(() => ({ selected: [], considered: 0 }));
     // a model on this device gets short instructions and as many tools as its memory allows (ai/local.js)
     const small = vibeStore.provider(providerId)?.preset === "openfini-local" ? (await import("../ai/local.js")).planFor(tools, this.#context(), await (await this.providerFor(providerId)).contextOf(model), TOOL_GROUPS, this.#appPrompts().join("").length) : null;
+    const jobNote = goingOn && hasContent(this.chat.ledger) ? ledgerText(this.chat.ledger) : earlier ? `${ledgerText(earlier, { title: "An earlier job of this chat that was not finished" })}\nThe user has written something new. Go on with the earlier job only when they ask for it.` : "";
+    this.jobNote = small ? jobNote.slice(0, 1200) : jobNote;
     const system = this.#systemPrompt(ai, s, mem.selected, small);
     this.lastContext = { memory: mem.selected.map((m) => m.id), systemChars: system.length, tools: tools.length, time: Date.now() };
     vibeStore.noteMemoryUse(this.lastContext.memory).catch(() => {});
@@ -552,7 +793,9 @@ export class VibeSession extends Emitter {
     const runLog = vibeStore.settings.aiLog !== false ? createRunLog({ verbose: !!vibeStore.settings.aiLogVerbose }) : null;
     runLog?.start({ chat: this.id, model, provider: providerId, route: route.chain ? s.activeRoute || "chain" : null, system, skills: (this.ctx.skills || []).map((x) => x.name), tools: tools.length, prompt: text, source: this.chat.source || (this.hidden ? "quick-action" : "chat"), mode: s.approval });
     const approve = (call) => new Promise((resolve) => {
+      const endWait = this.status_.wait("approval", { name: call.name });
       const req = { ...call, chatId: this.id, resolve: (ok) => {
+        endWait();
         runLog?.approval(call.name, ok, call.reason);
         this.pendingApprovals = this.pendingApprovals.filter((x) => x !== req);
         this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
@@ -563,9 +806,34 @@ export class VibeSession extends Emitter {
       this.#setStatus("approval");
       this.emit("approval", req);
     });
+    // a look or a change, for the check before "done"; call_tool counts as the tool it calls
+    const byName = new Map(tools.map((x) => [x.name, x]));
+    const kindOf = (name, input) => {
+      if (name === "call_tool" && input?.name) name = String(input.name);
+      const x = byName.get(name);
+      return !x ? "" : !x.readOnly ? (name === "ask_user" ? "" : "change") : LOOKS.test(name) ? "look" : "";
+    };
+    const control = (this.control = new RunControl({
+      status: this.status_,
+      settings: s,
+      signal: this.abortCtl.signal,
+      ledger: () => this.chat.ledger,
+      queue: this.messages,
+      request,
+      look: LOOK_WITH[this.#context()],
+      deliver: (items) => this.#deliver(items),
+      facts: () => this.#facts(tools),
+      canList: () => byName.has("task_ledger") && (!small || small.names.has("task_ledger")) && (!this.restrict || this.restrict.has("task_ledger")),
+      quick: this.hidden,
+      prices: s.runCost > 0 ? await this.#prices(provider, model) : null,
+      local: /^https?:\/\/(localhost|127\.|\[::1\])/i.test(vibeStore.provider(providerId)?.baseUrl || ""),
+    }));
+    this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
     const emitEvent = (ev) => {
       runLog?.event(ev);
-      if (LIVE_TYPES.has(ev.type)) this.live.push(ev);
+      control.event(ev, kindOf);
+      this.status_.event(ev);
+      if (LIVE_TYPES.has(ev.type)) this.#keepLive(ev);
       const was = this.activity;
       if (ev.type === "route_fallback") {
         this.activity = "route_fallback";
@@ -585,6 +853,10 @@ export class VibeSession extends Emitter {
     const agentModel = providerId === "demo" ? "demo" : s.agentModel || model;
     // sub-agents use the chain too (unless the route turns that off); their own model replaces the primary target
     const agentProvider = glue && route.policy.fallbackBackground ? await glue.buildRoutedProvider(this.hub, route, { primaryModel: providerId === "demo" ? undefined : agentModel }) : provider;
+    const toolTimeout = (x, input) => {
+      const name = x.name === "call_tool" ? String(input?.name || "call_tool") : x.name;
+      return x.waitsForUser || NO_LIMIT.has(name) ? 0 : SLOW.test(name) ? 60 * 60_000 : 10 * 60_000;
+    };
     const makeManager = (parentTools, depth, budget, signal, prefix) => {
       const mgr = new AgentManager({
         runAgent: ai.runAgent,
@@ -595,10 +867,11 @@ export class VibeSession extends Emitter {
         budget,
         prefix,
         signal,
-        settings: { maxConcurrent: s.maxAgents ?? 3, maxSteps: s.agentSteps ?? 12, budgetSteps: s.agentBudgetSteps ?? 80, budgetTokens: s.agentBudgetTokens ?? 400000 },
+        settings: { maxConcurrent: s.maxAgents ?? 3, maxSteps: s.agentSteps ?? 40, budgetSteps: s.agentBudgetSteps ?? 400, budgetTokens: s.agentBudgetTokens ?? 6000000 },
         onEvent: emitEvent,
         approve,
         guideFor: (st) => ai.studioGuide(st),
+        runOptions: (agent) => ({ ...control.childHooks(agent.ctl.signal), contextBudget: small ? small.history : CONTEXT, toolTimeout }),
         toolsFor: (agent, childTools) => {
           // nested agents get their own manager bound to the child's tools (depth limit is enforced by resolveToolset)
           if (!childTools.some((t) => t.name === "spawn_agent")) return childTools;
@@ -620,7 +893,13 @@ export class VibeSession extends Emitter {
         system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
         messages: this.chat.messages.slice(),
         tools,
-        maxSteps: s.maxSteps,
+        ...control.hooks(),
+        onMessage: (m) => {
+          this.progress.push(m);
+          if (m.role === "user") this.#save(); // calls and their results are stored together
+        },
+        toolTimeout,
+        contextBudget: CONTEXT,
         reasoning: s.reasoning === "off" ? undefined : { effort: s.reasoning },
         signal: this.abortCtl.signal,
         onEvent: emitEvent,
@@ -632,6 +911,7 @@ export class VibeSession extends Emitter {
       // a run that ends while agents still work: stop them (their result could not be reported anymore)
       this.agentMgr.cancelAll("The parent request ended.");
       for (const m of r.messages) this.chat.messages.push(m);
+      this.progress = [];
       return r;
     };
 
@@ -655,6 +935,7 @@ export class VibeSession extends Emitter {
           },
           onState: (st) => {
             this.fixing = st;
+            if (st.state === "checking") this.status_.set("checking", { check: { round: st.round, max: st.max } });
             this.activity = st.state === "checking" ? "checking" : this.activity;
             this.emit("fix", st);
             this.hub.sessionChanged(this);
@@ -662,17 +943,25 @@ export class VibeSession extends Emitter {
         });
       }
       failed = res.stopReason === "error";
+      const reason = { aborted: "stopped", error: "error" }[res.stopReason] || res.reason || (res.stopReason === "end" ? "answered" : "budget");
+      res = { ...res, reason, message: control.message(reason, res.error) };
+      this.#finish(res);
       if (failed) log.warn("ai", `The assistant run failed: ${String(res.error || "unknown error").slice(0, 300)}`);
       this.emit("done", res);
     } catch (err) {
       failed = true;
       runError = err;
       log.warn("ai", "The assistant run failed", err);
+      this.#finish({ reason: "error", message: String(err?.message || err) });
       this.emit("error", err);
     } finally {
       this.agentMgr?.cancelAll("Stopped.");
       this.running = false;
       this.abortCtl = null;
+      this.control = null;
+      this.jobNote = "";
+      this.chat.messages.push(...this.progress.splice(0)); // the loop threw: what it did stays in the transcript
+      releaseLock();
       this.restrict = null;
       this.activity = "";
       for (const r of this.pendingApprovals.splice(0)) r.resolve(false);
@@ -684,9 +973,38 @@ export class VibeSession extends Emitter {
       if (runLog) recordRun(runLog.finish({ stopReason: res?.stopReason, error: runError }));
       this.#setStatus(failed ? "error" : "done");
       this.emit("status", "idle");
-      if (!this.hidden) vibeStore.saveChat(this.chat).catch(() => {});
+      this.#save(true);
       this.emit("runs", this.runs);
     }
+    return ["complete", "answered"].includes(this.chat.run?.reason) ? "good" : "paused";
+  }
+
+  #finish({ reason, message }) {
+    this.status_.finish(reason, { message });
+    const { canContinue } = this.status_.snapshot();
+    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, ...(canContinue ? {} : { request: undefined }) };
+    this.emit("ledger", this.ledger);
+  }
+
+  /** The events that rebuild the running answer when the person switches to this chat. Bounded: a run can take hours. */
+  #keepLive(ev) {
+    const last = this.live.at(-1);
+    if ((ev.type === "text" || ev.type === "thinking") && last?.type === ev.type) {
+      this.live[this.live.length - 1] = { ...last, delta: last.delta + ev.delta };
+      return;
+    }
+    this.live.push(ev);
+    const old = this.live.length - 300;
+    const x = old >= 0 ? this.live[old] : null;
+    if (x?.type === "tool_end") this.live[old] = { ...x, result: typeof x.result === "string" ? x.result.slice(0, 2000) : (x.result || []).filter((b) => b.type === "text").map((b) => ({ ...b, text: String(b.text).slice(0, 2000) })) };
+    if (this.live.length > 6000) this.live.splice(0, 1000);
+  }
+
+  /** A run that was cut off may end with calls that have no result; no service accepts such a transcript. */
+  #closeOpenCalls() {
+    const last = this.chat.messages.at(-1);
+    const calls = last?.role === "assistant" && Array.isArray(last.content) ? last.content.filter((b) => b.type === "tool_use") : [];
+    if (calls.length) this.chat.messages.push({ role: "user", content: calls.map((b) => ({ type: "tool_result", toolUseId: b.id, content: "Interrupted: OpenFini was closed. Look at the document to see whether this was done.", isError: true })) });
   }
 
   /** Plan mode: what may not run now. Switching it off in the settings counts at once. */

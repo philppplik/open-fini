@@ -31,7 +31,7 @@ test("compact tool list: core tools plus the set of what is open", () => {
 
 test("compact tool list: every name exists and every studio stays inside the budget", () => {
   const { by } = setup();
-  assert.ok(CORE_TOOLS.length <= 12);
+  assert.ok(CORE_TOOLS.length <= 13);
   for (const [studio, list] of Object.entries(STUDIO_TOOLSETS)) {
     assert.ok(list.length <= 20, `${studio}: ${list.length} tools`);
     for (const n of [...CORE_TOOLS, ...list]) assert.ok(by.has(n), `${studio}: ${n}`);

@@ -60,18 +60,37 @@ export function metaTools(app, ctx) {
       return { ok: true, ...r, note: "Saved as a draft (disabled). The user can review, edit and enable it in Settings ▸ Artificial intelligence ▸ Skills." };
     }, { needsApproval: (a) => `Save a new skill draft “${a.name}”?` }),
 
-    tool("ask_user", "Asks the user a clarifying question and waits for the answer. Use it sparingly, only when a missing detail would change the result a lot.", {
-      question: S.str("The question"), options: { type: "array", items: { type: "string" }, description: "Optional quick answers" },
+    tool("ask_user", "Asks the user one question with short choices and waits for the answer. Ask when a wrong guess would cost much: audience, format, brand colors, which of two readings of the request is meant, whether existing work may be replaced. Do not ask about matters of taste you can decide, and never ask what a tool can tell you. Put related questions into one. Give 2 to 4 choices, the one you recommend first, and in “assumption” what you will do without an answer. When the user wants you to work through, the question is noted, you get your own assumption back at once and go on with it. A question for permission (kind permission) always waits.", {
+      question: S.str("One clear question in the user's language, with the reason when it is not obvious", { minLength: 3 }),
+      options: { type: "array", maxItems: 6, description: "Short choices, the recommended one first", items: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: false, properties: { label: S.str("The choice, a few words"), description: S.str("What it means, one short sentence") }, required: ["label"] }] } },
+      allowText: S.bool("The user may also write an answer of their own (default true)"),
+      assumption: S.str("What you will do when nobody answers"),
+      kind: S.str("choice (default), or permission: something that costs money, deletes, sends, publishes or cannot be undone", { enum: ["choice", "permission"] }),
     }, ["question"], async (a) => {
       if (!ctx.ask) throw new Error("The user cannot be asked right now.");
-      return { answer: await ctx.ask(a.question, a.options || []) };
-    }),
+      const choices = (a.options || []).map((o) => (typeof o === "string" ? { label: o } : o));
+      const r = await ctx.ask({ question: a.question, choices, allowText: a.allowText !== false || !choices.length, assumption: a.assumption || "", permission: a.kind === "permission" });
+      if (r.parked) return { parked: true, id: r.id, goOnWith: r.assumption, note: "The user wants you to work through. The question is noted and shown at the end with this assumption. Go on with it. It is not a permission: actions that need approval still ask." };
+      return { answer: r.answer };
+    }, { waitsForUser: true }),
 
     tool("update_plan", "Shows the user a checklist of the steps you will take and their status. Update it as you progress on multi-step work.", {
       steps: { type: "array", items: { type: "object", properties: { text: { type: "string" }, status: { type: "string", enum: ["pending", "active", "done"] } }, required: ["text", "status"] }, minItems: 1, description: "Every step with its status" },
     }, ["steps"], (a) => {
       ctx.plan?.(a.steps);
       return { ok: true };
+    }, { readOnly: true }),
+
+    tool("task_ledger", "The list of what must be true when the job is finished. OpenFini keeps it outside the conversation, so it survives long runs, and compares it with the result before the run may end. For any job with more than a few steps: write the points right after your first look, one checkable sentence each (“Page 3 has the price table with 4 rows”). Set a point to done only after you looked at the result, and say in evidence how you checked. Set it to blocked or dropped with the reason when it cannot or need not be met. Record decisions you made for the user, and loose ends. Returns the points that are still open. Without arguments it returns the whole ledger.", {
+      goal: S.str("The goal in one or two sentences (only when it changes)"),
+      points: { type: "array", maxItems: 40, description: "Points to add or change; the others stay as they are", items: { type: "object", additionalProperties: false, properties: { id: S.str("Id such as p3 (to change a point)"), text: S.str("What must be true"), status: S.str("open, done, blocked or dropped", { enum: ["open", "done", "blocked", "dropped"] }), evidence: S.str("How you checked it, or why it is blocked or dropped") } } },
+      decisions: { type: "array", maxItems: 20, description: "Choices you made for the user", items: { type: "object", additionalProperties: false, properties: { text: S.str("The choice"), why: S.str("The reason") }, required: ["text"] } },
+      open: { type: "array", maxItems: 30, items: { type: "string" }, description: "Loose ends, as a complete new list" },
+    }, [], (a) => {
+      if (!ctx.ledger) throw new Error("The task ledger is only available inside Vibe chats.");
+      if (!Object.keys(a).length) return ctx.ledger.text() || "The ledger is empty.";
+      const r = ctx.ledger.update(a);
+      return { ok: true, done: `${r.done} of ${r.total}`, stillOpen: r.open, ...(r.notes.length ? { notes: r.notes } : {}) };
     }, { readOnly: true }),
 
     tool("create_tool", "Creates a reusable custom tool (JavaScript) that appears for future requests. The code runs sandboxed as an async function body with (args, openfini) where `await openfini.call(toolName, args)` invokes any OpenFini tool. Return a JSON-serializable value.", {
