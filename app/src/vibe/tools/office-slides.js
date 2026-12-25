@@ -6,9 +6,20 @@ import { tool, S } from "./helpers.js";
 import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
 import * as A from "../../office/slides/anim.js";
+import { DASHES, ENDS, MASKS, inkOn } from "../../office/slides/look.js";
+import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest } from "../../office/slides/suggest.js";
 
 const LAYOUT_IDS = M.LAYOUTS.map((l) => l.id);
 const PH = ["title", "subtitle", "body", "body2"];
+const SHADOWS = { none: null, soft: { x: 0, y: 6, blur: 18, alpha: 0.22 }, strong: { x: 0, y: 12, blur: 32, alpha: 0.4 } };
+const HEX = /^#[0-9a-f]{6}$/i;
+const COLORS = { type: "array", items: { type: "string" }, minItems: 2, maxItems: 6, description: "Gradient: 2 to 6 colors #rrggbb, evenly spread" };
+const ANGLE = S.num("Gradient direction in degrees: 0 left to right, 90 top to bottom (default 90)");
+function gradientOf(colors, angle = 90, radial = false) {
+  const bad = colors.find((c) => !HEX.test(c));
+  if (bad || colors.length < 2) throw new Error(`gradient needs 2 to 6 colors like #1d4ed8${bad ? `; “${bad}” is none` : ""}.`);
+  return { type: radial ? "radial" : "linear", angle, stops: colors.map((color, i) => ({ at: i / (colors.length - 1), color })) };
+}
 
 export function slidesTools(app, ctx = {}) {
   const deckDoc = () => {
@@ -36,7 +47,7 @@ export function slidesTools(app, ctx = {}) {
       const d = M.describeDeck(deck, { full: true });
       if (slide != null) d.slides = d.slides.filter((s) => s.id === slideOf(deck, slide).id);
       if (slide === M.MASTER_ID) return { master: deck.master, layouts: deck.layouts };
-      return { ...d, layouts: LAYOUT_IDS, themes: M.THEMES.map((t) => t.id), designs: Object.keys(M.DESIGNS) };
+      return { ...d, layouts: LAYOUT_IDS, themes: M.THEMES.map((t) => t.id), colorSets: COLOR_SETS.map((c) => c.id), fontPairs: FONT_PAIRS.map((f) => f.id), designs: Object.keys(M.DESIGNS) };
     }, { readOnly: true }),
 
     tool("slides_add_slide", "Adds a slide with a layout and optional placeholder texts. Body text: one bullet per line.", {
@@ -97,6 +108,101 @@ export function slidesTools(app, ctx = {}) {
       const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: a.x ?? deck.size.w / 2 - 100, y: a.y ?? deck.size.h / 2 - 60, w: a.w ?? 200, h: a.h ?? (a.shape === "line" ? 0 : 120), rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), text: a.text || "", style });
       commit(doc, isText ? "Add Text Box" : "Add Shape", r.deck);
       return { ok: true, element: r.id };
+    }),
+
+    tool("slides_edit_elements", "Changes objects that are already on a slide: place, size, rotation, colors, gradient, transparency, shadow, outline, shape, picture mask, order, alignment, spacing, groups, or deletes them. Everything passed applies to every object in elements, as one undo step. Use it to refine a slide instead of deleting and adding objects again. For text use slides_set_text and slides_format_text, for movement slides_animate.", {
+      slide: slideArg, elements: { type: "array", items: { type: "string" }, minItems: 1, description: "Element ids or placeholder roles from slides_describe" }, ...box, rotation: S.num("Degrees, clockwise"),
+      fill: S.str("Fill color #rrggbb, or none"), gradient: COLORS, angle: ANGLE, radial: S.bool("Gradient from the middle outwards"),
+      opacity: S.num("0 (invisible) to 1", { minimum: 0, maximum: 1 }), shadow: S.str("Shadow", { enum: Object.keys(SHADOWS) }),
+      stroke: S.str("Outline color #rrggbb, or none"), strokeWidth: S.num("Outline width in px"), dash: S.str("Outline style", { enum: ["solid", ...DASHES] }), arrows: S.str("Arrowheads of a line", { enum: ["none", ...ENDS] }),
+      shape: S.str("Turn a shape into another one", { enum: M.SHAPES.filter((s) => s !== "path") }), mask: S.str("Cut a picture to this shape", { enum: ["none", ...MASKS] }),
+      order: S.str("Stacking order", { enum: ["front", "forward", "backward", "back"] }), align: S.str("Align the objects with each other; a single one with the slide", { enum: ["left", "center", "right", "top", "middle", "bottom"] }), distribute: S.str("Equal gaps between three or more objects", { enum: ["horizontal", "vertical"] }),
+      group: S.str("group makes one unit of the objects, ungroup takes it apart", { enum: ["group", "ungroup"] }), remove: S.bool("Delete the objects"),
+    }, ["slide", "elements"], (a) => {
+      const doc = deckDoc();
+      let deck = doc.office.model;
+      const s = slideOf(deck, a.slide);
+      const ids = a.elements.map((ref) => {
+        const e = s.elements.find((x) => x.id === ref) || s.elements.find((x) => x.ph === ref);
+        if (!e) throw new Error(`Slide ${num(deck, s.id)} has no element “${ref}”. It has: ${s.elements.map((x) => x.ph || x.id).join(", ") || "none"}.`);
+        return e.id;
+      });
+      if (a.remove) {
+        commit(doc, "Delete Objects", M.deleteElements(deck, s.id, ids));
+        return { ok: true, deleted: ids.length };
+      }
+      const color = (v, name) => {
+        if (v === "none") return null;
+        if (!HEX.test(v)) throw new Error(`${name} must be a color like #1d4ed8, or none.`);
+        return v;
+      };
+      const patch = {};
+      for (const k of ["x", "y", "w", "h", "opacity", "strokeWidth", "shape"]) if (a[k] !== undefined) patch[k] = a[k];
+      if (a.rotation !== undefined) patch.rot = a.rotation;
+      if (a.fill !== undefined) Object.assign(patch, { fill: color(a.fill, "fill"), gradient: null });
+      if (a.gradient) patch.gradient = gradientOf(a.gradient, a.angle, a.radial);
+      if (a.shadow) patch.shadow = SHADOWS[a.shadow];
+      if (a.stroke !== undefined) patch.stroke = color(a.stroke, "stroke");
+      if (a.dash) patch.dash = a.dash === "solid" ? null : a.dash;
+      if (a.arrows) patch.ends = a.arrows === "none" ? null : a.arrows;
+      if (a.mask) patch.mask = a.mask === "none" ? null : a.mask;
+      if (!Object.keys(patch).length && !a.order && !a.align && !a.distribute && !a.group) throw new Error("Nothing to change: pass at least one property besides slide and elements.");
+      if (Object.keys(patch).length) deck = M.updateElements(deck, s.id, ids, (e) => ({ ...patch, ...(patch.stroke && !e.strokeWidth && !patch.strokeWidth ? { strokeWidth: 2 } : {}) }));
+      if (a.align) deck = M.align(deck, s.id, ids, a.align);
+      if (a.distribute) deck = M.distribute(deck, s.id, ids, a.distribute);
+      if (a.order) deck = M.arrange(deck, s.id, ids, a.order);
+      if (a.group === "group") deck = M.group(deck, s.id, ids).deck;
+      if (a.group === "ungroup") deck = M.ungroup(deck, s.id, ids);
+      commit(doc, "Edit Objects", deck);
+      return { ok: true, elements: M.slideById(deck, s.id).elements.filter((e) => ids.includes(e.id)).map((e) => ({ id: e.id, box: [e.x, e.y, e.w, e.h].map(Math.round), ...(e.group ? { group: e.group } : {}) })) };
+    }),
+
+    tool("slides_suggest_layout", "Designs a slide from its present content: without apply it lists the arrangements that fit (cards, numbered steps, picture beside or behind the text, color panel, large statement); with apply it uses one. The words stay the same and stay editable. Best way to make a plain bullet slide look designed; vary the arrangement from slide to slide.", {
+      slide: slideArg, apply: S.str("Id of an arrangement from the list"),
+    }, ["slide"], ({ slide, apply }) => {
+      const doc = deckDoc();
+      const deck = doc.office.model;
+      const s = slideOf(deck, slide);
+      const ideas = suggest(deck, s.id);
+      const list = ideas.map((x) => ({ id: x.id, name: x.name }));
+      if (!apply) return { suggestions: list };
+      const pick = ideas.find((x) => x.id === apply);
+      if (!pick) throw new Error(`“${apply}” does not fit this slide. Fitting: ${list.map((x) => x.id).join(", ") || "none, the slide has no text yet"}.`);
+      commit(doc, "Layout Suggestion", M.updateSlide(deck, s.id, { elements: pick.slide.elements, background: pick.slide.background }));
+      return { ok: true, applied: apply };
+    }),
+
+    tool("slides_set_look", "Changes the colors or fonts of the whole deck, or the background of slides. colors and fonts are ready-made sets (ids in slides_describe: colorSets, fontPairs) and leave the arrangement alone; slides_apply_design also replaces the master graphics.", {
+      colors: S.str("Color set", { enum: COLOR_SETS.map((c) => c.id) }), fonts: S.str("Pair of heading and body font", { enum: FONT_PAIRS.map((f) => f.id) }),
+      slide: S.str("Background: slide number or id, or all"), background: S.str("Background color #rrggbb, or theme for the theme's color"), gradient: COLORS, angle: ANGLE, radial: S.bool("Gradient from the middle outwards"),
+    }, [], (a = {}) => {
+      const doc = deckDoc();
+      let deck = doc.office.model;
+      if (a.colors) deck = applyColors(deck, a.colors);
+      if (a.fonts) deck = applyFonts(deck, a.fonts);
+      let hint = null;
+      if (a.background || a.gradient) {
+        if (a.slide == null) throw new Error("Pass slide (a number, an id or all) with a background.");
+        if (a.background && a.background !== "theme" && !HEX.test(a.background)) throw new Error("background must be a color like #1d4ed8, or theme.");
+        const background = a.gradient ? { gradient: gradientOf(a.gradient, a.angle, a.radial) } : a.background === "theme" ? null : { color: a.background };
+        for (const id of a.slide === "all" ? deck.slides.map((s) => s.id) : [slideOf(deck, a.slide).id]) deck = M.updateSlide(deck, id, { background });
+        const c = a.gradient?.[0] || (background ? a.background : null);
+        if (c && inkOn(c) !== inkOn(deck.theme.bg)) hint = `The text color of the theme (${deck.theme.text}) may be hard to read on ${c}. Set a text color such as ${inkOn(c)} with slides_format_text.`;
+      }
+      if (deck === doc.office.model) throw new Error("Pass colors, fonts, or slide with background or gradient.");
+      commit(doc, "Look", deck);
+      return { ok: true, theme: { bg: deck.theme.bg, text: deck.theme.text, accent: deck.theme.accent, accent2: deck.theme.accent2, heading: deck.theme.heading, body: deck.theme.body }, ...(hint ? { hint } : {}) };
+    }),
+
+    tool("slides_set_sections", "Divides the deck into named sections (headings in the slide list and sorter, sections in PowerPoint). Replaces the present ones; an empty list removes them all.", {
+      sections: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["slide", "name"], properties: { slide: S.str("First slide of the section (number or id)"), name: S.str("Name") } } },
+    }, ["sections"], ({ sections }) => {
+      const doc = deckDoc();
+      let deck = doc.office.model;
+      const names = new Map(sections.map((x) => [slideOf(deck, x.slide).id, x.name]));
+      for (const s of deck.slides) if ((s.section || "") !== (names.get(s.id) || "")) deck = M.updateSlide(deck, s.id, { section: names.get(s.id) || null });
+      commit(doc, "Sections", deck);
+      return { ok: true, sections: M.sectionsOf(deck).filter((x) => x.name).map((x) => ({ name: x.name, from: x.start + 1, slides: x.slides.length })) };
     }),
 
     tool("slides_add_image", "Adds a picture to a slide from a file attached in this chat (attachment name) or a data: URI (PNG, JPEG, GIF, SVG, WebP).", {
@@ -272,11 +378,22 @@ export function slidesTools(app, ctx = {}) {
       return { ok: true, updated: r.updated, missing: r.missing };
     }),
 
-    tool("slides_set_transition", "Sets the transition into a slide (none, fade or slide) and its duration.", { slide: slideArg, type: S.str("Transition", { enum: M.TRANSITIONS }), duration: S.num("Seconds (0.1 – 5)") }, ["slide", "type"], ({ slide, type, duration = 0.5 }) => {
+    tool("slides_set_transition", "Sets how a slide replaces the one before it. morph moves objects that are on both slides from place to place: duplicate a slide (slides_duplicate), move or resize its objects with slides_edit_elements and set morph on the copy.", {
+      slide: S.str("Slide number (1-based) or id, or all"), type: S.str("Transition", { enum: M.TRANSITIONS }), duration: S.num("Seconds (0.1 – 5); default 0.5, morph 1"),
+      direction: S.str("slide, wipe, cover: where things move to (default left)", { enum: ["left", "right", "up", "down"] }), after: S.num("Go on to the next slide by itself after this many seconds"),
+    }, ["slide", "type"], ({ slide, type, duration = type === "morph" ? 1 : 0.5, direction, after }) => {
       const doc = deckDoc();
-      const deck = doc.office.model;
-      commit(doc, "Transition", M.updateSlide(deck, slideOf(deck, slide).id, { transition: { type, duration } }));
+      let deck = doc.office.model;
+      for (const id of slide === "all" ? deck.slides.map((s) => s.id) : [slideOf(deck, slide).id]) deck = M.updateSlide(deck, id, { transition: { type, duration, dir: direction, after } });
+      commit(doc, "Transition", deck);
       return { ok: true };
+    }),
+
+    tool("slides_duplicate", "Copies a slide with everything on it and puts the copy right after it. The copied objects stay paired with the originals for the morph transition.", { slide: slideArg }, ["slide"], ({ slide }) => {
+      const doc = deckDoc();
+      const r = M.duplicateSlide(doc.office.model, slideOf(doc.office.model, slide).id);
+      commit(doc, "Duplicate Slide", r.deck);
+      return { ok: true, slide: num(r.deck, r.id), id: r.id, elements: M.slideById(r.deck, r.id).elements.map((e) => ({ id: e.id, type: e.type, ...(e.ph ? { placeholder: e.ph } : {}) })) };
     }),
 
     tool("slides_animate", "Sets the object animations of a slide in playing order (one undo step). Each entry: element (id or placeholder), kind in (entrance), emphasis, out (exit) or path, and an effect. start: click (default), with or after the previous one. paragraphs: true animates a text line by line, one click each. Use few, short, consistent animations. slides_describe lists the existing ones.", {

@@ -15,7 +15,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Vibe | 13 | 37 | 22 | 37 | 2 | 5 | 0 |
 | Document | 108 | 28 | 6 | 37 | 8 | 28 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
-| Presentation | 69 | 19 | 1 | 28 | 2 | 19 | 0 |
+| Presentation | 92 | 24 | 1 | 33 | 2 | 24 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 21 | 0 |
 | Scene | 68 | 55 | 8 | 55 | 9 | 55 | 0 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
@@ -24,7 +24,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 34 | 27 |
-| **Total** | **1119** | **441** | **153** | — | **105** | **374** | **87** |
+| **Total** | **1142** | **446** | **153** | — | **105** | **379** | **87** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -35,10 +35,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
 * Studios without MCP tools: Sound.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard, Scene.
-* Assistant tools an external agent can call over MCP: 352 of 441.
-* Assistant tools no skill names: 126 of 441.
-* Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1119. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 357 of 446.
+* Assistant tools no skill names: 131 of 446.
+* Size of all tool definitions together: about 102k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1142. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -110,8 +110,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Presentation
 
-* Commands, slides (69): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.animate`, `slides.animate.emphasis-pulse`, `slides.animate.in-fade`, `slides.animate.in-fly`, `slides.animate.none`, `slides.animate.out-fade`, `slides.animate.path-right`, `slides.animations`, `slides.back`, `slides.background`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.footer`, `slides.format`, `slides.forward`, `slides.front`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.previewAnimations`, `slides.refreshCharts`, `slides.resetLayout`, `slides.rotate`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.none`, `slides.transition.slide`, `slides.underline`
-* Assistant tools (19): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`, `slides_animate`
+* Commands, slides (92): `slides.align`, `slides.align.bottom`, `slides.align.center`, `slides.align.left`, `slides.align.middle`, `slides.align.right`, `slides.align.top`, `slides.alignCenter`, `slides.alignLeft`, `slides.alignRight`, `slides.animate`, `slides.animate.emphasis-pulse`, `slides.animate.in-fade`, `slides.animate.in-fly`, `slides.animate.none`, `slides.animate.out-fade`, `slides.animate.path-right`, `slides.animations`, `slides.back`, `slides.background`, `slides.backgroundAll`, `slides.backgroundImage`, `slides.backgroundVideo`, `slides.backward`, `slides.bold`, `slides.bullets`, `slides.closeMaster`, `slides.copy`, `slides.copyFormat`, `slides.crop`, `slides.cut`, `slides.delete`, `slides.deleteSlide`, `slides.design`, `slides.distributeH`, `slides.distributeV`, `slides.duplicate`, `slides.duplicateSlide`, `slides.editMaster`, `slides.editText`, `slides.export`, `slides.fillSlide`, `slides.flipH`, `slides.flipV`, `slides.footer`, `slides.format`, `slides.formatPainter`, `slides.formatPanel`, `slides.forward`, `slides.front`, `slides.group`, `slides.hideMasterGraphics`, `slides.hideSlide`, `slides.insertChart`, `slides.insertIcon`, `slides.insertImage`, `slides.insertShape`, `slides.insertTable`, `slides.insertText`, `slides.italic`, `slides.layout`, `slides.levelDown`, `slides.levelUp`, `slides.moveDown`, `slides.moveUp`, `slides.newSlide`, `slides.paste`, `slides.pasteFormat`, `slides.present`, `slides.presentCurrent`, `slides.presenterView`, `slides.previewAnimations`, `slides.refreshCharts`, `slides.replaceImage`, `slides.resetLayout`, `slides.rotate`, `slides.section`, `slides.sectionDown`, `slides.sectionRemove`, `slides.sectionUp`, `slides.selectAll`, `slides.sorter`, `slides.theme`, `slides.themeDialog`, `slides.transition`, `slides.transition.fade`, `slides.transition.morph`, `slides.transition.none`, `slides.transition.slide`, `slides.transitionAll`, `slides.underline`, `slides.ungroup`
+* Assistant tools (24): `slides_describe`, `slides_add_slide`, `slides_delete`, `slides_set_text`, `slides_add_shape`, `slides_edit_elements`, `slides_suggest_layout`, `slides_set_look`, `slides_set_sections`, `slides_add_image`, `slides_apply_layout`, `slides_apply_theme`, `slides_reorder`, `slides_set_notes`, `slides_format_text`, `slides_set_footer`, `slides_edit_master`, `slides_edit_layout`, `slides_apply_design`, `slides_insert_chart`, `slides_refresh_charts`, `slides_set_transition`, `slides_duplicate`, `slides_animate`
 * Skills (2): `make-pitch-deck`, `studio-guide-slides`
 * Assistant tools not offered over MCP (0): none
 * CLI commands (0): none

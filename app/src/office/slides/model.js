@@ -962,6 +962,7 @@ export function describeDeck(deck, { full = false, limit = 60 } = {}) {
       id: s.id,
       layout: s.layout,
       title: slideTitle(s),
+      ...(s.section ? { section: s.section } : {}),
       ...(s.hidden ? { hidden: true } : {}),
       ...(s.transition.type !== "none" ? { transition: s.transition.type } : {}),
       ...(full

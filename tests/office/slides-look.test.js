@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../../app/src/office/slides/model.js";
 import * as L from "../../app/src/office/slides/look.js";
+import { OfficeProject } from "../../app/src/core/office.js";
+import { slidesTools } from "../../app/src/vibe/tools/office-slides.js";
 import * as O from "../../app/src/office/slides/objects.js";
 import { morphPairs } from "../../app/src/office/slides/transitions.js";
 import * as S from "../../app/src/office/slides/suggest.js";
@@ -166,4 +168,35 @@ test("morph finds the same object on both slides", () => {
   assert.deepEqual(morphPairs(a, [...b].reverse()).map(([x, y]) => [x.text, y.text]).sort(), a.map((e) => [e.text, e.text]).sort());
   assert.equal(morphPairs(a, [M.normElement({ type: "text", text: "other" })]).length, 0);
   assert.ok(ids.length);
+});
+
+test("Vibe: designs a slide, edits objects, sets look, sections and a morph", async () => {
+  const doc = { office: new OfficeProject(M.createDeck({ template: "blank" }), "slides"), tx: (label, fn) => fn(), _do: (op) => op.redo() };
+  const tools = Object.fromEntries(slidesTools({ doc, docs: [doc], officeUI: null }).map((x) => [x.name, x]));
+  const run = (name, a) => tools[name].run(a);
+  const deck = () => doc.office.model;
+  await run("slides_add_slide", { layout: "title-content", title: "Plan", body: "Dig\nPlant\nHarvest" });
+  const { suggestions } = await run("slides_suggest_layout", { slide: 2 });
+  assert.ok(suggestions.some((x) => x.id === "cards"));
+  await run("slides_suggest_layout", { slide: 2, apply: "cards" });
+  assert.equal(deck().slides[1].elements.filter((e) => e.part === "item").length, 3);
+  await assert.rejects(async () => run("slides_suggest_layout", { slide: 2, apply: "nope" }), /Fitting: .*cards/);
+
+  const ids = deck().slides[1].elements.filter((e) => e.part === "item").map((e) => e.id);
+  await run("slides_edit_elements", { slide: 2, elements: ids, gradient: ["#1d4ed8", "#0f766e"], angle: 0, shadow: "soft", group: "group" });
+  const card = () => deck().slides[1].elements.find((e) => e.id === ids[0]);
+  assert.deepEqual([card().gradient.stops.length, card().shadow.blur, !!card().group], [2, 18, true]);
+  await assert.rejects(async () => run("slides_edit_elements", { slide: 2, elements: ["nope"], x: 1 }), /It has: title/);
+  await assert.rejects(async () => run("slides_edit_elements", { slide: 2, elements: ids }), /Nothing to change/);
+
+  const copy = await run("slides_duplicate", { slide: 2 });
+  await run("slides_set_transition", { slide: copy.slide, type: "morph" });
+  assert.deepEqual(deck().slides[2].transition, { type: "morph", duration: 1 });
+  assert.equal(morphPairs(deck().slides[1].elements, deck().slides[2].elements).length, deck().slides[1].elements.length);
+
+  await run("slides_set_sections", { sections: [{ slide: "2", name: "Work" }] });
+  assert.equal(M.sectionsOf(deck())[1].name, "Work");
+  const r = await run("slides_set_look", { colors: "midnight", fonts: "inter", slide: "1", background: "#ffffff" });
+  assert.equal(deck().theme.heading, "Inter");
+  assert.match(r.hint, /#111827/);
 });
