@@ -65,14 +65,16 @@ test("blockedMessage names the feature and where to switch it off", () => {
   assert.match(blockedMessage("ai"), /Settings/);
 });
 
-test("offline preview CSP is inserted into head, after doctype, or in front", () => {
+test("offline preview CSP is put before everything of the page, after its doctype", () => {
   assert.equal(withOfflinePreviewCsp("<html><head></head></html>", false), "<html><head></head></html>");
   const a = withOfflinePreviewCsp('<!doctype html><html><head lang="en"><title>x</title></head><body></body></html>', true);
-  assert.ok(a.includes(`<head lang="en"><meta http-equiv="Content-Security-Policy" content="${OFFLINE_PREVIEW_CSP}"><title>`), a);
+  assert.ok(a.startsWith(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${OFFLINE_PREVIEW_CSP}"><html>`), a);
   const b = withOfflinePreviewCsp("<!DOCTYPE html><body>hi</body>", true);
-  assert.ok(b.startsWith("<!DOCTYPE html><head><meta http-equiv"), b);
+  assert.ok(b.startsWith("<!DOCTYPE html><meta http-equiv"), b);
   const c = withOfflinePreviewCsp("<p>fragment</p>", true);
-  assert.ok(c.startsWith("<head><meta"), c);
+  assert.ok(c.startsWith("<meta"), c);
   assert.equal(withOfflinePreviewCsp(a, true), a, "idempotent");
+  // a page cannot move or skip the policy with comments
+  for (const trick of ["<!-- <head> --><script>1</script>", "<!-- <!doctype html> --><script>1</script>", `<!-- <meta http-equiv="Content-Security-Policy" content="${OFFLINE_PREVIEW_CSP}"> --><script>1</script>`]) assert.ok(withOfflinePreviewCsp(trick, true).startsWith("<meta"), trick);
   assert.ok(/connect-src 'none'/.test(OFFLINE_PREVIEW_CSP) && !/https?:/.test(OFFLINE_PREVIEW_CSP));
 });

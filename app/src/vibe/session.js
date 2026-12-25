@@ -9,7 +9,7 @@
 // Invariants
 //   - Mutating tool calls (and calls that need another document active) run under the hub's write lock, with the
 //     document's history tagged { chat, run } and changes of project files journaled, so per-run undo stays correct
-//     (run-undo.js, file-journal.js).
+//     (run-undo.js, file-journal.js). Each of them is also a step of its own that can be undone alone (checkpoints.js).
 //   - Read-only calls never wait for the lock while the chat's document is the active one.
 //   - While `gate` is open (a new app without an approved plan, vibe/plan.js), no tool that changes something runs,
 //     whichever way the model calls it. Only the person opens it: by approving the plan or switching plan mode off.
@@ -58,6 +58,7 @@ export class VibeSession extends Emitter {
     this.abortCtl = null;
     this.plan = [];
     this.runs = []; // one per run that changed something: { run, title, doc, docs, steps, files, edits }, oldest first
+    this.titles = new Map(); // run id → title, for a run whose record comes back with an undone step
     this.undone = []; // runs undone since the last request, newest last: { rec, steps: [{ doc, n }], files }
     this.lastUndo = null; // result of the last undo or redo: { undone, reason, conflicts, partial, already }
     this.lostRuns = new WeakSet(); // undo records that turned out to be beyond recovery
@@ -251,7 +252,8 @@ export class VibeSession extends Emitter {
         if (!needLock || t.waitsForUser) return t.run(input, c); // others may work while the person reads a plan
         const owner = c.owner || this.id;
         const release = await hub.lock.acquire(owner, { signal: c.signal, label: `${this.chat.title.slice(0, 30)} · ${t.name}` });
-        const tag = { chat: this.id, run: this.runId, ...(c.owner && c.owner !== this.id ? { agent: c.owner } : {}), ...(c.agent?.taskId ? { task: c.agent.taskId } : {}) };
+        const step = t.readOnly ? null : hub.steps.begin({ chat: this.id, run: this.runId, call: c.id, name: t.name, input, ...(c.owner && c.owner !== this.id ? { agent: c.owner } : {}), ...(c.agent?.taskId ? { task: c.agent.taskId } : {}) });
+        const tag = step?.tag;
         let doc = null;
         let probe = null;
         let tops = null; // newest applied history entry per open document, before the call
@@ -291,6 +293,7 @@ export class VibeSession extends Emitter {
             }
             this.pinnedDoc = app.doc;
           }
+          step?.end();
           // a call that outlived its (stopped) request
           if (tops && !this.running && this.lastRun?.id === tag.run) this.#recordRun(this.lastRun);
           release();
@@ -478,17 +481,21 @@ export class VibeSession extends Emitter {
     return blocks;
   }
 
-  async send(text, files = []) {
+  /**
+   * `keep` (retry, edit and resend): the start of the transcript the conversation continues from. The rest is dropped only
+   * once the message is really sent: a request that cannot start (no model, locked keys, too many chats) loses nothing.
+   */
+  async send(text, files = [], keep = null) {
     if (this.running || this.starting) return;
     this.starting = true; // set synchronously: the hub must not reuse this chat while send() is still preparing
     try {
-      return await this.#send(text, files);
+      return await this.#send(text, files, keep);
     } finally {
       this.starting = false;
     }
   }
 
-  async #send(text, files) {
+  async #send(text, files, keep) {
     const app = this.app;
     const s = this.settings();
     const ai = await this.hub.ai();
@@ -513,6 +520,10 @@ export class VibeSession extends Emitter {
     if (doc && !this.pinnedDoc) this.pinnedDoc = doc;
     const userBlocks = [...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
     const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks };
+    if (keep) {
+      this.chat.messages = keep;
+      this.emit("chat");
+    }
     this.chat.messages.push(userMsg);
     if (this.chat.title === "New chat") this.chat.title = text.split("\n\n[Vibe context]\n")[0].replace(/\s+/g, " ").slice(0, 48) || "New chat";
     this.chat.model = model;
@@ -521,6 +532,7 @@ export class VibeSession extends Emitter {
     this.runId = uid("run");
     this.plan = []; // the checklist of an earlier request says nothing about this one
     this.lastRun = { id: this.runId, title: text.slice(0, 40) };
+    this.titles.set(this.runId, this.lastRun.title);
     this.#dropRedo();
     this.abortCtl = new AbortController();
     this.#setStatus("running");
@@ -554,6 +566,7 @@ export class VibeSession extends Emitter {
     const emitEvent = (ev) => {
       runLog?.event(ev);
       if (LIVE_TYPES.has(ev.type)) this.live.push(ev);
+      const was = this.activity;
       if (ev.type === "route_fallback") {
         this.activity = "route_fallback";
         this.emit("notice", { kind: "info", text: ev.text });
@@ -564,7 +577,7 @@ export class VibeSession extends Emitter {
         this.usage.input += ev.input || 0;
         this.usage.output += ev.output || 0;
       }
-      if (ev.type === "tool_start" || ev.type === "step" || ev.type === "agent_status") this.hub.sessionActivity(this, ev);
+      if (ev.type === "tool_start" || ev.type === "step" || ev.type === "agent_status" || (this.activity !== was && (ev.type === "thinking" || ev.type === "text"))) this.hub.sessionActivity(this, ev);
       this.emit("event", ev);
     };
 
@@ -715,7 +728,11 @@ export class VibeSession extends Emitter {
     if (!docs.length) return;
     const rec = { run: id, title, doc: docs[0].doc, docs: docs.map((x) => x.doc), ...rest };
     if (old) Object.assign(old, rec);
-    else this.runs.push(rec);
+    else {
+      this.runs.push(rec);
+      const order = [...this.titles.keys()];
+      this.runs.sort((a, b) => order.indexOf(a.run) - order.indexOf(b.run)); // one that came back goes where it was
+    }
   }
 
   /** The run can no longer be undone completely: the memory limit or the history limit dropped a part of it. */
@@ -821,6 +838,65 @@ export class VibeSession extends Emitter {
     this.app.emit("docchange", {});
     this.emit("runs", this.runs);
     return count;
+  }
+
+  // ------------------------------------------------------------ undo of one step (vibe/checkpoints.js)
+
+  /** The steps of a run: one per tool call that changed something, oldest first. */
+  stepsOf(run) {
+    return this.hub.steps.ofRun(run);
+  }
+
+  /**
+   * Takes one step back, or puts it back (`redo`). Later steps and the person's own edits stay; when one of them needs
+   * this step, nothing happens and `blockers` says which. `withLater` also takes back the assistant's steps that need it.
+   * @returns {Promise<{undone:number, blockers:object[]}>}
+   */
+  undoStep(step, { redo = false, withLater = false } = {}) {
+    const { steps } = this.hub;
+    return this.#undoSteps(step.run, [step], () => (redo ? steps.bringBack(step) : steps.undo(step, { withLater })));
+  }
+
+  /**
+   * Takes back the latest run although something came after it, step by step from the newest: the later work stays.
+   * All or nothing. For the case where undoLastRun() cannot (the document history only goes back from its end).
+   */
+  undoRunAlone() {
+    const rec = this.runs.at(-1);
+    const { steps } = this.hub;
+    const list = rec ? this.stepsOf(rec.run).filter((s) => steps.state(s) === "done").reverse() : [];
+    if (!list.length) return Promise.resolve({ undone: 0, blockers: [] });
+    return this.#undoSteps(rec.run, list, async () => {
+      const done = [];
+      let r = null;
+      for (const step of list) {
+        r = await steps.undo(step);
+        if (r.undone) done.push(step);
+        else if (r.blockers.length) break;
+      }
+      if (!r.blockers.length && !this.#remaining(rec.run).edits) return { undone: done.length, blockers: [] };
+      for (const step of done.reverse()) await steps.bringBack(step);
+      return { undone: 0, blockers: r.blockers };
+    });
+  }
+
+  async #undoSteps(at, list, run) {
+    if (this.running) throw new Error(t("Wait until the current request has finished (or stop it) before undoing."));
+    const release = await this.hub.lock.acquire(`${this.id}:step-undo`, { label: `${this.chat.title.slice(0, 30)} · undo step` });
+    try {
+      const docs = [...new Set(list.flatMap((s) => s.parts.map((p) => p.doc)))].filter((d) => d.web?.disk && this.app.docs.includes(d));
+      if (!docs.length) return await run();
+      await Promise.all(docs.map((d) => d.web.sync())); // a change made outside counts as somebody else's
+      let r = null;
+      await (await import("./disk-files.js")).withDisk(docs, null, async () => (r = await run()));
+      return r;
+    } finally {
+      release();
+      // the run's own record shrinks and grows with its steps
+      if (this.#remaining(at).edits) this.#recordRun({ id: at, title: this.runs.find((r) => r.run === at)?.title || this.titles.get(at) || "" });
+      else this.runs = this.runs.filter((r) => r.run !== at);
+      this.emit("runs", this.runs);
+    }
   }
 
   // ------------------------------------------------------------ plan_work tasks (Activity tab controls)

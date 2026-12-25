@@ -1,0 +1,62 @@
+/* OpenFini — Sound Studio (Labs preview): transport, timeline and panels. */
+
+.of-layout[data-studio="sound"] { --of-tools-w: 0px; grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h); }
+.of-layout[data-studio="sound"] :is(.of-toolbox, .of-contextbar, .cv, .of-codearea, .of-codeside-host, .of-officearea, .of-scenearea, .of-protoarea, .of-worldarea, .of-vibearea, .of-welcome) { display: none !important; }
+.of-layout[data-studio="sound"] .of-soundarea { display: block; position: absolute; inset: 0; }
+.of-layout[data-studio="sound"] :is(.of-status__range, .of-status__zoom, .of-status__right .of-ibtn) { display: none; }
+
+.of-sound-host { position: absolute; inset: 0; }
+.of-sound { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; background: var(--of-bg-app); color: var(--of-text); font-size: var(--of-fs-md); }
+
+/* ---- transport */
+.of-sound-transport { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 10px; border-bottom: 1px solid var(--of-border); background: var(--of-bg-panel); }
+.of-sound-transport__play[aria-pressed="true"] { color: var(--of-accent); }
+.of-sound-transport__position { min-width: 88px; padding: 0 8px; font-size: var(--of-fs-lg); font-variant-numeric: tabular-nums; }
+.of-sound-transport .of-num { flex: 0 0 108px; }
+.of-sound-transport .of-num[hidden] { display: none; }
+.of-sound-transport__space { flex: 1 1 0; }
+.of-sound-transport__note { display: inline-flex; align-items: center; gap: 6px; color: var(--of-text-dim); font-size: var(--of-fs-sm); }
+
+/* ---- timeline: one row per track; positions are shares of the width, so nothing scrolls sideways */
+.of-sound-arrange { --head: 148px; position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.of-sound-row { display: grid; grid-template-columns: var(--head) minmax(0, 1fr); min-height: 48px; border-bottom: 1px solid var(--of-border-soft); cursor: default; }
+.of-sound-row.is-ruler { position: sticky; top: 0; z-index: 2; min-height: 22px; background: var(--of-bg-bar); }
+.of-sound-ruler { position: relative; overflow: hidden; cursor: pointer; }
+.of-sound-ruler span { position: absolute; top: 0; bottom: 0; padding: 3px 0 0 4px; border-left: 1px solid var(--of-border); color: var(--of-text-dim); font-size: var(--of-fs-xs); font-variant-numeric: tabular-nums; pointer-events: none; }
+.of-sound-row__head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; border-right: 1px solid var(--of-border); background: var(--of-bg-panel); }
+.of-sound-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-sound-row__lane { position: relative; overflow: hidden; }
+.of-sound-row[aria-selected="true"] .of-sound-row__head { background: var(--of-accent-soft); }
+.of-sound-row:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
+.of-sound-row.is-muted :is(.of-sound-row__name, .of-sound-clip), .of-sound-clip.is-muted { opacity: 0.45; }
+.of-sound-clip { position: absolute; top: 5px; bottom: 5px; min-width: 2px; padding: 3px 7px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--of-accent) 55%, transparent); border-radius: var(--of-radius); background: var(--of-accent-soft); font-size: var(--of-fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.of-sound-playhead { position: absolute; top: 0; bottom: 0; left: calc(var(--head) + (100% - var(--head)) * var(--at, 0)); z-index: 3; width: 1px; background: var(--of-accent); pointer-events: none; }
+.of-sound-arrange__empty { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; }
+.of-sound-arrange__more { padding: 8px 12px; color: var(--of-text-dim); font-size: var(--of-fs-sm); }
+
+/* ---- panels */
+.of-sound-details { display: grid; align-content: start; gap: 10px; padding: 10px; }
+.of-sound-details__name { height: 28px; padding: 0 8px; border: 1px solid var(--of-border); border-radius: var(--of-radius); background: var(--of-bg-input); color: inherit; font: inherit; }
+.of-sound-coming { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 100%; padding: 16px; color: var(--of-text-dim); }
+.of-sound-coming > sl-icon { flex: none; font-size: 26px; }
+.of-sound-coming > div { max-width: 380px; }
+.of-sound-coming b { color: var(--of-text); }
+.of-sound-coming p { margin: 4px 0 0; }
+
+/* ---- a song that is locked, and the start screen */
+.of-sound__closed { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; overflow: auto; background: var(--of-bg-app); color: var(--of-text); text-align: center; }
+.of-sound__closed > sl-icon { font-size: 32px; }
+.of-sound__closed :is(h2, p) { margin: 0; max-width: 460px; }
+.of-sound__closed ul { max-width: 640px; margin: 8px 0 0; color: var(--of-text-dim); text-align: left; overflow-wrap: anywhere; }
+.of-sound-start { position: absolute; inset: 0; overflow: auto; padding: 48px max(24px, 8vw); background: var(--of-bg-app); color: var(--of-text); }
+.of-sound-start h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 22px; }
+.of-sound-start > p { margin: 0 0 24px; color: var(--of-text-dim); }
+.of-sound-start__badge { padding: 2px 8px; border-radius: 999px; background: var(--of-accent-soft); font-size: var(--of-fs-sm); font-weight: 600; }
+.of-sound-start__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; max-width: 640px; }
+.of-sound-start__card { display: grid; align-content: start; gap: 6px; justify-items: start; padding: var(--of-card-pad); border: 1px solid var(--of-border); border-radius: var(--of-radius-card); background: var(--of-bg-panel); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.of-sound-start__card sl-icon { font-size: 22px; }
+.of-sound-start__card span { color: var(--of-text-dim); }
+.of-sound-start__card:hover { border-color: var(--of-accent); }
+.of-sound-start__open { margin-top: 28px; }
+.of-sound-start__doc { display: flex; align-items: center; gap: 8px; margin: 4px 0; padding: 6px 10px; border: 1px solid var(--of-border); border-radius: var(--of-radius); background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(.of-sound-start__card, .of-sound-start__doc, .of-sound-details__name):focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }

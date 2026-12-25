@@ -69,6 +69,20 @@ export function createVoicePanel(vs) {
       local, expr, h("small.of-hint", t("Questions rise, exclamations sound brighter, pauses follow sentences and paragraphs; code is skipped.")),
       slider("rate", "0.5", "2", t("Speed")), slider("pitch", "0.5", "1.5", t("Pitch")), h("div.of-vmem__row", test, h("button.of-btn", { type: "button", onclick: () => R.stopSpeaking() }, iconEl("stop-fill"), t("Stop")))));
 
+    // ---- the voice bar (vibe/voice-control.js): fixed commands and the assistant, in every studio
+    const langSel = h("select.of-vfield__in", { "aria-label": t("Language you speak") }, ...[["", t("Automatic (language of the interface)")], ["en", "English"], ["de", "Deutsch"]].map(([k, l]) => h("option", { value: k, selected: k === v.lang }, l)));
+    langSel.addEventListener("change", () => save({ lang: langSel.value }));
+    const answers = h("sl-switch", { size: "small" }, t("Short spoken answers"));
+    answers.checked = v.answers;
+    answers.addEventListener("sl-change", () => save({ answers: answers.checked }));
+    const place = v.stt === "local" ? "local" : (await R.systemSttOnDevice(v.lang || app.i18n?.locale?.() || "en")) ? "device" : "browser";
+    if (my !== gen) return;
+    el.append(h("div.of-vcard", h("strong", t("Voice control")),
+      h("p.of-hint", t("“Talk” at the bottom of the window: say “open World Studio”, “make the headline bigger” or “undo that”. Such commands run on this device, without a language model. Everything else goes to the assistant you connected. The microphone is off until you press it.")),
+      h("p.of-hint", place === "browser" ? t("Your browser turns speech into text, usually with an online service of its maker.") : t("Speech becomes text on this device.")),
+      field(t("Language you speak"), langSel), answers,
+      h("div.of-vmem__row", h("button.of-btn", { type: "button", onclick: () => app.run("voice.talk") }, iconEl("mic"), t("Talk to OpenFini")))));
+
     // ---- speech input
     const sttSel = h("select.of-vfield__in", { "aria-label": t("Speech input") }, ...STT.map(([k, l]) => h("option", { value: k, selected: k === v.stt, disabled: k === "system" && !R.systemSttAvailable() }, t(l))));
     sttSel.addEventListener("change", async () => {

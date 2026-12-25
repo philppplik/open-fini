@@ -1,5 +1,5 @@
 // Code Tools: commands. lib.js and lib-format.js (prepended by the packer) hold the logic.
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 
 /** Picks the file to work on: args.path, or a form listing the project's formattable files. */
 async function pickFile(openfini, args, { only, title }) {
@@ -12,12 +12,12 @@ async function pickFile(openfini, args, { only, title }) {
     return null;
   }
   if (!files.length) {
-    await openfini.ui.showMessage("The project has no files this command can process.", "warning");
+    await openfini.ui.showMessage(tr("The project has no files this command can process."), "warning");
     return null;
   }
   const info = await openfini.document.info();
   const entry = info.activeDocument?.websiteProject?.entry;
-  const v = await openfini.ui.form({ title, ok: "Run", fields: [{ name: "path", label: "File", type: "select", default: files.find((f) => f.path === entry)?.path || files[0].path, options: files.map((f) => f.path) }] });
+  const v = await openfini.ui.form({ title, ok: tr("Run"), fields: [{ name: "path", label: tr("File"), type: "select", default: files.find((f) => f.path === entry)?.path || files[0].path, options: files.map((f) => f.path) }] });
   return v?.path || null;
 }
 
@@ -35,7 +35,6 @@ async function run(openfini, args, mode, only, title, done) {
 }
 
 async function activate(openfini) {
-  await openfini.commands.register("open", () => openfini.ui.openPanel("tools"));
   await openfini.commands.register("format", (args) => run(openfini, args, "format", null, "Format document", (r) => t(r.changed ? "formatted" : "unchanged", r)));
   await openfini.commands.register("minify", (args) => run(openfini, args, "minify", null, "Minify file (writes name.min.ext)", (r) => t("minified", { path: r.target, before: r.before, after: r.after })));
   await openfini.commands.register("sort-css", (args) => run(openfini, args, "sort", ["css"], "Sort CSS properties", (r) => t("sorted", r)));

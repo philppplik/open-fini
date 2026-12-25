@@ -38,6 +38,8 @@ export function createDock(app) {
     showPanel: (id) => call("reveal", id),
     /** Menu entries for a panel (context menu of a panel tab and the group menu). */
     panelMenu: (id) => engine?.panelMenu(id) || [],
+    /** Drops the built content of a panel, so the next one with this id starts fresh (extensions). */
+    forget: (id) => call("forget", id),
     resetPanels: () => call("reset"),
     /** True while a panel is shown (not closed). */
     isOpen: (id) => !!engine?.isOpen(id),

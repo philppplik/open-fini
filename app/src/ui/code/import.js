@@ -1,6 +1,6 @@
 // Getting files into a project: file picker, folder picker and drag & drop (including dropped folders).
 import { h } from "../../core/util.js";
-import { normalizePath, sanitizeFileName } from "../../engine/web/index.js";
+import { dirname, normalizePath, sanitizeFileName, uniquePath } from "../../engine/web/index.js";
 
 const SKIP = /(^|\/)(\.git|\.svn|\.hg|node_modules|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/;
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
@@ -64,10 +64,12 @@ export async function entriesFromDrop(dataTransfer) {
 }
 
 /**
- * Adds [{ path, file }] to a project under `prefix`. Returns { added, replaced, skipped }.
- * `confirmReplace(paths)` is asked once when files already exist (resolve true to overwrite).
+ * Adds [{ path, file }] to the project of a workspace under `prefix`, as one undo step. Returns { added, replaced,
+ * skipped, paths } (paths: where each entry is now, null when skipped). `confirmReplace(paths)` is asked once when files
+ * already exist (resolve true to overwrite); without it nothing is replaced: another file of that name gets a free one.
  */
-export async function importInto(web, entries, { prefix = "", confirmReplace } = {}) {
+export async function importInto(ws, entries, { prefix = "", confirmReplace } = {}) {
+  const { web } = ws;
   let total = 0;
   for (const e of entries) total += e.file.size;
   if (total > MAX_IMPORT_BYTES) throw new Error(`That is ${(total / 1048576).toFixed(0)} MB — projects are limited to ${MAX_IMPORT_BYTES / 1048576} MB.`);
@@ -75,20 +77,29 @@ export async function importInto(web, entries, { prefix = "", confirmReplace } =
   const clash = entries.map(target).filter((p) => web.has(p));
   let overwrite = true;
   if (clash.length && confirmReplace) overwrite = await confirmReplace(clash);
-  const res = { added: 0, replaced: 0, skipped: 0 };
-  for (const e of entries) {
-    const path = target(e);
-    if (!path) continue;
-    const exists = web.has(path);
-    if (exists && !overwrite) {
-      res.skipped++;
-      continue;
+  const res = { added: 0, replaced: 0, skipped: 0, paths: [] };
+  const data = [];
+  for (const e of entries) data.push(new Uint8Array(await e.file.arrayBuffer()));
+  ws.step(() => {
+    for (const [i, e] of entries.entries()) {
+      let path = target(e);
+      const exists = !!path && web.has(path);
+      if (!path || (exists && !overwrite)) {
+        if (path) res.skipped++;
+        res.paths.push(null);
+        continue;
+      }
+      if (exists && !confirmReplace) path = web.paths.find((p) => dirname(p) === dirname(path) && sameBytes(web.bytes(p), data[i])) || uniquePath(path, web.files.keys());
+      res.paths.push(path);
+      const replace = web.has(path);
+      web.put(path, data[i], { mime: e.file.type || undefined });
+      res[replace ? "replaced" : "added"]++;
     }
-    web.put(path, new Uint8Array(await e.file.arrayBuffer()), { mime: e.file.type || undefined });
-    res[exists ? "replaced" : "added"]++;
-  }
+  });
   return res;
 }
+
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 function cleanPath(p) {
   return p

@@ -361,4 +361,15 @@ test("charts from an open spreadsheet range through sheetChartData", async () =>
   assert.deepEqual(r.source, { doc: "Numbers", sheet: wb.sheets[0].name, range: "A1:B3" });
   const used = await chartFromSheet({ docs: [sheetDoc] }, { spreadsheet: "Numbers" });
   assert.equal(used.source.range, "A1:B3");
+  // made by an external agent: the chart stays with this spreadsheet, whatever others are called
+  const { refreshDeckCharts } = await import("../../app/src/office/slides/sheet-link.js");
+  Object.assign(sheetDoc, { id: "d_1" });
+  const mine = await chartFromSheet({ docs: [sheetDoc], agent: { id: "x" } }, { spreadsheet: "Numbers" });
+  assert.equal(mine.source.id, "d_1");
+  const deck = M.createDeck({});
+  const linked = M.addElement(deck, deck.slides[0].id, { type: "chart", x: 0, y: 0, w: 300, h: 200, chart: mine.chart, source: mine.source }).deck;
+  const other = { ...sheetDoc, id: "d_2" };
+  assert.deepEqual((await refreshDeckCharts({ docs: [other] }, linked)).missing, ["Numbers"]);
+  assert.equal((await refreshDeckCharts({ docs: [other, sheetDoc] }, linked)).updated, 1);
+  assert.equal((await refreshDeckCharts({ docs: [other] }, linked, { byName: true })).updated, 1, "the person asked for it");
 });

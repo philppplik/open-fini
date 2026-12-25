@@ -6,8 +6,10 @@
 //   scene:meta  { version, title, width, height, fps, background, range }     scene:tracks  [track]   scene:markers  [marker]
 //   clip:<id>   a clip of the main sequence           comp:<id>  a pre-composition without its clips (tracks, markers, size)
 //   cclip:<comp>/<id>  a clip inside a pre-composition  media:<id>  media description (bytes: chunk records of office-sync.js)
+//   link:<media id>  original and version of a linked item (core/links.js), without its path on this computer
 //   analysis:<media id>  transcripts, shots, beats … (left local when larger than a record)
 // Incoming clips go through normalizeClip, so a malformed record cannot break the renderer.
+import { normalizeLink, sharedLink } from "../core/links.js";
 import { normalizeClip, isId, CLIP_TYPES } from "./model.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -33,6 +35,7 @@ export function sceneRecords(model) {
     for (const c of Object.values(clips || {})) out[`cclip:${comp.id}/${c.id}`] = c;
   }
   for (const [id, m] of Object.entries(model.media || {})) if (m) out[`media:${id}`] = mediaInfo(m);
+  for (const [id, l] of Object.entries(model.links || {})) if (isObj(l)) out[`link:${id}`] = sharedLink(l);
   for (const [id, a] of Object.entries(model.analysis || {})) if (isObj(a)) out[`analysis:${id}`] = a;
   return out;
 }
@@ -43,6 +46,7 @@ export function applySceneRecords(model, changes) {
   let comps = null;
   let media = null;
   let analysis = null;
+  let links = null;
   const compClips = new Map(); // comp id → { clip id: value | null }
   for (const [k, v] of Object.entries(changes)) {
     const i = k.indexOf(":");
@@ -69,6 +73,12 @@ export function applySceneRecords(model, changes) {
       media ||= { ...model.media };
       if (isObj(v)) media[id] = { ...(media[id] || {}), ...mediaInfo(v), id };
       else delete media[id];
+    } else if (kind === "link" && isId(id)) {
+      links ||= { ...(model.links || {}) };
+      const l = isObj(v) ? normalizeLink(sharedLink(v)) : null;
+      const path = links[id]?.doc && links[id].doc === l?.doc ? links[id].path : undefined; // the path is this computer's
+      if (l) links[id] = path ? { ...l, path } : l;
+      else delete links[id];
     } else if (kind === "analysis" && isId(id)) {
       analysis ||= { ...(model.analysis || {}) };
       if (isObj(v)) analysis[id] = v;
@@ -92,6 +102,7 @@ export function applySceneRecords(model, changes) {
     }
   }
   if (comps) next.comps = comps;
+  if (links) next.links = links;
   if (analysis) next.analysis = analysis;
   return next;
 }

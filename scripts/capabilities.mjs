@@ -7,7 +7,7 @@
 //
 // Sources: the command modules (app/src/commands, collected with a stub app like scripts/wiki-shortcuts.mjs), the
 // assistant's tool set (app/src/vibe/tools), the skills and skill packs (app/src/ai), the MCP catalog
-// (app/src/engine/proto/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
+// (app/src/engine/mcp/server.js) and the CLI command table (cli/lib/main.mjs) and the capability registry (app/src/capabilities), whose commands, tools and
 // CLI commands share one definition. Commands registered by
 // extensions, one command per tool or studio, and the entries of dynamic menus (filters, adjustments) are not counted.
 //
@@ -37,6 +37,7 @@ export const OWNERS = [
   { id: "scene", label: "Scene", shares: [] },
   { id: "proto", label: "Proto", shares: [] },
   { id: "world", label: "World", shares: [] },
+  { id: "sound", label: "Sound", shares: [] },
   { id: "design", label: "Shared: Vector, Pixel, Layout", shared: true },
   { id: "office", label: "Shared: Office apps", shared: true },
   { id: "app", label: "Whole app", shared: true },
@@ -46,7 +47,7 @@ const OWNER_IDS = new Set(OWNERS.map((o) => o.id));
 // ------------------------------------------------------------------ ownership rules
 
 /** Command modules whose commands all belong to one owner. */
-const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe", "world.js": "world" };
+const COMMAND_FILES = { "office-board.js": "board", "office-sheet.js": "sheet", "office-slides.js": "slides", "code.js": "code", "text-tools.js": "code", "scene.js": "scene", "proto.js": "proto", "vibe.js": "vibe", "world.js": "world", "sound.js": "sound" };
 /** Other commands by id prefix; an exact id in COMMAND_IDS wins. */
 const COMMAND_PREFIXES = {
   shape: "vector", bool: "vector",
@@ -54,7 +55,7 @@ const COMMAND_PREFIXES = {
   layout: "layout", table: "layout", chart: "layout", text: "layout",
   edit: "design", assets: "design", arrange: "design", align: "design", distribute: "design", layer: "design", color: "design", view: "design",
   office: "document",
-  file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app",
+  file: "app", help: "app", settings: "app", security: "app", ext: "app", studio: "app", window: "app", collab: "app", comments: "app", voice: "app",
 };
 const COMMAND_IDS = { "doc.addPage": "layout", "doc.deletePage": "layout", "doc.duplicatePage": "layout", "doc.addMaster": "layout", "view.clipShadows": "pixel", "view.clipHighlights": "pixel", "code.assetSaveBack": "design" };
 
@@ -63,7 +64,7 @@ const TOOL_GROUP_OWNERS = {
   Documents: "app", "Layers and vector": "design", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code", "App builder": "vibe",
   "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code", "VS Code extensions": "code",
   "Tables and charts": "layout", "Pages and master pages": "layout", "Office documents": "document", "Office suite": "office", Presentation: "slides", Spreadsheets: "sheet",
-  Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
+  Whiteboard: "board", Scene: "scene", "Scene understanding": "scene", "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world", Sound: "sound",
   "Power tools": "design", "Design checks and assets": "design", Color: "design",
   Assistant: "vibe", Agents: "vibe", "Scripting and checks": "vibe", "Knowledge base": "vibe", "Model routing": "vibe", Attachments: "vibe",
   "Imported documents": "app", "System and files": "app", Extensions: "app", Web: "app", Utilities: "app", Terminal: "app", "Local files": "app", "Computer use": "app",
@@ -75,7 +76,7 @@ const TOOL_IDS = {
 };
 
 /** Skills by tag, first match wins; "office" only when no app tag is present. */
-const SKILL_TAGS = { vector: "vector", pixel: "pixel", layout: "layout", code: "code", latex: "code", web: "code", spreadsheet: "sheet", sheet: "sheet", slides: "slides", whiteboard: "board", board: "board", scene: "scene", proto: "proto", world: "world", document: "document", agents: "vibe", vibe: "vibe" };
+const SKILL_TAGS = { vector: "vector", pixel: "pixel", layout: "layout", code: "code", latex: "code", web: "code", spreadsheet: "sheet", sheet: "sheet", slides: "slides", whiteboard: "board", board: "board", scene: "scene", proto: "proto", world: "world", sound: "sound", document: "document", agents: "vibe", vibe: "vibe" };
 
 function owned(id, what) {
   if (!OWNER_IDS.has(id)) throw new Error(`capabilities: ${what} has no owner. Add a rule in scripts/capabilities.mjs.`);
@@ -111,12 +112,20 @@ export async function collectCommands() {
 async function collectTools(catalog) {
   const { createOpenFiniTools, TOOL_GROUPS } = await imp("app/src/vibe/tools/index.js");
   const groupOf = new Map(Object.entries(TOOL_GROUPS).flatMap(([g, names]) => names.map((n) => [n, g])));
+  const { toolClass } = await imp("app/src/engine/mcp/policy.js");
+  const access = await registryAccess();
   const overMcp = new Set(catalog.map((c) => c.from).filter(Boolean));
   return createOpenFiniTools({ prefs: {}, docs: [], on() {}, emit() {} }, {}).map((t) => {
     const group = groupOf.get(t.name);
     const size = JSON.stringify({ name: t.name, description: t.description, input_schema: t.inputSchema }).length;
-    return { id: t.name, group, owner: owned(TOOL_IDS[t.name] || TOOL_GROUP_OWNERS[group], `tool ${t.name} (group ${group})`), readOnly: !!t.readOnly, asks: !!t.needsApproval, mcp: overMcp.has(t.name), size };
+    return { id: t.name, group, owner: owned(TOOL_IDS[t.name] || TOOL_GROUP_OWNERS[group], `tool ${t.name} (group ${group})`), readOnly: !!t.readOnly, asks: !!t.needsApproval, mcp: overMcp.has(t.name) ? "proto" : toolClass(t.name, group, !!t.readOnly, access.get(t.name)) === "never" ? null : "suite", size };
   });
+}
+
+/** Tool name → access class of its capability (as in app/src/mcp/runner.js). */
+async function registryAccess() {
+  const { registry } = await imp("app/src/vibe/tools/capabilities.js");
+  return new Map([...registry.tools()].map(([name, caps]) => [name, caps[0].access]));
 }
 
 async function collectSkills() {
@@ -137,8 +146,8 @@ async function collectCli() {
   const { COMMANDS } = await imp("cli/lib/main.mjs");
   const out = [];
   for (const [id, c] of Object.entries(COMMANDS)) {
-    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id, `CLI group ${id}`) });
-    else out.push({ id, owner: id === "mcp" ? "proto" : "app" });
+    if (c.subcommands) for (const sub of Object.keys(c.subcommands)) out.push({ id: `${id} ${sub}`, owner: owned(id === "extension" ? "app" : id, `CLI group ${id}`) });
+    else out.push({ id, owner: "app" });
   }
   return out;
 }
@@ -165,9 +174,16 @@ export function renderModules(caps) {
 }
 
 export async function collect() {
-  const { CATALOG } = await imp("app/src/engine/proto/mcp/server.js");
-  const mcp = CATALOG.map((c) => ({ id: c.name, owner: owned(c.name.split("_")[0], `MCP tool ${c.name}`), scope: c.scope }));
-  return { commands: await collectCommands(), tools: await collectTools(CATALOG), skills: await collectSkills(), mcp, cli: await collectCli(), capabilities: await collectCapabilities() };
+  const { CATALOG } = await imp("app/src/engine/mcp/server.js");
+  const { SUITE_TOOLS } = await imp("app/src/engine/mcp/providers/suite.js");
+  const tools = await collectTools(CATALOG);
+  // over MCP: the entry tools, the proto_* tools of the server, and every assistant tool the policy offers
+  const mcp = [
+    ...SUITE_TOOLS.map((id) => ({ id, owner: "app", own: true })),
+    ...CATALOG.map((c) => ({ id: c.name, owner: owned(c.name.split("_")[0], `MCP tool ${c.name}`), scope: c.scope, own: true })),
+    ...tools.filter((t) => t.mcp === "suite").map((t) => ({ id: t.id, owner: t.owner })),
+  ];
+  return { commands: await collectCommands(), tools, skills: await collectSkills(), mcp, cli: await collectCli(), capabilities: await collectCapabilities() };
 }
 
 // ------------------------------------------------------------------ the page
@@ -190,7 +206,7 @@ export function render(inv, reference) {
     L.push(`| ${o.label} | ${of("commands", o.id).length} | ${t.length} | ${t.filter((x) => x.readOnly).length} | ${withShared} | ${of("skills", o.id).length} | ${of("mcp", o.id).length} | ${of("cli", o.id).length} |`);
   }
   L.push(`| **Total** | **${inv.commands.length}** | **${inv.tools.length}** | **${inv.tools.filter((x) => x.readOnly).length}** | — | **${inv.skills.length}** | **${inv.mcp.length}** | **${inv.cli.length}** |`, "");
-  L.push("*Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.", "");
+  L.push("*Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.", "");
 
   L.push("## Gaps", "");
   const studios = OWNERS.filter((o) => !o.shared);
@@ -221,7 +237,9 @@ export function render(inv, reference) {
     else line("Commands", []);
     line("Assistant tools", of("tools", o.id).map((x) => x.id));
     line("Skills", of("skills", o.id).map((x) => x.id));
-    line("MCP tools", of("mcp", o.id).map((x) => x.id));
+    const own = of("mcp", o.id).filter((x) => x.own);
+    if (own.length) line("MCP tools with names of their own", own.map((x) => x.id));
+    line("Assistant tools not offered over MCP", of("tools", o.id).filter((x) => !x.mcp).map((x) => x.id));
     line("CLI commands", of("cli", o.id).map((x) => x.id));
     L.push("");
   }

@@ -983,7 +983,7 @@ export class SlidesView {
 
   async refreshCharts() {
     const { refreshDeckCharts } = await import("./sheet-link.js");
-    const r = await refreshDeckCharts(this.app, this.deck);
+    const r = await refreshDeckCharts(this.app, this.deck, { byName: true });
     if (r.updated) this.commit("Refresh Chart Data", r.deck);
     this.app.toast(r.updated ? t("Updated {n} charts.", { n: r.updated }) : t("No chart could be updated: open the spreadsheets they come from."), r.updated ? "success" : "warning", 5000);
   }

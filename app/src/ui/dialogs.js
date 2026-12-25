@@ -44,6 +44,7 @@ function buildDialog({ title, body, buttons = [], width = 520, cls = "", onClose
     btn.addEventListener("click", () => b.onClick?.(close, dlg));
     footer.append(btn);
   }
+  dlg.ofActions = { buttons: buttons.map((b) => ({ label: b.label, run: () => b.onClick?.(close, dlg) })), close }; // for the voice control
   if (buttons.length) dlg.append(footer);
   document.body.append(dlg);
   if (release) {
@@ -320,7 +321,7 @@ export function aboutDialog() {
     width: 480,
     body: h(
       "div.of-about",
-      h("img", { src: "./icons/icon.svg", width: 72, height: 72, alt: "" }),
+      h("span.of-logo", { "aria-hidden": "true" }),
       h("h2", "OpenFini"),
       h("p", t("A lightweight, open-source creative suite with Vector, Pixel, Layout and Code studios.")),
       version,

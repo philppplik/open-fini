@@ -1,0 +1,47 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.technical-shapes",
+  "name": "Technical Shapes",
+  "version": "1.0.0",
+  "description": "Draws gears, bolts, discs with holes, rulers and protractors in exact millimeters, for drawings, laser cutters and 3D printers.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "gear",
+    "bolt",
+    "flange",
+    "ruler",
+    "engineering",
+    "cad"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Technical Shapes",
+        "icon": "gear",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

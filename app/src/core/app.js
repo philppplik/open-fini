@@ -128,10 +128,11 @@ const defaultPrefs = () => ({
   collabPins: true, // show comment pins and highlights on the canvas and in the editors
   labsProto: false, // Settings ▸ Labs ▸ Proto Studio (studios/proto.js): the studio exists only while this is on
   labsWorld: false, // Settings ▸ Labs ▸ World Studio (studios/world.js): the studio exists only while this is on
+  labsSound: false, // Settings ▸ Labs ▸ Sound Studio (studios/sound.js): the studio exists only while this is on
   worldRenderer: "auto", // World Studio renderer: auto (WebGPU, else WebGL 2) | webgl2 (world/render/backend.js)
   worldKeymap: "blender", // World Studio viewport keys: blender | simple (world/keymap.js)
   labsFigImport: false, // Settings ▸ Labs ▸ Figma File Import: read-only, best-effort .fig import into Proto (proto/paste.js)
-  mcpServer: false, // Settings ▸ Artificial intelligence ▸ MCP server (proto/mcp-host.js): start it with the desktop app
+  mcpServer: false, // Settings ▸ Artificial intelligence ▸ MCP server (mcp/host.js): start it with the desktop app
   // customization (customize/schema.js): fonts, shortcuts, toolbox, layout, workspaces, defaults
   ...customizationDefaults(),
 });

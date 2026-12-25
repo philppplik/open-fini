@@ -19,7 +19,7 @@ From the repository root the same scripts are `npm run ext:create -- acme.my-ext
 node sdk/create-extension.mjs acme.hello          # creates ./hello with a manifest and main.js
 ```
 
-In OpenFini: *Studio ▸ Extensions… ▸ Developer mode ▸ Load unpacked…*, pick the folder, then run
+In OpenFini: *Studio ▸ Extensions… ▸ More*, turn on *Developer mode*, then *More ▸ Load a folder and follow its changes…*, pick the folder, then run
 *Studio ▸ Extension Commands ▸ Acme Hello: Say Hello*. Edit `main.js`; OpenFini hot-reloads it where the browser allows
 folder watching.
 

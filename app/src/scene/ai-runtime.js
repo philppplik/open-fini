@@ -27,7 +27,7 @@ export async function sceneTarget(app) {
   const ui = app.sceneUI?.doc === doc ? app.sceneUI : null;
   let store = ui?.store;
   if (!store) {
-    store = stores.get(doc) || createMediaStore(() => doc.office.model);
+    store = stores.get(doc) || createMediaStore(() => doc.office.model, undefined, { preference: () => app.prefs?.worldRenderer || "auto" });
     stores.set(doc, store);
   }
   const { commitOffice } = await import("../core/office.js");

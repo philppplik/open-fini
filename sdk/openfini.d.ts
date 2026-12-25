@@ -6,7 +6,8 @@
 
 // ------------------------------------------------------------------ manifest (openfini-extension.json)
 
-export type StudioId = "vector" | "pixel" | "layout" | "code" | "vibe";
+/** "proto" and "world" exist only while the person has switched them on (Settings > Labs). */
+export type StudioId = "vector" | "pixel" | "layout" | "code" | "vibe" | "office" | "scene" | "proto" | "world";
 export type DockStudioId = Exclude<StudioId, "vibe">;
 export type Permission =
   | "document.read"
@@ -216,9 +217,24 @@ export interface PageInfo {
   count: number;
   width: number;
   height: number;
+  /** Pixels per inch of a design; 96 elsewhere. */
+  dpi: number;
+  /** "design", "website", or the kind of office document ("document", "spreadsheet", "slides", "board", "proto", "scene", "world"). */
+  kind: string;
   studio: StudioId;
   website: boolean;
 }
+
+export type PlaceOptions = ({ svg: string } | { data: Uint8Array; mime: "image/png" | "image/jpeg" | "image/webp" }) & {
+  name?: string;
+  width?: number;
+  height?: number;
+  unit?: "px" | "mm";
+  x?: number;
+  y?: number;
+  /** Opens a new design document with a page of exactly `width` x `height` first (only with svg). */
+  newDocument?: boolean;
+};
 
 export interface ToolInfo {
   name: string;
@@ -280,6 +296,8 @@ export interface OpenFiniApi {
     /** Brings one of your panels (contributes.panels) to the front, switching studio when needed. */
     openPanel(id: string): Promise<void>;
     setStatus(text: string): Promise<void>;
+    /** Panels only, right after a click or key: copies text and resolves to whether it worked. Needs no permission. */
+    copyText(text: string): Promise<boolean>;
   };
 
   /**
@@ -294,12 +312,36 @@ export interface OpenFiniApi {
     listTools(): Promise<ToolInfo[]>;
     /** Calls a tool such as add_shape, add_text, set_style, apply_adjustment or insert_html. Arguments are validated against its schema. */
     callTool<T = any>(name: string, args?: Record<string, unknown>): Promise<T>;
+    /** Makes all document changes inside `fn` one undo step (panels; commands already are one). Needs "document.write". */
+    group<T>(label: string, fn: () => T | Promise<T>): Promise<T>;
+    /**
+     * Puts a drawing (SVG) or a picture into whatever is open: editable layers in Vector, Pixel, Layout and Proto, a picture in
+     * Document, Presentation, Whiteboard and Scene, a file and an <img> in a website. One undo step. Needs "document.write".
+     * One of width and height is enough; `unit: "mm"` uses the resolution of the document. x and y are the center (design pages only).
+     */
+    place(options: PlaceOptions): Promise<{ placed: "layers" | "image" | "file"; id?: string | null; path?: string; /** It is larger than the page. */ larger?: true }>;
     /**
      * Renders layers or a whole page to image data (needs "export"; pair it with "files" to save the result).
      * `ids` renders those layers on their own, cropped to their bounds; without `ids` the page is rendered.
      */
     export(options: { format?: "png" | "jpg" | "webp" | "svg"; scale?: number; ids?: string[]; page?: number; quality?: number; background?: string | null }): Promise<ExportResult>;
   };
+
+  /** Language of the app and the texts of locales/<code>.json; the English text is the key. */
+  readonly i18n: {
+    readonly locale: string;
+    /** "Fill {n, plural, one {# layer} other {# layers}} with {what}" */
+    t(text: string, params?: Record<string, string | number>): string;
+  };
+
+  /** Panels only: what the panel remembers until OpenFini closes. A panel is loaded again whenever its tab moves. */
+  readonly panel: {
+    getState<T = unknown>(): Promise<T | null>;
+    setState(value: unknown): Promise<void>;
+  };
+
+  /** Panels only: the shared controls (docs/extensions.md, "Panels with the kit"). */
+  readonly kit: PanelKit;
 
   readonly studio: {
     current(): Promise<StudioId>;
@@ -387,6 +429,70 @@ export interface OpenFiniApi {
   };
 
   log(...args: unknown[]): void;
+}
+
+export interface KitControl {
+  /** Key in `values`; not needed for "custom". */
+  name?: string;
+  label?: string;
+  type: "text" | "textarea" | "number" | "range" | "select" | "segmented" | "switch" | "color" | "custom";
+  default?: string | number | boolean;
+  options?: { value: string; label: string; group?: string; title?: string }[];
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  hint?: string;
+  placeholder?: string;
+  rows?: number;
+  /** Monospace, no spell checking. */
+  code?: boolean;
+  /** Put it under "More options". */
+  more?: boolean;
+  /** Shown only while this is true. */
+  when?(values: any): boolean;
+  /** `final` is false while a slider moves or someone types. */
+  change?(value: any, ui: KitPanel, final: boolean): void;
+  /** "custom" only: your own element. */
+  render?(ui: KitPanel): HTMLElement;
+}
+export interface KitAction {
+  label: string;
+  title?: string;
+  primary?: boolean;
+  when?(values: any): boolean;
+  /** Name of the one undo step all document changes of `run` become. */
+  undo?: string;
+  /** Return a text to show it as the result; an error is shown as a message. */
+  run(values: any, ui: KitPanel): unknown | Promise<unknown>;
+}
+export interface KitPanel {
+  readonly values: any;
+  set(patch: Record<string, unknown>): void;
+  options(name: string, list: { value: string; label: string; group?: string }[]): void;
+  note(text: string, kind?: "info" | "success" | "warning" | "error"): void;
+  refresh(): void;
+}
+export interface PanelKit {
+  h(tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): HTMLElement;
+  svg(source: string, label?: string): HTMLImageElement;
+  button(label: string, run: (e: Event) => unknown, options?: { primary?: boolean; danger?: boolean; title?: string }): HTMLButtonElement;
+  empty(title: string, text?: string, action?: { label: string; run(): unknown }): HTMLElement;
+  panel(def: {
+    intro?: string;
+    controls?: KitControl[];
+    /** SVG text or an element; null hides the preview, an error is shown as a hint. */
+    preview?(values: any, ui: KitPanel): string | Node | null | Promise<string | Node | null>;
+    actions?: KitAction[];
+    /** Says "No document is open" instead of the controls while there is none. */
+    needs?: "document";
+    /** Called at the start and whenever the selection changes. Needs "document.read". */
+    selection?(layers: LayerInfo[], ui: KitPanel): void;
+    ready?(ui: KitPanel): void | Promise<void>;
+    moreLabel?: string;
+    /** Wait before the preview is drawn again, in ms (60). */
+    delay?: number;
+  }): KitPanel;
 }
 
 declare global {

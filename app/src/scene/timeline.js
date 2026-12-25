@@ -33,7 +33,7 @@ const ROW = { video: 56, audio: 46, object: 24 };
 const PROP_ROW = 22;
 const EDGE = 7;
 const BAR = 12; // scroll bar thickness
-const COLORS = { video: "#3b6fd4", image: "#0f8f8a", text: "#8a5cd6", shape: "#c2701c", solid: "#5b6472", adjustment: "#c0457e", comp: "#2f8f4e", audio: "#2e8b6a" };
+const COLORS = { video: "#3b6fd4", image: "#0f8f8a", world: "#7a5a2e", text: "#8a5cd6", shape: "#c2701c", solid: "#5b6472", adjustment: "#c0457e", comp: "#2f8f4e", audio: "#2e8b6a" };
 export const HEADER_W = 150;
 export const ROW_HEIGHTS = { small: 32, medium: null, large: 96, huge: 140 };
 const keyId = (k) => `${k.id}|${k.path}|${Math.round(k.t * 1e4)}`;
@@ -234,12 +234,12 @@ export function createTimeline(ui) {
     ctx.clip();
     ctx.globalAlpha = c.off ? 0.4 : 1;
     // thumbnails
-    if ((c.type === "video" || c.type === "image") && w > 30 && hh > 26) {
+    if ((c.type === "video" || c.type === "image" || c.type === "world") && w > 30 && hh > 26) {
       const md = m.media[c.media];
       const th = hh - 16;
       const tw = Math.max(8, Math.round((th * (md?.w || 16)) / (md?.h || 9)));
       for (let tx = Math.max(x, Math.floor((0 - x) / tw) * tw + x); tx < Math.min(x + w, W); tx += tw) {
-        const src = ui.store.thumb(c.media, c.in !== undefined ? c.in + ((tx - x) / S.zoom) * c.speed : 0, 40);
+        const src = ui.store.thumb(c.media, c.in !== undefined ? c.in + ((tx - x) / S.zoom) * c.speed : 0, 40, c);
         if (src) ctx.drawImage(src, tx, y + 16, tw, th);
       }
     }
@@ -286,7 +286,7 @@ export function createTimeline(ui) {
     }
     const label = c.type === "text" ? c.text.text.replace(/\n/g, " ") : c.name;
     const speed = c.remap !== undefined ? `  ${t("Remap")}` : c.speed && c.speed !== 1 ? `  ${Math.round(c.speed * 100)} %` : "";
-    ctx.fillText(`${c.link ? "⛓ " : ""}${c.type === "comp" ? "▣ " : ""}${label}${speed}${c.collapse ? "  ✲" : ""}${c.effects.length ? "  fx" : ""}`, tx0 + (w > 24 ? 16 : 4), y + 8);
+    ctx.fillText(`${c.link ? "⛓ " : ""}${c.type === "comp" ? "▣ " : c.type === "world" ? "◈ " : ""}${label}${speed}${c.collapse ? "  ✲" : ""}${c.effects.length ? "  fx" : ""}`, tx0 + (w > 24 ? 16 : 4), y + 8);
     // transitions and fades
     ctx.fillStyle = "rgba(255,255,255,0.35)";
     const wedge = (dur, atStart) => {

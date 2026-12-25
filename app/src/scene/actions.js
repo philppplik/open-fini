@@ -100,7 +100,7 @@ export function createActions(ui) {
     freeze(id = sel()[0], at = S.t) {
       const c = seq().clips[id];
       if (!c) return;
-      if (!["video", "comp"].includes(c.type)) return ui.toast(t("Freeze frames work on video and composition clips."));
+      if (!M.TIMED_TYPES.includes(c.type)) return ui.toast(t("Freeze frames work on video, 3D scene and composition clips."));
       try {
         const r = E.freezeFrame(seq(), id, at);
         ui.commitSeq("Freeze Frame", r.model);
@@ -203,7 +203,7 @@ export function createActions(ui) {
                   const k = next.clips[id];
                   if (k.remap !== undefined) next = M.setTimeRemap(next, id, false);
                   next = M.setSpeed(next, id, s, { ripple: ripple.checked });
-                  if (rev.checked && ["video", "comp"].includes(k.type)) next = E.reverseClip(next, id, { withSound: false });
+                  if (rev.checked && M.TIMED_TYPES.includes(k.type)) next = E.reverseClip(next, id, { withSound: false });
                   else if (k.type === "audio" && !!next.clips[id].rev !== rev.checked) next = E.reverseClip(next, id); // sound: toggles rev
                 }
                 return next;

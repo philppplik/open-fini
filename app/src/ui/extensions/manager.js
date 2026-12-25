@@ -1,256 +1,208 @@
-// Studio ▸ Extensions…: install from file, folder or URL (with a consent dialog), enable/disable, permissions,
-// settings, logs, and developer mode (Load unpacked, hot reload, new extension).
-import { h, empty, optVal, optDecode } from "../../core/util.js";
-import { openDialog, confirmDialog, promptDialog } from "../dialogs.js";
-import { button } from "../controls.js";
-import { platform } from "../../platform/index.js";
-import { describePermission } from "../../extensions/manifest.js";
+// Studio ▸ Extensions…: find, install, open, switch on and off, update and remove extensions. A grid of cards (all that
+// ship with OpenFini, or the installed ones) and a page per extension (detail.js); the VS Code extensions have their own
+// tab (vscode.js). Everything that only a developer needs is in the More menu and at the end of an extension's page.
+import { h, empty } from "../../core/util.js";
+import { t, localeTag } from "../../i18n/index.js";
+import { STUDIOS } from "../../studios/index.js";
+import { STUDIO_IDS } from "../../extensions/manifest.js";
+import { fetchCatalog, installEntry } from "../../extensions/catalog.js";
+import { openDialog } from "../dialogs.js";
+import { button, segmented } from "../controls.js";
 import { consentDialog } from "./dialogs.js";
-
-const STATE = { active: ["Running", "ok"], inactive: ["Idle", "dim"], activating: ["Starting…", "dim"], disabled: ["Disabled", "dim"], error: ["Stopped", "bad"], hung: ["Not responding", "bad"], invalid: ["Invalid", "bad"] };
-
-async function hostOf(app) {
-  await app.extensionsReady;
-  if (!app.extensions) throw new Error("Extensions are not running (safe mode, or they failed to load).");
-  return app.extensions;
-}
-
-async function run(app, fn) {
-  try {
-    return await fn();
-  } catch (err) {
-    app.toast(err.message, "danger", 8000);
-    return null;
-  }
-}
-
-export async function installFromFile(app) {
-  const host = await hostOf(app);
-  const files = await platform.openFiles({ accept: [{ description: "OpenFini extension", extensions: ["ofext", "zip"] }], multiple: false });
-  if (!files.length) return;
-  const { unpackExtension } = await import("../../extensions/zip.js");
-  const done = await run(app, () => host.install({ files: unpackExtension(files[0].bytes), source: { type: "file", name: files[0].name } }, consentDialog));
-  if (done) app.toast(done.updated ? "Extension updated." : "Extension installed.", "success", 2200);
-}
-
-export async function installFromFolder(app, { dev = false } = {}) {
-  const host = await hostOf(app);
-  let files;
-  let handle = null;
-  let name;
-  if (dev && window.showDirectoryPicker) {
-    try {
-      handle = await window.showDirectoryPicker({ mode: "read" });
-    } catch {
-      return; // cancelled
-    }
-    name = handle.name;
-    files = await run(app, async () => (await import("../../extensions/host.js")).readDirHandle(handle));
-    if (!files) return;
-  } else {
-    const { pickFiles, entriesFromPicked } = await import("../code/import.js");
-    const picked = await pickFiles({ directory: true });
-    if (!picked.length) return;
-    files = {};
-    for (const e of entriesFromPicked(picked, { directory: true })) files[e.path] = new Uint8Array(await e.file.arrayBuffer());
-    name = picked[0].webkitRelativePath?.split("/")[0] || "folder";
-  }
-  const done = await run(app, () => host.install({ files, source: { type: dev ? "unpacked" : "file", name }, dirHandle: handle }, consentDialog));
-  if (done) app.toast(done.updated ? "Extension reloaded." : handle ? "Loaded unpacked. Changes in the folder reload it automatically." : "Extension installed.", "success", 3000);
-  if (done && handle) host.watch(done.id, true);
-}
-
-export async function installFromUrl(app, url) {
-  const host = await hostOf(app);
-  url ??= await promptDialog({ title: "Install extension from URL", label: "Address of a .ofext file (https only)", ok: "Download" });
-  if (!url) return null;
-  return run(app, async () => host.install(await host.fetchPackage(url.trim()), consentDialog));
-}
-
-export async function newExtension(app) {
-  const host = await hostOf(app);
-  const name = await promptDialog({ title: "New extension", label: "Name", value: "My Extension", ok: "Create" });
-  if (!name) return;
-  const { buildScaffold } = await import("../../extensions/scaffold.js");
-  const s = buildScaffold({ name, hostVersion: host.hostVersion });
-  const files = Object.fromEntries(Object.entries(s.files).map(([k, t]) => [k, new TextEncoder().encode(t)]));
-  const done = await run(app, () => host.install({ files, source: { type: "assistant", name } }, consentDialog));
-  if (done) app.toast("Created. Open it from Studio ▸ Extension Commands.", "success", 3000);
-}
-
-const toggle = (checked, label, onChange) => {
-  const s = h("sl-switch", { size: "small", "aria-label": label });
-  s.checked = checked;
-  s.addEventListener("sl-change", () => onChange(s.checked));
-  return s;
-};
-
-function details(app, host, ext) {
-  const m = ext.manifest;
-  const [stLabel, stCls] = STATE[ext.state === "error" && ext.hung ? "hung" : ext.state] || ["", "dim"];
-  const box = h("div.of-ext-detail");
-  box.append(
-    h("div.of-ext-detail__head", h("div", h("h2", ext.name), h("small", `${ext.id}${m ? ` · v${m.version}` : ""} · ${ext.rec.source?.type === "url" ? "from URL" : ext.rec.source?.type === "unpacked" ? "unpacked folder" : ext.rec.source?.type === "assistant" ? "written by Vibe" : ext.rec.source?.type === "bundled" ? "bundled with OpenFini" : "from file"}`)), h("div.of-ext-detail__ctl", h("span", { class: `of-ext-badge ${stCls}` }, stLabel), ext.valid ? toggle(ext.rec.enabled !== false, `Enable ${ext.name}`, (on) => run(app, () => host.setEnabled(ext.id, on))) : null)),
-  );
-  if (m?.description) box.append(h("p", m.description));
-  if (ext.error) box.append(h("pre.of-ext-error", ext.error));
-  const actions = h("div.of-ext-actions");
-  if (ext.valid) actions.append(button("Restart", () => run(app, () => host.restart(ext.id)), { icon: "arrow-repeat" }));
-  if (ext.dirHandle) actions.append(toggle(!!ext.watching, "Hot reload", (on) => host.watch(ext.id, on)), h("span.of-hint", "Hot reload"));
-  if (ext.rec.source?.type === "url") actions.append(button("Check for update", async () => (await installFromUrl(app, ext.rec.source.url)) && app.toast("Checked.", "success", 1500), { icon: "cloud-arrow-down" }));
-  actions.append(button("Uninstall", async () => { if (await confirmDialog({ title: "Uninstall extension", message: `Remove “${ext.name}” and its stored data?`, ok: "Uninstall", danger: true })) await host.uninstall(ext.id); }, { variant: "danger" }));
-  box.append(actions);
-
-  if (m) {
-    box.append(h("h3", "Permissions"));
-    if (!m.permissions.length) box.append(h("p.of-hint", "This extension asks for no permissions."));
-    for (const p of m.permissions) {
-      const d = describePermission(p);
-      box.append(h("div.of-ext-permrow", h("div", h("strong", d.label), h("small", d.text)), toggle(ext.rec.granted.includes(p), d.label, (on) => host.setGranted(ext.id, on ? [...new Set([...ext.rec.granted, p])] : ext.rec.granted.filter((x) => x !== p)))));
-    }
-    const c = m.contributes;
-    const rows = [["Commands", c.commands.map((x) => x.title)], ["Panels", c.panels.map((x) => x.title)], ["Themes", c.themes.map((x) => x.label)], ["Templates", c.templates.map((x) => x.label)], ["File importers", c.importers.map((x) => x.title)], ["File exporters", c.exporters.map((x) => x.title)], ["Vibe tools", c.vibeTools.map((x) => x.name)], ["Vibe skills", c.vibeSkills.map((x) => x.name || x.file)], ["Code snippets", c.snippets.map((x) => x.label)]].filter(([, l]) => l.length);
-    box.append(h("h3", "What it adds"), rows.length ? h("dl.of-ext-adds", rows.flatMap(([k, l]) => [h("dt", k), h("dd", l.slice(0, 12).join(", ") + (l.length > 12 ? ` … (+${l.length - 12})` : ""))])) : h("p.of-hint", "Nothing yet."));
-    const props = Object.entries(c.settings?.properties || {});
-    if (props.length) {
-      const vals = host.settingsOf(ext);
-      box.append(h("h3", "Settings"));
-      for (const [k, def] of props) {
-        const set = (val) => run(app, () => host.setSetting(ext.id, k, val));
-        let ctl;
-        if (def.type === "boolean") ctl = toggle(!!vals[k], def.title, set);
-        else if (def.enum) {
-          ctl = h("sl-select", { size: "small", value: optVal(vals[k]), hoist: true, "aria-label": def.title }, def.enum.map((o) => h("sl-option", { value: optVal(o) }, String(o))));
-          ctl.addEventListener("sl-change", () => set(def.type === "number" ? Number(optDecode(ctl.value)) : optDecode(ctl.value)));
-        } else {
-          ctl = h("sl-input", { size: "small", type: def.type === "number" ? "number" : "text", value: String(vals[k] ?? ""), min: def.min, max: def.max, "aria-label": def.title });
-          ctl.addEventListener("sl-change", () => set(def.type === "number" ? Number(ctl.value) : ctl.value));
-          ctl.addEventListener("keydown", (e) => e.stopPropagation());
-        }
-        box.append(h("div.of-ext-permrow", h("div", h("strong", def.title), def.description ? h("small", def.description) : null), ctl));
-      }
-    }
-    const main = ext.rec.files[m.main];
-    if (main) box.append(h("details.of-ext-src", h("summary", `Source: ${m.main} (${main.length} bytes)`), h("pre", new TextDecoder().decode(main.slice(0, 24000)))));
-  }
-  const logs = h("pre.of-ext-log", ext.logs.length ? ext.logs.slice(-60).map((l) => `${new Date(l.t).toLocaleTimeString("en-US")} ${l.level.toUpperCase().padEnd(5)} ${l.text}`).join("\n") : "No log entries.");
-  box.append(h("h3", "Log"), logs);
-  return box;
-}
+import { buildItems, filterItems } from "./items.js";
+import { detailPage, placeText, preview, toggle } from "./detail.js";
+import { attempt, hostOf, installed, installFromFile, installFromFolder, installFromUrl, newExtension } from "./install.js";
 
 export function openExtensionManager(app, { select } = {}) {
-  const listEl = h("div.of-ext-list", { role: "listbox", "aria-label": "Installed extensions" });
-  const detailEl = h("div.of-ext-pane");
-  const toolbar = h("div.of-ext-toolbar");
-  const galleryEl = h("div.of-ext-gallery", { hidden: true });
-  const vscodeEl = h("div.of-ext-vscode", { hidden: true }); // VS Code extensions (./vscode.js, lazy)
-  let vscodeTab = null;
-  const bodyEl = h("div.of-ext-body", listEl, detailEl);
-  let view = select === "vscode" ? "vscode" : "installed"; // "installed" | "gallery" | "vscode"
-  let drawGallery = null;
   let host = null;
-  let current = select && select !== "vscode" ? select : null;
+  let entries = [];
+  let catalogError = "";
+  let loading = true;
+  let view = select === "vscode" ? "vscode" : select ? "installed" : "discover"; // "discover" | "installed" | "vscode"
+  let page = select && select !== "vscode" ? select : null; // id of the extension whose page is open
+  let query = "";
+  let studio = "";
+  let vscodeTab = null;
   let off = null;
+  let handle = null;
 
-  const render = () => {
-    if (!host) return;
-    const list = host.list();
-    if (!list.some((e) => e.id === current)) current = list[0]?.id || null;
-    empty(listEl);
-    for (const ext of list) {
-      const [stLabel, stCls] = STATE[ext.state === "error" && ext.hung ? "hung" : ext.state] || ["", "dim"];
-      const b = h("button.of-ext-item", { type: "button", role: "option", "aria-selected": String(ext.id === current), class: ext.id === current ? "active" : "" }, h("strong", ext.name), h("small", ext.manifest?.description || ext.error || ext.id), h("span", { class: `of-ext-badge ${stCls}` }, stLabel));
-      b.addEventListener("click", () => {
-        current = ext.id;
-        render();
-      });
-      listEl.append(b);
-    }
-    if (!list.length) listEl.append(h("div.of-empty", "No extensions installed yet. Browse the extensions that ship with OpenFini under Available extensions, install one from a file or a link, or write your own (see the SDK in the sdk folder of the OpenFini repository)."));
-    const scroll = detailEl.scrollTop;
-    empty(detailEl);
-    const ext = host.get(current);
-    detailEl.append(ext ? details(app, host, ext) : h("div.of-empty", "Select an extension."));
-    detailEl.scrollTop = scroll;
-    renderToolbar();
-    drawGallery?.();
+  const head = h("div.of-extm__head");
+  const listEl = h("div.of-extm__list");
+  const vscodeEl = h("div.of-ext-vscode", { hidden: true });
+  const status = h("div.of-sr-only", { role: "status", "aria-live": "polite" });
+
+  const items = () => (host ? buildItems(entries, host.list(), { tag: localeTag(), hostVersion: host.hostVersion }) : []);
+  const install = async (item) => {
+    await attempt(app, async () => installed(app, host, await installEntry(host, item.entry, consentDialog)));
+    // the button that was pressed is gone: go on at the extension it belonged to
+    setTimeout(() => listEl.isConnected && !listEl.contains(document.activeElement) && listEl.querySelector(page ? ".of-extp__main .of-btn" : `[data-id="${CSS.escape(item.id)}"] .of-extcard__open`)?.focus(), 60);
   };
+  const close = () => handle.close();
 
-  const showView = async (next) => {
-    view = next;
-    bodyEl.hidden = view !== "installed";
-    galleryEl.hidden = view !== "gallery";
-    vscodeEl.hidden = view !== "vscode";
-    if (view === "vscode" && !vscodeTab) vscodeTab = (await import("./vscode.js")).renderVscodeTab(app, vscodeEl);
-    if (view === "gallery" && !drawGallery && host) {
-      const { renderGallery } = await import("./gallery.js");
-      drawGallery = renderGallery(app, host, galleryEl);
-    }
-    renderToolbar();
-  };
-
-  function renderToolbar() {
-    empty(toolbar);
-    const dev = !!app.prefs.extDeveloper;
-    if (view === "vscode") {
-      // the VS Code tab has its own toolbar (search, .vsix install); only the way back is shown here
-      toolbar.append(button("OpenFini extensions", () => showView("installed"), { icon: "puzzle" }), button("Available extensions", () => showView("gallery"), { icon: "grid" }));
-      return;
-    }
-    toolbar.append(...[
-      button(view === "gallery" ? "Installed extensions" : "Available extensions", () => showView(view === "gallery" ? "installed" : "gallery"), { icon: view === "gallery" ? "list-ul" : "grid" }),
-      button("VS Code extensions", () => showView("vscode"), { icon: "code-square", title: "VS Code extensions from Open VSX or a .vsix file" }),
-      button("Install from file…", () => installFromFile(app), { icon: "file-earmark-zip" }),
-      button("From URL…", () => installFromUrl(app), { icon: "link-45deg" }),
-      button("From folder…", () => installFromFolder(app), { icon: "folder2-open" }),
-      h("span.of-ext-toolbar__sp"),
-      dev ? button("Load unpacked…", () => installFromFolder(app, { dev: true }), { icon: "braces" }) : null,
-      dev ? button("New extension…", () => newExtension(app), { icon: "plus-lg" }) : null,
-      toggle(dev, "Developer mode", (on) => {
-        app.setPref("extDeveloper", on);
-        renderToolbar();
-      }),
-      h("span.of-hint", "Developer mode"),
-    ].filter(Boolean));
+  function open(id) {
+    page = id;
+    draw();
+    listEl.scrollTop = 0;
+    listEl.querySelector(".of-extp h2")?.focus();
+  }
+  function back() {
+    const id = page;
+    page = null;
+    draw();
+    listEl.querySelector(`[data-id="${CSS.escape(id)}"] .of-extcard__open`)?.focus();
   }
 
-  hostOf(app).then((hst) => {
-    host = hst;
-    const rerender = () => document.body.contains(listEl) && render();
-    const a = host.on("change", rerender);
-    const b = host.on("log", () => document.body.contains(listEl) && !detailEl.querySelector("sl-select[open]") && render());
-    off = () => {
-      a();
-      b();
+  function card(item) {
+    const title = h("button.of-extcard__open", { type: "button" }, item.name);
+    title.addEventListener("click", () => open(item.id));
+    const foot = h("div.of-extcard__foot");
+    const chip = (text, cls = "") => foot.append(h("span", { class: `of-ext-badge ${cls}` }, text));
+    if (item.state === "available") foot.append(button(t("Install"), () => install(item), { title: t("Install {name}", { name: item.name }) }));
+    else if (item.state === "update") foot.append(button(t("Update"), () => install(item), { variant: "primary", title: t("Update {name}", { name: item.name }) }));
+    else if (item.state === "incompatible") chip(t("Needs a newer version of OpenFini."));
+    else if (item.state === "broken") chip(item.ext.valid ? t("Stopped") : t("Cannot run"), "bad");
+    else if (item.state === "off") chip(t("Off"));
+    else {
+      chip(t("Installed"), "ok");
+      if (item.panels.length) foot.append(button(t("Open"), () => (host.openPanel(item.id), close()), { title: t("Open {name}", { name: item.name }) }));
+    }
+    return h("article.of-extcard", { "data-id": item.id }, preview(item), h("div.of-extcard__body", h("h3", title), h("p", item.description), h("small", placeText(item))), foot);
+  }
+
+  function drawList() {
+    const shown = filterItems(items(), { query, studio, here: app.studio, view });
+    if (shown.length) listEl.append(h("div.of-extcards", shown.map(card)));
+    else if (loading) listEl.append(h("div.of-empty", t("Loading…")));
+    else if (view === "discover" && catalogError) listEl.append(h("div.of-empty", catalogError));
+    else if (query || studio) {
+      listEl.append(h("div.of-empty", h("p", t("No extension matches.")), button(t("Show all"), () => {
+        query = "";
+        studio = "";
+        drawHead();
+        draw();
+      })));
+    } else listEl.append(h("div.of-empty", h("p", t("Nothing installed yet. Extensions add panels, commands and tools for special jobs.")), button(t("Discover extensions"), () => show("discover"), { variant: "primary" })));
+    if (query) status.textContent = t("{n, plural, one {# extension} other {# extensions}}", { n: shown.length });
+  }
+
+  function draw() {
+    if (view === "vscode") return;
+    const top = listEl.scrollTop;
+    const devOpen = !!listEl.querySelector(".of-extp__dev")?.open;
+    const was = listEl.querySelector(".of-extp")?.dataset.id;
+    empty(listEl);
+    const item = page && items().find((i) => i.id === page);
+    head.classList.toggle("of-extm__head--page", !!item);
+    if (item) {
+      const el = detailPage({ app, host, item, install, close, openDev: devOpen && was === page });
+      el.dataset.id = page;
+      const b = button(t("All extensions"), back, { icon: "arrow-left" });
+      b.classList.add("of-extm__back");
+      listEl.append(b, el);
+    } else {
+      if (page && !loading) page = null; // it was uninstalled
+      drawList();
+    }
+    listEl.scrollTop = top;
+  }
+
+  function moreMenu() {
+    const dev = !!app.prefs.extDeveloper;
+    const item = (label, icon, run, props = {}) => {
+      const el = h("sl-menu-item", props, icon ? h("sl-icon", { slot: "prefix", name: icon }) : null, label);
+      el.addEventListener("click", run);
+      return el;
     };
-    render();
-  }).catch((err) => detailEl.replaceChildren(h("div.of-empty", err.message)));
-  renderToolbar();
-  openDialog({
-    title: "Extensions",
-    body: h("div.of-ext", toolbar, bodyEl, galleryEl, vscodeEl),
+    const devItem = item(t("Developer mode"), "", () => {
+      app.setPref("extDeveloper", !app.prefs.extDeveloper);
+      drawHead();
+    }, { type: "checkbox" });
+    devItem.checked = dev;
+    const menu = h("sl-menu",
+      item(t("Install from a file…"), "file-earmark-zip", () => installFromFile(app)),
+      item(t("Install from a link…"), "link-45deg", () => installFromUrl(app)),
+      item(t("Install from a folder…"), "folder2-open", () => installFromFolder(app)),
+      h("sl-divider"),
+      devItem,
+      dev ? item(t("Load a folder and follow its changes…"), "braces", () => installFromFolder(app, { dev: true })) : null,
+      dev ? item(t("New extension…"), "plus-lg", () => newExtension(app)) : null,
+    );
+    return h("sl-dropdown", { hoist: true, placement: "bottom-end" }, h("sl-button", { slot: "trigger", size: "small", caret: true }, t("More")), menu);
+  }
+
+  function drawHead() {
+    empty(head);
+    const seg = segmented([{ value: "discover", label: t("Discover") }, { value: "installed", label: t("Installed") }, { value: "vscode", label: "VS Code", title: t("VS Code extensions from Open VSX or a .vsix file") }], view, show);
+    head.append(seg.el);
+    if (view === "vscode") return;
+    const search = h("sl-input", { size: "small", type: "search", clearable: true, value: query, placeholder: t("Search extensions"), "aria-label": t("Search extensions"), class: "of-extm__search" }, h("sl-icon", { slot: "prefix", name: "search" }));
+    search.addEventListener("sl-input", () => {
+      query = search.value;
+      page = null;
+      draw();
+    });
+    search.addEventListener("keydown", (e) => e.stopPropagation());
+    const pick = h("sl-select", { size: "small", hoist: true, value: studio || "all", "aria-label": t("Studio"), class: "of-extm__studio" }, h("sl-option", { value: "all" }, t("All studios")), STUDIO_IDS.filter((s) => s !== "vibe" && STUDIOS[s]).map((s) => h("sl-option", { value: s }, t(STUDIOS[s].label))));
+    pick.addEventListener("sl-change", () => {
+      studio = pick.value === "all" ? "" : pick.value;
+      page = null;
+      draw();
+    });
+    head.append(search, pick, moreMenu());
+  }
+
+  async function show(next) {
+    view = next;
+    page = null;
+    vscodeEl.hidden = view !== "vscode";
+    listEl.hidden = view === "vscode";
+    drawHead();
+    draw();
+    if (view === "vscode" && !vscodeTab) vscodeTab = (await import("./vscode.js")).renderVscodeTab(app, vscodeEl);
+  }
+
+  hostOf(app).then(async (x) => {
+    host = x;
+    // a log line or a state change must not close an open menu or take the text someone is typing
+    const busy = () => !!listEl.querySelector("sl-select[open]") || !!listEl.querySelector("sl-input:focus-within");
+    const again = () => listEl.isConnected && !busy() && draw();
+    const offs = [host.on("change", again), host.on("log", () => page && again())];
+    off = () => offs.forEach((f) => f());
+    draw();
+    await fetchCatalog().then((list) => (entries = list), (err) => (catalogError = err.message));
+    loading = false;
+    if (listEl.isConnected) draw();
+  }).catch((err) => {
+    loading = false;
+    catalogError = err.message;
+    draw();
+  });
+  drawHead();
+  handle = openDialog({
+    title: t("Extensions"),
+    body: h("div.of-extm", head, listEl, vscodeEl, status),
     width: 980,
     cls: "of-ext-manager",
-    buttons: [{ label: "Done", variant: "primary", onClick: (c) => c() }],
     onClose: () => (off?.(), vscodeTab?.dispose()),
   });
-  if (view === "vscode") showView("vscode");
+  if (view === "vscode") show("vscode");
+  else draw();
 }
 
 /** The Settings ▸ Extensions section. */
 export function extensionsSettingsPane(app) {
   const el = h("div.of-set__group");
+  const row = (label, hint, ctl) => h("div.of-set__row", h("div", h("div.of-set__label", label), h("div.of-set__hint", hint)), h("div.of-set__ctl", ctl));
   const draw = () => {
-    const count = app.extensions?.list().length ?? 0;
+    const n = app.extensions?.list().length ?? 0;
     el.replaceChildren(
-      h("div.of-set__row", h("div", h("div.of-set__label", "Installed extensions"), h("div.of-set__hint", app.extensions ? `${count} installed. Extensions add commands, panels, themes, templates and Vibe tools. They run in sandboxes and only get the permissions you approve.` : "Loading…")), h("div.of-set__ctl", button("Manage…", () => openExtensionManager(app), { icon: "puzzle" }))),
-      h("div.of-set__row", h("div", h("div.of-set__label", "Run extensions"), h("div.of-set__hint", "Turn this off to start OpenFini without any extension (safe mode). Takes effect after a reload.")), h("div.of-set__ctl", toggle(app.prefs.extensionsEnabled !== false, "Run extensions", (on) => app.setPref("extensionsEnabled", on)))),
-      h("div.of-set__row", h("div", h("div.of-set__label", "Developer mode"), h("div.of-set__hint", "Adds Load unpacked, hot reload and New extension to the manager.")), h("div.of-set__ctl", toggle(!!app.prefs.extDeveloper, "Developer mode", (on) => app.setPref("extDeveloper", on)))),
-      h("div.of-set__row", h("div", h("div.of-set__label", "Network access"), h("div.of-set__hint", "Extensions can only reach addresses they declared and you approved, and never while offline mode is on.")), h("div.of-set__ctl")),
+      row(t("Extensions"), app.extensions ? t("{n, plural, =0 {None installed.} one {# installed.} other {# installed.}} They add panels, commands, themes and assistant tools, run apart from the app and can do only what you allow.", { n }) : t("Loading…"), button(t("Manage…"), () => openExtensionManager(app), { icon: "puzzle" })),
+      row(t("Run extensions"), t("Turn this off to start OpenFini without any extension (safe mode). Takes effect after a reload."), toggle(app.prefs.extensionsEnabled !== false, t("Run extensions"), (on) => app.setPref("extensionsEnabled", on))),
+      row(t("Developer mode"), t("For people who write extensions: load a folder, follow its changes, start a new extension."), toggle(!!app.prefs.extDeveloper, t("Developer mode"), (on) => app.setPref("extDeveloper", on))),
+      row(t("Network access"), t("Extensions can only reach addresses they name and you allow, and never while offline mode is on."), null),
     );
   };
   draw();
   app.extensionsReady?.then(draw).catch(() => {});
   return el;
 }
-

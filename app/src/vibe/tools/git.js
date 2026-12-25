@@ -5,6 +5,7 @@ import { gitServiceFor } from "../../ui/code/git-service.js";
 import { getSecret } from "../../ui/code/secrets.js";
 import { confirmDialog } from "../../ui/dialogs.js";
 import { vibeStore } from "../store.js";
+import { hiddenFile } from "../disk-files.js";
 
 const clip = (s, n = 12000) => (s.length > n ? `${s.slice(0, n)}\n… (${s.length - n} more characters)` : s);
 
@@ -23,6 +24,12 @@ export function gitTools(app) {
     if (vibeStore.settings.approval === "auto" || vibeStore.settings.autoAllow.includes(name)) {
       if (!(await confirmDialog({ title: "Assistant request", message, ok: "Allow" }))) throw new Error("The person declined.");
     }
+  };
+  /** The branch and the address of the remote, for the question to the person. */
+  const remoteOf = async () => {
+    const s = await svc().catch(() => null);
+    const url = s?.repo.remotes()[0]?.url;
+    return url ? { url: url.replace(/^(\w+:\/\/)[^/@]*@/, "$1"), branch: s.repo.head().branch } : null;
   };
   const short = (st) => ({
     branch: st.branch || `(detached ${st.head?.slice(0, 7)})`,
@@ -47,17 +54,19 @@ export function gitTools(app) {
       path: S.str("File path; omit for all changed files"), staged: S.bool("Compare the staged version with HEAD"), commit: S.str("Show this commit's change instead (id or revision)"),
     }, [], async (a) => {
       const s = await svc();
+      const shown = (p) => !hiddenFile(app, s.web, p);
+      if (a.path && !shown(a.path)) throw new Error(`“${a.path}” usually holds keys or passwords, so it is not sent to the AI provider. Continue without it.`);
       if (a.commit) {
         const oid = s.repo.resolve(a.commit);
         if (!oid) throw new Error(`Unknown commit “${a.commit}”.`);
         const info = await s.commitInfo(oid);
-        const files = a.path ? info.changes.filter((c) => c.path === a.path) : info.changes;
+        const files = info.changes.filter((c) => (a.path ? c.path === a.path : shown(c.path)));
         const parts = [`${oid.slice(0, 7)} ${info.message.split("\n")[0]}`];
         for (const f of files.slice(0, 30)) parts.push(await s.unifiedDiff(f.path, { commit: oid }));
         return clip(parts.join("\n"));
       }
       const st = await s.refresh();
-      const list = a.path ? [a.path] : st.changes.map((c) => c.path);
+      const list = a.path ? [a.path] : st.changes.map((c) => c.path).filter(shown);
       const parts = [];
       for (const p of list.slice(0, 40)) {
         const c = st.changes.find((x) => x.path === p);
@@ -124,7 +133,10 @@ export function gitTools(app) {
       if (!token) throw new Error("No access token is saved for this remote. Ask the person to add one in Source Control > Remote.");
       const r = await s.push({ token });
       return { ok: true, message: r.message };
-    }, { needsApproval: () => "Push the current branch to the remote repository (network)?" }),
+    }, { needsApproval: async () => {
+      const r = await remoteOf();
+      return r ? `Push the branch “${r.branch}” to ${r.url} (network)?` : "Push the current branch to the remote repository (network)?";
+    } }),
 
     tool("git_pull", "Fetches the remote branch of the same name and merges it into the current branch.", {}, [], async () => {
       const s = await svc();
@@ -134,6 +146,9 @@ export function gitTools(app) {
       const token = await getSecret(`git:${new URL(remote.url).hostname}`);
       const r = await s.pull({ token });
       return r.result === "conflict" ? { result: "conflict", conflicts: r.conflicts } : { result: r.result };
-    }, { needsApproval: () => "Pull from the remote repository (network)?" }),
+    }, { needsApproval: async () => {
+      const r = await remoteOf();
+      return r ? `Pull the branch “${r.branch}” from ${r.url} (network)?` : "Pull from the remote repository (network)?";
+    } }),
   ];
 }

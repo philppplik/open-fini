@@ -8,8 +8,8 @@
   "additionalProperties": false,
   "definitions": {
     "localId": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$" },
-    "studio": { "enum": ["vector", "pixel", "layout", "code", "vibe"] },
-    "dockStudio": { "enum": ["vector", "pixel", "layout", "code"] },
+    "studio": { "enum": ["vector", "pixel", "layout", "code", "vibe", "office", "scene", "proto", "world"] },
+    "dockStudio": { "enum": ["vector", "pixel", "layout", "code", "office", "scene", "proto", "world"] },
     "path": { "type": "string", "maxLength": 200, "description": "Relative path inside the package (no .. or leading /)." },
     "iconName": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$", "description": "A Bootstrap Icons name such as puzzle." },
     "cssVars": {
@@ -37,6 +37,7 @@
     "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" },
     "description": { "type": "string", "maxLength": 300 },
     "icon": { "type": "string", "description": "A Bootstrap Icons name or a relative .png/.svg/.webp path." },
+    "preview": { "type": "string", "pattern": "\\.(png|svg|webp)$", "description": "A picture (2:1, e.g. 480 x 240) shown in the extension manager." },
     "homepage": { "type": "string", "format": "uri", "pattern": "^https://" },
     "license": { "type": "string", "maxLength": 40 },
     "repository": {},

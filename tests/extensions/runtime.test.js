@@ -5,7 +5,10 @@ import { History } from "../../app/src/core/history.js";
 import { buildPanelDocument, buildMainDocument, resolveRef, FRAME_CSP, MAIN_CSP, scriptUrl } from "../../app/src/extensions/html.js";
 import { RUNTIME_SRC } from "../../app/src/extensions/runtime-src.js";
 import { buildScaffold } from "../../app/src/extensions/scaffold.js";
-import { validateManifest } from "../../app/src/extensions/manifest.js";
+import { validateManifest, describePermission, shortTitle, STUDIO_IDS } from "../../app/src/extensions/manifest.js";
+import { localizeManifest } from "../../app/src/extensions/i18n.js";
+import { KIT_SRC } from "../../app/src/extensions/kit-src.js";
+import vm from "node:vm";
 
 const entry = (label, n = 1) => ({ label, ops: Array.from({ length: n }, () => ({ undo() {}, redo() {} })), bytes: 10, touched: new Set([label]), structure: label === "b" });
 
@@ -95,4 +98,56 @@ test("scaffolded extensions pass the manifest validator", () => {
   const custom = buildScaffold({ name: "X", mainJs: "// mine", commands: [{ title: "Run it" }] });
   assert.equal(custom.files["main.js"], "// mine\n");
   assert.equal(JSON.parse(custom.files["openfini-extension.json"]).contributes.commands[0].id, "run.it");
+});
+
+/** Starts the serialized runtime the way a background worker does. */
+function boot(config) {
+  const sent = [];
+  const ctx = vm.createContext({ postMessage: (m) => sent.push(m), addEventListener() {}, setTimeout, clearTimeout, TextEncoder, TextDecoder, Intl, console });
+  vm.runInContext(`const __OFX_CFG = ${JSON.stringify(config)}; globalThis.WorkerGlobalScope = class {}; ${RUNTIME_SRC}`, ctx);
+  return { openfini: ctx.openfini, sent };
+}
+
+test("openfini.i18n translates with the English text as the key, with parameters and plurals", () => {
+  const key = "{n, plural, one {# layer} other {# layers}} in {what}";
+  const { openfini } = boot({ id: "a.b", locale: "de-DE", messages: { Insert: "Einfügen", [key]: "{n, plural, one {# Ebene} other {# Ebenen}} in {what}" }, theme: {}, settings: {} });
+  assert.equal(openfini.i18n.locale, "de-DE");
+  assert.equal(openfini.i18n.t("Insert"), "Einfügen");
+  assert.equal(openfini.i18n.t("Not translated {x}", { x: 1 }), "Not translated 1");
+  assert.equal(openfini.i18n.t(key, { n: 1, what: "A" }), "1 Ebene in A");
+  assert.equal(openfini.i18n.t(key, { n: 1234, what: "A" }), "1.234 Ebenen in A");
+  assert.equal(openfini.kit, undefined, "a background script has no controls");
+});
+
+test("the kit is plain code that a panel document carries", () => {
+  assert.doesNotThrow(() => new vm.Script(KIT_SRC));
+  const files = { "p.html": new TextEncoder().encode("<body></body>") };
+  const doc = buildPanelDocument({ config: { id: "a.b" }, runtimeSrc: RUNTIME_SRC, kitSrc: KIT_SRC, html: "<body></body>", htmlPath: "p.html", files });
+  assert.match(doc, /k-field/, "with its styles");
+});
+
+test("a manifest is translated by its English texts; ids and texts for the model stay", () => {
+  const raw = { id: "a.b", name: "Tool", description: "Does it.", contributes: { commands: [{ id: "Go", title: "Go" }], vibeTools: [{ name: "go", description: "Go" }] } };
+  const files = { "locales/de.json": JSON.stringify({ Tool: "Werkzeug", "Does it.": "Macht es.", Go: "Los" }) };
+  const de = localizeManifest(raw, files, "de-AT");
+  assert.deepEqual([de.name, de.description, de.contributes.commands[0], de.contributes.vibeTools[0].description], ["Werkzeug", "Macht es.", { id: "Go", title: "Los" }, "Go"]);
+  assert.equal(localizeManifest(raw, files, "fr"), raw);
+});
+
+test("permissions are explained in words, with an icon the app has", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const p of ["document.read", "document.write", "ui", "storage", "files", "export", "vibe", "commands", "assets", "network:https://a.b"]) {
+    const d = describePermission(p);
+    assert.ok(d.label && d.text, p);
+    assert.ok(existsSync(new URL(`../../app/vendor/shoelace/assets/icons/${d.icon}.svg`, import.meta.url)), `${p}: icon ${d.icon}`);
+  }
+  assert.equal(shortTitle("Palette Pro: Check", "Palette Pro"), "Check");
+});
+
+test("a manifest can name every studio and a preview", () => {
+  const m = { id: "acme.kit", name: "X", version: "1.0.0", engines: { openfini: ">=0.4.0" }, preview: "preview.svg", permissions: [], contributes: { panels: [{ id: "p", title: "P", html: "p.html", studios: STUDIO_IDS.filter((s) => s !== "vibe") }] } };
+  const r = validateManifest(m, { hostVersion: "1.0.0" });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.manifest.preview, "preview.svg");
+  assert.equal(validateManifest({ ...m, preview: "../x.svg" }, { hostVersion: "1.0.0" }).ok, false);
 });

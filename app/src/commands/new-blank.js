@@ -13,6 +13,7 @@ const LABELS = {
   scene: N_("Blank Scene"),
   proto: N_("Blank Proto Design"),
   world: N_("Blank World Scene"),
+  sound: N_("Blank Sound"),
 };
 
 /** Office apps with a blank command: [kind, label, icon]. The apps themselves load on first use. */

@@ -21,7 +21,10 @@ export function createStatusBar(app) {
   // { icon: Bootstrap icon name }], tooltip, side: "left" | "right", priority, kind: "" | "warning" | "error", studios?, run? })
   const itemsL = h("span.of-status__items");
   const itemsR = h("span.of-status__items");
-  const el = h("footer.of-status", h("div.of-status__left", msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
+  const voiceText = h("span", t("Talk"));
+  const voice = h("button.of-status__item.of-status__voice", { type: "button", ...ta({ tip: "Talk to OpenFini", "aria-label": "Talk to OpenFini" }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
+  app.on("locale", () => (voiceText.textContent = t("Talk")));
+  const el = h("footer.of-status", h("div.of-status__left", msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", voice, itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
   function renderItems() {
     const all = [...(app.statusItems?.values() || [])].filter((it) => !it.studios || it.studios.includes(app.studio)).sort((a, b) => (b.priority || 0) - (a.priority || 0));
     for (const [box, side] of [[itemsL, "left"], [itemsR, "right"]]) {
@@ -95,7 +98,7 @@ export function createStatusBar(app) {
     zoomLabel.textContent = `${Math.round(v.zoom * 1000) / 10}%`;
     range.value = toSlider(v.zoom);
     const p = app.page;
-    info.textContent = p && app.studio !== "world" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: STUDIOS[app.studio].label, page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
+    info.textContent = p && app.studio !== "world" && app.studio !== "sound" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: STUDIOS[app.studio].label, page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
     perf.textContent = app.perf.low ? t("Low-power") : "";
   }
   for (const ev of ["view", "doc", "page", "studio", "prefs", "docchange", "codestatus", "codeui", "officestatus", "locale", "docs", "saved"]) app.on(ev, update);

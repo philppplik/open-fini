@@ -3,7 +3,7 @@
 // the render settings (quality tier, tone mapping, exposure). Every field is one operation (one undo step).
 //
 //   createScenePanel(ws) → { el, render(force?) }
-import { h } from "../../core/util.js";
+import { h, kids } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { ENV_TYPES, ENV_BG, RENDER_TIERS, TONE_MAPPINGS } from "../../engine/world/schema.js";
 import { sceneList, walk } from "../../engine/world/tree.js";
@@ -38,7 +38,7 @@ export function createScenePanel(ws) {
     const rs = s.render ? m.renders[s.render] : null;
     const envSet = (set, label = t("Environment"), unset) => env && ws.apply({ op: "env.update", id: env.id, set, ...(unset ? { unset } : {}) }, label);
     const rSet = (set) => rs && ws.apply({ op: "render.update", id: rs.id, set }, t("Render settings"));
-    el.replaceChildren(
+    el.replaceChildren(...kids(
       section(
         t("Scene"),
         scenes.length > 1 ? selectField(t("Scene shown"), s.id, scenes.map((x) => ({ value: x.id, label: x.name || x.id })), (v) => ws.setScene(v)) : null,
@@ -70,7 +70,7 @@ export function createScenePanel(ws) {
           )
         : null,
       animationSection(ro),
-    );
+    ));
   }
 
   function animationSection(ro) {

@@ -18,6 +18,7 @@ import { importFig, looksLikeFig } from "./fig.js";
 import { createBuilder, spec, ImportReport, ImportError, sniffImage, imageSize, offsetOps, intoParent, r2, cleanName, IMPORT_LIMITS } from "./common.js";
 import { applyAll } from "../ops.js";
 import { emptyDocument } from "../schema.js";
+import { textOf as textBytes } from "../../../core/text-encoding.js";
 
 export { ImportError, IMPORT_LIMITS };
 /** Why a `.fig` file was refused while the Labs switch is off. */
@@ -26,7 +27,7 @@ export const FORMATS = Object.freeze(["html", "svg", "sketch", "penpot", "fig", 
 /** File extensions per format (file pickers, drag and drop, the CLI). */
 export const EXTENSIONS = Object.freeze({ html: ["html", "htm", "xhtml"], svg: ["svg"], sketch: ["sketch"], penpot: ["penpot"], fig: ["fig"], image: ["png", "jpg", "jpeg", "gif", "webp", "avif"] });
 
-const decode = (bytes) => new TextDecoder().decode(bytes);
+const decode = textBytes; // UTF-8, UTF-16 with a byte order mark, else Windows-1252
 
 /** The format of a file from its name and first bytes. */
 export function detectFormat(name = "", bytes = null) {

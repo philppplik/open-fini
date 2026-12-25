@@ -15,6 +15,7 @@ import { OFFICE_STUDIO } from "./office.js";
 import { SCENE_STUDIO } from "./scene.js";
 import { installProtoLabs } from "./proto.js";
 import { installWorldLabs } from "./world.js";
+import { installSoundLabs } from "./sound.js";
 
 export { STUDIOS, registerStudio, listStudios, studioIds, getStudio, hasStudio, onStudioRegistered, dockDef, dockKeys, dockKeyOf } from "./registry.js";
 import { STUDIOS } from "./registry.js";
@@ -125,6 +126,8 @@ export function registerAllTools(app) {
   installProtoLabs(app, { registerStudio, hasStudio });
   // World Studio (studios/world.js): the same with Settings ▸ Labs ▸ World Studio
   installWorldLabs(app, { registerStudio, hasStudio });
+  // Sound Studio (studios/sound.js): the same with Settings ▸ Labs ▸ Sound Studio
+  installSoundLabs(app, { registerStudio, hasStudio });
   for (const C of CORE_TOOLS) app.registerTool(C);
   for (const set of TOOL_SETS) for (const C of set) app.registerTool(C);
 }
