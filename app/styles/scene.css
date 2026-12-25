@@ -239,7 +239,7 @@
 .of-scene-tpl__search { flex: none; margin: 6px; }
 .of-scene-tpl__tabs { flex: none; display: flex; gap: 2px; margin: 6px 6px 0; padding: 2px; border-radius: var(--of-radius-sm, 4px); background: var(--of-bg-input, rgba(127, 127, 127, 0.14)); }
 .of-scene-tpl__tabs button { flex: 1; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--of-text-dim); font: inherit; cursor: pointer; }
-.of-scene-tpl__tabs button[aria-pressed="true"] { background: var(--of-bg-hover, rgba(127, 127, 127, 0.3)); color: var(--of-text); font-weight: 600; }
+.of-scene-tpl__tabs button[aria-pressed="true"] { background: var(--of-bg-raised); color: var(--of-text); font-weight: 600; }
 .of-scene-tpl__tabs button:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
 .of-scene-tpl__card.is-asset .of-scene-tpl__pic { aspect-ratio: 1.25; background: #66758a; }
 .of-scene-tpl__list { flex: 1; overflow: auto; padding: 0 8px 12px; }

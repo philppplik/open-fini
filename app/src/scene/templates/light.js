@@ -11,7 +11,7 @@ function light(S) {
   const c = [S.color("c1", L("Light 1", "Licht 1"), "#FF5C39"), S.color("c2", L("Light 2", "Licht 2"), "#FF9BD2"), S.color("c3", L("Light 3", "Licht 3"), "#4B3BFF")];
   const ink = S.color("ink", L("Text", "Schrift"), "#FFFFFF");
   const title = S.words("title", L("Title", "Titel"), L("Slow light", "Langsames Licht"));
-  const sub = S.words("sub", L("Line below", "Zeile darunter"), L("A film by Noa Berg", "Ein Film von Noa Berg"));
+  const sub = S.words("sub", L("Line below", "Zeile darunter"), L("A film by Noa", "Ein Film von Noa"));
   S.solid(back);
   const R = Math.max(W, H);
   const orb = (color, d, x0, y0, x1, y1, at, o = 1) => S.circle(R * d, { x: k([0, x0 * W, E.sway], [dur, x1 * W]), y: k([0, y0 * H, E.sway], [dur, y1 * H]), fill: color, fill2: color.a("00"), grad: "radial", s: k([at, 0.4, E.out], [at + 2.4, 1, E.sway], [dur, 1.15]), opacity: k([at, 0], [at + 1.4, o]) });
@@ -86,7 +86,7 @@ function vinyl(S) {
   const ink = S.color("ink", L("Text", "Schrift"), "#201A12");
   const label = S.color("label", L("Label on the record", "Etikett der Platte"), "#E5442B");
   const song = S.words("song", L("Song", "Titel"), L("Late summer", "Spätsommer"));
-  const artist = S.words("artist", L("Artist", "Künstler"), "Noa Berg");
+  const artist = S.words("artist", L("Artist", "Künstler"), L("Noa and the Lamps", "Noa und die Lampen"));
   const pic = S.media("cover", L("Cover (picture)", "Cover (Bild)"));
   const D = S.wide ? H * 0.9 : W * 0.9;
   const x = S.wide ? W * 0.31 : cx;

@@ -8,7 +8,7 @@ function app(S) {
   const ink = S.color("ink", L("Text", "Schrift"), "#16201C");
   const main = S.color("accent", L("Main color", "Hauptfarbe"), "#15694F");
   const warm = S.color("second", L("Second color", "Zweite Farbe"), "#FFA62B");
-  const name = S.words("name", L("App name", "Name der App"), "Tagwerk");
+  const name = S.words("name", L("App name", "Name der App"), L("Your app", "Deine App"));
   const claims = S.words("claims", L("Claims (one per line)", "Aussagen (eine pro Zeile)"), L("Plan your day.\nSee what counts.\nFinish early.", "Plane deinen Tag.\nSieh, was zählt.\nMach früher Schluss."), { lines: true });
   const tasks = S.words("tasks", L("Entries on the screen (one per line)", "Einträge im Display (eine pro Zeile)"), L("Call Mia\nSketch the poster\nWater the plants", "Mia anrufen\nPlakat skizzieren\nPflanzen gießen"), { lines: true });
   const value = S.number("value", L("Percent on the second screen", "Prozent im zweiten Display"), 82, { min: 0, max: 100 });

@@ -268,7 +268,7 @@ when-to-use: make a promo, intro, opener, end card, product video, event video, 
 - A 9:16 film: keep words out of the lowest quarter, where apps place their buttons.
 
 ## Verify
-scene_render_frame with two or three times per template: words complete, nothing cut off, colors belong together. scene_controls shows what is still an example.
+scene_render_frame (your screenshot) with two or three times per template: words complete, nothing cut off, colors belong together. scene_controls shows what is still an example.
 `;
 
 const DATA_STORY = `---
@@ -297,7 +297,7 @@ when-to-use: animated chart, chart video, data story, show these numbers, Diagra
 - Round a value and the parts no longer add up to 100: say "about" or keep a decimal.
 
 ## Verify
-scene_render_frame during the build, at rest and at the end: labels do not overlap, every value is readable at phone size, the numbers equal the input.
+scene_render_frame (your screenshot) during the build, at rest and at the end: labels do not overlap, every value is readable at phone size, the numbers equal the input.
 `;
 
 const DRAWN = `---
@@ -329,7 +329,7 @@ when-to-use: animate a logo, logo reveal, icon animation, 2D animation, draw a l
 - Turning a part around the wrong point: set its anchor or parent it to a null at the joint.
 
 ## Verify
-scene_render_frame every 0.2 seconds over the fastest second: no jumps, no gaps between parts, nothing cut off at the edge.
+scene_render_frame (your screenshot) every 0.2 seconds over the fastest second: no jumps, no gaps between parts, nothing cut off at the edge.
 `;
 
 export const SCENE_SKILLS = [ROUGH_CUT, CAPTIONS, SOCIAL, TITLE, LOWER_THIRD, SLIDESHOW, BEAT_EDIT, SUMMARY, TEMPLATES, DATA_STORY, DRAWN];

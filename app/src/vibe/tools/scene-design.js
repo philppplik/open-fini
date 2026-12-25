@@ -41,7 +41,7 @@ export function sceneDesignTools(app) {
       preset: S.str("Animation", { enum: ["rise-letters", "rise-words", "rise-lines", "drop-letters", "soft-words", "focus-letters", "pop-words", "pop-letters", "swing-letters", "slam-words", "from-center", "slide-lines", "typewriter", "highlight-words", "wave", "sway", "none"] }),
       by: S.str("Piece", { enum: ["char", "word", "line", "all"] }), order: S.str("Order of the pieces", { enum: ["forward", "reverse", "center", "edges", "random"] }),
       dur: S.num("Seconds each piece takes"), step: S.num("Seconds between pieces"), at: S.num("Delay in seconds"),
-      count: { type: "object", properties: { from: S.num("Start (default 0)"), to: S.num("End"), dur: S.num("Seconds"), delay: S.num("Seconds before it starts"), dec: S.num("Decimals"), pre: S.str("Before the number"), post: S.str("After the number"), grp: S.str("Thousands separator") }, required: ["to"] },
+      count: { type: "object", description: "Counts from one number to another", properties: { from: S.num("Start (default 0)"), to: S.num("End"), dur: S.num("Seconds"), delay: S.num("Seconds before it starts"), dec: S.num("Decimals"), pre: S.str("Before the number"), post: S.str("After the number"), grp: S.str("Thousands separator") }, required: ["to"] },
       accent: S.str("Color of *marked* words"), caps: S.bool("Capital letters"),
     }, ["ids"], (a) => sceneEdit(app, "Text Animation", async (m) => (await de()).textMotion(m, a))),
 
