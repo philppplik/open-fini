@@ -597,6 +597,7 @@ export class VibeSession extends Emitter {
         return { name: skill.name };
       },
       ask: (q) => this.#ask(q),
+      suggest: this.hidden ? null : (card) => this.emit("suggestion", card),
       // the card answers with { plan, edited }, or null for "not now"; the write lock is not held meanwhile (see #wrap)
       proposePlan: (plan) => new Promise((resolve) => {
         const endWait = this.status_.wait("question", { question: plan.title });

@@ -162,7 +162,7 @@ export function scriptTools(app, ctx) {
       if (a.names?.length) return { tools: a.names.map((n) => tsSignature(lookup(n), { full: true })).join("\n\n") };
       if (!a.query && !a.group) return { groups: Object.fromEntries(Object.entries(TOOL_GROUPS).map(([g, names]) => [g, names.join(", ")])), note: "Call find_tools with a query, a group or names for signatures." };
       const hits = searchTools(all, a.query, { group: a.group, groups: TOOL_GROUPS, limit: a.limit || 12 });
-      if (!hits.length) return { tools: "", note: "Nothing matched. Call find_tools without arguments to see the groups." };
+      if (!hits.length) return { tools: "", note: "Nothing matched. Call find_tools without arguments to see the groups. If OpenFini really cannot do it, call_tool suggest_capability shows what could be added." };
       return { count: hits.length, tools: hits.map((h) => `/* ${h.group}${h.tool.readOnly ? ", read-only" : ""} */ ${tsSignature(h.tool)}`).join("\n") };
     }, { readOnly: true }),
 

@@ -1,4 +1,5 @@
 // Tools about the assistant itself: knowledge search, memory, skills, asking the user, planning, building new tools.
+import { vibeStore } from "../store.js";
 import { tool, S } from "./helpers.js";
 
 export function metaTools(app, ctx) {
@@ -73,6 +74,21 @@ export function metaTools(app, ctx) {
       if (r.parked) return { parked: true, id: r.id, goOnWith: r.assumption, note: "The user wants you to work through. The question is noted and shown at the end with this assumption. Go on with it. It is not a permission: actions that need approval still ask." };
       return { answer: r.answer };
     }, { waitsForUser: true }),
+
+    tool("suggest_capability", "Shows the user a card with an extension, service (MCP server), model or setting that would make something possible which OpenFini cannot do now, for example AI video. Only after you made sure with find_tools that no tool does it. It installs and connects nothing: the user decides, so go on with what is possible without it. Without id it returns the list to choose from. At most once per thing.", {
+      id: S.str("Id from the list"),
+      reason: S.str("One sentence for the user: what they could do with it in this job", { maxLength: 300 }),
+    }, [], async (a) => {
+      const m = await import("../capability-list.js");
+      if (!a.id) return { list: m.capabilityLines() };
+      const card = m.suggestion(a.id, a.reason);
+      if (!card) throw new Error(`There is nothing called “${a.id}” in the list. Choose one of:\n${m.capabilityLines()}`);
+      const address = card.open.address;
+      if (card.kind === "mcp" && vibeStore.mcpServers.some((x) => x.enabled !== false && String(x.url).replace(/\/+$/, "") === address.replace(/\/+$/, ""))) return { connected: true, note: `${card.name} is already connected. Find its tools with find_tools.` };
+      if (!ctx.suggest) throw new Error("No card can be shown here. Mention it in your answer.");
+      ctx.suggest(card);
+      return { shown: card.name, note: "The user sees a card with cost and privacy. Nothing was installed or connected." };
+    }, { readOnly: true }),
 
     tool("update_plan", "Shows the user a short checklist of the steps of one small job. For work with many parts use task_ledger: it also records what must be true at the end, is kept when the conversation is shortened, and is checked before the job counts as done.", {
       steps: { type: "array", items: { type: "object", properties: { text: { type: "string" }, status: { type: "string", enum: ["pending", "active", "done"] } }, required: ["text", "status"] }, minItems: 1, description: "Every step with its status" },

@@ -479,6 +479,7 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
       "- Name layers and files so that the user finds them. Units are pixels, origin top-left, colors hex (#rrggbb), unless a tool says otherwise.",
       "- Load a skill with use_skill when one matches the task (logo, social post, landing page and so on) and follow it.",
       "- Use remember for lasting preferences of the user, and search_knowledge when the answer may be in their project documents.",
+      "- When OpenFini cannot do something at all, say so and point to what could be added with suggest_capability (through call_tool when it is not in your list).",
       "- If the user declines an approval, do not retry the same action; offer an alternative.",
       "- At the end say in a few lines what you made, what you decided and what is open. No long recaps.",
     ].join("\n"),
