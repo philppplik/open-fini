@@ -10,6 +10,7 @@ import { renderToCanvas } from "../../engine/backends/canvas.js";
 import { createTable, parseTextMatrix } from "../../engine/layout/table-model.js";
 import { renderTable } from "../../engine/layout/table-render.js";
 import { PRESET_IDS, TABLE_PRESETS } from "../../engine/layout/table-styles.js";
+import { PALETTE_LABELS } from "./palette-labels.js";
 import { CHART_PRESETS, PALETTE_IDS, PALETTES, chartFromPreset, dataToMatrix, matrixToData, resolveData, normalizeChart } from "../../engine/layout/chart-data.js";
 import { renderChart } from "../../engine/layout/chart-render.js";
 import { addTableNode, addChartNode, editChart, listTables, linkChart, setChartMatrix, isTable } from "../../core/data-nodes.js";
@@ -90,7 +91,7 @@ export function insertDialog(app, tab = "table") {
       }
     };
     fill();
-    const pal = selectField({ label: "Colors", value: st.palette, options: PALETTE_IDS.map((id) => ({ value: id, label: `${id[0].toUpperCase()}${id.slice(1)}` })), onChange: (v) => ((st.palette = v), fill()) });
+    const pal = selectField({ label: "Colors", value: st.palette, options: PALETTE_IDS.map((id) => ({ value: id, label: tr(PALETTE_LABELS[id] || id) })), onChange: (v) => ((st.palette = v), fill()) });
     const swatches = h("div.of-datadlg__swatches", PALETTES[st.palette].map((c) => h("span", { style: { background: c } })));
     pal.select.addEventListener("sl-change", () => swatches.replaceChildren(...PALETTES[st.palette].map((c) => h("span", { style: { background: c } }))));
     const parts = [grid, h("div.of-row", pal.el, swatches)];

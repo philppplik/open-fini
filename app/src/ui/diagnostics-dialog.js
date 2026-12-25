@@ -388,15 +388,15 @@ export function troubleshootingDialog(app, tab = "log") {
     verbose.addEventListener("sl-change", () => app.setPref("verboseLogging", verbose.checked));
     panel.append(
       act(t("Copy diagnostic report"), t("Environment, problems and the recent log as text, with secrets removed. Paste it into a bug report."), "Copy report", () => copyReport(app), { primary: true }),
-      act(t("Save diagnostic bundle"), t("A ZIP with the report, environment, redacted logs and a list of what is stored on this device. Never contains documents, API keys or chats."), "Save .zip", () => saveBundle(app, "zip")),
+      act(t("Save diagnostic bundle"), t("A ZIP with the report, environment, redacted logs and a list of what is stored on this device. Never contains documents, API keys or chats."), t("Save .zip"), () => saveBundle(app, "zip")),
       act(t("Save as JSON"), t("The same bundle as a single JSON file."), "Save .json", () => saveBundle(app, "json")),
-      act(t("Report an issue on GitHub"), t("Opens a prefilled bug report after showing you exactly what it contains."), "Report…", () => reportIssueDialog(app)),
+      act(t("Report an issue on GitHub"), t("Opens a prefilled bug report after showing you exactly what it contains."), t("Report…"), () => reportIssueDialog(app)),
       act("Restart in safe mode", t("Starts without restoring your session, with extensions and AI off, and without applying saved settings. Nothing is deleted."), "Restart in safe mode", async () => {
         if (app.docs.some((d) => !d.saved) && !(await confirmDialog({ title: "Restart in safe mode", message: "Unsaved changes stay in the autosaved copy on this device but will not be restored in safe mode. Restart now?", ok: "Restart" }))) return;
         if (app.prefs.autosave) await app.autosaveNow?.();
         restartInSafeMode();
       }),
-      act("Reset app data", t("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps. Guidance and options inside."), "Reset…", () => resetAppDataDialog(app), { danger: true }),
+      act("Reset app data", t("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps. Guidance and options inside."), t("Reset…"), () => resetAppDataDialog(app), { danger: true }),
       h("div.of-diag__act", h("div", h("strong", t("Verbose logging")), h("p.of-hint", t("Also record debug-level messages. Useful when you were asked to reproduce a problem. Slightly more memory."))), verbose),
     );
   }

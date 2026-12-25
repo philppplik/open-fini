@@ -57,6 +57,7 @@ export const IMPLICIT = [
   // capability definitions: labels, confirmations and messages, marked with a local N_ (they run without the i18n runtime)
   // extension permissions in plain words, marked with a local N_ (the validator also runs without the i18n runtime)
   { test: (p) => p === "extensions/manifest.js", re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
+  { test: (p) => p.startsWith("capabilities/defs/"), re: new RegExp(String.raw`\bnew CapabilityError\("\w+", (?:on === m \? )?${STR}`, "g") }, // menu commands show them in a message
   { test: (p) => p.startsWith("capabilities/defs/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p.startsWith("commands/"), re: new RegExp(String.raw`\bregisterCommand\(\s*"[\w.\-]+"\s*,\s*\{\s*label:\s*${STR}`, "g") },
   // the short helpers of the command files (`refine("select.grow", "Grow…", …)`): a dotted command id, then its label
@@ -113,7 +114,8 @@ const Q = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')`;
 const fields = (names) => new RegExp(String.raw`(?<![\w$])(?:${names}):\s*${Q}`, "g");
 const DATA = [
   { test: (p) => p.startsWith("studios/tools/"), re: new RegExp(String.raw`\bstatic label = ${Q}`, "g") },
-  { test: (p) => p === "engine/pixel/effects-catalog.js", re: new RegExp(String.raw`(?<=: |, )(?:"[\w-]+"|\w+): ${Q}`, "g") },
+  { test: (p) => p === "engine/web/syntax-themes.js", re: /"(High Contrast \w+)"/g }, // the other themes have names of products
+  { test: (p) => p === "engine/pixel/effects-catalog.js", re: new RegExp(String.raw`(?<=: |, |\{ |^ {6})(?:"[\w-]+"|\w+): ${Q}`, "gm") },
   { test: (p) => p === "engine/pixel/effects-catalog.js", re: /^ {4}(?=(\w+): \{)/gm },
   { test: (p) => p === "engine/pixel/histogram-analysis.js", re: new RegExp(String.raw`\bissues\.push\(\s*${Q}`, "g") },
   { test: (p) => p === "engine/layout/table-styles.js" || p === "engine/layout/chart-data.js", re: new RegExp(String.raw`(?<=^\s*(?:\w+: )?\{ (?:id: '[\w-]+', )?)name: ${Q}`, "gm") },

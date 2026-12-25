@@ -232,6 +232,10 @@ function sinkOf(node, text) {
       if (!Object.hasOwn(TEXT_CALLS, callee) || i < TEXT_CALLS[callee]) return null;
       return { name: `${callee}()`, direct: /^(h|append|prepend|replaceChildren)$/.test(callee) };
     }
+    if (up.name === "PropertyDeclaration") {
+      const key = up.getChild("PropertyDefinition");
+      return key && key.from !== at.from && TEXT_KEYS.has(src(key)) ? { name: `static ${src(key)} =` } : null;
+    }
     if (up.name === "AssignmentExpression") {
       const left = up.firstChild;
       const prop = left.name === "MemberExpression" && src(left).split(".").pop();

@@ -19,7 +19,7 @@ import { installState, officeFixture } from "../tests/journeys/lib.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Commands that leave the page, need a person or take the app apart. */
-const SKIP = /reload|safeMode|resetApp|print|quit|fullscreen|popout|newWindow|closeAll|present|signIn|desktop|lock$|theme|language|preferences|placeFiles/i;
+const SKIP = /^voice\.|reload|safeMode|resetApp|print|quit|fullscreen|popout|newWindow|closeAll|present|signIn|desktop|lock$|theme|language|preferences|placeFiles/i;
 
 /** Things that are the same in every language or that belong to the test document. */
 const SAME = [
@@ -31,6 +31,9 @@ const SAME = [
   /^(Lab|HSL|HSB|fx)\b/, // color modes, function bar
   /^x\d\b|^[·\s]*x\d\.\w+$/, // the test documents
   /^\{\w+\}/, // file name pattern
+  /^((Vector|Pixel|Layout|Code|Vibe|Office|Scene|Proto|World)([, ·]+|$))+$/, // studios
+  /^(Dark Plus|Light Plus|Monokai|One Dark|Dracula|GitHub (Dark|Light)|Solarized (Dark|Light)|Nord|Night Owl|Gruvbox Dark|Tomorrow Night|Catppuccin Mocha|Quiet Light)$/, // color schemes
+  /^(latexmk|(pdf|xe|lua)latex|tectonic|Microsoft [A-Z][a-z]+)\b/, // TeX programs, voices of Windows
 ];
 
 const page = {
@@ -237,15 +240,17 @@ const page = {
     const doc = window.openfini.doc;
     for (const e of doc?.history?.entries || []) if (e.label) window.crawl.add((await import("/src/i18n/index.js")).tm?.(e.label) ?? e.label, null, "step name", area);
   },
-  settings: async function () {
+  settingIds: async () => (await import("/src/ui/settings-dialog.js")).settingsSections(window.openfini).map((s) => s.id),
+  settings: async function (id) {
     const app = window.openfini;
     const { settingsSections, settingsDialog } = await import("/src/ui/settings-dialog.js");
-    for (const s of settingsSections(app)) {
+    for (const s of settingsSections(app).filter((x) => x.id === id)) {
       settingsDialog(app, s.id);
       await new Promise((r) => setTimeout(r, 500));
       window.crawl.scan(`settings ${s.id}`);
       for (const d of document.querySelectorAll("sl-dialog[open] details:not([open]), sl-dialog[open] sl-details:not([open])")) d.open = true;
       for (const tab of document.querySelectorAll("sl-dialog[open] [role=tab], sl-dialog[open] sl-tab")) {
+        if (tab.id === "of-vset-voice") continue; // the speech functions end the page of a headless browser
         tab.click();
         await new Promise((r) => setTimeout(r, 200));
         window.crawl.scan(`settings ${s.id}`);
@@ -319,7 +324,12 @@ async function crawlArea(browser, name, def, base, catalog, cut) {
     await j.eval(page.view, name);
     await j.eval(page.contexts, name);
     if (def.panels) await j.eval(page.panels);
-    if (def.settings) await j.eval(page.settings);
+    if (def.settings) {
+      for (const id of await j.eval(page.settingIds)) {
+        const ok = await Promise.race([j.eval(page.settings, id), sleep(20000).then(() => "no answer")]);
+        if (ok === "no answer") console.log(`  settings ${id}: no answer`);
+      }
+    }
     if (def.commands) {
       for (const dialogs of cut ? [true] : [true, false]) {
         for (const id of (await j.eval(page.commandIds, dialogs)).filter((x) => !SKIP.test(x))) {
@@ -333,7 +343,7 @@ async function crawlArea(browser, name, def, base, catalog, cut) {
   } catch (err) {
     console.log(`  ${name}: ${err.message.split("\n")[0]}`);
   } finally {
-    for (const [k, v] of (await j.eval(() => [...window.crawl.seen]).catch(() => []))) found.set(k, v);
+    for (const [k, v] of await Promise.race([j.eval(() => [...window.crawl.seen]).catch(() => []), sleep(10000).then(() => [])])) found.set(k, v);
     await p.close().catch(() => {});
   }
   return { found, ran };
@@ -357,6 +367,7 @@ export async function crawl({ root = join(repo, "app"), words = [], names = [], 
         if (all.has(text)) continue;
         if (!cut && (isName(text) || names.includes(text) || SAME.some((re) => re.test(text)))) continue;
         all.set(text, where);
+        console.log(`${JSON.stringify(text)}\t${where}`);
         n++;
       }
       console.log(`${name}: ${n} new texts, ${ran} commands (${Math.round((Date.now() - t0) / 1000)} s)`);
@@ -376,6 +387,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const c = args.indexOf("--cut");
   const cut = c >= 0 ? Number(args.splice(c, 2)[1]) || 1280 : 0;
   const all = await crawl({ root, words: args, cut });
-  for (const [text, where] of all) console.log(`${JSON.stringify(text)}\t${where}`);
   console.log(cut ? `${all.size} places are cut off at ${cut} px.` : `${all.size} visible texts did not come from the catalog.`);
 }

@@ -53,7 +53,7 @@ export function sectionResetButton(app, section, rerender) {
 
 /** A row with a native select; options [{value,label}]. */
 export function selectItem(key, label, options, hint, extra = {}) {
-  return { type: "custom", key, label, hint, render: (app, rerender) => rowFor(app, { key, label, hint, ...extra }, rerender, selectControl(app, key, options, extra, rerender)) };
+  return { type: "custom", key, label, hint, render: (app, rerender) => rowFor(app, { key, label, hint, ...extra }, rerender, selectControl(app, key, options, { label, ...extra }, rerender)) };
 }
 
 /** A row with a color input and a "Default" button (empty string = default). */

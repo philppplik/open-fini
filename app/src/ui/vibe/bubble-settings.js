@@ -97,7 +97,7 @@ export function bubbleSettingsPane(app) {
     const tailOn = state.shape === "speech" || state.shape === "thought";
     const custom = state.preset === "custom";
     const fallback = (k) => (preview.style.getPropertyValue(`--of-bub-${k}-surface`) || "#4f46e5").trim();
-    controls.replaceChildren(
+    controls.replaceChildren(...[
       row(t("Shape"), select("shape", SHAPES, t("Bubble shape"))),
       tailOn ? row(t("Tail"), sw("tail", t("Show the tail")), select("tailSide", [["sender", N_("Towards the author")], ["left", N_("Always left")], ["right", N_("Always right")]], t("Tail side"))) : null,
       state.shape === "rounded" || state.shape === "speech" ? row(t("Corner radius"), ...range("radius", 0, 32, t("Corner radius"))) : null,
@@ -111,7 +111,7 @@ export function bubbleSettingsPane(app) {
       row(t("Chat text size"), ...range("fontSize", 12, 20, t("Chat text size"))),
       row(t("Avatars"), sw("avatars", t("Show the assistant's avatar"))),
       h("div.of-bubset__row", h("span"), reset),
-    );
+    ].filter(Boolean));
     paint();
   }
   const root = h("div.of-bubset__root", previewWrap, controls);

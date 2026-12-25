@@ -296,7 +296,8 @@ export function createRulers(pv) {
     markKey = key;
     empty(marks);
     markEls = list.map((m) => {
-      const b = h("button.of-ruler__mark", { type: "button", class: m.source === "css" ? "css" : "", "data-px": String(m.px), ...ta({ "aria-label": `${tm(m.label)} px`, tip: t("{label} px: click to set the width", { label: t(m.label) }) }) });
+      const label = m.source === "config" ? m.label.replace(/^.*(?= \d+$)/, (name) => t(name)) : tm(m.label);
+      const b = h("button.of-ruler__mark", { type: "button", class: m.source === "css" ? "css" : "", "data-px": String(m.px), ...ta({ "aria-label": `${label} px`, tip: t("{label} px: click to set the width", { label }) }) });
       b.addEventListener("click", () => pv.resizeTo({ w: m.px }, { snap: false }));
       marks.append(b);
       return { b, px: m.px };

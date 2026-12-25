@@ -1,10 +1,10 @@
 // A one-shot sampling tool used by the Levels / Curves eyedroppers: the next click on the canvas calls `cfg.onPick`.
-import { t as tr } from "../../i18n/index.js";
+import { N_, t as tr } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 
 export class AdjustPickerTool extends Tool {
   static id = "adjust-picker";
-  static label = "Sample Image";
+  static label = N_("Sample Image");
   static icon = "eyedropper";
   static shortcut = "";
   static studios = ["pixel", "vector", "layout"];

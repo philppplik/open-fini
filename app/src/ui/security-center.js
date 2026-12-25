@@ -179,12 +179,12 @@ function checkPanel(app, rerenderSection) {
       return h(`div.of-sec__row.lv-${x.level}`, h("sl-icon", { name: icon, "aria-hidden": "true" }), h("div", h("div", h("span.of-sec__lv", tr(label)), " ", h("strong", tm(x.label))), h("div.of-hint", tm(x.detail)), f ? button(f[0], f[1]) : null));
     });
     const exts = o.status.extensions;
-    host.replaceChildren(
+    host.replaceChildren(...[
       h("p.of-sec__sum", { role: "status" }, c.warn ? tr("{n, plural, one {# item} other {# items}} need attention, {ok} fine.", { n: c.warn, ok: c.ok }) : tr("Nothing needs attention ({ok} checks fine).", { ok: c.ok })),
       ...rows,
       exts.length ? h("details.of-sec__ext", h("summary", tr("Extension permissions")), h("ul", exts.map((e) => h("li", h("strong", e.name), ` ${e.version} — ${e.enabled ? tr("enabled") : tr("disabled")}: ${e.permissions.length ? e.permissions.join(", ") : tr("no special permissions")}`)))) : null,
       h("div.of-sec__acts", button(tr("Run the check again"), draw)),
-    );
+    ].filter(Boolean));
   };
   draw();
   return host;
@@ -337,7 +337,7 @@ export function securitySection(app) {
       { title: tr("Integrity"), items: [custom("Integrity self-check", "verify app files hashes manifest", () => integrityControls())] },
       {
         title: "Reset",
-        items: [action(t("Reset all settings"), t("Restores every setting in this dialog to its default. Your documents are not touched."), "Reset…", async () => { if (await confirmDialog({ title: "Reset settings", message: "Restore all settings to their defaults?", ok: "Reset", danger: true })) { app.resetPrefs(); app.toast(tr("Settings reset."), "success", 1800); } }, true)],
+        items: [action(t("Reset all settings"), t("Restores every setting in this dialog to its default. Your documents are not touched."), tr("Reset…"), async () => { if (await confirmDialog({ title: "Reset settings", message: "Restore all settings to their defaults?", ok: "Reset", danger: true })) { app.resetPrefs(); app.toast(tr("Settings reset."), "success", 1800); } }, true)],
       },
     ],
   };
@@ -368,14 +368,14 @@ export function troubleshootingSection(app) {
         items: [
           action(t("Copy diagnostic report"), t("Environment, problems and recent log as text, with secrets removed."), "Copy", () => app.run("help.copyReport")),
           action(t("Save diagnostic bundle"), t("A ZIP with the report, environment, redacted logs and a list of stored data. Never documents, keys or chats."), "Save…", () => app.run("help.saveBundle")),
-          action(t("Report an issue"), t("Opens a prefilled GitHub bug report after showing you exactly what it contains."), "Report…", () => app.run("help.issues")),
+          action(t("Report an issue"), t("Opens a prefilled GitHub bug report after showing you exactly what it contains."), tr("Report…"), () => app.run("help.issues")),
         ],
       },
       {
         title: tr("Recover"),
         items: [
           action("Restart in safe mode", t("Starts without restoring your session, with extensions and AI off, and without applying saved settings. Nothing is deleted."), t("Restart…"), () => app.run("help.safeMode")),
-          action("Reset app data", t("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps."), "Reset…", () => app.run("help.resetData"), true),
+          action("Reset app data", t("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps."), tr("Reset…"), () => app.run("help.resetData"), true),
         ],
       },
     ],

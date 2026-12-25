@@ -6,6 +6,7 @@ import { numField, selectField, switchField, button, segmented, colorField, sect
 import { isChart, editChart } from "../../core/data-nodes.js";
 import * as A from "../../core/table-actions.js";
 import { PRESET_IDS, TABLE_PRESETS, resolveStyle } from "../../engine/layout/table-styles.js";
+import { PALETTE_LABELS } from "./palette-labels.js";
 import { CHART_TYPES, PALETTE_IDS, normalizeChart, resolveData, describeChart, paletteOf } from "../../engine/layout/chart-data.js";
 import { rangeName } from "../../engine/layout/format.js";
 
@@ -258,7 +259,7 @@ export function createDataPanel(app) {
     const fsuf = textField({ label: tr("Suffix"), value: fnum("suffix") || "", onCommit: (v) => setFmt({ suffix: v }) });
     bind(() => (ftype.set((chart().options.numFmt || {}).type || "auto"), fdec.set(fnum("decimals") ?? 0), fpre.set(fnum("prefix") || ""), fsuf.set(fnum("suffix") || "")));
     // colors
-    const pal = selectField({ label: tr("Palette"), value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: id[0].toUpperCase() + id.slice(1) })), onChange: (v) => opt("palette", v, "Chart Palette") });
+    const pal = selectField({ label: tr("Palette"), value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: tr(PALETTE_LABELS[id] || id) })), onChange: (v) => opt("palette", v, "Chart Palette") });
     const strip = h("div.of-datadlg__swatches");
     const seriesBox = h("div.of-form");
     const drawSeries = () => {

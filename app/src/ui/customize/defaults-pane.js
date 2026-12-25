@@ -1,5 +1,5 @@
 // Settings > Defaults for new things: new-document presets per studio, export defaults and the default text style.
-import { t } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { button, numField } from "../controls.js";
 import { STUDIOS } from "../../studios/index.js";
@@ -69,8 +69,8 @@ export function defaultsPane(app) {
     return h(
       "section.of-set__group",
       h("h3", t("Export")),
-      row("Format", t("Preselected in the Export dialog."), select(cur.format, [["png", "PNG"], ["jpg", "JPEG"], ["webp", "WebP"], ["svg", "SVG"], ["pdf", "PDF"]], (v) => set("format", v), "Export format")),
-      row("Scale", null, select(cur.scale, [0.5, 1, 2, 3, 4].map((v) => [v, `${v}×`]), (v) => set("scale", Number(v)), "Export scale")),
+      row("Format", t("Preselected in the Export dialog."), select(cur.format, [["png", "PNG"], ["jpg", "JPEG"], ["webp", "WebP"], ["svg", "SVG"], ["pdf", "PDF"]], (v) => set("format", v), N_("Export format"))),
+      row("Scale", null, select(cur.scale, [0.5, 1, 2, 3, 4].map((v) => [v, `${v}×`]), (v) => set("scale", Number(v)), N_("Export scale"))),
       row("Quality", t("For JPEG and WebP."), numField({ value: Math.round(cur.quality * 100), min: 1, max: 100, precision: 0, unit: "%", wide: true, onChange: (v) => set("quality", Math.round(v) / 100) }).el),
       row("Transparent background", null, transparent),
     );
