@@ -7,6 +7,7 @@
 //   Path     = { d (absolute M L C Q Z commands), w, h (the box of `d`) }, the outline of shape "path" (icons)
 //   Crop     = { l, t, r, b } cut from each side as fractions of the picture (0..0.95)
 //
+//   part     = "deco" | "item": added by a layout suggestion (suggest.js), replaced by the next one
 //   ends     = "end" | "start" | "both", the arrowheads of a line
 //
 //   normLook(e, type) → the optional look keys of an element: gradient, opacity, shadow, dash, path, crop, mask, group
@@ -73,6 +74,7 @@ export function normLook(e, type) {
     const s = { x: r2(clamp(num(e.shadow.x), -200, 200)), y: r2(clamp(num(e.shadow.y, 4), -200, 200)), blur: r2(clamp(num(e.shadow.blur, 12), 0, 200)), alpha: r2(clamp(num(e.shadow.alpha, 0.25), 0, 1)) };
     if (s.alpha) out.shadow = s;
   }
+  if (e.part === "deco" || e.part === "item") out.part = e.part;
   if (typeof e.group === "string" && e.group) out.group = e.group.slice(0, 64);
   if (typeof e.twin === "string" && e.twin) out.twin = e.twin.slice(0, 64);
   return out;

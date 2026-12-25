@@ -15,6 +15,15 @@
 .of-sl-thumb .of-sl-scaled { outline: 1px solid var(--of-border); border-radius: 2px; }
 .of-sl-thumb.is-current .of-sl-scaled { outline: 2px solid var(--of-accent); }
 .of-sl-thumbs:focus-visible .is-current, .of-sl-sorter:focus-visible .is-current { box-shadow: 0 0 0 2px var(--of-accent-soft); }
+.of-sl-thumb.is-picked { background: var(--of-accent-soft); }
+.of-sl-thumb__tr { position: absolute; left: 3px; top: 24px; font-size: 11px; color: var(--of-text-dim); }
+.of-sl-section { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 4px; border: 0; border-radius: var(--of-radius-sm); background: none; color: var(--of-text); font: 600 12px/1.3 system-ui, sans-serif; text-align: left; cursor: pointer; }
+.of-sl-section:hover { background: var(--of-hover); }
+.of-sl-section > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-sl-section > small { color: var(--of-text-dim); font-weight: 400; }
+.of-sl-sorter .of-sl-section { grid-column: 1 / -1; border-bottom: 1px solid var(--of-border-soft); border-radius: 0; }
+.of-sl-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.of-sl-tryout { position: absolute; inset: 0; overflow: hidden; background: #000; }
 .of-sl-thumb.is-hidden .of-sl-scaled { opacity: 0.45; }
 .of-sl-thumb.is-drop::before { content: ""; position: absolute; left: 18px; right: 0; top: -6px; height: 3px; border-radius: 2px; background: var(--of-accent); }
 .of-sl-sorter .of-sl-thumb.is-drop::before { left: -9px; top: 0; bottom: 0; width: 3px; height: auto; right: auto; }
@@ -172,6 +181,16 @@
 .of-sl-anim-end { position: absolute; width: calc(12px * var(--of-sl-inv, 1)); height: calc(12px * var(--of-sl-inv, 1)); translate: -50% -50%; border-radius: 50%; background: var(--of-accent); border: calc(2px * var(--of-sl-inv, 1)) solid #fff; box-sizing: border-box; cursor: move; pointer-events: auto; touch-action: none; }
 .of-sl-canvas.is-playing .of-sl-overlay { display: none; }
 
+.of-sl-look__ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.of-sl-look__ideas button { padding: 0; border: 1px solid var(--of-border); border-radius: 4px; background: none; cursor: pointer; overflow: hidden; justify-self: start; }
+.of-sl-look__ideas button:hover, .of-sl-look__ideas button:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.of-sl-look__colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.of-sl-look__colors button { height: 30px; display: flex; align-items: center; justify-content: center; gap: 3px; border: 1px solid var(--of-border); border-radius: 6px; cursor: pointer; }
+.of-sl-look__colors i { width: 12px; height: 12px; border-radius: 50%; }
+.of-sl-look__fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.of-sl-look__fonts button { display: grid; padding: 6px 8px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-app); color: var(--of-text); text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; }
+.of-sl-look__fonts b { font-size: 14px; } .of-sl-look__fonts span { font-size: 11px; color: var(--of-text-dim); }
+.of-sl-look__colors [aria-pressed="true"], .of-sl-look__fonts [aria-pressed="true"] { outline: 2px solid var(--of-accent); outline-offset: 1px; }
 /* beside a narrow canvas the panels lie at the bottom, so the slide stays in view */
 @container of-sl (max-width: 640px) {
   .of-sl-row { flex-direction: column; }
@@ -190,6 +209,27 @@
 .of-sl-show.is-presenter .of-sl-show__audience { cursor: default; background: #000; border-radius: 6px; }
 .of-sl-show.is-presenter .of-sl-show__side { grid-area: side; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .of-sl-show.is-presenter .of-sl-show__bar { grid-area: bar; display: flex; align-items: center; gap: 12px; }
+.of-sl-show__progress { display: none; }
+.of-sl-show.is-presenter .of-sl-show__progress { display: block; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #333; }
+.of-sl-show__progress > i { display: block; height: 100%; background: #7c6cf0; }
+.of-sl-show__laser { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #fff 0 15%, #ff2d2d 35%, rgb(255 45 45 / 0) 72%); box-shadow: 0 0 14px 5px rgb(255 45 45 / 0.5); pointer-events: none; }
+.of-sl-show__laser[hidden] { display: none; }
+.of-sl-show .of-sl-show__audience.is-pointing { cursor: none; }
+.of-sl-show__grid { position: absolute; inset: 0; z-index: 2; overflow: auto; padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, 208px); gap: 16px; align-content: start; justify-content: center; background: rgb(20 20 24 / 0.94); }
+.of-sl-show__grid[hidden] { display: none; }
+.of-sl-show__cell { padding: 3px; border: 1px solid transparent; border-radius: 6px; background: none; color: #ccc; font: inherit; cursor: pointer; }
+.of-sl-show__cell.is-current { border-color: #7c6cf0; }
+.of-sl-show__cell:focus-visible { outline: 2px solid #fff; }
+.of-sl-audience { margin: 0; position: fixed; inset: 0; background: #000; overflow: hidden; cursor: none; }
+.of-sl-audience.is-black .of-sl-show__screen, .of-sl-audience.is-white .of-sl-show__screen { visibility: hidden; }
+.of-sl-audience.is-white { background: #fff; }
+.of-sl-show__label:has(.of-tk-btn) { display: flex; align-items: center; } .of-sl-show__label .of-tk-btn { color: #eee; min-width: 24px; height: 24px; } .of-sl-show__label > span { flex: 1; }
+@media (max-width: 640px) {
+  .of-sl-show.is-presenter { grid-template: "aud" auto "side" 1fr "bar" auto / 1fr; }
+  .of-sl-show.is-presenter .of-sl-show__audience { aspect-ratio: 16 / 9; }
+  .of-sl-show.is-presenter .of-sl-show__next, .of-sl-show.is-presenter .of-sl-show__side > .of-sl-show__label:first-child { display: none; }
+  .of-sl-show.is-presenter .of-sl-show__bar { flex-wrap: wrap; gap: 4px; }
+}
 .of-sl-show__label { font-size: var(--of-fs-sm); text-transform: uppercase; letter-spacing: 0.06em; color: #aaa; }
 .of-sl-show__next { min-height: 80px; }
 .of-sl-show__next .of-sl-scaled { border-radius: 4px; }

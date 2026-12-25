@@ -9,10 +9,14 @@ import { t, N_ } from "../../i18n/index.js";
 import { button, colorPicker, officeContextMenu } from "../toolkit/ui.js";
 import * as M from "./model.js";
 import * as L from "./look.js";
+import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest } from "./suggest.js";
+import { scaledSlide } from "./slide-dom.js";
 
 export const SHAPE_LABELS = {
   rect: N_("Rectangle"), roundRect: N_("Rounded rectangle"), pill: N_("Pill"), ellipse: N_("Ellipse"), triangle: N_("Triangle"), diamond: N_("Diamond"), pentagon: N_("Pentagon"), hexagon: N_("Hexagon"), octagon: N_("Octagon"), star: N_("Star"), heart: N_("Heart"), cloud: N_("Cloud"), speech: N_("Speech bubble"), parallelogram: N_("Parallelogram"), trapezoid: N_("Trapezoid"), plus: N_("Cross"), ring: N_("Ring"), chevron: N_("Chevron"), arrow: N_("Arrow"), doubleArrow: N_("Double arrow"), line: N_("Line"),
 };
+export const TRANSITION_LABELS = { none: N_("No transition"), fade: N_("Fade"), slide: N_("Slide in"), wipe: N_("Wipe"), cover: N_("Cover"), zoom: N_("Zoom"), morph: N_("Morph") };
+const DIRS = [["left", N_("From the right")], ["right", N_("From the left")], ["up", N_("From below")], ["down", N_("From above")]];
 const ALIGNS = [["left", N_("Align left edges"), "align-start"], ["center", N_("Align centers"), "align-center"], ["right", N_("Align right edges"), "align-end"], ["top", N_("Align tops"), "align-top"], ["middle", N_("Align middles"), "align-middle"], ["bottom", N_("Align bottoms"), "align-bottom"]];
 
 /** Theme colors with a lighter and a darker step, offered above the palette of every color picker of a deck. */
@@ -215,17 +219,58 @@ export function createLookPanel(view) {
     return out;
   }
 
+  function transition(s) {
+    const tr = s.transition;
+    const set = (patch) => {
+      view.run("slides.transition", patch);
+      view.previewTransition();
+    };
+    const i = M.slideIndex(deck(), s.id);
+    return section(N_("Transition into this slide"),
+      select(N_("Effect"), tr.type, Object.entries(TRANSITION_LABELS), (type) => set({ type })),
+      ["slide", "wipe", "cover"].includes(tr.type) ? select(N_("Direction"), tr.dir || "left", DIRS, (dir) => set({ dir })) : null,
+      tr.type === "none" ? null : row(N_("Duration"), num(N_("Duration"), tr.duration, { min: 0.1, max: 5, step: 0.1, unit: "s" }, (duration) => set({ duration }))),
+      tr.type === "morph" ? h("p.of-sl-anims__hint", i ? t("Objects that are on both slides move from one place to the other. Duplicate a slide and change the copy.") : t("Morph needs a slide before this one.")) : null,
+      row(N_("Go on after"), num(N_("Go on after"), tr.after ?? "", { min: 0, max: 3600, step: 1, unit: "s" }, (after) => view.run("slides.transition", { after }))),
+      h("div.of-sl-look__buttons",
+        tr.type === "none" ? null : button({ icon: "play-circle", label: N_("Preview"), text: t("Preview"), onClick: () => view.previewTransition() }),
+        tr.after == null ? null : button({ icon: "x-lg", label: N_("Only on click"), text: t("Only on click"), onClick: () => view.run("slides.transition", { after: null }) }),
+        button({ icon: "files", label: N_("Use on all slides"), text: t("Use on all slides"), onClick: () => view.run("slides.transitionAll") })));
+  }
+
   function slideFields() {
     const s = view.slide;
-    if (M.isPseudo(s.id)) return [h("p.of-sl-anims__hint", t("Select an object to change its look."))];
+    const pseudo = M.isPseudo(s.id);
+    if (pseudo && s.id !== M.MASTER_ID) return [h("p.of-sl-anims__hint", t("Select an object to change its look."))];
+    const pickRow = (cls, label, list, current, draw, run) => h(`div.${cls}`, { role: "group", "aria-label": t(label) }, ...list.map((x) => {
+      const b = draw(x);
+      b.setAttribute("aria-pressed", String(!!current(x)));
+      b.addEventListener("click", () => run(x));
+      return b;
+    }));
+    const th = deck().theme;
+    const themes = section(N_("Colors of the presentation"),
+      pickRow("of-sl-look__colors", N_("Colors of the presentation"), COLOR_SETS, (c) => ["bg", "text", "accent", "accent2"].every((k) => c[k] === th[k]),
+        (c) => h("button", { type: "button", "aria-label": t(c.name), "data-tip": t(c.name), style: { background: c.bg, color: c.text } }, h("i", { style: { background: c.accent } }), h("i", { style: { background: c.accent2 } })),
+        (c) => view.commit(N_("Theme Colors"), applyColors(deck(), c.id))));
+    const fonts = section(N_("Fonts of the presentation"),
+      pickRow("of-sl-look__fonts", N_("Fonts of the presentation"), FONT_PAIRS, (f) => f.heading === th.heading && f.body === th.body,
+        (f) => h("button", { type: "button", "aria-label": `${f.heading}, ${f.body}` }, h("b", { style: { fontFamily: `"${f.heading}", sans-serif` } }, f.heading), h("span", { style: { fontFamily: `"${f.body}", sans-serif` } }, f.body)),
+        (f) => view.commit(N_("Theme Fonts"), applyFonts(deck(), f.id))),
+      h("div.of-sl-look__buttons", button({ icon: "palette", label: N_("Themes…"), text: t("Themes…"), onClick: () => view.run("slides.themeDialog") })));
+    const ideas = pseudo ? [] : suggest(deck(), s.id);
+    const layouts = ideas.length > 1 ? section(N_("Layout suggestions"),
+      h("div.of-sl-look__ideas", { role: "group", "aria-label": t("Layout suggestions") }, ...ideas.map((o) => h("button", { type: "button", "aria-label": t(o.name), "data-tip": t(o.name), "data-idea": o.id, onclick: () => view.commit(N_("Layout"), M.updateSlide(deck(), s.id, o.slide)) }, scaledSlide(deck(), o.slide, view.urls, 104))))) : null;
     const bg = s.background;
     const set = (background, key) => view.commit(N_("Background"), M.updateSlide(deck(), s.id, { background }), key ? { coalesce: `bg:${s.id}:${key}` } : undefined);
     return [
+      layouts,
       section(N_("Background"), ...fill(bg?.color, bg?.gradient, (p, key) => set("gradient" in p ? { gradient: p.gradient } : p.color ? { color: p.color } : null, key), N_("From the theme")),
         h("div.of-sl-look__buttons", button({ icon: "image", label: N_("Picture…"), text: t("Picture…"), onClick: () => view.run("slides.backgroundImage") }), button({ icon: "film", label: N_("Video…"), text: t("Video…"), onClick: () => view.run("slides.backgroundVideo") })),
-        h("div.of-sl-look__buttons", button({ icon: "files", label: N_("Use on all slides"), text: t("Use on all slides"), onClick: () => view.run("slides.backgroundAll") }))),
-      h("p.of-sl-anims__hint", t("Select an object to change its look.")),
-    ];
+        pseudo ? null : h("div.of-sl-look__buttons", button({ icon: "files", label: N_("Use on all slides"), text: t("Use on all slides"), onClick: () => view.run("slides.backgroundAll") }))),
+      pseudo ? null : transition(s),
+      themes, fonts,
+    ].filter(Boolean);
   }
 
   function refresh() {

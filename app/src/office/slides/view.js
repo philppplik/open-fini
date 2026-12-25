@@ -16,7 +16,7 @@ import * as M from "./model.js";
 import * as L from "./look.js";
 import * as O from "./objects.js";
 import * as G from "./gestures.js";
-import { createSelectionBar, createLookPanel, shapeMenu, themeColors } from "./look-panel.js";
+import { TRANSITION_LABELS, createSelectionBar, createLookPanel, shapeMenu, themeColors } from "./look-panel.js";
 import { MediaUrls, slideNode, scaledSlide, elementNode } from "./slide-dom.js";
 
 let stylesLoaded = false;
@@ -70,6 +70,8 @@ export class SlidesView {
     this.mode = "normal";
     this.scale = 1;
     this.zoom = 1;
+    this.picked = new Set(); // more than one slide chosen in the list or the sorter
+    this.folded = new Set(); // sections closed in the list (their first slide)
     this.thumbCache = new Map(); // slide id → { slide, theme, node }
     this.editing = null;
     this.build();
@@ -148,7 +150,7 @@ export class SlidesView {
         this.bgColor.el,
         cmd("layout-text-window-reverse", "Header and footer…", "slides.footer"),
         menuButton({ icon: "layout-wtf", label: "Edit master", items: [{ value: M.MASTER_ID, label: "Slide master" }, "-", ...M.LAYOUTS.map((l) => ({ value: M.LAYOUT_PREFIX + l.id, label: l.name }))], onPick: (target) => this.run("slides.editMaster", { target }) }),
-        menuButton({ icon: "collection", label: "Transition", items: [{ value: "none", label: "No transition" }, { value: "fade", label: "Fade" }, { value: "slide", label: "Slide in" }], onPick: (type) => this.run("slides.transition", { type }) }),
+        menuButton({ icon: "collection", label: "Transition", items: Object.entries(TRANSITION_LABELS).map(([value, label]) => ({ value, label })), onPick: (type) => this.run("slides.transition", { type }) }),
       ] },
       { id: "animate", label: "Animations", items: [
         menuButton({ icon: "stars", label: "Animate", items: ANIM_ITEMS, onPick: (what) => this.run("slides.animate", { what }) }),
@@ -212,7 +214,10 @@ export class SlidesView {
     const list = this.mode === "sorter" ? this.sorter : this.thumbs;
     const width = this.mode === "sorter" ? 220 : 160;
     const keep = new Set();
-    const items = deck.slides.map((s, i) => {
+    for (const id of [...this.picked]) if (M.slideIndex(deck, id) < 0) this.picked.delete(id);
+    const chosen = this.slideIds();
+    let fold = false;
+    const items = deck.slides.flatMap((s, i) => {
       keep.add(s.id);
       const key = `${s.id}|${width}`;
       let c = this.thumbCache.get(key);
@@ -221,12 +226,44 @@ export class SlidesView {
         this.thumbCache.set(key, c);
       }
       const title = M.slideTitle(s);
-      return h(`div.of-sl-thumb${s.id === this.cur ? ".is-current" : ""}${s.hidden ? ".is-hidden" : ""}`, { role: "option", "aria-selected": String(s.id === this.cur), "data-id": s.id, draggable: "true", title: title || t("Slide {n}", { n: i + 1 }), "aria-label": `${t("Slide {n}", { n: i + 1 })}${title ? `: ${title}` : ""}` },
-        h("span.of-sl-thumb__num", String(i + 1)), c.node, s.hidden ? h("sl-icon.of-sl-thumb__hidden", { name: "eye-slash", "aria-label": t("Hidden in the show") }) : null);
+      if (s.section) fold = this.folded.has(s.id);
+      const head = s.section ? [this.sectionHead(s, fold)] : [];
+      if (fold && s.id !== this.cur) return head;
+      return [...head, h(`div.of-sl-thumb${s.id === this.cur ? ".is-current" : ""}${chosen.length > 1 && chosen.includes(s.id) ? ".is-picked" : ""}${s.hidden ? ".is-hidden" : ""}`, { role: "option", "aria-selected": String(chosen.includes(s.id)), "data-id": s.id, draggable: "true", title: title || t("Slide {n}", { n: i + 1 }), "aria-label": `${t("Slide {n}", { n: i + 1 })}${title ? `: ${title}` : ""}` },
+        h("span.of-sl-thumb__num", String(i + 1)), c.node, s.hidden ? h("sl-icon.of-sl-thumb__hidden", { name: "eye-slash", "aria-label": t("Hidden in the show") }) : null,
+        s.transition.type !== "none" ? h("sl-icon.of-sl-thumb__tr", { name: "collection", "aria-label": t("Transition: {name}", { name: t(TRANSITION_LABELS[s.transition.type]) }) }) : null)];
     });
     for (const k of [...this.thumbCache.keys()]) if (!keep.has(k.split("|")[0])) this.thumbCache.delete(k);
     list.replaceChildren(...items);
     list.querySelector(".is-current")?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  sectionHead(s, fold) {
+    const n = M.sectionsOf(this.deck).find((x) => x.slides[0].id === s.id)?.slides.length || 0;
+    const b = h("button.of-sl-section", { type: "button", "aria-expanded": String(!fold), "data-section": s.id, title: s.section }, h("sl-icon", { name: fold ? "chevron-right" : "chevron-down", "aria-hidden": "true" }), h("span", s.section), h("small", String(n)));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!this.folded.delete(s.id)) this.folded.add(s.id);
+      this.renderThumbs();
+    });
+    b.addEventListener("dblclick", () => (this.goTo(s.id), this.run("slides.section")));
+    return b;
+  }
+  /** The slides a command works on: the ones chosen in the list, or the current one. */
+  slideIds() {
+    return this.picked.size > 1 && this.picked.has(this.cur) ? this.deck.slides.filter((s) => this.picked.has(s.id)).map((s) => s.id) : [this.cur];
+  }
+  pickSlides(id, { range = false, toggle = false } = {}) {
+    if (range) {
+      const a = M.slideIndex(this.deck, this.cur), b = M.slideIndex(this.deck, id);
+      this.picked = new Set(this.deck.slides.slice(Math.min(a, b), Math.max(a, b) + 1).map((s) => s.id));
+    } else if (toggle) {
+      if (!this.picked.size) this.picked.add(this.cur);
+      if (id !== this.cur && this.picked.has(id)) this.picked.delete(id);
+      else this.picked.add(id);
+    }
+    this.renderThumbs();
+    this.app.emit("officestatus");
   }
 
   renderStage() {
@@ -304,6 +341,7 @@ export class SlidesView {
     if (!M.slideById(this.deck, id)) return;
     this.finishEditing();
     if (this.cur !== id) this.sel.clear();
+    if (!this.picked.has(id)) this.picked.clear();
     if (!M.isPseudo(this.cur)) this.lastSlideIndex = M.slideIndex(this.deck, this.cur);
     this.cur = id;
     this.refresh();
@@ -331,17 +369,23 @@ export class SlidesView {
   wireThumbs(list) {
     list.addEventListener("click", (e) => {
       const th = e.target.closest(".of-sl-thumb");
-      if (th) this.goTo(th.dataset.id);
+      if (!th) return;
+      if (e.shiftKey) return this.pickSlides(th.dataset.id, { range: true });
+      if (e.ctrlKey || e.metaKey) return this.pickSlides(th.dataset.id, { toggle: true });
+      this.picked.clear();
+      this.goTo(th.dataset.id);
     });
     list.addEventListener("dblclick", (e) => {
       if (this.mode === "sorter" && e.target.closest(".of-sl-thumb")) this.run("slides.sorter");
     });
     list.addEventListener("contextmenu", (e) => {
       const th = e.target.closest(".of-sl-thumb");
-      if (th) this.goTo(th.dataset.id);
+      const head = e.target.closest(".of-sl-section");
+      if (th || head) this.goTo(th?.dataset.id || head.dataset.section);
       officeContextMenu(this.app, e, "office-slides", { view: this, target: "thumb" });
     });
     list.addEventListener("keydown", (e) => {
+      if (e.target.closest(".of-sl-section") && (e.key === "Enter" || e.key === " ")) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key;
       const grid = this.mode === "sorter" ? Math.max(1, Math.floor(this.sorter.clientWidth / 236)) : 1;
@@ -354,7 +398,10 @@ export class SlidesView {
       else if (k === "End") this.goTo(this.deck.slides.at(-1).id);
       else if (k === "Delete" || k === "Backspace") this.run("slides.deleteSlide");
       else if (mod && k.toLowerCase() === "d") this.run("slides.duplicateSlide");
-      else if (k === "Enter" && !mod) this.run(this.mode === "sorter" ? "slides.sorter" : "slides.newSlide");
+      else if (mod && k.toLowerCase() === "a") {
+        this.picked = new Set(this.deck.slides.map((s) => s.id));
+        this.renderThumbs();
+      } else if (k === "Enter" && !mod) this.run(this.mode === "sorter" ? "slides.sorter" : "slides.newSlide");
       else handled = false;
       if (handled) e.preventDefault();
       if (handled) list.focus();
@@ -367,29 +414,35 @@ export class SlidesView {
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", t("Slide {n}", { n: M.slideIndex(this.deck, dragId) + 1 }));
     });
+    const thumbs = () => [...list.querySelectorAll(".of-sl-thumb")];
+    /** The thumbnail before which a slide would land; past the last one, -1. */
     const dropIndex = (e) => {
-      const items = [...list.querySelectorAll(".of-sl-thumb")];
+      const items = thumbs();
       for (let i = 0; i < items.length; i++) {
         const r = items[i].getBoundingClientRect();
         const before = this.mode === "sorter" ? e.clientY < r.bottom && (e.clientY < r.top || e.clientX < r.left + r.width / 2) : e.clientY < r.top + r.height / 2;
         if (before) return i;
       }
-      return items.length;
+      return -1;
     };
     list.addEventListener("dragover", (e) => {
       if (!dragId) return;
       e.preventDefault();
       const i = dropIndex(e);
       list.querySelectorAll(".is-drop").forEach((n) => n.classList.remove("is-drop"));
-      list.querySelectorAll(".of-sl-thumb")[i]?.classList.add("is-drop");
+      thumbs()[i]?.classList.add("is-drop");
     });
     list.addEventListener("drop", (e) => {
       if (!dragId) return;
       e.preventDefault();
-      let i = dropIndex(e);
-      const from = M.slideIndex(this.deck, dragId);
-      if (from < i) i--;
-      if (from !== i) this.commit("Move Slide", M.moveSlides(this.deck, [dragId], i));
+      const at = dropIndex(e);
+      const ids = this.picked.has(dragId) && this.picked.size > 1 ? [...this.picked] : [dragId];
+      const before = at < 0 ? null : thumbs()[at].dataset.id;
+      const rest = this.deck.slides.filter((s) => !ids.includes(s.id));
+      // the place in front of the slide under the pointer, or of the next one that stays
+      const next = before && this.deck.slides.slice(M.slideIndex(this.deck, before)).find((s) => !ids.includes(s.id));
+      const moved = M.moveSlides(this.deck, ids, next ? rest.indexOf(next) : rest.length);
+      if (moved.slides.some((s, i) => s.id !== this.deck.slides[i].id)) this.commit("Move Slide", moved);
       dragId = null;
     });
     list.addEventListener("dragend", () => {
@@ -1105,6 +1158,27 @@ export class SlidesView {
     this.toggles.look.setAttribute("aria-pressed", String(on));
     this.fit();
     this.drawSelection();
+  }
+
+  /** Shows the transition into this slide on the canvas. */
+  async previewTransition() {
+    const i = M.slideIndex(this.deck, this.cur);
+    if (i < 0 || this.slide.transition.type === "none" || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const { runTransition } = await import("./transitions.js");
+    this.tryout?.remove();
+    const before = this.deck.slides[i - 1] || M.normSlide({ layout: "blank" });
+    const box = (this.tryout = h("div.of-sl-tryout"));
+    const node = (s) => {
+      const n = slideNode(this.deck, s, this.urls);
+      n.classList.add("of-sl-show__slide");
+      n.style.transform = `scale(${this.scale})`;
+      box.append(n);
+      return n;
+    };
+    const from = node(before), to = node(this.slide);
+    this.frame.append(box);
+    await runTransition({ screen: box, from, to, deck: this.deck, oldSlide: before, newSlide: this.slide, dir: 1 });
+    box.remove();
   }
 
   /** Plays the animations of the slide on the canvas, step after step (`ids`: only these). */

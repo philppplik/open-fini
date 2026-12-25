@@ -155,11 +155,14 @@ export function elementNode(deck, e, urls, { hints = false } = {}) {
   return node;
 }
 
-/** A whole slide at 1:1 (slide px); scale it with CSS transforms. */
-export function slideNode(deck, slide, urls, { hints = false } = {}) {
-  const bg = slide.background?.media ? urls?.url(deck, slide.background.media) : null;
-  const grad = slide.background?.gradient;
-  const el = h("div.of-sl-slide", { style: { width: `${deck.size.w}px`, height: `${deck.size.h}px`, background: slide.background?.color || deck.theme.bg, backgroundImage: grad ? L.gradientCss(grad) : bg ? `url("${bg}")` : null } });
+/** A whole slide at 1:1 (slide px); scale it with CSS transforms. `live`: a background video plays (slide show). */
+export function slideNode(deck, slide, urls, { hints = false, live = false } = {}) {
+  const back = M.backgroundOf(deck, slide);
+  const bg = back?.media ? urls?.url(deck, back.media) : null;
+  const grad = back?.gradient;
+  const el = h("div.of-sl-slide", { style: { width: `${deck.size.w}px`, height: `${deck.size.h}px`, background: back?.color || deck.theme.bg, backgroundImage: grad ? L.gradientCss(grad) : bg ? `url("${bg}")` : null } });
+  const film = live && back?.video && urls?.url(deck, back.video);
+  if (film) el.append(h("video.of-sl-film", { src: film, muted: true, loop: true, autoplay: true, playsInline: true, "aria-hidden": "true" }));
   el.append(...M.renderElements(deck, slide).map((e) => elementNode(deck, e, urls, { hints: hints && !e.master })));
 
   return el;

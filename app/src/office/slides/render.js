@@ -145,8 +145,9 @@ function textRuns(deck, e, measureFn, box) {
  */
 export function slideDisplayList(deck, slide, images, measureFn, { shadow = null } = {}) {
   const { w: W, h: H } = deck.size;
-  const items = [{ t: "path", d: M.shapePath("rect", W, H), rule: "nonzero", fill: slide.background?.gradient ? L.gradientPaint(slide.background.gradient, W, H) : solid(slide.background?.color || deck.theme.bg), stroke: null, m: ID }];
-  const bgImg = slide.background?.media && images.get(slide.background.media);
+  const back = M.backgroundOf(deck, slide);
+  const items = [{ t: "path", d: M.shapePath("rect", W, H), rule: "nonzero", fill: back?.gradient ? L.gradientPaint(back.gradient, W, H) : solid(back?.color || deck.theme.bg), stroke: null, m: ID }];
+  const bgImg = back?.media && images.get(back.media);
   if (bgImg) items.push({ t: "image", img: bgImg, m: [W / bgImg.width, 0, 0, H / bgImg.height, 0, 0], smooth: true });
   for (const e of M.renderElements(deck, slide)) {
     const own = elementItems(deck, e, images, measureFn);

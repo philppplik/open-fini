@@ -12,7 +12,7 @@
 import { readZip, writeZip, text as zipText } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { sniffImage, imageSize } from "../../engine/office/media.js";
-import { normalizeDeck, layoutOf, layoutPh, newId, spanSegments } from "./model.js";
+import { normalizeDeck, layoutOf, layoutPh, LAYOUTS, newId, spanSegments } from "./model.js";
 import { pptxTiming, readPptxAnims } from "./anim-io.js";
 import { pptxCommentFiles, readPptxComments } from "./comments.js";
 import { pptxChartXml, readPptxChart } from "./chart-xml.js";
@@ -154,7 +154,7 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
     if (!p) return null;
     if (phInfo.has(p)) return phInfo.get(p);
     const doc = xml(p);
-    const out = { byType: {}, byIdx: {}, sizes: {}, bg: null, type: attr(doc?.children.find((c) => typeof c !== "string"), "type") || null };
+    const out = { byType: {}, byIdx: {}, sizes: {}, bg: null, type: attr(doc?.children.find((c) => typeof c !== "string"), "type") || null, name: attr(find(doc, "cSld"), "name") || "" };
     phInfo.set(p, out);
     for (const sp of findAll(find(doc, "spTree"), "sp")) {
       const ph = find(child(sp, "nvSpPr"), "ph");
@@ -233,7 +233,7 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
     animated += anims.length;
     const bg = backgroundOf(doc, path) || L.bg || Mst.bg;
     slidePaths.push(path);
-    slides.push({ id: newId("s"), layout: LAYOUT_TYPE[L.type] || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, anims, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
+    slides.push({ id: newId("s"), layout: LAYOUT_TYPE[L.type] || LAYOUTS.find((l) => LAYOUT_XML_TYPE[l.id] === "cust" && l.name === L.name)?.id || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, anims, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
   }
   const core = xml("docProps/core.xml");
   const deck = normalizeDeck({ size, theme, meta: { title: (find(core, "title") && textOfEl(find(core, "title"))) || "" }, slides, media, master: { footer } });
@@ -440,7 +440,7 @@ const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const emu = (v) => Math.round((Number(v) || 0) * EMU);
 const hex = (c) => String(c || "#000000").slice(1).toUpperCase();
 const MEDIA_EXT = { "image/png": "png", "image/jpeg": "jpeg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp" };
-const LAYOUT_XML_TYPE = { title: "title", "title-content": "obj", section: "secHead", "two-content": "twoObj", "title-only": "titleOnly", blank: "blank" };
+const LAYOUT_XML_TYPE = { title: "title", "title-content": "obj", section: "secHead", "two-content": "twoObj", "title-only": "titleOnly", "picture-right": "cust", "picture-left": "cust", quote: "cust", blank: "blank" };
 const PRST_OUT = { rect: "rect", roundRect: "roundRect", ellipse: "ellipse", triangle: "triangle", diamond: "diamond", arrow: "rightArrow", line: "line" };
 
 const relsXml = (list) => `${HEAD}<Relationships xmlns="${PKG}">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${escAttr(target)}"/>`).join("")}</Relationships>`;

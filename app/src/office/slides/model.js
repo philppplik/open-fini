@@ -9,7 +9,8 @@
 //               layouts the user edited (the rest come from LAYOUTS)
 //   Slide   = { id, ord (fractional key), layout, background: null | { color } | { gradient } | { media, video? }
 //               (video: a media id; `media` is its still picture), elements: Element[], section?: string (a section
-//               with this name starts here), notes: string, transition: { type (TRANSITIONS), duration: s }, hidden?: true,
+//               with this name starts here), notes: string, transition: { type (TRANSITIONS), duration: s,
+//               dir?: "right"|"up"|"down" (default left), after?: s (goes on by itself) }, hidden?: true,
 //               hideMaster?: true (no master graphics; the footer stays), anims?: Anim[] (object animations, anim.js) }
 //   Element = { id, z (fractional key), type: "text"|"shape"|"image"|"table"|"chart", x, y, w, h, rot (degrees), ph?,
 //               text?: string ("\n" separates paragraphs), style?: TextStyle, spans?: Span[], levels?: number[]
@@ -61,6 +62,9 @@ export const LAYOUTS = [
   { id: "section", name: "Section header", ph: [["title", 0.08, 0.38, 0.84, 0.2], ["subtitle", 0.08, 0.6, 0.84, 0.1]] },
   { id: "two-content", name: "Two content", ph: [["title", 0.06, 0.06, 0.88, 0.16], ["body", 0.06, 0.26, 0.43, 0.66], ["body2", 0.51, 0.26, 0.43, 0.66]] },
   { id: "title-only", name: "Title only", ph: [["title", 0.06, 0.06, 0.88, 0.16]] },
+  { id: "picture-right", name: "Text and picture", ph: [["title", 0.06, 0.1, 0.42, 0.24], ["body", 0.06, 0.37, 0.42, 0.55]] },
+  { id: "picture-left", name: "Picture and text", ph: [["title", 0.52, 0.1, 0.42, 0.24], ["body", 0.52, 0.37, 0.42, 0.55]] },
+  { id: "quote", name: "Quote", ph: [["title", 0.12, 0.2, 0.76, 0.42], ["subtitle", 0.12, 0.66, 0.76, 0.12]] },
   { id: "blank", name: "Blank", ph: [] },
 ];
 export const PH_ROLES = ["title", "subtitle", "body", "body2"];
@@ -173,6 +177,15 @@ export function normElement(e) {
   return out;
 }
 
+function normTransition(t) {
+  return {
+    type: TRANSITIONS.includes(t?.type) ? t.type : "none",
+    duration: clamp(num(t?.duration, 0.5), 0.1, 5),
+    ...(["right", "up", "down"].includes(t?.dir) ? { dir: t.dir } : {}),
+    ...(Number.isFinite(t?.after) ? { after: clamp(t.after, 0, 3600) } : {}),
+  };
+}
+
 function normBackground(bg) {
   if (!bg) return null;
   const gradient = normGradient(bg.gradient);
@@ -191,7 +204,7 @@ export function normSlide(s) {
     background: normBackground(bg),
     elements: fixOrder((Array.isArray(s?.elements) ? s.elements : []).map(normElement), "z"),
     notes: typeof s?.notes === "string" ? s.notes : "",
-    transition: { type: TRANSITIONS.includes(s?.transition?.type) ? s.transition.type : "none", duration: clamp(num(s?.transition?.duration, 0.5), 0.1, 5) },
+    transition: normTransition(s?.transition),
     ...(typeof s?.section === "string" && s.section.trim() ? { section: s.section.trim().slice(0, 120) } : {}),
     ...(s?.hidden ? { hidden: true } : {}),
     ...(s?.hideMaster ? { hideMaster: true } : {}),
@@ -207,6 +220,7 @@ export function normMaster(m = {}) {
       const { ph, ...rest } = normElement({ ...e, ph: undefined });
       return rest;
     }), "z"),
+    ...(normBackground(m?.background) ? { background: normBackground(m.background) } : {}),
     footer: { text: typeof f.text === "string" ? f.text.slice(0, 300) : "", date: typeof f.date === "string" ? f.date.slice(0, 80) : "", autoDate: !!f.autoDate, dateFormat: DATE_FORMATS.includes(f.dateFormat) ? f.dateFormat : "long", number: !!f.number, skipTitle: f.skipTitle !== false },
   };
 }
@@ -386,7 +400,7 @@ export const slideById = (deck, id) => (isPseudo(id) ? pseudoSlide(deck, id) : d
 const PSEUDO = { ord: "a0", background: null, notes: "", transition: { type: "none", duration: 0.5 } };
 /** The master ("@master") or a layout ("@layout:<id>") as an editable slide; null for anything else. */
 export function pseudoSlide(deck, id) {
-  if (id === MASTER_ID) return { ...PSEUDO, id, layout: "blank", elements: deck.master?.elements || [] };
+  if (id === MASTER_ID) return { ...PSEUDO, id, layout: "blank", background: deck.master?.background || null, elements: deck.master?.elements || [] };
   const lid = id.slice(LAYOUT_PREFIX.length);
   if (!id.startsWith(LAYOUT_PREFIX) || !LAYOUTS.some((l) => l.id === lid)) return null;
   return { ...PSEUDO, id, layout: lid, elements: fixOrder(layoutElements(lid, deck.size, {}, deck).map((e) => ({ ...e, id: `ph-${e.ph}` })), "z") };
@@ -424,9 +438,23 @@ export function addSlide(deck, { layout = "title-content", after = null, text = 
   return { deck: insertSlide(deck, s, i || deck.slides.length), id: s.id };
 }
 
+/** When the first slide of a section leaves, the next one of the section carries its name on. */
+function handOnSections(slides, set) {
+  const out = slides.slice();
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i].section || !set.has(out[i].id)) continue;
+    let j = i + 1;
+    while (j < out.length && set.has(out[j].id) && !out[j].section) j++;
+    if (j >= out.length || out[j].section) continue; // the whole section goes
+    out[j] = { ...out[j], section: out[i].section };
+    out[i] = { ...out[i], section: undefined };
+  }
+  return out;
+}
+
 export function deleteSlides(deck, ids) {
   const set = new Set(ids);
-  const slides = deck.slides.filter((s) => !set.has(s.id));
+  const slides = handOnSections(deck.slides, set).filter((s) => !set.has(s.id));
   return slides.length ? withSlides(deck, slides) : withSlides(deck, [makeSlide(deck, "blank")]);
 }
 
@@ -445,10 +473,29 @@ export function duplicateSlide(deck, id) {
 /** Moves slides (in their current order) so the first lands at `to` (index in the list without them). */
 export function moveSlides(deck, ids, to) {
   const set = new Set(ids);
-  const moving = deck.slides.filter((s) => set.has(s.id)).map((s) => ({ ...s, ord: undefined }));
-  const rest = deck.slides.filter((s) => !set.has(s.id));
+  const all = handOnSections(deck.slides, set);
+  const moving = all.filter((s) => set.has(s.id)).map((s) => ({ ...s, ord: undefined }));
+  const rest = all.filter((s) => !set.has(s.id));
   rest.splice(clamp(to, 0, rest.length), 0, ...moving);
   return withSlides(deck, rest);
+}
+
+/** The deck's sections in order: [{ name, start (index), slides }]; the slides before the first one have name "". */
+export function sectionsOf(deck) {
+  const out = [];
+  deck.slides.forEach((s, i) => {
+    if (s.section || !out.length) out.push({ name: s.section || "", start: i, slides: [] });
+    out.at(-1).slides.push(s);
+  });
+  return out;
+}
+/** Moves the section that starts at a slide before its neighbor (-1) or after it (1). */
+export function moveSection(deck, slideId, d) {
+  const list = sectionsOf(deck);
+  const i = list.findIndex((x) => x.slides[0].id === slideId);
+  if (i < 0 || !list[i + d]) return deck;
+  [list[i], list[i + d]] = [list[i + d], list[i]];
+  return withSlides(deck, list.flatMap((x) => x.slides).map((s) => ({ ...s, ord: undefined })));
 }
 
 export function updateSlide(deck, id, patch) {
@@ -456,6 +503,7 @@ export function updateSlide(deck, id, patch) {
     const s = pseudoSlide(deck, id);
     if (!s) return deck;
     const p = typeof patch === "function" ? patch(s) : patch;
+    if (id === MASTER_ID && "background" in p) return { ...deck, master: normMaster({ ...deck.master, background: p.background }) };
     return p.elements ? writePseudo(deck, id, fixOrder(p.elements.map(normElement), "z")) : deck;
   }
   return { ...deck, slides: deck.slides.map((s) => (s.id === id ? normSlide({ ...s, ...(typeof patch === "function" ? patch(s) : patch) }) : s)) };
@@ -575,7 +623,7 @@ export function applyTheme(deck, themeId, overrides = {}) {
     ...(e.spans ? { spans: e.spans.map((s) => (s.color ? { ...s, color: c(s.color) } : s)) } : {}),
   });
   const bg = (b) => (b?.color ? { color: c(b.color) } : b?.gradient ? { gradient: grad(b.gradient) } : b);
-  return { ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, elements: next.master.elements.map(el) } };
+  return { ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, ...(next.master.background ? { background: bg(next.master.background) } : {}), elements: next.master.elements.map(el) } };
 }
 
 export function addMedia(deck, { bytes, mime, name = "", w = 0, h = 0 }) {
@@ -591,6 +639,7 @@ export function pruneMedia(deck) {
     for (const e of s.elements) if (e.media) used.add(e.media);
   }
   for (const e of deck.master?.elements || []) if (e.media) used.add(e.media);
+  for (const id of [deck.master?.background?.media, deck.master?.background?.video]) if (id) used.add(id);
   const media = Object.fromEntries(Object.entries(deck.media || {}).filter(([id]) => used.has(id)));
   return Object.keys(media).length === Object.keys(deck.media || {}).length ? deck : { ...deck, media };
 }
@@ -625,6 +674,9 @@ export function masterElements(deck, slide, now = new Date()) {
   if (f.number) box("@f-num", n, W * 0.76, W * 0.2, "right", { field: "slidenum" });
   return out;
 }
+
+/** What lies behind a slide: its own background, else the master's, else the theme color. */
+export const backgroundOf = (deck, slide) => slide.background || (slide.id === MASTER_ID ? null : deck.master?.background) || null;
 
 /** Everything drawn for a slide, back to front: master elements, then the slide's own elements. */
 export const renderElements = (deck, slide, now) => [...masterElements(deck, slide, now), ...slide.elements];
@@ -836,6 +888,7 @@ export const NATIVE_CHARTS = ["column", "stacked-column", "percent-column", "bar
 export function exportDeck(deck, now = new Date()) {
   const slides = deck.slides.map((s) => ({
     ...s,
+    background: backgroundOf(deck, s),
     elements: renderElements(deck, s, now).map((e) => {
       const { master, ...rest } = e;
       const out = master ? { ...rest, id: rest.id.replace(/^@/, "x") } : rest;

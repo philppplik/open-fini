@@ -34,12 +34,13 @@ export function registerSlidesCommands(app) {
   }, { icon: "plus-lg", shortcut: "Mod+M" });
   def("slides.duplicateSlide", "Duplicate Slide", () => {
     const view = v();
-    const r = M.duplicateSlide(view.deck, view.slide.id);
-    view.commit("Duplicate Slide", r.deck);
-    view.goTo(r.id);
+    let deck = view.deck, id = null;
+    for (const s of view.slideIds()) ({ deck, id } = M.duplicateSlide(deck, s));
+    view.commit("Duplicate Slide", deck);
+    view.goTo(id);
   }, { icon: "files" });
-  def("slides.deleteSlide", "Delete Slide", deckOp("Delete Slide", (d, s) => M.deleteSlides(d, [s.id])), { icon: "trash" });
-  def("slides.hideSlide", "Hide Slide in Show", deckOp("Hide Slide", (d, s) => M.updateSlide(d, s.id, { hidden: !s.hidden })), { icon: "eye-slash", checked: (a) => on(a) && !!a.officeUI.slide.hidden });
+  def("slides.deleteSlide", "Delete Slide", deckOp("Delete Slide", (d, s, view) => M.deleteSlides(d, view.slideIds())), { icon: "trash" });
+  def("slides.hideSlide", "Hide Slide in Show", deckOp("Hide Slide", (d, s, view) => view.slideIds().reduce((x, id) => M.updateSlide(x, id, { hidden: !s.hidden }), d)), { icon: "eye-slash", checked: (a) => on(a) && !!a.officeUI.slide.hidden });
   def("slides.moveUp", "Move Slide Up", deckOp("Move Slide", (d, s) => M.moveSlides(d, [s.id], Math.max(0, M.slideIndex(d, s.id) - 1))), { icon: "arrow-up" });
   def("slides.moveDown", "Move Slide Down", deckOp("Move Slide", (d, s) => M.moveSlides(d, [s.id], M.slideIndex(d, s.id) + 1)), { icon: "arrow-down" });
   def("slides.layout", "Apply Layout", (a, o) => v().commit("Apply Layout", M.applyLayout(v().deck, v().slide.id, o?.layout || "title-content")), { icon: "layout-split" });
@@ -53,8 +54,20 @@ export function registerSlidesCommands(app) {
     if (f) await (await import("../office/slides/insert.js")).setBackgroundVideo(v(), f.bytes, f.name);
   }, { icon: "film" });
   def("slides.backgroundAll", "Use This Background on All Slides", deckOp("Slide Background", (d, s) => ({ ...d, slides: d.slides.map((x) => M.normSlide({ ...x, background: s.background })) })), { icon: "files", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
-  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", M.updateSlide(v().deck, v().slide.id, { transition: { type: o?.type || "none", duration: v().slide.transition.duration } })), { icon: "collection" });
-  for (const [type, label] of [["none", "No Transition"], ["fade", "Fade Transition"], ["slide", "Slide-in Transition"]]) {
+  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", v().slideIds().reduce((d, id) => M.updateSlide(d, id, (s) => ({ transition: { ...s.transition, ...(o || { type: "none" }), ...(o?.type === "morph" && s.transition.duration < 0.8 ? { duration: 0.8 } : {}) } })), v().deck)), { icon: "collection" });
+  def("slides.transitionAll", "Use This Transition on All Slides", deckOp("Transition", (d, s) => ({ ...d, slides: d.slides.map((x) => ({ ...x, transition: { ...s.transition } })) })), { icon: "files" });
+  def("slides.section", "Section…", async () => {
+    const view = v();
+    const { promptDialog } = await import("../ui/dialogs.js");
+    const s = view.slide;
+    const name = await promptDialog({ title: s.section ? "Rename section" : "New section", label: "Name of the section that starts with this slide", value: s.section || "" });
+    if (name?.trim()) view.commit("Section", M.updateSlide(view.deck, s.id, { section: name }));
+  }, { icon: "bookmark", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
+  const inSection = (a) => on(a) && !!a.officeUI.slide.section;
+  def("slides.sectionRemove", "Remove Section, Keep Slides", deckOp("Remove Section", (d, s) => M.updateSlide(d, s.id, { section: null })), { enabled: inSection });
+  def("slides.sectionUp", "Move Section Up", deckOp("Move Section", (d, s) => M.moveSection(d, s.id, -1)), { icon: "arrow-up", enabled: inSection });
+  def("slides.sectionDown", "Move Section Down", deckOp("Move Section", (d, s) => M.moveSection(d, s.id, 1)), { icon: "arrow-down", enabled: inSection });
+  for (const [type, label] of [["none", "No Transition"], ["fade", "Fade Transition"], ["slide", "Slide-in Transition"], ["morph", "Morph Transition"]]) {
     def(`slides.transition.${type}`, label, () => app.run("slides.transition", { type }), { checked: (a) => on(a) && a.officeUI.slide.transition.type === type });
   }
   def("slides.animate", "Animate", (a, o) => v().animate(o?.what || "in:fade"), { icon: "stars", enabled: hasSel });
@@ -177,12 +190,12 @@ export function registerSlidesCommands(app) {
     id: "slides.slide",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "slide",
-    items: () => ["slides.paste", "slides.selectAll", "-", "slides.insertText", "slides.insertShape", "slides.insertIcon", "slides.insertImage", "slides.insertTable", "-", { label: "Background", icon: "image-alt", items: ["slides.backgroundImage", "slides.backgroundVideo", "slides.backgroundAll"] }, "slides.formatPanel", { label: "Transition", icon: "collection", items: ["slides.transition.none", "slides.transition.fade", "slides.transition.slide"] }, "slides.newSlide"],
+    items: () => ["slides.paste", "slides.selectAll", "-", "slides.insertText", "slides.insertShape", "slides.insertIcon", "slides.insertImage", "slides.insertTable", "-", { label: "Background", icon: "image-alt", items: ["slides.backgroundImage", "slides.backgroundVideo", "slides.backgroundAll"] }, "slides.formatPanel", { label: "Transition", icon: "collection", items: ["slides.transition.none", "slides.transition.fade", "slides.transition.slide", "slides.transition.morph"] }, "slides.newSlide"],
   });
   registerContextProvider({
     id: "slides.thumb",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "thumb",
-    items: () => ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "-", "slides.presentCurrent"],
+    items: () => ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "-", "slides.section", "slides.sectionUp", "slides.sectionDown", "slides.sectionRemove", "-", "slides.presentCurrent"],
   });
 }

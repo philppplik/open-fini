@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import * as M from "../../app/src/office/slides/model.js";
 import * as L from "../../app/src/office/slides/look.js";
 import * as O from "../../app/src/office/slides/objects.js";
+import { morphPairs } from "../../app/src/office/slides/transitions.js";
+import * as S from "../../app/src/office/slides/suggest.js";
 import { snapMove, snapResize } from "../../app/src/office/slides/guides.js";
 
 const deckWith = (...els) => {
@@ -105,4 +107,58 @@ test("smart guides: edges, centers and equal spacing", () => {
   const r = snapResize({ x: 100, y: 300, w: 137, h: 50 }, "e", [a, b], slide, 6);
   assert.equal(r.dx, 3);
   assert.equal(r.guides[0].v, 240);
+});
+
+test("layout suggestions keep the text, one after another", () => {
+  let deck = M.createDeck({ template: "pitch" });
+  const id = deck.slides[1].id;
+  const before = S.contentOf(deck.slides[1]);
+  const seen = new Set();
+  for (const name of ["cards", "steps", "panel", "cards-color", "classic"]) {
+    const o = S.suggest(deck, id).find((x) => x.id === name);
+    seen.add(name);
+    deck = M.updateSlide(deck, id, o.slide);
+    const c = S.contentOf(M.slideById(deck, id));
+    assert.equal(c.title.text, before.title.text, name);
+    assert.deepEqual(c.paras, before.paras, name);
+    for (const e of M.slideById(deck, id).elements) assert.ok(e.x >= 0 && e.y >= 0 && e.x + e.w <= 961 && e.y + e.h <= 541, `${name}: inside the slide`);
+  }
+  assert.ok(!M.slideById(deck, id).elements.some((e) => e.part), "back to title and text without leftovers");
+  const m = M.addMedia(deck, { bytes: new Uint8Array([1]), mime: "image/png", w: 800, h: 600 });
+  deck = M.addElement(m.deck, id, { type: "image", media: m.id, x: 0, y: 0, w: 80, h: 60 }).deck;
+  const right = S.suggest(deck, id).find((x) => x.id === "picture-right").slide.elements.find((e) => e.type === "image");
+  assert.ok(right.crop && right.w === 461 && right.h === 540, "the picture fills its half without distortion");
+});
+
+test("colors and fonts change the whole deck", () => {
+  const deck = M.createDeck({ template: "pitch" });
+  const d = S.applyFonts(S.applyColors(deck, "berry"), "georgia-inter");
+  assert.deepEqual([d.theme.bg, d.theme.accent, d.theme.heading, d.theme.body], ["#fdf2f8", "#a21caf", "Georgia", "Inter"]);
+  assert.equal(d.master.elements[0].fill, "#a21caf", "master graphics follow");
+  const b = M.updateSlide(d, M.MASTER_ID, { background: { color: "#123456" } });
+  assert.deepEqual(M.backgroundOf(b, b.slides[0]), { color: "#123456" });
+  assert.deepEqual(M.exportDeck(b).slides[0].background, { color: "#123456" });
+});
+
+test("sections: the name stays with the section when its first slide goes, sections move as a whole", () => {
+  let d = M.createDeck({ template: "report" });
+  const ids = d.slides.map((s) => s.id);
+  d = M.updateSlide(d, ids[2], { section: "Results" });
+  d = M.updateSlide(d, ids[4], { section: "End" });
+  assert.deepEqual(M.sectionsOf(d).map((x) => [x.name, x.slides.length]), [["", 2], ["Results", 2], ["End", 2]]);
+  assert.deepEqual(M.sectionsOf(M.deleteSlides(d, [ids[2]])).map((x) => [x.name, x.slides.length]), [["", 2], ["Results", 1], ["End", 2]]);
+  const moved = M.moveSlides(d, [ids[2]], 0);
+  assert.deepEqual(M.sectionsOf(moved).map((x) => [x.name, x.slides.length]), [["", 3], ["Results", 1], ["End", 2]]);
+  assert.deepEqual(M.moveSection(d, ids[4], -1).slides.map((s) => ids.indexOf(s.id)), [0, 1, 4, 5, 2, 3]);
+  assert.equal(M.deleteSlides(d, [ids[2], ids[3]]).slides.some((s) => s.section === "Results"), false);
+});
+
+test("morph finds the same object on both slides", () => {
+  const { deck, slide, ids } = deckWith({ text: "A" }, { text: "B", shape: "ellipse" });
+  const r = M.duplicateSlide(deck, slide);
+  const twice = M.duplicateSlide(r.deck, r.id);
+  const a = M.slideById(twice.deck, r.id).elements, b = M.slideById(twice.deck, twice.id).elements;
+  assert.deepEqual(morphPairs(a, [...b].reverse()).map(([x, y]) => [x.text, y.text]).sort(), a.map((e) => [e.text, e.text]).sort());
+  assert.equal(morphPairs(a, [M.normElement({ type: "text", text: "other" })]).length, 0);
+  assert.ok(ids.length);
 });
