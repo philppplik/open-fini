@@ -12,6 +12,9 @@ All notable changes to OpenFini are documented here. The format follows
   menu. Row heights are new and are kept, like column widths, in DOCX, ODT, RTF and HTML files.
 - **Charts in Document**: *Insert ▸ Chart…*, from the table at the caret or typed numbers; a double-click edits the chart.
 - **Window menu** in the Office and Scene studios.
+- **Settings are easier to find**: *Artificial intelligence*, *Code studio* and *Security and privacy* open into pages in the sidebar. The search
+  lists single settings, opens their page and highlights them. The last page is remembered, the arrow keys move through the list, and
+  small windows show the list first with a way back.
 - **Insert an answer into a document**: the "⋯" menu of an answer in Vibe puts it at the caret, with real headings, lists and tables. Pasted
   text that contains Markdown stays as it is, and a message offers to format it.
 
