@@ -5,7 +5,9 @@
 //   comp.controls [{ id, label, type, targets: [[clip id, path, options?]], def }]     path "text.text", "color",
 //     "shape.fill", "shape.chart.data", "off", "vals.<id>" (a control of a nested composition) …
 //     options: k, b (number × k + b), inv (bool), map { choice: value }, line / word (the n-th line or word of a text),
-//     mix + k (color mixed with another), on: true (black or white, whichever reads better on the color)
+//     line + ch (one letter of a line),
+//     mix + k (color mixed with another), with + k (mixed with
+//     the color of another control), on: true (black or white, whichever reads better on the color)
 //   clip.vals { <control id>: value }     values of one use; the composition itself holds the defaults
 // Invariants: valuedModel() returns the same object for the same input (the renderer caches by identity); colors keep
 // the opacity of what they replace; values that do not fit a control are refused with an error that says why.
@@ -29,7 +31,7 @@ export function luminance(c) {
 /** Ink that reads on a color: near-black or white. */
 export const inkOn = (c) => (luminance(c) > 0.36 ? "#101014" : "#ffffff");
 
-const derive = (v, o) => (o?.on ? inkOn(v) : o?.mix ? mixColor(v, o.mix, o.k ?? 0.5) : six(v));
+const derive = (v, o, all = {}) => (o?.on ? inkOn(v) : o?.with ? mixColor(v, all[o.with] ?? v, o.k ?? 0.5) : o?.mix ? mixColor(v, o.mix, o.k ?? 0.5) : six(v));
 
 const getAt = (obj, keys) => keys.reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), obj);
 function setAt(obj, keys, v) {
@@ -41,17 +43,19 @@ function setAt(obj, keys, v) {
   return n;
 }
 
-function targetValue(ctl, value, o, old) {
+function targetValue(ctl, value, o, old, now, before) {
   if (ctl.type === "text") {
-    if (o?.line !== undefined) return String(value).split("\n")[o.line] ?? "";
+    const line = o?.line !== undefined ? String(value).split("\n")[o.line] ?? "" : "";
+    if (o?.ch !== undefined) return [...line][o.ch] ?? "";
+    if (o?.line !== undefined) return line;
     if (o?.word !== undefined) return String(value).split(/\s+/).filter(Boolean)[o.word] ?? "";
     return String(value);
   }
   if (ctl.type === "color") {
-    const next = derive(value, o);
+    const next = derive(value, o, now);
     const paint = (c) => next + (typeof c === "string" && c.length === 9 ? c.slice(7) : "");
     if (isTrack(old)) {
-      const was = derive(ctl.def ?? value, o);
+      const was = derive(ctl.def ?? value, o, before);
       return { kf: old.kf.map((k) => (typeof k.v === "string" && six(k.v) === was ? { ...k, v: paint(k.v) } : k)) };
     }
     return paint(old);
@@ -73,16 +77,19 @@ export function applyControls(comp, vals, { fps = 30, keep = false } = {}) {
   const clips = { ...comp.clips };
   const touched = new Set();
   let controls = comp.controls;
+  const before = Object.fromEntries(comp.controls.map((c) => [c.id, c.def]));
+  const now = { ...before, ...vals };
   for (const ctl of comp.controls) {
-    const v = vals[ctl.id];
+    const own = vals[ctl.id] !== undefined;
+    const v = now[ctl.id];
     if (v === undefined) continue;
     for (const [id, path, o] of ctl.targets) {
-      if (!clips[id]) continue;
+      if (!clips[id] || (!own && vals[o?.with] === undefined)) continue;
       const keys = path.split(".");
-      clips[id] = setAt(clips[id], keys, targetValue(ctl, v, o, getAt(clips[id], keys)));
+      clips[id] = setAt(clips[id], keys, targetValue(ctl, v, o, getAt(clips[id], keys), now, before));
       touched.add(id);
     }
-    if (keep) controls = controls.map((c) => (c.id === ctl.id ? { ...c, def: v } : c));
+    if (keep && own) controls = controls.map((c) => (c.id === ctl.id ? { ...c, def: v } : c));
   }
   const m = { width: comp.width, height: comp.height, fps };
   for (const id of touched) clips[id] = normalizeClip(m, clips[id]);

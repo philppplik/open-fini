@@ -7,7 +7,7 @@
 //     props: at, dur or until (seconds), x, y, s (scale) … go to the clip; the rest goes to its text or shape.
 //     Later layers lie above earlier ones; layers that do not overlap in time share a track.
 //   S.color / words / number / data / choice / bool / media (id, label, default) → a value to use in props. Using it
-//     connects the property to the control: c.mix("#000000", 0.2), c.on() (readable ink), c.a("80") (opacity),
+//     connects the property to the control: c.mix("#000000", 0.2), c.mix(otherColor, 0.5), c.on() (readable ink), c.a("80") (opacity),
 //     words.line(1), words.word(0), bool.not().
 //   k([t, v, ease?], …) → keyframes; E = easings; L(en, de) → the text of the language
 // Invariant: pure and deterministic (ids are counted, not random), so the same input gives the same composition.
@@ -33,6 +33,7 @@ class Ref {
     Object.assign(this, { ctl, val, o, alpha });
   }
   mix(other, amount) {
+    if (other instanceof Ref) return new Ref(this.ctl, mixColor(this.val, other.val, amount), { with: other.ctl, k: amount }, this.alpha);
     return new Ref(this.ctl, mixColor(this.val, other, amount), { mix: other, k: amount }, this.alpha);
   }
   on() {
@@ -43,6 +44,10 @@ class Ref {
   }
   line(n) {
     return new Ref(this.ctl, String(this.val).split("\n")[n] ?? "", { line: n });
+  }
+  /** One letter: column c of line r. */
+  cell(r, c) {
+    return new Ref(this.ctl, [...(String(this.val).split("\n")[r] ?? "")][c] ?? "", { line: r, ch: c });
   }
   word(n) {
     return new Ref(this.ctl, String(this.val).split(/\s+/).filter(Boolean)[n] ?? "", { word: n });
@@ -104,6 +109,9 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
     // both ends sit on frames, so the last layer ends exactly with the template
     const start = Math.round(at * fps) / fps;
     const c = { id: cid, type, start, dur: Math.round((at + len) * fps) / fps - start };
+    // a layer on a motion path starts at the first point of the path
+    const first = rest.mp && rest.x === undefined && /^M\s*([-\d.]+)[ ,]([-\d.]+)/.exec(rest.mp.d);
+    if (first) Object.assign(c, { x: +first[1], y: +first[2] });
     const own = {};
     for (const [key, v] of Object.entries(rest)) (CLIP_KEYS.has(key) || !inner ? c : own)[key] = v;
     if (s !== undefined) c.sx = c.sy = s;
