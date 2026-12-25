@@ -318,7 +318,8 @@ export class SlidesView {
   syncControls() {
     const e = this.selected.find((x) => x.style) || null;
     const look = e ? M.textLook(this.deck, e) : null;
-    this.fonts.set(look ? { family: look.font, size: look.size } : {});
+    // without a text the fields show the font of the presentation, grayed out
+    this.fonts.set(look ? { family: look.font, size: look.size } : { family: this.deck.theme.body, off: true });
     for (const k of ["bold", "italic", "underline", "bullets"]) this.toggles[k].setAttribute("aria-pressed", String(!!look?.[k]));
     this.toggles.sorter.setAttribute("aria-pressed", String(this.mode === "sorter"));
     if (look) this.textColor.set(look.color);
@@ -880,12 +881,12 @@ export class SlidesView {
     const line = shape === "line";
     const square = ["ellipse", "star", "heart", "ring", "plus", "pentagon", "octagon", "diamond"].includes(shape);
     const w = square ? 160 : 200, hh = line ? 0 : square ? 160 : shape === "pill" ? 64 : 130;
-    this.insertElement("Insert Shape", { type: "shape", shape, ...this.freeSpot(w, hh), w, h: hh, fill: line ? null : this.deck.theme.accent, stroke: line ? this.deck.theme.text : null, strokeWidth: line ? 3 : 0, style: { align: "center", valign: "middle", color: line ? null : L.inkOn(this.deck.theme.accent) } });
+    this.insertElement("Insert Shape", { type: "shape", shape, ...this.freeSpot(w, hh), w, h: hh, fill: line ? null : this.deck.theme.accent, stroke: line ? this.deck.theme.text : null, strokeWidth: line ? 3 : 0, style: { size: 28, align: "center", valign: "middle", color: line ? null : L.inkOn(this.deck.theme.accent) } });
   }
 
   insertTable(rows = 3, cols = 3) {
     const { w } = this.deck.size;
-    this.insertElement("Insert Table", { type: "table", x: 60, y: 140, w: w - 120, h: rows * 44, rows: Array.from({ length: rows }, () => Array(cols).fill("")), style: { size: 16 } });
+    this.insertElement("Insert Table", { type: "table", x: 60, y: 140, w: w - 120, h: rows * 44, grid: "rows", rows: Array.from({ length: rows }, () => Array(cols).fill("")), style: { size: 18 } });
   }
 
   async insertImageBytes(bytes, name = "image", at = null) {

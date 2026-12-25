@@ -7,7 +7,7 @@ import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
 import * as A from "../../office/slides/anim.js";
 import { DASHES, ENDS, MASKS, inkOn } from "../../office/slides/look.js";
-import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest } from "../../office/slides/suggest.js";
+import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest, textSize } from "../../office/slides/suggest.js";
 
 const LAYOUT_IDS = M.LAYOUTS.map((l) => l.id);
 const PH = ["title", "subtitle", "body", "body2"];
@@ -98,13 +98,14 @@ export function slidesTools(app, ctx = {}) {
     tool("slides_add_shape", "Adds a shape or a text box to a slide. shape \"textbox\" makes a text box without outline.", {
       slide: slideArg, shape: S.str("Shape", { enum: ["textbox", ...M.SHAPES] }), ...box,
       fill: S.str("Fill color #rrggbb (none for transparent)"), stroke: S.str("Outline color #rrggbb"), text: S.str("Text inside"),
-      size: S.num("Font size in points"), color: S.str("Text color #rrggbb"), bold: S.bool("Bold text"), align: S.str("Text alignment", { enum: ["left", "center", "right"] }), rotation: S.num("Rotation in degrees, clockwise"),
+      size: S.num("Font size in points (default: as large as fits into the shape)"), color: S.str("Text color #rrggbb"), bold: S.bool("Bold text"), align: S.str("Text alignment", { enum: ["left", "center", "right"] }), rotation: S.num("Rotation in degrees, clockwise"),
     }, ["slide", "shape"], (a) => {
       const doc = deckDoc();
       const deck = doc.office.model;
       const s = slideOf(deck, a.slide);
       const isText = a.shape === "textbox";
-      const style = Object.fromEntries(Object.entries({ size: a.size, color: a.color, bold: a.bold, align: a.align ?? (isText ? undefined : "center"), valign: isText ? undefined : "middle" }).filter(([, v]) => v !== undefined));
+      const size = a.size ?? (!isText && a.text && a.shape !== "line" ? textSize(String(a.text).split("\n"), { w: (a.w ?? 200) * 0.8, h: (a.h ?? 120) * 0.7 }, 48) : undefined);
+      const style = Object.fromEntries(Object.entries({ size, color: a.color, bold: a.bold, align: a.align ?? (isText ? undefined : "center"), valign: isText ? undefined : "middle" }).filter(([, v]) => v !== undefined));
       const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: a.x ?? deck.size.w / 2 - 100, y: a.y ?? deck.size.h / 2 - 60, w: a.w ?? 200, h: a.h ?? (a.shape === "line" ? 0 : 120), rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), text: a.text || "", style });
       commit(doc, isText ? "Add Text Box" : "Add Shape", r.deck);
       return { ok: true, element: r.id };

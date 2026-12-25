@@ -10,7 +10,7 @@
 //   formulaBar({ onCommit, onRefCommit, refLabel? }) → { el, setRef, setValue, focus }
 //   colorPicker({ label, icon, value, onPick, allowNone?, theme? }) → { el, set }   palette + custom color; theme():
 //                   the document's own colors, a row above the palette
-//   fontControls({ onFamily, onSize }) → { el, set({ family, size }) }
+//   fontControls({ onFamily, onSize }) → { el, set({ family, size, off }) }   off: nothing to format, the fields rest
 //   numberFormatMenu({ onPick }) → element                               presets of toolkit/numfmt.js
 //   zoomControl({ value, onChange, min?, max? }) → { el, set }
 //   splitPanels({ a, b, dir?: "h"|"v", size?: 280, min?: 120, onResize? }) → { el, setSize }
@@ -126,7 +126,7 @@ export function fontControls({ onFamily, onSize } = {}) {
     if (v > 0 && v < 1639) onSize?.(Math.round(v * 2) / 2);
   });
   const el = h("span", { style: { display: "inline-flex", gap: "4px" } }, fam, size, h("datalist", { id }, FONTS.map((f) => h("option", { value: f }))), h("datalist", { id: `${id}-s` }, SIZES.map((s) => h("option", { value: String(s) }))));
-  return { el, set: ({ family, size: s } = {}) => ((fam.value = family ?? ""), (size.value = s == null ? "" : String(s))) };
+  return { el, set: ({ family, size: s, off = false } = {}) => ((fam.value = family ?? ""), (size.value = s == null ? "" : String(s)), (fam.disabled = size.disabled = off)) };
 }
 
 export function numberFormatMenu({ onPick } = {}) {
