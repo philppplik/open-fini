@@ -10,6 +10,9 @@ Everything runs on your device.
   *Settings ▸ Studios* to get an `Alt` shortcut.
 - **New scene:** the start screen offers a blank sequence (Full HD), vertical and square formats, an animated title
   and a lower third. *File ▸ New…* in the studio creates a blank sequence.
+- **Templates:** the start screen and the *Templates* tab show ready animations. Pick one, then change its words, colors
+  and values in Properties. *Single assets* in the same tab are parts for any film: figures, arrows, speech bubbles,
+  counters, charts.
 - **Add media:** *Import media…* in the Media panel, or drop video, audio and image files. Drag an item to the
   timeline, or double-click it to add it at the playhead. A video with sound becomes a video clip and an audio clip.
 - **Save:** *File ▸ Save* writes an `.ofini` file that contains the scene and its media.
@@ -18,7 +21,7 @@ Everything runs on your device.
 
 | Area | Use |
 | --- | --- |
-| Media / Effects (left) | Imported files; buttons for Text, Shape, Solid, Adjustment layer and Null object. The *Effects* tab lists every effect, transition and animation preset: search, favorite, drag onto a clip |
+| Media / Templates / Effects (left) | Imported files; buttons for Text, Shape, Solid, Adjustment layer and Null object. The *Effects* tab lists every effect, transition and animation preset: search, favorite, drag onto a clip |
 | Viewer (center) | The picture at the playhead; drag a layer to move it, a corner to scale, the top handle to rotate |
 | Properties (right) | Everything about the selected clip, or the sequence format when nothing is selected |
 | Timeline (bottom) | Video tracks on top (upper = in front), audio tracks below. Scroll bars both ways, a zoom slider, track heights (drag a header's bottom edge) and keyframe rows under clips (U); drag the bar above the tools to resize it |
