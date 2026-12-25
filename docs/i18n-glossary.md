@@ -67,6 +67,11 @@ for `locales/de.json`.
 | Stage / Unstage (Git) | Vormerken / Vormerkung aufheben |
 | Sheet / Workbook / Spreadsheet | Blatt / Arbeitsmappe / Tabelle |
 | Slide / Slide show | Folie / Bildschirmpräsentation |
+| Extension / Skill / Tool (assistant) | Erweiterung / Fähigkeit / Werkzeug |
+| Levels / Curves | Tonwertkorrektur / Gradationskurven |
+| Dodge / Burn / Smudge / Clone Stamp | Abwedler / Nachbelichter / Wischfinger / Kopierstempel |
+| Artistic Text / Text Frame | Grafiktext / Textrahmen |
+| Keys: Ctrl, Shift, Enter, Delete, Home, End | Strg, Umschalt, Eingabe, Entf, Pos1, Ende |
 | Preflight | Preflight (the checks themselves: Prüfung) |
 
 Add a row here when you introduce a term in a new language or a new recurring term in the UI.
