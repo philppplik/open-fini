@@ -8,7 +8,9 @@
 //   ws.plan() → the plan of the model with the current solo (cached)
 //   ws.session                                        personal, never saved: { tracks: [ids], clips: [ids], solo: [ids],
 //                                                     snap: ticks | 0, loop: [from, to] in ticks | null, view: {},
-//                                                     rows: { <track>: [notes] } drums of a kit that are heard alone }
+//                                                     rows: { <track>: [notes] } drums of a kit that are heard alone,
+//                                                     click: the metronome, arm: [ids] tracks ready to record,
+//                                                     effect: the id of the effect whose controls are open }
 //   ws.set(changes)                                   changes the session; ids that no longer exist are dropped by themselves
 //   ws.runtime                                        platform/sound/index.js
 //   ws.transport                                      { playing, position(), start(frames?), stop(), toggle(), seek(frames) }
@@ -31,6 +33,7 @@ import { errorText, openModel } from "../engine/sound/validate.js";
 import { ticksToFrames } from "../engine/sound/time.js";
 import { own } from "../engine/sound/model.js";
 import { soloRows } from "../engine/sound/patterns.js";
+import { CLICK, withClick } from "../engine/sound/click.js";
 import { mountTransport } from "./transport/index.js";
 import { mountArrange, mountDetails } from "./arrange/index.js";
 import { mountMixer } from "./mixer/index.js";
@@ -98,14 +101,18 @@ export function mountSound(host, doc, app) {
       return res.ids;
     },
     plan() {
-      const { solo, rows } = ws.session;
-      if (planned?.model !== prj.model || planned.solo !== solo || planned.rows !== rows) planned = { model: prj.model, solo, rows, plan: compilePlan(soloRows(prj.model, rows), { solo }) };
+      const { solo, rows, click } = ws.session;
+      const on = !!click && prj.model.start !== "speech";
+      if (planned?.model !== prj.model || planned.solo !== solo || planned.rows !== rows || planned.on !== on) {
+        const heard = soloRows(prj.model, rows);
+        planned = { model: prj.model, solo, rows, on, plan: compilePlan(on ? withClick(heard) : heard, { solo: on && solo.length ? [...solo, CLICK] : solo }) };
+      }
       return planned.plan;
     },
     set(changes) {
       Object.assign(ws.session, changes);
       events.emit("session", changes);
-      if (changes.solo || changes.rows) refresh();
+      if (changes.solo || changes.rows || changes.click !== undefined) refresh();
       if (changes.loop !== undefined && runtime.playing) ws.transport.start(intoLoop(runtime.position())).catch(() => {});
     },
     trigger(track, note, velocity) {

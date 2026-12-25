@@ -1,7 +1,7 @@
 // Commands and menus of the Sound Studio. The packages list their commands in `COMMANDS`; this file registers them and
 // fills the menus from the same entries. Loaded with the studio (sound/index.js), so nothing here is start-up code.
 //
-// An entry: { id: "sound.…", label: N_("Title Case"), run(ws), icon?, enabled?(ws), checked?(ws), shortcut?,
+// An entry: { id: "sound.…", label: N_("Title Case"), run(ws), icon?, enabled?(ws), checked?(ws), shortcut?, altShortcut?,
 //             menu?: "Edit" | "Track" | "Playback", group?: number }
 // `ws` is the workspace (sound/workspace.js). Groups of a menu are separated by a line, in the order of the numbers.
 // Commands are off without an open song and in a song that is read-only.
@@ -21,9 +21,9 @@ export function registerSoundCommands(app) {
   if (registered.has(app)) return;
   registered.add(app);
   const ui = (a) => (a.studio === "sound" && a.soundUI && !a.soundUI.readOnly ? a.soundUI : null);
-  for (const { id, label, run, icon, shortcut, enabled, checked } of SOUND_COMMANDS)
+  for (const { id, label, run, icon, shortcut, altShortcut, enabled, checked } of SOUND_COMMANDS)
     app.registerCommand(id, {
-      label, icon, shortcut, studios: ["sound"],
+      label, icon, shortcut, altShortcut, studios: ["sound"],
       run: (a) => run(ui(a)),
       enabled: (a) => !!ui(a) && (!enabled || !!enabled(ui(a))),
       ...(checked && { checked: (a) => !!ui(a) && !!checked(ui(a)) }),

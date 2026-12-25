@@ -1,47 +1,144 @@
-// The transport bar (task SO-A5 completes it: loop, metronome, meter, key, loudness).
+// The transport bar: play, record, loop, metronome, position, tempo and loudness.
 //
-//   mountTransport(ws) → { el }        COMMANDS (commands/sound.js)
+//   mountTransport(ws) → { el, destroy }        COMMANDS (commands/sound.js)
+//   toggleLoop(ws)      the loop off, or on around what is selected (without a selection: the last loop, or the first bars)
+//   tapTempo() → (now) => bpm | null            pure; the middle of the last taps, a pause of two seconds begins again
+//
+// Recording belongs to the packages that can record: the button runs the command "sound.record" and is off while no
+// package offers it. The metronome is a part of the played plan only (engine/sound/click.js).
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
-import { iconButton, numField } from "../../ui/controls.js";
-import { formatBars, formatClock, framesToTicks } from "../../engine/sound/time.js";
+import { button, iconButton, numField } from "../../ui/controls.js";
+import { barTicks, formatBars, formatClock, framesToTicks, meterAt, ticksToFrames } from "../../engine/sound/time.js";
+import { clipSpan } from "../../engine/sound/validate.js";
+import { own } from "../../engine/sound/model.js";
+
+const METERS = ["4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"];
+
+export function toggleLoop(ws) {
+  const m = ws.model();
+  const { loop, view, clips } = ws.session;
+  const spans = clips.filter((id) => own(m.clips, id)).map((id) => clipSpan(m, m.clips[id]));
+  const around = spans.length ? [framesToTicks(m, Math.min(...spans.map((s) => s.start))), framesToTicks(m, Math.max(...spans.map((s) => s.end)))] : null;
+  if (loop && (!around || (around[0] === loop[0] && around[1] === loop[1]))) {
+    view.loop = loop;
+    return ws.set({ loop: null });
+  }
+  const at = framesToTicks(m, ws.transport.position());
+  const here = Object.values(m.sections).find((s) => at >= s.at && at < s.at + s.len);
+  ws.set({ loop: around || view.loop || (here ? [here.at, here.at + here.len] : [0, 4 * barTicks(meterAt(m, 0))]) });
+}
+
+export function tapTempo() {
+  let taps = [];
+  return (now) => {
+    if (now - (taps.at(-1) ?? -Infinity) > 2000) taps = [];
+    taps = [...taps.slice(-8), now];
+    if (taps.length < 3) return null;
+    const gaps = taps.slice(1).map((x, i) => x - taps[i]).sort((a, b) => a - b);
+    const mid = gaps.slice(Math.floor((gaps.length - 1) / 4), Math.ceil((3 * gaps.length + 1) / 4));
+    const bpm = 60000 / (mid.reduce((a, b) => a + b, 0) / mid.length);
+    return Math.max(20, Math.min(400, Math.round(bpm * 2) / 2));
+  };
+}
+
+const tap = tapTempo();
+export function setTempo(ws, bpm) {
+  const [first, ...rest] = ws.model().tempo;
+  ws.run({ op: "song.update", set: { tempo: [{ ...first, bpm }, ...rest] } }, N_("Change Tempo"), { coalesce: "tempo" });
+}
+const tapNow = (ws) => {
+  const bpm = tap(performance.now());
+  if (bpm) setTempo(ws, bpm);
+};
+const musical = (ws) => ws.model().start !== "speech";
 
 export const COMMANDS = [
   { id: "sound.play", label: N_("Play or Stop"), icon: "of:anim-play", menu: "Playback", run: (ws) => ws.transport.toggle(), checked: (ws) => ws.transport.playing },
   { id: "sound.toStart", label: N_("Back to the Start"), icon: "of:anim-start", menu: "Playback", run: (ws) => ws.transport.seek(0) },
+  { id: "sound.loop", label: N_("Loop the Selection"), icon: "repeat", shortcut: "L", menu: "Playback", group: 2, run: toggleLoop, checked: (ws) => !!ws.session.loop },
+  { id: "sound.metronome", label: N_("Metronome"), icon: "stopwatch", shortcut: "C", menu: "Playback", group: 2, enabled: musical, run: (ws) => ws.set({ click: !ws.session.click }), checked: (ws) => !!ws.session.click },
+  { id: "sound.tap", label: N_("Tap Tempo"), icon: "hand-index-thumb", shortcut: "T", menu: "Playback", group: 2, enabled: musical, run: tapNow },
 ];
 
 export function mountTransport(ws) {
+  const run = (id) => () => ws.app.run(id);
   const toStart = iconButton({ icon: "anim-start", lib: "of", label: N_("Back to the Start"), shortcut: "Enter", onClick: () => ws.transport.seek(0) });
   const play = iconButton({ icon: "anim-play", lib: "of", label: N_("Play or Stop"), shortcut: "Space", cls: "of-sound-transport__play", onClick: () => ws.transport.toggle() });
-  const position = h("output.of-sound-transport__position", { "aria-label": t("Position") });
-  const speech = () => ws.model().start === "speech";
-  const tempo = numField({ label: "BPM", title: N_("Tempo in beats per minute"), value: ws.model().tempo[0].bpm, min: 20, max: 400, precision: 2, onInput: (bpm) => setTempo(bpm), onChange: (bpm) => setTempo(bpm) });
-  function setTempo(bpm) {
-    const [first, ...rest] = ws.model().tempo;
-    ws.run({ op: "song.update", set: { tempo: [{ ...first, bpm }, ...rest] } }, N_("Change Tempo"), { coalesce: "tempo" });
+  const record = iconButton({ icon: "record-circle", label: N_("Record"), cls: "of-sound-transport__record", onClick: run("sound.record") });
+  const loop = iconButton({ icon: "repeat", label: N_("Loop the Selection"), shortcut: "L", onClick: run("sound.loop") });
+  const click = iconButton({ icon: "stopwatch", label: N_("Metronome"), shortcut: "C", onClick: run("sound.metronome") });
+  const bars = h("b.of-sound-transport__bars");
+  const clock = h("span.of-sound-transport__clock");
+  const position = h("output.of-sound-transport__position", { "aria-label": t("Position"), "aria-live": "off" }, bars, clock);
+  const tempo = numField({ label: "BPM", title: N_("Tempo in beats per minute"), value: ws.model().tempo[0].bpm, min: 20, max: 400, precision: 2, onInput: (bpm) => setTempo(ws, bpm), onChange: (bpm) => setTempo(ws, bpm) });
+  const tapping = button(N_("Tap"), null, { cls: "of-sound-transport__tap", title: t("Tap along to set the tempo (T)") });
+  tapping.addEventListener("pointerdown", (e) => !e.button && tapNow(ws)); // at the touch, not at the release
+  tapping.addEventListener("click", (e) => !e.detail && tapNow(ws));
+  const meter = h("select.of-sound-transport__meter", { "aria-label": t("Beats in a bar"), "data-tip": t("Beats in a bar"), onchange: () => setMeter(meter.value) });
+  function setMeter(value) {
+    const [num, den] = value.split("/").map(Number);
+    const [first, ...rest] = ws.model().meter;
+    ws.run({ op: "song.update", set: { meter: [{ ...first, num, den }, ...rest] } }, N_("Change Meter"));
+    meter.blur(); // letters are shortcuts again
   }
-  // honest until the engine is there (platform/sound: kind "silent")
-  const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("You can already build and save. The sound engine comes with one of the next versions.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
-  const el = h("div.of-sound-transport", { role: "toolbar", "aria-label": t("Playback") }, toStart, play, position, tempo.el, h("span.of-sound-transport__space"), silent);
+  const loud = h("output.of-sound-transport__loud", { "data-tip": t("Loudness of the last three seconds. Music services play songs at about −14 LUFS.") });
+  // honest where no sound can be heard (platform/sound: kind "silent")
+  const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("This device has no sound output. You can build and save.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
+  const music = h("span.of-sound-transport__music", tempo.el, tapping, meter);
+  const el = h("div.of-sound-transport", { role: "toolbar", "aria-label": t("Playback") }, toStart, play, record, loop, click, position, music, h("span.of-sound-transport__space"), silent, loud);
 
   let playing = null;
+  let spoken = 0;
   const tick = () => {
+    const m = ws.model();
     const at = ws.transport.position();
-    position.textContent = speech() ? formatClock(at, ws.model().rate) : formatBars(ws.model(), framesToTicks(ws.model(), at));
+    const time = formatClock(at, m.rate);
+    bars.textContent = musical(ws) ? formatBars(m, framesToTicks(m, at)) : time;
+    clock.textContent = musical(ws) ? time : "";
+    const now = performance.now();
+    if (now - spoken > 250) {
+      spoken = now;
+      const { lufs } = ws.runtime.meters().master;
+      loud.textContent = lufs === null || lufs === undefined || lufs < -60 ? "– LUFS" : `${lufs.toFixed(1).replace("-", "−")} LUFS`;
+    }
     if (playing === ws.transport.playing) return;
     playing = ws.transport.playing;
     play.querySelector("sl-icon").name = playing ? "anim-pause" : "anim-play";
     play.setAttribute("aria-pressed", String(playing));
   };
+  const pressed = (b, on) => {
+    b.setAttribute("aria-pressed", String(!!on));
+    b.classList.toggle("active", !!on);
+  };
+  function session() {
+    pressed(loop, ws.session.loop);
+    pressed(click, ws.session.click);
+  }
+  function recording() {
+    const c = ws.app.commands.get("sound.record");
+    record.disabled = !c || !ws.app.isEnabled("sound.record");
+    record.dataset.tip = c ? t("Record") : t("Recording comes with one of the next versions.");
+    pressed(record, c?.checked?.(ws.app));
+  }
   const update = () => {
-    tempo.set(ws.model().tempo[0].bpm);
-    tempo.el.hidden = speech();
+    const m = ws.model();
+    tempo.set(m.tempo[0].bpm);
+    const now = `${m.meter[0].num}/${m.meter[0].den}`;
+    if (meter.value !== now) {
+      meter.replaceChildren(...[...new Set([...METERS, now])].map((x) => h("option", { value: x }, x)));
+      meter.value = now;
+    }
+    music.hidden = click.hidden = !musical(ws);
+    recording();
     tick();
   };
   ws.on("model", update);
-  ws.on("transport", tick);
+  ws.on("session", () => (session(), recording()));
+  ws.on("transport", () => (recording(), tick()));
   ws.on("frame", tick);
+  const off = ws.app.on("commands", recording);
+  session();
   update();
-  return { el };
+  return { el, destroy: () => off?.() };
 }
