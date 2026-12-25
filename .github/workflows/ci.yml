@@ -247,6 +247,51 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib
 
+  # the engines behind the studios: their tests, and whether the committed WebAssembly is what the source gives
+  engines:
+    name: Engines (Rust to WebAssembly)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Rust
+        # dtolnay/rust-toolchain v1, pinned to a commit; the version is that of scripts/build-engines.mjs
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build
+        # Swatinem/rust-cache v2, pinned to a commit
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: ./engines -> target
+
+      - name: Check formatting
+        working-directory: engines
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        working-directory: engines
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        working-directory: engines
+        run: cargo test --locked
+
+      - name: Rebuild the WebAssembly and compare
+        run: node scripts/build-engines.mjs --check
+
   # job objects and pseudo consoles exist only on Windows, sessions and lsof parsing only on macOS
   programs:
     name: Process host (${{ matrix.os }})
