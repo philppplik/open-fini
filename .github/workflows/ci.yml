@@ -167,9 +167,13 @@ jobs:
           exit 0
 
   journeys:
-    name: Journeys
+    name: Journeys (part ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3] # one more part: add a number, the step below counts them
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -187,7 +191,7 @@ jobs:
 
       # the app in the runner's Chrome, used like a person does (docs/testing-journeys.md)
       - name: Run the journeys
-        run: npm run journeys
+        run: npm run journeys -- --shard ${{ matrix.part }}/${{ strategy.job-total }}
 
   rust:
     name: Rust (src-tauri)

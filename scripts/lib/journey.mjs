@@ -243,10 +243,21 @@ export class Journey {
   }
 }
 
+/** A browser that stopped answering must not hold up the whole run: opening and closing a page have limits, too. */
+export function within(promise, ms, what) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => (timer = setTimeout(() => no(Object.assign(new Error(`${what}: no answer from the browser after ${ms / 1000} s`), { stalled: true })), ms)))]).finally(() => clearTimeout(timer));
+}
+
 /** Runs one journey in its own browser context (fresh storage). Returns { name, ms, error }. */
 export async function runJourney(cdp, def, { base, shots, log = () => {}, timeout = 60000 }) {
   const t0 = Date.now();
-  const page = await newPage(cdp);
+  let page;
+  try {
+    page = await within(newPage(cdp), 20000, "opening a page");
+  } catch (error) {
+    return { name: def.name, ms: Date.now() - t0, error };
+  }
   const j = new Journey(page, { base, shots, log });
   j.name = def.name;
   let timer;
@@ -262,11 +273,11 @@ export async function runJourney(cdp, def, { base, shots, log = () => {}, timeou
     await Promise.race([work, new Promise((_, no) => (timer = setTimeout(() => no(Object.assign(new Error(`took longer than ${timeout / 1000} s; the last steps were:\n    ${(j.now || []).join("\n    ")}`), { stalled: true })), timeout)))]);
   } catch (err) {
     error = err;
-    await j.shot("failed").catch(() => {});
+    await within(j.shot("failed"), 15000, "picture").catch(() => {});
     if (j.errors.length) err.message += `\n  console: ${[...new Set(j.errors)].slice(0, 5).join("\n           ")}`;
   } finally {
     clearTimeout(timer);
-    await page.close().catch(() => {});
+    await within(page.close(), 15000, "closing a page").catch(() => {});
   }
   return { name: def.name, ms: Date.now() - t0, error };
 }
