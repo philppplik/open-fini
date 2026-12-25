@@ -19,6 +19,7 @@ import { formatBytes, uid } from "./util.js";
 import { createCanvas, ctx2d } from "./doc.js";
 import { pageBoundsOf } from "./transform.js";
 import { canvasToBytes } from "./ofini.js";
+import { activity } from "./activity.js";
 import { singleFlight } from "./single-flight.js";
 import { exportRaster } from "./io.js";
 import { pdfPageLists, writePdf } from "./export-vector.js";
@@ -367,7 +368,7 @@ export const runExport = singleFlight((app, settings) => runExportNow(app, setti
 async function runExportNow(app, settings) {
   app.status?.(t("Exporting…"));
   try {
-    const out = await renderExport(app, settings);
+    const out = await activity.run({ label: t("Exporting “{name}”…", { name: app.doc.name }) }, () => renderExport(app, settings));
     if (out.warnings.length) app.toast(out.warnings.join(" "), "warning", 6000);
     if (settings.deliver) {
       await settings.deliver(out.files);

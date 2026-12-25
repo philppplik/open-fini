@@ -4,6 +4,8 @@
 // ui/open-folder.js openFolderPath().
 import { platform } from "./index.js";
 import { typeOfName } from "./file-types.js";
+import { t } from "../i18n/index.js";
+import { activity } from "../core/activity.js";
 import { LARGE_FILE_BYTES, samePath } from "./open-paths.js";
 
 let busy = 0; // files currently being opened (progress text belongs to them)
@@ -72,10 +74,11 @@ export async function routeOpenedFiles(app, files) {
  * @returns {Promise<() => void>} unsubscribe
  */
 export async function installOpenWith(app) {
+  let reading = null;
   const onProgress = (event) => {
     const { phase, count, names } = event.detail || {};
-    if (phase === "start") app.status(count === 1 ? `Reading ${names?.[0] ?? "file"}…` : `Reading ${count} files…`);
-    else if (busy === 0) app.status("");
+    reading?.end();
+    reading = phase === "start" ? activity.begin({ label: count === 1 && names?.[0] ? t("Reading “{name}”…", { name: names[0] }) : t("Reading {n, plural, one {# file} other {# files}}…", { n: count }) }) : null;
   };
   window.addEventListener("openfini:open-progress", onProgress);
   const unsubscribe = await platform.onOpenFiles?.((files) => routeOpenedFiles(app, files));
