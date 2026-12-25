@@ -23,7 +23,13 @@ const VIEW = { width: 1440, height: 900 };
 
 /** Social cards: one per page family; titles are English (they are images shared on any site). */
 export const CARDS = [
-  ["home", "Draw, retouch, lay out, code and cut.", "One small, open-source app"],
+  ["home", "Say what you have in mind. Then make it yours.", "One small, open-source app"],
+  ["vision", "You have an idea. That is enough to start.", "One project, from a sentence to a website"],
+  ["ai", "AI your way", "Built-in assistant, local models, terminal and MCP"],
+  ["voice", "Say it. Watch it happen.", "Voice, in development"],
+  ["world", "World Studio", "A world, line by line"],
+  ["sound", "Sound Studio", "Music, speech and effects, in development"],
+  ["extensions", "Something missing? Dock it on.", "Extensions and plugins"],
   ["studios", "Seven studios, one document", "Studios"],
   ["vector", "Vector Studio", "Logos, icons, illustration and UI"],
   ["pixel", "Pixel Studio", "Photo editing, painting and retouching"],
@@ -32,7 +38,7 @@ export const CARDS = [
   ["vibe", "Vibe Studio", "Describe it, and an assistant builds it"],
   ["office", "Office Studio", "Documents, spreadsheets, slides and whiteboards"],
   ["scene", "Scene Studio", "Video editing and motion design"],
-  ["proto", "Proto Studio", "Interface design and prototyping, coming in 1.3.x"],
+  ["proto", "Proto Studio", "Interface design and prototyping, a Labs preview"],
   ["features", "Everything around the studios", "Features"],
   ["download", "Download OpenFini", "Windows, macOS, Linux and the web"],
   ["docs", "Documentation", "User manual and developer docs"],
@@ -82,10 +88,11 @@ export const SCENES = [
   { id: "vibe", studio: "vibe" },
   { id: "office", studio: "office", setup: `await clickText("Report");` },
   { id: "scene", studio: "scene", setup: `await clickText("Animated title"); await sleep(800); for (let i = 0; i < 60; i++) openfini.run("scene.stepForward");` },
+  { id: "proto", studio: "vector", setup: `openfini.setPref("labsProto", true); await (await import("/src/proto/host.js")).newProtoFromTemplate(openfini, "mobile"); await sleep(1500);` },
 ];
 
 /** Helpers available to every `setup` snippet. */
-const PAGE_HELPERS = `
+export const PAGE_HELPERS = `
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clickText = async (text) => {
     for (let i = 0; i < 60; i++) {
@@ -164,6 +171,7 @@ async function artworkVariants(page, base, widths = [800, 1600]) {
 async function socialCards(page, base) {
   const { s } = page;
   const { readFile: rf } = await import("node:fs/promises");
+  const font = (await rf(join(root, "site/fonts/domitian-latin-400-normal.woff2"))).toString("base64");
   const mark = (await rf(join(root, "app/icons/mark-white.svg"), "utf8")).replace(/<svg /, '<svg width="44" height="44" ');
   await s("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
   for (const [id, title, kicker] of CARDS) {
@@ -171,12 +179,13 @@ async function socialCards(page, base) {
     await sleep(300);
     await evaluate(s, `(async () => {
       document.documentElement.innerHTML = ${JSON.stringify(`<head><style>
+        @font-face{font-family:Domitian;src:url(data:font/woff2;base64,${font}) format("woff2")}
         html,body{margin:0;width:1200px;height:630px;background:#1d1e22;color:#e8e9ee;overflow:hidden}
         .art{position:absolute;inset:0 0 auto 0;height:330px;background:#c4466f url(${base}/assets/launch/artwork.webp) center/cover}
         .bar{position:absolute;top:330px;left:0;right:0;height:6px;background:#8b7cf6}
         .txt{position:absolute;left:64px;right:64px;top:368px}
         .k{font:500 22px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#a3a5ae}
-        h1{margin:14px 0 0;font:400 72px/1.02 "Iowan Old Style","Palatino Linotype",Palatino,P052,Georgia,serif;letter-spacing:-.015em}
+        h1{margin:14px 0 0;font:400 72px/1.02 Domitian,Georgia,serif;letter-spacing:-.015em}
         .b{position:absolute;right:64px;top:368px;display:flex;align-items:center;gap:12px;font:600 26px system-ui,"Segoe UI",sans-serif}
       </style></head><body><div class="art"></div><div class="bar"></div>
         <div class="txt"><div class="k"></div><h1></h1></div><div class="b">${mark}<span>OpenFini</span></div></body>`)};
@@ -237,4 +246,4 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
