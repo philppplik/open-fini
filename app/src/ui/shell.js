@@ -253,7 +253,7 @@ export function createShell(app, root) {
         return newDocumentDialog(app, d);
       }
       case "preferences":
-        return preferencesDialog(app, d.section, { tab: d.tab });
+        return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
       case "about":
         return aboutDialog(app);
       case "shortcuts":
