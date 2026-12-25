@@ -865,3 +865,11 @@ test("the link of an agent ends with its permission and never hides the agent's 
   assert.equal(ctl.link.project.by, undefined);
   await ctl.exportFiles();
 });
+
+test("a crafted file name cannot stall the check for program files", async () => {
+  for (const name of ["gulpfile", "gulpfile.js", "gulpfile.babel.js", "Gruntfile.cjs", "src/gulpfile.esm.js"]) assert.equal(programFile(name), true, name);
+  assert.equal(programFile("gulpfiles.js"), false);
+  const start = performance.now();
+  programFile(`gulpfile.${"..".repeat(400)}\n/x`);
+  assert.ok(performance.now() - start < 500);
+});
