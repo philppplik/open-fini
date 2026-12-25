@@ -25,6 +25,10 @@ function fidelityNotes(model, format) {
     const els = model.slides.flatMap((s) => s.elements);
     if (els.some((e) => e.type === "chart" && !M.NATIVE_CHARTS.includes(e.chart.type))) notes.push("Big number, progress and sparkline charts are saved as tables of their data.");
     if (els.some((e) => e.type === "chart")) notes.push("Charts keep their data as cached values, without an embedded workbook.");
+    if (model.slides.some((s) => s.background?.video)) notes.push("Video backgrounds are saved as their first picture.");
+    if (format === "odp" && els.some((e) => e.mask)) notes.push("Pictures cut to a shape are saved as rectangles.");
+    if (format === "odp" && model.slides.some((s) => s.transition.type === "morph")) notes.push("Morph is saved as a fade: OpenDocument has no such transition.");
+    if (format === "odp" && model.slides.some((s) => s.section)) notes.push("Sections are left out: OpenDocument presentations have none.");
     if (model.master?.elements.length) notes.push("Master graphics are saved as shapes on each slide.");
     if (format === "odp" && (model.master?.footer.number || model.master?.footer.text || model.master?.footer.date || model.master?.footer.autoDate)) notes.push("Footers and slide numbers are saved as text boxes with fields on each slide.");
   }
