@@ -36,6 +36,7 @@
     "journeys": "node scripts/journeys.mjs",
     "build": "node scripts/build.mjs",
     "vendor": "node scripts/vendor.mjs",
+    "engines:build": "node scripts/build-engines.mjs",
     "check:size": "node scripts/check-size.mjs",
     "check:layout": "node scripts/check-layout.mjs",
     "proto:runtime": "node scripts/proto-runtime.mjs",
