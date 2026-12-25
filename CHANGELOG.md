@@ -7,6 +7,11 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*): songs, beats, speech and effects on tracks, with drum voices, a synthesizer, effects and an engine of its own that plays on your device. New songs end in a limiter, so a loud mix does not distort. `ofini sound` describes and checks songs. It is unfinished; known faults and gaps:
+  - Sound files cannot be imported or exported yet. The engine itself needs 31 to 39 seconds for a large song (three minutes, 24 tracks), longer than planned.
+  - The mixer and parts of the timeline are missing, and the assistant has no tools for sound yet.
+  - If a click on a pad is the very first click after a restart, the sound can come up to a quarter of a second late.
+  - Tested in Chromium only; not with Firefox, Safari or real audio hardware.
 - **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
 - **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
 - The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
