@@ -90,7 +90,7 @@ test("call_tool runs any tool with that tool's own approval", async () => {
   const r = await run("call_tool", { name: "add_shape", args: { type: "rect", x: 1, y: 2, w: 30, h: 40 } });
   assert.ok(r.id);
   assert.equal(app.doc.pages[0].root.children.length, 1);
-  await assert.rejects(run("call_tool", { name: "add_shape", args: { type: "blob" } }), /Invalid args for add_shape.*find_tools/s);
+  await assert.rejects(run("call_tool", { name: "add_shape", args: { type: "blob" } }), /Invalid input for "add_shape": args\.type must be one of[\s\S]*Corrected call/);
   await assert.rejects(run("call_tool", { name: "call_tool", args: {} }), /cannot call itself/);
   await assert.rejects(run("call_tool", { name: "nope" }), /Unknown tool/);
   assert.ok(SCRIPT_BLOCKED.has("call_tool"), "scripts call tools directly, not through call_tool");

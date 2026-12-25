@@ -14,6 +14,7 @@ import { pageBounds } from "../../core/transform.js";
 import { exportRaster } from "../../core/io.js";
 import * as T from "../../engine/layout/text-model.js";
 import { validateSchema } from "../../ai/agent.js";
+import { explain, prepareCall } from "../../ai/tool-args.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
 import { resultValue, nearest, queryFacts } from "../query.js";
 import { pageFacts } from "./power.js";
@@ -89,7 +90,7 @@ export function scriptTools(app, ctx) {
     if (ctx.allowed && !ctx.allowed(name)) throw new Error(`“${name}” is not allowed while the active skill restricts tools.`);
     const t = lookup(name);
     const problems = validateSchema(args || {}, t.inputSchema, "args");
-    if (problems.length) throw new Error(`Invalid args for ${name}: ${problems.slice(0, 4).join("; ")}`);
+    if (problems.length) throw new Error(explain(name, args || {}, t.inputSchema, problems, "args"));
     if (!t.readOnly) {
       if (t.alwaysAsk || t.needsApproval?.(args || {})) throw new Error(`“${name}” needs the user's approval for each call, so it cannot run inside a script. Return the values and call ${name} directly.`);
       if (dryRun && (!DRY_RUN_GROUPS.includes(groups.get(name)) || DRY_RUN_BLOCKED.has(name))) throw new Error(`“${name}” cannot be dry-run (its changes are not recorded in the document history). Dry runs cover layer, table, chart and layout tools.`);
@@ -173,9 +174,13 @@ export function scriptTools(app, ctx) {
       if (ctx.allowed && !ctx.allowed(a.name)) throw new Error(`“${a.name}” is not allowed while the active skill restricts tools.`);
       const t = lookup(a.name);
       const problems = validateSchema(a.args || {}, t.inputSchema, "args");
-      if (problems.length) throw new Error(`Invalid args for ${a.name}: ${problems.slice(0, 4).join("; ")}. find_tools with names: ["${a.name}"] prints the signature.`);
+      if (problems.length) throw new Error(explain(a.name, a.args || {}, t.inputSchema, problems, "args"));
       return t.run(a.args || {}, { ...(c || {}), name: a.name });
     }, {
+      prepare: (a) => {
+        const r = prepareCall(ctx, a.name, a.args);
+        return { input: { name: r.name, args: r.args }, notes: r.notes };
+      },
       // the approval is the called tool's own, in every mode: "Always allow" for call_tool must not cover other tools
       alwaysAsk: true,
       needsApproval: (a) => ctx.policy?.(a.name, a.args || {}) || false,

@@ -857,6 +857,7 @@ export class VibeSession extends Emitter {
       const name = x.name === "call_tool" ? String(input?.name || "call_tool") : x.name;
       return x.waitsForUser || NO_LIMIT.has(name) ? 0 : SLOW.test(name) ? 60 * 60_000 : 10 * 60_000;
     };
+    const onFailure = async (e) => (await import("./call-help.js")).helpFor(e, { doc: this.app.doc, tools, skills: this.ctx.skills });
     const makeManager = (parentTools, depth, budget, signal, prefix) => {
       const mgr = new AgentManager({
         runAgent: ai.runAgent,
@@ -871,7 +872,7 @@ export class VibeSession extends Emitter {
         onEvent: emitEvent,
         approve,
         guideFor: (st) => ai.studioGuide(st),
-        runOptions: (agent) => ({ ...control.childHooks(agent.ctl.signal), contextBudget: small ? small.history : CONTEXT, toolTimeout }),
+        runOptions: (agent) => ({ ...control.childHooks(agent.ctl.signal), contextBudget: small ? small.history : CONTEXT, toolTimeout, onFailure }),
         toolsFor: (agent, childTools) => {
           // nested agents get their own manager bound to the child's tools (depth limit is enforced by resolveToolset)
           if (!childTools.some((t) => t.name === "spawn_agent")) return childTools;
@@ -894,6 +895,7 @@ export class VibeSession extends Emitter {
         messages: this.chat.messages.slice(),
         tools,
         ...control.hooks(),
+        onFailure,
         onMessage: (m) => {
           this.progress.push(m);
           if (m.role === "user") this.#save(); // calls and their results are stored together

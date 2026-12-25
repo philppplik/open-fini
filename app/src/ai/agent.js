@@ -4,6 +4,7 @@
 import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
+import { closestTool, explain, repairInput } from "./tool-args.js";
 
 export { validateSchema };
 
@@ -15,6 +16,7 @@ export { validateSchema };
  * @property {(input:any, ctx:{id:string,name:string,signal?:AbortSignal,step:number,report:(text:string)=>void})=>any} run
  *   returns string | object (JSON-stringified) | Block[]
  * @property {(input:any)=>boolean|string} [needsApproval] (may be async) truthy asks the user first; a string is shown as the reason
+ * @property {(input:any)=>{input:any,notes:string[]}} [prepare] repairs calls inside the input; runs before the approval
  * @property {boolean} [readOnly] read-only tools of one step run in parallel
  */
 
@@ -200,16 +202,6 @@ function normalizeResult(result, max, onLong) {
   return cut(s ?? "OK");
 }
 
-function schemaHint(schema) {
-  let s;
-  try {
-    s = JSON.stringify(schema);
-  } catch {
-    return "";
-  }
-  return s.length > 700 ? s.slice(0, 700) + "..." : s;
-}
-
 /**
  * Runs the agent loop until the model stops calling tools, the step limit is hit, the run is aborted, or an
  * unrecoverable provider error occurs.
@@ -234,6 +226,8 @@ function schemaHint(schema) {
  *   { say } continues the run with that text, { stop: reason } names why it ends
  * @param {(e:{attempt:number,category:string,retryAfterMs?:number,error:string,step:number})=>Promise<boolean>} [o.onOutage] waits for
  *   a busy or unreachable service; true = try again
+ * @param {(f:{name:string,input:any,error:string,count:number})=>any} [o.onFailure] (may be async) more help for a failed call;
+ *   count: failures of this tool in a row
  * @param {()=>string} [o.onCompact] text to keep when older steps are dropped (the task ledger)
  * @param {(t:ToolDef, input:any)=>number} [o.toolTimeout] milliseconds without a sign of life after which a call is given up; 0 = never
  * @param {number} [o.maxTokens]
@@ -262,6 +256,7 @@ export async function runAgent(o) {
     onAnswer,
     onOutage,
     onCompact,
+    onFailure,
     toolTimeout,
     maxTokens,
     temperature,
@@ -298,6 +293,7 @@ export async function runAgent(o) {
   let stuck = false;
   let nudged = false;
   let callCount = 0;
+  const failures = new Map(); // tool -> failed calls in a row
 
   const push = (m) => {
     history.push(m);
@@ -436,19 +432,42 @@ export async function runAgent(o) {
   }
 
   async function execOne(call, stepNo, maxTokensStop, callErr) {
-    const { id, name } = call;
-    const input = call.input && typeof call.input === "object" ? call.input : {};
-    const tool = toolMap.get(name);
+    const { id } = call;
+    let { name } = call;
+    let input = call.input && typeof call.input === "object" ? call.input : {};
+    const notes = [];
+    let tool = toolMap.get(name);
+    if (!tool) {
+      const { exact } = closestTool(name, [...toolMap.keys()]);
+      if (exact) {
+        notes.push(`the tool is called ${exact}`);
+        name = exact;
+        tool = toolMap.get(exact);
+      }
+    }
+    // before anything is shown, approved or run: from here on there is only the repaired call
+    if (tool && !callErr) {
+      for (const step of [(x) => repairInput(x, tool.inputSchema), (x) => (tool.prepare && !validateSchema(x, tool.inputSchema).length ? tool.prepare(x) : null)]) {
+        const r = step(input);
+        if (!r?.notes.length) continue;
+        input = r.input;
+        notes.push(...r.notes);
+      }
+    }
     const t0 = Date.now();
     emit({ type: "tool_start", id, name, input });
+    if (notes.length) emit({ type: "tool_note", id, notes });
     let content;
     let isError = false;
+    let declined = false;
     const fail = (msg) => {
       content = msg;
       isError = true;
     };
     if (!tool) {
-      fail(`Unknown tool "${name}". Available tools: ${[...toolMap.keys()].join(", ") || "(none)"}. Do not invent tools.`);
+      const names = [...toolMap.keys()];
+      const { near } = closestTool(name, names);
+      fail(`Unknown tool "${name}". ${names.length <= 20 ? `Available tools: ${names.join(", ") || "(none)"}.` : `${near.length ? `Closest: ${near.join(", ")}. ` : ""}Search with find_tools {"query": "what you want to do"}.`} Do not invent tools.`);
     } else if (callErr) {
       fail(
         `The arguments for "${name}" could not be parsed as JSON${maxTokensStop ? " because the response was cut off (max tokens reached)" : ""}. Send the call again with complete, valid JSON arguments${maxTokensStop ? " and keep the content shorter or split it into several calls" : ""}.`,
@@ -456,14 +475,17 @@ export async function runAgent(o) {
     } else {
       const problems = validateSchema(input, tool.inputSchema, "input");
       if (problems.length) {
-        fail(`Invalid input for "${name}": ${problems.slice(0, 8).join("; ")}. Expected schema: ${schemaHint(tool.inputSchema)}`);
+        fail(explain(name, input, tool.inputSchema, problems));
       } else {
         try {
           let reason = tool.needsApproval ? await abortRace(Promise.resolve(tool.needsApproval(input))) : false;
           if (reason) {
             if (typeof reason !== "string") reason = `Run ${name}`;
             const ok = approve ? await abortRace(Promise.resolve(approve({ id, name, input, reason }))) : false;
-            if (!ok) fail("The user declined this action.");
+            if (!ok) {
+              declined = true;
+              fail("The user declined this action.");
+            }
           }
           if (!isError) {
             const ctx = { ...(toolContext || {}), id, name, signal, step: stepNo, report: (text) => emit({ type: "tool_progress", id, name, text: String(text) }) };
@@ -476,6 +498,12 @@ export async function runAgent(o) {
         }
       }
     }
+    failures.set(name, isError ? (failures.get(name) || 0) + 1 : 0);
+    if (isError && onFailure && !aborted() && typeof content === "string" && !declined) {
+      const more = await Promise.resolve().then(() => onFailure({ name, input, error: content, count: failures.get(name) })).catch(() => "");
+      if (more) content = `${content}\n${more}`;
+    }
+    if (notes.length) content = [...toBlocks(content), { type: "text", text: `Note: OpenFini corrected this call: ${notes.slice(0, 8).join("; ")}. Send it right next time.` }];
     // loop guard
     callCount++;
     if (!aborted()) {
