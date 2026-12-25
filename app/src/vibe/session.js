@@ -54,7 +54,7 @@ const NO_LIMIT = new Set(["ask_user", "propose_plan", "wait_agent", "plan_work",
 const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_image|edit_image|^mcp_|^ext_|call_tool|add_source|crawl|to_scene|install|search_packages|computer/;
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
 const SAVE_EVERY = 5000;
-const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?\s*[.!]?\s*$/i;
+const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
 const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
 
 /** The transcript as it is stored: pictures of tools only for the newest steps. */
