@@ -2,7 +2,7 @@
 // Visible only while the open chat runs. A screen reader hears it at most every few seconds.
 //   createNowLine(app, hub, session) → HTMLElement     (session = the hub's view of the active chat)
 import { h } from "../../core/util.js";
-import { announcer } from "./now-text.js";
+import { announcer } from "../announce.js";
 import { followSwitch, installLiveView } from "./live-view.js";
 
 export function createNowLine(app, hub, session) {

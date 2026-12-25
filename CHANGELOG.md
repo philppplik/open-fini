@@ -7,6 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **The status bar says what the app is busy with** ([guide](docs/activity.md)): opening, saving, importing, exporting, rendering and downloads show a label, a bar, the time and *Cancel* where the work can be stopped, in every studio.
 - **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
   - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
   - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
@@ -22,6 +23,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- World Studio: *Aurora Isle* is built beside the app instead of blocking it, and large scenes are prepared in short slices with a progress bar.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
 - Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.

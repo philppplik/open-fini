@@ -7,7 +7,7 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
 import { followSwitch, installLiveView } from "./vibe/live-view.js";
-import { announcer } from "./vibe/now-text.js";
+import { announcer } from "./announce.js";
 
 export function installAiPill(app, hub) {
   const live = installLiveView(app, hub);

@@ -7,7 +7,7 @@ import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
 import { vibeStore } from "../vibe/store.js";
 import { PROBLEMS } from "../vibe/voice-control.js";
-import { announcer } from "./vibe/now-text.js";
+import { announcer } from "./announce.js";
 import { followSwitch } from "./vibe/live-view.js";
 
 const SHORT = { device: () => t("Speech: on this device"), browser: () => t("Speech: online service of the browser") };

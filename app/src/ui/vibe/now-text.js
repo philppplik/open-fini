@@ -2,7 +2,6 @@
 //   doing({ name, input }, doc?, page?) → string                     one tool call; `page` = the page in front
 //   nowText({ plan, fixing, waiting, last, doc, page }) → { text, step?, detail? }   the Now line of a run
 //   stepText(step) → string                                          the same words for a finished step (the list of steps)
-//   announcer(say, gap) → (text, urgent?) => void                    a screen reader hears the latest text, at most every `gap` ms
 // `last` is the latest event of the run: { type: "thinking" | "text" | "tool_start", name?, input? }.
 import { t, N_ } from "../../i18n/index.js";
 import { touchedNodes } from "../../vibe/step-ops.js";
@@ -157,23 +156,4 @@ export function stepText(step) {
   const { doc, ops } = step.parts.at(-1);
   const node = ops && !doc.office ? touchedNodes(doc.history.entries.filter((e) => e.tag?.step === step.id).flatMap((e) => e.ops))[0] : null;
   return (step.text = doing(step, doc, node?._page));
-}
-
-export function announcer(say, gap = 8000, now = Date.now) {
-  let at = -Infinity;
-  let said = "";
-  let next = "";
-  let timer = 0;
-  const flush = () => {
-    clearTimeout(timer);
-    timer = 0;
-    if (next === said) return;
-    at = now();
-    say((said = next));
-  };
-  return (text, urgent = false) => {
-    next = text;
-    if (urgent || !text || now() - at >= gap) return flush();
-    timer ||= setTimeout(flush, gap - (now() - at));
-  };
 }
