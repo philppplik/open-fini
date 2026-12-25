@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 import catalog from "../../../app/src/platform/sound/catalog.js";
 import { encodePlan } from "../../../app/src/engine/sound/plan-bin.js";
 import { compilePlan, diffPlan } from "../../../app/src/engine/sound/plan.js";
-import { starterModel } from "../../../app/src/engine/sound/model.js";
+import { lane, starterModel } from "../../../app/src/engine/sound/model.js";
 import { CHUNK, neededChunks, planarChunk, toStereo } from "../../../app/src/platform/sound/chunks.js";
 import { createFeeder } from "../../../app/src/platform/sound/feeder.js";
 import { createHost } from "../../../app/src/platform/sound/host.js";
@@ -35,6 +35,21 @@ test("every system renders the same bits", async () => {
   assert.deepEqual(new Uint8Array(encodePlan(everything())), new Uint8Array(readFileSync(new URL("all.ofsp", import.meta.url))), "all.mjs and all.ofsp belong together");
   const expected = JSON.parse(read("hashes.json"));
   for (const name of CASES) assert.equal(hashSound((await renderCase(name)).channels), expected[name], name);
+});
+
+test("swing moves the second sixteenth of a pair to its exact frame", async () => {
+  const hit = async (swing) => {
+    const m = starterModel("beat");
+    m.tempo = [{ at: 0, bpm: 120 }];
+    m.swing = swing;
+    m.patterns.p1.lanes = { 36: lane(".x..............") };
+    return (await renderPlan(wasm(), compilePlan(m), { from: 0, to: 48000 })).channels[0];
+  };
+  const [straight, swung] = [await hit(0.5), await hit(0.625)];
+  const first = (x) => x.findIndex((v) => v !== 0);
+  // a pair lasts 12000 frames at 120 beats per minute: 0.625 of it instead of a half
+  assert.equal(first(swung) - first(straight), 1500);
+  assert.ok(Math.abs(first(straight) - 6000) <= 2, `${first(straight)}`);
 });
 
 test("an export has its length, can start anywhere, tells its progress and can be stopped", async () => {
