@@ -3,13 +3,22 @@
 // approval state and "Used N tools" groups for consecutive calls.
 import { markContext } from "../context-menu/index.js";
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { hostsOf, WEB_TOOL_NAMES, ONCE_ONLY_TOOLS } from "../../vibe/web-hosts.js";
-import { toolTitle, summarizeArgs, formatDuration, formatJson, resultParts, endStatus, groupLabel, STATUS_LABEL } from "./tool-format.js";
+import { toolTitle, summarizeArgs, formatDuration, formatJson, resultParts, endStatus } from "./tool-format.js";
 
 const TOOL_ICONS = { spawn_agent: "people", wait_agent: "three-dots", list_agents: "people", cancel_agent: "x-circle", run_plan: "collection", query_layers: "filter", describe_page: "card-text", describe_selection: "card-text", apply_to_many: "layers", evaluate: "123", screenshot_layers: "camera", compare_screenshots: "images", grid_layout: "grid-3x3", distribute_layers: "distribute-horizontal", snap_layers: "magnet", make_component: "box", open_attachment: "file-earmark-plus", list_attachments: "paperclip", create_skill: "mortarboard", add_shape: "bounding-box", add_text: "fonts", add_path: "bezier2", import_svg: "filetype-svg", set_style: "palette", screenshot: "camera", generate_image: "image", edit_image: "magic", write_file: "file-earmark-code", edit_file: "pencil-square", read_file: "file-earmark-text", create_website: "globe2", ask_user: "question-circle", update_plan: "list-check", search_knowledge: "search", remember: "bookmark-star", apply_adjustment: "sliders", new_document: "file-earmark-plus", insert_element: "plus-square", set_element_style: "palette2", use_skill: "mortarboard" };
-const STATUS_ICON = { ok: "check2", error: "exclamation-circle", declined: "slash-circle", aborted: "x-circle", awaiting: "shield-lock" };
+const STATUS_ICON = { ok: "check2", error: "exclamation-circle", declined: "slash-circle", aborted: "x-circle", awaiting: "shield-lock", corrected: "arrow-repeat" };
+const STATUS_LABEL = { running: N_("Running"), awaiting: N_("Waiting for your OK"), ok: N_("Done"), error: N_("Failed"), corrected: N_("Failed, the next try worked"), declined: N_("Declined"), aborted: N_("Stopped") };
+/** "Working on 3 steps…", "5 steps, 1 failed": what a closed group of calls says. */
+function groupLabel(statuses) {
+  const n = statuses.length;
+  if (statuses.some((s) => s === "running" || s === "awaiting")) return t("{n, plural, one {Working on # step…} other {Working on # steps…}}", { n });
+  const bad = statuses.filter((s) => s === "error" || s === "declined" || s === "aborted").length;
+  const all = t("{n, plural, one {# step} other {# steps}}", { n });
+  return bad ? t("{steps}, {n} not done", { steps: all, n: bad }) : all;
+}
 const MAX_NODES = 60;
 
 export async function copyText(text) {
@@ -95,7 +104,7 @@ function openLightbox(src, alt, opener) {
 // ---------------------------------------------------------------- cards
 let uidn = 0;
 
-export function createToolCards({ settings, saveSettings, onGrow, cancelAgent }) {
+export function createToolCards({ settings, saveSettings, onGrow, cancelAgent, describe = null }) {
   const recs = new Map(); // tool id -> record
   const agents = new Map(); // sub-agent id -> nested box under its spawn_agent card
   const live = new Set(); // records whose duration ticks
@@ -144,11 +153,17 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const st = g.members.map((m) => m.status);
     g.label.textContent = groupLabel(st);
     const running = g.members.filter((m) => m.status === "running").pop();
-    g.cur.textContent = running ? running.title : "";
+    g.cur.textContent = running ? running.titleText : "";
     const active = st.includes("running") || st.includes("awaiting");
     g.el.dataset.status = st.includes("awaiting") ? "awaiting" : active ? "running" : st.some((s) => s === "error") ? "error" : "ok";
     g.label.classList.toggle("of-shimmer", active);
-    if (!g.manual && (st.includes("awaiting") || st.includes("error")) && g.head.getAttribute("aria-expanded") !== "true") setGroupOpen(g, true);
+    if (!g.manual && (st.includes("awaiting") || st.includes("error")) && g.head.getAttribute("aria-expanded") !== "true") {
+      setGroupOpen(g, true);
+      g.auto = true;
+    } else if (g.auto && !g.manual && !st.includes("awaiting") && !st.includes("error")) {
+      setGroupOpen(g, false); // the problem it was opened for is gone
+      g.auto = false;
+    }
   }
 
   // ---- one card
@@ -158,30 +173,30 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     r.title.classList.toggle("of-shimmer", status === "running");
     const icon = status === "running" ? h("sl-spinner") : iconEl(STATUS_ICON[status] || "check2");
     r.stat.replaceChildren(icon);
-    r.stat.setAttribute("title", STATUS_LABEL[status]);
-    r.sr.textContent = STATUS_LABEL[status];
+    r.stat.setAttribute("title", t(STATUS_LABEL[status]));
+    r.sr.textContent = t(STATUS_LABEL[status]);
     refreshGroup(r.group);
   }
 
   function renderDetail(r) {
     const d = r.detail;
     d.replaceChildren();
-    const sec = (label, copy, body) => h("section.of-tcall__sec", h("div.of-tcall__sech", h("span", label), copy ? copyButton(copy, `Copy ${label.toLowerCase()}`) : null), body);
+    const sec = (label, copy, body) => h("section.of-tcall__sec", h("div.of-tcall__sech", h("span", label), copy ? copyButton(copy, t("Copy")) : null), body);
     const hasArgs = r.input && typeof r.input === "object" && Object.keys(r.input).length;
-    if (hasArgs) d.append(sec("Arguments", () => formatJson(r.input, 1e6), jsonView(r.input)));
+    if (hasArgs) d.append(h("div.of-tcall__name", toolTitle(r.name)), sec(t("What was asked for"), () => formatJson(r.input, 1e6), jsonView(r.input)));
     if (r.result !== undefined) {
       const { texts, images } = resultParts(r.result);
       const body = h("div.of-tcall__res");
-      for (const t of texts) {
-        if (/^\s*[{[]/.test(t)) {
+      for (const s of texts) {
+        if (/^\s*[{[]/.test(s)) {
           try {
-            body.append(jsonView(JSON.parse(t)));
+            body.append(jsonView(JSON.parse(s)));
             continue;
           } catch {
             /* plain text below */
           }
         }
-        body.append(h("pre.of-tcall__txt", t.length > 4000 ? `${t.slice(0, 4000)}\n… (${(t.length - 4000).toLocaleString("en-US")} more characters)` : t));
+        body.append(h("pre.of-tcall__txt", s.length > 4000 ? `${s.slice(0, 4000)}\n… (${(s.length - 4000).toLocaleString("en-US")} more characters)` : s));
       }
       if (images.length) {
         const row = h("div.of-tcall__imgs");
@@ -194,9 +209,9 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
         });
         body.append(row);
       }
-      if (!body.firstChild) body.append(h("div.of-tcall__none", "No output"));
-      d.append(sec("Result", texts.length ? () => texts.join("\n\n") : null, body));
-    } else d.append(h("div.of-tcall__none", "Waiting for the result…"));
+      if (!body.firstChild) body.append(h("div.of-tcall__none", t("No output")));
+      d.append(sec(t("Result"), texts.length ? () => texts.join("\n\n") : null, body));
+    } else d.append(h("div.of-tcall__none", t("Waiting for the result…")));
     r.built = true;
   }
 
@@ -212,8 +227,9 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
   }
 
   function add(b, id, name, input) {
-    const title = h("span.of-tcall__title", toolTitle(name));
-    const sum = h("span.of-tcall__sum", summarizeArgs(input));
+    const label = describe?.({ name, input }) || toolTitle(name);
+    const title = h("span.of-tcall__title", { title: label }, label);
+    const sum = h("span.of-tcall__sum", /[“„]|^$/.test(label) || name === "ask_user" ? "" : summarizeArgs(input)); // a name says enough; everything else is in the details
     const time = h("span.of-tcall__time");
     const stat = h("span.of-tcall__stat");
     const sr = h("span.of-sr-only", "");
@@ -221,8 +237,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const head = h("button.of-tcall__head", { type: "button", "aria-expanded": "false", "aria-controls": detail.id }, iconEl(TOOL_ICONS[name] || "wrench"), title, sum, time, stat, sr, iconEl("chevron-right"));
     head.lastChild.classList.add("of-tcall__chev");
     const el = h("div.of-tcall", { "data-tool": name }, head, detail);
-    const r = { id, name, input, el, head, title, sum, time, stat, sr, detail, open: false, built: false, t0: Date.now(), status: "running", group: null, titleText: toolTitle(name) };
-    r.title = title;
+    const r = { id, name, input, el, head, title, sum, time, stat, sr, detail, open: false, built: false, t0: Date.now(), status: "running", group: null, titleText: label, before: b.tail?.type === "tool" ? b.tail.rec : null };
     markContext(el, "vibe-tool-card", { name, input, card: el, toggle: () => setOpen(r, !r.open), isOpen: () => r.open, detail: () => detail });
     head.addEventListener("click", () => setOpen(r, !r.open));
     // consecutive calls share one collapsible group
@@ -252,9 +267,21 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const status = endStatus(isError, result);
     r.time.textContent = ms != null ? formatDuration(ms) : "";
     setStatus(r, status);
+    // the same call worked at the next try: the failure before it is history, not a problem
+    for (let p = status === "ok" ? r.before : null; p?.name === r.name && p.status === "error"; p = p.before) setStatus(p, "corrected");
     const { images } = resultParts(result);
     if (images.length && status === "ok") setOpen(r, true);
     else if (r.built) renderDetail(r);
+    onGrow?.();
+  }
+
+  /** Harmless mistakes in a call that OpenFini corrected (event tool_note). */
+  function note(id, notes) {
+    const r = recs.get(id);
+    if (!r || !notes?.length) return;
+    r.el.querySelector(":scope > .of-tcall__note")?.remove();
+    r.el.insertBefore(h("div.of-tcall__note", iconEl("arrow-repeat"), h("span", t("{n, plural, one {OpenFini corrected a detail of this call} other {OpenFini corrected # details of this call}}", { n: notes.length }))), r.detail);
+    r.el.lastElementChild.previousElementSibling.title = notes.join("\n");
     onGrow?.();
   }
 
@@ -266,7 +293,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       const had = box.contains(document.activeElement);
       box.remove(); // the decision lives on in the card status and in the Activity log
       r.approval = null;
-      r.head.title = ok ? "Allowed by you" : "Declined by you";
+      r.head.title = ok ? t("Allowed by you") : t("Declined by you");
       if (had) r.head.focus({ preventScroll: true });
       if (ok && always && WEB_TOOL_NAMES.has(req.name)) {
         // web tools: "always" means this domain only, never the whole tool
@@ -281,12 +308,18 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       if (r.status === "awaiting") setStatus(r, "running");
       req.resolve(ok);
     };
-    const allow = h("button.of-btn.of-btn--primary", { type: "button", onclick: () => finish(true) }, "Allow");
-    const always = ONCE_ONLY_TOOLS.has(req.name) ? null : h("button.of-btn", { type: "button", onclick: () => finish(true, true) }, WEB_TOOL_NAMES.has(req.name) ? "Always allow this domain" : "Always allow");
-    const row = h("div.of-approval__actions", allow, always, h("button.of-btn", { type: "button", onclick: () => finish(false) }, "Decline"));
-    const box = h("div.of-approval", { role: "group", "aria-label": `Approval needed for ${r.titleText}` }, h("div.of-approval__title", iconEl("shield-lock"), h("strong", "Approval needed")), h("div.of-approval__reason", req.reason || `Allow “${r.titleText}”?`), jsonView(req.input ?? {}), row);
+    const allow = h("button.of-btn.of-btn--primary", { type: "button", onclick: () => finish(true) }, t("Allow"));
+    const always = ONCE_ONLY_TOOLS.has(req.name) ? null : h("button.of-btn", { type: "button", onclick: () => finish(true, true) }, WEB_TOOL_NAMES.has(req.name) ? t("Always allow this domain") : t("Always allow"));
+    const row = h("div.of-approval__actions", allow, always, h("button.of-btn", { type: "button", onclick: () => finish(false) }, t("Decline")));
+    const box = h("div.of-approval", { role: "group", "aria-label": t("Your OK is needed: {what}", { what: r.titleText }) }, h("div.of-approval__title", iconEl("shield-lock"), h("strong", t("Your OK is needed"))), h("div.of-approval__reason", req.reason || t("Allow “{what}”?", { what: r.titleText })), jsonView(req.input ?? {}), row);
     r.el.insertBefore(box, r.detail);
     r.approval = box;
+    r.close = () => {
+      // answered somewhere else: in the live transcript or by voice
+      box.remove();
+      r.approval = null;
+      if (r.status === "awaiting") setStatus(r, "running");
+    };
     setStatus(r, "awaiting");
     onGrow?.();
     return true;
@@ -300,21 +333,21 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const body = h("div.of-think__body", { id: `of-th${++uidn}`, hidden: true }, pre);
     const head = h("button.of-think__head", { type: "button", "aria-expanded": "false", "aria-controls": body.id }, iconEl("chevron-right"), iconEl("lightbulb"), label, secs);
     const el = h("div.of-think", head, body);
-    const t = { el, pre, t0: Date.now(), text: "", done: false };
-    const paint = (now) => (secs.textContent = formatDuration(Math.floor((now - t.t0) / 1000) * 1000));
-    t.tick = paint;
-    t.finish = (ms) => {
-      if (t.done) return;
-      t.done = true;
-      thinkers.delete(t);
+    const me = { el, pre, t0: Date.now(), text: "", done: false };
+    const paint = (now) => (secs.textContent = formatDuration(Math.floor((now - me.t0) / 1000) * 1000));
+    me.tick = paint;
+    me.finish = (ms) => {
+      if (me.done) return;
+      me.done = true;
+      thinkers.delete(me);
       label.classList.remove("of-shimmer");
-      label.textContent = "Thought";
-      secs.textContent = ms === -1 ? "" : formatDuration(Math.max(1000, Math.round((ms ?? Date.now() - t.t0) / 1000) * 1000));
+      label.textContent = t("Thought");
+      secs.textContent = ms === -1 ? "" : formatDuration(Math.max(1000, Math.round((ms ?? Date.now() - me.t0) / 1000) * 1000));
       el.classList.add("finished");
     };
-    t.append = (delta) => {
-      t.text += delta;
-      pre.textContent = t.text;
+    me.append = (delta) => {
+      me.text += delta;
+      pre.textContent = me.text;
       if (!body.hidden) onGrow?.();
     };
     head.addEventListener("click", () => {
@@ -325,15 +358,15 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
       if (open) onGrow?.();
     });
     b.body.append(el);
-    thinkers.add(t);
+    thinkers.add(me);
     ensureTimer();
     paint(Date.now());
-    return t;
+    return me;
   }
 
   // ---- sub-agents: a nested box per child run under the spawn_agent card (or under its parent agent's box)
   const AGENT_ICON = { queued: "three-dots", done: "check2", error: "exclamation-circle", cancelled: "x-circle" };
-  const AGENT_LABEL = { queued: "Queued", running: "Running", done: "Done", error: "Failed", cancelled: "Cancelled" };
+  const AGENT_LABEL = { queued: N_("Queued"), running: N_("Running"), done: N_("Done"), error: N_("Failed"), cancelled: N_("Cancelled") };
   function agentBox(agent) {
     let a = agents.get(agent.id);
     if (a) return a;
@@ -343,12 +376,12 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const list = h("div.of-tagent__list");
     const text = h("div.of-tagent__text");
     const body = h("div.of-tagent__body", { id: `of-ta${++uidn}`, hidden: true }, text, list);
-    const title = h("span.of-tagent__title", `Agent: ${agent.role}`);
+    const title = h("span.of-tagent__title", t("Helper: {role}", { role: agent.role }));
     const sum = h("span.of-tagent__sum");
     const stat = h("span.of-tagent__stat");
     const sr = h("span.of-sr-only");
     const head = h("button.of-tagent__head", { type: "button", "aria-expanded": "false", "aria-controls": body.id }, iconEl("chevron-right"), iconEl("people"), title, sum, stat, sr);
-    const cancel = h("button.of-tagent__cancel", { type: "button", "aria-label": `Cancel agent ${agent.role}`, title: "Cancel this agent" }, iconEl("x-lg"));
+    const cancel = h("button.of-tagent__cancel", { type: "button", "aria-label": t("Stop helper {role}", { role: agent.role }), title: t("Stop this helper") }, iconEl("x-lg"));
     cancel.addEventListener("click", () => cancelAgent?.(agent.id));
     const el = h("div.of-tagent", h("div.of-tagent__row", head, cancel), body);
     a = { el, head, body, list, text, title, sum, stat, sr, cancel, bubble: { body: list, tail: null, group: null }, open: false };
@@ -372,8 +405,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     const st = agent.status;
     a.el.dataset.status = st;
     a.stat.replaceChildren(st === "running" ? h("sl-spinner") : iconEl(AGENT_ICON[st] || "circle"));
-    a.stat.title = AGENT_LABEL[st] || st;
-    a.sr.textContent = AGENT_LABEL[st] || st;
+    a.stat.title = a.sr.textContent = AGENT_LABEL[st] ? t(AGENT_LABEL[st]) : st;
     a.title.classList.toggle("of-shimmer", st === "running");
     a.sum.textContent = agent.summary ? agent.summary.split("\n")[0].slice(0, 120) : agent.task;
     a.cancel.hidden = !(st === "running" || st === "queued");
@@ -411,6 +443,11 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
     agentApprove,
     has: (id) => recs.has(id),
     /** Adds an element (e.g. the "View changes" button) to the card of a call. */
+    /** Takes away the requests that are not in `ids` any more. */
+    syncApprovals: (ids) => {
+      for (const r of recs.values()) if (r.approval && !ids.includes(r.id)) r.close();
+    },
+    note,
     decorate: (id, node) => {
       const r = recs.get(id);
       if (!r) return false;
@@ -434,7 +471,7 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent })
         if (r.status === "running" || r.status === "awaiting") setStatus(r, "aborted");
       }
       live.clear();
-      for (const t of thinkers) t.finish();
+      for (const x of thinkers) x.finish();
     },
   };
 }

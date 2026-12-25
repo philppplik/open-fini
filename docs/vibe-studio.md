@@ -121,17 +121,47 @@ sheets, slides or board pages, and the preview follows edits live. The preview r
 
 ## Watching the assistant work
 
-During a run one line says in plain words what is happening: *Placing the headline on page 2*. In the Vibe Studio it stands above
-the message box, in the other studios in the small pill at the bottom, next to **Stop**.
+As long as the assistant works, one line says in plain words what is happening: *Placing the headline on page 2*. In the Vibe Studio
+it stands above the message box, in the other studios in the small pill at the bottom, next to **Stop**. It is never empty:
+
+| It says | It means | You can |
+| --- | --- | --- |
+| *Thinking about…*, *Writing an answer*, the name of a step | the assistant works | wait, or write to it |
+| *Checking the result* | OpenFini compares the result with the task | wait |
+| *Waiting for your answer*, *Waiting for your OK* (highlighted) | nothing goes on without you | answer; **Show** jumps there when it is out of view |
+| *Waiting for the AI service*, with a countdown | the service is busy or the network is away | **Try now**; nothing is lost |
+
+Beside it are the working time and, when there is a plan, a counter such as *2/5* that opens the plan and the points that must be true at the
+end. When nothing has been heard for 20 seconds (30 for a tool), the line says so and what you can do.
+
+- **Live transcript**: in the other studios the last three to four lines of what the assistant says and does stand above the pill.
+  It fades when nothing happens and goes away after the run. Drag it by its handle or move it with the arrow keys (Home puts it back),
+  make it larger, or switch it off with the speech bubble in the pill. It moves aside when you write below it or the assistant works
+  there. Questions and approvals appear there too, even when it is switched off, and you can answer them on the spot.
+- **Pointer**: a second pointer with a few words shows the object, tab or button the assistant is acting on. It shows real actions only;
+  your own mouse, focus and selection stay with you.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
   their rings and slides get the frame.
 - **Follow** keeps that place in view. It moves the view only when the place is not visible, and lets go as soon as you pan, zoom,
   click or edit. Switch it on again at any time; otherwise it is back with your next request.
-- Nothing is selected or changed by watching. With reduced motion the frames do not animate. Screen readers hear the line, but not
+- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
+
+### Writing while it works
+
+The message box stays open during a run. **Enter** says it now: the assistant reads it at its next step and loses nothing it has
+done. **Ctrl+Enter** or **Afterwards** keeps it for later: it is sent as a request of its own when the run has ended well. Waiting messages
+stand above the box: click one to edit it, click *Now* or *Afterwards* to change its mode, move it with the arrows (Alt+Up, Alt+Down), or delete
+it. After Stop or a problem they wait for **Send**. **Esc** or the square stops the run.
+
+### When a run ends
+
+A longer job ends with a summary: how many points are done, what is still open, and the questions the assistant decided by itself, with its
+assumption and the other choices (a click corrects it). **Continue** goes on where it stopped, also after the app was closed. Below it are the
+changes of the run. A plain answer has no summary.
 
 ## Message toolbars
 
@@ -218,17 +248,18 @@ the Demo model.
 
 ## Chat behavior
 
-- **Tool cards** are one line: icon, title, a one-line summary of the arguments, duration and status (running,
-  done, failed, declined, stopped, waiting for approval). Click a card for formatted, collapsible arguments and
+- **Tool cards** are one line: icon, what is done in plain words, duration and status (running, done, failed, *failed, the next try
+  worked*, declined, stopped, waiting for your OK). Click a card for formatted, collapsible arguments and
   result with copy buttons; image results (for example `screenshot`) show clickable thumbnails. Consecutive calls
-  collapse into one group ("Using 3 tools…" while they run, "Used 4 tools" afterwards); a group opens by itself when a
-  call needs approval or fails. Approvals appear inside the card of the call.
+  collapse into one group ("Working on 3 steps…" while they run, "4 steps" afterwards); a group opens by itself when a
+  call needs approval or fails, and closes again when the next try worked. Approvals appear inside the card of the call.
 - **Thinking** blocks are collapsible and show the elapsed seconds; running titles and the "Thinking…" indicator use a
-  text shimmer that is switched off by Settings ▸ Reduce motion.
+  text shimmer that is switched off by Settings ▸ Reduce motion, energy saving mode and high contrast.
+- **Text appears evenly**, finished paragraphs do not move or flicker, and half-written Markdown signs stay hidden.
 - **Auto-scroll** follows the newest content while Vibe streams. Scroll up and it stops; a "Jump to latest" pill brings
   you back (sending a message also resumes following).
-- Message **Copy** buttons, **Retry** (sends the last message again as a new message), a Stop button that shows the
-  OpenFini mark while a run is active, and a composer that grows up to 40% of the panel height.
+- Message **Copy** buttons, **Retry** (sends the last message again as a new message), a Stop button that is
+  always there while a run is active, and a composer that grows up to 40% of the panel height.
 
 ## Activity tab
 
