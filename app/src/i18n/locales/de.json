@@ -8030,7 +8030,6 @@
   "Berry": "Beere",
   "Cards": "Karten",
   "Click an object to give it this look.": "Auf ein Objekt klicken, um ihm dieses Aussehen zu geben.",
-  "Colored cards": "Farbige Karten",
   "Colored panel": "Farbfläche",
   "Colors of the presentation": "Farben der Präsentation",
   "Colors of the theme": "Farben des Designs",
@@ -8120,5 +8119,18 @@
   "Use This Transition on All Slides": "Übergang für alle Folien übernehmen",
   "Video…": "Video …",
   "Wipe": "Wischen",
-  "Large numbers": "Große Zahlen"
+  "Large numbers": "Große Zahlen",
+  "Between rows": "Zwischen den Zeilen",
+  "Comparison": "Gegenüberstellung",
+  "Data over the whole slide": "Daten über die ganze Folie",
+  "Data with its message": "Daten mit Aussage",
+  "Large title and list": "Großer Titel und Liste",
+  "One card leads": "Eine Karte führt",
+  "One large number": "Eine große Zahl",
+  "Picture over the corner": "Bild über die Ecke",
+  "Portraits": "Porträts",
+  "Statement in the middle": "Aussage in der Mitte",
+  "Statement in the middle, on color": "Aussage in der Mitte, auf Farbe",
+  "Table lines": "Tabellenlinien",
+  "Wide picture": "Breites Bild"
 }

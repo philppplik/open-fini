@@ -26,6 +26,7 @@ function fidelityNotes(model, format) {
     if (els.some((e) => e.type === "chart" && !M.NATIVE_CHARTS.includes(e.chart.type))) notes.push("Big number, progress and sparkline charts are saved as tables of their data.");
     if (els.some((e) => e.type === "chart")) notes.push("Charts keep their data as cached values, without an embedded workbook.");
     if (model.slides.some((s) => s.background?.video)) notes.push("Video backgrounds are saved as their first picture.");
+    if (format === "odp" && els.some((e) => e.gradient?.stops.some((s) => s.alpha < 1))) notes.push("Gradients that fade out are saved with one transparency for the whole object.");
     if (format === "odp" && els.some((e) => e.mask)) notes.push("Pictures cut to a shape are saved as rectangles.");
     if (format === "odp" && model.slides.some((s) => s.transition.type === "morph")) notes.push("Morph is saved as a fade: OpenDocument has no such transition.");
     if (format === "odp" && model.slides.some((s) => s.section)) notes.push("Sections are left out: OpenDocument presentations have none.");

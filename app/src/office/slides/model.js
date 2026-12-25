@@ -36,6 +36,7 @@ import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { localeTag } from "../../i18n/index.js";
 import { animsOf, normAnims } from "./anim.js";
 import { SHAPES, normLook, normGradient, luma, mixColor, inkOn } from "./look.js";
+import { keepVisible } from "./contrast.js";
 export { SHAPES, shapePath, outline } from "./look.js";
 export { align, distribute, group, ungroup, withGroups } from "./objects.js";
 
@@ -168,6 +169,7 @@ export function normElement(e) {
     out.header = e.header !== false;
     out.fill = color(e.fill);
     out.stroke = color(e.stroke) || "#9ca3af";
+    if (e.grid === "rows" || e.grid === "none") out.grid = e.grid; // which lines are drawn; all when missing
   }
   if (type === "chart") {
     out.chart = normalizeChart(e.chart);
@@ -637,7 +639,7 @@ export function applyTheme(deck, themeId, overrides = {}) {
     ...ink(e),
   });
   const bg = (b) => (b?.color ? { color: c(b.color) } : b?.gradient ? { gradient: grad(b.gradient) } : b);
-  return { ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, ...(next.master.background ? { background: bg(next.master.background) } : {}), elements: next.master.elements.map(el) } };
+  return keepVisible({ ...next, slides: next.slides.map((s) => ({ ...s, background: bg(s.background), elements: s.elements.map(el) })), master: { ...next.master, ...(next.master.background ? { background: bg(next.master.background) } : {}), elements: next.master.elements.map(el) } }, deck, backgroundOf);
 }
 
 export function addMedia(deck, { bytes, mime, name = "", w = 0, h = 0 }) {

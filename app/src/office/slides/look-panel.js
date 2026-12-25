@@ -198,6 +198,7 @@ export function createLookPanel(view) {
       group(N_("Color"), swatch(N_("Outline color"), e.stroke || null, (stroke) => fmt({ stroke, ...(stroke && !e.strokeWidth ? { strokeWidth: 2 } : {}) }), !isLine(e))),
       e.stroke && e.type !== "table" ? row(N_("Width"), num(N_("Width"), e.strokeWidth || 0, { min: 0, max: 100 }, (strokeWidth) => fmt({ strokeWidth }))) : null,
       e.stroke && e.type !== "table" ? select(N_("Line style"), e.dash || "", [["", N_("Solid")], ["dash", N_("Dashed")], ["dot", N_("Dotted")]], (dash) => fmt({ dash: dash || null })) : null,
+      e.type === "table" ? select(N_("Table lines"), e.grid || "", [["", N_("All")], ["rows", N_("Between rows")], ["none", N_("None")]], (grid) => fmt({ grid: grid || null })) : null,
       e.shape === "roundRect" || e.mask === "roundRect" ? range(N_("Corner radius"), Math.round((e.radius ?? L.ROUND) * 200), {}, (v) => fmt({ radius: v / 200 }, "radius")) : null,
       isLine(e) ? select(N_("Arrowheads"), e.ends || "", [["", N_("None")], ["end", N_("At the end")], ["start", N_("At the start")], ["both", N_("At both ends")]], (ends) => fmt({ ends: ends || null })) : null));
     const s = e.shadow;

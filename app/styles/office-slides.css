@@ -86,7 +86,9 @@
 .of-sl-missing { width: 100%; height: 100%; display: grid; place-items: center; font: 12px sans-serif; color: #666; background: repeating-linear-gradient(45deg, #eee 0 8px, #ddd 8px 16px); }
 .of-sl-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
 .of-sl-table td, .of-sl-table th { border: 1px solid var(--of-sl-grid); padding: 2px 8px; vertical-align: middle; text-align: left; overflow: hidden; white-space: pre-wrap; }
-.of-sl-table th { background: var(--of-sl-head); color: #fff; font-weight: 700; }
+.of-sl-table.is-rows td, .of-sl-table.is-rows th { border-width: 0 0 1px; }
+.of-sl-table.is-none td, .of-sl-table.is-none th { border-width: 0; }
+.of-sl-table th { background: var(--of-sl-head); color: var(--of-sl-head-text); font-weight: 700; }
 .of-sl-table [contenteditable="true"], .of-sl-table [contenteditable="plaintext-only"] { outline: 2px solid var(--of-accent); outline-offset: -2px; }
 
 /* selection */

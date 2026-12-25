@@ -69,7 +69,10 @@ export function createOdfLooks() {
         if (e.ends !== "end") out += ` draw:marker-start="${tip}" draw:marker-start-width="${w}"`;
         if (e.ends !== "start") out += ` draw:marker-end="${tip}" draw:marker-end-width="${w}"`;
       }
-      if (e.opacity < 1) out += e.type === "image" ? ` draw:image-opacity="${pct(e.opacity)}"` : ` draw:opacity="${pct(e.opacity)}"${line ? ` svg:stroke-opacity="${pct(e.opacity)}"` : ""}`;
+      // a gradient that fades: one transparency for the whole object is all that is written
+      const fade = e.gradient?.stops.some((s) => s.alpha < 1) ? e.gradient.stops.reduce((n, s) => n + (s.alpha ?? 1), 0) / e.gradient.stops.length : 1;
+      if (fade < 1) out += ` draw:opacity="${pct(fade * (e.opacity ?? 1))}"`;
+      else if (e.opacity < 1) out += e.type === "image" ? ` draw:image-opacity="${pct(e.opacity)}"` : ` draw:opacity="${pct(e.opacity)}"${line ? ` svg:stroke-opacity="${pct(e.opacity)}"` : ""}`;
       if (e.shadow) out += ` draw:shadow="visible" draw:shadow-offset-x="${cm(e.shadow.x)}" draw:shadow-offset-y="${cm(e.shadow.y)}" draw:shadow-color="#000000" draw:shadow-opacity="${pct(e.shadow.alpha)}" loext:shadow-blur="${cm(e.shadow.blur)}"`;
       if (e.type === "image" && (e.flipH || e.flipV)) out += ` style:mirror="${[e.flipV && "vertical", e.flipH && "horizontal"].filter(Boolean).join(" ")}"`;
       if (e.crop && m?.w && m?.h) out += ` fo:clip="rect(${cm(e.crop.t * m.h)}, ${cm(e.crop.r * m.w)}, ${cm(e.crop.b * m.h)}, ${cm(e.crop.l * m.w)})"`;

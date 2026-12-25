@@ -2,7 +2,7 @@
 // shared by the screen (slide-dom.js), PDF and PNG (render.js) and the PowerPoint and OpenDocument codecs.
 //
 //   Gradient = { type: "linear" | "radial", angle (degrees, clockwise; 0 = left to right, 90 = top to bottom),
-//                stops: [{ at: 0..1, color: "#rrggbb" }] (2 to 8, sorted) }
+//                stops: [{ at: 0..1, color: "#rrggbb", alpha? }] (2 to 8, sorted) }
 //   Shadow   = { x, y, blur (px), alpha 0..1 }, black
 //   Path     = { d (absolute M L C Q Z commands), w, h (the box of `d`) }, the outline of shape "path" (icons)
 //   Crop     = { l, t, r, b } cut from each side as fractions of the picture (0..0.95)
@@ -32,7 +32,7 @@ export const MASKS = SHAPES.filter((s) => s !== "line" && s !== "path" && s !== 
 
 export function normGradient(g) {
   if (!g || !Array.isArray(g.stops)) return null;
-  const stops = g.stops.map((s) => ({ at: r2(clamp(num(s?.at), 0, 1)), color: hex(s?.color) })).filter((s) => s.color).sort((a, b) => a.at - b.at).slice(0, 8);
+  const stops = g.stops.map((s) => ({ at: r2(clamp(num(s?.at), 0, 1)), color: hex(s?.color), ...(num(s?.alpha, 1) < 1 ? { alpha: r2(clamp(num(s.alpha, 1), 0, 1)) } : {}) })).filter((s) => s.color).sort((a, b) => a.at - b.at).slice(0, 8);
   if (stops.length < 2) return null;
   return { type: g.type === "radial" ? "radial" : "linear", angle: ((Math.round(num(g.angle, 90)) % 360) + 360) % 360, stops };
 }
@@ -225,9 +225,9 @@ export function gradientLine(g, w, h) {
   const l = (Math.abs(w * c) + Math.abs(h * s)) / 2;
   return { x0: w / 2 - c * l, y0: h / 2 - s * l, x1: w / 2 + c * l, y1: h / 2 + s * l };
 }
-export const gradientPaint = (g, w, h) => ({ type: g.type, ...gradientLine(g, w, h), stops: g.stops.map((s) => ({ o: s.at, color: s.color, alpha: 1 })) });
+export const gradientPaint = (g, w, h) => ({ type: g.type, ...gradientLine(g, w, h), stops: g.stops.map((s) => ({ o: s.at, color: s.color, alpha: s.alpha ?? 1 })) });
 export function gradientCss(g) {
-  const stops = g.stops.map((s) => `${s.color} ${r2(s.at * 100)}%`).join(", ");
+  const stops = g.stops.map((s) => `${s.alpha == null ? s.color : `${s.color}${Math.round(s.alpha * 255).toString(16).padStart(2, "0")}`} ${r2(s.at * 100)}%`).join(", ");
   return g.type === "radial" ? `radial-gradient(farthest-corner at center, ${stops})` : `linear-gradient(${g.angle + 90}deg, ${stops})`;
 }
 /** Dash lengths of a line of this width, or null. */
@@ -244,8 +244,14 @@ export const luma = (c) => {
   const v = parseInt(String(c || "#ffffff").slice(1), 16);
   return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
 };
-/** White or near-black, whichever reads better on `c`. */
-export const inkOn = (c) => (luma(c) > 0.55 ? "#111827" : "#ffffff");
+/** Contrast of two colors as WCAG measures it, 1 to 21. */
+export function contrast(a, b) {
+  const l = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const x = l(a), y = l(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** White or near-black, whichever reads better on `c`; white wins as soon as it reads well. */
+export const inkOn = (c) => (!c || contrast("#ffffff", c) >= 4.5 || contrast("#ffffff", c) >= contrast("#111827", c) ? "#ffffff" : "#111827");
 
 // ---------------------------------------------------------------- pictures in frames
 

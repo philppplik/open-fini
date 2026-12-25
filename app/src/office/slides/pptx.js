@@ -18,6 +18,7 @@ import { pptxTiming, readPptxAnims } from "./anim-io.js";
 import { pptxCommentFiles, readPptxComments } from "./comments.js";
 import { pptxChartXml, readPptxChart } from "./chart-xml.js";
 import * as X from "./drawingml.js";
+import { inkOn } from "./look.js";
 
 
 const EMU = 9525; // per px
@@ -310,7 +311,7 @@ function readTree(tree, ctx, map) {
         else if (tbl && xf) {
           const rows = children(tbl, "tr").map((tr) => children(tr, "tc").map((tc) => readText(child(tc, "txBody"), ctx).text));
           const first = find(tbl, "rPr");
-          out.push({ type: "table", rows, ...place(xfrmBox(xf)), style: { size: Number(attr(first, "sz")) / 100 || 14 }, header: attr(find(tbl, "tblPr"), "firstRow") !== "0" });
+          out.push({ type: "table", rows, ...place(xfrmBox(xf)), style: { size: Number(attr(first, "sz")) / 100 || 14 }, header: attr(find(tbl, "tblPr"), "firstRow") !== "0", ...tableLines(tbl, ctx) });
         } else ctx.report?.dropped("Charts, SmartArt and embedded objects were left out.");
       } else if (n.local === "grpSp") {
         const xf = find(child(n, "grpSpPr"), "xfrm");
@@ -360,6 +361,15 @@ function strokeOf(spPr, style, ctx) {
   return { stroke, strokeWidth: !stroke ? 0 : ln && attr(ln, "w") ? Math.max(0.5, Number(attr(ln, "w")) / EMU) : 1, dash: stroke ? X.readDash(ln) : null };
 }
 
+/** Lines and fill of a table by a cell of its body: { stroke, grid, fill }. */
+function tableLines(tbl, ctx) {
+  const pr = child(children(children(tbl, "tr").at(-1), "tc")[0], "tcPr");
+  const side = (n) => child(pr, n);
+  if (!side("lnL") || !side("lnB")) return {};
+  const none = (n) => !!child(side(n), "noFill");
+  return { stroke: colorIn(child(side("lnB"), "solidFill"), ctx.scheme), grid: !none("lnL") ? null : none("lnB") ? "none" : "rows", fill: colorIn(child(pr, "solidFill"), ctx.scheme) };
+}
+
 function readShape(sp, ctx, place) {
   const nv = child(sp, "nvSpPr") || child(sp, "nvCxnSpPr");
   const ph = find(nv, "ph");
@@ -399,7 +409,10 @@ function readShape(sp, ctx, place) {
   const fillEl = child(spPr, "solidFill") || find(child(spPr, "gradFill"), "gs");
   const fill = child(spPr, "noFill") ? null : colorIn(fillEl, ctx.scheme) || (style && !ph ? colorIn(child(style, "fillRef"), ctx.scheme) : null);
   const line = strokeOf(spPr, style, ctx);
-  const opacity = fill ? X.readAlpha(fillEl) : line.stroke ? X.readAlpha(child(child(spPr, "ln"), "solidFill")) : X.readAlpha(find(child(sp, "txBody"), "solidFill"));
+  const faded = gradient?.stops[0].alpha;
+  const even = faded != null && gradient.stops.every((s) => s.alpha === faded); // the whole object is see-through
+  if (even) for (const s of gradient.stops) delete s.alpha;
+  const opacity = gradient ? (even ? faded : 1) : fill ? X.readAlpha(fillEl) : line.stroke ? X.readAlpha(child(child(spPr, "ln"), "solidFill")) : X.readAlpha(find(child(sp, "txBody"), "solidFill"));
   const tx = readText(child(sp, "txBody"), ctx, role);
   const isText = !!ph || attr(find(nv, "cNvSpPr"), "txBox") === "1" || (shape === "rect" && !fill && !line.stroke);
   return { type: isText && shape === "rect" ? "text" : "shape", shape, ...(role ? { ph: role } : {}), ...place(box), fill, ...line, ...(gradient ? { gradient } : {}), ...(geometry.path ? { path: geometry.path } : {}), radius: geometry.radius, ends: X.readEnds(child(spPr, "ln")), shadow: X.readShadow(spPr), opacity, text: tx.text, ...(tx.spans ? { spans: tx.spans } : {}), ...(tx.levels ? { levels: tx.levels } : {}), style: tx.style };
@@ -541,7 +554,7 @@ function txBody(text, st, tag = "p:txBody", spans = null, { levels = null, field
 
 const FOOTER_PH = { "xf-date": '<p:ph type="dt" sz="half" idx="10"/>', "xf-text": '<p:ph type="ftr" sz="quarter" idx="11"/>', "xf-num": '<p:ph type="sldNum" sz="quarter" idx="12"/>' };
 
-function shapeXml(e, n, relFor, chartFor = () => null, twins = null) {
+function shapeXml(e, n, relFor, chartFor = () => null, twins = null, accent = "#2563eb") {
   // PowerPoint's morph pairs objects with the same name that starts with "!!"
   const name = escAttr(twins?.has(e.twin || e.id) ? `!!${e.twin || e.id}` : `${e.ph ? e.ph : e.type} ${n}`);
   if (e.type === "chart") {
@@ -559,8 +572,12 @@ function shapeXml(e, n, relFor, chartFor = () => null, twins = null) {
     const cw = Math.round(emu(e.w) / cols);
     const rh = Math.round(emu(e.h) / e.rows.length);
     const ln = (side) => `<a:${side} w="9525"><a:solidFill><a:srgbClr val="${hex(e.stroke)}"/></a:solidFill></a:${side}>`;
-    const cell = (t) => `<a:tc>${txBody(t, { ...e.style, bullets: false }, "a:txBody")}<a:tcPr>${ln("lnL")}${ln("lnR")}${ln("lnT")}${ln("lnB")}${e.fill ? `<a:solidFill><a:srgbClr val="${hex(e.fill)}"/></a:solidFill>` : ""}</a:tcPr></a:tc>`;
-    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(e, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr${e.header ? ' firstRow="1"' : ""} bandRow="1"/><a:tblGrid>${`<a:gridCol w="${cw}"/>`.repeat(cols)}</a:tblGrid>${e.rows.map((r) => `<a:tr h="${rh}">${r.map(cell).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+    const off = (side) => `<a:${side} w="0"><a:noFill/></a:${side}>`;
+    const cell = (t, head) => {
+      const fill = head ? accent : e.fill;
+      return `<a:tc>${txBody(t, { ...e.style, bullets: false, ...(head ? { bold: true, color: inkOn(accent) } : {}) }, "a:txBody")}<a:tcPr anchor="ctr">${(e.grid ? off : ln)("lnL")}${(e.grid ? off : ln)("lnR")}${(e.grid ? off : ln)("lnT")}${(e.grid === "none" ? off : ln)("lnB")}${fill ? `<a:solidFill><a:srgbClr val="${hex(fill)}"/></a:solidFill>` : ""}</a:tcPr></a:tc>`;
+    };
+    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(e, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr${e.header ? ' firstRow="1"' : ""} bandRow="1"/><a:tblGrid>${`<a:gridCol w="${cw}"/>`.repeat(cols)}</a:tblGrid>${e.rows.map((r, i) => `<a:tr h="${rh}">${r.map((c) => cell(c, e.header && i === 0)).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
   }
   const ph = e.ph ? `<p:ph${e.ph === "title" ? ' type="title"' : e.ph === "subtitle" ? ' type="subTitle" idx="1"' : ` idx="${e.ph === "body2" ? 2 : 1}"`}/>` : FOOTER_PH[e.id] || "";
   const g = X.geometryXml(e);
@@ -660,7 +677,7 @@ export function writePptx(deck, { title = "", comments = [] } = {}) {
       const there = new Set((a === s ? b : a).elements.map((e) => e.twin || e.id));
       for (const e of s.elements) if (there.has(e.twin || e.id)) twins.add(e.twin || e.id);
     }
-    const shapes = treeXml(s.elements, (e, n) => shapeXml(e, n, relFor, chartFor, twins));
+    const shapes = treeXml(s.elements, (e, n) => shapeXml(e, n, relFor, chartFor, twins, t.accent));
     const tr = X.transitionXml(s.transition);
     files.push([`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${s.hidden ? ' show="0"' : ""}><p:cSld>${bg}<p:spTree>${GRP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${tr}${pptxTiming(s, { spid: (id) => s.elements.findIndex((e) => e.id === id) + 2, size: deck.size })}</p:sld>`]);
     if (s.notes) {

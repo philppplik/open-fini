@@ -134,8 +134,10 @@ size limits, no entity expansion, no path traversal).
 * **Format panel** (`toggleLook`, toolbar, *Format ▸ Format Panel*): fill with color or gradient, stroke, effects, size and
   position for the selection; without one, layout suggestions, background, transition, colors and fonts of the deck. A
   small bar at the selection has the few things needed most.
-* **Layout suggestions** (`suggest.js`) arrange the present title, text and picture as cards, steps, panel, statement and
-  so on. Added objects are marked `part`, so the next suggestion replaces them and the text becomes one body again.
+* **Layout suggestions** (`suggest.js`) arrange the present title, text and picture, chart or table: a large statement, one
+  large number, a large title beside a list, quote, timeline, comparison, portraits, cards, pictures up to the edge or
+  under the text, and so on. Letters are as large as the space allows (`textSize`, an estimate). Accents and lettering
+  are chosen by contrast (`visibleOn`), and `contrast.js` keeps them visible when the colors of the deck change. Added objects are marked `part`, so the next suggestion replaces them and the text becomes one body again.
 * Color sets and font pairs change the whole deck; colors taken from the old theme, also as tints and in gradients,
   follow (`applyTheme`).
 * **Sections** start at a slide (`section`); lists and sorter show headings that fold. Shift or Ctrl select several slides

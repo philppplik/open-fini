@@ -98,7 +98,7 @@ let gradients = 0;
 function gradientDef(g, w, hh) {
   const l = L.gradientLine(g, w, hh);
   const attrs = g.type === "radial" ? { cx: l.cx, cy: l.cy, r: l.r } : { x1: l.x0, y1: l.y0, x2: l.x1, y2: l.y1 };
-  return svgEl(g.type === "radial" ? "radialGradient" : "linearGradient", { id: `of-sl-g${++gradients}`, gradientUnits: "userSpaceOnUse", ...attrs }, ...g.stops.map((s) => svgEl("stop", { offset: s.at, "stop-color": s.color })));
+  return svgEl(g.type === "radial" ? "radialGradient" : "linearGradient", { id: `of-sl-g${++gradients}`, gradientUnits: "userSpaceOnUse", ...attrs }, ...g.stops.map((s) => svgEl("stop", { offset: s.at, "stop-color": s.color, "stop-opacity": s.alpha ?? null })));
 }
 
 function shapeSvg(e, { paint = true } = {}) {
@@ -143,10 +143,11 @@ export function elementNode(deck, e, urls, { hints = false } = {}) {
   else if (e.type === "image") node.append(...pictureNodes(deck, e, urls));
   else if (e.type === "table") {
     const look = M.textLook(deck, e);
-    const tbl = h("table.of-sl-table", { style: { fontFamily: `"${look.font}", sans-serif`, fontSize: `${look.size * M.PT}px`, color: look.color } },
+    const tbl = h(`table.of-sl-table${e.grid ? `.is-${e.grid}` : ""}`, { style: { fontFamily: `"${look.font}", sans-serif`, fontSize: `${look.size * M.PT}px`, color: look.color } },
       ...e.rows.map((r, ri) => h("tr", ...r.map((c, ci) => h(e.header && ri === 0 ? "th" : "td", { "data-r": String(ri), "data-c": String(ci), style: { background: e.header && ri === 0 ? null : e.fill || null } }, ...paragraphs(c, false))))));
     tbl.style.setProperty("--of-sl-grid", e.stroke || "#9ca3af");
     tbl.style.setProperty("--of-sl-head", deck.theme.accent);
+    tbl.style.setProperty("--of-sl-head-text", L.inkOn(deck.theme.accent));
     node.append(tbl);
   } else {
     if (e.type === "shape" || e.fill || e.gradient || (e.stroke && e.strokeWidth)) node.append(shapeSvg(e));

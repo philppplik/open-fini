@@ -180,8 +180,9 @@ function elementItems(deck, e, images, measureFn) {
     e.rows.forEach((r, ri) => r.forEach((text, ci) => {
       const cm = mul(m, [1, 0, 0, 1, ci * cw, ri * rh]);
       const head = e.header && ri === 0;
-      items.push({ t: "path", d: M.shapePath("rect", cw, rh), rule: "nonzero", fill: solid(head ? deck.theme.accent : e.fill), stroke: strokeOf(e.stroke, 1), m: cm });
-      const cell = { ...e, text, ph: undefined, w: cw, h: rh, style: { ...e.style, bullets: false, valign: "middle", bold: head || e.style.bold, color: head ? "#ffffff" : e.style.color } };
+      items.push({ t: "path", d: M.shapePath("rect", cw, rh), rule: "nonzero", fill: solid(head ? deck.theme.accent : e.fill), stroke: e.grid ? null : strokeOf(e.stroke, 1), m: cm });
+      if (e.grid === "rows") items.push({ t: "path", d: [["M", 0, rh], ["L", cw, rh]], rule: "nonzero", fill: null, stroke: strokeOf(e.stroke, 1), m: cm });
+      const cell = { ...e, text, ph: undefined, w: cw, h: rh, style: { ...e.style, bullets: false, valign: "middle", bold: head || e.style.bold, color: head ? L.inkOn(deck.theme.accent) : e.style.color } };
       const runs = textRuns(deck, cell, measureFn, { w: cw, h: rh });
       if (runs.length) items.push({ t: "text", runs, m: cm });
     }));

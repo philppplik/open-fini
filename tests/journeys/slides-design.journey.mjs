@@ -161,7 +161,7 @@ journeys.push({
     await installState(j);
     await j.eval(officeFixture, "slides");
     await j.eval(pitch);
-    for (const [n, id] of [[0, "statement-color"], [1, "cards"], [2, "steps"], [4, "numbers"], [5, "cards-color"], [6, "panel"], [7, "cards"], [8, "statement-color"]]) await j.eval(idea, n, id);
+    for (const [n, id] of [[0, "statement-color"], [1, "split"], [2, "cards-color"], [4, "number-hero"], [5, "steps"], [6, "panel"], [7, "team"], [8, "statement-center-color"]]) await j.eval(idea, n, id);
     // colors and fonts of the whole deck with one click each
     await j.click('[aria-label="Forest"]');
     await j.click('[aria-label="Georgia, Inter"]');
@@ -179,10 +179,10 @@ journeys.push({
       v.commit("Text", (await import("/src/office/slides/model.js")).updateElements(v.deck, v.slide.id, v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id), (e) => ({ text: words[v.slide.elements.filter((x) => x.type === "shape").findIndex((x) => x.id === e.id)] })));
       const M = await import("/src/office/slides/model.js");
       const shapes = v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id);
-      v.commit("Move", M.updateElements(v.deck, v.slide.id, shapes, (e) => ({ x: 80, y: 150 + shapes.indexOf(e.id) * 122, w: 150, h: 104 })));
+      v.commit("Move", M.updateElements(v.deck, v.slide.id, shapes, (e) => [{ x: 330, y: 110, w: 720, h: 720, text: "Sun", style: { ...e.style, size: 96 } }, { x: 60, y: 200, w: 210, h: 130 }, { x: 60, y: 360, w: 210, h: 120 }][shapes.indexOf(e.id)]));
       await window.openfini.run("slides.duplicateSlide");
       const free = v.slide.elements.filter((e) => e.type === "shape").map((e) => e.id);
-      v.commit("Move", M.updateElements(v.deck, v.slide.id, free, (e) => ({ x: 80 + free.indexOf(e.id) * 290, y: 260, w: 220, h: 180 })));
+      v.commit("Move", M.updateElements(v.deck, v.slide.id, free, (e) => ({ x: [58, 358, 648][free.indexOf(e.id)], y: 190, w: 254, h: 254, style: { ...e.style, size: 36 } })));
       await window.openfini.run("slides.transition", { type: "morph", duration: 2 });
     });
     j.equal(await j.eval(() => window.openfini.officeUI.deck.slides.length), 10, "ten slides");
@@ -247,5 +247,79 @@ journeys.push({
     j.equal(await j.eval(() => document.querySelector(".of-sl-show__counter").textContent), "Slide 6 of 10", "jump to a slide");
     await j.key("Escape");
     j.ok(await j.eval(() => !document.querySelector(".of-sl-show") && window.__audience.closed), "the show and its window end");
+  },
+});
+
+/** A pitch with masked pictures, gradients, a chart from a spreadsheet and a table. `pics`: name → URL. */
+async function cafe(pics) {
+  const app = window.openfini;
+  const deckDoc = app.doc;
+  const M = await import("/src/office/slides/model.js");
+  const SM = await import("/src/office/sheet/model.js");
+  const { suggest } = await import("/src/office/slides/suggest.js");
+  const { commitOffice } = await import("/src/core/office.js");
+  const { createOfficeDocument } = await import("/src/ui/office/open.js");
+  const sheet = await createOfficeDocument(app, "sheet", { title: "Guests" });
+  let wb = SM.normalizeWorkbook(sheet.office.model);
+  const rows = [["", "Coffee", "Breakfast"], ["May", "1800", "420"], ["June", "2600", "760"], ["July", "4100", "1350"], ["August", "4400", "1500"], ["September", "3000", "900"]];
+  rows.forEach((r, i) => r.forEach((v, c) => v && (wb = SM.inputCell(wb, wb.sheets[0].id, "ABC"[c] + (i + 1), v))));
+  commitOffice(sheet, "Data", wb);
+  await window.jt.quiet();
+  app.activateDoc(deckDoc);
+  for (let i = 0; i < 100 && app.officeUI?.doc !== deckDoc; i++) await new Promise((r) => setTimeout(r, 50));
+  await window.jt.quiet();
+  const v = app.officeUI;
+  let d = M.applyTheme(v.deck, v.deck.theme.id, { bg: "#141a3a", text: "#f9ecd8", accent: "#f47c5d", accent2: "#7fe0c3", heading: "Georgia", body: "Inter" });
+  const plan = [
+    ["title", { title: "Café Aurora", subtitle: "Coffee with northern lights" }, ["world"], "picture-full"],
+    ["title-content", { title: "Mina, first guest", body: "I came for a coffee and stayed until the sky turned green." }, ["fire"], "quote"],
+    ["title-content", { title: "Why here", body: "Every ferry lands here\nDark enough for the lights\nOpen all winter" }, ["sky"], "picture-bleed"],
+    ["title-content", { title: "The market", body: "94,000 people pass the harbor every summer\n3 ferries a day, all year\n0 cafés open after six" }, [], "number-hero"],
+    ["title-content", { title: "Our first summer", body: "Breakfast grows faster than coffee: from May to August it more than triples." }, ["chart"], "data"],
+    ["title-content", { title: "Small menu, fresh every day", body: "" }, ["table"], "data-large"],
+    ["title-content", { title: "Three places to sit", body: "Courtyard: out of the wind\nWindmill: with a view\nCampfire: until midnight" }, ["house", "mill", "fire"], "team"],
+    ["title-content", { title: "On the way", body: "March: the oven arrives\nApril: tasting with the neighbors\n1 May: opening day" }, [], "timeline"],
+    ["title-content", { title: "The look", body: "One poster, one cup, three lights. Seen from every ferry." }, ["poster"], "picture-right"],
+    ["section", { title: "The harbor has a new light", subtitle: "See you on 1 May" }, [], "statement-color"],
+  ];
+  d = { ...d, slides: M.fixOrder(plan.map(([l, x]) => ({ ...M.makeSlide(d, l, x), ord: undefined })), "ord") };
+  v.commit("Text", d);
+  for (const [i, [, , extra, id]] of plan.entries()) {
+    v.goTo(v.deck.slides[i].id);
+    for (const [k, name] of extra.entries()) {
+      if (name === "chart") await v.insertChartFrom({ spreadsheet: "Guests", type: "column" });
+      else if (name === "table") {
+        v.insertTable(4, 3);
+        v.commit("Text", M.updateElements(v.deck, v.slide.id, [v.slide.elements.at(-1).id], () => ({ rows: [["", "Price", "From"], ["Filter coffee", "3.20 €", "roasted in the village"], ["Cinnamon bun", "2.80 €", "our own oven"], ["Harbor breakfast", "9.50 €", "the farm across the bay"]], style: { size: 24 } })));
+      } else {
+        await v.insertImageBytes(new Uint8Array(await (await fetch(pics[name])).arrayBuffer()), `${name}.jpg`);
+        v.commit("Move", M.updateElements(v.deck, v.slide.id, [v.slide.elements.at(-1).id], () => ({ x: 100 * k })));
+      }
+    }
+    const idea = suggest(v.deck, v.slide.id).find((o) => o.id === id);
+    if (!idea) throw new Error(`${id} is not offered on slide ${i + 1}`);
+    v.toggleLook(true);
+    v.select([]);
+    await window.jt.quiet();
+    document.querySelector(`[data-idea="${id}"]`).click();
+    await window.jt.quiet();
+  }
+}
+
+journeys.push({
+  name: "slides-pictures",
+  options: { studio: "office" },
+  async run(j) {
+    await installState(j);
+    await j.eval(officeFixture, "slides");
+    const art = "/assets/launch/artwork.webp";
+    await j.eval(cafe, { world: art, fire: art, house: art, mill: art, poster: art, sky: art });
+    const s = await j.eval(async () => {
+      const { deck } = window.openfini.officeUI;
+      const all = deck.slides.flatMap((x) => x.elements);
+      return { slides: deck.slides.length, masks: all.filter((e) => e.type === "image" && e.mask === "ellipse").length, chart: all.find((e) => e.type === "chart")?.source?.range, table: all.some((e) => e.type === "table"), scrim: all.some((e) => e.gradient?.stops.some((x) => x.alpha < 1)), off: document.querySelector('.of-tk-ribbon [aria-label="Font"], [aria-label="Font"]').disabled };
+    });
+    j.equal(s, { slides: 10, masks: 4, chart: "A1:C6", table: true, scrim: true, off: true }, "pictures, chart, table and a resting font field");
+    await j.shot("data");
   },
 });

@@ -17,6 +17,7 @@ import { anchorAt, placeOf } from "./comments.js";
 import { odpTiming, readOdpAnims } from "./anim-io.js";
 import { animsOf, targetKey } from "./anim.js";
 import { odfChartXml, readOdfChart } from "./chart-xml.js";
+import { inkOn } from "./look.js";
 import { createOdfLooks, geometryOdf, odfTransition, pathOf, readGeometryOdf, readGradientOdf, readLook, readTransitionOdf } from "./odf-look.js";
 
 const UNIT = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, pt: 96 / 72, pc: 16, px: 1 };
@@ -414,8 +415,9 @@ export function writeOdp(deck, { title = "", comments = [] } = {}) {
     }
     if (e.type === "table") {
       const cols = e.rows[0].length;
-      const ce = style("table-cell", `<style:table-cell-properties fo:border="0.03cm solid ${e.stroke || "#9ca3af"}"${e.fill ? ` fo:background-color="${e.fill}"` : ""} fo:padding="0.1cm"/>`);
-      const rows = e.rows.map((r) => `<table:table-row>${r.map((c) => `<table:table-cell table:style-name="${ce}" office:value-type="string">${paras({ ...e, text: c, style: { ...e.style, bullets: false } })}</table:table-cell>`).join("")}</table:table-row>`).join("");
+      const ce = style("table-cell", `<style:table-cell-properties ${e.grid ? `fo:border="none"${e.grid === "rows" ? ` fo:border-bottom="0.03cm solid ${e.stroke || "#9ca3af"}"` : ""}` : `fo:border="0.03cm solid ${e.stroke || "#9ca3af"}"`}${e.fill ? ` fo:background-color="${e.fill}"` : ""} fo:padding="0.1cm"/>`);
+      const he = e.header ? style("table-cell", `<style:table-cell-properties fo:border="none" fo:background-color="${t.accent}" fo:padding="0.1cm"/>`) : ce;
+      const rows = e.rows.map((r, i) => `<table:table-row>${r.map((c) => `<table:table-cell table:style-name="${i ? ce : he}" office:value-type="string">${paras({ ...e, text: c, style: { ...e.style, bullets: false, ...(e.header && !i ? { bold: true, color: inkOn(t.accent) } : {}) } })}</table:table-cell>`).join("")}</table:table-row>`).join("");
       return `<draw:frame draw:style-name="${graphic({ fill: null, stroke: null })}" ${placement(e)}><table:table>${`<table:table-column/>`.repeat(cols)}${rows}</table:table></draw:frame>`;
     }
     if (e.type === "shape" && e.shape === "line") {

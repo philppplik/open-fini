@@ -33,8 +33,7 @@ export const colorXml = (c, alpha) => {
 };
 
 export function gradientXml(g, alpha) {
-  const stops = g.stops.map((s) => [s.at, s.color]);
-  const list = stops.map(([at, c]) => `<a:gs pos="${frac(at)}">${colorXml(c, alpha)}</a:gs>`).join("");
+  const list = g.stops.map((s) => `<a:gs pos="${frac(s.at)}">${colorXml(s.color, (s.alpha ?? 1) * (alpha ?? 1))}</a:gs>`).join("");
   return `<a:gradFill rotWithShape="1"><a:gsLst>${list}</a:gsLst>${g.type === "radial" ? '<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>' : `<a:lin ang="${g.angle * 60000}" scaled="0"/>`}</a:gradFill>`;
 }
 export const fillXml = (e) => (e.gradient ? gradientXml(e.gradient, e.opacity) : e.fill ? `<a:solidFill>${colorXml(e.fill, e.opacity)}</a:solidFill>` : "<a:noFill/>");
@@ -142,7 +141,7 @@ export function readAlpha(fill) {
 
 export function readGradient(el, color) {
   if (!el) return null;
-  const stops = findAll(child(el, "gsLst"), "gs").map((g) => ({ at: Number(attr(g, "pos")) / 100000, color: color(g) })).filter((s) => s.color);
+  const stops = findAll(child(el, "gsLst"), "gs").map((g) => ({ at: Number(attr(g, "pos")) / 100000, color: color(g), alpha: readAlpha(g) })).filter((s) => s.color);
   const path = child(el, "path");
   return normGradient({ type: path ? "radial" : "linear", angle: path ? 90 : Number(attr(child(el, "lin"), "ang") || 0) / 60000, stops });
 }

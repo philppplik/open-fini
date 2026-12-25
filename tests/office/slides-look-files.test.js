@@ -121,3 +121,18 @@ test("pptx: objects of a turned and stretched group land where the group shows t
   assert.deepEqual([a.x, a.y, a.w, a.h, a.rot].map(Math.round), [100, -100, 200, 100, 90]);
   assert.deepEqual([b.x, b.y, b.rot].map(Math.round), [100, 100, 90]);
 });
+
+test("pptx: a gradient that fades out keeps the transparency of every color", () => {
+  const gradient = { type: "linear", angle: 90, stops: [{ at: 0, color: "#000000", alpha: 0 }, { at: 1, color: "#000000", alpha: 0.9 }] };
+  assert.deepEqual(FORMATS.pptx(deckOf([{ elements: [{ type: "shape", ...box, gradient }] }])).slides[0].elements[0].gradient, gradient);
+});
+
+test("tables keep which lines they show (pptx)", () => {
+  for (const grid of ["rows", "none", undefined]) {
+    const e = FORMATS.pptx(deckOf([{ elements: [{ type: "table", ...box, rows: [["A", "B"], ["1", "2"]], stroke: "#112233", fill: "#eeeeee", ...(grid ? { grid } : {}) }] }])).slides[0].elements[0];
+    assert.equal(e.grid, grid);
+    assert.equal(e.fill, "#eeeeee");
+    if (grid !== "none") assert.equal(e.stroke, "#112233");
+    assert.deepEqual(e.rows, [["A", "B"], ["1", "2"]]);
+  }
+});

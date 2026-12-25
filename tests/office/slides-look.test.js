@@ -5,6 +5,7 @@ import * as M from "../../app/src/office/slides/model.js";
 import * as L from "../../app/src/office/slides/look.js";
 import { OfficeProject } from "../../app/src/core/office.js";
 import { slidesTools } from "../../app/src/vibe/tools/office-slides.js";
+import { groundsOf } from "../../app/src/office/slides/contrast.js";
 import * as O from "../../app/src/office/slides/objects.js";
 import { morphPairs } from "../../app/src/office/slides/transitions.js";
 import * as S from "../../app/src/office/slides/suggest.js";
@@ -134,7 +135,7 @@ test("layout suggestions keep the text, one after another", () => {
   const m = M.addMedia(deck, { bytes: new Uint8Array([1]), mime: "image/png", w: 800, h: 600 });
   deck = M.addElement(m.deck, id, { type: "image", media: m.id, x: 0, y: 0, w: 80, h: 60 }).deck;
   const right = S.suggest(deck, id).find((x) => x.id === "picture-right").slide.elements.find((e) => e.type === "image");
-  assert.ok(right.crop && right.w === 461 && right.h === 540, "the picture fills its half without distortion");
+  assert.ok(right.crop && right.w === 480 && right.h === 540, "the picture fills its half without distortion");
 });
 
 test("colors and fonts change the whole deck", () => {
@@ -212,4 +213,49 @@ test("suggestions: headings and numbers of cards come back as the paragraphs the
     assert.equal(S.contentOf(M.slideById(deck, r.id)).paras.join("\n"), body);
   }
   assert.equal(S.suggest(deck, M.addSlide(deck, { layout: "title-content", text: { title: "T", body: "One\n2 things" } }).id).length, 0);
+});
+
+test("suggestions stand out from their ground in every color set, also when the colors change afterwards", () => {
+  const bodies = ["Nothing great was ever achieved without enthusiasm and patience", "Before: by hand\nAfter: by itself", "12,000 roofs in the city\n38 % less water\n4 partners", "Mina: gardening\nJo: software\nKim: sales", "2024: first roof\n2025: ten roofs\n2026: the whole city\n2027: the next city", ""];
+  const check = (deck, id, what) => {
+    const s = M.slideById(deck, id);
+    const back = M.backgroundOf(deck, s);
+    const ground = back?.gradient ? back.gradient.stops.map((x) => x.color) : [back?.color || deck.theme.bg];
+    s.elements.forEach((e, i) => {
+      assert.ok(e.x >= 0 && e.y >= 0 && e.x + e.w <= 961 && e.y + e.h <= 541, `${what}: ${e.id} inside the slide`);
+      const g = groundsOf(s.elements, i, ground);
+      if (!g) return;
+      const own = e.fill ? [e.fill] : g;
+      const low = (c, on) => Math.min(...on.map((x) => L.contrast(c, x)));
+      if (e.text) assert.ok(low(e.style.color || deck.theme.text, own) >= (e.style.size >= 24 ? 3 : 4.4), `${what}: “${e.text.slice(0, 20)}” ${e.style.color} on ${own}`);
+      for (const x of e.spans || []) if (x.color) assert.ok(low(x.color, own) >= 3, `${what}: ${x.color} on ${own}`);
+      if (e.part === "deco" && e.fill && e.h <= 10 && e.w < 200) assert.ok(low(e.fill, g) >= 3, `${what}: the bar ${e.fill} on ${g}`);
+    });
+  };
+  const seen = new Set();
+  for (const set of S.COLOR_SETS) for (const body of bodies) {
+    const r = M.addSlide(S.applyColors(M.createDeck({ template: "blank" }), set.id), { layout: "title-content", text: { title: "The city garden", body } });
+    for (const o of S.suggest(r.deck, r.id)) {
+      seen.add(o.id);
+      const deck = M.updateSlide(r.deck, r.id, o.slide);
+      check(deck, r.id, `${set.id} ${o.id}`);
+      for (const other of ["bold", "forest", "midnight"]) check(S.applyColors(deck, other), r.id, `${set.id} ${o.id} to ${other}`);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ["cards", "cards-color", "classic", "compare", "number-hero", "numbers", "panel", "quote", "split", "statement", "statement-center", "statement-center-color", "statement-color", "steps", "team", "timeline"]);
+});
+
+test("suggestions with pictures: portraits, scrim and pictures up to the edge", () => {
+  const m = M.addMedia(M.createDeck({ template: "blank" }), { bytes: new Uint8Array([1]), mime: "image/png", w: 800, h: 600 });
+  let r = M.addSlide(m.deck, { layout: "title-content", text: { title: "Team", body: "Mina: gardening\nJo: software" } });
+  for (const x of [500, 100]) r = { id: r.id, deck: M.addElement(r.deck, r.id, { type: "image", media: m.id, x, y: 0, w: 80, h: 60 }).deck };
+  const team = S.suggest(r.deck, r.id).find((x) => x.id === "team").slide;
+  assert.deepEqual(team.elements.filter((e) => e.type === "image").map((e) => e.mask), ["ellipse", "ellipse"]);
+  assert.equal(team.elements.filter((e) => e.type === "image").length, 2, "the pictures are used, not copied");
+  let one = M.addSlide(m.deck, { layout: "title-content", text: { title: "Hello", body: "" } });
+  one = { id: one.id, deck: M.addElement(one.deck, one.id, { type: "image", media: m.id, x: 0, y: 0, w: 80, h: 60 }).deck };
+  const ideas = S.suggest(one.deck, one.id);
+  const full = ideas.find((x) => x.id === "picture-full").slide.elements;
+  assert.ok(full.find((e) => e.part === "deco").gradient.stops[0].alpha < 0.5);
+  for (const id of ["picture-right", "picture-left", "picture-bleed", "picture-top", "picture-round"]) assert.ok(ideas.some((x) => x.id === id), id);
 });

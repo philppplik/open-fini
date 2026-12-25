@@ -9,7 +9,8 @@ All notable changes to OpenFini are documented here. The format follows
 ### Added
 - **Presentations designed like in a design program** ([guide](docs/office-slides.md#editor)):
   - Smart guides with equal gaps, groups, align and distribute, crop, pictures cut to shapes, 22 shapes, icons, gradients, shadows, transparency and a *Format* panel; a small bar at the selection has what is needed most.
-  - *Layout suggestions* arrange the text and pictures you have as cards, steps, a panel or a large statement; color sets and font pairs change the whole presentation.
+  - *Layout suggestions* for what is on the slide: cards, steps, statement, large number, quote, timeline, comparison, portraits, pictures up to the edge, data with its message. Text fills the space it has, accents stay visible in every color set. Color sets and font pairs change the whole presentation.
+  - Tables with lines between rows only or without lines, gradients that fade out.
   - Gradient, picture and video backgrounds, sections, several slides selected at once, format painter.
   - New transitions, among them *Morph*, which moves objects from one slide to the next; slides can go on by themselves.
   - Presenter view with an audience window for a second screen, all slides at a glance, a laser pointer and larger notes.
