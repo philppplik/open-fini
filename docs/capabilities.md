@@ -20,11 +20,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Scene | 68 | 55 | 8 | 55 | 9 | 0 | 0 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 32 | 16 |
 | World | 218 | 15 | 4 | 15 | 9 | 0 | 25 |
-| Sound | 15 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Sound | 12 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 0 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 0 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 0 | 16 |
-| **Total** | **1103** | **441** | **153** | — | **105** | **32** | **76** |
+| **Total** | **1100** | **441** | **153** | — | **105** | **32** | **76** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file.
 
@@ -38,7 +38,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 22 of 441.
 * Assistant tools no skill names: 126 of 441.
 * Size of all tool definitions together: about 100k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1103. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1100. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -149,7 +149,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Sound
 
-* Commands, sound (15): `sound.export`, `sound.pattern.fill`, `sound.pattern.new`, `sound.pattern.vary`, `sound.play`, `sound.record`, `sound.song`, `sound.toStart`, `sound.track.audio`, `sound.track.bus`, `sound.track.delete`, `sound.track.drums`, `sound.track.duplicate`, `sound.track.pattern`, `sound.track.speech`
+* Commands, sound (12): `sound.export`, `sound.pattern.fill`, `sound.pattern.new`, `sound.pattern.vary`, `sound.play`, `sound.record`, `sound.song`, `sound.toStart`, `sound.track.delete`, `sound.track.drums`, `sound.track.duplicate`, `sound.track.pattern`
 * Assistant tools (0): none
 * Skills (0): none
 * MCP tools (0): none

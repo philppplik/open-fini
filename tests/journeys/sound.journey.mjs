@@ -48,15 +48,20 @@ export const journeys = [
     async run(j) {
       await j.eval(fakeDisk);
       await j.eval(() => window.openfini.setStudio("sound"));
-      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
+      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 3, "the start screen");
       await j.shot("start");
       await j.click('[data-start="song"]');
       await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 4, "four tracks");
-      await j.until(() => document.querySelectorAll(".of-sound-coming").length >= 2, "the panels");
+      j.equal(await j.eval(() => [document.querySelectorAll(".of-sound-coming").length, !!document.querySelector(".of-sound-transport__note")]), [0, false], "no placeholders, and no note about missing sound");
       const first = await j.eval(model);
       await j.click(".of-sound-tracks [role=option]");
       await j.until(() => document.querySelector(".of-sound-details__name"), "the details");
       await j.shot("song");
+      // a track with notes instead of drums has rows by pitch, without mute and solo
+      await j.click(".of-sound-tracks [role=option]:nth-child(2)");
+      await j.click("text=Schrittraster");
+      await j.until(() => /^[A-G]#?\d$/.test(document.querySelector(".of-steps__name")?.textContent), "the notes of the bass");
+      await j.click(".of-sound-tracks [role=option]");
       await j.run("sound.track.duplicate");
       await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 5, "the copy");
       await j.key("Mod+Z");
@@ -82,7 +87,7 @@ export const journeys = [
     options: { studio: "vector", prefs: { labsSound: true } },
     async run(j) {
       await j.eval(() => window.openfini.setStudio("sound"));
-      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
+      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 3, "the start screen");
       // two clicks from the start screen to a beat that plays
       await j.click('[data-start="beat"]');
       await j.until(() => document.querySelectorAll(".of-steps__row").length === 16 && document.querySelectorAll(".of-pad").length === 16, "pads and grid side by side");
@@ -132,6 +137,89 @@ export const journeys = [
       await j.key("Mod+Z");
       j.equal(await j.eval(() => Object.keys(window.openfini.doc.office.model.sections).length), 0, "one undo brings the loop back");
       if (await j.eval(() => window.openfini.soundUI.transport.playing)) await j.run("sound.play");
+    },
+  },
+  {
+    // What the preview promises, as one way through the app: New, Beat, play, change, save, open, export, undo.
+    name: "sound-preview",
+    options: { studio: "vector", prefs: { labsSound: true } },
+    async run(j) {
+      const song = () => window.openfini.doc.office.model;
+      await j.eval(fakeDisk);
+      await j.eval(() => window.openfini.setStudio("sound"));
+      await j.key("Mod+N");
+      await j.until(() => document.querySelectorAll("sl-dialog[open] .of-sound-start__card").length === 3, "New asks what it shall be");
+      await j.shot("new");
+      await j.click('sl-dialog[open] [data-start="beat"]');
+      await j.until(() => document.querySelectorAll(".of-pad").length === 16 && !document.querySelector("sl-dialog"), "the beat");
+      await j.click(".of-sound-transport__play");
+      await j.until(() => window.openfini.soundUI.runtime.meters().master.peak[0] > -40, "sound");
+      j.equal(await j.eval(() => [window.openfini.soundUI.runtime.kind === "silent", !!document.querySelector(".of-sound-transport__note")]), [false, false], "no note about missing sound");
+      const first = await j.eval(model);
+
+      // steps, tempo, swing and a pad, all while it plays
+      await j.click('.of-step[aria-label^="Kick, step 3,"]');
+      j.equal(await j.eval(() => window.openfini.doc.office.model.patterns.p1.lanes[36].some(([t]) => t === 480)), true, "a click sets a hit");
+      const type = async (sel, value) => {
+        await j.eval((q, v) => {
+          const i = document.querySelector(q);
+          i.focus();
+          i.value = v;
+          i.dispatchEvent(new Event("input", { bubbles: true }));
+          i.dispatchEvent(new Event("change", { bubbles: true }));
+          i.blur();
+        }, sel, value);
+      };
+      await type(".of-sound-transport input", "120");
+      j.equal((await j.eval(song)).tempo[0].bpm, 120, "tempo");
+      await type(".of-steps__swing input", "66");
+      j.equal((await j.eval(song)).patterns.p1.swing, 0.66, "swing");
+      await j.eval(() => document.activeElement.blur());
+      await j.key("c");
+      await j.until(() => document.querySelector(".of-steps__row.is-chosen .of-steps__name, .of-steps__row.is-chosen")?.textContent.includes("Snare"), "the key plays and chooses the snare");
+      j.equal(await j.eval(() => window.openfini.soundUI.transport.playing), true, "it still plays");
+      await j.click(".of-sound-transport__play");
+      const changed = await j.eval(model);
+
+      // save, close, open
+      await j.run("file.save");
+      await j.until(() => window.openfini.doc.saved, "the save");
+      const name = await j.eval(() => Object.keys(window.disk)[0]);
+      await j.eval(() => window.openfini.closeDoc(window.openfini.doc));
+      await j.eval(openSong, name);
+      await j.until(() => document.querySelectorAll(".of-pad").length === 16, "the file");
+      j.equal(await j.eval(model), changed, "the file holds the same song");
+
+      // export: once with its end, once as an exact loop
+      const wav = async (loop) => {
+        await j.key("Mod+Shift+E"); // a message may still cover the button
+        await j.until(() => document.querySelector(".of-sound-export"), "the export dialog");
+        await j.until(() => customElements.get("sl-select") && document.querySelector("sl-dialog[open] sl-button[variant=primary]"), "the button");
+        if (loop) await j.eval(() => { const s = document.querySelector(".of-sound-export sl-select"); s.value = "true"; s.dispatchEvent(new Event("sl-change")); });
+        else await j.shot("export");
+        await j.click("sl-dialog[open] sl-button[variant=primary]");
+        await j.until(() => !document.querySelector("sl-dialog") && Object.keys(window.disk).some((n) => n.endsWith(".wav")), "the file");
+        return j.eval(() => {
+          const key = Object.keys(window.disk).find((n) => n.endsWith(".wav"));
+          const b = window.disk[key];
+          delete window.disk[key];
+          const v = new DataView(b.buffer, b.byteOffset);
+          let top = 0;
+          for (let i = 44; i < b.length; i += 2) top = Math.max(top, Math.abs(v.getInt16(i, true)));
+          return { frames: (b.length - 44) / 4, rate: v.getUint32(24, true), top: top / 32768 };
+        });
+      };
+      const whole = await wav(false);
+      const exact = await wav(true);
+      j.equal([exact.rate, exact.frames], [48000, 48000 * 8], "four bars at 120 are eight seconds");
+      j.equal(whole.frames >= exact.frames && whole.top > 0.1 && whole.top < 0.95, true, `loud enough and not clipped (${whole.top})`);
+
+      // undo in the open file
+      await j.click('.of-step[aria-label^="Clap, step 1,"]');
+      await j.key("Mod+Z");
+      j.equal(await j.eval(model), changed, "undo");
+      j.equal(first === changed, false, "the song was changed");
+      await j.shot("end");
     },
   },
   {

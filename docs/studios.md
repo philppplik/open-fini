@@ -335,12 +335,16 @@ Drag up or down on a hit for its loudness; the strip below the grid holds loudne
 row (or its **⋯** button in a narrow window) fills, copies, moves or repeats it. *Connect MIDI Keyboard or Pads…* is in
 the menu of the pads; the browser asks for permission.
 
+*Export* (`Mod+Shift+E`) writes a WAV file with 16 or 24 bit. *Exact bars* lays what still sounds after the end over the
+beginning, so the file loops without a gap.
+
 **Delay of the pads.** Measured with `npm run journeys -- sound-pad-latency` (headless Chromium, Windows on ARM): 6 to
 7 ms in the middle, 11 ms at most, from the key to the first sample that leaves the engine. The way through the sound device comes on top; that browser
 names 48 ms for it, so the goal of 40 ms from pad to ear is not proven there. It has not been measured with a
 microphone, on other computers or in the desktop app.
 
-**Limits.** The length after which a row repeats and the solo of a row belong to your session and are not saved; the
+**Limits.** There is no recording of a microphone, no import of sound files, no mixer with effects and no MP3 export
+yet; clips cannot be moved in the timeline. The length after which a row repeats and the solo of a row belong to your session and are not saved; the
 hits themselves are. The kits and patterns were checked by level, spectrum and clipping, not yet by ear.
 
 ## Office studio

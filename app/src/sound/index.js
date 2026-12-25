@@ -3,6 +3,7 @@
 // nothing of the studio is start-up code except its registration in studios/sound.js).
 //
 //   syncSound(app, area)                   newSound(app, { start, title }) → doc      isSound(doc)
+//   chooseSound(app)                       New ▸ Sound: the start screen as a dialog
 //       start: "song" | "beat" | "speech" | "effect" (engine/sound/model.js ▸ starterModel) or "empty"
 //
 // App state it owns: app.soundUI (the workspace of the active document, or null). Emits "soundstatus".
@@ -25,6 +26,7 @@ import { SOUND_MENUS } from "../studios/sound.js";
 import { clearPanelSlots } from "../ui/panels/slots.js";
 import { mountSound } from "./workspace.js";
 import { beatSong } from "./presets/index.js";
+import { openDialog } from "../ui/dialogs.js";
 import { startScreen } from "./start/index.js";
 
 export const KIND = "sound";
@@ -64,6 +66,11 @@ export function newSound(app, { start = "song", title = "" } = {}) {
   arrangeFor(app, start);
   app.openDoc(doc);
   return doc;
+}
+
+/** Asks for the starting point, so a beat is as near as a song while another document is open. */
+export function chooseSound(app) {
+  const { close } = openDialog({ key: "new-sound", title: N_("New Sound"), width: 620, body: startScreen(app, { create: (start) => (close(), newSound(app, { start })), open: [], bare: true }) }) || {};
 }
 
 /** Mounts (or refreshes) the studio for the active document. */

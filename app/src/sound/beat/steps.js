@@ -6,7 +6,7 @@
 // it is. Touch: a tap sets or clears, so the grid can still be scrolled; the strip is for loudness.
 // Keyboard: arrows move, Enter sets or clears, Shift with up and down changes the value shown in the strip, Delete clears.
 // It is a real grid for screen readers: every box says its sound, step and values.
-import { h } from "../../core/util.js";
+import { h, optVal } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { button, iconButton, segmented, selectField, sliderField } from "../../ui/controls.js";
 import { showContextMenu } from "../../ui/menus.js";
@@ -73,7 +73,7 @@ export function mountSteps(ws) {
     rows = list.map((r, i) => {
       const name = h("button.of-steps__name", { type: "button", tabIndex: -1, onclick: () => (beat.set({ note: r.note }), beat.hit(r.note, 100)()) });
       const flag = (cls, letter, tip, run) => h(`button.of-steps__flag.${cls}`, { type: "button", tabIndex: -1, "data-tip": t(tip), onclick: run }, letter);
-      const drums = !!beat.kit();
+      const drums = beat.kit() ? true : null;
       const mute = drums && flag("is-mute", "M", N_("Mute"), () => muteRow(r.note));
       const solo = drums && flag("is-solo", "S", N_("Solo"), () => soloRow(r.note));
       const menu = flag("is-more", "⋯", N_("More for this row"), (e) => {
@@ -82,7 +82,7 @@ export function mountSteps(ws) {
       });
       menu.setAttribute("aria-label", t("More for this row"));
       const boxes = Array.from({ length: steps }, (_, s) => h("div.of-step", { role: "gridcell", tabIndex: -1, "aria-colindex": s + 2, class: s % beatSteps ? "" : "is-beat", dataset: { row: i, step: s } }, h("i")));
-      const head = h("div.of-steps__head", { role: "rowheader", "aria-colindex": 1 }, name, mute || null, solo || null, menu);
+      const head = h("div.of-steps__head", { role: "rowheader", "aria-colindex": 1 }, name, mute, solo, menu);
       return { note: r.note, name, mute, solo, head, cells: boxes, el: h("div.of-steps__row", { role: "row", dataset: { role: r.role, row: i } }, head, ...boxes) };
     });
     grid.replaceChildren(...rows.map((r) => r.el));
@@ -138,9 +138,9 @@ export function mountSteps(ws) {
     const wanted = [...new Set([...(stepOf(p) % 160 === 0 && stepOf(p) !== 480 ? [12, 24, 48] : [16, 32, 48, 64]), steps])].sort((a, b) => a - b);
     if (sel.dataset.list !== wanted.join()) {
       sel.dataset.list = wanted.join();
-      sel.replaceChildren(...wanted.map((n) => h("sl-option", { value: String(n) }, t("{n} steps", { n }))));
+      sel.replaceChildren(...wanted.map((n) => h("sl-option", { value: optVal(n) }, t("{n} steps", { n }))));
     }
-    sel.value = String(steps);
+    sel.value = optVal(steps);
     swing.set(Math.round((p.swing ?? ws.model().swing) * 100));
     song.disabled = !canMakeSong(ws);
     mode.set(beat.view.mode);

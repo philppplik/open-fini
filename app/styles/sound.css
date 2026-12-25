@@ -52,7 +52,7 @@
 .of-sound-start h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 22px; }
 .of-sound-start > p { margin: 0 0 24px; color: var(--of-text-dim); }
 .of-sound-start__badge { padding: 2px 8px; border-radius: 999px; background: var(--of-accent-soft); font-size: var(--of-fs-sm); font-weight: 600; }
-.of-sound-start__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; max-width: 640px; }
+.of-sound-start__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; max-width: 640px; }
 .of-sound-start__card { display: grid; align-content: start; gap: 6px; justify-items: start; padding: var(--of-card-pad); border: 1px solid var(--of-border); border-radius: var(--of-radius-card); background: var(--of-bg-panel); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .of-sound-start__card sl-icon { font-size: 22px; }
 .of-sound-start__card span { color: var(--of-text-dim); }
@@ -191,3 +191,9 @@
 @media (prefers-reduced-motion: reduce) {
   .of-pad::before { transition: none; }
 }
+
+/* ---- export, and the start screen as a dialog ---- */
+.of-sound-start.is-bare { position: static; padding: 0; background: none; }
+.of-sound-export { display: grid; gap: 12px; }
+.of-sound-export .of-select > .of-num__label { flex: 0 0 72px; }
+.of-sound-export__status { margin: 0; min-height: 1.4em; color: var(--of-text-dim); }

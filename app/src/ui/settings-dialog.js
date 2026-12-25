@@ -314,7 +314,7 @@ export function settingsSections(app) {
       groups: [
         {
           title: "Studios",
-          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats, songs, podcasts and sound effects. An early look: you can build and save songs, but they make no sound yet. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats and songs with drum pads, a step grid, ten kits and sixty patterns. An early look: recording, a mixer and sound file import are still to come. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
         },
         {
           title: "World Studio",
