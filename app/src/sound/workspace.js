@@ -141,10 +141,8 @@ export function mountSound(host, doc, app) {
       toggle: () => (runtime.playing ? ws.transport.stop() : ws.transport.start()),
       async seek(frames) {
         if (ws.readOnly) return;
-        if (runtime.playing) return ws.transport.start(frames);
         await refresh(true);
-        await runtime.start(frames);
-        runtime.stop();
+        await runtime.seek(frames);
         events.emit("transport");
       },
     },
@@ -152,6 +150,7 @@ export function mountSound(host, doc, app) {
       active = true;
       document.addEventListener("keydown", onKeydown);
       publish();
+      setTimeout(warmUp, 300); // the picture first
     },
     deactivate() {
       active = false;
@@ -170,11 +169,25 @@ export function mountSound(host, doc, app) {
   /** Gives the runtime the current plan: always before playing, otherwise only when it already has one. */
   async function refresh(needed = false) {
     if (ws.readOnly || (!needed && !loaded)) return;
+    // one change at a time: while a fader moves, the engine gets the newest plan and not every one in between
+    while (sending) await sending.catch(() => {});
     const plan = ws.plan();
     if (plan === loaded) return;
     const first = !loaded;
     loaded = plan;
-    await (first ? runtime.load(plan, mediaOf) : runtime.patch(plan));
+    sending = (first ? runtime.load(plan, mediaOf) : runtime.patch(plan)).finally(() => (sending = null));
+    try {
+      await sending;
+    } catch (err) {
+      if (first) loaded = null; // the next try loads again
+      throw err;
+    }
+  }
+  let sending = null;
+  /** Loads the engine and opens the audio device before the first note is asked for, so it is heard at once. */
+  function warmUp() {
+    if (ws.readOnly || !active || !navigator.userActivation?.hasBeenActive) return;
+    refresh(true).then(() => active && runtime.wake()).catch(() => {}); // playing says what is wrong
   }
   /** The same place in the bar, inside the loop of the session. */
   const intoLoop = (at) => {
@@ -223,6 +236,7 @@ export function mountSound(host, doc, app) {
       else {
         if (!parts.has(id)) parts.set(id, mount(ws));
         const p = parts.get(id);
+        if (id === "sound-pads" || id === "sound-steps") p.el.onpointerenter = warmUp; // the device rests after half a minute
         setPanelSlot(app, id, { el: p.el, show: p.show });
       }
     }

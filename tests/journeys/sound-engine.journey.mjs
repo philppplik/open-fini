@@ -213,4 +213,26 @@ export const journeys = [
       j.equal([r.exported[0], Math.abs(r.exported[1] - 441) <= 1], [96000, true], "a file of 44.1 kHz keeps its pitch");
     },
   },
+  {
+    // cold, the first note needs 0.6 to 1.5 seconds: the engine is loaded and the audio device opened. So both happen
+    // when a song is opened, and the first touch of a pad answers like every other one
+    name: "sound-engine-first-touch",
+    options: { studio: "vector", prefs: { labsSound: true } },
+    async run(j) {
+      await j.eval(tap);
+      await j.eval(() => window.openfini.setStudio("sound"));
+      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
+      await j.click('[data-start="beat"]');
+      await j.until(() => window.lastTap?.blocks.length > 200, "the audio device to run before anything was played");
+      const ms = await j.eval(async () => {
+        const at = window.lastTap.blocks.length;
+        const t = performance.now();
+        window.openfini.soundUI.trigger("t1", 38, 110)();
+        while (!window.lastTap.blocks.slice(at).some(([l]) => l.some((x) => Math.abs(x) > 1e-4))) await new Promise((r) => setTimeout(r, 1));
+        return Math.round(performance.now() - t);
+      });
+      if (process.env.SOUND_EVIDENCE) console.log(`first touch: ${ms} ms`);
+      j.ok(ms < 400, `the first note was heard after ${ms} ms`);
+    },
+  },
 ];
