@@ -76,8 +76,13 @@ export function mountSteps(ws) {
       const drums = !!beat.kit();
       const mute = drums && flag("is-mute", "M", N_("Mute"), () => muteRow(r.note));
       const solo = drums && flag("is-solo", "S", N_("Solo"), () => soloRow(r.note));
+      const menu = flag("is-more", "⋯", N_("More for this row"), (e) => {
+        const at = e.currentTarget.getBoundingClientRect();
+        openRow(at.left, at.bottom);
+      });
+      menu.setAttribute("aria-label", t("More for this row"));
       const boxes = Array.from({ length: steps }, (_, s) => h("div.of-step", { role: "gridcell", tabIndex: -1, "aria-colindex": s + 2, class: s % beatSteps ? "" : "is-beat", dataset: { row: i, step: s } }, h("i")));
-      const head = h("div.of-steps__head", { role: "rowheader", "aria-colindex": 1 }, name, mute || null, solo || null);
+      const head = h("div.of-steps__head", { role: "rowheader", "aria-colindex": 1 }, name, mute || null, solo || null, menu);
       return { note: r.note, name, mute, solo, head, cells: boxes, el: h("div.of-steps__row", { role: "row", dataset: { role: r.role, row: i } }, head, ...boxes) };
     });
     grid.replaceChildren(...rows.map((r) => r.el));
@@ -129,7 +134,7 @@ export function mountSteps(ws) {
 
     pattern.firstChild.textContent = t("Pattern {name}", { name: p.name || "A" });
     const steps = stepsOf(p);
-    const sel = length.el.querySelector?.("sl-select") || length.el;
+    const sel = length.select;
     const wanted = [...new Set([...(stepOf(p) % 160 === 0 && stepOf(p) !== 480 ? [12, 24, 48] : [16, 32, 48, 64]), steps])].sort((a, b) => a - b);
     if (sel.dataset.list !== wanted.join()) {
       sel.dataset.list = wanted.join();
@@ -355,7 +360,9 @@ export function mountSteps(ws) {
     const lane = (hits) => [{ op: "pattern.lane", id: p.id, note, hits }];
     const cycle = cycleOf(p, note);
     const spread = (n) => lane(euclid(n, steps).map((s) => [s * stepOf(p), DEFAULT_VELOCITY]));
+    const kit = beat.kit();
     showContextMenu(ws.app, x, y, [
+      ...(kit ? [{ label: N_("Mute"), checked: !!kit.pads?.[note]?.mute, run: () => muteRow(note) }, { label: N_("Solo"), checked: (ws.session.rows?.[beat.track()] || []).includes(note), run: () => soloRow(note) }, "-"] : []),
       { label: N_("Fill the Row"), items: [[beatSteps, N_("Every Beat")], [2, N_("Every Second Step")], [1, N_("Every Step")]].map(([n, text]) => ({ label: text, run: edit(fillRow(p, p.id, note, n), N_("Fill Row")) })) },
       { label: N_("Spread Evenly"), items: [3, 5, 7, 9, 11].filter((n) => n < steps).map((n) => ({ label: t("{n} hits", { n }), run: edit(spread(n), N_("Fill Row")) })) },
       { label: N_("Row Repeats Every"), items: [{ label: N_("Whole Pattern"), checked: !cycle, run: () => setCycle(p, note, 0) }, ...[3, 4, 5, 6, 7, 8, 12].filter((n) => n < steps).map((n) => ({ label: t("{n} steps", { n }), checked: cycle === n, run: () => (beat.edit(repeatRow(p, p.id, note, n), N_("Repeat Row")), setCycle(p, note, n)) }))] },

@@ -10,5 +10,5 @@ export default beats("groove", "studio", [
   // eighth-note triplets: three steps make a beat
   [N_("Shuffle Road"), 112, 0.5, { k: "X.. ..x X.. ...", s: "... X.. ... X..", h: "x.x x.x x.x x.x" }, triplets],
   [N_("Slow Blues"), 62, 0.5, { k: "X.. ... x.x ...", s: "... X.. ... X..", d: "xxx xxx xxx xxx", h: "... x.. ... x.." }, triplets],
-  [N_("Marching Band"), 116, 0.52, { k: "X... X... X... X...", s: "xoox oxox xoox 2ox2", z: "x... .... .... ....", h: "..x. ..x. ..x. ..x." }, band],
+  [N_("Marching Band"), 116, 0.52, { k: "x... x... x... x...", s: "xoox oxox xoox 2ox2", z: "x... .... .... ....", h: "..x. ..x. ..x. ..x." }, band],
 ]);

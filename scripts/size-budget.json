@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 plus the Sound Studio with its engine to the measured size plus about 2 KiB (shell 3624.7, total 5003.2; the engine is 97 KiB of WebAssembly and 11 KiB of JavaScript). The start-up budget did not change (measured: 308.0); everything new loads on demand.",
-  "shellJsGzipKiB": 3627,
+  "$comment": "Set for 1.4.0-beta.2 plus the Sound Studio with its engine to the measured size plus about 2 KiB (shell 3645.5, total 5031.7; pads, step grid, ten kits and sixty patterns are 21 KiB of it; the engine is 97 KiB of WebAssembly and 11 KiB of JavaScript). The start-up budget did not change (measured: 307.7); everything new loads on demand.",
+  "shellJsGzipKiB": 3648,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 5006
+  "totalGzipKiB": 5034
 }

@@ -16,7 +16,7 @@ import { noteName, padNotes, rowName } from "./names.js";
 import { addBeatTrack } from "./actions.js";
 
 const BANKS = ["A", "B", "C", "D"];
-const REPEATS = [[0, N_("Off")], [480, "1/8"], [320, N_("1/8 triplet")], [240, "1/16"], [160, N_("1/16 triplet")], [120, "1/32"]];
+const REPEATS = [[0, N_("No repeat")], [480, N_("Repeat 1/8")], [320, N_("Repeat 1/8 triplet")], [240, N_("Repeat 1/16")], [160, N_("Repeat 1/16 triplet")], [120, N_("Repeat 1/32")]];
 const VOICES = [["kick", N_("Kick")], ["snare", N_("Snare")], ["clap", N_("Clap")], ["snap", N_("Finger snap")], ["rim", N_("Rim")], ["hat-closed", N_("Hat")], ["hat-open", N_("Open hat")], ["shaker", N_("Shaker")], ["ride", N_("Ride")], ["crash", N_("Crash")], ["tom", N_("Tom")], ["perc", N_("Perc")], ["cowbell", N_("Cowbell")], ["zap", N_("Zap")]];
 
 export function mountPads(ws) {
@@ -25,6 +25,7 @@ export function mountPads(ws) {
   let names = {};
   let midi = null;
   let tuning = false;
+  const touch = globalThis.matchMedia?.("(pointer: coarse)").matches;
 
   const grid = h("div.of-pads__grid", { role: "group", "aria-label": t("Pads") });
   const pads = Array.from({ length: 16 }, (_, i) => {
@@ -36,7 +37,7 @@ export function mountPads(ws) {
 
   const record = h("button.of-beat-record", { type: "button", "data-tip": t("Record what you play (Shift+R)"), onclick: () => beat.record() }, h("span.of-beat-record__dot", { "aria-hidden": "true" }), t("Record"));
   const repeat = selectField({ label: N_("Repeat while held"), value: 0, options: REPEATS.map(([value, label]) => ({ value, label })), onChange: (v) => beat.set({ repeat: Number(v) }), cls: "of-pads__repeat" });
-  repeat.el.querySelector?.("sl-select")?.setAttribute("data-tip", t("Repeat while held"));
+  repeat.select.setAttribute("data-tip", t("Repeat while held"));
   const bank = selectField({ label: N_("Bank"), value: 0, options: BANKS.map((b, value) => ({ value, label: t("Bank {name}", { name: b }) })), onChange: (v) => beat.set({ bank: Number(v) }), cls: "of-pads__bank" });
   const tune = iconButton({ icon: "sliders", label: N_("Change the Sound of a Pad"), onClick: () => ((tuning = !tuning), render()) });
   const more = iconButton({ icon: "three-dots", label: N_("More for Pads"), onClick: () => openMore() });
@@ -131,6 +132,7 @@ export function mountPads(ws) {
       { label: N_("Typing Keys Play the Pads"), checked: v.keys, shortcut: "K", run: () => beat.set({ keys: !v.keys }) },
       { label: N_("Always Full Loudness"), checked: v.full, run: () => beat.set({ full: !v.full }) },
       { label: N_("Timing of Recorded Hits"), items: [timing(1, N_("On the Grid")), timing(0.5, N_("Halfway to the Grid")), timing(0, N_("As Played"))] },
+      { label: N_("Bank"), items: BANKS.map((name, i) => ({ label: t("Bank {name}", { name }), checked: v.bank === i, run: () => beat.set({ bank: i }) })) },
       "-",
       midi ? { label: N_("Disconnect MIDI"), run: () => (midi.close(), (midi = null), render()) } : { label: N_("Connect MIDI Keyboard or Pads…"), icon: "keyboard", run: () => connect() },
     ], { label: N_("More for Pads") });
@@ -174,6 +176,7 @@ export function mountPads(ws) {
   function renderSound() {
     const inst = beat.kit();
     sound.hidden = !tuning || !inst;
+    main.classList.toggle("is-tuning", !sound.hidden);
     if (sound.hidden) return void (fields = null);
     const { note } = beat.view;
     const pad = inst.pads?.[note] || {};
@@ -228,9 +231,12 @@ export function mountPads(ws) {
     grid.classList.toggle("has-keys", keys);
     record.setAttribute("aria-pressed", String(beat.recording));
     tune.hidden = !kit;
+    // most kits fill one bank; the choice shows when there is more, and is in the menu always
+    bank.el.hidden = !beat.view.bank && (!kit || !Object.keys(kit.pads || {}).some((n) => n < 36 || n > 51));
+    bank.set(beat.view.bank);
     tune.setAttribute("aria-pressed", String(tuning));
     tune.classList.toggle("active", tuning);
-    hint.textContent = beat.recording ? t("Recording. Everything you play is written into the pattern.") : midi?.names().length ? t("Playing from {names}", { names: midi.names().join(", ") }) : keys ? t("Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.") : t("Tap a pad. Near the top it is louder. K lets the typing keys play.");
+    hint.textContent = beat.recording ? t("Recording. Everything you play is written into the pattern.") : midi?.names().length ? t("Playing from {names}", { names: midi.names().join(", ") }) : keys && !touch ? t("Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.") : touch ? t("Tap a pad. Near the top it is louder. Press Record and it is written down.") : t("Tap a pad. Near the top it is louder. K lets the typing keys play.");
     renderSound();
   }
   const offs = [

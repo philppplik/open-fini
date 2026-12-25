@@ -50,6 +50,9 @@ export function beatSong({ title = "", seed = 1, kit = KITS[1], preset = PATTERN
   m.instruments.i1 = instrumentOf(kit, tr);
   m.patterns.p1 = patternFields(preset, names.pattern || "A");
   m.tracks.t1 = { ...defaultsOf("track", "pattern"), name: names.track || "Drums", ord: keyBetween(null, null), inst: "i1" };
+  // a limiter at the end, so more drums and more tracks never clip; it leaves a beat below its ceiling as it is
+  m.effects.f1 = { type: "limiter", on: true, params: { ceiling: -1 } };
+  m.tracks.master = { ...m.tracks.master, fx: ["f1"] };
   m.clips.c1 = { ...defaultsOf("clip", "pattern"), track: "t1", len: beatLength(preset.pattern.len), pattern: "p1" };
   return m;
 }

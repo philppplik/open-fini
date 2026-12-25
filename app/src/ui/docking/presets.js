@@ -29,8 +29,8 @@ export const PRESETS = {
   sound: {
     // pads and steps side by side with the timeline above them; in a narrow window they share one place
     beat: {
-      left: [["sound-library"]], bottom: [["sound-pads"], ["sound-steps"]], sizes: { left: 216, bottom: 420 }, shares: { bottom: [0.32, 0.68] },
-      narrow: { left: [["sound-library"]], bottom: [["sound-pads", "sound-steps"]], sizes: { bottom: 440 } },
+      left: [["sound-library"]], bottom: [["sound-pads"], ["sound-steps"]], sizes: { left: 216, bottom: 500 }, shares: { bottom: [0.32, 0.68] },
+      narrow: { left: [["sound-library"]], bottom: [["sound-pads", "sound-steps"]], sizes: { bottom: 540 } },
     },
   },
   world: {

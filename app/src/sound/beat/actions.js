@@ -133,6 +133,7 @@ export async function makeSong(ws) {
   const track = beat.track();
   const m = ws.model();
   if (!track) return;
+  const shown = beat.pattern()?.id;
   let made;
   try {
     made = songFrom(m, track, { seed: seed(), names: { intro: t("Intro"), verse: t("Verse"), chorus: t("Chorus"), end: t("End"), full: t("full"), thin: t("calm"), fill: t("fill") } });
@@ -141,6 +142,7 @@ export async function makeSong(ws) {
   }
   if (!made.ops.length) return ws.app.toast(t("There is no pattern to make a song from yet."), "neutral", 4000);
   beat.edit(made.ops, N_("Make a Song"));
+  beat.set({ pattern: shown });
   ws.set({ clips: [] });
   await ws.transport.seek(0);
   ws.app.toast(t("Your song has {n} bars: intro, verses, choruses and an end. One undo brings back the loop.", { n: made.bars }), "success", 6000);
