@@ -52,6 +52,9 @@ exports, is planned in [concepts/provenance-and-history.md](concepts/provenance-
 The next Code Studio, with a calm bar, motion for the web, shared parts and tools for whole applications, is planned in
 [concepts/code-studio-next.md](concepts/code-studio-next.md).
 
+One export window for all studios, presets by purpose, checks before export, the depth for print, video, office and 3D, and the engines for it, is planned in
+[concepts/export.md](concepts/export.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio

@@ -10,6 +10,7 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/smart-layer.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/smart-layer.md): the plan for smart objects, effects and masks in all studios.
 - [docs/concepts/provenance-and-history.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/provenance-and-history.md): the plan for one record of changes and AI involvement in all studios.
 - [docs/concepts/code-studio-next.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/code-studio-next.md): the plan for the next Code Studio.
+- [docs/concepts/export.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/export.md): One export window for all studios, presets by purpose and checks before export.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
