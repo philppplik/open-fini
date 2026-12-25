@@ -1,6 +1,6 @@
 // Settings > Studios: choose which studios the header shows (any number, at least one) and in what order.
 // Every other registered studio stays reachable from the header's "More" menu and the Studio menu.
-import { h } from "../core/util.js";
+import { h, kids } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
 import { STUDIOS, studioIds, studioIconSpec, toggleVisibleStudio, moveVisibleStudio, reorderVisibleStudio, DEFAULT_VISIBLE_STUDIOS } from "../studios/registry.js";
@@ -62,14 +62,14 @@ export function studiosSettings(app) {
   function render() {
     const visible = app.visibleStudios;
     const hidden = studioIds().filter((id) => !visible.includes(id));
-    root.replaceChildren(
+    root.replaceChildren(...kids(
       h("p.of-studiopick__count", t("{shown} of {total} shown in the header", { shown: visible.length, total: studioIds().length })),
       h("ul.of-studiopick__list", { "aria-label": t("Studios in the header") }, visible.map((id, i) => row(id, i, visible))),
       hidden.length ? h("h4.of-studiopick__sub", t("In the More menu")) : null,
       hidden.length ? h("ul.of-studiopick__list", { "aria-label": t("Studios in the More menu") }, hidden.map((id) => row(id, -1, visible))) : null,
       message,
       h("p.of-set__hint", t("Show as many studios as you like. When the window is too narrow for all of them, the rightmost ones move into the More menu automatically. Hidden studios stay one click away in the More menu, in File and the Studio menu and in the command palette, and a file of a hidden studio still opens in its studio. Alt+1 to Alt+{n} jump to the shown studios in this order. Drag a shown studio to reorder it, or use the arrow buttons.", { n: Math.min(visible.length, 9) })),
-    );
+    ));
     const reset = h("sl-button", { size: "small" }, t("Reset to default"));
     reset.addEventListener("click", () => {
       say("");

@@ -108,15 +108,15 @@ export function createToolbox(app) {
 }
 
 function colorChips(app) {
-  const fg = h("button.of-chipbtn.fg", { type: "button", "data-tip": "Foreground color", "data-tip-pos": "right" });
-  const bg = h("button.of-chipbtn.bg", { type: "button", "data-tip": "Background color", "data-tip-pos": "right" });
+  const fg = h("button.of-chipbtn.fg", { type: "button", "data-tip": "Foreground color", "aria-label": "Foreground color", "data-tip-pos": "right" });
+  const bg = h("button.of-chipbtn.bg", { type: "button", "data-tip": "Background color", "aria-label": "Background color", "data-tip-pos": "right" });
   const paint = () => {
     fg.style.background = app.style.primary;
     bg.style.background = app.style.secondary;
   };
   fg.addEventListener("click", () => app.emit("dialog", { id: "color", which: "primary" }));
   bg.addEventListener("click", () => app.emit("dialog", { id: "color", which: "secondary" }));
-  const swap = h("button.of-chipswap", { type: "button", "data-tip": "Swap colors (X)", "data-tip-pos": "right", onclick: () => {
+  const swap = h("button.of-chipswap", { type: "button", "data-tip": "Swap colors (X)", "aria-label": "Swap colors (X)", "data-tip-pos": "right", onclick: () => {
     [app.style.primary, app.style.secondary] = [app.style.secondary, app.style.primary];
     app.emit("colors");
   } }, "⇄");

@@ -141,7 +141,7 @@ export function writeRtf(input, o = {}) {
       let acc = 0;
       for (const c of b.cols) edges.push((acc += c));
       b.rows.forEach((row, r) => {
-        let def = `\\trowd\\trgaph108\\trleft0${row.header ? "\\trhdr" : ""}`;
+        let def = `\\trowd\\trgaph108\\trleft0${row.header ? "\\trhdr" : ""}${row.height ? `\\trrh${tw(row.height)}` : ""}`;
         let cells = "";
         for (let c = 0; c < b.cols.length; ) {
           const g = grid[r][c];
@@ -318,6 +318,7 @@ export function readRtf(input, o = {}) {
     t.rows.forEach((r) => {
       const row = { cells: [] };
       if (r.header) row.header = true;
+      if (r.height) row.height = r.height;
       let prev = 0;
       r.def.forEach((d, k) => {
         const c0 = edges.findIndex((e) => e > prev);
@@ -834,6 +835,9 @@ export function readRtf(input, o = {}) {
       case "trhdr":
         if (sink.rowDef) sink.rowDef.header = true;
         return;
+      case "trrh":
+        if (sink.rowDef && p) sink.rowDef.height = Math.abs(p) / 20;
+        return;
       case "clvmgf":
         cellDef.vmgf = true;
         return;
@@ -881,7 +885,7 @@ export function readRtf(input, o = {}) {
         const def = sink.rowDef || { def: [], header: false };
         const cells = sink.row || [];
         while (def.def.length < cells.length) def.def.push({ x: (def.def[def.def.length - 1]?.x || 0) + 1440 });
-        sink.table.rows.push({ def: def.def.slice(0, Math.max(cells.length, def.def.length)), cells, header: def.header });
+        sink.table.rows.push({ def: def.def.slice(0, Math.max(cells.length, def.def.length)), cells, header: def.header, height: def.height });
         if (def.borders) sink.table.borders = def.borders;
         sink.row = null;
         return;
