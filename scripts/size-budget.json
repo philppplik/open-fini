@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the third part of 1.4.0-beta.3 to the measured size plus about 2 KiB: the sound engine (Rust as WebAssembly, loaded with a song), long runs of the assistant with its status, transcript and queue, the World worker, Markdown of models in Office, settings pages with a search. Start-up unchanged (measured: 308.9).",
-  "shellJsGzipKiB": 3869,
+  "$comment": "Set for 1.4.0-beta.3 to the measured size plus about 2 KiB: the sound engine (Rust as WebAssembly, loaded with a song) with pads, kits and patterns, long runs of the assistant with status and transcript, settings pages with a search, and about 5,000 more messages in both catalogs (total only). Start-up unchanged (measured: 310.3).",
+  "shellJsGzipKiB": 3902,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 5183
+  "totalGzipKiB": 5434
 }
