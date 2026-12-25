@@ -54,7 +54,7 @@ export function closestTool(name, names) {
 const SAME = { width: "w", height: "h", w: "width", h: "height", left: "x", top: "y", file: "path", filename: "path", filepath: "path", file_path: "path" };
 
 function parseText(s, want) {
-  const t = s.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const t = s.trim().replace(/^```(?:json)?|```$/g, "").trim();
   if (!/^[[{]/.test(t)) return undefined;
   try {
     const v = JSON.parse(t);
@@ -84,7 +84,7 @@ function fix(value, schema, path, notes) {
   const note = (what) => notes.push(`${path}: ${what}`);
   if (typeof value === "string" && !want.includes("string") && want.length) {
     const t = value.trim();
-    if ((want.includes("number") || want.includes("integer")) && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(px)?$/i.test(t)) {
+    if ((want.includes("number") || want.includes("integer")) && /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?(px)?$/i.test(t)) {
       const n = Number(t.replace(/px$/i, ""));
       if (want.includes("number") || Number.isInteger(n)) {
         note(`${show(value)} is text; used the number ${n}`);

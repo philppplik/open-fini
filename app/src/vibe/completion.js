@@ -12,7 +12,7 @@ const WHOLE = /\b(whole|entire|complete(ly)?|everything|every (page|screen|slide
 /** A request that is worth a list of points before it counts as finished. */
 export function isBigJob(text) {
   const s = String(text || "").split("\n\n[Vibe context]\n")[0];
-  const items = (s.match(/^\s*([-*•]|\d+[.)])\s+/gm) || []).length;
+  const items = (s.match(/^[ \t]*([-*•]|\d+[.)])\s+/gm) || []).length;
   return s.length > 400 || items >= 3 || WHOLE.test(s);
 }
 

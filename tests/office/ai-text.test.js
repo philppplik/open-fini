@@ -1,7 +1,7 @@
 // Markdown written by models becomes real Office content; marks that are meant stay (engine/office/ai-text.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aiDocument, aiRuns, aiLines, aiCell, adopt, unescapeBreaks, dropFences, looksLikeMarkdown, texToHtml } from "../../app/src/engine/office/ai-text.js";
+import { aiDocument, aiRuns, aiLines, aiCell, adopt, unescapeBreaks, dropFences, looksLikeMarkdown, texToHtml, normalizeAi, hasBlocks, hasInline } from "../../app/src/engine/office/ai-text.js";
 import * as M from "../../app/src/engine/office/model.js";
 
 const text = (runs) => runs.map((r) => (M.isText(r) ? r.text : r.type === "break" ? "\n" : `<${r.type}>`)).join("");
@@ -106,4 +106,16 @@ test("spreadsheet cells: marks go, formulas and numbers stay", () => {
 test("looksLikeMarkdown is careful with code and plain text", () => {
   for (const s of ["# Title\n\nText", "**Bold** text", "- a\n- b\n- c", "| a | b |\n|---|---|\n| 1 | 2 |", "[x](https://a.b)"]) assert.ok(looksLikeMarkdown(s), s);
   for (const s of ["Just text.", "C# is fine", "# comment\nimport os\nprint(1)", "5 * 3 * 2", "- one", "int main() {\n  return 0;\n}", "a_b_c"]) assert.ok(!looksLikeMarkdown(s), s);
+});
+
+test("long or crafted texts take linear time", () => {
+  const started = performance.now();
+  for (const piece of ["\n", "\t", " ", "[a", "**", "```\n", "1.\n", "| ", "<", "\\("]) {
+    const text = `Title${piece.repeat(150_000)}\u0001`;
+    normalizeAi(text);
+    looksLikeMarkdown(text);
+    hasBlocks(text);
+    hasInline(text);
+  }
+  assert.ok(performance.now() - started < 20_000, `${Math.round(performance.now() - started)} ms`);
 });
