@@ -209,7 +209,7 @@ export function mountScene(host, doc, app) {
   });
   const strip = h("div.of-scene-strip", { role: "toolbar", "aria-label": t("Timeline tools") },
     ...TOOLS.map((d) => {
-      const b = ibtn(d.icon, d.label, () => api.setTool(d.id), { "aria-pressed": String(state.tool === d.id) });
+      const b = ibtn(d.icon, d.label, () => api.setTool(d.id), { "data-control": `scene.${d.id}`, "aria-pressed": String(state.tool === d.id) });
       toolBtns.set(d.id, b);
       return b;
     }),
@@ -217,13 +217,13 @@ export function mountScene(host, doc, app) {
     snapBtn,
     ibtn("layout-split", "Split at playhead (Ctrl+K)", () => api.splitAtPlayhead()),
     ibtn("trash", "Delete (Delete; Shift+Delete closes the gap)", () => api.deleteSelection()),
-    ibtn("bookmark-plus", "Add marker (M)", () => api.addMarker()),
+    ibtn("bookmark-plus", "Add marker (M)", () => api.addMarker(), { "data-control": "scene.marker" }),
     h("span.of-scene-strip__sep"),
-    ibtn("plus-square", "Add video track", () => api.addTrack("video")),
+    ibtn("plus-square", "Add video track", () => api.addTrack("video"), { "data-control": "scene.track" }),
     ibtn("music-note-beamed", "Add audio track", () => api.addTrack("audio")),
     h("span.of-scene-strip__sep"),
     graphBtn,
-    ibtn("diamond", "Show keyframes of the selection (U)", () => api.toggleTwirl()),
+    ibtn("diamond", "Show keyframes of the selection (U)", () => api.toggleTwirl(), { "data-control": "scene.keyframes" }),
     h("span.of-scene-strip__grow"),
     ibtn("zoom-out", "Zoom out (-)", () => api.zoomBy(1 / 1.4)),
     zoomSlider,
@@ -296,6 +296,8 @@ export function mountScene(host, doc, app) {
       commitOffice(doc, label, next, opts);
       return next;
     },
+    /** A clip on the timeline in window coordinates, or null when it is scrolled away. */
+    clipRect: (id) => timeline.clipRect(id),
     /** Where a clip is in the window at the playhead, or null when it is not on screen (marks of the assistant). */
     rectOf(id) {
       const m = model();

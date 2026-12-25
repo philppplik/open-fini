@@ -68,6 +68,7 @@ export function createTools(ws) {
   const general = h("div.of-proto-toolbar__set");
   for (const d of TOOLS) {
     const b = iconButton({ icon: d.icon, label: d.label, shortcut: d.key, onClick: () => api.set(d.id) });
+    b.dataset.control = `proto.${d.id}`;
     b.setAttribute("aria-pressed", String(d.id === "move"));
     buttons.set(d.id, b);
     general.append(b);

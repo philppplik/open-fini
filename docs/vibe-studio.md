@@ -136,17 +136,22 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
 
 - **Live transcript**: in the other studios the last three to four lines of what the assistant says and does stand above the pill.
   It fades when nothing happens and goes away after the run. Drag it by its handle or move it with the arrow keys (Home puts it back),
-  make it larger, or switch it off with the speech bubble in the pill. It moves aside when you write below it or the assistant works
+  make it larger, or switch it off with the eye in the pill. It moves aside when you write below it or the assistant works
   there. Questions and approvals appear there too, even when it is switched off, and you can answer them on the spot.
-- **Pointer**: a second pointer with a few words shows the object, tab or button the assistant is acting on. It shows real actions only;
-  your own mouse, focus and selection stay with you.
+- **Pointer**: a second pointer with a few words travels to the control that belongs to an action (a tool, a panel, a layer row, a menu, a
+  file, a clip on the timeline), presses it, and goes on to the object on the canvas. At rest it floats a little, and a soft light runs
+  over its words while the assistant thinks. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
+  selection stay with you. It shows real actions only. When they come fast it leaves some out, and the work never waits for it. With
+  reduced motion or in energy saving mode it stands at the object at once. Switch it off with the eye in the pill.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
   their rings and slides get the frame.
 - **Follow** keeps that place in view. It moves the view only when the place is not visible, and lets go as soon as you pan, zoom,
   click or edit. Switch it on again at any time; otherwise it is back with your next request.
-- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates. Screen readers hear the line, but not
+- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates.
+- For developers: `ui/vibe/ai-anchors.js` is the one table from tools to controls. A new tool needs a line there only when a control on
+  screen belongs to it; give the control a `data-control` when it has no stable attribute yet. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
 

@@ -1,5 +1,6 @@
 // What the assistant is doing, in plain words: "Placing the headline on page 2". Pure (no DOM), never a tool name.
-//   doing({ name, input }, doc?, page?) → string                     one tool call; `page` = the page in front
+//   doing({ name, input }, doc?, page?, { name }?) → string          one tool call; `page` = the page in front.
+//                                 With { name: n } the short form of the pointer: names of n characters (0: only the kind), no place
 //   nowText({ plan, fixing, waiting, status, last, doc, page }) → { text, step?, detail? }   the Now line of a run
 //   stepText(step) → string                                          the same words for a finished step (the list of steps)
 // `status`: session.runStatus (docs/vibe-run-events.md). `last` is the latest event of the run: { type: "thinking" | "text" | "tool_start", name?, input? }.
@@ -91,18 +92,18 @@ const NOUNS = [
 const SHAPES = { rect: N_("a rectangle"), rectangle: N_("a rectangle"), ellipse: N_("a circle"), circle: N_("a circle"), line: N_("a line"), arrow: N_("an arrow"), star: N_("a star"), polygon: N_("a polygon"), text: N_("a text"), image: N_("a picture") };
 
 const quoted = (name) => t("“{name}”", { name });
-const short = (s) => (s.length > 32 ? `${s.slice(0, 31)}…` : s);
+const short = (s, max = 32) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
-function object(name, input, doc, whole) {
+function object(name, input, doc, whole, max) {
   const ids = Array.isArray(input.ids) ? input.ids : [input.id, input.node, input.element].filter((x) => typeof x === "string");
   if (ids.length > 1) return t("{n, plural, one {# object} other {# objects}}", { n: ids.length });
   // 3D tools: names, or the objects to make
   const objects = [].concat(input.objects ?? []).map((o) => (typeof o === "string" ? o : o?.name)).filter((s) => typeof s === "string" && s.trim());
   if (objects.length > 1) return t("{n, plural, one {# object} other {# objects}}", { n: objects.length });
-  if (objects.length) return quoted(short(objects[0].trim()));
-  const own = ids.length ? nameOf(doc, ids[0]) : "";
-  if (own) return quoted(own);
-  if (typeof input.name === "string" && input.name.trim()) return quoted(short(input.name.trim()));
+  if (max && objects.length) return quoted(short(objects[0].trim(), max));
+  const own = max && ids.length ? nameOf(doc, ids[0]) : "";
+  if (own) return quoted(short(own, max));
+  if (max && typeof input.name === "string" && input.name.trim()) return quoted(short(input.name.trim(), max));
   if (name === "add_text" && input.fontSize >= 32) return t("the headline");
   const shape = SHAPES[input.type] || SHAPES[input.shape];
   if (/shape|layer/.test(name) && shape) return t(shape);
@@ -124,7 +125,7 @@ function where(name, input, doc, page) {
   return p || null;
 }
 
-export function doing({ name = "", input }, doc = null, page = null) {
+export function doing({ name = "", input }, doc = null, page = null, brief = null) {
   let args = input && typeof input === "object" ? input : {};
   if (name === "call_tool" && typeof args.name === "string") {
     name = args.name;
@@ -134,7 +135,8 @@ export function doing({ name = "", input }, doc = null, page = null) {
   const sentence = SENTENCES.find(([re]) => re.test(name))?.[1];
   if (!sentence) return t("Working on it");
   if (!sentence.includes("{what}")) return t(sentence);
-  const text = t(sentence, { what: object(name, args, doc, sentence === LOOK) });
+  const text = t(sentence, { what: object(name, args, doc, sentence === LOOK, brief ? brief.name : 32) });
+  if (brief) return text;
   const at = where(name, args, doc, page);
   if (!at || /(^|_)(page|slide)$/.test(name)) return text;
   if (at.kind === "slide") return t("{doing} on slide {n}", { doing: text, n: at.n });

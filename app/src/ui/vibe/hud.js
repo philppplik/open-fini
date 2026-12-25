@@ -1,15 +1,16 @@
 // The live transcript above the pill: the last three to four lines of what the assistant says and does, in every studio but
 // Vibe, where the chat itself is open (docs/vibe-studio.md ▸ "Watching the assistant work").
-//   installHud(app, hub, live) → { toggle() → HTMLElement }      the switch for the pill
+//   installHud(app, hub, live) → { toggle() → HTMLElement }      the button for the pill: what of the work is shown
 //
 // Invariants
 //   - It never takes the focus, and never lies on the field the person writes in, on the place of work (the marks) or on
 //     the voice bar: it moves to a free place, and when there is none it steps back and lets clicks through.
 //   - What needs the person (a yes, an answer, a plan) is shown even when the transcript is switched off.
-//   - Position, size and the switch are remembered on this device.
+//   - Position, size and the switches (this one and the pointer) are remembered on this device.
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
+import { showContextMenu } from "../menus.js";
 import { summarizeArgs } from "./tool-format.js";
 import { createTranscript } from "./transcript.js";
 
@@ -22,9 +23,9 @@ const ICON = { ok: "check2", error: "exclamation-circle", declined: "slash-circl
 
 const read = () => {
   try {
-    return { on: true, open: false, dx: 0, dy: 0, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    return { on: true, pointer: true, open: false, dx: 0, dy: 0, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
   } catch {
-    return { on: true, open: false, dx: 0, dy: 0 };
+    return { on: true, pointer: true, open: false, dx: 0, dy: 0 };
   }
 };
 const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -74,7 +75,7 @@ export function installHud(app, hub, live) {
   const need = h("div.of-aihud__need", { role: "group", hidden: true });
   const el = h("div.of-aihud", { hidden: true }, h("div.of-aihud__bar", grip, h("span", t("Live")), size, off), lines, need);
   document.body.append(el);
-  const switches = new Set();
+  live.setPointer(state.pointer);
 
   function setOn(on) {
     state.on = on;
@@ -272,11 +273,6 @@ export function installHud(app, hub, live) {
       el.classList.toggle("is-placed", !was); // no flight from the corner when it appears
       place();
     }
-    for (const x of switches) {
-      x.setAttribute("aria-pressed", String(state.on));
-      x.title = state.on ? t("Hide the live transcript") : t("Show the live transcript");
-      x.setAttribute("aria-label", x.title);
-    }
     if (shown && !timer) timer = setInterval(render, 500);
     else if (!shown && timer) timer = void clearInterval(timer) || 0;
   }
@@ -287,9 +283,15 @@ export function installHud(app, hub, live) {
   render();
   return {
     toggle() {
-      const b = h("button.of-aipill__hud", { type: "button", onclick: () => setOn(!state.on) }, iconEl("chat-left-text"));
-      switches.add(b);
-      render();
+      const label = t("Show while the assistant works");
+      const b = h("button.of-aipill__hud", { type: "button", title: label, "aria-label": label, "aria-haspopup": "menu" }, iconEl("eye"));
+      b.addEventListener("click", () => {
+        const r = b.getBoundingClientRect();
+        showContextMenu(app, r.left, Math.max(8, r.top - 84), [
+          { label: t("Live transcript"), checked: state.on, run: () => setOn(!state.on) },
+          { label: t("Pointer of the assistant"), checked: state.pointer, run: () => ((state.pointer = !state.pointer), save(), live.setPointer(state.pointer)) },
+        ], { label });
+      });
       return b;
     },
   };

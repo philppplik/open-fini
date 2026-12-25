@@ -8,7 +8,7 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Added
 - **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
-- **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
+- **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, and you can answer its questions there. A second pointer travels live through the interface: to the tool or panel that belongs to an action, then to the object.
 - The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
 - **Write while it works** ([user guide](docs/vibe-studio.md#writing-while-it-works)): Enter says it now, Ctrl+Enter afterwards; waiting messages can be edited, moved and deleted.
 - **The status bar says what the app is busy with** ([guide](docs/activity.md)): opening, saving, importing, exporting, rendering and downloads show a label, a bar, the time and *Cancel* where the work can be stopped, in every studio.

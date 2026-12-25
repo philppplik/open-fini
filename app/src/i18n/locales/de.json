@@ -7936,7 +7936,6 @@
   "Say it now: Vibe reads it at its next step (Enter)": "Jetzt sagen: Vibe liest es beim nächsten Schritt (Enter)",
   "Send it when this run has ended (Ctrl+Enter)": "Senden, wenn dieser Lauf fertig ist (Strg+Enter)",
   "Sent when this run has ended. Click: say it now.": "Wird gesendet, wenn dieser Lauf fertig ist. Klick: jetzt sagen.",
-  "Show the live transcript": "Live-Mitschrift zeigen",
   "Some points are still open. Vibe did not get further by itself.": "Einige Punkte sind noch offen. Vibe kam allein nicht weiter.",
   "Something else…": "Etwas anderes…",
   "Start again": "Neu starten",
@@ -8008,5 +8007,7 @@
   "Address": "Adresse",
   "Cost": "Kosten",
   "Privacy": "Datenschutz",
-  "Read more": "Mehr dazu"
+  "Read more": "Mehr dazu",
+  "Show while the assistant works": "Zeigen, während die KI arbeitet",
+  "Pointer of the assistant": "Zeiger der KI"
 }

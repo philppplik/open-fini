@@ -78,6 +78,7 @@ export function mountBoard(host, doc, app) {
   const toolButtons = new Map();
   const toolBtn = (d) => {
     const b = button({ icon: d.icon, label: `${t(d.label)} (${d.key})`, toggle: true, pressed: d.id === tool, onClick: () => setTool(d.id) });
+    b.dataset.control = `board.${d.id}`;
     toolButtons.set(d.id, b);
     return b;
   };

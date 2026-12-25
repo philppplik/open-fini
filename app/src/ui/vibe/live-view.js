@@ -7,13 +7,16 @@
 //   live.quiet(session) → ms                   how long nothing has been heard from the model or the tool
 //   live.following / live.setFollow(on)        the switch; live.canFollow: there is a canvas to follow on
 //   live.release()                            lets go of the view (the person looks elsewhere)
+//   live.pointer / live.setPointer(on)        the pointer of the assistant is shown (hud.js keeps the switch)
 //   live.on("change")                          sentence, place or switch changed
 //
 // Invariants
 //   - Following ends with the first pan, zoom, click, key or edit of the person on the canvas, and stays off until they
 //     switch it on again or, when they did not switch it off themselves, until the next request.
 //   - The view moves only when the place is not visible already, and never selects or changes anything.
-//   - The pointer (ai-cursor.js) stands on something the assistant is changing or reading right now, or not at all.
+//   - The pointer (ai-cursor.js) goes to the control and to the thing of a real action, or it is not there. It is loaded
+//     with the first run.
+//   - Positions are measured when something happened, when the person moves something, and else a few times a second.
 //   - Marks and pointer are decoration: hidden from assistive technology, no pointer events, gone a moment after the work. Nothing
 //     runs while no chat does.
 import { Emitter, h } from "../../core/util.js";
@@ -21,11 +24,13 @@ import { t } from "../../i18n/index.js";
 import { doing, nowText } from "./now-text.js";
 import { placeOfCall, placeOfStep } from "./places.js";
 import { adapterFor } from "./live-adapters.js";
-import { anchorOf, createAiCursor } from "./ai-cursor.js";
+import { controlOf } from "./ai-anchors.js";
 
 const STAY = 3500; // ms a mark stays after a step
 const HOLD = 1500; // ms the name of a step stays before "thinking" replaces it: most pauses are shorter
 const MAX_MARKS = 8;
+const PAUSE = 150; // ms between two looks at the positions when nothing happens
+const MOVES = ["wheel", "pointermove", "scroll"];
 const SAID = ["thinking", "text", "tool_start"];
 const PAD = 3;
 
@@ -47,9 +52,12 @@ export class LiveView extends Emitter {
     this.could = null; // canFollow at the last look
     this.timer = 0;
     this.raf = 0;
-    this.cursor = createAiCursor();
+    this.next = 0;
+    this.cursor = null;
+    this.pointer = true;
     this.label = ""; // what is done at the place, in words
-    this.anchor = null; // { el, until }: a button or panel the call is about
+    this.places = 0; // counts them, so that the pointer goes to each one once
+    this.moved = (e) => (e.type !== "pointermove" || e.buttons) && this.#look();
     this.layer = h("div.of-aimarks", { "aria-hidden": "true" });
     hub.describeTool = (call) => doing(call, app.doc, app.doc?.office ? null : app.page);
     hub.on("activity", ({ session, ev }) => this.#activity(session, ev));
@@ -109,7 +117,9 @@ export class LiveView extends Emitter {
     if (said && (ev.type === "tool_start" || ev.type !== this.last.get(s)?.type)) {
       this.last.set(s, ev);
       if (ev.type === "tool_start" && s === this.session) {
-        this.#label(ev, this.#at(placeOfCall(ev.name, ev.input, this.app.doc)), this.#anchorAt(ev.name));
+        const place = placeOfCall(ev.name, ev.input, this.app.doc);
+        if (this.cursor) this.cursor.call(this.#words(ev), controlOf(ev, this.app, place));
+        if (this.#at(place)) this.label = this.#words(ev);
       }
       this.emit("change");
     }
@@ -122,44 +132,66 @@ export class LiveView extends Emitter {
     if (on === !!this.timer) return;
     if (on) {
       this.following = !this.off;
+      this.place = null; // of an earlier run
       this.base = null;
       this.seen = this.#edit();
       this.timer = setInterval(() => this.#tick(), 200);
       for (const e of ["wheel", "pointerdown", "keydown"]) window.addEventListener(e, this.input, { capture: true, passive: true });
+      for (const e of MOVES) window.addEventListener(e, this.moved, { capture: true, passive: true });
+      this.#loadCursor();
     } else {
       clearInterval(this.timer);
       this.timer = 0;
       for (const e of ["wheel", "pointerdown", "keydown"]) window.removeEventListener(e, this.input, { capture: true });
+      for (const e of MOVES) window.removeEventListener(e, this.moved, { capture: true });
       this.until = Math.min(this.until, Date.now() + STAY);
+      this.bye = Date.now() + STAY;
     }
     this.emit("change");
   }
 
   #step(step) {
     if (step.undoes || (this.session && step.chat !== this.session.id)) return;
-    this.#label(step, this.#at(placeOfStep(step, this.hub.files, this.app.doc)), this.#anchorAt(step.name)); // the button may be there only now
-    this.done = true;
+    // the pointer names what was done at its place: a question or a plan has no place and does not change it
+    if (this.#at(placeOfStep(step, this.hub.files, this.app.doc))) this.label = this.#words(step);
   }
 
-  /** The pointer names what was done at its place: a question or a plan has no place and does not change it. */
-  #label(call, ...found) {
-    if (found.some(Boolean)) this.label = this.hub.describeTool(call);
+  /** The words at the pointer: short, the verb first; on a narrow window the kind of thing instead of its name. */
+  #words(call) {
+    const { app } = this;
+    return doing(call, app.doc, app.doc?.office ? null : app.page, { name: innerWidth < 640 ? 0 : 20 });
   }
 
-  #anchorAt(name) {
-    const el = anchorOf(name === "call_tool" ? "" : name);
-    if (!el) return false;
-    this.anchor = { el, until: Date.now() + STAY };
+  async #loadCursor() {
+    if (!this.pointer || !this.timer) return;
+    if (!this.cursor) {
+      const { AiCursor } = await import("./ai-cursor.js");
+      this.cursor ||= new AiCursor();
+      const last = this.session && this.last.get(this.session);
+      if (last?.type === "tool_start") this.cursor.call(this.#words(last), controlOf(last, this.app, this.place));
+    }
+    this.#look();
+  }
+  setPointer(on) {
+    this.pointer = on;
+    if (on) this.#loadCursor();
+    else this.cursor?.hide();
+  }
+
+  /** Measures and draws in the next frame. */
+  #look() {
+    clearTimeout(this.next);
+    this.next = 0;
     this.raf ||= requestAnimationFrame(() => this.#draw());
-    return true;
   }
 
   #at(place) {
     if (!place || !(place.ids?.length || place.blocks || place.cells || place.file)) return false;
     this.place = place;
     this.pending = true;
+    this.places++;
     this.until = Date.now() + STAY;
-    this.raf ||= requestAnimationFrame(() => this.#draw());
+    this.#look();
     return true;
   }
 
@@ -172,7 +204,7 @@ export class LiveView extends Emitter {
     this.seen = this.#edit();
     this.pending = !!this.place;
     if (on && this.place) this.until = Date.now() + STAY;
-    this.raf ||= requestAnimationFrame(() => this.#draw());
+    this.#look();
     this.emit("change");
   }
   release() {
@@ -243,33 +275,33 @@ export class LiveView extends Emitter {
 
   // ------------------------------------------------------------ marks
 
-  /** Puts the pointer on the first visible mark, else on the button the call is about. */
+  /** Tells the pointer what is true now. */
   #point(marks, box) {
-    const m = marks.map((r) => [r.left + r.width - Math.min(14, r.width / 2), r.top + r.height - Math.min(12, r.height / 2)]).find(([x, y]) => x > box.left && x < box.right - 4 && y > box.top && y < box.bottom - 4);
-    const a = !m && this.anchor && Date.now() < this.anchor.until && this.anchor.el.isConnected ? this.anchor.el.getBoundingClientRect() : null;
-    if (m) this.cursor.point(m[0], m[1], this.label);
-    else if (a?.width) this.cursor.point(a.left + a.width / 2, a.top + a.height * 0.6, this.label, true);
+    if (!this.cursor || !this.pointer) return false;
+    if (!this.timer && Date.now() > this.bye) this.cursor.hide();
     else {
-      this.cursor.hide();
-      return false;
+      const spot = box && marks.map((r) => [r.left + r.width - Math.min(14, r.width / 2), r.top + r.height - Math.min(12, r.height / 2)]).find(([x, y]) => x > box.left && x < box.right - 4 && y > box.top && y < box.bottom - 4);
+      const { state, since } = this.session?.runStatus || {};
+      this.cursor.look({ spot: spot || null, place: this.places, label: this.label, area: box, thinking: state === "thinking" && Date.now() - since > HOLD });
     }
-    if (this.done) this.cursor.tap();
-    this.done = false;
-    return true;
+    return this.cursor.shown;
   }
 
   #draw() {
     this.raf = 0;
-    const show = this.place && this.place.doc === this.app.doc && Date.now() < this.until;
+    const here = this.place && this.place.doc === this.app.doc;
+    const show = here && Date.now() < this.until; // the marks go after a moment, the pointer rests until the run ends
     let top = 0;
     let box = null;
-    const list = (show && this.#try((a) => {
+    const rects = (here && (show || this.cursor?.shown) && this.#try((a) => {
       const o = a.el(this.app).getBoundingClientRect();
       top = o.top;
       box = o;
       this.layer.style.clipPath = `inset(${o.top}px ${Math.max(0, innerWidth - o.right)}px ${Math.max(0, innerHeight - o.bottom)}px ${o.left}px)`;
       return a.rects(this.app, this.place).slice(0, MAX_MARKS).filter((r) => [r.left, r.top, r.width, r.height].every(Number.isFinite));
     })) || [];
+    box ||= this.#try((a) => a.el(this.app).getBoundingClientRect());
+    const list = show ? rects : [];
     if (!this.layer.isConnected && list.length) document.body.append(this.layer);
     list.forEach((r, i) => {
       const el = this.layer.children[i] || this.layer.appendChild(h("div.of-aimark", i ? null : h("span", t("AI"))));
@@ -279,10 +311,10 @@ export class LiveView extends Emitter {
       el.style.height = `${Math.round(Math.max(2, r.height) + PAD * 2)}px`;
     });
     while (this.layer.children.length > list.length) this.layer.lastChild.remove();
-    const on = this.#point(list, box);
+    const on = this.#point(rects, box);
     this.layer.classList.toggle("has-cursor", on);
-    if (show || on) this.raf = requestAnimationFrame(() => this.#draw());
-    else this.layer.remove();
+    if (!show) this.layer.remove();
+    if (show || on) this.next = setTimeout(() => this.#look(), PAUSE);
   }
 }
 

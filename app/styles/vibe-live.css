@@ -80,7 +80,6 @@
 
 /* ---- live transcript above the pill */
 .of-aipill__hud { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: var(--of-text-faint); font-size: 13px; }
-.of-aipill__hud[aria-pressed="true"] { color: var(--of-text); }
 .of-aipill__hud:hover { background: var(--of-hover); }
 .of-aihud { position: fixed; top: 0; left: 0; z-index: 890; width: min(460px, calc(100vw - 16px)); padding: 4px 6px 8px 12px; border: 1px solid var(--of-border); border-radius: 14px; background: color-mix(in srgb, var(--of-bg-raised) 94%, transparent); box-shadow: var(--of-shadow); color: var(--of-text); font-size: var(--of-fs-md); animation: of-busy-in 0.2s ease-out; transition: opacity 0.4s; }
 .of-aihud[hidden], .of-aihud [hidden] { display: none; }
@@ -117,20 +116,23 @@
 .of-high-contrast .of-aihud.is-dim { opacity: 1; }
 
 /* ---- the pointer of the assistant */
-.of-aicursor { position: fixed; top: 0; left: 0; z-index: 61; display: flex; opacity: 0; pointer-events: none; transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.2s; }
+.of-aicursor { position: fixed; top: 0; left: 0; z-index: 61; opacity: 0; pointer-events: none; transition: opacity 0.2s; contain: layout style; }
+.of-aicursor__float { display: flex; }
+/* at rest it floats a little; while the assistant thinks a soft light runs over the words */
+.of-aicursor.is-resting .of-aicursor__float { animation: of-aicursor-float 3.4s ease-in-out 0.4s infinite; }
+@keyframes of-aicursor-float { 25% { transform: translate(1.5px, -2.5px); } 50% { transform: translate(0, 0); } 75% { transform: translate(-1.5px, 2px); } }
 .of-aicursor.is-in { opacity: 1; }
 .of-aicursor.is-over { z-index: 950; }
 .of-aicursor__arrow { display: block; width: 20px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
-.of-aicursor__label { position: absolute; left: 16px; top: 18px; max-width: 220px; padding: 2px 8px; border-radius: 9px; background: var(--of-accent); color: var(--of-on-accent, #fff); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; }
-.of-aicursor.is-left .of-aicursor__label { left: auto; right: 14px; }
+.of-aicursor__label { position: absolute; left: 0; top: 0; max-width: min(240px, calc(100vw - 24px)); padding: 2px 8px; border-radius: 9px; background: var(--of-accent); color: var(--of-on-accent, #fff); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; }
+.of-aicursor__label[hidden] { display: none; }
+.of-aicursor.is-thinking .of-aicursor__label::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%); transform: translateX(-100%); animation: of-aicursor-shimmer 2.2s ease-in-out infinite; }
+@keyframes of-aicursor-shimmer { 60%, 100% { transform: translateX(100%); } }
 .of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-accent); opacity: 0; }
-.of-aicursor__ring.is-on { animation: of-aicursor-tap 0.5s ease-out; }
 .of-aimarks.has-cursor .of-aimark span { display: none; }
-@keyframes of-aicursor-tap { from { opacity: 0.9; transform: scale(0.4); } to { opacity: 0; transform: scale(1.3); } }
-:is(.of-reduce-motion, .of-low-power) .of-aicursor { transition: none; }
-:is(.of-reduce-motion, .of-low-power) .of-aicursor__ring.is-on { animation: none; }
+:is(.of-reduce-motion, .of-low-power) :is(.of-aicursor, .of-aicursor__float, .of-aicursor__label::after) { transition: none; animation: none !important; }
 :is(.of-reduce-motion, .of-low-power) .of-aihud.is-placed { transition: none; }
-@media (prefers-reduced-motion: reduce) { .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor__ring.is-on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor .of-aicursor__float, .of-aicursor .of-aicursor__label::after { animation: none; } }
 @media (forced-colors: active) { .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
 @media (hover: none), (max-width: 640px) { .of-aihud__btn { width: 30px; height: 28px; } }
 

@@ -188,7 +188,7 @@ export class SheetView {
   }
 
   renderTabs() {
-    const add = h("button.of-sheet__tab-add", { type: "button", "aria-label": t("Add sheet"), title: t("Add sheet") }, h("sl-icon", { name: "plus-lg" }));
+    const add = h("button.of-sheet__tab-add", { type: "button", "data-control": "sheet.add", "aria-label": t("Add sheet"), title: t("Add sheet") }, h("sl-icon", { name: "plus-lg" }));
     add.addEventListener("click", () => this.addSheet());
     const tabs = this.model.sheets.map((s, i) => {
       const b = h("button.of-sheet__tab", { type: "button", role: "tab", "aria-selected": String(s.id === this.sid), draggable: "true", title: t("Double-click to rename") }, s.name);

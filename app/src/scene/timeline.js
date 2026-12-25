@@ -920,6 +920,17 @@ export function createTimeline(ui) {
   return {
     el,
     draw,
+    /** The visible part of a clip in window coordinates, or null. */
+    clipRect(id) {
+      const m = ui.seqModel();
+      const c = m.clips[id];
+      const r = c && rows(m).find((x) => x.tk.id === c.track);
+      const o = canvas.getBoundingClientRect();
+      if (!r || !o.width) return null;
+      const left = Math.max(0, t2x(c.start));
+      const right = Math.min(o.width, t2x(c.start + c.dur));
+      return right - left > 2 && r.y >= RULER && r.y + r.h <= o.height ? { left: o.left + left, top: o.top + r.y, width: right - left, height: r.h } : null;
+    },
     /** Zooms so the whole sequence fits. */
     fit() {
       const d = Math.max(5, M.duration(ui.seqModel()));
