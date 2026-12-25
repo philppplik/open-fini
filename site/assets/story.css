@@ -247,7 +247,8 @@ html:not(.motion) .voice .scene__stage { display: none; }
 .isle--open { align-self: center; aspect-ratio: 16 / 9; }
 .isle--open img, .isle--open canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (min-width: 860px) { .isle--open { margin-inline: 0 calc(-1 * max(var(--gutter), (100vw - 1180px) / 2)); } }
-.film { display: block; width: 100%; height: auto; border-radius: var(--r); background: #141a3a; }
+.film { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r); background: #141a3a; }
+.film > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .turn .scene__stage { background: #1b1d25; }
 .turn .scene__stage canvas { display: block; width: 100%; height: 100%; }
 html:not(.motion) .turn .scene__stage { display: none; }

@@ -298,7 +298,9 @@ async function ext(browser, base, enc) {
     try {
       await page.run(`${posterSetup("en")} openfini.run("view.fit"); return 1;`);
       await sleep(800);
-      await enc(await page.shot(), join(OUT, "ext", `before-${theme}.webp`), 2160, 0.8);
+      const before = await page.shot();
+      await enc(before, join(OUT, "ext", `before-${theme}.webp`), 2160, 0.8);
+      await enc(before, join(OUT, "ext", `before-${theme}-small.webp`), 1080, 0.5);
       for (const name of EXTENSIONS) {
         await page.run(`await openfini.extensionsReady; const { fetchCatalog, installEntry } = await import("/src/extensions/catalog.js"); const list = await fetchCatalog();
           await installEntry(openfini.extensions, list.find((e) => e.id === "openfini.${name}"), async () => true);

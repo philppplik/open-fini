@@ -72,7 +72,7 @@ function talk(root, say) {
     parts.logo.setAttribute("transform", `translate(56 34) scale(${1 + 0.75 * no})`);
     parts.blue.setAttribute("opacity", p(3));
     parts.word.setAttribute("fill", p(3) > 0.5 ? "#ffffff" : "#141a3a");
-    parts.photo.setAttribute("transform", `translate(${-145 * p(4)} 0)`);
+    parts.photo.setAttribute("transform", `translate(${-125 * p(4)} 0)`);
     const q = say.length > 5 ? p(5) * (1 - p(6)) : 0;
     parts.frame.setAttribute("opacity", q);
     if (ask) ask.style.opacity = q;

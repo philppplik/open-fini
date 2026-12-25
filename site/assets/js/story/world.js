@@ -53,13 +53,16 @@ if (el && motion) {
     return here.length;
   };
 
+  // frames wait until the page itself has loaded
+  const loaded = document.readyState === "complete" ? Promise.resolve() : new Promise((r) => { addEventListener("load", r, { once: true }); });
+
   // the first screen: the island begins to turn, and the scene below goes on from there
   const START = 8;
   if (open) {
     const c = canvas2d(open.querySelector("canvas"));
     let at = 0;
     c.changed = () => paint(c, at);
-    Promise.all(Array.from({ length: START + 1 }, (_, i) => load(looks[0][0], i))).then(() => {
+    loaded.then(() => Promise.all(Array.from({ length: START + 1 }, (_, i) => load(looks[0][0], i)))).then(() => {
       let t0 = 0;
       const run = (ms) => {
         t0 ||= ms;
@@ -76,6 +79,7 @@ if (el && motion) {
   let f = START;
   c.changed = () => paint(c, f);
   onView(el, async () => {
+    await loaded;
     // a rough set first, so that fast scrolling has something to show, then the frames between
     for (const step of [6, 3, 1]) {
       const jobs = [];

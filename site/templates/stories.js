@@ -145,6 +145,9 @@ function cafeLayers(ctx) {
   ];
 }
 
+/** Widths of the home page's copies, which phones use here too. */
+const SMALL = { poster: 420, world: 900, film: 640, site: 760 };
+
 const studioName = (ctx, id) => (id === "world" ? "World Studio" : ctx.content(`studios/${id}`).meta.title);
 
 /** A sentence that types itself: one span per letter, so CSS alone can time it. Always decoration, never the only copy. */
@@ -209,7 +212,7 @@ export function visionPage(ctx) {
         <div class="prose">${raw(s.html)}</div>
       </div>
       <figure class="step__fig" data-aspect="${w}/${h}"${l.rect ? raw(` data-rect="${l.rect.join(",")}"`) : ""}>${l.src
-        ? html`<img src="${l.src}" width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`
+        ? html`<img src="${l.src}"${raw(SMALL[l.id] ? ` srcset="${ctx.u.asset(`stories/home/${l.id}.${ctx.lang}.webp`)} ${SMALL[l.id]}w, ${l.src} ${w}w" sizes="(max-width: 859px) 50vw, 1600px"` : "")} width="${w}" height="${h}" alt="" loading="lazy" decoding="async">`
         : html`<div class="wish"><p>${m.wish}</p></div>`}</figure>
     </li>`;
   })}</ol>
@@ -271,7 +274,7 @@ export function aiPage(ctx) {
   const m = c.meta;
   const steps = pick(c, ["assistant", "agent", "lint", "fix", "local", "undo"]);
   const state = [1, 2, 2, 3, 4, 3];
-  const img = (n, eager) => html`<img src="${u.asset(`stories/ai/state-${n}.${lang}.webp`)}" width="780" height="1360" alt="" decoding="async"${raw(eager ? "" : ' loading="lazy"')}>`;
+  const img = (n, eager) => html`<img src="${u.asset(`stories/ai/state-${n}.${lang}.webp`)}" width="780" height="1360" alt="" decoding="async"${raw(eager ? ` fetchpriority="${n === 1 ? "high" : "low"}"` : ' loading="lazy"')}>`;
   const who = { assistant: t("ai.assistant"), agent: t("ai.agent"), lint: t("ai.terminal"), fix: t("ai.terminal"), local: t("ai.local") };
   const quote = (s) => /<blockquote>\s*<p>([\s\S]*?)<\/p>/.exec(s.html)?.[1] ?? "";
   const ask = (s) => (s.id === "lint" || s.id === "fix" ? html`<pre class="ask ask--term" translate="no"><code>${terminal(lang, s.id)}</code></pre>` : quote(s) ? html`<p class="ask ask--say">${raw(quote(s))}</p>` : "");
@@ -327,7 +330,7 @@ function sayDoc(ctx, m, at = {}) {
     <g data-p="logo" transform="translate(56 34) scale(${1 + 0.75 * v("logo")})"><g transform="scale(.1)">${MARK.map((d, i) => html`<path d="${d}" fill="${i < 3 ? "#5fcfb4" : i < 5 ? "#141a3a" : "#f2785c"}"/>`)}</g></g>
     <g data-p="head" transform="translate(60 296) scale(${1 + 0.36 * v("head")})"><text class="say__h" x="0" y="0">${m.name_line}</text></g>
     <g data-p="button"><rect x="60" y="430" width="200" height="60" rx="30" fill="#f2785c"/><rect data-p="blue" x="60" y="430" width="200" height="60" rx="30" fill="#2f6bff" opacity="${v("blue")}"/><text class="say__b" x="160" y="467" text-anchor="middle" fill="${v("blue") > 0.5 ? "#ffffff" : "#141a3a"}">${m.button}</text></g>
-    <g data-p="photo" transform="translate(${-145 * v("left")} 0)"><image href="${ctx.u.asset(`stories/home/world.${ctx.lang}.webp`)}" x="530" y="150" width="330" height="340" preserveAspectRatio="xMidYMid slice"/><rect data-p="frame" x="527" y="147" width="336" height="346" fill="none" stroke="#6a53e8" stroke-width="4" stroke-dasharray="10 7" opacity="${v("ask")}"/></g>
+    <g data-p="photo" transform="translate(${-125 * v("left")} 0)"><image href="${ctx.u.asset(`stories/home/world.${ctx.lang}.webp`)}" x="530" y="150" width="330" height="340" preserveAspectRatio="xMidYMid slice"/><rect data-p="frame" x="527" y="147" width="336" height="346" fill="none" stroke="#6a53e8" stroke-width="4" stroke-dasharray="10 7" opacity="${v("ask")}"/></g>
   </svg>`;
 }
 
@@ -371,7 +374,8 @@ const TURN = JSON.parse(readFileSync(new URL("../data/turn.json", import.meta.ur
 const two = (n) => String(n).padStart(2, "0");
 
 /** A short film: plays by itself, once, when it comes into view and motion is welcome (scroll.js); always has controls. */
-const film = (ctx, src, poster, w, h, label) => html`<video class="film" src="${ctx.u.asset(src)}" poster="${ctx.u.asset(poster)}" width="${w}" height="${h}" muted playsinline controls preload="none" data-film aria-label="${label}"></video>`;
+/** A small film. Its still lies under it as a lazy picture, because a poster would load with the page. */
+const film = (ctx, src, poster, w, h, label) => html`<div class="film"><img src="${ctx.u.asset(poster)}" width="1600" height="900" alt="" loading="lazy" decoding="async"><video src="${ctx.u.asset(src)}" poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" width="${w}" height="${h}" muted playsinline controls preload="none" data-film aria-label="${label}"></video></div>`;
 
 export function worldPage(ctx) {
   const { u, lang } = ctx;
@@ -382,7 +386,7 @@ export function worldPage(ctx) {
   const src = (look, i, small) => u.asset(`stories/world/${small ? "s/" : ""}${look}-${two(i)}.webp`);
   const win = (theme) => html`<img class="shot__img shot__img--${theme}" src="${u.asset(`stories/app/world-${theme}.webp`)}" width="2160" height="1350" alt="${m.window_alt}" loading="lazy" decoding="async">`;
   return html`<article class="story">
-<div class="dots">${opening(ctx, m, m.name, html`<p class="when">${status(ctx, "world")}<span>${m.when}</span></p>`, html`<div class="isle isle--open" aria-hidden="true"><img src="${src("wireframe", 0)}" srcset="${src("wireframe", 0, true)} 480w, ${src("wireframe", 0)} 960w" sizes="(min-width: 860px) 50vw, 100vw" width="960" height="540" alt="" fetchpriority="high"><canvas></canvas></div>`)}</div>
+<div class="dots">${opening(ctx, m, m.name, html`<p class="when">${status(ctx, "world")}<span>${m.when}</span></p>`, html`<div class="isle isle--open" aria-hidden="true"><img src="${src("wireframe", 0)}" srcset="${src("wireframe", 0, true)} 480w, ${src("wireframe", 0)} 960w" sizes="(min-width: 860px) 50vw, 60vw" width="960" height="540" alt="" fetchpriority="high"><canvas></canvas></div>`)}</div>
 <section class="scene scene--full turn" data-turn="${JSON.stringify({ frames: TURN.frames, looks: TURN.looks, base: u.asset("stories/world/") })}" aria-label="Aurora Isle">
   <div class="scene__stage isle" aria-hidden="true"><canvas></canvas></div>
   <ol class="steps" role="list">${steps.map((s) => {
@@ -464,7 +468,9 @@ export function extensionsPage(ctx) {
   const { u } = ctx;
   const c = storyCopy(ctx, "extensions");
   const m = c.meta;
-  const pic = (name, cls, w, h, lazy = true) => ["dark", "light"].map((theme) => html`<img class="shot__img shot__img--${theme} ${cls}" src="${u.asset(`stories/ext/${name}-${theme}.webp`)}" width="${w}" height="${h}" alt="" decoding="async"${raw(lazy ? ' loading="lazy"' : "")}>`);
+  const pic = (name, cls, w, h, lazy = true) => ["dark", "light"].map((theme) => html`<img class="shot__img shot__img--${theme} ${cls}" src="${u.asset(`stories/ext/${name}-${theme}.webp`)}" width="${w}" height="${h}" alt="" decoding="async"${raw(` loading="lazy"${lazy === "low" ? ' fetchpriority="low"' : ""}`)}>`);
+  // phones take the small copy, for the first screen and for the scene; without a hint both would wait for the layout
+  const win = (cls, first) => ["dark", "light"].map((theme) => html`<img class="shot__img shot__img--${theme} ${cls}" src="${u.asset(`stories/ext/before-${theme}.webp`)}" srcset="${u.asset(`stories/ext/before-${theme}-small.webp`)} 1080w, ${u.asset(`stories/ext/before-${theme}.webp`)} 2160w" sizes="(max-width: 859px) 100vw, 1500px" width="2160" height="1350" alt="" decoding="async"${raw(first ? "" : ' loading="lazy"')}>`);
   const manifest = `{
   "id": "me.hello",
   "name": "Hello",
@@ -477,9 +483,9 @@ export function extensionsPage(ctx) {
   }
 }`;
   return html`<article class="story">
-<div class="dots">${opening(ctx, m, m.name, "", html`<div class="plug" aria-hidden="true">${pic("before", "plug__win", 2160, 1350, false)}<div class="plug__dock">${pic("palette-pro", "plug__p", 606, 764, false)}</div></div>`)}</div>
+<div class="dots">${opening(ctx, m, m.name, "", html`<div class="plug" aria-hidden="true">${win("plug__win", true)}<div class="plug__dock">${pic("palette-pro", "plug__p", 606, 764, "low")}</div></div>`)}</div>
 <section class="scene scene--side dock" data-dock aria-label="${m.title}">
-  <div class="scene__stage" aria-hidden="true"><div class="dock__win">${pic("before", "", 2160, 1350)}<div class="dock__slot">${PANELS.map((p) => html`<div class="dock__p">${pic(p, "", 606, 764)}</div>`)}</div></div></div>
+  <div class="scene__stage" aria-hidden="true"><div class="dock__win">${win("", false)}<div class="dock__slot">${PANELS.map((p) => html`<div class="dock__p">${pic(p, "", 606, 764)}</div>`)}</div></div></div>
   <ol class="steps" role="list">${pick(c, PANELS).map((s) => html`<li class="step">
     <div class="step__t"><p class="step__top">${status(ctx, s.icon)}</p><h2 class="step__h">${s.title}</h2><div class="prose">${raw(s.html)}</div></div>
     <figure class="step__fig dock__still">${pic(s.id, "", 606, 764)}</figure>
