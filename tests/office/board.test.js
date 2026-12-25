@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../../app/src/office/board/model.js";
 import { readExcalidraw, writeExcalidraw, readTldraw, writeTldraw, parseJson } from "../../app/src/office/board/formats.js";
-import { pageDisplayList, inkOutline, wrapText, rotationStemStart } from "../../app/src/office/board/render.js";
+import { pageDisplayList, inkOutline, wrapText, fitTextSize, rotationStemStart } from "../../app/src/office/board/render.js";
 import { BOARD_APP } from "../../app/src/office/board/manifest.js";
 import { officeApp, appForFile, checkImpl } from "../../app/src/office/index.js";
 
@@ -236,4 +236,37 @@ test("rotate handle stem: a single text box (corner handles only) still has a st
   assert.deepEqual(rotationStemStart([...corners, { id: "n", x: 51, y: 9 }]), { x: 51, y: 9 });
   assert.equal(rotationStemStart([{ id: "rot", x: 0, y: 0 }]), null);
   assert.equal(rotationStemStart([]), null);
+});
+
+test("connector ends: a frame takes them at its edge only, shapes anywhere", () => {
+  let m = M.createBoard();
+  const page = m.pages[0].id;
+  m = M.addElements(m, [M.makeElement("frame", { id: "f", page, x: 0, y: 0, w: 400, h: 300 }), M.makeElement("rect", { id: "r", page, x: 100, y: 100, w: 80, h: 60 })]);
+  const at = (x, y, o) => M.bindTargetAt(m, page, x, y, o)?.id || null;
+  assert.equal(at(300, 200), null, "empty space inside the frame");
+  assert.equal(at(396, 200), "f", "edge of the frame");
+  assert.equal(at(140, 130), "r");
+  assert.equal(at(140, 130, { except: "r" }), null);
+});
+
+test("align and distribute move groups and frames as one and leave locked elements", () => {
+  let m = M.createBoard();
+  const page = m.pages[0].id;
+  const el = (type, id, x, y, extra = {}) => M.makeElement(type, { id, page, x, y, w: 100, h: 100, ...extra });
+  m = M.addElements(m, [el("frame", "f", 0, 0), el("sticky", "in", 10, 10, { w: 20, h: 20, frame: "f" }), el("rect", "a", 300, 50, { group: "g" }), el("rect", "b", 420, 60, { group: "g" }), el("rect", "l", 700, 90, { locked: true })]);
+  const left = M.alignElements(m, ["f", "in", "a", "b", "l"], "bottom").elements;
+  assert.deepEqual([left.f.y, left.in.y], [90, 100], "content moves with its frame");
+  assert.deepEqual([left.a.y, left.b.y], [80, 90], "a group keeps its arrangement");
+  assert.equal(left.l.y, 90);
+  const d = M.distributeElements(m, ["f", "a", "b", "l"], "horizontal").elements;
+  assert.equal(d.b.x - d.a.x, 120);
+  assert.equal(d.a.x - 100, 700 - (d.b.x + 100));
+});
+
+test("long text on a note gets smaller until it fits", () => {
+  const measure = (s, size) => s.length * size * 0.5;
+  const box = { w: 100, h: 100 };
+  assert.equal(fitTextSize("Short", box, 20, measure), 20);
+  const size = fitTextSize("many words ".repeat(20), box, 20, measure);
+  assert.ok(size < 12 && wrapText("many words ".repeat(20), 100, size, measure).length * size * 1.25 <= 100, String(size));
 });

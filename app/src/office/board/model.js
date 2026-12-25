@@ -244,6 +244,23 @@ export function attachPoint(el, toward, gap = 6) {
   return rotate([px, py], c, el.angle || 0).map(r2);
 }
 
+/**
+ * The element a connector end at (x, y) attaches to, or null. Shapes, notes and objects take it anywhere on them; a frame
+ * only near its edge, because its inside is a place to draw. `pad` is the reach around an element in board units.
+ */
+export function bindTargetAt(model, page, x, y, { pad = 12, except = null } = {}) {
+  const els = pageElements(model, page);
+  for (let i = els.length - 1; i >= 0; i--) {
+    const el = els[i];
+    if (el.id === except || el.id === "draft" || el.hidden || LINEAR.includes(el.type) || INK.includes(el.type)) continue;
+    const b = bounds(el);
+    if (x < b.x - pad || x > b.x + b.w + pad || y < b.y - pad || y > b.y + b.h + pad) continue;
+    if (el.type === "frame" && x > b.x + pad && x < b.x + b.w - pad && y > b.y + pad && y < b.y + b.h - pad) continue;
+    return el;
+  }
+  return null;
+}
+
 /** Re-routes every connector bound to an element that exists (only connectors whose geometry changes are replaced). */
 export function layoutConnectors(model) {
   let elements = null;
@@ -424,14 +441,29 @@ export function ungroupElements(model, ids) {
   return updateElements(model, patches);
 }
 
+/** What align and distribute move as one: a group, a frame with its content, or a single element. Locked ones stay. */
+function units(model, ids) {
+  const seen = new Set();
+  const out = [];
+  for (const id of ids) {
+    const el = model.elements[id];
+    if (!el || seen.has(id) || (el.frame && ids.includes(el.frame))) continue;
+    const move = expandSelection(model, [id]);
+    const own = el.group ? move.filter((x) => model.elements[x].group === el.group) : [id];
+    for (const x of own) seen.add(x);
+    out.push({ move, locked: own.some((x) => model.elements[x].locked), b: unionBounds(own.map((x) => model.elements[x])) });
+  }
+  return out;
+}
+
 /** Aligns elements: left | center | right | top | middle | bottom (to the selection bounds). */
 export function alignElements(model, ids, how) {
-  const els = ids.map((id) => model.elements[id]).filter(Boolean);
-  const box = unionBounds(els);
-  if (!box || els.length < 2) return model;
-  const patches = {};
-  for (const el of els) {
-    const b = bounds(el);
+  const us = units(model, ids);
+  if (us.length < 2) return model;
+  const box = unionBounds(ids.map((id) => model.elements[id]).filter(Boolean));
+  let next = model;
+  for (const { move, locked, b } of us) {
+    if (locked) continue;
     let dx = 0;
     let dy = 0;
     if (how === "left") dx = box.x - b.x;
@@ -440,29 +472,29 @@ export function alignElements(model, ids, how) {
     else if (how === "top") dy = box.y - b.y;
     else if (how === "middle") dy = box.y + box.h / 2 - (b.y + b.h / 2);
     else if (how === "bottom") dy = box.y + box.h - (b.y + b.h);
-    if (dx || dy) patches[el.id] = { x: r2(el.x + dx), y: r2(el.y + dy) };
+    next = moveElements(next, move, dx, dy);
   }
-  return updateElements(model, patches);
+  return next;
 }
 
 /** Spaces elements evenly: "horizontal" | "vertical" (equal gaps between bounds, the outer two stay). */
 export function distributeElements(model, ids, axis = "horizontal") {
-  const els = ids.map((id) => model.elements[id]).filter(Boolean);
-  if (els.length < 3) return model;
+  const us = units(model, ids);
+  if (us.length < 3) return model;
   const hz = axis === "horizontal";
-  const bs = els.map((e) => ({ e, b: bounds(e) })).sort((p, q) => (hz ? p.b.x - q.b.x : p.b.y - q.b.y));
+  const bs = us.sort((p, q) => (hz ? p.b.x - q.b.x : p.b.y - q.b.y));
   const first = bs[0].b;
   const last = bs[bs.length - 1].b;
   const total = bs.reduce((s, p) => s + (hz ? p.b.w : p.b.h), 0);
   const gap = ((hz ? last.x + last.w - first.x : last.y + last.h - first.y) - total) / (bs.length - 1);
   let pos = hz ? first.x : first.y;
-  const patches = {};
-  for (const { e, b } of bs) {
+  let next = model;
+  for (const { move, locked, b } of bs) {
     const d = pos - (hz ? b.x : b.y);
-    if (Math.abs(d) > 0.01) patches[e.id] = hz ? { x: r2(e.x + d) } : { y: r2(e.y + d) };
+    if (Math.abs(d) > 0.01 && !locked) next = moveElements(next, move, hz ? d : 0, hz ? 0 : d);
     pos += (hz ? b.w : b.h) + gap;
   }
-  return updateElements(model, patches);
+  return next;
 }
 
 /** Z-order: "front" | "back" | "forward" | "backward" (one step past the next overlapping neighbor). */

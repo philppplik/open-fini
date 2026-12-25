@@ -5,7 +5,7 @@
 .of-board .of-tk-ribbon { flex: none; }
 .of-board__body { position: relative; flex: 1; min-height: 0; display: flex; }
 .of-board__stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
-.of-board__stage:focus-visible { box-shadow: inset 0 0 0 2px var(--of-accent); }
+.of-board__stage[data-ring]:focus { box-shadow: inset 0 0 0 2px var(--of-accent); }
 .of-board__scene, .of-board__overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .of-board__stage[data-tool="pen"], .of-board__stage[data-tool="highlighter"], .of-board__stage[data-tool="rect"], .of-board__stage[data-tool="ellipse"],
 .of-board__stage[data-tool="diamond"], .of-board__stage[data-tool="line"], .of-board__stage[data-tool="arrow"], .of-board__stage[data-tool="frame"] { cursor: crosshair; }
@@ -18,7 +18,7 @@
 .of-board__stage[data-panning] { cursor: grabbing; }
 
 .of-board__editor {
-  position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; background: transparent;
+  position: absolute; z-index: 2; box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; background: transparent;
   line-height: 1.25; outline: 1px dashed var(--of-accent); outline-offset: 2px; white-space: pre-wrap; word-break: break-word;
 }
 
