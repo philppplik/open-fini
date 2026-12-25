@@ -7,6 +7,9 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Settings are easier to find**: *Artificial intelligence*, *Code studio* and *Security and privacy* open into pages in the sidebar. The search
+  lists single settings, opens their page and highlights them. The last page is remembered, the arrow keys move through the list, and
+  small windows show the list first with a way back.
 - **Insert an answer into a document**: the "⋯" menu of an answer in Vibe puts it at the caret, with real headings, lists and tables. Pasted
   text that contains Markdown stays as it is, and a message offers to format it.
 - **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
