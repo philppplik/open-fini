@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panel-windows",
+  "description": "Torn-off panel windows (app/src/ui/docking/windows.js, ADR 0033): the main window only may close them. The native side checks the calling window again and closes nothing but windows labeled panel-<id>. Panel windows themselves have no permissions.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-panel-window-close"
+  ]
+}
