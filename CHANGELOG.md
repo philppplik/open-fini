@@ -12,11 +12,17 @@ All notable changes to OpenFini are documented here. The format follows
   menu. Row heights are new and are kept, like column widths, in DOCX, ODT, RTF and HTML files.
 - **Charts in Document**: *Insert ▸ Chart…*, from the table at the caret or typed numbers; a double-click edits the chart.
 - **Window menu** in the Office and Scene studios.
+- **Insert an answer into a document**: the "⋯" menu of an answer in Vibe puts it at the caret, with real headings, lists and tables. Pasted
+  text that contains Markdown stays as it is, and a message offers to format it.
 
 ### Fixed
 - **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
   a new table moved its headings; a new column pushed the table over the page edge; *Split Cell* did nothing on a normal cell; nothing
   could be written above a table at the start of a document; the right border was cut off.
+- **Comments scroll with the page** in Document and Code: markers, highlights and the open comment lagged behind the text while scrolling.
+- **Text from an assistant no longer shows Markdown marks** in Document, Spreadsheet, Presentation and Whiteboard, such as "## Title",
+  "**bold**", "\n" or a fence around the text: they become headings, lists, tables, footnotes and formats. Code, "C#" or "5 * 3" stay.
+  Footnotes and pictures of inserted Markdown were lost or mixed up with existing ones.
 - **SVG pictures in documents** were missing in PDF, Word and Rich Text exports.
 - **Accessibility**: Tab, Shift+Tab and Escape lead out of the canvas in Proto; color chips, sliders and number fields have names for screen
   readers; hints, tab close buttons, the *Deselect* button and track names reach the contrast of WCAG AA.

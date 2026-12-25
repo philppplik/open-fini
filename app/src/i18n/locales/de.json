@@ -7438,5 +7438,9 @@
   "Show values": "Werte anzeigen",
   "The data comes from the table at the caret.": "Die Daten stammen aus der Tabelle an der Schreibmarke.",
   "The first row names the series, the first column the categories. You can paste cells from a spreadsheet.": "Die erste Zeile benennt die Datenreihen, die erste Spalte die Kategorien. Sie können Zellen aus einer Tabellenkalkulation einfügen.",
-  "Width (mm)": "Breite (mm)"
+  "Width (mm)": "Breite (mm)",
+  "Format it": "Formatieren",
+  "Insert into the document": "In das Dokument einfügen",
+  "The document has changed since. Undo the paste and paste again.": "Das Dokument wurde inzwischen geändert. Machen Sie das Einfügen rückgängig und fügen Sie den Text erneut ein.",
+  "The pasted text contains Markdown.": "Der eingefügte Text enthält Markdown."
 }

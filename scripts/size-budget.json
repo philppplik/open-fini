@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand. Raised for the table tools and charts of Document (measured: shell 3586.8, total 4864.3, start-up 307.6).",
-  "shellJsGzipKiB": 3589,
+  "$comment": "Set for 1.4.0-beta.2 to the measured size plus about 2 KiB (shell 3576.9, total 4852.7). The start-up budget did not change (measured: 307.3); everything new loads on demand. Raised for the table tools and charts of Document (measured: shell 3586.8, total 4864.3, start-up 307.6), and for the translation of AI text into Office content (3594.8, 4872.5, 307.6).",
+  "shellJsGzipKiB": 3597,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4867
+  "totalGzipKiB": 4875
 }
