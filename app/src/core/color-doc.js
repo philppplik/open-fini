@@ -1,5 +1,6 @@
 // Document color management glue (lazy): the document's color context, color conversion of layers and swatches,
 // and print PDF export (PDF/X-1a, PDF/X-4, CMYK documents) with its preflight. See docs/color-management.md.
+import { t } from "../i18n/index.js";
 import { createColorContext, normalizeColorSettings } from "../engine/color/context.js";
 import { preflight, hasTransparency } from "../engine/color/preflight.js";
 import { pdfPageLists, writePdf, rasterizeList } from "./io.js";
@@ -123,7 +124,7 @@ export async function printPdf(app, pages, { standard = null, bleed = false, ble
     bleed: Math.max(...pages.map(bleedOf)),
     cropMarks,
     color: convert ? { toCmyk: ctx.toCmyk, imageToCmyk: ctx.imageToCmyk } : null,
-    pdfx: standard ? { version: standard, profile: ctx.cmykIcc, identifier: name, condition: ctx.profileName, info: ctx.approximate ? "OpenFini approximate CMYK, not a characterized printing condition" : ctx.profileName } : null,
+    pdfx: standard ? { version: standard, profile: ctx.cmykIcc, identifier: name, condition: ctx.profileName, info: ctx.approximate ? t("OpenFini approximate CMYK, not a characterized printing condition") : ctx.profileName } : null,
     report,
   });
   const pf = preflight(lists, { standard, pages: pages.map((p) => ({ bleed: bleedOf(p) })), dpi: doc.dpi, fonts: report.fonts, approximate: ctx.approximate, flattened });

@@ -3,6 +3,8 @@
 let counter = 0;
 // Ids can end up in places where guessability matters (session keys, element ids shared between windows), so they come
 // from the CSPRNG; without Web Crypto (very old engines) a clock-based value is the fallback.
+import { t } from "../i18n/index.js";
+
 const rand = () => {
   const c = globalThis.crypto;
   if (c && typeof c.getRandomValues === "function") return c.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(6, "0").slice(-6);
@@ -168,17 +170,27 @@ export function downloadName(name, ext) {
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-/** Pretty keyboard shortcut text, e.g. "Ctrl+Shift+Z" / "⌘⇧Z". */
-export function prettyShortcut(s) {
+/** Names of the keys as they are printed on keyboards and written in the texts of the interface. */
+const KEYS = {
+  Mod: () => t("key.ctrl", "Ctrl"), Shift: () => t("key.shift", "Shift"), Enter: () => t("key.enter", "Enter"), Space: () => t("key.space", "Space"),
+  Backspace: () => t("key.backspace", "Backspace"), Delete: () => t("key.delete", "Delete"), Escape: () => "Esc", Home: () => t("key.home", "Home"), End: () => t("key.end", "End"),
+  PageUp: () => t("key.pageUp", "Page Up"), PageDown: () => t("key.pageDown", "Page Down"), Click: () => t("key.click", "Click"),
+  ArrowLeft: () => "←", ArrowRight: () => "→", ArrowUp: () => "↑", ArrowDown: () => "↓",
+};
+Object.assign(KEYS, { Ctrl: KEYS.Mod, Left: KEYS.ArrowLeft, Right: KEYS.ArrowRight, Up: KEYS.ArrowUp, Down: KEYS.ArrowDown });
+const MAC_KEYS = { Ctrl: "⌘", Mod: "⌘", Shift: "⇧", Alt: "⌥", Enter: "↵", Backspace: "⌫", Delete: "⌦" };
+
+/** Pretty keyboard shortcut text, e.g. "Ctrl+Shift+Z" / "⌘⇧Z" / "Strg+Umschalt+Z". */
+export function prettyShortcut(s, mac = isMac) {
   if (!s) return "";
   return s
+    .replace(/\+\+$/, "+PLUS")
     .split("+")
     .map((p) => {
       const k = p.trim();
-      if (isMac) return { Ctrl: "⌘", Mod: "⌘", Shift: "⇧", Alt: "⌥", Enter: "↵", Backspace: "⌫", Delete: "⌦" }[k] || k;
-      return k === "Mod" ? "Ctrl" : k;
+      return k === "PLUS" ? "+" : (mac && MAC_KEYS[k]) || KEYS[k]?.() || k;
     })
-    .join(isMac ? "" : "+");
+    .join(mac ? "" : "+");
 }
 
 /**

@@ -5,7 +5,7 @@ import { Doc } from "./doc.js";
 import { Viewport } from "./viewport.js";
 import { solid } from "./nodes.js";
 import { log } from "./log.js";
-import { t, locale as i18nLocale, setLocale as setI18nLocale, onLocaleChange } from "../i18n/index.js";
+import { t, tm, locale as i18nLocale, setLocale as setI18nLocale, onLocaleChange } from "../i18n/index.js";
 import { createNetwork } from "./network.js";
 import { isSafeMode } from "./bootguard.js";
 import { customizationDefaults, migrateSurfacePrefs } from "../customize/schema.js";
@@ -492,10 +492,11 @@ export class App extends Emitter {
     // A command id has exactly one owner; a second registration is a bug (it would silently replace the first).
     if (this.commands.has(id)) log.warn("command", `Command ${id} is registered twice; the later definition wins.`);
     const cmd = { id, ...def };
-    if (typeof def.label === "string") {
+    if (typeof def.label === "function") Object.defineProperty(cmd, "label", { enumerable: true, configurable: true, get: def.label }); // a label with values: () => t("Tool: {label}", …)
+    else if (typeof def.label === "string") {
       // The label is translated when it is READ, so a language switch updates menus, palette and hints without re-registering.
       let source = def.label;
-      Object.defineProperty(cmd, "label", { enumerable: true, configurable: true, get: () => t(source), set: (v) => (source = v) });
+      Object.defineProperty(cmd, "label", { enumerable: true, configurable: true, get: () => tm(source), set: (v) => (source = v) });
     }
     this.commands.set(id, cmd);
   }
@@ -528,7 +529,7 @@ export class App extends Emitter {
 
   /** Shows a message. `action` ({label, run}, or an array of them) adds buttons to the toast, for example "Details". */
   toast(message, variant = "primary", duration = 3200, action) {
-    this.emit("toast", { message: t(message), variant, duration, action }); // literal messages are in the catalog; others stay as written
+    this.emit("toast", { message: tm(message), variant, duration, action }); // literal texts and errors are in the catalog; others stay as written
   }
   status(text) {
     this.emit("status", text);

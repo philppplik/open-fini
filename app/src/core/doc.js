@@ -1,5 +1,6 @@
 // The OpenFini document: pages (artboards / print pages), a scene graph per page, shared
 // assets, text stories, styles and swatches — with transactional, undoable edits.
+import { t } from "../i18n/index.js";
 import { Emitter, uid, clone, equal } from "./util.js";
 import { History } from "./history.js";
 import { createNode, walk } from "./nodes.js";
@@ -34,7 +35,7 @@ export function defaultGrid() {
 export function makePage(o = {}) {
   return {
     id: uid("p"),
-    name: o.name || "Page 1",
+    name: o.name || t("Page {n}", { n: 1 }),
     x: o.x ?? 0,
     y: o.y ?? 0,
     w: o.w ?? 1920,
@@ -57,7 +58,7 @@ export class Doc extends Emitter {
   constructor(o = {}) {
     super();
     this.id = uid("d");
-    this.name = o.name || "Untitled";
+    this.name = o.name || t("Untitled");
     this.dpi = o.dpi || 96;
     this.unit = o.unit || "px";
     this.studio = o.studio || "vector"; // studio the document was created in
@@ -84,7 +85,7 @@ export class Doc extends Emitter {
     this._index = new Map();
     const count = o.pages || 1;
     for (let i = 0; i < count; i++) {
-      const page = makePage({ name: `Page ${i + 1}`, w: o.width ?? 1920, h: o.height ?? 1080, bg: o.bg, x: i * ((o.width ?? 1920) + 80) });
+      const page = makePage({ name: t("Page {n}", { n: i + 1 }), w: o.width ?? 1920, h: o.height ?? 1080, bg: o.bg, x: i * ((o.width ?? 1920) + 80) });
       this.pages.push(page);
     }
     this.relink();
@@ -518,7 +519,7 @@ export class Doc extends Emitter {
   addPage(opts = {}, index = this.pages.length) {
     const ref = this.pages[Math.min(index, this.pages.length) - 1] || this.pages[0];
     const page = makePage({
-      name: opts.name || `Page ${this.pages.length + 1}`,
+      name: opts.name || t("Page {n}", { n: this.pages.length + 1 }),
       w: opts.w ?? ref?.w ?? 1920,
       h: opts.h ?? ref?.h ?? 1080,
       bg: opts.bg === undefined ? (ref ? ref.bg : "#ffffff") : opts.bg, // null = transparent

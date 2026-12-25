@@ -30,7 +30,7 @@ export async function openPdfFile(app, file, { format = "PDF", offset = 0 } = {}
   const imp = await import("../core/import-pdf.js");
   const dialogs = await import("../ui/import-dialogs.js");
   const bytes = offset ? file.bytes.subarray(offset) : file.bytes;
-  app.status("Reading PDF…");
+  app.status(t("Reading PDF…"));
   let src;
   try {
     src = await imp.openPdfWithPassword(bytes, dialogs.askPdfPassword);
@@ -46,7 +46,7 @@ export async function openPdfFile(app, file, { format = "PDF", offset = 0 } = {}
   const progress = dialogs.progressDialog(`Importing ${file.name}`);
   try {
     const { doc, report } = await imp.openPdfDocument(app, { ...file, bytes }, { ...options, src, progress, format });
-    if (format !== "PDF") report.note("Only what the PDF-compatible part of the file contains was imported: artboards, layers, live effects and other Illustrator-specific data are not available.");
+    if (format !== "PDF") report.note(t("Only what the PDF-compatible part of the file contains was imported: artboards, layers, live effects and other Illustrator-specific data are not available."));
     present(app, doc, "layout");
     progress.close();
     announceImport(app, doc, report, `“${file.name}”`);
@@ -62,7 +62,7 @@ export async function openPdfFile(app, file, { format = "PDF", offset = 0 } = {}
 export async function insertPdfFromFile(app, file) {
   const imp = await import("../core/import-pdf.js");
   const dialogs = await import("../ui/import-dialogs.js");
-  app.status("Reading PDF…");
+  app.status(t("Reading PDF…"));
   let src;
   try {
     src = await imp.openPdfWithPassword(file.bytes, dialogs.askPdfPassword);
@@ -74,14 +74,14 @@ export async function insertPdfFromFile(app, file) {
     src.destroy();
     return null;
   }
-  const progress = dialogs.progressDialog(`Inserting pages from ${file.name}`);
+  const progress = dialogs.progressDialog(t("Inserting pages from {name}", { name: file.name }));
   try {
     const doc = app.doc;
     const res = await imp.insertPdfPages(app, doc, file, { ...options, src, progress, afterIndex: doc.pages.indexOf(app.page) });
     progress.close();
     app.emit("docchange", {});
     app.requestRender?.();
-    app.toast(`Inserted ${res.count} page${res.count === 1 ? "" : "s"} from “${file.name}”.`, "success", 3000);
+    app.toast(t("Inserted {n, plural, one {# page} other {# pages}} from “{name}”.", { n: res.count, name: file.name }), "success", 3000);
     return res;
   } catch (e) {
     progress.close();
@@ -95,7 +95,7 @@ async function openAffinityPreview(app, file, preview) {
   const ext = preview.mime === "image/png" ? "png" : "jpg";
   const doc = await openImageAsDocument(app, { name: `${file.name.replace(/\.[^.]+$/, "")} (embedded preview).${ext}`, bytes: preview.bytes });
   doc.name = `${file.name.replace(/\.[^.]+$/, "")} (preview only)`;
-  app.toast("Opened the low-resolution preview image that was found inside the file. It is flattened; the editable content could not be read.", "warning", 8000);
+  app.toast(t("Opened the low-resolution preview image that was found inside the file. It is flattened; the editable content could not be read."), "warning", 8000);
   return doc;
 }
 
@@ -107,14 +107,14 @@ export async function openForeign(app, file) {
     const { findPdfStart } = await import("../engine/formats/index.js");
     const isAi = /\.ai$/i.test(name);
     const at = isPdfMagic(bytes) ? 0 : findPdfStart(bytes);
-    if (at >= 0) return openPdfFile(app, file, { format: isAi ? "Illustrator (AI)" : /\.eps$/i.test(name) ? "EPS (PDF inside)" : "PDF", offset: at });
+    if (at >= 0) return openPdfFile(app, file, { format: isAi ? "Illustrator (AI)" : /\.eps$/i.test(name) ? t("EPS (PDF inside)") : "PDF", offset: at });
     // EPS from Windows tools: a binary header may point at an embedded TIFF preview (low resolution, flattened)
     const { dosEpsParts } = await import("../engine/formats/index.js");
     const parts = /\.eps$/i.test(name) ? dosEpsParts(bytes) : null;
     if (parts?.tiff) {
       const { openTiff } = await import("./import-raster.js");
       const [off, len] = parts.tiff;
-      const doc = await openTiff(app, { ...file, bytes: bytes.subarray(off, off + len) }, { format: "EPS (preview image)", note: "Only the preview image stored inside the EPS file was opened. The PostScript artwork itself cannot be rendered, so it is flattened and low resolution." });
+      const doc = await openTiff(app, { ...file, bytes: bytes.subarray(off, off + len) }, { format: t("EPS (preview image)"), note: t("Only the preview image stored inside the EPS file was opened. The PostScript artwork itself cannot be rendered, so it is flattened and low resolution.") });
       doc.name = `${name.replace(/\.[^.]+$/, "")} (preview only)`;
       return doc;
     }
