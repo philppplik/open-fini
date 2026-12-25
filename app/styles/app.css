@@ -845,7 +845,14 @@ sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
 .of-preset span { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
 .of-about { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
 .of-about .of-logo { font-size: 64px; margin: 4px 0 6px; }
-.of-about a { color: var(--of-accent); }
+.of-about h2 { margin: 0; }
+.of-about p { margin: 0; max-width: 58ch; text-wrap: pretty; }
+.of-about__version, .of-about__small { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
+.of-about__studios { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+.of-about__studios li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--of-border); border-radius: 99px; font-size: var(--of-fs-sm); }
+.of-about__links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-bottom: 8px; }
+.of-about :is(a, button) { padding: 4px 0; border: 0; background: none; color: var(--of-accent); font: inherit; cursor: pointer; text-decoration: none; }
+.of-about :is(a, button):hover { text-decoration: underline; }
 .of-shortcuts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 28px; max-height: 60vh; overflow: auto; }
 .of-shortcuts h3 { font-size: var(--of-fs-sm); font-weight: 600; color: var(--of-text-dim); margin: 12px 0 4px; }
 .of-sc__row { display: flex; justify-content: space-between; padding: 3px 0; font-size: var(--of-fs-md); }

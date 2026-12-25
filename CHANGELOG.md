@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.

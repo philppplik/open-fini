@@ -104,3 +104,9 @@ export async function checkForUpdates({ fetch: f = globalThis.fetch, current, os
   const cmp = compareVersions(release.version, current);
   return { status: cmp > 0 ? "available" : "current", current, release };
 }
+
+/** The channel a version belongs to: "1.4.0-beta.2" → "beta", "1.4.0" → "stable", no version → "development". */
+export function channelOf(version) {
+  if (!/^\d+\.\d+\.\d+/.test(version || "")) return "development";
+  return /^[^+]*-(alpha|beta|rc)\b/.exec(version)?.[1] || (/^[^+]*-/.test(version) ? "preview" : "stable");
+}
