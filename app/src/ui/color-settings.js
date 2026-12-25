@@ -1,7 +1,7 @@
 // Color management UI (lazy): Color Settings dialog, Convert Colors, soft proof / gamut warning, the print preflight
 // report and the CMYK sliders of the Color panel. Logic lives in core/color-doc.js and engine/color/.
 import { h, empty } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, tm } from "../i18n/index.js";
 import { openDialog } from "./dialogs.js";
 import { selectField, switchField, button } from "./controls.js";
 import { platform } from "../platform/index.js";
@@ -173,7 +173,7 @@ export function preflightDialog(app) {
       out.append(preflightReport(r.preflight));
     } catch (err) {
       empty(out);
-      out.append(h("p", err.message));
+      out.append(h("p", tm(err.message)));
     }
   };
   const body = h("div.of-form", selectField({ label: "Check for", value: st.standard, options: STANDARD_OPTS, onChange: (v) => { st.standard = v; run(); } }).el, out);

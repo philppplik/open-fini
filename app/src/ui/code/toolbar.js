@@ -5,7 +5,7 @@ import { iconButton, segmented, button } from "../controls.js";
 import { promptDialog } from "../dialogs.js";
 import { starterContent } from "../../core/web.js";
 import { ta } from "../../i18n/dom.js";
-import { N_ } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 
 const BP_ICONS = { "desktop-2xl": "display", "desktop-xl": "pc-display", desktop: "laptop", tablet: "tablet", "mobile-landscape": "phone-landscape", "mobile-portrait": "phone" };
 
@@ -15,17 +15,17 @@ export function createToolbar(ws) {
 
   const view = segmented(
     [
-      { value: "design", label: "Design — visual canvas", icon: "palette2" },
-      { value: "split", label: "Split — code and canvas", icon: "layout-split" },
-      { value: "code", label: "Code — editor only", icon: "code-slash" },
+      { value: "design", label: t("Design — visual canvas"), icon: "palette2" },
+      { value: "split", label: t("Split — code and canvas"), icon: "layout-split" },
+      { value: "code", label: t("Code — editor only"), icon: "code-slash" },
     ],
     ws.view,
     (v) => ws.setView(v),
   );
 
-  const pageSel = h("sl-select", { size: "small", hoist: true, class: "of-codebar__page", "aria-label": "Page shown in the preview", value: optVal(ws.page || "") });
+  const pageSel = h("sl-select", { size: "small", hoist: true, class: "of-codebar__page", "aria-label": t("Page shown in the preview"), value: optVal(ws.page || "") });
   const addPage = iconButton({ icon: "file-earmark-plus", label: "New page…", onClick: async () => {
-    const name = await promptDialog({ title: "New page", label: "File name", value: "about.html", ok: "Create" });
+    const name = await promptDialog({ title: t("New page"), label: t("File name"), value: "about.html", ok: "Create" });
     if (!name) return;
     try {
       const clean = sanitizeFileName(name.replace(/\.html?$/i, "")) + ".html";
@@ -41,7 +41,7 @@ export function createToolbar(ws) {
     ["desktop-2xl", "desktop-xl", "desktop", "tablet", "mobile-landscape", "mobile-portrait"]
       .map((id) => BREAKPOINTS.find((b) => b.id === id))
       .filter(Boolean)
-      .map((b) => ({ value: b.id, label: `${b.label} — ${b.width} px`, icon: BP_ICONS[b.id] || "window" })),
+      .map((b) => ({ value: b.id, label: `${t(b.label)} — ${b.width} px`, icon: BP_ICONS[b.id] || "window" })),
     ws.preview.bp.id,
     (v) => ws.preview.setBreakpoint(v),
     { cls: "of-codebar__bps" },
@@ -57,7 +57,7 @@ export function createToolbar(ws) {
     { id: "codeTop", label: N_("Code above, preview below"), svg: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor"/><rect x="2" y="3" width="12" height="4.5" fill="currentColor" opacity=".55"/>' },
     { id: "codeBottom", label: N_("Preview above, code below"), svg: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor"/><rect x="2" y="8.5" width="12" height="4.5" fill="currentColor" opacity=".55"/>' },
   ];
-  const layoutEl = h("div.of-seg.of-codebar__layout", { role: "group", ...ta({ "aria-label": "Split layout" }) });
+  const layoutEl = h("div.of-seg.of-codebar__layout", { role: "group", ...ta({ "aria-label": t("Split layout") }) });
   const layoutBtns = LAYOUT_BTNS.map((l) => {
     const b = h("button.of-seg__btn", { type: "button", ...ta({ tip: l.label, "aria-label": l.label }) });
     // parsed as an SVG document (never innerHTML): the markup is a constant above, and this keeps scripts inert regardless
@@ -75,7 +75,7 @@ export function createToolbar(ws) {
   const palette = iconButton({ icon: "terminal", label: "Command palette (Ctrl+Shift+P)", onClick: () => ws.palette() });
   const settingsBtn = iconButton({ icon: "gear", label: "Editor settings", onClick: () => { const r = settingsBtn.getBoundingClientRect(); ws.editorSettingsMenu(r.left, r.bottom + 4); } });
   const bottomBtn = iconButton({ icon: "layout-text-window-reverse", label: "Console and problems (Ctrl+J)", onClick: () => ws.bottom.toggle() });
-  const publish = button("Publish", () => import("../export-dialog.js").then((m) => m.exportDialog(ws.app, { tab: "publish" })), { variant: "primary", icon: "upload", title: "Publish the website to Netlify, Vercel, GitHub Pages, WebDAV or your own server" });
+  const publish = button("Publish", () => import("../export-dialog.js").then((m) => m.exportDialog(ws.app, { tab: "publish" })), { variant: "primary", icon: "upload", title: t("Publish the website to Netlify, Vercel, GitHub Pages, WebDAV or your own server") });
   const badge = h("span.of-codebar__badge.hidden");
   const bottomWrap = h("span.of-codebar__withbadge", bottomBtn, badge);
 
@@ -116,7 +116,7 @@ export function createToolbar(ws) {
     measure.classList.toggle("active", ws.preview.measuring);
     measure.setAttribute("aria-pressed", String(ws.preview.measuring));
     mode.classList.toggle("active", ws.preview.edit);
-    mode.setAttribute("data-tip", ws.preview.edit ? "Design mode — click to select and edit (click to switch to live preview)" : "Live preview — the page behaves normally (click to switch back to design mode)");
+    mode.setAttribute("data-tip", ws.preview.edit ? t("Design mode — click to select and edit (click to switch to live preview)") : t("Live preview — the page behaves normally (click to switch back to design mode)"));
     mode.querySelector("sl-icon")?.setAttribute("name", ws.preview.edit ? "cursor" : "play-circle");
   };
   ws.preview.on("breakpoint", sync);

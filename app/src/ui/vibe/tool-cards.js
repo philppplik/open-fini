@@ -3,7 +3,7 @@
 // approval state and "Used N tools" groups for consecutive calls.
 import { markContext } from "../context-menu/index.js";
 import { h } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, t as tr, localeTag, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { hostsOf, WEB_TOOL_NAMES, ONCE_ONLY_TOOLS } from "../../vibe/web-hosts.js";
 import { toolTitle, summarizeArgs, formatDuration, formatJson, resultParts, endStatus } from "./tool-format.js";
@@ -49,7 +49,7 @@ export function copyButton(getText, label = "Copy") {
 // ---------------------------------------------------------------- JSON view (collapsible)
 function scalar(v) {
   if (typeof v === "string") {
-    const s = v.length > 2000 ? `${v.slice(0, 2000)}… (${(v.length - 2000).toLocaleString("en-US")} more characters)` : v;
+    const s = v.length > 2000 ? `${v.slice(0, 2000)}… (${(v.length - 2000).toLocaleString(localeTag())} more characters)` : v;
     return h("span.of-jv.str", s);
   }
   return h(`span.of-jv.${v === null ? "nul" : typeof v}`, String(v));
@@ -65,7 +65,7 @@ function jsonNode(v, key, depth) {
     if (body.firstChild) return;
     if (depth > 6) return body.append(h("span.of-jv.str", formatJson(v, 400)));
     for (const [ek, ev] of entries.slice(0, MAX_NODES)) body.append(jsonNode(ev, ek, depth + 1));
-    if (entries.length > MAX_NODES) body.append(h("div.of-jmore", `… ${entries.length - MAX_NODES} more`));
+    if (entries.length > MAX_NODES) body.append(h("div.of-jmore", tr("… {length} more", { length: entries.length - MAX_NODES })));
   };
   if (node.open) fill();
   node.addEventListener("toggle", fill);
@@ -78,7 +78,7 @@ export function jsonView(value) {
 // ---------------------------------------------------------------- lightbox
 function openLightbox(src, alt, opener) {
   const img = h("img", { src, alt });
-  const close = h("button.of-lightbox__close", { type: "button", "aria-label": "Close image" }, iconEl("x-lg"));
+  const close = h("button.of-lightbox__close", { type: "button", "aria-label": tr("Close image") }, iconEl("x-lg"));
   const box = h("div.of-lightbox", { role: "dialog", "aria-modal": "true", "aria-label": alt }, img, close);
   const done = () => {
     box.remove();
@@ -196,14 +196,14 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent, d
             /* plain text below */
           }
         }
-        body.append(h("pre.of-tcall__txt", s.length > 4000 ? `${s.slice(0, 4000)}\n… (${(s.length - 4000).toLocaleString("en-US")} more characters)` : s));
+        body.append(h("pre.of-tcall__txt", s.length > 4000 ? `${s.slice(0, 4000)}\n… (${(s.length - 4000).toLocaleString(localeTag())} more characters)` : s));
       }
       if (images.length) {
         const row = h("div.of-tcall__imgs");
         images.forEach((im, i) => {
           const src = `data:${im.mime};base64,${im.data}`;
-          const alt = `Result image ${i + 1} of ${images.length}`;
-          const btn = h("button.of-tcall__thumb", { type: "button", "aria-label": `${alt}: open larger` }, h("img", { src, alt: "", loading: "lazy" }));
+          const alt = tr("Result image {value} of {n}", { value: i + 1, n: images.length });
+          const btn = h("button.of-tcall__thumb", { type: "button", "aria-label": tr("{alt}: open larger", { alt }) }, h("img", { src, alt: "", loading: "lazy" }));
           btn.addEventListener("click", () => openLightbox(src, alt, btn));
           row.append(btn);
         });

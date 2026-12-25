@@ -1,5 +1,6 @@
 // Opens third-party documents (Photoshop PSD / PSB, InDesign IDML) as OpenFini documents.
 // The readers are the pure engines in engine/formats; this module builds the document from their output.
+import { t } from "../i18n/index.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { createNode, solid, defaultStroke } from "./nodes.js";
 import { translate, mul, rotateAbout } from "./math.js";
@@ -84,7 +85,7 @@ export async function openPsd(app, file) {
     }
   });
   if (!pixelLayers && psd.composite) {
-    const node = createNode("pixel", { name: "Background", w: psd.composite.width, h: psd.composite.height });
+    const node = createNode("pixel", { name: t("Background"), w: psd.composite.width, h: psd.composite.height });
     const c = createCanvas(node.w, node.h);
     ctx2d(c).putImageData(new ImageData(psd.composite.data, node.w, node.h), 0, 0);
     doc.pixels.set(node.id, c);
@@ -122,12 +123,12 @@ function itemNode(doc, it, warnings) {
     const first = paras[0]?.runs[0] || {};
     const storyId = doc.createStory(storyFromPlain(content));
     doc.stories[storyId].defaults = { char: { fontFamily: first.fontFamily || "Inter", fontSize: first.fontSize || 12, fontWeight: first.fontWeight || 400, fontStyle: first.fontStyle || "normal" }, para: { align: paras[0]?.align || "left", lineHeight: 1.25 } };
-    node = createNode("text", { ...common, name: content.slice(0, 24) || "Text", storyId, w, h, mode: "frame", flowIndex: 0, fill: solid(first.color || "#111111") });
+    node = createNode("text", { ...common, name: content.slice(0, 24) || t("Text"), storyId, w, h, mode: "frame", flowIndex: 0, fill: solid(first.color || "#111111") });
   } else if (it.kind === "image") {
-    node = createNode("rect", { ...common, name: it.link ? `Image: ${String(it.link).split("/").pop()}` : "Image", w, h, fill: solid("#d7d8de"), stroke: null });
+    node = createNode("rect", { ...common, name: it.link ? `Image: ${String(it.link).split("/").pop()}` : t("Image"), w, h, fill: solid("#d7d8de"), stroke: null });
     warnings.push("Linked images are not embedded in IDML files; placeholders were added.");
   } else if (it.kind === "group") {
-    node = createNode("group", { ...common, name: "Group" });
+    node = createNode("group", { ...common, name: t("Group") });
     for (const c of it.children || []) {
       const cn = itemNode(doc, c, warnings);
       if (cn) node.children.push(cn);
@@ -152,7 +153,7 @@ export async function openIdml(app, file) {
   const p0 = idml.pages[0];
   const doc = new Doc({ name: idml.name || baseName(file.name), width: Math.round(p0.width), height: Math.round(p0.height), dpi: 72, studio: "layout", pages: 1, bg: "#ffffff" });
   idml.pages.forEach((pg, i) => {
-    const page = i === 0 ? doc.pages[0] : doc.addPage({ w: Math.round(pg.width), h: Math.round(pg.height), name: pg.name || `Page ${i + 1}` }, i);
+    const page = i === 0 ? doc.pages[0] : doc.addPage({ w: Math.round(pg.width), h: Math.round(pg.height), name: pg.name || t("Page {n}", { n: i + 1 }) }, i);
     if (pg.name) page.name = pg.name;
     for (const it of pg.items) {
       const n = itemNode(doc, it, warnings);

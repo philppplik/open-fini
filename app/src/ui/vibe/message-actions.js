@@ -54,7 +54,7 @@ export function messageToolbar(vs, o) {
     session.emit("chat");
     vibeStore.saveChat(session.chat).catch(() => {});
   };
-  const copy = async (text, what) => toast((await copyText(text)) ? what : "The browser blocked clipboard access.", "success");
+  const copy = async (text, what) => toast((await copyText(text)) ? what : t("The browser blocked clipboard access."), "success");
   const row = h("div.of-vmsg__actions", { role: "toolbar", "aria-label": t(o.role === "user" ? "Message actions" : "Answer actions") });
 
   const pinned = () => {
@@ -73,10 +73,10 @@ export function messageToolbar(vs, o) {
     const chat = { id: uid("chat"), title: `Branch: ${session.chat.title}`.slice(0, 60), messages: branchMessages(msgs(), idx()), created: Date.now(), model: session.chat.model };
     await vibeStore.saveChat(chat);
     await session.openChat(chat.id);
-    toast("Started a new chat from this point.", "success", 2200);
+    toast(t("Started a new chat from this point."), "success", 2200);
   };
   const del = () => {
-    if (session.running) return toast("Wait until Vibe has finished.", "warning", 2000);
+    if (session.running) return toast(t("Wait until Vibe has finished."), "warning", 2000);
     session.chat.messages = withoutTurn(msgs(), idx());
     session.chat.pins = [];
     save();
@@ -89,7 +89,7 @@ export function messageToolbar(vs, o) {
   row.append(act("clipboard", o.role === "user" ? "Copy message" : "Copy answer", () => copy(o.getText(), "Copied.")));
 
   if (o.role === "user") {
-    row.append(act("pencil", "Edit and resend", () => o.onEdit?.()));
+    row.append(act("pencil", t("Edit and resend"), () => o.onEdit?.()));
     row.append(act("three-dots", "More actions", (b) => menu(b, [
       { label: pinned() ? t("Unpin") : t("Pin message"), icon: "pin-angle", run: togglePin },
       { label: t("Branch chat from here"), icon: "diagram-2", run: branch },
@@ -118,14 +118,14 @@ export function messageToolbar(vs, o) {
     all[fbKey()] = all[fbKey()] === v ? undefined : v;
     writeFeedback(all);
     paintFb();
-    if (all[fbKey()]) toast("Thanks: feedback is stored on this device only.", "success", 1800);
+    if (all[fbKey()]) toast(t("Thanks: feedback is stored on this device only."), "success", 1800);
   };
   paintFb();
   row.append(up, down);
 
   const speak = () => {
     const synth = window.speechSynthesis;
-    if (!synth) return toast("Reading aloud is not available in this browser.", "warning", 2400);
+    if (!synth) return toast(t("Reading aloud is not available in this browser."), "warning", 2400);
     if (speaking) {
       synth.cancel();
       speaking = null;
@@ -142,7 +142,7 @@ export function messageToolbar(vs, o) {
       const index = await session.knowledgeIndex();
       const text = o.getMarkdown();
       await index.addDocument({ id: `chat:${session.chat.id}:${idx()}`, title: `${session.chat.title} (answer)`, text, meta: { source: "chat" } });
-      toast("Saved to knowledge. Vibe can find it with search_knowledge.", "success", 2400);
+      toast(t("Saved to knowledge. Vibe can find it with search_knowledge."), "success", 2400);
     } catch (err) {
       app.toast(err?.message || t("Could not save to knowledge."), "danger", 4000);
     }
@@ -151,7 +151,7 @@ export function messageToolbar(vs, o) {
   const share = async () => {
     try {
       await app.collab.session.chat(o.getText().slice(0, 4000));
-      toast("Shared to the room chat.");
+      toast(t("Shared to the room chat."));
     } catch (err) {
       app.toast(err?.message || t("Could not share."), "danger", 4000);
     }

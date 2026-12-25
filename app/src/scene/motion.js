@@ -2,6 +2,7 @@
 // Assistant): animate a clip, title animations, lower thirds, slideshows with Ken Burns, beat-synced cuts, reframing
 // to another aspect ratio and highlight reels. Pure (model in, { model, result } out); unit-tested in
 // tests/scene/motion.test.js. Everything is plain keyframe data, so the user can edit the result by hand.
+import { t } from "../i18n/index.js";
 import * as M from "./model.js";
 import { valueAt, isTrack } from "./keyframes.js";
 
@@ -182,20 +183,20 @@ export function lowerThird(m, a) {
     const w = textW + pad * 2;
     const h = (a.title ? size + subSize * 1.3 : size) + pad * 1.2;
     const cx = right ? m.width - margin - w / 2 + pad : margin + w / 2 - pad;
-    const panel = add({ type: "shape", start, dur, y: (a.title ? (yName + ySub) / 2 : yName), x: cx, opacity: style === "box" ? 0.88 : 1, shape: { kind: "rect", w, h, fill: style === "box" ? hex(a.boxColor, "#111827") : accent, radius: style === "box" ? 10 : 4 }, name: "Lower third panel" });
+    const panel = add({ type: "shape", start, dur, y: (a.title ? (yName + ySub) / 2 : yName), x: cx, opacity: style === "box" ? 0.88 : 1, shape: { kind: "rect", w, h, fill: style === "box" ? hex(a.boxColor, "#111827") : accent, radius: style === "box" ? 10 : 4 }, name: t("Lower third panel") });
     next = M.setKeyframe(next, panel, "x", start, off, [0.16, 1, 0.3, 1]);
     next = M.setKeyframe(next, panel, "x", start + 0.5, cx);
     next = M.setKeyframe(next, panel, "x", start + dur - 0.45, cx, [0.7, 0, 0.84, 0]);
     next = M.setKeyframe(next, panel, "x", start + dur, off);
-    if (style === "box") add({ type: "shape", start, dur, x: right ? cx + w / 2 - 3 : cx - w / 2 + 3, y: (a.title ? (yName + ySub) / 2 : yName), shape: { kind: "rect", w: 6, h, fill: accent }, name: "Lower third accent" });
+    if (style === "box") add({ type: "shape", start, dur, x: right ? cx + w / 2 - 3 : cx - w / 2 + 3, y: (a.title ? (yName + ySub) / 2 : yName), shape: { kind: "rect", w: 6, h, fill: accent }, name: t("Lower third accent") });
   } else if (style === "line") {
     const h = a.title ? size + subSize * 1.4 : size * 1.2;
-    const bar = add({ type: "shape", start, dur, x: right ? m.width - margin + size * 0.2 : margin, y: (a.title ? (yName + ySub) / 2 : yName), shape: { kind: "rect", w: Math.max(4, size * 0.1), h, fill: accent }, name: "Lower third line" });
+    const bar = add({ type: "shape", start, dur, x: right ? m.width - margin + size * 0.2 : margin, y: (a.title ? (yName + ySub) / 2 : yName), shape: { kind: "rect", w: Math.max(4, size * 0.1), h, fill: accent }, name: t("Lower third line") });
     next = M.setKeyframe(M.setKeyframe(next, bar, "sy", start, 0, "easeOut"), bar, "sy", start + 0.4, 1);
   }
   const shadow = style === "minimal" || style === "line";
-  add({ type: "text", start: start + 0.25, dur: dur - 0.35, x: textX(estWidth(a.name, size, 800)), y: yName, text: { text: String(a.name), size, weight: 800, color: textColor, align: right ? "right" : "left", shadow, anim: { in: style === "minimal" ? "fade" : "slide-up", inDur: 0.4, out: "fade", outDur: 0.3 } }, name: "Lower third name" });
-  if (a.title) add({ type: "text", start: start + 0.4, dur: dur - 0.5, x: textX(estWidth(a.title, subSize, 500)), y: ySub, text: { text: String(a.title), size: subSize, weight: 500, color: textColor, align: right ? "right" : "left", shadow, anim: { in: "fade", inDur: 0.4, out: "fade", outDur: 0.3 } }, name: "Lower third title" });
+  add({ type: "text", start: start + 0.25, dur: dur - 0.35, x: textX(estWidth(a.name, size, 800)), y: yName, text: { text: String(a.name), size, weight: 800, color: textColor, align: right ? "right" : "left", shadow, anim: { in: style === "minimal" ? "fade" : "slide-up", inDur: 0.4, out: "fade", outDur: 0.3 } }, name: t("Lower third name") });
+  if (a.title) add({ type: "text", start: start + 0.4, dur: dur - 0.5, x: textX(estWidth(a.title, subSize, 500)), y: ySub, text: { text: String(a.title), size: subSize, weight: 500, color: textColor, align: right ? "right" : "left", shadow, anim: { in: "fade", inDur: 0.4, out: "fade", outDur: 0.3 } }, name: t("Lower third title") });
   return { model: next, result: { ids, start: r3(start), end: r3(start + dur) } };
 }
 

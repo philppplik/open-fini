@@ -19,6 +19,7 @@
 // Frames run one after the other; calls queue up. A frame is whole or it fails with a code: "lost" (the graphics device
 // is gone; this renderer is of no more use), "memory" or "invalid" (the card refused a part of the drawing). Another try
 // is the business of steady.js, which the app uses.
+import { N_ } from "../../i18n/index.js";
 import { evaluateAt } from "../../engine/world/evaluate.js";
 import { createEvaluator } from "../evaluate.js";
 import { stackRunner } from "../material/images.js";
@@ -41,7 +42,7 @@ export function frameModel(model, t, { scene = null, camera = null } = {}) {
   return { model: { ...now, scenes: { ...now.scenes, [sid]: { ...s, camera } } }, scene: sid };
 }
 
-const FAULTS = { lost: "The connection to the graphics card was lost.", memory: "The graphics memory is full.", invalid: "The graphics card could not draw a part of the scene." };
+const FAULTS = { lost: N_("The connection to the graphics card was lost."), memory: N_("The graphics memory is full."), invalid: N_("The graphics card could not draw a part of the scene.") };
 const fault = (code) => Object.assign(new Error(FAULTS[code]), { code });
 
 const aborted = (signal) => {

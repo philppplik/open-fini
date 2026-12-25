@@ -1,5 +1,6 @@
 // Info panel: position and color (hex, RGB, HSL, HSB, Lab) of the composite under the pointer, the foreground /
 // background colors and two samples pinned with the Color Picker (click = sample 1, Alt-click = sample 2).
+import { t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { buildPageDL } from "../../engine/dl.js";
 import { colorInfo, deltaE } from "../../engine/pixel/color-info.js";
@@ -18,11 +19,11 @@ export function createInfoPanel(app) {
 
   const swatch = (c) => h("span.of-info__sw", { style: { background: c ? c.hex : "transparent" }, "aria-hidden": "true" });
   const row = (label, c, extra) =>
-    h("div.of-info__row", { role: "group", "aria-label": label }, swatch(c), h("div.of-info__col", h("div.of-info__title", label, extra ? h("span.of-info__extra", extra) : null),
-      c ? h("div.of-info__vals", h("span", `RGB ${c.r}, ${c.g}, ${c.b}`), h("span", c.hex.toUpperCase()), h("span", `HSL ${f0(c.hsl[0])}°, ${f0(c.hsl[1])}%, ${f0(c.hsl[2])}%`), h("span", `HSB ${f0(c.hsb[0])}°, ${f0(c.hsb[1])}%, ${f0(c.hsb[2])}%`), h("span", `Lab ${f0(c.lab[0])}, ${f0(c.lab[1])}, ${f0(c.lab[2])}`), c.a < 255 ? h("span", `Alpha ${Math.round((c.a / 255) * 100)}%`) : null) : h("div.of-hint", "—")));
+    h("div.of-info__row", { role: "group", "aria-label": t(label) }, swatch(c), h("div.of-info__col", h("div.of-info__title", t(label), extra ? h("span.of-info__extra", extra) : null),
+      c ? h("div.of-info__vals", h("span", `RGB ${c.r}, ${c.g}, ${c.b}`), h("span", c.hex.toUpperCase()), h("span", `HSL ${f0(c.hsl[0])}°, ${f0(c.hsl[1])}%, ${f0(c.hsl[2])}%`), h("span", `HSB ${f0(c.hsb[0])}°, ${f0(c.hsb[1])}%, ${f0(c.hsb[2])}%`), h("span", `Lab ${f0(c.lab[0])}, ${f0(c.lab[1])}, ${f0(c.lab[2])}`), c.a < 255 ? h("span", t("Alpha {value}%", { value: Math.round((c.a / 255) * 100) })) : null) : h("div.of-hint", "—")));
 
   const body = h("div.of-info__body");
-  const sample = selectField({ label: "Sample", value: String(sizeOf()), options: [{ value: "1", label: "Point sample" }, { value: "3", label: "3 × 3 average" }, { value: "5", label: "5 × 5 average" }, { value: "11", label: "11 × 11 average" }], onChange: (v) => app.setPref("infoSample", v) });
+  const sample = selectField({ label: t("Sample"), value: String(sizeOf()), options: [{ value: "1", label: t("Point sample") }, { value: "3", label: t("3 × 3 average") }, { value: "5", label: t("5 × 5 average") }, { value: "11", label: t("11 × 11 average") }], onChange: (v) => app.setPref("infoSample", v) });
   const el = h("div.of-panel.of-info", h("div.of-info__top", sample.el), body);
 
   function colorOf(hex) {
@@ -35,10 +36,10 @@ export function createInfoPanel(app) {
     const bg = colorOf(app.style.secondary);
     const where = pos ? `X ${f0(pos.x)}  Y ${f0(pos.y)}` : "";
     body.replaceChildren(
-      row("Under the pointer", hoverC, where),
-      row("Sample 1", pinned[0] && pinned[0].c, pinned[0] ? `X ${f0(pinned[0].x)}  Y ${f0(pinned[0].y)}` : "click with the Color Picker"),
-      row("Sample 2", pinned[1] && pinned[1].c, pinned[1] ? `X ${f0(pinned[1].x)}  Y ${f0(pinned[1].y)}${pinned[0] ? `  ΔE ${deltaE(pinned[0].c, pinned[1].c).toFixed(1)}` : ""}` : "Alt-click with the Color Picker"),
-      row("Foreground", fg),
+      row(t("Under the pointer"), hoverC, where),
+      row(t("Sample 1"), pinned[0] && pinned[0].c, pinned[0] ? `X ${f0(pinned[0].x)}  Y ${f0(pinned[0].y)}` : t("click with the Color Picker")),
+      row(t("Sample 2"), pinned[1] && pinned[1].c, pinned[1] ? `X ${f0(pinned[1].x)}  Y ${f0(pinned[1].y)}${pinned[0] ? /* i18n-ignore: symbol */ `  ΔE ${deltaE(pinned[0].c, pinned[1].c).toFixed(1)}` : ""}` : t("Alt-click with the Color Picker")),
+      row(t("Foreground"), fg),
       row("Background", bg),
     );
   }

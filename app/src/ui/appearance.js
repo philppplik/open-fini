@@ -1,30 +1,31 @@
 // Applies the appearance and accessibility preferences to the document: theme, accent color, density,
 // interface scale, reduced motion, high contrast, focus rings and tooltips. Called on start-up and on every change.
 
+import { N_ } from "../i18n/index.js";
 import { applyTheme, onThemesChanged, getTheme } from "./themes.js";
 import { applyGlass } from "./glass-dom.js";
 import { applyCustomization } from "../customize/apply.js";
 
 export const ACCENTS = [
-  { id: "violet", label: "Theme default", color: null }, // each theme brings its own accent
+  { id: "violet", label: N_("Theme default"), color: null }, // each theme brings its own accent
   { id: "blue", label: "Blue", color: "#3b82f6" },
   { id: "teal", label: "Teal", color: "#0d9488" },
   { id: "green", label: "Green", color: "#16a34a" },
   { id: "orange", label: "Orange", color: "#ea580c" },
   { id: "pink", label: "Pink", color: "#db2777" },
   { id: "red", label: "Red", color: "#dc2626" },
-  { id: "indigo", label: "Indigo", color: "#4f46e5" },
-  { id: "sky", label: "Sky", color: "#0ea5e9" },
-  { id: "cyan", label: "Cyan", color: "#06b6d4" },
-  { id: "emerald", label: "Emerald", color: "#059669" },
-  { id: "lime", label: "Lime", color: "#65a30d" },
-  { id: "amber", label: "Amber", color: "#d97706" },
-  { id: "rose", label: "Rose", color: "#e11d48" },
-  { id: "fuchsia", label: "Fuchsia", color: "#c026d3" },
-  { id: "purple", label: "Purple", color: "#9333ea" },
-  { id: "brown", label: "Brown", color: "#92400e" },
+  { id: "indigo", label: N_("Indigo"), color: "#4f46e5" },
+  { id: "sky", label: N_("Sky"), color: "#0ea5e9" },
+  { id: "cyan", label: N_("Cyan"), color: "#06b6d4" },
+  { id: "emerald", label: N_("Emerald"), color: "#059669" },
+  { id: "lime", label: N_("Lime"), color: "#65a30d" },
+  { id: "amber", label: N_("Amber"), color: "#d97706" },
+  { id: "rose", label: N_("Rose"), color: "#e11d48" },
+  { id: "fuchsia", label: N_("Fuchsia"), color: "#c026d3" },
+  { id: "purple", label: N_("Purple"), color: "#9333ea" },
+  { id: "brown", label: N_("Brown"), color: "#92400e" },
   { id: "slate", label: "Slate", color: "#64748b" },
-  { id: "graphite", label: "Graphite", color: "#3f3f46" },
+  { id: "graphite", label: N_("Graphite"), color: "#3f3f46" },
 ];
 
 const DENSITY = {

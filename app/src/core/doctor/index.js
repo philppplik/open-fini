@@ -29,7 +29,7 @@ export function doctorReport({ app = {}, env = [], doc = null, translate = null,
     for (const [k, v] of Object.entries(p || {})) out[k] = ["layer", "asset", "file", "list", "style", "comp", "provider", "where"].includes(k) ? "…" : v;
     return out;
   };
-  const lines = [`OpenFini Doctor ${app.version || ""}`.trim(), `${T("Platform")}: ${app.platform || "?"}`, ""];
+  const lines = [/* i18n-ignore: name */ `OpenFini Doctor ${app.version || ""}`.trim(), `${T("Platform")}: ${app.platform || "?"}`, ""];
   lines.push(`## ${T("App")}`);
   for (const f of env) lines.push(`[${f.severity}] ${T(f.area)}: ${T(f.message, f.params)}`);
   if (doc) {
