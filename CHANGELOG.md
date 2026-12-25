@@ -7,6 +7,10 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
+- **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
+- **Write while it works** ([user guide](docs/vibe-studio.md#writing-while-it-works)): Enter says it now, Ctrl+Enter afterwards; waiting messages can be edited, moved and deleted.
+- **The status bar says what the app is busy with** ([guide](docs/activity.md)): opening, saving, importing, exporting, rendering and downloads show a label, a bar, the time and *Cancel* where the work can be stopped, in every studio.
 - **Vibe works on long jobs by itself** ([user guide](docs/vibe-studio.md#long-runs)): a run no longer ends after 24 steps. It keeps a list of what must be true at the end, checks it against the document before it says "done", waits when the service is busy, and can be continued after a limit or after closing the app. Costs, deleting, messages and publishing still ask.
 - **Vibe asks when a wrong guess would cost much**, with short choices. When it works through alone, it notes the question and its assumption instead.
 - Messages you write while Vibe works reach it at the next step, or wait in a queue.
@@ -49,6 +53,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- World Studio: *Aurora Isle* is built beside the app instead of blocking it, and large scenes are prepared in short slices with a progress bar.
 - Vibe's tool calls fail less often: harmless mistakes (a number as text, another name for the same field) are corrected, and other errors show the corrected call. The assistant knows better which studio is for what, so 3D movement is made in World and not in Scene.
 - **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).

@@ -18,6 +18,8 @@ import { mountWorld, clearWorldPanels } from "./workspace.js";
 import { registerWorldCommands } from "../commands/world.js";
 import { fillWorldMenus } from "./menus.js";
 import { WORLD_MENUS } from "../studios/world.js";
+import { activity } from "../core/activity.js";
+import { runJob } from "../core/workers/index.js";
 import { platform } from "../platform/index.js";
 import { IMPORT_EXTENSIONS } from "../engine/world/formats/index.js";
 
@@ -38,9 +40,10 @@ export function newWorld(app, { starter = "studio", title = "" } = {}) {
 
 /** Opens a new copy of the Aurora Isle template through its camera, with light and materials. */
 export async function newIsle(app) {
-  const { auroraIsle } = await import("./templates/aurora-isle.js");
   const name = t("Aurora Isle");
-  return openModel(app, auroraIsle({ title: name, created: new Date().toISOString() }), name, { shading: "rendered", cameraView: true });
+  // one to five seconds of work: in a worker, so the app stays usable
+  const model = await activity.run({ label: t("Building the island…") }, () => runJob("world.isle", { title: name, created: new Date().toISOString() }));
+  return openModel(app, model, name, { shading: "rendered", cameraView: true });
 }
 
 function openModel(app, model, name, view) {
@@ -65,15 +68,13 @@ export async function openModelFile(app, file, files) {
 
 async function chooseModel(app) {
   const files = await platform.openFiles({ accept: [{ description: t("3D models"), extensions: [...IMPORT_EXTENSIONS] }], multiple: false });
-  for (const f of files || []) await openModelFile(app, f).catch((err) => app.toast(err.message, "danger", 7000));
+  for (const f of files || []) await activity.run({ label: t("Opening “{name}”…", { name: f.name }) }, async (a) => (await a.painted(), openModelFile(app, f))).catch((err) => app.toast(err.message, "danger", 7000));
 }
 
 async function openIsle(app, button) {
   if (button.disabled) return;
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
-  app.toast(t("Building the island…"), "primary", 2500);
-  await new Promise((r) => setTimeout(r, 60)); // paint the message: building takes about a second
   try {
     await newIsle(app);
   } catch (err) {
