@@ -68,6 +68,8 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- `ofini world` exports with node materials took many minutes in the installed program; `--texture-size` makes smaller images much faster ([docs](docs/cli.md#world-scenes)).
+- Very long or crafted texts from an assistant or an agent can no longer stall the app while Markdown is recognized.
 - The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.
 - Stop also works while Vibe prepares a request, and a message sent during a run is no longer lost.
 - **Comments scroll with the page** in Document and Code: markers, highlights and the open comment lagged behind the text while scrolling.
