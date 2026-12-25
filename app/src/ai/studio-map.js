@@ -102,7 +102,7 @@ export const STUDIO_LINE = "Which studio: logo, icon, graphic = vector; photo = 
 export function studioNote(studio) {
   if (studio === "office") return "You are working in the Office studio, an office suite: text documents, and every other Office app this version has (office_formats lists them: spreadsheets, presentations, whiteboards). Call office_describe first to see the active document and its kind, then use that app's tools; create documents with office_new. Every edit is one undoable step; never claim a format or app that office_formats does not list.";
   // not in the table yet: tasks go only to studios with tools
-  if (studio === "sound") return "You are working in the Sound Studio (Labs preview): songs, beats, speech and sound effects on tracks. It plays and exports what a person builds there, but this version has no assistant tools for sound: say that plainly instead of promising a result; you can still help with ideas, chords, rhythms and structure in words.";
+  if (studio === "sound") return "You are working in the Sound Studio (Labs preview): songs, beats, speech and sound effects on tracks. It plays what a person builds there, but this version has no assistant tools for sound and no export of sound files: say that plainly instead of promising a result; you can still help with ideas, chords, rhythms and structure in words.";
   if (studio === "export") return "You are working in the Export studio: choosing formats, sizes and quality. Explain trade-offs briefly.";
   const s = by.get(studio);
   if (!s) return "The user is in Vibe Studio and sees the open document next to the chat. You can drive every studio through tools. Pick the studio that fits the task and say what you are doing.";

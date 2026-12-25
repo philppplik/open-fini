@@ -213,4 +213,50 @@ export const journeys = [
       j.equal([r.exported[0], Math.abs(r.exported[1] - 441) <= 1], [96000, true], "a file of 44.1 kHz keeps its pitch");
     },
   },
+  {
+    // cold, the first note needs 0.6 to 1.5 seconds: the engine is loaded and the audio device opened. So both happen
+    // when a song is opened, and the first touch of a pad answers like every other one
+    name: "sound-engine-first-touch",
+    options: { studio: "vector", prefs: { labsSound: true } },
+    async run(j) {
+      await j.eval(tap);
+      await j.eval(() => window.openfini.setStudio("sound"));
+      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
+      await j.click('[data-start="beat"]');
+      await j.until(() => window.lastTap?.blocks.length > 200, "the audio device to run before anything was played");
+      const ms = await j.eval(async () => {
+        const at = window.lastTap.blocks.length;
+        const t = performance.now();
+        window.openfini.soundUI.runtime.trigger("t1", 38, 110)();
+        while (!window.lastTap.blocks.slice(at).some(([l]) => l.some((x) => Math.abs(x) > 1e-4))) await new Promise((r) => setTimeout(r, 1));
+        return Math.round(performance.now() - t);
+      });
+      if (process.env.SOUND_EVIDENCE) console.log(`first touch: ${ms} ms`);
+      j.ok(ms < 400, `the first note was heard after ${ms} ms`);
+    },
+  },
+  {
+    // a song that is restored at the start: nobody has clicked yet, so the device opens with the first touch of a pad
+    name: "sound-engine-first-gesture",
+    options: { studio: "vector", prefs: { labsSound: true } },
+    async run(j) {
+      await j.eval(async () => void (await (await import("/src/sound/index.js")).newSound(window.openfini, { start: "beat" })));
+      await j.until(() => !!window.openfini.soundUI, "the song");
+      await new Promise((r) => setTimeout(r, 3500)); // the engine loads without a gesture
+      await j.eval(() =>
+        window.addEventListener("pointerdown", async () => {
+          const t = performance.now();
+          const { runtime } = window.openfini.soundUI;
+          runtime.trigger("t1", 38, 110)();
+          while (!(runtime.meters().tracks.t1?.peak[0] > -60) && performance.now() - t < 5000) await new Promise((r) => setTimeout(r, 1));
+          window.firstNote = Math.round(performance.now() - t);
+        }, { once: true }),
+      );
+      await j.click(".of-sound-tracks");
+      await j.until(() => window.firstNote > 0, "the note", 8000);
+      const ms = await j.eval(() => window.firstNote);
+      if (process.env.SOUND_EVIDENCE) console.log(`first gesture: ${ms} ms`);
+      j.ok(ms < 1000, `the first note was heard after ${ms} ms`);
+    },
+  },
 ];
