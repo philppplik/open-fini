@@ -320,7 +320,7 @@ ${closing(ctx, "ai", m)}
 // ------------------------------------------------------------------------------------------------ voice
 
 /** The sentence a step quotes, as plain text. */
-const quoted = (s) => (/<blockquote>\s*<p>([\s\S]*?)<\/p>/.exec(s.html)?.[1] ?? "").replace(/<[^>]+>/g, "");
+const quoted = (s) => (/<blockquote>\s*<p>([\s\S]*?)<\/p>/.exec(s.html)?.[1] ?? "").replace(/<[^>]*>|[<>]/g, "");
 
 /** A drawn page of the café. `at` says how far each spoken change has come (0..1); voice.js moves the same parts. */
 function sayDoc(ctx, m, at = {}) {

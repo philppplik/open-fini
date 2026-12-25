@@ -180,7 +180,7 @@ export const siteFiles = (lang) => {
     </nav>
   </header>
   <main>
-    <video class="film" src="media/film.mp4" poster="media/film.jpg" width="960" height="540" autoplay muted loop playsinline aria-label="${t.film.replace("\n", " ")}"></video>
+    <video class="film" src="media/film.mp4" poster="media/film.jpg" width="960" height="540" autoplay muted loop playsinline aria-label="${t.film.replaceAll("\n", " ")}"></video>
     <section class="intro">
       <h1>${t.kicker}</h1>
       <p>${t.lead}</p>
