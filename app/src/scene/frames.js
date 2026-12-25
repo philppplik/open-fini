@@ -8,10 +8,12 @@
 //     (export loop); `fast`: sources are decoded sequentially with WebCodecs where possible (store.frameAt)
 // Invariant: sources are captured as bitmaps per clip before drawing, so two clips of the same media item at
 // different times (picture in picture, a dissolve into the same file) each get their own frame.
-import { frameState } from "./evaluate.js";
+import { frameState, layerAt } from "./evaluate.js";
+import { valuedModel } from "./controls.js";
 import { sequence, MAX_NESTING } from "./model.js";
 import { isTrack } from "./keyframes.js";
 import { createCompositor, makeCanvas } from "./render.js";
+import { repeatCopy } from "./draw.js";
 
 // A clip at a source time: a composition used twice at different times shows the same clip at two times.
 const keyOf = (clipId, time) => `${clipId}@${Math.round((time ?? 0) * 1e5)}`;
@@ -26,10 +28,18 @@ export function worldSize(md, c, scale) {
 
 // Collects every media layer of the frame (through nested compositions) as { key → { media, time } }.
 function wanted(model, t, seq, out = new Map(), depth = 0) {
-  for (const layer of frameState(model, t, { seq }).layers) {
-    const c = layer.clip;
-    if (c.type === "video" || c.type === "image" || c.type === "world") out.set(keyOf(c.id, layer.time), { media: c.media, time: layer.time ?? 0, ...(c.type === "world" ? { clip: c } : {}) });
-    else if (c.type === "comp" && depth < MAX_NESTING && model.comps[c.comp]) wanted(model, layer.time, c.comp, out, depth + 1);
+  const state = frameState(model, t, { seq });
+  const layers = state.mattes ? [...state.layers, ...Object.values(state.mattes).filter((l) => l !== true)] : state.layers;
+  for (const first of layers) {
+    const list = [first];
+    // the copies of a repeater may show other moments of the source
+    if (first.clip.rep && first.time !== undefined) for (let i = 1; i < first.clip.rep.n; i++) list.push(layerAt(sequence(model, seq).clips[first.clip.id], first.local - repeatCopy(first.clip.rep, i).delay));
+    for (const layer of list) {
+      const c = layer.clip;
+      if (c.type === "video" || c.type === "image" || c.type === "world") out.set(keyOf(c.id, layer.time), { media: c.media, time: layer.time ?? 0, ...(c.type === "world" ? { clip: c } : {}) });
+      else if (c.type === "shape" && c.shape.pic && model.media[c.shape.pic]) out.set(`pic ${c.shape.pic}`, { media: c.shape.pic, time: 0 });
+      else if (c.type === "comp" && depth < MAX_NESTING && model.comps[c.comp]) wanted(c.vals ? valuedModel(model, c) : model, layer.time, c.comp, out, depth + 1);
+    }
   }
   return out;
 }
@@ -37,7 +47,7 @@ function wanted(model, t, seq, out = new Map(), depth = 0) {
 export function createExactRenderer(store, { fast = false } = {}) {
   const frames = new Map(); // keyOf(clip id, time) → bitmap for the frame being drawn
   const owned = new Set();
-  const comp = createCompositor({ provider: { source: (_media, time, clip) => frames.get(keyOf(clip?.id, time)) || null } });
+  const comp = createCompositor({ provider: { source: (media, time, clip) => frames.get(clip?.type === "shape" ? `pic ${media}` : keyOf(clip?.id, time)) || null } });
   let canvas = null;
   return {
     get canvas() {

@@ -8,20 +8,35 @@
 //           effects: [{ type, p }] (parameters resolved to numbers), fx: transition modifiers
 //           { dx, dy (frame fractions), wipe: [l, t, r, b] | null, scale, blur, dip: { color, a } | null },
 //           textAnim: { type, p, edge } | null }
+//   Format 6 adds fx.clip { kind, q } (iris, clock, blinds …), fx.smear (whip pan, frame fractions), fx.panels
+//   { p, color }, and frameState().mattes: { <clip id>: Layer } for clips that are only used as track mattes.
 import { valueAt, ease, isTrack } from "./keyframes.js";
-import { sequence, clipList, clipEnd, videoTracks, resolveClip, MAX_NESTING } from "./model.js";
+import { sequence, clipList, clipEnd, videoTracks, resolveClip, stretchTime, MAX_NESTING } from "./model.js";
 import { propAt, parentMatrix } from "./rig.js";
 
+const QUART = [0.76, 0, 0.24, 1];
+const DIR = { left: ["dx", 1], right: ["dx", -1], up: ["dy", 1], down: ["dy", -1] };
 const NO_FX = Object.freeze({ dx: 0, dy: 0, wipe: null, scale: 1, blur: 0, dip: null, alpha: 1 });
 
 /**
  * Modifiers of a transition at presence p (0 = the clip is fully out, 1 = fully in). `edge` is "in" or "out".
  * Exported for tests and for the timeline's transition preview.
  */
-export function transitionState(type, p, edge = "in") {
+export function transitionState(type, p, edge = "in", color = null) {
   const q = ease("easeInOut", Math.max(0, Math.min(1, p)));
   const out = edge === "out";
+  const m = /^(push|whip)-(left|right|up|down)$/.exec(type);
+  if (m) {
+    const [axis, sign] = DIR[m[2]];
+    const k = ease(m[1] === "whip" ? [0.7, 0, 0.1, 1] : QUART, Math.max(0, Math.min(1, p)));
+    return { ...NO_FX, [axis]: (out ? -1 : 1) * sign * (1 - k), ...(m[1] === "whip" ? { smear: Math.sin(Math.PI * k) * 0.12 } : {}) };
+  }
+  if (CLIPPED.includes(type)) return { ...NO_FX, clip: { kind: type, q: ease(QUART, Math.max(0, Math.min(1, p))) } };
   switch (type) {
+    case "panels":
+      return { ...NO_FX, panels: { p: Math.max(0, Math.min(1, p)), color: color || "#7c5cff" } };
+    case "flash":
+      return { ...NO_FX, alpha: p < 0.45 ? 0 : 1, dip: { color: color || "#ffffff", a: p < 0.45 ? p / 0.45 : Math.pow(1 - (p - 0.45) / 0.55, 2) } };
     case "fade":
     case "dissolve":
       return { ...NO_FX, alpha: q };
@@ -53,6 +68,23 @@ export function transitionState(type, p, edge = "in") {
   }
 }
 
+/** Transitions that uncover the clip through a growing outline (fx.clip). */
+export const CLIPPED = ["iris", "clock", "barn-h", "barn-v", "blinds", "diagonal"];
+
+/** What the outgoing clip does under a transition at presence p of the incoming one. */
+export function underState(type, p) {
+  const m = /^(push|whip)-(left|right|up|down)$/.exec(type);
+  if (m) {
+    const s = transitionState(type, p, "in");
+    const [axis, sign] = DIR[m[2]];
+    return { ...s, [axis]: s[axis] - sign };
+  }
+  if (type === "zoom") return { ...NO_FX, scale: 1 + 0.35 * ease("easeInOut", p) };
+  if (type === "blur") return { ...NO_FX, blur: ease("easeInOut", p) * 40 };
+  if (type === "flash" && p >= 0.45) return { ...NO_FX, alpha: 0 };
+  return NO_FX;
+}
+
 /** Text animation phase at clip-local time: the "in" animation, the "out" animation or none. */
 export function textAnimState(anim, local, dur) {
   if (!anim) return null;
@@ -64,15 +96,17 @@ export function textAnimState(anim, local, dur) {
 function combine(a, b) {
   if (a === NO_FX) return b;
   if (b === NO_FX) return a;
-  return { dx: a.dx + b.dx, dy: a.dy + b.dy, wipe: a.wipe || b.wipe, scale: a.scale * b.scale, blur: a.blur + b.blur, dip: a.dip || b.dip, alpha: a.alpha * b.alpha };
+  const out = { dx: a.dx + b.dx, dy: a.dy + b.dy, wipe: a.wipe || b.wipe, scale: a.scale * b.scale, blur: a.blur + b.blur, dip: a.dip || b.dip, alpha: a.alpha * b.alpha };
+  for (const k of ["clip", "smear", "panels"]) if (a[k] || b[k]) out[k] = a[k] || b[k];
+  return out;
 }
 
 /** One clip resolved at clip-local time `local` (which may lie past its end for a dissolve tail). */
 export function layerAt(c, local) {
   const kt = Math.max(0, Math.min(c.dur, local));
   let fx = NO_FX;
-  if (c.tin && local < c.tin.dur) fx = combine(fx, transitionState(c.tin.type, local / c.tin.dur, "in"));
-  if (c.tout && local > c.dur - c.tout.dur) fx = combine(fx, transitionState(c.tout.type, (c.dur - local) / c.tout.dur, "out"));
+  if (c.tin && local < c.tin.dur) fx = combine(fx, transitionState(c.tin.type, local / c.tin.dur, "in", c.tin.color));
+  if (c.tout && local > c.dur - c.tout.dur) fx = combine(fx, transitionState(c.tout.type, (c.dur - local) / c.tout.dur, "out", c.tout.color));
   // format 3: keyframes inside crop / mask / text / shape are resolved here, so the compositor sees plain values
   const rc = resolveClip(c, kt);
   const layer = {
@@ -108,6 +142,7 @@ export function withParent(m, layer, c, t) {
 /** Source time of a media or composition clip at clip-local time: in + local × speed, or the time remap. */
 export function sourceTime(c, local) {
   if (c.remap !== undefined) return Math.max(0, valueAt(c.remap, Math.max(0, Math.min(c.dur, local))));
+  if (c.st) return Math.max(0, stretchTime(c, local * c.speed));
   return c.in + local * c.speed;
 }
 
@@ -125,6 +160,10 @@ export function frameState(model, t, { seq = "main" } = {}) {
     if (!byTrack.has(c.track)) byTrack.set(c.track, []);
     byTrack.get(c.track).push(c);
   }
+  // clips that only serve as the matte of another clip are not drawn themselves
+  const mattes = {};
+  let matted = false;
+  for (const c of Object.values(m.clips)) if (c.matte && !c.off && m.clips[c.matte.clip]) matted = mattes[c.matte.clip] = true;
   const tracks = videoTracks(m);
   const solo = tracks.some((k) => k.solo);
   for (let i = tracks.length - 1; i >= 0; i--) {
@@ -136,12 +175,22 @@ export function frameState(model, t, { seq = "main" } = {}) {
       if (t >= c.start - eps && t < clipEnd(c) - eps) {
         // the outgoing clip of a cross dissolve is drawn first (below)
         const prev = list[j - 1];
-        if (prev && c.tin?.type === "dissolve" && Math.abs(clipEnd(prev) - c.start) < eps && t - c.start < c.tin.dur) layers.push(withParent(m, layerAt({ ...prev, tout: null }, t - prev.start), prev, t));
-        layers.push(withParent(m, layerAt(c, t - c.start), c, t));
+        if (prev && c.tin && (c.tin.type === "dissolve" || c.tin.under) && Math.abs(clipEnd(prev) - c.start) < eps && t - c.start < c.tin.dur && !mattes[prev.id]) {
+          const tail = withParent(m, layerAt({ ...prev, tout: null }, t - prev.start), prev, t);
+          if (c.tin.under) {
+            const u = underState(c.tin.type, (t - c.start) / c.tin.dur);
+            tail.fx = combine(tail.fx, u);
+            tail.opacity *= u.alpha;
+          }
+          layers.push(tail);
+        }
+        const layer = withParent(m, layerAt(c, t - c.start), c, t);
+        if (mattes[c.id]) mattes[c.id] = layer;
+        else layers.push(layer);
       }
     }
   }
-  return { width: m.width, height: m.height, background: seq === "main" || !seq ? model.background : null, t, layers };
+  return { width: m.width, height: m.height, background: seq === "main" || !seq ? model.background : null, t, layers, ...(matted ? { mattes } : {}) };
 }
 
 /** Gain of an audio-carrying clip at clip-local time: volume keyframes times the fades. */

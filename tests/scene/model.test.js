@@ -157,7 +157,7 @@ test("model: keyframes, effects, transitions, tracks, pre-compose, describe", ()
   assert.equal(m.clips[a.id].effects[0].on, false);
   assert.throws(() => M.setKeyframe(m, a.id, "nope", 0, 1), /Unknown property/);
   m = M.setTransition(m, a.id, "in", "wipe-left", 1);
-  assert.deepEqual(m.clips[a.id].tin, { type: "wipe-left", dur: 1 });
+  assert.deepEqual(m.clips[a.id].tin, { type: "wipe-left", dur: 1, under: true });
   assert.throws(() => M.setTransition(m, a.id, "in", "sparkle"), /not a transition/);
   const tk = M.addTrack(m, "video");
   assert.equal(tk.model.tracks[0].id, tk.id, "new video tracks go on top");

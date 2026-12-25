@@ -19,60 +19,10 @@ import { layerSize, sequence, MAX_NESTING } from "./model.js";
 import { cssFilter, stageEffects, applyPixel } from "./effects.js";
 import { ease } from "./keyframes.js";
 import { createPixelPass } from "./gl.js";
-
-export function makeCanvas(w, h) {
-  if (typeof OffscreenCanvas === "function") return new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  return c;
-}
-
-const FALLBACK = '"Inter", "Segoe UI", system-ui, sans-serif';
-export const fontOf = (tx) => `${tx.italic ? "italic " : ""}${tx.weight} ${tx.size}px "${String(tx.font).replace(/["\\]/g, "")}", ${FALLBACK}`;
-
-/**
- * Lines of a text block: explicit line breaks, plus word wrap when `boxW` is set. `measure(str)` → width in pixels.
- * @returns {{ lines: { text: string, w: number }[], w: number, h: number, lh: number }}
- */
-export function layoutText(measure, tx) {
-  const lh = tx.size * tx.lineHeight;
-  const lines = [];
-  for (const raw of String(tx.text).split("\n")) {
-    if (!(tx.boxW > 0)) {
-      lines.push(raw);
-      continue;
-    }
-    let cur = "";
-    for (const word of raw.split(/(\s+)/)) {
-      if (cur && measure(cur + word) > tx.boxW && word.trim()) {
-        lines.push(cur.trimEnd());
-        cur = word;
-      } else cur += word;
-    }
-    lines.push(cur.trimEnd());
-  }
-  const out = lines.map((text) => ({ text, w: measure(text) }));
-  return { lines: out, w: Math.max(1, ...out.map((l) => l.w)), h: Math.max(lh, lh * out.length), lh };
-}
-
-let mctx = null;
-/** Size of a text block (shared by the compositor, the viewer's selection box and layerSize). */
-export function textSize(tx) {
-  mctx ||= makeCanvas(2, 2).getContext("2d");
-  mctx.font = fontOf(tx);
-  if ("letterSpacing" in mctx) mctx.letterSpacing = `${tx.tracking}px`;
-  const L = layoutText((s) => mctx.measureText(s).width, tx);
-  const pad = tx.bg ? tx.bgPad * 2 : 0;
-  return { w: L.w + pad, h: L.h + pad };
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  const k = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  if (k && ctx.roundRect) ctx.roundRect(x, y, w, h, k);
-  else ctx.rect(x, y, w, h);
-}
+import { valuedModel } from "./controls.js";
+import { isRich } from "./type.js";
+import { makeCanvas, fontOf, roundRect, layoutText, textSize, drawRichText, drawRichShape, isRichShape, traceMask, contentGeom, repeatCopy, fillReveal, drawPanels, panelEdges } from "./draw.js";
+export { makeCanvas, fontOf, layoutText, textSize, contentGeom } from "./draw.js";
 
 /** Path of a shape centered on the origin. */
 export function shapePath(ctx, s) {
@@ -201,25 +151,43 @@ function isStaticComp(comps, id, seen = new Set()) {
 }
 
 const CACHE_SIZE = 4; // rendered composition frames kept per compositor
+// identity of a compositions or media object as a number (part of the cache key; every edit makes a new object)
+const uids = new WeakMap();
+let uidNext = 1;
+const uid = (o) => {
+  let n = uids.get(o);
+  if (!n) uids.set(o, (n = uidNext++));
+  return n;
+};
 const MBLUR_SAMPLES = 8; // sub-frames of a motion-blurred layer
 
 export function createCompositor({ provider }) {
-  let scratch = null;
   let scratch2 = null;
   let pixelPass;
-  // render cache of composition frames: key → canvas, oldest first; cleared when the compositions or media change
+  // render cache of composition frames: key → canvas, oldest first (keys name the compositions and media they show)
   const cache = new Map();
-  let cacheComps = null;
-  let cacheMedia = null;
   const pool = [];
-  const getScratch = (which, w, h) => {
-    let c = which === 1 ? scratch : scratch2;
-    if (!c || c.width !== w || c.height !== h) {
-      c = makeCanvas(w, h);
-      if (which === 1) scratch = c;
-      else scratch2 = c;
-    }
-    return c;
+  const getScratch = (w, h) => {
+    if (!scratch2 || scratch2.width !== w || scratch2.height !== h) scratch2 = makeCanvas(w, h);
+    return scratch2;
+  };
+  // buffers of layers that are drawn off screen: taken, cleared and given back within a frame
+  const buffers = [];
+  const takeBuffer = (w, h) => {
+    const i = buffers.findIndex((c) => c.width === w && c.height === h);
+    if (i < 0) return makeCanvas(w, h);
+    const cv = buffers.splice(i, 1)[0];
+    const c = cv.getContext("2d");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    c.filter = "none";
+    c.clearRect(0, 0, w, h);
+    return cv;
+  };
+  const giveBuffer = (cv) => {
+    buffers.push(cv);
+    if (buffers.length > 6) buffers.shift();
   };
   const takeCanvas = (w, h) => {
     const i = pool.findIndex((c) => c.width === w && c.height === h);
@@ -232,14 +200,8 @@ export function createCompositor({ provider }) {
     const s = opts.scale;
     const cw = Math.max(1, Math.round(k.width * s));
     const ch = Math.max(1, Math.round(k.height * s));
-    if (cacheComps !== model.comps || cacheMedia !== model.media) {
-      for (const cv of cache.values()) pool.push(cv);
-      cache.clear();
-      cacheComps = model.comps;
-      cacheMedia = model.media;
-    }
     const cacheable = isStaticComp(model.comps, c.comp);
-    const key = `${c.comp}|${Math.round(layer.time * 1e5)}|${cw}x${ch}|${opts.frame || 0}|${opts.gpu === false ? 0 : 1}`;
+    const key = `${uid(model.comps)}.${uid(model.media)}|${c.comp}|${Math.round(layer.time * 1e5)}|${cw}x${ch}|${opts.frame || 0}|${opts.gpu === false ? 0 : 1}`;
     if (cacheable && cache.has(key)) {
       const hit = cache.get(key);
       cache.delete(key);
@@ -266,26 +228,36 @@ export function createCompositor({ provider }) {
   }
 
   // The content of a layer in sequence coordinates (the context is already set to sequence pixels).
-  function paintContent(ctx, model, m, layer, opts, depth) {
+  function paintContent(ctx, model0, m, layer, opts, depth) {
     const c = layer.clip;
+    const model = c.vals ? valuedModel(model0, c) : model0; // values of a template's controls
     const W = m.width;
     const H = m.height;
     if (layer.pm) ctx.transform(...layer.pm); // parented (scene/rig.js)
-    ctx.translate(layer.x + layer.fx.dx * W, layer.y + layer.fx.dy * H);
+    const g = c.pin || c.stick || c.hug ? contentGeom(m, c, c.start + layer.local) : null; // format 6
+    ctx.translate(layer.x + layer.fx.dx * W + (g ? g.dx : 0), layer.y + layer.fx.dy * H + (g ? g.dy : 0));
     if (layer.rot) ctx.rotate((layer.rot * Math.PI) / 180);
     ctx.scale(layer.sx * layer.fx.scale, layer.sy * layer.fx.scale);
     if (layer.ax || layer.ay) ctx.translate(-(layer.ax || 0), -(layer.ay || 0)); // anchor point (format 3)
+    if (g && (g.ox || g.oy)) ctx.translate(g.ox, g.oy);
     if (c.type === "solid") {
       ctx.fillStyle = c.color;
       ctx.fillRect(-W / 2, -H / 2, W, H);
       return true;
     }
     if (c.type === "shape") {
-      drawShape(ctx, c.shape);
+      const shape = c.hug ? { ...c.shape, w: g.w, h: g.h } : c.shape;
+      if (!(shape.w > 0 && shape.h > 0)) return true;
+      if (isRichShape(shape)) {
+        const pic = shape.pic && model.media[shape.pic] ? provider.source(shape.pic, 0, c) : null;
+        if (shape.pic && !pic && opts.stat) opts.stat.miss = true;
+        drawRichShape(ctx, shape, pic);
+      } else drawShape(ctx, shape);
       return true;
     }
     if (c.type === "text") {
-      drawText(ctx, c.text, layer.textAnim);
+      if (isRich(c.text)) drawRichText(ctx, c.text, layer.local, c.dur);
+      else drawText(ctx, c.text, layer.textAnim);
       return true;
     }
     let src = null;
@@ -321,6 +293,86 @@ export function createCompositor({ provider }) {
     return true;
   }
 
+  // The content of a layer, once or as the copies of its repeater (format 6). Copies carry their own opacity.
+  const layerAlpha = (layer) => (layer.clip.rep ? 1 : layer.opacity);
+  function paintLayer(ctx, model, m, layer, opts, depth) {
+    const c = layer.clip;
+    if (!c.rep) return paintContent(ctx, model, m, layer, opts, depth);
+    let ok = false;
+    const alpha = ctx.globalAlpha;
+    for (let i = 0; i < c.rep.n; i++) {
+      const k = repeatCopy(c.rep, i);
+      const L = k.delay ? layerAt(m.clips[c.id] || c, layer.local - k.delay) : layer;
+      const o = Math.max(0, Math.min(1, L.opacity * k.o));
+      if (o <= 0.001 || k.s <= 0) continue;
+      let clip = L.clip;
+      if (k.fill) clip = c.type === "shape" ? { ...clip, shape: { ...clip.shape, fill: k.fill } } : c.type === "text" ? { ...clip, text: { ...clip.text, color: k.fill } } : { ...clip, color: k.fill };
+      ctx.save();
+      ctx.globalAlpha = alpha * o;
+      ok = paintContent(ctx, model, m, { ...L, clip, pm: layer.pm, fx: layer.fx, x: L.x + k.x, y: L.y + k.y, rot: L.rot + k.rot, sx: L.sx * k.s, sy: L.sy * k.s }, opts, depth) || ok;
+      ctx.restore();
+    }
+    return ok;
+  }
+
+  // Track matte: keeps the parts of `cv` that the matte layer covers (or, inverted, leaves free).
+  function applyMatte(cv, model, m, layer, state, opts, depth, t) {
+    const k = layer.clip.matte;
+    const source = state.mattes?.[k.clip];
+    if (!source) return;
+    const inverted = k.mode.endsWith("-inv");
+    const ctx = cv.getContext("2d");
+    if (source === true) {
+      if (!inverted) ctx.clearRect(0, 0, cv.width, cv.height); // the matte is not on screen now
+      return;
+    }
+    const mt = takeBuffer(cv.width, cv.height);
+    const mc = mt.getContext("2d");
+    drawLayer(mc, model, m, source, state, { ...opts, alpha: 1 }, depth + 1, t);
+    if (k.mode.startsWith("luma")) {
+      if (pixelPass === undefined) pixelPass = opts.gpu === false ? null : createPixelPass();
+      const list = [{ type: "luma-alpha", p: {} }];
+      const out = pixelPass?.apply(mt, list, 0);
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      if (out) {
+        mc.globalCompositeOperation = "copy";
+        mc.drawImage(out, 0, 0);
+      } else {
+        const img = mc.getImageData(0, 0, mt.width, mt.height);
+        applyPixel(img.data, mt.width, mt.height, list, 0);
+        mc.putImageData(img, 0, 0);
+      }
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = inverted ? "destination-out" : "destination-in";
+    ctx.drawImage(mt, 0, 0);
+    ctx.restore();
+    giveBuffer(mt);
+  }
+
+  // Directional blur of a whip pan: the mean of copies shifted along the movement.
+  function smear(cv, amount, vertical) {
+    const n = 12;
+    const tmp = takeBuffer(cv.width, cv.height);
+    const t = tmp.getContext("2d");
+    t.globalCompositeOperation = "lighter";
+    t.globalAlpha = 1 / n;
+    for (let i = 0; i < n; i++) {
+      const d = (i / (n - 1) - 0.5) * amount;
+      t.drawImage(cv, vertical ? 0 : d * cv.width, vertical ? d * cv.height : 0);
+    }
+    const ctx = cv.getContext("2d");
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(tmp, 0, 0);
+    ctx.restore();
+    giveBuffer(tmp);
+  }
+
   // Pixel effects and glow on a device-pixel canvas, in place.
   function process(cv, effects, opts) {
     const px = stageEffects(effects, "pixel");
@@ -341,7 +393,7 @@ export function createCompositor({ provider }) {
       ctx.restore();
     }
     for (const g of stageEffects(effects, "glow")) {
-      const tmp = getScratch(2, cv.width, cv.height);
+      const tmp = getScratch(cv.width, cv.height);
       const t = tmp.getContext("2d");
       t.setTransform(1, 0, 0, 1, 0, 0);
       t.clearRect(0, 0, tmp.width, tmp.height);
@@ -360,7 +412,7 @@ export function createCompositor({ provider }) {
 
   // A CSS filter over a whole device-pixel canvas, in place (collapsed compositions: their layers set their own).
   function filterInPlace(cv, filter) {
-    const tmp = getScratch(2, cv.width, cv.height);
+    const tmp = getScratch(cv.width, cv.height);
     const t = tmp.getContext("2d");
     t.setTransform(1, 0, 0, 1, 0, 0);
     t.clearRect(0, 0, tmp.width, tmp.height);
@@ -384,20 +436,24 @@ export function createCompositor({ provider }) {
     const s = opts.scale;
     if (layer.mask) {
       const k = layer.mask;
-      const size = layerSize(m, layer.clip, textSize);
+      const lc = layer.clip;
+      const g = lc.pin || lc.stick || lc.hug ? contentGeom(m, lc, lc.start + layer.local) : null;
+      const size = g || layerSize(m, lc, textSize);
       ctx.save();
       setBase(ctx, opts);
       ctx.globalCompositeOperation = k.invert ? "destination-out" : "destination-in";
       if (k.feather > 0) ctx.filter = `blur(${k.feather * s}px)`;
       if (layer.pm) ctx.transform(...layer.pm);
-      ctx.translate(layer.x + layer.fx.dx * m.width, layer.y + layer.fx.dy * m.height);
+      ctx.translate(layer.x + layer.fx.dx * m.width + (g ? g.dx : 0), layer.y + layer.fx.dy * m.height + (g ? g.dy : 0));
       if (layer.rot) ctx.rotate((layer.rot * Math.PI) / 180);
       ctx.scale(layer.sx * layer.fx.scale, layer.sy * layer.fx.scale);
       if (layer.ax || layer.ay) ctx.translate(-(layer.ax || 0), -(layer.ay || 0));
+      if (g && (g.ox || g.oy)) ctx.translate(g.ox, g.oy);
       const bx = -size.w / 2 + k.x * size.w;
       const by = -size.h / 2 + k.y * size.h;
       ctx.beginPath();
       if (k.shape === "ellipse") ctx.ellipse(bx + (k.w * size.w) / 2, by + (k.h * size.h) / 2, (k.w * size.w) / 2, (k.h * size.h) / 2, 0, 0, Math.PI * 2);
+      else if (k.shape === "path") traceMask(ctx, k, bx, by, k.w * size.w, k.h * size.h);
       else ctx.rect(bx, by, k.w * size.w, k.h * size.h);
       ctx.fillStyle = "#000";
       ctx.fill();
@@ -410,6 +466,27 @@ export function createCompositor({ provider }) {
       ctx.globalCompositeOperation = "destination-in";
       ctx.fillStyle = "#000";
       ctx.fillRect(l * m.width, t * m.height, (r - l) * m.width, (b - t) * m.height);
+      ctx.restore();
+    }
+    if (layer.fx.clip || layer.fx.panels) {
+      ctx.save();
+      setBase(ctx, opts);
+      if (layer.fx.clip) {
+        // the reveal may consist of several pieces: draw it on its own, then keep what it covers
+        const tmp = takeBuffer(cv.width, cv.height);
+        const c = tmp.getContext("2d");
+        setBase(c, opts);
+        c.fillStyle = "#000";
+        fillReveal(c, layer.fx.clip, m.width, m.height);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.drawImage(tmp, 0, 0);
+        giveBuffer(tmp);
+      } else {
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, panelEdges(layer.fx.panels.p)[0] * m.width, m.height);
+      }
       ctx.restore();
     }
   }
@@ -429,11 +506,113 @@ export function createCompositor({ provider }) {
     return key(list[0]) === key(list[list.length - 1]) ? null : list;
   }
 
+  function drawLayer(ctx, model, m, layer, state, opts, depth, t) {
+    if (layer.opacity <= 0 && !layer.fx.dip && !layer.clip.rep) return;
+    const s = opts.scale;
+    const alpha = opts.alpha ?? 1;
+    const dw = ctx.canvas.width;
+    const dh = ctx.canvas.height;
+    const fl = cssFilter(layer.effects, s);
+    const blur = layer.fx.blur > 0 ? `blur(${layer.fx.blur * s}px)` : "";
+    const filter = [fl, blur].filter(Boolean).join(" ") || "none";
+    const collapse = layer.type === "comp" && !!layer.clip.collapse;
+    const heavy = collapse || layer.type === "adjustment" || layer.mask || layer.fx.wipe || layer.fx.clip || layer.fx.smear || layer.fx.panels || (layer.clip.matte && state.mattes) || layer.effects.some((e) => stageEffects([e], "pixel").length || stageEffects([e], "glow").length);
+    const blurred = layer.clip.mblur && layer.type !== "adjustment" && !collapse && opts.motionBlur !== false ? subframes(model, m, layer, t) : null;
+    try {
+      if (blurred) {
+        // motion blur: the average of sub-frames over a 180° shutter, each painted like a heavy layer and added
+        // with 1 / n of its opacity ("lighter" sums premultiplied colors, so the result is the mean)
+        const acc = takeBuffer(dw, dh);
+        const a = acc.getContext("2d");
+        const one = takeBuffer(dw, dh);
+        const b = one.getContext("2d");
+        for (const L of blurred) {
+          b.setTransform(1, 0, 0, 1, 0, 0);
+          b.clearRect(0, 0, dw, dh);
+          b.save();
+          setBase(b, opts);
+          b.filter = filter;
+          const ok = paintLayer(b, model, m, L, opts, depth);
+          b.restore();
+          if (!ok) continue;
+          process(one, L.effects, opts);
+          cut(one, m, L, opts);
+          a.globalCompositeOperation = "lighter";
+          a.globalAlpha = layerAlpha(L) / blurred.length;
+          a.drawImage(one, 0, 0);
+        }
+        if (layer.clip.matte) applyMatte(acc, model, m, layer, state, opts, depth, t);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
+        ctx.drawImage(acc, 0, 0);
+        ctx.restore();
+        giveBuffer(one);
+        giveBuffer(acc);
+      } else if (!heavy) {
+        ctx.save();
+        setBase(ctx, opts);
+        ctx.globalAlpha = layerAlpha(layer) * alpha;
+        ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
+        ctx.filter = filter;
+        paintLayer(ctx, model, m, layer, opts, depth);
+        ctx.restore();
+      } else {
+        const buf = takeBuffer(dw, dh);
+        const b = buf.getContext("2d");
+        b.setTransform(1, 0, 0, 1, 0, 0);
+        b.clearRect(0, 0, dw, dh);
+        let ok = true;
+        if (layer.type === "adjustment") {
+          b.filter = filter;
+          b.drawImage(ctx.canvas, 0, 0);
+          b.filter = "none";
+        } else {
+          b.save();
+          setBase(b, opts);
+          b.filter = collapse ? "none" : filter;
+          ok = paintLayer(b, model, m, layer, opts, depth);
+          b.restore();
+          if (ok && collapse && filter !== "none") filterInPlace(buf, filter);
+        }
+        if (ok) {
+          process(buf, layer.effects, opts);
+          cut(buf, m, layer, opts);
+          if (layer.clip.matte) applyMatte(buf, model, m, layer, state, opts, depth, t);
+          if (layer.fx.smear > 0.002) smear(buf, layer.fx.smear, !!layer.fx.dy);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = layerAlpha(layer) * alpha;
+          ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
+          ctx.drawImage(buf, 0, 0);
+          ctx.restore();
+        }
+        giveBuffer(buf);
+      }
+    } catch (err) {
+      if (opts.onError) opts.onError(err, layer);
+    }
+    if (layer.fx.dip) {
+      ctx.save();
+      setBase(ctx, opts);
+      ctx.globalAlpha = layer.fx.dip.a * alpha;
+      ctx.fillStyle = layer.fx.dip.color;
+      ctx.fillRect(0, 0, m.width, m.height);
+      ctx.restore();
+    }
+    if (layer.fx.panels) {
+      ctx.save();
+      setBase(ctx, opts);
+      ctx.globalAlpha = alpha;
+      drawPanels(ctx, layer.fx.panels, m.width, m.height);
+      ctx.restore();
+    }
+  }
+
   function renderInto(ctx, model, t, opts, depth) {
     const m = sequence(model, opts.seq);
     const state = frameState(model, t, { seq: opts.seq });
-    const s = opts.scale;
-    const alpha = opts.alpha ?? 1;
     // buffers match the target canvas (for a collapsed composition that is the parent's canvas)
     const dw = ctx.canvas.width;
     const dh = ctx.canvas.height;
@@ -445,91 +624,7 @@ export function createCompositor({ provider }) {
     }
     for (const layer of state.layers) {
       if (opts.only && !opts.only.includes(layer.clip.id)) continue;
-      if (layer.opacity <= 0 && !layer.fx.dip) continue;
-      const fl = cssFilter(layer.effects, s);
-      const blur = layer.fx.blur > 0 ? `blur(${layer.fx.blur * s}px)` : "";
-      const filter = [fl, blur].filter(Boolean).join(" ") || "none";
-      const collapse = layer.type === "comp" && !!layer.clip.collapse;
-      const heavy = collapse || layer.type === "adjustment" || layer.mask || layer.fx.wipe || layer.effects.some((e) => stageEffects([e], "pixel").length || stageEffects([e], "glow").length);
-      const blurred = layer.clip.mblur && layer.type !== "adjustment" && !collapse && opts.motionBlur !== false ? subframes(model, m, layer, t) : null;
-      try {
-        if (blurred) {
-          // motion blur: the average of sub-frames over a 180° shutter, each painted like a heavy layer and added
-          // with 1 / n of its opacity ("lighter" sums premultiplied colors, so the result is the mean)
-          const acc = makeCanvas(dw, dh);
-          const a = acc.getContext("2d");
-          const one = depth ? makeCanvas(dw, dh) : getScratch(1, dw, dh);
-          const b = one.getContext("2d");
-          for (const L of blurred) {
-            b.setTransform(1, 0, 0, 1, 0, 0);
-            b.clearRect(0, 0, dw, dh);
-            b.save();
-            setBase(b, opts);
-            b.filter = filter;
-            const ok = paintContent(b, model, m, L, opts, depth);
-            b.restore();
-            if (!ok) continue;
-            process(one, L.effects, opts);
-            cut(one, m, L, opts);
-            a.globalCompositeOperation = "lighter";
-            a.globalAlpha = L.opacity / blurred.length;
-            a.drawImage(one, 0, 0);
-          }
-          ctx.save();
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.globalAlpha = alpha;
-          ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
-          ctx.drawImage(acc, 0, 0);
-          ctx.restore();
-        } else if (!heavy) {
-          ctx.save();
-          setBase(ctx, opts);
-          ctx.globalAlpha = layer.opacity * alpha;
-          ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
-          ctx.filter = filter;
-          paintContent(ctx, model, m, layer, opts, depth);
-          ctx.restore();
-        } else {
-          // nested compositions own the scratch canvases while they render: take fresh ones per depth
-          const buf = depth ? makeCanvas(dw, dh) : getScratch(1, dw, dh);
-          const b = buf.getContext("2d");
-          b.setTransform(1, 0, 0, 1, 0, 0);
-          b.clearRect(0, 0, dw, dh);
-          let ok = true;
-          if (layer.type === "adjustment") {
-            b.filter = filter;
-            b.drawImage(ctx.canvas, 0, 0);
-            b.filter = "none";
-          } else {
-            b.save();
-            setBase(b, opts);
-            b.filter = collapse ? "none" : filter;
-            ok = paintContent(b, model, m, layer, opts, depth);
-            b.restore();
-            if (ok && collapse && filter !== "none") filterInPlace(buf, filter);
-          }
-          if (ok) {
-            process(buf, layer.effects, opts);
-            cut(buf, m, layer, opts);
-            ctx.save();
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.globalAlpha = layer.opacity * alpha;
-            ctx.globalCompositeOperation = layer.blend === "normal" ? "source-over" : layer.blend;
-            ctx.drawImage(buf, 0, 0);
-            ctx.restore();
-          }
-        }
-      } catch (err) {
-        if (opts.onError) opts.onError(err, layer);
-      }
-      if (layer.fx.dip) {
-        ctx.save();
-        setBase(ctx, opts);
-        ctx.globalAlpha = layer.fx.dip.a * alpha;
-        ctx.fillStyle = layer.fx.dip.color;
-        ctx.fillRect(0, 0, m.width, m.height);
-        ctx.restore();
-      }
+      drawLayer(ctx, model, m, layer, state, opts, depth, t);
     }
     ctx.restore();
     return state;
