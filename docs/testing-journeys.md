@@ -13,7 +13,7 @@ npm run journeys -- --root dist        # test the production build
 
 `CHROME_PATH` names the browser when it is not in a usual place. On Windows, `chrome-headless-shell` is the steadiest
 choice. The runner starts its own server on a free port, every journey gets a fresh browser profile, and nothing outside
-your computer can be reached. CI runs all journeys on Ubuntu.
+your computer can be reached. CI runs all journeys on Ubuntu, in several parts at the same time (`--shard 2/3`).
 
 `chrome-headless-shell` has no speech service: `SpeechRecognition.available()` ends its page, so `scripts/lib/cdp.mjs`
 answers that one call there. Chrome, Edge and WebView2 answer it themselves.
