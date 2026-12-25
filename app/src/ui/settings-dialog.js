@@ -265,7 +265,7 @@ export function settingsSections(app) {
         {
           title: "LaTeX",
           items: [
-            seg("latexEngine", "TeX engine", ["auto", "latexmk", "pdflatex", "xelatex", "lualatex", "tectonic"].map((v) => ({ value: v, label: v === "auto" ? "Automatic" : v, text: v === "auto" ? "Auto" : v })), "The desktop app compiles with a TeX distribution installed on this computer (TeX Live, MiKTeX, MacTeX or Tectonic)."),
+            seg("latexEngine", "TeX engine", ["auto", "latexmk", "pdflatex", "xelatex", "lualatex", "tectonic"].map((v) => ({ value: v, label: v === "auto" ? "Automatic" : v, text: v === "auto" ? "Auto" : v })), t("The desktop app compiles with a TeX distribution installed on this computer (TeX Live, MiKTeX, MacTeX or Tectonic).")),
             { type: "text", key: "latexRemoteUrl", label: "Remote compile service", placeholder: "https://…", hint: "Optional, for the web version only. Your LaTeX files are sent to this address to compile. Leave empty to never send them anywhere." },
           ],
         },
@@ -285,7 +285,7 @@ export function settingsSections(app) {
             sw("aiEnabled", "Enable AI features", "When on, your messages — and what the assistant reads through tools, such as layer names, screenshots of the page or project files — are sent to the provider you selected. Off by default."),
             { type: "action", label: "Vibe Studio", hint: "Chat with the assistant; the Canvas and Activity panels sit beside the chat.", button: "Open Vibe Studio", run: () => app.setStudio("vibe") },
             { type: "info", label: "Where your keys live", text: "API keys are stored in this browser's or app's private storage and sent only to the provider's address. You can protect them with a passphrase under Models and connections below." },
-            { type: "action", label: "AI data", hint: "Deletes chats, connections and keys, skills, custom tools, MCP servers, memory and the knowledge index.", button: "Delete…", danger: true, run: async () => { if (await confirmDialog({ title: "Delete AI data", message: "Delete all Vibe chats, API keys, skills, tools, MCP servers, memory and knowledge from this device?", ok: "Delete", danger: true })) { const { vibeStore } = await import("../vibe/store.js"); await vibeStore.load(); await vibeStore.clearAll(); app.toast("AI data deleted.", "success", 1800); } } },
+            { type: "action", label: "AI data", hint: "Deletes chats, connections and keys, skills, custom tools, MCP servers, memory and the knowledge index.", button: "Delete…", danger: true, run: async () => { if (await confirmDialog({ title: "Delete AI data", message: "Delete all Vibe chats, API keys, skills, tools, MCP servers, memory and knowledge from this device?", ok: "Delete", danger: true })) { const { vibeStore } = await import("../vibe/store.js"); await vibeStore.load(); await vibeStore.clearAll(); app.toast(t("AI data deleted."), "success", 1800); } } },
           ],
         },
         { title: "Chat appearance", items: [{ type: "custom", label: "Chat bubbles", render: () => bubbleSettingsHost(app) }] },
@@ -312,7 +312,7 @@ export function settingsSections(app) {
       groups: [
         {
           title: "Studios",
-          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats, songs, podcasts and sound effects. An early look: you can build and save songs, but they make no sound yet. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+          items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats and songs with drum pads, a step grid, ten kits and sixty patterns. An early look: recording, a mixer and sound file import are still to come. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
         },
         {
           title: "World Studio",
@@ -444,7 +444,7 @@ function control(app, item, rerender) {
       const wrap = h("div.of-set__swatches");
       const cur = app.prefs.accent || "violet";
       for (const a of ACCENTS) {
-        const b = h("button.of-set__swatch", { type: "button", title: a.label, "aria-label": a.label, "aria-pressed": String(cur === a.id), style: { background: a.color || "linear-gradient(135deg, var(--of-accent), var(--of-accent-strong))" } });
+        const b = h("button.of-set__swatch", { type: "button", title: t(a.label), "aria-label": t(a.label), "aria-pressed": String(cur === a.id), style: { background: a.color || "linear-gradient(135deg, var(--of-accent), var(--of-accent-strong))" } });
         b.addEventListener("click", () => {
           app.setPref("accent", a.id);
           for (const x of wrap.children) x.setAttribute("aria-pressed", String(x === b));

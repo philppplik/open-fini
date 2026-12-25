@@ -312,7 +312,7 @@ const ACCEPT = ["html", "htm", "svg", "sketch", "penpot", "png", "jpg", "jpeg", 
 /** File ▸ Import into Proto (.fig too while the Labs switch is on). */
 export async function chooseAndImport(ws, app) {
   const extensions = app.prefs?.[FIG_LABS_PREF] ? [...ACCEPT, "fig"] : ACCEPT;
-  const files = await platform.openFiles({ accept: [{ description: "Designs and images", extensions }], multiple: true });
+  const files = await platform.openFiles({ accept: [{ description: t("Designs and images"), extensions }], multiple: true });
   if (files?.length) return importFiles(ws, app, files);
   return [];
 }

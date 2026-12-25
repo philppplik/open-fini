@@ -1,4 +1,5 @@
 // Liquify tool shell (the distortion itself is in pixel-liquify-impl.js, on demand); the Crop tool lives in pixel-crop.js.
+import { N_ } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { button } from "../../ui/controls.js";
 import { LazyPixelTool } from "./lazy-pixel-tool.js";
@@ -13,7 +14,7 @@ export class LiquifyTool extends LazyPixelTool {
   static icon = "of:liquify";
   static shortcut = "Q";
   static options = [
-    { key: "mode", label: "Mode", type: "select", default: "push", options: [{ value: "push", label: "Push" }, { value: "twirl-cw", label: "Twirl clockwise" }, { value: "twirl-ccw", label: "Twirl counter-clockwise" }, { value: "pinch", label: "Pinch" }, { value: "bloat", label: "Bloat" }, { value: "reconstruct", label: "Reconstruct" }] },
+    { key: "mode", label: "Mode", type: "select", default: "push", options: [{ value: "push", label: "Push" }, { value: "twirl-cw", label: N_("Twirl clockwise") }, { value: "twirl-ccw", label: N_("Twirl counter-clockwise") }, { value: "pinch", label: N_("Pinch") }, { value: "bloat", label: N_("Bloat") }, { value: "reconstruct", label: N_("Reconstruct") }] },
     { key: "strength", label: "Strength", type: "range", min: 0.05, max: 1, step: 0.01, default: 0.6 },
   ];
   cursor = "none";

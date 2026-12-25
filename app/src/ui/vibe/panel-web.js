@@ -27,7 +27,7 @@ export function createWebPanel() {
     return i;
   };
   const list = (value, onChange) => {
-    const a = h("textarea.of-vfield__in", { rows: 3, spellcheck: false, placeholder: "example.com\n*.example.org" });
+    const a = h("textarea.of-vfield__in", { rows: 3, spellcheck: false, placeholder: t("example.com\n*.example.org") });
     a.value = (value || []).join("\n");
     a.addEventListener("change", () => onChange(parseDomainList(a.value)));
     a.addEventListener("keydown", (e) => e.stopPropagation());

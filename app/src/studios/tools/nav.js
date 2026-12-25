@@ -1,4 +1,5 @@
 // Navigation and sampling tools: Hand, Zoom, Eyedropper.
+import { N_ } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { buildPageDL } from "../../engine/dl.js";
@@ -65,7 +66,7 @@ export class EyedropperTool extends Tool {
   static icon = "eyedropper";
   static shortcut = "I";
   static studios = ["vector", "pixel", "layout"];
-  static options = [{ key: "sample", label: "Sample Size", type: "select", default: "1", options: [{ value: "1", label: "Point" }, { value: "3", label: "3 × 3" }, { value: "5", label: "5 × 5" }, { value: "11", label: "11 × 11" }] }];
+  static options = [{ key: "sample", label: N_("Sample Size"), type: "select", default: "1", options: [{ value: "1", label: "Point" }, { value: "3", label: "3 × 3" }, { value: "5", label: "5 × 5" }, { value: "11", label: "11 × 11" }] }];
   cursor = "crosshair";
 
   sample(e) {

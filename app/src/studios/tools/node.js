@@ -1,4 +1,5 @@
 // Node tool: edit anchors, Bézier handles and segments of curves.
+import { t as tr } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { h } from "../../core/util.js";
 import { invert, apply, det, rectFromPoints } from "../../core/math.js";
@@ -383,7 +384,7 @@ export class NodeTool extends Tool {
 
   contextBar() {
     const t = this.target;
-    if (!t) return h("span.of-hint", "Select a curve or shape to edit its nodes.");
+    if (!t) return h("span.of-hint", tr("Select a curve or shape to edit its nodes."));
     return h(
       "div.of-row.of-inline",
       iconButton({ icon: "node-sharp", lib: "of", label: "Sharp node", onClick: () => this.setType("sharp") }),

@@ -64,7 +64,7 @@ export function ribbon(groups) {
   return el;
 }
 
-export function formulaBar({ onCommit, onRefCommit, refLabel = "Cell reference" } = {}) {
+export function formulaBar({ onCommit, onRefCommit, refLabel = t("Cell reference") } = {}) {
   const ref = h("input.of-tk-input.of-tk-formula__ref", { "aria-label": t(refLabel), spellcheck: "false" });
   const input = h("input.of-tk-input.of-tk-formula__input", { "aria-label": t("Formula or value"), spellcheck: "false" });
   const el = h("div.of-tk-formula", ref, h("span.of-tk-formula__fx", { "aria-hidden": "true" }, "fx"), input);

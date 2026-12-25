@@ -68,6 +68,9 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **German everywhere.** About 4,000 texts stayed English in the German interface: shortcuts, toolbox, layout, profiles, security, extensions and export dialogs, tool and effect names, context menus, history steps, import notes and errors. They are translated now. One word per thing: a flow in Proto is an *Ablauf*, a panel a *Bedienfeld*, and the app addresses you as *du* throughout. Dates, numbers and the search bar of the code editor follow the language too.
+- **New documents, pages, sheets and layers are named in your language** ("Seite 1", "Tabelle1", "Rechteck"). Existing files keep their names.
+- Longer German labels wrap instead of ending in "…" in the settings and on narrow windows.
 - `ofini world` exports with node materials took many minutes in the installed program; `--texture-size` makes smaller images much faster ([docs](docs/cli.md#world-scenes)).
 - Very long or crafted texts from an assistant or an agent can no longer stall the app while Markdown is recognized.
 - The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.

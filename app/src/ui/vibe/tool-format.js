@@ -2,6 +2,7 @@
 // result parts, status classification and the "what did this call touch" lookup used by the Activity tab.
 
 /** "mcp_github__list_issues" -> "Github › list issues"; "add_shape" -> "Add shape". */
+import { N_, localeTag, t as tr } from "../../i18n/index.js";
 export function toolTitle(name) {
   return String(name || "tool")
     .replace(/^mcp_/, "")
@@ -37,7 +38,7 @@ export function summarizeArgs(input, max = 90) {
     const v = input[k];
     if (v == null || v === "" || typeof v === "function") continue;
     let shown;
-    if (Array.isArray(v)) shown = v.every((x) => typeof x !== "object") ? v.join(", ") : `${v.length} item${v.length === 1 ? "" : "s"}`;
+    if (Array.isArray(v)) shown = v.every((x) => typeof x !== "object") ? v.join(", ") : tr("{n, plural, one {# item} other {# items}}", { n: v.length });
     else if (typeof v === "object") continue;
     else shown = v;
     const piece = `${k}: ${oneLine(shown, 36)}`;
@@ -68,7 +69,7 @@ export function formatJson(value, max = 6000) {
     s = String(value);
   }
   if (s === undefined) s = "";
-  return s.length > max ? `${s.slice(0, max)}\n… (${(s.length - max).toLocaleString("en-US")} more characters)` : s;
+  return s.length > max ? `${s.slice(0, max)}\n… (${(s.length - max).toLocaleString(localeTag())} more characters)` : s;
 }
 
 /** Splits a tool result (string, content blocks or any value) into text parts and images. */
@@ -104,7 +105,7 @@ export function prettyText(t) {
 export function resultPreview(result, max = 100) {
   const { texts, images } = resultParts(result);
   const t = texts.map((x) => x.replace(/\s+/g, " ").trim()).find(Boolean) || "";
-  if (!t && images.length) return `${images.length} image${images.length === 1 ? "" : "s"}`;
+  if (!t && images.length) return tr("{n, plural, one {# image} other {# images}}", { n: images.length });
   return oneLine(t, max);
 }
 
@@ -117,16 +118,16 @@ export function endStatus(isError, result) {
   return "error";
 }
 
-export const STATUS_LABEL = { running: "Running", awaiting: "Waiting for approval", ok: "Done", error: "Failed", declined: "Declined", aborted: "Stopped" };
+export const STATUS_LABEL = { running: N_("Running"), awaiting: N_("Waiting for approval"), ok: N_("Done"), error: N_("Failed"), declined: N_("Declined"), aborted: N_("Stopped") };
 
 /** Label of a group of consecutive tool calls: "Using 3 tools…" while any runs, otherwise "Used 4 tools (1 failed)". */
 export function groupLabel(statuses) {
   const n = statuses.length;
   const running = statuses.some((s) => s === "running" || s === "awaiting");
   const bad = statuses.filter((s) => s === "error" || s === "declined" || s === "aborted").length;
-  const noun = `${n} tool${n === 1 ? "" : "s"}`;
-  if (running) return `Using ${noun}…`;
-  return `Used ${noun}${bad ? ` (${bad} failed)` : ""}`;
+  const noun = tr("{value, plural, one {# tool} other {# tools}}", { value: n });
+  if (running) return tr("Using {tools}…", { tools: noun });
+  return bad ? tr("Used {tools} ({n} failed)", { tools: noun, n: bad }) : tr("Used {tools}", { tools: noun });
 }
 
 const NODE_KEYS = ["id", "node", "nodeId", "layer", "layerId", "target", "parent"];

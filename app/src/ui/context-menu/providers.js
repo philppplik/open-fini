@@ -1,5 +1,6 @@
 // Built-in context menu providers. Each one describes a section of the menu for a kind of target; the service joins
 // the sections of every matching provider. See docs/context-menus.md for the priority bands.
+import { t, t as tr } from "../../i18n/index.js";
 import { registerContextProvider } from "./service.js";
 
 const CANVAS_KINDS = new Set(["canvas-empty", "canvas-layers", "canvas-text", "table", "table-cell", "chart"]);
@@ -20,7 +21,7 @@ const copyText = async (app, text, what = "Copied.") => {
     await navigator.clipboard.writeText(text);
     app.toast?.(what, "success", 1400);
   } catch {
-    app.toast?.("The browser blocked clipboard access.", "warning", 3000);
+    app.toast?.(t("The browser blocked clipboard access."), "warning", 3000);
   }
 };
 
@@ -58,7 +59,7 @@ function fieldItems(ctx) {
         try {
           insert(await navigator.clipboard.readText());
         } catch {
-          ctx.app.toast?.("Allow clipboard access in your browser, or press Ctrl+V.", "warning", 3500);
+          ctx.app.toast?.(t("Allow clipboard access in your browser, or press Ctrl+V."), "warning", 3500);
         }
       },
     },
@@ -121,7 +122,7 @@ async function transformTextLayers(app, fn, label) {
 function textLayerItems(ctx) {
   const { app } = ctx;
   if (!(app.selection || []).some((n) => n.type === "text")) return [];
-  const t = (label, make) => ({ label, run: async () => transformTextLayers(app, await make(), `Transform text: ${label}`) });
+  const t = (label, make) => ({ label, run: async () => transformTextLayers(app, await make(), tr("Transform text: {label}", { label })) });
   const tt = async () => await import("../../engine/web/texttools.js");
   return [{
     label: "Transform text", icon: "type", items: [
@@ -178,7 +179,7 @@ export function registerBuiltinProviders() {
     matches: (c) => c.kind === "layers-row",
     items: (c) => [
       { label: "Rename", icon: "pencil", shortcut: "F2", run: () => c.data.rename?.() },
-      { label: "Copy layer name", icon: "clipboard", run: () => copyText(c.app, c.data.node?.name || c.data.node?.type || "", "Layer name copied.") },
+      { label: "Copy layer name", icon: "clipboard", run: () => copyText(c.app, c.data.node?.name || c.data.node?.type || "", tr("Layer name copied.")) },
     ],
   });
 
@@ -223,7 +224,7 @@ export function registerBuiltinProviders() {
     matches: (c) => c.kind === "history-item",
     items: (c) => [
       { label: "Go back to this step", icon: "arrow-counterclockwise", run: () => c.data.go?.() },
-      { label: "Copy step name", icon: "clipboard", run: () => copyText(c.app, c.data.label || "", "Step name copied.") },
+      { label: "Copy step name", icon: "clipboard", run: () => copyText(c.app, c.data.label || "", tr("Step name copied.")) },
       "-",
       { label: "Clear history", icon: "trash3", disabled: !c.app.doc?.history.entries.length, run: () => c.app.doc?.history.clear() },
     ],
@@ -240,7 +241,7 @@ export function registerBuiltinProviders() {
     id: "core.asset-item",
     priority: 10,
     matches: (c) => c.kind === "asset-item" && c.data.path,
-    items: (c) => ["-", { label: "Copy file name", icon: "clipboard", run: () => copyText(c.app, c.data.path.split("/").pop(), "File name copied.") }],
+    items: (c) => ["-", { label: "Copy file name", icon: "clipboard", run: () => copyText(c.app, c.data.path.split("/").pop(), tr("File name copied.")) }],
   });
 
   registerContextProvider({
@@ -270,8 +271,8 @@ export function registerBuiltinProviders() {
       const guides = page?.guides || { h: [], v: [] };
       const set = (g, label) => app.doc.set(page, { guides: g }, label);
       return [
-        { label: `Add ${axis === "v" ? "vertical" : "horizontal"} guide here (${Math.round(pos)} px)`, icon: "plus-lg", disabled: !page || !e, run: () => set({ ...guides, [axis]: [...guides[axis], pos] }, "Guide") },
-        { label: `Clear ${axis === "v" ? "vertical" : "horizontal"} guides`, disabled: !guides[axis]?.length, run: () => set({ ...guides, [axis]: [] }, "Clear Guides") },
+        { label: axis === "v" ? t("Add vertical guide here ({pos} px)", { pos: Math.round(pos) }) : t("Add horizontal guide here ({pos} px)", { pos: Math.round(pos) }), icon: "plus-lg", disabled: !page || !e, run: () => set({ ...guides, [axis]: [...guides[axis], pos] }, "Guide") },
+        { label: axis === "v" ? t("Clear vertical guides") : t("Clear horizontal guides"), disabled: !guides[axis]?.length, run: () => set({ ...guides, [axis]: [] }, "Clear Guides") },
         { label: "Add angled guide here…", disabled: !page || !e, run: () => import("../grid-dialog.js").then((m) => m.angledGuideDialog(app, e)) },
         { label: "Clear all guides", disabled: !guides.h?.length && !guides.v?.length && !guides.a?.length, run: () => set({ h: [], v: [], a: [] }, "Clear Guides") },
         "-", "view.guides", "view.gridSettings", "view.snapping", "view.rulers",

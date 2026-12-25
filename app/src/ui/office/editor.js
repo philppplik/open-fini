@@ -9,7 +9,7 @@ import * as R from "../../engine/office/refs.js";
 import { addMedia, fitSize, sniffImage } from "../../engine/office/media.js";
 import { commitOffice } from "../../core/office.js";
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, localeTag } from "../../i18n/index.js";
 
 const PX = 96 / 72; // CSS px per point
 const GAP = 28; // px between pages in print layout
@@ -104,7 +104,7 @@ export class OfficeEditor {
 
     this.styleEl = h("style");
     this.sheets = h("div.of-oed__sheets", { "aria-hidden": "true" });
-    this.flow = h("div.of-oed__flow", { contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Document", spellcheck: app.prefs.officeSpellcheck === false ? "false" : "true", translate: "no" });
+    this.flow = h("div.of-oed__flow", { contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": t("Document"), spellcheck: app.prefs.officeSpellcheck === false ? "false" : "true", translate: "no" });
     this.notes = h("div.of-oed__notes", { contenteditable: "false" });
     this.pagesEl = h("div.of-oed__pages", this.sheets, this.flow, this.notes);
     this.zoomBox = h("div.of-oed__zoom", this.pagesEl);
@@ -310,7 +310,7 @@ export class OfficeEditor {
       b.title ? h("div.of-oed__toc-title", b.title) : null,
       entries.length
         ? entries.map((e) => h("button.of-oed__toc-item", { type: "button", "data-target": String(e.path[0]), style: `padding-left:${pt((e.level - 1) * 18)}` }, h("span.of-oed__toc-text", e.text), h("span.of-oed__toc-pg")))
-        : h("div.of-oed__toc-empty", "Apply heading styles (Heading 1, Heading 2 …) to fill the table of contents."));
+        : h("div.of-oed__toc-empty", t("Apply heading styles (Heading 1, Heading 2 …) to fill the table of contents.")));
   }
 
   #renderPara(p) {
@@ -325,7 +325,7 @@ export class OfficeEditor {
     if (p.pchg) el.classList.add("is-pchg");
     if (p.pins) el.classList.add("is-pins");
     if (p.pdel) el.classList.add("is-pdel");
-    if (p.pchg || p.pins || p.pdel) el.title = [p.pchg && `Paragraph formatted by ${p.pchg.author}`, p.pins && `Paragraph split by ${p.pins}`, p.pdel && `Paragraphs joined by ${p.pdel}`].filter(Boolean).join(" · ");
+    if (p.pchg || p.pins || p.pdel) el.title = [p.pchg && t("Paragraph formatted by {author}", { author: p.pchg.author }), p.pins && t("Paragraph split by {pins}", { pins: p.pins }), p.pdel && t("Paragraphs joined by {pdel}", { pdel: p.pdel })].filter(Boolean).join(" · ");
     for (const r of p.runs) el.append(this.#renderRun(r));
     if (!p.runs.length || p.runs[p.runs.length - 1].type === "break") el.append(h("br", { "data-ph": "" }));
     return el;
@@ -338,16 +338,16 @@ export class OfficeEditor {
       if (r.link) {
         s.href = r.link;
         s.className = "of-oed__link";
-        s.title = `${r.link} (Ctrl+click to open)`;
+        s.title = t("{link} (Ctrl+click to open)", { link: r.link });
       }
       const css = runCss(r);
       if (css) s.style.cssText = css;
       if (r.ins || r.del) {
         s.classList.add(r.del ? "of-oed__del" : "of-oed__ins");
-        s.title = r.del ? `Deleted by ${r.del}` : `Inserted by ${r.ins}`;
+        s.title = r.del ? t("Deleted by {del}", { del: r.del }) : t("Inserted by {ins}", { ins: r.ins });
       } else if (r.fmt) {
         s.classList.add("of-oed__fmt");
-        s.title = `Formatted by ${r.fmt.author}`;
+        s.title = t("Formatted by {author}", { author: r.fmt.author });
       }
       for (const x of splitFields(r.text, this.model.mergeFields)) s.append(x.field ? h("span.of-oed__merge", { title: t("Mail merge field") }, x.text) : x.text);
       return s;
@@ -358,7 +358,7 @@ export class OfficeEditor {
       return h("img.of-oed__img", { "data-obj": "", "data-media": r.media, "data-chart": r.chart ? "" : undefined, "data-wrap": r.wrap, contenteditable: "false", draggable: "false", alt: r.alt || "", src: this.#mediaUrl(r.media, media), style: `width:${pt(r.width)};height:${pt(r.height)}` });
     }
     if (r.type === "textbox") {
-      const box = h("span.of-oed__tbox", { "data-obj": "", "data-wrap": r.wrap, contenteditable: "false", title: "Text box (double-click to edit)", style: `width:${pt(r.width)};${r.fill ? `background:${r.fill};` : ""}${r.border ? `border:1px solid ${r.border};` : "border:0;"}` });
+      const box = h("span.of-oed__tbox", { "data-obj": "", "data-wrap": r.wrap, contenteditable: "false", title: t("Text box (double-click to edit)"), style: `width:${pt(r.width)};${r.fill ? `background:${r.fill};` : ""}${r.border ? `border:1px solid ${r.border};` : "border:0;"}` });
       for (const p of r.paras) {
         const line = h("span.of-oed__tbox-p", p.align ? { style: `text-align:${p.align}` } : {});
         for (const x of p.runs) line.append(h("span", { style: runCss(x) }, x.text));
@@ -367,10 +367,10 @@ export class OfficeEditor {
       }
       return box;
     }
-    if (r.type === "footnote") return h("sup.of-oed__fn", { "data-obj": "", "data-fn": r.id, contenteditable: "false", title: "Footnote (double-click to edit)" }, "#");
+    if (r.type === "footnote") return h("sup.of-oed__fn", { "data-obj": "", "data-fn": r.id, contenteditable: "false", title: t("Footnote (double-click to edit)") }, "#");
     if (r.field === "seq") return h("span.of-oed__field.of-oed__seq", { "data-obj": "", "data-seq": r.seq, contenteditable: "false", title: t("Caption number (updates itself)") }, "#");
     if (r.field === "ref") return h("span.of-oed__field.of-oed__ref", { "data-obj": "", "data-ref": r.to, "data-show": r.show, contenteditable: "false" }, "#");
-    if (r.type === "field") return h("span.of-oed__field", { "data-obj": "", contenteditable: "false", title: r.field === "page" ? "Page number" : r.field === "pages" ? "Number of pages" : "Date" }, r.field === "date" ? new Date().toLocaleDateString("en-US") : "#");
+    if (r.type === "field") return h("span.of-oed__field", { "data-obj": "", "data-field": r.field, contenteditable: "false", title: r.field === "page" ? t("Page number") : r.field === "pages" ? t("Number of pages") : t("Date") }, r.field === "date" ? new Date().toLocaleDateString(localeTag()) : "#");
     return h("span");
   }
 
@@ -432,10 +432,10 @@ export class OfficeEditor {
     const list = h("ol");
     order.forEach((id) => {
       const text = (fns[id] || []).map((p) => this.#fieldText([p])).join(" ");
-      const li = h("li", h("button.of-oed__noteedit", { type: "button", title: "Edit footnote", onclick: () => this.editFootnote(id) }, text || "(empty footnote)"));
+      const li = h("li", h("button.of-oed__noteedit", { type: "button", title: t("Edit footnote"), onclick: () => this.editFootnote(id) }, text || t("(empty footnote)")));
       list.append(li);
     });
-    this.notes.replaceChildren(h("h2.of-oed__notes-title", "Footnotes"), list);
+    this.notes.replaceChildren(h("h2.of-oed__notes-title", t("Footnotes")), list);
   }
 
   // ------------------------------------------------------------------------------------------ pages
@@ -579,10 +579,10 @@ export class OfficeEditor {
   #hf(kind, page, pages) {
     const pg = this.model.page;
     const m = pg.margins;
-    const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: `Double-click to edit the ${kind}`, style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
+    const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: kind === "header" ? t("Double-click to edit the header") : t("Double-click to edit the footer"), style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
     for (const p of M.headerFor(this.model, kind, page)) {
       const pe = this.#renderPara(p);
-      for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.title === "Page number" ? String(page) : f.title === "Number of pages" ? String(pages) : f.textContent;
+      for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.dataset.field === "page" ? String(page) : f.dataset.field === "pages" ? String(pages) : f.textContent;
       el.append(pe);
     }
     el.addEventListener("dblclick", () => this.app.run("office.headerFooter", { page }));
@@ -1260,7 +1260,7 @@ export class OfficeEditor {
   async editFootnote(id) {
     const { promptDialog } = await import("../dialogs.js");
     const cur = (this.model.footnotes[id] || []).map((p) => M.paraText(p)).join("\n");
-    const v = await promptDialog({ title: "Edit footnote", label: "Footnote text", value: cur, ok: "Save" });
+    const v = await promptDialog({ title: t("Edit footnote"), label: t("Footnote text"), value: cur, ok: "Save" });
     if (v === null) return;
     this.commit({ ...this.model, footnotes: { ...this.model.footnotes, [id]: v.split("\n").map((l) => M.para(l)) } }, { label: "Edit Footnote" });
   }
@@ -1668,7 +1668,7 @@ export class OfficeEditor {
         } catch (err) {
           this.app.toast(err.message, "danger", 5000);
         }
-      } else this.app.toast(`“${f.name}” cannot be inserted into a document.`, "warning");
+      } else this.app.toast(t("“{name}” cannot be inserted into a document.", { name: f.name }), "warning");
     }
     if (files.length) return;
     const html = dt.getData("text/html");

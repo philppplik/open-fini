@@ -1,5 +1,6 @@
 // The Histogram panel: live, source- and channel-aware, with statistics, hover readout, clipping toggles,
 // a compact mode and an accessible data table. Loaded on demand (see ui/panels/index.js).
+import { t, localeTag, N_, tm } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { segmented, selectField } from "../controls.js";
 import { summarize, channelHistogram, readout, describeHistogram, rebin, assess, CHANNEL_LABELS } from "../../engine/pixel/histogram-analysis.js";
@@ -39,7 +40,7 @@ export function getController(app) {
         const r = analyzeSource(src);
         ctl.result = { a: r.a, label: src.label, notes: src.note, approx: r.approx, exact: false, kind: src.kind };
       } catch (err) {
-        ctl.result = { a: null, label: "", notes: [`The histogram could not be computed: ${err.message}`], approx: false, exact: false };
+        ctl.result = { a: null, label: "", notes: [t("The histogram could not be computed: {message}", { message: err.message })], approx: false, exact: false };
       }
       listeners.forEach((l) => l.update(ctl.result));
       if (ctl.result.approx && src) {
@@ -62,7 +63,7 @@ export function getController(app) {
 }
 
 const CHANNELS = ["rgb", "luma", "r", "g", "b", "lab"];
-const TEXT = { rgb: "RGB", luma: "Lum", r: "R", g: "G", b: "B", lab: "L*" };
+const TEXT = { rgb: "RGB", luma: N_("Lum"), r: "R", g: "G", b: "B", lab: "L*" };
 const fmt = (n, p = 1) => (Number.isFinite(n) ? n.toFixed(p) : "0");
 
 export function createHistogramPanel(app) {
@@ -70,23 +71,23 @@ export function createHistogramPanel(app) {
   const pref = (k, d) => app.prefs[k] ?? d;
   let hover = null;
 
-  const canvas = h("canvas.of-hist__canvas", { tabindex: 0, role: "img", "aria-label": "Histogram" });
+  const canvas = h("canvas.of-hist__canvas", { tabindex: 0, role: "img", "aria-label": t("Histogram") });
   const readoutEl = h("div.of-hist__readout", { role: "status", "aria-live": "off" });
   const note = h("div.of-hist__note", { "aria-live": "polite" });
   const stats = h("dl.of-hist__stats");
   const table = h("div.of-hist__table");
-  const dataBtn = h("button.of-hist__tog", { type: "button", "aria-pressed": "false", title: "Show the histogram as a table" }, "Data");
+  const dataBtn = h("button.of-hist__tog", { type: "button", "aria-pressed": "false", title: t("Show the histogram as a table") }, t("Data"));
   const tablePane = h("div.of-hist__tablepane.hidden", table);
 
-  const source = selectField({ label: "Source", value: pref("histSource", "composite"), options: SOURCES, onChange: (v) => app.setPref("histSource", v) });
-  source.select.setAttribute("aria-label", "Histogram source");
+  const source = selectField({ label: t("Source"), value: pref("histSource", "composite"), options: SOURCES, onChange: (v) => app.setPref("histSource", v) });
+  source.select.setAttribute("aria-label", t("Histogram source"));
   const channel = segmented(CHANNELS.map((c) => ({ value: c, text: TEXT[c], label: CHANNEL_LABELS[c] })), pref("histChannel", "rgb"), (v) => {
     app.setPref("histChannel", v);
     paint();
   }, { cls: "of-hist__channels" });
 
   const tog = (label, title, key, onChange) => {
-    const b = h("button.of-hist__tog", { type: "button", title, "aria-pressed": String(!!pref(key, false)) }, label);
+    const b = h("button.of-hist__tog", { type: "button", title, "aria-pressed": String(!!pref(key, false)) }, t(label));
     b.addEventListener("click", () => {
       const on = b.getAttribute("aria-pressed") !== "true";
       b.setAttribute("aria-pressed", String(on));
@@ -94,17 +95,17 @@ export function createHistogramPanel(app) {
     });
     return b;
   };
-  const logBtn = tog("Log", "Logarithmic scale: makes small populations visible", "histLog", (v) => {
+  const logBtn = tog("Log", t("Logarithmic scale: makes small populations visible"), "histLog", (v) => {
     app.setPref("histLog", v);
     paint();
   });
-  const barsBtn = tog("Bars", "Draw bars instead of a smooth area", "histBars", (v) => {
+  const barsBtn = tog(t("Bars"), t("Draw bars instead of a smooth area"), "histBars", (v) => {
     app.setPref("histBars", v);
     paint();
   });
-  const clipS = tog("Shadows", "Show pixels with a clipped channel (0) in blue on the canvas", "histClipShadows", () => app.run("view.clipShadows"));
-  const clipH = tog("Highlights", "Show pixels with a clipped channel (255) in red on the canvas", "histClipHighlights", () => app.run("view.clipHighlights"));
-  const compactBtn = h("button.of-hist__tog", { type: "button", title: "Compact / detailed view", "aria-pressed": String(!!pref("histCompact", false)) }, "Compact");
+  const clipS = tog("Shadows", t("Show pixels with a clipped channel (0) in blue on the canvas"), "histClipShadows", () => app.run("view.clipShadows"));
+  const clipH = tog("Highlights", t("Show pixels with a clipped channel (255) in red on the canvas"), "histClipHighlights", () => app.run("view.clipHighlights"));
+  const compactBtn = h("button.of-hist__tog", { type: "button", title: t("Compact / detailed view"), "aria-pressed": String(!!pref("histCompact", false)) }, t("Compact"));
   const syncClip = () => {
     clipS.setAttribute("aria-pressed", String(!!app.prefs.histClipShadows));
     clipH.setAttribute("aria-pressed", String(!!app.prefs.histClipHighlights));
@@ -118,7 +119,7 @@ export function createHistogramPanel(app) {
     const c = !!pref("histCompact", false);
     el.classList.toggle("of-hist--compact", c);
     compactBtn.setAttribute("aria-pressed", String(c));
-    compactBtn.textContent = c ? "Detail" : "Compact";
+    compactBtn.textContent = c ? t("Detail") : t("Compact");
     paint();
   }
   compactBtn.addEventListener("click", () => {
@@ -141,8 +142,8 @@ export function createHistogramPanel(app) {
     const size = fitCanvas(canvas, compact ? 48 : 112);
     if (!r || !r.a) {
       drawHistogram(canvas, { series: [], size });
-      canvas.setAttribute("aria-label", "Histogram: no data");
-      note.textContent = r?.notes?.join(" ") || (app.doc ? "" : "Open a document to see its histogram.");
+      canvas.setAttribute("aria-label", t("Histogram: no data"));
+      note.textContent = r?.notes?.join(" ") || (app.doc ? "" : t("Open a document to see its histogram."));
       empty(stats);
       return;
     }
@@ -154,15 +155,15 @@ export function createHistogramPanel(app) {
     const text = describeHistogram(a, ch, r.label);
     canvas.setAttribute("aria-label", text);
     const bits = [...(r.notes || [])];
-    if (r.computing) bits.push("Computing exact values…");
-    else if (r.approx) bits.push(`Approximate: sampled from ${(LIVE_PIXELS / 1e6).toFixed(1)} MP of ${(pageArea(app.page) / 1e6).toFixed(1)} MP.`);
-    else if (r.exact) bits.push("Exact (full resolution).");
+    if (r.computing) bits.push(t("Computing exact values…"));
+    else if (r.approx) bits.push(t("Approximate: sampled from {sampled} MP of {total} MP.", { sampled: (LIVE_PIXELS / 1e6).toFixed(1), total: (pageArea(app.page) / 1e6).toFixed(1) }));
+    else if (r.exact) bits.push(t("Exact (full resolution)."));
     note.textContent = bits.join(" ");
     if (compact) {
-      readoutEl.textContent = `${CHANNEL_LABELS[ch]} · mean ${fmt(sum.mean, 0)} · median ${sum.median} · σ ${fmt(sum.stddev, 0)}`;
+      readoutEl.textContent = t("{channel} · mean {mean} · median {median} · σ {stddev}", { channel: t(CHANNEL_LABELS[ch]), mean: fmt(sum.mean, 0), median: sum.median, stddev: fmt(sum.stddev, 0) });
       return;
     }
-    if (hover == null) readoutEl.textContent = `Hover or use ←/→ for level, count and percentile. Source: ${r.label}.`;
+    if (hover == null) readoutEl.textContent = t("Hover or use ←/→ for level, count and percentile. Source: {label}.", { label: t(r.label) });
     else showReadout(hover);
     renderStats(sum, a);
     if (!tablePane.classList.contains("hidden")) renderTable(a, ch);
@@ -171,18 +172,18 @@ export function createHistogramPanel(app) {
   function renderStats(sum, a) {
     const clip = (v) => `${fmt(v, v > 0 && v < 0.1 ? 2 : 1)}%`;
     const items = [
-      ["Mean", fmt(sum.mean)], ["Median", sum.median], ["Std dev", fmt(sum.stddev)], ["Pixels", Math.round(sum.pixels).toLocaleString("en-US") + (a.sampled ? " ≈" : "")],
-      ["Min / Max", `${sum.min} / ${sum.max}`], ["Shadows clipped", clip(sum.shadowsClipped)], ["Highlights clipped", clip(sum.highlightsClipped)], ["1% / 99%", `${sum.p1} / ${sum.p99}`],
+      [N_("Mean"), fmt(sum.mean)], [N_("Median"), sum.median], [N_("Std dev"), fmt(sum.stddev)], [N_("Pixels"), Math.round(sum.pixels).toLocaleString(localeTag()) + (a.sampled ? " ≈" : "")],
+      [t("Min / Max"), `${sum.min} / ${sum.max}`], [N_("Shadows clipped"), clip(sum.shadowsClipped)], [N_("Highlights clipped"), clip(sum.highlightsClipped)], ["1% / 99%", `${sum.p1} / ${sum.p99}`],
     ];
     empty(stats);
-    for (const [k, v] of items) stats.append(h("div.of-hist__stat", h("dt", k), h("dd", { class: (k === "Shadows clipped" && sum.shadowsClipped >= 1) || (k === "Highlights clipped" && sum.highlightsClipped >= 1) ? "warn" : "" }, String(v))));
+    for (const [k, v] of items) stats.append(h("div.of-hist__stat", h("dt", t(k)), h("dd", { class: (k === "Shadows clipped" && sum.shadowsClipped >= 1) || (k === "Highlights clipped" && sum.highlightsClipped >= 1) ? "warn" : "" }, String(v))));
     const as = assess(a);
-    if (as.issues.length) stats.append(h("div.of-hist__assess", as.issues[0]));
+    if (as.issues.length) stats.append(h("div.of-hist__assess", tm(as.issues[0])));
   }
 
   function renderTable(a, ch) {
-    const sets = ch === "rgb" ? [["R", a.r], ["G", a.g], ["B", a.b]] : [[TEXT[ch], channelHistogram(a, ch)]];
-    const tbl = h("table", { "aria-label": `${CHANNEL_LABELS[ch]} histogram data` }, h("thead", h("tr", h("th", "Levels"), ...sets.map(([n]) => h("th", `${n} %`)))));
+    const sets = ch === "rgb" ? [["R", a.r], ["G", a.g], ["B", a.b]] : [[t(TEXT[ch]), channelHistogram(a, ch)]];
+    const tbl = h("table", { "aria-label": t("{channelLabels} histogram data", { channelLabels: t(CHANNEL_LABELS[ch]) }) }, h("thead", h("tr", h("th", t("Levels")), ...sets.map(([n]) => h("th", `${n} %`)))));
     const body = h("tbody");
     const binned = sets.map(([, hh]) => rebin(hh, 16));
     const totals = sets.map(([, hh]) => hh.reduce((s, v) => s + v, 0) || 1);
@@ -202,7 +203,7 @@ export function createHistogramPanel(app) {
     const rd = readout(channelHistogram(r.a, ch), level);
     let extra = "";
     if (ch === "rgb") extra = ` (R ${r.a.r[rd.level]} · G ${r.a.g[rd.level]} · B ${r.a.b[rd.level]})`;
-    readoutEl.textContent = `Level ${rd.level} · ${rd.count.toLocaleString("en-US")} px${extra} · ${fmt(rd.share, 2)}% · ${fmt(rd.percentile)}% at or below`;
+    readoutEl.textContent = t("Level {level} · {count} px{extra} · {share}% · {percentile}% at or below", { level: rd.level, count: rd.count.toLocaleString(localeTag()), extra, share: fmt(rd.share, 2), percentile: fmt(rd.percentile) });
   }
   canvas.addEventListener("pointermove", (e) => {
     hover = levelAt(e);

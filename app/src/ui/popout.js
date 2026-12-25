@@ -168,12 +168,12 @@ export async function popoutDoc(app, doc, { mode = "move", studio } = {}) {
     await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: target, saved: doc.saved, path: doc.path, untrusted: !!doc.untrusted && !doc.scriptsOk, bytes, mode }));
     registry.attachDoc(pid, id);
   } catch (err) {
-    app.toast(`The document could not be handed over: ${err.message}`, "danger", 6000);
+    app.toast(t("The document could not be handed over: {message}", { message: err.message }), "danger", 6000);
     return false;
   }
   if (!(await waitFor("adopted", id, 12000))) {
     await kvDelete(handoffKey(id));
-    app.toast("The new window did not take the document. It stays here.", "warning", 5000);
+    app.toast(t("The new window did not take the document. It stays here."), "warning", 5000);
     return false;
   }
   if (mode === "move") app.closeDoc(doc);
@@ -234,7 +234,7 @@ export async function bootPopout(app, params) {
   app.sessionKey = sessionKey(params.id);
   document.documentElement.classList.add("is-popout");
   if (params.studio && hasStudio(params.studio)) app.setStudio(params.studio);
-  if (params.doc && !(await adopt(app, params.doc))) app.toast("The document for this window could not be found.", "warning", 6000);
+  if (params.doc && !(await adopt(app, params.doc))) app.toast(t("The document for this window could not be found."), "warning", 6000);
   // closing: offer to return the documents to the main window; unsaved ones are also autosaved for recovery
   const normal = app.confirmQuit;
   app.confirmQuit = async () => {
@@ -257,14 +257,14 @@ export async function bootPopout(app, params) {
 }
 
 export async function returnToMain(app, { keepOpen = false } = {}) {
-  if (!me) return app.toast("This is the main window.", "primary", 2000);
+  if (!me) return app.toast(t("This is the main window."), "primary", 2000);
   for (const doc of [...app.docs]) {
     const id = newId();
     await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: docStudio(doc), saved: doc.saved, path: doc.path, bytes: await saveOfini(doc, { session: true }), mode: "move" }));
     post({ type: "return", id });
     if (!(await waitFor("adopted", id, 4000))) {
       await kvDelete(handoffKey(id));
-      app.toast("The main window did not answer. Keep this window open, or save the document.", "warning", 6000);
+      app.toast(t("The main window did not answer. Keep this window open, or save the document."), "warning", 6000);
       return false;
     }
     app.closeDoc(doc);
@@ -308,7 +308,7 @@ export async function recoverPopouts(app, onlyId) {
     }
     await kvDelete(key);
   }
-  if (n) app.toast(`Recovered ${n} unsaved document${n === 1 ? "" : "s"} from a closed window.`, "success", 4000);
+  if (n) app.toast(t("Recovered {n, plural, one {# unsaved document} other {# unsaved documents}} from a closed window.", { n }), "success", 4000);
   return n;
 }
 
@@ -342,7 +342,7 @@ export function installWindowing(app) {
     if (!isMessage(m)) return;
     for (const w of [...waiters]) if (w.type === m.type && w.id === m.id) w.done(true);
     if (m.type === "ping" && me) post({ type: "pong", id: me.id });
-    if (m.type === "return" && !me) adopt(app, m.id).catch((err) => app.toast(`A returned document could not be opened: ${err.message}`, "danger", 5000));
+    if (m.type === "return" && !me) adopt(app, m.id).catch((err) => app.toast(t("A returned document could not be opened: {message}", { message: err.message }), "danger", 5000));
     if (m.type === "closed" && !me) setTimeout(() => recoverPopouts(app, m.id), 800);
   };
 }
