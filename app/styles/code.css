@@ -291,7 +291,7 @@
 .of-vp { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; background: var(--of-bg-panel); border-bottom: 1px solid var(--of-border-soft); }
 .of-vp__row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .of-vp__preset { width: 172px; }
-.of-vp__zoom { width: 84px; }
+.of-vp__zoom { width: 104px; }
 .of-vp__unit { width: 112px; }
 .of-vp__size { display: inline-flex; align-items: center; gap: 2px; }
 .of-vp__num { box-sizing: border-box; width: 54px; height: 28px; padding: 0 4px; text-align: center; font: 500 12px var(--of-mono); color: var(--of-text); background: var(--of-bg-input); border: 1px solid var(--of-border); border-radius: var(--of-radius-sm); }
