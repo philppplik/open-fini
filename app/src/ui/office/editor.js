@@ -1554,8 +1554,28 @@ export class OfficeEditor {
     const html = dt.getData("text/html");
     const text = dt.getData("text/plain");
     if (html && !this.plainPaste) return this.pasteHtml(html);
-    if (text) this.insertText(text.replace(/\r\n?/g, "\n"), "Paste");
+    if (text) {
+      const sel = this.sel;
+      this.insertText(text.replace(/\r\n?/g, "\n"), "Paste");
+      if (!this.plainPaste) this.#offerMarkdown(text, sel);
+    }
     this.plainPaste = false;
+  }
+
+  /** Pasted text that is clearly Markdown stays as it is; a message offers to turn the marks into formatting. */
+  async #offerMarkdown(text, sel) {
+    const pasted = this.model;
+    const { looksLikeMarkdown, aiDocument } = await import("../../engine/office/ai-text.js");
+    if (!looksLikeMarkdown(text) || this.model !== pasted) return;
+    this.app.toast(t("The pasted text contains Markdown."), "primary", 9000, {
+      label: t("Format it"),
+      run: async () => {
+        if (this.model !== pasted) return this.app.toast(t("The document has changed since. Undo the paste and paste again."), "warning", 5000);
+        await this.app.run("edit.undo");
+        this.setSelection(sel);
+        this.insertFragment(aiDocument(text), "Paste", { own: true });
+      },
+    });
   }
 
   /** Pastes sanitized HTML (formatting, lists, tables and embedded images are kept). */
@@ -1565,8 +1585,8 @@ export class OfficeEditor {
     this.insertFragment(frag, "Paste");
   }
 
-  /** Inserts another document's blocks at the caret. */
-  insertFragment(frag, label = "Insert") {
+  /** Inserts another document's blocks at the caret. `own`: headings, lists and several paragraphs start on their own line. */
+  insertFragment(frag, label = "Insert", { own = false } = {}) {
     let m = { ...this.model, media: { ...this.model.media }, footnotes: { ...this.model.footnotes } };
     // bring media and footnotes along under fresh ids
     const mediaMap = new Map();
@@ -1589,8 +1609,10 @@ export class OfficeEditor {
     const inCell = pos.path.length > 1;
     if (blocks.every((b) => b.type === "paragraph") || inCell) {
       const paras = blocks.flatMap((b) => (b.type === "paragraph" ? [b] : b.type === "table" ? b.rows.flatMap((r) => r.cells.flatMap((c) => c.blocks)) : []));
-      if (paras.length === 1) {
-        const empty = !M.getBlock(m, pos.path).runs.length;
+      const empty = !M.getBlock(m, pos.path).runs.length;
+      const special = (q) => (q.style && q.style !== "Normal") || !!q.list;
+      const styled = (q) => (empty || (pos.offset === 0 && paras.length > 1)) && special(q); // at the start of a line a heading stays a heading
+      if (paras.length === 1 && !styled(paras[0]) && !(own && special(paras[0]))) {
         const r = M.insertInline(m, pos, paras[0].runs);
         // cut text pasted on an empty line brings its bookmark along
         if (empty && paras[0].bm) r.doc = M.setBlock(r.doc, pos.path, { ...M.getBlock(r.doc, pos.path), bm: paras[0].bm });
@@ -1600,7 +1622,15 @@ export class OfficeEditor {
       const p = M.getBlock(m, pos.path);
       const head = M.sliceRuns(p.runs, 0, pos.offset);
       const tail = M.sliceRuns(p.runs, pos.offset, Infinity);
-      const list = paras.map((q, k) => (k === 0 ? { ...p, runs: M.mergeRuns([...head, ...q.runs]), ...(!p.runs.length && q.bm ? { bm: q.bm } : {}) } : q));
+      const list = paras.map((q, k) => (k === 0 ? { ...(styled(q) ? q : p), runs: M.mergeRuns([...head, ...q.runs]), ...(!p.runs.length && q.bm ? { bm: q.bm } : {}) } : q));
+      if (own && !inCell && (paras.length > 1 || special(paras[0]))) {
+        if (head.length) list.splice(0, 1, { ...p, runs: head }, paras[0]);
+        if (tail.length) {
+          const at = pos.path[0];
+          m = M.updateContainer(m, pos.path, (l) => [...l.slice(0, at), ...list, { ...p, runs: tail }, ...l.slice(at + 1)]);
+          return this.commit(m, { label, sel: { path: [at + list.length - 1], offset: M.paraLength(list.at(-1)) } });
+        }
+      }
       const last = list[list.length - 1];
       const lastLen = M.paraLength(last);
       list[list.length - 1] = { ...last, runs: M.mergeRuns([...last.runs, ...tail]) };
