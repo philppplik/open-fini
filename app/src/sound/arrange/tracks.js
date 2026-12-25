@@ -8,7 +8,7 @@
 import { t, N_ } from "../../i18n/index.js";
 import { MASTER, own, trackList } from "../../engine/sound/model.js";
 
-export const ICONS = { pattern: "music-note-beamed", audio: "file-earmark-music", speech: "mic", bus: "diagram-2", master: "speaker" };
+export const ICONS = { pattern: "music-note-beamed", audio: "file-earmark-music", speech: "mic", bus: "diagram-2", master: "volume-up" };
 export const PALETTE = ["#5b8def", "#e0803a", "#3fa66b", "#c95fc0", "#d2a126", "#28a3b3", "#dd5a6c", "#8b7cf6", "#7f9a3b", "#b07a52"];
 export const COLOR_NAMES = [N_("Blue"), N_("Orange"), N_("Green"), N_("Pink"), N_("Yellow"), N_("Turquoise"), N_("Red"), N_("Violet"), N_("Olive"), N_("Brown")];
 

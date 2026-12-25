@@ -65,7 +65,7 @@ export function mountTransport(ws) {
   const run = (id) => () => ws.app.run(id);
   const toStart = iconButton({ icon: "anim-start", lib: "of", label: N_("Back to the Start"), shortcut: "Enter", onClick: () => ws.transport.seek(0) });
   const play = iconButton({ icon: "anim-play", lib: "of", label: N_("Play or Stop"), shortcut: "Space", cls: "of-sound-transport__play", onClick: () => ws.transport.toggle() });
-  const record = iconButton({ icon: "record-circle", label: N_("Record"), cls: "of-sound-transport__record", onClick: run("sound.record") });
+  const record = iconButton({ icon: "record", label: N_("Record"), cls: "of-sound-transport__record", onClick: run("sound.record") });
   const loop = iconButton({ icon: "repeat", label: N_("Loop the Selection"), shortcut: "L", onClick: run("sound.loop") });
   const click = iconButton({ icon: "stopwatch", label: N_("Metronome"), shortcut: "C", onClick: run("sound.metronome") });
   const bars = h("b.of-sound-transport__bars");

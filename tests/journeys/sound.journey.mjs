@@ -38,7 +38,7 @@ export const journeys = [
       await j.shot("card");
       const before = await j.eval(model);
       await j.click(".of-labscard sl-button[variant=primary]");
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 4, "the song after turning the studio on");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 4, "the song after turning the studio on");
       j.equal(await j.eval(model), before, "opening changes nothing");
     },
   },
@@ -51,14 +51,14 @@ export const journeys = [
       await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
       await j.shot("start");
       await j.click('[data-start="song"]');
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 4, "four tracks");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 4, "four tracks");
       await j.until(() => document.querySelectorAll(".of-sound-coming").length >= 2, "the panels");
       const first = await j.eval(model);
-      await j.click(".of-sound-tracks [role=option]");
+      await j.click(".of-sound-tracks [role=row]");
       await j.until(() => document.querySelector(".of-sound-details__name"), "the details");
       await j.shot("song");
       await j.run("sound.track.duplicate");
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 5, "the copy");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 5, "the copy");
       await j.key("Mod+Z");
       j.equal(await j.eval(model), first, "undo brings back the same song");
       await j.key("Mod+Shift+Z");
@@ -121,7 +121,7 @@ export const journeys = [
       const clips = () => JSON.stringify([window.openfini.doc.office.model, window.other.model].map((m) => [m.clips.c1.at, m.clips.c2.name]));
       await j.until(() => window.other.model.clips.c1.at === 3840, "my edit at the other person");
       j.equal(await j.eval(clips), '[[3840,"Theirs"],[3840,"Theirs"]]', "both edits are in both songs");
-      await j.until(() => [...document.querySelectorAll(".of-sound-clip")].some((c) => c.textContent === "Theirs"), "their edit on the screen");
+      await j.until(() => window.openfini.soundUI.timeline.clips("t2").some((x) => x.c.name === "Theirs"), "their edit on the screen");
       await j.eval(() => window.openfini.doc.undo());
       await j.until(() => window.other.model.clips.c1.at === 0, "my undo at the other person");
       j.equal(await j.eval(clips), '[[0,"Theirs"],[0,"Theirs"]]', "undo takes back only my step");

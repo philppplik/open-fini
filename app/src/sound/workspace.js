@@ -169,6 +169,7 @@ export function mountSound(host, doc, app) {
     destroy() {
       ws.deactivate();
       cancelAnimationFrame(raf);
+      clearTimeout(later);
       offs.forEach((off) => off());
       for (const p of parts.values()) p.destroy?.();
       runtime.dispose();
@@ -193,6 +194,7 @@ export function mountSound(host, doc, app) {
     }
   }
   let sending = null;
+  let later = 0;
   /**
    * Loads the engine before the first note is asked for, so it is heard at once. The audio device may only be opened
    * after a click or a key: right away when there was one, otherwise with the first one anywhere on the page.
@@ -242,7 +244,8 @@ export function mountSound(host, doc, app) {
       const next = { tracks: alive(s.tracks, m.tracks), clips: alive(s.clips, m.clips), solo: alive(s.solo, m.tracks) };
       if (Object.keys(next).some((k) => next[k] !== s[k])) ws.set(next);
       events.emit("model");
-      refresh().catch((err) => app.toast(err.message, "danger", 6000));
+      // a fader sends many changes a second; the engine follows every 40 ms
+      later ||= setTimeout(() => ((later = 0), refresh().catch((err) => app.toast(err.message, "danger", 6000))), 40);
     }),
     runtime.onProblem((p) => events.emit("problem", p)),
   ];

@@ -2,13 +2,12 @@
 import { t, N_ } from "../../i18n/index.js";
 
 const EFFECTS = {
-  eq: [N_("Equalizer"), "bar-chart", N_("Brighter or darker")], compressor: [N_("Compressor"), "arrows-collapse", N_("Evens out loud and quiet")], limiter: [N_("Limiter"), "shield-check", N_("Keeps loud parts from distorting")],
-  gate: [N_("Gate"), "door-closed", N_("Silences quiet noise between sounds")], reverb: [N_("Reverb"), "house", N_("Puts the sound in a room")], delay: [N_("Delay"), "repeat", N_("Echoes in time")],
-  saturation: [N_("Saturation"), "fire", N_("Warmth and grit")], chorus: [N_("Chorus"), "people", N_("Wide and floating")], filter: [N_("Filter"), "funnel", N_("Cuts highs or lows")], width: [N_("Stereo Width"), "arrows-expand-vertical", N_("Narrow or wide")],
+  eq: [N_("Equalizer"), N_("Brighter or darker")], compressor: [N_("Compressor"), N_("Evens out loud and quiet")], limiter: [N_("Limiter"), N_("Keeps loud parts from distorting")],
+  gate: [N_("Gate"), N_("Silences quiet noise between sounds")], reverb: [N_("Reverb"), N_("Puts the sound in a room")], delay: [N_("Delay"), N_("Echoes in time")],
+  saturation: [N_("Saturation"), N_("Warmth and grit")], chorus: [N_("Chorus"), N_("Wide and floating")], filter: [N_("Filter"), N_("Cuts highs or lows")], width: [N_("Stereo Width"), N_("Narrow or wide")],
 };
 export const effectName = (type) => (EFFECTS[type] ? t(EFFECTS[type][0]) : type);
-export const effectIcon = (type) => EFFECTS[type]?.[1] || "stars";
-export const effectHint = (type) => (EFFECTS[type] ? t(EFFECTS[type][2]) : "");
+export const effectHint = (type) => (EFFECTS[type] ? t(EFFECTS[type][1]) : "");
 
 const PARAMS = {
   tilt: N_("Dark to bright"), lowCut: N_("Cut lows below"), low: N_("Lows"), lowFreq: N_("Lows up to"), lowMid: N_("Low mids"), lowMidFreq: N_("Low mids at"), lowMidQ: N_("Low mids focus"), highMid: N_("High mids"), highMidFreq: N_("High mids at"), highMidQ: N_("High mids focus"), high: N_("Highs"), highFreq: N_("Highs from"), highCut: N_("Cut highs above"),

@@ -93,7 +93,7 @@ export function makeFader({ label, onInput }) {
   dragging(el, {
     start: () => (pos = place(value)),
     move(dx, dy, e) {
-      pos -= (dy / Math.max(1, el.clientHeight - cap.offsetHeight)) * (e.shiftKey ? 0.2 : 1);
+      pos -= (dy / Math.max(1, el.clientHeight)) * (e.shiftKey ? 0.2 : 1);
       const dB = levelAt(Math.max(0, Math.min(1, pos)));
       put(Math.abs(dB) < 0.25 && !e.shiftKey ? 0 : dB); // 0 dB is easy to hit
     },

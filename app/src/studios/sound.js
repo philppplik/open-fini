@@ -23,7 +23,7 @@ export const SOUND_STUDIO = {
   // Sounds (left), Details (right), and one of Pads, Steps and Mixer below the timeline
   top: ["sound-library", "sound-details"],
   bottom: ["sound-pads", "sound-steps", "sound-mixer"],
-  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps", "sound-mixer"]], sizes: { left: 216, right: 280, bottom: 220 } },
+  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps", "sound-mixer"]], sizes: { left: 216, right: 280, bottom: 260 } },
 };
 
 /** Menus of the Sound Studio (merged into ui/menus.js MENUS): the names; sound/index.js fills them on first use. */
