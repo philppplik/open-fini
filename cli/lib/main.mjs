@@ -579,6 +579,7 @@ export const COMMANDS = {
   proto: { summary: PROTO_SUMMARY, usage: "ofini proto <command> [options] <file...>", flags: {}, subcommands: PROTO_COMMANDS, run: null, examples: ["ofini proto tree app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto lint 'designs/*.ofini' --format sarif > lint.sarif", "ofini proto help render"] },
   layout: { summary: LAYOUT_SUMMARY, usage: "ofini layout <command> [options] <file>", flags: {}, subcommands: LAYOUT_COMMANDS, run: null, examples: ["ofini layout page-list book.ofini", "ofini help layout page-create"] },
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
+  studios: { summary: "What each studio is for, what it is not for, and how work moves between them", usage: "ofini studios [name]", flags: {}, run: cmdStudios, examples: ["ofini studios", "ofini studios world", "ofini studios --json"] },
   extension: { summary: EXTENSION_SUMMARY, usage: "ofini extension <command> [options]", flags: {}, subcommands: EXTENSION_COMMANDS, run: null, examples: ["ofini extension list", "ofini extension show code-maker", "ofini extension run code-maker kind=wifi network=Cafe password=secret -o wifi.svg"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
   setup: { ...SETUP_COMMAND, run: cmdSetup },
@@ -654,6 +655,17 @@ async function cmdHelp(flags, args, ctx) {
   if (sub && !subs[sub]) throw new UsageError(`Unknown command “${name} ${sub}”. Commands: ${Object.keys(subs).join(", ")}.`);
   if (ctx.out.json) ctx.out.data(name ? helpData(name, sub) : { commands: Object.fromEntries(Object.entries(COMMANDS).map(([k, v]) => [k, v.summary])), exitCodes: Object.fromEntries(EXIT_CODES) });
   else ctx.out.result(name ? commandHelp(ctx.out.c, name, sub) : generalHelp(ctx.out.c));
+  return 0;
+}
+
+async function cmdStudios(flags, args, ctx) {
+  const { studioRows } = await import("../../app/src/ai/studio-map.js");
+  const all = studioRows();
+  const rows = args[0] ? all.filter((s) => s.id === args[0].toLowerCase()) : all;
+  if (!rows.length) throw new UsageError(`Unknown studio “${args[0]}”. Studios: ${all.map((s) => s.id).join(", ")}.`);
+  if (ctx.out.json) return ctx.out.data({ studios: rows }), 0;
+  const { c } = ctx.out;
+  ctx.out.result(rows.map((s) => [`${c.bold(s.id)}: ${s.makes}`, ...s.notFor.map((n) => `  not ${n.what}: use ${n.use}`), ...s.goesTo.map((g) => `  to ${g.studio}: ${g.how}`)].join("\n")).join("\n\n"));
   return 0;
 }
 

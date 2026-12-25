@@ -262,7 +262,7 @@ export function powerTools(app, ctx) {
       return { matched: ids.length, ids: ids.slice(0, 200) };
     }),
 
-    tool("evaluate", "Runs a short JavaScript snippet in a sandbox (no network, no DOM of the app, time-limited) for math, color conversions, layout grids or data shaping. The snippet is an async function body with (args, openfini); `await openfini.call(name, args)` may call READ-ONLY OpenFini tools (e.g. query_layers). Return a JSON-serializable value. Use it instead of doing arithmetic in your head.", {
+    tool("evaluate", "Computes something with a short JavaScript snippet, optionally from the open document: math, colors, grids, data shaping. It changes nothing (to change the document in a loop use run_script). Sandboxed, no network, time-limited. The snippet is an async function body with (args, openfini); `await openfini.call(name, args)` may call READ-ONLY OpenFini tools (e.g. query_layers). Return a JSON-serializable value. Use it instead of doing arithmetic in your head.", {
       code: S.str("Function body, e.g. const cols = 3; return Array.from({length: cols}, (_, i) => 80 + i * 320);"),
       args: { type: "object", description: "Values passed in as `args`" },
       timeoutSeconds: S.num("Time limit (default 5, max 20)", { minimum: 1, maximum: 20 }),

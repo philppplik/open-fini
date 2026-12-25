@@ -3,7 +3,7 @@ import { tool, S } from "./helpers.js";
 
 export function metaTools(app, ctx) {
   const T = [
-    tool("search_knowledge", "Searches the user's knowledge base (attached files, notes, the open website project) and returns the best passages with their sources.", {
+    tool("search_knowledge", "Quick search in what belongs to this work: files attached to the chat, notes and the open website project. For the large library the user has built up, with passages to cite, use rag_search; for facts from outside, web_search.", {
       query: S.str("What to look for"), k: S.num("Number of passages (default 5)", { minimum: 1, maximum: 12 }),
     }, ["query"], async (a) => {
       if (!ctx.knowledge) return { results: [], note: "No knowledge base is available." };
@@ -74,7 +74,7 @@ export function metaTools(app, ctx) {
       return { answer: r.answer };
     }, { waitsForUser: true }),
 
-    tool("update_plan", "Shows the user a checklist of the steps you will take and their status. Update it as you progress on multi-step work.", {
+    tool("update_plan", "Shows the user a short checklist of the steps of one small job. For work with many parts use task_ledger: it also records what must be true at the end, is kept when the conversation is shortened, and is checked before the job counts as done.", {
       steps: { type: "array", items: { type: "object", properties: { text: { type: "string" }, status: { type: "string", enum: ["pending", "active", "done"] } }, required: ["text", "status"] }, minItems: 1, description: "Every step with its status" },
     }, ["steps"], (a) => {
       ctx.plan?.(a.steps);
