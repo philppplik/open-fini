@@ -15,7 +15,7 @@ import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
 import { ribbon, button, colorPicker, zoomControl, officeContextMenu, promptDialog } from "../toolkit/ui.js";
 import { drawDisplayList, CanvasPool } from "../../engine/backends/canvas.js";
-import { elementItems, inkOutline, rotationStemStart } from "./render.js";
+import { elementItems, inkOutline, rotationStemStart, wrapText, fitTextSize, stickyBox } from "./render.js";
 import { measureText } from "./app.js";
 import { pinNumbers } from "../../collab/anchors.js";
 import { elementAnchor, pointAnchor, resolvePin, clusterPins, isBoardAnchor, anchorElementId, isUnread } from "./comments.js";
@@ -46,7 +46,6 @@ const SEEN_KEY = "openfini.board.seen."; // + document id: { threadId: ms } (thi
 const GRID = 20;
 const ISO_GRID = { type: "isometric", size: GRID * 2, subdivisions: 1 };
 const HANDLE = 8;
-const BINDABLE = (e) => e && !M.LINEAR.includes(e.type) && !M.INK.includes(e.type);
 const CLIP_MARK = "openfini-board";
 const mod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
 
@@ -102,7 +101,8 @@ export function mountBoard(host, doc, app) {
     { id: "shapes", label: N_("Shapes"), items: TOOLS.slice(6, 11).map(toolBtn) },
     { id: "insert", label: N_("Insert"), items: TOOLS.slice(11, 15).map(toolBtn) },
     { id: "review", label: N_("Review"), items: [toolBtn(TOOLS[15]), sideBtn] },
-    { id: "style", label: N_("Style"), items: [strokePick.el, fillPick.el, fillSel, widthSel, dashSel, fontSel, roughBtn] },
+    { id: "style", label: N_("Style"), items: [strokePick.el, fillPick.el, fillSel, widthSel, dashSel, roughBtn] },
+    { id: "text", label: N_("Text"), items: [fontSel] },
     {
       id: "arrange",
       label: N_("Arrange"),
@@ -296,7 +296,10 @@ export function mountBoard(host, doc, app) {
   function paint() {
     frame = 0;
     if (destroyed) return;
-    if (sceneDirty) paintScene();
+    if (sceneDirty) {
+      paintScene();
+      editing?.place(); // the text field stays on its element while the board scrolls or zooms
+    }
     paintOverlay();
     placePins();
     if (laser.length) invalidate();
@@ -578,6 +581,8 @@ export function mountBoard(host, doc, app) {
   }
 
   // ------------------------------------------------------------------------------------------- creation helpers
+  /** Adds elements; what lies in a frame belongs to it and moves with it. */
+  const added = (m, els) => M.assignFrames(M.addElements(m, els), els.map((e) => e.id));
   function newEl(type, props) {
     const base = { page: page(), stroke: style.stroke, width: style.width, dash: style.dash, rough: style.rough, font: style.font };
     if (M.SHAPES.includes(type)) Object.assign(base, { fill: style.fill, fillStyle: style.fillStyle });
@@ -601,7 +606,12 @@ export function mountBoard(host, doc, app) {
   stage.addEventListener("dblclick", onDouble);
   stage.addEventListener("contextmenu", onContext);
 
+  const inEditor = (e) => !!editing?.ta.contains(e.target);
+  const groupOf = (el) => (el.group ? Object.values(prj.model.elements).filter((x) => x.group === el.group).map((x) => x.id) : [el.id]);
+
   function onDown(e) {
+    if (inEditor(e)) return; // a click into the text being written places the caret
+    delete stage.dataset.ring;
     if (editing) finishEditing();
     stage.focus({ preventScroll: true });
     if (e.pointerType === "pen") penSeen = true;
@@ -656,10 +666,14 @@ export function mountBoard(host, doc, app) {
         gesture = { kind: "connector", type: tool, pointer: e.pointerId, a: pt, b: pt, start: target ? { id: target.id } : null };
         break;
       }
-      case "text":
+      case "text": {
         gesture = null;
-        createText(pt);
+        const under = M.elementAt(m, page(), w[0], w[1], 6 / view.zoom);
+        setTool("select"); // one text per press of T: the next click finishes it and does not start another
+        if (under && !under.locked && (under.type === "text" || under.type === "sticky")) editText(under.id);
+        else createText(pt);
         break;
+      }
       case "sticky":
         gesture = null;
         createSticky(pt);
@@ -679,7 +693,9 @@ export function mountBoard(host, doc, app) {
   function startSelectGesture(e, s, w) {
     const m = prj.model;
     const f = selectionFrame();
-    const hd = f?.handles.find((x) => Math.abs(x.x - s[0]) <= HANDLE && Math.abs(x.y - s[1]) <= HANDLE);
+    const reach = e.pointerType === "touch" ? HANDLE * 2.5 : HANDLE;
+    const hd = f?.handles.filter((x) => Math.abs(x.x - s[0]) <= reach && Math.abs(x.y - s[1]) <= reach)
+      .sort((p, q) => Math.hypot(p.x - s[0], p.y - s[1]) - Math.hypot(q.x - s[0], q.y - s[1]))[0];
     if (hd && f.linear) {
       gesture = { kind: "endpoint", pointer: e.pointerId, id: f.linear.id, end: hd.id === "p0" ? 0 : -1, base: m };
       return;
@@ -688,20 +704,22 @@ export function mountBoard(host, doc, app) {
       gesture = hd.id === "rot" ? { kind: "rotate", pointer: e.pointerId, f, start: Math.atan2(w[1] - f.center[1], w[0] - f.center[0]), base: m } : { kind: "resize", pointer: e.pointerId, handle: hd.id, f, base: m };
       return;
     }
-    // inside the box of the current selection (also hollow shapes): drag it
+    // an element under the pointer comes first, also inside a selected frame or a wide selection; elsewhere in the box of
+    // the current selection (hollow shapes, gaps) the selection is dragged
     const inSel = f && !f.linear && !e.shiftKey && (() => {
       const [lx, ly] = M.rotate(w, f.center, -f.angle);
       return lx >= f.box.x && lx <= f.box.x + f.box.w && ly >= f.box.y && ly <= f.box.y + f.box.h;
     })();
-    const hit = inSel ? m.elements[[...sel][0]] : M.elementAt(m, page(), w[0], w[1], 6 / view.zoom);
+    const under = M.elementAt(m, page(), w[0], w[1], 6 / view.zoom);
+    const hit = under || (inSel ? m.elements[[...sel][0]] : null);
     if (hit) {
       if (e.shiftKey) {
         const ids = new Set(sel);
         const grp = M.expandSelection(m, [hit.id]).filter((id) => m.elements[id].group === hit.group || id === hit.id);
         for (const id of grp) ids.has(id) ? ids.delete(id) : ids.add(id);
         setSelection([...ids]);
-      } else if (!sel.has(hit.id)) setSelection(hit.group ? Object.values(m.elements).filter((x) => x.group === hit.group).map((x) => x.id) : [hit.id]);
-      gesture = { kind: "move", pointer: e.pointerId, start: w, base: m, ids: M.expandSelection(m, [...sel]), moved: false, dup: e.altKey };
+      } else if (!sel.has(hit.id)) setSelection(groupOf(hit));
+      gesture = { kind: "move", pointer: e.pointerId, start: w, base: m, ids: M.expandSelection(m, [...sel]), moved: false, dup: e.altKey, under: e.shiftKey ? null : under };
       return;
     }
     if (!e.shiftKey) setSelection([], { announce: false });
@@ -875,7 +893,7 @@ export function mountBoard(host, doc, app) {
       case "ink": {
         const pts = simplify(g.points, 0.6 / view.zoom);
         const el = newEl(g.type, { x: 0, y: 0, points: pts.map(([x, y, p]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(p * 100) / 100]) });
-        commit(g.type === "pen" ? "Draw" : "Highlight", M.addElements(m, [el]));
+        commit(g.type === "pen" ? "Draw" : "Highlight", added(m, [el]));
         break;
       }
       case "erase":
@@ -904,7 +922,7 @@ export function mountBoard(host, doc, app) {
           break;
         }
         const el = newEl(g.type, { points: [a, b], start: g.start, end: g.end && g.end.id !== g.start?.id ? g.end : null });
-        commit(g.type === "arrow" ? "Add Arrow" : "Add Line", M.addElements(m, [el]));
+        commit(g.type === "arrow" ? "Add Arrow" : "Add Line", added(m, [el]));
         setTool("select");
         setSelection([el.id]);
         break;
@@ -917,6 +935,7 @@ export function mountBoard(host, doc, app) {
       case "move":
         if (!g.moved) {
           draft = null;
+          if (g.under && sel.size > 1 && m.elements[g.under.id]) setSelection(groupOf(m.elements[g.under.id])); // a plain click picks one out of many
           break;
         }
         {
@@ -964,17 +983,7 @@ export function mountBoard(host, doc, app) {
     return M.elementAt(prj.model, page(), w[0], w[1], 6 / view.zoom) ? "move" : "";
   }
 
-  function bindTarget(m, w, except = null) {
-    const els = M.pageElements(m, page());
-    for (let i = els.length - 1; i >= 0; i--) {
-      const el = els[i];
-      if (el.id === except || el.id === "draft" || el.hidden || !BINDABLE(el)) continue;
-      const b = M.bounds(el);
-      const pad = 12 / view.zoom;
-      if (w[0] >= b.x - pad && w[0] <= b.x + b.w + pad && w[1] >= b.y - pad && w[1] <= b.y + b.h + pad) return el;
-    }
-    return null;
-  }
+  const bindTarget = (m, w, except = null) => M.bindTargetAt(m, page(), w[0], w[1], { pad: 12 / view.zoom, except });
 
   const snapAngle = (a, b) => {
     const ang = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / (Math.PI / 12)) * (Math.PI / 12);
@@ -1076,6 +1085,7 @@ export function mountBoard(host, doc, app) {
   }
 
   function onDouble(e) {
+    if (inEditor(e)) return;
     const w = toWorld(...eventPoint(e));
     const hit = M.elementAt(prj.model, page(), w[0], w[1], 6 / view.zoom);
     if (hit?.type === "portal" && prj.model.pages.some((p) => p.id === hit.target)) return gotoPage(hit.target);
@@ -1096,9 +1106,12 @@ export function mountBoard(host, doc, app) {
     const place = () => {
       const cur = model().elements[id] || el;
       const z = view.zoom;
-      const size = (frame ? 14 : cur.fontSize || 20) * z;
+      const measure = (s, sz) => measureText(s, sz, cur.font);
+      const wish = frame ? 14 : cur.fontSize || 20;
+      const size = (cur.type === "sticky" ? fitTextSize(ta.value, stickyBox(cur), wish, measure) : wish) * z;
       const fam = { hand: '"Comic Sans MS", "Segoe Print", cursive', sans: "Helvetica, Arial, sans-serif", serif: "Georgia, serif", mono: '"Courier New", monospace' }[frame ? "sans" : cur.font] || "sans-serif";
       let box;
+      let top = 0; // the text of shapes and notes is centered, also while it is written
       if (cur.type === "text") {
         const tb = M.textBox(ta.value || " ", cur.fontSize, (s, sz) => measureText(s, sz, cur.font));
         box = { x: cur.x, y: cur.y, w: Math.max(tb.w + cur.fontSize, 40), h: tb.h + 4 };
@@ -1109,11 +1122,13 @@ export function mountBoard(host, doc, app) {
         const nx = pts[Math.min(pts.length - 1, Math.floor((pts.length - 1) / 2) + 1)];
         box = { x: (mid[0] + nx[0]) / 2 - 80, y: (mid[1] + nx[1]) / 2 - size / z, w: 160, h: (size / z) * 2 };
       } else {
-        const pad = cur.type === "sticky" ? 12 : 8;
-        box = { x: cur.x + pad, y: cur.y + pad, w: cur.w - pad * 2, h: cur.h - pad * 2 };
+        const k = { ellipse: 0.15, diamond: 0.22 }[cur.type];
+        const [px, py] = cur.type === "sticky" ? [12, 12] : k ? [cur.w * k, cur.h * k] : [8, 6];
+        box = { x: cur.x + px, y: cur.y + py, w: cur.w - px * 2, h: cur.h - py * 2 };
+        top = Math.max(0, (box.h - (wrapText(ta.value, box.w, size / z, measure).length * size * 1.25) / z) / 2);
       }
       const [sx, sy] = toScreen(box.x, box.y);
-      Object.assign(ta.style, { left: `${sx}px`, top: `${sy}px`, width: `${box.w * z}px`, height: `${box.h * z}px`, fontSize: `${size}px`, fontFamily: fam, color: cur.type === "sticky" ? "#1e1e1e" : frame ? "#868e96" : cur.stroke, textAlign: cur.type === "text" ? cur.align || "left" : frame ? "left" : "center", transform: cur.angle && !M.LINEAR.includes(cur.type) ? `rotate(${cur.angle}rad)` : "", transformOrigin: `${(cur.x + cur.w / 2 - box.x) * z}px ${(cur.y + cur.h / 2 - box.y) * z}px` });
+      Object.assign(ta.style, { left: `${sx}px`, top: `${sy}px`, width: `${box.w * z}px`, height: `${box.h * z}px`, paddingTop: `${top * z}px`, fontSize: `${size}px`, fontFamily: fam, color: cur.type === "sticky" ? "#1e1e1e" : frame ? "#868e96" : cur.stroke, textAlign: frame ? "left" : cur.align || (cur.type === "text" ? "left" : "center"), transform: cur.angle && !M.LINEAR.includes(cur.type) ? `rotate(${cur.angle}rad)` : "", transformOrigin: `${(cur.x + cur.w / 2 - box.x) * z}px ${(cur.y + cur.h / 2 - box.y) * z}px` });
     };
     ta.addEventListener("input", place);
     ta.addEventListener("keydown", (e) => {
@@ -1153,7 +1168,8 @@ export function mountBoard(host, doc, app) {
     const patch = el.type === "frame" ? { name: text || t("Frame") } : { text };
     if (el.type === "text") Object.assign(patch, M.textBox(text, el.fontSize, (s, sz) => measureText(s, sz, el.font)));
     if ((el.type === "frame" ? el.name : el.text) === text && !ed.created) return invalidate(true);
-    commit(ed.created ? "Add Text" : "Edit Text", M.updateElements(base, { [el.id]: patch }));
+    const next = M.updateElements(base, { [el.id]: patch });
+    commit(ed.created ? "Add Text" : "Edit Text", ed.created ? M.assignFrames(next, [el.id]) : next);
   }
 
   // ------------------------------------------------------------------------------------------- keyboard
@@ -1182,6 +1198,7 @@ export function mountBoard(host, doc, app) {
       return;
     }
     if (e.altKey) return;
+    if (k === "Escape" && gesture) return done(), cancelGesture(); // Escape takes back what is being drawn or dragged
     if (k === "Delete" || k === "Backspace") return done(), deleteSelection();
     if (k === "Escape") return done(), sel.size ? setSelection([]) : setTool("select");
     if (k === "Enter" && ids.length === 1) return done(), editText(ids[0]);
@@ -1196,7 +1213,10 @@ export function mountBoard(host, doc, app) {
     const tl = TOOLS.find((x) => x.key === k.toUpperCase());
     if (tl && !e.shiftKey) return done(), setTool(tl.id);
   });
+  // the focus frame is for people who arrive with the Tab key; shortcuts and clicks do not draw it around the board
+  stage.addEventListener("blur", () => delete stage.dataset.ring);
   stage.addEventListener("keyup", (e) => {
+    if (e.key === "Tab" && e.target === stage) stage.dataset.ring = "1";
     if (e.key === " ") {
       spaceDown = false;
       delete stage.dataset.space;
@@ -1292,12 +1312,12 @@ export function mountBoard(host, doc, app) {
       const els = Object.values(src.elements);
       const box = M.unionBounds(els) || { x: 0, y: 0, w: 0, h: 0 };
       const moved = els.map((x) => ({ ...x, page: page(), z: "", id: M.newId(), x: x.x + at[0] - box.x - box.w / 2, y: x.y + at[1] - box.y - box.h / 2, start: null, end: null }));
-      commit("Paste", M.addElements({ ...m, media: { ...m.media, ...src.media } }, moved));
+      commit("Paste", added({ ...m, media: { ...m.media, ...src.media } }, moved));
       setSelection(moved.map((x) => x.id));
       return;
     }
     const el = newEl("text", { x: at[0], y: at[1], text: text.slice(0, 5000), ...M.textBox(text.slice(0, 5000), style.fontSize, (s, sz) => measureText(s, sz, style.font)) });
-    commit("Paste", M.addElements(m, [el]));
+    commit("Paste", added(m, [el]));
     setSelection([el.id]);
   }
 
@@ -1335,7 +1355,7 @@ export function mountBoard(host, doc, app) {
     const c = at || toWorld(size.w / 2 + i * 24, size.h / 2 + i * 24);
     const m = prj.model;
     const el = newEl("image", { x: c[0] - w / 2, y: c[1] - hh / 2, w, h: hh, media: id, stroke: null, fill: null });
-    commit("Insert Image", M.addElements({ ...m, media: { ...m.media, [id]: { id, mime: file.type || "image/png", name: file.name || "", w: natural[0], h: natural[1], bytes } } }, [el]));
+    commit("Insert Image", added({ ...m, media: { ...m.media, [id]: { id, mime: file.type || "image/png", name: file.name || "", w: natural[0], h: natural[1], bytes } } }, [el]));
     setTool("select");
     setSelection([el.id]);
   }
@@ -1362,7 +1382,7 @@ export function mountBoard(host, doc, app) {
       extra.target = r.page;
     }
     const el = newEl(kind, { x: c[0] - w / 2, y: c[1] - hh / 2, w, h: hh, ...props, ...extra });
-    commit(kind === "portal" ? "Add Sub-board" : "Insert", M.addElements(m, [el]));
+    commit(kind === "portal" ? "Add Sub-board" : "Insert", added(m, [el]));
     setTool("select");
     setSelection([el.id]);
   }
@@ -1495,9 +1515,10 @@ export function mountBoard(host, doc, app) {
 
   // ------------------------------------------------------------------------------------------- context menu
   function onContext(e) {
+    if (inEditor(e)) return e.stopPropagation(); // the text field keeps its own menu (spelling, paste)
     const w = toWorld(...eventPoint(e));
     const hit = M.elementAt(prj.model, page(), w[0], w[1], 6 / view.zoom);
-    if (hit && !sel.has(hit.id)) setSelection(hit.group ? Object.values(prj.model.elements).filter((x) => x.group === hit.group).map((x) => x.id) : [hit.id]);
+    if (hit && !sel.has(hit.id)) setSelection(groupOf(hit));
     if (!hit) setSelection([]);
     officeContextMenu(app, e, "office-board", { doc, board: inst, at: w, element: hit?.id || null });
   }

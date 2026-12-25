@@ -45,6 +45,11 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
+  its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows
+  the board when you scroll, and gets smaller when a note is full; `Escape` takes back a drag; what you draw or insert
+  in a frame moves with it; aligning keeps groups and frames together; style controls stay in the bar beside an open
+  panel; the focus frame shows only for the Tab key.
 - Desktop builds can update themselves from this version on: update files are signed, and a beta finds the next stable release. A stable release without update files is no longer reported as a failed check ([docs](docs/updates.md#pre-releases)).
 - The voice bar covers nothing any more: the studio above makes room for it, so the message box and the place where the assistant is working stay visible, also in narrow windows ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app)).
 - **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
