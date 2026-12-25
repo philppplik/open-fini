@@ -38,7 +38,7 @@ function row(open) {
       set(more, [item.detail, p === null ? "" : `${Math.round(p * 100)} %`, ran >= LONG ? clock(ran) : "", others ? `+${others}` : ""].filter(Boolean).join(" · "));
       x.hidden = !item.cancel;
       x.disabled = item.stopping;
-      const label = t("Cancel: {what}", { what: item.label });
+      const label = t("Cancel: {what}", { what: /* i18n-ignore: translated by whoever reports the work */ item.label });
       if (x.title !== label) (x.title = label), x.setAttribute("aria-label", label);
     },
   };

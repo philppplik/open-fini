@@ -25,12 +25,13 @@
  */
 
 /** @type {FileType[]} */
+import { t, N_ } from "../i18n/index.js";
 export const FILE_TYPES = [
   { id: "document", name: "OpenFini Document", ext: ["ofini"], mime: "application/x-openfini", role: "Editor", own: true, kind: "document" },
   { id: "extension", name: "OpenFini Extension", ext: ["ofext"], mime: "application/x-openfini-extension", role: "Editor", own: true, kind: "extension" },
-  { id: "vsix", name: "VS Code Extension", ext: ["vsix"], mime: "application/vsix", role: "Viewer", own: false, kind: "extension" },
+  { id: "vsix", name: N_("VS Code Extension"), ext: ["vsix"], mime: "application/vsix", role: "Viewer", own: false, kind: "extension" },
   { id: "psd", name: "Photoshop Document", ext: ["psd"], mime: "image/vnd.adobe.photoshop", role: "Editor", own: false, kind: "import" },
-  { id: "psb", name: "Photoshop Large Document", ext: ["psb"], mime: "image/vnd.adobe.photoshop-large", role: "Viewer", own: false, kind: "import" },
+  { id: "psb", name: N_("Photoshop Large Document"), ext: ["psb"], mime: "image/vnd.adobe.photoshop-large", role: "Viewer", own: false, kind: "import" },
   { id: "idml", name: "InDesign Markup", ext: ["idml"], mime: "application/vnd.adobe.indesign-idml-package", role: "Viewer", own: false, kind: "import" },
   { id: "svg", name: "SVG Image", ext: ["svg"], mime: "image/svg+xml", role: "Editor", own: false, kind: "image" },
   { id: "png", name: "PNG Image", ext: ["png"], mime: "image/png", role: "Editor", own: false, kind: "image" },
@@ -44,16 +45,16 @@ export const FILE_TYPES = [
   { id: "ora", name: "OpenRaster Image", ext: ["ora"], mime: "image/openraster", role: "Editor", own: false, kind: "import" },
   { id: "kra", name: "Krita Document", ext: ["kra"], mime: "application/x-krita", role: "Viewer", own: false, kind: "import" },
   { id: "gpl", name: "GIMP Palette", ext: ["gpl"], mime: "application/x-gimp-palette", role: "Viewer", own: false, kind: "import" },
-  { id: "ase", name: "Adobe Swatch Exchange", ext: ["ase"], mime: "application/vnd.adobe.ase", role: "Viewer", own: false, kind: "import" },
+  { id: "ase", name: N_("Adobe Swatch Exchange"), ext: ["ase"], mime: "application/vnd.adobe.ase", role: "Viewer", own: false, kind: "import" },
   { id: "aco", name: "Photoshop Swatches", ext: ["aco"], mime: "application/vnd.adobe.aco", role: "Viewer", own: false, kind: "import" },
   { id: "pdf", name: "PDF Document", ext: ["pdf"], mime: "application/pdf", role: "Viewer", own: false, kind: "import" },
   { id: "ai", name: "Illustrator Artwork", ext: ["ai"], mime: "application/vnd.adobe.illustrator", role: "Viewer", own: false, kind: "foreign" },
-  { id: "afdesign", name: "Affinity Designer Document", ext: ["afdesign"], mime: "application/x-affinity-designer", role: "Viewer", own: false, kind: "foreign" },
-  { id: "afphoto", name: "Affinity Photo Document", ext: ["afphoto"], mime: "application/x-affinity-photo", role: "Viewer", own: false, kind: "foreign" },
-  { id: "afpub", name: "Affinity Publisher Document", ext: ["afpub"], mime: "application/x-affinity-publisher", role: "Viewer", own: false, kind: "foreign" },
+  { id: "afdesign", name: N_("Affinity Designer Document"), ext: ["afdesign"], mime: "application/x-affinity-designer", role: "Viewer", own: false, kind: "foreign" },
+  { id: "afphoto", name: N_("Affinity Photo Document"), ext: ["afphoto"], mime: "application/x-affinity-photo", role: "Viewer", own: false, kind: "foreign" },
+  { id: "afpub", name: N_("Affinity Publisher Document"), ext: ["afpub"], mime: "application/x-affinity-publisher", role: "Viewer", own: false, kind: "foreign" },
   { id: "docx", name: "Word Document", ext: ["docx"], mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", role: "Editor", own: false, kind: "office" },
   { id: "odt", name: "OpenDocument Text", ext: ["odt"], mime: "application/vnd.oasis.opendocument.text", role: "Editor", own: false, kind: "office" },
-  { id: "rtf", name: "Rich Text Document", ext: ["rtf"], mime: "application/rtf", role: "Editor", own: false, kind: "office" },
+  { id: "rtf", name: N_("Rich Text Document"), ext: ["rtf"], mime: "application/rtf", role: "Editor", own: false, kind: "office" },
   { id: "xlsx", name: "Excel Workbook", ext: ["xlsx"], mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", role: "Editor", own: false, kind: "office" },
   { id: "ods", name: "OpenDocument Spreadsheet", ext: ["ods"], mime: "application/vnd.oasis.opendocument.spreadsheet", role: "Editor", own: false, kind: "office" },
   { id: "pptx", name: "PowerPoint Presentation", ext: ["pptx"], mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", role: "Editor", own: false, kind: "office" },
@@ -117,12 +118,12 @@ export function tauriAssociations({ windows = false } = {}) {
  */
 export function describeSupportedTypes() {
   const OPENS = {
-    document: "Opens as an OpenFini document.",
-    image: "Opens as an image document.",
-    import: "Converted on open (layers, pages and text are kept where the format allows).",
-    code: "Opens in the Code studio.",
-    office: "Opens in the Office studio (the Office Suite app for its kind).",
-    foreign: "Explains how to export the file into an open format first.",
+    document: t("Opens as an OpenFini document."),
+    image: t("Opens as an image document."),
+    import: t("Converted on open (layers, pages and text are kept where the format allows)."),
+    code: t("Opens in the Code studio."),
+    office: t("Opens in the Office studio (the Office Suite app for its kind)."),
+    foreign: t("Explains how to export the file into an open format first."),
     extension: "Extension package.",
   };
   return FILE_TYPES.map((t) => ({ id: t.id, name: t.name, extensions: t.ext.map((e) => `.${e}`), opens: OPENS[t.kind], owned: t.own }));
@@ -139,10 +140,10 @@ export function defaultAppsInstructions(os) {
     case "windows":
       return "Right-click a file, choose Open with, then Choose another app, pick OpenFini and tick Always. Or open Settings, Apps, Default apps, search for OpenFini and assign the types.";
     case "macos":
-      return "Select a file in Finder, press Command-I, choose OpenFini under Open with and click Change All.";
+      return t("Select a file in Finder, press Command-I, choose OpenFini under Open with and click Change All.");
     case "linux":
       return "Right-click a file in your file manager, choose Properties, Open With, select OpenFini and set it as default (or run xdg-mime default openfini.desktop <mime type>).";
     default:
-      return "Install OpenFini as an app (browser menu, Install), then use your system's Open with menu. Chromium based browsers offer OpenFini for the registered file types.";
+      return t("Install OpenFini as an app (browser menu, Install), then use your system's Open with menu. Chromium based browsers offer OpenFini for the registered file types.");
   }
 }

@@ -2,7 +2,7 @@
 // MCP "Sign in" controls. Logic is in vibe/account-auth.js (glue) and ai/openai-account.js, ai/mcp-oauth.js (pure).
 // Public API: createAccountForm, createMcpSignInRow.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { platform } from "../../platform/index.js";
 import { iconEl } from "../toolbox.js";
@@ -31,7 +31,7 @@ export function createAccountForm(vs, existing, close) {
     try {
       await fn();
     } catch (err) {
-      say(false, err.message);
+      say(false, tm(err.message));
     }
   };
   const draw = async () => {
@@ -109,7 +109,7 @@ export function createMcpSignInRow(vs, srv, statusEl, rerender) {
                 rerender();
               }
             } catch (e) {
-              statusEl.textContent = e.message;
+              statusEl.textContent = tm(e.message);
             }
           } }, t("Sign in")),
     );

@@ -14,6 +14,7 @@
 //   searchWithCitations(index, query, k) → { results: [{ n, source, title, line, char, chunk, score, text }], cite }
 
 // maxDocumentBytes: files read by a loader engine (PDF); their extracted text counts toward maxTotalBytes
+import { t } from "../i18n/index.js";
 export const SOURCE_CAPS = Object.freeze({ maxFiles: 300, maxFileBytes: 2 * 1024 * 1024, maxDocumentBytes: 50 * 1024 * 1024, maxTotalBytes: 20 * 1024 * 1024, maxMillis: 60_000 });
 
 const TEXT_EXT = /\.(txt|md|markdown|mdx|rst|adoc|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|json|jsonc|ya?ml|toml|ini|cfg|conf|xml|svg|csv|tsv|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|ps1|sql|lua|r|tex|bib|log|vue|svelte)$/i;
@@ -76,11 +77,11 @@ export async function addFiles(index, files, { prefix = "file", kind = "file", o
     if (!isTextPath(f.path)) {
       const loader = f.bytes && loaderFor?.(f.path);
       if (!loader) {
-        skipped.push({ path: f.path, reason: "not a text file" });
+        skipped.push({ path: f.path, reason: t("not a text file") });
         continue;
       }
       if (f.bytes.length > SOURCE_CAPS.maxDocumentBytes) {
-        skipped.push({ path: f.path, reason: "larger than 50 MiB" });
+        skipped.push({ path: f.path, reason: t("larger than 50 MiB") });
         continue;
       }
       let doc;
@@ -93,7 +94,7 @@ export async function addFiles(index, files, { prefix = "file", kind = "file", o
       const text = String(doc?.text ?? "");
       for (const s of doc?.skipped || []) skipped.push({ path: `${f.path} p.${s.page}`, reason: s.reason });
       if (!text.trim()) {
-        skipped.push({ path: f.path, reason: "no text found (scanned pages need an OCR engine)" });
+        skipped.push({ path: f.path, reason: t("no text found (scanned pages need an OCR engine)") });
         continue;
       }
       if (total + text.length > SOURCE_CAPS.maxTotalBytes) {
@@ -109,7 +110,7 @@ export async function addFiles(index, files, { prefix = "file", kind = "file", o
     }
     const size = f.bytes ? f.bytes.length : String(f.text ?? "").length;
     if (size > SOURCE_CAPS.maxFileBytes) {
-      skipped.push({ path: f.path, reason: "larger than 2 MiB" });
+      skipped.push({ path: f.path, reason: t("larger than 2 MiB") });
       continue;
     }
     if (total + size > SOURCE_CAPS.maxTotalBytes) {
@@ -118,7 +119,7 @@ export async function addFiles(index, files, { prefix = "file", kind = "file", o
     }
     const text = f.text ?? new TextDecoder().decode(f.bytes);
     if (!text.trim() || /\u0000/.test(text.slice(0, 4096))) {
-      skipped.push({ path: f.path, reason: "empty or binary" });
+      skipped.push({ path: f.path, reason: t("empty or binary") });
       continue;
     }
     total += size;

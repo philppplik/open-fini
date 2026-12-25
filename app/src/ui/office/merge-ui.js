@@ -176,7 +176,7 @@ function createBar(app, ws) {
 function finishDialog(app, ws, data, missing) {
   const n = data.records.length;
   const f = (label, input) => h("label.of-ofield", h("span", label), input);
-  const select = (list, props = {}) => h("select.of-oinput", props, list.map(([v, label]) => h("option", { value: v }, label)));
+  const select = (list, props = {}) => h("select.of-oinput", props, list.map(([v, label]) => h("option", { value: v }, t(label))));
   const out = select([["pdf", t("One PDF, ready to print")], ["doc", t("One new document to edit")], ["pdfs", t("A PDF for each letter (ZIP)")], ["docx", t("A Word document for each letter (ZIP)")]]);
   const from = h("input.of-oinput", { type: "number", min: 1, max: n, value: 1 });
   const to = h("input.of-oinput", { type: "number", min: 1, max: n, value: n });

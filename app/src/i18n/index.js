@@ -7,6 +7,8 @@
 //   t(text, params?) / t(id, defaultText, params?)   translate + format (ICU-lite, see format.js)
 //   N_(text)                                          marks a string for extraction without translating it now
 //                                                     (use for static data; call t(value) at render time)
+//   tm(message)                                       translates a finished English message (an error, a step name): looks for
+//                                                     its text, then for a catalog entry whose placeholders fit
 //   initI18n({ pref, osLocale, search, languages })   detect + load the active locale (call once at boot; returns detection info)
 //   ready                                              promise resolved when the first locale finished loading
 //   locale() / localeTag() / detected()               active code ("de"), full tag ("de-DE"), { locale, source }
@@ -46,11 +48,23 @@ export function t(a, b, c) {
   }
   if (showKeys) return String(key);
   let msg = def;
+  // the text of an error is English (it is also logged and searched): translated here, where it is shown
+  if (params && active !== SOURCE_LOCALE) for (const k of ["message", "error", "reason"]) if (typeof params[k] === "string") params = { ...params, [k]: tm(params[k]) };
   if (active !== SOURCE_LOCALE) {
     const hit = catalog[key];
     if (typeof hit === "string" && hit) msg = hit;
   }
   return formatMessage(msg, params, active);
+}
+
+let finished = null; // finds the template of a finished message (./finished.js, loaded with the first translated language)
+
+/** Translates a message that was put together in English ("“a.txt” is a file."): errors, warnings and undo step names. */
+export function tm(message) {
+  if (typeof message !== "string") return message == null ? "" : String(message);
+  if (active === SOURCE_LOCALE || showKeys) return message;
+  if (typeof catalog[message] === "string") return t(message);
+  return finished?.(message, catalog, active, tm) ?? message;
 }
 
 export const locale = () => active;
@@ -119,7 +133,7 @@ export async function initI18n(opts = {}) {
 }
 
 async function activate(code) {
-  catalog = await loadCatalog(code);
+  [catalog] = await Promise.all([loadCatalog(code), code === SOURCE_LOCALE ? null : (finished ? null : import("./finished.js").then((m) => (finished = m.finished), () => null))]);
   const changed = active !== code;
   active = code;
   applyDocument(code);

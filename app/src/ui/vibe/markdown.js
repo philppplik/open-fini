@@ -1,4 +1,5 @@
 // A small, safe Markdown renderer for assistant messages (builds DOM nodes, never injects HTML).
+import { t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { openLink } from "../links.js";
 
@@ -49,8 +50,8 @@ export function renderMarkdown(src) {
       while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
       i++;
       const pre = h("pre", h("code", code.join("\n")));
-      const copy = h("button.of-md__copy", { type: "button", "aria-label": "Copy code" }, "Copy");
-      copy.addEventListener("click", () => navigator.clipboard?.writeText(code.join("\n")).then(() => (copy.textContent = "Copied")));
+      const copy = h("button.of-md__copy", { type: "button", "aria-label": t("Copy code") }, t("Copy"));
+      copy.addEventListener("click", () => navigator.clipboard?.writeText(code.join("\n")).then(() => (copy.textContent = t("Copied"))));
       pre.append(copy);
       if (fence[1]) pre.dataset.lang = fence[1];
       root.append(pre);

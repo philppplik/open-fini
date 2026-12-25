@@ -3,7 +3,7 @@
 // preference; the password lives in this device's key store (ui/code/secrets.js), never in a document or a log.
 // Browsers and the PWA cannot open mail connections: the dialog says so and offers to save the file instead.
 import { h, formatBytes } from "../core/util.js";
-import { t, N_ } from "../i18n/index.js";
+import { t, N_, tm } from "../i18n/index.js";
 import { openDialog } from "./dialogs.js";
 
 const SECRET = "smtp:default";
@@ -92,7 +92,7 @@ export async function sendByEmailDialog(app, files, { fallbackSave } = {}) {
     try {
       status.textContent = await run((target) => net.smtpTest(target));
     } catch (e) {
-      status.textContent = e.message;
+      status.textContent = tm(e.message);
     } finally {
       testBtn.disabled = false;
     }
@@ -129,7 +129,7 @@ export async function sendByEmailDialog(app, files, { fallbackSave } = {}) {
             close();
             app.toast(msg || t("Sent."), "success", 3000);
           } catch (e) {
-            status.textContent = e.message;
+            status.textContent = tm(e.message);
             if (/sender/i.test(e.message)) account.open = true;
           } finally {
             btns.forEach((b) => (b.disabled = false));

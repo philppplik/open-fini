@@ -17,7 +17,7 @@
 //     .follow(memberId|null) .jump(link) .status()
 // Invariants: invite codes and secrets are never logged or stored; every received file needs a click before it is
 // opened or saved; nothing here runs before the user opens Collaboration.
-import { t } from "../../i18n/index.js";
+import { t, localeTag } from "../../i18n/index.js";
 import { log } from "../../core/log.js";
 import { kvGet, kvSet, kvDelete } from "../../core/storage.js";
 import { saveOfini, loadOfini } from "../../core/ofini.js";
@@ -261,8 +261,8 @@ class CollabController {
       const choice = await confirmDialog({
         title: "Share with collaboration room",
         message: live ? t("Share “{name}” with the room? A linked live document is edited together by everyone with the Editor role (beta); a copy is a snapshot others can open on their own.", { name: doc.name }) : t("Share “{name}” with the room as a copy? This kind of document is not edited live.", { name: doc.name }),
-        ok: live ? "Share live" : "Share a copy",
-        extra: live ? "Share a copy" : undefined,
+        ok: live ? t("Share live") : t("Share a copy"),
+        extra: live ? t("Share a copy") : undefined,
       });
       if (!choice) return;
       mode = choice === true && live ? "live" : "copy";
@@ -688,7 +688,7 @@ class CollabController {
 
   async saveVersion(doc, { name = "", note = "", auto = false, reason, agent } = {}) {
     const bytes = await saveOfini(doc);
-    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString()), note, author: agent?.name || (this.session?.profile || this.profile()).nick, auto, reason, by: agent?.chat, bytes, thumb: await thumbOf(bytes) });
+    const meta = await this.versions.add({ docId: doc.id, docName: doc.name, name: name || (auto ? t("Automatic snapshot") : new Date().toLocaleString(localeTag())), note, author: agent?.name || (this.session?.profile || this.profile()).nick, auto, reason, by: agent?.chat, bytes, thumb: await thumbOf(bytes) });
     this.changed("versions");
     return meta;
   }
@@ -776,7 +776,7 @@ class CollabController {
         return open;
       }
       if (mode === "copy") doc.id = `d_${randomB64u(6)}`;
-      if (!doc.name || doc.name === "Untitled") doc.name = transfer.name.replace(/\.ofini$/i, "");
+      if (!doc.name || ["Untitled", t("Untitled")].includes(doc.name)) doc.name = transfer.name.replace(/\.ofini$/i, "");
       doc.saved = false;
       markUntrusted(app.prefs, doc);
       app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "sound"].includes(doc.studio) ? doc.studio : "vector");

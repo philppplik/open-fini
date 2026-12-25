@@ -1,5 +1,6 @@
 // A small spreadsheet-like data grid: type into cells, paste CSV / TSV / HTML tables from the clipboard, add and
 // remove rows and columns. Used by the chart data dialog.
+import { t } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { colName } from "../../engine/layout/format.js";
@@ -16,11 +17,11 @@ export function createDataGrid({ matrix = [[""]], readOnly = false, onChange, ma
   const bar = h(
     "div.of-grid__bar",
     iconButton({ icon: "plus-lg", label: "Add row", onClick: () => addRow() }),
-    h("span.of-grid__barlabel", "Row"),
+    h("span.of-grid__barlabel", t("Row")),
     iconButton({ icon: "dash-lg", label: "Delete the current row", onClick: () => removeRow(focus[0]) }),
     h("span.of-grid__sep"),
     iconButton({ icon: "plus-lg", label: "Add column", onClick: () => addCol() }),
-    h("span.of-grid__barlabel", "Column"),
+    h("span.of-grid__barlabel", t("Column")),
     iconButton({ icon: "dash-lg", label: "Delete the current column", onClick: () => removeCol(focus[1]) }),
   );
   if (readOnly) bar.classList.add("hidden");
