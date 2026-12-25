@@ -263,6 +263,7 @@ Language tools (Python, Rust, Go, PHP, Biome, Ruff) are entries in the catalog o
 
 | # | Package | Files (main) | Needs | Done when | Size |
 | --- | --- | --- | --- | --- | --- |
+| CN0 | **Speed first:** measure, name the causes, repair, limits as tests | new `scripts/measure-code-studio.mjs`, then what the numbers point to in `ui/code/` | — | See brief | M |
 | CN1 | One bar, one main button, device popover, repairs 1 to 4 and 6 | `ui/code/toolbar.js`, `viewport-ui.js`, `workspace.js`, `styles/` | — | See brief | M |
 | CN2 | Middle area with groups, two editors, previews as tabs | `ui/code/editor.js`, `workspace.js`, `ui/docking/model.js` | CN1 | Same file twice: one undo; old settings open as before; four groups at 1440 px | L |
 | CN3 | Layouts *Simple*, *Full*, *Focus*, *Animate*, *Debug*; start page | `ui/docking/presets.js`, `ui/code/start.js` | CN1; names from L1 | See brief | M |
@@ -279,8 +280,33 @@ Language tools (Python, Rust, Go, PHP, Biome, Ruff) are entries in the catalog o
 | CN14 | Templates and sections, first half | `engine/web/tpl/`, `elements.js` | CN6, better with CN5 | Checks above | L |
 | CN15 | Extensions, first five: icons, favicon, mail, CSP, regular expressions | `extensions/` | — | Rules of the extension packs | L |
 
-**Order:** CN1, CN4, CN6 at the same time; then CN3, CN2, CN8; then CN5, CN7, C0.1; then the rest. CN1, CN2 and CN3 change the same
+**Order:** CN0 first; CN4 and CN6 can run beside it, since they add new files. Then CN1; then CN3, CN2, CN8; then CN5, CN7, C0.1; then the rest. CN1, CN2 and CN3 change the same
 files, one after the other.
+
+### Brief CN0: speed first
+
+The owner reports that the interface lags now and then or does not respond well. The causes are **not known yet**; this package finds them before anything is changed.
+
+* **Measure** with a script that runs again in the same way, five runs each, median and worst value, in a browser and once in the desktop app. Record long tasks, time from input to the next picture, and scripts by
+  file. Test projects: 5 files, 200 files, a folder on disk with 5,000 files, one file with 20,000 lines.
+
+| Action | What is recorded | Limit to aim for |
+| --- | --- | --- |
+| Typing 200 characters, preview open, with and without a Git folder | Input to picture; long tasks | Median under 16 ms, worst under 50 ms |
+| Changing between 20 files, then between open tabs | Click to usable text | Under 100 ms, open tab under 50 ms |
+| Dragging a panel border and the window edge, preview open | Pictures per second, layout work | No long task over 50 ms |
+| Preview after a change: style, HTML, script, large page | Save to visible change; flicker; scroll position | Style under 150 ms, new page under 500 ms |
+| Opening, searching and filtering in the 5,000 files | First list, first result, blocked time | List under 500 ms, never blocked over 50 ms |
+| Selecting an element with the style panel open | Click to values | Under 100 ms |
+| Window at 1440, 1100, 720 and 480 px, text at 200 % | Controls that are cut off, covered or cannot be reached | None |
+| One hour of use: 100 file changes, 50 preview reloads | Memory, open timers, listeners, frames | No steady growth |
+
+* **Look at first** (places that do work after each change, a list to check, no findings): preview rebuild and the messages to the page, outline (redraws up to eight times a second), Git marks at the edge and Git state, saving by itself in folders, full redraw of the
+  explorer, error check and suggestions, style panel during a drag.
+* **Report** in the pull request: table with before and after, each cause with file and share of the time.
+* **Repair** only what the numbers show. Usual means: draw only visible rows, work in a worker or in pieces, drop results that are out of date, one layout pass while dragging, freeze the preview during a drag, update only the changed style.
+* **Tests:** counts instead of seconds where possible, since they do not depend on the computer (redraws per keystroke, drawn rows, messages to the preview, listeners after closing). A few time limits with three times the target, only in the script.
+* **Done when:** all limits are met on the test computer or the reason is written down, and nothing works differently except faster.
 
 ### Brief CN1: one bar
 

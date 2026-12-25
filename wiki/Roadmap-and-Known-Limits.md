@@ -12,6 +12,7 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/code-studio-next.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/code-studio-next.md): the plan for the next Code Studio.
 - [docs/concepts/export.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/export.md): One export window for all studios, presets by purpose and checks before export.
 - [docs/concepts/collaboration.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/collaboration.md): Working together: secure invitations, tasks in comments, guest review and offline work.
+- [docs/concepts/stock-media.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/stock-media.md): Stock pictures, videos and sounds in the Assets panel of every studio.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next

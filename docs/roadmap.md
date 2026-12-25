@@ -58,6 +58,9 @@ One export window for all studios, presets by purpose, checks before export, the
 Working together, security first: lasting identities, invitations that are asked for and expire, tasks in comments, guest review, offline work, variants and agents as participants, is planned in
 [concepts/collaboration.md](concepts/collaboration.md).
 
+Pictures, videos, music and sounds from free providers in the Assets panel of every studio, with license and credits, are planned in
+[concepts/stock-media.md](concepts/stock-media.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
