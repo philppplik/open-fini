@@ -117,7 +117,7 @@ export const FILM_RECT = [70 / 1920, 209 / 1080, 1160 / 1920, 652.5 / 1080];
 /** World Studio's own way into Scene Studio: renders the camera move and opens a new scene with the clip. */
 export const toSceneSetup = () => `
   const { toScene } = await import("/src/world/to-scene.js");
-  await toScene(openfini, openfini.worldUI, { camera: "nharborcam", start: 0, end: ${FILM.seconds}, width: 1160, fps: 30 });
+  await toScene(openfini, openfini.worldUI, { camera: "nharborcam", start: 0, end: ${FILM.seconds}, width: 960, fps: 24 });
   await sleep(1500);`;
 
 /** Scene Studio: the moving harbor with three titles; returns the middle frame as PNG and the film as MP4, both base64. */
@@ -136,7 +136,7 @@ export const filmSetup = (lang) => {
   await tool("scene_set_format", { width: 1920, height: 1080, background: "${NIGHT}", title: "Café Aurora film" });
   const m = () => openfini.doc.office.model;
   const clip = Object.values(m().clips)[0];
-  await tool("scene_update_clips", { ids: [clip.id], props: { x: 650, y: 535.25, scale: 1 } });
+  await tool("scene_update_clips", { ids: [clip.id], props: { x: 650, y: 535.25, scale: 1160 / 960 } });
   for (const [id, name, y, at] of ${JSON.stringify(titles.map(([id, name, , y, at]) => [id, name, y, at]))}) {
     const before = new Set(Object.keys(m().media));
     await T.find((x) => x.name === "scene_import_media").run({ attachment: id + ".svg" });
@@ -153,8 +153,10 @@ export const filmSetup = (lang) => {
   const ctx = await S.sceneTarget(openfini);
   const { exportScene } = await import("/src/scene/export.js");
   const film = await exportScene(ctx.store, ctx.model(), { format: "mp4", scale: 0.5, quality: 0.62, audio: false });
-  let b = ""; for (let i = 0; i < film.bytes.length; i += 32768) b += String.fromCharCode(...film.bytes.subarray(i, i + 32768));
-  return { frame: frame[1].data, film: btoa(b), ext: film.ext };`;
+  // a lighter copy for the café's own website file
+  const light = await exportScene(ctx.store, ctx.model(), { format: "mp4", scale: 0.5, quality: 0.25, audio: false });
+  const b64 = (bytes) => { let b = ""; for (let i = 0; i < bytes.length; i += 32768) b += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(b); };
+  return { frame: frame[1].data, film: b64(film.bytes), light: b64(light.bytes), ext: film.ext };`;
 };
 
 /** Code Studio: the café's page (text files). The film, its still and the font are added as files of the project. */
