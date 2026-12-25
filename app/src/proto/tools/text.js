@@ -148,7 +148,7 @@ export function startTextEdit(ws, id, { create = null } = {}) {
     const op = E.editText(cur, id, text);
     if (!op) return;
     // a layer named after its text keeps following it
-    if (n.name === nameFromText(before) || n.name === "Text") op.set.name = nameFromText(text);
+    if (n.name === nameFromText(before) || n.name === "Text" || n.name === t("Text")) op.set.name = nameFromText(text);
     ws.apply(op, t("Edit text"));
   }
   el.addEventListener("keydown", onKey);

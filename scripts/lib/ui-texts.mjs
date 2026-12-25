@@ -218,6 +218,7 @@ function sinkOf(node, text) {
       const key = src(up.firstChild).replace(/^["']|["']$/g, "");
       if (key === "label" && STEP_CALLS.has(calleeOf(up.parent?.parent, src))) return { name: STEP };
       if (key === "extra" && !/confirm/i.test(calleeOf(up.parent?.parent, src) || "")) return null;
+      if (key === "value" && src(up.parent.parent?.parent).startsWith("promptDialog(")) return { name: "suggested name" };
       return TEXT_KEYS.has(key) ? { name: `${key}:`, direct: /^(aria-|data-tip|help-text)/.test(key) || attributeOf(up, src) } : null;
     }
     if (up.name === "ArgList") {

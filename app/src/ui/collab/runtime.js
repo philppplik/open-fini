@@ -775,7 +775,7 @@ class CollabController {
         return open;
       }
       if (mode === "copy") doc.id = `d_${randomB64u(6)}`;
-      if (!doc.name || doc.name === "Untitled") doc.name = transfer.name.replace(/\.ofini$/i, "");
+      if (!doc.name || ["Untitled", t("Untitled")].includes(doc.name)) doc.name = transfer.name.replace(/\.ofini$/i, "");
       doc.saved = false;
       markUntrusted(app.prefs, doc);
       app.setStudio(["pixel", "layout", "code", "office", "scene", "proto"].includes(doc.studio) ? doc.studio : "vector");

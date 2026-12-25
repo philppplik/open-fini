@@ -86,7 +86,7 @@ export function registerFileCommands(app) {
         return (await import("../ui/doctor-dialog.js")).damagedFileDialog(app, file, err);
       }
       if (doc.formatNotes?.length) app.toast(doc.formatNotes.join(" "), doc.formatNewer ? "warning" : "primary", doc.formatNewer ? 12000 : 6000);
-      if (!doc.name || doc.name === "Untitled") doc.name = file.name.replace(/\.ofini$/i, "");
+      if (!doc.name || ["Untitled", t("Untitled")].includes(doc.name)) doc.name = file.name.replace(/\.ofini$/i, "");
       doc.path = file.path || null;
       if (file.handle) doc.handle = file.handle; // File System Access: Save writes back to this file
       doc.saved = true;

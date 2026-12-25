@@ -367,7 +367,7 @@ export class OfficeEditor {
     if (r.type === "footnote") return h("sup.of-oed__fn", { "data-obj": "", "data-fn": r.id, contenteditable: "false", title: t("Footnote (double-click to edit)") }, "#");
     if (r.field === "seq") return h("span.of-oed__field.of-oed__seq", { "data-obj": "", "data-seq": r.seq, contenteditable: "false", title: t("Caption number (updates itself)") }, "#");
     if (r.field === "ref") return h("span.of-oed__field.of-oed__ref", { "data-obj": "", "data-ref": r.to, "data-show": r.show, contenteditable: "false" }, "#");
-    if (r.type === "field") return h("span.of-oed__field", { "data-obj": "", contenteditable: "false", title: r.field === "page" ? t("Page number") : r.field === "pages" ? t("Number of pages") : t("Date") }, r.field === "date" ? new Date().toLocaleDateString(localeTag()) : "#");
+    if (r.type === "field") return h("span.of-oed__field", { "data-obj": "", "data-field": r.field, contenteditable: "false", title: r.field === "page" ? t("Page number") : r.field === "pages" ? t("Number of pages") : t("Date") }, r.field === "date" ? new Date().toLocaleDateString(localeTag()) : "#");
     return h("span");
   }
 
@@ -575,10 +575,10 @@ export class OfficeEditor {
   #hf(kind, page, pages) {
     const pg = this.model.page;
     const m = pg.margins;
-    const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: t("Double-click to edit the {kind}", { kind }), style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
+    const el = h(`div.of-oed__hf.of-oed__${kind}`, { title: kind === "header" ? t("Double-click to edit the header") : t("Double-click to edit the footer"), style: `left:${m.left * PX}px;right:${m.right * PX}px;${kind === "header" ? `top:${m.header * PX}px` : `bottom:${m.footer * PX}px`}` });
     for (const p of M.headerFor(this.model, kind, page)) {
       const pe = this.#renderPara(p);
-      for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.title === "Page number" ? String(page) : f.title === "Number of pages" ? String(pages) : f.textContent;
+      for (const f of pe.querySelectorAll(".of-oed__field")) f.textContent = f.dataset.field === "page" ? String(page) : f.dataset.field === "pages" ? String(pages) : f.textContent;
       el.append(pe);
     }
     el.addEventListener("dblclick", () => this.app.run("office.headerFooter", { page }));

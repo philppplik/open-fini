@@ -204,9 +204,9 @@ function pruneClosed(app) {
   }
 }
 
-function missingApp(app, doc, kind) {
+function missingApp(app, doc) {
   return h("div.of-suite__missing", { role: "status" },
     h("h2", t("This version cannot edit this Office document")),
-    h("p", t("“{name}” is a {kind} document. The app that edits it is not part of this version of OpenFini. Saving keeps its content unchanged.", { name: doc.name, kind })),
+    h("p", t("The app that edits “{name}” is not part of this version of OpenFini. Saving keeps its content unchanged.", { name: doc.name })),
     h("sl-button", { onclick: () => showOfficeHome(app) }, t("Office home")));
 }

@@ -355,7 +355,7 @@ export function installCustomization(app, { defaults } = {}) {
     icon: "save",
     run: async (a) => {
       const { promptDialog } = await import("../ui/dialogs.js");
-      const name = await promptDialog({ title: t("Save workspace"), label: "Name", value: "My workspace", ok: "Save" });
+      const name = await promptDialog({ title: t("Save workspace"), label: "Name", value: t("My workspace"), ok: "Save" });
       if (name == null) return;
       const n = a.customize.saveWorkspace(dockKeyOf(a), name);
       a.toast(n ? t("Workspace “{value}” saved for the {label} studio.", { value: n, label: t(STUDIOS[a.studio].label) }) : t("Enter a name for the workspace."), n ? "success" : "warning", 2200);

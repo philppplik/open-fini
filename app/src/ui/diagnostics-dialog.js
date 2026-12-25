@@ -61,7 +61,7 @@ export async function reportText(app) {
 }
 
 export async function copyReport(app) {
-  await copyText(app, await reportText(app), "Diagnostic report");
+  await copyText(app, await reportText(app), t("Diagnostic report"));
 }
 
 /** Saves a ZIP with report, environment and redacted logs. Never contains documents, keys or file names. */
@@ -309,7 +309,7 @@ export function troubleshootingDialog(app, tab = "log") {
       const lines = all.map((e) => `${e.session}  ${e.build}  ${formatEntry(e)}`);
       await writeFile(app, downloadName("openfini-logs-all", "txt"), redact(lines.join("\n") ||entriesToText(log.entries({ previous: false }))), "text/plain", "Text", "txt");
     });
-    copy.addEventListener("click", () => copyText(app, redact(entriesToText(visible())), "Log"));
+    copy.addEventListener("click", () => copyText(app, redact(entriesToText(visible())), t("Log")));
     saveTxt.addEventListener("click", () => writeFile(app, downloadName("openfini-log", "txt"), redact(entriesToText(visible())), "text/plain", "Text", "txt"));
     saveJson.addEventListener("click", () => writeFile(app, downloadName("openfini-log", "json"), JSON.stringify(redactValue(visible().map((e) => ({ time: new Date(e.t).toISOString(), level: e.level, scope: e.scope, message: e.msg, count: e.count, stack: e.stack }))), null, 2), "application/json", "JSON", "json"));
     const aiLog = h("button.of-btn", { type: "button", title: t("Redacted record of AI runs (models, tools, errors) for the developer") }, t("Export AI log"));
@@ -341,7 +341,7 @@ export function troubleshootingDialog(app, tab = "log") {
           showTab("log");
         });
         const copy = h("button.of-btn", { type: "button" }, t("Copy"));
-        copy.addEventListener("click", () => copyText(app, redact(`[${p.level}] [${p.scope}] ${p.msg}${p.stack ? `\n${p.stack}` : ""}`), "Problem"));
+        copy.addEventListener("click", () => copyText(app, redact(`[${p.level}] [${p.scope}] ${p.msg}${p.stack ? `\n${p.stack}` : ""}`), t("Problem")));
         const actions = [show, copy];
         if (app.prefs.aiEnabled && app.aiQuick?.runQuickAction) {
           const ex = h("button.of-btn", { type: "button", title: t("Sends this redacted message (not your documents) to your AI provider") }, t("Explain with Vibe"));
@@ -372,7 +372,7 @@ export function troubleshootingDialog(app, tab = "log") {
     const quota = env.storage.quotaBytes;
     if (used != null && quota) sections.unshift(h("div.of-diag__quota", h("span", t("Storage: {used} of {quota} ({percent}%)", { used: formatBytes(used), quota: formatBytes(quota), percent: ((used / quota) * 100).toFixed(1) })), h("progress", { max: quota, value: used, "aria-label": t("Storage used") })));
     const copy = h("button.of-btn", { type: "button" }, t("Copy environment"));
-    copy.addEventListener("click", () => copyText(app, JSON.stringify(clean, null, 2), "Environment"));
+    copy.addEventListener("click", () => copyText(app, JSON.stringify(clean, null, 2), t("Environment")));
     panel.append(h("div.of-diag__bar", copy), ...sections);
   }
 

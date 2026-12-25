@@ -196,7 +196,7 @@ export function createStylesPanel(app) {
   async function createStyle(kind) {
     const f = currentFormat(app);
     if (!f) return app.toast(t("Select some text first."), "warning");
-    const name = await promptDialog({ title: t("New {kind} style", { kind }), label: "Name", value: kind === "paragraph" ? "Paragraph Style" : "Character Style" });
+    const name = await promptDialog({ title: kind === "paragraph" ? t("New paragraph style") : t("New character style"), label: "Name", value: kind === "paragraph" ? t("Paragraph Style") : t("Character Style") });
     if (!name) return;
     const styles = stylesCopy();
     const id = uid("st");

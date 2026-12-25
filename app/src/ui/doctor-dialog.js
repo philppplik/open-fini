@@ -19,7 +19,7 @@ const tr = (f) => t(f.message, f.params || {});
 /** Opens the repaired bytes as a new, unsaved document. */
 async function openRepaired(app, bytes, name) {
   const doc = await loadOfini(bytes);
-  doc.name = t("{name} (repaired)", { name: (doc.name && doc.name !== "Untitled" ? doc.name : name).replace(/\.ofini$/i, "") });
+  doc.name = t("{name} (repaired)", { name: (doc.name && !["Untitled", t("Untitled")].includes(doc.name) ? doc.name : name).replace(/\.ofini$/i, "") });
   doc.path = null;
   doc.saved = false;
   app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world"].includes(doc.studio) ? doc.studio : "vector");
