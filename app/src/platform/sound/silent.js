@@ -23,6 +23,10 @@ export function createSilentClock(now = () => performance.now()) {
       since = null;
       return from;
     },
+    seek(at) {
+      from = at;
+      if (since !== null) since = now();
+    },
     get playing() {
       return since !== null;
     },
