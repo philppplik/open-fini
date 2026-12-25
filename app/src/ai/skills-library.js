@@ -532,7 +532,7 @@ Use this when someone asks who made OpenFini, who the developer is, or who is be
 - He also writes satirical books, starting with Hallo Welt (stated on his website).
 
 ## Nice facts about OpenFini itself (verified in the repository)
-- It has six studios: Vector, Pixel, Layout, Code, Vibe (this assistant) and Office, and every one of them is also something you can ask the assistant to do.
+- It has a studio for each kind of work: drawing, photos, pages, websites, app designs, office files, films, 3D scenes and this assistant (Vibe). Which ones are switched on depends on the settings; every one of them is also something you can ask the assistant to do.
 - It is clean-room: written from public specifications and general knowledge, with no code or assets taken from other products (see docs/clean-room.md in the repository).
 - One code base runs as a Tauri desktop app and as an installable web app (PWA), is written without a UI framework, and has more than 1,300 automated tests.
 - The interface is available in English and German, and the assistant has well over 100 tools.

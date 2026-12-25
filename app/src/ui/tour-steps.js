@@ -9,7 +9,7 @@ export const TOURS = {
     title: "Welcome to OpenFini",
     steps: [
       { id: "brand", target: ".of-brand", placement: "bottom", title: "Welcome to OpenFini", body: "A lightweight creative suite that runs on your device. This one-minute tour shows where things are. Use the arrow keys to move and Esc to leave." },
-      { id: "studios", target: ".of-studios", placement: "bottom", title: "Five studios, one document", body: "Vector for illustration, Pixel for photos, Layout for pages, Code for websites and Vibe for building with an AI assistant. Switching studios never changes your document. Alt+1 to Alt+5 jump between them." },
+      { id: "studios", target: ".of-studios", placement: "bottom", title: "A studio for every kind of work", body: "Here you have {studios}. Each one brings its own tools and panels. Alt+1, Alt+2 and so on open them in the order you see here; More holds the rest." },
       { id: "start", target: ".of-welcome__cards", placement: "top", when: "nodoc", title: "Start something", body: "Pick a studio to create a document, press Ctrl+O to open a file, or drop an image or SVG anywhere on the window." },
       { id: "toolbox", target: ".of-toolbox", placement: "right", when: "doc", title: "Tools", body: "Pick a tool here, or press its letter. A small triangle marks a group of related tools: press and hold, or right-click, to see them." },
       { id: "canvas", target: ".of-canvasarea", placement: "center", when: "doc", title: "The canvas", body: "Scroll to pan, Ctrl+scroll to zoom, hold Space to drag. Right-click an object for a menu of what you can do with it." },
@@ -59,7 +59,39 @@ export const TOURS = {
     title: "Vibe Studio",
     steps: [
       { id: "chat", target: ".of-vibe", placement: "center", title: "Describe it, then refine it", body: "Tell the assistant what to build or change. It works in your open document with the same tools you have, and every run can be undone." },
-      { id: "side", target: ".of-vside__tabs", placement: "left", title: "Canvas and Activity", body: "Canvas shows the document live with its layers and what the AI touched; Activity lists every step with undo. Models, tools, skills and knowledge live in Settings ▸ Artificial intelligence." },
+      { id: "side", target: ".of-dock", placement: "left", title: "Canvas and Activity", body: "Canvas shows the document live with its layers and what the AI touched; Activity lists every step with undo. Models, tools, skills and knowledge live in Settings ▸ Artificial intelligence." },
+    ],
+  },
+  office: {
+    title: "Office Studio",
+    steps: [
+      { id: "kinds", target: ".of-suite__kinds", placement: "bottom", title: "One place for office files", body: "Documents, spreadsheets, presentations and whiteboards. Start from a template or open Word, Excel and PowerPoint files." },
+      { id: "work", target: ".of-officearea", placement: "center", title: "Your file", body: "Write, calculate or draw right here. The menus and the bar at the top change with the kind of file." },
+    ],
+  },
+  scene: {
+    title: "Scene Studio",
+    steps: [
+      { id: "bin", target: ".of-scene-bin", placement: "right", title: "Media and effects", body: "Bring in videos, pictures and sound, or add titles and shapes. Drag them onto the timeline." },
+      { id: "view", target: ".of-scene-view", placement: "bottom", title: "The picture", body: "Shows the film at the playhead. Press Space to play, and drag objects to place them." },
+      { id: "timeline", target: ".of-scene-tl", placement: "top", title: "The timeline", body: "Every clip has its place in time. Drag a clip to move it, drag its ends to trim it." },
+      { id: "inspector", target: ".of-scene-insp", placement: "left", title: "Properties and keyframes", body: "Change the selected clip here: position, size, speed, effects, and how they move over time." },
+    ],
+  },
+  proto: {
+    title: "Proto Studio",
+    steps: [
+      { id: "layers", target: ".of-proto-layers", placement: "right", title: "Pages and layers", body: "Every frame is one screen of your app or website. Its parts are listed here, from front to back." },
+      { id: "canvas", target: ".of-proto__canvas", placement: "center", title: "The canvas", body: "Draw frames and shapes, write text, and put screens next to each other. Scroll to pan, Ctrl+scroll to zoom." },
+      { id: "inspector", target: ".of-proto-inspector", placement: "left", title: "Design, connect, hand over", body: "Set size, color and spacing, connect screens so that a click leads somewhere, and read the finished CSS." },
+    ],
+  },
+  world: {
+    title: "World Studio",
+    steps: [
+      { id: "view", target: ".of-world", placement: "center", title: "Your 3D scene", body: "Drag to look around, scroll to move closer. Click an object to select it; the handles move, turn and scale it." },
+      { id: "outliner", target: ".of-world-outliner", placement: "right", title: "Everything in the scene", body: "All objects, lights and cameras. Click a name to select it, the eye hides it." },
+      { id: "properties", target: ".of-dock", placement: "left", title: "Shape and material", body: "Exact position, material, light and modifiers of the selected object, and the sky around the scene." },
     ],
   },
 };

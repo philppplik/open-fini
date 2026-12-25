@@ -2,7 +2,10 @@
 // Pure data plus a resolver; loaded on demand.
 
 import { t, N_, tm } from "../i18n/index.js";
+import { STUDIOS } from "../studios/registry.js";
 export const TOOL_HELP = {
+  table: N_("Draw a table frame, then choose rows and columns. Double-click a cell to write in it."),
+  chart: N_("Draw a chart frame and enter the numbers in the Data panel. The chart follows them."),
   move: N_("Select, move, scale and rotate layers. Drag a box to select several; hold Shift to add to the selection."),
   node: N_("Edit the points and handles of a path. Click a point to select it; drag handles to reshape curves."),
   pen: N_("Draw precise paths: click for corners, click and drag for smooth curves. Click the first point to close."),
@@ -72,6 +75,10 @@ export const STUDIO_HELP = {
   pixel: N_("Edit photos and paint with layers, selections, masks and adjustments."),
   layout: N_("Set pages with text frames that flow, styles, master pages and print output."),
   code: N_("Build a website with an HTML, CSS and JavaScript editor and a visual designer on a live preview."),
+  office: N_("Write documents, calculate in spreadsheets, build presentations and sketch on whiteboards."),
+  scene: N_("Cut videos and animate titles, pictures and shapes on a timeline."),
+  proto: N_("Design apps and websites screen by screen and click through them like the real thing."),
+  world: N_("Build scenes in 3D from objects, materials, light and cameras."),
   vibe: N_("Describe what you want and an AI assistant builds it with the same tools you have. Needs an AI connection you add yourself."),
 };
 
@@ -79,7 +86,7 @@ export const STUDIO_HELP = {
 export const AREA_HELP = [
   [".of-brand", "Application menu", N_("Settings, Save All, keyboard shortcuts, documentation and the About box.")],
   [".of-menubar", "Menu bar", N_("Every command of the current studio, with its shortcut. Press Ctrl+K to search them all.")],
-  [".of-studios", "Studio switcher", N_("Switch between Vector, Pixel, Layout, Code and Vibe. The document is the same in every studio. Alt+1 to Alt+5.")],
+  [".of-studios", "Studio switcher", N_("Each studio brings its own tools and panels. Alt+1, Alt+2 and so on open them in this order; More holds the rest.")],
   [".of-export-btn", "Export", "Save the page, a selection, slices or a whole website as PNG, JPEG, WebP, SVG, PDF and more."],
   [".of-doctabs", "Documents", N_("Your open documents. Click to switch, the dot marks unsaved changes, the plus makes a new one.")],
   [".of-contextbar", "Context bar", N_("Options for the active tool or the selected object.")],
@@ -105,7 +112,7 @@ export function describeElement(el, app) {
     return { title: C?.label ? t(C.label) : id, text: tm(TOOL_HELP[id]) || t("A tool for the current studio."), shortcut: C?.shortcut };
   }
   const studio = el.closest(".of-studio[data-studio]");
-  if (studio) return { title: t("{name} Studio", { name: studio.textContent.trim() }), text: tm(STUDIO_HELP[studio.dataset.studio]), shortcut: studio.getAttribute("data-shortcut") };
+  if (studio) return { title: t("{name} Studio", { name: studio.textContent.trim() }), text: tm(STUDIO_HELP[studio.dataset.studio] || STUDIOS[studio.dataset.studio]?.blurb), shortcut: studio.getAttribute("data-shortcut") };
   const tab = el.closest(".of-dock__tab");
   if (tab) {
     const name = tab.getAttribute("aria-label");

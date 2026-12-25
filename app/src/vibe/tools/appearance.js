@@ -60,7 +60,7 @@ export function appearanceTools(app) {
     }),
 
     tool("start_tour", "Opens a guided tour of the interface for the user (coach marks on the real buttons and panels). Use it when the user is new or asks where something is.", {
-      tour: S.str("welcome (the interface), or the studio to tour: vector, pixel, layout, code, vibe. Default: the current studio.", { enum: Object.keys(TOURS) }),
+      tour: S.str("welcome (the interface), or the studio to tour. Default: the current studio.", { enum: Object.keys(TOURS) }),
     }, [], async (a) => {
       const key = a.tour || (TOURS[app.studio] ? app.studio : "welcome");
       if (!TOURS[key]) throw new Error(`Unknown tour “${key}”. Available: ${Object.keys(TOURS).join(", ")}.`);

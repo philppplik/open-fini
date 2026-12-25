@@ -1,10 +1,14 @@
 // Coach-mark tour engine: a popover anchored to real UI, a highlight ring, progress dots, keyboard control
 // (Left/Right, Esc, Tab stays inside), focus management and ARIA. Steps come from tour-steps.js.
 import { h, uid as makeUid } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, localeTag } from "../i18n/index.js";
+import { listStudios } from "../studios/registry.js";
 import { TOURS } from "./tour-steps.js";
 
 let active = null;
+
+/** "Vector, Pixel and Layout": the studios that exist now, in the words of the interface. */
+export const studioNames = () => new Intl.ListFormat(localeTag()).format(listStudios().map((s) => t(s.label)));
 
 export const isTourActive = () => !!active;
 
@@ -90,7 +94,7 @@ export function startTour(app, key) {
       i = n;
       const s = steps[i];
       title.textContent = t(s.title);
-      body.textContent = t(s.body);
+      body.textContent = t(s.body, { studios: studioNames() });
       count.textContent = t("{tour} · {n} of {total}", { tour: t(tour.title), n: i + 1, total: steps.length });
       [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
       back.disabled = i === 0;
