@@ -13,6 +13,10 @@
 //   patch(plan) → Promise               the same song after an edit: the whole new plan; the runtime works out the
 //                                       difference (diffPlan) and unchanged tracks keep their state and their reverb tails
 //   start(at = position(), { loop: [from, to] | null }) → Promise    must come from a click or a key the first time
+//   seek(at) → Promise                  moves the playhead: a playing song goes on from there, with its loop; a resting one
+//                                       stays silent and has the recordings ready
+//   wake() → Promise<boolean>           opens the audio device ahead of the first note, so it does not come late. Only after
+//                                       the person clicked or pressed a key; true when the device runs
 //   stop() → position                   playing → boolean
 //   position() → frames                 what is heard now, from the audio clock; call it once per picture
 //   trigger(track, note, velocity) → release()   plays a note at once, also while stopped (pads, keys)
@@ -190,8 +194,8 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
   };
 
   async function wake() {
-    if (ctx.state === "running" && !resting) return true;
     heard = performance.now();
+    if (ctx.state === "running" && !resting) return true;
     // resume() stays open until someone clicked
     await Promise.race([ctx.resume().catch(() => {}), wait(1500)]);
     return ctx.state === "running";
@@ -271,6 +275,21 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
       const awake = wake();
       await go(to);
       if (!(await awake)) problem("suspended", "The browser holds the sound back until you click into the page.", {}, false);
+    },
+    async seek(at) {
+      need();
+      const to = Math.max(0, Math.round(at));
+      if (silent) return silent.seek(to);
+      await queue;
+      from = to;
+      if (playing) {
+        last = null;
+        await go(to);
+      } else feed(to, true).catch(() => {});
+    },
+    async wake() {
+      if (silent || !ctx || disposed) return false;
+      return wake();
     },
     stop() {
       if (silent) return silent.stop();

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { BROKEN, VALID } from "./make-fixtures.mjs";
-import { emptyModel, lane, LIMITS, seededRandom, starterModel, STARTS, trackList } from "../../../app/src/engine/sound/model.js";
+import { emptyModel, lane, LIMITS, protectMaster, seededRandom, starterModel, STARTS, trackList } from "../../../app/src/engine/sound/model.js";
 import { apply, applyAll, OPERATIONS } from "../../../app/src/engine/sound/ops.js";
 import { openModel, validate } from "../../../app/src/engine/sound/validate.js";
 import * as T from "../../../app/src/engine/sound/time.js";
@@ -187,4 +187,20 @@ test("names every object has are neither types nor fields", () => {
   const o = structuredClone(VALID.beat());
   o.meter[0].toString = 1;
   assert.ok(validate(o).some((p) => p.path === "meter"));
+});
+
+test("a room effect on a bus is all effect, and a new song ends in a limiter", () => {
+  const { model } = applyAll(emptyModel(), [
+    { op: "track.create", id: "b1", type: "bus" },
+    { op: "track.create", id: "t1", type: "pattern" },
+    { op: "effect.create", id: "f1", track: "b1", type: "reverb" },
+    { op: "effect.create", id: "f2", track: "b1", type: "delay", fields: { params: { mix: 0.5 } } },
+    { op: "effect.create", id: "f3", track: "t1", type: "reverb" },
+    { op: "effect.create", id: "f4", track: "b1", type: "eq" },
+  ]);
+  assert.deepEqual(["f1", "f2", "f3", "f4"].map((id) => model.effects[id].params.mix), [1, 0.5, undefined, undefined]);
+  const safe = protectMaster(model);
+  assert.deepEqual(safe.tracks.master.fx.map((x) => safe.effects[x].type), ["limiter"]);
+  assert.equal(protectMaster(safe), safe);
+  assert.deepEqual(validate(safe), []);
 });
