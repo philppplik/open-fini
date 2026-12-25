@@ -137,10 +137,12 @@ export function mountSound(host, doc, app) {
       document.addEventListener("keydown", onKeydown);
       publish();
       setTimeout(warmUp, 300); // the picture first
+      for (const type of GESTURES) document.addEventListener(type, firstGesture, true);
     },
     deactivate() {
       active = false;
       document.removeEventListener("keydown", onKeydown);
+      for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
       if (runtime.playing) ws.transport.stop();
     },
     destroy() {
@@ -170,10 +172,13 @@ export function mountSound(host, doc, app) {
     }
   }
   let sending = null;
-  /** Loads the engine and opens the audio device before the first note is asked for, so it is heard at once. */
+  /**
+   * Loads the engine before the first note is asked for, so it is heard at once. The audio device may only be opened
+   * after a click or a key: right away when there was one, otherwise with the first one anywhere on the page.
+   */
   function warmUp() {
-    if (ws.readOnly || !active || !navigator.userActivation?.hasBeenActive) return;
-    refresh(true).then(() => active && runtime.wake()).catch(() => {}); // playing says what is wrong
+    if (ws.readOnly || !active) return;
+    refresh(true).then(() => navigator.userActivation?.hasBeenActive && active && runtime.wake()).catch(() => {}); // playing says what is wrong
   }
   const mediaOf = async (id) => prj.model.media[prj.model.sources[id]?.media] || null;
 
@@ -182,6 +187,12 @@ export function mountSound(host, doc, app) {
     if (!ws.session.loop && runtime.position() >= loaded.length) return ws.transport.stop();
     events.emit("frame");
     raf = requestAnimationFrame(frame);
+  }
+
+  const GESTURES = ["pointerdown", "keydown"];
+  function firstGesture() {
+    for (const type of GESTURES) document.removeEventListener(type, firstGesture, true);
+    warmUp();
   }
 
   const inField = (el) => !!el?.closest?.("input, textarea, select, button, [contenteditable=''], [contenteditable='true'], [role='menu'], sl-menu, sl-dialog, sl-select, sl-range, dialog");
