@@ -60,7 +60,7 @@ test("the pinned three.js bundle and its license are vendored and listed", () =>
   assert.ok(readFileSync(bundle, "utf8").slice(0, 300).includes(`(${THREE_VERSION})`));
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.equal(pkg.devDependencies.three, THREE_VERSION, "package.json pins the same version");
-  assert.match(readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), new RegExp(`three\\.js.*${THREE_VERSION.replace(/\./g, "\\.")}`));
+  assert.match(readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), new RegExp(`three\\.js.*${THREE_VERSION.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
 });
 
 test("the vendored bundle is on demand: not precached, not in the total budget", async () => {
