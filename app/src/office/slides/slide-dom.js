@@ -132,7 +132,7 @@ function effects(e) {
   if (!e.shadow) return e.opacity === undefined ? {} : { opacity: String(e.opacity) };
   const r = (-(e.rot || 0) * Math.PI) / 180;
   const x = e.shadow.x * Math.cos(r) - e.shadow.y * Math.sin(r), y = e.shadow.x * Math.sin(r) + e.shadow.y * Math.cos(r);
-  return { ...(e.opacity === undefined ? {} : { opacity: String(e.opacity) }), filter: `drop-shadow(${((e.flipH ? -x : x)).toFixed(2)}px ${(e.flipV ? -y : y).toFixed(2)}px ${e.shadow.blur}px rgb(0 0 0 / ${e.shadow.alpha}))` };
+  return { ...(e.opacity === undefined ? {} : { opacity: String(e.opacity) }), filter: `drop-shadow(${((e.flipH ? -x : x)).toFixed(2)}px ${(e.flipV ? -y : y).toFixed(2)}px ${e.shadow.blur / 2}px rgb(0 0 0 / ${e.shadow.alpha}))` };
 }
 
 /** One element as a positioned node (data-id = element id). */

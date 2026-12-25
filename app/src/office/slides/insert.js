@@ -61,12 +61,14 @@ export async function iconDialog(view) {
     ctl?.abort();
     const mine = (ctl = new AbortController());
     await sources.ready;
-    const groups = await sources.search({ query: search.value.trim(), limit: 60, signal: mine.signal }).catch(() => null);
+    const groups = await sources.search({ query: (search.value || "").trim(), limit: 60, signal: mine.signal }).catch(() => null);
     if (!groups || mine.signal.aborted) return;
     const items = groups.flatMap((g) => g.items).filter((i) => !i.local).slice(0, 180);
+    // one-colored icons in the text color of the dialog
+    const ink = `#${(getComputedStyle(grid).color.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
     grid.replaceChildren(...items.map((item) => {
       const b = h("button.of-tk-btn", { type: "button", "aria-label": describeItem(item), "data-tip": item.name });
-      sources.asset(item, { color: "currentColor", signal: mine.signal }).then((a) => {
+      sources.asset(item, { color: ink, signal: mine.signal }).then((a) => {
         const svg = document.importNode(new DOMParser().parseFromString(a.svg, "image/svg+xml").documentElement, true);
         svg.setAttribute("width", "24");
         svg.setAttribute("height", "24");

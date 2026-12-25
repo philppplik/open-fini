@@ -194,7 +194,7 @@ export function createLookPanel(view) {
     const boxes = els.filter(isBox);
     const out = [];
     if (boxes.length) out.push(section(N_("Fill"), ...fill(boxes[0].fill, boxes[0].gradient, (p, key) => fmt("gradient" in p ? { gradient: p.gradient } : { fill: p.color, gradient: null }, key), N_("None"))));
-    if (els.some((x) => x.type !== "chart")) out.push(section(N_("Outline"),
+    if (els.some((x) => x.type !== "chart")) out.push(section(N_("Stroke"),
       group(N_("Color"), swatch(N_("Outline color"), e.stroke || null, (stroke) => fmt({ stroke, ...(stroke && !e.strokeWidth ? { strokeWidth: 2 } : {}) }), !isLine(e))),
       e.stroke && e.type !== "table" ? row(N_("Width"), num(N_("Width"), e.strokeWidth || 0, { min: 0, max: 100 }, (strokeWidth) => fmt({ strokeWidth }))) : null,
       e.stroke && e.type !== "table" ? select(N_("Line style"), e.dash || "", [["", N_("Solid")], ["dash", N_("Dashed")], ["dot", N_("Dotted")]], (dash) => fmt({ dash: dash || null })) : null,
@@ -215,7 +215,7 @@ export function createLookPanel(view) {
         group(N_("Position"), pos("x"), pos("y")), group(N_("Size"), pos("w"), pos("h")),
         row(N_("Rotation"), num(N_("Rotation"), e.rot || 0, { min: -360, max: 360, unit: "°" }, (rot) => fmt({ rot: ((rot % 360) + 360) % 360 })))));
     }
-    out.push(h("div.of-sl-look__buttons", button({ icon: "symmetry-vertical", label: N_("Flip horizontally"), onClick: () => view.run("slides.flipH") }), button({ icon: "symmetry-horizontal", label: N_("Flip vertically"), onClick: () => view.run("slides.flipV") }), ...ALIGNS.map(([how, label, icon]) => button({ icon, label, onClick: () => view.run("slides.align", { how }) }))));
+    out.push(h("div.of-sl-look__buttons", button({ icon: "symmetry-vertical", label: N_("Flip horizontally"), onClick: () => view.run("slides.flipH") }), button({ icon: "symmetry-horizontal", label: N_("Flip vertically"), onClick: () => view.run("slides.flipV") })), h("div.of-sl-look__buttons", ...ALIGNS.map(([how, label, icon]) => button({ icon, label, onClick: () => view.run("slides.align", { how }) }))));
     return out;
   }
 

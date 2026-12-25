@@ -184,6 +184,15 @@ journeys.push({
     });
     j.equal(await j.eval(() => window.openfini.officeUI.deck.slides.length), 10, "ten slides");
 
+    // an icon from the asset sources becomes a shape of the slide
+    await j.eval(() => void window.openfini.run("slides.insertIcon"));
+    await j.until(() => document.querySelectorAll(".of-sl-icons button svg").length > 20, "icons");
+    await j.until(() => !document.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.target?.closest?.("sl-dialog")), "the dialog stands still");
+    await new Promise((r) => setTimeout(r, 300));
+    await j.click(".of-sl-icons button:nth-child(8)");
+    await j.until(() => window.openfini.officeUI.slide.elements.at(-1).shape === "path", "the icon on the slide");
+    await j.run("edit.undo");
+
     // sections in the list and the sorter
     await j.eval(async () => {
       const v = window.openfini.officeUI;
@@ -216,6 +225,17 @@ journeys.push({
     await j.key("Shift+P");
     await j.until(() => document.querySelector(".of-sl-show.is-presenter"), "presenter view");
     await j.shot("presenter");
+    // the audience window shows the same slide and follows
+    await j.eval(() => {
+      const open = window.open.bind(window);
+      window.open = (...a) => (window.__audience = open(...a));
+    });
+    await j.click('.of-sl-show__bar [aria-label="Audience window"]');
+    const seen = () => j.eval(() => window.__audience?.document.querySelector(".of-sl-show__screen > :last-child")?.textContent || "");
+    j.ok((await seen()).includes("How it works"), "the audience sees the slide");
+    await j.key("ArrowRight");
+    j.ok((await seen()).includes("Market"), "the audience window follows");
+    await j.key("ArrowLeft");
     await j.key("g");
     await j.until(() => document.querySelectorAll(".of-sl-show__cell").length === 10, "all slides");
     await j.shot("overview");
@@ -223,6 +243,6 @@ journeys.push({
     await j.key("Enter");
     j.equal(await j.eval(() => document.querySelector(".of-sl-show__counter").textContent), "Slide 6 of 10", "jump to a slide");
     await j.key("Escape");
-    j.ok(await j.eval(() => !document.querySelector(".of-sl-show")), "the show ends");
+    j.ok(await j.eval(() => !document.querySelector(".of-sl-show") && window.__audience.closed), "the show and its window end");
   },
 });

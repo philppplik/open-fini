@@ -166,7 +166,8 @@ export function startShow(view, { start, presenter = false }) {
     if (win && !win.closed) return win.focus();
     let w = null;
     try {
-      w = window.open("", "openfini-audience", "popup,width=960,height=560");
+      // the address by which the desktop app opens a window of ours (src-tauri/src/lib.rs, ui/docking/windows.js)
+      w = window.open("about:blank#openfini-panel", "openfini-audience", "popup,width=960,height=560");
     } catch {
       /* reported below */
     }
@@ -256,7 +257,8 @@ export function startShow(view, { start, presenter = false }) {
   const iv = setInterval(tick, 1000);
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => render(0)) : null;
   let ended = false;
-  const onFs = () => !document.fullscreenElement && end();
+  // a second window takes the full screen away: the show goes on
+  const onFs = () => !document.fullscreenElement && !win && end();
   function end() {
     if (ended) return;
     ended = true;
