@@ -38,7 +38,7 @@ export function fuzzyScore(query, text) {
   return total;
 }
 
-const SECTIONS = { file: "File", edit: "Edit", arrange: "Arrange", align: "Arrange", distribute: "Arrange", shape: "Shape", bool: "Shape", view: "View", studio: "Studio", help: "Help", code: "Code", vibe: "Vibe", pixel: "Pixel", select: "Select", layer: "Layer", layout: "Layout", text: "Text", doc: "Document", filter: "Filter", adjust: "Adjust", tool: "Tool", ext: "Extensions", collab: "Collaboration" };
+const SECTIONS = { file: "File", edit: "Edit", arrange: "Arrange", align: "Arrange", distribute: "Arrange", shape: "Shape", bool: "Shape", view: "View", studio: "Studio", help: "Help", code: "Code", vibe: "Vibe", pixel: "Pixel", select: "Select", layer: "Layer", layout: "Layout", text: "Text", doc: "Document", filter: "Filter", adjust: "Adjust", tool: "Tools", ext: "Extensions", collab: "Collaboration" };
 
 /** "file.saveAs" → "File"; unknown prefixes are capitalized. */
 export function sectionOf(id) {
