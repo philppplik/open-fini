@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { t, N_, initI18n, setLocale, locale, onLocaleChange, addCatalog, formatNumber, formatDate, detected } from "../../app/src/i18n/index.js";
+import { readFile } from "node:fs/promises";
+import { t, tm, N_, initI18n, setLocale, locale, onLocaleChange, addCatalog, formatNumber, formatDate, detected } from "../../app/src/i18n/index.js";
 
 addCatalog("de", { "Save As…": "Speichern unter…", "menu.file": "Datei", "{n, plural, one {# file} other {# files}}": "{n, plural, one {# Datei} other {# Dateien}}" });
 
@@ -50,4 +51,31 @@ test("Intl helpers follow the locale", async () => {
   assert.match(formatDate(new Date(Date.UTC(2026, 0, 5, 12)), { dateStyle: "medium", timeZone: "UTC" }), /2026/);
   await setLocale("en");
   assert.equal(formatNumber(1234.5), "1,234.5");
+});
+
+test("tm() translates finished messages: templates, counts and names in quotation marks", async () => {
+  addCatalog("de", {
+    "Page {page} of {pages}": "Seite {page} von {pages}",
+    "{n, plural, one {# note} other {# notes}} left": "{n, plural, one {# Notiz} other {# Notizen}} übrig",
+    "Could not open “{name}”.": "„{name}“ konnte nicht geöffnet werden.",
+  });
+  await initI18n({ search: "", languages: ["de"], pref: "auto" });
+  assert.equal(tm("Page 3 of 7"), "Seite 3 von 7");
+  assert.equal(tm("1 note left"), "1 Notiz übrig");
+  assert.equal(tm("4 notes left"), "4 Notizen übrig");
+  assert.equal(tm("Could not open “Save As…”."), "„Save As…“ konnte nicht geöffnet werden.");
+  assert.equal(tm("Not in the catalog at all"), "Not in the catalog at all");
+  await initI18n({ search: "", languages: ["en"] });
+  assert.equal(tm("Page 3 of 7"), "Page 3 of 7");
+});
+
+test("new sheets are named in the language of the interface", async () => {
+  const { defaultSheetName } = await import("../../app/src/office/sheet/model.js");
+  const de = JSON.parse(await readFile(new URL("../../app/src/i18n/locales/de.json", import.meta.url), "utf8"));
+  addCatalog("de", { "Sheet{n}": de["Sheet{n}"] });
+  await initI18n({ search: "", languages: ["en"] });
+  assert.equal(defaultSheetName(1), "Sheet1");
+  await initI18n({ search: "", languages: ["de"], pref: "auto" });
+  assert.equal(defaultSheetName(2), "Tabelle2");
+  await initI18n({ search: "", languages: ["en"] });
 });

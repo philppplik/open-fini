@@ -44,6 +44,8 @@
     "site:shots": "node scripts/site-shots.mjs",
     "i18n:extract": "node scripts/i18n-extract.mjs",
     "i18n:check": "node scripts/i18n-extract.mjs --check",
+    "i18n:lint": "node scripts/i18n-lint.mjs",
+    "i18n:crawl": "node scripts/i18n-crawl.mjs",
     "icons": "node scripts/icons.mjs",
     "installer:assets": "node scripts/installer-assets.mjs",
     "ext:create": "node sdk/create-extension.mjs",

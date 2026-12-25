@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findTexts, handling, isName } from "./lib/ui-texts.mjs";
 import { placeholders, validateMessage } from "../app/src/i18n/format.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,12 +59,20 @@ export const IMPLICIT = [
   { test: (p) => p === "extensions/manifest.js", re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p.startsWith("capabilities/defs/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   { test: (p) => p.startsWith("commands/"), re: new RegExp(String.raw`\bregisterCommand\(\s*"[\w.\-]+"\s*,\s*\{\s*label:\s*${STR}`, "g") },
+  // the short helpers of the command files (`refine("select.grow", "Grow…", …)`): a dotted command id, then its label
+  { test: (p) => /(^|\/)commands(\/|\.js$)/.test(p), re: new RegExp(String.raw`(?<!\bimport)\(\s*"[a-z]\w*(?:\.[\w-]+)+"\s*,\s*${STR}`, "g") },
+  // sliders of the paint tools: mk("hardness", "Hardness", …) (translated by sliderField)
+  { test: (p) => p.startsWith("studios/tools/") || p === "ui/panels/pixel.js", re: new RegExp(String.raw`\bmk\(\s*"\w+"\s*,\s*${STR}`, "g") },
+  // categories on the start page of the Office Studio (office/launcher.js)
+  { test: (p) => /^office\/\w+\/manifest\.js$/.test(p), re: new RegExp(String.raw`\bcategory:\s*${STR}`, "g") },
   // color management: button() labels (translated by ui/controls.js) and the preflight message templates of the pure
   // engine and the Doctor checks (core/doctor/), which mark them with a local N_ (they cannot import the i18n runtime)
   { test: (p) => p === "ui/color-settings.js", re: new RegExp(String.raw`\bbutton\(\s*${STR}`, "g") },
   { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   // confirmation dialogs with literal texts on one line (confirmDialog and the dialog buttons translate them)
   { test: () => true, re: new RegExp(String.raw`(?<=confirmDialog\(\{[^\n]*)\b(?:title|message|ok|extra):\s*${STR}`, "g") },
+  // AI actions of the context menus: name of the action, title and field of its question (translated by runQuickAction and promptDialog)
+  { test: (p) => p === "vibe/quick-actions.js", re: new RegExp(String.raw`\b(?:run|ask)\(\s*${STR}(?:\s*,\s*${STR}\s*,\s*${STR}\s*,\s*\()?`, "g") },
   // the menus of the Office apps: ["Title", "command command …"]
   { test: (p) => p === "studios/office.js", re: new RegExp(String.raw`^\s*\[${STR},\s*"[\w.]+ `, "gm") },
   // the word processor (ui/office/): toolbar groups and context-menu labels, literal toasts (translated by the toolkit, the menu service and app.toast)
@@ -96,6 +105,34 @@ export const IMPLICIT = [
   { test: (p) => p === "scene/effects.js", re: new RegExp(String.raw`\b[PC]\(\s*${STR}`, "g") },
 ];
 
+/**
+ * Tables of plain data whose names and descriptions a person reads: English in the table, translated where they are
+ * shown (t() around the name). Every group of the pattern that holds a quoted string is a text.
+ */
+const Q = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')`;
+const fields = (names) => new RegExp(String.raw`(?<![\w$])(?:${names}):\s*${Q}`, "g");
+const DATA = [
+  { test: (p) => p.startsWith("studios/tools/"), re: new RegExp(String.raw`\bstatic label = ${Q}`, "g") },
+  { test: (p) => p === "engine/pixel/effects-catalog.js", re: new RegExp(String.raw`(?<=: |, )(?:"[\w-]+"|\w+): ${Q}`, "g") },
+  { test: (p) => p === "engine/pixel/effects-catalog.js", re: /^ {4}(?=(\w+): \{)/gm },
+  { test: (p) => p === "engine/pixel/histogram-analysis.js", re: new RegExp(String.raw`\bissues\.push\(\s*${Q}`, "g") },
+  { test: (p) => p === "engine/layout/table-styles.js" || p === "engine/layout/chart-data.js", re: new RegExp(String.raw`(?<=^\s*(?:\w+: )?\{ (?:id: '[\w-]+', )?)name: ${Q}`, "gm") },
+  { test: (p) => p === "engine/web/texttools-catalog.js", re: new RegExp(String.raw`\bI\("\w+", ${Q}(?:[^\n]*\bneedsArg: ${Q})?`, "g") },
+  { test: (p) => p === "engine/web/charcodec.js", re: new RegExp(String.raw`^ {2}(?:"[\w-]+"|\w+): ${Q},$`, "gm") },
+  { test: (p) => p === "engine/web/starters.js", re: new RegExp(String.raw`\bS\("[\w-]+", ${Q}, ${Q}, ${Q}`, "g") },
+  { test: (p) => /^engine\/web\/tpl\//.test(p), re: new RegExp(String.raw`^ {2}name: ${Q},\n {2}description: ${Q}`, "gm") },
+  { test: (p) => p === "engine/web/libs.js", re: fields("description|group") },
+  { test: (p) => p === "engine/web/css-props.js" || p === "engine/web/viewport.js" || p === "engine/office/design.js", re: fields("label") },
+  { test: (p) => p === "ui/themes.js", re: new RegExp(String.raw`^ {4}(?:name|description): ${Q}`, "gm") },
+  { test: (p) => p === "customize/toolbox-model.js", re: new RegExp(String.raw`(?:\badd\(|\[\{ name: )${Q}(?:, ${Q})?`, "g") },
+  { test: (p) => p === "customize/keymap.js", re: new RegExp(String.raw`^ {4}name: ${Q}|\{ id: "default", name: ${Q}`, "gm") },
+  { test: (p) => p === "customize/profile.js" || p === "ui/panels/pixel.js", re: new RegExp(String.raw`(?:^ {4}|\{ (?:id: "\w+", )?)name: ${Q}`, "gm") },
+  { test: (p) => p === "ui/security-center.js", re: new RegExp(String.raw`\baction\(${Q}`, "g") },
+  { test: (p) => p.startsWith("commands/"), re: /\["[\w-]+", ("[A-Z](?:[^"\\\n]|\\.)*")/g }, // [["left", "Align Left", …], …]
+  { test: (p) => p === "vibe/tools/index.js", re: /^ {2}(?:([A-Z]\w+)|("[A-Z][^"]+")): \["/gm }, // groups of tools in the settings
+  { test: (p) => p.startsWith("vibe/tools/"), re: /"AI: ([A-Z][^"]*)"/g },
+];
+
 /** Implicit patterns also hit units, numbers and technical tokens that need no translation. */
 const NOISE = new Set(["px", "mm", "cm", "in", "pt", "max", "min", "dpi", "DPI", "MB", "KB"]);
 const isNoise = (s) => !/\p{L}/u.test(s) || NOISE.has(s) || s.length < 2;
@@ -109,8 +146,8 @@ function unescapeJs(s, quote) {
 }
 
 const LIT = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`(?:[^`\\\\]|\\\\.)*`)";
-const CALL = new RegExp(String.raw`(?<![\w$.])(t|N_)\(\s*${LIT}(?:\s*,\s*${LIT})?`, "g");
-const DYN = new RegExp(String.raw`(?<![\w$.])(?:t|N_)\(\s*\x60[^\x60]*\$\{`, "g");
+const CALL = new RegExp(String.raw`(?<![\w$.])(t|tr|N_)\(\s*${LIT}(?:\s*,\s*${LIT})?`, "g");
+const DYN = new RegExp(String.raw`(?<![\w$.])(?:t|tr|N_)\(\s*\x60[^\x60]*\$\{`, "g");
 
 function litValue(lit) {
   const q = lit[0];
@@ -128,8 +165,13 @@ function walk(dir, out = []) {
   return out;
 }
 
+export const sourceFiles = () => walk(SRC).map((f) => ({ path: f, text: readFileSync(f, "utf8") }));
+
+/** Fragments and argument checks of the file codecs ("truncated DIB", "writePsd: too many layers") and lines of MTL files. */
+const isInternal = (rel, s) => /^engine\/(formats|export|world\/formats|web\/texttools)/.test(rel) && (/^[a-z]/.test(s) || /^(RLE|ZIP) (channel|image) data/.test(s) || /^[A-Z][a-z]{1,2} [\d{]/.test(s));
+
 /** Extracts {catalog: {key: defaultText}, warnings: string[], uses: {key: [file:line]}} from sources (default: app/src). */
-export function extract(files = walk(SRC).map((f) => ({ path: f, text: readFileSync(f, "utf8") })), base = SRC) {
+export function extract(files = sourceFiles(), base = SRC) {
   const catalog = {};
   const uses = {};
   const warnings = [];
@@ -148,15 +190,35 @@ export function extract(files = walk(SRC).map((f) => ({ path: f, text: readFileS
     for (const m of usesI18n ? text.matchAll(CALL) : []) {
       const first = litValue(m[2]);
       if (m[2][0] === "`" && m[2].includes("${")) continue;
-      if (m[3] !== undefined && m[1] === "t") add(first, litValue(m[3]), rel, text, m.index);
+      if (m[3] !== undefined && m[1] !== "N_") add(first, litValue(m[3]), rel, text, m.index);
       else add(first, first, rel, text, m.index);
     }
     for (const m of usesI18n ? text.matchAll(DYN) : []) warnings.push(`${rel}:${text.slice(0, m.index).split("\n").length}: dynamic t() key cannot be extracted`);
+    // step names, errors and the texts of the pure engines: English in the data, translated where they are shown (tm())
+    for (const x of findTexts(text)) if (handling(rel, x) === "show" && !isName(x.value) && !isNoise(x.value) && !isInternal(rel, x.value)) add(x.value, x.value, rel, text, x.from);
+    // plural(n, "list paragraph") and its siblings in the importers: "3 list paragraphs"
+    if (/^(engine|core)\//.test(rel))
+      for (const m of text.matchAll(/\b(?:plural|nodes|pl)\([\w$.]+, "([a-z][a-z -]+)"(?:, "([a-z][a-z -]+)")?\)/g)) {
+        const key = `{n, plural, one {# ${m[1]}} other {# ${m[2] || `${m[1]}s`}}}`;
+        add(key, key, rel, text, m.index);
+      }
     for (const rule of IMPLICIT) {
       if (!rule.test(rel)) continue;
       for (const m of text.matchAll(rule.re)) {
         const found = rule.inner ? [...m[1].matchAll(rule.inner)].map((x) => x[1]) : m.slice(1);
         for (const g of found) if (g && !isNoise(g)) add(unescapeJs(g), unescapeJs(g), rel, text, m.index);
+      }
+    }
+  }
+  for (const { path, text } of files) {
+    const rel = relative(base, path).split(sep).join("/");
+    for (const { test, re } of DATA) {
+      if (!test(rel)) continue;
+      for (const m of text.matchAll(re)) {
+        for (const g of m.slice(1)) {
+          const s = g && (/^["']/.test(g) ? unescapeJs(g.slice(1, -1)) : g);
+          if (s && !isNoise(s) && !isName(s)) add(s, s, rel, text, m.index);
+        }
       }
     }
   }
