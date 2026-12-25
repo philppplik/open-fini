@@ -12,6 +12,7 @@ function app(S) {
   const claims = S.words("claims", L("Claims (one per line)", "Aussagen (eine pro Zeile)"), L("Plan your day.\nSee what counts.\nFinish early.", "Plane deinen Tag.\nSieh, was zählt.\nMach früher Schluss."), { lines: true });
   const tasks = S.words("tasks", L("Entries on the screen (one per line)", "Einträge im Display (eine pro Zeile)"), L("Call Mia\nSketch the poster\nWater the plants", "Mia anrufen\nPlakat skizzieren\nPflanzen gießen"), { lines: true });
   const value = S.number("value", L("Percent on the second screen", "Prozent im zweiten Display"), 82, { min: 0, max: 100 });
+  const shot = S.media("shot", L("Your screen (picture or video)", "Dein Bildschirm (Bild oder Video)"));
   const cta = S.words("cta", L("Button", "Knopf"), L("Get the app", "App holen"));
 
   S.solid(back);
@@ -81,6 +82,8 @@ function app(S) {
   S.path("M0 22L18 40L52 0", { parent: s3.parent, at: s3.at, until: s3.until, vw: 52, vh: 40, w: 92, x: 0, y: -58, stroke: main, strokeW: 17, trimE: k([0.7, 0, E.out], [1.2, 1]), ...inside({}) });
   S.rect({ parent: s3.parent, at: s3.at, until: s3.until, x: 0, y: -60, w: 14, h: 30, radius: 7, fill: warm, rep: { n: 14, mode: "radial", r: k([0.65, 90, E.out], [1.4, 180]) }, ...inside({ s: k([0.65, 0, E.out], [0.95, 1, E.out], [1.5, 0]) }) });
   tx(s3, L("All done", "Alles erledigt"), 0, 130, 44, { color: "#ffffff", pin: { x: 0.5, y: 0.5 }, align: "center", ani: [{ by: "word", y: 1.25, clip: true, dur: 0.6, step: 0.08, at: 1 }] });
+  // a picture or video of the real app covers the drawn screens
+  S.rect({ ...P, x: 0, y: 0, w: 384, h: 804, radius: 54, fill: null, pic: shot });
   S.rect({ ...P, x: 0, y: -366, w: 112, h: 30, radius: 15, fill: ink });
 
   // the claims

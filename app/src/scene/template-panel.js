@@ -20,7 +20,12 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
   const list = h("div.of-scene-tpl__list");
   const el = h("div.of-scene-tpl", search, list);
   const built = new Map(); // "id|w|h|lang" → Promise<model>
-  let playing = 0;
+  
+  const shapeCards = () => {
+    const { w, h: hh } = format();
+    el.style.setProperty("--of-tpl-ar", String(Math.max(0.5625, Math.min(1.7778, w / hh))));
+    el.classList.toggle("is-tall", w / hh < 0.9);
+  };
 
   const modelOf = (x) => {
     const { w, h: hh } = format();
@@ -39,7 +44,7 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
     const draw = (time) => {
       const { model } = got;
       const wide = Math.max(1, Math.round((cv.parentElement.clientWidth || 200) * Math.min(2, devicePixelRatio || 1)));
-      const k = Math.min(1, wide / Math.max(model.width, model.height * 1.2));
+      const k = Math.min(1, wide / model.width);
       const cw = Math.max(1, Math.round(model.width * k));
       const ch = Math.max(1, Math.round(model.height * k));
       if (cv.width !== cw || cv.height !== ch) Object.assign(cv, { width: cw, height: ch });
@@ -61,7 +66,6 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
     const play = () => {
       if (!got || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
       const my = ++token;
-      playing++;
       const t0 = performance.now();
       const dur = M.duration(got.model);
       const step = () => {
@@ -117,12 +121,14 @@ export function createTemplateGrid({ format, onPick, drag = false }) {
     );
   }
   search.addEventListener("input", render);
+  shapeCards();
   render();
   return {
     el,
     focusSearch: () => search.focus(),
     /** The frame format or the language may have changed: cards in view draw again. */
     refresh() {
+      shapeCards();
       for (const c of list.querySelectorAll(".of-scene-tpl__card")) {
         const r = c.getBoundingClientRect();
         if (r.width && r.bottom > -200 && r.top < innerHeight + 200) c.still();

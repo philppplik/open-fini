@@ -211,6 +211,9 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
       const repaint = () => !dead && onReady();
       v.el.addEventListener("seeked", repaint);
       v.el.addEventListener("loadeddata", repaint);
+      // "seeked" can come before the new frame can be drawn; this one says that the frame is there
+      v.shown = () => v.el.requestVideoFrameCallback?.(repaint);
+      v.shown();
       videos.set(key, v);
     }
     const el = v.el;
@@ -234,7 +237,10 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
       } else if (Math.abs(el.currentTime - want) > 0.12 * Math.max(1, speed)) el.currentTime = want; // drifted: resync
     } else {
       if (!el.paused) el.pause();
-      if (Math.abs(el.currentTime - want) > 0.004 && !el.seeking) el.currentTime = want;
+      if (Math.abs(el.currentTime - want) > 0.004 && !el.seeking) {
+        el.currentTime = want;
+        v.shown();
+      }
     }
     v.used = performance.now();
     return el.readyState >= 2 ? el : null;
@@ -378,8 +384,12 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
       if (el.readyState < 1) await once(el, "loadedmetadata", "error");
       const want = Math.max(0, Math.min(time, (el.duration || time) - 0.001));
       if (Math.abs(el.currentTime - want) > 0.0005 || el.readyState < 2) {
+        // the frame can be drawn a moment after "seeked" (requestVideoFrameCallback); a short limit, because a browser
+        // may not report a frame it already shows
+        const shown = el.requestVideoFrameCallback ? new Promise((ok) => el.requestVideoFrameCallback(ok)) : null;
         el.currentTime = want;
         await once(el, "seeked", "error", 20000);
+        if (shown) await Promise.race([shown, new Promise((ok) => setTimeout(ok, 120))]);
       }
       if (el.readyState < 2) await once(el, "loadeddata", "error").catch(() => {});
       return el;

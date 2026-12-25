@@ -101,7 +101,9 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
   function add(type, props, inner) {
     const { at = 0, until = S.dur, dur: len = until - at, s, id: want, ...rest } = props;
     const cid = want || `l${++n}`;
-    const c = { id: cid, type, start: at, dur: len };
+    // both ends sit on frames, so the last layer ends exactly with the template
+    const start = Math.round(at * fps) / fps;
+    const c = { id: cid, type, start, dur: Math.round((at + len) * fps) / fps - start };
     const own = {};
     for (const [key, v] of Object.entries(rest)) (CLIP_KEYS.has(key) || !inner ? c : own)[key] = v;
     if (s !== undefined) c.sx = c.sy = s;

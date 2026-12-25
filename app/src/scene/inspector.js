@@ -175,7 +175,7 @@ export function createInspector(ui) {
     return b;
   }
 
-  const motion = createMotionSections({ ui, section, row, num, slider, color, select, check, btn, animRow, animColor, keyCtl, clipNow, valueOf, rebuild: () => ((shape = ""), render()) });
+  const motion = createMotionSections({ ui, section, row, num, slider, color, select, check, btn, animRow, animColor, keyCtl, clipNow, keep: (fn) => updaters.push(fn), rebuild: () => ((shape = ""), render()) });
 
   function clipPanel(c) {
     const id = c.id;
@@ -250,8 +250,9 @@ export function createInspector(ui) {
         row("Background", color({ get: tx("bg"), set: setT("bg"), none: true }), num({ get: tx("bgPad"), set: setT("bgPad"), min: 0, max: 400, title: N_("Padding") }), num({ get: tx("bgRadius"), set: setT("bgRadius"), min: 0, max: 400, title: N_("Corner radius") })),
         row("Wrap width", num({ get: tx("boxW"), set: setT("boxW"), min: 0, max: 16000, step: 10 })),
         ...motion.textRows(c),
-        row("Animate in", anim("in"), num({ get: () => clip().text.anim.inDur, set: (v) => upd({ text: { anim: { inDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" })),
-        row("Animate out", anim("out"), num({ get: () => clip().text.anim.outDur, set: (v) => upd({ text: { anim: { outDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" }))));
+        // the whole-text animations of older files; new ones are made under Text motion
+        c.text.anim.in === "none" && c.text.anim.out === "none" ? null : row("Animate in", anim("in"), num({ get: () => clip().text.anim.inDur, set: (v) => upd({ text: { anim: { inDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" })),
+        c.text.anim.in === "none" && c.text.anim.out === "none" ? null : row("Animate out", anim("out"), num({ get: () => clip().text.anim.outDur, set: (v) => upd({ text: { anim: { outDur: v } } }), min: 0.05, max: 20, step: 0.05, unit: "s" }))));
       out.push(motion.textMotion(c));
     }
     if (c.type === "shape") {

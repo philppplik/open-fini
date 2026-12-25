@@ -9,8 +9,8 @@ export const TEMPLATE_LIST = [
   T("tiles", "openers", "opener", 6, ["Turning tiles", "Drehende Kacheln"], ["Geometric tiles turn in rhythm beside a large title", "Geometrische Kacheln drehen sich im Takt neben einem großen Titel"]),
   T("beat", "type", "type", 6.2, ["On the beat", "Im Takt"], ["Seven beats, one word each, every beat with its own move", "Sieben Takte mit je einem Wort, jeder mit eigener Bewegung"]),
   T("assemble", "brand", "brand", 5.5, ["Pieces become a mark", "Teile werden ein Zeichen"], ["Four pieces fly in and lock into a logo, then the name appears", "Vier Teile fliegen ein und werden zum Logo, dann erscheint der Name"]),
-  T("growth", "data", "data", 7, ["One number, seven bars", "Eine Zahl, sieben Balken"], ["A headline, a counting number and the bars behind it", "Eine Überschrift, eine zählende Zahl und die Balken dahinter"]),
-  T("nightboat", "shorts", "short", 12.5, ["Night boat", "Nachtboot"], ["A paper boat sails under the moon and meets a whale", "Ein Papierboot fährt unter dem Mond und trifft einen Wal"]),
+  T("growth", "data", "data", 8, ["The bars ride along", "Die Balken fahren mit"], ["Someone rides through the chart, and the bars grow behind the wheel", "Jemand radelt durch das Diagramm, und hinter dem Rad wachsen die Balken"]),
+  T("nightboat", "shorts", "short", 14.6, ["Night boat", "Nachtboot"], ["A paper boat sails under the moon and meets a whale", "Ein Papierboot fährt unter dem Mond und trifft einen Wal"]),
   T("app", "promo", "promo", 11, ["App in three steps", "App in drei Schritten"], ["A drawn phone shows three screens while three claims pass", "Ein gezeichnetes Telefon zeigt drei Bildschirme zu drei Aussagen"]),
 ];
 const PACKS = {

@@ -59,7 +59,7 @@ function assemble(S) {
   const align = stack ? "center" : "left";
   const room = stack ? W * 0.84 : W - tx - 90 * u;
   S.text(name, { at: move + 0.25, x: tx, y: stack ? my + q + 140 * u : cy - 32 * u, pin, align, size, weight: 700, track: -0.04, color: ink, fitW: room, ani: [stack ? { by: "char", y: 1.25, clip: true, dur: 0.8, step: 0.028 } : { by: "char", x: -0.7, o: 0, dur: 0.75, step: 0.028 }, { by: "all", edge: "out", o: 0, dur: 0.3, at: 0.25 }] });
-  S.text(claim, { at: move + 0.6, x: tx + (stack ? 0 : 6 * u), y: stack ? my + q + 262 * u : cy + 98 * u, pin, align, size: 50 * u, weight: 500, color: ink.mix("#8890c0", 0.45), fitW: room, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.8, step: 0.06 }, { by: "all", edge: "out", o: 0, dur: 0.3, at: 0.35 }] });
+  S.text(claim, { at: move + 0.6, x: tx + (stack ? 0 : 6 * u), y: stack ? my + q + 262 * u : cy + 104 * u, pin, align, size: 62 * u, weight: 500, track: -0.01, color: ink.mix("#b9bfe6", 0.4), fitW: room, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.8, step: 0.06 }, { by: "all", edge: "out", o: 0, dur: 0.3, at: 0.35 }] });
 }
 
 export const brand = {

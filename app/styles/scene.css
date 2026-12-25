@@ -243,7 +243,7 @@
 .of-scene-tpl__card { display: grid; gap: 2px; align-content: start; padding: 0; border: 0; border-radius: var(--of-radius-sm, 4px); background: none; color: var(--of-text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
 .of-scene-tpl__card b { margin-top: 4px; font-weight: 600; }
 .of-scene-tpl__card > span:last-child { color: var(--of-text-dim); font-size: var(--of-fs-xs); line-height: 1.35; }
-.of-scene-tpl__pic { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: var(--of-radius-sm, 4px); overflow: hidden; background: #0b0c10; }
+.of-scene-tpl__pic { display: grid; place-items: center; aspect-ratio: var(--of-tpl-ar, 1.7778); border-radius: var(--of-radius-sm, 4px); overflow: hidden; background: #0b0c10; }
 .of-scene-tpl__pic canvas { max-width: 100%; max-height: 100%; min-height: 0; display: block; }
 .of-scene-tpl__card:hover .of-scene-tpl__pic { outline: 2px solid var(--of-border); }
 .of-scene-tpl__card:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 2px; }
@@ -255,6 +255,8 @@
 .of-scene-start__tpl .of-scene-tpl__search { margin: 6px 0; max-width: 320px; height: 28px; }
 .of-scene-start__tpl .of-scene-tpl__list { overflow: visible; padding: 0; }
 .of-scene-start__tpl .of-scene-tpl__grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.of-scene-tpl.is-tall .of-scene-tpl__grid { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); }
+.of-scene-start__tpl .of-scene-tpl.is-tall .of-scene-tpl__grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .of-scene-insp__curves { display: flex; flex-wrap: wrap; gap: 4px; }
 .of-scene-insp__curve { width: 30px; height: 30px; padding: 0; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm, 4px); background: var(--of-bg-input); cursor: pointer; }
 .of-scene-insp__curve svg { display: block; width: 28px; height: 28px; overflow: visible; }

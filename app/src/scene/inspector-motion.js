@@ -23,17 +23,22 @@ const START = {
 };
 const dataText = (rows) => (rows || []).map((r) => `${r.l}: ${String(r.v).replace(".", ",")}`).join("\n");
 
-export function createMotionSections({ ui, section, row, num, color, select, check, btn, animRow, animColor, clipNow, rebuild }) {
+export function createMotionSections({ ui, section, row, num, color, select, check, btn, animRow, clipNow, keep, rebuild }) {
   const patch = (id, p, label, key = "") => ui.commitSeq(label, M.updateClip(ui.seqModel(), id, p), { coalesce: `scene:${id}:${key || Object.keys(p).join()}` });
   const text = (id, p, label = "Change Text Style") => patch(id, { text: p }, label, `text:${Object.keys(p).join()}`);
   const shape = (id, p, label = "Change Shape") => patch(id, { shape: p }, label, `shape:${Object.keys(p).join()}`);
   const others = (id, ok = () => true) => M.clipList(ui.seqModel()).filter((c) => c.id !== id && c.type !== "audio" && c.type !== "adjustment" && ok(c));
   const pick = (list, none) => [{ value: "", label: none }, ...list.map((c) => ({ value: c.id, label: c.name || c.type }))];
-  const area = (value, label, set, rows = 2) => {
-    const ta = h("textarea.of-scene-insp__area", { rows: String(rows), "aria-label": label });
-    ta.value = value;
-    ta.addEventListener("input", () => set(ta.value));
-    return ta;
+  // a text field (one line, or a box of `rows` lines) that follows undo and changes made elsewhere
+  const words = (get, label, set, rows = 0) => {
+    const inp = rows ? h("textarea.of-scene-insp__area", { rows: String(rows), "aria-label": label }) : h("input.of-scene-insp__text", { type: "text", "aria-label": label });
+    const show = () => {
+      if (document.activeElement !== inp) inp.value = get();
+    };
+    inp.addEventListener("input", () => set(inp.value));
+    keep(show);
+    show();
+    return inp;
   };
 
   // ------------------------------------------------------------------------------------------- template controls
@@ -57,16 +62,14 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       if (ctl.type === "number") return num({ get, set: (v) => set(ctl, v), min: ctl.min, max: ctl.max, step: ctl.step || 1 });
       if (ctl.type === "bool") return check(N_("On"), get, (v) => set(ctl, v));
       if (ctl.type === "choice") return select({ get, set: (v) => set(ctl, ctl.options.find((o) => String(o.v) === v).v), options: ctl.options.map((o) => ({ value: o.v, label: o.label })) });
-      if (ctl.type === "data") return area(dataText(ctl.value), ctl.label, (v) => /\d/.test(v) && set(ctl, v), Math.min(8, Math.max(3, ctl.value.length)));
+      if (ctl.type === "data") return words(() => dataText(get()), ctl.label, (v) => /\d/.test(v) && set(ctl, v), Math.min(8, Math.max(3, ctl.value.length)));
       if (ctl.type === "media") {
         const kinds = Object.values(ui.model().media).filter((x) => x.kind === "image" || x.kind === "video");
         if (!kinds.length) return btn("Import a picture…", () => ui.importDialog().then(rebuild));
         return select({ get: () => get() || "", set: (v) => set(ctl, v), options: [{ value: "", label: N_("None") }, ...kinds.map((x) => ({ value: x.id, label: x.name }))] });
       }
-      if (ctl.lines || String(ctl.value).includes("\n")) return area(ctl.value, ctl.label, (v) => set(ctl, v), Math.min(7, Math.max(2, String(ctl.value).split("\n").length)));
-      const inp = h("input.of-scene-insp__text", { type: "text", value: ctl.value, "aria-label": ctl.label });
-      inp.addEventListener("input", () => set(ctl, inp.value));
-      return inp;
+      if (ctl.lines || String(ctl.value).includes("\n")) return words(get, ctl.label, (v) => set(ctl, v), Math.min(7, Math.max(2, String(ctl.value).split("\n").length)));
+      return words(get, ctl.label, (v) => set(ctl, v));
     };
     return [section(N_("Template"), ...list.map((ctl) => row(ctl.label, field(ctl))), h("p.of-scene-insp__hint", t("Open the composition to change more than these.")))];
   }
@@ -148,7 +151,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       const now = (k) => () => clipNow(id)?.shape.chart[k];
       out.push(section(N_("Chart"),
         row("Kind", select({ get: now("type"), set: (v) => chart({ type: v }), options: CHART_TYPES.map((x) => ({ value: x, label: CHART_LABEL[x] })) })),
-        area(dataText(s.chart.data), t("Values"), (v) => chart({ data: v }), 5),
+        words(() => dataText(now("data")()), t("Values"), (v) => chart({ data: v }), 5),
         h("p.of-scene-insp__hint", t("One row per line: name, colon, value.")),
         animRow(id, "Progress", "shape.p", { min: 0, max: 1, step: 1, unit: "%", scale: 100 }),
         h("div.of-scene-insp__btns", btn("Build up", () => {
@@ -242,7 +245,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
     return [
       comp?.controls?.map((k) => k.id).join() || "",
       Object.keys(ui.model().media).length,
-      x ? `${!!x.color2}${!!x.accent}${x.n !== undefined}${["in", "loop", "out"].map((e) => motionOf(c, e).id).join()}` : "",
+      x ? `${x.anim.in === "none" && x.anim.out === "none"}${!!x.color2}${!!x.accent}${x.n !== undefined}${["in", "loop", "out"].map((e) => motionOf(c, e).id).join()}` : "",
       s ? `${!!s.fill2}${s.grad}${!!s.stroke}${!!s.dash}` : "",
       c.rep ? c.rep.mode : "", !!c.mp, !!c.hug, !!c.matte, c.tin?.type, c.tout?.type,
     ].join(":");
