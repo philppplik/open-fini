@@ -115,12 +115,12 @@ function cat(S) {
   const by = sill - 62 * u;
   const B = S.group({ at: 2.6, until: 7.4, x: k([0, cx + ww * 0.7, E.out], [0.9, bx, E.hold], [3.7, bx, E.in], [4.6, cx - ww * 0.1]), y: k([0, top - 80 * u, E.out], [0.9, by, E.hold], [1.6, by, E.out], [1.75, by - 26 * u, E.in], [1.9, by, E.hold], [2.4, by, E.out], [2.55, by - 26 * u, E.in], [2.7, by, E.hold], [3.7, by, E.in], [4.6, top - 200 * u]), rot: k([0, -14, E.out], [0.9, 0, E.hold], [3.7, 0, E.out], [3.9, 14]), s: 1.25 * u });
   const Q = { parent: B, at: 2.6, until: 7.4 };
-  S.path("M0 0L-62 -14L-58 14Z", { ...Q, vw: 62, vh: 28, w: 62, x: 62, y: 6, fill: bird.mix("#8A4B00", 0.35), sx: -1 });
+  S.path("M0 14L62 0L56 28Z", { ...Q, vw: 62, vh: 28, w: 62, x: 66, y: 4, fill: bird.mix("#8A4B00", 0.35) });
   S.path("M0 40C0 10 26 0 52 0C92 0 108 26 104 54C98 84 66 92 44 88C16 82 0 66 0 40Z", { ...Q, vw: 108, vh: 90, w: 96, x: 0, y: 0, fill: bird });
   S.path("M0 0C34 -8 56 14 52 40C26 44 4 30 0 0Z", { ...Q, vw: 54, vh: 42, w: 52, x: 14, y: 6, fill: bird.mix("#8A4B00", 0.3), rot: k(...Array.from({ length: 12 }, (_, i) => [i * 0.08, i % 2 ? -50 : 10, E.sway]), [1, 0, E.hold], ...Array.from({ length: 12 }, (_, i) => [3.7 + i * 0.08, i % 2 ? -50 : 10, E.sway])) });
   S.circle(9, { ...Q, x: -28, y: -14, fill: "#22202B" });
   S.path("M0 8L22 0V16Z", { ...Q, vw: 22, vh: 16, w: 20, x: -54, y: -6, fill: "#E4572E", sy: k([1.7, 1, E.hold], [1.8, 1.7, E.hold], [1.95, 1, E.hold], [2.5, 1.7, E.hold], [2.65, 1]) });
-  for (const [t, dx] of [[4.35, 0], [5.1, -34]]) S.path("M0 40V6L26 0V32M0 40A10 8 0 1 1 0 39M26 32A10 8 0 1 1 26 31", { at: t, dur: 1.4, x: k([0, bx - 90 * u + dx * u], [1.4, bx - 150 * u + dx * u]), y: k([0, by - 60 * u, E.soft], [1.4, by - 190 * u]), vw: 40, vh: 48, w: 44 * u, stroke: "#ffffff", strokeW: 5 * u, rot: k([0, -10, E.sway], [0.7, 12, E.sway], [1.4, -8]), opacity: k([0, 0], [0.2, 1], [0.9, 1], [1.4, 0]) });
+  for (const [t, dx] of [[4.35, 0], [5.1, 52]]) S.path("M0 40V6L26 0V32M0 40A10 8 0 1 1 0 39M26 32A10 8 0 1 1 26 31", { at: t, dur: 1.4, x: k([0, bx - 90 * u + dx * u], [1.4, bx - 150 * u + dx * u]), y: k([0, by - 60 * u, E.soft], [1.4, by - 190 * u]), vw: 40, vh: 48, w: 44 * u, stroke: "#ffffff", strokeW: 5 * u, rot: k([0, -10, E.sway], [0.7, 12, E.sway], [1.4, -8]), opacity: k([0, 0], [0.2, 1], [0.9, 1], [1.4, 0]) });
   // sun after the rain
   S.circle(ww * 1.2, { x: cx - ww * 0.36, y: top + wh * 0.1, fill: "#FFD98A", fill2: "#FFD98A00", grad: "radial", opacity: k([6.8, 0, E.sway], [9, 0.85]) });
   // the wall with a hole for the window, frame and sill
@@ -149,7 +149,7 @@ function cat(S) {
   // whiskers and the collar catch the light
   for (const s of [-1, 1]) S.path("M0 0L46 -10M0 12L48 14", { ...E1, vw: 48, vh: 24, w: 48, x: s * 118, y: 24, sx: s, stroke: fur, strokeW: 4 });
   S.path("M0 0C40 26 100 26 140 0", { ...K, vw: 140, vh: 22, w: 150, x: 0, y: -312, stroke: bird, strokeW: 15 });
-  S.text(text, { at: 8.4, x: cx, y: S.tall ? H * 0.82 : H * 0.92, size: (S.tall ? 118 : 84) * u, weight: 700, track: -0.04, color: frame, fitW: W * 0.86, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.9, step: 0.1 }] });
+  S.text(text, { at: 8.4, x: S.tall ? cx : cx + ww * (S.wide ? 0.2 : 0.24), y: S.tall ? H * 0.82 : H * 0.92, size: (S.tall ? 118 : S.wide ? 84 : 76) * u, weight: 700, track: -0.04, color: frame, fitW: W * 0.86, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.9, step: 0.1 }] });
   S.adjustment({ effects: [{ type: "grain", p: { amount: 0.05 } }] });
 }
 
@@ -167,12 +167,13 @@ function train(S) {
   S.circle(230 * u, { x: k([0, W * 0.62, E.lin], [6, W * 0.76]), y: k([0, H * 0.3, E.in], [6, base]), fill: "#FFF3DC" });
   S.solid(night, { opacity: dusk, fill2: night.mix("#B0567A", 0.55), ang: 90 });
   S.circle(5 * u, { x: cx, y: H * 0.26, fill: "#ffffff", opacity: k([4.4, 0, E.sway], [7, 0.9]), rep: { n: 70, jx: W * 0.52, jy: H * 0.26, js: 0.6, seed: 9 } });
-  S.path("M62 4A46 46 0 1 0 92 78A38 38 0 1 1 62 4Z", { x: W * 0.24, y: k([4.6, H * 0.5, E.out], [8, H * 0.2]), vw: 100, vh: 100, w: 120 * u, fill: "#FFE9B8", opacity: k([4.6, 0], [5.6, 1]) });
+  S.path("M62 4A46 46 0 1 0 92 78A38 38 0 1 1 62 4Z", { x: W * 0.17, y: k([4.6, H * 0.45, E.out], [8, H * 0.14]), vw: 100, vh: 100, w: 120 * u, fill: "#FFE9B8", opacity: k([4.6, 0], [5.6, 1]) });
   // layers of land, each with its own speed; the night lies over them
   const strip = (make, len, y, speed, color, dark) => {
     let d = "";
-    for (let i = 0; i < 9; i++) d += make(i, i * len);
-    const o = { vw: len * 9, vh: 400, w: len * 9 * u, h: 400 * u, pin: { x: 0, y: 0 }, x: k([0, -60 * u, E.lin], [dur, -60 * u - speed * dur * u]), y };
+    const n = Math.ceil((speed * dur + W / u) / len) + 1; // long enough for the whole ride
+    for (let i = 0; i < n; i++) d += make(i, i * len);
+    const o = { vw: len * n, vh: 400, w: len * n * u, h: 400 * u, pin: { x: 0, y: 0 }, x: k([0, -60 * u, E.lin], [dur, -60 * u - speed * dur * u]), y };
     S.path(d, { ...o, fill: color });
     S.path(d, { ...o, fill: night, opacity: k([0, 0], [2.4, 0, E.sway], [6.4, dark]) });
   };
@@ -184,12 +185,14 @@ function train(S) {
   strip(hill(150, 50), 500, base - 215 * u, 170, land.mix("#ffffff", 0.12), 0.8);
   strip(trees, 500, base - 236 * u, 260, land.mix("#0B2E22", 0.35), 0.72);
   strip(hill(60, 10), 500, base - 60 * u, 420, land, 0.74);
+  S.rect({ x: cx, y: base + 300 * u, pin: { x: 0.5, y: 0 }, w: W + 4, h: H, fill: land });
+  S.rect({ x: cx, y: base + 300 * u, pin: { x: 0.5, y: 0 }, w: W + 4, h: H, fill: night, opacity: k([0, 0], [2.4, 0, E.sway], [6.4, 0.74]) });
   // a bridge under the rails
   const span = 420;
   let arches = "";
-  for (let i = 0; i < 13; i++) arches += `M${i * span} 0H${(i + 1) * span}V600H${(i + 1) * span - 50}V190A160 130 0 0 0 ${i * span + 50} 190V600H${i * span}Z`;
+  for (let i = 0; i < 22; i++) arches += `M${i * span} 0H${(i + 1) * span}V600H${(i + 1) * span - 50}V190A160 130 0 0 0 ${i * span + 50} 190V600H${i * span}Z`;
   const by = base + 20 * u;
-  for (const [f, o] of [["#B98B6A", 1], [night, k([0, 0], [2.4, 0, E.sway], [6.4, 0.66])]]) S.path(arches, { vw: span * 13, vh: 600, w: span * 13 * u, h: 600 * u, pin: { x: 0, y: 0 }, x: k([0, 0, E.lin], [dur, -span * u * 9]), y: by, fill: f, opacity: o });
+  for (const [f, o] of [["#B98B6A", 1], [night, k([0, 0], [2.4, 0, E.sway], [6.4, 0.66])]]) S.path(arches, { vw: span * 22, vh: 600, w: span * 22 * u, h: 600 * u, pin: { x: 0, y: 0 }, x: k([0, 0, E.lin], [dur, -span * u * 16]), y: by, fill: f, opacity: o });
   S.rect({ x: cx, y: by, w: W + 4, h: 16 * u, fill: "#3B2A2A" });
   // the train comes in, keeps its place with a little shake
   const len = S.tall ? 2 : 3;

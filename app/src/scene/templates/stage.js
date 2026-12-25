@@ -61,7 +61,7 @@ function product(S) {
   const pic = S.media("pic", L("Product picture (cut out)", "Produktbild (freigestellt)"));
   const px = S.wide ? W * 0.68 : cx;
   const py = S.wide ? H * 0.5 : S.tall ? H * 0.4 : H * 0.4;
-  const d = S.wide ? H * 0.8 : S.tall ? W * 0.86 : W * 0.62;
+  const d = S.wide ? H * 0.8 : S.tall ? W * 0.8 : W * 0.54;
   S.solid(back);
   // the shape behind changes from claim to claim
   const FORMS = ["M100 0C155 0 200 45 200 100S155 200 100 200S0 155 0 100S45 0 100 0Z", "M100 0C190 0 200 10 200 100S190 200 100 200S0 190 0 100S10 0 100 0Z", "M100 0C125 45 155 75 200 100C155 125 125 155 100 200C75 155 45 125 0 100C45 75 75 45 100 0Z"];
@@ -87,7 +87,7 @@ function product(S) {
   const tx = S.wide ? W * 0.075 : cx;
   const pin = { x: S.wide ? 0 : 0.5, y: 0.5 };
   const align = S.wide ? "left" : "center";
-  const ty = S.wide ? H * 0.42 : S.tall ? H * 0.72 : H * 0.78;
+  const ty = S.wide ? H * 0.42 : S.tall ? H * 0.755 : H * 0.79;
   T.forEach((t0, i) => {
     const until = i < 2 ? T[i + 1] - 0.05 : dur;
     S.text(claims.line(i), { at: t0 + 0.35, until, x: tx, y: ty, pin, align, size: (S.wide ? 136 : S.tall ? 132 : 100) * u, weight: 800, track: -0.05, lineHeight: 0.98, color: ink, boxW: S.wide ? W * 0.36 : W * 0.9, fitH: S.wide ? 0 : 280 * u, ani: [{ by: "word", y: 1.25, clip: true, dur: 0.8, step: 0.08 }, ...(i < 2 ? [{ by: "word", edge: "out", y: -1.25, clip: true, dur: 0.35, step: 0.03 }] : [])] });
