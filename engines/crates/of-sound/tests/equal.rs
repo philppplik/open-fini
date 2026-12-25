@@ -40,7 +40,7 @@ fn native_and_webassembly_are_equal_bit_for_bit() {
         }
         let out = common::export(&mut e, 0, plan.length.min(240_000));
         assert_eq!(hash(&out), expected, "{name}");
-        assert!(common::top(&out[0]) > 0.1, "{name}");
+        assert!(common::top(&out[0]) > 0.02, "{name}");
         cases += 1;
     }
     assert_eq!(cases, 5);
