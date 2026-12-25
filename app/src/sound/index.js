@@ -3,6 +3,7 @@
 // nothing of the studio is start-up code except its registration in studios/sound.js).
 //
 //   syncSound(app, area)                   newSound(app, { start, title }) → doc      isSound(doc)
+//   chooseSound(app)                       New ▸ Sound: the start screen as a dialog
 //       start: "song" | "beat" | "speech" | "effect" (engine/sound/model.js ▸ starterModel) or "empty"
 //
 // App state it owns: app.soundUI (the workspace of the active document, or null). Emits "soundstatus".
@@ -24,6 +25,8 @@ import { fillSoundMenus, registerSoundCommands } from "../commands/sound.js";
 import { SOUND_MENUS } from "../studios/sound.js";
 import { clearPanelSlots } from "../ui/panels/slots.js";
 import { mountSound } from "./workspace.js";
+import { beatSong } from "./presets/index.js";
+import { openDialog } from "../ui/dialogs.js";
 import { startScreen } from "./start/index.js";
 
 export const KIND = "sound";
@@ -32,11 +35,19 @@ export const isSound = (doc) => doc?.office?.kind === KIND;
 /** The names a starting point uses (engine/sound/model.js ▸ starterModel); a new song gets them in the app's language. */
 const NAMES = [N_("Drums"), N_("Bass"), N_("Chords"), N_("Melody"), N_("Voice"), N_("Effect"), N_("Verse"), N_("Chorus"), N_("Kick"), N_("Snare"), N_("Hat"), N_("Open hat")];
 function starter(start, o) {
+  if (start === "beat") return beatSong({ ...o, tr: t, names: { track: t("Drums") } });
   const m = starterModel(start, o);
   const local = (x) => NAMES.includes(x.name) && (x.name = t(x.name));
   for (const map of [m.tracks, m.patterns, m.sections]) Object.values(map).forEach(local);
   for (const inst of Object.values(m.instruments)) Object.values(inst.pads || {}).forEach(local);
   return m;
+}
+
+/** A beat opens with pads and grid in front, anything else with every panel. An arrangement the person made stays. */
+function arrangeFor(app, start) {
+  const c = app.customize;
+  const now = c?.activeWorkspace(KIND);
+  if (start === "beat" ? now === "Essentials" : now === "Beat") c.applyWorkspace(KIND, start === "beat" ? "Beat" : "Essentials");
 }
 
 const mounts = new Map(); // doc → { el, ui }
@@ -52,8 +63,14 @@ export function newSound(app, { start = "song", title = "" } = {}) {
   doc.history.clear();
   doc.saved = false;
   app.setStudio(KIND);
+  arrangeFor(app, start);
   app.openDoc(doc);
   return doc;
+}
+
+/** Asks for the starting point, so a beat is as near as a song while another document is open. */
+export function chooseSound(app) {
+  const { close } = openDialog({ key: "new-sound", title: N_("New Sound"), width: 620, body: startScreen(app, { create: (start) => (close(), newSound(app, { start })), open: [], bare: true }) }) || {};
 }
 
 /** Mounts (or refreshes) the studio for the active document. */

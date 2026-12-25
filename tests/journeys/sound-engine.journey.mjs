@@ -221,7 +221,7 @@ export const journeys = [
     async run(j) {
       await j.eval(tap);
       await j.eval(() => window.openfini.setStudio("sound"));
-      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 4, "the start screen");
+      await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 3, "the start screen");
       await j.click('[data-start="beat"]');
       await j.until(() => window.lastTap?.blocks.length > 200, "the audio device to run before anything was played");
       const ms = await j.eval(async () => {

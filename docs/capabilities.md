@@ -20,11 +20,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Scene | 68 | 55 | 8 | 55 | 9 | 55 | 0 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
 | World | 224 | 15 | 4 | 15 | 9 | 15 | 26 |
-| Sound | 9 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Sound | 12 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 34 | 28 |
-| **Total** | **1119** | **443** | **155** | — | **105** | **374** | **88** |
+| **Total** | **1122** | **443** | **155** | — | **105** | **374** | **88** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -38,7 +38,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 352 of 443.
 * Assistant tools no skill names: 128 of 443.
 * Size of all tool definitions together: about 102k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1119. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1122. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -151,7 +151,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Sound
 
-* Commands, sound (9): `sound.export`, `sound.play`, `sound.toStart`, `sound.track.audio`, `sound.track.bus`, `sound.track.delete`, `sound.track.duplicate`, `sound.track.pattern`, `sound.track.speech`
+* Commands, sound (12): `sound.export`, `sound.pattern.fill`, `sound.pattern.new`, `sound.pattern.vary`, `sound.play`, `sound.record`, `sound.song`, `sound.toStart`, `sound.track.delete`, `sound.track.drums`, `sound.track.duplicate`, `sound.track.pattern`
 * Assistant tools (0): none
 * Skills (0): none
 * Assistant tools not offered over MCP (0): none
