@@ -22,7 +22,7 @@ export function installAiPill(app, hub) {
   document.body.append(el);
   const steps = new Map(); // session id -> step number of the current request
 
-  const tasks = () => hub.running.map((s) => ({ s, waiting: s.pendingApprovals.length + s.pendingAsks.length > 0, step: steps.get(s.id) || 0, max: s.settings?.().maxSteps || 24 }));
+  const tasks = () => hub.running.map((s) => ({ s, waiting: s.pendingApprovals.length + s.pendingAsks.length > 0, step: s.runStatus?.progress.done || 0, max: s.runStatus?.progress.total || 1 })); // points of the ledger
   let timer = 0;
   function paint() {
     timer = 0;

@@ -35,7 +35,7 @@ function quoted(text) {
 function lastPromptIndex(messages) {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (m.role !== "user") continue;
+    if (m.role !== "user" || m.auto) continue; // notes of the app are not requests
     if (typeof m.content === "string" ? m.content.trim() : toBlocks(m.content).some((b) => b.type === "text" && b.text.trim())) return i;
   }
   return -1;
