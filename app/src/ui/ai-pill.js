@@ -9,6 +9,7 @@ import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
 import { followSwitch, installLiveView } from "./vibe/live-view.js";
 import { announcer } from "./announce.js";
+import { pillRow, placePills } from "./pill-row.js";
 import { installHud } from "./vibe/hud.js";
 
 export function installAiPill(app, hub) {
@@ -21,7 +22,7 @@ export function installAiPill(app, hub) {
   const open = h("button.of-aipill__open", { type: "button", title: t("Open in Vibe Studio") }, iconEl("stars"), text);
   const stop = h("button.of-aipill__stop", { type: "button" }, iconEl("stop-fill"));
   const el = h("div.of-aipill.hidden", open, followSwitch(live), stop, bar, spoken);
-  document.body.append(el);
+  pillRow().prepend(el);
   stop.before(installHud(app, hub, live).toggle());
 
   const tasks = () => hub.running.map((s) => ({ s, waiting: s.pendingApprovals.length + s.pendingAsks.length > 0 || !!s.pendingPlan, progress: s.runStatus.progress }));
@@ -34,6 +35,7 @@ export function installAiPill(app, hub) {
       return say("");
     }
     el.classList.remove("hidden");
+    placePills();
     const waiting = list.some((x) => x.waiting);
     const label = list.length > 1 ? t("{n, plural, one {# AI task running} other {# AI tasks running}}", { n: list.length }) : live.now(list[0].s).text;
     if (text.textContent !== label) text.textContent = label;
