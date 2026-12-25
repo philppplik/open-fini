@@ -90,7 +90,7 @@ Options:
    the slot panels (Code explorer and terminal, Vibe chats, Scene inspector) own state that cannot be mirrored at all,
    and the document would exist twice. Rejected as far too large for what it buys.
 2. **Move the panel's element into a same-origin window the main window controls** (chosen). `window.open` of
-   `about:blank#openfini-panel` returns a page of the same origin with an opener relationship; the main window keeps
+   `about:blank#openfini-panel-<id>` returns a page of the same origin with an opener relationship; the main window keeps
    running everything and only moves DOM. The panel is the same object as before, so "live sync" is free and exact.
    ADR 0030 rejected this for the Collaboration window because Tauri `WebviewWindow`s have no opener relationship;
    the Tauri version we build with (2.12) lets a window answer `window.open` with a new `WebviewWindow` that keeps it
@@ -114,9 +114,11 @@ Decision: option 2.
   would open in the main window). A torn-off group whose window cannot open (popup blocked, a reload without a click)
   is shown in the app with an *Open in Window* button until the user reopens it; the layout keeps it torn off.
 - Desktop (`src-tauri/src/lib.rs`): the main window is built in `setup` from its `tauri.conf.json` entry (`create:
-  false`) with an `on_new_window` handler that answers exactly `about:blank#openfini-panel` with a decorated window
-  labeled `panel-<n>` (its title follows the page title) and leaves every other `window.open` to the default. Panel
-  windows run no code of their own and get no capability. They are destroyed with the main window.
+  false`) with an `on_new_window` handler that answers exactly `about:blank#openfini-panel-<id>` with a decorated window
+  labeled `panel-<id>` (its title follows the page title) and leaves every other `window.open` to the default. Panel
+  windows run no code of their own and get no capability. They are destroyed with the main window and when it reloads.
+  *Dock Back* closes one through `panel_window_close` (main window only, `panel-<id>` only): `window.close()` ends the
+  web page but leaves its native window open and empty.
 
 Consequences: no document mirror and no protocol; any panel works torn off as long as it does not listen on the global
 `document`/`window` for its own events. Menus, dialogs, tooltips and toasts a torn-off panel opens appear in the main

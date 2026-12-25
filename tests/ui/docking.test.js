@@ -2,6 +2,7 @@
 // promise that every built-in workspace only uses registered panels.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as M from "../../app/src/ui/docking/model.js";
 import { PRESETS, baseLayout, essentialsSpec } from "../../app/src/ui/docking/presets.js";
 import { parseWorkspace } from "../../app/src/ui/docking/view.js";
@@ -374,4 +375,31 @@ test("workspace files: parse, repair, refuse", () => {
   assert.ok(parseWorkspace("{", "pixel", panels).error);
   assert.ok(parseWorkspace(JSON.stringify({ ...file, format: "x" }), "pixel", panels).error);
   assert.match(parseWorkspace(JSON.stringify(file), "vector", panels).error, /Pixel/);
+});
+
+test("desktop: only the main window may close panel windows, and panel windows have no permissions", () => {
+  const cap = (name) => JSON.parse(readFileSync(new URL(`../../src-tauri/capabilities/${name}.json`, import.meta.url), "utf8"));
+  assert.deepEqual(cap("panel-windows").windows, ["main"]);
+  assert.deepEqual(cap("panel-windows").permissions, ["allow-panel-window-close"]);
+  for (const name of ["default", "computer-use", "computer-indicator", "local-models", "mcp-server", "programs", "project-files", "splash"]) {
+    assert.ok(!cap(name).permissions.includes("allow-panel-window-close"), name);
+    assert.ok(!cap(name).windows.some((w) => w === "*" || w.startsWith("panel")), name);
+  }
+});
+
+test("a torn-off window is closed by the desktop shell, and by the page where the shell cannot", async (t) => {
+  const { closeWindow } = await import("../../app/src/ui/docking/windows.js");
+  const calls = [];
+  const win = { close: () => calls.push("page") };
+  t.after(() => delete globalThis.__TAURI__);
+  closeWindow(win, "a1");
+  assert.deepEqual(calls.splice(0), ["page"], "browser");
+  globalThis.__TAURI__ = { core: { invoke: async (cmd, args) => void calls.push([cmd, args]) } };
+  closeWindow(win, "a1");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(calls.splice(0), [["panel_window_close", { id: "a1" }]], "desktop");
+  globalThis.__TAURI__ = { core: { invoke: () => Promise.reject(new Error("not allowed")) } };
+  closeWindow(win, "a1");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(calls, ["page"], "refused");
 });

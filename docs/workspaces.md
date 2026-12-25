@@ -180,8 +180,8 @@ to the places of the workspace preset `base`), `windowGroups(layout)` and the dr
 
 ### Panel windows
 
-`ui/docking/windows.js` opens a torn-off group's window (`about:blank#openfini-panel`, a same-origin page; on the
-desktop `src-tauri/src/lib.rs` answers that `window.open` with a native `panel-<n>` window that keeps the opener
+`ui/docking/windows.js` opens a torn-off group's window (`about:blank#openfini-panel-<id>`, a same-origin page; on the
+desktop `src-tauri/src/lib.rs` answers that `window.open` with a native `panel-<id>` window that keeps the opener
 relationship) and the renderer moves the group's tab row and the panel's element into it. All code keeps running in the
 main window, so a panel needs nothing special to work torn off. What a panel should avoid: listening on the global
 `document` or `window` for its own pointer or key events (use its own elements, or `el.ownerDocument` /
