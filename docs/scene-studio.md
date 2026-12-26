@@ -414,7 +414,8 @@ problems: [World Studio ▸ When something goes wrong](world-studio.md#when-some
 
 A chart or lower third with a transparent ground goes to another video program as a sequence of PNG pictures:
 
-1. *Sequence ▸ Export Video…*, format *PNG frames*, tick **Transparent background**. Note the frame rate.
+1. Put the template alone in a scene. A chart page has its own ground: untick *Show the background* in Properties.
+   Then *Sequence ▸ Export Video…*, format *PNG frames*, tick **Transparent background**. Note the frame rate.
 2. Unpack the ZIP file into an empty folder.
 3. In Premiere Pro: *File ▸ Import…*, choose the first picture, tick *Image Sequence*, then *Modify ▸ Interpret Footage*
    and set the same frame rate. Lay the clip on a track above your video.

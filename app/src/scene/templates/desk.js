@@ -1,7 +1,7 @@
 // Scene Studio templates: the pages and overlays around the charts of finance.js: opening, agenda, chapter, gauge, notice,
 // ticker, cards, countdown. They follow the same style (house.js, styles.js); see kit.js for the words used here.
 import { k, E } from "./kit.js";
-import { TL, BL, ML, MR, look, format, locale, decimals, rise, walk, page, leave, headType, frame, logo, over, least, chartLook } from "./house.js";
+import { ground, TL, BL, ML, MR, look, format, locale, decimals, rise, walk, page, leave, headType, frame, logo, over, least, chartLook } from "./house.js";
 
 /** A mountain of a course rises, the title stands above it. */
 function kickoff(S) {
@@ -110,7 +110,7 @@ function notice(S) {
   const { u, m } = frame(S);
   const title = S.words("title", L("Headline", "Überschrift"), L("Please note", "Bitte beachten"));
   const body = S.words("text", L("Notice (check the words yourself)", "Hinweis (Wortlaut bitte selbst prüfen)"), LEGAL(L), { lines: true });
-  S.solid(c.back);
+  ground(S, c.back);
   const x = S.wide ? W * 0.36 : m;
   const y = S.wide ? H * 0.3 : S.tall ? H * 0.26 : H * 0.2;
   S.rect({ x: m, y: y - 20 * u, pin: TL, h: 5 * u, w: W - m * 2, fill: c.accent, sx: k([0, 0, E.inOut], [0.9, 1], [dur - 0.6, 1, E.in], [dur - 0.05, 0]) });

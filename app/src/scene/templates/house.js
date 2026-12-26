@@ -72,7 +72,7 @@ export function page(S, { title, unit, period, source }, { back, ink, accent }) 
   const { W, H, L, dur, style } = S;
   const { u, m, top, foot } = frame(S);
   const min = least(S);
-  S.solid(back);
+  ground(S, back);
   const head = S.words("title", L("Headline", "Überschrift"), title);
   const what = S.words("unit", L("What is measured", "Was gemessen wird"), unit);
   const when = S.words("period", L("Period", "Zeitraum"), period);
@@ -111,6 +111,8 @@ export function page(S, { title, unit, period, source }, { back, ink, accent }) 
   const y = y2 + small * 1.05;
   return { x: m, y, w: W - m * 2, h: H - foot - tiny * 1.5 - y, u, m, size: Math.max((S.wide ? 40 : 42) * u, min), least: min };
 }
+/** The background of a chart page; without it the chart lies over footage, or is exported with a transparent ground. */
+export const ground = (S, back) => S.solid(back, { off: S.bool("ground", S.L("Show the background", "Hintergrund zeigen"), true).not() });
 export const place = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h });
 /** The chart runs from `a` to `z` seconds and leaves with the rest. */
 export const play = (S, a, z, e = E.lin) => ({ p: k([a, 0, e], [z, 1]), opacity: k([S.dur - 0.5, 1, E.in], [S.dur - 0.05, 0]) });

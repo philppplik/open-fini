@@ -953,6 +953,7 @@ export function mountScene(host, doc, app) {
     }
   };
   const tplPanel = h("div.of-scene-bin", { role: "region", "aria-label": t("Templates") });
+  let lookSeen; // the look the Templates panel shows
   let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
   let templatesReady = null;
   const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
@@ -1502,6 +1503,7 @@ export function mountScene(host, doc, app) {
       total.textContent = M.timecode(m, M.duration(m));
       if (!worldLinksReady && hasWorlds()) useWorldLinks();
       if (!playing) {
+        if (templates && lookSeen !== rootModel().look) (lookSeen = rootModel().look), templates.refresh();
         inspector.render();
         renderBin();
       }
