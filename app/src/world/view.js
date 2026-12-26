@@ -31,12 +31,13 @@
 // Shading: "wireframe", "solid", "material" (studio lighting, no scene lights), "rendered"; x-ray draws solid or
 // wireframe see-through. Shading is view state: the model is never changed for it.
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, tm } from "../i18n/index.js";
 import * as G from "./grid.js";
 import { bakePlan } from "../engine/world/material/bake.js";
 import { stackRunner } from "./material/images.js";
 import { createEvaluator } from "./evaluate.js";
 import { within } from "./render/backend.js";
+import { activity } from "../core/activity.js";
 
 const START_LIMIT = 15000; // ms; a start takes well under a second, or a few on a slow device
 const FRAME_LIMIT = 45000; // ms for one frame, with all the shaders of a new scene
@@ -83,6 +84,14 @@ export function createView(host, o) {
   });
   const view = { warnings: evaluator.warnings, hiddenCutters: () => hiddenCutters, size, mode: "loading", render, drawOverlay, setEdit, editMoved, editSelected, pick, materialProblems: (id) => vp?.problems()[id] || [], stats, bake, picture, capture, destroy, setBadge, restart: start };
 
+  // the way to the first picture and every longer wait after it, for the status bar
+  let work = null;
+  function busy(label, more = {}) {
+    if (!label) return void (work = work?.end());
+    if (work) work.update({ label, ...more });
+    else work = activity.begin({ label, ...more });
+  }
+
   function setBadge(text) {
     badge.textContent = text || "";
     badge.hidden = !text;
@@ -111,12 +120,13 @@ export function createView(host, o) {
     const current = () => mine === attempt && !destroyed;
     if (mine > 1) reset();
     view.mode = "loading";
+    busy(t("Starting the 3D view…"));
     try {
       const { createViewport } = await import("./render/viewport.js");
       const { loadThree } = await import("./render/three.js");
       THREE = await loadThree();
       if (!current()) return;
-      const made = createViewport({ canvas: gl, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => (tellProblems(), render()), onRestored: () => ((gl.style.visibility = ""), dropCage(), render()), onLost: () => current() && lost(), onTrouble: (e) => current() && trouble(e), onFailed: (err) => current() && help(err, preference) });
+      const made = createViewport({ canvas: gl, preference, geometry: evaluator.resolve, live: evaluator.live, onChange: () => (tellProblems(), render()), onRestored: () => ((gl.style.visibility = ""), dropCage(), render()), onCompile: () => busy(t("Preparing the materials…")), onLost: () => current() && lost(), onTrouble: (e) => current() && trouble(e), onFailed: (err) => current() && help(err, preference) });
       running = preference;
       // an answer after the limit still counts, unless another try has started
       made.then((late) => (current() ? view.mode === "error" && use(late) : late.dispose())).catch(() => {});
@@ -126,6 +136,7 @@ export function createView(host, o) {
       if (!current()) return;
       if (err?.code !== "no-gpu") return help(err, preference);
       view.mode = "software";
+      busy(null);
       gl.hidden = true;
       view.error = err;
       o.onError?.(err);
@@ -223,6 +234,7 @@ export function createView(host, o) {
     console.warn("World Studio:", err?.message || err);
     view.mode = "error";
     view.error = err;
+    busy(null);
     const button = (label, primary, run) => h(`button.of-world__chip${primary ? ".is-primary" : ""}`, { type: "button", onclick: run }, label);
     failure?.remove();
     failure = h(
@@ -230,6 +242,7 @@ export function createView(host, o) {
       { role: "alert", onpointerdown: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
       h("b", worked ? t("The 3D view stopped") : t("The 3D view did not start")),
       h("p", err?.code === "timeout" ? t("The graphics driver does not answer. Your scene is safe and can be saved.") : t("The renderer reported a problem. Your scene is safe and can be saved.")),
+      err?.code === "timeout" ? null : h("p.of-world__fail-detail", tm(err?.message || String(err))),
       h("div", button(t("Try again"), true, () => ((helped = []), (coarse = 0), o.onRestart?.(), start(wanted()))), preference === "webgl2" ? null : button(t("Use WebGL 2"), false, () => (o.onUseWebGL?.(), start("webgl2")))),
     );
     host.append(failure);
@@ -459,6 +472,7 @@ export function createView(host, o) {
     if (!raf && !destroyed) raf = requestAnimationFrame(tick);
   }
 
+  let pictures = 0; // images on their way when the wait for them began
   async function tick() {
     raf = 0;
     if (destroyed) return;
@@ -479,6 +493,11 @@ export function createView(host, o) {
       try {
         const shading = [o.shading(), !!o.xray?.(), !!o.faceOrientation?.(), o.isolated?.key?.()].join();
         if (model !== lastModel) for (const id of evaluator.changed(model)) stale.add(id);
+        if (sid !== lastScene) {
+          busy(t("Preparing the objects…"));
+          await vp.prepare(model, sid, (done, all) => busy(t("Preparing the objects…"), { progress: done / all }));
+          if (mine !== serial || destroyed) return;
+        }
         if (model !== lastModel || sid !== lastScene || shading !== lastShading || stale.size) {
           if (stale.size) vp.sync.invalidate(stale);
           stale.clear();
@@ -504,6 +523,9 @@ export function createView(host, o) {
           await vp.frame(frameCamera(list[0], 0));
         }
         faults = 0;
+        const left = vp.loading();
+        pictures = left ? Math.max(pictures, left) : 0;
+        left ? busy(t("Loading the pictures of the scene…"), { progress: 1 - left / pictures }) : busy(null);
       } catch (err) {
         if (mine !== serial) return; // a renderer that is gone
         console.error(err);
@@ -662,6 +684,7 @@ export function createView(host, o) {
 
   function destroy() {
     destroyed = true;
+    busy(null);
     cancelAnimationFrame(raf);
     ro.disconnect();
     release();

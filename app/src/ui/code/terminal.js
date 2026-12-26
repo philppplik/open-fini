@@ -197,7 +197,7 @@ export function createTerminal(ws, { onHead = () => {} } = {}) {
       })));
     }
     for (const [port, exposed] of active?.ports || []) {
-      const b = h("button.of-term-port", { type: "button", class: exposed ? "exposed" : "", "data-tip": exposed ? t("Open in the browser. Other devices in your network can reach it too.") : t("Open in the browser") }, `localhost:${port}`, h("sl-icon", { name: "box-arrow-up-right" }));
+      const b = h("button.of-term-port", { type: "button", class: exposed ? "exposed" : "", "data-tip": exposed ? t("Open in the browser. Other devices in your network can reach it too.") : t("Open in the browser") }, t("localhost:{port}", { port }), h("sl-icon", { name: "box-arrow-up-right" }));
       b.addEventListener("click", () => import("../links.js").then((m) => m.openLink(`http://localhost:${port}/`, { app, confirmed: true })));
       left.append(b);
     }

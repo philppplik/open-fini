@@ -83,7 +83,7 @@ export function createPrototypePanel(ws) {
   const note = (text) => h("p.of-proto-design__note", text);
   function select({ label, value, options, onChange, fld }) {
     const s = h("select.of-proto-design__select", { "aria-label": label, dataset: { field: fld || "" } });
-    for (const [v, l] of options) s.append(h("option", { value: v, selected: v === value }, l));
+    for (const [v, l] of options) s.append(h("option", { value: v, selected: v === value }, t(l)));
     if (!options.some(([v]) => v === value)) s.append(h("option", { value: "", selected: true, disabled: true }, value == null || value === "" ? t("Choose…") : String(value)));
     s.addEventListener("change", () => onChange(s.value));
     return h("label.of-proto-design__field", h("span", label), s);
@@ -187,7 +187,7 @@ export function createPrototypePanel(ws) {
     out.push(sec(t("Interactions"), list.length ? list.map((it, i) => interactionCard(m, n, it, i)) : [note(t("No interactions. Add one, or drag the handle at the right edge of the layer onto a frame."))], add));
     if (n.parent == null) {
       const flows = (m.pages[n.page]?.flows || []).filter((f) => f.start === n.id);
-      out.push(sec(t("Flow starting point"), [...flows.map((f) => flowRow(m, f)), textBtn("signpost-split", t("Add flow starting point"), () => apply({ op: "flow.create", start: n.id, name: n.name || t("Flow") }, t("Add flow")))]));
+      out.push(sec(t("Flow starting point"), [...flows.map((f) => flowRow(m, f)), textBtn("signpost-split", t("Add flow starting point"), () => apply({ op: "flow.create", start: n.id, name: n.name || t("proto.flow", "Flow") }, t("Add flow")))]));
     }
     out.push(scrollSection(m, n));
     return out;
@@ -222,7 +222,7 @@ export function createPrototypePanel(ws) {
       } }),
     ];
     if (on.type === "key") {
-      triggerRow.push(text({ label: t("Key"), value: on.key, fld: `${index}.key`, placeholder: "Escape", onCommit: (v) => v.trim() && setIt({ ...clone(it), on: { ...on, key: v.length === 1 ? v : v.trim() } }) }));
+      triggerRow.push(text({ label: t("Key"), value: on.key, fld: `${index}.key`, placeholder: t("Escape"), onCommit: (v) => v.trim() && setIt({ ...clone(it), on: { ...on, key: v.length === 1 ? v : v.trim() } }) }));
       const mods = new Set(on.mods || []);
       triggerRow.push(h("div.of-proto-design__row", ...["shift", "alt", "ctrl", "meta"].map((mod) => check({ label: { shift: "Shift", alt: "Alt", ctrl: "Ctrl", meta: t("Cmd/Win") }[mod], value: mods.has(mod), onChange: (c) => {
         const s = new Set(mods);

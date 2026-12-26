@@ -8,7 +8,7 @@ import { openDialog } from "../dialogs.js";
 
 const field = (label, input) => h("label.of-ofield", h("span", label), input);
 const select = (options, value) => {
-  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, label)));
+  const s = h("select.of-oinput", options.map(([v, label]) => h("option", { value: v }, t(label))));
   if (value !== undefined) s.value = value;
   return s;
 };

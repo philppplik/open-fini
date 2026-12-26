@@ -1,4 +1,5 @@
 // Late bootstrap: session restore, service worker, URL params.
+import { t } from "./i18n/index.js";
 import { platform } from "./platform/index.js";
 import { registerServiceWorker } from "./platform/pwa.js";
 import { log } from "./core/log.js";
@@ -92,9 +93,9 @@ export async function boot(app) {
       onUpdate: async (applyUpdate) => {
         const { confirmDialog } = await import("./ui/dialogs.js");
         const ok = await confirmDialog({
-          title: "Update available",
-          message: "A new version of OpenFini is ready. Your work is autosaved on this device and will be restored after the update.",
-          ok: "Update now",
+          title: t("Update available"),
+          message: t("A new version of OpenFini is ready. Your work is autosaved on this device and will be restored after the update."),
+          ok: t("Update now"),
           cancel: "Later",
         });
         if (ok) {

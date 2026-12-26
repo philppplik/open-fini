@@ -1,10 +1,11 @@
 // Vibe chat list extras for concurrent chats: the header (running count + "Stop all" kill switch) and the per-row
 // status badge (running spinner, needs approval, finished, failed). Rows stay plain buttons; stopping a single chat is
 // in the row's context menu, the composer's stop button and the AI progress pill.
+import { t, N_ } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { iconEl } from "../toolbox.js";
 
-const LABEL = { running: "Running", approval: "Needs your approval", done: "Finished", error: "Failed" };
+const LABEL = { running: "Running", approval: N_("Needs your approval"), done: "Finished", error: "Failed" };
 
 /** Status badge for one chat row. `st` comes from hub.statusOf(chatId). */
 export function chatRowExtras(vs, chat, st) {
@@ -20,12 +21,12 @@ export function chatListHead(vs, newButton) {
   const running = vs.hub.running.filter((s) => !s.hidden).length;
   const pending = [...vs.hub.sessions.values()].reduce((n, s) => n + (s.hidden ? 0 : s.pendingApprovals.length + s.pendingAsks.length), 0);
   const stop = running
-    ? h("button.of-vlist__stopall", { type: "button", title: "Stop every running chat and sub-agent", onclick: () => vs.hub.stopAll() }, iconEl("stop-fill"), h("span", "Stop all"))
+    ? h("button.of-vlist__stopall", { type: "button", title: t("Stop every running chat and sub-agent"), onclick: () => vs.hub.stopAll() }, iconEl("stop-fill"), h("span", t("Stop all")))
     : null;
   return h(
     "div.of-vlist__head",
     h("strong", "Vibe"),
-    running ? h("span.of-vlist__running", { role: "status" }, `${running} running${pending ? ` · ${pending} waiting` : ""}`) : h("span.of-vlist__running", { role: "status" }),
+    running ? h("span.of-vlist__running", { role: "status" }, `${t("{n} running", { n: running })}${pending ? ` · ${t("{n} waiting", { n: pending })}` : ""}`) : h("span.of-vlist__running", { role: "status" }),
     stop,
     newButton,
   );

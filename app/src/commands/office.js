@@ -1,4 +1,5 @@
 // Commands of the Office Studio (menus, shortcuts, command palette). The UI modules load on first use.
+import { t as tr, localeTag } from "../i18n/index.js";
 const S = ["office"];
 
 export function registerOfficeCommands(app) {
@@ -16,7 +17,7 @@ export function registerOfficeCommands(app) {
   // ---- clipboard and selection
   const exec = (cmd) => () => {
     ed()?.focus();
-    if (!document.execCommand?.(cmd)) app.toast(`Use ${cmd === "copy" ? "Ctrl+C" : "Ctrl+X"} (the browser blocked clipboard access).`, "warning");
+    if (!document.execCommand?.(cmd)) app.toast(tr("Use {keys} (the browser blocked clipboard access).", { keys: cmd === "copy" ? "Ctrl+C" : "Ctrl+X" }), "warning");
   };
   def("office.cut", "Cut", exec("cut"), { icon: "scissors" });
   def("office.copy", "Copy", exec("copy"), { icon: "files" });
@@ -86,12 +87,12 @@ export function registerOfficeCommands(app) {
   def("office.insertRule", "Horizontal Line", then(() => ed().insertRule()), { icon: "hr" });
   def("office.insertFootnote", "Footnote…", async () => {
     const { promptDialog } = await import("../ui/dialogs.js");
-    const v = await promptDialog({ title: "Insert footnote", label: "Footnote text", ok: "Insert" });
+    const v = await promptDialog({ title: tr("Insert footnote"), label: tr("Footnote text"), ok: "Insert" });
     if (v !== null) ed().insertFootnote(v);
     ed().focus();
   }, { shortcut: "Mod+Alt+F" });
   def("office.insertPageNumber", "Page Number", then(() => ed().insertInline([{ type: "field", field: "page" }], "Page Number")));
-  def("office.insertDate", "Date", then(() => ed().insertText(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), "Insert Date")));
+  def("office.insertDate", "Date", then(() => ed().insertText(new Date().toLocaleDateString(localeTag(), { year: "numeric", month: "long", day: "numeric" }), "Insert Date")));
   def("office.imageProperties", "Image Properties…", () => dlg().then((m) => m.imagePropertiesDialog(app, ws())));
 
   // ---- design and review (ui/office/design-ui.js, engine/office/design.js)
@@ -165,7 +166,7 @@ export function registerOfficeCommands(app) {
   // every Office kind: the active app's own export dialog, or the suite's generic one (office/services/export.js)
   def("office.export", "Export…", () => import("../office/services/export.js").then((m) => m.officeExportDialog(app)), { icon: "box-arrow-up", enabled: (a) => a.studio === "office" && !!a.doc?.office && !!a.officeUI });
   def("office.home", "Office Home", () => import("../office/host.js").then((m) => m.showOfficeHome(app)), { icon: "house-door", enabled: () => true });
-  for (const [f, label] of [["docx", "Word (.docx)"], ["odt", "OpenDocument (.odt)"], ["rtf", "Rich Text (.rtf)"], ["pdf", "PDF (.pdf)"], ["html", "Web Page (.html)"], ["md", "Markdown (.md)"], ["txt", "Plain Text (.txt)"]]) {
+  for (const [f, label] of [["docx", "Word (.docx)"], ["odt", "OpenDocument (.odt)"], ["rtf", "Rich Text (.rtf)"], ["pdf", "PDF (.pdf)"], ["html", tr("Web Page (.html)")], ["md", "Markdown (.md)"], ["txt", tr("Plain Text (.txt)")]]) {
     def(`office.export${f[0].toUpperCase()}${f.slice(1)}`, label, () => dlg().then((m) => m.exportOffice(app, ws(), f)));
   }
   def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => a.studio === "office" && !!a.doc?.importReport });

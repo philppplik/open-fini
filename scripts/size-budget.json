@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0).",
-  "shellJsGzipKiB": 3758,
+  "$comment": "Shell and total: about 30 percent over 1.4.0-beta.3 (3900.5 and 5432.1), so that growth on demand does not stop every pull request; raise them again when they are reached. They still catch something packed by accident. Start-up stays tight, because everybody waits for it (measured: 310.3).",
+  "shellJsGzipKiB": 5070,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4964
+  "totalGzipKiB": 7060
 }

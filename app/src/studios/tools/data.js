@@ -1,5 +1,6 @@
 // Layout-studio tools for data objects: the Table tool (draw a table, click cells, type, Tab / arrows, drag
 // borders, copy / paste cells) and the Chart tool (draw a chart from a gallery preset).
+import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { h } from "../../core/util.js";
 import { worldMatrix } from "../../core/nodes.js";
@@ -204,7 +205,7 @@ export class TableTool extends Tool {
         d.node.rows[d.idx] = Math.max(14, d.startSize + delta);
       }
       app.doc.touch(d.node);
-      app.status(d.kind === "col" ? `Column width ${d.node.cols[d.idx].toFixed(1)}` : `Row height ${d.node.rows[d.idx].toFixed(1)}`);
+      app.status(d.kind === "col" ? t("Column width {width}", { width: d.node.cols[d.idx].toFixed(1) }) : t("Row height {height}", { height: d.node.rows[d.idx].toFixed(1) }));
       app.requestRender();
     }
   }
@@ -346,7 +347,7 @@ export class TableTool extends Tool {
     } catch {
       /* clipboard unavailable: the internal cell clipboard still works */
     }
-    app.status(`Copied ${m.length} × ${m[0]?.length || 0} cells.`);
+    app.status(t("Copied {rows} × {cols} cells.", { rows: m.length, cols: m[0]?.length || 0 }));
     return true;
   }
   cut() {
@@ -361,7 +362,7 @@ export class TableTool extends Tool {
     (async () => {
       let m = await readClipboardMatrix();
       if (!m || (m.length === 1 && m[0].length === 1 && app.cellClip && app.cellClip.length > 1)) m = app.cellClip || m;
-      if (!m) return app.toast("The clipboard has no table data. Copy cells from a spreadsheet or another table first.", "warning");
+      if (!m) return app.toast(t("The clipboard has no table data. Copy cells from a spreadsheet or another table first."), "warning");
       A.pasteIntoSelection(app, m);
     })();
     return true;
@@ -383,7 +384,7 @@ export class TableTool extends Tool {
     if (!info || info.node.locked) return;
     const { node, r, c } = info;
     const app = this.app;
-    const ta = h("textarea.of-celledit", { spellcheck: false, rows: 1, autocapitalize: "off", "aria-label": `Cell ${String.fromCharCode(65 + (c % 26))}${r + 1}`, tabIndex: -1 });
+    const ta = h("textarea.of-celledit", { spellcheck: false, rows: 1, autocapitalize: "off", "aria-label": t("Cell {name}", { name: `${String.fromCharCode(65 + (c % 26))}${r + 1}` }), tabIndex: -1 });
     app.cv.stage.append(ta);
     this.edit = { node, r, c, ta, before: app.doc.snapshot(node, ["cells"]) };
     ta.value = text ?? node.cells[r][c].v;
@@ -579,7 +580,7 @@ export class ChartTool extends Tool {
     app.setTool("move");
     app.select([node]);
     app.emit("revealpanel", "data");
-    app.status("Chart inserted. Double-click it to edit its data.");
+    app.status(t("Chart inserted. Double-click it to edit its data."));
     app.requestOverlay();
   }
   overlay(ctx) {
