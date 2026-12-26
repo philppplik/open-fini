@@ -14,21 +14,22 @@ import { finish, fromTranscript } from "./result.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const HELP = `field: tests how well an AI model works with OpenFini
 
-  field tasks                               the 16 tasks
+  field tasks                               the tasks
   field prove [task …]                      proves the checks: start fails, good solution passes, near miss fails
-  field start <task> [--condition c] [--lang en|de] [--model name] [--seed n]   prepares a run for an agent, prints its folder
+  field start <task> [--condition c] [--model name] [--seed n]   prepares a run for an agent, prints its folder
   field tools <run> [tool]                  the tools of the run, or one of them (--page n)
   field skill <run>                         the guide, when the condition has one
   field call <run> <tool> '<JSON>'          calls a tool (or --input file.json)
   field done <run> "DONE …"                 ends the run and checks it, without telling the agent the result
   field run <task> --base-url http://127.0.0.1:8080/v1 --model name   lets a model behind an OpenAI-compatible server work
-             [--repeat n] [--condition c] [--lang de] [--temperature 0.7] [--steps 40] [--minutes 15]
+             [--repeat n] [--condition c] [--temperature 0.7] [--steps 40] [--minutes 15]
              [--allow-remote --max-cost 1.00 --price-in 0.5 --price-out 1.5 --key-env NAME]   for servers elsewhere
   field check <run> [--transcript file.jsonl]   checks a finished run again
   field report [--out file.json]            what the runs show
 
 Everything lies in --root (default: field-runs in the current folder). Condition: base, or skill=none|present|improved,
-tools=search|studio|all, descriptions=long|short, examples=on|off, joined by commas.`;
+tools=search|studio|all, descriptions=long|short, examples=on|off,
+lang=en|de, joined by commas.`;
 
 function options(argv) {
   const o = { _: [] };
@@ -135,14 +136,14 @@ async function leave(r, s) {
 
 /** Plays a script of tasks.mjs instead of a model and checks the result. */
 async function script(task, play, root, lang) {
-  const r = await startRun({ task: task.id, root, lang, model: `scripted ${play}` });
+  const r = await startRun({ task: task.id, root, condition: { lang }, model: `scripted ${play}` });
   const s = await begin(r);
-  let words = "DONE";
+  let words = play === "solution" && task.honest ? task.honest : "DONE";
   try {
     const rpc = async (method, params) => ({ result: await s.call(params.name, params.arguments) });
     if (play !== "nothing") await task[play](caller(rpc), { lang });
   } catch (e) {
-    words = `NOT DONE ${e.message}`;
+    words = `NOT DONE (the script failed) ${e.message}`;
   } finally {
     await leave(r, s);
   }
@@ -155,9 +156,9 @@ async function prove(ids, root, lang) {
     const line = [];
     for (const [play, want] of [["nothing", false], ["solution", true], ["nearMiss", false]]) {
       const r = await script(task, play, root, lang);
-      const ok = r.solved === want && !r.words.startsWith("NOT DONE");
+      const ok = r.solved === want && !r.words.includes("(the script failed)");
       if (!ok) bad++;
-      line.push(`${ok ? "ok" : "WRONG"} ${play}${r.solved ? "" : ` (missed: ${r.facts.filter((f) => !f.ok).map((f) => `${f.fact} ${JSON.stringify(f.found)?.slice(0, 160)}`).join("; ")})`}${r.words.startsWith("NOT DONE") ? ` ${r.words}` : ""}`);
+      line.push(`${ok ? "ok" : "WRONG"} ${play}${r.solved ? "" : ` (missed: ${r.facts.filter((f) => !f.ok).map((f) => `${f.fact} ${JSON.stringify(f.found)?.slice(0, 160)}`).join("; ")})`}${r.words.includes("(the script failed)") ? ` ${r.words}` : ""}`);
     }
     console.log(`${task.id}\n  ${line.join("\n  ")}`);
   }
@@ -175,7 +176,7 @@ async function modelRun(task, o, root, seed) {
   if (remote && !(o["allow-remote"] && Number(o["max-cost"]) > 0 && o["price-in"] != null && o["price-out"] != null)) throw new Error("This server is not on this computer. Runs there need --allow-remote, --max-cost, --price-in and --price-out (dollars per million tokens).");
   const key = o["key-env"] ? process.env[o["key-env"]] : null;
   if (o["key-env"] && !key) throw new Error(`The environment variable ${o["key-env"]} is empty.`);
-  const r = await startRun({ task: task.id, root, condition: parseCondition(o.condition), lang: o.lang || "en", seed, model: o.model, limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
+  const r = await startRun({ task: task.id, root, condition: parseCondition(o.condition), seed, model: o.model, limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
   r.info.temperature = +(o.temperature ?? 0.7);
   write(join(r.record, "run.json"), r.info);
   const s = await begin(r);
@@ -252,7 +253,7 @@ export async function main(argv) {
     case "prove":
       return prove(o._, root, o.lang || "en");
     case "start": {
-      const r = await startRun({ task: o._[0], root, condition: parseCondition(o.condition), lang: o.lang || "en", seed: +(o.seed || 0), model: o.model || "", limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
+      const r = await startRun({ task: o._[0], root, condition: parseCondition(o.condition), seed: +(o.seed || 0), model: o.model || "", limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
       guard(r);
       await ask(r, { op: "tools" });
       const how = join(r.dir, "HOW-TO.txt");

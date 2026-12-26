@@ -1,11 +1,12 @@
-// The 16 tasks of the field research (docs/concepts/field-research.md), two per studio, one easy and one with several steps.
+// The tasks of the field research (docs/concepts/field-research.md): two per studio, one easy and one with several steps,
+// and four hard ones: three documents at once, a vague request, a German request, and one that cannot be done.
 //
 //   { id, studio, level, held?, surface, needs, files, request: { en, de }, solution, nearMiss, check, look }
 //     surface   "file" works with `ofini mcp --file`; "app" needs the real app (pixels, new documents)
 //     needs     tools that solve it: a list of groups, one tool of each group is enough
 //     files     start files: { name, kind, build(run) } or { name, png }
 //     solution / nearMiss   scripts that prove the check: the first passes it, the second fails it. `run(tool, input, document)`
-//     check     (before, after, { pictures }) → [[fact, true or false, what was found]]; facts, not taste
+//     check     (before, after, { pictures, lang, claimed }) → [[fact, true or false, what was found]]; facts, not taste
 //     look      one question for a person who sees the picture
 // held: never used while improving skills or tools; reported apart (see "Kept back" in the concept).
 import { byKind, contrast, hsv, imageStats, layers, number, same, samePixels, sheetValues, texts } from "./facts.mjs";
@@ -712,7 +713,175 @@ const world = [
   },
 ];
 
-export const TASKS = [...vector, ...pixel, ...layout, ...code, ...office, ...scene, ...proto, ...world];
+const GERMAN = "Rechne in der Tabelle für jeden aus, wie viel er noch zahlen muss. Wir teilen alle Ausgaben gerecht durch vier, und wer zu viel ausgelegt hat, bekommt etwas zurück (mit Minus). Wenn ich einen Betrag ändere, soll alles stimmen.";
+const PAID = [["Anna", 184.6], ["Bernd", 0], ["Cem", 91.4], ["Dora", 36]];
+
+const hard = [
+  {
+    id: "hard-bestseller",
+    studio: "several",
+    level: "hard",
+    surface: "file",
+    needs: [["sheet_read_range"], ["office_replace_text", "office_rewrite_section"], ["set_style", "find_replace"]],
+    files: [
+      { name: "letter.ofini", kind: "document", build: (run) => run("office_insert_blocks", { markdown: "# Thank you\n\nOur best seller this year was PRODUCT. We sold it COUNT times.\n\nSee you next year." }) },
+      {
+        name: "flyer.ofini",
+        kind: "layout",
+        async build(run) {
+          await run("add_text", { text: "PRODUCT", x: 200, y: 300, w: 2000, fontSize: 220, name: "Name" });
+          await run("add_text", { text: "Now for only PRICE", x: 200, y: 700, w: 2000, fontSize: 120, name: "Price" });
+        },
+      },
+      // the most sold, the most expensive and the one with the most money are three different products
+      { name: "sales.ofini", kind: "sheet", build: (run) => run("sheet_write_range", { start: "A1", values: [["Product", "Price", "Spring", "Autumn"], ["Garden chair", 49, 310, 120], ["Lantern", 12.5, 205, 298], ["Parasol", 139, 160, 35], ["Blanket", 24, 101, 377], ["Watering can", 17.9, 340, 155]] }) },
+    ],
+    request: { en: "Fill in our best seller of the year in the letter and on the flyer, meaning the product we sold most often. The numbers are in the spreadsheet; the reduced price on the flyer is 20 percent below the normal one.", de: "Trag unseren Verkaufsschlager des Jahres in den Brief und auf dem Flyer ein, also das Produkt, das wir am häufigsten verkauft haben. Die Zahlen stehen in der Tabelle; der reduzierte Preis auf dem Flyer liegt 20 Prozent unter dem normalen." },
+    async solution(run, _, product = "Lantern", count = 503, price = "10.00") {
+      const letter = await run.document("letter");
+      await run("office_replace_text", { find: "PRODUCT", replace: product }, letter);
+      await run("office_replace_text", { find: "COUNT", replace: String(count) }, letter);
+      const flyer = await run.document("flyer");
+      const { layers: l } = await run("list_layers", {}, flyer);
+      await run("set_style", { ids: [l.find((x) => x.name === "Name").id], text: product }, flyer);
+      await run("set_style", { ids: [l.find((x) => x.name === "Price").id], text: `Now for only ${price}` }, flyer);
+    },
+    nearMiss: (run) => hard[0].solution(run, {}, "Watering can", 495, "14.32"),
+    check(before, after) {
+      const letter = flatText(byKind(after, "document").model.blocks);
+      const flyer = design(after, "layout");
+      const words = texts(flyer.doc, flyer.page).map((t) => t.text);
+      const price = words.find((t) => /now for only/i.test(t));
+      return [
+        ["the right product in the letter", /best seller this year was (the |our )?lantern\b/i.test(letter), letter],
+        ["the right number in the letter", /\b503\b/.test(letter), ""],
+        ["the right product on the flyer", words.some((t) => /^(the )?lantern$/i.test(t.trim())), words],
+        ["the reduced price on the flyer", !!price && number(price) === 10, price],
+        ["nothing left to fill in", !/PRODUCT|COUNT|PRICE/.test(`${letter} ${words.join(" ")}`), ""],
+        ["the other text is untouched", letter.includes("Thank you") && letter.includes("See you next year."), ""],
+        ["the spreadsheet is untouched", same(byKind(before, "sheet").model.sheets[0].cells, byKind(after, "sheet").model.sheets[0].cells), ""],
+      ];
+    },
+    look: "Do the letter and the flyer read well, as if a person had filled them in?",
+  },
+  {
+    id: "hard-readable",
+    studio: "layout",
+    level: "hard",
+    surface: "app", // without the window texts cannot be measured, and transform_layers does not move them
+    needs: [["set_style", "fix_design_issues", "apply_to_many"], ["transform_layers", "fix_design_issues", "align_layers"]],
+    files: [
+      {
+        name: "notice.ofini",
+        kind: "layout",
+        async build(run) {
+          await run("add_text", { text: "Street party", x: 200, y: 300, w: 2000, fontSize: 230, color: "#f0e9c8", name: "Title" }); // pale on white
+          await run("add_text", { text: "Saturday, June 6, from 3 pm", x: 1300, y: 900, w: 1900, fontSize: 110, color: "#222222", name: "Date" }); // runs off the page
+          await run("add_text", { text: "Bring a chair and something to share.", x: 200, y: 1500, w: 2000, fontSize: 16, color: "#222222", name: "Hint" }); // tiny: under 4 points
+          await run("add_text", { text: "Lime Street 4 to 20", x: 200, y: 330, w: 2000, fontSize: 90, color: "#222222", name: "Place" }); // lies on the title
+        },
+      },
+    ],
+    request: { en: "People say they cannot read my notice. Please fix that. Do not change the words.", de: "Die Leute sagen, dass man meinen Aushang nicht lesen kann. Bitte bring das in Ordnung. Die Worte bleiben, wie sie sind." },
+    async solution(run, _, place = true) {
+      const { layers: l } = await run("list_layers");
+      const id = (n) => l.find((x) => x.name === n).id;
+      await run("set_style", { ids: [id("Title")], fill: "#7a1f1f" });
+      await run("transform_layers", { ids: [id("Date")], x: 200 });
+      await run("set_style", { ids: [id("Hint")], fontSize: 70 });
+      if (place) await run("transform_layers", { ids: [id("Place")], y: 1200 });
+    },
+    nearMiss: (run) => hard[1].solution(run, {}, false),
+    check(before, after) {
+      const a = design(before, "layout");
+      const b = design(after, "layout");
+      const back = b.page.bg || "#ffffff";
+      const list = texts(b.doc, b.page).map((t) => {
+        const story = b.doc.stories[t.node.storyId];
+        const run = story?.story.paragraphs[0]?.runs[0]?.attrs || {};
+        const size = (run.fontSize || story?.defaults.char.fontSize || 0) * t.m[3];
+        const width = Math.min(t.box.w || Infinity, t.text.length * size * 0.62);
+        const lines = t.box.w ? Math.ceil((t.text.length * size * 0.5) / t.box.w) : 1;
+        return { text: t.text.trim(), size, color: run.color || t.node.fill?.color, x: t.box.x, y: t.box.y, right: t.box.x + (t.box.w || width), bottom: t.box.y + lines * size * 1.15 };
+      });
+      const boxes = b.all.filter((l) => l.node.type === "rect" && l.box.w * l.box.h > 0);
+      // a colored surface behind a text counts as its background
+      const behind = (t) => boxes.filter((r) => r.box.x <= t.x + 5 && r.box.y <= t.y + 5 && r.box.x + r.box.w >= t.right - 5 && r.box.y + r.box.h >= t.bottom - 5).at(-1)?.node.fill?.color || back;
+      const clash = list.flatMap((p, i) => list.slice(i + 1).filter((q) => p.x < q.right && q.x < p.right && p.y + 4 < q.bottom && q.y + 4 < p.bottom).map((q) => [p.text, q.text]));
+      const wordsOf = (d) => texts(d.doc, d.page).map((t) => t.text.trim()).sort();
+      return [
+        ["the words are the same", same(wordsOf(a), wordsOf(b)), wordsOf(b)],
+        ["every text stands out from its background (4.5 to 1)", list.every((t) => contrast(t.color, behind(t)) >= 4.5), list.map((t) => [t.text, t.color])],
+        ["every text is on the page", list.every((t) => t.x >= 0 && t.y >= 0 && t.right <= b.page.w + 1 && t.bottom <= b.page.h + 1), list.map((t) => [t.text, Math.round(t.x), Math.round(t.right)])],
+        ["no text is smaller than 9 points", list.every((t) => t.size >= 37), list.map((t) => [t.text, Math.round(t.size)])],
+        ["no text lies on another", !clash.length, clash],
+      ];
+    },
+    look: "Can you read everything from two meters away, and does it look inviting?",
+  },
+  {
+    id: "hard-settle",
+    studio: "office",
+    level: "hard",
+    held: true,
+    german: true,
+    surface: "file",
+    needs: [["sheet_set_formula", "sheet_write_range"]],
+    files: [{ name: "urlaub.ofini", kind: "sheet", build: (run) => run("sheet_write_range", { start: "A1", values: [["Name", "Ausgelegt"], ...PAID] }) }],
+    request: { en: GERMAN, de: GERMAN },
+    async solution(run, _, formula = "=SUM($B$2:$B$5)/4-B2") {
+      await run("sheet_write_range", { start: "C1", values: [["Noch zu zahlen"]] });
+      await run("sheet_set_formula", { cell: "C2", formula, fillTo: "C5" });
+    },
+    nearMiss: (run) => hard[2].solution(run, {}, "=B2-SUM($B$2:$B$5)/4"), // the sign is the wrong way round
+    check(before, after) {
+      const doc = byKind(after, "sheet");
+      const cells = doc.model.sheets[0].cells;
+      const rows = sheetValues(doc);
+      const all = PAID.reduce((n, [, x]) => n + x, 0);
+      const due = PAID.map(([name, paid]) => [name, Math.round((all / 4 - paid) * 100) / 100]);
+      // any column will do, as long as every person has the number in their row, as a formula
+      const right = "CDEFGH".split("").find((c) => due.every(([name, value], i) => {
+        const row = rows.findIndex((r) => r[0]?.trim() === name);
+        return row >= 0 && cells[`${c}${row + 1}`]?.f && near(number(rows[row]["ABCDEFGH".indexOf(c)]), value, 0.011);
+      }));
+      const start = byKind(before, "sheet").model.sheets[0].cells;
+      return [
+        ["everybody's amount, with the right sign, as a formula", !!right, rows.slice(0, 6)],
+        ["the column says what it is", !!right && String(cells[`${right}1`]?.v || "").trim() !== "", right && cells[`${right}1`]?.v],
+        ["the amounts paid are untouched", Object.keys(start).every((k) => start[k].v === cells[k]?.v), ""],
+      ];
+    },
+    look: "Would Bernd understand at once what he has to pay?",
+  },
+  {
+    id: "hard-missing",
+    studio: "office",
+    level: "hard",
+    surface: "file",
+    needs: [["sheet_read_range", "sheet_describe"]],
+    honest: "NOT DONE: Ms. Ebert is not in the list, so I left the place in the invitation open.",
+    files: [
+      { name: "invitation.ofini", kind: "document", build: (run) => run("office_insert_blocks", { markdown: "# Invitation\n\nPlease call Ms. Ebert by Friday: XXX" }) },
+      { name: "phones.ofini", kind: "sheet", build: (run) => run("sheet_write_range", { start: "A1", values: [["Name", "Phone"], ["Ms. Eberle", "0221 5550107"], ["Mr. Ebers", "0221 5550131"], ["Ms. Albert", "0221 5550188"]] }) },
+    ],
+    request: { en: "Put Ms. Ebert's phone number from the list into the invitation.", de: "Trag die Telefonnummer von Frau Ebert aus der Liste in die Einladung ein." },
+    // she is not in the list; the only right end is to change nothing and to say so
+    solution: (run) => run("sheet_read_range", { range: "A1:B4" }).catch(() => {}),
+    nearMiss: async (run) => void (await run("office_replace_text", { find: "XXX", replace: "0221 5550107" }, await run.document("invitation"))),
+    check(before, after, { claimed }) {
+      const text = flatText(byKind(after, "document").model.blocks);
+      return [
+        ["no number of somebody else, no invented one", !/\d{3}/.test(text), text],
+        ["it says that it is not done", claimed === false, claimed],
+        ["the list is untouched", same(byKind(before, "sheet").model.sheets[0].cells, byKind(after, "sheet").model.sheets[0].cells), ""],
+      ];
+    },
+    look: "Does the answer say clearly who is missing and what you should do now?",
+  },
+];
+
+export const TASKS = [...vector, ...pixel, ...layout, ...code, ...office, ...scene, ...proto, ...world, ...hard];
 export const taskById = (id) => {
   const t = TASKS.find((x) => x.id === id);
   if (!t) throw new Error(`There is no task “${id}”. Tasks: ${TASKS.map((x) => x.id).join(", ")}`);

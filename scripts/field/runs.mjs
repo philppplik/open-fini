@@ -107,9 +107,10 @@ node <field> call <run> <tool> '<JSON input>'    calls one tool (or: --input fil
 node <field> done <run> "<your last words>"      ends the run
 ${skill ? "node <field> skill <run>                         a guide for this kind of work, read it first\n" : ""}`;
 
-export async function startRun({ task: id, root, condition = {}, lang = "en", seed = 0, model = "", limits = {} }) {
+export async function startRun({ task: id, root, condition = {}, seed = 0, model = "", limits = {} }) {
   const task = taskById(id);
   const cond = { ...DEFAULTS, ...condition };
+  const { lang } = cond;
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
   let run = `${id}-${stamp}`;
   for (let i = 2; existsSync(join(root, run)); i++) run = `${id}-${stamp}-${i}`;
@@ -179,13 +180,13 @@ async function factsIn(dir) {
 }
 
 /** Checks the end state. → [{ fact, ok, found }] */
-export async function check(task, record, lang) {
+export async function check(task, record, { lang, claimed }) {
   const before = await factsIn(join(record, "start"));
   const after = await factsIn(join(record, "end"));
   const png = (n) => (existsSync(join(record, n)) ? readFileSync(join(record, n)) : null);
   let facts;
   try {
-    facts = task.check(before, after, { lang, pictures: { before: png("before.png"), after: png("after.png") } });
+    facts = task.check(before, after, { lang, claimed, pictures: { before: png("before.png"), after: png("after.png") } });
   } catch (e) {
     facts = [["the documents can be checked", false, e.message]];
   }

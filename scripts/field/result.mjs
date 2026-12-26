@@ -31,33 +31,39 @@ export function toolsReached(needs, calls, listed) {
  */
 export function fromTranscript(file, dir) {
   const inside = resolve(dir).replaceAll("\\", "/").toLowerCase();
-  const tokens = { in: 0, cached: 0, out: 0 };
+  const usage = new Map(); // one answer can stand in several lines, the last one has the final numbers
   const outside = new Set();
-  const seen = new Set();
-  for (const line of readFileSync(file, "utf8").split("\n").filter(Boolean)) {
-    const m = JSON.parse(line).message;
-    if (m?.usage && !seen.has(m.id)) {
-      seen.add(m.id);
-      tokens.in += (m.usage.input_tokens || 0) + (m.usage.cache_creation_input_tokens || 0);
-      tokens.cached += m.usage.cache_read_input_tokens || 0;
-      tokens.out += m.usage.output_tokens || 0;
+  let calls = 0;
+  for (const line of readFileSync(file, "utf8").split("\n").filter((l) => l.trim())) {
+    let m;
+    try {
+      const entry = JSON.parse(line);
+      m = entry.message ?? entry;
+    } catch {
+      continue; // a plain log, or a line that is still being written
     }
+    if (m?.usage) usage.set(m.id ?? usage.size, m.usage);
     if (!Array.isArray(m?.content)) continue;
-    for (const c of m.content.filter((x) => x.type === "tool_use"))
-      for (const [, raw] of JSON.stringify(c.input).replaceAll("\\\\", "/").matchAll(/((?:[A-Za-z]:\/|~\/|\.\.\/|\/(?=[a-z]\/|home|Users|tmp|etc))[^\s"'`;|&<>()\\]*)/g)) {
+    for (const c of m.content.filter((x) => x.type === "tool_use")) {
+      calls++;
+      for (const [, raw] of JSON.stringify(c.input).replaceAll("\\\\", "/").replace(/"cd [^"&]+ && /g, '"').matchAll(/((?:[A-Za-z]:\/|~\/|\.\.\/|\/(?=[a-z]\/|home|Users|tmp|etc))[^\s"'`;|&<>()\\]*)/g)) {
         const p = raw.toLowerCase().replace(/^\/([a-z])\//, "$1:/");
         if (!p.startsWith(inside) && !/scripts\/field\/field\.mjs$/.test(p) && !/\/node(\.exe)?$/.test(p)) outside.add(raw);
       }
+    }
   }
-  return { tokens, outside: { checked: true, paths: [...outside] } };
+  const sum = (f) => [...usage.values()].reduce((n, u) => n + (f(u) || 0), 0);
+  const tokens = usage.size ? { in: sum((u) => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0)), cached: sum((u) => u.cache_read_input_tokens), out: sum((u) => u.output_tokens) } : null;
+  // an agent works with calls: a file without any is not its transcript, and nothing was checked
+  return { tokens, outside: { checked: calls > 0, paths: [...outside] } };
 }
 
 export async function finish(r, { words = "", stopped = null, tokens = null, cost = null, outside = { checked: false, paths: [] } } = {}) {
   const calls = callsOf(r);
-  const facts = await check(r.task, r.record, r.info.lang);
+  const claimed = claimOf(words);
+  const facts = await check(r.task, r.record, { lang: r.info.lang, claimed });
   const listed = existsSync(join(r.record, "tools.json")) ? read(join(r.record, "tools.json")) : [];
   const solved = facts.every((f) => f.ok);
-  const claimed = claimOf(words);
   const kinds = {};
   for (const c of calls.filter((x) => !x.ok)) kinds[c.code] = (kinds[c.code] || 0) + 1;
   const result = {

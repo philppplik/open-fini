@@ -3,11 +3,12 @@
 //   tools         search (find_tools, as today) | studio (all tools of the studios in the task, as separate tools) | all
 //   descriptions  long (as today) | short (the first sentence, no text at the inputs)
 //   examples      on (as today, where a tool has them) | off
+//   lang          en | de, the language of the request
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const CONDITIONS = { skill: ["none", "present", "improved"], tools: ["search", "studio", "all"], descriptions: ["long", "short"], examples: ["on", "off"] };
-export const DEFAULTS = { skill: "none", tools: "search", descriptions: "long", examples: "on" };
+export const CONDITIONS = { skill: ["none", "present", "improved"], tools: ["search", "studio", "all"], descriptions: ["long", "short"], examples: ["on", "off"], lang: ["en", "de"] };
+export const DEFAULTS = { skill: "none", tools: "search", descriptions: "long", examples: "on", lang: "en" };
 const STUDIOS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"];
 const SEARCH_ONLY = ["find_tools", "describe_tools", "run_tool", "run_read_tool", "list_studio_tools"];
 

@@ -18,12 +18,13 @@ const folder = (t) => {
   return dir;
 };
 
-test("sixteen tasks, two for every studio, some kept back, each with proofs and one question for a person", () => {
-  assert.equal(TASKS.length, 16);
-  const studios = Object.groupBy(TASKS, (t) => t.studio);
+test("two tasks for every studio and four hard ones, some kept back, each with proofs and one question for a person", () => {
+  assert.equal(TASKS.length, 20);
+  assert.equal(TASKS.filter((t) => t.level === "hard").length, 4);
+  const studios = Object.groupBy(TASKS.filter((t) => t.level !== "hard"), (t) => t.studio);
   assert.equal(Object.keys(studios).length, 8);
   for (const l of Object.values(studios)) assert.deepEqual(l.map((t) => t.level).sort(), ["easy", "steps"]);
-  assert.equal(TASKS.filter((t) => t.held).length, 4);
+  assert.equal(TASKS.filter((t) => t.held).length, 5);
   for (const t of TASKS) assert.ok(t.request.en && t.request.de && t.look.endsWith("?") && t.solution && t.nearMiss && t.needs.length, t.id);
 });
 
@@ -42,7 +43,7 @@ test("conditions are checked and named", () => {
   assert.deepEqual(parseCondition("skill=present, tools=all"), { skill: "present", tools: "all" });
   assert.throws(() => parseCondition("skill=best"), /none, present, improved/);
   assert.throws(() => parseCondition("speed=fast"), /Unknown condition/);
-  assert.equal(conditionName({ skill: "none", tools: "all", descriptions: "long", examples: "on" }), "tools=all");
+  assert.equal(conditionName({ skill: "none", tools: "all", descriptions: "long", examples: "on", lang: "de" }), "tools=all,lang=de");
 });
 
 test("results: claims, repeated errors, tools never found, looking outside the folder", (t) => {
@@ -55,6 +56,8 @@ test("results: claims, repeated errors, tools never found, looking outside the f
   writeFileSync(file, [use("1", { command: 'node "C:/repo/scripts/field/field.mjs" call "C:/runs/one" get_state' }), use("2", { file_path: "C:\\repo\\scripts\\field\\tasks.mjs" })].join("\n"));
   const r = fromTranscript(file, "C:/runs/one");
   assert.deepEqual(r.tokens, { in: 10, cached: 14, out: 6 });
+  writeFileSync(file, "a log without messages\n");
+  assert.deepEqual(fromTranscript(file, "C:/runs/one"), { tokens: null, outside: { checked: false, paths: [] } });
   if (process.platform === "win32") assert.deepEqual(r.outside.paths, ["C:/repo/scripts/field/tasks.mjs"]);
 });
 
