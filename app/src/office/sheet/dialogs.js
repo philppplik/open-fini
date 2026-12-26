@@ -47,7 +47,7 @@ export function chartDialog(view, chart = null) {
   const type = select(CHART_CHOICES.map((k) => [k, CHART_TYPES[k].label]), chart?.type || "column");
   const title = input(chart?.title || "", { "aria-label": t("Chart title") });
   const by = select([["columns", N_("Series in columns")], ["rows", N_("Series in rows")]], chart?.seriesIn || "columns");
-  const body = h("div.of-oform", field("Chart type", type), field("Data range", rangeIn), field("Series", by), field("Title", title), h("p.of-hint", t("The first row holds the series names and the first column the categories.")));
+  const body = h("div.of-oform", field("Chart type", type), field("Data range", rangeIn), field(t("Series"), by), field("Title", title), h("p.of-hint", t("The first row holds the series names and the first column the categories.")));
   const buttons = [{ label: "Cancel", onClick: (c) => c() }];
   if (chart) buttons.unshift({ label: "Delete chart", onClick: (c) => (c(), view.deleteChart(chart.id)) });
   buttons.push({
@@ -93,7 +93,7 @@ export function conditionalDialog(view) {
     });
     return h("li", h("span", `${r.range}: ${t(CF_TYPES.find((x) => x[0] === r.type)?.[1] || r.type)} ${N.numberText(r.a ?? "", view.loc)}${r.type === "between" ? ` – ${N.numberText(r.b, view.loc)}` : ""}`), del);
   }));
-  const body = h("div.of-oform", rules.length ? h("div", h("strong", t("Rules of this sheet")), list) : null, field("Apply to range", rangeIn), field("Format cells when the value is", type), field("Value", a), field("Second value", b), field("Style", style));
+  const body = h("div.of-oform", rules.length ? h("div", h("strong", t("Rules of this sheet")), list) : null, field("Apply to range", rangeIn), field(t("Format cells when the value is"), type), field("Value", a), field("Second value", b), field("Style", style));
   openDialog({
     title: "Conditional formatting",
     width: 460,

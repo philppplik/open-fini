@@ -11,7 +11,7 @@ const FILL_TYPES = [
   { value: "solid", label: "Solid", icon: "square-fill" },
   { value: "linear", label: "Linear gradient", icon: "of:grad-linear", lib: "of" },
   { value: "radial", label: "Radial gradient", icon: "of:grad-radial", lib: "of" },
-  { value: "conic", label: "Conical gradient", icon: "of:grad-conic", lib: "of" },
+  { value: "conic", label: N_("Conical gradient"), icon: "of:grad-conic", lib: "of" },
   { value: "mesh", label: N_("Mesh gradient"), icon: "of:grad-mesh", lib: "of" },
 ];
 
@@ -186,14 +186,14 @@ export function createAppearancePanel(app) {
     empty(el);
     live = {};
     const doc = app.doc;
-    if (!doc) return el.append(h("div.of-empty", "Open a document to edit appearance."));
+    if (!doc) return el.append(h("div.of-empty", t("Open a document to edit appearance.")));
     const nodes = targets();
     const n = nodes[nodes.length - 1] || null;
     const forDefault = !app.selection.length;
     if (!n && !forDefault) {
       // only effects / non-paint nodes selected
     }
-    if (forDefault) el.append(h("div.of-hint", "Default style for new shapes"));
+    if (forDefault) el.append(h("div.of-hint", t("Default style for new shapes")));
     const fillSrc = () => (forDefault ? app.style.fill : n?.fill);
     const strokeSrc = () => (forDefault ? app.style.stroke : n?.stroke);
 
@@ -251,13 +251,13 @@ export function createAppearancePanel(app) {
             s.align || "center",
             (v) => setStroke({ align: v }),
           );
-          const cap = segmented([{ value: "butt", label: "Butt cap", text: "⏤" }, { value: "round", label: "Round cap", text: "◖" }, { value: "square", label: "Square cap", text: "▭" }], s.cap, (v) => setStroke({ cap: v }));
-          const join = segmented([{ value: "miter", label: "Miter join", text: "⌐" }, { value: "round", label: "Round join", text: "⌒" }, { value: "bevel", label: "Bevel join", text: "⌙" }], s.join, (v) => setStroke({ join: v }));
+          const cap = segmented([{ value: "butt", label: t("Butt cap"), text: "⏤" }, { value: "round", label: t("Round cap"), text: "◖" }, { value: "square", label: t("Square cap"), text: "▭" }], s.cap, (v) => setStroke({ cap: v }));
+          const join = segmented([{ value: "miter", label: t("Miter join"), text: "⌐" }, { value: "round", label: t("Round join"), text: "⌒" }, { value: "bevel", label: t("Bevel join"), text: "⌙" }], s.join, (v) => setStroke({ join: v }));
           const dashSel = selectField({
-            label: "Dash", value: dashKind(s), options: [{ value: "solid", label: "Solid" }, { value: "dashed", label: "Dashed" }, { value: "dotted", label: "Dotted" }, { value: "dashdot", label: "Dash-dot" }],
+            label: t("Dash"), value: dashKind(s), options: [{ value: "solid", label: "Solid" }, { value: "dashed", label: "Dashed" }, { value: "dotted", label: "Dotted" }, { value: "dashdot", label: t("Dash-dot") }],
             onChange: (v) => setStroke({ dash: dashFor(v, s.width) }),
           });
-          strokeBox.append(h("div.of-row", w.el), h("div.of-row", h("span.of-num__label", "Align"), align.el), h("div.of-row", h("span.of-num__label", "Cap"), cap.el, h("span.of-num__label", "Join"), join.el), h("div.of-row", dashSel.el));
+          strokeBox.append(h("div.of-row", w.el), h("div.of-row", h("span.of-num__label", t("Align")), align.el), h("div.of-row", h("span.of-num__label", t("Cap")), cap.el, h("span.of-num__label", t("Join")), join.el), h("div.of-row", dashSel.el));
           live.strokeW = w;
         }
       };
@@ -353,8 +353,8 @@ function effectsEditor(app) {
     wrap.append(h("details.of-fx__item", { open: true }, h("summary", sw.el, del), form));
   });
   const options = FX_ORDER.map((t) => ({ value: t, label: LAYER_FX[t].label }));
-  const add = h("sl-select", { placeholder: "Add effect…", size: "small", hoist: true, class: "of-fx__add", "aria-label": "Add effect" });
-  for (const o of options) add.append(h("sl-option", { value: o.value }, o.label));
+  const add = h("sl-select", { placeholder: t("Add effect…"), size: "small", hoist: true, class: "of-fx__add", "aria-label": t("Add effect") });
+  for (const o of options) add.append(h("sl-option", { value: o.value }, tr(o.label)));
   add.addEventListener("sl-change", () => {
     const t = add.value;
     add.value = "";

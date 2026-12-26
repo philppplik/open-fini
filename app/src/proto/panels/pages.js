@@ -54,9 +54,9 @@ export function createPagesPanel(ws) {
     flows.replaceChildren(
       h("div.of-proto-pages__sub", h("span", t("Flows")), addFlow),
       ...fl.map((f) => {
-        const play = h("button.of-proto-pages__play", { type: "button", "aria-label": t("Play {name}", { name: f.name || t("Flow") }), "data-tip": t("Play this flow") }, h("sl-icon", { name: "play-circle" }));
+        const play = h("button.of-proto-pages__play", { type: "button", "aria-label": t("Play {name}", { name: f.name || t("proto.flow", "Flow") }), "data-tip": t("Play this flow") }, h("sl-icon", { name: "play-circle" }));
         play.addEventListener("click", () => ws.play?.({ flow: f.id }));
-        const name = renamingFlow === f.id ? flowRename(f) : h("button.of-proto-pages__flow", { type: "button", title: m.nodes[f.start]?.name || "" }, h("sl-icon", { name: "signpost-split" }), f.name || t("Flow"));
+        const name = renamingFlow === f.id ? flowRename(f) : h("button.of-proto-pages__flow", { type: "button", title: m.nodes[f.start]?.name || "" }, h("sl-icon", { name: "signpost-split" }), f.name || t("proto.flow", "Flow"));
         if (renamingFlow !== f.id) {
           name.addEventListener("click", () => {
             if (m.nodes[f.start]) {

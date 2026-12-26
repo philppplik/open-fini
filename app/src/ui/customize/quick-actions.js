@@ -1,12 +1,13 @@
 // The header's quick actions: which buttons are shown and in which order (pref `quickActions`).
 // Built-in ids: undo, redo, theme, export, panels. Any other id is a command id and becomes an icon button.
+import { N_ } from "../../i18n/index.js";
 import { iconButton } from "../controls.js";
 import { LEGACY_QUICK_ACTIONS, DEFAULT_QUICK_ACTIONS } from "../../customize/schema.js";
 
 /** Commands behind the built-in buttons: their tooltip shows the effective (possibly rebound) shortcut. */
 const BUILTIN_COMMAND = { undo: "edit.undo", redo: "edit.redo", theme: "view.theme", export: "file.export" };
 
-export const BUILTIN_LABELS = { undo: "Undo", redo: "Redo", theme: "Toggle light / dark", export: "Export", panels: "Show / hide panels (narrow windows)" };
+export const BUILTIN_LABELS = { undo: N_("Undo"), redo: N_("Redo"), theme: N_("Toggle light / dark"), export: N_("Export"), panels: N_("Show / hide panels (narrow windows)") };
 
 export function mountQuickActions(app, host, builtin) {
   // users who never changed the old default list get the new one (no theme toggle, no panel toggle in the header)

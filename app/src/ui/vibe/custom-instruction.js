@@ -44,10 +44,10 @@ export function customInstructionDialog(app, target) {
       return [h("label.of-ci__opt", box, h("span", t(label))), box];
     };
     const hasSel = !!(target?.ids?.length || /code|text|cells|element|slides|board/.test(target?.kind || ""));
-    const [selL, sel] = check("Attach the selection", hasSel, !hasSel);
-    const [docL, whole] = check("Include the whole document", !hasSel);
-    const [shotL, shot] = check("Attach a screenshot of the selection", !!target?.ids?.length, !target?.ids?.length);
-    const [ansL, answer] = check("Only answer, do not change anything", false);
+    const [selL, sel] = check(t("Attach the selection"), hasSel, !hasSel);
+    const [docL, whole] = check(t("Include the whole document"), !hasSel);
+    const [shotL, shot] = check(t("Attach a screenshot of the selection"), !!target?.ids?.length, !target?.ids?.length);
+    const [ansL, answer] = check(t("Only answer, do not change anything"), false);
     const hist = loadHistory();
     const list = hist.length
       ? h("div.of-ci__history", { role: "list", "aria-label": t("Recent instructions") }, ...hist.map((p) => h("button.of-chip2.of-ci__recent", { type: "button", role: "listitem", title: p, onclick: () => ((ta.value = p), ta.focus()) }, p.length > 60 ? `${p.slice(0, 60)}…` : p)))
@@ -61,7 +61,7 @@ export function customInstructionDialog(app, target) {
     };
     const body = h(
       "div.of-ci",
-      target?.label ? h("p.of-ci__target", t("Target: {what}", { what: target.label })) : null,
+      target?.label ? h("p.of-ci__target", t("Target: {what}", { what: t(target.label) })) : null,
       ta,
       list ? h("p.of-ci__label", t("Recent")) : null,
       list,
@@ -70,7 +70,7 @@ export function customInstructionDialog(app, target) {
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) (e.preventDefault(), go(d.close));
     });
-    const d = openDialog({ title: "Custom instruction", body, width: 520, onClose: () => finish(null), buttons: [{ label: "Cancel", onClick: (c) => (finish(null), c()) }, { label: "Start chat", variant: "primary", onClick: (c) => go(c) }] });
+    const d = openDialog({ title: t("Custom instruction"), body, width: 520, onClose: () => finish(null), buttons: [{ label: "Cancel", onClick: (c) => (finish(null), c()) }, { label: t("Start chat"), variant: "primary", onClick: (c) => go(c) }] });
     setTimeout(() => ta.focus(), 80);
   });
 }

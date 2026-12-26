@@ -184,7 +184,7 @@ export function sceneUnderstandTools(app) {
       mode: S.str("fill (default, crops) or fit (letterbox)", { enum: ["fill", "fit"] }), newDocument: S.bool("Create a reframed copy"), title: S.str("Name of the copy"),
     }, ["aspect"], async (a) => runOrCopy(app, a, `Reframe ${a.aspect}`, async (m) => (await motion()).reframe(m, a))),
 
-    tool("scene_animate_clip", "Applies a motion preset to a picture clip as editable keyframes: entrance / exit fade, slide-from-left/right/top/bottom, zoom, pop, spin, blur; or continuous ken-burns, shake, pulse, float.", {
+    tool("scene_animate_clip", "Moves a finished picture or video clip with a preset, as editable keyframes (flat, 2D; nothing inside a 3D scene moves with it, that is world_animate): entrance / exit fade, slide-from-left/right/top/bottom, zoom, pop, spin, blur; or continuous ken-burns, shake, pulse, float.", {
       id: S.str("Clip id"), preset: S.str("Preset", { enum: ["fade", "slide-from-left", "slide-from-right", "slide-from-top", "slide-from-bottom", "zoom", "pop", "spin", "blur", "ken-burns", "shake", "pulse", "float"] }),
       edge: S.str("in (default), out or both", { enum: ["in", "out", "both"] }), dur: S.num("Seconds of the entrance / exit (default 0.5)"), amount: S.num("Strength, 1 = default"),
     }, ["id", "preset"], (a) => sceneEdit(app, "Animate Clip", async (m) => (await motion()).animateClip(m, a))),

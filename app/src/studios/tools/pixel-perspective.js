@@ -7,7 +7,7 @@ import { createCanvas, ctx2d } from "../../core/doc.js";
 import { createNode } from "../../core/nodes.js";
 import { rasterizeNodes } from "../../core/raster.js";
 import { button } from "../../ui/controls.js";
-import { N_ } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 
 export class PerspectiveCropTool extends Tool {
@@ -65,7 +65,7 @@ export class PerspectiveCropTool extends Tool {
     const r = nodes.length ? rasterizeNodes(app, nodes, { clip: false }) : null;
     if (!r) return app.toast("There is nothing visible to straighten.", "warning");
     const { w, h: hh } = quadSize(this.quad);
-    if (w < 8 || hh < 8) return app.toast("The four corners are too close together.", "warning");
+    if (w < 8 || hh < 8) return app.toast(t("The four corners are too close together."), "warning");
     const src = ctx2d(r.canvas).getImageData(0, 0, r.canvas.width, r.canvas.height);
     const q = this.quad.map(([x, y]) => [x - r.rect.x, y - r.rect.y]);
     const out = perspectiveWarp(src, q, w, hh, { filter: this.opts.filter });

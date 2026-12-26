@@ -13,7 +13,7 @@ import { OfficeProject } from "../../core/office.js";
 import { ImportReport, attachReport } from "../../core/import-report.js";
 import { addRecent } from "../../core/storage.js";
 import { h } from "../../core/util.js";
-import { t, locale } from "../../i18n/index.js";
+import { t, locale, tm } from "../../i18n/index.js";
 import { openDialog } from "../dialogs.js";
 
 const PX = 96 / 72;
@@ -66,7 +66,7 @@ export async function openOfficeFile(app, file) {
     return null;
   }
   const impl = await suite.loadOfficeApp(hit.app.kind);
-  if (typeof impl.open !== "function") throw new Error(t("The {app} app cannot open files.", { app: hit.app.label }));
+  if (typeof impl.open !== "function") throw new Error(t("The {app} app cannot open files.", { app: t(hit.app.label) }));
   const report = new ImportReport(hit.format.label, file.name);
   app.status(t("Opening {name}…", { name: file.name }));
   let res;
@@ -99,7 +99,7 @@ function appFormatFor(suite, kind, fmt) {
 export function guidanceDialog(app, info, fmt, file) {
   if (!info) return;
   const body = h("div.of-foreign", h("p.of-dialog__text", info.message));
-  if (info.steps?.length) body.append(h("ol.of-foreign__steps", ...info.steps.map((s) => h("li", s))));
+  if (info.steps?.length) body.append(h("ol.of-foreign__steps", ...info.steps.map((s) => h("li", tm(s)))));
   const buttons = [];
   if (info.url) buttons.push({ label: "Open in browser", onClick: (close) => (close(), import("../links.js").then((m) => m.openLink(info.url, { app }))) });
   if (fmt?.id === "csv" && file) buttons.push({ label: "Open as text (Code studio)", onClick: (close) => (close(), import("../code/open-document.js").then((m) => m.openTextDocument(app, file))) });

@@ -6,6 +6,7 @@
 //   itemsToText(items) -> string               pdf.js text items to lines (pure, tested)
 //   loadPdfText(bytes, { signal, ocr, maxPages, renderPage }) -> { text, pages: [{ n, char }], skipped: [{ page, reason }] }
 
+import { t as tr } from "../i18n/index.js";
 export const PDF_CAPS = Object.freeze({ maxPages: 1000, minTextChars: 16, ocrScale: 2 });
 
 /** Joins pdf.js text items into lines: a new line on `hasEOL` or when the baseline moves. */
@@ -63,10 +64,10 @@ export async function loadPdfText(bytes, { signal, ocr = null, lang = "en", maxP
           try {
             t = String((await ocr.recognize(await renderPage(page, PDF_CAPS.ocrScale), { lang, signal }))?.text ?? "").trim();
           } catch (err) {
-            skipped.push({ page: n, reason: `OCR (${ocr.label}) failed: ${String(err?.message || err).slice(0, 120)}` });
+            skipped.push({ page: n, reason: tr("OCR ({label}) failed: {err}", { label: tr(ocr.label), err: String(err?.message || err).slice(0, 120) }) });
             t = "";
           }
-        } else if (!t.trim()) skipped.push({ page: n, reason: "no text layer (a scanned page needs an OCR engine)" });
+        } else if (!t.trim()) skipped.push({ page: n, reason: tr("no text layer (a scanned page needs an OCR engine)") });
       }
       page.cleanup?.();
       if (!t.trim()) continue;
@@ -74,7 +75,7 @@ export async function loadPdfText(bytes, { signal, ocr = null, lang = "en", maxP
       pages.push({ n, char: text.length });
       text += t;
     }
-    if (src.pages > last) skipped.push({ page: last + 1, reason: `only the first ${last} pages are indexed` });
+    if (src.pages > last) skipped.push({ page: last + 1, reason: tr("only the first {last} pages are indexed", { last }) });
     return { text, pages, skipped };
   } finally {
     src.destroy();

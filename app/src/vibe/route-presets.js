@@ -4,6 +4,7 @@
 // and a `reason` the UI shows instead of adding anything.
 
 // A smaller / cheaper model per preset id (hints only; the user can edit every target afterwards).
+import { t } from "../i18n/index.js";
 export const SMALL_MODELS = {
   anthropic: "claude-haiku-4-5",
   openai: "gpt-5-mini",
@@ -26,25 +27,25 @@ export function routePresets(settings, providers) {
   out.push({
     id: "same-smaller",
     label: "Same provider, smaller model",
-    hint: "Keeps your key and data handling; a lighter model takes over when the main one is busy.",
+    hint: t("Keeps your key and data handling; a lighter model takes over when the main one is busy."),
     targets: small && small !== settings.model ? [{ providerId: primary.id, model: small }] : [],
-    ...(!primary ? { reason: "Pick a model first." } : !small || small === settings.model ? { reason: "No smaller model is known for this provider. Add a target by hand." } : {}),
+    ...(!primary ? { reason: t("Pick a model first.") } : !small || small === settings.model ? { reason: t("No smaller model is known for this provider. Add a target by hand.") } : {}),
   });
   const other = (providers || []).find((p) => p.id !== settings.activeProvider && SMALL_MODELS[p.preset]);
   out.push({
     id: "fast-cheap",
     label: "Fast & cheap fallback",
-    hint: "A different provider's inexpensive model, so a provider-wide outage does not stop you.",
+    hint: t("A different provider's inexpensive model, so a provider-wide outage does not stop you."),
     targets: other ? [{ providerId: other.id, model: SMALL_MODELS[other.preset] }] : [],
-    ...(other ? {} : { reason: "Add a second connection (for example OpenRouter or Google Gemini) first." }),
+    ...(other ? {} : { reason: t("Add a second connection (for example OpenRouter or Google Gemini) first.") }),
   });
   const local = (providers || []).find((p) => p.preset in LOCAL);
   out.push({
     id: "local-last",
     label: "Local model as last resort (Ollama)",
-    hint: "Runs on your machine, so it works offline and never hits a rate limit. Quality depends on the model.",
+    hint: t("Runs on your machine, so it works offline and never hits a rate limit. Quality depends on the model."),
     targets: local ? [{ providerId: local.id, model: LOCAL[local.preset] || "llama3.1" }] : [],
-    ...(local ? {} : { reason: "Add an Ollama or LM Studio connection first." }),
+    ...(local ? {} : { reason: t("Add an Ollama or LM Studio connection first.") }),
   });
   return out;
 }

@@ -1,6 +1,7 @@
 // The document viewport: renders pages, rulers, guides and tool overlays, and routes pointer
 // input to the active tool. Pan/zoom is previewed with a GPU-composited CSS transform and the
 // pixels are re-rendered once the gesture settles — very light on weak devices.
+import { t } from "../i18n/index.js";
 import { h, frameScheduler, clamp, rad } from "../core/util.js";
 import { buildPageDL, meshEngineListeners } from "../engine/dl.js";
 import { drawDisplayList, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
@@ -50,7 +51,7 @@ export class CanvasView {
     this.app = app;
     this.main = h("canvas.cv__main");
     this.overlay = h("canvas.cv__overlay");
-    this.stage = h("div.cv__stage", { tabIndex: 0, "aria-label": "Canvas" }, this.main, this.overlay);
+    this.stage = h("div.cv__stage", { tabIndex: 0, "aria-label": t("Canvas") }, this.main, this.overlay);
     this.hRuler = h("canvas.cv__ruler.cv__ruler--h");
     this.vRuler = h("canvas.cv__ruler.cv__ruler--v");
     this.corner = h("div.cv__corner");

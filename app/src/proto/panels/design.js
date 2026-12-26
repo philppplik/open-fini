@@ -120,7 +120,7 @@ export function createDesignPanel(ws) {
   }
   function select({ label, value, options, fld, onChange, disabled = false }) {
     const s = h("select.of-proto-design__select", { "aria-label": label, dataset: { field: fld }, disabled });
-    for (const [v, l] of options) s.append(h("option", { value: v, selected: v === value }, l));
+    for (const [v, l] of options) s.append(h("option", { value: v, selected: v === value }, t(l)));
     if (!options.some(([v]) => v === value)) s.append(h("option", { value: "", selected: true, disabled: true }, t("Mixed")));
     s.addEventListener("change", () => onChange(s.value));
     return h("label.of-proto-design__field", h("span", label), s);
@@ -715,7 +715,7 @@ export function createDesignPanel(ws) {
           label,
           value: formatTracks(g[k]),
           fld: `layout.grid.${k}`,
-          placeholder: "1fr 1fr 240px",
+          placeholder: t("1fr 1fr 240px"),
           wide: true,
           onCommit: (v) => {
             const parsed = parseTracks(v);
@@ -738,7 +738,7 @@ export function createDesignPanel(ws) {
         grid(
           select({ label: t("Align items"), value: L.align || "start", fld: "layout.align", options: Object.entries(ALIGN_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => lset("align", v) }),
           select({ label: t("Justify"), value: L.justify || "start", fld: "layout.justify", options: Object.entries(JUSTIFY_LABELS).map(([v, l]) => [v, t(l)]), onChange: (v) => lset("justify", v) }),
-          select({ label: t("Flow"), value: g.autoFlow || "row", fld: "layout.grid.autoFlow", options: [["row", t("Rows")], ["column", t("Columns")]], onChange: (v) => lset("grid.autoFlow", v) }),
+          select({ label: t("grid.flow", "Flow"), value: g.autoFlow || "row", fld: "layout.grid.autoFlow", options: [["row", t("Rows")], ["column", t("Columns")]], onChange: (v) => lset("grid.autoFlow", v) }),
         ),
       );
     } else if (type === "none") kids.push(note(t("Auto layout arranges the children in a row or a column with gaps and padding (Shift+A).")));

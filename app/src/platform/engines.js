@@ -26,12 +26,13 @@
 //   rag-loader  extensions: [".pdf"], mimes?: [...]; load(bytes, { path, signal, ocr }) -> { text, pages?, skipped? }
 //   ocr         recognize(image: { width, height, data: Uint8ClampedArray RGBA }, { lang, signal }) -> { text }
 
+import { N_ } from "../i18n/index.js";
 export const ENGINE_KINDS = Object.freeze({
   stt: { label: "Speech input", methods: ["listen", "transcribe"] },
   tts: { label: "Spoken replies", methods: ["speak"] },
-  search: { label: "Web search", methods: ["search"] },
-  "rag-loader": { label: "Knowledge base loader", methods: ["load"] },
-  ocr: { label: "Text recognition (OCR)", methods: ["recognize"] },
+  search: { label: N_("Web search"), methods: ["search"] },
+  "rag-loader": { label: N_("Knowledge base loader"), methods: ["load"] },
+  ocr: { label: N_("Text recognition (OCR)"), methods: ["recognize"] },
 });
 
 const ID_RE = /^[a-z0-9][a-z0-9._:-]{1,63}$/;

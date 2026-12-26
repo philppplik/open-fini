@@ -51,6 +51,7 @@
 //     audio clips (rev: the source range plays backwards);
 // 5 = 3D scenes of the World Studio as clips (type and media kind "world", view) and links.
 // Every addition is optional, so a version 1 file loads unchanged and evaluates to the same frames.
+import { t } from "../i18n/index.js";
 import { normBehaviors, normalizeParents } from "./rig.js";
 import { normalizeLinks } from "../core/links.js";
 import { valueAt, isTrack, setKeyframe as kfSet, removeKeyframe as kfRemove, retime, normalizeValue, applyEasing, setTangents as kfTangents, tangentsOf, moveKeys, pasteKeys as kfPaste } from "./keyframes.js";
@@ -1352,11 +1353,11 @@ export function templateScene(id = "blank", { title = "" } = {}) {
   const v2 = videoTracks(m)[0].id;
   if (id === "title") {
     m = addClip(m, { type: "solid", track: v1, start: 0, dur: 5, color: "#111827" }).model;
-    m = addClip(m, { type: "text", track: v2, start: 0.3, dur: 4.4, text: { text: title || "Your title", size: 140, anim: { in: "chars", inDur: 0.9, out: "fade", outDur: 0.5 } }, sx: { kf: [{ t: 0, v: 0.96, e: "easeOut" }, { t: 4.4, v: 1.04 }] }, sy: { kf: [{ t: 0, v: 0.96, e: "easeOut" }, { t: 4.4, v: 1.04 }] } }).model;
+    m = addClip(m, { type: "text", track: v2, start: 0.3, dur: 4.4, text: { text: title || t("Your title"), size: 140, anim: { in: "chars", inDur: 0.9, out: "fade", outDur: 0.5 } }, sx: { kf: [{ t: 0, v: 0.96, e: "easeOut" }, { t: 4.4, v: 1.04 }] }, sy: { kf: [{ t: 0, v: 0.96, e: "easeOut" }, { t: 4.4, v: 1.04 }] } }).model;
   } else if (id === "lower-third") {
     const y = m.height - 190;
     m = addClip(m, { type: "shape", track: v1, start: 0.5, dur: 4.5, shape: { kind: "rect", w: 720, h: 120, fill: "#2563eb", radius: 12 }, x: { kf: [{ t: 0, v: -400, e: "easeOut" }, { t: 0.5, v: 460 }, { t: 4, v: 460, e: "easeIn" }, { t: 4.5, v: -400 }] }, y }).model;
-    m = addClip(m, { type: "text", track: v2, start: 0.8, dur: 3.9, text: { text: title || "Name Surname", size: 56, align: "left", anim: { in: "slide-up", inDur: 0.4, out: "fade", outDur: 0.3 } }, x: 460, y }).model;
+    m = addClip(m, { type: "text", track: v2, start: 0.8, dur: 3.9, text: { text: title || t("Name Surname"), size: 56, align: "left", anim: { in: "slide-up", inDur: 0.4, out: "fade", outDur: 0.3 } }, x: 460, y }).model;
   }
   return m;
 }

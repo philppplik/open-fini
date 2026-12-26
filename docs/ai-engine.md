@@ -221,6 +221,10 @@ Semantics:
 - Results longer than `maxResultChars` keep head (70 percent) and tail with an omission marker. `onTruncated({ id, name, text })` receives the full text of such a result; what it returns is appended as a note (the Vibe session stores the text for `read_result`).
 - `advertise(tool)` decides which tools are listed in the request; tools it hides stay callable (the Vibe session uses it for the compact tool list).
 - Loop guard: the same failing call (name and input) three times in a row gets a hint appended to the result.
+- Hooks for long runs (`onMessage`, `beforeStep`, `onAnswer`, `onOutage`, `onCompact`, `onFailure`, `toolTimeout`; ai/agent.js documents
+  them): Vibe chats use them through `vibe/run-control.js`, with `maxSteps: Infinity`. Without them the loop behaves as before.
+- Calls are repaired and explained by `ai/tool-args.js`, before the approval: the person and the policy only ever see the call that runs.
+  `node tests/vibe/measure-wrong-calls.mjs` counts how many typical wrong calls fail.
 - `contextBudget` (estimated tokens): above it the request uses `compactMessages(history, {maxChars: budget*4})`; the
   returned `messages` are never compacted.
 - `onEvent` exceptions are swallowed.

@@ -815,7 +815,7 @@ export const ADJUSTMENTS = {
     "posterize",
     "Posterize",
     "Color",
-    [{ key: "levels", label: "Levels", type: "int", min: 2, max: 64, step: 1, default: 4 }],
+    [{ key: "levels", label: "Number of levels", type: "int", min: 2, max: 64, step: 1, default: 4 }],
     {},
     (img, p) => {
       const lut = buildPosterizeLUT(p.levels);

@@ -6,7 +6,10 @@
 //   * Proto Studio: other members' pointers and selection outlines on the design canvas's own overlay (a drawing layer
 //     added with view.overlay.addLayer, proto/presence.js), redrawn when their presence changes.
 //   * Code studio and Office studio: other members' carets are absolutely positioned DOM marks placed with the editor's
-//     own geometry (CodeMirror coordsAtPos, the Office editor's posToDom), refreshed a few times per second.
+//     own geometry (CodeMirror coordsAtPos, the Office editor's posToDom).
+//   * What belongs to text (carets, comment highlights and pins, the open comment card) lives inside the scrolled page,
+//     so it scrolls with the page itself, without a script. Spreadsheet and Presentation draw on a canvas or a fixed
+//     stage: there the marks lie over the window and follow in the same frame as the scroll event.
 // Only members on the same document are shown. Cursors are hidden in low-power mode unless Settings ▸ Profile and
 // collaboration ▸ "Show other members' cursors" is "On".
 import { h } from "../../core/util.js";
@@ -161,6 +164,7 @@ export function installOverlay(app, c) {
   const carets = h("div.of-ccarets", { "aria-hidden": "true" });
   document.body.append(carets);
   const drawCarets = () => {
+    const o = attach(app, carets);
     const list = [];
     if (c.session && showCursors() && app.doc) {
       for (const m of others()) {
@@ -178,7 +182,7 @@ export function installOverlay(app, c) {
         carets.append(el);
       }
       el.style.setProperty("--of-collab-color", m.profile?.color || "#888888");
-      el.style.transform = `translate(${Math.round(rect.left)}px, ${Math.round(rect.top)}px)`;
+      el.style.transform = `translate(${Math.round(rect.left - o.x)}px, ${Math.round(rect.top - o.y)}px)`;
       el.style.height = `${Math.max(12, Math.round(rect.height))}px`;
       el.firstChild.textContent = m.profile?.nick || "?";
     });
@@ -188,11 +192,12 @@ export function installOverlay(app, c) {
 
   // ---------------------------------------------------------------- code and office comments: highlight + pin (DOM)
   // Code: a gutter pin at the commented line and a translucent highlight over the range (CodeMirror geometry).
-  // Office: highlight over the commented text range and a pin at its start (posToDom geometry). Refreshed like carets.
+  // Office: highlight over the commented text range and a pin at its start (posToDom geometry). 
   const marks = h("div.of-cmarks");
   document.body.append(marks);
   const drawMarks = () => {
     const doc = app.doc;
+    const o = attach(app, marks);
     const list = [];
     if (ui && doc && ui.pinsVisible() && (app.studio === "code" || app.studio === "office")) {
       const all = c.threads(doc);
@@ -210,6 +215,8 @@ export function installOverlay(app, c) {
       for (const r of rects) used.push({ rect: r, th });
       if (pin) used.push({ pin, th, n, corner });
     }
+    // a long document has many pins: Tab stops at one, "[" and "]" go to the others
+    const stop = marks.classList.contains("is-inpage") ? (used.find((u) => u.pin && u.th.id === ui.selected) || used.find((u) => u.pin)) : null;
     used.forEach((u, i) => {
       let el = marks.children[i];
       const wantPin = !!u.pin;
@@ -223,16 +230,70 @@ export function installOverlay(app, c) {
       }
       if (wantPin) {
         ui.refreshPin(el, u.th, u.n);
+        el.tabIndex = !stop || u === stop ? 0 : -1;
         el.classList.toggle("of-cpin--corner", !!u.corner);
-        el.style.transform = u.corner ? `translate(${Math.round(u.pin.x) - 14}px, ${Math.round(u.pin.y)}px)` : `translate(${Math.round(u.pin.x) - 11}px, ${Math.round(u.pin.y) - 24}px)`;
+        el.style.transform = u.corner ? `translate(${Math.round(u.pin.x - o.x) - 14}px, ${Math.round(u.pin.y - o.y)}px)` : `translate(${Math.round(u.pin.x - o.x) - 11}px, ${Math.round(u.pin.y - o.y) - 24}px)`;
       } else {
-        el.style.cssText = `--of-collab-color:${u.th.color || "#888888"};transform:translate(${Math.round(u.rect.left)}px,${Math.round(u.rect.top)}px);width:${Math.max(4, Math.round(u.rect.width))}px;height:${Math.round(u.rect.height)}px`;
+        el.style.cssText = `--of-collab-color:${u.th.color || "#888888"};transform:translate(${Math.round(u.rect.left - o.x)}px,${Math.round(u.rect.top - o.y)}px);width:${Math.max(4, Math.round(u.rect.width))}px;height:${Math.round(u.rect.height)}px`;
       }
     });
     for (const k of [...marks.children].slice(used.length)) k.remove();
   };
-  setInterval(drawMarks, 250);
+  // The interval only notices what sends no event (a late font, a panel that opened). In a text document it looks at a
+  // few numbers and draws when one of them changed, however many comments there are.
+  let seen = [];
+  setInterval(() => {
+    const ed = textEditor(app);
+    const box = ed?.flow;
+    const now = ed ? [app.doc, app.doc.rev, ed.model, ed.view.zoom, box.offsetWidth, box.offsetHeight, box.getBoundingClientRect().left - ed.el.getBoundingClientRect().left, app.officeUI.scroller.clientWidth, ui?.selected, ui?.pinsVisible(), marks.parentNode] : null;
+    if (now && now.length === seen.length && now.every((v, i) => v === seen[i])) return;
+    drawMarks();
+    seen = now ? [...now.slice(0, -1), marks.parentNode] : [];
+  }, 250);
   app.on("overlay", drawMarks);
+
+  // the page moved or changed under the marks
+  let frame = 0;
+  const soon = () => {
+    if (!frame && (marks.childElementCount || carets.childElementCount)) frame = requestAnimationFrame(() => ((frame = 0), drawMarks(), drawCarets(), ui?.follow()));
+  };
+  let across = 0;
+  document.addEventListener("scroll", (e) => {
+    if (app.studio !== "code" && app.studio !== "office") return;
+    const ed = textEditor(app);
+    if (ed && e.target === app.officeUI.scroller) {
+      // up and down needs nothing; sideways the pins keep to the visible edge
+      if (across === e.target.scrollLeft) return;
+      across = e.target.scrollLeft;
+    }
+    soon();
+  }, { capture: true, passive: true });
+  window.addEventListener("resize", soon);
+  const wired = new WeakSet();
+  const wire = () => {
+    const ed = textEditor(app);
+    if (!ed || wired.has(ed)) return;
+    wired.add(ed);
+    ed.on((kind) => (kind === "layout" || kind === "model") && soon());
+  };
+  app.on("doc", wire);
+  setInterval(wire, 1000);
+  wire();
+}
+
+/** The word-processing editor on screen, or null. */
+const textEditor = (app) => (app.studio === "office" && app.officeUI?.doc === app.doc && app.officeUI?.scroller && app.officeUI.editor?.flow ? app.officeUI.editor : null);
+
+/** Puts a layer into the page it belongs to (or over the window) and returns where its origin is on screen. */
+function attach(app, layer) {
+  const ed = textEditor(app);
+  const code = app.studio === "code" ? app.codeUI?.editors?.view?.scrollDOM : null;
+  const home = ed?.el || (code?.isConnected ? code : null) || document.body;
+  if (layer.parentNode !== home) home.append(layer);
+  layer.classList.toggle("is-inpage", home !== document.body);
+  if (home === document.body) return { x: 0, y: 0 };
+  const r = layer.getBoundingClientRect();
+  return { x: r.left, y: r.top };
 }
 
 /** Viewport geometry of a comment anchor in the Code or Office editor: { rects: [{left, top, width, height}], pin: {x, y} } or null. */
@@ -279,14 +340,12 @@ function markGeometry(app, a) {
       const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).slice(0, 40).map((r) => ({ left: r.left, top: r.top, width: r.width, height: r.height }));
       const r0 = rects[0] || (p1[0].nodeType === 1 ? p1[0].getBoundingClientRect() : p1[0].parentElement?.getBoundingClientRect());
       if (!r0 || (!r0.height && !r0.width && !r0.top)) return null;
-      // only what is inside the scrolled page area: nothing may lie over the toolbar or the side panels
-      const view = app.officeUI.scroller?.getBoundingClientRect();
-      const inside = (x, y) => !view || (x >= view.left && x <= view.right && y >= view.top && y <= view.bottom);
-      const shown = a.to > a.from ? rects.filter((r) => inside(r.left, r.top) && inside(r.left + r.width, r.top + r.height)) : [];
       // the pin stands in the page margin beside its line, so it covers no text
-      const edge = view ? view.left + app.officeUI.scroller.clientWidth - 14 : Infinity;
-      const pin = inside(view ? view.left : r0.left, r0.top + r0.height / 2) ? { x: Math.min(ed.flow.getBoundingClientRect().right + 22, edge), y: r0.top + r0.height / 2 + 12, step: -24 } : null;
-      return shown.length || pin ? { rects: shown, pin } : null;
+      const sc = app.officeUI.scroller;
+      const edge = sc ? sc.getBoundingClientRect().left + sc.clientWidth - 14 : Infinity;
+      const shown = a.to > a.from ? rects : [];
+      const pin = { x: Math.min(ed.flow.getBoundingClientRect().right + 22, edge), y: r0.top + r0.height / 2 + 12, step: -24 };
+      return { rects: shown, pin };
     }
   } catch {
     return null;

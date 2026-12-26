@@ -2,7 +2,7 @@
 // capabilities/adapters/command-run.js): each function returns the missing input, or null when the person cancels.
 // Called with complete arguments (a script, a menu entry that knows them) they return {} without asking.
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, tm } from "../i18n/index.js";
 import { openDialog } from "./dialogs.js";
 import { selectField } from "./controls.js";
 import { resolvePages } from "../capabilities/refs.js";
@@ -20,7 +20,7 @@ function form(title, rows, ok, read, { danger = false } = {}) {
       try {
         result = read();
       } catch (err) {
-        problem.textContent = err.message;
+        problem.textContent = tm(err.message);
         return;
       }
       close();

@@ -1,7 +1,7 @@
-// The studios in header order (app/src/studios), plus Proto, which is planned (docs/concepts/proto-studio.md).
+// The studios in header order (app/src/studios), plus Proto, a preview that is switched on under Settings ▸ Labs.
 // Copy lives in site/content/studios/<id>.<lang>.md; screenshots come from scripts/site-shots.mjs.
 
-/** @type {{ id: string, icon: string, docs: string|null, planned?: string }[]} */
+/** @type {{ id: string, icon: string, docs: string|null, labs?: boolean }[]} */
 export const STUDIOS = [
   { id: "vector", icon: "s-vector", docs: "Vector-Studio" },
   { id: "pixel", icon: "s-pixel", docs: "Pixel-Studio" },
@@ -10,7 +10,7 @@ export const STUDIOS = [
   { id: "vibe", icon: "s-vibe", docs: "Vibe-Studio" },
   { id: "office", icon: "s-office", docs: "Office-Studio" },
   { id: "scene", icon: "s-scene", docs: "Scene-Studio" },
-  { id: "proto", icon: "bounding-box", docs: null, planned: "1.3.x" },
+  { id: "proto", icon: "bounding-box", docs: null, labs: true },
 ];
 
-export const SHIPPED = STUDIOS.filter((s) => !s.planned);
+export const SHIPPED = STUDIOS.filter((s) => !s.labs);

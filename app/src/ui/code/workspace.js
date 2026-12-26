@@ -98,9 +98,9 @@ export class CodeWorkspace extends Emitter {
   #buildStart() {
     empty(this.main);
     empty(this.toolbar);
-    this.startPane = { el: h("div.of-side__pane", h("div.of-side__head", h("span.of-side__title", "Code studio")), h("div.of-empty", "No website project in this document yet.")) };
+    this.startPane = { el: h("div.of-side__pane", h("div.of-side__head", h("span.of-side__title", t("Code studio"))), h("div.of-empty", t("No website project in this document yet."))) };
     this.main.append(createStart(this));
-    this.toolbar.append(h("span.of-codebar__hint", "Website projects live inside your document next to the design."));
+    this.toolbar.append(h("span.of-codebar__hint", t("Website projects live inside your document next to the design.")));
     this.emit("built");
   }
 
@@ -232,9 +232,9 @@ export class CodeWorkspace extends Emitter {
   /** Editor settings menu (word wrap, tab size, spacing guides, command palette) next to the given point. */
   editorSettingsMenu(x, y) {
     showContextMenu(this.app, x, y, [
-      { label: "Word wrap", icon: "text-wrap", checked: !!this.web.settings.wordWrap, run: () => this.editors.setWordWrap(!this.web.settings.wordWrap) },
-      { label: `Tab size: ${this.web.settings.tabSize || 2}`, icon: "indent", run: () => this.cycleTabSize() },
-      { label: "Spacing guides on canvas", icon: "bounding-box-circles", checked: this.spacingGuides !== false, run: () => this.toggleSpacingGuides() },
+      { label: t("Word wrap"), icon: "text-wrap", checked: !!this.web.settings.wordWrap, run: () => this.editors.setWordWrap(!this.web.settings.wordWrap) },
+      { label: t("Tab size: {web}", { web: this.web.settings.tabSize || 2 }), icon: "indent", run: () => this.cycleTabSize() },
+      { label: t("Spacing guides on canvas"), icon: "bounding-box-circles", checked: this.spacingGuides !== false, run: () => this.toggleSpacingGuides() },
       "-",
       { label: "Command palette", icon: "terminal", run: () => this.palette() },
     ]);
@@ -372,7 +372,7 @@ export class CodeWorkspace extends Emitter {
     const next = { 2: 4, 4: 8, 8: 2 }[this.web.settings.tabSize || 2] || 2;
     this.web.settings.tabSize = next;
     this.app.setPref("codeTabSize", next);
-    this.app.toast(`Tab size is now ${next} for new editor tabs.`, "primary", 1800);
+    this.app.toast(t("Tab size is now {next} for new editor tabs.", { next }), "primary", 1800);
   }
 
   // ------------------------------------------------------------ files
@@ -424,7 +424,7 @@ export class CodeWorkspace extends Emitter {
     if (!ref) return;
     const target = this.web.has(ref.path) ? ref.path : this.web.has(`${ref.path}.html`) ? `${ref.path}.html` : null;
     if (target && /\.html?$/i.test(target)) this.showPage(target);
-    else this.app.toast(`“${href}” is not a page in this project.`, "warning", 2400);
+    else this.app.toast(t("“{href}” is not a page in this project.", { href }), "warning", 2400);
   }
   openExternal(href) {
     // only web links, mail and phone links leave the app; anything else is ignored
@@ -439,7 +439,7 @@ export class CodeWorkspace extends Emitter {
   #updateReferences(pairs) {
     try {
       const n = updateReferences(this, pairs);
-      if (n) this.app.toast(`Updated ${n} reference${n === 1 ? "" : "s"} to the renamed file.`, "success", 2400);
+      if (n) this.app.toast(t("Updated {n, plural, one {# reference} other {# references}} to the renamed file.", { n }), "success", 2400);
     } catch (err) {
       console.error(err);
     }
@@ -786,7 +786,7 @@ export class CodeWorkspace extends Emitter {
         this.insertElement({ id: "asset-image", label: "Image", icon: "image", description: "", html: `<img src="${E.relativeRef(this.page, path)}" alt="${alt}" loading="lazy">` }, parentId, index);
         index = parentId === undefined ? index : index + 1;
       }
-      this.app.toast(`Added ${res.added + res.replaced} file${res.added + res.replaced === 1 ? "" : "s"} to assets/.`, "success", 1800);
+      this.app.toast(t("Added {n, plural, one {# file} other {# files}} to assets/.", { n: res.added + res.replaced }), "success", 1800);
     } catch (err) {
       this.app.toast(err.message, "danger", 5000);
     }
@@ -818,7 +818,7 @@ export class CodeWorkspace extends Emitter {
     if (!cur) return false;
     this.clip = E.elementSource(cur.parsed, cur.el.id);
     navigator.clipboard?.writeText(this.clip).catch(() => {});
-    this.app.toast("Element copied.", "primary", 1200);
+    this.app.toast(t("Element copied."), "primary", 1200);
     return true;
   }
   cutSelected() {
@@ -1106,13 +1106,13 @@ export class CodeWorkspace extends Emitter {
   // ------------------------------------------------------------ status
 
   statusText() {
-    if (!this.built) return "Code studio";
+    if (!this.built) return t("Code studio");
     const c = this.editors.cursorInfo();
     const parts = [];
-    if (c) parts.push(`Ln ${c.line}, Col ${c.col}${c.selected ? ` (${c.selected} selected)` : ""}`);
-    if (c) parts.push(E.codeLanguageOf(c.path)?.name || "Plain text");
-    parts.push(`Spaces: ${this.web.settings.tabSize || 2}`, this.doc?.source?.encoding?.toUpperCase().replace("WINDOWS", "Windows") || "UTF-8");
-    parts.push(`${this.preview.bp.label} ${this.preview.vw}px`);
+    if (c) parts.push(t("Ln {line}, Col {col}", { line: c.line, col: c.col }) + (c.selected ? ` (${t("{n} selected", { n: c.selected })})` : ""));
+    if (c) parts.push(E.codeLanguageOf(c.path)?.name || t("Plain text"));
+    parts.push(t("Spaces: {n}", { n: this.web.settings.tabSize || 2 }), this.doc?.source?.encoding?.toUpperCase().replace("WINDOWS", "Windows") || "UTF-8");
+    parts.push(`${t(this.preview.bp.label)} ${this.preview.vw}px`);
     return parts.join("   ·   ");
   }
 

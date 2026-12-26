@@ -1,13 +1,14 @@
 // "Add" pane: the element and section catalog. Click inserts at the selection, dragging drops onto the canvas.
+import { t } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { ELEMENT_CATEGORIES, FRAMEWORK_ELEMENT_CATEGORIES } from "../../engine/web/index.js";
 import { fuzzyScore } from "./util.js";
 
 export function createElementsPanel(ws) {
-  const search = h("input.of-side__search", { type: "search", placeholder: "Search elements…", spellcheck: false, "aria-label": "Search elements" });
+  const search = h("input.of-side__search", { type: "search", placeholder: t("Search elements…"), spellcheck: false, "aria-label": t("Search elements") });
   const body = h("div.of-add");
-  const head = h("div.of-side__head", h("span.of-side__title", "Add elements"));
-  const hint = h("div.of-side__foot", "Click to insert after the selection, or drag onto the canvas.");
+  const head = h("div.of-side__head", h("span.of-side__title", t("Add elements")));
+  const hint = h("div.of-side__foot", t("Click to insert after the selection, or drag onto the canvas."));
   const el = h("div.of-side__pane.of-addpane", head, h("div.of-side__searchrow", search), body, hint);
 
   function tile(def) {
@@ -33,7 +34,7 @@ export function createElementsPanel(ws) {
       if (!items.length) continue;
       body.append(h("details.of-addcat", { open: true }, h("summary", cat.label), h("div.of-addgrid", items.map(tile))));
     }
-    if (!body.children.length) body.append(h("div.of-empty", `No elements match “${q}”.`));
+    if (!body.children.length) body.append(h("div.of-empty", t("No elements match “{value}”.", { value: q })));
   }
   search.addEventListener("input", render);
   search.addEventListener("keydown", (e) => e.stopPropagation());

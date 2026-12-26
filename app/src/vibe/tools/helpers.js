@@ -10,6 +10,27 @@ export function tool(name, description, props, required, run, extra = {}) {
   return { name, description, inputSchema: { type: "object", properties: props, required: required || [], additionalProperties: false }, run, ...extra };
 }
 
+/**
+ * Text arguments without Markdown marks, for apps that show text as written (engine/office/ai-text.js). `map`: tool
+ * name → { argument: "lines" (paragraphs, bullets become "•") | "cell" (one short text; lists and objects too) }.
+ */
+export function withPlainText(tools, map) {
+  return tools.map((t) => {
+    const keys = map[t.name];
+    if (!keys) return t;
+    return {
+      ...t,
+      run: async (a = {}, ...rest) => {
+        const { aiPlain, aiCell } = await import("../../engine/office/ai-text.js");
+        const deep = (v, fn) => (typeof v === "string" ? fn(v) : Array.isArray(v) ? v.map((x) => deep(x, fn)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, fn)])) : v);
+        const next = { ...a };
+        for (const [k, how] of Object.entries(keys)) if (next[k] != null) next[k] = deep(next[k], how === "lines" ? (s) => aiPlain(s) : aiCell);
+        return t.run(next, ...rest);
+      },
+    };
+  });
+}
+
 export const S = {
   str: (description, extra = {}) => ({ type: "string", description, ...extra }),
   num: (description, extra = {}) => ({ type: "number", description, ...extra }),

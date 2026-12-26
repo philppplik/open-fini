@@ -4,7 +4,7 @@ import { h } from "../../core/util.js";
 import { LazyPixelTool, pixelToolsNow, loadPixelTools, toolLoadFailed } from "./lazy-pixel-tool.js";
 import { toHex6 } from "../../core/color.js";
 import { sliderField, switchField } from "../../ui/controls.js";
-import { N_ } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 import { gradientChip } from "../../ui/gradient-chip.js";
 
 /** Shared brush controls (bound to app.brush) shown in the context bar of every brush-like tool. */
@@ -23,8 +23,8 @@ export function brushBar(app, { opacity = true, flow = true, hardness = true } =
   row.append(size.el);
   if (hardness) row.append(mk("hardness", "Hardness", 0, 1, 0.01, 100, "%").el);
   if (opacity) row.append(mk("opacity", "Opacity", 0.01, 1, 0.01, 100, "%").el);
-  if (flow) row.append(mk("flow", "Flow", 0.01, 1, 0.01, 100, "%").el);
-  const press = switchField({ label: "Pressure", value: b.pressureSize, onChange: (v) => (b.pressureSize = v) });
+  if (flow) row.append(mk("flow", N_("Flow"), 0.01, 1, 0.01, 100, "%").el);
+  const press = switchField({ label: t("Pressure"), value: b.pressureSize, onChange: (v) => (b.pressureSize = v) });
   row.append(press.el);
   app.on("brush", () => size.set(b.size));
   return row;
@@ -89,7 +89,7 @@ export function pixelFill(app, e, opts) {
 
 export const PIXEL_GRADIENT_OPTIONS = [
   { key: "type", label: "Type", type: "select", default: "linear", options: [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: N_("Angular") }, { value: "reflected", label: N_("Reflected") }, { value: "diamond", label: N_("Diamond") }, { value: "mesh", label: N_("Mesh") }] },
-  { key: "colors", label: "Colors", type: "select", default: "fg-bg", options: [{ value: "fg-bg", label: "Foreground → Background" }, { value: "fg-transparent", label: "Foreground → Transparent" }, { value: "bg-fg", label: "Background → Foreground" }, { value: "custom", label: N_("Custom") }] },
+  { key: "colors", label: "Colors", type: "select", default: "fg-bg", options: [{ value: "fg-bg", label: N_("Foreground → Background") }, { value: "fg-transparent", label: N_("Foreground → Transparent") }, { value: "bg-fg", label: N_("Background → Foreground") }, { value: "custom", label: N_("Custom") }] },
   { key: "dither", label: N_("Dither"), type: "bool", default: true },
 ];
 

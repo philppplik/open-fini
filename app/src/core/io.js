@@ -1,4 +1,5 @@
 // Image/SVG import and raster export. SVG and PDF: core/export-vector.js, which loads with the first export.
+import { t, N_ } from "../i18n/index.js";
 import { createNode } from "./nodes.js";
 import { textOf } from "./text-encoding.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
@@ -23,21 +24,21 @@ export const OFFICE_DOC_EXTS = ["docx", "odt", "rtf", "dotx", "ott", "fodt", "do
 /** Spreadsheets, presentations, whiteboards and their cloud shortcuts (opened by the Office Suite registry). */
 export const OFFICE_SUITE_EXTS = ["xlsx", "xlsm", "xltx", "ods", "ots", "csv", "tsv", "pptx", "potx", "odp", "otp", "excalidraw", "tldraw", "gsheet", "gslides"];
 export const OPEN_FILTERS = [
-  { name: "All supported files", extensions: ["ofini", "pdf", "ai", "psd", "psb", "idml", "sketch", "svg", ...IMAGE_EXTS, ...MORE_IMAGE_EXTS, ...PALETTE_EXTS, ...TEXT_DOC_EXTS, ...OFFICE_DOC_EXTS, ...OFFICE_SUITE_EXTS, "zip"] },
-  { name: "Word and text documents (DOCX, ODT, RTF)", extensions: OFFICE_DOC_EXTS },
-  { name: "Spreadsheets, presentations, whiteboards", extensions: OFFICE_SUITE_EXTS },
-  { name: "Text and code (Markdown, LaTeX, JSON, YAML, …)", extensions: TEXT_DOC_EXTS },
+  { name: N_("All supported files"), extensions: ["ofini", "pdf", "ai", "psd", "psb", "idml", "sketch", "svg", ...IMAGE_EXTS, ...MORE_IMAGE_EXTS, ...PALETTE_EXTS, ...TEXT_DOC_EXTS, ...OFFICE_DOC_EXTS, ...OFFICE_SUITE_EXTS, "zip"] },
+  { name: N_("Word and text documents (DOCX, ODT, RTF)"), extensions: OFFICE_DOC_EXTS },
+  { name: N_("Spreadsheets, presentations, whiteboards"), extensions: OFFICE_SUITE_EXTS },
+  { name: N_("Text and code (Markdown, LaTeX, JSON, YAML, …)"), extensions: TEXT_DOC_EXTS },
   { name: "OpenFini documents", extensions: ["ofini"] },
-  { name: "Photoshop (PSD, PSB)", extensions: ["psd", "psb"] },
+  { name: N_("Photoshop (PSD, PSB)"), extensions: ["psd", "psb"] },
   { name: "InDesign (IDML)", extensions: ["idml"] },
-  { name: "PDF and Illustrator (PDF, AI)", extensions: ["pdf", "ai"] },
+  { name: N_("PDF and Illustrator (PDF, AI)"), extensions: ["pdf", "ai"] },
   { name: "Sketch", extensions: ["sketch"] },
   { name: "Images", extensions: IMAGE_EXTS },
-  { name: "TIFF, TGA, OpenRaster, Krita, ICO", extensions: MORE_IMAGE_EXTS },
-  { name: "Color palettes (GPL, ASE, ACO)", extensions: PALETTE_EXTS },
+  { name: N_("TIFF, TGA, OpenRaster, Krita, ICO"), extensions: MORE_IMAGE_EXTS },
+  { name: N_("Color palettes (GPL, ASE, ACO)"), extensions: PALETTE_EXTS },
   { name: "SVG graphics", extensions: ["svg"] },
 ];
-export const PLACE_FILTERS = [{ name: "Images and SVG", extensions: ["svg", ...IMAGE_EXTS] }];
+export const PLACE_FILTERS = [{ name: N_("Images and SVG"), extensions: ["svg", ...IMAGE_EXTS] }];
 
 export function sniffMime(bytes, name = "") {
   const b = bytes;
@@ -169,11 +170,11 @@ export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false, fit 
   }
   app.select([group]);
   if (asNewDoc) {
-    const report = new ImportReport("SVG", name).kept("Shapes, paths, text and gradients as editable objects.");
+    const report = new ImportReport("SVG", name).kept(t("Shapes, paths, text and gradients as editable objects."));
     for (const w of res.warnings) report.dropped(w);
     attachReport(doc, report);
   }
-  if (res.warnings.length) app.toast(`SVG imported with notes: ${res.warnings.join(" ")} File ▸ Import Report… lists them.`, "warning", 6000);
+  if (res.warnings.length) app.toast(t("SVG imported with notes: {warnings} File ▸ Import Report… lists them.", { warnings: res.warnings.join(" ") }), "warning", 6000);
   return group;
 }
 
@@ -183,7 +184,7 @@ export async function openImageAsDocument(app, file) {
   const bmp = await decodeBitmap(file.bytes, mime);
   const name = file.name.replace(/\.[^.]+$/, "");
   const doc = new Doc({ name, width: bmp.width, height: bmp.height, dpi: 72, studio: "pixel", bg: null });
-  const node = createNode("pixel", { name: "Background", w: bmp.width, h: bmp.height });
+  const node = createNode("pixel", { name: t("Background"), w: bmp.width, h: bmp.height });
   const canvas = createCanvas(bmp.width, bmp.height);
   ctx2d(canvas).drawImage(bmp, 0, 0);
   bmp.close?.();

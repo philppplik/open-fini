@@ -23,10 +23,10 @@ export function officeSemanticTools(app) {
     };
     return { d, m: d.office.model, M, X, commit };
   }
-  const mdBlocks = async (markdown) => {
-    const { readMarkdown } = await import("../../engine/office/markdown.js");
-    const r = readMarkdown(String(markdown || "")).doc;
-    return { blocks: r.blocks.filter((b, k, a) => !(k === a.length - 1 && b.type === "paragraph" && !b.runs.length)), media: r.media };
+  const mdBlocks = async (m, markdown) => {
+    const { aiDocument, adopt } = await import("../../engine/office/ai-text.js");
+    const r = adopt(m, aiDocument(markdown));
+    return { ...r, blocks: r.blocks.length === 1 && r.blocks[0].type === "paragraph" && !r.blocks[0].runs.length ? [] : r.blocks };
   };
   const brief = (M, m, from, to) =>
     m.blocks.slice(from, to).map((b, k) => ({ index: from + k, kind: b.type === "paragraph" ? (M.headingLevel(m, b) ? `heading ${M.headingLevel(m, b)}` : b.list ? `${b.list.kind} ${b.list.level}` : "paragraph") : b.type, style: b.style, text: b.type === "paragraph" ? M.paraText(b).replace(/￼/g, "").slice(0, 1500) : b.type === "table" ? `[table ${b.rows.length}×${b.cols.length}]` : "" }));
@@ -52,12 +52,12 @@ export function officeSemanticTools(app) {
       markdown: S.str("New body as Markdown (paragraphs, - bullets, 1. steps, | tables |, **bold**)"),
       keepSubsections: S.bool("Only replace the text before the first subheading (default false: the whole section including subsections)"),
     }, ["heading", "markdown"], async ({ heading: h, nth, markdown, keepSubsections = false }) => {
-      const { m, X, commit } = await textDoc();
+      const { m, M, X, commit } = await textDoc();
       const s = X.findSection(m, h, { nth });
-      const { blocks, media } = await mdBlocks(markdown);
+      const { blocks, model: base } = await mdBlocks(m, markdown);
       if (!blocks.length) throw new Error("The Markdown is empty. To delete a section's text pass a single space paragraph, or use office_replace_text.");
-      if (/^\s*#{1,6}\s/.test(markdown) && blocks[0]?.style === `Heading${s.level}`) throw new Error("The Markdown starts with a heading of the section's own level: send the body only; the heading is kept.");
-      const r = X.replaceSectionBody({ ...m, media: { ...m.media, ...media } }, s, blocks, { keepSubsections });
+      if (blocks[0]?.style === `Heading${s.level}`) throw new Error("The Markdown starts with a heading of the section's own level: send the body only; the heading is kept.");
+      const r = X.replaceSectionBody(base, s, blocks, { keepSubsections });
       commit("Rewrite Section", r.doc);
       return { section: s.text, replacedBlocks: r.to - r.from, from: r.from, to: r.to };
     }),
@@ -207,8 +207,8 @@ export function officeSemanticTools(app) {
       const textDocument = await createOfficeDocument(app, "document", { title: docName });
       const [M, core] = await Promise.all([import("../../engine/office/model.js"), import("../../core/office.js")]);
       const m = M.normalizeDoc(textDocument.office.model);
-      const { blocks, media } = await mdBlocks(r.markdown);
-      core.commitOffice(textDocument, "Vibe: Board to Document", { ...m, blocks, media: { ...m.media, ...media } });
+      const { blocks, model: base } = await mdBlocks(m, r.markdown);
+      core.commitOffice(textDocument, "Vibe: Board to Document", { ...base, blocks });
       app.officeUI?.refresh?.();
       return { document: textDocument.name, sections: r.sections, bullets: r.items, connections: r.connections };
     }),

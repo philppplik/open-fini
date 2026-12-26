@@ -1,5 +1,6 @@
 // studio.<id> commands (Studio menu, command palette, shortcuts), derived from the studio registry.
 // Alt+1..Alt+N follow the visible (header) order; studios in the "More" menu have no shortcut but a command.
+import { t } from "../i18n/index.js";
 import { listStudios, onStudioRegistered, studioIconSpec } from "../studios/registry.js";
 
 export function registerStudioCommands(app) {
@@ -9,7 +10,9 @@ export function registerStudioCommands(app) {
       const slot = visible.indexOf(s.id);
       app.commands.set(`studio.${s.id}`, {
         id: `studio.${s.id}`,
-        label: `${s.label} Studio`,
+        get label() {
+          return t("{name} Studio", { name: t(s.label) });
+        },
         icon: studioIconSpec(s),
         run: (a) => a.setStudio(s.id, { user: true }), // a chosen studio: the active tab remembers it (core/tab-studio.js)
         checked: (a) => a.studio === s.id,

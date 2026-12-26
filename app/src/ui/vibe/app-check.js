@@ -41,7 +41,7 @@ function reporter() {
     if (e.target && e.target !== window) send("page", `<${e.target.tagName.toLowerCase()}> could not be loaded: ${String(e.target.src || e.target.href || "").slice(0, 200)}`);
     else send("page", e.message || "Error", e.filename, e.lineno);
   }, true);
-  addEventListener("unhandledrejection", (e) => send("page", `Unhandled promise rejection: ${short(e.reason)}`));
+  addEventListener("unhandledrejection", (e) => send("page", t("Unhandled promise rejection: {reason}", { reason: short(e.reason) })));
   const real = window.fetch;
   window.fetch = async (input, init) => {
     const name = `${(init && init.method) || "GET"} ${String((input && input.url) || input).split("?")[0].slice(0, 200)}`;
@@ -147,11 +147,11 @@ export async function checkApp(app, doc, signal) {
     const start = Date.now();
     while (!signal?.aborted && Date.now() - start < LONGEST && !(ready && Date.now() - news > QUIET)) await wait(100, signal);
     if (signal?.aborted) return { problems: [] };
-    if (!ready) found.push(problem({ text: "The page did not finish loading within 8 seconds. Look for an endless loop." }));
+    if (!ready) found.push(problem({ text: t("The page did not finish loading within 8 seconds. Look for an endless loop.") }));
     else if (!found.length) {
       frame.contentWindow?.postMessage({ ofApp: "look" }, "*");
       for (let i = 0; i < 10 && !look; i++) await wait(50, signal);
-      if (look === "blank") found.push(problem({ text: "The page is blank: it shows no text and no controls." }));
+      if (look === "blank") found.push(problem({ text: t("The page is blank: it shows no text and no controls.") }));
     }
   } finally {
     off();

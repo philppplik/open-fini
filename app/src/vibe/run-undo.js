@@ -11,7 +11,7 @@
 // Public API: runSteps(history, runId), undoRunCheck(history, runId), undoRun(doc, runId), redoRunCheck(history, runId, n),
 //             taskSteps(history, runId, taskId), undoTaskCheck(history, runId, taskId), undoTask(doc, runId, taskId)
 
-import { t } from "../i18n/index.js";
+import { t, t as tr } from "../i18n/index.js";
 
 /** Step ids that count for nothing: undone on their own (checkpoints.js), and the entries that undid them. */
 export function deadSteps(history) {
@@ -97,14 +97,14 @@ export function taskSteps(history, runId, taskId) {
  */
 export function undoTaskCheck(history, runId, taskId) {
   const steps = taskSteps(history, runId, taskId);
-  if (!steps) return { ok: false, steps: 0, reason: "This task has no edits left in the document history (already undone, never edited this document, or trimmed by the history limit)." };
+  if (!steps) return { ok: false, steps: 0, reason: tr("This task has no edits left in the document history (already undone, never edited this document, or trimmed by the history limit).") };
   let first = 0;
   while (!isTask(history.entries[first].tag, runId, taskId)) first++;
   for (let i = first; i < history.index; i++) {
     const t = history.entries[i].tag;
     if (isTask(t, runId, taskId)) continue;
-    if (t?.run === runId) return { ok: false, steps, blockedBy: "task", reason: `Task “${t.task || "the main chat"}” edited this document after this task. Undo it first.` };
-    return { ok: false, steps, blockedBy: t ? "other" : "user", reason: t ? "Another chat edited this document after this task. Undo that chat's run first (or use Ctrl+Z step by step)." : "You edited this document after this task. Undo your own edits first (Ctrl+Z), then undo the task." };
+    if (t?.run === runId) return { ok: false, steps, blockedBy: "task", reason: t.task ? tr("Task “{task}” edited this document after this task. Undo it first.", { task: t.task }) : tr("The main chat edited this document after this task. Undo that first.") };
+    return { ok: false, steps, blockedBy: t ? "other" : "user", reason: t ? tr("Another chat edited this document after this task. Undo that chat's run first (or use Ctrl+Z step by step).") : tr("You edited this document after this task. Undo your own edits first (Ctrl+Z), then undo the task.") };
   }
   return { ok: true, steps };
 }

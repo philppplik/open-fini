@@ -211,7 +211,7 @@ export function composeMessage(text, chips, opts) {
   const blocks = buildContextBlocks(chips, opts);
   const t = String(text || "").trim();
   if (!blocks) return t;
-  return `${t || "See the context below."}\n\n${CONTEXT_MARKER}\n${blocks}`;
+  return `${t || /* i18n-ignore: message to the model */ "See the context below."}\n\n${CONTEXT_MARKER}\n${blocks}`;
 }
 
 const CHIP_RE = /^\[(@file|@document|@layer|@selection|@comments|@attachment|@member|!tool|\/skill): ([^\]]*)\]/;

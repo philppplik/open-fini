@@ -1,6 +1,7 @@
 // Profiles: export, strict import validation, preview (diff) and merge/replace. Pure (no DOM).
 // A profile (.ofprofile) is JSON: { format: "openfini-profile", version: 1, name, created, app, settings: { key: value } }
 // where every key is a portable setting of schema.js. Secrets, API keys, tokens, documents and security switches never appear.
+import { N_, t } from "../i18n/index.js";
 import { SETTINGS, PORTABLE_KEYS, getSettingDef, validateSetting, FORBIDDEN_KEY, migrateSurfacePrefs } from "./schema.js";
 
 export const PROFILE_FORMAT = "openfini-profile";
@@ -32,20 +33,20 @@ export function validateProfile(input) {
   const fail = (msg) => ({ ok: false, errors: [msg, ...errors], warnings, profile: null });
   let json = input;
   if (typeof input === "string") {
-    if (input.length > MAX_PROFILE_BYTES) return fail("The file is too large to be a profile (limit 512 KB).");
+    if (input.length > MAX_PROFILE_BYTES) return fail(t("The file is too large to be a profile (limit 512 KB)."));
     try {
       json = JSON.parse(input);
     } catch {
-      return fail("The file is not valid JSON.");
+      return fail(t("The file is not valid JSON."));
     }
   }
-  if (json === null || typeof json !== "object" || Array.isArray(json)) return fail("The file does not contain a profile.");
-  if (json.format !== PROFILE_FORMAT) return fail(`This is not an OpenFini profile (expected format “${PROFILE_FORMAT}”).`);
-  if (!Number.isInteger(json.version) || json.version < 1) return fail("The profile has no valid version.");
-  if (json.version > PROFILE_VERSION) return fail(`This profile was made by a newer OpenFini (profile version ${json.version}). Update OpenFini to import it.`);
+  if (json === null || typeof json !== "object" || Array.isArray(json)) return fail(t("The file does not contain a profile."));
+  if (json.format !== PROFILE_FORMAT) return fail(t("This is not an OpenFini profile (expected format “{PROFILE_FORMAT}”).", { PROFILE_FORMAT }));
+  if (!Number.isInteger(json.version) || json.version < 1) return fail(t("The profile has no valid version."));
+  if (json.version > PROFILE_VERSION) return fail(t("This profile was made by a newer OpenFini (profile version {version}). Update OpenFini to import it.", { version: json.version }));
   const name = typeof json.name === "string" ? json.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60) : "";
   if (json.name !== undefined && typeof json.name !== "string") errors.push("name must be text.");
-  if (json.settings === null || typeof json.settings !== "object" || Array.isArray(json.settings)) return fail("The profile has no settings object.");
+  if (json.settings === null || typeof json.settings !== "object" || Array.isArray(json.settings)) return fail(t("The profile has no settings object."));
   const s = migrateSurfacePrefs({ ...json.settings }); // profiles from 1.0 may still name Liquid glass
   for (const k of Object.keys(json)) if (!["format", "version", "name", "created", "app", "settings"].includes(k)) warnings.push(`Unknown field “${k.slice(0, 30)}” ignored.`);
   const settings = {};
@@ -97,30 +98,30 @@ export function patchFromDiff(diff) {
 
 /** One-line description of a value for the preview table. */
 export function summarizeValue(key, v) {
-  if (v === undefined || v === null) return "default";
-  if (typeof v === "boolean") return v ? "on" : "off";
-  if (v === "") return "default";
-  if (Array.isArray(v)) return `${v.length} item${v.length === 1 ? "" : "s"}`;
+  if (v === undefined || v === null) return t("default");
+  if (typeof v === "boolean") return v ? t("on") : t("off");
+  if (v === "") return t("default");
+  if (Array.isArray(v)) return t("{n, plural, one {# item} other {# items}}", { n: v.length });
   if (typeof v === "object") {
     const n = Object.keys(v).length;
-    return n ? `${n} entr${n === 1 ? "y" : "ies"}` : "none";
+    return n ? t("{value, plural, one {# entry} other {# entries}}", { value: n }) : t("none");
   }
   return String(v);
 }
 
 /** Starting points for named profiles; every unspecified setting keeps its default. */
 export const PROFILE_TEMPLATES = [
-  { id: "work", name: "Work", description: "Everyday defaults.", settings: {} },
+  { id: "work", name: "Work", description: N_("Everyday defaults."), settings: {} },
   {
     id: "presentation",
-    name: "Presentation (big UI)",
-    description: "Larger interface, text and pointer, roomy density and clear focus outlines for screen sharing and projectors.",
+    name: N_("Presentation (big UI)"),
+    description: N_("Larger interface, text and pointer, roomy density and clear focus outlines for screen sharing and projectors."),
     settings: { uiScale: 140, uiFontSize: 16, density: "spacious", cursorSize: "large", focusRings: true, showHints: true, animSpeed: "normal", rulers: false },
   },
   {
     id: "lowpower",
     name: "Low power",
-    description: "Low-power rendering, no animations, small undo history and compact density for older devices and battery life.",
+    description: N_("Low-power rendering, no animations, small undo history and compact density for older devices and battery life."),
     settings: { lowPower: "on", reduceMotion: "on", animSpeed: "off", historyMB: 32, density: "compact", autosaveSeconds: 15 },
   },
 ];

@@ -216,6 +216,12 @@ style sets, table styles, sections, text boxes, a table of contents, captions an
 Improve writing, Fix spelling and grammar, Summarize, Translate…, Change tone…* for the selection (or the whole
 document).
 
+Text that a model writes goes through one translation (`app/src/engine/office/ai-text.js`) before it enters a document, whichever way it
+comes: tools of Vibe, agents and MCP clients, or *Insert into the document* in the chat. Headings, lists, tables, quotes, links, code and
+footnotes become real content, formulas become readable text, a literal `\n` becomes a line break and a fence around the whole answer goes.
+Presentation keeps bold, italic and list levels; Spreadsheet, Whiteboard, notes and comments get plain text. Text you type is never changed;
+pasted Markdown is only offered for formatting.
+
 ## Architecture
 
 | Part | Files |

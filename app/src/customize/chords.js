@@ -100,17 +100,3 @@ export function chordFromEvent(ev, isMac = false) {
   parts.push(key);
   return normalizeChord(parts.join("+"));
 }
-
-/** Human readable chord ("Ctrl+Shift+Z" / "⌘⇧Z"), the same style as the menus. */
-export function formatChord(chord, isMac = false) {
-  if (!chord) return "";
-  return chord
-    .replace(/\+\+$/, "+PLUS")
-    .split("+")
-    .map((p) => {
-      if (p === "PLUS") return "+";
-      if (isMac) return { Mod: "⌘", Shift: "⇧", Alt: "⌥", Enter: "↵", Backspace: "⌫", Delete: "⌦" }[p] || p;
-      return p === "Mod" ? "Ctrl" : p;
-    })
-    .join(isMac ? "" : "+");
-}

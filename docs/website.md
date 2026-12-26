@@ -23,6 +23,7 @@ npm run site:serve      # http://localhost:4174, with the 404 page
 | Header, footer, buttons, labels | `site/i18n/en.json` and `de.json` (both must have the same keys; a test checks it) |
 | Documentation | Nothing to do: `/docs/` renders `wiki/`, `/docs/dev/` renders `docs/`, `docs/concepts/` and `docs/adr/` |
 | Changelog, roadmap | Rendered from `CHANGELOG.md` and the prioritized list in `docs/concepts/roadmap-next-major.md` |
+| Story pages (vision, AI, voice, World, Sound, extensions) | `site/content/stories/<id>.en.md` and `.de.md`; see [Story pages](#story-pages) |
 
 Body sections start with `## Title {id}` or `## Title {id icon}`; the id keeps anchors identical in both languages and
 `icon` is a Bootstrap icon name (add new ones to `ICONS` in `site/build.mjs`). In content files, `site:path/` links to
@@ -46,6 +47,26 @@ It needs Chrome, Edge or Chromium (`CHROME_PATH` overrides). Re-run it for every
 `site/assets/shots`, `site/assets/img` and `site/assets/social`. The scenes are built with the app's own templates and
 Vibe tools (`SCENES` in the script); the social cards (`CARDS`) are 1200 × 630 JPEGs used for Open Graph.
 
+## Story pages
+
+Six pages tell their subject by scrolling. The templates are in `site/templates/stories.js`, the styles in
+`site/assets/story.css`, the scripts in `site/assets/js/story/`. Each page loads only its own script and the small
+toolkit `scroll.js`; no other page loads any of it.
+
+- **Without motion.** The class `motion` is set on `<html>` only when JavaScript runs and the reader has not asked for
+  reduced motion. Without it every step carries its own picture and nothing is sticky. A new scene needs both forms.
+  The scripts only read the scroll position, they never set it.
+- **What is available.** `site/data/status.json` says for every feature `now`, `beta` or `dev`. When something is
+  released, change it there; the marks and the words `{beta}` and `{next}` in the copy follow.
+- **Pictures.** `node scripts/site-stories.mjs` makes them with the real app and needs a graphics card;
+  `--only cafe,set,home,ai,world,ext,app` limits it. The example project Café Aurora is written down in
+  `scripts/lib/site-cafe.mjs` and `scripts/lib/site-set.mjs`, and `site/data/cafe.json` says where each piece lies inside
+  the next. The turn around the island is `site/data/turn.json`: the script and the page read the same file.
+  Commit pictures only when they are final, because every version stays in the history.
+- **Type.** Headlines are set in Domitian (`site/fonts`, SIL Open Font License). In the example files the display words
+  are outlines from `scripts/lib/lettering.json`, so they look the same without the font.
+- **Drawings** that are not the product say so in the note below the scene.
+
 ## Release snapshot
 
 `site/data/release.json` holds the latest published release (assets, SHA-256 checksums, publication dates). CI
@@ -61,7 +82,7 @@ The *Site quality gates* job runs on pull requests that touch the site, the docs
 | Internal links | `site/build.mjs` (every `href`, `src` and `srcset`) | `npm run site:build` |
 | HTML | html-validate with `site/.htmlvalidate.json` | `npx html-validate@11 --config site/.htmlvalidate.json "site/dist/**/*.html"` |
 | Accessibility | `scripts/site-check.mjs`: axe-core, WCAG 2.2 A/AA, every page (light; non-docs pages also dark) | `node scripts/site-check.mjs --axe <axe-core>/axe.min.js` |
-| Performance, SEO, best practices | Lighthouse CI on Home, Vector, Download and a docs page (`site/lighthouserc.json`) | `npx @lhci/cli@0.16 autorun --config=site/lighthouserc.json` |
+| Performance, SEO, best practices | Lighthouse CI on Home, the story pages, Vector, Download and a docs page (`site/lighthouserc.json`) | `npx @lhci/cli@0.16 autorun --config=site/lighthouserc.json` |
 
 The checkers are installed into a temporary folder in CI; they are not project dependencies. HTML rules that are off,
 and why: `no-redundant-role` (lists keep `role="list"` because Safari drops list semantics with `list-style: none`),

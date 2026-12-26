@@ -11,7 +11,9 @@ import { COMMANDS as MIXER } from "../sound/mixer/index.js";
 import { COMMANDS as BEAT } from "../sound/beat/index.js";
 import { COMMANDS as FILES } from "../sound/export/index.js";
 
-export const SOUND_COMMANDS = [...TRANSPORT, ...ARRANGE, ...MIXER, ...BEAT, ...FILES];
+/** Tracks that cannot be filled yet stay out of menus and palette until recording, import (SO-A4) and the mixer (SO-A5). */
+const LATER = new Set(["sound.track.audio", "sound.track.speech", "sound.track.bus"]);
+export const SOUND_COMMANDS = [...TRANSPORT, ...ARRANGE, ...MIXER, ...BEAT, ...FILES].filter((c) => !LATER.has(c.id));
 /** What stands in a menu besides the commands of the packages. */
 const FRAME = { Edit: [["edit.undo", "edit.redo"], ["edit.preferences"]] };
 

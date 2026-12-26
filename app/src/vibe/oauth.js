@@ -1,5 +1,6 @@
 // Finishes "Sign in with OpenRouter": the provider sends the browser back with ?vibe_oauth=openrouter&code=…;
 // the code is traded (PKCE) for an API key that is stored on this device like any other key.
+import { t } from "../i18n/index.js";
 import { vibeStore } from "./store.js";
 
 export function isOAuthReturn(params) {
@@ -12,7 +13,7 @@ export async function finishOAuth(app, params) {
   history.replaceState(null, "", `${location.pathname}${params.get("studio") ? `?studio=${params.get("studio")}` : ""}`);
   const { takePending, pendingStores } = await import("./oauth-pending.js");
   const pk = await takePending("vibe.pkce", pendingStores());
-  if (!pk?.verifier) return app.toast("The OpenRouter sign-in expired. Please try again.", "warning", 4000);
+  if (!pk?.verifier) return app.toast(t("The OpenRouter sign-in expired. Please try again."), "warning", 4000);
   try {
     app.network?.assert("oauth");
     const { exchangeOpenRouterCode, PROVIDER_PRESETS } = await import("../ai/index.js");
@@ -24,8 +25,8 @@ export async function finishOAuth(app, params) {
     if (!vibeStore.settings.model) await vibeStore.saveSettings({ activeProvider: rec.id, model: (preset?.models || [])[0] || "" });
     app.setPref("aiEnabled", true);
     app.setStudio("vibe");
-    app.toast("Signed in with OpenRouter. Your key is stored on this device.", "success", 4000);
+    app.toast(t("Signed in with OpenRouter. Your key is stored on this device."), "success", 4000);
   } catch (err) {
-    app.toast(`OpenRouter sign-in failed: ${err.message}`, "danger", 6000);
+    app.toast(t("OpenRouter sign-in failed: {message}", { message: err.message }), "danger", 6000);
   }
 }

@@ -31,7 +31,7 @@ export function appBuilderTools(app, ctx = {}) {
       return { approved: true, edited: r.edited, plan: planText(r.plan), kind: r.plan.kind, note: "Build exactly this version, step by step. Start with create_app." };
     }, { readOnly: true, waitsForUser: true }),
 
-    tool("create_app", "Creates a new app project from a working template and opens it. kind simple: index.html, style.css, app.js and data.js (SQLite database in the preview, no server). kind node: React with Vite, a small Node server and SQLite; on the desktop the user chooses an empty folder for it. Then change the files to what the plan says.", {
+    tool("create_app", "Creates a new app that keeps data (records, accounts, an API) from a working template and opens it. For a website without data use create_website. kind simple: index.html, style.css, app.js and data.js (SQLite database in the preview, no server). kind node: React with Vite, a small Node server and SQLite; on the desktop the user chooses an empty folder for it. Then change the files to what the plan says.", {
       name: S.str("App name"), kind: S.str("Template (default simple)", { enum: ["simple", "node"] }),
       files: { type: "object", description: "Optional { path: text } files that replace or extend the template", additionalProperties: { type: "string" } },
     }, ["name"], async (a) => {

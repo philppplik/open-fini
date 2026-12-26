@@ -109,7 +109,7 @@ export function createAnimPanel(view) {
 
   // ---- fields of the chosen animation
   const select = (label, value, options, onPick) => {
-    const s = h("select.of-tk-input", options.map(([v, text]) => h("option", { value: v }, text)));
+    const s = h("select.of-tk-input", options.map(([v, text]) => h("option", { value: v }, t(text))));
     s.value = value;
     s.addEventListener("change", () => onPick(s.value));
     return h("label", h("span", t(label)), s);

@@ -88,6 +88,22 @@ If something is wrong: delete the draft release and the tag
 (`git push origin :refs/tags/v<version>`), fix, and tag again. Never reuse a tag that was
 published.
 
+## Test the desktop app
+
+Before publishing a draft, run **Actions, Desktop app** with its tag (`gh workflow run desktop-app.yml -f tag=v<version>`).
+Two throwaway runners, Windows x64 and ARM64, install the draft's installer and use the installed app: start, a new
+document in every studio with edit, undo, save and reopening, World, a folder on disk, the terminal, panel windows, a beat in Sound Studio, a scripted Vibe run, German, the
+offer of a private AI (nothing is downloaded), `ofini` and `openfini` in a new terminal, quitting and uninstalling.
+
+- For a change to the desktop shell, test the branch instead: `gh workflow run desktop-app.yml -f branch=<branch>`. It
+  builds the installer without updater and signing first, which takes about ten minutes longer: x64, or `-f arch=arm64`.
+- The run page shows a table; the pictures and the console output are attached to the run. Look at the pictures: a wrong
+  layout does not fail a step.
+- A step that fails runs once more. "Passed on the second try" is worth a look, "failed" fails the job.
+- The runners have no graphics chip, so World draws in software: its frame rate there says nothing about real computers.
+- Never run `scripts/desktop-app-test.mjs` on your own computer. It installs and removes the app and changes PATH and file
+  associations; it stops unless it runs in CI.
+
 ## Setting up the repository (once)
 
 1. Push the repository to GitHub as `philppplik/open-fini` (or change the owner in `package.json`,

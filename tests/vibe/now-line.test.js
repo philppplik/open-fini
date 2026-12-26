@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { announcer, doing, nowText } from "../../app/src/ui/vibe/now-text.js";
+import { doing, nowText } from "../../app/src/ui/vibe/now-text.js";
+import { announcer } from "../../app/src/ui/announce.js";
 import { nameOf, pageOf, placeOfCall, placeOfStep } from "../../app/src/ui/vibe/places.js";
 import { createOpenFiniTools } from "../../app/src/vibe/tools/index.js";
 import { Checkpoints } from "../../app/src/vibe/checkpoints.js";

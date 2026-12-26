@@ -222,7 +222,7 @@ export class SyncController {
     const trail = h("span.of-crumbs__trail");
     E.crumbsOf(cur.el).forEach((c, i, all) => {
       if (i) trail.append(h("span.of-crumbs__sep", { "aria-hidden": "true" }, "›"));
-      const b = h("button.of-crumbs__item", { type: "button", "aria-current": i === all.length - 1 ? "true" : null, title: t("Select {name}", { name: c.label }) }, c.label);
+      const b = h("button.of-crumbs__item", { type: "button", "aria-current": i === all.length - 1 ? "true" : null, title: t("Select {name}", { name: t(c.label) }) }, c.label);
       b.addEventListener("click", () => ws.selectElement(c.id, { scroll: true, reveal: true }));
       b.addEventListener("mouseenter", () => ws.preview.hover(c.id));
       b.addEventListener("mouseleave", () => ws.preview.hover(null));

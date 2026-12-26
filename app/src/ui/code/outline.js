@@ -1,4 +1,5 @@
 // Navigator: the element tree of the page being edited. Click to select, drag to reorder or nest.
+import { t } from "../../i18n/index.js";
 import { h, empty, debounce } from "../../core/util.js";
 import { classList, getAttr } from "../../engine/web/index.js";
 import { iconButton } from "../controls.js";
@@ -53,10 +54,10 @@ export function createOutline(ws) {
   const expanded = new Set(); // element paths ("0.1.3") the user collapsed/expanded explicitly
   const collapsed = new Set(["head"]);
   let showHead = false;
-  const list = h("div.of-tree.of-outline", { role: "tree", tabindex: "0", "aria-label": "Page elements" });
+  const list = h("div.of-tree.of-outline", { role: "tree", tabindex: "0", "aria-label": t("Page elements") });
   const head = h(
     "div.of-side__head",
-    h("span.of-side__title", "Navigator"),
+    h("span.of-side__title", t("Navigator")),
     h("div.of-side__actions",
       iconButton({ icon: "chevron-bar-expand", label: "Expand all", onClick: () => {
         collapsed.clear();
@@ -74,7 +75,7 @@ export function createOutline(ws) {
         render();
       } })),
   );
-  const foot = h("div.of-side__foot", "Drag rows to reorder or nest elements.");
+  const foot = h("div.of-side__foot", t("Drag rows to reorder or nest elements."));
   const el = h("div.of-side__pane.of-outlinepane", head, list, foot);
 
   const keyOf = (e) => {
@@ -104,9 +105,9 @@ export function createOutline(ws) {
   function renderDocument() {
     const path = ws.editors.active;
     const items = documentOutline(path, ws.web.text(path) || "");
-    if (!items.length) list.append(h("div.of-empty", "No headings yet."));
+    if (!items.length) list.append(h("div.of-empty", t("No headings yet.")));
     for (const it of items) {
-      const row = h("div.of-tree__row", { role: "treeitem", style: { paddingLeft: `${8 + (it.level - 1) * 14}px` }, tabindex: "-1" }, h("span.of-tree__label", it.title || "(empty heading)"));
+      const row = h("div.of-tree__row", { role: "treeitem", style: { paddingLeft: `${8 + (it.level - 1) * 14}px` }, tabindex: "-1" }, h("span.of-tree__label", it.title || t("(empty heading)")));
       row.addEventListener("click", () => ws.editors.openFile(path, { line: it.line, focus: true }));
       list.append(row);
     }
@@ -119,7 +120,7 @@ export function createOutline(ws) {
     const file = ws.page;
     const parsed = file ? ws.model.html(file) : null;
     if (!parsed) {
-      list.append(h("div.of-empty", "Select an HTML page to see its elements."));
+      list.append(h("div.of-empty", t("Select an HTML page to see its elements.")));
       return;
     }
     const roots = parsed.children.filter((c) => c.type === "element");
@@ -140,7 +141,7 @@ export function createOutline(ws) {
       }
     };
     walk(roots, 0);
-    if (!rows.length) list.append(h("div.of-empty", "This page has no elements yet. Add one from the Add panel."));
+    if (!rows.length) list.append(h("div.of-empty", t("This page has no elements yet. Add one from the Add panel.")));
     paintState();
   }
 

@@ -49,6 +49,7 @@
 //   SCHEMA_VERSION, LIMITS, MASTER, MAPS, FIELDS (kind → field → check), KIND_OF_MAP, MAP_OF_KIND
 //   emptyModel({ title, start, seed }) · starterModel(start, { title, seed }) · trackDefaults(type) …
 //   openModel lives in validate.js: what the studio, the CLI and the Doctor call after loading
+//   protectMaster(model) → model with a limiter as the last effect of the master, unless it has one
 //   trackList(model) / trackClips(model, trackId)             in order
 //   notesIn(pattern) / countNotes(model)                      cached per pattern
 //   newId(prefix, taken, random) / isId / seededRandom        the ids of World and Proto
@@ -230,6 +231,15 @@ export function emptyModel({ title = "", start = "song", seed = 1 } = {}) {
     tempo: [{ at: 0, bpm: 120 }], meter: [{ at: 0, num: 4, den: 4 }], key: null, chords: [], swing: 0.5, seed: seed >>> 0,
     sections: {}, tracks: { [MASTER]: defaultsOf("track", "master") }, clips: {}, patterns: {}, instruments: {}, effects: {}, curves: {}, designs: {}, markers: {}, sources: {}, media: {}, frozen: {},
   };
+}
+
+/** A limiter on the master, so a loud mix never distorts at the output. Songs made in the studio begin with it. */
+export function protectMaster(model) {
+  const master = model.tracks[MASTER];
+  if (master.fx.some((x) => model.effects[x]?.type === "limiter")) return model;
+  let id = "limiter";
+  while (own(model.effects, id)) id += "1";
+  return { ...model, effects: { ...model.effects, [id]: { ...defaultsOf("effect"), type: "limiter", params: { ceiling: -1 } } }, tracks: { ...model.tracks, [MASTER]: { ...master, fx: [...master.fx, id] } } };
 }
 
 /** Hits of a lane from a text of steps: "x" hit, "X" loud, "o" soft, anything else silence. */

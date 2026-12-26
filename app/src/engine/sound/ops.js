@@ -39,7 +39,8 @@
 //   instrument.create  { fields?, track?, id? }              `track`: replaces its instrument
 //   instrument.update  { id, set?, unset? }   instrument.delete { ids }   refused while in use
 //   instrument.pad     { id, note, set?: { … } | null }      changes one pad; null removes it
-//   effect.create      { track, type, fields?, index?|before?|after?, id? }
+//   effect.create      { track, type, fields?, index?|before?|after?, id? }   a reverb or delay on a bus gets `mix: 1`: the
+//                                                            dry sound reaches the master on its own way
 //   effect.update      { id, set?, unset? }   effect.delete { ids }
 //   effect.move        { id, track?, index?|before?|after? }
 //   source.create      { fields, media?: { mime, name, bytes }, id? }   `media` adds the file as well
@@ -283,6 +284,8 @@ function part(d, clip, from, to) {
 }
 const fitFades = ([i, o], frames) => (i + o <= frames ? [i, o] : ((i = Math.min(i, Math.max(0, frames))), [i, Math.max(0, frames - i)]));
 
+/** Effects that give back an echo of what they get. */
+const ROOMS = ["reverb", "delay"];
 const copyPattern = (d, id) => d.add("pattern", d.m.patterns[id]);
 const generic = (kind) => ({
   create: (d, a) => [d.add(kind, created(kind, undefined, a.fields), a.id)],
@@ -480,7 +483,9 @@ const OPS = {
 
   "effect.create"(d, a) {
     const t = d.need("tracks", a.track, "track");
-    const id = d.add("effect", created("effect", undefined, a.fields, { type: a.type }), a.id);
+    const fields = created("effect", undefined, a.fields, { type: a.type });
+    if (t.type === "bus" && ROOMS.includes(a.type) && isObj(fields.params) && fields.params.mix === undefined) fields.params = { ...fields.params, mix: 1 };
+    const id = d.add("effect", fields, a.id);
     d.put("tracks", a.track, { ...t, fx: insert(t.fx, place(t.fx, a), id) });
     return [id];
   },

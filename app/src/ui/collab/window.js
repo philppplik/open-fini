@@ -12,7 +12,7 @@
 // Accessibility: role="main", tabs with role="tablist", new chat messages announced through an aria-live log, every
 // action is a real button, Esc in a text field cancels the reply/edit, focus and drafts stay put on updates.
 import { h, formatBytes } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { REACTIONS, LIMITS, canDo, ROLES } from "../../collab/protocol.js";
 import { checkFile } from "../../collab/files.js";
 import { filterThreads, threadTitle, threadCounts } from "../../collab/comments.js";
@@ -277,7 +277,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
         const r = await c.testRelay(relay.value.trim());
         diag.replaceChildren(...r.steps.map((s) => h("li", { class: s.ok ? "is-ok" : "is-bad" }, icon(s.ok ? "check-circle" : "exclamation-triangle"), h("span", s.text, s.fix ? h("span.of-relay-diag__fix", ` ${s.fix}`) : null))));
       } catch (ex) {
-        diag.replaceChildren(h("li.is-bad", icon("exclamation-triangle"), h("span", ex.message)));
+        diag.replaceChildren(h("li.is-bad", icon("exclamation-triangle"), h("span", tm(ex.message))));
       } finally {
         b.disabled = false;
       }
@@ -327,7 +327,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
         const { parseInvite, relayHost } = await import("../../collab/crypto.js");
         host = relayHost(parseInvite(code.value).relay);
       } catch (ex) {
-        err.textContent = ex.message;
+        err.textContent = tm(ex.message);
         return;
       }
       if (!app.prefs.collabNick && nick.value.trim()) app.setPref("collabNick", nick.value.trim());
@@ -346,7 +346,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
         code.value = "";
         select("people");
       } catch (ex) {
-        err.textContent = ex.message;
+        err.textContent = tm(ex.message);
       } finally {
         b.disabled = false;
       }
@@ -557,7 +557,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
     if (m.kind === "activity") {
       const a = m.activity;
       const n = a.count;
-      const text = t("{label} · {n, plural, one {# layer} other {# layers}}{where}", { label: a.label, n, where: a.pageName ? t(" on {page}", { page: a.pageName }) : "" });
+      const text = t("{label} · {n, plural, one {# layer} other {# layers}}{where}", { label: t(a.label), n, where: a.pageName ? t(" on {page}", { page: a.pageName }) : "" });
       const acts = h("span.of-msg__acts");
       if (a.nodes?.length && app.docs.some((d) => d.id === a.doc)) {
         acts.append(btn(t("Jump"), () => c.jump({ kind: "node", doc: a.doc, id: a.nodes[0], page: a.page, label: "" }), { cls: "of-collab-link" }), btn(t("Show"), () => c.preview(a.doc, a.nodes), { cls: "of-collab-link", title: t("Highlight the changed layers without selecting them") }));
@@ -573,7 +573,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
     if (quote) content.append(h("div.of-msg__quote", h("strong", quote.nick), h("span", (quote.deleted ? t("Message deleted") : quote.text || "").slice(0, 120))));
     if (m.deleted) content.append(h("p.of-msg__text.of-msg__text--deleted", t("Message deleted")));
     else if (m.text && m.text !== "🔗") content.append(textWithMentions(m.text, s));
-    for (const l of m.links || []) content.append(btn(l.label || t("Link"), () => c.jump(l), { cls: "of-chat__linkchip", ic: l.kind === "line" ? "code" : l.kind === "page" ? "file-earmark" : "bounding-box", title: t("Jump to {label}", { label: l.label }) }));
+    for (const l of m.links || []) content.append(btn(l.label || t("Link"), () => c.jump(l), { cls: "of-chat__linkchip", ic: l.kind === "line" ? "code" : l.kind === "page" ? "file-earmark" : "bounding-box", title: t("Jump to {label}", { label: t(l.label) }) }));
     if (m.file && !m.deleted) content.append(fileCard(m));
     const reacts = h("div.of-msg__reacts");
     for (const [emoji, who] of Object.entries(m.reactions || {})) {

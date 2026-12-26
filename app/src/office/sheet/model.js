@@ -16,6 +16,7 @@
 // edited in depth.js; shiftAxis below keeps their ranges in step with inserted and deleted rows and columns.
 // Public API: see the exports below (each documented). Invariants: sheet names are unique (case-insensitive) and
 // 1–31 characters without []:*?/\ ; cell keys are A1 refs inside 1048576 x 16384; formulas never start with "=".
+import { t } from "../../i18n/index.js";
 import { colName, parseRange, formatRange, normRange } from "../toolkit/selection.js";
 import { adjustFormula, shiftFormula, renameSheetInFormula, keyRC, rcKey, MAX_ROWS, MAX_COLS } from "./formula.js";
 import { dateToSerial } from "./numfmt-code.js";
@@ -27,11 +28,14 @@ export const MODEL_VERSION = 1;
 let seq = 0;
 export const newId = (p = "s") => `${p}${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-export function newSheet(name = "Sheet1", id = newId("s"), pos = 1) {
+/** "Sheet1" in the language of the interface; a sheet keeps the name it got (formulas refer to it). */
+export const defaultSheetName = (n) => t("Sheet{n}", { n });
+
+export function newSheet(name = defaultSheetName(1), id = newId("s"), pos = 1) {
   return { id, name, pos, cells: {}, cols: {}, rows: {}, merges: [], freeze: null, filter: null, cf: [], charts: [] };
 }
 
-export function newWorkbook({ sheets = ["Sheet1"], title = "" } = {}) {
+export function newWorkbook({ sheets = [defaultSheetName(1)], title = "" } = {}) {
   const list = sheets.map((n, i) => newSheet(n, `s${i + 1}`, i + 1));
   return { version: MODEL_VERSION, sheets: list, active: list[0].id, meta: { title }, media: {} };
 }
@@ -60,7 +64,7 @@ export function normalizeWorkbook(m) {
       filter: s.filter && parseRange(s.filter.range) ? { range: s.filter.range, hide: s.filter.hide || {} } : null,
     };
   });
-  if (!sheets.length) sheets = [newSheet("Sheet1", "s1", 1)];
+  if (!sheets.length) sheets = [newSheet(defaultSheetName(1), "s1", 1)];
   sheets.sort((a, b) => a.pos - b.pos);
   const ids = new Set();
   sheets = sheets.map((s) => (ids.has(s.id) ? { ...s, id: newId("s") } : (ids.add(s.id), s)));
@@ -518,10 +522,10 @@ export function sortRange(m, sid, range, col, { asc = true, header = false, valu
 
 // ------------------------------------------------------------------------------------------------------ sheets
 
-export function uniqueSheetName(m, base = "Sheet") {
-  if (!sheetByName(m, base) && validSheetName(base)) return base;
+export function uniqueSheetName(m, base = "") {
+  if (base && !sheetByName(m, base) && validSheetName(base)) return base;
   for (let i = m.sheets.length + 1; ; i++) {
-    const n = `${base.replace(/\s*\d+$/, "").slice(0, 26)}${/\d$/.test(base) || base === "Sheet" ? "" : " "}${i}`;
+    const n = base ? `${base.replace(/\s*\d+$/, "").slice(0, 26)}${/\d$/.test(base) ? "" : " "}${i}` : defaultSheetName(i);
     if (!sheetByName(m, n)) return n;
   }
 }
@@ -531,7 +535,7 @@ export function addSheet(m, { name, after = m.active, sheet = null } = {}) {
   const prev = m.sheets[idx] || m.sheets[m.sheets.length - 1];
   const next = m.sheets[idx + 1];
   const pos = next ? (prev.pos + next.pos) / 2 : prev.pos + 1;
-  const s = { ...newSheet(uniqueSheetName(m, name || "Sheet"), newId("s"), pos), ...(sheet || {}) };
+  const s = { ...newSheet(uniqueSheetName(m, name || ""), newId("s"), pos), ...(sheet || {}) };
   s.name = sheetByName(m, s.name) ? uniqueSheetName(m, s.name) : s.name;
   const sheets = [...m.sheets.slice(0, idx + 1), s, ...m.sheets.slice(idx + 1)];
   return { ...m, sheets, active: s.id };
