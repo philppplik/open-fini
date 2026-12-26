@@ -705,7 +705,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     await j.run("window.new");
     const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
     const w = await attach(target.targetId);
-    await w.until(() => window.jt && window.openfini?.cv, "the second window to start", 40000);
+    await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
     const second = await w.eval(ask);
     console.log(JSON.stringify({ main, second }, null, 1));
     await lastClick(w, "text=Close window");
