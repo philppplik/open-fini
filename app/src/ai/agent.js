@@ -215,7 +215,7 @@ function normalizeResult(result, max, onLong) {
  * @param {string} o.model
  * @param {string} [o.system]
  * @param {{role:string,content:any}[]} o.messages existing transcript (not mutated)
- * @param {ToolDef[]} [o.tools]
+ * @param {ToolDef[]} [o.tools] the important ones first: some models take only so many (ai/model-limits.js)
  * @param {(tool: ToolDef) => boolean} [o.advertise] which tools are listed for the model (default: all)
  * @param {(r: {id: string, name: string, text: string}) => string|void} [o.onTruncated] called with the full text of a result that was cut; its return value is appended as a note
  * @param {number} [o.maxSteps=24] Infinity: the run ends for a reason of its own (see the hooks below)
@@ -389,7 +389,8 @@ export async function runAgent(o) {
           }
           case "route_fallback":
           case "route_retry": // from a routed provider (ai/routing.js)
-            drop(); // the other service begins again
+          case "model_limit": // something was left out for this model (ai/model-limits.js)
+            drop(); // the answer begins again
             emit(ev);
             break;
           case "done":
@@ -420,7 +421,7 @@ export async function runAgent(o) {
       } catch (e) {
         if (isAbortError(e) || aborted()) throw abortError(signal);
         if (e?.category === "context_length") throw e;
-        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 60000);
+        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000);
         if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
           emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
           continue;
