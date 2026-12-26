@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
+
 ### Fixed
 - The first save writes the name you chose into the file: it no longer opens as "Untitled document".
 - Messages stay below the title bar and no longer cover the buttons of the window.

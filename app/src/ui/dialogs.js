@@ -307,29 +307,10 @@ export function createDocument(app, o) {
   return doc;
 }
 
-// ------------------------------------------------------------------ preferences / about / shortcuts
+// ------------------------------------------------------------------ preferences / shortcuts
 
 export function preferencesDialog(app, section, opts) {
   import("./settings-dialog.js").then((m) => m.settingsDialog(app, section, opts));
-}
-
-export function aboutDialog() {
-  const version = h("p.of-hint", t("MIT License"));
-  fetch("./build-info.json").then((r) => (r.ok ? r.json() : null)).then((j) => j && (version.textContent = t("Version {version} (build {build}) · MIT License", { version: j.version, build: String(j.buildId).split("-").pop() }))).catch(() => {});
-  openDialog({
-    title: t("About OpenFini"),
-    width: 480,
-    body: h(
-      "div.of-about",
-      h("span.of-logo", { "aria-hidden": "true" }),
-      h("h2", "OpenFini"),
-      h("p", t("A lightweight, open-source creative suite with Vector, Pixel, Layout and Code studios.")),
-      version,
-      h("p.of-hint", t("OpenFini is an independent project. It is not affiliated with, endorsed by or derived from any commercial product. All product names are trademarks of their respective owners.")),
-      h("p", h("a", { href: "https://github.com/philppplik/open-fini", rel: "noopener", onclick: (e) => { e.preventDefault(); import("./links.js").then((m) => m.openLink("https://github.com/philppplik/open-fini")); } }, "github.com/philppplik/open-fini")),
-    ),
-    buttons: [{ label: t("Close"), variant: "primary", onClick: (c) => c() }],
-  });
 }
 
 export function shortcutsDialog(app) {

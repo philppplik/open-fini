@@ -19,7 +19,7 @@ import { createStudioBar } from "./studio-bar.js";
 import { installTitleBar } from "./titlebar.js";
 import { applyAppearance } from "./appearance.js";
 import { mountQuickActions } from "./customize/quick-actions.js";
-import { newDocumentDialog, preferencesDialog, aboutDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
+import { newDocumentDialog, preferencesDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
 
 export function applyTheme(app) {
   applyAppearance(app); // theme, accent, density, scale and the accessibility preferences
@@ -262,7 +262,7 @@ export function createShell(app, root) {
       case "preferences":
         return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
       case "about":
-        return aboutDialog(app);
+        return import("./about-dialog.js").then((m) => m.aboutDialog(app));
       case "shortcuts":
         return shortcutsDialog(app);
       case "color":
