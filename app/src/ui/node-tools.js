@@ -2,7 +2,7 @@
 // of a raw "could not be sent" error when such a helper does not answer: what it is, how to install Node.js, the
 // exact command (copyable) and where to run it, and the built-in alternative when there is one. Lazy.
 import { h } from "../core/util.js";
-import { t, N_ } from "../i18n/index.js";
+import { t, N_, tm } from "../i18n/index.js";
 import { openDialog } from "./dialogs.js";
 
 export const NODE_TOOLS = {
@@ -49,7 +49,7 @@ export function nodeToolDialog(app, id) {
   const body = h(
     "div.of-form",
     h("p", t(tool.what)),
-    h("ol", ...nodeToolSteps(id).map((s) => h("li", s))),
+    h("ol", ...nodeToolSteps(id).map((s) => h("li", tm(s)))),
     h("pre", tool.cmd),
     h("div.of-row", copy, site),
     tool.alt ? h("p.of-hint", t(tool.alt)) : null,

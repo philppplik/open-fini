@@ -310,11 +310,11 @@ export function createNodeCanvas(host) {
       const s = M.socketFor(next, schema, node, end);
       if (s) next = M.connect(next, schema, end.output ? [end.id, end.output, id, s] : [id, s, end.id, end.input]) || next;
     } else if (on) next = M.insertOn(next, schema, id, on) || next;
-    if (!edit(next, t("Add {name}", { name: item.label }))) return;
+    if (!edit(next, t("Add {name}", { name: t(item.label) }))) return;
     if (built.has(id)) {
       // a node that feeds a socket goes left of it
       select([id], { focus: true });
-      host.announce(t("{name} added", { name: item.label }));
+      host.announce(t("{name} added", { name: t(item.label) }));
     }
   }
   function action(name) {

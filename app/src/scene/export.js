@@ -15,6 +15,7 @@
 // Speed: video sources are decoded front to back with WebCodecs (scene/decode.js: MP4 / MOV and WebM / MKV with a
 // codec the browser decodes); other files are seeked frame by frame (about real time for HD). `fast: false` forces
 // seeking. Limits: frame rates above the sequence's are not interpolated.
+import { t } from "../i18n/index.js";
 import { duration } from "./model.js";
 import { createExactRenderer } from "./frames.js";
 import { renderAudio, encodeWav } from "./audio.js";
@@ -91,7 +92,7 @@ export async function exportSupport() {
     gif: true,
     frames: true,
     wav: true,
-    reason: !mp4 && !webm ? "This browser has no video encoder (WebCodecs). GIF, PNG frames and WAV still work; use the desktop app or a Chromium-based browser for MP4 and WebM." : "",
+    reason: !mp4 && !webm ? t("This browser has no video encoder (WebCodecs). GIF, PNG frames and WAV still work; use the desktop app or a Chromium-based browser for MP4 and WebM.") : "",
   };
 }
 

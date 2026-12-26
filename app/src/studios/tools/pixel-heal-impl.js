@@ -9,6 +9,7 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { getMask, setMask, paintTarget } from "../../core/pixel.js";
+import { toolTarget } from "./pixel-target.js";
 import { Mask } from "../../engine/pixel/index.js";
 import { brushBar } from "./pixel-paint.js";
 
@@ -69,6 +70,7 @@ export class PatchImpl {
   pointerDown(e) {
     if (this.working) return;
     if (this.#inside(e)) {
+      if (!toolTarget(this.app, e)) return;
       const b = getMask(this.app).bounds(128);
       this.drag = { x: e.x, y: e.y, dx: 0, dy: 0, b };
     } else this.pts = [e.x, e.y];
@@ -78,7 +80,7 @@ export class PatchImpl {
     if (this.drag) {
       this.drag.dx = e.x - this.drag.x;
       this.drag.dy = e.y - this.drag.y;
-      app.status(`Δ ${Math.round(this.drag.dx)}, ${Math.round(this.drag.dy)} px`);
+      app.status(t("Δ {drag}, {drag2} px", { drag: Math.round(this.drag.dx), drag2: Math.round(this.drag.dy) }));
     } else if (this.pts) {
       const n = this.pts.length;
       if (Math.hypot(e.x - this.pts[n - 2], e.y - this.pts[n - 1]) * app.view.zoom < 2) return;
@@ -146,8 +148,9 @@ export class ObjectEraserImpl {
   }
   pointerDown(e) {
     if (this.working) return;
-    const tg = paintTarget(this.app, { create: false });
-    if (!tg || tg.isMask) return this.app.toast("Select a pixel layer first.", "warning");
+    const tg = toolTarget(this.app, e);
+    if (!tg) return;
+    if (tg.isMask) return this.app.toast("Select a pixel layer first.", "warning");
     this.pts = [e.x, e.y];
     this.size = this.app.brush.size;
     this.app.requestOverlay();
@@ -181,7 +184,7 @@ export class ObjectEraserImpl {
     g.stroke();
     this.working = true;
     this.strokes = [{ pts, size: this.size }];
-    busy(app, t("Erasing the object…"), async () => (await ops()).contentAwareFill(app, { area, method: this.opts.method, grow: Number(this.opts.grow) || 0, label: "Object Eraser" })).finally(() => {
+    busy(app, t("Erasing the object…"), async () => (await ops()).contentAwareFill(app, { area, method: this.opts.method, grow: Number(this.opts.grow) || 0, label: t("Object Eraser") })).finally(() => {
       this.working = false;
       this.strokes = [];
       app.requestOverlay();

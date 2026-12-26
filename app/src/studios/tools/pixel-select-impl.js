@@ -1,10 +1,12 @@
 // Pixel selection tools: marquees, lassos, Magic Wand, Color Range (loaded on demand, see lazy-pixel-tool.js).
+import { t, localeTag } from "../../i18n/index.js";
 import { Mask, magicWand, colorRange } from "../../engine/pixel/index.js";
 import { combineMask, opFrom, getMask, setMask } from "../../core/pixel.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { buildPageDL } from "../../engine/dl.js";
 import { renderToCanvas } from "../../engine/backends/canvas.js";
 import { worldMatrix } from "../../core/nodes.js";
+import { toolTarget } from "./pixel-target.js";
 import { PixelToolImpl } from "./lazy-pixel-tool.js";
 
 /** Page-sized RGBA image: the merged composite or only the active layer. */
@@ -36,7 +38,7 @@ class SelectImpl extends PixelToolImpl {
     if (m && (this.id === "wand" || this.id === "color-range")) {
       let n = 0;
       for (let i = 0; i < m.data.length; i++) if (m.data[i] > 127) n++;
-      app.status(`${n.toLocaleString("en-US")} px selected (${((n / m.data.length) * 100).toFixed(1)}%)`);
+      app.status(t("{n} px selected ({percent}%)", { n: n.toLocaleString(localeTag()), percent: ((n / m.data.length) * 100).toFixed(1) }));
     }
   }
 }
@@ -231,7 +233,7 @@ export class PolyLassoImpl extends SelectImpl {
 export class WandImpl extends SelectImpl {
   pointerDown(e) {
     const app = this.app;
-    if (this.opts.sample !== "merged" && !(app.activeNode && app.doc.pixels.get(app.activeNode.id))) return app.toast("The Magic Wand needs a pixel layer here. Select one, or set Sample to All layers.", "warning");
+    if (this.opts.sample !== "merged" && !toolTarget(app, e, { read: true })) return;
     const img = pageImage(app, { merged: this.opts.sample === "merged" });
     const mask = magicWand(img, e.x, e.y, { tolerance: this.opts.tolerance, contiguous: this.opts.contiguous, antialias: true });
     if (mask.isEmpty() && this.opts.mode === "replace") return setMask(app, null, "Deselect");
@@ -242,6 +244,7 @@ export class WandImpl extends SelectImpl {
 export class ColorRangeImpl extends SelectImpl {
   pointerDown(e) {
     const app = this.app;
+    if (this.opts.sample === "layer" && !toolTarget(app, e, { read: true })) return;
     const img = pageImage(app, { merged: this.opts.sample !== "layer" });
     const x = Math.max(0, Math.min(img.width - 1, Math.floor(e.x)));
     const y = Math.max(0, Math.min(img.height - 1, Math.floor(e.y)));

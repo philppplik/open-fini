@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createPool, defaultPoolSize } from "../../app/src/core/workers/pool.js";
 import { runJob as runJobDirect, JOB_NAMES } from "../../app/src/core/workers/jobs.js";
 import { runJob } from "../../app/src/core/workers/index.js";
+import { auroraIsle } from "../../app/src/world/templates/aurora-isle.js";
 import { resizeImage } from "../../app/src/engine/pixel/transform.js";
 import { unzipSync, strFromU8, strToU8 } from "../../app/vendor/fflate/fflate.js";
 
@@ -129,7 +130,7 @@ test("idle workers are terminated after idleMs", async () => {
 });
 
 test("the real jobs give the same results as the engines, through the public entry (local fallback in Node)", async () => {
-  assert.deepEqual(JOB_NAMES.sort(), ["pixel.edit", "pixel.extend", "pixel.horizon", "pixel.inpaint", "pixel.patch", "pixel.resize", "pixel.trace", "pixel.warpMesh", "scene.audio", "scene.shots", "world.bake", "world.ball", "world.evaluate", "world.flat", "world.png", "zip.compress"]);
+  assert.deepEqual(JOB_NAMES.sort(), ["pixel.edit", "pixel.extend", "pixel.horizon", "pixel.inpaint", "pixel.patch", "pixel.resize", "pixel.trace", "pixel.warpMesh", "scene.audio", "scene.shots", "world.bake", "world.ball", "world.evaluate", "world.flat", "world.isle", "world.png", "zip.compress"]);
   const img = { width: 8, height: 6, data: new Uint8ClampedArray(8 * 6 * 4).map((_, i) => (i * 37) & 255) };
   const viaPool = await runJob("pixel.resize", { img, width: 4, height: 3, filter: "bicubic" });
   assert.deepEqual(viaPool, resizeImage(img, 4, 3, { filter: "bicubic" }));
@@ -140,5 +141,8 @@ test("the real jobs give the same results as the engines, through the public ent
   const tr = await runJob("pixel.trace", { img: square, maxSide: 10, opts: { mode: "mono", speckle: 0 } });
   assert.deepEqual([tr.width, tr.height], [10, 10]);
   assert.equal(tr.trace.layers.length, 1);
+  const isle = await runJob("world.isle", { title: "Isle", created: "2026-01-01T00:00:00Z" });
+  assert.deepEqual(Object.keys(isle), Object.keys(auroraIsle({ title: "Isle", created: "2026-01-01T00:00:00Z" })));
+  assert.deepEqual(structuredClone(isle), isle, "it can travel between threads");
   await assert.rejects(runJobDirect("nope", {}), /Unknown job/);
 });

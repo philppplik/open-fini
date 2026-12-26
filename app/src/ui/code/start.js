@@ -1,7 +1,7 @@
 // Start screen of the Code studio (a document without a website project yet) and the "New website" dialog.
 import { h } from "../../core/util.js";
 import { TEMPLATES, STARTERS, STARTER_CATEGORIES, loadStarter, isTextPath } from "../../engine/web/index.js";
-import { t as tr, N_ } from "../../i18n/index.js"; // `t` names templates in this file
+import { t as tr, N_, t } from "../../i18n/index.js"; // `t` names templates in this file
 import { Doc } from "../../core/doc.js";
 import { textOf } from "../../core/text-encoding.js";
 import { ensureWeb } from "../../core/web.js";
@@ -51,7 +51,7 @@ export function templateGallery({ onPick, onCreate, selected = "landing-page" } 
       grid.append(h("h3.of-tpls__group", groupLabel(group)));
       lastGroup = group;
     }
-    const c = h("button.of-tpl", { type: "button", "aria-pressed": "false" }, thumb(t), h("strong", t.id === "empty" ? tr(t.name) : t.name), h("span", t.id === "empty" ? tr(t.description) : t.description), t.libs?.length ? h("em.of-tpl__libs", tr(N_("Uses {libs}"), { libs: t.libs.join(", ") })) : null);
+    const c = h("button.of-tpl", { type: "button", "aria-pressed": "false" }, thumb(t), h("strong", tr(t.name)), h("span", tr(t.description)), t.libs?.length ? h("em.of-tpl__libs", tr(N_("Uses {libs}"), { libs: t.libs.join(", ") })) : null);
     c.addEventListener("click", () => select(t));
     c.addEventListener("dblclick", () => onCreate?.(t));
     cards.set(t.id, c);
@@ -89,7 +89,7 @@ export function createStart(ws) {
     if (!picked.length) return;
     try {
       const files = await filesFromPicked(picked, true);
-      if (!Object.keys(files).length) return ws.app.toast("That folder has no importable files.", "warning");
+      if (!Object.keys(files).length) return ws.app.toast(t("That folder has no importable files."), "warning");
       ws.createProject(files, { name: picked[0].webkitRelativePath?.split("/")[0] || "Website" });
     } catch (err) {
       ws.app.toast(err.message, "danger", 6000);
@@ -109,16 +109,16 @@ export function createStart(ws) {
     h(
       "div.of-start__inner",
       h("div.of-start__icon", iconEl("of:code")),
-      h("h1", "Build a website"),
-      h("p", "Write HTML, CSS and JavaScript with a real code editor, or design visually on a live canvas — both edit the same files. Everything stays in this document."),
+      h("h1", t("Build a website")),
+      h("p", t("Write HTML, CSS and JavaScript with a real code editor, or design visually on a live canvas — both edit the same files. Everything stays in this document.")),
       templateGallery({ onPick: (t) => (chosen = t), onCreate: create, selected: chosen.id }),
       h(
         "div.of-start__actions",
-        h("sl-button", { variant: "primary", onclick: () => create() }, h("sl-icon", { slot: "prefix", name: "magic" }), "Create from template"),
-        h("sl-button", { onclick: importFolder }, h("sl-icon", { slot: "prefix", name: "folder2-open" }), "Import a folder…"),
-        h("sl-button", { onclick: importFiles }, h("sl-icon", { slot: "prefix", name: "files" }), "Import files…"),
+        h("sl-button", { variant: "primary", onclick: () => create() }, h("sl-icon", { slot: "prefix", name: "magic" }), t("Create from template")),
+        h("sl-button", { onclick: importFolder }, h("sl-icon", { slot: "prefix", name: "folder2-open" }), t("Import a folder…")),
+        h("sl-button", { onclick: importFiles }, h("sl-icon", { slot: "prefix", name: "files" }), t("Import files…")),
       ),
-      h("p.of-hint", "Tip: you can also drop a folder of web files onto the Explorer once a project exists."),
+      h("p.of-hint", t("Tip: you can also drop a folder of web files onto the Explorer once a project exists.")),
     ),
   );
 }
@@ -126,19 +126,19 @@ export function createStart(ws) {
 /** File → New website: a template gallery that creates a new document with a project. */
 export function newWebsiteDialog(app) {
   let chosen = TEMPLATES[1] || TEMPLATES[0];
-  const name = h("sl-input", { value: chosen.name, label: "Project name", size: "small" });
+  const name = h("sl-input", { value: tr(chosen.name), label: t("Project name"), size: "small" });
   let nameTouched = false;
   name.addEventListener("sl-input", () => (nameTouched = true));
   const gallery = templateGallery({
     onPick: (t) => {
       chosen = t;
-      if (!nameTouched) name.value = t.name;
+      if (!nameTouched) name.value = tr(t.name);
     },
     onCreate: () => doCreate(),
   });
   const body = h("div.of-newsite", gallery, name);
   const { close } = openDialog({
-    title: "New website",
+    title: t("New website"),
     body,
     width: 760,
     buttons: [
@@ -153,7 +153,7 @@ export function newWebsiteDialog(app) {
     } catch (err) {
       return app.toast(err.message, "danger", 6000);
     }
-    const doc = new Doc({ name: name.value.trim() || chosen.name, width: 1280, height: 800, studio: "code" });
+    const doc = new Doc({ name: name.value.trim() || tr(chosen.name), width: 1280, height: 800, studio: "code" });
     ensureWeb(doc, files);
     doc.history.clear();
     doc.saved = false;

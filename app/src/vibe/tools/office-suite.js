@@ -56,7 +56,7 @@ export function officeSuiteTools(app) {
       return [{ type: "text", text: `“${d.name}”, page ${(r.index ?? 0) + 1} of ${r.count ?? r.labels?.length ?? 1} (${Math.round(r.width)} × ${Math.round(r.height)} px). Pages: ${labels}` }, { type: "image", mime: "image/png", data: btoa(bin) }];
     }, { readOnly: true, exclusive: true }),
 
-    tool("office_new", "Creates a new Office document of a kind (document, sheet, slides, board — see office_formats) from a template, opens it in the Office studio and makes it active.", {
+    tool("office_new", "Creates a new Office file and opens it: kind document (text), sheet (spreadsheet), slides (presentation) or board (whiteboard), empty or from a template. For a text document with a designed template use office_new_document.", {
       kind: S.str("App kind, e.g. document, sheet, slides, board"),
       template: S.str("Template id from office_formats (default blank)"),
       title: S.str("Document name"),

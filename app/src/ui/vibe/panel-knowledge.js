@@ -24,24 +24,24 @@ export function createKnowledgePanel(vs) {
     const index = await session.knowledgeIndex();
     const st = index.stats?.() || {};
     const docs = index.listDocuments?.() || [];
-    el.append(h("p.of-vlead", "Documents Vibe can search (RAG): brand guides, copy decks, specs, notes. Your open website project is searchable automatically. Everything is indexed on this device."));
-    const card = h("div.of-vcard", h("div.of-vcard__head", h("strong", `Documents${st.documents != null ? ` (${st.documents} · ${st.chunks} passages)` : ""}`), h("button.of-btn", { type: "button", onclick: add }, iconEl("plus-lg"), "Add files…")));
-    for (const d of docs.filter((x) => !x.id.startsWith("web:"))) card.append(h("div.of-vtool", h("div", h("code", d.title), h("small", `${d.chunks ?? ""} passages`)), h("button.of-btn", { type: "button", onclick: async () => { index.removeDocument(d.id); await persist(index); render(); } }, "Remove")));
+    el.append(h("p.of-vlead", t("Documents Vibe can search (RAG): brand guides, copy decks, specs, notes. Your open website project is searchable automatically. Everything is indexed on this device.")));
+    const card = h("div.of-vcard", h("div.of-vcard__head", h("strong", st.documents != null ? t("Documents ({documents} · {chunks} passages)", { documents: st.documents, chunks: st.chunks }) : t("Documents")), h("button.of-btn", { type: "button", onclick: add }, iconEl("plus-lg"), t("Add files…"))));
+    for (const d of docs.filter((x) => !x.id.startsWith("web:"))) card.append(h("div.of-vtool", h("div", h("code", d.title), h("small", t("{n, plural, one {# passage} other {# passages}}", { n: d.chunks ?? 0 }))), h("button.of-btn", { type: "button", onclick: async () => { index.removeDocument(d.id); await persist(index); render(); } }, t("Remove"))));
     const web = docs.filter((x) => x.id.startsWith("web:")).length;
-    if (web) card.append(h("div.of-hint", `${web} files of the open website project are indexed automatically.`));
-    if (!docs.length) card.append(h("div.of-empty", "Nothing indexed yet."));
+    if (web) card.append(h("div.of-hint", t("{web} files of the open website project are indexed automatically.", { web })));
+    if (!docs.length) card.append(h("div.of-empty", t("Nothing indexed yet.")));
     el.append(card);
 
-    const q = h("input.of-side__search", { type: "search", placeholder: "Try a search…", "aria-label": "Test knowledge search" });
+    const q = h("input.of-side__search", { type: "search", placeholder: t("Try a search…"), "aria-label": t("Test knowledge search") });
     const out = h("div.of-vhits");
     q.addEventListener("keydown", async (e) => {
       e.stopPropagation();
       if (e.key !== "Enter") return;
       empty(out);
       for (const hit of index.search(q.value, { k: 5 })) out.append(h("div.of-vhit", h("strong", hit.title), h("p", hit.text.slice(0, 220) + (hit.text.length > 220 ? "…" : ""))));
-      if (!out.children.length) out.append(h("div.of-empty", "No matches."));
+      if (!out.children.length) out.append(h("div.of-empty", t("No matches.")));
     });
-    el.append(h("div.of-vcard", h("strong", "Test search"), q, out));
+    el.append(h("div.of-vcard", h("strong", t("Test search")), q, out));
 
     el.append(h("p.of-hint", t("What Vibe remembers about you across chats is under Memory."), " ", h("button.of-btn.of-btn--sm", { type: "button", onclick: () => vs.openTab("memory") }, t("Open Memory"))));
   }
@@ -55,7 +55,7 @@ export function createKnowledgePanel(vs) {
     const index = await session.knowledgeIndex();
     const emb = await embedder().catch(() => null);
     if (emb && index.setEmbedder) index.setEmbedder(emb);
-    app.status("Indexing…");
+    app.status(t("Indexing…"));
     try {
       for (const f of files) {
         const loader = reg.pick("rag-loader", { path: f.name });
@@ -71,7 +71,7 @@ export function createKnowledgePanel(vs) {
         await index.addDocument({ id: `file:${f.name}`, title: f.name, text, meta: { size: f.size } });
       }
       await persist(index);
-      app.toast(`Indexed ${files.length} file${files.length === 1 ? "" : "s"}.`, "success", 1800);
+      app.toast(t("Indexed {n, plural, one {# file} other {# files}}.", { n: files.length }), "success", 1800);
     } catch (e) {
       app.toast(e.message, "danger", 4000);
     } finally {

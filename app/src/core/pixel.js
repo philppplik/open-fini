@@ -3,6 +3,7 @@ import { createCanvas, ctx2d } from "./doc.js";
 import { createNode, worldMatrix, localBounds } from "./nodes.js";
 import { invert, mul, ident, translate } from "./math.js";
 import { addNodes } from "./ops.js";
+import { t } from "../i18n/index.js";
 
 // ------------------------------------------------------------------ selection mask (per document page)
 
@@ -124,6 +125,11 @@ export function layerSpaceMask(app, t) {
 export function commitPixelEdit(app, t, edit, label) {
   if (!edit) return;
   app.doc.recordPixelEdit(t.node, edit.x, edit.y, edit.before, edit.after, label);
+}
+
+/** Says so when a fill without a selection replaced a picture (`had`) or covers the layers below. */
+export function filledAll(app, node, had) {
+  if (had || node._parent?.children.indexOf(node) > 0) app.toast(t("The whole layer “{name}” is filled. Select an area first to fill only a part.", { name: node.name }), "primary", 6000);
 }
 
 // ------------------------------------------------------------------ layers

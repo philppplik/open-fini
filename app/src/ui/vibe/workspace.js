@@ -1,7 +1,7 @@
 // Vibe Studio: chat with an assistant that works inside OpenFini. Left: chats. Center: conversation and composer.
 // Right: Canvas (live view of the document, layers, before/after) and Activity (plan, undo). Models, Tools, Skills and
 // Knowledge live in Settings ▸ Artificial intelligence (settings-ai.js); vs.openTab("models" | …) opens them there.
-import { t } from "../../i18n/index.js";
+import { t, localeTag } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { iconEl } from "../toolbox.js";
@@ -73,7 +73,7 @@ export function vibeStudio(app) {
       chatListHead(vs, iconButton({ icon: "pencil-square", label: "New chat", onClick: () => session.newChat() })),
       h("div.of-vlist__items", chats.length ? nestChats(chats).map(({ chat: c, sub }) => {
         const st = hub.statusOf(c.id);
-        const row = h("button.of-vlist__row", { type: "button", class: `${c.id === session.chat.id ? "active" : ""}${sub ? " sub" : ""}`, title: sub ? t("Sub-thread") : null, "data-chat": c.id, "aria-current": c.id === session.chat.id ? "true" : null }, h("span", c.title), ...chatRowExtras(vs, c, st), h("small", new Date(c.updated).toLocaleDateString("en-US", { month: "short", day: "numeric" })));
+        const row = h("button.of-vlist__row", { type: "button", class: `${c.id === session.chat.id ? "active" : ""}${sub ? " sub" : ""}`, title: sub ? t("Sub-thread") : null, "data-chat": c.id, "aria-current": c.id === session.chat.id ? "true" : null }, h("span", c.title === "New chat" ? t("New chat") : c.title), ...chatRowExtras(vs, c, st), h("small", new Date(c.updated).toLocaleDateString(localeTag(), { month: "short", day: "numeric" })));
         row.addEventListener("click", () => session.openChat(c.id));
         row.addEventListener("contextmenu", (e) => {
           e.preventDefault();
@@ -85,14 +85,14 @@ export function vibeStudio(app) {
             const cur = vibeStore.settings;
             items.push(
               { label: ov.model ? `Model for this chat: ${ov.model} (use default)` : `Pin the current model (${cur.model || "demo"}) to this chat`, icon: "cpu", run: () => s.setOverrides(ov.model ? { model: null, activeProvider: null } : { model: cur.model || "demo", activeProvider: cur.activeProvider || null }) },
-              ...["careful", "balanced", "auto"].map((k) => ({ label: `Approval for this chat: ${k}`, checked: ov.approval === k, run: () => s.setOverrides({ approval: ov.approval === k ? null : k }) })),
+              ...["careful", "balanced", "auto"].map((k) => ({ label: t("Approval for this chat: {value}", { value: k }), checked: ov.approval === k, run: () => s.setOverrides({ approval: ov.approval === k ? null : k }) })),
             );
           }
-          items.push({ label: "Delete chat", icon: "trash3", run: async () => { if (await confirmDialog({ title: "Delete chat", message: `Delete “${c.title}”?`, ok: "Delete", danger: true })) { await vibeStore.deleteChat(c.id); if (st.id) hub.remove(st.id); } } });
+          items.push({ label: "Delete chat", icon: "trash3", run: async () => { if (await confirmDialog({ title: "Delete chat", message: t("Delete “{title}”?", { title: c.title }), ok: "Delete", danger: true })) { await vibeStore.deleteChat(c.id); if (st.id) hub.remove(st.id); } } });
           showContextMenu(app, e.clientX, e.clientY, items);
         });
         return row;
-      }) : h("div.of-empty", "Your chats appear here.")),
+      }) : h("div.of-empty", t("Your chats appear here."))),
     );
     if (hadFocus) list.querySelector(`[data-chat="${CSS.escape(hadFocus)}"]`)?.focus();
   }
@@ -119,7 +119,7 @@ export function vibeStudio(app) {
   // ------------------------------------------------------------ model picker popover
   vs.openModelPicker = async (anchor, { onPick = null } = {}) => {
     document.querySelector(".of-modelpop")?.remove();
-    const pop = h("div.of-modelpop", { role: "dialog", "aria-label": "Choose a model" });
+    const pop = h("div.of-modelpop", { role: "dialog", "aria-label": t("Choose a model") });
     const r = anchor.getBoundingClientRect();
     pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 380))}px`;
     pop.style.bottom = `${innerHeight - r.top + 8}px`;
@@ -139,7 +139,7 @@ export function vibeStudio(app) {
     pop.append(body);
     const draw = async () => {
       empty(body);
-      const rows = [{ id: null, label: "Demo (offline)", sub: "Scripted assistant for trying Vibe without a key", model: "demo" }];
+      const rows = [{ id: null, label: "Demo (offline)", sub: t("Scripted assistant for trying Vibe without a key"), model: "demo" }];
       for (const p of vibeStore.providers) rows.push(p.preset === "openfini-local" ? { id: p.id, label: t(p.label), sub: t("Runs on this computer — no key, no network"), local: true } : { id: p.id, label: p.label, sub: p.baseUrl, model: null });
       // not set up yet: the entry leads to the one-click download (ui/vibe/local-models-ui.js)
       if (platform.isDesktop && !rows.some((r) => r.local)) rows.push({ id: "", label: t("Private AI on this device"), sub: t("Free, works offline, one click to set up") });
@@ -157,7 +157,7 @@ export function vibeStudio(app) {
             picked();
             return;
           }
-          body.replaceChildren(h("div.of-empty", "Loading models…"));
+          body.replaceChildren(h("div.of-empty", t("Loading models…")));
           let models = [];
           let ollama = false;
           try {
@@ -166,17 +166,17 @@ export function vibeStudio(app) {
             ollama = prov.kind === "ollama";
           } catch (err) {
             // many custom endpoints have no model list: let the user type the model id instead
-            const manual = h("input.of-side__search", { type: "text", placeholder: "Model id, e.g. my-model-7b", "aria-label": "Model id", spellcheck: false });
+            const manual = h("input.of-side__search", { type: "text", placeholder: t("Model id, e.g. my-model-7b"), "aria-label": t("Model id"), spellcheck: false });
             manual.addEventListener("keydown", (e) => {
               e.stopPropagation();
               if (e.key === "Enter") use.click();
             });
-            const use = h("button.of-btn.of-btn--primary", { type: "button", onclick: async () => { const id = manual.value.trim(); if (!id) return; await vibeStore.saveSettings({ activeProvider: row.id, model: id }); picked(); } }, "Use this model");
-            body.replaceChildren(h("button.of-modelpop__back", { type: "button", onclick: draw }, "← Providers"), h("div.of-empty", `No model list available (${err.message}). Type the model id your server expects.`), manual, use, h("button.of-btn", { type: "button", onclick: () => { pop.remove(); vs.openTab("models"); } }, "Open Models"));
+            const use = h("button.of-btn.of-btn--primary", { type: "button", onclick: async () => { const id = manual.value.trim(); if (!id) return; await vibeStore.saveSettings({ activeProvider: row.id, model: id }); picked(); } }, t("Use this model"));
+            body.replaceChildren(h("button.of-modelpop__back", { type: "button", onclick: draw }, "← Providers"), h("div.of-empty", t("No model list available ({message}). Type the model id your server expects.", { message: err.message })), manual, use, h("button.of-btn", { type: "button", onclick: () => { pop.remove(); vs.openTab("models"); } }, t("Open Models")));
             manual.focus();
             return;
           }
-          const filter = h("input.of-side__search", { type: "search", placeholder: `Search ${models.length} models…`, "aria-label": "Search models" });
+          const filter = h("input.of-side__search", { type: "search", placeholder: t("Search {n} models…", { n: models.length }), "aria-label": t("Search models") });
           const items = h("div.of-modelpop__list");
           const paint = () => {
             empty(items);
@@ -195,7 +195,7 @@ export function vibeStudio(app) {
                 for (const m of g.models) modelRow(m.id, m.badges);
               }
             } else for (const m of models.filter((m) => m.id.toLowerCase().includes(q)).slice(0, 150)) modelRow(m.id, [], row.local ? m.name : m.id);
-            if (q && !items.children.length) items.append(h("button.of-modelpop__model", { type: "button", onclick: async () => { await vibeStore.saveSettings({ activeProvider: row.id, model: filter.value.trim() }); picked(); } }, `Use “${filter.value.trim()}”`));
+            if (q && !items.children.length) items.append(h("button.of-modelpop__model", { type: "button", onclick: async () => { await vibeStore.saveSettings({ activeProvider: row.id, model: filter.value.trim() }); picked(); } }, t("Use “{value}”", { value: filter.value.trim() })));
           };
           filter.addEventListener("input", paint);
           filter.addEventListener("keydown", (e) => e.stopPropagation());
@@ -212,7 +212,7 @@ export function vibeStudio(app) {
         cb.addEventListener("change", () => session.setOverrides({ fallback: cb.checked ? null : false }));
         body.append(h("label.of-modelpop__manage", cb, h("span", t("Use fallback chain in this chat"))));
       }
-      body.append(h("button.of-modelpop__manage", { type: "button", onclick: () => { pop.remove(); vs.openTab("models"); } }, iconEl("gear"), "Manage connections…"));
+      body.append(h("button.of-modelpop__manage", { type: "button", onclick: () => { pop.remove(); vs.openTab("models"); } }, iconEl("gear"), t("Manage connections…")));
     };
     draw();
   };

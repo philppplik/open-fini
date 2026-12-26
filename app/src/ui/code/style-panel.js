@@ -1,6 +1,7 @@
 // "Style" dock panel of the Code studio: a visual CSS editor generated from the engine's style schema.
 // It edits the rule of the chosen class at the current breakpoint (or the element's inline style); every
 // change becomes a minimal text edit of the stylesheet, so the code and the panel never disagree.
+import { t } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import * as E from "../../engine/web/index.js";
 import { colorField } from "../controls.js";
@@ -54,12 +55,12 @@ export function createStylePanel(app) {
     empty(el);
     rows = [];
     if (!ws) {
-      el.append(h("div.of-empty", "Open a website project in the Code studio to style elements."));
+      el.append(h("div.of-empty", t("Open a website project in the Code studio to style elements.")));
       return;
     }
     const cur = ws.current();
     if (!cur) {
-      el.append(h("div.of-empty", "Select an element on the canvas or in the Navigator to style it."));
+      el.append(h("div.of-empty", t("Select an element on the canvas or in the Navigator to style it.")));
       return;
     }
     const target = ws.styleTarget();
@@ -91,16 +92,16 @@ export function createStylePanel(app) {
     const pills = h("div.of-pills.of-pills--sel");
     for (const c of classes) {
       const active = target.selector === `.${c}`;
-      const p = h("button.of-selpill", { type: "button", class: active ? "active" : "", title: `Style .${c}` }, `.${c}`);
+      const p = h("button.of-selpill", { type: "button", class: active ? "active" : "", title: t("Style .{value}", { value: c }) }, `.${c}`);
       p.addEventListener("click", () => ws.setStyleSelector(`.${c}`));
       pills.append(p);
     }
     if (!target.bp.media) {
-      const p = h("button.of-selpill.inline", { type: "button", class: ws.styleSelector === "" ? "active" : "", title: "Style this element only, inline (style attribute)" }, "inline");
+      const p = h("button.of-selpill.inline", { type: "button", class: ws.styleSelector === "" ? "active" : "", title: t("Style this element only, inline (style attribute)") }, t("inline"));
       p.addEventListener("click", () => ws.setStyleSelector(""));
       pills.append(p);
     }
-    const add = h("input.of-selpill-add", { type: "text", placeholder: classes.length ? "+ class" : "Name a class to style", list: "of-known-classes", spellcheck: false, "aria-label": "Add class" });
+    const add = h("input.of-selpill-add", { type: "text", placeholder: classes.length ? "+ class" : t("Name a class to style"), list: "of-known-classes", spellcheck: false, "aria-label": t("Add class") });
     add.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter") {
@@ -114,24 +115,24 @@ export function createStylePanel(app) {
     pills.append(add, h("datalist", { id: "of-known-classes" }, ws.model.classNames().map((c) => h("option", { value: c }))));
     wrap.append(pills);
     const where = target.selector ? `${target.selector}` : ws.styleSelector === "" ? "this element (inline)" : "this element — a class is created on your first change";
-    const note = h("div.of-selector__note", h("span", `Editing ${where}`), h("span.of-bpchip", `${target.bp.label}${target.bp.media ? ` · ${target.bp.media.replace(/[()]/g, "")}` : ""}`));
+    const note = h("div.of-selector__note", h("span", t("Editing {where}", { where })), h("span.of-bpchip", `${target.bp.label}${target.bp.media ? ` · ${target.bp.media.replace(/[()]/g, "")}` : ""}`));
     wrap.append(note);
     if (target.selector && target.file) {
       const rule = E.findRule(ws.model.css(target.file), { selector: target.selector, media: target.media });
-      const link = h("button.of-linkbtn", { type: "button" }, rule ? `Show ${target.selector} in ${target.file}` : `No rule yet — first change creates it in ${target.file}`);
+      const link = h("button.of-linkbtn", { type: "button" }, rule ? t("Show {selector} in {file}", { selector: target.selector, file: target.file }) : t("No rule yet — first change creates it in {file}", { file: target.file }));
       if (rule) link.addEventListener("click", () => ws.openFile(target.file, { focus: true, from: rule.start, to: rule.end, keepPage: true }));
       else link.disabled = true;
       wrap.append(link);
     }
     wrap.append(
-      h("div.of-legend", h("span.of-dot.set"), "set here", h("span.of-dot.inherit"), "inherited from a larger screen", h("span.of-dot.computed"), "default"),
+      h("div.of-legend", h("span.of-dot.set"), t("set here"), h("span.of-dot.inherit"), t("inherited from a larger screen"), h("span.of-dot.computed"), t("default")),
     );
     return wrap;
   }
 
   function makeRow(def, control) {
     const label = h("span.of-sprop__label", { title: def.prop }, def.label);
-    const dot = h("button.of-sprop__dot", { type: "button", title: "Reset to inherited value", "aria-label": `Reset ${def.label}` });
+    const dot = h("button.of-sprop__dot", { type: "button", title: t("Reset to inherited value"), "aria-label": t("Reset {label}", { label: t(def.label) }) });
     dot.addEventListener("click", () => {
       const props = {};
       for (const p of control.props || [def.prop]) props[p] = null;
@@ -273,7 +274,7 @@ const trimVal = (v) => String(v ?? "").trim();
 
 function selectControl(def, ctx) {
   const sel = h("select.of-ssel", { "aria-label": def.label });
-  for (const o of def.options || []) sel.append(h("option", { value: o.value }, o.label));
+  for (const o of def.options || []) sel.append(h("option", { value: o.value }, t(o.label)));
   sel.addEventListener("change", () => ctx.commit({ [def.prop]: sel.value }));
   let state = "computed";
   return {
@@ -317,7 +318,7 @@ function lengthControl(def, ctx) {
   const units = def.units?.length ? def.units : ["px"];
   const keywords = def.keywords || [];
   const num = h("input.of-slen__num", { type: "text", inputMode: "decimal", spellcheck: false, "aria-label": def.label });
-  const unit = h("select.of-slen__unit", { "aria-label": `${def.label} unit` });
+  const unit = h("select.of-slen__unit", { "aria-label": t("{label} unit", { label: t(def.label) }) });
   for (const u of units) unit.append(h("option", { value: u }, u === "" ? "—" : u));
   for (const k of keywords) unit.append(h("option", { value: `kw:${k}` }, k));
   const el = h("div.of-slen", num, unit);
@@ -389,10 +390,10 @@ function lengthControl(def, ctx) {
         unit.value = cur.unit;
       } else if (p && p.keyword) {
         num.value = "";
-        num.placeholder = p.keyword.length > 9 ? "calc" : p.keyword;
+        num.placeholder = p.keyword.length > 9 ? t("calc") : p.keyword;
         if (keywords.includes(p.keyword)) unit.value = `kw:${p.keyword}`;
         else {
-          unit.append(h("option", { value: `kw:${p.keyword}`, "data-custom": "1" }, p.keyword.length > 12 ? "custom" : p.keyword));
+          unit.append(h("option", { value: `kw:${p.keyword}`, "data-custom": "1" }, p.keyword.length > 12 ? t("custom") : p.keyword));
           unit.value = `kw:${p.keyword}`;
         }
       } else {
@@ -462,7 +463,7 @@ function colorControl(def, ctx) {
     onInput: (v) => ctx.live({ [def.prop]: colorOut(v) }),
     onChange: (v) => ctx.commit({ [def.prop]: colorOut(v) }),
   });
-  const text = h("input.of-slen__num.wide", { type: "text", spellcheck: false, "aria-label": `${def.label} value`, placeholder: "none" });
+  const text = h("input.of-slen__num.wide", { type: "text", spellcheck: false, "aria-label": t("{label} value", { label: t(def.label) }), placeholder: t("none") });
   text.addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Enter") text.blur();
@@ -490,7 +491,7 @@ function colorControl(def, ctx) {
 }
 
 function textControl(def, ctx) {
-  const input = h("input.of-slen__num.wide", { type: "text", spellcheck: false, "aria-label": def.label, placeholder: def.placeholder || "none" });
+  const input = h("input.of-slen__num.wide", { type: "text", spellcheck: false, "aria-label": def.label, placeholder: def.placeholder || t("none") });
   input.addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Enter") input.blur();
@@ -511,7 +512,7 @@ function textControl(def, ctx) {
 
 function fontWeightControl(def, ctx) {
   const weights = [["100", "100 · Thin"], ["200", "200 · Extra Light"], ["300", "300 · Light"], ["400", "400 · Regular"], ["500", "500 · Medium"], ["600", "600 · Semibold"], ["700", "700 · Bold"], ["800", "800 · Extra Bold"], ["900", "900 · Black"]];
-  const sel = h("select.of-ssel", { "aria-label": def.label }, weights.map(([v, l]) => h("option", { value: v }, l)));
+  const sel = h("select.of-ssel", { "aria-label": t(def.label) }, weights.map(([v, l]) => h("option", { value: v }, t(l))));
   sel.addEventListener("change", () => ctx.commit({ [def.prop]: sel.value }));
   let state = "computed";
   return {
@@ -534,7 +535,7 @@ function fontFamilyControl(def, ctx) {
   let projectFonts = [];
   const stacks = () => [...E.FONT_STACKS.map((f) => [f.value, f.label]), ...projectFonts.map((n) => [`"${n}", sans-serif`, `${n} (project font)`])];
   const fill = () => {
-    sel.replaceChildren(...stacks().map(([v, l]) => h("option", { value: v }, l)));
+    sel.replaceChildren(...stacks().map(([v, l]) => h("option", { value: v }, t(l))));
   };
   sel.addEventListener("change", () => ctx.commit({ [def.prop]: sel.value }));
   let state = "computed";
@@ -590,7 +591,7 @@ function boxControl(def, ctx) {
     });
     return inp;
   });
-  const link = h("button.of-sbox__link", { type: "button", title: "Link all sides", "aria-pressed": "false" }, h("sl-icon", { name: "link-45deg" }));
+  const link = h("button.of-sbox__link", { type: "button", title: t("Link all sides"), "aria-pressed": "false" }, h("sl-icon", { name: "link-45deg" }));
   link.addEventListener("click", () => {
     linked = !linked;
     link.setAttribute("aria-pressed", String(linked));
@@ -668,7 +669,7 @@ function shadowControl(def, ctx) {
     shadows.push({ inset: false, x: 0, y: 4, blur: 12, spread: 0, color: "rgba(0, 0, 0, 0.25)" });
     commit();
     draw();
-  } }, h("sl-icon", { name: "plus-lg" }), "Add shadow");
+  } }, h("sl-icon", { name: "plus-lg" }), t("Add shadow"));
   wrap.append(list, add);
   let shadows = [];
   let state = "computed";
@@ -678,7 +679,7 @@ function shadowControl(def, ctx) {
     empty(list);
     shadows.forEach((s, i) => {
       const nums = ["x", "y", "blur", "spread"].map((k) => {
-        const inp = h("input.of-sbox__in", { type: "text", value: fmtNum(s[k]), title: k, "aria-label": `Shadow ${k}`, spellcheck: false });
+        const inp = h("input.of-sbox__in", { type: "text", value: fmtNum(s[k]), title: k, "aria-label": t("Shadow {value}", { value: k }), spellcheck: false });
         inp.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") inp.blur();
@@ -699,12 +700,12 @@ function shadowControl(def, ctx) {
         s.color = colorOut(v);
         commit();
       } });
-      const inset = h("button.of-sseg__btn", { type: "button", "aria-pressed": String(!!s.inset), title: "Inner shadow", onclick: () => {
+      const inset = h("button.of-sseg__btn", { type: "button", "aria-pressed": String(!!s.inset), title: t("Inner shadow"), onclick: () => {
         s.inset = !s.inset;
         commit();
         draw();
-      } }, "inset");
-      const del = h("button.of-attr__del", { type: "button", "aria-label": "Remove shadow", onclick: () => {
+      } }, t("inset"));
+      const del = h("button.of-attr__del", { type: "button", "aria-label": t("Remove shadow"), onclick: () => {
         shadows.splice(i, 1);
         commit();
         draw();
@@ -735,7 +736,7 @@ function shadowControl(def, ctx) {
 
 function backgroundImageControl(def, ctx) {
   const wrap = h("div.of-sbg");
-  const kind = h("select.of-ssel", { "aria-label": "Background type" }, h("option", { value: "none" }, "None"), h("option", { value: "linear" }, "Linear gradient"), h("option", { value: "radial" }, "Radial gradient"), h("option", { value: "image" }, "Image"));
+  const kind = h("select.of-ssel", { "aria-label": t("Background type") }, h("option", { value: "none" }, t("None")), h("option", { value: "linear" }, t("Linear gradient")), h("option", { value: "radial" }, t("Radial gradient")), h("option", { value: "image" }, t("Image")));
   const body = h("div.of-sbg__body");
   wrap.append(kind, body);
   let grad = null;
@@ -750,7 +751,7 @@ function backgroundImageControl(def, ctx) {
         const css = ctx.ws.ensureStylesheet(ctx.ws.page);
         return ctx.commit({ [def.prop]: `url("${E.relativeRef(css, assets[0])}")`, "background-size": "cover", "background-position": "center" });
       }
-      return ctx.ws.app.toast("Upload an image in the Assets pane first.", "warning", 2200);
+      return ctx.ws.app.toast(t("Upload an image in the Assets pane first."), "warning", 2200);
     }
     grad = { kind: kind.value, angle: 135, stops: [{ color: "#8b7cf6", pos: 0 }, { color: "#38bdf8", pos: 100 }] };
     commitGradient();
@@ -762,7 +763,7 @@ function backgroundImageControl(def, ctx) {
     const preview = h("div.of-sbg__preview", { style: { backgroundImage: E.formatGradient(grad) } });
     body.append(preview);
     if (grad.kind === "linear") {
-      const ang = h("input.of-slen__num.wide", { type: "text", value: fmtNum(grad.angle ?? 180), "aria-label": "Angle in degrees", title: "Angle (deg)" });
+      const ang = h("input.of-slen__num.wide", { type: "text", value: fmtNum(grad.angle ?? 180), "aria-label": t("Angle in degrees"), title: t("Angle (deg)") });
       ang.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Enter") ang.blur();
@@ -774,7 +775,7 @@ function backgroundImageControl(def, ctx) {
           commitGradient();
         }
       });
-      body.append(h("label.of-sbg__angle", h("span", "Angle"), ang, h("span", "°")));
+      body.append(h("label.of-sbg__angle", h("span", t("Angle")), ang, h("span", "°")));
     }
     grad.stops.forEach((s, i) => {
       const cf = colorField({ value: toHex8(s.color), alpha: true, label: "", onInput: (v) => {
@@ -785,7 +786,7 @@ function backgroundImageControl(def, ctx) {
         s.color = colorOut(v);
         commitGradient();
       } });
-      const pos = h("input.of-sbox__in", { type: "text", value: s.pos == null ? "" : fmtNum(s.pos), placeholder: "auto", "aria-label": "Stop position %", title: "Position (%)" });
+      const pos = h("input.of-sbox__in", { type: "text", value: s.pos == null ? "" : fmtNum(s.pos), placeholder: t("auto"), "aria-label": t("Stop position %"), title: t("Position (%)") });
       pos.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Enter") pos.blur();
@@ -795,7 +796,7 @@ function backgroundImageControl(def, ctx) {
         s.pos = Number.isFinite(n) ? n : null;
         commitGradient();
       });
-      const del = h("button.of-attr__del", { type: "button", "aria-label": "Remove color stop", disabled: grad.stops.length <= 2, onclick: () => {
+      const del = h("button.of-attr__del", { type: "button", "aria-label": t("Remove color stop"), disabled: grad.stops.length <= 2, onclick: () => {
         grad.stops.splice(i, 1);
         commitGradient();
       } }, "×");
@@ -804,7 +805,7 @@ function backgroundImageControl(def, ctx) {
     body.append(h("button.of-btn", { type: "button", onclick: () => {
       grad.stops.push({ color: "#ffffff", pos: null });
       commitGradient();
-    } }, h("sl-icon", { name: "plus-lg" }), "Add color stop"));
+    } }, h("sl-icon", { name: "plus-lg" }), t("Add color stop")));
   }
 
   function drawImage(v) {

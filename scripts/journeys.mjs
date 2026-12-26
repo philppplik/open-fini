@@ -5,6 +5,7 @@
 //   npm run journeys -- vector undo           only journeys whose name contains one of the words
 //   npm run journeys -- --shots out           also write screenshots to out/
 //   npm run journeys -- --root dist           test the production build
+//   npm run journeys -- --shard 2/3           the second of three parts; CI runs all parts at the same time
 //   CHROME_PATH=/usr/bin/chromium npm run journeys
 import { readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -16,12 +17,13 @@ import { runJourney } from "./lib/journey.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
-  const opts = { words: [], shots: null, root: join(root, "app"), timeout: 60000 };
+  const opts = { words: [], shots: null, root: join(root, "app"), timeout: 60000, shard: [1, 1] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--shots") opts.shots = resolve(argv[++i] ?? "journey-shots");
     else if (a === "--root") opts.root = resolve(argv[++i] ?? "dist");
     else if (a === "--timeout") opts.timeout = Number(argv[++i]) * 1000;
+    else if (a === "--shard") opts.shard = String(argv[++i]).split("/").map(Number);
     else if (a.startsWith("--")) throw new Error(`Unknown argument: ${a}`);
     else opts.words.push(a);
   }
@@ -38,9 +40,15 @@ export async function loadJourneys(dir = join(root, "tests", "journeys")) {
   return list;
 }
 
+/** Part `part` of `parts` (counted from 1): every journey is in exactly one of them, long neighbors in different ones. */
+export function shard(list, part, parts) {
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error("--shard needs part/parts, for example 2/3");
+  return list.filter((_, i) => i % parts === part - 1);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const list = (await loadJourneys()).filter((j) => !opts.words.length || opts.words.some((w) => j.name.includes(w)));
+  const list = shard((await loadJourneys()).filter((j) => !opts.words.length || opts.words.some((w) => j.name.includes(w))), ...opts.shard);
   if (!list.length) throw new Error("no journey matches");
   const server = createServer({ root: opts.root });
   await new Promise((ok, no) => server.once("error", no).listen(0, "127.0.0.1", ok));

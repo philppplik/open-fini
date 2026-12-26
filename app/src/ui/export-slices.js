@@ -1,4 +1,5 @@
 // Slices tab of the export popup: list, create and export slices (each slice becomes its own file).
+import { t } from "../i18n/index.js";
 import { h, empty, uid, downloadName, formatBytes } from "../core/util.js";
 import { zipSync } from "../../vendor/fflate/fflate.js";
 import { button, iconButton, selectField } from "./controls.js";
@@ -10,7 +11,7 @@ import { topLevelSelection } from "../core/ops.js";
 export async function exportSlices(app, slices) {
   const doc = app.doc;
   if (!slices.length) return app.toast("Add a slice first.", "warning");
-  app.status("Exporting slices…");
+  app.status(t("Exporting slices…"));
   try {
     const files = [];
     for (const s of slices) {
@@ -23,7 +24,7 @@ export async function exportSlices(app, slices) {
     if (files.length === 1) {
       const f = files[0];
       const res = await platform.saveFile({ suggestedName: f.name, bytes: f.bytes, mime: f.mime, filters: [{ name: f.fmt.label, extensions: [f.fmt.ext] }] });
-      if (res) app.toast(`Exported ${res.name} (${formatBytes(f.bytes.length)})`, "success");
+      if (res) app.toast(t("Exported {name} ({size})", { name: res.name, size: formatBytes(f.bytes.length) }), "success");
       return;
     }
     const zip = {};
@@ -36,9 +37,9 @@ export async function exportSlices(app, slices) {
     }
     const bytes = zipSync(zip);
     const res = await platform.saveFile({ suggestedName: downloadName(`${doc.name}-slices`, "zip"), bytes, mime: "application/zip", filters: [{ name: "ZIP archive", extensions: ["zip"] }] });
-    if (res) app.toast(`Exported ${files.length} slices (${formatBytes(bytes.length)})`, "success");
+    if (res) app.toast(t("Exported {n} slices ({size})", { n: files.length, size: formatBytes(bytes.length) }), "success");
   } catch (err) {
-    app.toast(err.message || "Export failed.", "danger", 6000);
+    app.toast(err.message || t("Export failed."), "danger", 6000);
   } finally {
     app.status("");
   }
@@ -79,9 +80,9 @@ export function createSlicesTab(app) {
     empty(list);
     const d = doc();
     if (!d) return;
-    if (!d.slices.length) list.append(h("div.of-empty", "No slices yet."));
+    if (!d.slices.length) list.append(h("div.of-empty", t("No slices yet.")));
     for (const s of d.slices) {
-      const name = h("input.of-slice__name", { value: s.name, "aria-label": "Slice name", spellcheck: false });
+      const name = h("input.of-slice__name", { value: s.name, "aria-label": t("Slice name"), spellcheck: false });
       name.addEventListener("change", () => d.set(s, { name: name.value || s.name }, "Rename Slice"));
       name.addEventListener("keydown", (e) => e.stopPropagation());
       const fmt = selectField({ label: "", value: s.format, options: Object.entries(RASTER_FORMATS).map(([value, f]) => ({ value, label: f.label })), onChange: (v) => d.set(s, { format: v }, "Slice Format") });
@@ -111,13 +112,13 @@ export function createSlicesTab(app) {
 
   const el = h(
     "div.of-form.of-slicestab",
-    h("p.of-hint", "Draw slices with the Slice tool (S), or create them from your selection or layers. Each slice exports as its own file; several slices are bundled into one ZIP archive."),
-    h("div.of-row", button("From selection", fromSelection), button("From layers", fromLayers)),
+    h("p.of-hint", t("Draw slices with the Slice tool (S), or create them from your selection or layers. Each slice exports as its own file; several slices are bundled into one ZIP archive.")),
+    h("div.of-row", button(t("From selection"), fromSelection), button(t("From layers"), fromLayers)),
     list,
-    h("div.of-row", button("Export selected slice", () => {
+    h("div.of-row", button(t("Export selected slice"), () => {
       const s = doc().slices.find((x) => x.id === app.sliceSel);
       if (s) exportSlices(app, [s]);
-      else app.toast("Select a slice first.", "warning");
+      else app.toast(t("Select a slice first."), "warning");
     })),
   );
   return {

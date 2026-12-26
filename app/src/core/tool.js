@@ -8,7 +8,7 @@ export class Tool {
 
   /** Unique id, e.g. 'move'. */
   static id = "tool";
-  static label = "Tool";
+  static label = /* i18n-ignore: base class, every tool sets its own */ "Tool";
   /** Shoelace icon name in the 'of' library. */
   static icon = "cursor";
   static shortcut = "";

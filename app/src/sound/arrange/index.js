@@ -60,7 +60,7 @@ export function mountArrange(ws) {
           h("span.of-sound-row__lane", ...blocks),
         );
       }),
-      ...(list.length ? [] : [h("div.of-sound-arrange__empty", h("b", t("This song has no tracks yet.")), button(N_("Add Instrument Track"), () => ws.app.run("sound.track.pattern"), { icon: "plus-lg", variant: "primary" }))]),
+      ...(list.length ? [] : [h("div.of-sound-arrange__empty", h("b", t("This song has no tracks yet.")), button(N_("Add Drum Track"), () => ws.app.run("sound.track.drums"), { icon: "plus-lg", variant: "primary" }))]),
       ...(clips.length > SHOWN ? [h("p.of-sound-arrange__more", t("{n} more clips are in the song. They are kept, but not drawn here.", { n: clips.length - SHOWN }))] : []),
     );
     if (focus) rows.querySelector(`[data-track="${focus}"]`)?.focus();

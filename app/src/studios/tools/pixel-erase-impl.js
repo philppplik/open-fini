@@ -1,17 +1,17 @@
 // Magic Eraser: one click erases the pixels of the active pixel layer that are similar to the clicked color
 // (contiguous or everywhere). One history step; respects the pixel selection and layer locks. Loaded on demand, see
 // lazy-pixel-tool.js. Core logic: engine/pixel/selection.js magicWand().
-import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
 import { ctx2d } from "../../core/doc.js";
 import { magicWand } from "../../engine/pixel/index.js";
+import { toolTarget } from "./pixel-target.js";
 import { PixelToolImpl } from "./lazy-pixel-tool.js";
 
 export class MagicEraserImpl extends PixelToolImpl {
   pointerDown(e) {
     const app = this.app;
-    const t = paintTarget(app);
-    if (!t) return app.toast("Select a pixel layer first.", "warning");
-    if (t.locked) return app.toast("This layer is locked.", "warning");
+    const t = toolTarget(app, e);
+    if (!t) return;
     const [lx, ly] = toLayer(t, e.x, e.y);
     const W = t.canvas.width, H = t.canvas.height;
     if (lx < 0 || ly < 0 || lx >= W || ly >= H) return;
