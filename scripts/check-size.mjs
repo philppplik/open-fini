@@ -16,7 +16,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const GROUPS = ["shell-js", "vendor-js", "on-demand", "css", "fonts", "images", "markup-data", "legal", "other"];
 /** Groups that do not count towards the "total download" budget. */
-/** `on-demand` holds large libraries (PDF import, KaTeX, the terminal's xterm.js, the extra Code editor languages, three.js for the World Studio, the manifold and meshoptimizer WebAssembly modules of its modifiers, SQLite for apps built in the Vibe Studio) that load only when a feature is used, the extensions that ship with OpenFini (pictures and packages, fetched when someone opens the manager or installs one) and the one-file relay (tools/, saved on request); none of them is precached. */
+/** `on-demand` holds large libraries (PDF import, KaTeX, the terminal's xterm.js, the extra Code editor languages, three.js for the World Studio, the manifold and meshoptimizer WebAssembly modules of its modifiers, SQLite for apps built in the Vibe Studio, the drawing code of the Scene templates) that load only when a feature is used, the extensions that ship with OpenFini (pictures and packages, fetched when someone opens the manager or installs one) and the one-file relay (tools/, saved on request); none of them is precached. */
 const EXCLUDED_FROM_TOTAL = new Set(["fonts", "legal", "on-demand"]);
 const ON_DEMAND = /^(vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite)\/|tools\/|extensions\/)/;
 
@@ -54,6 +54,8 @@ async function walk(dir) {
 export async function measure(root) {
   const groups = Object.fromEntries(GROUPS.map((g) => [g, { files: 0, raw: 0, gzip: 0, brotli: 0 }]));
   const files = [];
+  // chunks have no telling names: the build lists those that load on demand (the drawing code of the Scene templates)
+  const onDemand = new Set(await readFile(join(root, "build-info.json"), "utf8").then((s) => JSON.parse(s).onDemand || [], () => []));
   for (const file of await walk(root)) {
     const rel = relative(root, file).split(sep).join("/");
     if (rel === "build-info.json") continue; // not downloaded by users
@@ -62,7 +64,7 @@ export async function measure(root) {
     // Quality 11 is slow on big files; 9 is within a percent or two.
     const quality = data.length < 256 * 1024 ? 11 : 9;
     const brotli = brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } }).length;
-    const group = groupOf(rel);
+    const group = onDemand.has(rel) ? "on-demand" : groupOf(rel);
     const g = groups[group];
     g.files += 1;
     g.raw += data.length;

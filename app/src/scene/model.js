@@ -49,14 +49,18 @@
 // video clips (reverse, freeze frames, speed ramps), clip label colors, links, disabled clips (off), track solo;
 // 4 = referenced media (path, size, hash on a media item; its bytes are read from the file, not stored), reversed
 //     audio clips (rev: the source range plays backwards);
-// 5 = 3D scenes of the World Studio as clips (type and media kind "world", view) and links.
+// 5 = 3D scenes of the World Studio as clips (type and media kind "world", view) and links;
+// 6 = motion design (scene/extras.js): text animators, fitting, counters, path / arc / chart shapes, trim, dash,
+//     gradients, repeater, mattes, path masks, motion paths, pin / stick / hug, transitions over the outgoing clip
+//     (tin.under), compositions with named controls (controls, vals) and stretch marks (stretch, st).
 // Every addition is optional, so a version 1 file loads unchanged and evaluates to the same frames.
 import { t } from "../i18n/index.js";
 import { normBehaviors, normalizeParents } from "./rig.js";
 import { normalizeLinks } from "../core/links.js";
+import { EXTRA_ANIMATABLE, extraText, extraShape, extraClip, normControls, normStretch, pathData } from "./extras.js";
 import { valueAt, isTrack, setKeyframe as kfSet, removeKeyframe as kfRemove, retime, normalizeValue, applyEasing, setTangents as kfTangents, tangentsOf, moveKeys, pasteKeys as kfPaste } from "./keyframes.js";
 
-export const SCENE_VERSION = 5;
+export const SCENE_VERSION = 6;
 export const CLIP_TYPES = ["video", "audio", "image", "world", "text", "shape", "solid", "adjustment", "comp"];
 export const VISUAL_TYPES = ["video", "image", "world", "text", "shape", "solid", "adjustment", "comp"];
 /** Clip types that show a moving source: time remapping, reverse and freeze frames work on them. */
@@ -66,14 +70,18 @@ export const ANIMATABLE = ["x", "y", "sx", "sy", "rot", "opacity", "volume", "pa
 /** Format 3: optional animatable fields of picture clips with their default (absent = default): the anchor point. */
 export const OPTIONAL_ANIMATABLE = { ax: 0, ay: 0 };
 /** Format 3: animatable fields inside a clip's objects, addressed as "crop.l", "mask.feather", "text.size" … */
-export const NESTED_ANIMATABLE = { crop: ["l", "t", "r", "b"], mask: ["x", "y", "w", "h", "feather"], text: ["size", "tracking", "lineHeight", "strokeW", "color"], shape: ["w", "h", "radius", "strokeW", "fill"] };
+export const NESTED_ANIMATABLE = { crop: ["l", "t", "r", "b"], mask: ["x", "y", "w", "h", "feather"], text: ["size", "tracking", "lineHeight", "strokeW", "color", ...EXTRA_ANIMATABLE.text], shape: ["w", "h", "radius", "strokeW", "fill", ...EXTRA_ANIMATABLE.shape], rep: EXTRA_ANIMATABLE.rep, mp: EXTRA_ANIMATABLE.mp };
 export const NESTED_PATHS = Object.entries(NESTED_ANIMATABLE).flatMap(([o, ks]) => ks.map((k) => o + "." + k));
+// values of optional nested fields that a clip does not carry
+const NESTED_DEFAULT = { trimS: 0, trimE: 1, trimO: 0, dashO: 0, morph: 0, a0: 0, a1: 360, inner: 0, p: 1, ang: 90, x: 0, y: 0, rot: 0, s: 1, o: 1, r: 200 };
 /** Deepest nesting of compositions that is rendered (a guard; cycles are impossible). */
 export const MAX_NESTING = 16;
 export const BLEND_MODES = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "lighter"];
-export const TRANSITION_TYPES = ["fade", "dissolve", "dip-black", "dip-white", "slide-left", "slide-right", "slide-up", "slide-down", "wipe-left", "wipe-right", "wipe-up", "wipe-down", "zoom", "blur"];
+export const TRANSITION_TYPES = ["fade", "dissolve", "dip-black", "dip-white", "slide-left", "slide-right", "slide-up", "slide-down", "wipe-left", "wipe-right", "wipe-up", "wipe-down", "zoom", "blur", "push-left", "push-right", "push-up", "push-down", "iris", "clock", "barn-h", "barn-v", "blinds", "diagonal", "whip-left", "whip-right", "panels", "flash"];
+/** Transitions that never keep the outgoing clip underneath: they go through black, white or nothing. */
+export const ALONE_TRANSITIONS = ["fade", "dissolve", "dip-black", "dip-white"];
 export const TEXT_ANIMS = ["none", "fade", "slide-up", "slide-down", "slide-left", "slide-right", "pop", "typewriter", "chars", "words", "blur"];
-export const SHAPE_KINDS = ["rect", "ellipse", "line", "polygon", "star"];
+export const SHAPE_KINDS = ["rect", "ellipse", "line", "polygon", "star", "path", "arc", "chart"];
 export const PRESETS = {
   "1080p": { width: 1920, height: 1080, fps: 30, label: "Full HD 16:9 (1920 × 1080)" },
   "4k": { width: 3840, height: 2160, fps: 30, label: "4K UHD 16:9 (3840 × 2160)" },
@@ -242,7 +250,8 @@ export function removeComp(model, id) {
 export function placeComp(m, compId, { start = null, track: trackId = null } = {}) {
   const k = m.comps?.[compId];
   if (!k) throw new Error(`There is no composition “${compId}”.`);
-  return addClip(m, { type: "comp", comp: compId, start: start === null ? duration(m) : start, dur: duration(k) || 5, track: trackId || undefined, name: k.name });
+  const n = duration(k) || 5;
+  return addClip(m, { type: "comp", comp: compId, start: start === null ? duration(m) : start, dur: n, track: trackId || undefined, name: k.name, ...(k.stretch ? { st: { ...k.stretch, n } } : {}) });
 }
 
 export const clipList = (m) => Object.values(m.clips).sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1));
@@ -268,7 +277,7 @@ const SHAPE_DEFAULTS = { kind: "rect", w: 400, h: 240, fill: "#3b82f6", stroke: 
 
 function normText(tx = {}) {
   const a = tx.anim || {};
-  return {
+  return extraText(tx, {
     text: String(tx.text ?? TEXT_DEFAULTS.text).slice(0, 5000),
     font: String(tx.font || TEXT_DEFAULTS.font).slice(0, 80),
     size: clamp(num(tx.size, TEXT_DEFAULTS.size), 4, 2000),
@@ -291,11 +300,11 @@ function normText(tx = {}) {
       out: TEXT_ANIMS.includes(a.out) ? a.out : "none",
       outDur: clamp(num(a.outDur, 0.5), 0.05, 20),
     },
-  };
+  });
 }
 
 function normShape(s = {}) {
-  return {
+  return extraShape(s, {
     kind: SHAPE_KINDS.includes(s.kind) ? s.kind : "rect",
     w: clamp(num(s.w, 400), 1, 16000),
     h: clamp(num(s.h, 240), 1, 16000),
@@ -304,12 +313,12 @@ function normShape(s = {}) {
     strokeW: clamp(num(s.strokeW, 0), 0, 400),
     radius: clamp(num(s.radius, 0), 0, 8000),
     points: clamp(Math.round(num(s.points, 5)), 3, 64),
-  };
+  });
 }
 
 function normTransition(tr) {
   if (!tr || !TRANSITION_TYPES.includes(tr.type)) return null;
-  return { type: tr.type, dur: clamp(num(tr.dur, 0.5), 0.04, 30) };
+  return { type: tr.type, dur: clamp(num(tr.dur, 0.5), 0.04, 30), ...(tr.under ? { under: true } : {}), ...(hex(tr.color, null) ? { color: tr.color } : {}) };
 }
 
 function normEffect(e) {
@@ -323,8 +332,9 @@ function normEffect(e) {
 }
 
 function normMask(k) {
-  if (!k || !["rect", "ellipse"].includes(k.shape)) return null;
-  return { shape: k.shape, x: clamp(num(k.x, 0), -2, 2), y: clamp(num(k.y, 0), -2, 2), w: clamp(num(k.w, 1), 0.001, 4), h: clamp(num(k.h, 1), 0.001, 4), feather: clamp(num(k.feather, 0), 0, 500), invert: !!k.invert };
+  const path = k?.shape === "path" ? pathData(k.d) : "";
+  if (!k || (!["rect", "ellipse"].includes(k.shape) && !path)) return null;
+  return { ...(path ? { d: path, vw: clamp(num(k.vw, 1), 0.001, 1e5), vh: clamp(num(k.vh, 1), 0.001, 1e5) } : {}), shape: k.shape, x: clamp(num(k.x, 0), -2, 2), y: clamp(num(k.y, 0), -2, 2), w: clamp(num(k.w, 1), 0.001, 4), h: clamp(num(k.h, 1), 0.001, 4), feather: clamp(num(k.feather, 0), 0, 500), invert: !!k.invert };
 }
 
 /** A complete, valid clip from partial or untrusted props (does not check the track or the source). */
@@ -376,6 +386,7 @@ export function normalizeClip(m, c) {
     const beh = normBehaviors(c.beh);
     if (beh) out.beh = beh;
     if (c.mblur) out.mblur = true;
+    extraClip(c, out); // format 6
   }
   out.effects = (Array.isArray(c.effects) ? c.effects : []).slice(0, 32).map(normEffect).filter(Boolean);
   if (type === "audio" || type === "comp") {
@@ -463,6 +474,10 @@ export function normalizeScene(raw) {
     const width = clamp(Math.round(num(c.width, base.width)), 16, 8192);
     const height = clamp(Math.round(num(c.height, base.height)), 16, 8192);
     comps[id] = { id, name: String(c.name || "Composition").slice(0, 120), width, height, ...normSeq(c, { width, height }) };
+    const controls = normControls(c.controls);
+    if (controls) comps[id].controls = controls;
+    if (c.stretch) comps[id].stretch = normStretch(c.stretch);
+    if (isId(c.tpl)) comps[id].tpl = c.tpl; // the template it was made from
   }
   for (const s of [root, ...Object.values(comps)]) for (const c of Object.values(s.clips)) if (c.type === "comp" && !comps[c.comp]) delete s.clips[c.id];
   // format 2: compositions may nest, but a composition never reaches itself. A foreign file with a cycle loses the
@@ -534,7 +549,7 @@ export function maxDur(m, c) {
     return d > 0 ? Math.max(1 / m.fps, (d - c.in) / c.speed) : Infinity;
   }
   if (c.type === "comp") {
-    if (c.remap !== undefined) return Infinity; // time remapping decides what is shown (it holds at the ends)
+    if (c.remap !== undefined || c.st) return Infinity; // time remapping decides what is shown (it holds at the ends)
     const k = m.comps?.[c.comp];
     const d = k ? duration({ clips: k.clips }) : 0;
     return d > 0 ? Math.max(1 / m.fps, (d - c.in) / c.speed) : Infinity;
@@ -565,8 +580,21 @@ function carve(m, trackId, start, end, skip) {
   return clips === m.clips ? m : { ...m, clips };
 }
 
+// Both parts of a keyframe track cut at clip-local time `local`, with the value at the cut on either side.
+function splitTrack(v, local) {
+  if (!isTrack(v)) return [v, v];
+  const at = valueAt(v, local);
+  const left = v.kf.filter((k) => k.t < local - 1e-6);
+  const right = v.kf.filter((k) => k.t > local + 1e-6).map((k) => ({ ...k, t: k.t - local }));
+  const lastE = [...v.kf].reverse().find((k) => k.t <= local + 1e-6)?.e;
+  const L = left.length ? { kf: [...left, { t: local, v: at }] } : at;
+  const R = right.length ? { kf: [{ t: 0, v: at, ...(lastE ? { e: lastE } : {}) }, ...right] } : at;
+  return [L, R];
+}
+
 // Both halves of a clip cut at timeline time `t` (the first keeps the id). Keyframes are split with the value at the cut.
-function cutAt(m, c, t) {
+function cutAt(m, c0, t) {
+  const c = bakeStretch(c0);
   const local = t - c.start;
   const a = { ...c, dur: local };
   const b = { ...c, id: newId("c"), start: t, dur: c.dur - local };
@@ -575,23 +603,37 @@ function cutAt(m, c, t) {
   if (c.tin) b.tin = null;
   if (c.fadeOut) a.fadeOut = 0;
   if (c.fadeIn) b.fadeIn = 0;
-  const split = (v) => {
-    if (!isTrack(v)) return [v, v];
-    const at = valueAt(v, local);
-    const left = v.kf.filter((k) => k.t < local - 1e-6);
-    const right = v.kf.filter((k) => k.t > local + 1e-6).map((k) => ({ ...k, t: k.t - local }));
-    const lastE = [...v.kf].reverse().find((k) => k.t <= local + 1e-6)?.e;
-    const L = left.length ? { kf: [...left, { t: local, v: at }] } : at;
-    const R = right.length ? { kf: [{ t: 0, v: at, ...(lastE ? { e: lastE } : {}) }, ...right] } : at;
-    return [L, R];
-  };
   // the second half gets a link derived from the old link and the cut frame, so picture and sound cut at the same
   // time stay linked pairwise
   if (c.link) b.link = linkAfterCut(c.link, frameOf(m, t));
-  const A = mapAnimated(a, (v) => split(v)[0]);
-  const B = mapAnimated(b, (v) => split(v)[1]);
+  const A = mapAnimated(a, (v) => splitTrack(v, local)[0]);
+  const B = mapAnimated(b, (v) => splitTrack(v, local)[1]);
   if (B.effects?.length) B.effects = B.effects.map((e) => ({ ...e, id: newId("fx") }));
   return [A, B];
+}
+
+/** Source time of a stretched composition clip (st) at clip-local time: start and end at full speed, the middle fills. */
+export function stretchTime(c, local) {
+  const { n } = c.st;
+  const fit = c.st.a + c.st.b > n ? n / (c.st.a + c.st.b) : 1;
+  const a = c.st.a * fit;
+  const b = c.st.b * fit;
+  const D = c.dur;
+  const k = a + b > D ? D / (a + b) : 1; // a clip shorter than both parts squeezes them
+  const s = a * k;
+  const e = b * k;
+  if (local <= s) return c.in + (s > 0 ? (local * a) / s : 0);
+  if (local >= D - e) return c.in + n - (e > 0 ? ((D - local) * b) / e : 0);
+  return c.in + a + ((local - s) * (n - a - b)) / (D - s - e);
+}
+
+/** The same picture with time remapping keyframes instead of stretch marks (before cutting or trimming the start). */
+export function bakeStretch(c) {
+  if (!c.st) return c;
+  const { st, ...rest } = c;
+  const k = Math.min(1, st.n / (st.a + st.b || 1), c.dur / (st.a + st.b || 1));
+  const ts = [0, st.a * k, c.dur - st.b * k, c.dur].filter((t, i, l) => !i || t > l[i - 1] + 1e-6);
+  return { ...rest, remap: { kf: ts.map((t) => ({ t, v: stretchTime(c, t) })) } };
 }
 
 /** Deterministic link id of the second halves of linked clips cut at `frame`. */
@@ -669,7 +711,7 @@ export function moveClip(m, id, { start, track: trackId } = {}) {
  * so the picture stays in place. With `ripple` the later clips of the track follow (no gap, no overwrite).
  */
 export function trimClip(m, id, edge, to, { ripple = false } = {}) {
-  const c = must(m, id);
+  const c = edge === "start" ? bakeStretch(must(m, id)) : must(m, id);
   const frame = 1 / m.fps;
   let n;
   let delta = 0; // how far the clip's end moved (ripple)
@@ -680,7 +722,7 @@ export function trimClip(m, id, edge, to, { ripple = false } = {}) {
     s = snapT(m, Math.max(0, s));
     const shift = s - c.start;
     if (!shift) return m;
-    n = mapAnimated({ ...c, dur: c.dur - shift, start: ripple ? c.start : s }, (v) => retime(v, { shift: -shift }));
+    n = mapAnimated({ ...c, dur: c.dur - shift, start: ripple ? c.start : s }, (v) => (shift > 0 ? splitTrack(v, shift)[1] : retime(v, { shift: -shift })));
     if (c.in !== undefined) n.in = Math.max(0, c.in + shift * c.speed);
     delta = ripple ? -shift : 0;
   } else {
@@ -706,6 +748,25 @@ export function splitClip(m, id, t) {
   if (at <= c.start + 1e-6 || at >= clipEnd(c) - 1e-6) return { model: m, id: null };
   const [a, b] = cutAt(m, c, at);
   return { model: { ...m, clips: { ...m.clips, [a.id]: a, [b.id]: b } }, id: b.id };
+}
+
+/**
+ * Copies refer to copies: rewrites what the clips `ids` point at (parent, stick, hug, matte) with `map` (old id → new
+ * id); references to clips that are not in the sequence are dropped.
+ */
+export function remapRefs(m, ids, map) {
+  const clips = { ...m.clips };
+  const to = (id) => map.get(id) || (clips[id] ? id : null);
+  for (const id of ids) {
+    const { parent, stick, hug, matte, ...c } = clips[id];
+    if (parent && to(parent)) c.parent = to(parent);
+    if (stick && to(stick.to)) c.stick = { ...stick, to: to(stick.to) };
+    if (matte && to(matte.clip)) c.matte = { ...matte, clip: to(matte.clip) };
+    const list = hug?.to.map(to).filter(Boolean);
+    if (list?.length) c.hug = { ...hug, to: list };
+    clips[id] = c;
+  }
+  return { ...m, clips };
 }
 
 /** Splits every clip under `t` (optionally only on some tracks). Returns the ids of the new halves. */
@@ -824,7 +885,7 @@ export function slipClip(m, id, delta) {
 
 /** Changes the speed of a clip; the duration follows (and with `ripple` the later clips of the track too). */
 export function setSpeed(m, id, speed, { ripple = false } = {}) {
-  const c = must(m, id);
+  const c = bakeStretch(must(m, id));
   if (c.speed === undefined) throw new Error("Only video, audio and composition clips have a speed.");
   const s = clamp(num(speed, 1), 0.05, 20);
   const dur = Math.max(1 / m.fps, snapT(m, (c.dur * c.speed) / s));
@@ -848,13 +909,15 @@ export function duplicateClips(m, ids, at = null) {
   let next = m;
   const out = [];
   const links = new Map();
+  const ids2 = new Map();
   for (const c of src) {
     const link = c.link ? links.get(c.link) || links.set(c.link, newId("l")).get(c.link) : undefined;
     const r = addClip(next, { ...c, id: undefined, link, start: base + (c.start - first), effects: c.effects.map((e) => ({ ...e, id: undefined })) });
     next = r.model;
     out.push(r.id);
+    ids2.set(c.id, r.id);
   }
-  return { model: next, ids: out };
+  return { model: remapRefs(next, out, ids2), ids: out };
 }
 
 // ---------------------------------------------------------------------------------------------- animation and effects
@@ -866,11 +929,11 @@ function propRef(c, path) {
     if (c[path] === undefined && !(path === "remap" && TIMED_TYPES.includes(c.type)) && !optional) throw new Error(`A ${c.type} clip has no “${path}” property.`);
     return { get: () => c[path] ?? (optional ? OPTIONAL_ANIMATABLE[path] : undefined), set: (v) => ({ ...c, [path]: v }) };
   }
-  const nm = /^(crop|mask|text|shape)\.(\w+)$/.exec(path);
+  const nm = /^(crop|mask|text|shape|rep|mp)\.(\w+)$/.exec(path);
   if (nm && NESTED_ANIMATABLE[nm[1]].includes(nm[2])) {
     const [, obj, key] = nm;
     if (!c[obj]) throw new Error(`A ${c.type} clip has no “${obj}”${obj === "mask" ? " (add a mask first)" : ""}.`);
-    return { get: () => c[obj][key], set: (v) => ({ ...c, [obj]: { ...c[obj], [key]: v } }) };
+    return { get: () => c[obj][key] ?? NESTED_DEFAULT[key], set: (v) => ({ ...c, [obj]: { ...c[obj], [key]: v } }) };
   }
   const m = /^fx:([\w-]+):([\w-]+)$/.exec(path);
   const fx = m && c.effects.find((e) => e.id === m[1]);
@@ -920,10 +983,10 @@ export function removeEffect(m, id, fxId) {
 }
 
 /** Sets or clears (`type` = null) the transition at a clip's "in" or "out" edge. */
-export function setTransition(m, id, edge, type, dur = 0.5) {
+export function setTransition(m, id, edge, type, dur = 0.5, color = null) {
   const c = must(m, id);
   if (c.type === "audio") throw new Error("Audio clips use fadeIn and fadeOut instead of transitions.");
-  const tr = type ? normTransition({ type, dur: Math.min(dur, c.dur) }) : null;
+  const tr = type ? normTransition({ type, dur: Math.min(dur, c.dur), color, under: edge !== "out" && !ALONE_TRANSITIONS.includes(type) }) : null;
   if (type && !tr) throw new Error(`“${type}” is not a transition. Use one of: ${TRANSITION_TYPES.join(", ")}.`);
   return { ...m, clips: { ...m.clips, [id]: { ...c, [edge === "out" ? "tout" : "tin"]: tr } } };
 }
@@ -1173,7 +1236,8 @@ export function embedMedia(m, ids = null) {
 /** Removes a media item and every clip that uses it (in all sequences). */
 export function removeMedia(m, id) {
   if (!m.media[id]) return m;
-  const strip = (clips) => Object.fromEntries(Object.entries(clips).filter(([, c]) => c.media !== id));
+  const plain = ({ pic: _p, picFit: _f, ...shape }) => shape;
+  const strip = (clips) => Object.fromEntries(Object.entries(clips).filter(([, c]) => c.media !== id).map(([k, c]) => [k, c.shape?.pic === id ? { ...c, shape: plain(c.shape) } : c]));
   const { [id]: _g, ...media } = m.media;
   const { [id]: _a, ...analysis } = m.analysis || {};
   const { [id]: _l, ...links } = m.links || {};

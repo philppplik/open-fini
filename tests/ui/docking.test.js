@@ -325,7 +325,7 @@ test("the Code, Scene, Office and Vibe studios open with today's arrangement", (
   assert.deepEqual(groups(code).map((g) => [g.region, g.panels.length]), [["left", 7], ["right", 3], ["bottom", 3]]);
   assert.deepEqual(dockDef("code").closed, ["code-problems", "code-console", "code-terminal"]);
   const scene = baseLayout("scene", dockDef("scene"), {});
-  assert.deepEqual(groups(scene).map((g) => [g.region, g.panels]), [["left", ["scene-media", "scene-effects"]], ["right", ["scene-inspector"]]]);
+  assert.deepEqual(groups(scene).map((g) => [g.region, g.panels]), [["left", ["scene-media", "scene-templates", "scene-effects"]], ["right", ["scene-inspector"]]]);
   assert.equal(scene.regions.left.size, 232);
   const board = baseLayout("office:board", dockDef("office:board"), {});
   assert.deepEqual(groups(board).map((g) => g.panels), [["board-comments", "board-outline", "board-properties", "board-library"]]);
