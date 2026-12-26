@@ -9,6 +9,7 @@ import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { getMask, setMask, paintTarget } from "../../core/pixel.js";
+import { toolTarget } from "./pixel-target.js";
 import { Mask } from "../../engine/pixel/index.js";
 import { brushBar } from "./pixel-paint.js";
 
@@ -69,6 +70,7 @@ export class PatchImpl {
   pointerDown(e) {
     if (this.working) return;
     if (this.#inside(e)) {
+      if (!toolTarget(this.app, e)) return;
       const b = getMask(this.app).bounds(128);
       this.drag = { x: e.x, y: e.y, dx: 0, dy: 0, b };
     } else this.pts = [e.x, e.y];
@@ -146,8 +148,9 @@ export class ObjectEraserImpl {
   }
   pointerDown(e) {
     if (this.working) return;
-    const tg = paintTarget(this.app, { create: false });
-    if (!tg || tg.isMask) return this.app.toast("Select a pixel layer first.", "warning");
+    const tg = toolTarget(this.app, e);
+    if (!tg) return;
+    if (tg.isMask) return this.app.toast("Select a pixel layer first.", "warning");
     this.pts = [e.x, e.y];
     this.size = this.app.brush.size;
     this.app.requestOverlay();

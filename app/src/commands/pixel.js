@@ -8,7 +8,7 @@ import { loadPixelEngine, pixelEngineNow } from "../engine/pixel/registry.js";
 import { effectMenu } from "../engine/pixel/effects-catalog.js";
 import { fitSubpath } from "../engine/vector/fit.js";
 import { addNodes, topLevelSelection } from "../core/ops.js";
-import { setMask, getMask, paintTarget, layerSpaceMask, commitPixelEdit, newPixelLayer, addLayerMask, removeLayerMask } from "../core/pixel.js";
+import { setMask, getMask, paintTarget, layerSpaceMask, commitPixelEdit, filledAll, newPixelLayer, addLayerMask, removeLayerMask } from "../core/pixel.js";
 import { addEffectLayer, mergeDown, rasterizeToLayer, rasterizeNodes, flattenPage } from "../core/raster.js";
 import { promptDialog, openDialog } from "../ui/dialogs.js";
 import { numField, selectField, switchField } from "../ui/controls.js";
@@ -140,6 +140,7 @@ export function registerPixelCommands(app) {
       t.ctx.fillRect(0, 0, W, H);
     }
     commitPixelEdit(a, t, { x: 0, y: 0, before, after: t.ctx.getImageData(0, 0, W, H) }, "Fill");
+    if (!sel && !t.isMask) filledAll(a, t.node, before.data.some((v, i) => i % 4 === 3 && v));
     a.doc.touch(t.node);
     a.requestRender();
   });

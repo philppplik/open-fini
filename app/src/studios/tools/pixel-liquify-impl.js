@@ -1,6 +1,7 @@
 // Liquify (loaded on demand, see lazy-pixel-tool.js).
 import { Liquify } from "../../engine/pixel/index.js";
-import { paintTarget, toLayer, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, commitPixelEdit } from "../../core/pixel.js";
+import { toolTarget } from "./pixel-target.js";
 import { PixelToolImpl } from "./lazy-pixel-tool.js";
 
 export class LiquifyImpl extends PixelToolImpl {
@@ -21,9 +22,9 @@ export class LiquifyImpl extends PixelToolImpl {
     else this.reset();
   }
 
-  #begin() {
-    const t = paintTarget(this.app);
-    if (!t || t.locked) return null;
+  #begin(e) {
+    const t = toolTarget(this.app, e);
+    if (!t) return null;
     const W = t.canvas.width;
     const H = t.canvas.height;
     const src = t.ctx.getImageData(0, 0, W, H);
@@ -33,7 +34,7 @@ export class LiquifyImpl extends PixelToolImpl {
   }
 
   pointerDown(e) {
-    const s = this.session || this.#begin();
+    const s = this.session || this.#begin(e);
     if (!s) return;
     this.last = toLayer(s.t, e.x, e.y);
     this.moved = false;

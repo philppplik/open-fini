@@ -18,7 +18,8 @@ import { t, N_ } from "../../i18n/index.js";
 import { buildPageDL } from "../../engine/dl.js";
 import { renderToCanvas } from "../../engine/backends/canvas.js";
 import { ctx2d, createCanvas } from "../../core/doc.js";
-import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, layerSpaceMask } from "../../core/pixel.js";
+import { toolTarget, commitTarget, dropTarget } from "./pixel-target.js";
 
 const ACCENT = "#8b7cf6";
 const DIRS = ["l", "r", "t", "b"];
@@ -536,8 +537,8 @@ export class PixelMeshSession {
       this.editor.pointerDown(e);
       return;
     }
-    const tg = paintTarget(this.app);
-    if (!tg || tg.locked) return;
+    const tg = toolTarget(this.app, e, { create: "over" });
+    if (!tg) return;
     this.t = tg;
     const p = toLayer(tg, e.x, e.y);
     this.creating = { p0: p, p1: p, e0: [e.x, e.y], e1: [e.x, e.y] };
@@ -560,6 +561,7 @@ export class PixelMeshSession {
     const w = Math.abs(c.p1[0] - c.p0[0]);
     const hgt = Math.abs(c.p1[1] - c.p0[1]);
     if (w < 4 || hgt < 4) {
+      dropTarget(this.app, this.t);
       this.app.requestOverlay();
       return;
     }
@@ -620,7 +622,7 @@ export class PixelMeshSession {
     const tg = this.t;
     if (this.mesh && tg) {
       const after = tg.ctx.getImageData(0, 0, tg.canvas.width, tg.canvas.height);
-      commitPixelEdit(this.app, tg, { x: 0, y: 0, before: this.before, after }, t("Mesh Gradient"));
+      commitTarget(this.app, tg, { x: 0, y: 0, before: this.before, after }, t("Mesh Gradient"));
       this.app.doc.touch(tg.node);
       this.app.requestRender();
     }
@@ -633,6 +635,7 @@ export class PixelMeshSession {
     if (this.mesh && tg && this.before) {
       tg.ctx.putImageData(this.before, 0, 0);
       this.app.doc.touch(tg.node);
+      dropTarget(this.app, tg);
       this.app.requestRender();
     }
     this.reset();

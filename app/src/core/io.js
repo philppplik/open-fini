@@ -194,6 +194,7 @@ export async function openImageAsDocument(app, file) {
   doc.saved = true;
   app.setStudio("pixel");
   app.openDoc(doc);
+  app.select([node]); // the tools work on the photo at once
   requestAnimationFrame(() => app.cv?.fitPage());
   return doc;
 }
