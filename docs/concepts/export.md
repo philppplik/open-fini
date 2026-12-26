@@ -286,7 +286,7 @@ The dialog says "Needs the desktop app" at the option, never after pressing *Exp
 | EX4 | Several outputs, names, repeat, queue, marks on objects | `core/export-jobs.js`, `ui/panels/` | EX1, #265 | Work goes on during a film export; same files again with one key | M |
 | EX5 | Picture engines: WebP, AVIF, PNG, JPEG, animation | `engine/export/`, `scripts/vendor.mjs`, WebAssembly packs | EX1 | Smaller than the browser at equal visual difference on 20 test pictures, numbers in the pull request | L |
 | EX6 | Print 1: outlines, overprint, spot tints, plate preview, ink | `engine/backends/pdf.js`, `engine/color/` | EX3 | Files opened in two foreign readers show plates and overprint | L |
-| EX7 | Tagged PDF and PDF/A | `engine/backends/pdf.js`, `engine/office/` | EX1 | Test program passes for ten documents; screen reader order tried | L, two parts |
+| EX7 | Tagged PDF ([accessible-pdf.md](accessible-pdf.md), AP1 to AP3) and PDF/A | `engine/backends/pdf.js`, `engine/office/` | EX1 | Test program passes for ten documents; screen reader order tried | L, two parts |
 | EX8 | Video options, loudness, captions, chapters, versions | `scene/export.js`, `mux.js`, `audio.js` | EX2, #268 | Values read back by an independent program; loudness ±0.5 LU | L |
 | EX9 | Native encoders, HEVC, AV1, 10 bit, pieces on disk; own encoder for VP9 or AV1 and Opus | new `src-tauri/crates/of-media` | EX8 | 10 minutes 1080p on Windows and macOS faster than WebCodecs, sound in time | L, two parts |
 | EX10 | FFmpeg of the user | process host, `scene/` | EX9 | Never called without choice; missing program explained | M |

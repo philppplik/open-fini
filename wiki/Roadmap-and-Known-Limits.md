@@ -16,6 +16,12 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/photo-raw.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/photo-raw.md): RAW photos, professional light editing and a photo library in Pixel.
 - [docs/concepts/field-research.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/field-research.md): how we test with AI models and people, and what the results may claim.
 - [docs/concepts/ideas-backlog.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/ideas-backlog.md): the growing list of approved and proposed ideas.
+- [docs/concepts/playable-world.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/playable-world.md): fall, snap, walk and play in World, without code.
+- [docs/concepts/packaging-3d.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/packaging-3d.md): flat design, folded box, cutting file and product picture.
+- [docs/concepts/project-brain.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/project-brain.md): what the project is about, visible, editable and left out when sharing.
+- [docs/concepts/accessible-pdf.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/accessible-pdf.md): structure, reading order, checks and what we do not claim.
+- [docs/concepts/print-check.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/print-check.md): ready for print or not, with repairs, and pages from a table.
+- [docs/concepts/vector-live.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/vector-live.md): repeat, mirror, wheel and variable stroke width.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
