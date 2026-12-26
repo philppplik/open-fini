@@ -158,6 +158,20 @@ export const journeys = [{
     });
     j.equal(kept, { all: [true, true, true], covered: [true, true, true, true] }, "no picture is decoded again, none starts empty");
 
+    // a picture as the background fills the slide and goes with it
+    j.equal(await j.eval(async () => {
+      const v = window.openfini.officeUI;
+      const M = await import("/src/office/slides/model.js");
+      v.commit("Background", M.updateSlide(v.deck, v.deck.slides[1].id, { background: { media: Object.keys(v.deck.media)[0] } }));
+      const seen = [];
+      for (const n of [1, 0]) {
+        v.goTo(v.deck.slides[n].id);
+        const css = getComputedStyle(v.canvas);
+        seen.push(css.backgroundImage.includes("blob:"), css.backgroundSize.split(", ").every((x) => x === "100% 100%"));
+      }
+      return seen;
+    }), [true, true, false, true], "the background picture");
+
     const edits = await record(j, () => j.eval(async () => {
       const v = window.openfini.officeUI;
       const M = await import("/src/office/slides/model.js");

@@ -211,7 +211,7 @@ export function updateSlideNode(el, deck, slide, urls, { hints = false, fresh = 
   const back = JSON.stringify([deck.size, slide.background?.color || deck.theme.bg, media && urls.url(deck, media)]);
   if (back !== d.back) {
     d.back = back;
-    Object.assign(el.style, { width: `${deck.size.w}px`, height: `${deck.size.h}px`, background: slide.background?.color || deck.theme.bg });
+    Object.assign(el.style, { width: `${deck.size.w}px`, height: `${deck.size.h}px`, backgroundColor: slide.background?.color || deck.theme.bg, backgroundImage: "" });
     el.dataset.back = media || "";
     if (media) urls.back(el, deck, media);
   }
@@ -259,7 +259,7 @@ function keepPicture(from, to) {
 /** A slide scaled into a box of `width` px (thumbnails, sorter, presenter preview). */
 export function scaledSlide(deck, slide, urls, width) {
   const s = width / deck.size.w;
-  const inner = slideNode(deck, slide, urls);
+  const inner = slideNode(deck, slide, (width <= 320 && urls?.thumbs) || urls);
   inner.style.transform = `scale(${s})`;
   inner.style.transformOrigin = "0 0";
   return h("div.of-sl-scaled", { style: { width: `${width}px`, height: `${Math.round(deck.size.h * s)}px` } }, inner);
