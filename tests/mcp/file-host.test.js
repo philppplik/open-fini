@@ -109,6 +109,7 @@ test("a website: files are read, edited and undone", async () => {
   assert.ok(r.ok, r.text);
   const after = await readOfini(new Uint8Array(readFileSync(path)), "p");
   assert.equal(after.doc.web.text("about.html"), "<h1>About</h1>");
+  assert.match((await call("get_state")).text, /"saved":\s*true/);
   const u = await call("undo_my_changes");
   assert.ok(u.ok, u.text);
   assert.equal((await readOfini(new Uint8Array(readFileSync(path)), "p")).doc.web.files.has("about.html"), false);

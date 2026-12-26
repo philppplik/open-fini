@@ -133,3 +133,21 @@ test("a sheet called like its file, and a shape inside a rectangle", async () =>
   await add({ name: "Badge", parentId: card.id });
   assert.deepEqual(layers(app).map((n) => n.name), ["Card", "Badge"]);
 });
+
+test("transform_layers moves what has no height, and says what it left out", async () => {
+  const app = fakeApp();
+  const chat = new VibeHub(app).active;
+  chat.runId = "r1";
+  const tools = await chat.toolList();
+  const run = (name, a) => tools.find((t) => t.name === name).run(a);
+  const line = await run("add_shape", { type: "line", x: 10, y: 20, w: 100, h: 0 });
+  const box = await run("add_shape", { type: "rect", x: 0, y: 0, w: 10, h: 10 });
+  const node = (id) => layers(app).find((n) => n.id === id);
+  const y = node(line.id).m[5];
+  assert.equal((await run("transform_layers", { ids: [line.id], dy: 30 })).notDone, undefined);
+  assert.equal(node(line.id).m[5], y + 30);
+  node(box.id).locked = true;
+  const r = await run("transform_layers", { ids: [box.id], dx: 5 });
+  assert.equal(r.ok, false);
+  assert.match(r.notDone[0].why, /locked/);
+});

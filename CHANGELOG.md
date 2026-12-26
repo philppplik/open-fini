@@ -17,7 +17,8 @@ All notable changes to OpenFini are documented here. The format follows
   in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
   failed twice in the same way is not repeated.
 - A table or text with an `index` but no `position` goes there and not to the end of the document.
-- `ofini mcp --file` can check a website for problems without the app, and says what it could not check.
+- `ofini mcp --file` can check a website for problems without the app, and says what it could not check. It also says that a change is saved.
+- The assistant can move lines and texts without a height, and says which layers it left out, for example locked ones.
 - **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
   picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
 - When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.

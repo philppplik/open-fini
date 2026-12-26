@@ -184,6 +184,7 @@ export async function createDocumentHost({ path, write = false, cwd = process.cw
       if (version(id) === saved && !comments) return;
       if (stampOf() !== stamp) throw new Error(`${name} was changed by somebody else in this moment. It was not overwritten; call get_state and repeat your change.`);
       cur.save();
+      cur.doc.saved = true; // get_state says so: the file on disk is up to date
       saved = version(id);
       stamp = stampOf();
     },

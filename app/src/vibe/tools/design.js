@@ -244,11 +244,21 @@ export function designTools(app, ctx) {
     }, ["ids"], (a) => {
       const nodes = nodesById(app, a.ids);
       const doc = app.doc;
+      const left = [];
       doc.tx("AI: Transform", () => {
         for (const n of nodes) {
-          if (n.locked) continue;
+          const skip = (why) => left.push({ id: n.id, why });
+          if (n.locked) {
+            skip("locked: nothing was changed; ask the person before unlocking it");
+            continue;
+          }
           const b = pageBounds(n);
-          if (!b || !b.w || !b.h) continue;
+          if (!b) {
+            skip("it has no place on the page: nothing was changed");
+            continue;
+          }
+          // a line, or a text that nobody has measured yet: it can move and turn, but not grow in that direction
+          if ((!b.w && (a.w !== undefined || a.scale)) || (!b.h && (a.h !== undefined || a.scale))) skip(`its ${b.w ? "height" : "width"} is 0 or not measured, so that size was not changed`);
           let nw = a.w ?? b.w;
           let nh = a.h ?? b.h;
           if (a.scale) {
@@ -257,7 +267,7 @@ export function designTools(app, ctx) {
           }
           const nx = (a.x ?? b.x) + (a.dx ?? 0);
           const ny = (a.y ?? b.y) + (a.dy ?? 0);
-          let D = mul(translate(nx, ny), mul(scaleM(nw / b.w, nh / b.h), translate(-b.x, -b.y)));
+          let D = mul(translate(nx, ny), mul(scaleM(b.w ? nw / b.w : 1, b.h ? nh / b.h : 1), translate(-b.x, -b.y)));
           if (a.rotate) D = mul(rotateAbout((a.rotate * Math.PI) / 180, nx + nw / 2, ny + nh / 2), D);
           const P = n._parent ? worldMatrix(n._parent) : [1, 0, 0, 1, 0, 0];
           const Pi = invert(P);
@@ -265,7 +275,7 @@ export function designTools(app, ctx) {
           doc.set(n, { m: mul(Pi, mul(D, mul(P, n.m))) }, "AI: Transform");
         }
       });
-      return { ok: true, layers: nodes.map((n) => nodeInfo(app, n, { maxDepth: 0 })) };
+      return { ok: left.length < nodes.length, ...(left.length && { notDone: left }), layers: nodes.map((n) => nodeInfo(app, n, { maxDepth: 0 })) };
     }),
 
     tool("group_layers", "Groups layers into a named group; returns the group id.", { ids: S.ids(), name: S.str("Group name") }, ["ids"], (a) => {
