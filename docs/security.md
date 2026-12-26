@@ -275,6 +275,10 @@ powerful thing the assistant can do, so the rules are stricter than for any othe
 - **No typing into sign-in or payment windows** (judged by the window title: a heuristic).
 - **Caller check.** The commands are in a capability of the main window only (`capabilities/computer-use.json`) and
   check the calling window's label again; the indicator window may only read the status, pause, resume and stop.
+  A second app window asks the main window, which passes on a short list of calls and checks again that a person
+  approved the action or that the session allows it ([more than one window](vibe-computer-use.md#more-than-one-window)).
+  Code that already runs in OpenFini's own pages could claim an approval, as it could in the main window; the grant,
+  the limits and the deny list are checked natively in both cases.
 - **Action log.** Every grant, screenshot and action is appended to `computer-use-audit.jsonl`; screenshots and typed
   text are never written to it.
 

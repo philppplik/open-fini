@@ -91,6 +91,28 @@ a policy with several layers rather than a detector:
   (User Interface Privilege Isolation drops the input); OpenFini detects elevated windows and says so instead of
   failing silently. OpenFini does not ship an elevated helper.
 
+## More than one window
+
+Only the main window has the permission for computer use and the MCP server. A second window (*New Window*, *Move
+Document to New Window*) runs the whole app with its own assistant, so it asks the main window over a channel inside
+the app (`app/src/platform/native-door.js`), and the main window makes the call. The main window lets only these pass:
+status, asking for a session, looking, pause, stop, and actions that a person approved or that the running session
+allows without asking. Resuming, the app lists, the action log and everything about the MCP server stay in the main window; in a second
+window their settings pages offer *Open in the main window*. No capability is wider because of this. When the main
+window is closed or does not answer within five seconds, the second window says so.
+
+## When something is refused
+
+Refusals of the desktop side are read in one place (`app/src/platform/native-refusal.js`). A person sees what was
+refused, by whom (OpenFini, their own setting, Windows, macOS, a rule of the computer) and one button that helps. The
+assistant gets the same reason, the original text and a line `Refusal: {"code", "by", "retry"}`; with `retry: false` it is
+told not to send the call again until the person has solved it.
+
+**Test computer use and MCP** on the settings pages *Computer use* and *MCP server* tries: the desktop side, the
+switch, your permission (the usual system dialog, for one minute), one small screenshot that is thrown away, a mouse move to where the
+pointer already is, and starting the MCP server. It ends the session and the server again when it started them, and
+lists agents that are blocked or paused.
+
 ## Tools
 
 One tool with the common computer-use action schema, plus an information tool (group *Computer use*):

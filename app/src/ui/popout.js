@@ -335,6 +335,8 @@ function installPrefSync(app) {
 
 export function installWindowing(app) {
   installPrefSync(app);
+  // other windows ask this one for what only the main window may do (platform/native-door.js)
+  if (platform.isDesktop && new URLSearchParams(location.search).get("popout") === null) import("../platform/native-door.js").then((m) => m.serveDoor(app));
   if (typeof BroadcastChannel === "undefined") return;
   channel = new BroadcastChannel(CHANNEL);
   channel.onmessage = (ev) => {

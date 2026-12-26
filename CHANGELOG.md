@@ -7,6 +7,8 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **A refused action says what helps**: when OpenFini, Windows, macOS or a rule of the computer refuses something the assistant wants to do, you see in plain words what was refused and by whom, with a button to the right place ([guide](docs/vibe-computer-use.md#when-something-is-refused)). The assistant gets the same reason and stops repeating the call.
+- **Test computer use and MCP** (*Settings ▸ Artificial intelligence ▸ Computer use* or *MCP server*) tries each step and names what is missing.
 - **The pointer of the assistant** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)) travels live through the interface: to the tool or panel that belongs to an action, then to the object. It leaves while the assistant still writes the step, keeps up with quick work, and new objects come in together with it. When several helpers work at the same time, each has a pointer with its own color and name.
 - **Scene Studio: animated templates and single assets** ([guide](docs/scene-studio.md#templates)): 34 templates on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German, from cut paper, a line that draws a whole trip and a departure board to short animations with a cat, a train and a whale; and 27 single assets (figures, drawn arrows and rings, speech bubbles, stickers, counters, charts) to add to any film. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
 - **Scene Studio: the assistant designs** ([guide](docs/scene-studio.md#assistant)): ten new tools use the templates and fill them in, make templates of your compositions, animate text per letter or word, draw paths, build charts, repeat layers and use mattes and motion paths; three new skills cover videos from templates, data stories and drawn animations.
@@ -21,6 +23,7 @@ All notable changes to OpenFini are documented here. The format follows
 - **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
 
 ### Fixed
+- **Computer use in a second window** (*New Window*, *Move Document to New Window*) failed with "not allowed by ACL". The second window now asks the main window, which keeps permission, pause and stop. A second window no longer tries to start the MCP server, and its settings page leads to the main window.
 - **Far fewer failed steps of the assistant**: numbers, lists and fields that nearly fit are put right instead of refused, for example
   in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
   failed twice in the same way is not repeated.
