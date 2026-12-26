@@ -13,7 +13,7 @@ export function letter(t) {
     p(t("To everyone on the harbor road", "An alle in der Hafenstraße")),
     { type: "heading", level: 1, text: t("On 1 May we open. You are invited.", "Am 1. Mai machen wir auf. Du bist eingeladen.") },
     p(t("Dear neighbors,", "Liebe Nachbarinnen und Nachbarn,")),
-    p(t("The old boathouse at the end of the jetty is becoming a café. The doors open at 9 am, and the first cinnamon bun is on us.", "aus dem alten Bootshaus am Ende des Stegs wird ein Café. Um 9 Uhr geht die Tür auf, und die erste Zimtschnecke geht auf uns.")),
+    p(t("The old boathouse at the end of the jetty is becoming a café. The doors open at 9\u00a0am, and the first cinnamon bun is on us.", "aus dem alten Bootshaus am Ende des Stegs wird ein Café. Um 9 Uhr geht die Tür auf, und die erste Zimtschnecke geht auf uns.")),
     p(t("There will be some hammering in the week before. We stop at 6 pm every day. If it gets too loud anyway, please knock.", "In der Woche davor wird noch gehämmert. Um 18 Uhr ist jeden Tag Schluss. Wenn es trotzdem zu laut wird, klopf bitte an.")),
     p(t("This is what you will find from May:", "Das findest du ab Mai:")),
     { type: "bullet", text: t("Coffee, buns and a proper breakfast, every day from 9 am", "Kaffee, Schnecken und ein ordentliches Frühstück, täglich ab 9 Uhr") },
@@ -45,7 +45,7 @@ export function letter(t) {
     const last = b.length - 1;
     const image = (media, width, height, props) => ({ type: "paragraph", style: "Normal", props, runs: [{ type: "image", media, width, height, alt: "" }] });
     m.blocks = b.map((x, i) => i === 0 ? { ...x, style: "Title" }
-      : i === 1 ? { ...x, style: "Subtitle" } : i === last ? { ...x, style: "Title", props: { spaceBefore: 6 }, runs: x.runs.map((r) => ({ ...r, i: true, font: "${DISPLAY}", size: 20 })) } : x);
+      : i === 1 ? { ...x, style: "Subtitle" } : i === 10 ? { ...x, props: { ...x.props, spaceAfter: 14 } } : i === last ? { ...x, style: "Title", props: { spaceBefore: 6 }, runs: x.runs.map((r) => ({ ...r, i: true, font: "${DISPLAY}", size: 20 })) } : x);
     m.blocks = [image("mark", 46, 60, { spaceAfter: 8 }), ...m.blocks, image("harbor", 421, 115.775, { spaceBefore: 26, spaceAfter: 0 })];
     commitOffice(openfini.doc, "Letter", m);
   }
@@ -102,7 +102,7 @@ export function slides(t) {
     [t("March", "März"), t("Floor, walls, lamps", "Boden, Wände, Lampen")],
     ["April", t("Kitchen, tasting,\nfirst posters", "Küche, Probeessen,\nerste Plakate")],
     [t("Last week", "Letzte Woche"), t("Letters to\nthe neighbors", "Briefe an\ndie Nachbarn")],
-    [t("1 May", "1. Mai"), t("Open from 9 am", "Offen ab 9 Uhr")],
+    [t("1 May", "1. Mai"), t("Open from\\n9 am", "Offen ab\\n9 Uhr")],
   ];
   const deck = [
     { background: { media: "island" }, elements: [
@@ -176,13 +176,13 @@ export function prototype(t) {
     p, h2 { margin: 0; }
     h2 { font-family: ${DISPLAY}; font-weight: 400; font-size: 27px; line-height: 32px; }
     .b { padding: 18px 24px; border-radius: 32px; background: ${C.coral}; color: ${C.night}; font-size: 20px; font-weight: 700; text-align: center; }
-    .n { background: ${C.night}; color: ${C.cream}; }
     .o { background: transparent; color: ${C.cream}; border: 2px solid ${C.cream}; }
     .g { flex: 1; }
     .r { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid ${C.line}; }
     .r b { font-weight: 700; }
     .w { display: flex; gap: 10px; }
     .k { flex: 1; padding: 16px 0; border-radius: 16px; background: ${C.paper}; text-align: center; font-weight: 700; }
+    .n { background: ${C.night}; color: ${C.cream}; }
     .big { font-family: ${DISPLAY}; font-size: 150px; line-height: 150px; }
   </style>`;
   const price = (p) => t(`€${p}`, `${p.replace(".", ",")} €`);

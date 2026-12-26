@@ -368,7 +368,7 @@ function drawCartesian(P, chart, data0, area, fs, th, colorOf, pal, varyColors) 
     cats.forEach((c, i) => {
       if (i % catSkip) return;
       const p = catAt(i);
-      if (horizontal) P.text(truncate(P, c, size, plot.x - area.x - fs * 1.2 - (o.yTitle ? fs * 1.7 : 0)), plot.x - fs * 0.5, p + size * 0.35, { size, color: th.muted, anchor: 'end' });
+      if (horizontal) P.text(truncate(P, c, size, plot.x - area.x - fs * 0.7 - (o.yTitle ? fs * 1.7 : 0)), plot.x - fs * 0.5, p + size * 0.35, { size, color: th.muted, anchor: 'end' });
       else if (catRotate) P.text(c, p + fs * 0.3, plot.y + plot.h + fs * 1.1, { size, color: th.muted, anchor: 'end', rotate: catRotate });
       else P.text(c, p, plot.y + plot.h + fs * 1.4, { size, color: th.muted, anchor: 'middle' });
     });

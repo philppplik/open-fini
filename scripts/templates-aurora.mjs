@@ -53,7 +53,7 @@ async function open(browser, base, { studio, w = 1440, h = 900, dpr = 1, lang = 
   await s("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile: false });
   await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
   await s("Page.navigate", { url: `${base}/?studio=vector&notour` });
-  await waitFor(s, "window.openfini && !document.querySelector('.of-splash')");
+  await waitFor(s, "window.openfini && !document.querySelector('.of-splash')", 90000);
   await evaluate(s, `(async () => { openfini.setPref("theme", "light"); openfini.setPref("language", ${JSON.stringify(lang)}); openfini.setPref("labsWorld", true); openfini.setPref("labsProto", true);
     await Promise.all(["400 20px Domitian", "italic 400 20px Domitian", "600 20px Inter"].map((f) => document.fonts.load(f))); openfini.setStudio(${JSON.stringify(studio)}); })()`);
   page.run = (code, files = {}) => evaluate(s, `(async () => { ${HELPERS(files)} ${code} })()`);
@@ -143,7 +143,7 @@ async function main() {
     browser = await launchBrowser(GPU);
     enc = await encoder(browser, base);
   };
-  const step = async (name, work, ms = 45000) => {
+  const step = async (name, work, ms = 120000) => {
     for (let round = 1; ; round++) {
       try { return await within(ms, work()); } catch (err) {
         if (round === 3) throw err;

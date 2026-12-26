@@ -50,7 +50,7 @@ export function map(l) {
   <path d="M516 560q20 26 44 0l-4 24q-18 12-36 0z" fill="#3c5bd0"/>
   <g transform="translate(120 366)"><path d="M-40 14H44L30 38H-28Z" fill="${C.coral}"/><path d="M-24-4H22V14H-24z" fill="${C.cream}"/><path d="M4-20H16V-4H4z" fill="${C.cream}"/></g>
   <path d="M118 206 282 296" stroke="${C.cream}" stroke-width="2.5" stroke-linecap="round"/>
-  ${label(118, 448, L[0])}${label(30, 190, L[1], "start")}${label(872, 432, L[2], "end")}
+  ${label(118, 448, L[0])}${label(30, 190, L[1], "start")}${label(876, 500, L[2], "end")}
   <text x="522" y="646" font-family="Domitian, Palatino, Georgia, serif" font-size="46" fill="${C.peach}">Café Aurora</text>
 </svg>
 `;
