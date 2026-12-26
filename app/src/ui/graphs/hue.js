@@ -7,7 +7,7 @@ import { fitCanvas, onResize } from "../histogram/draw.js";
 import { dropper } from "./parts.js";
 import { dress } from "./sliders.js";
 
-const KEYS = [["hue", "Hue", 180, "°"], ["saturation", "Saturation", 100, ""], ["lightness", "Lightness", 100, ""]];
+const KEYS = [["hue", "Hue", 180, "°"], ["saturation", "Saturation", 100, ""], ["lightness", N_("Lightness"), 100, ""]];
 const NAMES = { red: "Red", orange: N_("Orange"), yellow: "Yellow", green: "Green", aqua: N_("Aqua"), blue: "Blue", purple: N_("Purple"), magenta: "Magenta" };
 const PX = 12; // height of the color bar
 

@@ -15,7 +15,7 @@ import { getController } from "../histogram/panel.js";
 import { drawHistogram, seriesFor, fitCanvas, onResize } from "../histogram/draw.js";
 import { createAdjustWidget } from "../histogram/widgets.js";
 import { createFields } from "./fields.js";
-import { TASKS, iconOf } from "./list.js";
+import { TASKS, iconOf, shortName } from "./list.js";
 import { startEffect, closeEffect, keepDraft, isDraft, inUse, watchDraft } from "./session.js";
 
 const active = (app) => (app.doc && app.activeNode?.type === "adjust" ? app.activeNode : null);
@@ -64,6 +64,7 @@ export function createAdjustPanel(app) {
   const extra = effects.filter((e) => !known.has(e.id));
   const opened = new Set(); // tasks that show everything
   let query = "";
+  let usedTop = 0; // place in a long "On this picture"
   let page = null; // { node, update }
   let sig = "";
   watchDraft(app);
@@ -74,7 +75,7 @@ export function createAdjustPanel(app) {
   const canvas = h("canvas.of-adj__hist", { role: "img", "aria-label": t("Histogram of the picture") });
   const paint = () => {
     const a = ctl.result?.a;
-    drawHistogram(canvas, { series: a ? seriesFor(a, "rgb") : [], size: fitCanvas(canvas, 96) });
+    drawHistogram(canvas, { series: a ? seriesFor(a, "rgb") : [], size: fitCanvas(canvas) });
   };
   ctl.subscribe({ visible: () => canvas.isConnected && canvas.clientWidth > 0, update: paint });
   onResize(canvas, () => (ctl.result ? paint() : ctl.request(true)));
@@ -88,8 +89,19 @@ export function createAdjustPanel(app) {
     if (node) app.doc.set(node, { name, params: { ...node.params, ...fn(img) } }, name);
   }
 
+  function autoMenu() {
+    const item = (label, fn) => {
+      const m = h("sl-menu-item", t(label));
+      m.addEventListener("click", () => auto(fn, label));
+      return m;
+    };
+    return h("sl-dropdown", { hoist: true, distance: 4 },
+      h("sl-button", { slot: "trigger", size: "small", caret: true, title: t("Set tone and color from the picture") }, t("Auto")),
+      h("sl-menu", item(N_("Auto Levels"), autoLevels), item(N_("Auto Contrast"), autoContrast), item(N_("Auto Color"), autoColor)));
+  }
+
   function entry(e) {
-    const b = h("button.of-adj__item", { type: "button" }, h("sl-icon", { name: iconOf(e.id) }), h("span", t(e.label)));
+    const b = h("button.of-adj__item", { type: "button" }, h("sl-icon", { name: iconOf(e.id) }), h("span", t(shortName(e))));
     b.dataset.effect = e.id;
     b.addEventListener("click", () => startEffect(app, e.kind, e.id));
     return b;
@@ -97,7 +109,7 @@ export function createAdjustPanel(app) {
 
   function usedRow(n) {
     const eff = getEffect(n.effect.group, n.effect.id);
-    const open = h("button.of-adj__open", { type: "button", "aria-label": t("Open {name}", { name: n.name }) }, h("sl-icon", { name: iconOf(n.effect.id) }), h("span.of-adj__name", n.name === eff?.label ? t(n.name) : n.name), n.mask ? h("sl-icon", { name: "mask", title: t("Has a mask") }) : null, h("span.of-adj__pct", `${Math.round(n.opacity * 100)}%`));
+    const open = h("button.of-adj__open", { type: "button", "aria-label": t("Open {name}", { name: n.name }) }, h("sl-icon", { name: iconOf(n.effect.id) }), h("span.of-adj__name", n.name === eff?.label ? t(shortName(eff)) : n.name), n.mask ? h("sl-icon", { name: "mask", title: t("Has a mask") }) : null, h("span.of-adj__pct", `${Math.round(n.opacity * 100)}%`));
     open.addEventListener("click", () => app.select([n]));
     const eye = iconButton({ icon: n.visible ? "eye" : "eye-slash", label: n.visible ? "Hide" : "Show", onClick: () => app.doc.set(n, { visible: !n.visible }, n.visible ? "Hide" : "Show") });
     const del = iconButton({ icon: "trash", label: "Delete", onClick: () => app.doc.tx("Delete", () => app.doc.remove(n)) });
@@ -138,7 +150,13 @@ export function createAdjustPanel(app) {
         return list.append(...(hits.length ? hits.map(entry) : [h("div.of-hint", t("Nothing found."))]));
       }
       const on = used(app);
-      if (on.length) list.append(h("div.of-adj__head", h("span", t("On this picture"))), h("div.of-adj__useds", { role: "list" }, on.map(usedRow)));
+      if (on.length) {
+        const rows = h("div.of-adj__useds", { role: "list" }, on.map(usedRow));
+        rows.addEventListener("scroll", () => (usedTop = rows.scrollTop));
+        list.append(h("div.of-adj__head", h("span", t("On this picture")), on.length > 4 ? h("span.of-adj__count", String(on.length)) : null), rows);
+        rows.scrollTop = usedTop;
+        requestAnimationFrame(() => (rows.scrollTop = usedTop));
+      }
       for (const k of TASKS) {
         const all = [...k.show, ...k.more].map(find).filter(Boolean).concat(k.id === "effects" ? extra : []);
         const open = opened.has(k.id);
@@ -153,7 +171,7 @@ export function createAdjustPanel(app) {
     search.addEventListener("keydown", (e) => e.key === "Enter" && query.trim() && list.querySelector(".of-adj__item")?.click());
     const compare = holdButton(app, () => used(app), () => iconButton({ icon: "layout-split", label: "Hold to see the picture without adjustments" }));
     fill();
-    el.append(canvas, h("div.of-row.of-adj__auto", button("Auto", () => auto(autoColor, N_("Auto Color")), { title: t("Set tone and color from the picture") }), button("Levels", () => auto(autoLevels, "Auto Levels"), { title: t("Auto Levels") }), button("Contrast", () => auto(autoContrast, "Auto Contrast"), { title: t("Auto Contrast") }), h("span.grow"), compare), search, list);
+    el.append(canvas, h("div.of-row.of-adj__auto", autoMenu(), h("span.grow"), compare), search, list);
     ctl.request(true);
     paint();
   }
@@ -175,7 +193,7 @@ export function createAdjustPanel(app) {
     const set = (patch, final) => editStep(`Edit ${eff.label}`, { params: { ...node.params, ...patch } }, final);
     const params = { ...eff?.defaults, ...node.params };
 
-    const title = h("h2.of-adj__title", { title: node.name === eff?.label ? t(node.name) : node.name }, node.name === eff?.label ? t(node.name) : node.name);
+    const title = h("h2.of-adj__title", { title: node.name === eff?.label ? t(node.name) : node.name }, node.name === eff?.label ? t(shortName(eff)) : node.name);
     const eye = iconButton({ icon: "eye", label: "Show or hide this adjustment", onClick: () => doc.set(node, { visible: !node.visible }, node.visible ? "Hide" : "Show") });
     const mask = iconButton({ icon: "mask", label: "Mask: show the adjustment only in places", onClick: () => {
       if (!node.mask) return addLayerMask(app, node, app.state.pixelMask ? "selection" : "reveal");
@@ -236,14 +254,15 @@ export function createAdjustPanel(app) {
     const next = `${app.doc?.id}|${app.page?.id}|${n?.id || listSig()}|${app.studio}`;
     if (next === sig) return page?.update();
     const same = !!n === !!page; // the first level keeps its place while its list changes
-    const top = el.parentElement?.scrollTop || 0;
+    const body = el.closest(".of-dock__body");
+    const top = body?.scrollTop || 0;
     sig = next;
     page = null;
     empty(el);
     if (!app.doc) el.append(h("div.of-empty", t("Open a document to add adjustments.")));
     else if (n) detail(n);
     else home();
-    if (el.parentElement) el.parentElement.scrollTop = same ? top : 0;
+    if (body) body.scrollTop = same ? top : 0;
   }
   const soon = frameScheduler(build);
   for (const ev of ["selection", "doc", "page", "studio", "docchange"]) app.on(ev, soon);

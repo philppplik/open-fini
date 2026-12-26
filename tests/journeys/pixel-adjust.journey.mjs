@@ -190,4 +190,45 @@ export const journeys = [
       }
     },
   },
+  {
+    name: "pixel-adjust-room",
+    options: { studio: "pixel", lang: "en", view: { width: 1280, height: 720 } },
+    async run(j) {
+      await blank(j);
+      await j.run("select.none");
+      // many adjustments scroll in their own box, the choices below stay in sight
+      await j.eval(async () => {
+        const { addEffectLayer } = await import("/src/core/raster.js");
+        for (const id of ["curves", "levels", "hsl", "invert", "color-balance", "vibrance", "exposure"]) await addEffectLayer(openfini, "adjustment", id);
+        openfini.select([openfini.page.root.children[0]]);
+        openfini.dock.reveal("adjustments");
+      });
+      await j.until(() => document.querySelectorAll(".of-adj__used").length === 7, "the list");
+      const seen = await j.eval(() => { const item = document.querySelector(".of-adj__item").getBoundingClientRect(), body = document.querySelector(".of-adj").closest(".of-dock__body").getBoundingClientRect(); return { item: item.top, end: body.bottom, scrolls: document.querySelector(".of-adj__useds").scrollHeight > document.querySelector(".of-adj__useds").clientHeight }; });
+      j.ok(seen.scrolls && seen.item < seen.end, `the first choice is in sight: ${JSON.stringify(seen)}`);
+      // Auto says what it does
+      await j.eval(() => document.querySelector(".of-adj__auto sl-dropdown").show());
+      await j.settle();
+      j.equal(await j.eval(() => [...document.querySelectorAll(".of-adj__auto sl-menu-item")].map((m) => m.textContent).join()), "Auto Levels,Auto Contrast,Auto Color", "Auto menu");
+      await j.eval(() => document.querySelector(".of-adj__auto sl-menu-item").click());
+      await j.until(() => openfini.activeNode?.name === "Auto Levels", "Auto Levels is added");
+      await j.settle();
+      // Levels in a low window: Strength without scrolling
+      const low = await j.eval(() => ({ strength: document.querySelector(".of-adj__foot sl-range").getBoundingClientRect().bottom, end: document.querySelector(".of-adj").closest(".of-dock__body").getBoundingClientRect().bottom, open: document.querySelector(".of-lv__fold").open }));
+      j.ok(!low.open && low.strength <= low.end, `Strength in sight: ${JSON.stringify(low)}`);
+      await j.shot("levels");
+      // an own arrangement of the panels stays after a restart
+      const share = () => j.eval(() => +document.querySelector(".of-dock__split").getAttribute("aria-valuenow"));
+      j.equal(await share(), 66, "two thirds by default");
+      const s = await spot(j, ".of-dock__split", 0.5, 0.5);
+      await j.drag(s, { x: s.x, y: s.y - 110 });
+      const own = await share();
+      j.ok(own < 60, `moved: ${own}`);
+      await j.eval(() => new Promise((r) => setTimeout(r, 700)));
+      await j.eval(() => { setTimeout(() => location.reload(), 0); });
+      await j.eval(() => new Promise((r) => setTimeout(r, 300))).catch(() => {});
+      await j.until(() => !!document.querySelector(".of-dock__split"), "the app again", 20000);
+      j.equal(await share(), own, "the saved arrangement");
+    },
+  },
 ];

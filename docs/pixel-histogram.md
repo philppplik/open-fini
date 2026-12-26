@@ -68,13 +68,14 @@ with a line for the result.
 
 * Drag the **black**, **gray** (midtone / gamma) and **white** triangles under the graph; arrow keys move the focused
   triangle by one level (`Shift` = 10). Output black and white are the two triangles under the gradient bar.
-* Numeric fields for input black, gamma, input white, output black and output white.
+* Numeric fields for black, midtones (gamma) and white, and for output black and white. *Output levels* is folded in a
+  low window.
 * Tabs **RGB / R / G / B** edit the master or a single channel (stored in the layer's `channels`; the master and the
   channel settings are combined).
 * Eyedroppers: **black point** and **white point** use the luminosity of the clicked pixel (in a channel tab: that
   channel); the **gray point** neutralizes a color cast so the clicked color becomes gray (per-channel gamma). They
   sample the picture *below* the adjustment layer; the sample size follows *Info > Sample*. `Esc` cancels.
-* **Auto** sets black / white point and gamma from the histogram (0.1% clipping). **Reset channel** and the panel's
+* **Auto** sets black / white point and gamma from the histogram (0.1% clipping). the round arrow (reset this channel) and the panel's
   **Reset** restore defaults. A line shows how much would clip at each end.
 
 ## Interactive Curves
@@ -83,7 +84,7 @@ with a line for the result.
   `Delete` to remove it. Keys: `[` / `]` select the previous / next point, arrow keys nudge it (`Shift` = 10 levels),
   `0` to `9` set its output in steps of ten percent.
 * Tabs RGB / R / G / B, numeric *In* / *Out* fields for the selected point, presets (medium and strong contrast,
-  lighter, darker, lift shadows, faded blacks, negative), **Reset channel**, pickers for the black, gray and white point, and
+  lighter, darker, lift shadows, faded blacks, negative), the round arrow (reset this channel), pickers for the black, gray and white point, and
   one for a tone: click it in the picture and drag up or down. The histogram of the input is drawn behind the curve.
 
 ## Color wheels and color ranges
@@ -93,7 +94,7 @@ with a line for the result.
 * **Hue / Saturation / Lightness** has a graph with a point for each of eight color ranges and tabs for the three values.
   Drag a point, choose a range by its color, or click a color in the picture and drag up or down. The first swatch
   changes all colors. Ranges are stored as `ranges`, for example `{ "blue": [0, 40, -10] }`, only when used. Versions
-  before 1.4.0-beta.4 show the layer without its ranges but keep them when they save.
+  before 1.4.0-beta.4 show the layer without its ranges but keep them when they save; *Reset* there removes them.
 
 ## Other adjustments
 

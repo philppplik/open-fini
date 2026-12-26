@@ -15,3 +15,7 @@ const ICONS = {
 };
 const BY_TASK = { light: "sun", color: "palette", detail: "triangle", effects: "stars" };
 export const iconOf = (id) => ICONS[id] || BY_TASK[TASKS.find((k) => k.more.includes(id))?.id] || "stars";
+
+const SHORT = { hsl: N_("Hue / Saturation") };
+/** The name in the panel: long ones would be cut off. */
+export const shortName = (eff) => SHORT[eff.id] || eff.label;

@@ -120,6 +120,9 @@
 .of-adj__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-adj__pct { color: var(--of-text-faint); font-size: var(--of-fs-xs); font-variant-numeric: tabular-nums; }
 
+.of-adj__useds { max-height: 156px; overflow-y: auto; }
+.of-adj__count { font-weight: 400; }
+
 /* Adjust: one adjustment */
 .of-adj__keep { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 6px; background: var(--of-accent-soft); font-size: var(--of-fs-sm); }
 .of-adj__bar { display: flex; align-items: center; gap: 2px; margin: -4px -6px 0; }
@@ -127,7 +130,7 @@
 .of-adj__bar.off .of-adj__title { opacity: 0.5; }
 .of-adj__body, .of-adj__fields, .of-adj__foot { display: flex; flex-direction: column; gap: 10px; }
 .of-adj__foot { padding-top: 10px; border-top: 1px solid var(--of-border-soft); }
-.of-adj__group > summary { padding: 6px 0; font-size: var(--of-fs-xs); font-weight: 600; color: var(--of-text-dim); cursor: pointer; }
+.of-adj__group > summary, .of-lv__fold > summary { padding: 6px 0; font-size: var(--of-fs-xs); font-weight: 600; color: var(--of-text-dim); cursor: pointer; }
 .of-adj [hidden] { display: none; }
 .of-adj .of-slider sl-range { --track-color-active: var(--of-accent); --track-color-inactive: var(--of-border); }
 .of-adj .of-slider__label { flex-basis: 84px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
@@ -136,3 +139,19 @@
 .of-slider__back { flex: none; width: 18px; height: 22px; margin: 0 -4px; padding: 0; color: var(--of-text-faint); font-size: 12px; }
 .of-slider__back:hover { color: var(--of-text); }
 @media (prefers-reduced-motion: reduce) { .of-hist__tog, .of-lv__drop { transition: none; } }
+
+.of-lv__fold[open] .of-lv__out { margin-bottom: 12px; }
+.of-lv__nums { flex-wrap: nowrap; }
+.of-lv__nums > .of-num { flex: 1 1 0; padding: 0 5px; gap: 2px; }
+.of-lv__nums > .of-num:nth-child(2) { flex-grow: 1.15; }
+.of-lv__nums .of-num__label { overflow: hidden; text-overflow: ellipsis; }
+.of-lv__nums .of-num__input { min-width: 24px; flex: 1 0 24px; }
+@media (max-height: 860px) {
+  .of-lv__canvas { height: 84px; }
+  .of-lv { gap: 4px; }
+  .of-lv + *, .of-adj__foot { padding-top: 6px; }
+  .of-adj__body { gap: 6px; }
+  .of-adj__useds { max-height: 94px; } /* two and a half rows: it can be seen that there is more */
+  .of-adj .of-adj__hist { height: 68px; }
+  .of-adj { gap: 6px; }
+}

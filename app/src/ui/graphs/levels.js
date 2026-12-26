@@ -1,7 +1,7 @@
 // Levels as a graph: the histogram with black, midtone and white handles under it (see parts.js for the host).
 import { t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
-import { numField } from "../controls.js";
+import { iconButton, numField } from "../controls.js";
 import { autoLevels } from "../../engine/pixel/histogram.js";
 import { autoCorrectSuggestion, channelHistogram, displayCurve } from "../../engine/pixel/histogram-analysis.js";
 import { levelsSets, levelsParams, editLevels, eyedropperLevels, gammaToMidPos, midPosToGamma, mapHistogram, levelsLUT } from "../../engine/pixel/tone-tools.js";
@@ -18,7 +18,7 @@ export function createLevels(host, { params, set }) {
   const canvas = h("canvas.of-lv__canvas", { role: "img", "aria-label": t("Input histogram with black, midtone and white points") });
   const strip = h("div.of-lv__strip");
   const outBar = h("div.of-lv__out");
-  const clipInfo = h("div.of-hint.of-lv__clip", { "aria-live": "off" });
+  const clipInfo = h("div.of-hint.of-lv__clip", { "aria-live": "off", title: t("Filled = before, line = after") });
   const tabs = channelTabs(tab, (v) => {
     tab = v;
     refresh();
@@ -77,7 +77,7 @@ export function createLevels(host, { params, set }) {
 
   const f = {
     inBlack: numField({ label: "Black", title: t("Input black point"), value: 0, min: 0, max: 254, precision: 0, onChange: (v) => edit({ inBlack: v }) }),
-    gamma: numField({ label: "γ", title: t("Midtone gamma"), value: 1, min: 0.1, max: 5, step: 0.01, precision: 2, onChange: (v) => edit({ gamma: v }) }),
+    gamma: numField({ label: "Midtones", title: t("Midtone gamma"), value: 1, min: 0.1, max: 5, step: 0.01, precision: 2, onChange: (v) => edit({ gamma: v }) }),
     inWhite: numField({ label: "White", title: t("Input white point"), value: 255, min: 1, max: 255, precision: 0, onChange: (v) => edit({ inWhite: v }) }),
     outBlack: numField({ label: "Black", title: t("Output black"), value: 0, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outBlack: v }) }),
     outWhite: numField({ label: "White", title: t("Output white"), value: 255, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outWhite: v }) }),
@@ -95,7 +95,7 @@ export function createLevels(host, { params, set }) {
       commit({ ...sets, [tab]: editLevels(sets[tab], c) }, true);
     }
   });
-  const resetTab = h("button.of-btn", { type: "button", title: t("Reset this channel") }, t("Reset channel"));
+  const resetTab = iconButton({ icon: "arrow-counterclockwise", label: "Reset this channel" });
   resetTab.addEventListener("click", () => commit({ ...sets, [tab]: levelsSets({})[tab] }, true));
 
   function refresh() {
@@ -114,7 +114,7 @@ export function createLevels(host, { params, set }) {
   }
   function paint() {
     const g = input.get();
-    const size = fitCanvas(canvas, 150);
+    const size = fitCanvas(canvas);
     if (!g) return drawHistogram(canvas, { series: [], size });
     const ch = TAB_CH[tab];
     const c = cur();
@@ -128,14 +128,16 @@ export function createLevels(host, { params, set }) {
       if (i <= cur().inBlack) lo += inH[i];
       if (i >= cur().inWhite) hi += inH[i];
     }
-    clipInfo.textContent = t("Clips {shadows} shadows, {highlights} highlights. Line = result.", { shadows: pct((lo / total) * 100), highlights: pct((hi / total) * 100) });
+    clipInfo.textContent = t("Clips {shadows} shadows, {highlights} highlights.", { shadows: pct((lo / total) * 100), highlights: pct((hi / total) * 100) });
   }
 
+  // rarely needed: folded in a low window, unless it is in use
+  const touched = sets[tab].outBlack !== 0 || sets[tab].outWhite !== 255;
+  const output = h("details.of-lv__fold", { open: touched || window.innerHeight >= 860 }, h("summary", t("Output levels")), outBar, h("div.of-row.of-lv__nums", f.outBlack.el, h("span.grow"), f.outWhite.el));
   const el = h("div.of-lv",
     tabs.el, canvas, strip,
     h("div.of-row.of-lv__nums", f.inBlack.el, f.gamma.el, f.inWhite.el),
-    h("div.of-lv__lbl", t("Output levels")), outBar,
-    h("div.of-row.of-lv__nums", f.outBlack.el, h("span.grow"), f.outWhite.el),
+    output,
     h("div.of-row.of-lv__tools", dropper(host, "black", t("Set black point: click a shadow in the image"), pick("black")), dropper(host, "gray", t("Set gray point: click something that should be neutral"), pick("gray")), dropper(host, "white", t("Set white point: click a highlight in the image"), pick("white")), h("span.grow"), auto, resetTab),
     clipInfo);
   onResize(canvas, () => el.isConnected && paint());
