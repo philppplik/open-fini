@@ -105,6 +105,27 @@ const resize = async (j, width) => {
 const prefs = { labsProto: true, labsWorld: true, labsSound: true };
 
 export const journeys = [
+  {
+    // the cards need the desktop app; here only their look counts: a long label stays inside its button
+    name: "narrow-model-button",
+    options: { studio: "vector" },
+    async run(j) {
+      const over = await j.eval(() => {
+        const box = document.createElement("div");
+        box.className = "of-local";
+        box.style.width = "190px";
+        box.innerHTML = '<div class="of-local__cards"><div class="of-local__card best"><div class="of-vrow"><button class="of-btn primary">Herunterladen und starten (3,4 GB)</button></div></div></div>';
+        document.body.append(box);
+        const b = box.querySelector("button");
+        const text = document.createRange();
+        text.selectNodeContents(b);
+        const [r, t] = [b.getBoundingClientRect(), text.getBoundingClientRect()];
+        box.remove();
+        return Math.max(r.top - t.top, t.bottom - r.bottom, r.left - t.left, t.right - r.right);
+      });
+      j.ok(over <= 0, `the label is ${over}px larger than its button`);
+    },
+  },
   ...VIEWS.map((v) => ({
     name: `narrow-${v.name}`,
     // German: its labels are longer

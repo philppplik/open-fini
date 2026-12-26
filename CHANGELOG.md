@@ -6,6 +6,13 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The first save writes the name you chose into the file: it no longer opens as "Untitled document".
+- Messages stay below the title bar and no longer cover the buttons of the window.
+- Redo in the Code editor works with Ctrl+Shift+Z and with Ctrl+Y on Windows and Linux.
+- Long labels on the cards of the local AI models stay inside their buttons.
+- The demo model draws what its own plan says when it hands tasks to sub-agents.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.
