@@ -39,7 +39,8 @@ The release workflow runs the same check against the tag and stops if they diffe
 Title and text of a release come from its section in `CHANGELOG.md`, `## [1.4.0] — Theme in a few words`:
 `scripts/release-notes.mjs` turns it into "OpenFini 1.4.0 — Theme in a few words" with the highlights of `app/src/ui/whats-new.js`, the install table of
 `.github/release-body.md` and, folded, every change in detail and the pull requests that GitHub lists by label (`.github/release.yml`). A tag
-without a section stops the workflow.
+without a section stops the workflow, and so does a file that still waits in [`changes/`](../changes/README.md): run
+`npm run changes:collect` first, then give the section its version and theme.
 
 - Give every pull request a label: `enhancement`, `bug`, `packaging`, `ci`, `dependencies` or
   `documentation`. Use `skip-changelog` to leave one out.
