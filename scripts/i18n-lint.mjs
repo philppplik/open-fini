@@ -1,4 +1,4 @@
-// Finds user-visible texts in app/src that are not marked for translation. See docs/i18n.md ▸ The guard.
+// Finds user-visible texts in app/src that are not marked for translation, and calls of t() that would call something else. See docs/i18n.md ▸ The guard.
 //
 //   node scripts/i18n-lint.mjs              list them; exits 1 when there are any
 //   node scripts/i18n-lint.mjs ui/menus     only files whose path contains one of the words
@@ -7,16 +7,17 @@ import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extract, sourceFiles, SRC } from "./i18n-extract.mjs";
-import { findInserts, findTexts, handling, isName } from "./lib/ui-texts.mjs";
+import { findInserts, findShadowed, findTexts, handling, isName, parse } from "./lib/ui-texts.mjs";
 
 export function lint(files = sourceFiles(), known = new Set(Object.values(extract().catalog))) {
   return files.flatMap(({ path, text }) => {
     const rel = relative(SRC, path).split(sep).join("/");
-    const inserts = handling(rel, { sink: "h()" }) ? findInserts(text).map(({ line, sink, value }) => ({ path: rel, line, sink, value })) : [];
-    return findTexts(text)
+    const tree = parse(text);
+    const inserts = handling(rel, { sink: "h()" }) ? findInserts(text, tree).map(({ line, sink, value }) => ({ path: rel, line, sink, value })) : [];
+    return findTexts(text, tree)
       .filter((x) => handling(rel, x) === "mark" && (x.direct || !known.has(x.value)) && !isName(x.value))
       .map(({ line, sink, value }) => ({ path: rel, line, sink, value }))
-      .concat(inserts);
+      .concat(inserts, findShadowed(text, tree).map((x) => ({ path: rel, ...x })));
   });
 }
 

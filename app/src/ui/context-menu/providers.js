@@ -1,6 +1,6 @@
 // Built-in context menu providers. Each one describes a section of the menu for a kind of target; the service joins
 // the sections of every matching provider. See docs/context-menus.md for the priority bands.
-import { t, t as tr } from "../../i18n/index.js";
+import { t, t as tr, N_ } from "../../i18n/index.js";
 import { registerContextProvider } from "./service.js";
 
 const CANVAS_KINDS = new Set(["canvas-empty", "canvas-layers", "canvas-text", "table", "table-cell", "chart"]);
@@ -122,16 +122,16 @@ async function transformTextLayers(app, fn, label) {
 function textLayerItems(ctx) {
   const { app } = ctx;
   if (!(app.selection || []).some((n) => n.type === "text")) return [];
-  const t = (label, make) => ({ label, run: async () => transformTextLayers(app, await make(), tr("Transform text: {label}", { label })) });
+  const entry = (label, make) => ({ label, run: async () => transformTextLayers(app, await make(), tr("Transform text: {label}", { label })) });
   const tt = async () => await import("../../engine/web/texttools.js");
   return [{
     label: "Transform text", icon: "type", items: [
-      t("UPPER CASE", async () => (s) => s.toUpperCase()),
-      t("lower case", async () => (s) => s.toLowerCase()),
-      t("Title Case", async () => (await tt()).toTitle),
+      entry(N_("UPPER CASE"), async () => (s) => s.toUpperCase()),
+      entry(N_("lower case"), async () => (s) => s.toLowerCase()),
+      entry(N_("Title Case"), async () => (await tt()).toTitle),
       "-",
-      t("Trim spaces", async () => (s) => s.replace(/[ \t]+$/gm, "").replace(/^[ \t]+/gm, "")),
-      t("Normalize spaces", async () => (await tt()).normalizeSpaces),
+      entry(N_("Trim spaces"), async () => (s) => s.replace(/[ \t]+$/gm, "").replace(/^[ \t]+/gm, "")),
+      entry(N_("Normalize spaces"), async () => (await tt()).normalizeSpaces),
     ],
   }];
 }

@@ -49,3 +49,11 @@ test("the guard finds a bare text in a condition and names that go untranslated 
   assert.deepEqual(at("ui/x.js", 't("Open {kind}", { kind: "Document" })'), ["Document"]);
   assert.deepEqual(at("ui/x.js", 't("Open {kind}", { kind: t(studio.label), name: file.name, tool: "WebP" })'), []);
 });
+
+test("the guard finds a t() that is something else at that place", () => {
+  const head = 'import { t, t as tr } from "../i18n/index.js";\n';
+  assert.deepEqual(at("ui/x.js", `${head}function f(job) { say(tr("Known text")); const tr = job.trace; }`), ["tr()"]);
+  assert.deepEqual(at("ui/x.js", `${head}const f = (t) => t("Known text");`), ["t()"]);
+  assert.deepEqual(at("ui/x.js", `${head}function f(x) { { const t = x; use(t); } return t("Known text") + x.map((tr) => tr.id); }`), []);
+  assert.deepEqual(at("ui/x.js", 'import { N_ } from "../i18n/index.js";\nfunction f() { const t = (id) => id; t("row"); }'), [], "a file that does not import t may use the name");
+});

@@ -359,11 +359,11 @@ async function runTrace(app, target, st) {
   } finally {
     app.status("");
   }
-  const tr = out.trace;
+  const traced = out.trace;
   const sx = rect.w / out.width;
   const sy = rect.h / out.height;
   const group = createNode("group", { name: `${target.name} (traced)` });
-  for (const layer of tr.layers) {
+  for (const layer of traced.layers) {
     const subs = [];
     for (const c of layer.contours) {
       if (c.points.length < 6) continue;

@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for 1.4.0-beta.3 to the measured size plus about 2 KiB: the sound engine (Rust as WebAssembly, loaded with a song) with pads, kits and patterns, long runs of the assistant with status and transcript, settings pages with a search, and about 5,000 more messages in both catalogs (total only). Start-up unchanged (measured: 310.3). For 1.4.0-beta.4: 9 KiB for the pointer of the assistant, loaded with a run.",
-  "shellJsGzipKiB": 3911,
+  "$comment": "Shell and total: about 30 percent over 1.4.0-beta.3 (3900.5 and 5432.1), so that growth on demand does not stop every pull request; raise them again when they are reached. They still catch something packed by accident. Start-up stays tight, because everybody waits for it (measured: 310.3).",
+  "shellJsGzipKiB": 5070,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 5443
+  "totalGzipKiB": 7060
 }

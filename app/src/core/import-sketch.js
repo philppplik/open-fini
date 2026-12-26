@@ -55,10 +55,10 @@ async function itemNode(doc, it, sk, stats) {
       stats.shapes++;
       break;
     case "text": {
-      const t = it.text;
-      const storyId = doc.createStory(storyFromPlain(t.string || " "));
-      doc.stories[storyId].defaults = { char: { fontFamily: t.fontFamily, fontSize: t.fontSize, fontWeight: /bold|black|heavy/i.test(t.fontPostScript) ? 700 : 400, fontStyle: /italic|oblique/i.test(t.fontPostScript) ? "italic" : "normal" }, para: { align: t.align, lineHeight: 1.25 } };
-      node = createNode("text", { ...common, name: t.string.slice(0, 24) || t("Text"), storyId, w: t.fixedWidth ? w : null, h: t.fixedWidth ? h : null, mode: t.fixedWidth ? "frame" : "artistic", flowIndex: 0, fill: solid(t.color) });
+      const text = it.text;
+      const storyId = doc.createStory(storyFromPlain(text.string || " "));
+      doc.stories[storyId].defaults = { char: { fontFamily: text.fontFamily, fontSize: text.fontSize, fontWeight: /bold|black|heavy/i.test(text.fontPostScript) ? 700 : 400, fontStyle: /italic|oblique/i.test(text.fontPostScript) ? "italic" : "normal" }, para: { align: text.align, lineHeight: 1.25 } };
+      node = createNode("text", { ...common, name: text.string.slice(0, 24) || t("Text"), storyId, w: text.fixedWidth ? w : null, h: text.fixedWidth ? h : null, mode: text.fixedWidth ? "frame" : "artistic", flowIndex: 0, fill: solid(text.color) });
       stats.text++;
       break;
     }

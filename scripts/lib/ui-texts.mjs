@@ -198,6 +198,36 @@ export function findInserts(text, tree = parse(text)) {
   return out;
 }
 
+const SCOPE = /^(Block|For\w*Statement|\w*Function\w*|MethodDeclaration)$/;
+/** Calls of t(), tr(), … where the name means something else, because a variable or parameter around it is called the same. */
+export function findShadowed(text, tree = parse(text)) {
+  const line = /^import \{([^}]*)\} from "[^"]*i18n\/index\.js"/m.exec(text);
+  if (!line) return [];
+  const imported = new Set(line[1].split(",").map((x) => x.trim().split(" as ").pop()));
+  const names = (node) => (node.name === "VariableDefinition" ? [text.slice(node.from, node.to)] : /^(Block|ParamList|ArgList|\w*Function\w*|Class\w*)$/.test(node.name) ? [] : children(node).flatMap(names));
+  const scope = (node) => {
+    if (node.name === "Block") return children(node).filter((c) => c.name === "VariableDeclaration").flatMap(names);
+    if (/^For\w*Statement$/.test(node.name)) return children(node).filter((c) => /^For\w*Spec$/.test(c.name)).flatMap(names);
+    if (/Function|MethodDeclaration/.test(node.name)) return children(node).flatMap((c) => (c.name === "ParamList" ? children(c).flatMap(names) : c.name === "VariableDefinition" ? names(c) : []));
+    return [];
+  };
+  const out = [];
+  const around = []; // names of the scopes around the current place
+  tree.iterate({
+    enter(ref) {
+      if (SCOPE.test(ref.name)) around.push(new Set(scope(ref.node)));
+      if (ref.name !== "CallExpression") return;
+      const called = ref.node.firstChild;
+      const fn = text.slice(called.from, called.to);
+      if (called.name === "VariableName" && imported.has(fn) && around.some((x) => x.has(fn))) out.push({ line: text.slice(0, ref.from).split("\n").length, sink: "shadowed name", value: `${fn}()` });
+    },
+    leave(ref) {
+      if (SCOPE.test(ref.name)) around.pop();
+    },
+  });
+  return out;
+}
+
 export function inFunction(node) {
   for (let n = node.parent; n; n = n.parent) if (["ArrowFunction", "FunctionDeclaration", "FunctionExpression", "MethodDeclaration"].includes(n.name)) return true;
   return false;

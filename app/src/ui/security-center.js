@@ -14,7 +14,7 @@ import { t, N_, t as tr, tm } from "../i18n/index.js";
 
 const sw = (key, label, hint, extra = {}) => ({ type: "switch", key, label, hint, ...extra });
 const custom = (label, hint, render) => ({ type: "custom", label, hint, render });
-const action = (label, hint, btn, run, danger = false) => ({ type: "action", label: tr(label), hint: tr(hint), button: tr(btn), run, danger });
+const action = (label, hint, btn, run, danger = false) => ({ type: "action", label, hint, button: btn, run, danger });
 
 // ------------------------------------------------------------------ clearing data
 
@@ -296,48 +296,48 @@ function lazyBlock(load) {
 export function securitySection(app) {
   return {
     id: "security",
-    label: tr("Security and privacy"),
+    label: N_("Security and privacy"),
     icon: "shield-lock",
-    lead: tr("What leaves the app, and what stays on this device."),
+    lead: N_("What leaves the app, and what stays on this device."),
     keywords: "privacy security external links clear data storage recent fonts reset telemetry lock passphrase offline network protected mode integrity encrypt keys extensions inventory delete",
     groups: [
-      { title: tr("Security check"), items: [custom("Security check", "status of AI features API keys extensions network CSP sandbox storage encryption", (a, rerender) => checkPanel(a, rerender))] },
+      { title: N_("Security check"), items: [custom("Security check", "status of AI features API keys extensions network CSP sandbox storage encryption", (a, rerender) => checkPanel(a, rerender))] },
       {
-        title: tr("Network"),
+        title: N_("Network"),
         items: [
-          sw("offlineMode", tr("Offline mode"), t("Blocks every outbound feature at once: AI providers and MCP servers, publishing, extension network access, remote content in website previews, update checks and sign-in. Local models on this device keep working.")),
-          { type: "info", label: tr("Telemetry"), text: tr("OpenFini collects no analytics or crash reports and has no accounts. Logs stay on this device.") },
+          sw("offlineMode", N_("Offline mode"), N_("Blocks every outbound feature at once: AI providers and MCP servers, publishing, extension network access, remote content in website previews, update checks and sign-in. Local models on this device keep working.")),
+          { type: "info", label: N_("Telemetry"), text: N_("OpenFini collects no analytics or crash reports and has no accounts. Logs stay on this device.") },
         ],
       },
       { title: N_("Programs and terminal"), items: [custom(N_("Programs and terminal"), "terminal shell trust trusted folders assistant commands approval environment variables dev server log", (a) => lazyBlock(() => import("./settings-programs.js").then((m) => m.programSettings(a))))] },
-      { title: tr("Collaboration"), items: [custom("Collaboration rooms", "collaboration room relay encrypted invite members leave", (a, rerender) => collabStatus(a, rerender))] },
-      { title: tr("App lock"), items: [custom(t("App lock passphrase encrypt idle"), "passphrase lock screen idle minutes hidden encrypt session recent files", (a, rerender) => lockControls(a, rerender))] },
+      { title: N_("Collaboration"), items: [custom("Collaboration rooms", "collaboration room relay encrypted invite members leave", (a, rerender) => collabStatus(a, rerender))] },
+      { title: N_("App lock"), items: [custom(N_("App lock passphrase encrypt idle"), "passphrase lock screen idle minutes hidden encrypt session recent files", (a, rerender) => lockControls(a, rerender))] },
       {
-        title: tr("Opening files and links"),
+        title: N_("Opening files and links"),
         items: [
-          sw("protectedMode", t("Protected mode for files from outside"), t("Website projects you open from a file or folder start with scripts in the preview turned off until you click “Enable scripts” in the preview. Projects you create in OpenFini are trusted.")),
-          sw("confirmExternal", t("Ask before opening links in your browser"), t("Applies to links in the website preview, Vibe chats, help and About.")),
+          sw("protectedMode", N_("Protected mode for files from outside"), N_("Website projects you open from a file or folder start with scripts in the preview turned off until you click “Enable scripts” in the preview. Projects you create in OpenFini are trusted.")),
+          sw("confirmExternal", N_("Ask before opening links in your browser"), N_("Applies to links in the website preview, Vibe chats, help and About.")),
         ],
       },
       {
-        title: tr("Privacy tools"),
+        title: N_("Privacy tools"),
         items: [
-          action("Recent files", t("Forgets the recent-files list and the stored copies behind it."), "Clear", async () => app.toast(await clearPrivacy(app, "recents"), "success", 1800)),
-          action("Autosaved session", t("Deletes the recovery copy of your open documents."), "Delete", async () => app.toast(await clearPrivacy(app, "autosave"), "success", 1800)),
-          { type: "number", key: "logRetentionDays", label: tr("Keep logs for N days"), min: 0, max: 90, step: 1, unit: tr("days"), hint: tr("Logs of earlier sessions stay on this device for this many days (also capped at 20,000 entries or 5 MB). 0 keeps the log for this session only.") },
-          action("Logs", t("Clears the troubleshooting log and all logs kept from earlier sessions."), "Clear", async () => app.toast(await clearPrivacy(app, "logs"), "success", 1800)),
-          action("Added fonts", t("Removes font files you added through the Type panel."), "Remove", async () => app.toast(await clearPrivacy(app, "fonts"), "success", 2600)),
+          action("Recent files", N_("Forgets the recent-files list and the stored copies behind it."), "Clear", async () => app.toast(await clearPrivacy(app, "recents"), "success", 1800)),
+          action("Autosaved session", N_("Deletes the recovery copy of your open documents."), "Delete", async () => app.toast(await clearPrivacy(app, "autosave"), "success", 1800)),
+          { type: "number", key: "logRetentionDays", label: N_("Keep logs for N days"), min: 0, max: 90, step: 1, unit: N_("days"), hint: N_("Logs of earlier sessions stay on this device for this many days (also capped at 20,000 entries or 5 MB). 0 keeps the log for this session only.") },
+          action("Logs", N_("Clears the troubleshooting log and all logs kept from earlier sessions."), "Clear", async () => app.toast(await clearPrivacy(app, "logs"), "success", 1800)),
+          action("Added fonts", N_("Removes font files you added through the Type panel."), "Remove", async () => app.toast(await clearPrivacy(app, "fonts"), "success", 2600)),
           action("AI data", "Deletes chats, connections and keys, skills, custom tools, MCP servers, memory and the knowledge index.", "Delete…", async () => { if (await confirmDialog({ title: "Delete AI data", message: "Delete all Vibe chats, API keys, skills, tools, MCP servers, memory and knowledge from this device?", ok: "Delete", danger: true })) app.toast(await clearPrivacy(app, "ai"), "success", 1800); }, true),
-          action("Extension data", t("Deletes the data extensions stored on this device. The extensions themselves stay installed."), "Delete…", async () => { if (await confirmDialog({ title: "Delete extension data", message: "Delete the data stored by extensions on this device?", ok: "Delete", danger: true })) app.toast(await clearPrivacy(app, "extensions"), "success", 2200); }, true),
+          action("Extension data", N_("Deletes the data extensions stored on this device. The extensions themselves stay installed."), "Delete…", async () => { if (await confirmDialog({ title: "Delete extension data", message: "Delete the data stored by extensions on this device?", ok: "Delete", danger: true })) app.toast(await clearPrivacy(app, "extensions"), "success", 2200); }, true),
           { type: "storage" },
-          action(t("What OpenFini stores"), t("Lists every kind of data kept on this device with its size. Values and file names are never shown."), "Show…", () => showInventory(app)),
-          action(t("Delete all local data"), t("Removes everything OpenFini stores here, including settings, the lock and the offline copy. Your saved files are not touched."), "Delete…", () => deleteAllDialog(app), true),
+          action(N_("What OpenFini stores"), N_("Lists every kind of data kept on this device with its size. Values and file names are never shown."), "Show…", () => showInventory(app)),
+          action(N_("Delete all local data"), N_("Removes everything OpenFini stores here, including settings, the lock and the offline copy. Your saved files are not touched."), "Delete…", () => deleteAllDialog(app), true),
         ],
       },
-      { title: tr("Integrity"), items: [custom("Integrity self-check", "verify app files hashes manifest", () => integrityControls())] },
+      { title: N_("Integrity"), items: [custom("Integrity self-check", "verify app files hashes manifest", () => integrityControls())] },
       {
         title: "Reset",
-        items: [action(t("Reset all settings"), t("Restores every setting in this dialog to its default. Your documents are not touched."), tr("Reset…"), async () => { if (await confirmDialog({ title: "Reset settings", message: "Restore all settings to their defaults?", ok: "Reset", danger: true })) { app.resetPrefs(); app.toast(tr("Settings reset."), "success", 1800); } }, true)],
+        items: [action(N_("Reset all settings"), N_("Restores every setting in this dialog to its default. Your documents are not touched."), N_("Reset…"), async () => { if (await confirmDialog({ title: "Reset settings", message: "Restore all settings to their defaults?", ok: "Reset", danger: true })) { app.resetPrefs(); app.toast(tr("Settings reset."), "success", 1800); } }, true)],
       },
     ],
   };
@@ -349,33 +349,33 @@ export { formatBytes };
 export function troubleshootingSection(app) {
   return {
     id: "troubleshooting",
-    label: tr("Troubleshooting"),
+    label: N_("Troubleshooting"),
     icon: "bug",
-    lead: tr("Find out what went wrong, and report it without leaking your work."),
+    lead: N_("Find out what went wrong, and report it without leaking your work."),
     keywords: "troubleshooting log errors problems diagnostics report issue bug safe mode reset crash support debug",
     groups: [
       {
-        title: tr("Diagnose"),
+        title: N_("Diagnose"),
         items: [
           action(N_("Doctor"), N_("Checks storage, recovery data, the offline cache, graphics support, workers, extensions, AI settings and the open document, and repairs what it safely can."), N_("Run Doctor…"), () => app.run("help.doctor"), false),
-          action("Troubleshooting", t("Live log, grouped problems with explanations, and your environment (version, browser, storage, service worker)."), "Open…", () => app.run("help.troubleshoot"), false),
-          sw("verboseLogging", "Verbose logging", t("Also record debug-level messages in the log. Useful when you are asked to reproduce a problem.")),
-          { type: "info", label: tr("Privacy of logs"), text: tr("Logs stay on this device. API keys, tokens, credentials in URLs, e-mail addresses and your user name in file paths are removed when an entry is recorded, and logs never contain document contents.") },
+          action("Troubleshooting", N_("Live log, grouped problems with explanations, and your environment (version, browser, storage, service worker)."), "Open…", () => app.run("help.troubleshoot"), false),
+          sw("verboseLogging", "Verbose logging", N_("Also record debug-level messages in the log. Useful when you are asked to reproduce a problem.")),
+          { type: "info", label: N_("Privacy of logs"), text: N_("Logs stay on this device. API keys, tokens, credentials in URLs, e-mail addresses and your user name in file paths are removed when an entry is recorded, and logs never contain document contents.") },
         ],
       },
       {
         title: "Report",
         items: [
-          action(t("Copy diagnostic report"), t("Environment, problems and recent log as text, with secrets removed."), "Copy", () => app.run("help.copyReport")),
-          action(t("Save diagnostic bundle"), t("A ZIP with the report, environment, redacted logs and a list of stored data. Never documents, keys or chats."), "Save…", () => app.run("help.saveBundle")),
-          action(t("Report an issue"), t("Opens a prefilled GitHub bug report after showing you exactly what it contains."), tr("Report…"), () => app.run("help.issues")),
+          action(N_("Copy diagnostic report"), N_("Environment, problems and recent log as text, with secrets removed."), "Copy", () => app.run("help.copyReport")),
+          action(N_("Save diagnostic bundle"), N_("A ZIP with the report, environment, redacted logs and a list of stored data. Never documents, keys or chats."), "Save…", () => app.run("help.saveBundle")),
+          action(N_("Report an issue"), N_("Opens a prefilled GitHub bug report after showing you exactly what it contains."), N_("Report…"), () => app.run("help.issues")),
         ],
       },
       {
-        title: tr("Recover"),
+        title: N_("Recover"),
         items: [
-          action("Restart in safe mode", t("Starts without restoring your session, with extensions and AI off, and without applying saved settings. Nothing is deleted."), t("Restart…"), () => app.run("help.safeMode")),
-          action("Reset app data", t("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps."), tr("Reset…"), () => app.run("help.resetData"), true),
+          action("Restart in safe mode", N_("Starts without restoring your session, with extensions and AI off, and without applying saved settings. Nothing is deleted."), N_("Restart…"), () => app.run("help.safeMode")),
+          action("Reset app data", N_("Clears settings, the autosaved session, recent files or the offline cache when nothing else helps."), N_("Reset…"), () => app.run("help.resetData"), true),
         ],
       },
     ],

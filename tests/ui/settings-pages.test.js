@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { settingsSections } from "../../app/src/ui/settings-dialog.js";
 import { PAGES, settingsPages, resolvePage, searchIndex, searchSettings } from "../../app/src/ui/settings-nav.js";
+import { addCatalog, setLocale, t } from "../../app/src/i18n/index.js";
 import { AI_TABS } from "../../app/src/ui/vibe/settings-ai.js";
 
 const before = JSON.parse(readFileSync(new URL("./settings-before.json", import.meta.url), "utf8"));
@@ -62,4 +63,15 @@ test("the search finds settings on every page, also inside panels, in both langu
   assert.deepEqual(searchSettings(index, "zzzz"), []);
   // every labeled setting can be found by its own name
   for (const p of pages) for (const i of p.groups.flatMap((g) => g.items)) if (i.label && (!i.when || i.when())) assert.ok(searchSettings(index, i.label, 200).some((e) => e.page === p.id && e.source === i.label), i.label);
+});
+
+test("in another language every setting keeps its page, and the search still leads to it", async () => {
+  const place = () => settingsPages(settingsSections(app)).map((p) => [p.id, p.label, p.groups.map((g) => [g.title, g.items.map((i) => i.label)])]);
+  const english = place();
+  addCatalog("de", JSON.parse(readFileSync(new URL("../../app/src/i18n/locales/de.json", import.meta.url), "utf8")));
+  await setLocale("de");
+  assert.deepEqual(place(), english, "definitions stay English (N_), the dialog translates them where it shows them");
+  const hit = searchSettings(searchIndex(settingsPages(settingsSections(app)), t), "geschützter modus")[0];
+  assert.equal(hit.source, "Protected mode for files from outside");
+  await setLocale("en");
 });

@@ -437,7 +437,7 @@ function control(app, item, rerender) {
       return inp;
     }
     case "number": {
-      const f = numField({ value: Number(get()), min: item.min, max: item.max, step: item.step, precision: 0, unit: item.unit, wide: true, onChange: (v) => set(Math.round(v)) });
+      const f = numField({ value: Number(get()), min: item.min, max: item.max, step: item.step, precision: 0, unit: item.unit && tr(item.unit), wide: true, onChange: (v) => set(Math.round(v)) });
       return f.el;
     }
     case "accent": {
