@@ -1,0 +1,27 @@
+{
+  "note": "Kept back: only for measuring. Do not read it while working on tools, descriptions, keywords or the search (docs/concepts/field-research.md).",
+  "requests": [
+    {"studio": "vector", "en": "Line these three shapes up at the left edge.", "de": "Richte die drei Formen links aneinander aus.", "words": "align left", "any": ["align_layers"]},
+    {"studio": "vector", "en": "Merge the two circles into one shape.", "de": "Verschmilz die beiden Kreise zu einer Form.", "words": "combine shapes", "any": ["boolean_layers"]},
+    {"studio": "pixel", "en": "Turn the picture upright.", "de": "Dreh das Bild aufrecht.", "words": "rotate photo", "any": ["rotate_image"]},
+    {"studio": "pixel", "en": "Remove the trash can from the photo.", "de": "Entfern den Mülleimer aus dem Foto.", "words": "remove object", "any": ["content_aware_fill", "patch_area"]},
+    {"studio": "layout", "en": "Put the numbers from the list into a chart.", "de": "Mach aus den Zahlen der Liste ein Diagramm.", "words": "chart", "any": ["add_chart"]},
+    {"studio": "layout", "en": "Show me which pages there are.", "de": "Zeig mir, welche Seiten es gibt.", "words": "list pages", "any": ["layout_page_list"]},
+    {"studio": "code", "en": "Rename about.html to team.html.", "de": "Benenn about.html in team.html um.", "words": "rename file", "any": ["rename_file"]},
+    {"studio": "code", "en": "Find where the phone number is written.", "de": "Such, wo die Telefonnummer steht.", "words": "search text", "any": ["file_search"]},
+    {"studio": "document", "en": "Make this heading bold and blue.", "de": "Mach diese Überschrift fett und blau.", "words": "format heading", "any": ["office_apply_format", "office_set_style", "office_update_style"]},
+    {"studio": "document", "en": "Is my text readable for blind people?", "de": "Ist mein Text für blinde Menschen lesbar?", "words": "screen reader check", "any": ["office_check_accessibility"]},
+    {"studio": "sheet", "en": "Only allow yes or no in column C.", "de": "In Spalte C soll man nur ja oder nein eingeben können.", "words": "allowed values", "any": ["sheet_set_validation"]},
+    {"studio": "sheet", "en": "Mark all amounts above 500 in red.", "de": "Färb alle Beträge über 500 rot.", "words": "highlight values", "any": ["sheet_add_rule"]},
+    {"studio": "slides", "en": "Fade from one slide to the next.", "de": "Blende von einer Folie zur nächsten über.", "words": "slide animation", "any": ["slides_set_transition"]},
+    {"studio": "slides", "en": "Put a photo on slide 3.", "de": "Setz ein Foto auf Folie 3.", "words": "insert photo", "any": ["slides_add_image"]},
+    {"studio": "board", "en": "Write “Goals” above the notes.", "de": "Schreib „Ziele“ über die Zettel.", "words": "write text", "any": ["board_add_text"]},
+    {"studio": "board", "en": "Tidy up the notes in a grid.", "de": "Ordne die Zettel ordentlich im Raster.", "words": "tidy up", "any": ["board_arrange"]},
+    {"studio": "scene", "en": "Cut the clip in two at second five.", "de": "Schneid den Clip bei Sekunde fünf in zwei Teile.", "words": "cut in two", "any": ["scene_split"]},
+    {"studio": "scene", "en": "Let the picture slowly zoom in.", "de": "Das Bild soll langsam heranzoomen.", "words": "slow zoom", "any": ["scene_keyframes", "scene_behavior", "scene_animate_clip"]},
+    {"studio": "proto", "en": "Turn the button into a part I can use again.", "de": "Mach aus dem Knopf ein Bauteil, das ich wiederverwenden kann.", "words": "reusable part", "any": ["proto_component", "proto_extract_components"]},
+    {"studio": "proto", "en": "How does this look on a phone?", "de": "Wie sieht das auf dem Handy aus?", "words": "phone view", "any": ["proto_responsive", "proto_responsive_variant"]},
+    {"studio": "world", "en": "Make the room brighter, like in the evening sun.", "de": "Mach den Raum heller, wie in der Abendsonne.", "words": "sunlight", "any": ["world_light"]},
+    {"studio": "world", "en": "Show the scene from above.", "de": "Zeig die Szene von oben.", "words": "view from above", "any": ["world_camera"]}
+  ]
+}
