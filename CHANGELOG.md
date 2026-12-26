@@ -10,6 +10,11 @@ All notable changes to OpenFini are documented here. The format follows
 - **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
 
 ### Fixed
+- **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
+  its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows
+  the board when you scroll, and gets smaller when a note is full; `Escape` takes back a drag; what you draw or insert
+  in a frame moves with it; aligning keeps groups and frames together; style controls stay in the bar beside an open
+  panel; the focus frame shows only for the Tab key.
 - The first save writes the name you chose into the file: it no longer opens as "Untitled document".
 - Messages stay below the title bar and no longer cover the buttons of the window.
 - Redo in the Code editor works with Ctrl+Shift+Z and with Ctrl+Y on Windows and Linux.
