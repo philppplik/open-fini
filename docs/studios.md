@@ -388,7 +388,7 @@ the header, or `Mod+Shift+E` (*File ▸ Export…*). Its tabs:
 * **Website** — appears when the document has a Code studio project: ZIP, single-file pages or a folder, with
   minification and sitemap options.
 
-*File ▸ Quick Export* still exports the current page as PNG, JPEG, WebP, SVG or PDF with default settings.
+*File ▸ Quick Export* opens the same window with the format already chosen. Nothing is rendered or saved before you press *Export*.
 
 ## Text editing
 
