@@ -193,4 +193,4 @@ export async function check(task, record, { lang, claimed }) {
   return facts.map(([fact, ok, found]) => ({ fact, ok: !!ok, found: found ?? null }));
 }
 
-export { TASKS, read, write };
+export { TASKS, read, taskById, write };

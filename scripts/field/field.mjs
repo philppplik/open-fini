@@ -8,8 +8,9 @@ import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCondition } from "./conditions.mjs";
-import { TASKS, caller, connect, openRun, read, session, startRun, textOf, write } from "./runs.mjs";
+import { TASKS, taskById, caller, connect, openRun, read, session, startRun, textOf, write } from "./runs.mjs";
 import { finish, fromTranscript } from "./result.mjs";
+import { KEEP, KEY_NAME, OPENROUTER, Stop, freeOnly, takeKey } from "./openrouter.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HELP = `field: tests how well an AI model works with OpenFini
@@ -25,6 +26,9 @@ const HELP = `field: tests how well an AI model works with OpenFini
              [--repeat n] [--condition c] [--temperature 0.7] [--steps 40] [--minutes 15]
              [--max-tokens 4096] [--extra '{"chat_template_kwargs":{"enable_thinking":false}}']
              [--allow-remote --max-cost 1.00 --price-in 0.5 --price-out 1.5 --key-env NAME] [--wait-minutes 60]   for servers elsewhere
+  field free <task …> --model name:free [--repeat n] [--condition c] [--keep 0.3]
+             the same with free models of OpenRouter: refuses every price above zero, leaves a share of the day's requests
+             to you, takes the key from OPENROUTER_FIELD_KEY. --check looks at price and requests only
   field check <run> [--transcript file.jsonl]   checks a finished run again
   field report [--out file.json]            what the runs show
 
@@ -37,7 +41,7 @@ function options(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) o._.push(a);
-    else if (a === "--allow-remote") o[a.slice(2)] = true;
+    else if (["--allow-remote", "--check"].includes(a)) o[a.slice(2)] = true;
     else o[a.slice(2)] = argv[++i];
   }
   return o;
@@ -180,11 +184,12 @@ export function busyDelay(headers, attempt) {
 }
 const BUSY = new Set([408, 429, 500, 502, 503, 504]);
 
-async function modelRun(task, o, root, seed) {
+async function modelRun(task, o, root, seed, free = null) {
   const url = new URL(o["base-url"]);
   const remote = !LOCAL.test(url.hostname);
-  if (remote && !(o["allow-remote"] && Number(o["max-cost"]) > 0 && o["price-in"] != null && o["price-out"] != null)) throw new Error("This server is not on this computer. Runs there need --allow-remote, --max-cost, --price-in and --price-out (dollars per million tokens).");
-  const key = o["key-env"] ? process.env[o["key-env"]] : null;
+  if (/(^|\.)openrouter\.ai$/i.test(url.hostname) && !free) throw new Error("For OpenRouter use `field free`: it makes sure that nothing costs money.");
+  if (remote && !free && !(o["allow-remote"] && Number(o["max-cost"]) > 0 && o["price-in"] != null && o["price-out"] != null)) throw new Error("This server is not on this computer. Runs there need --allow-remote, --max-cost, --price-in and --price-out (dollars per million tokens).");
+  const key = free?.key || (o["key-env"] ? process.env[o["key-env"]] : null);
   if (o["key-env"] && !key) throw new Error(`The environment variable ${o["key-env"]} is empty.`);
   if (key && JSON.stringify(o).includes(key)) throw new Error("Give the key only in the environment variable, not in the command.");
   const safe = (text) => (key ? String(text).replaceAll(key, "[key]") : String(text));
@@ -192,12 +197,13 @@ async function modelRun(task, o, root, seed) {
   r.info.temperature = +(o.temperature ?? 0.7);
   if (o.extra) r.info.extra = o.extra;
   r.info.server = url.host;
-  if (remote) r.info.prices = { in: +o["price-in"], out: +o["price-out"], unit: "dollars per million tokens", asOf: new Date().toISOString().slice(0, 10) };
+  if (free) Object.assign(r.info, { prices: free.watch.model.prices, modelVersion: free.watch.model.version, context: free.watch.model.context });
+  else if (remote) r.info.prices = { in: +o["price-in"], out: +o["price-out"], unit: "dollars per million tokens", asOf: new Date().toISOString().slice(0, 10) };
   write(join(r.record, "run.json"), r.info);
   const s = await begin(r);
   const extra = JSON.parse(o.extra || "{}"); // for example how a server switches thinking off
   const tokens = { in: 0, cached: 0, out: 0 };
-  let cost = remote ? 0 : null;
+  let cost = remote && !free ? 0 : null;
   let words = "";
   let stopped = null;
   try {
@@ -207,14 +213,22 @@ async function modelRun(task, o, root, seed) {
     const patience = +(o["wait-minutes"] || 60) * 60000;
     const served = new Set(); // the exact version and the company behind the name, where the server says so
     let attempt = 0;
+    let asked = 0;
     r.info.waited = 0;
     let idle = 0;
     while (!words && !stopped) {
       const end = Date.parse(r.info.started) + r.info.limits.minutes * 60000 + r.info.waited; // waiting for a busy server is not working time
       if (Date.now() > end) { stopped = "time"; break; }
       if (cost != null && cost >= Number(o["max-cost"])) { stopped = "cost"; break; }
+      try {
+        await free?.watch.next(asked++);
+      } catch (e) {
+        stopped = `server: ${e.message}`;
+        break;
+      }
       const res = await fetch(`${String(url).replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
+        redirect: "error", // the key goes to the server that was named, nowhere else
         signal: AbortSignal.timeout(Math.max(1000, end - Date.now())),
         headers: { "content-type": "application/json", ...(key && { authorization: `Bearer ${key}` }) },
         body: JSON.stringify({ model: o.model, messages, tools, temperature: r.info.temperature, seed, max_tokens: +(o["max-tokens"] || 4096), ...extra }),
@@ -244,6 +258,7 @@ async function modelRun(task, o, root, seed) {
       served.add([answer.model, answer.provider].filter(Boolean).join(" @ "));
       r.info.served = [...served].filter(Boolean);
       const u = answer.usage || {};
+      if (free) free.watch.paid(u);
       tokens.in += u.prompt_tokens || 0;
       tokens.out += u.completion_tokens || 0;
       tokens.cached += u.prompt_tokens_details?.cached_tokens || 0;
@@ -356,6 +371,33 @@ export async function main(argv) {
       const task = TASKS.find((t) => t.id === o._[0]);
       if (!task || !o["base-url"] || !o.model) throw new Error("field run needs a task, --base-url and --model.");
       for (let i = 0; i < +(o.repeat || 1); i++) console.log(line(await modelRun(task, o, root, +(o.seed || 1) + i)));
+      return 0;
+    }
+    case "free": {
+      if (!o._.length && !o.check) throw new Error("field free needs at least one task.");
+      if (!o.model) throw new Error("field free needs --model.");
+      const base = o["base-url"] || OPENROUTER; // another address only for tests
+      const keep = +(o.keep ?? KEEP);
+      if (!(keep >= 0 && keep <= 1)) throw new Error("--keep is a share from 0 to 1.");
+      const key = takeKey(o["key-env"] || KEY_NAME);
+      const watch = freeOnly({ base, key, model: o.model, keep });
+      const tasks = o._.map((id) => taskById(id));
+      try {
+        if (o.check) {
+          const a = await watch.start();
+          console.log(`${o.model} is free (${watch.model.version}). Today ${a.used} of ${a.limit} free requests are used; this round may use ${a.left}.`);
+          return 0;
+        }
+        for (let i = 0; i < +(o.repeat || 1); i++)
+          for (const task of tasks) {
+            await watch.start(); // price and requests again before every run
+            console.log(line(await modelRun(task, { ...o, "base-url": base, "key-env": null }, root, +(o.seed || 1) + i, { key, watch })));
+          }
+      } catch (e) {
+        if (!(e instanceof Stop)) throw e;
+        console.log(e.message);
+        return 3;
+      }
       return 0;
     }
     case "report": {

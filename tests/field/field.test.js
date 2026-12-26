@@ -10,6 +10,7 @@ import { conditionName, parseCondition } from "../../scripts/field/conditions.mj
 import { claimOf, fromTranscript, repeated, toolsReached } from "../../scripts/field/result.mjs";
 import { TASKS } from "../../scripts/field/tasks.mjs";
 import { busyDelay, main } from "../../scripts/field/field.mjs";
+import { allowance, mustBeFree } from "../../scripts/field/openrouter.mjs";
 import { loadResults, report } from "../../scripts/field/report.mjs";
 
 const folder = (t) => {
@@ -138,4 +139,61 @@ test("a busy server means waiting; a key never reaches a file; a run the server 
 
   assert.equal(busyDelay(new Headers({ "retry-after": "7" }), 0), 7000);
   assert.equal(busyDelay(null, 1), 10000);
+});
+
+/** A stand-in for OpenRouter: model list, state of the key, chat. */
+async function router(t, { pricing = { prompt: "0", completion: "0" }, remaining = 50, answers = ["NOT DONE"], cost = 0 } = {}) {
+  const log = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      log.push([req.url, req.headers.authorization]);
+      if (req.url === "/models") return res.end(JSON.stringify({ data: [{ id: "small/one:free", canonical_slug: "small/one-2026-12", context_length: 32000, pricing, supported_parameters: ["tools"] }] }));
+      if (req.url === "/key") return res.end(JSON.stringify({ data: { free_model_daily_requests: { used: 50 - remaining, limit: 50, remaining } } }));
+      remaining--;
+      res.end(JSON.stringify({ model: "small/one-2026-12", choices: [{ message: { content: answers[0] } }], usage: { prompt_tokens: 9, completion_tokens: 1, cost } }));
+    });
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  t.after(() => server.close());
+  return { url: `http://127.0.0.1:${server.address().port}`, log, chats: () => log.filter(([u]) => u === "/chat/completions").length };
+}
+
+test("free models only: a price, a missing price or a used-up day sends nothing; the key is in no output", async (t) => {
+  const said = [];
+  t.mock.method(console, "log", (x) => said.push(String(x)));
+  const root = folder(t);
+  const go = (r, ...more) => {
+    process.env.FIELD_TEST_ROUTER = "invented-key-456";
+    return main(["free", "world-ball", "--root", root, "--base-url", r.url, "--model", "small/one:free", "--key-env", "FIELD_TEST_ROUTER", ...more]);
+  };
+  for (const [o, why] of [[{ pricing: { prompt: "0.0000001", completion: "0" } }, /not free: prompt/], [{ pricing: { prompt: "0", completion: "0", request: "0.01" } }, /not free: request/], [{ pricing: {} }, /price is not stated/], [{ remaining: 20 }, /Enough for today: 30 of 50/]]) {
+    const r = await router(t, o);
+    assert.equal(await go(r), 3);
+    assert.equal(r.chats(), 0);
+    assert.match(said.at(-1), why);
+  }
+  const good = await router(t);
+  assert.equal(await go(good, "--check"), 0);
+  assert.equal(good.chats(), 0);
+  assert.match(said.at(-1), /this round may use 35/);
+  assert.equal(await go(good), 0);
+  assert.equal(good.chats(), 1);
+  const [run] = loadResults(root);
+  assert.equal(run.modelVersion, "small/one-2026-12");
+  assert.deepEqual(run.prices, { prompt: "0", completion: "0" });
+  assert.equal(await go(await router(t, { cost: 0.001 })), 3);
+  assert.match(said.at(-1), /charged 0.001/);
+  assert.equal(process.env.FIELD_TEST_ROUTER, undefined);
+  const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), "latin1"));
+  assert.ok(![...files, ...said].some((x) => x.includes("invented-key-456")));
+  await assert.rejects(main(["run", "world-ball", "--root", root, "--base-url", "https://openrouter.ai/api/v1", "--model", "x", "--allow-remote", "--max-cost", "1", "--price-in", "0", "--price-out", "0"]), /field free/);
+});
+
+test("free models only: rules", () => {
+  assert.throws(() => mustBeFree({ data: [] }, "a:free"), /not in the model list/);
+  assert.throws(() => mustBeFree({ data: [{ id: "a", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["seed"] }] }, "a"), /cannot call tools/);
+  assert.equal(allowance({ data: { free_model_daily_requests: { used: 100, limit: 1000, remaining: 900 } } }, 0.5).left, 400);
+  assert.throws(() => allowance({ data: {} }), /does not say/);
 });
