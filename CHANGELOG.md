@@ -6,6 +6,15 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
+- **Scene Studio: animated templates and single assets** ([guide](docs/scene-studio.md#templates)): 34 templates on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German, from cut paper, a line that draws a whole trip and a departure board to short animations with a cat, a train and a whale; and 27 single assets (figures, drawn arrows and rings, speech bubbles, stickers, counters, charts) to add to any film. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+- **Scene Studio: the assistant designs** ([guide](docs/scene-studio.md#assistant)): ten new tools use the templates and fill them in, make templates of your compositions, animate text per letter or word, draw paths, build charts, repeat layers and use mattes and motion paths; three new skills cover videos from templates, data stories and drawn animations.
+- **`ofini scene`** ([docs](docs/cli.md#scene-templates)) makes videos from templates in the terminal and fills in their words and values.
+
+### Fixed
+- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.
