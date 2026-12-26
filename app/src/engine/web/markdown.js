@@ -513,7 +513,7 @@ function parseBlocksInner(lines, ctx, top, lineBase, blocks) {
           i++;
           break;
         }
-        buf.push(lines[i].replace(new RegExp(`^ {0,${f.indent}}`), ""));
+        buf.push(lines[i].slice(Math.min(f.indent, /^ */.exec(lines[i])[0].length)));
         i++;
       }
       push({ t: "code", info: unescapeMd(f.info), text: buf.join("\n") }, start);

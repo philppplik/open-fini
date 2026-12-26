@@ -101,7 +101,7 @@ export function readText(node, text) {
   const params = [];
   let value = "";
   let at = node.from + 1;
-  const literal = (s) => unescapeJs(s).replace(/[{}]/g, "\\$&");
+  const literal = (s) => unescapeJs(s).replace(/[\\{}]/g, "\\$&");
   for (const c of node.getChildren("Interpolation")) {
     const code = text.slice(c.from + 2, c.to - 1);
     let p = params.find((x) => x.code === code);
