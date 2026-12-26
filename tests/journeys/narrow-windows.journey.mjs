@@ -108,7 +108,7 @@ export const journeys = [
   {
     // the cards need the desktop app; here only their look counts: a long label stays inside its button
     name: "narrow-model-button",
-    options: { studio: "vector" },
+    options: { studio: "vector", view: { width: WIDTHS[0], height } },
     async run(j) {
       const over = await j.eval(() => {
         const box = document.createElement("div");
