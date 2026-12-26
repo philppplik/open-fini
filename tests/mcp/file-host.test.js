@@ -114,6 +114,21 @@ test("a website: files are read, edited and undone", async () => {
   assert.equal((await readOfini(new Uint8Array(readFileSync(path)), "p")).doc.web.files.has("about.html"), false);
 });
 
+test("a website is checked without the app, and the answer says what was not checked", async () => {
+  const path = save("faulty", (d) => {
+    d.studio = "code";
+    d.web = new WebProject();
+    d.web.create("index.html", '<!doctype html><html lang="en"><head><title>A</title></head><body><a href="gone.html">x</a></body></html>');
+    d.web.create("data.json", "{oops");
+  });
+  const { call } = await connect(await host(path));
+  const r = await call("run_read_tool", { tool: "check_problems", input: {} });
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /gone\.html/);
+  assert.match(r.text, /error data\.json/);
+  assert.match(r.text, /JavaScript and the console need the OpenFini window/);
+});
+
 test("a file that changed on disk is read again and not overwritten", async () => {
   const path = save("shared", () => {});
   const { call } = await connect(await host(path, true));

@@ -6,7 +6,18 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The assistant works with a short list of tools** that fits what is open, and looks up the rest. Requests become about ten times
+  smaller, and free and small models choose the right tool more often. *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*
+  switches back to the full list.
+- **The tool search understands everyday words in English and German**, for Vibe and for `ofini`.
+
 ### Fixed
+- **Far fewer failed steps of the assistant**: numbers, lists and fields that nearly fit are put right instead of refused, for example
+  in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
+  failed twice in the same way is not repeated.
+- A table or text with an `index` but no `position` goes there and not to the end of the document.
+- `ofini mcp --file` can check a website for problems without the app, and says what it could not check.
 - **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
   picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
 - When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.

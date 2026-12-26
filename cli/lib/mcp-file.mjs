@@ -9,6 +9,8 @@ import { readFileSync, writeFileSync, statSync, realpathSync, renameSync, rmSync
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { createRunner, kindOf, studioOf } from "../../app/src/mcp/runner.js";
+import { parseCss, parseHtml } from "../../app/src/engine/web/index.js";
+import { preflight } from "../../app/src/engine/publish/preflight.js";
 import { CliError, EXIT, officeModel, openInput, writeOfini } from "./project.mjs";
 
 /** Writes `bytes` over `path` through a temporary file next to it (created exclusively, never through a link). */
@@ -38,6 +40,28 @@ function codeStandIn(doc) {
     showPage(p) { this.page = p; },
     openFile() {},
     afterRename() {},
+    consoleLines: [],
+    checked: "Checked without the app: HTML, CSS and JSON syntax, links and files. JavaScript and the console need the OpenFini window.",
+    /** What can be found without an editor and a browser. */
+    computeProblems() {
+      const out = [];
+      for (const path of web.paths) {
+        if (!web.isText(path)) continue;
+        const text = web.text(path);
+        const parse = /\.html?$/i.test(path) ? parseHtml : /\.css$/i.test(path) ? parseCss : null;
+        for (const e of parse?.(text).errors || []) out.push({ severity: e.severity || "error", path, message: e.message });
+        if (/\.json$/i.test(path)) {
+          try {
+            JSON.parse(text);
+          } catch (e) {
+            out.push({ severity: "error", path, message: e.message });
+          }
+        }
+      }
+      const source = { list: () => [...web.paths], readText: (p) => (web.isText(p) ? web.text(p) : null), readBytes: () => null };
+      const rank = { error: 0, warning: 1, info: 2 };
+      this._problems = [...out, ...preflight(source, { entry: web.entry })].sort((a, b) => rank[a.severity] - rank[b.severity]);
+    },
     editors: {
       applyChanges(path, changes) {
         let text = web.text(path);

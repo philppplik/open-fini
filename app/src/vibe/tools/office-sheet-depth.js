@@ -3,6 +3,7 @@
 // for other apps. They work on the active spreadsheet (sheet_chart_data also on any open one); every edit is one
 // undoable step ("Vibe: …"). The model code (office/sheet/depth.js) loads on first use.
 import { tool, S } from "./helpers.js";
+import { onlySheet } from "./office-sheet.js";
 
 export function officeSheetDepthTools(app) {
   async function ctx(sheetName, docName = null) {
@@ -13,7 +14,7 @@ export function officeSheetDepthTools(app) {
     await loadOfficeApp("sheet");
     const [{ calcFor, ensureModel }, M, D, core] = await Promise.all([import("../../office/sheet/app.js"), import("../../office/sheet/model.js"), import("../../office/sheet/depth.js"), import("../../core/office.js")]);
     const model = ensureModel(doc.office);
-    const sheet = sheetName ? M.sheetByName(model, sheetName) : M.sheetById(model, app.officeUI?.kind === "sheet" && app.officeUI.doc === doc ? app.officeUI.sid : model.active) || M.activeSheet(model);
+    const sheet = sheetName ? M.sheetByName(model, sheetName) || onlySheet(doc, model, sheetName) : M.sheetById(model, app.officeUI?.kind === "sheet" && app.officeUI.doc === doc ? app.officeUI.sid : model.active) || M.activeSheet(model);
     if (!sheet) throw new Error(`No sheet named "${sheetName}". Sheets: ${model.sheets.map((s) => s.name).join(", ")}.`);
     const calc = calcFor(doc);
     const get = (sid, r, c) => calc.get(sid, r, c);

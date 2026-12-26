@@ -19,8 +19,8 @@ const STUDIOS = ["vector", "pixel", "layout", "code"];
 function parentFor(app, parentId) {
   if (!parentId) return app.page.root;
   const [p] = nodesById(app, [parentId]);
-  if (!p.children) throw new Error(`Layer “${parentId}” is not a group and cannot contain layers.`);
-  return p;
+  // "into this rectangle": it lies on top of it, in the same group. Coordinates are those of the page either way.
+  return p.children ? p : p.parent || app.page.root;
 }
 
 /** Local matrix that puts a node's origin at page-space (x, y) inside `parent`. */
