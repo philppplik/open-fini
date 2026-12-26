@@ -33,6 +33,7 @@ export function createLayersPanel(app) {
     h("span.grow"),
     iconButton({ icon: "trash3", label: "Delete", onClick: () => app.run("edit.delete") }),
   );
+  ["new", "group", "mask", "adjustment", null, "delete"].forEach((id, i) => id && (footer.children[i].dataset.control = `layer.${id}`));
   const el = h("div.of-layers", h("div.of-layers__head", blend.el, opacity.el), list, footer);
 
   let dragNode = null;
@@ -85,7 +86,7 @@ export function createLayersPanel(app) {
     const r = h(
       "div.of-layer",
       {
-        role: "treeitem", "aria-selected": String(isSel), "aria-level": depth + 1, draggable: !node.locked,
+        role: "treeitem", "data-node": node.id, "aria-selected": String(isSel), "aria-level": depth + 1, draggable: !node.locked,
         class: [isSel ? "selected" : "", node.visible ? "" : "is-hidden", node.locked ? "locked" : ""].join(" ").trim(),
         style: { "--depth": depth },
       },

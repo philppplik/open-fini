@@ -294,6 +294,7 @@ export async function runAgent(o) {
   let nudged = false;
   let callCount = 0;
   const failures = new Map(); // tool -> failed calls in a row
+  const told = new Set(); // ids of calls that were announced while they were being written
 
   const push = (m) => {
     history.push(m);
@@ -343,49 +344,72 @@ export async function runAgent(o) {
     let stopReason = "end";
     const callErrors = new Map();
     const calls = [];
-    for await (const ev of provider.stream(request, { signal })) {
-      if (aborted()) throw abortError(signal);
-      switch (ev.type) {
-        case "text":
-          text += ev.delta;
-          emit({ type: "text", delta: ev.delta });
-          break;
-        case "thinking":
-          thinking += ev.delta;
-          emit({ type: "thinking", delta: ev.delta });
-          break;
-        case "tool_call":
-          calls.push(ev);
-          if (ev.error) callErrors.set(ev.id, ev);
-          break;
-        case "usage": {
-          usage.input += ev.input || 0;
-          usage.output += ev.output || 0;
-          cachedTotal += ev.cachedInput || 0;
-          emit({ type: "usage", input: ev.input || 0, output: ev.output || 0, ...(ev.cachedInput != null ? { cachedInput: ev.cachedInput } : {}), total: { ...usage } });
-          break;
+    // calls that are still being written. For display only: nothing runs, is approved or counted because of them
+    const early = new Set();
+    const drop = () => {
+      for (const id of early) emit({ type: "tool_call_dropped", id });
+      early.clear();
+    };
+    try {
+      return await read();
+    } finally {
+      drop();
+    }
+
+    async function read() {
+      for await (const ev of provider.stream(request, { signal })) {
+        if (aborted()) throw abortError(signal);
+        switch (ev.type) {
+          case "tool_call_start": // the name comes from the model: only tools that exist, and each call once
+            if (toolMap.has(ev.name) && typeof ev.id === "string" && !told.has(ev.id)) {
+              told.add(ev.id);
+              early.add(ev.id);
+              emit({ type: "tool_call_start", id: ev.id, name: ev.name });
+            }
+            break;
+          case "text":
+            text += ev.delta;
+            emit({ type: "text", delta: ev.delta });
+            break;
+          case "thinking":
+            thinking += ev.delta;
+            emit({ type: "thinking", delta: ev.delta });
+            break;
+          case "tool_call":
+            calls.push(ev);
+            if (ev.error) callErrors.set(ev.id, ev);
+            else early.delete(ev.id);
+            break;
+          case "usage": {
+            usage.input += ev.input || 0;
+            usage.output += ev.output || 0;
+            cachedTotal += ev.cachedInput || 0;
+            emit({ type: "usage", input: ev.input || 0, output: ev.output || 0, ...(ev.cachedInput != null ? { cachedInput: ev.cachedInput } : {}), total: { ...usage } });
+            break;
+          }
+          case "route_fallback":
+          case "route_retry": // from a routed provider (ai/routing.js)
+            drop(); // the other service begins again
+            emit(ev);
+            break;
+          case "done":
+            message = ev.message;
+            stopReason = ev.stopReason || "end";
+            break;
+          default:
+            break;
         }
-        case "route_fallback":
-        case "route_retry": // from a routed provider (ai/routing.js)
-          emit(ev);
-          break;
-        case "done":
-          message = ev.message;
-          stopReason = ev.stopReason || "end";
-          break;
-        default:
-          break;
       }
+      if (!message) {
+        const content = [];
+        if (thinking) content.push({ type: "thinking", text: thinking });
+        if (text) content.push({ type: "text", text });
+        for (const c of calls) content.push({ type: "tool_use", id: c.id, name: c.name, input: c.input || {} });
+        message = { role: "assistant", content };
+        if (calls.length) stopReason = "tool_use";
+      }
+      return { message, stopReason, callErrors };
     }
-    if (!message) {
-      const content = [];
-      if (thinking) content.push({ type: "thinking", text: thinking });
-      if (text) content.push({ type: "text", text });
-      for (const c of calls) content.push({ type: "tool_use", id: c.id, name: c.name, input: c.input || {} });
-      message = { role: "assistant", content };
-      if (calls.length) stopReason = "tool_use";
-    }
-    return { message, stopReason, callErrors };
   }
 
   async function callModel(view) {
