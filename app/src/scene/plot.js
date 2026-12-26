@@ -179,8 +179,21 @@ export function drawPlot(ctx, s, { font }) {
     return Math.max(...[lo, hi, 0].map((v) => width(tick(Math.round(v / st) * st, dec), 500, small))) + size * 0.7;
   };
   /** Names under the plot: the finest level that has room; its names fade softly while the room shrinks. */
-  function xAxis(X, x0, x1, y, last, a = 1) {
+  function xAxis(X, x0, x1, y, last, a = 1, plot = x1 - x0) {
     const levels = axisLevels(rows, loc);
+    // when no level has room for two names in the finished chart, the first and the current row are named instead
+    const room = (all) => (plot * (all[all.length - 1].i - all[0].i)) / Math.max(1, n - 1) / (all.length - 1);
+    const fits = (all) => all.length > 1 && room(all) >= (Math.max(...all.slice(0, 60).map((q) => width(q.s, 500, small))) + size * 0.9) * 1.08;
+    if (n > 1 && !levels.some(fits)) {
+      const say = (i) => niceLabel(/^\d{4}-\d\d-\d\d$/.test(rows[i][0]) && n > 20 ? rows[i][0].slice(0, 7) : rows[i][0], loc);
+      const i = Math.min(n - 1, Math.floor(last + 1e-6));
+      const o = { sz: small, a: a * 0.72 };
+      const w0 = text(say(0), x0, y, { ...o, align: "left" });
+      const w1 = width(say(i), 500, small);
+      const x = Math.min(x1, X(i) + w1 / 2);
+      if (say(i) !== say(0)) text(say(i), x, y, { ...o, align: "right", a: o.a * smooth(0, size, x - w1 - x0 - w0 - size * 0.4) });
+      return;
+    }
     for (let j = 0; j < levels.length; j++) {
       const all = levels[j];
       const next = levels[j + 1];
@@ -234,7 +247,7 @@ export function drawPlot(ctx, s, { font }) {
     const bw = candles ? (x1 - x0) / (X1 + 1) : 0;
     const X = (i) => x0 + bw / 2 + ((x1 - x0 - bw) * i) / Math.max(1e-6, X1);
     const Y = yAxis(lo, hi, top, base, x0, x1 + size * 0.2, intro);
-    xAxis(X, L, W / 2, T + H - size * 0.35, live ? h : n, intro);
+    xAxis(X, L, W / 2, T + H - size * 0.35, live ? h : n, intro, X(X1) - X(0));
     if (k.ref !== undefined && k.ref >= lo && k.ref <= hi) {
       hair(x0, Y(k.ref), x0 + (x1 - x0) * intro, Y(k.ref), 0.75, Math.max(1.5, size * 0.07), [size * 0.3, size * 0.25]);
       if (k.refl) text(k.refl, x0 + size * 0.2, Y(k.ref) - size * 0.4, { align: "left", sz: small, a: intro });
@@ -699,6 +712,38 @@ export function drawPlot(ctx, s, { font }) {
     const pct = cols.map((c) => /%/.test(c));
     const cell = (v, j) => (v === null ? "–" : pct[j] ? formatValue(v, { fmt: "pct", loc, sign: true }) : fmt(v));
     const ws = cols.map((c, j) => (j ? Math.max(width(c, 500, fs * 0.82), ...rows.map((q) => width(cell(q[j], j), 600, fs) + (pct[j] ? fs * 0.95 : 0))) : 0));
+    // in a tall frame each row has two lines: the name, and below it the numbers, larger and across the whole width
+    if (W < H * 1.1 && cols.length > 2 && rh > size * 2.3) {
+      const need = ws.slice(1).reduce((x, w) => x + w, 0) + fs * 0.9 * (cols.length - 2);
+      const big = Math.min((fs * W) / need, rh * 0.36, size * 1.45);
+      const wide = ws.map((w) => (w * big) / fs);
+      const gap = (W - wide.slice(1).reduce((x, w) => x + w, 0)) / (cols.length - 2);
+      const at = [];
+      for (let j = 1, x = L; j < cols.length; j++) [at[j], x] = [x + wide[j], x + wide[j] + gap];
+      const sz = Math.max(least, Math.min(size * 0.9, big * 0.8));
+      const hh = names ? size * 1.5 : 0;
+      const rr = (H - hh) / n;
+      if (names) cols.forEach((c, j) => j && name(c, at[j], T + small, { align: "right", sz: small, a: 0.66 * c01(p * 6), max: wide[j] + gap * 0.8 }));
+      rows.forEach((q, i) => {
+        const e = ease(OUT, rowP(i, n, 0.65));
+        if (e <= 0) return;
+        const y = T + hh + rr * i;
+        const mid = y + rr / 2;
+        ctx.save();
+        ctx.globalAlpha *= e;
+        ctx.translate(0, (1 - e) * rr * 0.4);
+        if (k.hi && k.mark === "last" && i === n - 1) box(L - size * 0.5, y, W + size, rr, r, k.hi, 0.18);
+        hair(L, y, L + W * e, y, 0.2);
+        name(niceLabel(q[0], loc), L, mid - big * 0.24, { align: "left", weight: 500, sz, a: 0.85, max: W });
+        for (let j = 1; j < cols.length; j++) {
+          const v = q[j];
+          const w = text(cell(v === null ? null : pct[j] ? v : v * e, j), at[j], mid + big * 0.88, { align: "right", weight: 700, sz: big, max: wide[j] });
+          if (pct[j] && v) arrow(at[j] - w - big * 0.55, mid + big * 0.53, big * 0.5, v < 0 ? -1 : 1, v < 0 ? down : up);
+        }
+        ctx.restore();
+      });
+      return;
+    }
     const f = Math.min(1, (W * 0.72) / ws.slice(1).reduce((x, w) => x + w + fs * 1.5, 0));
     const right = [];
     let x = W / 2;

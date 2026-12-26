@@ -1,19 +1,24 @@
 // Scene Studio templates in a project (docs/scene-studio.md ▸ Templates). Pure; tested in tests/scene/templates.test.js.
-//   insertTemplate(model, seqId, comp, { start, track, values }) → { model, id (clip), comp (id) }
+//   insertTemplate(model, seqId, comp, { start, track, values, use }) → { model, id (clip), comp (id) }
 //   sceneFromTemplate(comp, { values }) → a new scene model that shows the template
 //   toTemplateFile(model, compId) → JSON text      readTemplateFile(text) → composition (checked, media dropped)
 import * as M from "../model.js";
 import { setControls } from "../controls.js";
 
+/** What a new template needs to know about the look of the film (scene/look.js). */
+export const lookOf = (model) => ({ style: model.look?.style, brand: model.look?.brand || null });
+
 /** Adds a template composition to the project and places it on a sequence (default: at `start`, on a free track). */
-export function insertTemplate(model, seqId, comp, { start = null, track = null, values = null } = {}) {
+export function insertTemplate(model, seqId, comp, { start = null, track = null, values = null, use = null } = {}) {
   const cid = M.newId("k");
   const names = new Set(Object.values(model.comps).map((k) => k.name));
   let name = comp.name;
   for (let i = 2; names.has(name); i++) name = `${comp.name} ${i}`;
   const next = { ...model, comps: { ...model.comps, [cid]: { ...comp, id: cid, name, markers: comp.markers || [] } } };
   const r = M.placeComp(M.sequence(next, seqId), cid, { start, track });
-  let out = M.commitSequence(next, seqId, r.model);
+  // `use`: how much of a long template (a countdown of an hour) the clip shows at first
+  const placed = use && use < r.model.clips[r.id].dur ? M.trimClip(r.model, r.id, "end", r.model.clips[r.id].start + use) : r.model;
+  let out = M.commitSequence(next, seqId, placed);
   if (values && Object.keys(values).length) out = setControls(out, seqId, r.id, values);
   return { model: out, id: r.id, comp: cid };
 }

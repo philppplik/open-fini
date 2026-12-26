@@ -4,7 +4,7 @@
 import * as M from "./model.js";
 import { time, clipOf, clipLine, findTrack } from "./ai-ops.js";
 import { TEMPLATE_LIST, ASSET_LIST, buildTemplate } from "./templates/index.js";
-import { insertTemplate } from "./templates/use.js";
+import { insertTemplate, lookOf } from "./templates/use.js";
 import { addControl, applyControls, checkValue, clipControls, controlValue, removeControl, setControls } from "./controls.js";
 import { withTextMotion } from "./text-motion.js";
 import { TEXT_PRESETS } from "./type.js";
@@ -45,10 +45,10 @@ export async function library(a = {}, { w = 1920, h = 1080, lang = "en" } = {}) 
 
 /** Adds a template or an asset with values, optionally placed, scaled and given another length. */
 export async function addTemplate(model, a, { lang = "en" } = {}) {
-  const comp = await buildTemplate(a.id, { w: model.width, h: model.height, lang: a.lang || lang });
+  const comp = await buildTemplate(a.id, { w: model.width, h: model.height, lang: a.lang || lang, ...lookOf(model) });
   const start = a.start === undefined ? M.duration(model) : time(model, a.start, "start time");
   const tk = a.track ? findTrack(model, a.track, "video") : null;
-  const r = insertTemplate(model, "main", comp, { start, track: tk?.id || null });
+  const r = insertTemplate(model, "main", comp, { start, track: tk?.id || null, use: num(a.dur) === undefined ? TEMPLATE_LIST.find((x) => x.id === a.id)?.use : null });
   let m = a.values ? setControls(r.model, "main", r.id, a.values) : r.model;
   const dur = num(a.dur);
   if (dur !== undefined) {

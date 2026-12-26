@@ -446,15 +446,39 @@ export function mountScene(host, doc, app) {
     async addTemplate(what, { start = state.t, track = null, values = null } = {}) {
       try {
         const m = model();
-        const [{ insertTemplate }, { buildTemplate }, { templateLang }] = await Promise.all([import("./templates/use.js"), import("./templates/index.js"), import("./template-panel.js")]);
-        const comp = typeof what === "string" ? await buildTemplate(what, { w: m.width, h: m.height, lang: templateLang() }) : what;
-        const r = insertTemplate(rootModel(), api.seq, comp, { start, track, values });
+        const [{ insertTemplate, lookOf }, { buildTemplate, TEMPLATE_LIST }, { templateLang }] = await Promise.all([import("./templates/use.js"), import("./templates/index.js"), import("./template-panel.js")]);
+        const comp = typeof what === "string" ? await buildTemplate(what, { w: m.width, h: m.height, lang: templateLang(), ...lookOf(rootModel()) }) : what;
+        const r = insertTemplate(rootModel(), api.seq, comp, { start, track, values, use: TEMPLATE_LIST.find((x) => x.id === what)?.use });
         api.commit("Add Template", r.model);
         api.select([r.id]);
         return r.id;
       } catch (err) {
         api.toast(err.message);
         return null;
+      }
+    },
+    /** Gives all templates of the film one style and one brand (scene/look.js), as one step. */
+    async setLook(look) {
+      try {
+        const { applyLook, normBrand } = await import("./look.js");
+        let m = rootModel();
+        const brand = look.brand && normBrand(look.brand);
+        // the logo of a saved brand moves into the media of the film
+        if (brand?.logo?.startsWith("data:")) {
+          const name = `${brand.name} logo`;
+          const there = Object.values(m.media).find((x) => x.name === name);
+          if (there) brand.logo = there.id;
+          else {
+            const bytes = new Uint8Array(await (await fetch(brand.logo)).arrayBuffer());
+            const r = M.addMedia(m, await probeMedia(bytes, name, /^data:([^;,]+)/.exec(brand.logo)[1]));
+            [m, brand.logo] = [r.model, r.id];
+          }
+        }
+        const r = await applyLook(m, "brand" in look ? { ...look, brand } : look);
+        api.commit("Look of the Film", r.model);
+        if (r.changed + r.recolored) api.toast(r.recolored ? t("{n} templates follow the look. {k} of them were changed by hand and took the colors only.", { n: r.changed + r.recolored, k: r.recolored }) : t("{n} templates follow the look.", { n: r.changed }), "success");
+      } catch (err) {
+        api.toast(err.message);
       }
     },
     /** The composition the template commands mean: the selected clip's, or the open one. */
@@ -929,7 +953,7 @@ export function mountScene(host, doc, app) {
   let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
   let templatesReady = null;
   const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
-    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), onPick: (comp, id) => api.addTemplate(id), drag: true, assets: true });
+    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), look: () => rootModel().look, onLook: (look) => api.setLook(look), app, onPick: (comp, id) => api.addTemplate(id), drag: true, assets: true });
     tplPanel.append(templates.el);
   }));
   let worldLinks = null;

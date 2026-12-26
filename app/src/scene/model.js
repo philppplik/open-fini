@@ -477,6 +477,9 @@ export function normalizeScene(raw) {
     if (controls) comps[id].controls = controls;
     if (c.stretch) comps[id].stretch = normStretch(c.stretch);
     if (isId(c.tpl)) comps[id].tpl = c.tpl; // the template it was made from
+    if (isId(c.style)) comps[id].style = c.style; // … and how it was drawn (scene/look.js)
+    if (c.lang === "de") comps[id].lang = "de";
+    if (c.style && typeof c.font === "string" && c.font) comps[id].font = c.font.slice(0, 100);
   }
   for (const s of [root, ...Object.values(comps)]) for (const c of Object.values(s.clips)) if (c.type === "comp" && !comps[c.comp]) delete s.clips[c.id];
   // format 2: compositions may nest, but a composition never reaches itself. A foreign file with a cycle loses the
@@ -507,6 +510,7 @@ export function normalizeScene(raw) {
     comps,
     media,
     links: normalizeLinks(raw?.links, (id) => !!media[id]),
+    ...(raw?.look && typeof raw.look === "object" ? { look: raw.look } : {}), // checked where it is used (scene/look.js)
     analysis,
   };
 }
