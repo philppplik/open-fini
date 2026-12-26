@@ -249,7 +249,8 @@ export function drawPlot(ctx, s, { font }) {
     const Y = yAxis(lo, hi, top, base, x0, x1 + size * 0.2, intro);
     xAxis(X, L, W / 2, T + H - size * 0.35, live ? h : n, intro, X(X1) - X(0));
     if (k.ref !== undefined && k.ref >= lo && k.ref <= hi) {
-      hair(x0, Y(k.ref), x0 + (x1 - x0) * intro, Y(k.ref), 0.75, Math.max(1.5, size * 0.07), [size * 0.3, size * 0.25]);
+      // it runs along with the course, so it never crosses the names at the heads
+      hair(x0, Y(k.ref), Math.min(X(h), x0 + (x1 - x0) * intro), Y(k.ref), 0.75, Math.max(1.5, size * 0.07), [size * 0.3, size * 0.25]);
       if (k.refl) text(k.refl, x0 + size * 0.2, Y(k.ref) - size * 0.4, { align: "left", sz: small, a: intro });
     }
     const tags = [];
@@ -384,7 +385,7 @@ export function drawPlot(ctx, s, { font }) {
     const labels = !k.noValues && (steps || ((ser.length === 1 || stack) && n <= 14));
     const axis = !labels || !!k.grid;
     const x0 = L + (axis ? axisRoom(lo, hi) : 0);
-    const xe = W / 2 - (k.ref !== undefined && k.refl ? size * 3 : 0);
+    const xe = W / 2 - (k.ref !== undefined && k.refl ? Math.max(size * 3, Math.min(W * 0.17, width(k.refl, 600, small) + size * 0.6)) : 0);
     const slot = (xe - x0) / n;
     // narrow columns: the numbers go without their unit, which then stands once above the chart
     const cur = { eur: "€", usd: "$", gbp: "£", chf: "CHF", pct: "%" }[(k.fmt || "").replace("short", "")] || "";

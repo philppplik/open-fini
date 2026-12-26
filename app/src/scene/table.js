@@ -53,7 +53,7 @@ function split(text, sep) {
 
 /** Cells of pasted text, or null. The separator is the one that gives the same number of columns in most lines. */
 function cells(text) {
-  const src = String(text ?? "").replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").replace(/^\s*\n|\s+$/g, ""); // an empty first cell stays: its tab is part of the table
+  const src = String(text ?? "").replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").replace(/^\s*\n|\n\s*$/g, ""); // empty cells at the edges stay: their tabs are part of the table
   if (!src.trim()) return null;
   const count = (sep) => {
     const n = split(src, sep).slice(0, 30).map((r) => r.length);
@@ -79,7 +79,8 @@ export function parseTable(text, { loc = "en" } = {}) {
   const body = grid.slice(1);
   const year = (c) => /^(19|20)\d\d$/.test(c);
   const head = grid.length > 1 && ((grid[0][0] === "" && body.every((r) => r[0] !== "")) || grid[0].slice(1).some((c, i) => c !== "" && val(c) === null && body.some((r) => val(r[i + 1]) !== null)) || (grid[0].length > 2 && grid[0].slice(1).every(year) && !body.some((r) => r.slice(1).every(year))));
-  const rows = (head ? body : grid).map((r) => [r[0], ...r.slice(1).map(val)]);
+  // a name without any value is a sum or a gap, as long as the other rows have values
+  const rows = (head ? body : grid).map((r) => (r.length < 2 ? [r[0], null] : [r[0], ...r.slice(1).map(val)]));
   return normTable({ cols: head ? grid[0] : [], rows });
 }
 

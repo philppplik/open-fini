@@ -67,6 +67,8 @@ test("axis labels of dates by day, month and year", () => {
 test("cells copied with an empty corner keep their first row as names", () => {
   assert.deepEqual(parseTable("\t2025\nRent\t920"), { cols: ["", "2025"], rows: [["Rent", 920]] });
   assert.deepEqual(parseTable("\n\tA\tB\nx\t1\t2\n").cols, ["", "A", "B"]);
+  assert.deepEqual(parseTable("\tEuro\nPay\t3200\nRent\t-965\nLeft\t").rows[2], ["Left", null], "an empty value in the last row is a sum");
+  assert.deepEqual(parseTable("Pay\t3200\nRent\t-965\nLeft").rows[2], ["Left", null]);
   const tb = { cols: ["", "2025", "2026"], rows: [["Rent", 920, null], ["Power", 1.5, -2]] };
   assert.deepEqual(parseTable(tableText(tb)), tb);
 });

@@ -347,7 +347,7 @@ when-to-use: finance video, market update, quarterly numbers, stock chart video,
 
 1. Collect what an honest chart needs: numbers, unit, period, source. Ask for what is missing (ask_user). Never invent, estimate or complete a value. If the user wants to see the film before the numbers exist, leave the example data and its line "Example data, invented" in place.
 2. scene_new in the format of the place it is shown (16:9, 9:16, 1:1, 4:5). scene_look sets one style for the whole film: night (calm, dark), paper (editorial), bank (sober), loud (short social clips), and the user's brand colors, font and logo.
-3. scene_templates query finance: read the list. A film of 30 to 60 seconds: opener (kickoff), one to three charts, one key number or summary, notice, end. One message per chart.
+3. scene_templates query finance: read the list. A film of 30 to 60 seconds: opener (kickoff), one to three charts, one key number or summary, notice, end (closing). One message per chart.
 4. Choose the chart by the question:
    - How did it develop? line (market), candles for open, high, low and close.
    - Which did better? compare, from a common start.

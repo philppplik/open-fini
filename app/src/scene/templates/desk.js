@@ -118,6 +118,29 @@ function notice(S) {
   S.text(body, { x, y: y + (S.wide ? 24 : 130) * u, pin: TL, align: "left", size: 58 * u, weight: 500, track: -0.015, lineHeight: 1.32, color: c.ink, boxW: W - x - m, fitH: S.wide ? H * 0.55 : H * 0.5, ani: [{ by: "line", o: 0, y: 0.3, dur: 0.7, step: 0.1, at: 0.5 }, leave(S)] });
 }
 
+/** The end: the accent falls over the picture, a course runs through to the edge, one sentence and where to go stay. */
+function closing(S) {
+  const { W, H, L } = S;
+  const c = look(S);
+  const { u, m, top } = frame(S);
+  const title = S.words("title", L("Last sentence", "Letzter Satz"), L("See you next week", "Bis nächste Woche"));
+  const next = S.words("next", L("What comes next", "Was als Nächstes kommt"), L("Episode 13: What a loan really costs", "Folge 13: Was ein Kredit wirklich kostet"));
+  const web = S.words("web", L("Address", "Adresse"), "example.org");
+  const table = S.table("data", L("Shape of the course", "Form des Kurses"), ["", ""], walk(30, 40, 0.036, 0.13, 13).map((x, i) => [String(i + 1), x]));
+  const on = c.accent.on();
+  const y = top + (S.wide ? 30 : 70) * u;
+  S.solid(c.back);
+  S.rect({ x: 0, y: 0, pin: TL, w: W + 2, h: k([0, 0, [0.7, 0, 0.1, 1]], [0.9, H + 2]), fill: c.accent });
+  const type = headType(S);
+  const size = (S.wide ? 178 : 158) * u * (type.caps ? 0.86 : 1);
+  S.text(title, { id: "title", x: m, y, pin: TL, align: "left", size, ...type, weight: Math.max(600, type.weight), lineHeight: 0.98, color: on, boxW: S.wide ? W * 0.72 : W - m * 2, fitH: size * (S.tall ? 3 : 2.02), ani: [{ by: "word", y: 1.15, clip: true, dur: 0.9, step: 0.08, at: 0.6 }] });
+  S.text(next, { x: m, y: y + 40 * u, stick: { to: "title", x: 0, y: 1 }, pin: TL, align: "left", size: 54 * u, weight: 600, track: -0.015, color: on, boxW: S.wide ? W * 0.62 : W - m * 2, fitH: 130 * u, ani: [{ by: "all", o: 0, y: 0.6, dur: 0.6, at: 1.3 }] });
+  const h = H * (S.wide ? 0.4 : 0.3);
+  S.shape("chart", { x: W / 2, y: H - h / 2 - (S.wide ? 150 : 210) * u, w: W, h, fill: on, p: k([0.5, 0, [0.5, 0, 0.1, 1]], [2.9, 1]), opacity: 0.9, chart: { type: "spark", table, ink: on, paper: c.accent, size: 70 * u } });
+  S.text(web, { x: m, y: H - (S.tall ? H * 0.06 : 66 * u), pin: ML, align: "left", size: 58 * u, weight: 700, track: -0.02, color: on, fitW: W * 0.7, ani: [{ by: "char", o: 0, y: 0.5, dur: 0.4, step: 0.02, at: 1.9 }] });
+  logo(S, W - m, top, 90 * u);
+}
+
 // ---------------------------------------------------------------------------------------------- over a video
 
 /** The notice as a strip under the picture. */
@@ -229,6 +252,7 @@ export const desk = {
   chapter: { build: chapter, dur: 4.5, stretch: [2.4, 0.8] },
   meter: { build: meter, dur: 7, stretch: [2.9, 1] },
   notice: { build: notice, dur: 7, stretch: [2, 0.8] },
+  closing: { build: closing, dur: 6, stretch: [3, 0.2] },
   fineprint: { build: fineprint, dur: 7, stretch: [0.6, 0.6] },
   banner: { build: banner, dur: 7, stretch: [1.6, 0.8] },
   inset: { build: inset, dur: 10, stretch: [0.9, 1.7] },

@@ -60,6 +60,7 @@ export const TEMPLATE_LIST = [
   T("movers", "finance", "finance", 8, ["Winners and losers", "Gewinner und Verlierer"], ["Gains to the right, losses to the left", "Gewinne nach rechts, Verluste nach links"]),
   T("list", "finance", "finance", 9, ["Table", "Tabelle"], ["Rows come in one after another, changes with arrows", "Zeilen kommen nacheinander, Veränderungen mit Pfeilen"]),
   T("notice", "desk", "finance", 7, ["Notice", "Hinweis"], ["A disclaimer as a calm page; check its words yourself", "Ein Haftungshinweis als ruhige Seite; den Wortlaut bitte selbst prüfen"]),
+  T("closing", "desk", "finance", 6, ["The course goes on", "Der Kurs geht weiter"], ["A color falls over the picture; a last sentence, what comes next and an address stay", "Eine Farbe legt sich über das Bild; ein letzter Satz, der Ausblick und eine Adresse bleiben"]),
   T("fineprint", "desk", "finance", 7, ["Notice strip", "Hinweiszeile"], ["The same notice as a strip under the picture", "Derselbe Hinweis als Streifen unter dem Bild"], { overlay: true }),
   T("banner", "desk", "finance", 7, ["News band", "Meldung"], ["A label and one headline", "Eine Beschriftung und eine Schlagzeile"], { overlay: true }),
   T("inset", "desk", "finance", 10, ["Chart beside the speaker", "Diagramm neben der Person"], ["A card with a running chart leaves room for the person in the picture", "Eine Karte mit laufendem Diagramm lässt Platz für die Person im Bild"], { overlay: true }),

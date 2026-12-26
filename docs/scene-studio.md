@@ -219,7 +219,7 @@ OpenFini are used.
 
 ### Films about numbers
 
-The group *Finance and business* holds 24 templates that belong together: an opener, an agenda and chapter pages;
+The group *Finance and business* holds 25 templates that belong together: an opener, an agenda, chapter pages and an ending;
 charts that draw or run (a course with a moving axis, candles, several lines, a ranking that overtakes, columns with a
 goal, steps from sales to what is left, a heat map, parts of a whole, a map of German states or the EU, winners and
 losers, a table, key figures, before and after, a gauge); a notice as a page or a strip; and overlays for footage (news
