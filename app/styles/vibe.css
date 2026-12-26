@@ -232,6 +232,7 @@
 /* local models (ui/vibe/local-models-ui.js) */
 .of-local__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .of-local__card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--of-border-soft); border-radius: var(--of-radius-card); background: var(--of-bg-raised); }
+.of-local .of-btn { height: auto; min-height: 26px; padding-block: 4px; line-height: 1.3; } /* long labels wrap inside the button */
 .of-local__card.best { border-color: var(--of-accent); }
 .of-local__card > small:last-child { margin-top: auto; }
 .of-local small { color: var(--of-text-dim); font-size: var(--of-fs-xs); line-height: 1.4; }

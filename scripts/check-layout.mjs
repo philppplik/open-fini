@@ -17,7 +17,7 @@ const words = process.argv.slice(2);
 const list = journeys.filter((x) => !words.length || words.some((w) => x.name.includes(w)));
 
 /** The part of a journey page these checks use. */
-async function openPage(cdp, base, { studio, lang, view, prefs }) {
+async function openPage(cdp, base, { studio, lang, view = { width: 1280, height: 800 }, prefs }) {
   const { s, close } = await newPage(cdp);
   const stored = JSON.stringify(JSON.stringify({ language: lang, theme: "light", ...prefs }));
   await s("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.getItem("openfini.prefs.v1") || localStorage.setItem("openfini.prefs.v1", ${stored}); } catch {}` });

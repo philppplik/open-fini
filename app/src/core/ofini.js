@@ -33,18 +33,22 @@ async function bytesToCanvas(bytes, mime = "image/png") {
   return c;
 }
 
+/** A document saved as “poster.ofini” is called “poster” when that file is opened again. */
+const named = (json, fileName) => Object.assign(json, fileName && { name: fileName.replace(/\.ofini$/i, "") || json.name });
+
 /**
  * Serializes a document to .ofini bytes. `embedMedia`: referenced Scene media (core/office.js) is written into the
- * file and its paths dropped, for copies that leave this computer (sharing, sending).
+ * file and its paths dropped, for copies that leave this computer (sharing, sending). `fileName`: the file it is
+ * written to; the document in the file is called like it.
  */
-export async function saveOfini(doc, { embedMedia = false, session = false } = {}) {
+export async function saveOfini(doc, { embedMedia = false, session = false, fileName = "" } = {}) {
   await doc.web?.prepare?.(session); // a folder on disk: reads the files that are not in memory yet
   const files = { mimetype: [strToU8(OFINI_MIME), { level: 0 }] };
   let officeEntries = null;
   if (doc.office) doc.office.saving = { base: doc.path ? String(doc.path).replace(/[\\/][^\\/]*$/, "") || null : null, embed: !!embedMedia };
   try {
     if (doc.web) doc.web.session = session; // a copy for this device keeps only the unsaved files of a folder
-    files["document.json"] = strToU8(JSON.stringify(doc.toJSON()));
+    files["document.json"] = strToU8(JSON.stringify(named(doc.toJSON(), fileName)));
     if (doc.web) for (const [name, bytes] of Object.entries(doc.web.entries())) files[name] = [bytes, { level: bytes.length > 512 ? 6 : 0 }];
     officeEntries = doc.office ? doc.office.entries() : null;
   } finally {
