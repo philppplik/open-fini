@@ -48,7 +48,7 @@ test("type: fitting, wrapping, accents and counters", () => {
   assert.ok(n.n.kf);
   assert.equal(layoutRich(measure, { ...n, n: 150 }).units.map((u) => u.s).join(""), "150km");
   assert.equal(text({ text: "Straße", caps: true }).caps, true);
-  assert.equal(layoutRich(measure, text({ text: "Straße", caps: true })).units.map((u) => u.s).join(""), "STRAẞE");
+  assert.equal(layoutRich(measure, text({ text: "Straße", caps: true })).units.map((u) => u.s).join(""), "STRASSE");
 });
 
 test("type: animators start out, end at rest, and long texts still arrive", () => {

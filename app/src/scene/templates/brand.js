@@ -9,7 +9,7 @@ function assemble(S) {
   const back = S.color("back", L("Background", "Hintergrund"), "#10122B");
   const ink = S.color("ink", L("Text", "Schrift"), "#FFFFFF");
   const c = [S.color("c1", L("Color 1", "Farbe 1"), "#FF6B4A"), S.color("c2", L("Color 2", "Farbe 2"), "#FFC24B"), S.color("c3", L("Color 3", "Farbe 3"), "#3DD6B5"), S.color("c4", L("Color 4", "Farbe 4"), "#6C7BFF")];
-  const name = S.words("name", L("Name", "Name"), "Nordlicht");
+  const name = S.words("name", L("Name", "Name"), L("Four Petals", "Vier Blätter"));
   const claim = S.words("claim", L("Claim", "Claim"), L("Studio for good things", "Studio für gute Dinge"));
   const own = S.bool("mark", L("Show the drawn mark", "Gezeichnetes Zeichen zeigen"), true);
   const logo = S.media("logo", L("Your logo (picture)", "Dein Logo (Bild)"));

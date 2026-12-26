@@ -26,7 +26,7 @@ export function formatNumber(v, { dec = 0, grp = "", pre = "", post = "" } = {})
 export function plainText(tx) {
   let s = String(tx.text);
   if (tx.n !== undefined && !isTrack(tx.n)) s = s.replaceAll("{n}", formatNumber(tx.n, tx));
-  if (tx.caps) s = s.replace(/ß/g, "ẞ").toUpperCase();
+  if (tx.caps) s = s.toUpperCase(); // a German ß becomes SS: ẞ reads like a small letter among capitals
   return s;
 }
 

@@ -59,3 +59,32 @@ export function whale(S, g, { u, color, blow }) {
 
 export const FLUKE = "M42 120C50 84 48 60 40 44C24 46 8 34 0 6C18 6 38 12 50 30C62 12 82 6 100 6C92 34 76 46 60 44C52 60 58 88 72 120Z";
 export const CLOUD = "M12 60A24 24 0 0 1 34 34A34 34 0 0 1 98 26A28 28 0 0 1 144 40A20 20 0 0 1 150 80H14A14 14 0 0 1 12 60Z";
+
+/**
+ * A standing person, about 230 × 560, feet at the origin of the group; arms are stroked paths that move between two
+ * poses. `arms` = [left, right], each { d, d2?, morph? } in a box of 300 × 560 whose lower middle is the origin.
+ */
+export function person(S, g, { skin, hair, shirt, pants, shoes = "#22252E", style = "short", arms, look = 1, blink = 2.3, dur }) {
+  const BOX = { ...g, vw: 300, vh: 560, w: 300, x: 0, y: -280 };
+  const limb = (a, o = {}) => {
+    S.path(a.d, { ...BOX, d2: a.d2, morph: a.morph, stroke: shirt.mix("#000000", o.back ? 0.16 : 0.07), strokeW: 38 });
+    const hand = a.hand || [0, 0];
+    S.circle(38, { ...g, x: a.hx || hand[0] - 150, y: a.hy || hand[1] - 560, fill: skin });
+  };
+  if (arms[0]) limb(arms[0], { back: true });
+  // legs and shoes
+  S.path("M128 330L122 540M172 330L180 540", { ...BOX, stroke: pants, strokeW: 48, cap: "butt" });
+  S.path("M96 560C96 536 112 530 146 532V560ZM156 532C190 530 206 536 206 560H156Z", { ...BOX, fill: shoes });
+  S.path("M136 118H164V166H136Z", { ...BOX, fill: skin.mix("#000000", 0.1) });
+  S.path("M150 150C202 150 222 172 222 214L212 372H88L78 214C78 172 98 150 150 150Z", { ...BOX, fill: shirt });
+  if (arms[1]) limb(arms[1]);
+  // head
+  const h = S.group({ ...g, x: 0, y: -470, rot: swing(dur, -2.5, 3, 3.1, blink) });
+  const F = { ...g, parent: h };
+  if (style === "bun") S.circle(54, { ...F, x: -look * 34, y: -78, fill: hair });
+  if (style === "long") S.path("M0 50A50 50 0 0 1 100 50V120C100 132 0 132 0 120Z", { ...F, vw: 100, vh: 130, w: 126, x: 0, y: 14, fill: hair });
+  S.rect({ ...F, x: 0, y: 0, w: 100, h: 118, radius: 50, fill: skin });
+  S.path(style === "short" ? "M0 66C-6 14 30 -6 66 6C96 0 118 24 108 62C96 40 80 34 60 36C36 40 14 44 0 66Z" : "M-2 78C-8 16 30 -6 56 -2C92 -4 114 26 110 78C104 50 90 34 66 28C46 48 22 52 -2 78Z", { ...F, vw: 108, vh: 70, w: 116, x: 0, y: -34, sx: look, fill: hair });
+  for (const x of [-16, 24]) S.circle(11, { ...F, x: x * look, y: 6, fill: "#22252E", sy: k([0, 1, E.hold], [blink, 0.1, E.hold], [blink + 0.12, 1, E.hold], [blink + 2.9, 0.1, E.hold], [blink + 3.02, 1]) });
+  S.path("M0 0C8 9 22 9 30 0", { ...F, vw: 30, vh: 8, w: 28, x: 6 * look, y: 32, stroke: "#22252E", strokeW: 5 });
+}
