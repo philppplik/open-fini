@@ -195,11 +195,13 @@ export function tonalShares(h) {
  */
 export function displayCurve(h, { log = false, smooth = 0 } = {}) {
   let v = Float32Array.from(h);
+  if (smooth) (v[0] = v[1]), (v[255] = v[254]); // clipped pixels at the ends do not spill into the curve
   for (let p = 0; p < smooth; p++) {
     const w = new Float32Array(256);
     for (let i = 0; i < 256; i++) w[i] = (v[Math.max(0, i - 1)] + 2 * v[i] + v[Math.min(255, i + 1)]) / 4;
     v = w;
   }
+  if (smooth) (v[0] = h[0]), (v[255] = h[255]);
   let max = 0;
   for (let i = 1; i < 255; i++) if (v[i] > max) max = v[i];
   if (max === 0) max = Math.max(v[0], v[255], 1);
