@@ -12,6 +12,9 @@ import * as M from "./model.js";
 import { resizeSeq } from "./format.js";
 import { EFFECTS } from "./effects.js";
 import { EASING_NAMES, EASING_PRESETS, isTrack, valueAt } from "./keyframes.js";
+import { clipControls } from "./controls.js";
+import { TEXT_PRESETS } from "./type.js";
+import { ANI_BY, CHART_TYPES, MATTE_MODES, REP_MODES } from "./extras.js";
 import { CAPTION_STYLES, captionCues, captionsToClips, formatSrt, formatVtt, parseSubtitles } from "./captions.js";
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -60,6 +63,10 @@ export function clipLine(m, c) {
   if (c.type === "world") parts.push(`view=${c.view.camera || "scene camera"}${c.view.transparent ? " transparent" : ""}`);
   if (c.type === "shape") parts.push(`shape=${c.shape.kind} ${c.shape.w}×${c.shape.h} ${c.shape.fill || "none"}`);
   if (c.type === "solid") parts.push(`color=${c.color}`);
+  if (c.type === "comp") parts.push(`comp=${c.comp}${m.comps?.[c.comp]?.controls ? ` controls=${m.comps[c.comp].controls.map((x) => x.id).join(",")}` : ""}`);
+  if (c.rep) parts.push(`repeat=${c.rep.n} ${c.rep.mode}`);
+  if (c.matte) parts.push(`matte=${c.matte.clip}/${c.matte.mode}`);
+  if (c.mp) parts.push("motion-path");
   if (c.type !== "audio") {
     const at = (k) => (isTrack(c[k]) ? "kf" : r3(c[k]));
     if (c.x !== m.width / 2 || c.y !== m.height / 2) parts.push(`pos=${at("x")},${at("y")}`);
@@ -99,6 +106,20 @@ export function analysisSummary(model) {
   return out;
 }
 
+/** describeClip plus what templates and drawn layers add: controls, repeater, matte, motion path, text animations. */
+function describeMore(model, seq, m, c) {
+  const o = M.describeClip(m, c);
+  const list = clipControls(model, seq || "main", c.id);
+  if (list.length) o.controls = list.map(({ id, label, type, value, options }) => ({ id, label, type, value, ...(options ? { options: options.map((x) => x.v) } : {}) }));
+  if (c.rep) o.repeat = c.rep;
+  if (c.matte) o.matte = c.matte;
+  if (c.mp) o.motionPath = c.mp;
+  if (c.text?.ani) o.textMotion = c.text.ani;
+  if (c.text?.n !== undefined) o.count = c.text.n;
+  if (o.shape?.d?.length > 400) o.shape = { ...o.shape, d: `${o.shape.d.slice(0, 400)} … (${o.shape.d.length} characters)`, ...(o.shape.d2 ? { d2: `${o.shape.d2.slice(0, 100)} …` } : {}) };
+  return o;
+}
+
 /**
  * Compact structured summary of the sequence (`seq`), limited to [from, to]. `clips` lists ids to describe in full
  * detail (keyframes, effect parameters, text style); the others are one line each.
@@ -116,7 +137,7 @@ export function summary(model, { seq = "main", from = 0, to = Infinity, clips = 
     tracks: m.tracks.map((t) => `${t.id} ${t.name} ${t.kind}${t.muted ? " muted" : ""}${t.hidden ? " hidden" : ""}${t.locked ? " locked" : ""} (${list.filter((c) => c.track === t.id).length} clips)`),
     clips: list.slice(0, limit).map((c) => clipLine(m, c)),
     ...(list.length > limit ? { truncated: `${list.length - limit} more clips; pass from/to to see them` } : {}),
-    ...(full.size ? { detail: [...full].map((id) => (m.clips[id] ? M.describeClip(m, m.clips[id]) : { id, error: "no such clip" })) } : {}),
+    ...(full.size ? { detail: [...full].map((id) => (m.clips[id] ? describeMore(model, seq, m, m.clips[id]) : { id, error: "no such clip" })) } : {}),
     markers: m.markers.map((k) => `${k.id} ${r3(k.t)}s ${JSON.stringify(k.name)}`),
     ...((seq === "main" || !seq) && model.range ? { range: model.range } : {}),
     media: Object.values(model.media).map((x) => `${x.id} ${x.kind} ${JSON.stringify(x.name)}${x.duration ? ` ${r3(x.duration)}s` : ""}${x.w ? ` ${x.w}×${x.h}` : ""}${x.kind === "video" && !x.hasAudio ? " no-sound" : ""}${x.kind === "world" ? (model.links?.[x.id]?.doc ? " 3D scene, linked" : " 3D scene, copy") : ""}`),
@@ -135,6 +156,10 @@ export function catalog() {
     easings: [...EASING_NAMES, "[x1, y1, x2, y2] cubic bezier"],
     easingPresets: [...EASING_PRESETS, "[x1, y1, x2, y2] cubic bezier"],
     textAnimations: M.TEXT_ANIMS,
+    textMotion: { presets: Object.keys(TEXT_PRESETS), by: ANI_BY },
+    charts: CHART_TYPES,
+    repeat: REP_MODES,
+    mattes: MATTE_MODES,
     shapes: M.SHAPE_KINDS,
     captionStyles: Object.keys(CAPTION_STYLES),
     animatable: [...M.ANIMATABLE, ...M.NESTED_PATHS, "fx:<effect id>:<parameter>"],

@@ -7,8 +7,10 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Scene Studio: animated templates and single assets** ([guide](docs/scene-studio.md#templates)): 34 templates on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German, from cut paper, a line that draws a whole trip and a departure board to short animations with a cat, a train and a whale; and 27 single assets (figures, drawn arrows and rings, speech bubbles, stickers, counters, charts) to add to any film. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+- **Scene Studio: the assistant designs** ([guide](docs/scene-studio.md#assistant)): ten new tools use the templates and fill them in, make templates of your compositions, animate text per letter or word, draw paths, build charts, repeat layers and use mattes and motion paths; three new skills cover videos from templates, data stories and drawn animations.
+- **`ofini scene`** ([docs](docs/cli.md#scene-templates)) makes videos from templates in the terminal and fills in their words and values.
 - **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
-- **Scene Studio: animated templates** ([guide](docs/scene-studio.md#templates)) on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
 
 ### Changed
 - **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.

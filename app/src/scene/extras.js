@@ -174,7 +174,7 @@ export function normControls(list) {
   const out = [];
   for (const c of list.slice(0, 64)) {
     if (!c || !isId(c.id) || !CONTROL_TYPES.includes(c.type) || out.some((x) => x.id === c.id)) continue;
-    const targets = (Array.isArray(c.targets) ? c.targets : []).filter((x) => Array.isArray(x) && isId(x[0]) && typeof x[1] === "string" && /^[\w.:-]{1,120}$/.test(x[1])).slice(0, 200).map((x) => [x[0], x[1], ...(x[2] && typeof x[2] === "object" ? [x[2]] : [])]);
+    const targets = (Array.isArray(c.targets) ? c.targets : []).filter((x) => Array.isArray(x) && isId(x[0]) && typeof x[1] === "string" && /^[\w.:-]{1,120}$/.test(x[1])).slice(0, 1000).map((x) => [x[0], x[1], ...(x[2] && typeof x[2] === "object" ? [x[2]] : [])]);
     const o = { id: c.id, label: String(c.label || c.id).slice(0, 80), type: c.type, targets };
     if (c.group) o.group = String(c.group).slice(0, 80);
     if (c.lines) o.lines = true;
