@@ -30,11 +30,11 @@ export function map(l) {
   const L = l === "de" ? ["Fähre", "Windmühle", "Leuchtturm", "Dorfplatz"] : ["Ferry", "Windmill", "Lighthouse", "Village square"];
   const tree = (x, y, s = 1, c = "#3f6b45") => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-34 13-8H-13Z" fill="${c}"/><path d="M0-22 17 8H-17Z" fill="${c}"/><path d="M-3 8h6v7h-6z" fill="#5b3a2a"/></g>`;
   const house = (x, y, roof, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-20 0h40v26h-40z" fill="#f3e3d0"/><path d="M-27 2 0-22 27 2z" fill="${roof}"/><path d="M-6 8h12v11H-6z" fill="${C.peach}"/></g>`;
-  const label = (x, y, text, anchor = "middle", color = C.cream) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Domitian, Palatino, Georgia, serif" font-size="25" fill="${color}">${text}</text>`;
+  const label = (x, y, text, anchor = "middle", color = C.cream) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Domitian, Palatino, Georgia, serif" font-size="36" fill="${color}">${text}</text>`;
   const wave = (x, y) => `<path d="M${x} ${y}q11-9 22 0t22 0" fill="none" stroke="#4a5596" stroke-width="3" stroke-linecap="round"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720" viewBox="0 0 900 720">
   <rect width="900" height="720" rx="30" fill="${C.night}"/>
-  ${[[60, 110], [180, 60], [700, 70], [800, 150], [70, 560], [160, 650], [770, 600], [660, 660], [812, 400], [330, 676], [48, 330]].map(([x, y]) => wave(x, y)).join("")}
+  ${[[180, 60], [700, 70], [800, 150], [70, 560], [160, 650], [770, 600], [660, 660], [330, 676], [52, 300]].map(([x, y]) => wave(x, y)).join("")}
   <path d="M176 330C170 210 292 118 452 122C626 126 760 206 752 344C746 470 640 566 474 568C318 570 184 462 176 330Z" fill="#26306a"/>
   <path d="M206 332C202 232 306 152 452 154C606 156 726 226 720 344C714 452 620 536 474 538C336 540 212 446 206 332Z" fill="#f0c9a0"/>
   <path d="M238 326C240 244 330 182 452 184C584 186 688 240 684 334C680 420 592 478 476 474C350 470 236 412 238 326Z" fill="#7d9a55"/>
@@ -49,8 +49,9 @@ export function map(l) {
   <g transform="translate(424 612)"><path d="M0 0h70v36H0z" fill="${C.cream}"/><path d="M-12 2 35-32 82 2z" fill="${C.coral}"/><path d="M27 12h16v24H27z" fill="${C.dusk}"/><path d="M8 12h12v11H8zM50 12h12v11H50z" fill="${C.peach}"/></g>
   <path d="M516 560q20 26 44 0l-4 24q-18 12-36 0z" fill="#3c5bd0"/>
   <g transform="translate(120 366)"><path d="M-40 14H44L30 38H-28Z" fill="${C.coral}"/><path d="M-24-4H22V14H-24z" fill="${C.cream}"/><path d="M4-20H16V-4H4z" fill="${C.cream}"/></g>
-  ${label(118, 436, L[0])}${label(300, 278, L[1], "middle", C.night)}${label(736, 350, L[2], "start")}
-  <text x="522" y="646" font-family="Domitian, Palatino, Georgia, serif" font-size="34" fill="${C.peach}">Café Aurora</text>
+  <path d="M118 206 282 296" stroke="${C.cream}" stroke-width="2.5" stroke-linecap="round"/>
+  ${label(118, 448, L[0])}${label(30, 190, L[1], "start")}${label(872, 432, L[2], "end")}
+  <text x="522" y="646" font-family="Domitian, Palatino, Georgia, serif" font-size="46" fill="${C.peach}">Café Aurora</text>
 </svg>
 `;
 }

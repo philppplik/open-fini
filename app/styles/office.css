@@ -97,7 +97,7 @@
   font-family: "Calibri", "Carlito", sans-serif; font-size: 11pt; line-height: 1.35;
 }
 .of-oed__flow:focus-visible { outline: none; }
-.of-oed__flow p, .of-oed__flow h1, .of-oed__flow h2, .of-oed__flow h3, .of-oed__flow h4, .of-oed__flow h5, .of-oed__flow h6 { margin: 0; position: relative; min-height: 1em; }
+.of-oed__flow p, .of-oed__flow h1, .of-oed__flow h2, .of-oed__flow h3, .of-oed__flow h4, .of-oed__flow h5, .of-oed__flow h6 { margin: 0; font-weight: inherit; position: relative; min-height: 1em; }
 .of-oed__flow ::selection { background: rgba(80, 130, 255, 0.35); }
 .of-oed__flow .is-list::before { content: attr(data-label); position: absolute; left: -18pt; width: 16pt; text-align: right; padding-right: 2pt; box-sizing: border-box; font-weight: normal; font-style: normal; text-decoration: none; user-select: none; }
 .of-oed__flow .is-bullet::before { text-align: center; }

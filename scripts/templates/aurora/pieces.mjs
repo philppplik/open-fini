@@ -15,6 +15,6 @@ export const PIECES = [
   { id: "letter", studio: "office", uses: ["foot.jpg"], make: (t) => ({ code: office.letter(t) }), look: "office", thumb: { part: [0, 0, 1, 0.56] } },
   { id: "prices", studio: "office", make: (t) => ({ code: office.prices(t) }), look: "office" },
   { id: "slides", studio: "office", uses: ["island.slide.jpg", "jetty.slide.jpg", "fire.slide.jpg"], make: (t) => ({ code: office.slides(t) }), shoot: office.shootSlides, thumb: { part: [0, 0, 0.5, 1 / 3] } },
-  { id: "prototype", studio: "proto", uses: ["phone.jpg"], make: (t) => ({ code: office.prototype(t) }), shoot: office.shootScreens },
+  { id: "prototype", studio: "proto", uses: ["phone.jpg", "phone-menu.jpg"], make: (t) => ({ code: office.prototype(t) }), shoot: office.shootScreens },
   { id: "opener", studio: "scene", uses: ["opener.jpg"], make: (t) => ({ code: office.opener(t) }), look: 5 },
 ];

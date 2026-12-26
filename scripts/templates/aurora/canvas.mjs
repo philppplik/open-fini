@@ -30,7 +30,7 @@ export function brand(t) {
     display("Name", "Café Aurora", 0, 590, 900, 112, C.cream, { align: "center" }),
     rect("Cream", 900, 0, 700, 380, C.cream),
     svg("Mark on light", 1060, 190, mark(200, { cup: C.night, crop: true })),
-    display("Name on light", "Café Aurora", 1156, 143, 420, 76, C.night),
+    display("Name on light", "Café Aurora", 1152, 148, 420, 69, C.night),
     text("Line on light", t("Coffee at the end of the jetty", "Kaffee am Ende des Stegs"), 1160, 232, 420, 23, C.night),
     rect("Coral", 900, 380, 350, 380, C.coral),
     svg("Mark in one color", 1075, 570, mark(270, { one: C.night, crop: true })),

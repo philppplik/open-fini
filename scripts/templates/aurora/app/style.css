@@ -36,7 +36,8 @@ form, section { padding: 28px 24px; }
 label { font-size: 0.875rem; }
 input { width: 100%; padding: 13px 15px; border: 1.5px solid var(--night); border-radius: 12px; background: var(--paper); color: inherit; font: inherit; }
 /* the button stays in reach at the bottom while the menu scrolls */
-.go { position: sticky; bottom: 14px; display: flex; justify-content: space-between; width: 100%; box-shadow: 0 0 0 8px var(--cream); padding: 15px 22px; border: 0; border-radius: 99px; background: var(--coral); font-weight: 650; }
+.bar { position: sticky; bottom: 0; margin: 0 -24px -28px; padding: 14px 24px 18px; border-top: 1px solid var(--line); background: var(--cream); }
+.go { display: flex; justify-content: space-between; width: 100%; padding: 15px 22px; border: 0; border-radius: 99px; background: var(--coral); font-weight: 650; }
 
 section { background: var(--paper); }
 #orders li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -47,5 +48,5 @@ section { background: var(--paper); }
   header { min-height: 380px; padding: 40px max(24px, calc((100% - 1032px) / 2)); }
   main { grid-template-columns: 3fr 2fr; gap: 24px; padding: 24px 0 60px; }
   section { align-self: start; border-radius: 20px; }
-  .go { position: static; }
+  .bar { position: static; margin: 0; padding: 0; border: 0; }
 }

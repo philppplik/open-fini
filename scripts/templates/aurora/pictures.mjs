@@ -18,6 +18,7 @@ export const CROPS = {
   "jetty.slide.jpg": { from: "jetty", w: 1000, ratio: 480 / 540 },
   "fire.slide.jpg": { from: "fire", w: 1600, ratio: 16 / 9 },
   "foot.jpg": { from: "island", w: 1200, part: [0.18, 0.42, 0.82, 0.48], ratio: 1200 / 330 },
-  "phone.jpg": { from: "harbor", w: 780, part: [0, 0.05, 1, 0.95], ratio: 390 / 520 },
+  "phone.jpg": { from: "harbor", w: 780, part: [0, 0.12, 1, 0.82], ratio: 390 / 500 },
+  "phone-menu.jpg": { from: "fire", w: 780, ratio: 390 / 210 },
   "opener.jpg": { from: "island", w: 1920, part: [0, 0.05, 1, 0.9] },
 };

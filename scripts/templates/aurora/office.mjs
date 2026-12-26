@@ -52,23 +52,23 @@ export function letter(t) {
   await sleep(1500);`;
 }
 
-/** Office: a price list that calculates, with a chart. */
+/** Office: a price list that calculates, with a chart that reads its two columns from a second sheet. */
 export function prices(t) {
   const rows = [["Filter coffee", "Filterkaffee", 3.2, 0.55, 60], ["Flat white", "Flat White", 3.9, 0.8, 35], ["Cinnamon bun", "Zimtschnecke", 2.8, 0.7, 45], ["Apple cake", "Apfelkuchen", 4.2, 1.1, 18], ["Harbor breakfast", "Hafenfrühstück", 9.5, 3.4, 14]];
   const last = 4 + rows.length;
   const earned = t("Earned per day", "Verdient am Tag");
-  const head = [t("Item", "Was"), earned, t("Price", "Preis"), t("Ingredients", "Zutaten"), t("Margin", "Bleibt übrig"), t("Sold per day", "Verkauft am Tag")];
+  const head = [t("Item", "Was"), t("Price", "Preis"), t("Ingredients", "Zutaten"), t("Margin", "Bleibt übrig"), t("Sold per day", "Verkauft am Tag"), earned];
+  const chartData = [0, ...rows].map((_, i) => ["A", "F"].map((c) => `=${t(`Prices!${c}${4 + i}`, `Preise!${c}${4 + i}`)}`));
   return `
   ${run("office_new", { kind: "sheet", title: t("Price list", "Preisliste") })}
   await sleep(1200);
-  ${run("sheet_write_range", { start: "A1", values: [[t("What is left over", "Was übrig bleibt")], [t("Example figures. Change a price, the rest follows.", "Beispielzahlen. Ändere einen Preis, der Rest rechnet mit.")], [], head, ...rows.map(([en, de, price, cost, sold], i) => [t(en, de), `=E${5 + i}*F${5 + i}`, price, cost, `=C${5 + i}-D${5 + i}`, sold]), [t("Total", "Summe"), `=SUM(B5:B${last})`, null, null, null, `=SUM(F5:F${last})`]] })}
+  ${run("sheet_write_range", { start: "A1", values: [[t("What is left over", "Was übrig bleibt")], [t("Example figures. Change a price, the rest follows.", "Beispielzahlen. Ändere einen Preis, der Rest rechnet mit.")], [], head, ...rows.map(([en, de, price, cost, sold], i) => [t(en, de), price, cost, `=B${5 + i}-C${5 + i}`, sold, `=D${5 + i}*E${5 + i}`]), [t("Total", "Summe"), null, null, null, `=SUM(E5:E${last})`, `=SUM(F5:F${last})`]] })}
   ${run("sheet_format", { range: "A1:F2", fill: C.night, color: C.cream })}
   ${run("sheet_format", { range: "A3:F3", fill: C.night })}
-  ${run("sheet_format", { range: "A1", fontSize: 26 })}
   ${run("sheet_format", { range: "A4:F4", bold: true, fill: C.coral, color: C.night })}
   ${run("sheet_format", { range: `A5:F${last}`, fill: C.paper, color: C.night })}
-  ${run("sheet_format", { range: `C5:E${last}`, numberFormat: '#,##0.00 "€"' })}
-  ${run("sheet_format", { range: `B5:B${last + 1}`, numberFormat: '#,##0.00 "€"', bold: true })}
+  ${run("sheet_format", { range: `B5:D${last}`, numberFormat: '#,##0.00 "€"' })}
+  ${run("sheet_format", { range: `F5:F${last + 1}`, numberFormat: '#,##0.00 "€"', bold: true })}
   ${run("sheet_format", { range: `A${last + 1}:F${last + 1}`, bold: true, fill: "#f6d9c4", color: C.night })}
   ${run("sheet_format", { range: "A4:A9", columnWidth: 190 })}
   ${run("sheet_format", { range: "B4:F4", columnWidth: 124, align: "right" })}
@@ -77,14 +77,17 @@ export function prices(t) {
     const { commitOffice } = await import("/src/core/office.js");
     const m = openfini.doc.office.model;
     const s = m.sheets[0];
-    const put = (key, style) => ({ ...s.cells[key], s: { ...s.cells[key]?.s, ...style } });
     commitOffice(openfini.doc, "Look", M.updateSheet(m, s.id, (x) => ({ ...x, name: ${JSON.stringify(t("Prices", "Preise"))}, rows: { ...x.rows, 0: 58, 1: 24, 2: 14, 3: 30, ...Object.fromEntries([4, 5, 6, 7, 8, 9].map((r) => [r, 28])) }, freeze: { r: 4, c: 0 },
-      cells: { ...x.cells, A1: put("A1", { font: "${DISPLAY}", size: 28, va: "middle" }) } })));
+      cells: Object.fromEntries(Object.entries(x.cells).map(([key, c]) => [key, { ...c, s: { ...c.s, font: key === "A1" ? "${DISPLAY}" : "${TEXT}", size: key === "A1" ? 28 : 11, va: "middle" } }])) })));
   }
-  ${run("sheet_add_chart", { range: `A4:B${last}`, type: "bar", title: earned, at: "A12", width: 810, height: 330 })}
+  ${run("sheet_add_sheet", { name: t("For the chart", "Fürs Diagramm") })}
+  ${run("sheet_write_range", { start: "A1", values: chartData })}
+  ${run("sheet_format", { range: "A1:B1", bold: true, fill: C.coral, color: C.night, columnWidth: 170 })}
   {
-    const m = openfini.doc.office.model, s = m.sheets[0];
-    (await import("/src/core/office.js")).commitOffice(openfini.doc, "Chart color", { ...m, sheets: [{ ...s, charts: s.charts.map((c) => ({ ...c, color: "${C.coral}" })) }] });
+    const { commitOffice } = await import("/src/core/office.js");
+    const m = openfini.doc.office.model;
+    const chart = { id: "earned", type: "bar", sheet: m.sheets[1].name, range: "A1:B${rows.length + 1}", title: ${JSON.stringify(earned)}, seriesIn: "columns", r: 11, c: 0, w: 810, h: 330, color: "${C.coral}" };
+    commitOffice(openfini.doc, "Chart", { ...m, active: m.sheets[0].id, sheets: [{ ...m.sheets[0], charts: [chart] }, m.sheets[1]] });
   }
   await sleep(1500);`;
 }
@@ -104,26 +107,26 @@ export function slides(t) {
   const deck = [
     { background: { media: "island" }, elements: [
       title("Café Aurora", 48, 40, 560, 90, 54, C.cream),
-      txt(t("Our plan for the opening on 1 May", "Unser Plan für die Eröffnung am 1. Mai"), 52, 134, 420, 40, 17, C.cream),
+      txt(t("Our plan for the opening on 1 May", "Unser Plan für die Eröffnung am 1. Mai"), 52, 132, 620, 44, 22, C.cream),
     ] },
     { background: { color: C.cream }, elements: [
       pic("jetty", 480, 0, 480, 540),
-      title(t("Eleven years\nwithout light.", "Elf Jahre\nohne Licht."), 48, 70, 420, 130, 38, C.night),
-      txt(t("The old boathouse becomes a café: coffee, buns and a proper breakfast, every day from 9 am.\nTwelve seats inside, one long bench outside.", "Das alte Bootshaus wird ein Café: Kaffee, Schnecken und ein ordentliches Frühstück, täglich ab 9 Uhr.\nZwölf Plätze drinnen, eine lange Bank draußen."), 50, 226, 370, 220, 16, C.night),
+      title(t("Eleven years\nwithout light.", "Elf Jahre\nohne Licht."), 48, 60, 420, 130, 38, C.night),
+      txt(t("The old boathouse becomes a café: coffee, buns and a proper breakfast, every day from 9 am.\nTwelve seats inside, one long bench outside.", "Das alte Bootshaus wird ein Café: Kaffee, Schnecken und ein ordentliches Frühstück, täglich ab 9 Uhr.\nZwölf Plätze drinnen, eine lange Bank draußen."), 50, 212, 400, 290, 20, C.night),
     ] },
     { background: { color: C.night }, elements: [
       title(t("Until the opening", "Bis zur Eröffnung"), 48, 48, 860, 70, 36, C.cream),
       box(56, 268, 848, 3, C.violet),
       ...steps.flatMap(([when, what], i) => [
         box(50 + i * 224, 261, 17, 17, i === 3 ? C.coral : C.mint, "ellipse"),
-        txt(when, 42 + i * 224, 196, 210, 50, 23, i === 3 ? C.coral : C.peach, { font: DISPLAY }),
-        txt(what, 42 + i * 224, 296, 205, 90, 14, C.cream),
+        txt(when, 42 + i * 224, 186, 210, 56, 28, i === 3 ? C.coral : C.peach, { font: DISPLAY }),
+        txt(what, 42 + i * 224, 294, 212, 130, 20, C.cream),
       ]),
     ] },
     { background: { color: C.paper }, elements: [
       title(t("The buns pay\nfor the lamp oil.", "Die Schnecken\nzahlen das Lampenöl."), 48, 60, 400, 140, 33, C.night),
-      txt(t("This is what we expect to sell on a normal day. Example figures: change them in the chart.", "Das erwarten wir an einem normalen Tag. Beispielzahlen: Du änderst sie im Diagramm."), 50, 226, 300, 150, 15, C.night),
-      { type: "chart", x: 430, y: 52, w: 490, h: 440, chart: { type: "bar", title: t("Sold per day", "Verkauft am Tag"), data: { categories: [t("Filter coffee", "Filterkaffee"), t("Cinnamon bun", "Zimtschnecke"), t("Flat white", "Flat White"), t("Apple cake", "Apfelkuchen"), t("Breakfast", "Frühstück")], series: [{ name: t("Sold", "Verkauft"), values: [60, 45, 35, 18, 14], color: C.coral }] }, options: { legend: "none" } } },
+      txt(t("This is what we expect to sell on a normal day. Example figures: change them in the chart.", "Das erwarten wir an einem normalen Tag. Beispielzahlen: Du änderst sie im Diagramm."), 50, 226, 330, 230, 20, C.night),
+      { type: "chart", x: 410, y: 40, w: 516, h: 460, chart: { type: "bar", title: t("Sold per day", "Verkauft am Tag"), data: { categories: [t("Filter coffee", "Filterkaffee"), t("Cinnamon bun", "Zimtschnecke"), t("Flat white", "Flat White"), t("Apple cake", "Apfelkuchen"), t("Breakfast", "Frühstück")], series: [{ name: t("Sold", "Verkauft"), values: [60, 45, 35, 18, 14], color: C.coral }] }, options: { legend: "none", fontScale: 1.25 } } },
     ] },
     { background: { media: "fire" }, elements: [
       box(0, 412, 960, 128, C.night),
@@ -131,10 +134,10 @@ export function slides(t) {
     ] },
     { background: { color: C.coral }, elements: [
       title(t("What we need from you", "Was wir von dir brauchen"), 48, 48, 860, 70, 36, C.night),
-      txt(t("A permit for the bench outside", "Eine Erlaubnis für die Bank draußen"), 48, 214, 400, 120, 25, C.night, { font: DISPLAY }),
-      txt(t("Power on the jetty for one day", "Strom auf dem Steg für einen Tag"), 512, 214, 400, 120, 25, C.night, { font: DISPLAY }),
+      txt(t("A permit for the bench outside", "Eine Erlaubnis für die Bank draußen"), 48, 212, 400, 200, 34, C.night, { font: DISPLAY }),
+      txt(t("Power on the jetty for one day", "Strom auf dem Steg für einen Tag"), 512, 212, 400, 200, 34, C.night, { font: DISPLAY }),
       box(50, 196, 398, 2, C.night), box(514, 196, 398, 2, C.night),
-      txt("hello@cafe-aurora.example", 48, 456, 500, 34, 15, C.night),
+      txt("hello@cafe-aurora.example", 48, 452, 500, 40, 20, C.night),
     ] },
   ];
   t("hello@cafe-aurora.example", "hallo@cafe-aurora.example");
@@ -162,36 +165,41 @@ export function slides(t) {
 /** Proto: four phone screens that can be clicked through. */
 export function prototype(t) {
   const css = `<style>
-    .s { position: relative; width: 390px; height: 844px; display: flex; flex-direction: column; gap: 16px; padding: 60px 24px 34px; background: ${C.night}; color: ${C.cream}; font-family: ${TEXT}; font-size: 17px; overflow: hidden; }
-    .l { background: ${C.cream}; color: ${C.night}; }
-    .c { background: ${C.coral}; color: ${C.night}; }
-    .bg { position: absolute; left: 0; top: 0; min-width: 390px; max-width: none; width: 390px; height: 520px; object-fit: cover; }
-    h1 { margin: 0; font-family: ${DISPLAY}; font-weight: 400; font-size: 46px; line-height: 48px; }
-    p { margin: 0; line-height: 25px; }
-    .b { padding: 17px 24px; border-radius: 30px; background: ${C.coral}; color: ${C.night}; font-weight: 700; text-align: center; }
+    .s { width: 390px; height: 844px; display: flex; flex-direction: column; background: ${C.cream}; color: ${C.night}; font-family: ${TEXT}; font-size: 19px; line-height: 27px; overflow: hidden; }
+    .d { background: ${C.night}; color: ${C.cream}; }
+    .c { background: ${C.coral}; }
+    .i { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 28px 24px 32px; }
+    .top { padding-top: 64px; }
+    img { width: 390px; object-fit: cover; }
+    .p1 { height: 500px; } .p2 { height: 210px; }
+    h1 { margin: 0; font-family: ${DISPLAY}; font-weight: 400; font-size: 50px; line-height: 52px; }
+    p, h2 { margin: 0; }
+    h2 { font-family: ${DISPLAY}; font-weight: 400; font-size: 27px; line-height: 32px; }
+    .b { padding: 18px 24px; border-radius: 32px; background: ${C.coral}; color: ${C.night}; font-size: 20px; font-weight: 700; text-align: center; }
     .n { background: ${C.night}; color: ${C.cream}; }
     .o { background: transparent; color: ${C.cream}; border: 2px solid ${C.cream}; }
     .g { flex: 1; }
-    .r { display: flex; justify-content: space-between; align-items: center; padding: 25px 22px; border-radius: 18px; background: #ffffff; }
-    .r b, .t b { font-weight: 700; }
-    .t { display: flex; justify-content: space-between; padding: 24px 0 8px; font-size: 19px; border-top: 1px solid ${C.line}; }
-    .big { font-family: ${DISPLAY}; font-size: 104px; line-height: 104px; }
+    .r { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid ${C.line}; }
+    .r b { font-weight: 700; }
+    .w { display: flex; gap: 10px; }
+    .k { flex: 1; padding: 16px 0; border-radius: 16px; background: ${C.paper}; text-align: center; font-weight: 700; }
+    .big { font-family: ${DISPLAY}; font-size: 150px; line-height: 150px; }
   </style>`;
-  const items = [["Filter coffee", "Filterkaffee", "3.20"], ["Flat white", "Flat White", "3.90"], ["Cinnamon bun", "Zimtschnecke", "2.80"], ["Apple cake", "Apfelkuchen", "4.20"], ["Harbor breakfast", "Hafenfrühstück", "9.50"]];
   const price = (p) => t(`€${p}`, `${p.replace(".", ",")} €`);
+  const row = (name, p) => `<div class="r"><h2>${name}</h2><b>${price(p)}</b></div>`;
   const go = { order: t("Order ahead", "Vorbestellen"), next: t("To the order", "Zur Bestellung"), pay: t("Order for 9:15", "Für 9:15 Uhr bestellen"), back: t("Back to the start", "Zurück zum Anfang") };
   const screens = [
-    [t("Home", "Start"), `<div class="s"><img class="bg" alt="${t("Harbor", "Hafen")}" src="PICTURE"><div class="g"></div><h1>${t("Good morning.", "Guten Morgen.")}</h1><p>${t("What can we get ready for you?", "Was dürfen wir dir vorbereiten?")}</p><div class="b">${go.order}</div><div class="b o">${t("Find the jetty", "Weg zum Steg")}</div></div>`],
-    [t("Menu", "Karte"), `<div class="s l"><h1>${t("Pick something", "Such dir was aus")}</h1>${items.map(([en, de, p]) => `<div class="r"><span>${t(en, de)}</span><b>${price(p)}</b></div>`).join("")}<div class="g"></div><div class="b">${go.next}</div></div>`],
-    [t("Your order", "Deine Bestellung"), `<div class="s l"><h1>${t("Your order", "Deine Bestellung")}</h1><div class="t"><span>${t("1 × Flat white", "1 × Flat White")}</span><b>${price("3.90")}</b></div><div class="t"><span>${t("2 × Cinnamon bun", "2 × Zimtschnecke")}</span><b>${price("5.60")}</b></div><div class="t"><b>${t("Total", "Summe")}</b><b>${price("9.50")}</b></div><p>${t("Pay when you pick it up. We hold it for half an hour.", "Du zahlst beim Abholen. Wir heben alles eine halbe Stunde auf.")}</p><div class="g"></div><div class="b">${go.pay}</div></div>`],
-    [t("Done", "Fertig"), `<div class="s c">${mark(210, { one: C.night, crop: true })}<div class="g"></div><p>${t("Ready at", "Fertig um")}</p><div class="big">9:15</div><p>${t("We call your name at the counter.", "Wir rufen dich am Tresen auf.")}</p><div class="b n">${go.back}</div></div>`],
+    [t("Home", "Start"), `<div class="s d"><img class="p1" alt="${t("Harbor", "Hafen")}" src="PICTURE1"><div class="i"><h1>${t("Good morning.", "Guten Morgen.")}</h1><p>${t("What can we get ready for you?", "Was dürfen wir vorbereiten?")}</p><div class="g"></div><div class="b">${go.order}</div><div class="b o">${t("Find the jetty", "Weg zum Steg")}</div></div></div>`],
+    [t("Menu", "Karte"), `<div class="s"><img class="p2" alt="" src="PICTURE2"><div class="i"><h1>${t("Pick something", "Such dir was aus")}</h1><div>${row(t("Filter coffee", "Filterkaffee"), "3.20")}${row(t("Flat white", "Flat White"), "3.90")}${row(t("Cinnamon bun", "Zimtschnecke"), "2.80")}${row(t("Apple cake", "Apfelkuchen"), "4.20")}</div><div class="g"></div><div class="b">${go.next}</div></div></div>`],
+    [t("Your order", "Deine Bestellung"), `<div class="s"><div class="i top"><h1>${t("Your order", "Deine Bestellung")}</h1><div>${row(t("1 × Flat white", "1 × Flat White"), "3.90")}${row(t("2 × Cinnamon bun", "2 × Zimtschnecke"), "5.60")}${row(t("Total", "Summe"), "9.50")}</div><div class="g"></div><h2>${t("When are you coming?", "Wann kommst du?")}</h2><div class="w"><div class="k">9:00</div><div class="k n">9:15</div><div class="k">9:30</div></div><p>${t("Pay when you pick it up. We hold it for half an hour.", "Du zahlst beim Abholen. Wir heben alles eine halbe Stunde auf.")}</p><div class="b">${go.pay}</div></div></div>`],
+    [t("Done", "Fertig"), `<div class="s c"><div class="i top">${mark(250, { one: C.night, crop: true })}<div class="g"></div><h2>${t("Ready at", "Fertig um")}</h2><div class="big">9:15</div><p>${t("We call your name at the counter. The buns are still warm.", "Wir rufen dich am Tresen auf. Die Schnecken sind noch warm.")}</p><div class="g"></div><div class="b n">${go.back}</div></div></div>`],
   ];
   return `
   ${run("proto_new", { starter: "blank", title: t("Phone app", "Handy-App") })}
   await sleep(1500);
   const made = [];
   for (const [name, html, x] of ${JSON.stringify(screens.map(([n, h], i) => [n, css + h, i * 470]))}) {
-    const { roots } = await tool("proto_write_html", { html: html.replace("PICTURE", uri("phone.jpg")), width: 390, x, y: 0, select: false });
+    const { roots } = await tool("proto_write_html", { html: html.replace("PICTURE1", uri("phone.jpg")).replace("PICTURE2", uri("phone-menu.jpg")), width: 390, x, y: 0, select: false });
     await tool("proto_rename", { ids: roots });
     await tool("proto_update", { updates: [{ id: roots[0], set: { name } }] });
     made.push(roots[0]);
@@ -232,7 +240,9 @@ export function opener(t) {
   for (const prop of ["sx", "sy"]) await tool("scene_keyframes", { id: pic, prop, keys: [{ t: 0, v: 1, easing: "easeInOut" }, { t: 8, v: 1.16 }] });
   await tool("scene_keyframes", { id: pic, prop: "x", keys: [{ t: 0, v: 960, easing: "easeInOut" }, { t: 8, v: 850 }] });
   await tool("scene_keyframes", { id: pic, prop: "opacity", keys: [{ t: 0, v: 0, easing: "easeOut" }, { t: 0.9, v: 1 }, { t: 7.3, v: 1, easing: "easeIn" }, { t: 8, v: 0 }] });
-  ${[words(t("Line", "Zeile"), t("The harbor has a new light", "Der Hafen hat ein neues Licht"), 58, C.peach, 640, 210, 0.9, "words", { italic: true, boxW: 900 }), words("Name", "Café Aurora", 178, C.cream, 640, 350, 1.7, "chars", { boxW: 1060 }), words(t("Date", "Datum"), t("1 May, from 9 am", "1. Mai, ab 9 Uhr"), 62, "#ffffff", 640, 490, 3, "slide-up", { boxW: 900 })].map((o) => `await add(${JSON.stringify(o)});`).join("\n  ")}
+  // calm sky behind the words: a soft, dark cloud
+  await add(${JSON.stringify({ type: "shape", name: t("Calm sky", "Ruhiger Himmel"), start: 0.4, dur: 7.6, x: 690, y: 190, opacity: 0.78, shape: { kind: "ellipse", w: 1500, h: 520, fill: C.night }, effects: [{ type: "blur", params: { radius: 130 } }] })});
+  ${[words(t("Line", "Zeile"), t("The harbor has a new light", "Der Hafen hat ein neues Licht"), 56, C.peach, 690, 82, 0.9, "words", { italic: true, boxW: 900 }), words("Name", "Café Aurora", 172, C.cream, 690, 210, 1.7, "chars", { boxW: 1200 }), words(t("Date", "Datum"), t("1 May, from 9 am", "1. Mai, ab 9 Uhr"), 60, "#ffffff", 690, 338, 3, "slide-up", { boxW: 900 })].map((o) => `await add(${JSON.stringify(o)});`).join("\n  ")}
   await sleep(1200);`;
 }
 
