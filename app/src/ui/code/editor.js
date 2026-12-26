@@ -439,7 +439,7 @@ export class CodeEditors extends Emitter {
       if (st) {
         try {
           // an incomplete parse (time budget) ends in a zero-length error node: only trust finished parses
-          const tree = CM.ensureSyntaxTree(st, st.doc.length, 400);
+          const tree = CM.ensureSyntaxTree(st, st.doc.length, 50);
           done = !!tree;
           let n = 0;
           (tree || CM.syntaxTree(st)).iterate({
@@ -639,6 +639,18 @@ export class CodeEditors extends Emitter {
   }
 
   #renderTabs() {
+    const front = () => this.tabsEl.querySelector(".active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // the same tabs as before: only the one in front or the dot of unsaved ones changed
+    const tabs = [...this.tabsEl.children];
+    if (tabs.length === this.open.length && tabs.every((x, i) => x.title === this.open[i])) {
+      for (const x of tabs) {
+        const on = x.title === this.active;
+        x.classList.toggle("active", on);
+        x.classList.toggle("dirty", !!this.web.dirtySet?.has(x.title));
+        x.setAttribute("aria-selected", String(on));
+      }
+      return front();
+    }
     empty(this.tabsEl);
     const names = this.open.map((p) => p.split("/").pop());
     for (const [i, path] of this.open.entries()) {
@@ -675,7 +687,7 @@ export class CodeEditors extends Emitter {
       this.tabsEl.append(tab);
     }
     this.tabsEl.classList.toggle("hidden", !this.open.length);
-    this.tabsEl.querySelector(".active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    front();
   }
 
   // ------------------------------------------------------------ editing API

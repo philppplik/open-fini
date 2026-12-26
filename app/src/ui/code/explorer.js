@@ -48,7 +48,9 @@ export function createExplorer(ws) {
     return d ? h("span.of-git__badge.of-tree__git", { "data-k": d.letter === "●" ? "M" : d.letter, title: d.title }, d.letter) : null;
   };
 
-  const rows = virtualRows(list, { make: ({ n, depth }) => row(n, depth) });
+  // rows stay when only folders open or close; `drawing` counts the redraws that change what is in them (Git, names, home page)
+  let drawing = 0;
+  const rows = virtualRows(list, { make: ({ n, depth }) => row(n, depth), key: ({ n, depth }) => `${drawing}|${depth}|${n.type === "dir" && expanded.has(n.path)}|${n.path}`, drawn: () => paint() });
   let shown = []; // the lines of the tree with every open folder: [{ n, depth }]
 
   /** Marks the selected and the open file in the rows that are there. */
@@ -60,6 +62,10 @@ export function createExplorer(ws) {
   }
 
   function render() {
+    drawing++;
+    drawTree();
+  }
+  function drawTree() {
     const tree = web.tree();
     shown = [];
     const add = (nodes, depth) => {
@@ -118,7 +124,7 @@ export function createExplorer(ws) {
         if (expanded.has(n.path)) expanded.delete(n.path);
         else expanded.add(n.path);
         persist();
-        render();
+        drawTree();
       } else {
         ws.openFile(n.path);
         paint();
@@ -352,7 +358,7 @@ export function createExplorer(ws) {
       const open = expanded.size;
       for (let d = dirname(path); d; d = dirname(d)) expanded.add(d);
       selected = path;
-      if (expanded.size !== open) render();
+      if (expanded.size !== open) drawTree();
       else paint();
       rows.show(shown.findIndex((x) => x.n.path === path));
     },

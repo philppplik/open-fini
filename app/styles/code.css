@@ -97,7 +97,7 @@
 .of-tree { flex: 1; min-height: 0; overflow: auto; padding: 2px 0 8px; outline: none; position: relative; }
 .of-tree__row {
   display: flex; align-items: center; gap: 5px; height: 24px; padding-right: 8px; cursor: default; color: var(--of-text);
-  font-size: var(--of-fs-md); white-space: nowrap; border-left: 2px solid transparent;
+  font-size: var(--of-fs-md); white-space: nowrap; border-left: 2px solid transparent; contain: layout style;
 }
 .of-tree__row:hover, .of-tree__row.hover { background: var(--of-hover); }
 .of-tree__row.selected { background: var(--of-accent-soft); }

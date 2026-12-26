@@ -1,9 +1,9 @@
 // A list that draws only the rows a person can see. Short lists are drawn whole, so nothing changes for them. All rows
 // have the same height (.of-tree__row in styles/code.css). Explorer and Navigator use it: a folder can have thousands of
 // files, a page thousands of elements, and each row has an icon element of its own.
-import { h, empty } from "../../core/util.js";
+import { h } from "../../core/util.js";
 
-const ALL = 300; // up to here every row is drawn
+const ALL = 120; // up to here every row is drawn
 const MORE = 15; // rows drawn above and below the visible ones
 
 /** The rows [from, to) to draw for a scroll position. Pure. */
@@ -15,10 +15,11 @@ export function visibleRows(count, height, scrollTop, viewHeight, { all = ALL, m
 }
 
 /**
- * @param {HTMLElement} list the scrolling element; `make(item)` creates a row, `drawn(rows)` runs after each drawing
+ * @param {HTMLElement} list the scrolling element; `make(item)` creates a row, `drawn(rows)` runs after each drawing;
+ *   items with the same `key(item)` as before keep their row (no key: every row is new)
  * @returns {{ clear(), set(items), show(index), rows: { item, row }[] }} call clear() before the list is filled again
  */
-export function virtualRows(list, { make, drawn = () => {}, height = 24 }) {
+export function virtualRows(list, { make, key = () => null, drawn = () => {}, height = 24 }) {
   const top = h("div", { "aria-hidden": "true" });
   const bottom = h("div", { "aria-hidden": "true" });
   let items = [];
@@ -26,23 +27,35 @@ export function virtualRows(list, { make, drawn = () => {}, height = 24 }) {
   let keep = 0;
   const api = { rows: [], clear, set, show };
 
+  /** Takes everything else out of the list (messages, rows of others); set() has to follow. */
   function clear() {
     keep = list.scrollTop;
-    empty(list);
+    const own = new Set(api.rows.map((r) => r.row));
+    for (const el of [...list.children]) if (el !== top && el !== bottom && !own.has(el)) el.remove();
   }
   function set(next) {
     items = next;
-    list.prepend(top, bottom);
+    if (top.parentNode !== list) list.prepend(top, bottom);
     fill(visibleRows(items.length, height, keep, list.clientHeight));
-    if (keep) list.scrollTop = keep;
+    if (keep && list.scrollTop !== keep) list.scrollTop = keep;
   }
   function fill(to) {
     range = to;
-    for (const r of api.rows) r.row.remove();
-    api.rows = items.slice(...range).map((item) => ({ item, row: make(item) }));
+    const old = new Map(api.rows.map((r) => [r.key ?? r, r.row]));
+    api.rows = items.slice(...range).map((item) => {
+      const k = key(item);
+      const kept = k == null ? null : old.get(k);
+      if (kept) old.delete(k);
+      return { item, key: k, row: kept || make(item) };
+    });
+    for (const row of old.values()) row.remove();
     top.style.height = `${range[0] * height}px`;
     bottom.style.height = `${(items.length - range[1]) * height}px`;
-    top.after(...api.rows.map((r) => r.row));
+    let at = top;
+    for (const { row } of api.rows) {
+      if (at.nextSibling !== row) at.after(row); // a row that stays in its place is not touched
+      at = row;
+    }
     drawn(api.rows);
   }
   function follow() {
