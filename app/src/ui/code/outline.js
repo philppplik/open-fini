@@ -1,8 +1,9 @@
 // Navigator: the element tree of the page being edited. Click to select, drag to reorder or nest.
 import { t } from "../../i18n/index.js";
-import { h, empty, debounce } from "../../core/util.js";
+import { h, debounce } from "../../core/util.js";
 import { classList, getAttr } from "../../engine/web/index.js";
 import { iconButton } from "../controls.js";
+import { virtualRows } from "./virtual-rows.js";
 import { documentOutline } from "./doctools.js";
 
 const TAG_ICONS = {
@@ -83,7 +84,7 @@ export function createOutline(ws) {
     for (let n = e; n; n = n.parent) path.unshift(n.parent ? n.parent.children.filter((c) => c.type === "element").indexOf(n) : 0);
     return `${e.tag}:${path.join(".")}`;
   };
-  const isCollapsed = (e) => collapsed.has(keyOf(e)) || (e.tag === "head" && !showHead && !expanded.has(keyOf(e)));
+  const isCollapsed = (e, key = keyOf(e)) => collapsed.has(key) || (e.tag === "head" && !showHead && !expanded.has(key));
 
   function label(e) {
     const classes = classList(e);
@@ -100,7 +101,9 @@ export function createOutline(ws) {
     );
   }
 
-  let rows = [];
+  const lines = virtualRows(list, { make: (x) => makeRow(x.el, x.depth, x.hasKids, x.open), drawn: () => paintState() });
+  let shown = []; // every line with its open branches: [{ el, depth, hasKids, open }]
+  let stale = true;
   /** Markdown / LaTeX: the headings of the open document; click jumps to the line. */
   function renderDocument() {
     const path = ws.editors.active;
@@ -113,9 +116,13 @@ export function createOutline(ws) {
     }
   }
 
+  /** Draws the tree; behind another tab only notes that it has to (show draws it then). */
   function render() {
-    empty(list);
-    rows = [];
+    stale = !el.isConnected;
+    if (stale) return;
+    lines.clear();
+    shown = [];
+    lines.set(shown);
     if (ws.documentKind) return renderDocument();
     const file = ws.page;
     const parsed = file ? ws.model.html(file) : null;
@@ -124,25 +131,26 @@ export function createOutline(ws) {
       return;
     }
     const roots = parsed.children.filter((c) => c.type === "element");
-    const walk = (nodes, depth) => {
+    // the keys are counted here: keyOf() looks an element up among its siblings, too slow for thousands of them
+    const walk = (nodes, depth, trail) => {
+      let i = -1;
       for (const e of nodes) {
         if (e.type !== "element") continue;
+        const path = trail ? `${trail}.${++i}` : "0";
         if (e.tag === "html") {
-          walk(e.children, depth);
+          walk(e.children, depth, path);
           continue;
         }
         if (e.tag === "head" && !showHead) continue;
         const kids = e.tag === "svg" ? [] : e.children.filter((c) => c.type === "element"); // the insides of an inline SVG are not page structure
-        const open = kids.length && !isCollapsed(e);
-        const row = makeRow(e, depth, kids.length > 0, !!open);
-        list.append(row);
-        rows.push({ el: e, row, depth });
-        if (open) walk(kids, depth + 1);
+        const open = kids.length > 0 && !isCollapsed(e, `${e.tag}:${path}`);
+        shown.push({ el: e, depth, hasKids: kids.length > 0, open });
+        if (open) walk(kids, depth + 1, path);
       }
     };
-    walk(roots, 0);
-    if (!rows.length) list.append(h("div.of-empty", t("This page has no elements yet. Add one from the Add panel.")));
-    paintState();
+    walk(roots, 0, "");
+    lines.set(shown);
+    if (!shown.length) list.append(h("div.of-empty", t("This page has no elements yet. Add one from the Add panel.")));
   }
 
   function makeRow(e, depth, hasKids, open) {
@@ -219,12 +227,12 @@ export function createOutline(ws) {
 
   /** Where would `moving` land when dropped at the pointer? → { parentId, index, row, where } */
   function locate(x, y, moving) {
-    const hit = rows.find((o) => {
+    const hit = lines.rows.find((o) => {
       const b = o.row.getBoundingClientRect();
       return y >= b.top && y <= b.bottom;
     });
     if (!hit) return null;
-    const el = hit.el;
+    const el = hit.item.el;
     // dropping onto the dragged element or inside it is not possible
     for (let n = el; n; n = n.parent) if (n === moving) return null;
     const b = hit.row.getBoundingClientRect();
@@ -257,14 +265,15 @@ export function createOutline(ws) {
   // ---------------------------------------------------------------- state painting
   function paintState() {
     const sel = ws.selection?.id;
-    for (const { el: e, row } of rows) {
+    for (const { item: { el: e }, row } of lines.rows) {
       row.classList.toggle("selected", e.id === sel);
       row.classList.toggle("hover", e.id === ws.hoverId && e.id !== sel);
     }
   }
   function revealSelected() {
     const sel = ws.selection;
-    if (!sel) return;
+    if (stale || !el.isConnected) return;
+    if (!sel) return paintState();
     const cur = ws.current();
     if (!cur) return;
     // expand ancestors of the selection
@@ -278,7 +287,7 @@ export function createOutline(ws) {
     }
     if (changed) render();
     else paintState();
-    list.querySelector(`[data-id="${sel.id}"]`)?.scrollIntoView({ block: "nearest" });
+    lines.show(shown.findIndex((x) => x.el.id === sel.id));
   }
 
   const sched = debounce(() => render(), 120); // typing re-renders the tree at most ~8 times per second
@@ -298,5 +307,9 @@ export function createOutline(ws) {
     e.preventDefault();
   });
   render();
-  return { el, render, show: render };
+  const show = () => {
+    render();
+    revealSelected();
+  };
+  return { el, render, show };
 }

@@ -7,6 +7,7 @@ import { showContextMenu } from "../menus.js";
 import { openContextMenu } from "../context-menu/index.js";
 import { platform } from "../../platform/index.js";
 import { fileIcon } from "./util.js";
+import { virtualRows } from "./virtual-rows.js";
 import { pickFiles, entriesFromPicked, entriesFromDrop, importInto } from "./import.js";
 import { assetMenuItems } from "./asset-edit.js";
 import { embedMenuItems } from "./embed-ui.js";
@@ -47,16 +48,29 @@ export function createExplorer(ws) {
     return d ? h("span.of-git__badge.of-tree__git", { "data-k": d.letter === "●" ? "M" : d.letter, title: d.title }, d.letter) : null;
   };
 
+  const rows = virtualRows(list, { make: ({ n, depth }) => row(n, depth) });
+  let shown = []; // the lines of the tree with every open folder: [{ n, depth }]
+
+  /** Marks the selected and the open file in the rows that are there. */
+  function paint() {
+    for (const { item, row: r } of rows.rows) {
+      r.classList.toggle("selected", item.n.path === selected);
+      r.classList.toggle("active", item.n.type === "file" && item.n.path === ws.editors.active);
+    }
+  }
+
   function render() {
-    empty(list);
     const tree = web.tree();
+    shown = [];
     const add = (nodes, depth) => {
       for (const n of nodes) {
-        list.append(row(n, depth));
+        shown.push({ n, depth });
         if (n.type === "dir" && expanded.has(n.path)) add(n.children, depth + 1);
       }
     };
     add(tree, 0);
+    rows.clear();
+    rows.set(shown);
     if (!tree.length) list.append(h("div.of-empty", t("This project has no files yet.")));
     const sum = t("{n, plural, one {# file} other {# files}} · {formatBytes}", { n: web.files.size, formatBytes: formatBytes(web.totalBytes()) });
     // where the files are, with what can be done about it (disk-folder.js)
@@ -104,14 +118,17 @@ export function createExplorer(ws) {
         if (expanded.has(n.path)) expanded.delete(n.path);
         else expanded.add(n.path);
         persist();
-      } else ws.openFile(n.path);
-      render();
+        render();
+      } else {
+        ws.openFile(n.path);
+        paint();
+      }
     });
     r.addEventListener("dblclick", () => n.type === "file" && ws.openFile(n.path, { focus: true }));
     r.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       selected = n.path;
-      render();
+      paint();
       openContextMenu(app, { kind: n.type === "dir" ? "explorer-folder" : "explorer-file", x: e.clientX, y: e.clientY, event: e, data: { path: n.path, node: n }, base: menuFor(n) });
     });
     r.addEventListener("dragstart", (e) => {
@@ -326,16 +343,18 @@ export function createExplorer(ws) {
   web.on("tree", render);
   ws.git?.on("change", render);
   ws.on("protolink", render); // sync states of files written by a linked Proto design (proto-link.js)
-  ws.editors.on("active", render);
+  ws.editors.on("active", paint);
   render();
   return {
     el,
     render,
     reveal(path) {
+      const open = expanded.size;
       for (let d = dirname(path); d; d = dirname(d)) expanded.add(d);
       selected = path;
-      render();
-      list.querySelector(`[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "nearest" });
+      if (expanded.size !== open) render();
+      else paint();
+      rows.show(shown.findIndex((x) => x.n.path === path));
     },
     newFile: () => newFile(currentDir()),
     upload: () => upload(currentDir()),

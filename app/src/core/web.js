@@ -18,6 +18,8 @@ export const DEFAULT_WEB_SETTINGS = () => ({
   tabSize: 2,
 });
 
+const collator = new Intl.Collator("en-US", { numeric: true });
+
 const NEW_HTML = (title) => `<!doctype html>
 <html lang="en-US">
   <head>
@@ -88,8 +90,14 @@ export class WebProject extends Emitter {
 
   // ------------------------------------------------------------ reading
 
+  /** All paths, folders first. Sorted once per change of the tree: every panel asks for them, often more than once per key press. */
   get paths() {
-    return [...this.files.keys()].sort(comparePaths);
+    if (this._paths?.length !== this.files.size) this._paths = [...this.files.keys()].sort(comparePaths);
+    return [...this._paths];
+  }
+  emit(kind, detail) {
+    if (kind === "tree") this._paths = this._tree = null;
+    return super.emit(kind, detail);
   }
   has(path) {
     return this.files.has(normalizePath(path));
@@ -271,8 +279,12 @@ export class WebProject extends Emitter {
 
   // ------------------------------------------------------------ tree view
 
-  /** Nested tree, folders first: [{ name, path, type: "dir"|"file", children? }] */
+  /** Nested tree, folders first: [{ name, path, type: "dir"|"file", children? }]. Kept until the tree changes: read only. */
   tree() {
+    if (this._tree?.size !== this.files.size) this._tree = { size: this.files.size, list: this.#makeTree() };
+    return this._tree.list;
+  }
+  #makeTree() {
     const root = { name: "", path: "", type: "dir", children: [] };
     const dirs = new Map([["", root]]);
     const ensureDir = (p) => {
@@ -286,7 +298,7 @@ export class WebProject extends Emitter {
     for (const d of this.extraFolders || []) ensureDir(d);
     for (const p of this.paths) ensureDir(dirname(p)).children.push({ name: basename(p), path: p, type: "file" });
     const sort = (n) => {
-      n.children?.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "en-US", { numeric: true }) : a.type === "dir" ? -1 : 1));
+      n.children?.sort((a, b) => (a.type === b.type ? collator.compare(a.name, b.name) : a.type === "dir" ? -1 : 1));
       n.children?.forEach(sort);
     };
     sort(root);
@@ -377,5 +389,5 @@ function comparePaths(a, b) {
   const da = a.includes("/");
   const db = b.includes("/");
   if (da !== db) return da ? -1 : 1;
-  return a.localeCompare(b, "en-US", { numeric: true });
+  return collator.compare(a, b);
 }

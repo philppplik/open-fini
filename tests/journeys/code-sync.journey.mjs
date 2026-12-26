@@ -23,13 +23,14 @@ const project = async (files) => {
     /** A point inside the nth element in the window, after scrolling the page to it. */
     async point(selector, n) {
       const found = (await ws.preview.probe("query", { selector, limit: 60 })).result;
+      if (!found) return null; // the frame is busy
       const list = found.elements || found;
       const at = n < 0 ? list.length + n : n;
       const box = list[at].rect || list[at].box;
       ws.preview.scrollTo(0, box.y - 80);
       await new Promise((r) => setTimeout(r, 80));
-      const y = (await ws.preview.probe("state")).result.scroll.y;
-      return ws.preview.fromFrame(box.x + 3, box.y - y + 3);
+      const y = (await ws.preview.probe("state")).result?.scroll.y;
+      return y == null ? null : ws.preview.fromFrame(box.x + 3, box.y - y + 3);
     },
     /** What is marked: the selected element, the text selected in the editor and the highlighted code. */
     marked() {
@@ -47,7 +48,9 @@ const open = async (j, files) => {
 };
 const ready = (j) => j.until(() => window.sync.ready(), "the preview to follow");
 const clickIn = async (j, selector, n = 0) => {
-  const p = await j.eval((s, i) => window.sync.point(s, i), selector, n);
+  // a press while the frame is exchanged for a new one reaches neither of them
+  await j.until(() => !window.ws.preview.pending && !window.ws.preview.patching, "the preview to stand still");
+  const p = await j.until((s, i) => window.sync.point(s, i), `a point in ${selector}`, 8000, selector, n);
   await j.eval(() => (window.ws.hoverId = undefined));
   // the frame is a process of its own: it takes a moment until the browser sends it the mouse
   for (let i = 0; i < 40 && (await j.eval(() => window.ws.hoverId === undefined)); i++) {

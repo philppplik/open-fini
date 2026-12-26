@@ -88,15 +88,6 @@ export class DiskProject extends WebProject {
 
   // ------------------------------------------------------------ reading
 
-  /** Sorted once per change of the tree: a folder may have thousands of files. */
-  get paths() {
-    if (this._paths?.length !== this.files.size) this._paths = [...this.files.keys()].sort((a, b) => b.includes("/") - a.includes("/") || collator.compare(a, b));
-    return [...this._paths];
-  }
-  emit(kind, detail) {
-    if (kind === "tree") this._paths = this._tree = null;
-    return super.emit(kind, detail);
-  }
   totalBytes() {
     let n = 0;
     for (const f of this.files.values()) n += f.size || 0;

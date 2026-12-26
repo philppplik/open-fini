@@ -71,6 +71,13 @@ function compoundMatches(compound, tag, id, classes) {
   return cls.every((x) => classes.includes(x));
 }
 
+const lastPartsOf = new WeakMap(); // parsed stylesheet -> [{ r, last }]: asked for each selected element
+function lastParts(parsed) {
+  let list = lastPartsOf.get(parsed);
+  if (!list) lastPartsOf.set(parsed, (list = flattenRules(parsed).filter((r) => !r.selector.includes("&")).map((r) => ({ r, last: splitSelectorList(r.selector).map(lastCompound) }))));
+  return list;
+}
+
 /** @param {{ file: string, parsed: object }[]} files parsed stylesheets in cascade order */
 export function rulesForElement(files, el) {
   const tag = el.tag.toLowerCase();
@@ -78,10 +85,8 @@ export function rulesForElement(files, el) {
   const classes = classList(el);
   const out = [];
   for (const { file, parsed } of files) {
-    for (const r of flattenRules(parsed)) {
-      if (r.selector.includes("&")) continue;
-      const hit = splitSelectorList(r.selector).some((part) => compoundMatches(lastCompound(part), tag, id, classes));
-      if (hit) out.push({ file, selector: r.selector.replace(/\s+/g, " ").trim(), start: r.start, end: r.end, media: mediaOf(r) || null });
+    for (const { r, last } of lastParts(parsed)) {
+      if (last.some((part) => compoundMatches(part, tag, id, classes))) out.push({ file, selector: r.selector.replace(/\s+/g, " ").trim(), start: r.start, end: r.end, media: mediaOf(r) || null });
     }
   }
   return out;

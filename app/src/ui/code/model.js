@@ -6,6 +6,8 @@ export function createModel(web) {
   const cache = new Map(); // path → { text, kind, parsed }
   let classCache = { rev: -1, list: [] };
   let varCache = { rev: -1, list: [] };
+  let fontCache = { rev: -1, list: [] };
+  let cssList = null; // { size, list } until the tree changes
   let fwCache = { rev: -1, set: new Set() };
 
   function parsed(path, kind) {
@@ -29,7 +31,21 @@ export function createModel(web) {
     },
     isHtml: (path) => /\.html?$/i.test(path),
     isCss: (path) => /\.css$/i.test(path),
-    cssFiles: () => web.paths.filter((p) => /\.css$/i.test(p)),
+    /** The stylesheets that can be read now: in a folder on disk the others are not loaded yet. */
+    cssFiles() {
+      if (cssList?.size !== web.files.size) cssList = { size: web.files.size, list: web.paths.filter((p) => /\.css$/i.test(p) && web.isText(p)) };
+      return cssList.list;
+    },
+
+    /** Font names of the project's @font-face rules. */
+    fontFaces() {
+      if (fontCache.rev !== web.rev) {
+        const names = new Set();
+        for (const p of model.cssFiles()) for (const r of model.css(p).rules) if (r.type === "at" && r.name === "font-face") for (const d of r.decls) if (d.prop === "font-family") names.add(d.value.replace(/["']/g, "").trim());
+        fontCache = { rev: web.rev, list: [...names] };
+      }
+      return fontCache.list;
+    },
 
     /** Every class name used in any stylesheet of the project (sorted). */
     classNames() {
@@ -72,7 +88,9 @@ export function createModel(web) {
     /** Path of an element within its page (stable across edits that do not change the structure). */
     pathOf: (el) => elementPath(el),
   };
+  web.on("load", () => (cssList = null));
   web.on("tree", () => {
+    cssList = null;
     for (const p of cache.keys()) if (!web.has(p)) cache.delete(p);
   });
   return model;

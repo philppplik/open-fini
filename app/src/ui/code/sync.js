@@ -140,7 +140,7 @@ export class SyncController {
       const src = ws.web.text(cur.file) || "";
       const tag = E.startTagRange(src, cur.el);
       this.sel = { file: cur.file, ...E.openTagLines(src, cur.el), own: tag.own, tag };
-      const files = ws.web.paths.filter((p) => /\.css$/i.test(p)).map((p) => ({ file: p, parsed: ws.model.css(p) }));
+      const files = ws.model.cssFiles().map((p) => ({ file: p, parsed: ws.model.css(p) }));
       // universal resets (`*, *::before`) apply to everything and only add noise
       this.rules = E.rulesForElement(files, cur.el).filter((r) => !r.selector.startsWith("*")).slice(0, 12);
     }
