@@ -542,6 +542,30 @@ only your project files — no OpenFini code, no preview bridge. Warnings list b
 Design pages can become assets: *Assets ▸ Add a design page as SVG or PNG* exports a page of the same document into
 `assets/` — so artwork made in the Vector, Pixel or Layout studio can be used on the site.
 
+## Speed
+
+`npm run measure:code` opens four projects in a real browser and times what a person does there: a small website, one with 200
+files, a page of 20,000 lines, and a folder on disk with 5,000 files. Each time runs until the change is on the screen, so it
+contains up to one frame (16 ms) of waiting. `--profile` names the functions that take the time, `--root` measures another
+version of the app for comparison.
+
+| Action | Target |
+| --- | --- |
+| Type a character | under 50 ms at worst |
+| Open a file, switch to an open one | under 100 ms, under 50 ms |
+| Select an element | under 100 ms |
+| Style change in the preview | under 150 ms |
+| Show another page | under 500 ms |
+| First list of a folder with 5,000 files | under 500 ms |
+
+These are goals, not promises: very long files and very large folders still miss some of them. Times differ between computers, so
+the tests count instead: `tests/journeys/code-speed.journey.mjs` checks that typing redraws no file list, that long lists hold
+only the rows you can see, and that nothing piles up while you work.
+
+What keeps it quick: the lists of files and elements draw only visible rows (`ui/code/virtual-rows.js`), parsed files
+are kept until their text changes, all files are checked in small pieces between your actions, and folders are read with several
+requests at once.
+
 ## Architecture in one paragraph
 
 `app/src/engine/web/` is a **pure** engine (no DOM) with an offset-preserving HTML parser and CSS parser, source
