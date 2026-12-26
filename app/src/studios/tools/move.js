@@ -97,6 +97,10 @@ export class MoveTool extends Tool {
 
   hover(e) {
     const app = this.app;
+    if (this.#floats()) {
+      this.hoverNode = null;
+      return this.app.cv?.setCursor((this.cursor = "move"));
+    }
     const fr = this.frame();
     let cursor = "default";
     let hn = null;
@@ -120,6 +124,7 @@ export class MoveTool extends Tool {
   pointerDown(e) {
     const app = this.app;
     this.guides = [];
+    if (this.#floats()) return this.#float(e);
     const fr = this.frame();
     if (fr) {
       const h = this.hitHandle(fr, e.sx, e.sy);
@@ -141,6 +146,23 @@ export class MoveTool extends Tool {
       this.base = e.shift ? app.selection.slice() : [];
       if (!e.shift) app.clearSelection();
     }
+  }
+
+  /** Pixel studio with a selection on a pixel layer: the selected pixels move, not the layer (pixel-float.js). */
+  #floats() {
+    const { studio, state, activeNode } = this.app;
+    return studio === "pixel" && !!state?.pixelMask && activeNode?.type === "pixel" && !state.maskTarget;
+  }
+  #float(e, by = null) {
+    this.mode = "float";
+    const job = (this.floating = { start: e, delta: by, done: !!by, session: null });
+    import("./pixel-float.js").then((m) => {
+      if (job.off || !this.#floats()) return;
+      job.session = m.beginFloat(this.app, { copy: !!e?.alt, key: !!by });
+      if (!job.session) return;
+      if (job.delta) job.session.move(...job.delta);
+      if (job.done) job.session.end();
+    });
   }
 
   #beginMove(e) {
@@ -192,6 +214,14 @@ export class MoveTool extends Tool {
     const app = this.app;
     const doc = app.doc;
     switch (this.mode) {
+      case "float": {
+        const { start, session } = this.floating;
+        let [dx, dy] = [e.x - start.x, e.y - start.y];
+        if (e.shift) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
+        this.floating.delta = [dx, dy];
+        session?.move(dx, dy);
+        break;
+      }
       case "marquee": {
         const m = this.marquee;
         m.x1 = e.x;
@@ -306,6 +336,11 @@ export class MoveTool extends Tool {
     const mode = this.mode;
     this.mode = null;
     this.guides = [];
+    if (mode === "float") {
+      this.floating.done = true;
+      this.floating.session?.end();
+      return;
+    }
     if (mode === "marquee") {
       this.marquee = null;
       app.requestOverlay();
@@ -357,6 +392,7 @@ export class MoveTool extends Tool {
     if (arrows[ev.key] && app.selection.length) {
       const step = ev.shiftKey ? 10 : 1;
       const [dx, dy] = arrows[ev.key];
+      if (this.#floats()) return this.#float(null, [dx * step, dy * step]), (this.mode = null), true;
       const nodes = topLevelSelection(app).filter((n) => !n.locked);
       const doc = app.doc;
       doc.tx("Nudge", () => {
@@ -380,6 +416,10 @@ export class MoveTool extends Tool {
   }
 
   cancel() {
+    if (this.mode === "float") {
+      this.floating.off = true;
+      this.floating.session?.cancel();
+    }
     if (this.items && this.mode && this.mode !== "marquee") {
       for (const it of this.items) {
         restoreTransform(it.n, it.snap);
@@ -437,7 +477,7 @@ export class MoveTool extends Tool {
       ctx.restore();
     }
     // handles
-    const fr = this.frame();
+    const fr = this.#floats() ? null : this.frame();
     if (!fr || this.mode === "marquee") return;
     const pts = this.handlePoints(fr);
     ctx.save();

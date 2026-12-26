@@ -30,7 +30,55 @@ function pageImage(app, { merged = true } = {}) {
   return ctx.getImageData(0, 0, w, h);
 }
 
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** Moves the outline without the pixels. Quick presses of the arrow keys (`key`) are one undo step. */
+function shiftOutline(app, dx, dy, key) {
+  const mask = getMask(app).clone();
+  mask.translate(Math.round(dx), Math.round(dy));
+  app.doc.tx("Move Selection", () => setMask(app, mask), key ? { coalesce: "outline" } : {});
+}
+
 class SelectImpl extends PixelToolImpl {
+  grab = null; // the outline is being dragged
+
+  #inside(e) {
+    const m = getMask(this.app);
+    return !!m && this.opts.mode === "replace" && !e.shift && !e.alt && m.get(Math.floor(e.x), Math.floor(e.y)) >= 128;
+  }
+  /** A drag that starts inside the selection moves its outline. */
+  grabOutline(e) {
+    this.grab = this.#inside(e) ? { x: e.x, y: e.y, sx: e.sx, sy: e.sy, moved: false } : null;
+    return !!this.grab;
+  }
+  dragOutline(e) {
+    const g = this.grab;
+    if (!g) return false;
+    if (Math.hypot(e.sx - g.sx, e.sy - g.sy) > 3) g.moved = true;
+    if (g.moved) this.app.state.maskShift = [Math.round(e.x - g.x), Math.round(e.y - g.y)];
+    this.app.requestOverlay();
+    return true;
+  }
+  dropOutline() {
+    const g = this.grab;
+    const by = this.app.state.maskShift;
+    if (!g) return false;
+    this.grab = this.app.state.maskShift = null;
+    if (g.moved) shiftOutline(this.app, ...by);
+    else setMask(this.app, null, "Deselect"); // a plain click
+    this.app.requestOverlay();
+    return true;
+  }
+  hover(e) {
+    this.app.cv?.setCursor(this.grabs && this.#inside(e) ? "move" : "crosshair");
+  }
+  keyDown(ev) {
+    const d = ARROWS[ev.key];
+    if (!d || !getMask(this.app)) return false;
+    const k = ev.shiftKey ? 10 : 1;
+    shiftOutline(this.app, d[0] * k, d[1] * k, true);
+    return true;
+  }
   finish(app, e, mask) {
     if (this.opts.feather > 0) mask.feather(this.opts.feather);
     combineMask(app, mask, opFrom(e, this.opts.mode), "Selection");
@@ -44,10 +92,12 @@ class SelectImpl extends PixelToolImpl {
 }
 
 export class ShapeSelectImpl extends SelectImpl {
+  grabs = true;
   get ellipse() {
     return this.shell.ellipse;
   }
   pointerDown(e) {
+    if (this.grabOutline(e)) return;
     this.start = [e.x, e.y];
     this.cur = [e.x, e.y];
     this.sx = e.sx;
@@ -72,7 +122,7 @@ export class ShapeSelectImpl extends SelectImpl {
     return { x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
   }
   pointerMove(e) {
-    if (!this.start) return;
+    if (this.dragOutline(e) || !this.start) return;
     if (Math.hypot(e.sx - this.sx, e.sy - this.sy) > 3) this.moved = true;
     this.last = e;
     this.app.status(`W ${this.rect(e).w.toFixed(0)}  H ${this.rect(e).h.toFixed(0)}`);
@@ -80,7 +130,7 @@ export class ShapeSelectImpl extends SelectImpl {
   }
   pointerUp(e) {
     const app = this.app;
-    if (!this.start) return;
+    if (this.dropOutline() || !this.start) return;
     const r = this.rect(e);
     this.start = null;
     app.status("");
@@ -95,7 +145,7 @@ export class ShapeSelectImpl extends SelectImpl {
     app.requestOverlay();
   }
   cancel() {
-    this.start = null;
+    this.start = this.grab = this.app.state.maskShift = null;
     this.app.requestOverlay();
   }
   overlay(ctx) {
@@ -119,18 +169,21 @@ export class ShapeSelectImpl extends SelectImpl {
 }
 
 export class LassoImpl extends SelectImpl {
+  grabs = true;
   pts = null;
   pointerDown(e) {
+    if (this.grabOutline(e)) return;
     this.pts = [e.x, e.y];
   }
   pointerMove(e) {
-    if (!this.pts) return;
+    if (this.dragOutline(e) || !this.pts) return;
     const n = this.pts.length;
     if (Math.hypot(e.x - this.pts[n - 2], e.y - this.pts[n - 1]) * this.app.view.zoom < 2) return;
     this.pts.push(e.x, e.y);
     this.app.requestOverlay();
   }
   pointerUp(e) {
+    if (this.dropOutline()) return;
     const pts = this.pts;
     this.pts = null;
     const app = this.app;
@@ -143,7 +196,7 @@ export class LassoImpl extends SelectImpl {
     app.requestOverlay();
   }
   cancel() {
-    this.pts = null;
+    this.pts = this.grab = this.app.state.maskShift = null;
     this.app.requestOverlay();
   }
   overlay(ctx) {
@@ -214,7 +267,7 @@ export class PolyLassoImpl extends SelectImpl {
       this.app.requestOverlay();
       return true;
     }
-    return false;
+    return !this.pts.length && super.keyDown(ev);
   }
   cancel() {
     this.pts = [];
