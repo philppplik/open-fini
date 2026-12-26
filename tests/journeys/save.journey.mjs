@@ -84,6 +84,32 @@ export const journeys = [
     },
   },
   {
+    name: "save-first-name",
+    options: { studio: "vector" },
+    async run(j) {
+      await installState(j);
+      await j.eval(fakeDisk);
+      await j.eval(pageDesignFixture, "layout");
+      // the person types a name in the dialog of the first save
+      await j.eval(() => (window.showSaveFilePicker = async () => window.fileHandle("poster ä.ofini")));
+      await j.key("Mod+S");
+      await j.until(() => window.disk["poster ä.ofini"] && window.openfini.doc.saved, "the first save");
+      const names = await j.eval(async () => {
+        const { loadOfini } = await import("/src/core/ofini.js");
+        return [window.openfini.doc.name, (await loadOfini(window.disk["poster ä.ofini"])).name];
+      });
+      j.equal(names, ["poster ä", "poster ä"], "the name in the window and in the file");
+      // Save As under another name
+      await j.eval(() => (window.showSaveFilePicker = async () => window.fileHandle("flyer.ofini")));
+      await j.run("file.saveAs");
+      j.equal(await j.eval(async () => (await (await import("/src/core/ofini.js")).loadOfini(window.disk["flyer.ofini"])).name), "flyer", "the name in the file after Save As");
+      // messages keep clear of the title bar, where Windows has the buttons of the window
+      await j.until(() => document.querySelector(".sl-toast-stack sl-alert[open]"), "the message");
+      const gap = await j.eval(() => document.querySelector(".sl-toast-stack").getBoundingClientRect().top - document.querySelector(".of-header").getBoundingClientRect().bottom);
+      j.ok(gap >= 0, `a message lies ${-gap}px over the title bar`);
+    },
+  },
+  {
     name: "save-cancelled-keeps-source",
     options: { studio: "vector" },
     async run(j) {

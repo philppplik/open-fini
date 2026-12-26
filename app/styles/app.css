@@ -129,6 +129,7 @@ h1, h2, h3 { margin: 0; }
   overflow: hidden; /* the window controls stay pinned; ui/header-fit.js sheds items until everything fits */
 }
 .of-header > * { flex: none; }
+.sl-toast-stack { top: var(--of-bar-h); max-height: calc(100% - var(--of-bar-h)); } /* messages never cover the window's own buttons in the title bar */
 .of-brand {
   display: flex;
   align-items: center;

@@ -147,7 +147,7 @@ async function writeSource(app, doc, decision, forceDialog) {
       mime: MIMES[extOf(decision.name)],
       filters: sourceSaveFilters(doc, decision),
       // the picked type decides: the original format, or .ofini as the alternative
-      bytesFor: async (name) => (extOf(name) === "ofini" ? saveOfini(doc) : produce()),
+      bytesFor: async (name) => (extOf(name) === "ofini" ? saveOfini(doc, { fileName: name }) : produce()),
     });
   }
   if (!res) return;
@@ -184,7 +184,7 @@ async function saveAsWithExport(app, doc, decision) {
   const fmt = RASTER_EXPORT[doc.source.format];
   const bytesFor = async (name) => {
     const ext = extOf(name);
-    if (ext === "ofini" || !RASTER_EXPORT[ext]) return saveOfini(doc);
+    if (ext === "ofini" || !RASTER_EXPORT[ext]) return saveOfini(doc, { fileName: name });
     return (await (await import("../core/io.js")).exportRaster(app, { page: doc.pages[0], format: RASTER_EXPORT[ext] })).bytes;
   };
   const res = await platform.saveFile({ suggestedName: `${doc.name}.ofini`, mime: OFINI_MIME, filters: sourceSaveFilters(doc, decision), bytesFor });
