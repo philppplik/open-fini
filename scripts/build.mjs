@@ -416,12 +416,15 @@ export async function build({
   // 6. Service worker --------------------------------------------------------------
   const swPath = join(out, "sw.js");
   const infoPath = join(out, "build-info.json");
+  // the drawing code of the Scene templates (one chunk per pack): like the large libraries, cached on first use
+  const onDemand = new Set(Object.entries(outputs).filter(([, o]) => /scene\/templates\/(?!index\.js|use\.js)[\w-]+\.js$/.test(o.entryPoint || "")).map(([f]) => toPosix(relative(out, f))));
   const precacheExcluded = (rel) =>
     rel === "sw.js" ||
     rel === "build-info.json" ||
     rel.startsWith("extensions/") || // bundled extensions are fetched on demand when the user installs one
     rel.startsWith("tools/") || // the one-file relay is fetched only when someone saves it
     /\.map$/.test(rel) ||
+    onDemand.has(rel) ||
     /^vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite|engines)\//.test(rel) || // large and on demand: the service worker caches them on first use
     /^(LICENSE|COPYING|NOTICE)/i.test(basename(rel)) ||
     (rel.startsWith("vendor/") && /\.(md|txt)$/i.test(rel));
@@ -457,6 +460,7 @@ export async function build({
     commit: process.env.GITHUB_SHA ? process.env.GITHUB_SHA.slice(0, 12) : null,
     builtAt: new Date().toISOString(),
     precachedFiles: manifest.length,
+    onDemand: [...onDemand].sort(),
     totalBytes,
   };
   await writeFile(infoPath, `${JSON.stringify(info, null, 2)}\n`);
