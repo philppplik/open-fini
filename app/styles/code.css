@@ -467,7 +467,7 @@
 .of-attr__combo { flex: 1; min-width: 0; display: flex; }
 .of-attr__del { width: 20px; height: 20px; border-radius: 4px; color: var(--of-text-faint); }
 .of-attr__del:hover { background: var(--of-active); color: var(--of-danger); }
-.of-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.of-classchips { display: flex; flex-wrap: wrap; gap: 4px; }
 .of-pill { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; height: 22px; border-radius: 11px; background: var(--of-accent-soft); color: var(--of-accent); font: 600 11.5px var(--of-mono); }
 .of-pill button { width: 18px; height: 18px; border-radius: 9px; color: var(--of-text); opacity: 0.75; }
 .of-pill button:hover { opacity: 1; background: var(--of-active); }
@@ -482,7 +482,7 @@
 .of-stylepanel { overflow: auto; padding-bottom: 24px; }
 .of-selector { padding: 10px 12px 8px; border-bottom: 1px solid var(--of-border-soft); display: flex; flex-direction: column; gap: 7px; position: sticky; top: 0; z-index: 4; background: var(--of-bg-panel); }
 .of-selector__el { display: flex; align-items: center; gap: 6px; font-size: var(--of-fs-sm); }
-.of-pills--sel { align-items: center; }
+.of-classchips--sel { align-items: center; }
 .of-selpill {
   height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid var(--of-border); background: var(--of-bg-input); color: var(--of-text-dim);
   font: 600 11.5px var(--of-mono);

@@ -74,6 +74,23 @@ const check = async (j, selector, n, name, code, why) => {
 
 export const journeys = [
   {
+    name: "code-style-panel-classes",
+    options: { studio: "code" },
+    async run(j) {
+      await open(j, { "index.html": ONE_LINE, "style.css": CSS });
+      await ready(j);
+      await clickIn(j, "footer", 0);
+      const at = await j.until(() => {
+        const el = document.querySelector(".of-selpill-add");
+        if (!el?.offsetWidth) return null;
+        const a = el.getBoundingClientRect();
+        const b = el.closest(".of-panel, .of-dock").getBoundingClientRect();
+        return { inside: a.left >= b.left && a.right <= b.right, top: a.top - b.top };
+      }, "the field for a class");
+      j.equal(at.inside && at.top < 200, true, "the field for a class stands at the top of the Style panel");
+    },
+  },
+  {
     name: "code-sync-format",
     options: { studio: "code" },
     async run(j) {

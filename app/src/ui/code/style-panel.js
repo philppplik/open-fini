@@ -107,7 +107,7 @@ export function createStylePanel(app) {
     const classes = target.classes;
     const wrap = h("div.of-selector");
     wrap.append(h("div.of-selector__el", h("span.of-tag", cur.el.tag), E.getAttr(cur.el, "id") ? h("span.of-tagid", `#${E.getAttr(cur.el, "id")}`) : null));
-    const pills = h("div.of-pills.of-pills--sel");
+    const pills = h("div.of-classchips.of-classchips--sel");
     for (const c of classes) {
       const active = target.selector === `.${c}`;
       const p = h("button.of-selpill", { type: "button", class: active ? "active" : "", title: t("Style .{value}", { value: c }) }, `.${c}`);
