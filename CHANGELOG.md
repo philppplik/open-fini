@@ -6,6 +6,11 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
+  picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
+- When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.

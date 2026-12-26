@@ -56,6 +56,8 @@ const CONTEXT = 100_000; // estimated tokens of the conversation before older st
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
 const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
+// tools whose result is only a picture, and what reads the same without one
+const PICTURES = { screenshot: "describe_page", office_screenshot: "office_describe", proto_screenshot: "proto_describe", world_screenshot: "world_describe", scene_render_frame: "scene_describe" };
 
 /** The transcript as it is stored: pictures of tools only for the newest steps. */
 function slim(messages, keep = 12) {
@@ -90,6 +92,7 @@ export class VibeSession extends Emitter {
     this.titles = new Map(); // run id → title, for a run whose record comes back with an undone step
     this.undone = []; // runs undone since the last request, newest last: { rec, steps: [{ doc, n }], files }
     this.lastUndo = null; // result of the last undo or redo: { undone, reason, conflicts, partial, already }
+    this.limitNotes = new Map(); // what was left out for a model in this chat: "images model" -> notice
     this.lostRuns = new WeakSet(); // undo records that turned out to be beyond recovery
     this.pendingApprovals = [];
     this.pendingAsks = [];
@@ -464,6 +467,7 @@ export class VibeSession extends Emitter {
       run: async (input, c = {}) => {
         if (this.restrict && !this.restrict.has(t.name)) throw new Error(`“${t.name}” is not allowed while the active skill restricts tools (enforce-tools). Allowed: ${[...this.restrict].join(", ")}.`);
         if (this.#blocked(t)) throw new Error(GATE_ERROR);
+        if (PICTURES[t.name] && !c.agent && this.blind?.()) return `Nothing was rendered: you cannot see pictures. Read the document with ${PICTURES[t.name]} instead, and take no more screenshots.`;
         const pinned = this.pinnedDoc && app.docs?.includes(this.pinnedDoc) ? this.pinnedDoc : null;
         const needLock = !t.readOnly || t.exclusive || (pinned && pinned !== app.doc);
         // a folder on disk: files are read when they are needed, and what a call changes is written when it ends
@@ -825,6 +829,7 @@ export class VibeSession extends Emitter {
       const x = byName.get(name);
       return !x ? "" : !x.readOnly ? (name === "ask_user" ? "" : "change") : LOOKS.test(name) ? "look" : "";
     };
+    this.blind = () => provider.sees?.(model) === false;
     const control = (this.control = new RunControl({
       status: this.status_,
       settings: s,
@@ -832,7 +837,7 @@ export class VibeSession extends Emitter {
       ledger: () => this.chat.ledger,
       queue: this.messages,
       request,
-      look: LOOK_WITH[this.#context()],
+      look: this.blind() ? "a describe or read tool (you cannot see pictures)" : LOOK_WITH[this.#context()],
       deliver: (items) => this.#deliver(items),
       facts: () => this.#facts(tools),
       canList: () => byName.has("task_ledger") && (!small || small.names.has("task_ledger")) && (!this.restrict || this.restrict.has("task_ledger")),
@@ -847,6 +852,7 @@ export class VibeSession extends Emitter {
       this.status_.event(ev);
       if (LIVE_TYPES.has(ev.type)) this.#keepLive(ev);
       const was = this.activity;
+      if (ev.type === "model_limit") this.#tellLimit(ev);
       if (ev.type === "route_fallback") {
         this.activity = "route_fallback";
         this.emit("notice", { kind: "info", text: ev.text });
@@ -895,6 +901,9 @@ export class VibeSession extends Emitter {
       });
       return mgr;
     };
+    // what matters here comes first: a model that takes only so many tools gets those
+    const first = advertisedTools(TOOL_GROUPS, this.#context(), this.restrict ? [...this.restrict] : []);
+    const ordered = [...tools.filter((x) => first.has(x.name)), ...tools.filter((x) => !first.has(x.name))];
     const run = agentTurn(s.agentDriver, ai.runAgent);
     let turns = 0;
     /** One turn of the assistant over the transcript as it is now; its messages are added to the chat. */
@@ -905,7 +914,7 @@ export class VibeSession extends Emitter {
         model,
         system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
         messages: this.chat.messages.slice(),
-        tools,
+        tools: ordered,
         ...control.hooks(),
         onFailure,
         onMessage: (m) => {
@@ -958,7 +967,7 @@ export class VibeSession extends Emitter {
       }
       failed = res.stopReason === "error";
       const reason = { aborted: "stopped", error: "error" }[res.stopReason] || res.reason || (res.stopReason === "end" ? "answered" : "budget");
-      res = { ...res, reason, message: control.message(reason, res.error) };
+      res = { ...res, reason, message: control.message(reason, res.error, res.errorInfo) };
       this.#finish(res);
       if (failed) log.warn("ai", `The assistant run failed: ${String(res.error || "unknown error").slice(0, 300)}`);
       this.emit("done", res);
@@ -966,7 +975,7 @@ export class VibeSession extends Emitter {
       failed = true;
       runError = err;
       log.warn("ai", "The assistant run failed", err);
-      this.#finish({ reason: "error", message: String(err?.message || err) });
+      this.#finish({ reason: "error", message: control.message("error", String(err?.message || err), err) });
       this.emit("error", err);
     } finally {
       this.agentMgr?.cancelAll("Stopped.");
@@ -998,6 +1007,21 @@ export class VibeSession extends Emitter {
     const { canContinue } = this.status_.snapshot();
     this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);
+  }
+
+  /** One calm line, once per chat and model: something was left out, and the text goes on. */
+  #tellLimit({ what, model, n }) {
+    const key = `${what} ${model}`;
+    if (this.limitNotes.has(key)) return;
+    const name = String(model).split("/").pop();
+    const text = {
+      images: t("{model} cannot see pictures. It works on with the text; your pictures stay in the chat.", { model: name }),
+      refused: t("The AI service did not take the picture. Vibe works on with the text; your picture stays in the chat."),
+      tools: t("{model} takes only {n} tools at once. Vibe gives it the most important ones, and it can look for the others.", { model: name, n }),
+    }[what];
+    if (!text) return;
+    this.limitNotes.set(key, { kind: "info", text, ...(what === "images" ? { action: "model" } : {}) });
+    this.emit("notice", this.limitNotes.get(key));
   }
 
   /** The events that rebuild the running answer when the person switches to this chat. Bounded: a run can take hours. */

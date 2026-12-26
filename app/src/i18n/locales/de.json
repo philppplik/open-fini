@@ -12636,5 +12636,16 @@
   "Tables and charts in Document": "Tabellen und Diagramme im Dokument",
   "Adjust rows, columns and borders directly at the table, insert charts, and keep reading while comments scroll with the page.": "Passe Zeilen, Spalten und Rahmen direkt an der Tabelle an und füge Diagramme ein. Kommentare laufen beim Scrollen mit der Seite mit.",
   "3D scenes in films (Labs)": "3D-Szenen in Filmen (Labs)",
-  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest."
+  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest.",
+  "{model} cannot see pictures. It works on with the text; your pictures stay in the chat.": "{model} kann keine Bilder sehen. Es arbeitet mit dem Text weiter, deine Bilder bleiben im Chat.",
+  "{model} takes only {n} tools at once. Vibe gives it the most important ones, and it can look for the others.": "{model} nimmt nur {n} Werkzeuge auf einmal. Vibe gibt ihm die wichtigsten, die anderen kann es suchen.",
+  "Choose another model": "Anderes Modell wählen",
+  "If you do not want to wait: stop, and choose another model.": "Wenn du nicht warten willst: Stoppe und wähle ein anderes Modell.",
+  "The AI service allows no more requests right now. Wait a few minutes, or choose another model.": "Der KI-Dienst lässt gerade keine weiteren Anfragen zu. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "The AI service did not answer in time. Try again, or choose another model.": "Der KI-Dienst hat nicht rechtzeitig geantwortet. Versuche es erneut oder wähle ein anderes Modell.",
+  "The AI service did not take the picture. Vibe works on with the text; your picture stays in the chat.": "Der KI-Dienst hat das Bild nicht angenommen. Vibe arbeitet mit dem Text weiter, dein Bild bleibt im Chat.",
+  "The AI service is overloaded. Wait a few minutes, or choose another model.": "Der KI-Dienst ist überlastet. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "The quota or credit of this AI service is used up. Add credit there, or choose another model.": "Das Kontingent oder Guthaben bei diesem KI-Dienst ist aufgebraucht. Lade es dort auf oder wähle ein anderes Modell.",
+  "This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.": "Dieses kostenlose Modell ist überlastet: Gerade nutzen es zu viele. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "This model is not available for this request. Choose another model.": "Dieses Modell ist für diese Anfrage nicht verfügbar. Wähle ein anderes Modell."
 }
