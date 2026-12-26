@@ -164,10 +164,10 @@ export function registerOfficeCommands(app) {
   def("office.properties", "Document Properties…", () => dlg().then((m) => m.propertiesDialog(app, ws())), { icon: "info-circle" });
   def("office.wordCount", "Word Count…", () => dlg().then((m) => m.wordCountDialog(app, ws())), { icon: "123" });
   // every Office kind: the active app's own export dialog, or the suite's generic one (office/services/export.js)
-  def("office.export", "Export…", () => import("../office/services/export.js").then((m) => m.officeExportDialog(app)), { icon: "box-arrow-up", enabled: (a) => a.studio === "office" && !!a.doc?.office && !!a.officeUI });
+  def("office.export", "Export…", (_a, format) => import("../office/services/export.js").then((m) => m.officeExportDialog(app, format)), { icon: "box-arrow-up", enabled: (a) => a.studio === "office" && !!a.doc?.office && !!a.officeUI });
   def("office.home", "Office Home", () => import("../office/host.js").then((m) => m.showOfficeHome(app)), { icon: "house-door", enabled: () => true });
   for (const [f, label] of [["docx", "Word (.docx)"], ["odt", "OpenDocument (.odt)"], ["rtf", "Rich Text (.rtf)"], ["pdf", "PDF (.pdf)"], ["html", tr("Web Page (.html)")], ["md", "Markdown (.md)"], ["txt", tr("Plain Text (.txt)")]]) {
-    def(`office.export${f[0].toUpperCase()}${f.slice(1)}`, label, () => dlg().then((m) => m.exportOffice(app, ws(), f)));
+    def(`office.export${f[0].toUpperCase()}${f.slice(1)}`, label, () => dlg().then((m) => m.exportOfficeDialog(app, ws(), f)));
   }
   def("office.importReport", "Import Report…", (a) => import("../ui/import-dialogs.js").then((m) => m.showImportReport(a.doc.importReport, a)), { enabled: (a) => a.studio === "office" && !!a.doc?.importReport });
 }

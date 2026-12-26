@@ -161,7 +161,8 @@ export function registerWorldCommands(app) {
   // files (world/files.js)
   const files = () => import("../world/files.js");
   def("world.import", "Import into World…", () => files().then((F) => F.chooseAndImport(app, ws())), { icon: "box-arrow-in-down", enabled: adding, hideOutside: true });
-  const exp = (format) => () => files().then((F) => F.exportScene(app, ws(), format));
+  const exp = (format) => () => import("../world/export-dialog.js").then((m) => m.worldExportDialog(app, ws(), format));
+  def("world.export", "Export…", exp(), { icon: "box-arrow-up", hideOutside: true });
   def("world.export.glb", "Export as GLB…", exp("glb"), { icon: "box-arrow-up", hideOutside: true });
   def("world.export.gltf", "Export as glTF…", exp("gltf"), { icon: "box-arrow-up", hideOutside: true });
   def("world.export.obj", "Export as OBJ…", exp("obj"), { icon: "box-arrow-up", hideOutside: true });

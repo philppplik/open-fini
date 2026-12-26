@@ -1130,28 +1130,17 @@ export class SlidesView {
     if (m[2] && this.slide.elements.some((e) => e.id === m[2])) this.select([m[2]]);
   }
 
-  exportDialog() {
-    const sel = h("select.of-oinput", { "aria-label": t("Format") }, EXPORT_ITEMS.map((f) => h("option", { value: f.value }, t(f.label))));
-    const hint = h("p.of-hint", t("The OpenFini document (.ofini, File ▸ Save) keeps everything; exports are copies in other formats. Hidden slides are left out of PDF and PNG."));
-    openDialog({
-      title: t("Export presentation"),
-      body: h("div.of-oform", h("label.of-ofield", h("span", t("Format")), sel), hint),
-      width: 480,
-      buttons: [
-        { label: t("Cancel"), onClick: (c) => c() },
-        { label: t("Export…"), variant: "primary", onClick: (c) => (c(), this.exportAs(sel.value).catch((e) => this.app.toast(e.message, "danger", 6000))) },
-      ],
-    });
-  }
-
-  async exportAs(format) {
-    if (format !== "png1") return (await import("../services/export.js")).exportOfficeDoc(this.app, this.doc, format);
-    const [{ slideToPng }, { platform }] = await Promise.all([import("./render.js"), import("../../platform/index.js")]);
-    const bytes = await slideToPng(M.pruneMedia(this.deck), this.slide);
+  async exportDialog(format = "pptx") {
+    const [{ askExport }, { renderOfficeFile, baseName }] = await Promise.all([import("../../ui/export-ask.js"), import("../services/export.js")]);
     const n = M.slideIndex(this.deck, this.slide.id) + 1;
-    const base = String(this.doc.name || "Presentation").replace(/\.[a-z0-9]{2,5}$/i, "");
-    const res = await platform.saveFile({ suggestedName: `${base}-${n}.png`, bytes, mime: "image/png", filters: [{ name: "PNG", extensions: ["png"] }] });
-    if (res) this.app.toast(t("Exported {name}.", { name: res.name }), "success");
+    const ext = { png: "zip", png1: "png" };
+    askExport(this.app, {
+      title: N_("Export presentation"),
+      name: baseName(this.doc, "Presentation"),
+      formats: EXPORT_ITEMS.map((f) => ({ id: f.value, label: f.label, ext: ext[f.value] || f.value, filter: (ext[f.value] || f.value).toUpperCase(), hint: N_("The OpenFini document (.ofini, File ▸ Save) keeps everything; exports are copies in other formats. Hidden slides are left out of PDF and PNG.") })),
+      format,
+      make: async (st) => (st.format === "png1" ? { bytes: await (await import("./render.js")).slideToPng(M.pruneMedia(this.deck), this.deck.slides[n - 1]) } : renderOfficeFile(this.doc, st.format)),
+    });
   }
 
   async present({ fromCurrent = false, presenter = false } = {}) {

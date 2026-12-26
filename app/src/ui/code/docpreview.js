@@ -1,7 +1,7 @@
 // Live preview of Markdown, LaTeX and BibTeX files in the Code studio. The right half of the split view shows this
 // instead of the website canvas while such a file is open. Markdown is rendered by engine/web/markdown.js, LaTeX by the
 // subset converter in engine/web/latex.js (a preview, not a TeX engine); formulas are typeset by KaTeX, loaded on demand.
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { h, empty, debounce } from "../../core/util.js";
 import {
   renderMarkdown, convertLatex, parseBib, formatReference, buildDocumentPage, MARKDOWN_PAGE_CSS, LATEX_PREVIEW_CSS, languageOf, resolveRef, dirname,
@@ -135,7 +135,7 @@ export class DocPreview {
     }
     if (k === "latex") {
       add(iconButton({ icon: "file-earmark-pdf", label: "Compile to PDF with a TeX engine", onClick: () => this.compile() }));
-      add(iconButton({ icon: "file-earmark-arrow-down", label: "Export as PDF (TeX engine)…", onClick: () => this.compile({ save: true }) }));
+      add(iconButton({ icon: "file-earmark-arrow-down", label: "Export as PDF (TeX engine)…", onClick: () => this.exportPdf() }));
       add(iconButton({ icon: "eye", label: "Switch between the compiled PDF and the approximate preview", onClick: () => this.#showPdf(this.pdfView.classList.contains("hidden") && !!this.pdfView.firstChild) }));
     }
     add(iconButton({ icon: "box-arrow-up-right", label: "Save this file to your computer…", onClick: () => this.saveSource() }));
@@ -301,25 +301,51 @@ export class DocPreview {
     return buildDocumentPage({ html: body, title, css, head });
   }
 
+  get baseName() {
+    return sanitizeFileName(basename(this.path).replace(/\.[^.]+$/, "")) || "document";
+  }
+
   async exportToProject() {
-    try {
-      const html = await this.standaloneHtml();
-      const name = sanitizeFileName(basename(this.path).replace(/\.[^.]+$/, "")) || "document";
-      const dir = dirname(this.path);
-      const target = `${dir ? `${dir}/` : ""}${name}.html`;
-      if (this.web.has(target)) this.web.setText(target, html, "api");
-      else this.web.create(target, html);
-      this.app.toast(t("Exported {target}. Math in the page uses the KaTeX stylesheet from a CDN.", { target }), "success", 3500);
-      this.ws.openFile(target, { keepPage: true });
-    } catch (err) {
-      this.app.toast(err.message, "danger", 5000);
-    }
+    const { askExport } = await import("../export-ask.js");
+    const dir = dirname(this.path);
+    askExport(this.app, {
+      title: N_("Export as an HTML page into the project"),
+      name: this.baseName,
+      formats: [{ id: "html", label: "HTML", ext: "html", hint: N_("The page is added beside this file. A page with the same name is replaced. Math uses the KaTeX stylesheet from a CDN.") }],
+      write: async ({ name }) => {
+        const html = await this.standaloneHtml();
+        const target = `${dir ? `${dir}/` : ""}${sanitizeFileName(name.replace(/\.html?$/i, "")) || "document"}.html`;
+        if (this.web.has(target)) this.web.setText(target, html, "api");
+        else this.web.create(target, html);
+        this.ws.openFile(target, { keepPage: true });
+        return t("Exported {target}. Math in the page uses the KaTeX stylesheet from a CDN.", { target });
+      },
+    });
   }
 
   async downloadHtml() {
-    const html = await this.standaloneHtml();
-    const name = `${sanitizeFileName(basename(this.path).replace(/\.[^.]+$/, "")) || "document"}.html`;
-    await platform.saveFile({ suggestedName: name, bytes: new TextEncoder().encode(html), mime: "text/html", filters: [{ name: "HTML page", extensions: ["html"] }] });
+    const { askExport } = await import("../export-ask.js");
+    askExport(this.app, {
+      title: N_("Download the HTML page"),
+      name: this.baseName,
+      formats: [{ id: "html", label: "HTML", ext: "html", mime: "text/html", hint: N_("Math in the page uses the KaTeX stylesheet from a CDN.") }],
+      make: async () => ({ bytes: new TextEncoder().encode(await this.standaloneHtml()) }),
+    });
+  }
+
+  /** "Export as PDF (TeX engine)": asks first, then compiles and saves. */
+  async exportPdf() {
+    const { askExport } = await import("../export-ask.js");
+    askExport(this.app, {
+      title: N_("Export LaTeX as PDF"),
+      name: this.baseName,
+      formats: [{ id: "pdf", label: "PDF", ext: "pdf", mime: "application/pdf", hint: N_("The TeX engine on this computer sets the document. That can take a while.") }],
+      make: async () => {
+        const pdf = await this.compile();
+        if (!pdf) throw new Error(t("LaTeX did not produce a PDF. See the errors above the preview."));
+        return { bytes: pdf };
+      },
+    });
   }
 
   async saveSource() {
@@ -353,8 +379,8 @@ export class DocPreview {
     this.problems.classList.toggle("hidden", on || !this.problems.firstChild);
   }
 
-  /** Compiles the project's main .tex file with a real TeX engine; shows the PDF and the log's errors (or saves the PDF). */
-  async compile({ save = false } = {}) {
+  /** Compiles the project's main .tex file with a real TeX engine; shows the PDF and the log's errors. Resolves with the PDF, or nothing. */
+  async compile() {
     const path = this.path && /\.(tex|latex)$/i.test(this.path) ? this.path : this.ws.editors.active;
     const m = await import("./latex-compile.js");
     this.status.textContent = t("Compiling…");
@@ -374,12 +400,9 @@ export class DocPreview {
     const errors = r.problems.filter((p) => p.severity === "error").length;
     this.status.textContent = r.timedOut ? t("Stopped: the TeX run took too long") : r.ok ? t("PDF compiled with {engine}", { engine: r.engine }) : `${r.engine}: ${t("{n, plural, =0 {no errors} one {# error} other {# errors}}", { n: errors })}`;
     if (!r.pdf) return this.app.toast(r.timedOut ? t("The TeX run was stopped after the time limit.") : t("LaTeX did not produce a PDF. See the errors above the preview."), "warning", 5000);
-    if (save) {
-      const name = r.main.split("/").pop().replace(/\.(tex|latex)$/i, ".pdf");
-      await platform.saveFile({ suggestedName: name, bytes: r.pdf, mime: "application/pdf", filters: [{ name: "PDF", extensions: ["pdf"] }] });
-    }
     await m.renderPdfInto(this.pdfView, r.pdf);
     this.#showPdf(true);
+    return r.pdf;
   }
 
   /** Errors and warnings from the compile log; clicking one opens the file at that line (no SyncTeX needed). */

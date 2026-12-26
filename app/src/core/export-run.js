@@ -5,7 +5,7 @@
 // Public API
 //   detectEncoders()                 -> Promise<Set<mime>>  image types the browser can encode (WebP, AVIF vary)
 //   exportEnv(app)                   -> env for normalizeExportSettings / visibleOptions (document facts)
-//   exportInfo(app)                  -> info for planExport (pages, selection, layers)
+//   exportInfo(app, name?)           -> info for planExport (pages, selection, layers); `name` instead of the document's
 //   renderExport(app, settings)      -> { files: [{ name, bytes, mime }], warnings, preflight }
 //   runExport(app, settings)         -> renders and saves; single flight per document (a double click joins the run)
 // Invariants
@@ -77,10 +77,10 @@ export function exportEnv(app) {
 }
 
 /** What planExport needs to know about the document. */
-export function exportInfo(app) {
+export function exportInfo(app, name) {
   const doc = app.doc;
   return {
-    name: doc.name || "Untitled",
+    name: name || doc.name || "Untitled",
     dpi: doc.dpi || 96,
     current: Math.max(0, doc.pages.indexOf(app.page)),
     pages: doc.pages.map((p) => ({ name: p.name, w: p.w, h: p.h })),
@@ -320,16 +320,16 @@ async function pdfFile(app, st, job, meta) {
 // ------------------------------------------------------------------ run
 
 /**
- * Renders every file of an export.
+ * Renders every file of an export. `settings.fileName`: the name to use instead of the document's.
  * @returns {Promise<{files:{name:string, bytes:Uint8Array, mime:string}[], warnings:string[], preflight:object|null, ext:string, mime:string}>}
  */
-export async function renderExport(app, settings) {
+export async function renderExport(app, settings, { signal, task } = {}) {
   const doc = app.doc;
   if (!doc?.pages?.length) throw new Error(t("There is nothing to export."));
   await detectEncoders();
   await ensurePaintEngines(); // mesh gradients and gradient extras render through on-demand engines
   const st = normalizeExportSettings(settings, exportEnv(app));
-  const info = exportInfo(app);
+  const info = exportInfo(app, settings.fileName);
   const plan = planExport(st, info);
   if (plan.warningKeys.length) throw new Error(plan.warningKeys.map(([k, p]) => t(k, p)).join(" "));
   const f = formatInfo(st.format);
@@ -337,7 +337,12 @@ export async function renderExport(app, settings) {
   const files = [];
   const warnings = [];
   let preflight = null;
-  for (const job of plan.jobs) {
+  for (const [i, job] of plan.jobs.entries()) {
+    if (task && plan.jobs.length > 1) {
+      task.update({ progress: i / plan.jobs.length });
+      await task.painted(); // so that the bar moves and Cancel is heard between two files
+    }
+    signal?.throwIfAborted();
     const name = `${job.name}.${f.ext}`;
     if (f.kind === "pdf") {
       const r = await pdfFile(app, st, job, meta);
@@ -355,6 +360,7 @@ export async function renderExport(app, settings) {
       files.push({ name, bytes: r.bytes, mime: f.mime });
     } else files.push({ name, bytes: await rasterFile(app, st, job, info, meta), mime: f.mime });
   }
+  signal?.throwIfAborted();
   return { files, warnings: [...new Set(warnings)], preflight, ext: f.ext, mime: f.mime, label: f.id.toUpperCase() };
 }
 
@@ -366,9 +372,11 @@ export async function renderExport(app, settings) {
 export const runExport = singleFlight((app, settings) => runExportNow(app, settings), (app) => app.doc);
 
 async function runExportNow(app, settings) {
+  const docName = settings.fileName || app.doc.name;
+  const stop = new AbortController();
   app.status?.(t("Exporting…"));
   try {
-    const out = await activity.run({ label: t("Exporting “{name}”…", { name: app.doc.name }) }, () => renderExport(app, settings));
+    const out = await activity.run({ label: t("Exporting “{name}”…", { name: docName }), cancel: () => stop.abort() }, (task) => renderExport(app, settings, { signal: stop.signal, task }));
     if (out.warnings.length) app.toast(out.warnings.join(" "), "warning", 6000);
     if (settings.deliver) {
       await settings.deliver(out.files);
@@ -386,11 +394,15 @@ async function runExportNow(app, settings) {
       for (const file of out.files) zip[file.name] = [file.bytes, { level: 0 }];
       const bytes = zipSync(zip);
       size = bytes.length;
-      r = await platform.saveFile({ suggestedName: `${(app.doc.name || "Untitled").replace(/[\\/:*?"<>|]+/g, "_")}.zip`, bytes, mime: "application/zip", filters: [{ name: t("ZIP archive"), extensions: ["zip"] }] });
+      r = await platform.saveFile({ suggestedName: `${(docName || "Untitled").replace(/[\\/:*?"<>|]+/g, "_")}.zip`, bytes, mime: "application/zip", filters: [{ name: t("ZIP archive"), extensions: ["zip"] }] });
       if (r) app.toast(t("Exported {n} files to {name}", { n: out.files.length, name: r.name }), "success");
     }
     if (r && out.preflight?.issues.some((i) => i.severity !== "info")) (await import("../ui/color-settings.js")).showPreflightReport(out.preflight);
     return { saved: r ? r.name : null, files: out.files.length, bytes: size };
+  } catch (err) {
+    if (!stop.signal.aborted) throw err;
+    app.toast(t("Export cancelled."), "neutral", 2500);
+    return { saved: null, files: 0, bytes: 0 };
   } finally {
     app.status?.("");
   }

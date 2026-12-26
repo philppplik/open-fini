@@ -1,7 +1,6 @@
 // File-format commands: import / export color palettes (GPL, ASE, ACO), export a Pixel document as OpenRaster.
 // The format engines live in engine/formats and are loaded lazily; see docs/file-compat.md.
 import { t, N_ } from "../i18n/index.js";
-import { downloadName } from "../core/util.js";
 import { platform } from "../platform/index.js";
 
 const hasDoc = (a) => !!a.doc;
@@ -27,26 +26,26 @@ export function registerFormatCommands(app) {
 
   for (const [fmt, info] of Object.entries(PALETTE)) {
     def(`file.exportPalette.${fmt}`, t("Export Swatches as {label}…", { label: t(info.label) }), async (a) => {
-      try {
-        const bytes = await (await import("../core/import-raster.js")).exportPaletteText(a, fmt);
-        const res = await platform.saveFile({ suggestedName: downloadName(`${a.doc.name} swatches`, fmt), bytes, mime: info.mime, filters: [{ name: info.label, extensions: [fmt] }] });
-        if (res) a.toast(t("Saved {n} swatches to {name}.", { n: a.doc.swatches.length, name: res.name }), "success", 2600);
-      } catch (err) {
-        a.toast(err.message, "danger", 6000);
-      }
+      const { askExport } = await import("../ui/export-ask.js");
+      askExport(a, {
+        title: N_("Export Swatches"),
+        name: `${a.doc.name} swatches`,
+        formats: Object.entries(PALETTE).map(([id, x]) => ({ id, label: x.label, ext: id, mime: x.mime })),
+        format: fmt,
+        make: async (st) => ({ bytes: await (await import("../core/import-raster.js")).exportPaletteText(a, st.format) }),
+      });
     }, { enabled: hasDoc });
   }
 
   def("file.exportOra", "Export as OpenRaster (.ora)…", async (a) => {
-    try {
-      a.status(t("Writing OpenRaster…"));
-      const { bytes, layers, skipped } = await (await import("../core/import-raster.js")).exportOraFile(a);
-      const res = await platform.saveFile({ suggestedName: downloadName(a.doc.name, "ora"), bytes, mime: "image/openraster", filters: [{ name: "OpenRaster", extensions: ["ora"] }] });
-      if (res) a.toast([t("Saved {n, plural, one {# layer} other {# layers}} to {name}.", { n: layers, name: res.name }), skipped && t("{n, plural, one {# non-pixel or transformed layer is} other {# non-pixel or transformed layers are}} only in the merged image.", { n: skipped })].filter(Boolean).join(" "), skipped ? "warning" : "success", 4200);
-    } catch (err) {
-      a.toast(err.message, "danger", 6000);
-    } finally {
-      a.status("");
-    }
+    const { askExport } = await import("../ui/export-ask.js");
+    askExport(a, {
+      name: a.doc.name,
+      formats: [{ id: "ora", label: "OpenRaster", ext: "ora", mime: "image/openraster", hint: N_("A picture with its layers for Krita, GIMP and MyPaint.") }],
+      async make() {
+        const { bytes, skipped } = await (await import("../core/import-raster.js")).exportOraFile(a);
+        return { bytes, notes: skipped ? [t("{n, plural, one {# non-pixel or transformed layer is} other {# non-pixel or transformed layers are}} only in the merged image.", { n: skipped })] : [] };
+      },
+    });
   }, { enabled: (a) => !!a.doc && a.studio === "pixel" });
 }

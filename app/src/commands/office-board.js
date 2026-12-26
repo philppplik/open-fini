@@ -15,7 +15,7 @@ export function registerBoardCommands(app) {
   const b = () => app.officeUI;
   const hasSel = (n = 1) => (a) => on(a) && a.officeUI.selection.length >= n;
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, studios: S, enabled: on, ...extra });
-  const exp = (id) => () => import("../office/services/export.js").then((m) => m.exportOfficeDoc(app, app.doc, id));
+  const exp = (id) => () => import("../office/services/export.js").then((m) => m.officeExportDialog(app, id));
 
   // tools
   def("board.toolSelect", "Select Tool", () => b().setTool("select"), { icon: "cursor" });

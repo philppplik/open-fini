@@ -210,6 +210,8 @@ sl-dropdown[open] > .of-menubtn {
 .of-exportdialog .of-exportpresets { align-items: flex-end; gap: 4px; } .of-exportdialog .of-exportpresets .of-select { flex: 1; min-width: 0; }
 .of-exportdialog .of-exportgroup { margin: 10px 0 2px; font-size: 0.85em; font-weight: 600; color: var(--of-text-dim, inherit); }
 .of-exportdialog .of-exportadvanced::part(content) { padding-top: 4px; }
+.of-exportname sl-input { flex: 1; min-width: 0; }
+.of-exportask .of-num__label { min-width: 84px; } .of-exportask [hidden] { display: none; }
 .of-exportdialog .of-hint--warn { color: var(--sl-color-warning-700); }
 
 /* ------------------------------------------------------------------ buttons & inputs */

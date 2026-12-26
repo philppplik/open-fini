@@ -88,7 +88,7 @@ export function registerSheetCommands(app) {
   def("sheet.duplicateSheet", "Duplicate Sheet", (x) => x.duplicateSheet());
   def("sheet.deleteSheet", "Delete Sheet", (x) => x.deleteSheet());
   for (const [id, label] of [["xlsx", t("Excel Workbook (.xlsx)…")], ["ods", t("OpenDocument Spreadsheet (.ods)…")], ["csv", "CSV (.csv)…"], ["pdf", "PDF…"], ["png", "PNG Image…"]])
-    def(`sheet.export${id[0].toUpperCase()}${id.slice(1)}`, label, () => import("../office/services/export.js").then((m) => m.exportOfficeDoc(app, app.doc, id)).catch((e) => app.toast(e.message, "danger", 6000)));
+    def(`sheet.export${id[0].toUpperCase()}${id.slice(1)}`, label, () => import("../office/services/export.js").then((m) => m.officeExportDialog(app, id)));
 
   registerContextProvider({
     id: "office-sheet",

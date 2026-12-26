@@ -6,6 +6,7 @@
 //   exportImageDialog(ws, format?)                                 what, format and scale, then the file dialog
 //   exportImage(model, { ids?, page?, format?, scale? }) → { bytes, mime, ext, w, h, name }
 //       ids: layers, one picture around all of them; without ids the whole page
+import { activity } from "../core/activity.js";
 import { h, downloadName } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { backdrop } from "../engine/proto/page-bg.js";
@@ -96,6 +97,7 @@ export async function exportImageDialog(ws, preset) {
   const what = select(t("Content"), [...(sel.length ? [["selection", sel.length === 1 ? ws.model().nodes[sel[0]].name || t("Selection") : t("{n} layers", { n: sel.length })]] : []), ["page", t("Whole page")]], sel.length ? "selection" : "page");
   const format = select(t("Format"), Object.entries(IMAGE_FORMATS).map(([k, f]) => [k, f.label]), last.format);
   const scale = select(t("Scale"), ["0.5", "1", "2", "3", "4"].map((v) => [v, `${v}×`]), last.scale);
+  const file = h("input.of-proto-design__select", { type: "text", value: "", spellcheck: "false", placeholder: t("Name of the layer or page"), "aria-label": t("File name") });
   const note = h("p.of-proto-design__note");
   const sync = () => (note.textContent = t(IMAGE_FORMATS[format.s.value].note));
   format.s.addEventListener("change", sync);
@@ -104,8 +106,8 @@ export async function exportImageDialog(ws, preset) {
     last = { format: format.s.value, scale: scale.s.value };
     close();
     try {
-      const r = await exportImage(ws.model(), { ids: what.s.value === "selection" ? sel : null, page: ws.page, format: last.format, scale: Number(last.scale) });
-      await platform.saveFile({ suggestedName: downloadName(r.name, r.ext), bytes: r.bytes, mime: r.mime, filters: [{ name: IMAGE_FORMATS[r.ext].label, extensions: [r.ext] }] });
+      const r = await activity.run({ label: t("Exporting…") }, () => exportImage(ws.model(), { ids: what.s.value === "selection" ? sel : null, page: ws.page, format: last.format, scale: Number(last.scale) }));
+      await platform.saveFile({ suggestedName: downloadName(file.value.trim() || r.name, r.ext), bytes: r.bytes, mime: r.mime, filters: [{ name: IMAGE_FORMATS[r.ext].label, extensions: [r.ext] }] });
     } catch (e) {
       ws.app?.toast?.(e?.message || String(e), "warning", 6000);
     }
@@ -114,7 +116,7 @@ export async function exportImageDialog(ws, preset) {
     key: "proto-export-image",
     title: t("Export image"),
     width: 380,
-    body: h("div.of-proto-exportimg", what.row, format.row, scale.row, note),
+    body: h("div.of-proto-exportimg", h("label.of-proto-design__field.is-wide", h("span", t("File name")), file), what.row, format.row, scale.row, note),
     buttons: [{ label: "Cancel", onClick: (close) => close() }, { label: "Export", variant: "primary", onClick: run }],
   });
 }

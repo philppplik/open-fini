@@ -5,6 +5,7 @@
 // chosen format first, the rest under "Advanced", and only options that change the output of the current settings.
 // Presets (built-in and the user's, stored in the exportPresets preference) fill every option at once; the last
 // settings are remembered per studio (exportLast). Rendering and saving live in core/export-run.js. See docs/export.md.
+import { nameField } from "./export-ask.js";
 import { h, empty } from "../core/util.js";
 import { t, N_, tm } from "../i18n/index.js";
 import { openDialog, isDialogOpen, promptDialog, confirmDialog } from "./dialogs.js";
@@ -53,6 +54,8 @@ export async function exportDialog(app, preset = {}) {
   let st = startSettings(app, preset, env);
   let presetId = "";
 
+  const file = nameField(doc.name || t("Untitled"));
+  file.input.addEventListener("sl-input", () => updateInfo());
   const presetRow = h("div.of-row.of-exportpresets");
   const formBox = h("div.of-form");
   const info = h("div.of-hint", { role: "status" });
@@ -154,7 +157,7 @@ export async function exportDialog(app, preset = {}) {
   /** Live summary: files, pixel size and the first file name, or the reason the export cannot run. */
   function updateInfo() {
     try {
-      const plan = planExport(st, exportInfo(app));
+      const plan = planExport(st, exportInfo(app, file.value()));
       const j = plan.jobs[0];
       const ext = availableFormats(env).find((f) => f.id === st.format)?.ext || st.format;
       const parts = [];
@@ -178,12 +181,13 @@ export async function exportDialog(app, preset = {}) {
   renderPresets();
   render();
 
+  const chosen = () => ({ ...st, fileName: file.value() });
   const remember = () => app.setPref("exportLast", { ...(app.prefs.exportLast || {}), [app.studio]: changedSettings(st, env) });
-  const imageTab = h("div.of-form", presetRow, formBox, info);
+  const imageTab = h("div.of-form", file.el, presetRow, formBox, info);
   const slicesTab = createSlicesTab(app);
   // each tab: label of the primary button and what it does
   const tabs = [
-    { id: "image", label: N_("Image & PDF"), action: N_("Export"), el: imageTab, run: () => (remember(), runExport(app, st)) },
+    { id: "image", label: N_("Image & PDF"), action: N_("Export"), el: imageTab, run: () => (remember(), runExport(app, chosen())) },
     { id: "slices", label: N_("Slices"), action: N_("Export slices"), el: slicesTab.el, run: () => slicesTab.run() },
   ];
   if (doc.web) tabs.push(createWebsiteTab(app, doc.web), createPublishTab(app, doc.web)); // website projects of the Code studio
@@ -215,7 +219,7 @@ export async function exportDialog(app, preset = {}) {
           remember();
           try {
             const { sendByEmailDialog } = await import("./send-email.js");
-            await runExport(app, { ...st, deliver: (files) => sendByEmailDialog(app, files, { fallbackSave: () => runExport(app, st) }) });
+            await runExport(app, { ...chosen(), deliver: (files) => sendByEmailDialog(app, files, { fallbackSave: () => runExport(app, chosen()) }) });
           } catch (err) {
             app.toast(err.i18n ? t(...err.i18n) : err.message || t("Export failed."), "danger", 6000);
           }

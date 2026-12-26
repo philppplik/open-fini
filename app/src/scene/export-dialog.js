@@ -63,11 +63,14 @@ export async function sceneExportDialog(app) {
   const subs = (ext, fmt) => {
     const b = h("button.of-scene-insp__btn", { type: "button" }, t("Save subtitles as .{ext}", { ext }));
     b.addEventListener("click", async () => {
-      await platform.saveFile({ suggestedName: downloadName(app.doc.name, ext), bytes: new TextEncoder().encode(fmt(cues)), mime: ext === "srt" ? "application/x-subrip" : "text/vtt", filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }).catch(() => {});
+      await platform.saveFile({ suggestedName: downloadName(fileName(), ext), bytes: new TextEncoder().encode(fmt(cues)), mime: ext === "srt" ? "application/x-subrip" : "text/vtt", filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }).catch(() => {});
     });
     return b;
   };
+  const file = h("input.of-scene-insp__sel", { type: "text", value: app.doc.name, spellcheck: "false" });
+  const fileName = () => file.value.trim() || app.doc.name;
   const body = h("div.of-scene-export",
+    row(t("File name"), file),
     row(t("Format"), format), row(t("Size"), size), row(t("Frame rate"), fps), row(t("Quality"), quality), row(t("Range"), range),
     h("label.of-scene-insp__chk", sound, t("Include sound")),
     estimate,
@@ -115,7 +118,7 @@ export async function sceneExportDialog(app) {
             status.textContent = t("Saving…");
             let saved;
             try {
-              saved = await platform.saveFile({ suggestedName: downloadName(app.doc.name, res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: f.filter, extensions: [res.ext] }] });
+              saved = await platform.saveFile({ suggestedName: downloadName(fileName(), res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: f.filter, extensions: [res.ext] }] });
             } catch (err) {
               if (err.name !== "AbortError") return void (status.textContent = `${saveProblem(err)} ${t("The finished file is kept: press Export to save it in another place.")}`);
             }
