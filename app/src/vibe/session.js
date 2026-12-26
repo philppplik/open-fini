@@ -18,7 +18,7 @@
 import { Emitter, uid } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
-import { advertisedTools } from "./script-lib.js";
+import { advertisedTools, STUDIO_TOOLSETS } from "./script-lib.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
 import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
@@ -400,16 +400,21 @@ export class VibeSession extends Emitter {
     const d = this.app.doc;
     // an app that is planned or built has its own tools, whatever is open now
     if (this.#building()) return "app";
-    return d?.office ? d.office.kind || "document" : d ? this.app.docStudio?.(d) || this.app.studio : this.app.studio;
+    return d?.office ? d.office.kind || "document" : d ? this.app.docStudio?.(d) || (this.app.studio === "vibe" ? "vector" : this.app.studio) : "vibe";
   }
 
   /** Compact tool list (settings.compactTools): which tools are listed for the model; null lists all. */
   #advertise(s) {
     if (!s.compactTools) return null;
-    const listed = advertisedTools(TOOL_GROUPS, this.#context(), this.restrict ? [...this.restrict] : []);
     const builtIn = new Set(Object.values(TOOL_GROUPS).flat());
+    let of = null;
+    let listed = null;
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
-    return (t) => listed.has(t.name) || !builtIn.has(t.name);
+    return (t) => {
+      const now = this.#context();
+      if (now !== of) listed = advertisedTools(TOOL_GROUPS, (of = now), this.restrict ? [...this.restrict] : []);
+      return listed.has(t.name) || !builtIn.has(t.name);
+    };
   }
 
   /** Keeps the full text of a result that was cut and tells the model how to read on (read_result). */
@@ -661,6 +666,7 @@ export class VibeSession extends Emitter {
       },
       lookup: (name) => raw.find((t) => t.name === name),
       toolNames: () => raw.map((t) => t.name),
+      openTools: () => new Set(STUDIO_TOOLSETS[this.#context()] || []), // find_tools prefers what fits the open document
       allowed: (name) => !this.restrict || this.restrict.has(name),
       policy: (name, input) => {
         const t = raw.find((x) => x.name === name);

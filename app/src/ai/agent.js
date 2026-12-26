@@ -4,7 +4,7 @@
 import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
-import { closestTool, explain, repairInput } from "./tool-args.js";
+import { closestTool, explain, repairCall } from "./tool-args.js";
 
 export { validateSchema };
 
@@ -288,7 +288,8 @@ export async function runAgent(o) {
   let steps = 0;
   const toolMap = new Map(tools.map((t) => [t.name, t]));
   // advertise(tool) === false keeps a tool callable but out of the list sent to the model (compact tool list)
-  const specs = tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
+  // asked before every step: another studio may be open by then
+  const listed = () => tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
   const guard = createProgressGuard();
   let stuck = false;
   let nudged = false;
@@ -414,6 +415,7 @@ export async function runAgent(o) {
   }
 
   async function callModel(view) {
+    const specs = listed();
     const request = { model, system, messages: view, tools: specs.length ? specs : undefined, maxTokens, temperature, reasoning, toolChoice };
     for (let attempt = 0; ; attempt++) {
       try {
@@ -471,14 +473,20 @@ export async function runAgent(o) {
       }
     }
     // before anything is shown, approved or run: from here on there is only the repaired call
+    let wrong = "";
     if (tool && !callErr) {
-      for (const step of [(x) => repairInput(x, tool.inputSchema), (x) => (tool.prepare && !validateSchema(x, tool.inputSchema).length ? tool.prepare(x) : null)]) {
-        const r = step(input);
-        if (!r?.notes.length) continue;
-        input = r.input;
-        notes.push(...r.notes);
+      try {
+        for (const step of [(x) => repairCall(tool, x), (x) => (tool.prepare && !validateSchema(x, tool.inputSchema).length ? tool.prepare(x) : null)]) {
+          const r = step(input);
+          if (!r?.notes.length) continue;
+          input = r.input;
+          notes.push(...r.notes);
+        }
+      } catch (e) {
+        wrong = e.message; // this call belongs to another tool
       }
     }
+    const again = guard.repeats({ name, input });
     const t0 = Date.now();
     emit({ type: "tool_start", id, name, input });
     if (notes.length) emit({ type: "tool_note", id, notes });
@@ -489,7 +497,11 @@ export async function runAgent(o) {
       content = msg;
       isError = true;
     };
-    if (!tool) {
+    if (again) {
+      fail(`Not run: this identical call has just failed ${again} times. Change the arguments, take another tool (find_tools), or ask the user.`);
+    } else if (wrong) {
+      fail(`Error: ${wrong}`);
+    } else if (!tool) {
       const names = [...toolMap.keys()];
       const { near } = closestTool(name, names);
       fail(`Unknown tool "${name}". ${names.length <= 20 ? `Available tools: ${names.join(", ") || "(none)"}.` : `${near.length ? `Closest: ${near.join(", ")}. ` : ""}Search with find_tools {"query": "what you want to do"}.`} Do not invent tools.`);

@@ -1,11 +1,13 @@
 // Tool calls that nearly work: repairs harmless mistakes, and explains the others so that the next call works. Pure.
 //
-//   repairInput(input, schema) -> { input, notes: [string] }      "12" for 12, JSON sent as text, wrong upper or lower case
+//   repairCall(tool, input) -> { input, notes: [string] }         all of it for one tool; throws when the call belongs to another tool
+//   repairInput(input, schema, { strict }) -> { input, notes }    "12" for 12, JSON sent as text, wrong upper or lower case, extra fields
 //   explain(name, input, schema, problems) -> string              what is wrong where, what is allowed, a corrected call
 //   closestTool(name, names) -> { exact, near: [string] }         "functions.AddShape" is add_shape; "add_shapes" is only near it
 //
 // Repairs never guess: the meaning has to be the same and the only one possible. They run BEFORE a call is approved, so the
-// person always sees, and the policy always judges, what really runs.
+// person always sees, and the policy always judges, what really runs. Tools that delete, send, publish or run something are
+// `strict`: a field they do not know is an error there, because it may be the one that mattered.
 import { validateSchema } from "../core/json-schema.js";
 
 const plain = (s) => String(s).toLowerCase().replace(/[\s_-]+/g, "");
@@ -51,20 +53,61 @@ export function closestTool(name, names) {
 // ------------------------------------------------------------------ repair
 
 /** Names other programs use for the same thing. Only used when the tool has the right one and does not know the other. */
-const SAME = { width: "w", height: "h", w: "width", h: "height", left: "x", top: "y", file: "path", filename: "path", filepath: "path", file_path: "path" };
+const SAME = { width: "w", height: "h", w: "width", h: "height", left: "x", top: "y", file: "path", filename: "path", filepath: "path", name: "title", title: "name", cornerradius: "radius", borderradius: "radius", strokecolor: "stroke", fillcolor: "fill" };
+/** Other words for a value; used when the tool knows the right one and not the other. */
+const WORDS = { circle: "ellipse", oval: "ellipse", rectangle: "rect", square: "rect", centre: "center", sunrise: "golden-hour", dawn: "golden-hour", dusk: "sunset", cloudy: "overcast" };
 
-function parseText(s, want) {
-  const t = s.trim().replace(/^```(?:json)?|```$/g, "").trim();
-  if (!/^[[{]/.test(t)) return undefined;
-  try {
-    const v = JSON.parse(t);
-    return (want.includes("array") && Array.isArray(v)) || (want.includes("object") && isObject(v)) ? v : undefined;
-  } catch {
-    return undefined;
+const STRICT = /(^|_)(delete|remove|discard|reset|send|publish|push|share|post|install|commit|checkout|restore|run|command|computer|http|evaluate|clipboard)(_|$)/;
+/** Tools where nothing may be left out or completed silently. */
+export const isStrict = (tool) => !!tool?.alwaysAsk || STRICT.test(tool?.name || "");
+
+/** Text that is complete JSON except for the brackets at its very end, or for commas before a bracket. */
+function almostJson(t) {
+  const open = [];
+  let text = false;
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (text) {
+      if (c === "\\") out += c + (t[++i] ?? "");
+      else {
+        if (c === '"') text = false;
+        out += c;
+      }
+      continue;
+    }
+    if (c === '"') text = true;
+    else if (c === "[" || c === "{") open.push(c === "[" ? "]" : "}");
+    else if (c === "]" || c === "}") {
+      if (open.pop() !== c) return null;
+      out = out.replace(/,\s*$/, "");
+    }
+    out += c;
   }
+  // only after a finished value: a cut text or number would silently become another one
+  if (text || (open.length && !/["\]}]\s*$/.test(out))) return null;
+  return out + open.reverse().join("");
 }
 
-function fix(value, schema, path, notes) {
+function parseText(s, want, strict) {
+  const t = s.trim().replace(/^```(?:json)?|```$/g, "").trim();
+  if (!/^[[{]/.test(t)) return undefined;
+  let v;
+  try {
+    v = JSON.parse(t);
+  } catch {
+    const more = strict ? null : almostJson(t);
+    if (!more) return undefined;
+    try {
+      v = JSON.parse(more);
+    } catch {
+      return undefined;
+    }
+  }
+  return (want.includes("array") && Array.isArray(v)) || (want.includes("object") && isObject(v)) ? v : undefined;
+}
+
+function fix(value, schema, path, notes, strict = false) {
   if (!isObject(schema) || isRef(value)) return value;
   const branches = schema.anyOf || schema.oneOf;
   if (branches && !types(schema).length) {
@@ -73,7 +116,7 @@ function fix(value, schema, path, notes) {
     const hits = [];
     for (const b of branches) {
       const n = [];
-      const v = fix(value, b, path, n);
+      const v = fix(value, b, path, n, strict);
       if (n.length && !validateSchema(v, schema).length) hits.push([v, n]);
     }
     if (hits.length !== 1) return value;
@@ -94,7 +137,7 @@ function fix(value, schema, path, notes) {
       note(`${show(value)} is text; used ${t.toLowerCase()}`);
       value = /^true$/i.test(t);
     } else if (want.includes("array") || want.includes("object")) {
-      const v = parseText(value, want);
+      const v = parseText(value, want, strict);
       if (v !== undefined) {
         note(`JSON was sent as text; used it as ${Array.isArray(v) ? "a list" : "an object"}`);
         value = v;
@@ -104,8 +147,8 @@ function fix(value, schema, path, notes) {
     note(`${value} is a number; used the text "${value}"`);
     value = String(value);
   }
-  if (want.length === 1 && want[0] === "array" && value !== null && value !== undefined && !Array.isArray(value) && isObject(schema.items)) {
-    const one = fix(value, schema.items, path, []);
+  if (want.length === 1 && want[0] === "array" && value !== null && value !== undefined && !Array.isArray(value) && isObject(schema.items) && !/^\s*[[{]/.test(value)) {
+    const one = fix(value, schema.items, path, [], strict);
     if (types(schema.items).length && !validateSchema(one, schema.items).length) {
       note("a single value; used it as a list with one entry");
       value = [one];
@@ -113,17 +156,18 @@ function fix(value, schema, path, notes) {
   }
   if (typeof value === "string" && Array.isArray(schema.enum) && !schema.enum.includes(value)) {
     const hit = schema.enum.filter((e) => typeof e === "string" && plain(e) === plain(value));
+    if (!hit.length && !strict && schema.enum.includes(WORDS[plain(value)])) hit.push(WORDS[plain(value)]);
     if (hit.length === 1) {
       note(`${show(value)} is written "${hit[0]}"`);
       value = hit[0];
     }
   }
-  if (Array.isArray(value) && isObject(schema.items)) return value.map((v, i) => fix(v, schema.items, `${path}[${i}]`, notes));
-  if (isObject(value) && isObject(schema.properties)) return fixObject(value, schema, path, notes);
+  if (Array.isArray(value) && isObject(schema.items)) return value.map((v, i) => fix(v, schema.items, `${path}[${i}]`, notes, strict));
+  if (isObject(value) && isObject(schema.properties)) return fixObject(value, schema, path, notes, strict);
   return value;
 }
 
-function fixObject(value, schema, path, notes) {
+function fixObject(value, schema, path, notes, strict) {
   const props = schema.properties;
   const required = new Set(schema.required || []);
   const out = {};
@@ -133,15 +177,15 @@ function fixObject(value, schema, path, notes) {
     if (!own(props, k)) strange.push([k, v]);
     // null for a value that may be left out means "not given"
     else if (v === null && !required.has(k) && types(props[k]).length && validateSchema(null, props[k]).length) notes.push(`${at(k)}: null; left out`);
-    else out[k] = fix(v, props[k], at(k), notes);
+    else out[k] = fix(v, props[k], at(k), notes, strict);
   }
   for (const [k, v] of strange) {
     const same = Object.keys(props).filter((p) => plain(p) === plain(k));
-    let to = same.length === 1 ? same[0] : schema.additionalProperties === false ? SAME[k.toLowerCase()] : null;
+    let to = same.length === 1 ? same[0] : schema.additionalProperties === false && !(strict && /^(name|title)$/i.test(k)) ? SAME[plain(k)] : null;
     if (!to && k === "id" && own(props, "ids") && typeof v === "string") to = "ids";
     if (to && own(props, to) && !own(out, to) && !own(value, to)) {
       const n = [];
-      const fixed = fix(v, props[to], at(to), n);
+      const fixed = fix(v, props[to], at(to), n, strict);
       if (!validateSchema(fixed, props[to]).length) {
         notes.push(`${at(k)}: this tool calls it ${to}`);
         out[to] = fixed;
@@ -153,22 +197,65 @@ function fixObject(value, schema, path, notes) {
   return out;
 }
 
+/** A name that could be a slip of one of these: worth asking instead of leaving out.
+ *  A plain label never changes what a call does. */
+const similar = (k, free) => k.length > 3 && !/^(name|title|label|description)$/i.test(k) && free.some((p) => p.length > 3 && (plain(p).includes(plain(k)) || plain(k).includes(plain(p)) || distance(plain(p), plain(k), 2) <= (k.length > 5 ? 2 : 1)));
+
+/**
+ * Leaves out fields the tool does not have, at any depth. Not one that looks like a free field (a slip), and not a second
+ * value for a field that is there ("w" and "width").
+ */
+function dropStrange(value, schema, path, notes) {
+  if (isRef(value) || !isObject(schema)) return value;
+  if (Array.isArray(value)) return isObject(schema.items) ? value.map((v, i) => dropStrange(v, schema.items, `${path}[${i}]`, notes)) : value;
+  if (!isObject(value) || !isObject(schema.properties)) return value;
+  const props = schema.properties;
+  const free = Object.keys(props).filter((p) => !own(value, p));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    const twin = SAME[plain(k)];
+    if (own(props, k)) out[k] = dropStrange(v, props[k], path ? `${path}.${k}` : k, notes);
+    else if (schema.additionalProperties !== false || similar(k, free) || (twin && own(value, twin))) out[k] = v;
+    else notes.push(`${path ? `${path}.` : ""}${k}: there is no such field here; left out. Fields: ${Object.keys(props).join(", ").slice(0, 200) || "none"}`);
+  }
+  return out;
+}
+
 /** @returns {{input:any, notes:string[]}} the same input when nothing had to be changed */
-export function repairInput(input, schema) {
+export function repairInput(input, schema, { strict = false } = {}) {
   if (!isObject(schema) || !validateSchema(input, schema).length) return { input, notes: [] };
   let value = input;
   const notes = [];
   // {"args": {…}} or {"input": {…}} around the arguments
   const keys = isObject(value) ? Object.keys(value) : [];
   if (keys.length === 1 && /^(args|arguments|input|params|parameters)$/.test(keys[0]) && !own(schema.properties || {}, keys[0])) {
-    const inner = typeof value[keys[0]] === "string" ? parseText(value[keys[0]], ["object"]) : value[keys[0]];
+    const inner = typeof value[keys[0]] === "string" ? parseText(value[keys[0]], ["object"], strict) : value[keys[0]];
     if (isObject(inner)) {
       notes.push(`the arguments were wrapped in "${keys[0]}"; send them directly`);
       value = inner;
     }
   }
-  value = fix(value, { ...schema, type: "object" }, "", notes);
+  value = fix(value, { ...schema, type: "object" }, "", notes, strict);
+  if (!strict && validateSchema(value, schema).length) {
+    const left = [];
+    const rest = dropStrange(value, schema, "", left);
+    // only when that is all that was wrong: otherwise the model sends the call again anyway and should see every problem
+    if (left.length && !validateSchema(rest, schema).length) {
+      value = rest;
+      notes.push(...left);
+    }
+  }
   return notes.length ? { input: value, notes } : { input, notes: [] };
+}
+
+/**
+ * A call as the tool wants it. A tool can have `accept(input) -> { input, notes }` for habits of models that a schema cannot
+ * tell; it throws when the call was meant for another tool.
+ */
+export function repairCall(tool, input) {
+  const own = isObject(input) ? tool.accept?.(input) : null;
+  const r = repairInput(own?.input ?? input, tool.inputSchema, { strict: isStrict(tool) });
+  return { input: r.input, notes: [...(own?.notes || []), ...r.notes] };
 }
 
 /**
@@ -186,13 +273,13 @@ export function prepareCall(ctx, name, args = {}) {
       t = ctx.lookup(exact);
     }
   }
-  const r = t ? repairInput(args, t.inputSchema) : { input: args, notes: [] };
+  const r = t ? repairCall(t, args) : { input: args, notes: [] };
   return { name, args: r.input, notes: [...notes, ...r.notes.map((n) => `${name}: ${n}`)] };
 }
 
 // ------------------------------------------------------------------ explain
 
-const brief = (s, max = 60) => String(s || "").replace(/[<>]/g, "").split(/[.;(]/)[0].trim().slice(0, max);
+const brief = (s, max = 60) => String(s || "").replace(/[<>]/g, "").split(/[;(]|\.(?:\s|$)|, e\.g/)[0].trim().slice(0, max);
 
 function sample(schema, key) {
   if (!isObject(schema)) return `<${key}>`;

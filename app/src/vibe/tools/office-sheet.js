@@ -6,6 +6,21 @@ import { tool, S } from "./helpers.js";
 const MAX_CELLS = 5000;
 const CHART_TYPES = ["column", "stacked-column", "bar", "line", "area", "pie", "donut", "scatter"];
 
+/** A new file has one empty sheet, and models call it like the file: that sheet is meant. Never one of several, or one with content. */
+export function onlySheet(doc, model, name) {
+  const [first, more] = model.sheets;
+  const same = String(name).trim().toLowerCase() === String(doc.name || "").trim().toLowerCase().replace(/\.\w{3,4}$/, "");
+  return !more && (same || !Object.keys(first.cells || {}).length) ? first : null;
+}
+
+/** Rows that came as a flat list: "a | b" in every one is a row, single values are a column. */
+function acceptRows(input) {
+  const v = input.values;
+  if (!Array.isArray(v) || !v.length || v.some((r) => typeof r === "string" && /^\s*\[/.test(r)) || !v.every((r) => r === null || typeof r !== "object")) return { input, notes: [] };
+  const cut = ["\t", "|", ";"].find((s) => v.length > 1 && v.every((r) => typeof r === "string" && r.split(s).length > 1 && r.split(s).length === v[0].split(s).length));
+  return { input: { ...input, values: v.map((r) => (cut ? r.split(cut).map((x) => x.trim()) : [r])) }, notes: [cut ? `values: rows are lists of cells; split the text at ${JSON.stringify(cut)}` : 'values: a flat list was written as one column. One row is [["a","b"]]'] };
+}
+
 export function officeSheetTools(app) {
   async function ctx(sheetName) {
     const doc = app.doc;
@@ -14,7 +29,7 @@ export function officeSheetTools(app) {
     await loadOfficeApp("sheet");
     const [{ calcFor, ensureModel }, M, sel, F, core] = await Promise.all([import("../../office/sheet/app.js"), import("../../office/sheet/model.js"), import("../../office/toolkit/selection.js"), import("../../office/sheet/formula.js"), import("../../core/office.js")]);
     const model = ensureModel(doc.office);
-    const sheet = sheetName ? M.sheetByName(model, sheetName) : M.sheetById(model, app.officeUI?.kind === "sheet" && app.officeUI.doc === doc ? app.officeUI.sid : model.active) || M.activeSheet(model);
+    const sheet = sheetName ? M.sheetByName(model, sheetName) || onlySheet(doc, model, sheetName) : M.sheetById(model, app.officeUI?.kind === "sheet" && app.officeUI.doc === doc ? app.officeUI.sid : model.active) || M.activeSheet(model);
     if (!sheet) throw new Error(`No sheet named "${sheetName}". Sheets: ${model.sheets.map((s) => s.name).join(", ")}.`);
     const range = (ref) => {
       const g = sel.parseRange(String(ref || "").replace(/\$/g, "").trim().toUpperCase());
@@ -89,7 +104,7 @@ export function officeSheetTools(app) {
       c.commit("Write Range", next);
       const end = c.F.rcKey(g.r0 + values.length - 1, g.c0 + Math.max(...values.map((r) => (Array.isArray(r) ? r.length : 1))) - 1);
       return { written: cells, range: `${c.F.rcKey(g.r0, g.c0)}:${end}`, sheet: c.sheet.name };
-    }),
+    }, { accept: acceptRows }),
 
     tool("sheet_set_formula", "Sets a formula in a cell (English function names, commas between arguments, e.g. =SUM(B2:B10) or =VLOOKUP(A2,Data!A:C,3,FALSE)). `fillTo` copies it down or right with relative references adjusted. Returns the computed value.", {
       cell: S.str("Cell, e.g. D2"),

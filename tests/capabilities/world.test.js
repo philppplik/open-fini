@@ -119,10 +119,9 @@ test("create: generators are deterministic, stand on the ground and have their p
 
 test("errors name the place, the problem and the way out", async () => {
   const s = await scene(TOYS);
-  await fails(s.call("world_create", { objects: [{ type: "box" }, { type: "cone", radius: 1, wings: 2 }] }), "invalid_input", /objects\[1\]\.wings.*radius1/);
+  await fails(s.call("world_create", { objects: [{ type: "cone", radius: 1 }, { name: "Something" }] }), "invalid_input", /objects\[1\]\.type.*missing/);
   await fails(s.call("world_create", { objects: [{ type: "tower" }] }), "invalid_input", /Types: .*pyramid/);
   await fails(s.call("world_create", { objects: [{ type: "text", text: "Hi" }] }), "invalid_input", /extrude/);
-  await fails(s.call("world_create", { objects: [{ type: "box", material: "golden" }] }), "not_found", /world_materials/);
   await fails(s.call("world_edit", { action: "update", objects: "Kube", set: { move: [0, 1, 0] } }), "not_found", /Cube/);
   await fails(s.call("world_edit", { action: "update", objects: "Cube", set: { colour: "#fff" } }), "invalid_input", /colour/);
   await fails(s.call("world_edit", { action: "update", objects: "selection", set: { grow: 2 } }), "needs_window");
@@ -137,6 +136,24 @@ test("errors name the place, the problem and the way out", async () => {
   await fails(runCapability(registry.get("world.scene.get"), { doc: plain, app: null }, {}), "not_found", /ofini new world/);
   // nothing happened, although some objects of a call were fine
   assert.equal(Object.values(s.model().nodes).filter((n) => n.prim?.kind === "cone").length, 0);
+});
+
+test("create: specs that nearly fit are understood, and the result says what was changed", async () => {
+  const s = await scene(TOYS);
+  const r = await s.call("world_create", { objects: [
+    { kind: "cube", name: "Crate", rotation: 30 },
+    { name: "Pine tree 2" },
+    { type: "plane", name: "Meadow", size: [20, 0.1, 12], style: "wild", material: "nosuchgrass" },
+    { type: "light", name: "Lamp", intensity: 3, position: [0, 2, 0] },
+  ] });
+  const n = Object.fromEntries(Object.values(s.model().nodes).map((x) => [x.name, x]));
+  assert.equal(n.Crate.prim.kind, "box");
+  assert.deepEqual(n.Crate.xf.r, [0, 30, 0]);
+  assert.deepEqual(n.Meadow.prim.size, [20, 12]);
+  assert.ok(n["Pine tree 2"].mesh);
+  assert.equal(n.Lamp.type, "light");
+  const said = JSON.stringify(r);
+  for (const re of [/made a box/, /made a tree/, /used \[20,12\]/, /no style; left out/, /no material “nosuchgrass”/, /Brightness is power/]) assert.match(said, re);
 });
 
 test("edit: the same words as create, real sizes, groups and copies", async () => {

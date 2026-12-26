@@ -513,14 +513,25 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   run. Checkpoints live in the chat until the document or OpenFini is closed (at most 12,
   and 64 MB of file contents); for layers they rely on the undo history. *Undo this run* takes back the files a restore
   wrote, not the layer steps it undid: use Redo for those.
-- **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
-  normally carries the definition of every tool. With the compact list, at most
-  12 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build), the tools of an active
+- **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, on by default since 1.4.0-beta.4): with the
+  definition of every tool, each request carries about 98,000 tokens, and models choose badly from 440 tools. With the
+  compact list, at most
+  15 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build; ways to
+  begin when nothing is open), the tools of an active
   skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
-  `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
+  `vibe/tool-sets.js`): 6,000 to 12,000 tokens. The list follows the open document during a run. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no
   "Always allow" of its own. The price is one extra step
   when a tool from another area is needed.
+- **Tool search** (`vibe/tool-search.js`): works offline, without a model, for sentences and for two words, in English and German.
+  What people call things is data in `capabilities/tool-words.js`: one line for each idea, first the words of the tools, then
+  everyday words. Rare words count more, tools of the open studio come first. A new tool that people call something else gets
+  `keywords` in its definition or a word in that file.
+- **Calls that nearly work** (`ai/tool-args.js`): "400" for a number, a list sent as text (also when only its last bracket is
+  missing), another word for a value or a field, and fields a tool does not have are put right, and the assistant is told. Tools
+  that delete, send, publish or run something are strict: there an unknown field is an error. A tool adds its own habits with
+  `accept(input)`. What was changed happens before the approval, so the person sees the call that runs. The same call that failed
+  twice is not run a third time. `tests/vibe/replay.test.js` holds the shapes of calls that failed in real use.
 - **Long results**: a tool result longer than the limit is cut in the middle as before, but the full text is now
   kept for the chat (the latest eight) and the cut result ends with its id. `read_result` returns the next part by
   offset or jumps to a search text, so the assistant does not have to run the tool again.

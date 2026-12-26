@@ -14,9 +14,19 @@ All notable changes to OpenFini are documented here. The format follows
 - **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
 
 ### Changed
+- **The assistant works with a short list of tools** that fits what is open, and looks up the rest. Requests become about ten times
+  smaller, and free and small models choose the right tool more often. *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*
+  switches back to the full list.
+- **The tool search understands everyday words in English and German**, for Vibe and for `ofini`.
 - **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
 
 ### Fixed
+- **Far fewer failed steps of the assistant**: numbers, lists and fields that nearly fit are put right instead of refused, for example
+  in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
+  failed twice in the same way is not repeated.
+- A table or text with an `index` but no `position` goes there and not to the end of the document.
+- `ofini mcp --file` can check a website for problems without the app, and says what it could not check. It also says that a change is saved.
+- The assistant can move lines and texts without a height, and says which layers it left out, for example locked ones.
 - **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
   picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
 - When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.

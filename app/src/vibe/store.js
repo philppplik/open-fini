@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS = () => ({
   runMinutes: null, // working minutes
   runTokens: null,
   runCost: null, // US dollars, for models whose prices the service lists
-  limitsVersion: 2, // 1: up to 1.4.0-beta.2, with maxSteps = 24 and small limits for sub-agents
+  limitsVersion: 3, // 1: up to 1.4.0-beta.2, with maxSteps = 24 and small limits for sub-agents; 2: beta.3, with the long tool list
   disabledTools: [],
   terminal: null, // Settings ▸ Artificial intelligence ▸ Terminal; defaults in vibe/terminal-policy.js (off)
   webAccess: null, // Settings ▸ Artificial intelligence ▸ Web access; defaults in vibe/web-access.js (off)
@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS = () => ({
   agentBudgetSteps: 400, // total sub-agent steps per request
   agentBudgetTokens: 6000000, // total sub-agent tokens per request (when the provider reports usage)
   enforceSkillTools: true, // honor `enforce-tools: true` in skills
-  compactTools: false, // list only the tools for what is open; the rest through find_tools + call_tool (saves tokens)
+  compactTools: true, // list only the tools for what is open; the rest through find_tools + call_tool (saves tokens)
   suggestSkills: true, // show the "Use skill X?" chip under the composer
   // model routing with fallback (ai/routing.js): routes = [{ id, name, targets:[{providerId, model, label?, enabled?, timeoutMs?}], policy:{...} }]
   routes: [],
@@ -77,10 +77,12 @@ export const DEFAULT_SETTINGS = () => ({
  * new defaults; a step limit of their own stays one.
  */
 export function migrateLimits(s) {
-  if (!s || s.limitsVersion >= 2) return s || {};
+  if (!s || s.limitsVersion >= 3) return s || {};
+  if (s.compactTools === false) (s = { ...s }), delete s.compactTools;
+  if (s.limitsVersion === 2) return { ...s, limitsVersion: 3 };
   const { maxSteps, ...rest } = s;
   for (const [k, old] of [["agentSteps", 12], ["agentBudgetSteps", 80], ["agentBudgetTokens", 400000]]) if (rest[k] === old) delete rest[k];
-  return { ...rest, ...(maxSteps && maxSteps !== 24 ? { runSteps: maxSteps } : {}), limitsVersion: 2 };
+  return { ...rest, ...(maxSteps && maxSteps !== 24 ? { runSteps: maxSteps } : {}), limitsVersion: 3 };
 }
 
 /** The single store instance; emits "change" with the key group that changed. */
