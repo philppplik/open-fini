@@ -2,9 +2,10 @@
 // operations (loaded on demand, see lazy-pixel-tool.js).
 import { t as tr } from "../../i18n/index.js";
 import { TileSnapshot } from "../../engine/brush.js";
-import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
 import { makeBrushFalloff, cloneDab, healPatch, spotHeal, removeRedEye, smudgeDab, createSmudgeState, blurDab, sharpenDab, dodgeBurnDab, spongeDab } from "../../engine/pixel/index.js";
 import { ctx2d } from "../../core/doc.js";
+import { toolTarget } from "./pixel-target.js";
 import { PixelToolImpl } from "./lazy-pixel-tool.js";
 
 const falloffCache = new Map();
@@ -27,8 +28,8 @@ class RetouchImpl extends PixelToolImpl {
 
   pointerDown(e) {
     const app = this.app;
-    const t = paintTarget(app);
-    if (!t || t.locked) return;
+    const t = toolTarget(app, e);
+    if (!t) return;
     if (this.needsSource && e.alt) return this.setSource(t, e);
     if (this.needsSource && !this.source) return app.toast(tr("Alt-click to set the source point first."), "warning");
     this.t = t;
