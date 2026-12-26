@@ -7,6 +7,28 @@ import { tool, S } from "./helpers.js";
 
 const suite = () => import("../../office/index.js");
 
+/** What people and models call the kinds of Office files. */
+const KINDS = { document: /^(office[ _-]?)?(document|doc|docx|odt|text|word|letter|writer)( document| file)?$/, sheet: /^(sheet|spreadsheet|xlsx|ods|csv|excel|calc|table|workbook)$/, slides: /^(slides?|presentation|pptx|odp|powerpoint|deck|impress)$/, board: /^(board|white ?board|canvas)$/ };
+const kindOf = (v) => Object.keys(KINDS).find((k) => KINDS[k].test(String(v ?? "").trim().toLowerCase()));
+/** The studios whose documents other tools make. */
+const ELSEWHERE = { vector: "new_document", pixel: "new_document", layout: "new_document", code: "new_document", scene: "scene_new", proto: "proto_new", world: "world_new" };
+
+/** office_new called like new_document, with everyday words for the kind, or without one. */
+function acceptNew(input) {
+  const { studio, ...rest } = input;
+  const said = rest.kind ?? studio;
+  const other = ELSEWHERE[String(said ?? "").toLowerCase()];
+  if (other) throw new Error(`office_new makes text documents, spreadsheets, presentations and whiteboards. For the ${said} studio call ${other}${other === "new_document" ? ` ${JSON.stringify({ name: input.name || input.title || "Untitled", width: Number(input.width) || 1080, height: Number(input.height) || 1080, studio: String(said).toLowerCase() })}` : ""}.`);
+  const notes = [];
+  const kind = kindOf(said);
+  if (kind && kind !== rest.kind) {
+    notes.push(`kind: ${JSON.stringify(said)} is "${kind}" here`);
+    rest.kind = kind;
+  } else if (said === undefined) notes.push('kind: none given; made a text document ("document"). Others: sheet, slides, board');
+  else if (rest.kind === undefined) rest.kind = said; // unknown: the tool says which kinds there are
+  return { input: rest, notes };
+}
+
 export function officeSuiteTools(app) {
   return [
     tool("office_formats", "Lists the Office apps available in this version (document, sheet, slides, board …) with the file formats each opens and writes and its templates.", {}, [], async () => {
@@ -56,11 +78,11 @@ export function officeSuiteTools(app) {
       return [{ type: "text", text: `“${d.name}”, page ${(r.index ?? 0) + 1} of ${r.count ?? r.labels?.length ?? 1} (${Math.round(r.width)} × ${Math.round(r.height)} px). Pages: ${labels}` }, { type: "image", mime: "image/png", data: btoa(bin) }];
     }, { readOnly: true, exclusive: true }),
 
-    tool("office_new", "Creates a new Office file and opens it: kind document (text), sheet (spreadsheet), slides (presentation) or board (whiteboard), empty or from a template. For a text document with a designed template use office_new_document.", {
-      kind: S.str("App kind, e.g. document, sheet, slides, board"),
+    tool("office_new", "Creates a new Office file and opens it: kind document (text, the default), sheet (spreadsheet), slides (presentation) or board (whiteboard), empty or from a template. For pictures, drawings, print layouts and websites use new_document. For a text document with a designed template use office_new_document.", {
+      kind: S.str("document, sheet, slides or board (default document)"),
       template: S.str("Template id from office_formats (default blank)"),
       title: S.str("Document name"),
-    }, ["kind"], async ({ kind, template = "blank", title }) => {
+    }, [], async ({ kind = "document", template = "blank", title }) => {
       const { officeApp } = await suite();
       const m = officeApp(kind);
       if (!m) throw new Error(`No Office app for "${kind}" in this version. Call office_formats for the available kinds.`);
@@ -68,6 +90,6 @@ export function officeSuiteTools(app) {
       const { createOfficeDocument } = await import("../../ui/office/open.js");
       const doc = await createOfficeDocument(app, kind, { template, title });
       return { ok: true, name: doc.name, kind };
-    }),
+    }, { accept: acceptNew }),
   ];
 }

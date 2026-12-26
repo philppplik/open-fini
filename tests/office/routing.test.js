@@ -49,4 +49,9 @@ test("Vibe office tools edit the model as undoable steps", async () => {
   assert.equal(M.paraText(doc.office.model.blocks[0]), "");
   assert.throws(() => officeTools({ doc: new Doc({}), prefs: {} }).find((t) => t.name === "office_read_document").run({}), /not an Office document/);
   assert.ok(tools.office_export.needsApproval({ format: "pdf" }));
+  // an index without a position is a place, not the end
+  await tools.office_insert_blocks.run({ blocks: [{ type: "paragraph", text: "One" }, { type: "paragraph", text: "Two" }, { type: "paragraph", text: "Three" }] });
+  const at = await tools.office_insert_table.run({ rows: [["first"]], index: 1 });
+  assert.equal(at.at, 1);
+  assert.equal(doc.office.model.blocks[1].type, "table");
 });
