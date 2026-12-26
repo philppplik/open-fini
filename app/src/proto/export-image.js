@@ -90,7 +90,7 @@ export async function exportImageDialog(ws, preset) {
   const [{ openDialog }, { platform }] = await Promise.all([import("../ui/dialogs.js"), import("../platform/index.js")]);
   const sel = ws.selection.filter((id) => ws.model().nodes[id]);
   const select = (label, options, value) => {
-    const s = h("select.of-proto-design__select", { "aria-label": label }, ...options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)));
+    const s = h("select.of-proto-design__select", { "aria-label": label }, ...options.map(([v, text]) => h("option", { value: v, selected: v === value }, t(text))));
     return { s, row: h("label.of-proto-design__field.is-wide", h("span", label), s) };
   };
   const what = select(t("Content"), [...(sel.length ? [["selection", sel.length === 1 ? ws.model().nodes[sel[0]].name || t("Selection") : t("{n} layers", { n: sel.length })]] : []), ["page", t("Whole page")]], sel.length ? "selection" : "page");

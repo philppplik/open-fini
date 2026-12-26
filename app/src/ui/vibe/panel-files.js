@@ -2,7 +2,7 @@
 // folders with their scope (read only / read and write), "Add folder…" (native folder picker opened by the desktop
 // side), revoke, and the audit log. Native side: src-tauri/src/fileaccess.rs; tools: ../../vibe/tools/local-files.js.
 import { h, empty } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { iconEl } from "../toolbox.js";
 import { confirmDialog } from "../dialogs.js";
@@ -47,7 +47,7 @@ export function createFilesPanel(vs) {
       }
       if (!grants.length) list.append(h("div.of-empty", t("No folders granted yet.")));
     } catch (err) {
-      list.append(h("div.of-empty", err?.message || String(err)));
+      list.append(h("div.of-empty", tm(err?.message || String(err))));
     }
 
     const max = h("input.of-vfield__in", { value: String(Math.round(p.maxReadBytes / 1024)), inputmode: "numeric", "aria-label": t("Largest read (KiB)") });
@@ -67,7 +67,7 @@ export function createFilesPanel(vs) {
       for (const r of rows) log.append(h("div.of-ailog__row", { "data-status": r.ok ? "ok" : "error" }, h("span", new Date(r.time).toLocaleString(app.i18n?.locale?.() || undefined)), h("span", OPS[r.op] ? t(OPS[r.op]) : r.op), h("span", { title: r.path }, r.path), h("span", r.bytes != null ? String(r.bytes) : ""), h("span", r.ok ? "" : r.error || t("failed"))));
       if (!rows.length) log.append(h("div.of-empty", t("Nothing recorded yet.")));
     } catch (err) {
-      log.append(h("div.of-empty", err?.message || String(err)));
+      log.append(h("div.of-empty", tm(err?.message || String(err))));
     }
   }
   render();

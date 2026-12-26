@@ -268,6 +268,36 @@ export function parseSitemap(xml) {
   return { urls: locs("url"), sitemaps: locs("sitemap") };
 }
 
+const robotsCache = new Map(); // origin -> { at, robots }
+
+/** Throws when the site's robots.txt does not want programs on this address. A missing robots.txt allows everything. */
+export async function assertRobots(url, web, { fetchImpl = webFetch, signal, now = Date.now } = {}) {
+  const u = checkUrl(url, normalizeWeb(web));
+  if (u.pathname === "/robots.txt") return;
+  let hit = robotsCache.get(u.origin);
+  if (!hit || now() - hit.at > 60 * 60 * 1000) {
+    let robots = { rules: [], crawlDelay: 0, sitemaps: [] };
+    try {
+      const r = await guardedFetch(`${u.origin}/robots.txt`, web, { fetchImpl, signal, maxBytes: 512 * 1024 });
+      robots = parseRobots(new TextDecoder().decode(r.bytes));
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+    hit = { at: now(), robots };
+    if (robotsCache.size > 200) robotsCache.clear();
+    robotsCache.set(u.origin, hit);
+  }
+  if (!robotsAllows(hit.robots, u.pathname + u.search)) throw new Error(`${u.hostname} does not want programs to read this page (robots.txt). OpenFini keeps to that. Use another source, or ask the user to open the page and paste or attach what matters.`);
+}
+
+/** One page for the assistant: robots.txt is asked before the request, and again when a redirect led to another site. */
+export async function fetchPolitely(url, web, o = {}) {
+  await assertRobots(url, web, o);
+  const r = await guardedFetch(url, web, o);
+  if (new URL(r.url).origin !== new URL(url).origin) await assertRobots(r.url, web, o);
+  return r;
+}
+
 // ------------------------------------------------------------------ crawl
 
 const defaultSleep = (ms, signal) => new Promise((resolve, reject) => {

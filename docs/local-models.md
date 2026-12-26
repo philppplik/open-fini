@@ -5,7 +5,7 @@ Decision: [ADR 0042](adr/0042-local-models.md).
 
 ## Setting it up
 
-1. Click *Set up private AI on this device* in an empty Vibe chat, or open *Settings ▸ Artificial intelligence ▸ Models*.
+1. Click *Set up private AI on this device* in an empty Vibe chat, or open *Settings ▸ Artificial intelligence ▸ On this device*.
 2. Three cards show a small, a medium and a large model and whether it *fits well*, is *tight* or is *too large for this device*. One of
    them is recommended. Under the button you see the model, its license and its source.
 3. *Download and start* fetches the engine (once) and the model, checks both, switches AI features on, makes the model the active one and

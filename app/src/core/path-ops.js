@@ -9,7 +9,7 @@ import { clone } from "./util.js";
 import { t } from "../i18n/index.js";
 import { createNode, isShape, shapeGeometry, worldMatrix, visualBounds, solid } from "./nodes.js";
 import { mul, invert, ident, rectTransform, rectUnion } from "./math.js";
-import { LABELS, compareOrder, keepCredits, topLevelSelection } from "./ops.js";
+import { isDefaultName, compareOrder, keepCredits, topLevelSelection } from "./ops.js";
 import { transformPath, flattenPath } from "../engine/vector/path.js";
 import { offsetPath, simplifyPath, smoothPath, reversePath, pixelAlign } from "../engine/vector/pathops.js";
 import { booleanPaths } from "../engine/vector/boolean.js";
@@ -42,7 +42,7 @@ export function pathCommand(app, fn, args = {}) {
   doc.tx(NAMES[fn], () => {
     for (const [n, path] of edits) {
       const was = n.type;
-      doc.set(n, { path, rule: fn === "offset" ? "nonzero" : n.rule || "nonzero", type: "path", name: n.name === LABELS[was] ? "Curve" : n.name });
+      doc.set(n, { path, rule: fn === "offset" ? "nonzero" : n.rule || "nonzero", type: "path", name: isDefaultName(n.name, was) ? t("Curve") : n.name });
       if (was !== "path") for (const k of SHAPE_KEYS) if (n[k] !== undefined) doc.set(n, { [k]: undefined });
     }
   });

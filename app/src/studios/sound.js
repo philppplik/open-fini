@@ -14,16 +14,16 @@ export const SOUND_STUDIO = {
   id: "sound",
   label: "Sound",
   systemIcon: "music-note-beamed",
-  blurb: N_("Beats, songs, speech and sound effects (Labs preview)"),
+  blurb: N_("Beats and songs with pads and a step grid (Labs preview)"),
   workspace: true,
   order: 56,
-  newDocument: (app) => host().then((m) => m.newSound(app, { start: "song" })),
+  newDocument: (app) => host().then((m) => m.chooseSound(app)),
   newBlank: (app) => host().then((m) => m.newSound(app, { start: "empty" })),
   tools: [],
-  // Sounds (left), Details (right), and one of Pads, Steps and Mixer below the timeline
+  // Sounds (left), Details (right), and Pads or Steps below the timeline. The mixer joins them with SO-A5
   top: ["sound-library", "sound-details"],
-  bottom: ["sound-pads", "sound-steps", "sound-mixer"],
-  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps", "sound-mixer"]], sizes: { left: 216, right: 280, bottom: 220 } },
+  bottom: ["sound-pads", "sound-steps"],
+  essentials: { left: [["sound-library"]], right: [["sound-details"]], bottom: [["sound-pads", "sound-steps"]], sizes: { left: 216, right: 280, bottom: 264 } },
 };
 
 /** Menus of the Sound Studio (merged into ui/menus.js MENUS): the names; sound/index.js fills them on first use. */

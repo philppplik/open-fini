@@ -113,6 +113,7 @@
    "preset": "",
    "on": true,
    "params": {
+    "mix": 1,
     "size": 0.7
    },
    "pads": []

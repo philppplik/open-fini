@@ -3,6 +3,7 @@
 // (scene/export.js ▸ exportSupport); the reasons for missing ones are shown.
 import { h, downloadName } from "../core/util.js";
 import { t } from "../i18n/index.js";
+import { activity } from "../core/activity.js";
 import { platform } from "../platform/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { duration, timecode } from "./model.js";
@@ -26,7 +27,7 @@ export async function sceneExportDialog(app) {
   const model = ui.model();
   const support = await exportSupport();
   const sel = (options, value) => {
-    const s = h("select.of-scene-insp__sel", options.map((o) => h("option", { value: String(o.value), ...(o.disabled ? { disabled: true } : {}) }, o.label)));
+    const s = h("select.of-scene-insp__sel", options.map((o) => h("option", { value: String(o.value), ...(o.disabled ? { disabled: true } : {}) }, t(o.label))));
     s.value = String(value);
     return s;
   };
@@ -93,6 +94,7 @@ export async function sceneExportDialog(app) {
           abort = new AbortController();
           bar.style.display = "";
           status.textContent = t("Rendering…");
+          const task = activity.begin({ label: t("Rendering “{name}”", { name: app.doc.name }), cancel: () => abort?.abort() });
           const f = FORMATS.find((x) => x.id === format.value);
           try {
             const res = (ready ||= await exportScene(ui.store, ui.model(), {
@@ -104,8 +106,12 @@ export async function sceneExportDialog(app) {
               audio: sound.checked,
               range: f.id === "png" ? { in: ui.state.t, out: ui.state.t + 1 } : range.value === "io" && model.range ? model.range : null,
               signal: abort.signal,
-              onProgress: (p) => (bar.value = Math.round(p * 100)),
+              onProgress: (p) => {
+                bar.value = Math.round(p * 100);
+                task.update({ progress: p });
+              },
             }));
+            task.end();
             status.textContent = t("Saving…");
             let saved;
             try {
@@ -126,6 +132,7 @@ export async function sceneExportDialog(app) {
             }
             bar.style.display = "none";
           } finally {
+            task.end();
             busy = false;
             abort = null;
           }
