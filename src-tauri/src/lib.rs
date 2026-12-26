@@ -47,7 +47,7 @@ mod workspace_files;
 mod workspace_watch;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -64,13 +64,45 @@ const OPEN_FILES_EVENT: &str = "openfini://open-files";
 const MAIN_WINDOW: &str = "main";
 /// Label of the Collaboration window (created by the web side: `WINDOW_LABEL` in `app/src/collab/remote-ui.js`).
 const COLLAB_WINDOW: &str = "collab";
-/// Label prefix of torn-off panel windows (`app/src/ui/docking/windows.js`, ADR 0033): `panel-1`, `panel-2`, ...
+/// Label prefix of torn-off panel windows (`app/src/ui/docking/windows.js`, ADR 0033): `panel-<id>`.
 const PANEL_WINDOW_PREFIX: &str = "panel-";
 
-/// The main window opens a torn-off panel window with `window.open("about:blank#openfini-panel")`. Only that exact
-/// address becomes a panel window; every other `window.open` keeps the webview's default behavior.
-fn is_panel_window_url(url: &tauri::Url) -> bool {
-    url.scheme() == "about" && url.path() == "blank" && url.fragment() == Some("openfini-panel")
+/// The label of the panel window with this id. Ids come from the page, so only short plain ones count.
+fn panel_window_label(id: &str) -> Option<String> {
+    let plain = (1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    plain.then(|| format!("{PANEL_WINDOW_PREFIX}{id}"))
+}
+
+/// The main window opens a torn-off panel window with `window.open("about:blank#openfini-panel-<id>")`. Only that
+/// address becomes a panel window (with the returned label); every other `window.open` keeps the default behavior.
+fn panel_window_of_url(url: &tauri::Url) -> Option<String> {
+    if url.scheme() != "about" || url.path() != "blank" {
+        return None;
+    }
+    panel_window_label(url.fragment()?.strip_prefix("openfini-panel-")?)
+}
+
+/// Closes one panel window, for the main window only. The page's own `window.close()` is not enough: the webview
+/// goes away, but its native window stays open and empty (Windows, Linux) or nothing happens at all (macOS).
+#[tauri::command]
+fn panel_window_close(window: tauri::WebviewWindow, id: String) -> Result<(), String> {
+    if window.label() != MAIN_WINDOW {
+        return Err("only the main window closes panel windows".into());
+    }
+    let label = panel_window_label(&id).ok_or("not a panel window")?;
+    match window.app_handle().get_webview_window(&label) {
+        Some(panel) => panel.destroy().map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Closes all panel windows: they show panels of the page in the main window and never outlive it.
+fn close_panel_windows(app: &AppHandle) {
+    for (label, panel) in app.webview_windows() {
+        if label.starts_with(PANEL_WINDOW_PREFIX) {
+            let _ = panel.destroy();
+        }
+    }
 }
 
 /// Builds the main window from its entry in `tauri.conf.json` (`create: false` there) so it can answer `window.open`
@@ -89,16 +121,11 @@ fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
         return Ok(());
     };
     let handle = app.handle().clone();
-    let next = std::sync::Arc::new(AtomicUsize::new(1));
     tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
         .on_new_window(move |url, features| {
-            if !is_panel_window_url(&url) {
+            let Some(label) = panel_window_of_url(&url) else {
                 return tauri::webview::NewWindowResponse::Allow;
-            }
-            let label = format!(
-                "{PANEL_WINDOW_PREFIX}{}",
-                next.fetch_add(1, Ordering::SeqCst)
-            );
+            };
             let built =
                 tauri::WebviewWindowBuilder::new(&handle, label, tauri::WebviewUrl::External(url))
                     .window_features(features)
@@ -321,6 +348,7 @@ pub fn run() {
             updater::update_install_kind,
             clitool::cli_setup,
             launch_ready,
+            panel_window_close,
             oauth::oauth_loopback_start,
             oauth::oauth_loopback_wait,
             relay::relay_start,
@@ -430,6 +458,9 @@ pub fn run() {
                     .app_handle()
                     .state::<workspace_watch::Watches>()
                     .window_gone(label);
+                if label == MAIN_WINDOW {
+                    close_panel_windows(webview.app_handle()); // their panels belonged to the page before
+                }
             }
         })
         .on_window_event(|window, event| {
@@ -448,11 +479,7 @@ pub fn run() {
                 if let Some(collab) = window.app_handle().get_webview_window(COLLAB_WINDOW) {
                     let _ = collab.destroy();
                 }
-                for (label, panel) in window.app_handle().webview_windows() {
-                    if label.starts_with(PANEL_WINDOW_PREFIX) {
-                        let _ = panel.destroy();
-                    }
-                }
+                close_panel_windows(window.app_handle());
                 if let Some(splash) = window.app_handle().get_webview_window(SPLASH_WINDOW) {
                     let _ = splash.destroy();
                 }
@@ -504,15 +531,30 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_panel_window_url;
+    use super::{panel_window_label, panel_window_of_url};
 
     #[test]
     fn only_the_panel_address_opens_a_panel_window() {
-        let ok = |s: &str| is_panel_window_url(&tauri::Url::parse(s).unwrap());
-        assert!(ok("about:blank#openfini-panel"));
-        assert!(!ok("about:blank"));
-        assert!(!ok("about:blank#other"));
-        assert!(!ok("https://example.com/#openfini-panel"));
-        assert!(!ok("http://tauri.localhost/index.html?popout=vector"));
+        let label = |s: &str| panel_window_of_url(&tauri::Url::parse(s).unwrap());
+        assert_eq!(
+            label("about:blank#openfini-panel-m1abc2").as_deref(),
+            Some("panel-m1abc2")
+        );
+        assert_eq!(label("about:blank"), None);
+        assert_eq!(label("about:blank#other"), None);
+        assert_eq!(label("about:blank#openfini-panel"), None);
+        assert_eq!(label("https://example.com/#openfini-panel-1"), None);
+        assert_eq!(
+            label("http://tauri.localhost/index.html?popout=vector"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_panel_id_names_no_other_window() {
+        assert_eq!(panel_window_label("7k").as_deref(), Some("panel-7k"));
+        for id in ["", "../main", "a b", "a-b", "\u{e4}", &"x".repeat(33)] {
+            assert_eq!(panel_window_label(id), None, "{id}");
+        }
     }
 }

@@ -4,7 +4,7 @@
 //
 // Public API: createLogPanel(vs) → { el, show };  exportAiLogDialog(app)
 import { h, empty, downloadName, formatBytes } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, localeTag } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { openDialog, confirmDialog } from "../dialogs.js";
 
@@ -53,7 +53,7 @@ export async function exportAiLogDialog(app) {
 export function createLogPanel(vs) {
   const { app } = vs;
   const s = () => vibeStore.settings;
-  const where = h("select.of-input", { "aria-label": t("Right-click AI opens") }, ...[["new", "A new Vibe chat (recommended)"], ["reuse", "The last right-click chat"], ["inline", "No chat (answer in a dialog)"]].map(([v, l]) => h("option", { value: v }, t(l))));
+  const where = h("select.of-input", { "aria-label": t("Right-click AI opens") }, ...[["new", t("A new Vibe chat (recommended)")], ["reuse", t("The last right-click chat")], ["inline", t("No chat (answer in a dialog)")]].map(([v, l]) => h("option", { value: v }, t(l))));
   where.addEventListener("change", () => vibeStore.saveSettings({ quickActionChat: where.value }));
   const meta = h("input", { type: "checkbox" });
   const verbose = h("input", { type: "checkbox" });
@@ -104,7 +104,7 @@ export function createLogPanel(vs) {
       const row = h(
         "button.of-ailog__row",
         { type: "button", role: "listitem", "data-status": r.stopReason || "" },
-        h("time", new Date(r.t).toLocaleString()),
+        h("time", new Date(r.t).toLocaleString(localeTag())),
         h("span", r.model || "?"),
         h("span", t("{n} tool call(s)", { n: String((r.tools || []).length) }) + (errs ? ` · ${t("{n} failed", { n: String(errs) })}` : "")),
         h("span", `${r.ms ?? "?"} ms`),

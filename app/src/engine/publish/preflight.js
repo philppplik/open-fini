@@ -1,5 +1,6 @@
 // Pre-publish checks of a website project: broken links, missing alt text, title/description/viewport/lang, mixed
 // content, oversized files. Pure; reads the project through a FileSource ({ list, readText, readBytes }).
+import { t } from "../../i18n/index.js";
 import { parseHtml, getAttr, findByTag, elementText, resolveRef, isExternalRef } from "../web/index.js";
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -62,8 +63,8 @@ export function preflight(source, { entry = "index.html" } = {}) {
 export function summarizeIssues(issues) {
   const c = (s) => issues.filter((i) => i.severity === s).length;
   const parts = [];
-  if (c("error")) parts.push(`${c("error")} error${c("error") === 1 ? "" : "s"}`);
-  if (c("warning")) parts.push(`${c("warning")} warning${c("warning") === 1 ? "" : "s"}`);
-  if (c("info")) parts.push(`${c("info")} note${c("info") === 1 ? "" : "s"}`);
-  return parts.join(", ") || "No problems found";
+  if (c("error")) parts.push(t("{n, plural, one {# error} other {# errors}}", { n: c("error") }));
+  if (c("warning")) parts.push(t("{n, plural, one {# warning} other {# warnings}}", { n: c("warning") }));
+  if (c("info")) parts.push(t("{n, plural, one {# note} other {# notes}}", { n: c("info") }));
+  return parts.join(", ") || t("No problems found");
 }

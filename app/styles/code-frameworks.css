@@ -150,6 +150,7 @@
 .of-lib__actions .of-btn { white-space: nowrap; }
 .of-lib__input, .of-lib__select { height: 28px; padding: 0 8px; border: 1px solid var(--of-border); border-radius: 6px; background: var(--of-bg-input); color: var(--of-text); font: inherit; font-size: var(--of-fs-sm); min-width: 0; }
 .of-lib__input { flex: 1; min-width: 8rem; }
+@media (max-width: 480px) { .of-lib__toolbar > .of-lib__input:not(.narrow) { flex-basis: 100%; } }
 .of-lib__input.narrow { flex: none; width: 6rem; min-width: 0; }
 .of-lib__select.wide { max-width: 100%; }
 .of-lib__check { display: inline-flex; align-items: center; gap: 4px; }

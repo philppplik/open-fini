@@ -32,6 +32,7 @@
 // To add a version: bump FORMAT_VERSION, add `MIGRATIONS[<old>] = (json, notes) => json`, add a fixture test in
 // tests/core/ofini-migrate.test.js and describe the change in docs/file-format.md.
 
+import { t } from "../i18n/index.js";
 export const FORMAT_VERSION = 5;
 
 /** The version a writer stamps: the oldest one that can represent `json` (see the header). */
@@ -143,6 +144,6 @@ export function migrateDocumentJson(json, { target = FORMAT_VERSION, steps = MIG
     json.version = v;
   }
   json.format = "openfini";
-  if (from < target && notes.length) notes.unshift(`Upgraded from format ${from} to ${target}. The file on disk stays unchanged until you save.`);
+  if (from < target && notes.length) notes.unshift(t("Upgraded from format {from} to {target}. The file on disk stays unchanged until you save.", { from, target }));
   return { json, from, to: v, newer: false, notes };
 }

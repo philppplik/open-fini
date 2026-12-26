@@ -12,6 +12,7 @@
 //   ftpTest(target) / ftpUpload(target, files, { onProgress, signal })
 //   smtpTest(target) / smtpSend(target, mail, { onProgress, signal })
 
+import { t } from "../i18n/index.js";
 export const DESKTOP_ONLY = "This needs the OpenFini desktop app: a browser cannot open FTP or mail connections or run a relay.";
 const PROGRESS_EVENT = "openfini://net-progress";
 
@@ -38,7 +39,7 @@ export function parseNetError(raw) {
     const message = m[1] === "UNTRUSTED_CERT" ? "The server's certificate is not trusted by this computer." : "The server's certificate changed since you trusted it.";
     return { code: m[1], fingerprint: m[2], message };
   }
-  if (s === "CANCELLED") return { code: "CANCELLED", fingerprint: "", message: "Cancelled." };
+  if (s === "CANCELLED") return { code: "CANCELLED", fingerprint: "", message: t("Cancelled.") };
   return { code: "ERROR", fingerprint: "", message: s };
 }
 

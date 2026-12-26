@@ -101,7 +101,7 @@ test("run_script refuses nested code, per-call approvals and non-revertible tool
   await assert.rejects(run("run_script", { code: "await openfini.run_plan({ steps: [] });" }), /cannot run inside run_script/);
   await assert.rejects(run("run_script", { code: "await openfini.remember({ note: 'x' });" }), /needs the user's approval/);
   await assert.rejects(run("run_script", { code: "await openfini.write_file({ path: 'a.html', content: 'x' });", dryRun: true }), /cannot be dry-run/);
-  await assert.rejects(run("run_script", { code: "await openfini.add_shape({ type: 'blob' });" }), /Invalid args for add_shape/);
+  await assert.rejects(run("run_script", { code: "await openfini.add_shape({ type: 'blob' });" }), /Invalid input for "add_shape"[\s\S]*Corrected call/);
   await assert.rejects(run("run_script", { code: "await openfini.add_shap({});" }), /Unknown tool .*add_shape/s);
 });
 

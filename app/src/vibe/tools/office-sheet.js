@@ -73,10 +73,14 @@ export function officeSheetTools(app) {
       const g = c.range(start);
       const cells = values.reduce((n, r) => n + (Array.isArray(r) ? r.length : 0), 0);
       if (cells > MAX_CELLS) throw new Error(`At most ${MAX_CELLS} cells per call.`);
+      const { aiCell, aiRuns, hasInline } = await import("../../engine/office/ai-text.js");
       let next = c.model;
       values.forEach((row, i) =>
-        (Array.isArray(row) ? row : [row]).forEach((v, j) => {
+        (Array.isArray(row) ? row : [row]).forEach((raw, j) => {
           const a1 = c.F.rcKey(g.r0 + i, g.c0 + j);
+          const v = aiCell(raw);
+          // "**Total**": bold is a format of the cell
+          if (v !== raw && hasInline(raw) && aiRuns(raw).every((r) => r.b)) next = c.M.applyStyle(next, c.sheet.id, { r0: g.r0 + i, r1: g.r0 + i, c0: g.c0 + j, c1: g.c0 + j }, { b: true });
           next = c.M.inputCell(next, c.sheet.id, a1, v == null ? "" : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : String(v));
         }));
       const { invalidWrites } = await import("../../office/sheet/depth.js");

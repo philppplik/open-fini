@@ -2,6 +2,7 @@
 // currency and the date format. Texts without a translation stay in English. Pure; the caller passes the language.
 //
 // localizeTemplate(model, language) → Promise<model>   a changed copy, or the same model for English
+
 const DICTIONARIES = { de: () => import("./templates-de.js") };
 const FORMATS = { de: { '"$"#,##0.00': '#,##0.00 "€"', "yyyy-mm-dd": "dd.mm.yyyy", "mm/dd/yyyy": "dd.mm.yyyy" } };
 const TEXT_KEYS = new Set(["text", "v", "title", "name", "rows", "categories"]);
@@ -21,7 +22,7 @@ export async function localizeTemplate(model, language) {
     if (to == null) {
       to = core;
       for (const [a, b] of dates) to = to.replace(a, b);
-      if (language === "de") to = to.replace(/^Issue 1 · /, "Ausgabe 1 · ").replace(/^Prepared for Client Name · /, "Erstellt für Kundenname · ");
+      if (language === "de") to = to.replace(/^Issue 1 · /, "Ausgabe 1 · ").replace(/^Prepared for Client Name · /, /* i18n-ignore: German template text */ "Erstellt für Kundenname · ");
     }
     return s.replace(core, () => to);
   };

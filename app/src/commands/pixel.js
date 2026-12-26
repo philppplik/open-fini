@@ -1,6 +1,6 @@
 // Pixel-studio commands: selection operations, layers and masks, adjustments/filters, document operations, tracing.
 import { h, clone } from "../core/util.js";
-import { t, N_ } from "../i18n/index.js";
+import { t, N_, t as tr } from "../i18n/index.js";
 import { createNode, solid } from "../core/nodes.js";
 import { createCanvas, ctx2d } from "../core/doc.js";
 import { mul, translate } from "../core/math.js";
@@ -70,7 +70,7 @@ export function registerPixelCommands(app) {
   def("select.toLayer", "Selection to New Layer", (a) => {
     const t = paintTarget(a, { create: false });
     const sel = layerSpaceMask(a, t || {});
-    if (!t || !sel) return a.toast("Select an area on a pixel layer first.", "warning");
+    if (!t || !sel) return a.toast(tr("Select an area on a pixel layer first."), "warning");
     const c = createCanvas(t.canvas.width, t.canvas.height);
     const ctx = ctx2d(c);
     ctx.drawImage(t.canvas, 0, 0);
@@ -150,7 +150,7 @@ export function registerPixelCommands(app) {
   // ------------------------------------------------------------------ layers
   def("layer.newPixel", "New Pixel Layer", (a) => newPixelLayer(a), { shortcut: "Mod+Shift+N", enabled: hasDoc, icon: "plus-square-dotted" });
   def("layer.newGroup", "New Group", (a) => {
-    const g = createNode("group", { name: "Group" });
+    const g = createNode("group");
     addNodes(a, g, { label: "New Group", index: a.activeNode && a.activeNode._parent === a.context ? a.context.children.indexOf(a.activeNode) + 1 : undefined });
   }, { enabled: hasDoc });
   def("layer.delete", "Delete Layer", (a) => a.run("edit.delete"), { enabled: hasDoc });
@@ -171,7 +171,7 @@ export function registerPixelCommands(app) {
   }, { shortcut: "\\", enabled: (a) => !!a.activeNode?.mask, checked: (a) => !!a.state?.maskTarget });
   def("layer.applyMask", "Apply Layer Mask", (a) => {
     const n = a.activeNode;
-    if (!n?.mask || n.type !== "pixel") return a.toast("Masks can be applied to pixel layers.", "warning");
+    if (!n?.mask || n.type !== "pixel") return a.toast(tr("Masks can be applied to pixel layers."), "warning");
     const doc = a.doc;
     const src = doc.getPixels(n);
     const out = createCanvas(src.width, src.height);
@@ -207,7 +207,7 @@ export function registerPixelCommands(app) {
   app.menuProviders.livefilters = () => items("filter");
   app.menuProviders.filters = () => [
     ...items("filter"),
-    { label: "Develop", items: items("develop") },
+    { label: tr("Develop"), items: items("develop") },
   ];
 
   def("layer.mergeEffects", "Apply Effects to Layer", (a) => {
@@ -233,7 +233,7 @@ export function registerPixelCommands(app) {
   def("doc.cropToContent", "Crop to Content", async (a) => {
     const nodes = a.page.root.children.filter((n) => n.visible);
     const b = pageVisualBounds(nodes);
-    if (!b) return a.toast("There is no content to crop to.", "warning");
+    if (!b) return a.toast(tr("There is no content to crop to."), "warning");
     (await import("../studios/tools/pixel-crop-impl.js")).cropPage(a, b, { deletePixels: false });
   }, { enabled: hasDoc });
 
@@ -250,11 +250,11 @@ export function registerPixelCommands(app) {
       st.h = Math.round(v);
       fw.set(st.w);
     } });
-    const lock = switchField({ label: "Keep aspect ratio", value: true, onChange: (v) => (st.lock = v) });
+    const lock = switchField({ label: tr("Keep aspect ratio"), value: true, onChange: (v) => (st.lock = v) });
     const rs = selectField({ label: N_("Resample"), value: st.resample, onChange: (v) => (st.resample = v), options: [{ value: "scale", label: N_("Scale layers (keep vectors sharp)") }, { value: "lanczos3", label: N_("Lanczos (best quality)") }, { value: "bicubic", label: N_("Bicubic") }, { value: "bilinear", label: N_("Bilinear") }, { value: "nearest", label: N_("Nearest neighbor (pixel art)") }] });
     const dp = numField({ label: N_("Resolution"), value: st.dpi, min: 1, max: 2400, precision: 0, unit: "dpi", wide: true, onChange: (v) => (st.dpi = Math.round(v)) });
     openDialog({
-      title: "Resize Document",
+      title: tr("Resize Document"),
       body: h("div.of-form", h("div.of-row", fw.el, fh.el), lock.el, rs.el, dp.el, h("p.of-hint", t("Scaling keeps vector objects sharp. A resample filter also converts the pixel layers to the new pixel size; the resolution only changes the document metadata."))),
       width: 420,
       buttons: [
@@ -282,7 +282,7 @@ export function registerPixelCommands(app) {
     const fh = numField({ label: "Height", value: st.h, min: 1, max: 32000, precision: 0, unit: "px", wide: true, onChange: (v) => (st.h = Math.round(v)) });
     const anchors = h("div.of-anchor");
     for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
-      const b = h("button.of-anchor__cell", { type: "button", "aria-pressed": String(x === 1 && y === 1), "aria-label": `Anchor ${["top", "middle", "bottom"][y]} ${["left", "center", "right"][x]}` });
+      const b = h("button.of-anchor__cell", { type: "button", "aria-pressed": String(x === 1 && y === 1), "aria-label": [tr("Anchor"), tr(["Top", "Middle", "Bottom"][y]), tr(["Left", "Center", "Right"][x])].join(" ") });
       b.addEventListener("click", () => {
         st.ax = x / 2;
         st.ay = y / 2;
@@ -292,8 +292,8 @@ export function registerPixelCommands(app) {
       anchors.append(b);
     }
     openDialog({
-      title: "Canvas Size",
-      body: h("div.of-form", h("div.of-row", fw.el, fh.el), h("div.of-row", h("span.of-slider__label", "Anchor"), anchors)),
+      title: tr("Canvas Size"),
+      body: h("div.of-form", h("div.of-row", fw.el, fh.el), h("div.of-row", h("span.of-slider__label", tr("Anchor")), anchors)),
       width: 420,
       buttons: [
         { label: "Cancel", onClick: (c) => c() },
@@ -324,18 +324,18 @@ function traceDialog(app) {
   const target = app.selection.find((n) => n.type === "pixel" || n.type === "image");
   if (!target) return;
   const st = { mode: "color", colors: 8, speckle: 6, smoothing: 1 };
-  const mode = selectField({ label: "Mode", value: st.mode, options: [{ value: "color", label: "Color" }, { value: "mono", label: "Black & white" }], onChange: (v) => (st.mode = v) });
+  const mode = selectField({ label: "Mode", value: st.mode, options: [{ value: "color", label: "Color" }, { value: "mono", label: tr("Black & white") }], onChange: (v) => (st.mode = v) });
   const colors = numField({ label: "Colors", value: st.colors, min: 2, max: 32, precision: 0, wide: true, onChange: (v) => (st.colors = Math.round(v)) });
-  const speckle = numField({ label: "Speckle", value: st.speckle, min: 0, max: 200, precision: 0, unit: "px²", wide: true, onChange: (v) => (st.speckle = v) });
+  const speckle = numField({ label: tr("Speckle"), value: st.speckle, min: 0, max: 200, precision: 0, unit: "px²", wide: true, onChange: (v) => (st.speckle = v) });
   const smooth = numField({ label: "Smoothing", value: st.smoothing, min: 0, max: 5, step: 0.5, precision: 1, wide: true, onChange: (v) => (st.smoothing = v) });
   openDialog({
-    title: "Trace Image",
-    body: h("div.of-form", mode.el, colors.el, speckle.el, smooth.el, h("p.of-hint", "Converts the selected raster into editable vector shapes. Fewer colors give simpler results.")),
+    title: tr("Trace Image"),
+    body: h("div.of-form", mode.el, colors.el, speckle.el, smooth.el, h("p.of-hint", tr("Converts the selected raster into editable vector shapes. Fewer colors give simpler results."))),
     width: 420,
     buttons: [
       { label: "Cancel", onClick: (c) => c() },
       {
-        label: "Trace",
+        label: tr("Trace"),
         variant: "primary",
         onClick: (close) => {
           close();
@@ -351,7 +351,7 @@ async function runTrace(app, target, st) {
   if (!res) return;
   const { canvas, rect } = res;
   const img = ctx2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
-  app.status("Tracing…");
+  app.status(tr("Tracing…"));
   // the scale-down and the trace (a few hundred ms) run on the worker pool
   const { runJob } = await import("../core/workers/index.js");
   let out;
@@ -360,11 +360,11 @@ async function runTrace(app, target, st) {
   } finally {
     app.status("");
   }
-  const tr = out.trace;
+  const traced = out.trace;
   const sx = rect.w / out.width;
   const sy = rect.h / out.height;
   const group = createNode("group", { name: `${target.name} (traced)` });
-  for (const layer of tr.layers) {
+  for (const layer of traced.layers) {
     const subs = [];
     for (const c of layer.contours) {
       if (c.points.length < 6) continue;
@@ -377,5 +377,5 @@ async function runTrace(app, target, st) {
   }
   if (!group.children.length) return app.toast("Nothing to trace.", "warning");
   addNodes(app, group, { label: "Trace Image" });
-  app.toast(`Traced into ${group.children.length} shapes.`, "success");
+  app.toast(tr("Traced into {n} shapes.", { n: group.children.length }), "success");
 }

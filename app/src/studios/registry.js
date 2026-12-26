@@ -15,7 +15,7 @@ export const MAX_VISIBLE_STUDIOS = Infinity;
 /** The studios shown by default (a fresh install, or after "Reset"). Studios registered later start in "More". */
 export const DEFAULT_VISIBLE_STUDIOS = ["vector", "pixel", "layout", "code", "vibe"];
 
-import { N_ } from "../i18n/index.js";
+import { N_, t } from "../i18n/index.js";
 
 const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 
@@ -114,7 +114,7 @@ export function toggleVisibleStudio(visible, id, { max = MAX_VISIBLE_STUDIOS } =
     if (visible.length <= 1) return { visible, error: N_("At least one studio must stay in the header.") };
     return { visible: visible.filter((x) => x !== id), error: null };
   }
-  if (visible.length >= max) return { visible, error: `The header shows at most ${max} studios. Remove one first; the others stay available in the More menu.` };
+  if (visible.length >= max) return { visible, error: t("The header shows at most {max} studios. Remove one first; the others stay available in the More menu.", { max }) };
   return { visible: [...visible, id], error: null };
 }
 

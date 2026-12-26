@@ -157,7 +157,8 @@
   "f1": {
    "on": true,
    "params": {
-    "size": 0.7
+    "size": 0.7,
+    "mix": 1
    },
    "type": "reverb"
   },

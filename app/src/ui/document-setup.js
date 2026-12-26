@@ -31,7 +31,7 @@ export function documentSetupDialog(app) {
     h("div.of-row", cols.el, gutter.el),
   );
   openDialog({
-    title: "Document Setup",
+    title: t("Document Setup"),
     body,
     width: 480,
     buttons: [

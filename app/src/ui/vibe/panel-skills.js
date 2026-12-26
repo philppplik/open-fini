@@ -2,6 +2,7 @@
 // usage stats, a SKILL.md editor with live preview and validation, import/export (.skill.md and .skillpack zip
 // bundles), "Create from this chat" and a test run with the offline Demo provider.
 // Skill format: docs/vibe-skills.md. Parsing/validation/rendering: ai/skills.js (pure).
+import { t, localeTag } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { vibeStore } from "../../vibe/store.js";
 import { BUILTIN_SKILL_LIST, PACK_SKILL_LIST, hydrateSkill, parseSkill, serializeSkill, validateSkill, renderSkill } from "../../ai/index.js";
@@ -38,7 +39,7 @@ when-to-use: words people use when they want this
 Call screenshot and fix overlaps, clipped text and low contrast before you finish.
 `;
 
-const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const fmtDate = (t) => new Date(t).toLocaleDateString(localeTag(), { month: "short", day: "numeric" });
 
 export function createSkillsPanel(vs) {
   const { app } = vs;
@@ -64,18 +65,18 @@ export function createSkillsPanel(vs) {
 
   function row(s) {
     const stats = vibeStore.skillStats?.[s.name];
-    const badges = [h("span.of-badge", { class: s.draft ? "draft" : s.source }, s.draft ? "draft" : s.source === "builtin" ? "built-in" : s.source === "pack" ? "pack: " + (s.pack === "guides" ? "studio guide" : "OpenFini knowledge") : s.source === "user" ? "yours" : `extension${s.origin?.name ? `: ${s.origin.name}` : ""}`)];
+    const badges = [h("span.of-badge", { class: s.draft ? "draft" : s.source }, s.draft ? t("draft") : s.source === "builtin" ? t("built-in") : s.source === "pack" ? (s.pack === "guides" ? t("pack: studio guide") : t("pack: OpenFini knowledge")) : s.source === "user" ? t("yours") : s.origin?.name ? t("extension: {name}", { name: s.origin.name }) : t("extension"))];
     if (s.version) badges.push(h("span.of-badge", `v${s.version}`));
-    if (s.enforceTools) badges.push(h("span.of-badge", { title: "Only its allowed tools can be used while it is active" }, "restricted"));
+    if (s.enforceTools) badges.push(h("span.of-badge", { title: t("Only its allowed tools can be used while it is active") }, t("restricted")));
     const meta = [stats ? `used ${stats.uses}× · last ${fmtDate(stats.last)}` : "not used yet", s.params?.length ? `args: ${s.params.map((p) => p.name + (p.required ? "" : "?")).join(", ")}` : "", s.requires?.length ? `includes ${s.requires.join(", ")}` : "", s.tags?.length ? s.tags.join(" · ") : ""].filter(Boolean).join(" · ");
     const actions = h("div.of-vskill__actions",
-      h("button.of-btn", { type: "button", title: "Start this skill in the chat", onclick: () => use(s) }, "Use"),
-      h("button.of-btn", { type: "button", title: "Run this skill in a new chat with the offline Demo provider", onclick: () => testRun(s) }, "Test"),
-      s.source === "user" ? h("button.of-btn", { type: "button", onclick: () => edit(s) }, "Edit") : h("button.of-btn", { type: "button", title: "Make an editable copy in “Your skills”", onclick: () => full(s).then((x) => x && edit({ ...x, source: "user" }, true)) }, "Customize"),
-      h("button.of-btn", { type: "button", "aria-label": `Export ${s.name} as .skill.md`, title: "Export as .skill.md", onclick: () => exportOne(s) }, iconEl("download")),
+      h("button.of-btn", { type: "button", title: t("Start this skill in the chat"), onclick: () => use(s) }, t("Use")),
+      h("button.of-btn", { type: "button", title: t("Run this skill in a new chat with the offline Demo provider"), onclick: () => testRun(s) }, t("Test")),
+      s.source === "user" ? h("button.of-btn", { type: "button", onclick: () => edit(s) }, t("Edit")) : h("button.of-btn", { type: "button", title: t("Make an editable copy in “Your skills”"), onclick: () => full(s).then((x) => x && edit({ ...x, source: "user" }, true)) }, t("Customize")),
+      h("button.of-btn", { type: "button", "aria-label": t("Export {name} as .skill.md", { name: s.name }), title: t("Export as .skill.md"), onclick: () => exportOne(s) }, iconEl("download")),
     );
     if (s.source === "user") {
-      const sw = h("sl-switch", { size: "small", "aria-label": `Enable ${s.name}` });
+      const sw = h("sl-switch", { size: "small", "aria-label": t("Enable {name}", { name: s.name }) });
       sw.checked = s.enabled;
       sw.addEventListener("sl-change", () => vibeStore.saveSkills(vibeStore.skills.map((x) => (x.name === s.name ? { ...x, enabled: sw.checked, draft: false } : x))));
       actions.append(sw);
@@ -85,23 +86,23 @@ export function createSkillsPanel(vs) {
 
   function render() {
     empty(el);
-    const search = h("input.of-side__search", { type: "search", placeholder: "Search skills…", "aria-label": "Search skills", value: query });
+    const search = h("input.of-side__search", { type: "search", placeholder: t("Search skills…"), "aria-label": t("Search skills"), value: query });
     search.addEventListener("input", () => {
       query = search.value.trim();
       paintLists();
     });
     search.addEventListener("keydown", (e) => e.stopPropagation());
     el.append(
-      h("p.of-vlead", "Skills are instruction packs Vibe loads only when a task needs them. Type / in the chat, or let Vibe suggest one."),
+      h("p.of-vlead", t("Skills are instruction packs Vibe loads only when a task needs them. Type / in the chat, or let Vibe suggest one.")),
       h("div.of-vskills__bar", search,
-        h("button.of-btn", { type: "button", onclick: () => edit(null) }, iconEl("plus-lg"), "New"),
-        h("button.of-btn", { type: "button", onclick: importFiles, title: "Import .md, .skill.md or .skillpack files" }, iconEl("upload"), "Import"),
-        h("button.of-btn", { type: "button", onclick: exportPack, title: "Export your skills as a .skillpack bundle" }, iconEl("download"), "Export pack"),
-        h("button.of-btn", { type: "button", onclick: fromChat, title: "Vibe distills what it did in the open chat into a draft skill" }, iconEl("mortarboard"), "Create from this chat"),
+        h("button.of-btn", { type: "button", onclick: () => edit(null) }, iconEl("plus-lg"), t("New")),
+        h("button.of-btn", { type: "button", onclick: importFiles, title: t("Import .md, .skill.md or .skillpack files") }, iconEl("upload"), t("Import")),
+        h("button.of-btn", { type: "button", onclick: exportPack, title: t("Export your skills as a .skillpack bundle") }, iconEl("download"), t("Export pack")),
+        h("button.of-btn", { type: "button", onclick: fromChat, title: t("Vibe distills what it did in the open chat into a draft skill") }, iconEl("mortarboard"), t("Create from this chat")),
       ),
     );
     const tags = [...new Set(allSkills().flatMap((s) => s.tags || []))].sort();
-    const tagRow = h("div.of-vskills__tags", { role: "group", "aria-label": "Filter by tag" });
+    const tagRow = h("div.of-vskills__tags", { role: "group", "aria-label": t("Filter by tag") });
     for (const t of tags) {
       const b = h("button.of-vskills__tag", { type: "button", "aria-pressed": String(tag === t) }, t);
       b.addEventListener("click", () => {
@@ -115,12 +116,12 @@ export function createSkillsPanel(vs) {
     el.append(lists);
     function paintLists() {
       empty(lists);
-      const groups = [["Your skills", userSkills()], ["From extensions", extSkills], ["Built in", BUILTIN_SKILL_LIST.map((s) => ({ ...s, source: "builtin" }))], ["Skill packs (load on demand)", packSkills()]];
+      const groups = [[t("Your skills"), userSkills()], [t("From extensions"), extSkills], [t("Built in"), BUILTIN_SKILL_LIST.map((s) => ({ ...s, source: "builtin" }))], [t("Skill packs (load on demand)"), packSkills()]];
       for (const [title, list] of groups) {
         const shown = list.filter(matches);
-        if (!shown.length && title !== "Your skills") continue;
+        if (!shown.length && title !== t("Your skills")) continue;
         const card = h("div.of-vcard", h("strong", `${title} (${shown.length})`));
-        if (!shown.length) card.append(h("div.of-empty", query || tag ? "No matches." : "No skills of your own yet. Click New, import a .skill.md, or use “Create from this chat”."));
+        if (!shown.length) card.append(h("div.of-empty", query || tag ? t("No matches.") : t("No skills of your own yet. Click New, import a .skill.md, or use “Create from this chat”.")));
         for (const s of shown) card.append(row(s));
         lists.append(card);
       }
@@ -140,7 +141,7 @@ export function createSkillsPanel(vs) {
     const session = vs.hub.newChat();
     session.setOverrides({ model: "demo", activeProvider: null });
     const args = Object.fromEntries((s.params || []).map((p) => [p.name, p.default ?? `sample ${p.name}`]));
-    const msg = s.params?.length ? `Use the “${s.name}” skill with args ${JSON.stringify(args)}.` : `Use the “${s.name}” skill.`;
+    const msg = s.params?.length ? /* i18n-ignore: prompt */ `Use the “${s.name}” skill with args ${JSON.stringify(args)}.` : /* i18n-ignore: prompt */ `Use the “${s.name}” skill.`;
     try {
       await session.send(msg);
     } catch (err) {
@@ -148,15 +149,15 @@ export function createSkillsPanel(vs) {
     }
   }
   function fromChat() {
-    if (!vs.session.chat.messages.length || !vs.chat) return app.toast("Open a chat in which Vibe did the work you want to keep, then try again.", "warning", 3500);
+    if (!vs.session.chat.messages.length || !vs.chat) return app.toast(t("Open a chat in which Vibe did the work you want to keep, then try again."), "warning", 3500);
     vs.openTab?.("canvas");
-    vs.chat.setInput("Distill the workflow you performed in this chat into a reusable skill: call create_skill with a concrete numbered workflow (exact tools and arguments that worked), rules with numbers, {{param}} placeholders for what changes between uses (declare them in params), token-saving tips and a ## Verify section. Keep it under 120 lines.");
+    vs.chat.setInput(/* i18n-ignore: prompt */ "Distill the workflow you performed in this chat into a reusable skill: call create_skill with a concrete numbered workflow (exact tools and arguments that worked), rules with numbers, {{param}} placeholders for what changes between uses (declare them in params), token-saving tips and a ## Verify section. Keep it under 120 lines.");
   }
   async function download(name, bytes, mime, ext) {
     try {
       await platform.saveFile({ suggestedName: name, bytes, mime, filters: [{ name: ext, extensions: [ext] }] });
     } catch (err) {
-      if (err?.name !== "AbortError") app.toast(err.message || "Could not save the file.", "danger", 3000);
+      if (err?.name !== "AbortError") app.toast(err.message || t("Could not save the file."), "danger", 3000);
     }
   }
   /** Pack skills carry only their catalog row until their pack is loaded (ai/skills.js hydrateSkill). */
@@ -176,7 +177,7 @@ export function createSkillsPanel(vs) {
   }
   async function exportPack() {
     const mine = vibeStore.skills;
-    if (!mine.length) return app.toast("You have no skills of your own to export yet.", "warning", 2500);
+    if (!mine.length) return app.toast(t("You have no skills of your own to export yet."), "warning", 2500);
     const { zipSync, strToU8 } = await import("../../../vendor/fflate/fflate.js");
     const files = { "skillpack.json": strToU8(JSON.stringify({ format: "openfini-skillpack", version: 1, skills: mine.map((s) => s.name) }, null, 2)) };
     for (const s of mine) {
@@ -201,7 +202,7 @@ export function createSkillsPanel(vs) {
       n++;
     }
     if (n) await vibeStore.saveSkills(next);
-    if (n) app.toast(`Imported ${n} skill${n === 1 ? "" : "s"}.`, "success", 2000);
+    if (n) app.toast(t("Imported {n, plural, one {# skill} other {# skills}}.", { n }), "success", 2000);
     render();
   }
   async function importFiles() {
@@ -224,7 +225,7 @@ export function createSkillsPanel(vs) {
             dirs.set(m[1], d);
           }
           for (const [dir, d] of dirs) if (d.text) list.push({ text: d.text, files: d.files, from: `${f.name}/${dir}` });
-          if (!dirs.size) app.toast(`${f.name} contains no skills (expected <name>/SKILL.md entries).`, "warning", 4000);
+          if (!dirs.size) app.toast(t("{name} contains no skills (expected <name>/SKILL.md entries).", { name: f.name }), "warning", 4000);
         } catch (err) {
           app.toast(`${f.name}: ${err.message}`, "danger", 4000);
         }
@@ -235,11 +236,11 @@ export function createSkillsPanel(vs) {
 
   function edit(s, copy = false) {
     const src = s ? serializeSkill(copy ? { ...s, meta: { ...(s.meta || {}), version: s.version || "1.0.0" } } : s) : NEW_SKILL;
-    const text = h("textarea.of-vfield__in.mono", { rows: 20, spellcheck: false, "aria-label": "SKILL.md source" }, src);
+    const text = h("textarea.of-vfield__in.mono", { rows: 20, spellcheck: false, "aria-label": t("SKILL.md source") }, src);
     text.addEventListener("keydown", (e) => e.stopPropagation());
-    const preview = h("div.of-skilledit__preview", { "aria-label": "Preview with default arguments" });
+    const preview = h("div.of-skilledit__preview", { "aria-label": t("Preview with default arguments") });
     const issues = h("ul.of-skilledit__issues", { "aria-live": "polite" });
-    const saveBtn = h("button.of-btn.of-btn--primary", { type: "button" }, "Save");
+    const saveBtn = h("button.of-btn.of-btn--primary", { type: "button" }, t("Save"));
     let timer = 0;
     const check = () => {
       const all = allSkills();
@@ -247,7 +248,7 @@ export function createSkillsPanel(vs) {
       empty(issues);
       for (const e of errors) issues.append(h("li.err", e));
       for (const w of warnings) issues.append(h("li.warn", w));
-      if (!errors.length && !warnings.length) issues.append(h("li", "Looks good."));
+      if (!errors.length && !warnings.length) issues.append(h("li", t("Looks good.")));
       saveBtn.disabled = errors.length > 0;
       const args = Object.fromEntries((skill.params || []).map((p) => [p.name, p.default ?? `‹${p.name}›`]));
       preview.replaceChildren(renderMarkdown(renderSkill({ ...skill, files: s?.files }, { args, all }).text));
@@ -264,8 +265,8 @@ export function createSkillsPanel(vs) {
       await vibeStore.saveSkills([...vibeStore.skills.filter((x) => x.name !== skill.name && x.name !== oldName), { ...skill, ...(s?.files ? { files: s.files } : {}), enabled: true }]);
       render();
     });
-    const del = s && !copy && s.source === "user" ? h("button.of-btn", { type: "button", onclick: async () => { if (await confirmDialog({ title: "Delete skill", message: `Delete “${s.name}”?`, ok: "Delete", danger: true })) { await vibeStore.saveSkills(vibeStore.skills.filter((x) => x.name !== s.name)); render(); } } }, "Delete") : null;
-    el.replaceChildren(h("div.of-vform", h("strong", s ? (copy ? `Customize ${s.name}` : `Edit ${s.name}`) : "New skill"), h("p.of-hint", "Format: docs/vibe-skills.md. Placeholders: {{param}} and $ARGUMENTS. The preview fills in default arguments."), h("div.of-skilledit", text, preview, issues), h("div.of-vrow", saveBtn, h("button.of-btn", { type: "button", onclick: render }, "Cancel"), del)));
+    const del = s && !copy && s.source === "user" ? h("button.of-btn", { type: "button", onclick: async () => { if (await confirmDialog({ title: "Delete skill", message: `Delete “${s.name}”?`, ok: "Delete", danger: true })) { await vibeStore.saveSkills(vibeStore.skills.filter((x) => x.name !== s.name)); render(); } } }, t("Delete")) : null;
+    el.replaceChildren(h("div.of-vform", h("strong", s ? (copy ? t("Customize {name}", { name: s.name }) : t("Edit {name}", { name: s.name })) : t("New skill")), h("p.of-hint", t("Format: docs/vibe-skills.md. Placeholders: {example} and $ARGUMENTS. The preview fills in default arguments.", { example: "{{param}}" })), h("div.of-skilledit", text, preview, issues), h("div.of-vrow", saveBtn, h("button.of-btn", { type: "button", onclick: render }, t("Cancel")), del)));
     check();
     text.focus();
   }

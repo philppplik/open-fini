@@ -1,4 +1,5 @@
 // Context toolbar: options of the active tool, tool-specific controls and selection actions.
+import { t } from "../i18n/index.js";
 import { h, empty } from "../core/util.js";
 import { buildControls, iconButton } from "./controls.js";
 
@@ -13,7 +14,7 @@ function actionButton(app, id, extra = {}) {
 }
 
 export function createContextBar(app) {
-  const el = h("div.of-contextbar", { role: "toolbar", "aria-label": "Context" });
+  const el = h("div.of-contextbar", { role: "toolbar", "aria-label": t("Context") });
   let sig = "";
 
   function build() {
@@ -38,7 +39,7 @@ export function createContextBar(app) {
       app.tool.keyDown(ev);
     }, true);
     if (Cls) {
-      left.append(h("span.of-contextbar__title", Cls.label));
+      left.append(h("span.of-contextbar__title", t(Cls.label)));
       const options = Cls.getOptions ? Cls.getOptions(app.studio) : Cls.options;
       if (options?.length) {
         left.append(
