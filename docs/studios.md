@@ -207,7 +207,7 @@ Layer menu: New pixel layer (`Mod+Shift+N`), group, **adjustments**, **live filt
 mask, duplicate, **Merge Down** (`Mod+E`; also bakes an adjustment into the layer below), Rasterize,
 Flatten.
 
-Panels: **Histogram** (live, with source and channel choice, statistics, clipping overlay, compact mode), **Info** (color under the pointer) and **Adjust** (interactive Levels and Curves with histogram backdrop and eyedroppers, before / after histograms). See the [Histogram guide](pixel-histogram.md).
+Panels: **Histogram** (live, with source and channel choice, statistics, clipping overlay, compact mode), **Info** (color under the pointer) and **Adjust** (histogram, search and a list by task; Levels, Curves, color wheels and a color graph; what is on the picture with order, eye and strength). See the [Histogram guide](pixel-histogram.md).
 
 **Photo edits** (*Photo* menu, no image generation): Remove Background, Auto White Balance, Auto Levels,
 Auto Contrast, Replace Color (foreground with background color), Unsharp Mask, Reduce Noise, Vignette, Tilt-Shift Blur and
@@ -216,8 +216,8 @@ what differs from the image border. Both are classical algorithms (engine/pixel/
 evenly colored backgrounds and are not a replacement for a segmentation model.
 
 Adjustments and live filters are **non-destructive layers** you can reorder, mask, hide and re-edit.
-Enable *Apply to the selected layer only* in the Adjust panel to nest them under a layer instead of
-affecting everything below.
+Turn on *Only the layer below* in the Adjust panel to nest one under a layer instead of affecting
+everything below.
 
 ### Tool pill
 
