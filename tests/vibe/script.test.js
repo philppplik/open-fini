@@ -226,3 +226,13 @@ test("tool search: everyday words in both languages, compounds, whole sentences,
   // every idea leads to a tool: its first words are words of the tools
   for (const line of IDEAS.trim().split("\n")) assert.ok(find(line.split("|")[0]).length, line);
 });
+
+test("format_file formats a whole file", async () => {
+  const { webTools } = await import("../../app/src/vibe/tools/web.js");
+  const doc = { web: { text: () => "a{color:red}" } };
+  const done = [];
+  const codeUI = { built: true, doc, web: doc.web, editors: { formatOptions: () => ({}), applyChanges: (path, list) => done.push(path, ...list) } };
+  const format = webTools({ doc, studio: "code", codeUI, setStudio() {} }).find((x) => x.name === "format_file");
+  assert.deepEqual(await format.run({ path: "a.css" }), { ok: true, changed: true });
+  assert.match(done[1].insert, /\n/);
+});
