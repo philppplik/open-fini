@@ -125,6 +125,7 @@ export class CodeEditors extends Emitter {
       { key: "Mod-Alt-ArrowDown", run: CM.copyLineDown },
       { key: "Mod-Alt-ArrowUp", run: CM.copyLineUp },
       { key: "Mod-Shift-k", run: CM.deleteLine },
+      { key: "Mod-Shift-z", run: CM.redo, preventDefault: true }, // the menu names it; CodeMirror has only Ctrl+Y on Windows
       { key: "Mod-g", run: CM.gotoLine, preventDefault: true },
       { key: "Mod-h", run: CM.openSearchPanel, preventDefault: true },
       { key: "F3", run: CM.findNext, preventDefault: true },

@@ -85,6 +85,10 @@ export function idsFromResults(messages, from) {
  * @returns {{text:string, calls:{name:string,input:object}[]}[]}
  */
 export function planForPrompt(prompt, ctx = { ids: [], called: new Set() }) {
+  // sub-agents of a planned job (vibe/orchestrator.js): only the task counts, not the goal, the rules and the studio guide
+  if (/^Review the finished tasks/.test(prompt)) return [{ text: "Checking the result.", calls: [{ name: "describe_page", input: {} }] }];
+  const task = /(?:^|\n\n)Your task: ([^\n]*)(?:\n(?!\n)([\s\S]*?))?(?:\n\n|$)/.exec(prompt);
+  if (task) return planForPrompt(task[2] || task[1], ctx);
   // "Use the “name” skill [with args {...}]. rest" loads the skill first, then continues with the rest
   const sk = /use the [“"]?([a-z0-9-]+)[”"]? skill(?: with args (\{[^\n]*?\}))?\.?\s*/i.exec(prompt);
   if (sk) {

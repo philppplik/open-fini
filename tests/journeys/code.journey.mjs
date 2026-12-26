@@ -50,6 +50,27 @@ export const journeys = [
     },
   },
   {
+    name: "code-undo-redo-keys",
+    options: { studio: "code" },
+    async run(j) {
+      await installState(j);
+      await j.eval(codeProject, { "index.html": PAGE, "notes.txt": "one\n" });
+      await j.click(row("notes.txt"));
+      await j.click(".cm-content");
+      await j.key("Mod+End");
+      await j.type("two");
+      const text = () => j.eval(() => window.ws.web.text("notes.txt"));
+      j.equal(await text(), "one\ntwo", "typed");
+      // both keys redo on every system: the menu names Ctrl+Shift+Z, many Windows programs use Ctrl+Y
+      for (const redo of ["Mod+Shift+Z", "Mod+Y"]) {
+        await j.key("Mod+Z");
+        j.equal(await text(), "one\n", `undo before ${redo}`);
+        await j.key(redo);
+        j.equal(await text(), "one\ntwo", `redo with ${redo}`);
+      }
+    },
+  },
+  {
     name: "code-rename-file",
     options: { studio: "code" },
     async run(j) {
