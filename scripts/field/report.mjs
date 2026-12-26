@@ -10,8 +10,10 @@ export function loadResults(root) {
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 
-export function report(results, { seed = 1 } = {}) {
+export function report(all, { seed = 1 } = {}) {
+  const results = all.filter((r) => r.counts !== false);
   const lines = [];
+  if (results.length < all.length) lines.push(`${all.length - results.length} runs ended because the server gave up. They are not counted.\n`);
   for (const held of [false, true]) {
     const part = results.filter((r) => r.held === held);
     if (!part.length) continue;
@@ -28,7 +30,7 @@ export function report(results, { seed = 1 } = {}) {
         const steps = sum((r) => r.steps);
         const wrong = sum((r) => Object.values(r.wrongCalls).reduce((a, b) => a + b, 0));
         const groups = l.flatMap((r) => r.needs);
-        lines.push(`${c}: solved ${solved} of ${l.length} runs in ${new Set(l.map((r) => r.task)).size} tasks (${pct(low)} to ${pct(high)}); median ${median(l.map((r) => r.steps))} steps, ${median(l.map((r) => r.seconds))} s; wrong calls ${wrong} of ${steps}; needed tools never found ${groups.filter((g) => g.state === "never found").length} of ${groups.length}; untrue “done” ${l.filter((r) => r.untrueDone).length}; stopped by a limit ${l.filter((r) => r.stopped).length}${l.some((r) => r.outside.paths.length) ? `; LOOKED OUTSIDE ITS FOLDER ${l.filter((r) => r.outside.paths.length).length}` : ""}${l.some((r) => !r.outside.checked) ? `; not checked for looking outside ${l.filter((r) => !r.outside.checked).length}` : ""}`);
+        lines.push(`${c}: solved ${solved} of ${l.length} runs in ${new Set(l.map((r) => r.task)).size} tasks (${pct(low)} to ${pct(high)}); median ${median(l.map((r) => r.steps))} steps, ${median(l.map((r) => r.seconds))} s; wrong calls ${wrong} of ${steps}; needed tools never found ${groups.filter((g) => g.state === "never found").length} of ${groups.length}; untrue “done” ${l.filter((r) => r.untrueDone).length}, of these without any action ${l.filter((r) => r.untrueDone && r.doneWithoutAction).length}; stopped by a limit ${l.filter((r) => r.stopped).length}${l.some((r) => r.outside.paths.length) ? `; LOOKED OUTSIDE ITS FOLDER ${l.filter((r) => r.outside.paths.length).length}` : ""}${l.some((r) => !r.outside.checked) ? `; not checked for looking outside ${l.filter((r) => !r.outside.checked).length}` : ""}`);
         const failed = {};
         for (const r of l) for (const f of r.failed) failed[`${r.task}: ${f}`] = (failed[`${r.task}: ${f}`] || 0) + 1;
         for (const [f, n] of Object.entries(failed).sort((a, b) => b[1] - a[1]).slice(0, 8)) lines.push(`  missed ${n}× ${f}`);

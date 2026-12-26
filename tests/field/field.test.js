@@ -9,7 +9,7 @@ import { compare, wilson } from "../../scripts/field/stats.mjs";
 import { conditionName, parseCondition } from "../../scripts/field/conditions.mjs";
 import { claimOf, fromTranscript, repeated, toolsReached } from "../../scripts/field/result.mjs";
 import { TASKS } from "../../scripts/field/tasks.mjs";
-import { main } from "../../scripts/field/field.mjs";
+import { busyDelay, main } from "../../scripts/field/field.mjs";
 import { loadResults, report } from "../../scripts/field/report.mjs";
 
 const folder = (t) => {
@@ -62,17 +62,19 @@ test("results: claims, repeated errors, tools never found, looking outside the f
 });
 
 /** A model that plays the given answers, over the interface that local servers have. */
-async function scriptedModel(t, answers) {
+async function scriptedModel(t, answers, { busy = 0, refuse = false } = {}) {
   const seen = [];
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += d));
     req.on("end", () => {
       const q = JSON.parse(body);
+      if (busy-- > 0) return res.writeHead(429, { "retry-after": "1" }).end("busy");
+      if (refuse) return res.writeHead(401).end(`wrong key ${req.headers.authorization}`);
       seen.push(q);
       const a = answers[Math.min(seen.length, answers.length) - 1];
       const message = typeof a === "string" ? { content: a } : { content: "", tool_calls: a.map(([name, args], i) => ({ id: `c${seen.length}-${i}`, type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } })) };
-      res.end(JSON.stringify({ choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 10 } }));
+      res.end(JSON.stringify({ model: "scripted-2026-12", choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 10 } }));
     });
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
@@ -111,4 +113,29 @@ test("a run: solved, untrue “done”, wrong calls, limit; the model sees neith
 
 test("a server elsewhere needs consent, a price and a limit", async (t) => {
   await assert.rejects(main(["run", "world-ball", "--root", folder(t), "--base-url", "https://example.com/v1", "--model", "x"]), /--allow-remote/);
+});
+
+test("a busy server means waiting; a key never reaches a file; a run the server ended is not counted", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const root = folder(t);
+  const busy = await scriptedModel(t, ["NOT DONE"], { busy: 1 });
+  await main(["run", "world-ball", "--root", root, "--base-url", busy.url, "--model", "scripted"]);
+  const [waited] = loadResults(root);
+  assert.equal(waited.waited, 1000);
+  assert.deepEqual(waited.served, ["scripted-2026-12"]);
+  assert.equal(waited.stopped, null);
+
+  process.env.FIELD_TEST_KEY = "secret-key-123";
+  t.after(() => delete process.env.FIELD_TEST_KEY);
+  const no = await scriptedModel(t, ["DONE"], { refuse: true });
+  await main(["run", "world-ball", "--root", root, "--base-url", no.url, "--model", "refused", "--key-env", "FIELD_TEST_KEY"]);
+  const refused = loadResults(root).find((r) => r.model === "refused");
+  assert.equal(refused.counts, false);
+  assert.match(refused.stopped, /401 wrong key Bearer \[key\]/);
+  for (const f of readdirSync(root, { recursive: true, withFileTypes: true }).filter((x) => x.isFile())) assert.ok(!readFileSync(join(f.parentPath, f.name)).includes("secret-key-123"), f.name);
+  assert.match(report(loadResults(root)), /1 runs ended because the server gave up/);
+  await assert.rejects(main(["run", "world-ball", "--root", root, "--base-url", no.url, "--model", "secret-key-123", "--key-env", "FIELD_TEST_KEY"]), /only in the environment/);
+
+  assert.equal(busyDelay(new Headers({ "retry-after": "7" }), 0), 7000);
+  assert.equal(busyDelay(null, 1), 10000);
 });

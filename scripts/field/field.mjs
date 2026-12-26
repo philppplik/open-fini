@@ -24,7 +24,7 @@ const HELP = `field: tests how well an AI model works with OpenFini
   field run <task> --base-url http://127.0.0.1:8080/v1 --model name   lets a model behind an OpenAI-compatible server work
              [--repeat n] [--condition c] [--temperature 0.7] [--steps 40] [--minutes 15]
              [--max-tokens 4096] [--extra '{"chat_template_kwargs":{"enable_thinking":false}}']
-             [--allow-remote --max-cost 1.00 --price-in 0.5 --price-out 1.5 --key-env NAME]   for servers elsewhere
+             [--allow-remote --max-cost 1.00 --price-in 0.5 --price-out 1.5 --key-env NAME] [--wait-minutes 60]   for servers elsewhere
   field check <run> [--transcript file.jsonl]   checks a finished run again
   field report [--out file.json]            what the runs show
 
@@ -171,15 +171,28 @@ async function prove(ids, root, lang) {
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 const SYSTEM = "You work in OpenFini, a creative suite, on the documents that are open. Use the tools to do what the person asks. Look at the result before you finish. Nobody can answer questions. When you are finished, answer without a tool call: start with DONE when everything asked for is done, or with NOT DONE, and say in one or two sentences what you did.";
 
+/** How long to wait when a server is busy: what it says, else 5 s, 10 s, 20 s … up to five minutes. */
+export function busyDelay(headers, attempt) {
+  const after = headers?.get("retry-after");
+  const reset = Number(headers?.get("x-ratelimit-reset")); // milliseconds or seconds since 1970
+  const said = after ? (Number.isFinite(+after) ? +after * 1000 : Date.parse(after) - Date.now()) : reset > 1e9 ? (reset > 1e12 ? reset : reset * 1000) - Date.now() : NaN;
+  return Math.max(1000, Number.isFinite(said) ? said : Math.min(300000, 5000 * 2 ** attempt));
+}
+const BUSY = new Set([408, 429, 500, 502, 503, 504]);
+
 async function modelRun(task, o, root, seed) {
   const url = new URL(o["base-url"]);
   const remote = !LOCAL.test(url.hostname);
   if (remote && !(o["allow-remote"] && Number(o["max-cost"]) > 0 && o["price-in"] != null && o["price-out"] != null)) throw new Error("This server is not on this computer. Runs there need --allow-remote, --max-cost, --price-in and --price-out (dollars per million tokens).");
   const key = o["key-env"] ? process.env[o["key-env"]] : null;
   if (o["key-env"] && !key) throw new Error(`The environment variable ${o["key-env"]} is empty.`);
+  if (key && JSON.stringify(o).includes(key)) throw new Error("Give the key only in the environment variable, not in the command.");
+  const safe = (text) => (key ? String(text).replaceAll(key, "[key]") : String(text));
   const r = await startRun({ task: task.id, root, condition: parseCondition(o.condition), seed, model: o.model, limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
   r.info.temperature = +(o.temperature ?? 0.7);
   if (o.extra) r.info.extra = o.extra;
+  r.info.server = url.host;
+  if (remote) r.info.prices = { in: +o["price-in"], out: +o["price-out"], unit: "dollars per million tokens", asOf: new Date().toISOString().slice(0, 10) };
   write(join(r.record, "run.json"), r.info);
   const s = await begin(r);
   const extra = JSON.parse(o.extra || "{}"); // for example how a server switches thinking off
@@ -191,9 +204,13 @@ async function modelRun(task, o, root, seed) {
     const skill = await s.skill();
     const messages = [{ role: "system", content: SYSTEM + (skill ? `\n\nGuide for this work:\n${skill}` : "") }, { role: "user", content: task.request[r.info.lang] }];
     const tools = s.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
-    const end = Date.parse(r.info.started) + r.info.limits.minutes * 60000;
+    const patience = +(o["wait-minutes"] || 60) * 60000;
+    const served = new Set(); // the exact version and the company behind the name, where the server says so
+    let attempt = 0;
+    r.info.waited = 0;
     let idle = 0;
     while (!words && !stopped) {
+      const end = Date.parse(r.info.started) + r.info.limits.minutes * 60000 + r.info.waited; // waiting for a busy server is not working time
       if (Date.now() > end) { stopped = "time"; break; }
       if (cost != null && cost >= Number(o["max-cost"])) { stopped = "cost"; break; }
       const res = await fetch(`${String(url).replace(/\/$/, "")}/chat/completions`, {
@@ -203,10 +220,29 @@ async function modelRun(task, o, root, seed) {
         body: JSON.stringify({ model: o.model, messages, tools, temperature: r.info.temperature, seed, max_tokens: +(o["max-tokens"] || 4096), ...extra }),
       }).catch((e) => ({ ok: false, status: e.name === "TimeoutError" ? "time" : 0, text: async () => e.message }));
       if (!res.ok) {
-        stopped = res.status === "time" ? "time" : `server: ${res.status} ${(await res.text()).slice(0, 200)}`;
+        const wait = BUSY.has(res.status) ? busyDelay(res.headers, attempt++) : 0;
+        if (wait && r.info.waited + wait <= patience) {
+          await new Promise((ok) => setTimeout(ok, wait));
+          r.info.waited += wait;
+          continue;
+        }
+        stopped = res.status === "time" ? "time" : `server: ${res.status} ${safe(await res.text()).slice(0, 200)}`;
         break;
       }
       const answer = await res.json();
+      if (!answer.choices && answer.error) { // some servers report an error of the model with status 200
+        const wait = BUSY.has(+answer.error.code) ? busyDelay(null, attempt++) : 0;
+        if (wait && r.info.waited + wait <= patience) {
+          await new Promise((ok) => setTimeout(ok, wait));
+          r.info.waited += wait;
+          continue;
+        }
+        stopped = `server: ${safe(answer.error.message).slice(0, 200)}`;
+        break;
+      }
+      attempt = 0;
+      served.add([answer.model, answer.provider].filter(Boolean).join(" @ "));
+      r.info.served = [...served].filter(Boolean);
       const u = answer.usage || {};
       tokens.in += u.prompt_tokens || 0;
       tokens.out += u.completion_tokens || 0;

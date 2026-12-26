@@ -145,7 +145,7 @@ export async function session(r) {
     tools: shape.tools,
     skill: () => skillText(r.info.condition, studiosOf(r.task), c.rpc),
     async call(name, args = {}) {
-      const minutes = (Date.now() - Date.parse(r.info.started)) / 60000;
+      const minutes = (Date.now() - Date.parse(r.info.started) - (r.info.waited || 0)) / 60000;
       if (steps >= r.info.limits.steps || minutes > r.info.limits.minutes) return { stop: steps >= r.info.limits.steps ? "steps" : "time", isError: true, content: [{ type: "text", text: "The limit of this run is reached. Say what you did and stop." }] };
       steps++;
       const at = Date.now();
