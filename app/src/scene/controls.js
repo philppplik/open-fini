@@ -1,11 +1,12 @@
 // Scene Studio templates, the model side (docs/scene-studio.md ▸ Templates): a composition may name a few controls
-// (text, color, number, choice, on / off, chart data, picture) that point at properties of its clips. Pure; tested in
+// (text, color, number, choice, on / off, chart data, table, picture) that point at properties of its clips. Pure; tested in
 // tests/scene/controls.test.js. People (inspector), the assistant (tools) and `ofini scene` all use these functions.
 //
 //   comp.controls [{ id, label, type, targets: [[clip id, path, options?]], def }]     path "text.text", "color",
 //     "shape.fill", "shape.chart.data", "off", "vals.<id>" (a control of a nested composition) …
 //     options: k, b (number × k + b), inv (bool), map { choice: value }, line / word (the n-th line or word of a text),
 //     line + ch (one letter of a line),
+//     pick + col (last, first, change, max, min, sum, name, from, to: one value of a table, scene/table.js),
 //     mix + k (color mixed with another), with + k (mixed with
 //     the color of another control), on: true (black or white, whichever reads better on the color)
 //   clip.vals { <control id>: value }     values of one use; the composition itself holds the defaults
@@ -14,22 +15,10 @@
 import { sequence, commitSequence, compUsage, normalizeClip } from "./model.js";
 import { isTrack } from "./keyframes.js";
 import { chartRows, hexOr, normVals } from "./extras.js";
+import { normTable, parseTable, pickValue } from "./table.js";
+import { six, inkOn, mixColor } from "./color.js";
 
-const six = (c) => {
-  const s = String(c || "").toLowerCase();
-  return /^#[0-9a-f]{3,4}$/.test(s) ? `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}` : s.slice(0, 7);
-};
-const channels = (c) => [1, 3, 5].map((i) => parseInt(six(c).slice(i, i + 2), 16) || 0);
-const toHex = (a) => `#${a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
-/** Color a moved towards b by k (0..1). */
-export const mixColor = (a, b, k) => toHex(channels(a).map((v, i) => v + (channels(b)[i] - v) * k));
-/** Relative luminance (WCAG). */
-export function luminance(c) {
-  const [r, g, b] = channels(c).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-/** Ink that reads on a color: near-black or white. */
-export const inkOn = (c) => (luminance(c) > 0.36 ? "#101014" : "#ffffff");
+export { inkOn, mixColor };
 
 const derive = (v, o, all = {}) => (o?.on ? inkOn(v) : o?.with ? mixColor(v, all[o.with] ?? v, o.k ?? 0.5) : o?.mix ? mixColor(v, o.mix, o.k ?? 0.5) : six(v));
 
@@ -67,6 +56,13 @@ function targetValue(ctl, value, o, old, now, before) {
   }
   if (ctl.type === "bool") return (o?.inv ? !value : !!value) || undefined;
   if (ctl.type === "data") return chartRows(value);
+  if (ctl.type === "table") {
+    if (!o?.pick) return value;
+    const next = pickValue(value, o);
+    if (!isTrack(old)) return next;
+    const was = pickValue(ctl.def, o);
+    return { kf: old.kf.map((k) => (Math.abs(k.v - was) < 1e-9 ? { ...k, v: next } : k)) };
+  }
   if (o?.map) return o.map[value];
   return value === "" || value === null ? undefined : value;
 }
@@ -127,7 +123,7 @@ export function controlValue(comp, clip, ctl) {
 }
 
 /** Checks a value for a control and brings it into the stored form. Throws an error that names what is allowed. */
-export function checkValue(ctl, v, model = null) {
+export function checkValue(ctl, v, model = null, { loc = "en" } = {}) {
   const fail = (what) => {
     throw new Error(`“${ctl.id}” (${ctl.label}) ${what}`);
   };
@@ -152,6 +148,10 @@ export function checkValue(ctl, v, model = null) {
     const rows = chartRows(v);
     return rows.length ? rows : fail("needs rows such as “Mon: 12”, one per line, or [{ l: \"Mon\", v: 12 }].");
   }
+  if (ctl.type === "table") {
+    const tb = typeof v === "string" ? parseTable(v, { loc }) : normTable(v);
+    return tb || fail("needs a table with names in the first column and numbers after it: pasted cells, CSV, or { cols: [\"Month\", \"Sales\"], rows: [[\"Jan\", 12]] }.");
+  }
   if (v && model && !["image", "video"].includes(model.media[v]?.kind)) fail(`needs the id of a picture or video in the media bin, not “${v}”.`);
   return v ? String(v) : "";
 }
@@ -167,7 +167,7 @@ export function clipControls(model, seqId, clipId) {
  * Sets controls of a composition clip. A composition that is used once takes the values itself, so opening it shows
  * the same; one that is used several times keeps them on the clip, so each use can differ.
  */
-export function setControls(model, seqId, clipId, values) {
+export function setControls(model, seqId, clipId, values, { loc } = {}) {
   const m = sequence(model, seqId);
   const c = m.clips[clipId];
   if (!c) throw new Error(`There is no clip “${clipId}”.`);
@@ -177,7 +177,7 @@ export function setControls(model, seqId, clipId, values) {
   for (const [id, v] of Object.entries(values || {})) {
     const ctl = k.controls.find((x) => x.id === id);
     if (!ctl) throw new Error(`There is no control “${id}”. This template has: ${k.controls.map((x) => x.id).join(", ")}.`);
-    clean[id] = checkValue(ctl, v, model);
+    clean[id] = checkValue(ctl, v, model, { loc });
   }
   if (!Object.keys(clean).length) return model;
   if (!c.vals && compUsage(model, k.id).length === 1) return { ...model, comps: { ...model.comps, [k.id]: applyControls(k, clean, { fps: model.fps, keep: true }) } };

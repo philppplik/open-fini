@@ -29,6 +29,32 @@ its own look, its own account and a copy of the data. Scene can hold all of it i
 | Captions | SRT/VTT, four styles, transcript through a speech engine | Word by word styles, editing words, speakers, safe zones, translation in place |
 | Credits | One rolling template with rows | Reading a pasted script; columns, groups, logos, cards, a speed without flicker |
 
+### For people who come from Premiere Pro and After Effects
+
+The people who asked for this kit work with the Adobe suite today: Premiere Pro for the cut, After Effects with template
+and chart extensions for the graphics, stock and AI services for footage. So this is the measure:
+
+| They expect | Here |
+|---|---|
+| A graphics template with a few fields in the Essential Graphics panel | Controls of a template in the inspector, the same idea; an opened composition shows every layer |
+| Chart data from a spreadsheet file | A table typed, pasted, from CSV, from our Spreadsheet or an address, with refresh |
+| One look over a whole series | *Apply to all*: colors and font settings of one template go to every template in the film |
+| Known words and keys | Shortcuts for cut, ripple, in and out points; the documentation names the matching Adobe word |
+| To keep cutting in Premiere | Any overlay or chart as a file with transparency (below) |
+
+What Premiere takes with transparency, from Adobe's page of formats and its forum (searched on 2026-12-25; the page itself
+could not be opened, only its search excerpt):
+
+| Format | Premiere | Scene |
+|---|---|---|
+| PNG image sequence | Yes, as a numbered sequence | Written today; the dialog has to offer the transparent ground clearly |
+| ProRes 4444 in MOV | Yes, the usual way | Not written. An encoder after the public description (SMPTE RDD 36) is a package of its own, and it counts only after a real Premiere has opened the file |
+| WebM with alpha | No, only through a third-party importer | For browsers and streaming programs; Chromium's encoder drops alpha, so it is not offered |
+| Premiere's own template files (.mogrt) | Yes | Not planned: a closed format |
+
+A panel for stock media is planned separately. What Scene provides for it: files dropped on the timeline or the bin land
+there like any other media, and the panel calls the same import (`openfini.sceneUI.importFiles(files, { place: true })`).
+
 ## 3. Rules for finance
 
 * **A chart names what it shows.** Headline, unit, period and source are controls of every chart. The example source says
@@ -59,8 +85,8 @@ its own look, its own account and a copy of the data. Scene can hold all of it i
 
 | Wave | For people | Parts |
 |---|---|---|
-| **A Finance** | A finance explainer from a pasted table | Tables, number formats, chart kinds, links, 16 or more templates, assets, tools, skill |
-| **B Creator and live** | A stream or webinar with one look | Subscribe, like, bell, chapter, waiting and break screens, score, poll, question, speakers, split screens; overlay page |
+| **A Finance** | A finance explainer from a pasted table | Tables, number formats, chart kinds, links, 16 or more templates, assets, tools, skill; transparent PNG sequence in the dialog; one look for all |
+| **B Creator and live** | A stream or webinar with one look | Subscribe, like, bell, chapter, waiting and break screens, score, poll, question, speakers, split screens; overlay page; ProRes 4444 |
 | **C Captions** | Captions like the big apps, editable | Word styles, transcript panel, speakers, safe zones, translation, SRT and VTT |
 | **D Credits** | A script becomes credits | Parser, layouts, roll and cards, extension |
 

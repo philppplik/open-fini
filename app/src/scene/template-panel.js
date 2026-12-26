@@ -9,7 +9,7 @@ import { TEMPLATE_LIST, ASSET_LIST, CATEGORIES, ASSET_CATEGORIES, buildTemplate 
 import { createCompositor } from "./render.js";
 import * as M from "./model.js";
 
-const CATEGORY_LABEL = { opener: N_("Titles"), type: N_("Moving type"), brand: N_("Logos and end cards"), lower: N_("Lower thirds and overlays"), promo: N_("Promos"), data: N_("Numbers"), explain: N_("Explainers"), short: N_("Short animations"), loop: N_("Backgrounds and music"), figure: N_("Figures and things"), mark: N_("Marks and highlights"), block: N_("Numbers and building blocks") };
+const CATEGORY_LABEL = { opener: N_("Titles"), type: N_("Moving type"), brand: N_("Logos and end cards"), lower: N_("Lower thirds and overlays"), promo: N_("Promos"), data: N_("Numbers"), finance: N_("Finance and business"), explain: N_("Explainers"), short: N_("Short animations"), loop: N_("Backgrounds and music"), figure: N_("Figures and things"), mark: N_("Marks and highlights"), block: N_("Numbers and building blocks") };
 export const templateLang = () => (String(locale() || "en").startsWith("de") ? "de" : "en");
 export const nameOf = (x) => x.name[templateLang() === "de" ? 1 : 0];
 const aboutOf = (x) => x.about[templateLang() === "de" ? 1 : 0];

@@ -9,14 +9,16 @@
 // that is fully out; "in" plays from there to rest, "out" back, "loop" swings around rest. `step` is the delay between
 // units. A long text shortens it so that the last unit still arrives in the first half of the clip.
 import { ease, isTrack } from "./keyframes.js";
+import { formatValue } from "./numfmt.js";
 
 /** True when the text needs this module. */
 export const isRich = (tx) => !!(tx.ani || tx.accent || tx.color2 || tx.caps || tx.fitW || tx.fitH || tx.n !== undefined);
 
 /** 1234.5 → "1.234,5" for grp ".", "1,234.5" for grp ",". */
-export function formatNumber(v, { dec = 0, grp = "", pre = "", post = "" } = {}) {
+export function formatNumber(v, { dec, grp = "", pre = "", post = "", fmt, loc, sign, scale } = {}) {
+  if (fmt || loc) return pre + formatValue(v, { fmt, loc, sign, dec, scale }) + post;
   const neg = v < 0;
-  const [i, f] = Math.abs(v).toFixed(dec).split(".");
+  const [i, f] = Math.abs(v).toFixed(dec ?? 0).split(".");
   const int = grp ? i.replace(/\B(?=(\d{3})+$)/g, grp) : i;
   const body = int + (f ? (grp === "." || grp === " " ? "," : ".") + f : "");
   return `${neg && +body.replace(/\D/g, "") ? "−" : ""}${pre}${body}${post}`;

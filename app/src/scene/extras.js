@@ -5,10 +5,14 @@
 //          n + dec, grp, pre, post (a number for "{n}" in the text: counters), ani: text animators (scene/type.js)
 //   shape  kind "path" { d, vw, vh, d2, morph, evenodd }, "arc" { a0, a1, inner }, "chart" { chart, p };
 //          every kind: trimS, trimE, trimO, trimSeq, dash, gap, dashO, cap, fill2, ang, grad, pic, picFit
-//   clip   pin { x, y }, stick { to, x, y }, hug { to, w, h }, rep (repeater), matte { clip, mode }, mp (motion path),
+//   text and chart: fmt + loc (a number format by name, scene/numfmt.js), sign
+//   chart  table { cols, rows } and the options of scene/plot.js
+//   clip   links { control or "table": where the table came from } (scene/links.js), pin { x, y }, stick { to, x, y }, hug { to, w, h }, rep (repeater), matte { clip, mode }, mp (motion path),
 //          st { a, b, n } (stretched composition), vals (values of a template's controls)
 // Invariant: a field that is absent stays absent, so clips of older files keep their exact shape (and their pixels).
 import { normalizeValue, normalizeEasing } from "./keyframes.js";
+import { normTable } from "./table.js";
+import { NUMBER_FORMATS, LOCALES } from "./numfmt.js";
 
 const num = (v, d = 0) => (Number.isFinite(+v) && v !== null && v !== "" ? +v : d);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -30,6 +34,9 @@ export const ANI_ORDERS = ["forward", "reverse", "center", "edges", "random"];
 export const MATTE_MODES = ["alpha", "alpha-inv", "luma", "luma-inv"];
 export const REP_MODES = ["line", "grid", "radial"];
 export const CHART_TYPES = ["bar", "hbar", "line", "area", "donut"];
+/** Kinds that need a table (scene/plot.js); the five above work with one, too. */
+export const TABLE_CHARTS = ["stack", "waterfall", "candles", "race", "heat", "tiles", "list", "value", "ticker"];
+export const TILE_MAP_IDS = ["de", "eu"];
 const PATH_RE = /^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]*$/;
 /** SVG path data, or "" when it holds anything else. */
 export const pathData = (d) => (typeof d === "string" && d.length <= 60000 && PATH_RE.test(d) ? d.trim() : "");
@@ -52,6 +59,12 @@ function normAni(a) {
   return out;
 }
 
+function numberFormat(src, out) {
+  if (src.fmt && NUMBER_FORMATS.includes(src.fmt)) out.fmt = src.fmt;
+  if (LOCALES.includes(src.loc)) out.loc = src.loc;
+  if (src.sign) out.sign = true;
+}
+
 export function extraText(tx, out) {
   for (const k of ["accent", "color2"]) if (hexOr(tx[k], null)) out[k] = tx[k];
   if (tx.accent?.kf) out.accent = "#ffffff";
@@ -60,6 +73,7 @@ export function extraText(tx, out) {
   numbers(tx, out, [["ang", 90, -3600, 3600], ["fitW", 0, 0, 16000], ["fitH", 0, 0, 16000], ["n", 0, -1e15, 1e15], ["dec", 0, 0, 6]]);
   if (tx.n?.kf) out.n = 0;
   if (typeof tx.grp === "string" && ["", ",", ".", " ", "'"].includes(tx.grp)) out.grp = tx.grp;
+  numberFormat(tx, out);
   for (const k of ["pre", "post"]) if (typeof tx[k] === "string" && tx[k]) out[k] = tx[k].slice(0, 20);
   if (Array.isArray(tx.ani)) {
     const list = tx.ani.slice(0, 8).map(normAni).filter(Boolean);
@@ -90,7 +104,19 @@ export function chartRows(v) {
 }
 
 function normChart(k = {}) {
-  const out = { type: CHART_TYPES.includes(k.type) ? k.type : "bar", data: chartRows(k.data) };
+  const out = { type: CHART_TYPES.includes(k.type) || TABLE_CHARTS.includes(k.type) ? k.type : "bar", data: chartRows(k.data) };
+  const table = normTable(k.table) || (TABLE_CHARTS.includes(out.type) ? normTable(out.data) : null);
+  if (table) {
+    Object.assign(out, { table, data: [] });
+    numberFormat(k, out);
+    for (const f of ["paper", "up", "down"]) if (hexOr(k[f], null)) out[f] = k[f];
+    for (const f of ["zero", "noTag", "noDelta"]) if (k[f]) out[f] = true;
+    if (k.run === "live") out.run = "live";
+    if (k.mark === "last") out.mark = "last";
+    if (TILE_MAP_IDS.includes(k.map)) out.map = k.map;
+    for (const f of ["refl", "since"]) if (typeof k[f] === "string" && k[f]) out[f] = k[f].slice(0, 80);
+    numbers(k, out, [["ref", 0, -1e15, 1e15], ["top", 8, 1, 25]]);
+  }
   if (Array.isArray(k.pal)) out.pal = k.pal.filter((c) => hexOr(c, null)).slice(0, 12);
   if (hexOr(k.ink, null)) out.ink = k.ink;
   if (hexOr(k.hi, null)) out.hi = k.hi;
@@ -142,6 +168,10 @@ export function extraClip(c, out) {
   }
   if (c.matte && isId(c.matte.clip) && c.matte.clip !== out.id) out.matte = { clip: c.matte.clip, mode: MATTE_MODES.includes(c.matte.mode) ? c.matte.mode : "alpha" };
   if (c.mp && pathData(c.mp.d)) out.mp = { d: pathData(c.mp.d), p: clamp(num(c.mp.p, 0), -100, 100), ...(c.mp.orient ? { orient: true } : {}) };
+  if (c.links && typeof c.links === "object") {
+    const links = Object.fromEntries(Object.entries(c.links).slice(0, 16).filter(([id]) => isId(id)).map(([id, l]) => [id, normLink(l)]).filter(([, l]) => l));
+    if (Object.keys(links).length) out.links = links;
+  }
   if (out.type === "comp") {
     if (c.st && num(c.st.n) > 0) out.st = normStretch(c.st);
     if (c.vals && typeof c.vals === "object") {
@@ -150,6 +180,14 @@ export function extraClip(c, out) {
     }
   }
   return out;
+}
+
+/** Where a table came from: { kind: "sheet", doc, id?, sheet, range } or { kind: "url", url }. */
+export function normLink(l) {
+  const str = (v, n) => String(v ?? "").slice(0, n);
+  if (l?.kind === "sheet" && l.doc) return { kind: "sheet", doc: str(l.doc, 200), sheet: str(l.sheet, 100), range: str(l.range, 40), ...(l.id ? { id: str(l.id, 80) } : {}) };
+  if (l?.kind === "url" && /^https?:\/\//i.test(l.url || "")) return { kind: "url", url: str(l.url, 2000) };
+  return null;
 }
 
 /** Stretch marks of a composition: `a` seconds at the start and `b` at the end keep their speed; n = natural length. */
@@ -162,11 +200,15 @@ export function normVals(v) {
     if (typeof x === "string") out[k] = x.slice(0, 5000);
     else if ((typeof x === "number" && Number.isFinite(x)) || typeof x === "boolean") out[k] = x;
     else if (Array.isArray(x)) out[k] = chartRows(x);
+    else if (x?.rows) {
+      const table = normTable(x);
+      if (table) out[k] = table;
+    }
   }
   return out;
 }
 
-export const CONTROL_TYPES = ["text", "color", "number", "choice", "bool", "data", "media"];
+export const CONTROL_TYPES = ["text", "color", "number", "choice", "bool", "data", "table", "media"];
 
 /** Controls of a composition: [{ id, label, type, targets: [[clip id, path, { k, b, inv, map }?]], options?, min?, max? … }]. */
 export function normControls(list) {
@@ -180,7 +222,7 @@ export function normControls(list) {
     if (c.lines) o.lines = true;
     for (const k of ["min", "max", "step"]) if (has(c, k)) o[k] = num(c[k]);
     if (c.type === "choice") o.options = (Array.isArray(c.options) ? c.options : []).slice(0, 40).map((x) => (typeof x === "object" && x ? { v: x.v, label: String(x.label ?? x.v).slice(0, 80) } : { v: x, label: String(x) }));
-    if (has(c, "def")) o.def = Array.isArray(c.def) ? chartRows(c.def) : c.def;
+    if (has(c, "def")) o.def = c.type === "table" ? normTable(c.def) : Array.isArray(c.def) ? chartRows(c.def) : c.def;
     out.push(o);
   }
   return out.length ? out : undefined;

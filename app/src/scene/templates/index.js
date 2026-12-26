@@ -4,7 +4,7 @@
 //   TEMPLATE_LIST [{ id, pack, category, name: [en, de], about: [en, de], dur, overlay?, formats? }]
 //   ASSET_LIST     single parts of the templates, the same entries plus size: [w, h] (at 1080 lines)
 //   await buildTemplate(id, { w, h, lang }) → composition (tracks, clips, controls) for scene/model.js ▸ comps
-export const CATEGORIES = { opener: "Titles", type: "Moving type", lower: "Lower thirds and overlays", brand: "Logos and end cards", promo: "Promos", data: "Numbers", explain: "Explainers", short: "Short animations", loop: "Backgrounds and music" };
+export const CATEGORIES = { opener: "Titles", type: "Moving type", lower: "Lower thirds and overlays", brand: "Logos and end cards", promo: "Promos", data: "Numbers", finance: "Finance and business", explain: "Explainers", short: "Short animations", loop: "Backgrounds and music" };
 const T = (id, pack, category, dur, name, about, more = {}) => ({ id, pack, category, dur, name, about, ...more });
 export const TEMPLATE_LIST = [
   T("papercut", "paper", "opener", 7, ["Cut paper", "Papierschnitt"], ["Sheets with cut-out holes open into the deep, fish pass behind them", "Blätter mit Ausschnitten öffnen sich in die Tiefe, dahinter ziehen Fische"]),
@@ -41,6 +41,18 @@ export const TEMPLATE_LIST = [
   T("product", "stage", "promo", 8.5, ["One product, three claims", "Ein Produkt, drei Aussagen"], ["Your cut-out picture hops from claim to claim, the price sticks on at the end", "Dein freigestelltes Bild hüpft von Aussage zu Aussage, am Ende klebt der Preis"]),
   T("ending", "stage", "brand", 10, ["The curtain falls", "Der Vorhang fällt"], ["A theater curtain closes, your thanks take the spotlight, two pictures come down on ropes", "Ein Theatervorhang schließt sich, dein Dank steht im Licht, zwei Bilder kommen an Seilen herab"]),
   T("credits", "stage", "brand", 14, ["Credits", "Abspann"], ["Jobs and names roll by at reading speed", "Aufgaben und Namen rollen im Lesetempo vorbei"]),
+  // finance and business: the controls back, ink, accent, up and down are the same in all of them
+  T("market", "finance", "finance", 12, ["The course runs", "Der Kurs läuft"], ["A line moves on, its axis follows, a large number counts with it", "Eine Linie läuft weiter, ihre Achse folgt, eine große Zahl zählt mit"], { still: 9 }),
+  T("candles", "finance", "finance", 12, ["Candles", "Kerzen"], ["Open, high, low and close grow day by day; rising candles are hollow", "Eröffnung, Hoch, Tief und Schluss wachsen Tag für Tag; steigende Kerzen sind hohl"], { still: 9 }),
+  T("compare", "finance", "finance", 9, ["Several lines", "Mehrere Linien"], ["Up to five courses from the same start, named at their ends", "Bis zu fünf Verläufe vom selben Start, am Ende benannt"]),
+  T("race", "finance", "finance", 12, ["Overtaking", "Überholmanöver"], ["A ranking that changes over the years", "Eine Rangliste, die sich über die Jahre ändert"], { still: 8 }),
+  T("columns", "finance", "finance", 8, ["Columns with a goal", "Säulen mit Ziel"], ["Months as columns, the best one stands out, a dashed goal line", "Monate als Säulen, der beste fällt auf, eine gestrichelte Ziellinie"]),
+  T("steps", "finance", "finance", 9, ["Step by step", "Schritt für Schritt"], ["From sales to what is left: what comes in and what goes out", "Vom Umsatz bis zum Rest: was dazukommt und was abgeht"]),
+  T("heat", "finance", "finance", 8, ["Field of colors", "Farbfeld"], ["Months and years as a heat map with signs", "Monate und Jahre als Heatmap mit Vorzeichen"]),
+  T("shares", "finance", "finance", 8, ["Parts of a whole", "Teile vom Ganzen"], ["A ring closes, its parts are listed beside it", "Ein Ring schließt sich, daneben stehen seine Teile"]),
+  T("regions", "finance", "finance", 8, ["Map of tiles", "Kachelkarte"], ["German states or the countries of the EU, one tile each", "Deutsche Bundesländer oder die Länder der EU, je eine Kachel"]),
+  T("movers", "finance", "finance", 8, ["Winners and losers", "Gewinner und Verlierer"], ["Gains to the right, losses to the left", "Gewinne nach rechts, Verluste nach links"]),
+  T("list", "finance", "finance", 9, ["Table", "Tabelle"], ["Rows come in one after another, changes with arrows", "Zeilen kommen nacheinander, Veränderungen mit Pfeilen"]),
 ];
 // Single assets: parts of the templates with their own frame size (at 1080 lines) and no background.
 const A = (id, category, dur, size, name, about, more = {}) => ({ id: `a-${id}`, pack: "parts", category, dur, size, name, about, overlay: true, asset: true, ...more });
@@ -87,6 +99,7 @@ const PACKS = {
   lower: () => import("./lower.js").then((m) => m.lower),
   light: () => import("./light.js").then((m) => m.lights),
   stage: () => import("./stage.js").then((m) => m.stages),
+  finance: () => import("./finance.js").then((m) => m.finance),
   promo: () => import("./promo.js").then((m) => m.promo),
 };
 

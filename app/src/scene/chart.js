@@ -1,10 +1,11 @@
 // Scene Studio charts (docs/scene-studio.md ▸ Charts): the shape kind "chart" draws bars, lines, an area or a donut
-// from data, with a build-up progress p (0..1). Everything adapts to the number of rows, so the data can change.
+// from one row of values, with a build-up progress p (0..1). Everything adapts to the number of rows, so the data can change.
 //   drawChart(ctx, shape, { font })    centered on the origin, shape.w × shape.h
 // shape.chart: { type, data: [{ l, v, c? }], pal, ink (text), hi (color of the largest value), size, gap, r, max, dec,
-//   grp, pre, post, lw, noLabels, noValues, grid }; shape.fill = main color.
+//   grp, pre, post, lw, noLabels, noValues, grid }; shape.fill = main color. A chart with `table` is drawn by scene/plot.js.
 import { ease } from "./keyframes.js";
 import { formatNumber } from "./type.js";
+import { drawPlot } from "./plot.js";
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const OUT = [0.16, 1, 0.3, 1];
@@ -24,6 +25,7 @@ const alpha = (hex, a) => {
 
 export function drawChart(ctx, s, { font }) {
   const k = s.chart;
+  if (k.table) return drawPlot(ctx, s, { font });
   const data = k.data;
   if (!data.length) return;
   const p = s.p ?? 1;

@@ -14,6 +14,7 @@
 import { normalizeClip } from "../model.js";
 import { inkOn, mixColor } from "../controls.js";
 import { chartRows, normControls } from "../extras.js";
+import { normTable, pickValue } from "../table.js";
 
 export const E = {
   out: [0.16, 1, 0.3, 1], // fast start, long glide (the house curve)
@@ -57,6 +58,10 @@ class Ref {
   }
   times(f, b = 0) {
     return new Ref(this.ctl, this.val * f + b, { k: f, b });
+  }
+  /** One value of a table: last, first, change, max, min, sum, name, from, to (scene/table.js ▸ pickValue). */
+  cellOf(pick, col = 1) {
+    return new Ref(this.ctl, pickValue(this.val, { pick, col }), { pick, col });
   }
   pick(map) {
     return new Ref(this.ctl, map[this.val], { map });
@@ -142,6 +147,7 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
     number: (cid, label, def, o = {}) => control("number", cid, label, def, o),
     bool: (cid, label, def = true) => control("bool", cid, label, def),
     data: (cid, label, def) => control("data", cid, label, chartRows(def)),
+    table: (cid, label, cols, rows) => control("table", cid, label, normTable({ cols, rows })),
     media: (cid, label) => control("media", cid, label, ""),
     choice: (cid, label, def, options) => control("choice", cid, label, def, { options }),
     /** Text; `track` is the letter spacing in ems. */

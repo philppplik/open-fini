@@ -70,7 +70,7 @@ export function roundRect(ctx, x, y, w, h, r) {
 // ---------------------------------------------------------------------------------------------- format 6 drawing
 
 const layouts = new Map(); // text and style → layout (scene/type.js)
-const LAYOUT_KEYS = ["text", "font", "size", "weight", "italic", "align", "lineHeight", "tracking", "boxW", "fitW", "fitH", "n", "dec", "grp", "pre", "post", "caps"];
+const LAYOUT_KEYS = ["text", "font", "size", "weight", "italic", "align", "lineHeight", "tracking", "boxW", "fitW", "fitH", "n", "dec", "grp", "pre", "post", "caps", "fmt", "loc", "sign"];
 let fontsReady = 0;
 if (typeof document !== "undefined")
   document.fonts?.addEventListener?.("loadingdone", () => {
