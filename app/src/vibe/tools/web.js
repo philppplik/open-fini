@@ -155,7 +155,7 @@ export function webTools(app) {
       } else {
         const r = E.formatText(lang, text, opts);
         if (!r.ok) throw new Error(r.error);
-        if (r.text !== text) change = trimmedChange(text, r.text);
+        if (r.text !== text) change = (await import("../../ui/code/util.js")).trimmedChange(text, r.text);
       }
       if (change && text.slice(change.from, change.to) !== change.insert) ws.editors.applyChanges(a.path, [change], { userEvent: "input.ai" });
       else change = null;
