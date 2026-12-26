@@ -2,7 +2,7 @@
 // It edits the rule of the chosen class at the current breakpoint (or the element's inline style); every
 // change becomes a minimal text edit of the stylesheet, so the code and the panel never disagree.
 import { t } from "../../i18n/index.js";
-import { h, empty, frameScheduler } from "../../core/util.js";
+import { h, empty, debounce, frameScheduler } from "../../core/util.js";
 import * as E from "../../engine/web/index.js";
 import { colorField } from "../controls.js";
 
@@ -32,16 +32,19 @@ export function createStylePanel(app) {
   let off = [];
   let rows = []; // { def, control, rowEl, sectionEl }
   let token = 0;
+  let sections = null; // the groups of controls, made once
   let builtFor = "";
 
   function bind() {
     for (const o of off) o();
     off = [];
     ws = app.codeUI?.built ? app.codeUI : null;
+    sections = null;
     if (ws) {
       off.push(ws.on("selection", () => build()));
       off.push(ws.on("style", () => build(true)));
-      for (const ev of ["swap", "project"]) off.push(ws.on(ev, softRefresh));
+      off.push(ws.on("swap", softRefresh));
+      off.push(ws.on("project", afterTyping));
       off.push(ws.preview.on("breakpoint", () => build(true)));
       off.push(ws.preview.on("hot", softRefresh));
     }
@@ -50,21 +53,35 @@ export function createStylePanel(app) {
 
   // ------------------------------------------------------------------ building
 
+  const keyFor = (cur, target) => `${cur.el.id}|${target.selector}|${target.bp.id}`;
   function build(keepScroll = false) {
     const top = el.scrollTop;
+    const cur = ws?.current();
+    const target = cur && ws.styleTarget();
+    const key = target && keyFor(cur, target);
+    // the controls are the same for every element: only the head is new, and refresh() fills in the values. Someone
+    // typing in a control when the element changes gets new ones, so the value cannot go to the other element
+    if (key !== builtFor && el.contains(el.ownerDocument.activeElement)) sections = null;
+    if (key && sections) {
+      builtFor = key;
+      if (sections[0].isConnected) el.firstChild.replaceWith(header(cur, target));
+      else el.replaceChildren(header(cur, target), ...sections);
+      refresh();
+      el.scrollTop = keepScroll ? top : 0;
+      return;
+    }
     empty(el);
-    rows = [];
     if (!ws) {
       el.append(h("div.of-empty", t("Open a website project in the Code studio to style elements.")));
       return;
     }
-    const cur = ws.current();
     if (!cur) {
       el.append(h("div.of-empty", t("Select an element on the canvas or in the Navigator to style it.")));
       return;
     }
-    const target = ws.styleTarget();
-    builtFor = `${cur.el.id}|${target.selector}|${target.bp.id}`;
+    builtFor = key;
+    rows = [];
+    sections = [];
     el.append(header(cur, target));
     for (const sec of E.STYLE_SECTIONS) {
       const body = h("div.of-sprops");
@@ -79,6 +96,7 @@ export function createStylePanel(app) {
         rows.push({ def, control, rowEl, sectionEl: details, count });
       }
       el.append(details);
+      sections.push(details);
     }
     refresh();
     if (keepScroll) el.scrollTop = top;
@@ -112,7 +130,9 @@ export function createStylePanel(app) {
         }
       }
     });
-    pills.append(add, h("datalist", { id: "of-known-classes" }, ws.model.classNames().map((c) => h("option", { value: c }))));
+    const known = h("datalist", { id: "of-known-classes" });
+    add.addEventListener("focus", () => known.replaceChildren(...ws.model.classNames().map((c) => h("option", { value: c }))));
+    pills.append(add, known);
     wrap.append(pills);
     const where = target.selector ? `${target.selector}` : ws.styleSelector === "" ? "this element (inline)" : "this element — a class is created on your first change";
     const note = h("div.of-selector__note", h("span", t("Editing {where}", { where })), h("span.of-bpchip", `${target.bp.label}${target.bp.media ? ` · ${target.bp.media.replace(/[()]/g, "")}` : ""}`));
@@ -228,10 +248,11 @@ export function createStylePanel(app) {
     const cur = ws?.current();
     const target = cur && ws.styleTarget();
     if (!cur) return build();
-    const key = `${cur.el.id}|${target.selector}|${target.bp.id}`;
-    if (key !== builtFor) return build(true);
+    if (keyFor(cur, target) !== builtFor) return build(true);
     refresh();
   });
+
+  const afterTyping = debounce(softRefresh, 150);
 
   app.on("codeui", bind);
   app.on("studio", bind);
@@ -545,12 +566,8 @@ function fontFamilyControl(def, ctx) {
     set(info, extra) {
       const i = info(def.prop);
       state = i.state;
-      const names = new Set();
-      for (const p of extra.target ? ctx.ws.model.cssFiles() : []) {
-        for (const r of ctx.ws.model.css(p).rules) if (r.type === "at" && r.name === "font-face") for (const d of r.decls) if (d.prop === "font-family") names.add(d.value.replace(/["']/g, "").trim());
-      }
-      projectFonts = [...names];
-      fill();
+      const fonts = extra.target ? ctx.ws.model.fontFaces() : [];
+      if (!sel.options.length || fonts.join("\n") !== projectFonts.join("\n")) (projectFonts = [...fonts]), fill();
       const v = trimVal(i.value).replace(/\s*!important$/, "");
       if (v && ![...sel.options].some((o) => o.value === v)) sel.append(h("option", { value: v }, v.split(",")[0].replace(/["']/g, "")));
       sel.value = v;

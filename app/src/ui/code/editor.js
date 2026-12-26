@@ -67,6 +67,7 @@ export class CodeEditors extends Emitter {
     this.open = []; // tab order
     this.active = null;
     this.view = null;
+    this.checked = new Map(); // path -> { text, list }: the problems of a file, as long as it has this text
     this.steps = new Map(); // path -> ChangeDesc of the edit that is about to reach the project (takeChanges)
     this.placing = 0; // > 0 while the app moves the caret (openFile, select): "cursor" events then say `placed`
     this.wrap = new CM.Compartment();
@@ -101,6 +102,7 @@ export class CodeEditors extends Emitter {
       if (origin !== "editor" && origin !== "visual") this.#syncFromProject(path, origin);
     });
     web.on("tree", (ev) => {
+      for (const p of this.checked.keys()) if (!web.has(p)) this.checked.delete(p);
       if (ev.kind === "remove") for (const p of ev.paths) this.close(p, true);
       else if (ev.kind === "rename") for (const [from, to] of ev.pairs) this.#renamed(from, to);
     });
@@ -415,20 +417,30 @@ export class CodeEditors extends Emitter {
 
   // ------------------------------------------------------------ diagnostics
 
-  /** Problems of one file: parser diagnostics for HTML/CSS plus syntax errors from the language parser. */
+  /** Problems of one file: parser diagnostics for HTML/CSS plus syntax errors from the language parser. Kept until the text changes. */
   diagnosticsFor(path) {
     const text = this.web.text(path);
     if (text == null) return [];
+    const hit = this.checked.get(path);
+    if (hit?.text === text) return hit.list;
+    const { list, done } = this.#check(path, text);
+    if (done) this.checked.set(path, { text, list });
+    return list;
+  }
+  #check(path, text) {
     const lang = languageOf(path);
+    let done = true;
     const out = [];
     if (lang === "html") for (const d of this.model.html(path).errors) out.push(d);
     else if (lang === "css") for (const d of this.model.css(path).errors) out.push(d);
     if (lang === "javascript" || lang === "json" || lang === "css" || lang === "html") {
-      const st = this.stateFor(path);
+      // a file without a tab gets a state for this check only: a full editor state per file of the project fills the memory
+      const st = this.states.get(path) || CM.EditorState.create({ doc: text, extensions: languageSupport(path) });
       if (st) {
         try {
           // an incomplete parse (time budget) ends in a zero-length error node: only trust finished parses
           const tree = CM.ensureSyntaxTree(st, st.doc.length, 400);
+          done = !!tree;
           let n = 0;
           (tree || CM.syntaxTree(st)).iterate({
             enter: (node) => {
@@ -445,18 +457,30 @@ export class CodeEditors extends Emitter {
         }
       }
     }
-    return out;
+    return { list: out, done };
   }
 
+  /** The files that can have problems. */
+  checkable() {
+    return this.web.paths.filter((p) => ["html", "css", "javascript", "json"].includes(languageOf(p)) && this.web.isText(p));
+  }
   /** Problems of every code file in the project: [{path, severity, message, start, end}] */
   allProblems() {
-    const out = [];
-    for (const p of this.web.paths) {
-      const lang = languageOf(p);
-      if (!["html", "css", "javascript", "json"].includes(lang) || !this.web.isText(p)) continue;
-      for (const d of this.diagnosticsFor(p)) out.push({ ...d, path: p });
+    return this.checkable().flatMap((p) => this.diagnosticsFor(p).map((d) => ({ ...d, path: p })));
+  }
+  /** Checks the changed files in pieces of a few milliseconds, so typing goes on meanwhile. False: `alive()` said stop. */
+  async checkInPieces(alive) {
+    let since = performance.now();
+    for (const p of this.checkable()) {
+      if (this.checked.get(p)?.text === this.web.text(p)) continue;
+      if (performance.now() - since > 8) {
+        await new Promise((r) => setTimeout(r, 0));
+        if (!alive()) return false;
+        since = performance.now();
+      }
+      if (this.web.isText(p)) this.diagnosticsFor(p);
     }
-    return out;
+    return true;
   }
 
   // ------------------------------------------------------------ tabs and activation

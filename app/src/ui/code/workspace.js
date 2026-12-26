@@ -202,7 +202,7 @@ export class CodeWorkspace extends Emitter {
     this.preview.layout();
     this.#syncDocMode();
     this.preview.on("built", () => this.problemsSoon());
-    this.computeProblems();
+    this.problemsSoon();
     this.emit("built");
   }
 
@@ -393,9 +393,10 @@ export class CodeWorkspace extends Emitter {
     this.opening = null;
     if (this.view === "design") this.setView("split");
     this.#keepPage = !!opts.keepPage;
+    this.#followed = null;
     try {
       this.editors.openFile(path, opts);
-      this.#followActive(path); // also when the file was already active (no event)
+      if (this.#followed !== path) this.#followActive(path); // the file was already active: no event
     } finally {
       this.#keepPage = false;
     }
@@ -404,8 +405,10 @@ export class CodeWorkspace extends Emitter {
     return this.activateFile(path, opts);
   }
   #keepPage = false;
+  #followed = null; // the file #followActive ran for last
   #followActive(path) {
     if (!path || !this.web || !this.explorer) return;
+    this.#followed = path;
     this.explorer.reveal(path);
     const page = previewPageFor(path, { pages: this.web.pages(), current: this.preview.page, keepPage: this.#keepPage });
     if (page) this.showPage(page, { follow: false });
@@ -476,6 +479,7 @@ export class CodeWorkspace extends Emitter {
   }
 
   selectElement(id, { reveal = true, scroll = false, source = "ui" } = {}) {
+    clearTimeout(this.#caretTimer); // a choice made meanwhile counts, not the caret of the last edit
     const file = this.page;
     const parsed = file ? this.model.html(file) : null;
     const el = id != null ? parsed?.elements[id] : null;
@@ -587,15 +591,19 @@ export class CodeWorkspace extends Emitter {
   }
 
   #onText() {
-    // keep the selection attached to the same element across edits
-    if (this.selection) this.current();
+    // the selection stays on its element through its mark (element-trail.js), looked up when somebody asks
     this.problemsSoon();
     this.emit("project");
   }
-  problemsSoon = debounce(() => this.computeProblems(), 600);
+  /** After a pause in the edits, in pieces: a project can have thousands of files. */
+  problemsSoon = debounce(async () => {
+    const run = (this.#checking = {});
+    if (await this.editors.checkInPieces(() => this.#checking === run)) this.computeProblems();
+  }, 600);
+  #checking = null;
   _problems = [];
 
-  /** Re-collects parser/syntax problems of every file and missing references found while building the preview. */
+  /** At once: re-collects parser/syntax problems of every file and missing references found while building the preview. */
   computeProblems() {
     const out = this.editors.allProblems();
     for (const d of this.preview.last?.diagnostics || []) if (this.web.has(d.file)) out.push({ ...d, path: d.file });

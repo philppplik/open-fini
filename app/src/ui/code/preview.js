@@ -108,7 +108,8 @@ export class PreviewPane extends Emitter {
 
     this.web.on("text", ({ path, origin }) => {
       this.dirtyFiles.add(path);
-      this.#scheduleBuild(origin === "visual" ? 30 : 220);
+      // a style is swapped in the page as it stands; markup and scripts wait for a pause in the typing
+      this.#scheduleBuild(origin === "visual" ? 30 : /\.css$/i.test(path) ? 60 : 220);
     });
     // contents of a folder on disk arrive when the page asks for them (core/web-disk.js)
     this.web.on("load", ({ paths }) => paths.some((p) => this.web.asked.delete(p)) && (this.dirtyFiles.add("*"), this.#scheduleBuild(80)));
