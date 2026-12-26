@@ -64,6 +64,9 @@ Pictures, videos, music and sounds from free providers in the Assets panel of ev
 RAW files, light and color at a professional level and a library over folders on disk, as a mode in Pixel, are planned in
 [concepts/photo-raw.md](concepts/photo-raw.md).
 
+How we find out what helps AI models and people, with sixteen checked tasks, a baseline of the tool search and a short test with real people, is described in
+[concepts/field-research.md](concepts/field-research.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
