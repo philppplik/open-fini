@@ -1,5 +1,6 @@
 // Global command palette (Ctrl/Cmd+K or F1): every registered command, fuzzy search, shortcuts, recent commands and
 // studio-aware ranking. Lists the commands that can run right now. Ranking lives in command-search.js.
+import { t } from "../i18n/index.js";
 import { h, empty, prettyShortcut, uid as makeUid } from "../core/util.js";
 import { STUDIOS } from "../studios/index.js";
 import { rankCommands, pushRecent } from "./command-search.js";
@@ -36,10 +37,10 @@ export function openCommandPalette(app, initial = "") {
   }
   const previous = document.activeElement;
   const uid = makeUid("of-cp");
-  const input = h("input.of-palette__input", { type: "text", value: initial, spellcheck: false, autocomplete: "off", role: "combobox", "aria-expanded": "true", "aria-controls": `${uid}-list`, "aria-autocomplete": "list", "aria-label": "Search commands", placeholder: "Type a command…" });
-  const list = h("div.of-palette__list", { role: "listbox", id: `${uid}-list`, "aria-label": "Commands" });
-  const foot = h("div.of-palette__foot", h("span", h("kbd", "↑↓"), " navigate"), h("span", h("kbd", "Enter"), " run"), h("span", h("kbd", "Esc"), " close"));
-  const box = h("div.of-palette__box", { role: "dialog", "aria-modal": "true", "aria-label": "Command palette" }, input, list, foot);
+  const input = h("input.of-palette__input", { type: "text", value: initial, spellcheck: false, autocomplete: "off", role: "combobox", "aria-expanded": "true", "aria-controls": `${uid}-list`, "aria-autocomplete": "list", "aria-label": t("Search commands"), placeholder: t("Type a command…") });
+  const list = h("div.of-palette__list", { role: "listbox", id: `${uid}-list`, "aria-label": t("Commands") });
+  const foot = h("div.of-palette__foot", h("span", h("kbd", "↑↓"), " ", t("navigate")), h("span", h("kbd", "Enter"), " ", t("run")), h("span", h("kbd", "Esc"), " ", t("close")));
+  const box = h("div.of-palette__box", { role: "dialog", "aria-modal": "true", "aria-label": t("Command palette") }, input, list, foot);
   const back = h("div.of-palette", box);
   const entries = paletteEntries(app);
   let items = [];
@@ -47,18 +48,18 @@ export function openCommandPalette(app, initial = "") {
 
   function paint() {
     empty(list);
-    if (!items.length) list.append(h("div.of-empty", input.value ? "No matching command" : "Nothing to run right now"));
+    if (!items.length) list.append(h("div.of-empty", input.value ? t("No matching command") : t("Nothing to run right now")));
     let lastSection = null;
     items.forEach((it, i) => {
-      const heading = input.value.trim() ? null : it.recent ? "Recent" : it.section;
-      if (heading && heading !== lastSection) list.append(h("div.of-palette__section", { role: "presentation" }, heading));
+      const heading = input.value.trim() ? null : it.recent ? t("Recent") : it.section;
+      if (heading && heading !== lastSection) list.append(h("div.of-palette__section", { role: "presentation" }, t(heading)));
       lastSection = heading;
       const ent = entries.find((e) => e.id === it.id);
       const icon = ent?.icon;
       const row = h("div.of-palette__item", { role: "option", id: `${uid}-${i}`, class: i === sel ? "active" : "", "aria-selected": String(i === sel) },
         icon ? h("sl-icon", { name: icon.includes(":") ? icon.split(":")[1] : icon, library: icon.startsWith("of:") ? "of" : undefined }) : h("span.of-palette__sp"),
         h("span.of-palette__label", it.label),
-        input.value.trim() ? h("span.of-palette__tag", it.section) : null,
+        input.value.trim() ? h("span.of-palette__tag", t(it.section)) : null,
         it.shortcut ? h("span.of-palette__hint", prettyShortcut(it.shortcut)) : null);
       row.addEventListener("pointermove", () => sel !== i && setSel(i, false));
       row.addEventListener("click", () => choose(i));

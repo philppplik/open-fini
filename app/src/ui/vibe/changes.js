@@ -22,6 +22,7 @@
 //   - Binary values (pixel canvases, image bytes) are never serialized: pixel/image layers record their render
 //     revision instead, so a pixel change shows up as "pixels changed" (thumbnails only).
 //   - Text files above MAX_DIFF_CHARS are reported as tooLarge (no line diff), never diffed.
+import { t } from "../../i18n/index.js";
 import { diffBlocks, splitLines } from "../../engine/git/diff.js";
 
 export const MAX_PROP_JSON = 20000;
@@ -124,7 +125,7 @@ function fmt(key, v) {
   if (key === "stroke" && v && typeof v === "object") return `${colorOf(v) || "stroke"} ${num(v.width)} px`;
   const c = colorOf(v);
   if (c) return c;
-  if (Array.isArray(v)) return `${v.length} item${v.length === 1 ? "" : "s"}`;
+  if (Array.isArray(v)) return t("{n, plural, one {# item} other {# items}}", { n: v.length });
   return "changed";
 }
 const decompose = (m) => {
@@ -342,6 +343,6 @@ export function statOf(set) {
 export function badgeText(st) {
   const parts = [];
   if (st.add || st.del) parts.push(`+${st.add} −${st.del}`);
-  if (st.layers) parts.push(`${st.layers} layer${st.layers === 1 ? "" : "s"}`);
+  if (st.layers) parts.push(t("{n, plural, one {# layer} other {# layers}}", { n: st.layers }));
   return parts.join(" · ");
 }

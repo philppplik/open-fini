@@ -1,5 +1,6 @@
 // Editing operations on the document/selection. Used by tools, menus, panels and shortcuts.
 // Every function groups its changes into one undoable step.
+import { t } from "../i18n/index.js";
 import { clone, uid } from "./util.js";
 import { createNode, shapeGeometry, isShape, localBounds, worldMatrix, solid, defaultStroke, walk, remapLinks } from "./nodes.js";
 import { mul, invert, translate, scaleAbout, apply, ident, rectUnion, rectTransform, isIdentity } from "./math.js";
@@ -7,6 +8,8 @@ import { pageBounds, pageBoundsOf, nudge } from "./transform.js";
 import { transformPath, pathToData } from "../engine/vector/path.js";
 
 export const LABELS = { rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", star: "Star", path: "Curve", text: "Text", image: "Image", pixel: "Pixel Layer", group: "Group", adjust: "Adjustment" };
+/** Whether a layer still has the name it got when it was made (English or in the language of the interface). */
+export const isDefaultName = (name, type) => name === LABELS[type] || name === t(LABELS[type]);
 
 // ---------------------------------------------------------------- creation
 
@@ -97,7 +100,7 @@ export function groupSelection(app, { name } = {}) {
   doc.tx("Group", () => {
     const sorted = nodes.slice().sort((a, b) => (a._parent === parent ? a._parent.children.indexOf(a) : 1e9) - (b._parent === parent ? b._parent.children.indexOf(b) : 1e9));
     const topIndex = Math.max(...sorted.map((n) => (n._parent === parent ? parent.children.indexOf(n) : 0)));
-    group = createNode("group", { name: name || "Group" });
+    group = createNode("group", { name: name || t("Group") });
     doc.insert(group, parent, topIndex + 1);
     for (const n of sorted) reparent(doc, n, group, group.children.length);
   });
@@ -279,7 +282,7 @@ export function convertToCurves(app, nodes = topLevelSelection(app)) {
   doc.tx("Convert to Curves", () => {
     for (const n of targets) {
       const path = clone(shapeGeometry(n));
-      const keep = { path, rule: n.rule || "nonzero", type: "path", name: n.name === LABELS[n.type] ? "Curve" : n.name };
+      const keep = { path, rule: n.rule || "nonzero", type: "path", name: isDefaultName(n.name, n.type) ? t("Curve") : n.name };
       doc.set(n, keep);
       for (const k of ["w", "h", "r", "sides", "points", "ratio", "cr"]) if (n[k] !== undefined) doc.set(n, { [k]: undefined });
     }
@@ -295,7 +298,7 @@ export async function booleanOp(app, op) {
   const doc = app.doc;
   const nodes = topLevelSelection(app).filter(isShape);
   if (nodes.length < 2) {
-    app.toast("Select at least two shapes first.", "warning");
+    app.toast(t("Select at least two shapes first."), "warning");
     return false;
   }
   const ordered = nodes.slice().sort(compareOrder); // bottom → top
@@ -309,7 +312,7 @@ export async function booleanOp(app, op) {
   const { booleanPaths } = await loadBoolean();
   const results = booleanPaths(op, items);
   if (!results.length) {
-    app.toast("The result is empty.", "warning");
+    app.toast(t("The result is empty."), "warning");
     return false;
   }
   const created = [];
@@ -355,7 +358,7 @@ export async function expandStrokeOp(app) {
   const doc = app.doc;
   const nodes = topLevelSelection(app).filter((n) => isShape(n) && n.stroke && n.stroke.width > 0);
   if (!nodes.length) {
-    app.toast("Select a shape with a stroke.", "warning");
+    app.toast(t("Select a shape with a stroke."), "warning");
     return false;
   }
   const { expandStroke } = await loadBoolean();

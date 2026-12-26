@@ -1,7 +1,8 @@
 // PowerPoint (.pptx / .ppsx / .potx) reader and writer for the Presentation app. Pure (no DOM); uses the Office
 // engine's hardened ZIP access and tolerant XML parser. Best effort by design (docs/office-slides.md ▸ Fidelity):
 // slides, text boxes and placeholders (with layout/master position inheritance), basic shapes, pictures, tables,
-// solid backgrounds and picture backgrounds, speaker notes, fade/push transitions, hidden slides, the theme's colors
+// backgrounds, looks (drawingml.js: gradients, transparency, shadows, dashes, arrowheads, crops, freeforms), groups,
+// graphics of masters and layouts, sections, speaker notes, transitions, hidden slides, the theme's colors
 // and fonts, mixed run formatting (spans), list levels, charts (chart-xml.js) and footer placeholders (the deck footer
 // with its date field) are read; comments (comments.js) are read; SmartArt, media and animations are dropped. Everything simplified or
 // dropped is listed in the import report.
@@ -12,10 +13,12 @@
 import { readZip, writeZip, text as zipText } from "../../engine/office/zip.js";
 import { parseXml, child, children, find, findAll, attr, esc, escAttr } from "../../engine/office/xml.js";
 import { sniffImage, imageSize } from "../../engine/office/media.js";
-import { normalizeDeck, layoutOf, layoutPh, newId, spanSegments } from "./model.js";
+import { normalizeDeck, layoutOf, layoutPh, LAYOUTS, newId, sectionsOf, spanSegments } from "./model.js";
 import { pptxTiming, readPptxAnims } from "./anim-io.js";
 import { pptxCommentFiles, readPptxComments } from "./comments.js";
 import { pptxChartXml, readPptxChart } from "./chart-xml.js";
+import * as X from "./drawingml.js";
+import { inkOn } from "./look.js";
 
 
 const EMU = 9525; // per px
@@ -87,7 +90,6 @@ function resolvePath(base, target) {
 
 const PH_ROLE = { title: "title", ctrTitle: "title", subTitle: "subtitle", body: "body", obj: "body" };
 const LAYOUT_TYPE = { title: "title", obj: "title-content", tx: "title-content", secHead: "section", twoObj: "two-content", twoTxTwoObj: "two-content", titleOnly: "title-only", blank: "blank" };
-const PRST = { rect: "rect", roundRect: "roundRect", ellipse: "ellipse", triangle: "triangle", diamond: "diamond", rightArrow: "arrow", line: "line", straightConnector1: "line" };
 
 /**
  * Reads a PowerPoint package into a normalized deck.
@@ -154,7 +156,7 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
     if (!p) return null;
     if (phInfo.has(p)) return phInfo.get(p);
     const doc = xml(p);
-    const out = { byType: {}, byIdx: {}, sizes: {}, bg: null, type: attr(doc?.children.find((c) => typeof c !== "string"), "type") || null };
+    const out = { byType: {}, byIdx: {}, sizes: {}, bg: null, type: attr(doc?.children.find((c) => typeof c !== "string"), "type") || null, name: attr(find(doc, "cSld"), "name") || "" };
     phInfo.set(p, out);
     for (const sp of findAll(find(doc, "spTree"), "sp")) {
       const ph = find(child(sp, "nvSpPr"), "ph");
@@ -178,6 +180,8 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
     if (!bg) return null;
     const pr = child(bg, "bgPr");
     if (pr) {
+      const gradient = X.readGradient(child(pr, "gradFill"), (g) => colorIn(g, scheme));
+      if (gradient) return { gradient };
       const c = colorIn(child(pr, "solidFill"), scheme) || colorIn(find(child(pr, "gradFill"), "gs"), scheme);
       if (c) return { color: c };
       const blip = find(child(pr, "blipFill"), "blip");
@@ -193,8 +197,25 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
     return c ? { color: c } : null;
   };
 
+  // graphics of a master or layout (everything that is not a placeholder)
+  const graphics = new Map();
+  const graphicsOf = (p) => {
+    if (!p) return [];
+    if (!graphics.has(p)) graphics.set(p, readTree(find(xml(p), "spTree"), { scheme, rels: rels(p), mediaFor, report, L: { byType: {}, byIdx: {}, sizes: {} }, Mst: info(p), bodies: 0, xml, graphics: true }, null));
+    return graphics.get(p).map(({ sp, ...e }) => ({ ...e }));
+  };
+  const rootOf = (doc) => doc?.children.find((c) => typeof c !== "string");
+  const shows = (p) => attr(rootOf(xml(p)), "showMasterSp") !== "0";
+  // sections by the id of their first slide
+  const sections = new Map();
+  for (const s of findAll(find(pres, "sectionLst"), "section")) {
+    const first = attr(find(s, "sldId"), "id");
+    if (first && attr(s, "name") !== NO_SECTION) sections.set(first, attr(s, "name"));
+  }
   const slides = [];
   const slidePaths = [];
+  const used = new Set(); // masters
+  const masterOf = [];
   let animated = 0;
   const footer = {}; // date, autoDate, dateFormat, text, number from the slides' footer placeholders (first one wins)
   const sldIds = children(find(pres, "sldIdLst"), "sldId");
@@ -219,24 +240,27 @@ export function readPptx(bytes, { report, comments = [] } = {}) {
       }
     }
     // transition
-    const tr = find(doc, "transition");
-    let transition = { type: "none", duration: 0.5 };
-    if (tr) {
-      const kind = children(tr).map((c) => c.local)[0];
-      const spd = { slow: 1, med: 0.75, fast: 0.5 }[attr(tr, "spd")] || 0.5;
-      const dur = Number(attr(tr, "dur")) / 1000;
-      transition = { type: kind === "fade" || kind === "dissolve" ? "fade" : kind ? "slide" : "none", duration: Number.isFinite(dur) && dur > 0 ? dur : spd };
-      if (kind && !["fade", "push", "wipe", "cover", "pull", "split", "dissolve"].includes(kind)) report?.flattened("Some slide transitions became a simple slide-in.");
-    }
+    const { transition, simplified } = X.readTransition(doc);
+    if (simplified) report?.flattened("Some slide transitions became a simpler one.");
     for (const e of elements) e.id = newId();
     const anims = readPptxAnims(doc, { target: (sp) => elements.filter((e) => e.sp.includes(sp)).map((e) => e.id), size, report });
     animated += anims.length;
     const bg = backgroundOf(doc, path) || L.bg || Mst.bg;
     slidePaths.push(path);
-    slides.push({ id: newId("s"), layout: LAYOUT_TYPE[L.type] || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, anims, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
+    if (shows(path)) elements.unshift(...graphicsOf(layoutPath).map((e) => ({ ...e, id: newId() })));
+    if (masterPath) used.add(masterPath);
+    masterOf.push(shows(path) && (!layoutPath || shows(layoutPath)) ? masterPath : null);
+    const section = sections.get(attr(sid, "id"));
+    slides.push({ ...(section ? { section } : {}), id: newId("s"), layout: LAYOUT_TYPE[L.type] || LAYOUTS.find((l) => LAYOUT_XML_TYPE[l.id] === "cust" && l.name === L.name)?.id || (elements.some((e) => e.ph === "body") ? "title-content" : elements.some((e) => e.ph === "title") ? "title-only" : "blank"), background: bg, elements, notes, transition, anims, ...(attr(root, "show") === "0" ? { hidden: true } : {}) });
   }
+  // the graphics of the only master stay on the deck's master; with several masters they go onto their slides
+  const single = used.size === 1 ? graphicsOf([...used][0]) : [];
+  slides.forEach((s, i) => {
+    if (used.size > 1) s.elements.unshift(...graphicsOf(masterOf[i]).map((e) => ({ ...e, id: newId() })));
+    else if (single.length && !masterOf[i]) s.hideMaster = true;
+  });
   const core = xml("docProps/core.xml");
-  const deck = normalizeDeck({ size, theme, meta: { title: (find(core, "title") && textOfEl(find(core, "title"))) || "" }, slides, media, master: { footer } });
+  const deck = normalizeDeck({ size, theme, meta: { title: (find(core, "title") && textOfEl(find(core, "title"))) || "" }, slides, media, master: { footer, elements: single } });
   comments.push(...readPptxComments({ deck, slidePaths, relsOf: rels, xml }));
   if (comments.length) report?.kept(`${comments.length} comment${comments.length === 1 ? "" : "s"} with replies`);
   if (animated) report?.kept("Object animations with their order and timing");
@@ -269,8 +293,13 @@ function readTree(tree, ctx, map) {
         const rid = attr(find(child(n, "blipFill"), "blip"), "r:embed");
         const target = rid && ctx.rels[rid];
         const id = target && ctx.mediaFor(target.path);
-        if (id && xf) out.push({ type: "image", media: id, ...place(xfrmBox(xf)) });
-        if (find(child(n, "blipFill"), "srcRect")) ctx.report?.flattened("Picture cropping was not kept (pictures show uncropped).");
+        if (id && xf) {
+          const pr = child(n, "spPr");
+          const own = xfrmBox(xf);
+          const g = X.readGeometry(pr, own);
+          const fade = attr(find(find(child(n, "blipFill"), "blip"), "alphaModFix"), "amt");
+          out.push({ type: "image", media: id, ...place(own), crop: X.readSrcRect(child(n, "blipFill")), ...(g.shape !== "path" ? { mask: g.shape, radius: g.radius } : {}), ...strokeOf(pr, null, ctx), shadow: X.readShadow(pr), ...(fade != null ? { opacity: Number(fade) / 100000 } : {}) });
+        }
         if (find(n, "videoFile") || find(n, "audioFile")) ctx.report?.dropped("Audio and video were left out (their poster pictures are kept).");
       } else if (n.local === "graphicFrame") {
         const tbl = find(n, "tbl");
@@ -282,16 +311,31 @@ function readTree(tree, ctx, map) {
         else if (tbl && xf) {
           const rows = children(tbl, "tr").map((tr) => children(tr, "tc").map((tc) => readText(child(tc, "txBody"), ctx).text));
           const first = find(tbl, "rPr");
-          out.push({ type: "table", rows, ...place(xfrmBox(xf)), style: { size: Number(attr(first, "sz")) / 100 || 14 }, header: attr(find(tbl, "tblPr"), "firstRow") !== "0" });
+          out.push({ type: "table", rows, ...place(xfrmBox(xf)), style: { size: Number(attr(first, "sz")) / 100 || 14 }, header: attr(find(tbl, "tblPr"), "firstRow") !== "0", ...tableLines(tbl, ctx) });
         } else ctx.report?.dropped("Charts, SmartArt and embedded objects were left out.");
       } else if (n.local === "grpSp") {
         const xf = find(child(n, "grpSpPr"), "xfrm");
         const off = child(xf, "off"), ext = child(xf, "ext"), chOff = child(xf, "chOff"), chExt = child(xf, "chExt");
         const sx = px(attr(chExt, "cx")) ? px(attr(ext, "cx")) / px(attr(chExt, "cx")) : 1;
         const sy = px(attr(chExt, "cy")) ? px(attr(ext, "cy")) / px(attr(chExt, "cy")) : 1;
-        const inner = (b) => place({ ...b, x: px(attr(off, "x")) + (b.x - px(attr(chOff, "x"))) * sx, y: px(attr(off, "y")) + (b.y - px(attr(chOff, "y"))) * sy, w: b.w * sx, h: b.h * sy });
-        out.push(...readTree(n, ctx, inner));
-        ctx.report?.flattened("Grouped objects were ungrouped.");
+        const G = xf ? xfrmBox(xf) : { rot: 0 };
+        const turn = ((G.rot || 0) * Math.PI) / 180, gx = G.x + G.w / 2, gy = G.y + G.h / 2;
+        const inner = (b) => {
+          const w = b.w * sx, h = b.h * sy;
+          let cx = px(attr(off, "x")) + (b.x - px(attr(chOff, "x"))) * sx + w / 2 - gx, cy = px(attr(off, "y")) + (b.y - px(attr(chOff, "y"))) * sy + h / 2 - gy;
+          let { rot = 0, flipH = false, flipV = false } = b;
+          if (G.flipH) (cx = -cx), (flipH = !flipH), (rot = -rot);
+          if (G.flipV) (cy = -cy), (flipV = !flipV), (rot = -rot);
+          const x = cx * Math.cos(turn) - cy * Math.sin(turn), y = cx * Math.sin(turn) + cy * Math.cos(turn);
+          return place({ ...b, x: gx + x - w / 2, y: gy + y - h / 2, w, h, rot: (((rot + (G.rot || 0)) % 360) + 360) % 360, flipH, flipV });
+        };
+        const inside = readTree(n, ctx, xf ? inner : map);
+        if (map) ctx.report?.flattened("Groups inside groups became one group.");
+        else if (inside.length > 1) {
+          const group = newId("g");
+          for (const e of inside) e.group = group;
+        }
+        out.push(...inside);
       } else if (n.local === "AlternateContent") {
         const pick = child(n, "Fallback") || child(n, "Choice");
         out.push(...readTree(pick, ctx, map));
@@ -300,15 +344,36 @@ function readTree(tree, ctx, map) {
       ctx.report?.dropped("An object that could not be read was left out.");
     }
     // the file's shape ids (own and groups'), which animations refer to
-    const id = attr(find(n, "cNvPr"), "id");
-    for (const e of out.slice(before)) e.sp = [...(e.sp || []), id];
+    const nv = find(n, "cNvPr");
+    const twin = /^!!(.+)/.exec(attr(nv, "name") || "")?.[1]; // the name morph pairs objects by
+    for (const e of out.slice(before)) {
+      e.sp = [...(e.sp || []), attr(nv, "id")];
+      if (twin && n.local !== "grpSp") e.twin = twin;
+    }
   }
   return out;
+}
+
+/** Outline color, width and dashes of an object. */
+function strokeOf(spPr, style, ctx) {
+  const ln = child(spPr, "ln");
+  const stroke = ln && child(ln, "noFill") ? null : colorIn(child(ln, "solidFill"), ctx.scheme) || (style ? colorIn(child(style, "lnRef"), ctx.scheme) : null);
+  return { stroke, strokeWidth: !stroke ? 0 : ln && attr(ln, "w") ? Math.max(0.5, Number(attr(ln, "w")) / EMU) : 1, dash: stroke ? X.readDash(ln) : null };
+}
+
+/** Lines and fill of a table by a cell of its body: { stroke, grid, fill }. */
+function tableLines(tbl, ctx) {
+  const pr = child(children(children(tbl, "tr").at(-1), "tc")[0], "tcPr");
+  const side = (n) => child(pr, n);
+  if (!side("lnL") || !side("lnB")) return {};
+  const none = (n) => !!child(side(n), "noFill");
+  return { stroke: colorIn(child(side("lnB"), "solidFill"), ctx.scheme), grid: !none("lnL") ? null : none("lnB") ? "none" : "rows", fill: colorIn(child(pr, "solidFill"), ctx.scheme) };
 }
 
 function readShape(sp, ctx, place) {
   const nv = child(sp, "nvSpPr") || child(sp, "nvCxnSpPr");
   const ph = find(nv, "ph");
+  if (ph && ctx.graphics) return null;
   const spPr = child(sp, "spPr");
   const xf = find(spPr, "xfrm");
   let role = null;
@@ -335,20 +400,22 @@ function readShape(sp, ctx, place) {
     box ||= (idx != null && (ctx.L.byIdx[idx] || ctx.Mst.byIdx[idx])) || ctx.L.byType[t] || ctx.Mst.byType[t] || ctx.L.byType[t === "ctrTitle" ? "title" : t] || ctx.Mst.byType[t === "ctrTitle" ? "title" : t === "subTitle" ? "body" : t] || null;
   }
   if (!box) return null;
-  const geom = child(spPr, "prstGeom");
-  const prst = attr(geom, "prst") || (child(spPr, "custGeom") ? "cust" : "rect");
-  const shape = PRST[prst] || "rect";
-  if (!PRST[prst]) ctx.report?.flattened("Shapes without a simple equivalent (custom outlines, callouts, stars …) became rectangles.");
+  const geometry = X.readGeometry(spPr, box);
+  const { shape } = geometry;
+  box = geometry.box;
+  if (!geometry.known) ctx.report?.flattened("Shapes without an equivalent became rectangles.");
   const style = child(sp, "style");
+  const gradient = X.readGradient(child(spPr, "gradFill"), (g) => colorIn(g, ctx.scheme));
   const fillEl = child(spPr, "solidFill") || find(child(spPr, "gradFill"), "gs");
-  if (child(spPr, "gradFill")) ctx.report?.flattened("Gradient fills became solid colors.");
   const fill = child(spPr, "noFill") ? null : colorIn(fillEl, ctx.scheme) || (style && !ph ? colorIn(child(style, "fillRef"), ctx.scheme) : null);
-  const ln = child(spPr, "ln");
-  const stroke = ln && child(ln, "noFill") ? null : colorIn(child(ln, "solidFill"), ctx.scheme) || (style ? colorIn(child(style, "lnRef"), ctx.scheme) : null);
-  const strokeWidth = ln && attr(ln, "w") ? Math.max(0.5, Number(attr(ln, "w")) / EMU) : stroke ? 1 : 0;
+  const line = strokeOf(spPr, style, ctx);
+  const faded = gradient?.stops[0].alpha;
+  const even = faded != null && gradient.stops.every((s) => s.alpha === faded); // the whole object is see-through
+  if (even) for (const s of gradient.stops) delete s.alpha;
+  const opacity = gradient ? (even ? faded : 1) : fill ? X.readAlpha(fillEl) : line.stroke ? X.readAlpha(child(child(spPr, "ln"), "solidFill")) : X.readAlpha(find(child(sp, "txBody"), "solidFill"));
   const tx = readText(child(sp, "txBody"), ctx, role);
-  const isText = !!ph || attr(find(nv, "cNvSpPr"), "txBox") === "1" || (shape === "rect" && !fill && !stroke);
-  return { type: isText && shape === "rect" ? "text" : "shape", shape, ...(role ? { ph: role } : {}), ...place(box), fill, stroke, strokeWidth: stroke ? strokeWidth : 0, text: tx.text, ...(tx.spans ? { spans: tx.spans } : {}), ...(tx.levels ? { levels: tx.levels } : {}), style: tx.style };
+  const isText = !!ph || attr(find(nv, "cNvSpPr"), "txBox") === "1" || (shape === "rect" && !fill && !line.stroke);
+  return { type: isText && shape === "rect" ? "text" : "shape", shape, ...(role ? { ph: role } : {}), ...place(box), fill, ...line, ...(gradient ? { gradient } : {}), ...(geometry.path ? { path: geometry.path } : {}), radius: geometry.radius, ends: X.readEnds(child(spPr, "ln")), shadow: X.readShadow(spPr), opacity, text: tx.text, ...(tx.spans ? { spans: tx.spans } : {}), ...(tx.levels ? { levels: tx.levels } : {}), style: tx.style };
 }
 
 const ALIGN = { l: "left", ctr: "center", r: "right", just: "justify", dist: "justify" };
@@ -440,8 +507,10 @@ const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const emu = (v) => Math.round((Number(v) || 0) * EMU);
 const hex = (c) => String(c || "#000000").slice(1).toUpperCase();
 const MEDIA_EXT = { "image/png": "png", "image/jpeg": "jpeg", "image/gif": "gif", "image/svg+xml": "svg", "image/webp": "webp" };
-const LAYOUT_XML_TYPE = { title: "title", "title-content": "obj", section: "secHead", "two-content": "twoObj", "title-only": "titleOnly", blank: "blank" };
-const PRST_OUT = { rect: "rect", roundRect: "roundRect", ellipse: "ellipse", triangle: "triangle", diamond: "diamond", arrow: "rightArrow", line: "line" };
+const LAYOUT_XML_TYPE = { title: "title", "title-content": "obj", section: "secHead", "two-content": "twoObj", "title-only": "titleOnly", "picture-right": "cust", "picture-left": "cust", quote: "cust", blank: "blank" };
+const SECTIONS = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
+const P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+const NO_SECTION = "Default Section"; // PowerPoint's own name for the slides before the first section
 
 const relsXml = (list) => `${HEAD}<Relationships xmlns="${PKG}">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${escAttr(target)}"/>`).join("")}</Relationships>`;
 
@@ -454,7 +523,7 @@ const GRP = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:n
 const xfrm = (e, tag = "a:xfrm") => `<${tag}${e.rot ? ` rot="${Math.round(e.rot * 60000)}"` : ""}${e.flipH ? ' flipH="1"' : ""}${e.flipV ? ' flipV="1"' : ""}><a:off x="${emu(e.x)}" y="${emu(e.y)}"/><a:ext cx="${emu(e.w)}" cy="${emu(e.h)}"/></${tag}>`;
 
 function runProps(st, tag = "a:rPr") {
-  return `<${tag} lang="en-US" sz="${Math.round(st.size * 100)}"${st.bold ? ' b="1"' : ""}${st.italic ? ' i="1"' : ""}${st.underline ? ' u="sng"' : ""} dirty="0">${st.color ? `<a:solidFill><a:srgbClr val="${hex(st.color)}"/></a:solidFill>` : ""}${st.font ? `<a:latin typeface="${escAttr(st.font)}"/>` : ""}</${tag}>`;
+  return `<${tag} lang="en-US" sz="${Math.round(st.size * 100)}"${st.bold ? ' b="1"' : ""}${st.italic ? ' i="1"' : ""}${st.underline ? ' u="sng"' : ""} dirty="0">${st.alpha < 1 ? `<a:solidFill>${st.color ? X.colorXml(st.color, st.alpha) : `<a:schemeClr val="tx1"><a:alpha val="${Math.round(st.alpha * 100000)}"/></a:schemeClr>`}</a:solidFill>` : st.color ? `<a:solidFill><a:srgbClr val="${hex(st.color)}"/></a:solidFill>` : ""}${st.font ? `<a:latin typeface="${escAttr(st.font)}"/>` : ""}</${tag}>`;
 }
 const ALGN_OUT = { left: "l", center: "ctr", right: "r", justify: "just" };
 const BULLET_CHARS = ["•", "–", "»"];
@@ -485,8 +554,9 @@ function txBody(text, st, tag = "p:txBody", spans = null, { levels = null, field
 
 const FOOTER_PH = { "xf-date": '<p:ph type="dt" sz="half" idx="10"/>', "xf-text": '<p:ph type="ftr" sz="quarter" idx="11"/>', "xf-num": '<p:ph type="sldNum" sz="quarter" idx="12"/>' };
 
-function shapeXml(e, n, relFor, chartFor = () => null) {
-  const name = escAttr(`${e.ph ? e.ph : e.type} ${n}`);
+function shapeXml(e, n, relFor, chartFor = () => null, twins = null, accent = "#2563eb") {
+  // PowerPoint's morph pairs objects with the same name that starts with "!!"
+  const name = escAttr(twins?.has(e.twin || e.id) ? `!!${e.twin || e.id}` : `${e.ph ? e.ph : e.type} ${n}`);
   if (e.type === "chart") {
     const rid = chartFor(e);
     if (!rid) return "";
@@ -495,21 +565,53 @@ function shapeXml(e, n, relFor, chartFor = () => null) {
   if (e.type === "image") {
     const rid = relFor(e.media);
     if (!rid) return "";
-    return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="${name}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(e)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="${name}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill>${e.opacity < 1 ? `<a:blip r:embed="${rid}"><a:alphaModFix amt="${Math.round(e.opacity * 100000)}"/></a:blip>` : `<a:blip r:embed="${rid}"/>`}${X.srcRectXml(e.crop)}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(e)}${X.geometryXml(e).xml}${e.stroke && e.strokeWidth ? X.lineXml(e) : ""}${X.effectXml(e)}</p:spPr></p:pic>`;
   }
   if (e.type === "table") {
     const cols = e.rows[0].length;
     const cw = Math.round(emu(e.w) / cols);
     const rh = Math.round(emu(e.h) / e.rows.length);
     const ln = (side) => `<a:${side} w="9525"><a:solidFill><a:srgbClr val="${hex(e.stroke)}"/></a:solidFill></a:${side}>`;
-    const cell = (t) => `<a:tc>${txBody(t, { ...e.style, bullets: false }, "a:txBody")}<a:tcPr>${ln("lnL")}${ln("lnR")}${ln("lnT")}${ln("lnB")}${e.fill ? `<a:solidFill><a:srgbClr val="${hex(e.fill)}"/></a:solidFill>` : ""}</a:tcPr></a:tc>`;
-    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(e, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr${e.header ? ' firstRow="1"' : ""} bandRow="1"/><a:tblGrid>${`<a:gridCol w="${cw}"/>`.repeat(cols)}</a:tblGrid>${e.rows.map((r) => `<a:tr h="${rh}">${r.map(cell).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+    const off = (side) => `<a:${side} w="0"><a:noFill/></a:${side}>`;
+    const cell = (t, head) => {
+      const fill = head ? accent : e.fill;
+      return `<a:tc>${txBody(t, { ...e.style, bullets: false, ...(head ? { bold: true, color: inkOn(accent) } : {}) }, "a:txBody")}<a:tcPr anchor="ctr">${(e.grid ? off : ln)("lnL")}${(e.grid ? off : ln)("lnR")}${(e.grid ? off : ln)("lnT")}${(e.grid === "none" ? off : ln)("lnB")}${fill ? `<a:solidFill><a:srgbClr val="${hex(fill)}"/></a:solidFill>` : ""}</a:tcPr></a:tc>`;
+    };
+    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${n}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(e, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr${e.header ? ' firstRow="1"' : ""} bandRow="1"/><a:tblGrid>${`<a:gridCol w="${cw}"/>`.repeat(cols)}</a:tblGrid>${e.rows.map((r, i) => `<a:tr h="${rh}">${r.map((c) => cell(c, e.header && i === 0)).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
   }
   const ph = e.ph ? `<p:ph${e.ph === "title" ? ' type="title"' : e.ph === "subtitle" ? ' type="subTitle" idx="1"' : ` idx="${e.ph === "body2" ? 2 : 1}"`}/>` : FOOTER_PH[e.id] || "";
-  const prst = e.type === "shape" ? PRST_OUT[e.shape] || "rect" : "rect";
-  const fill = e.fill ? `<a:solidFill><a:srgbClr val="${hex(e.fill)}"/></a:solidFill>` : "<a:noFill/>";
-  const line = e.stroke && e.strokeWidth ? `<a:ln w="${emu(e.strokeWidth)}"><a:solidFill><a:srgbClr val="${hex(e.stroke)}"/></a:solidFill></a:ln>` : "<a:ln><a:noFill/></a:ln>";
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${name}"/><p:cNvSpPr${e.type === "text" && !e.ph ? ' txBox="1"' : ""}/><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr>${xfrm(e)}<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${fill}${line}</p:spPr>${txBody(e.text, e.style, "p:txBody", e.spans, { levels: e.levels, field: e.field, dateFormat: e.dateFormat })}</p:sp>`;
+  const g = X.geometryXml(e);
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${name}"/><p:cNvSpPr${e.type === "text" && !e.ph ? ' txBox="1"' : ""}/><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr>${xfrm(g.box)}${g.xml}${X.fillXml(e)}${X.lineXml(e)}${X.effectXml(e)}</p:spPr>${txBody(e.text, e.opacity < 1 ? { ...e.style, alpha: e.opacity } : e.style, "p:txBody", e.spans, { levels: e.levels, field: e.field, dateFormat: e.dateFormat })}</p:sp>`;
+}
+
+/** The objects of a slide in order; neighbors of one group go into one p:grpSp (its box is the box around them). */
+function treeXml(elements, one) {
+  let out = "";
+  for (let i = 0; i < elements.length; ) {
+    const g = elements[i].group;
+    let j = i + 1;
+    while (g && j < elements.length && elements[j].group === g) j++;
+    const parts = elements.slice(i, j).map((e, k) => one(e, i + k + 2)).join("");
+    if (j - i < 2 || !parts) out += parts;
+    else {
+      const b = elements.slice(i, j).map((e) => {
+        const a = ((e.rot || 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+        const w = (e.w * c + e.h * s) / 2, h = (e.w * s + e.h * c) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2;
+        return [x - w, y - h, x + w, y + h];
+      });
+      const x = emu(Math.min(...b.map((v) => v[0]))), y = emu(Math.min(...b.map((v) => v[1]))), w = emu(Math.max(...b.map((v) => v[2]))) - x, h = emu(Math.max(...b.map((v) => v[3]))) - y;
+      out += `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${elements.length + 2 + i}" name="Group ${i + 1}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/><a:chOff x="${x}" y="${y}"/><a:chExt cx="${w}" cy="${h}"/></a:xfrm></p:grpSpPr>${parts}</p:grpSp>`;
+    }
+    i = j;
+  }
+  return out;
+}
+
+/** The deck's sections for the end of presentation.xml. */
+function sectionsXml(deck) {
+  if (!deck.slides.some((s) => s.section)) return "";
+  const list = sectionsOf(deck).map((x, i) => `<p14:section name="${escAttr(x.name || NO_SECTION)}" id="{0F1C0000-0000-4000-8000-${String(i + 1).padStart(12, "0")}}"><p14:sldIdLst>${x.slides.map((_, k) => `<p14:sldId id="${256 + x.start + k}"/>`).join("")}</p14:sldIdLst></p14:section>`).join("");
+  return `<p:extLst><p:ext uri="${SECTIONS}"><p14:sectionLst xmlns:p14="${P14}">${list}</p14:sectionLst></p:ext></p:extLst>`;
 }
 
 /** Writes a deck as a PowerPoint package (.pptx). */
@@ -559,6 +661,7 @@ export function writePptx(deck, { title = "", comments = [] } = {}) {
     };
     let bg = "";
     if (s.background?.color) bg = `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex(s.background.color)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`;
+    else if (s.background?.gradient) bg = `<p:bg><p:bgPr>${X.gradientXml(s.background.gradient)}<a:effectLst/></p:bgPr></p:bg>`;
     else if (s.background?.media && relFor(s.background.media)) bg = `<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${relFor(s.background.media)}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`;
     const chartFor = (e) => {
       const cn = ++charts;
@@ -568,8 +671,14 @@ export function writePptx(deck, { title = "", comments = [] } = {}) {
       rel.push([id, "chart", `../charts/chart${cn}.xml`]);
       return id;
     };
-    const shapes = s.elements.map((e, k) => shapeXml(e, k + 2, relFor, chartFor)).join("");
-    const tr = s.transition.type === "fade" ? `<p:transition spd="med"><p:fade/></p:transition>` : s.transition.type === "slide" ? `<p:transition spd="med"><p:push dir="l"/></p:transition>` : "";
+    // objects that morph into this slide or out of it
+    const twins = new Set();
+    for (const [a, b] of [[deck.slides[i - 1], s], [s, deck.slides[i + 1]]]) if (a && b?.transition.type === "morph") {
+      const there = new Set((a === s ? b : a).elements.map((e) => e.twin || e.id));
+      for (const e of s.elements) if (there.has(e.twin || e.id)) twins.add(e.twin || e.id);
+    }
+    const shapes = treeXml(s.elements, (e, n) => shapeXml(e, n, relFor, chartFor, twins, t.accent));
+    const tr = X.transitionXml(s.transition);
     files.push([`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${s.hidden ? ' show="0"' : ""}><p:cSld>${bg}<p:spTree>${GRP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${tr}${pptxTiming(s, { spid: (id) => s.elements.findIndex((e) => e.id === id) + 2, size: deck.size })}</p:sld>`]);
     if (s.notes) {
       rel.push([`rId${rel.length + 2}`, "notesSlide", `../notesSlides/notesSlide${n}.xml`]);
@@ -585,7 +694,7 @@ export function writePptx(deck, { title = "", comments = [] } = {}) {
 
   const nS = deck.slides.length;
   const presRels = [["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "theme", "theme/theme1.xml"], ["rId3", "notesMaster", "notesMasters/notesMaster1.xml"], ["rId4", "presProps", "presProps.xml"], ["rId5", "viewProps", "viewProps.xml"], ["rId6", "tableStyles", "tableStyles.xml"], ...deck.slides.map((_, i) => [`rId${i + 7}`, "slide", `slides/slide${i + 1}.xml`]), ...(notes.authors ? [[`rId${deck.slides.length + 7}`, "commentAuthors", "commentAuthors.xml"]] : [])];
-  files.push(["ppt/presentation.xml", `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 7}"/>`).join("")}</p:sldIdLst><p:sldSz cx="${emu(deck.size.w)}" cy="${emu(deck.size.h)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`]);
+  files.push(["ppt/presentation.xml", `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 7}"/>`).join("")}</p:sldIdLst><p:sldSz cx="${emu(deck.size.w)}" cy="${emu(deck.size.h)}"/><p:notesSz cx="6858000" cy="9144000"/>${sectionsXml(deck)}</p:presentation>`]);
   files.push(["ppt/_rels/presentation.xml.rels", relsXml(presRels)]);
   files.push(["ppt/presProps.xml", `${HEAD}<p:presentationPr ${NS}/>`], ["ppt/viewProps.xml", `${HEAD}<p:viewPr ${NS}/>`], ["ppt/tableStyles.xml", `${HEAD}<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>`]);
   ct.push(["/ppt/presentation.xml", `${CT}.presentation.main+xml`], ["/ppt/presProps.xml", `${CT}.presProps+xml`], ["/ppt/viewProps.xml", `${CT}.viewProps+xml`], ["/ppt/tableStyles.xml", `${CT}.tableStyles+xml`]);

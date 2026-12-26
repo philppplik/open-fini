@@ -1,4 +1,5 @@
 // Shape creation tools: rectangle, ellipse, polygon, star, line and preset shapes.
+import { N_, t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { createNode, shapeGeometry } from "../../core/nodes.js";
 import { translate } from "../../core/math.js";
@@ -127,7 +128,7 @@ export class RectTool extends ShapeTool {
   static label = "Rectangle";
   static icon = "square";
   static shortcut = "M";
-  static options = [{ key: "radius", label: "Corner Radius", type: "range", min: 0, max: 200, step: 1, unit: "px", default: 0 }];
+  static options = [{ key: "radius", label: N_("Corner Radius"), type: "range", min: 0, max: 200, step: 1, unit: "px", default: 0 }];
   build(x, y, w, h) {
     const n = createNode("rect", { w, h, r: [this.opts.radius, this.opts.radius, this.opts.radius, this.opts.radius], m: translate(x, y) });
     return applyStyle(this.app, n);
@@ -150,7 +151,7 @@ export class PolygonTool extends ShapeTool {
   static icon = "pentagon";
   static options = [
     { key: "sides", label: "Sides", type: "int", min: 3, max: 32, step: 1, default: 6 },
-    { key: "radius", label: "Corner Radius", type: "range", min: 0, max: 100, step: 1, unit: "px", default: 0 },
+    { key: "radius", label: N_("Corner Radius"), type: "range", min: 0, max: 100, step: 1, unit: "px", default: 0 },
   ];
   build(x, y, w, h) {
     return applyStyle(this.app, createNode("polygon", { w, h, sides: this.opts.sides, cr: this.opts.radius, m: translate(x, y) }));
@@ -163,8 +164,8 @@ export class StarTool extends ShapeTool {
   static icon = "star";
   static options = [
     { key: "points", label: "Points", type: "int", min: 3, max: 32, step: 1, default: 5 },
-    { key: "ratio", label: "Inner Radius", type: "range", min: 0.1, max: 0.95, step: 0.01, default: 0.45 },
-    { key: "radius", label: "Corner Radius", type: "range", min: 0, max: 50, step: 1, unit: "px", default: 0 },
+    { key: "ratio", label: N_("Inner Radius"), type: "range", min: 0.1, max: 0.95, step: 0.01, default: 0.45 },
+    { key: "radius", label: N_("Corner Radius"), type: "range", min: 0, max: 50, step: 1, unit: "px", default: 0 },
   ];
   build(x, y, w, h) {
     return applyStyle(this.app, createNode("star", { w, h, points: this.opts.points, ratio: this.opts.ratio, cr: this.opts.radius, m: translate(x, y) }));
@@ -184,7 +185,7 @@ export class PresetShapeTool extends ShapeTool {
     const p = getPreset(this.opts.preset) || SHAPE_PRESETS[0];
     const path = p.build(Math.max(w, 0.01), Math.max(h, 0.01));
     if (!path) return null; // the shape builders are still loading
-    return applyStyle(this.app, createNode("path", { name: p.label, path, rule: p.rule || "nonzero", m: translate(x, y) }));
+    return applyStyle(this.app, createNode("path", { name: t(p.label), path, rule: p.rule || "nonzero", m: translate(x, y) }));
   }
 }
 
@@ -198,7 +199,7 @@ class ParamShapeTool extends ShapeTool {
     const path = buildShape(this.shape(w, h), Math.max(w, 0.01), Math.max(h, 0.01));
     if (!path) return null;
     const closed = path.subpaths.every((s) => s.closed);
-    return applyStyle(this.app, createNode("path", { name: this.constructor.label, path, rule: "nonzero", m: translate(x, y) }), { closed });
+    return applyStyle(this.app, createNode("path", { name: t(this.constructor.label), path, rule: "nonzero", m: translate(x, y) }), { closed });
   }
 }
 
@@ -209,7 +210,7 @@ export class ArcTool extends ParamShapeTool {
   static options = [
     { key: "start", label: "Start angle", type: "int", min: -360, max: 360, step: 1, unit: "°", default: -90 },
     { key: "sweep", label: "Sweep", type: "int", min: -360, max: 360, step: 1, unit: "°", default: 270 },
-    { key: "ratio", label: "Inner Radius", type: "range", min: 0, max: 0.99, step: 0.01, default: 0.6 },
+    { key: "ratio", label: N_("Inner Radius"), type: "range", min: 0, max: 0.99, step: 0.01, default: 0.6 },
   ];
   shape() {
     return { kind: "arc", start: this.opts.start, sweep: this.opts.sweep, ratio: this.opts.ratio };
@@ -222,7 +223,7 @@ export class SpiralTool extends ParamShapeTool {
   static icon = "at";
   static options = [
     { key: "turns", label: "Turns", type: "range", min: 0.5, max: 20, step: 0.5, default: 3 },
-    { key: "ratio", label: "Inner Radius", type: "range", min: 0, max: 0.9, step: 0.01, default: 0.05 },
+    { key: "ratio", label: N_("Inner Radius"), type: "range", min: 0, max: 0.9, step: 0.01, default: 0.05 },
   ];
   shape() {
     return { kind: "spiral", turns: this.opts.turns, ratio: this.opts.ratio };

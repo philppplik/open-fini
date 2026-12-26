@@ -3,6 +3,7 @@
 //   ICO / CUR (largest image), TGA (one layer), and GPL / ASE / ACO palettes (-> document swatches).
 // The decoders are pure engines in engine/formats (loaded lazily); this module only builds documents from their output.
 // Public API: openTiff, openGif, openOra, openIco, openTga, importPaletteFile, addSwatches, exportPaletteText, exportOraFile.
+import { t } from "../i18n/index.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { createNode } from "./nodes.js";
 import { translate } from "./math.js";
@@ -61,7 +62,7 @@ export async function openTiff(app, file, { format = "TIFF", note = "" } = {}) {
   const doc = new Doc({ name: baseName(file.name), width: w, height: h, dpi: 72, studio: "pixel", bg: null });
   stackLayers(doc, tiff.pages.map((p) => ({ name: p.name, canvas: rgbaCanvas(p.rgba, p.width, p.height) })));
   report.kept(`${tiff.pages.length} page${tiff.pages.length === 1 ? "" : "s"} as pixel layer${tiff.pages.length === 1 ? "" : "s"}${tiff.pages.length > 1 ? " (only the first is visible)" : ""}.`);
-  report.note("The resolution (DPI) and embedded color profile of the TIFF are not applied.");
+  report.note(t("The resolution (DPI) and embedded color profile of the TIFF are not applied."));
   if (note) report.flattened(note);
   report.warnings(tiff.warnings);
   return present(app, doc, report, `“${file.name}”`);
@@ -74,9 +75,9 @@ export async function openGif(app, file) {
   if (gif.frames.length < 2) return undefined;
   const report = new ImportReport("Animated GIF", file.name);
   const doc = new Doc({ name: baseName(file.name), width: gif.width, height: gif.height, dpi: 72, studio: "pixel", bg: null });
-  stackLayers(doc, gif.frames.map((f, i) => ({ name: `Frame ${i + 1} (${f.delay} ms)`, canvas: rgbaCanvas(f.rgba, gif.width, gif.height) })));
+  stackLayers(doc, gif.frames.map((f, i) => ({ name: t("Frame {n} ({delay} ms)", { n: i + 1, delay: f.delay }), canvas: rgbaCanvas(f.rgba, gif.width, gif.height) })));
   report.kept(`${gif.frames.length} frames as pixel layers (only the first is visible; each layer name shows the frame delay).`);
-  report.note("OpenFini has no animation timeline yet: export the frames individually or switch layer visibility to preview them.");
+  report.note(t("OpenFini has no animation timeline yet: export the frames individually or switch layer visibility to preview them."));
   report.warnings(gif.warnings);
   return present(app, doc, report, `“${file.name}”`);
 }
@@ -130,7 +131,7 @@ export async function openIco(app, file) {
   const doc = new Doc({ name: baseName(file.name), width: canvas.width, height: canvas.height, dpi: 72, studio: "pixel", bg: null });
   doc.pages[0].root.children.push(pixelLayer(doc, canvas, { name: `${canvas.width} × ${canvas.height}`, m: translate(0, 0) }));
   report.kept(`The largest image (${canvas.width} × ${canvas.height}).`);
-  if (ico.images.length > 1) report.dropped(`${ico.images.length - 1} smaller size${ico.images.length === 2 ? "" : "s"} in the file (${ico.images.slice(1).map((i) => `${i.width}`).join(", ")} px) were not imported.`);
+  if (ico.images.length > 1) report.dropped(`Smaller sizes in the file were not imported: ${ico.images.slice(1).map((i) => i.width).join(", ")} px.`);
   report.warnings(ico.warnings);
   return present(app, doc, report, `“${file.name}”`);
 }
@@ -173,9 +174,9 @@ export async function importPaletteFile(app, file) {
   if (!app.doc) throw new Error("Open or create a document first, then import the palette into its swatches.");
   const pal = readPalette(file.bytes, file.name);
   const r = addSwatches(app, pal.colors);
-  const parts = [`${r.added} color${r.added === 1 ? "" : "s"} added to the swatches`];
-  if (r.duplicates) parts.push(`${r.duplicates} already present`);
-  if (r.dropped) parts.push(`${r.dropped} skipped (limit ${MAX_SWATCHES})`);
+  const parts = [t("{n, plural, one {# color} other {# colors}} added to the swatches", { n: r.added })];
+  if (r.duplicates) parts.push(t("{n} already present", { n: r.duplicates }));
+  if (r.dropped) parts.push(t("{n} skipped (limit {max})", { n: r.dropped, max: MAX_SWATCHES }));
   app.toast(`${pal.name}: ${parts.join(", ")}.`, r.added ? "success" : "warning", 4200);
   for (const w of pal.warnings) app.toast(w, "warning", 5000);
   return null;

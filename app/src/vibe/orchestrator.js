@@ -17,7 +17,9 @@
 //     at the end (unless review:false) and may fix what fails.
 //   - Agent ids are recorded per task (`agentIds`), and child tool calls carry `taskId` so history tags group edits.
 
-export const STUDIOS = ["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world", "vibe"];
+import { STUDIO_IDS } from "../ai/studio-map.js";
+
+export const STUDIOS = [...STUDIO_IDS, "vibe"];
 /** Tool sets (vibe/agents.js TOOLSETS keys or tool names) granted per studio. */
 export const STUDIO_TOOLS = {
   vector: ["design"],
@@ -34,6 +36,8 @@ export const STUDIO_TOOLS = {
   vibe: ["knowledge"],
 };
 const MAX_TASKS = 12;
+const MAX_ROUNDS = 3; // agents that work on one task one after the other
+const TASK_TIMEOUT = 4 * 60 * 60 * 1000;
 const FINAL = new Set(["done", "error", "cancelled", "skipped"]);
 
 const str = (v, n = 400) => String(v ?? "").trim().slice(0, n);
@@ -136,6 +140,21 @@ export class Orchestrator {
     return { goal: this.goal, tasks: this.tasks.map(({ id, title, studio, status, dependsOn, agentIds, summary, error, undone }) => ({ id, title, studio, status, dependsOn, agentIds, ...(summary ? { summary: summary.slice(0, 600) } : {}), ...(error ? { error } : {}), ...(undone ? { undone: true } : {}) })), blackboard: Object.fromEntries(this.blackboard), ...(this.reviewResult ? { review: this.reviewResult } : {}) };
   }
 
+  /** Like run(), but comes back early when `interrupt` resolves (a message of the user); the tasks go on. */
+  start(tasks, { interrupt, ...o } = {}) {
+    if (this.job && !this.jobDone) throw new Error("The tasks of this job are still running. Wait for them with work_task (action wait) before you plan new ones.");
+    this.jobDone = false;
+    this.job = this.run(tasks, o).finally(() => (this.jobDone = true));
+    this.job.catch(() => {});
+    return this.wait({ interrupt });
+  }
+
+  wait({ interrupt } = {}) {
+    if (!this.job) return Promise.resolve(this.status());
+    if (!interrupt) return this.job;
+    return Promise.race([this.job, interrupt.then(() => ({ ...this.status(), running: true, note: "The tasks go on. The user wrote something: read it first, act on it (work_task cancel stops a task), then collect the results with work_task, action wait." }))]);
+  }
+
   /** Plans and runs the tasks; resolves when every task is final. */
   async run(tasks, { goal = "", signal } = {}) {
     this.tasks = normalizePlan(tasks);
@@ -182,9 +201,17 @@ export class Orchestrator {
       /* a missing guide never blocks a task */
     }
     try {
-      const a = this.o.manager.spawn({ role: `${t.studio}: ${t.title}`.slice(0, 40), task: taskPrompt(t, { goal: this.goal, guide, board: Object.fromEntries(this.blackboard) }), tools: [...STUDIO_TOOLS[t.studio], "knowledge", "blackboard", "read-only"], taskId: t.id });
-      t.agentIds.push(a.id);
-      const [r] = await this.o.manager.wait([a.id], { timeoutMs: 30 * 60 * 1000 });
+      const prompt = taskPrompt(t, { goal: this.goal, guide, board: Object.fromEntries(this.blackboard) });
+      const work = (more = "") => this.o.manager.spawn({ role: `${t.studio}: ${t.title}`.slice(0, 40), task: prompt + more, tools: [...STUDIO_TOOLS[t.studio], "knowledge", "blackboard", "read-only"], taskId: t.id });
+      let r;
+      // a task that runs out of steps goes on with a fresh agent instead of counting as done
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        const a = work(r ? `\n\nAnother agent worked on this task and ran out of steps. Look at what is there and finish it; do not start over. Its report:\n${r.summary.slice(0, 2000)}` : "");
+        t.agentIds.push(a.id);
+        [r] = await this.o.manager.wait([a.id], { timeoutMs: TASK_TIMEOUT });
+        if (!r.incomplete || r.status !== "done" || t.status === "cancelled") break;
+      }
+      if (r.incomplete) t.error = "Ran out of steps; parts may be missing.";
       t.summary = r.summary || "";
       t.artifacts = r.artifacts;
       if (t.status === "cancelled") return; // cancelled while running

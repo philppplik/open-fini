@@ -5,11 +5,12 @@
 //
 // Registration is kept in this one file plus one clearly marked block in studios/index.js so it can move to the studio
 // registry (visible-studios preference, "More" menu) without touching anything else.
+import { N_ } from "../i18n/index.js";
 export const OFFICE_STUDIO = {
   id: "office",
   label: "Office",
   icon: "office",
-  blurb: "Documents and more: Word, OpenDocument, templates",
+  blurb: N_("Documents and more: Word, OpenDocument, templates"),
   workspace: true,
   order: 60,
   // File ▸ New in this studio opens the Office launcher (new document per app, templates, recent files)
@@ -71,9 +72,9 @@ export const OFFICE_MENUS = [
   },
   // Presentation app (office/slides): commands register when the app first loads (commands/office-slides.js)
   { label: "Edit", studios: ["office"], officeKinds: ["slides"], items: ["edit.undo", "edit.redo", "-", "slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.selectAll", "-", "edit.preferences"] },
-  { label: "Insert", studios: ["office"], officeKinds: ["slides"], items: ["slides.newSlide", "slides.duplicateSlide", "-", "collab.addCommentHere", "-", "slides.insertText", "slides.insertShape", "slides.insertImage", "slides.insertTable", "slides.insertChart", "slides.refreshCharts", "-", "slides.footer"] },
-  { label: "Format", studios: ["office"], officeKinds: ["slides"], items: ["slides.bold", "slides.italic", "slides.underline", "slides.bullets", "-", "slides.alignLeft", "slides.alignCenter", "slides.alignRight", "-", "slides.front", "slides.forward", "slides.backward", "slides.back", "slides.rotate"] },
-  { label: "Slide", studios: ["office"], officeKinds: ["slides"], items: ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "-", "slides.transition.none", "slides.transition.fade", "slides.transition.slide", "-", "slides.animate.in-fade", "slides.animations", "slides.previewAnimations", "-", "slides.hideMasterGraphics", "-", "slides.export"] },
+  { label: "Insert", studios: ["office"], officeKinds: ["slides"], items: ["slides.newSlide", "slides.duplicateSlide", "-", "collab.addCommentHere", "-", "slides.insertText", "slides.insertShape", "slides.insertIcon", "slides.insertImage", "slides.insertTable", "slides.insertChart", "slides.refreshCharts", "-", "slides.footer"] },
+  { label: "Format", studios: ["office"], officeKinds: ["slides"], items: ["slides.bold", "slides.italic", "slides.underline", "slides.bullets", "-", "slides.alignLeft", "slides.alignCenter", "slides.alignRight", "-", "slides.formatPanel", "slides.formatPainter", "slides.crop", "-", "slides.group", "slides.ungroup", "slides.distributeH", "slides.distributeV", "-", "slides.front", "slides.forward", "slides.backward", "slides.back", "slides.rotate"] },
+  { label: "Slide", studios: ["office"], officeKinds: ["slides"], items: ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "slides.section", "-", "slides.backgroundImage", "slides.backgroundVideo", "-", "slides.transition.none", "slides.transition.fade", "slides.transition.slide", "slides.transition.morph", "-", "slides.animate.in-fade", "slides.animations", "slides.previewAnimations", "-", "slides.hideMasterGraphics", "-", "slides.export"] },
   { label: "View", studios: ["office"], officeKinds: ["slides"], items: ["slides.sorter", "slides.themeDialog", "slides.editMaster", "slides.resetLayout", "slides.closeMaster", "-", "slides.present", "slides.presentCurrent", "slides.presenterView", "-", "comments.panel", "comments.next", "comments.previous", "-", "view.theme"] },
   // Spreadsheet (commands/office-sheet.js, registered when the app loads)
   ...[

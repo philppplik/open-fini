@@ -4,7 +4,8 @@
 // itself (office/slides/view.js ▸ onKey), because the word processor owns the same keys in the Office studio.
 import { registerContextProvider } from "../ui/context-menu/index.js";
 import * as M from "../office/slides/model.js";
-import { N_ } from "../i18n/index.js";
+import * as O from "../office/slides/objects.js";
+import { N_, t } from "../i18n/index.js";
 
 const S = ["office"];
 let done = false;
@@ -21,6 +22,9 @@ export function registerSlidesCommands(app) {
     view.commit(label, fn(view.deck, view.slide, view));
   };
 
+  const PICTURES = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+  const pickFile = async (name, extensions) => (await (await import("../platform/index.js")).platform.openFiles({ accept: [{ name, extensions }] }))?.[0];
+
   // ---- slides
   def("slides.newSlide", "New Slide", (a, o) => {
     const view = v();
@@ -30,18 +34,40 @@ export function registerSlidesCommands(app) {
   }, { icon: "plus-lg", shortcut: "Mod+M" });
   def("slides.duplicateSlide", "Duplicate Slide", () => {
     const view = v();
-    const r = M.duplicateSlide(view.deck, view.slide.id);
-    view.commit("Duplicate Slide", r.deck);
-    view.goTo(r.id);
+    let deck = view.deck, id = null;
+    for (const s of view.slideIds()) ({ deck, id } = M.duplicateSlide(deck, s));
+    view.commit("Duplicate Slide", deck);
+    view.goTo(id);
   }, { icon: "files" });
-  def("slides.deleteSlide", "Delete Slide", deckOp("Delete Slide", (d, s) => M.deleteSlides(d, [s.id])), { icon: "trash" });
-  def("slides.hideSlide", "Hide Slide in Show", deckOp("Hide Slide", (d, s) => M.updateSlide(d, s.id, { hidden: !s.hidden })), { icon: "eye-slash", checked: (a) => on(a) && !!a.officeUI.slide.hidden });
+  def("slides.deleteSlide", "Delete Slide", deckOp("Delete Slide", (d, s, view) => M.deleteSlides(d, view.slideIds())), { icon: "trash" });
+  def("slides.hideSlide", "Hide Slide in Show", deckOp("Hide Slide", (d, s, view) => view.slideIds().reduce((x, id) => M.updateSlide(x, id, { hidden: !s.hidden }), d)), { icon: "eye-slash", checked: (a) => on(a) && !!a.officeUI.slide.hidden });
   def("slides.moveUp", "Move Slide Up", deckOp("Move Slide", (d, s) => M.moveSlides(d, [s.id], Math.max(0, M.slideIndex(d, s.id) - 1))), { icon: "arrow-up" });
   def("slides.moveDown", "Move Slide Down", deckOp("Move Slide", (d, s) => M.moveSlides(d, [s.id], M.slideIndex(d, s.id) + 1)), { icon: "arrow-down" });
   def("slides.layout", "Apply Layout", (a, o) => v().commit("Apply Layout", M.applyLayout(v().deck, v().slide.id, o?.layout || "title-content")), { icon: "layout-split" });
-  def("slides.background", "Slide Background", (a, o) => v().commit("Slide Background", M.updateSlide(v().deck, v().slide.id, { background: o?.color ? { color: o.color } : null })), { icon: "paint-bucket" });
-  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", M.updateSlide(v().deck, v().slide.id, { transition: { type: o?.type || "none", duration: v().slide.transition.duration } })), { icon: "collection" });
-  for (const [type, label] of [["none", "No Transition"], ["fade", "Fade Transition"], ["slide", "Slide-in Transition"]]) {
+  def("slides.background", "Slide Background", (a, o) => v().commit("Slide Background", M.updateSlide(v().deck, v().slide.id, { background: o?.gradient ? { gradient: o.gradient } : o?.color ? { color: o.color } : null })), { icon: "paint-bucket" });
+  def("slides.backgroundImage", "Background Picture…", async () => {
+    const f = await pickFile("Images", PICTURES);
+    if (f) await (await import("../office/slides/insert.js")).setBackgroundPicture(v(), f.bytes, f.name);
+  }, { icon: "image" });
+  def("slides.backgroundVideo", "Background Video…", async () => {
+    const f = await pickFile("Videos", ["mp4", "webm", "m4v"]);
+    if (f) await (await import("../office/slides/insert.js")).setBackgroundVideo(v(), f.bytes, f.name);
+  }, { icon: "film" });
+  def("slides.backgroundAll", "Use This Background on All Slides", deckOp("Slide Background", (d, s) => ({ ...d, slides: d.slides.map((x) => M.normSlide({ ...x, background: s.background })) })), { icon: "files", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
+  def("slides.transition", "Slide Transition", (a, o) => v().commit("Transition", v().slideIds().reduce((d, id) => M.updateSlide(d, id, (s) => ({ transition: { ...s.transition, ...(o?.type === "morph" && s.transition.duration < 0.8 ? { duration: 0.8 } : {}), ...(o || { type: "none" }) } })), v().deck)), { icon: "collection" });
+  def("slides.transitionAll", "Use This Transition on All Slides", deckOp("Transition", (d, s) => ({ ...d, slides: d.slides.map((x) => ({ ...x, transition: { ...s.transition } })) })), { icon: "files" });
+  def("slides.section", "Section…", async () => {
+    const view = v();
+    const { promptDialog } = await import("../ui/dialogs.js");
+    const s = view.slide;
+    const name = await promptDialog({ title: s.section ? t("Rename section") : t("New section"), label: "Name of the section that starts with this slide", value: s.section || "" });
+    if (name?.trim()) view.commit("Section", M.updateSlide(view.deck, s.id, { section: name }));
+  }, { icon: "bookmark", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
+  const inSection = (a) => on(a) && !!a.officeUI.slide.section;
+  def("slides.sectionRemove", "Remove Section, Keep Slides", deckOp("Remove Section", (d, s) => M.updateSlide(d, s.id, { section: null })), { enabled: inSection });
+  def("slides.sectionUp", "Move Section Up", deckOp("Move Section", (d, s) => M.moveSection(d, s.id, -1)), { icon: "arrow-up", enabled: inSection });
+  def("slides.sectionDown", "Move Section Down", deckOp("Move Section", (d, s) => M.moveSection(d, s.id, 1)), { icon: "arrow-down", enabled: inSection });
+  for (const [type, label] of [["none", "No Transition"], ["fade", "Fade Transition"], ["slide", "Slide-in Transition"], ["morph", "Morph Transition"]]) {
     def(`slides.transition.${type}`, label, () => app.run("slides.transition", { type }), { checked: (a) => on(a) && a.officeUI.slide.transition.type === type });
   }
   def("slides.animate", "Animate", (a, o) => v().animate(o?.what || "in:fade"), { icon: "stars", enabled: hasSel });
@@ -76,6 +102,7 @@ export function registerSlidesCommands(app) {
   // ---- inserting
   def("slides.insertText", "Text Box", () => v().insertText(), { icon: "fonts" });
   def("slides.insertShape", "Shape", (a, o) => v().insertShape(o?.shape || "rect"), { icon: "square" });
+  def("slides.insertIcon", "Icon…", async () => (await import("../office/slides/insert.js")).iconDialog(v()), { icon: "star" });
   def("slides.insertImage", "Picture…", async () => {
     const { platform } = await import("../platform/index.js");
     const files = await platform.openFiles({ accept: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }], multiple: true });
@@ -117,10 +144,31 @@ export function registerSlidesCommands(app) {
   for (const [id, label, icon, key] of [["front", "Bring to Front", "front", "Mod+Shift+]"], ["back", "Send to Back", "back", "Mod+Shift+["], ["forward", "Bring Forward", "layer-forward", "Mod+]"], ["backward", "Send Backward", "layer-backward", "Mod+["]]) {
     def(`slides.${id}`, label, () => v().commit(label, M.arrange(v().deck, v().slide.id, [...v().sel], id)), { icon, enabled: hasSel, shortcut: key });
   }
-  def("slides.align", "Align Objects", (a, o) => v().commit("Align", M.align(v().deck, v().slide.id, [...v().sel], o?.how || "center")), { icon: "align-center", enabled: hasSel });
-  for (const [how, label] of [["left", "Align Left Edges"], ["center", "Align Centers"], ["right", "Align Right Edges"], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
+  def("slides.align", "Align Objects", (a, o) => v().commit("Align", O.align(v().deck, v().slide.id, [...v().sel], o?.how || "center", o?.to)), { icon: "align-center", enabled: hasSel });
+  for (const [how, label] of [["left", t("Align Left Edges")], ["center", "Align Centers"], ["right", t("Align Right Edges")], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
     def(`slides.align.${how}`, label, () => app.run("slides.align", { how }), { enabled: hasSel });
   }
+  const several = (n) => (a) => hasSel(a) && a.officeUI.sel.size >= n;
+  const objects = (fn) => () => fn(v().deck, v().slide.id, [...v().sel]);
+  def("slides.distributeH", "Distribute Horizontally", objects((d, s, ids) => v().commit("Distribute", O.distribute(d, s, ids, "horizontal"))), { icon: "distribute-horizontal", enabled: several(3) });
+  def("slides.distributeV", "Distribute Vertically", objects((d, s, ids) => v().commit("Distribute", O.distribute(d, s, ids, "vertical"))), { icon: "distribute-vertical", enabled: several(3) });
+  def("slides.group", "Group", objects((d, s, ids) => v().commit("Group", O.group(d, s, ids).deck)), { icon: "intersect", enabled: several(2), shortcut: "Mod+G" });
+  def("slides.ungroup", "Ungroup", objects((d, s, ids) => v().commit("Ungroup", O.ungroup(d, s, ids))), { icon: "union", enabled: (a) => hasSel(a) && a.officeUI.selected.some((e) => e.group), shortcut: "Mod+Shift+G" });
+  for (const [id, key, label] of [["flipH", "flipH", "Flip Horizontally"], ["flipV", "flipV", "Flip Vertically"]]) def(`slides.${id}`, label, objects((d, s, ids) => v().commit(label, M.updateElements(d, s, ids, (e) => ({ [key]: !e[key] })))), { icon: id === "flipH" ? "symmetry-vertical" : "symmetry-horizontal", enabled: hasSel });
+
+  // ---- look
+  let format = null; // copied with Mod+Shift+C
+  def("slides.formatPanel", "Format Panel", () => v().toggleLook(), { icon: "sliders", checked: (a) => on(a) && !!a.officeUI.look });
+  def("slides.formatPainter", "Copy Format to Another Object", () => v().setPainter(v().painter ? null : O.takeFormat(v().selected[0])), { icon: "brush", enabled: hasSel, checked: (a) => on(a) && !!a.officeUI.painter });
+  def("slides.copyFormat", "Copy Format", () => (format = O.takeFormat(v().selected[0])), { enabled: hasSel, shortcut: "Mod+Shift+C" });
+  def("slides.pasteFormat", "Paste Format", objects((d, s, ids) => format && v().commit("Paste Format", O.applyFormat(d, s, ids, format))), { enabled: (a) => hasSel(a) && !!format, shortcut: "Mod+Shift+V" });
+  const hasImage = (a) => hasSel(a) && a.officeUI.selected.some((e) => e.type === "image");
+  def("slides.crop", "Crop Picture", () => v().toggleCrop(), { icon: "crop", enabled: hasImage, checked: (a) => on(a) && !!a.officeUI.cropping });
+  def("slides.fillSlide", "Fill the Slide with the Picture", () => v().fillSlide(), { icon: "aspect-ratio", enabled: hasImage });
+  def("slides.replaceImage", "Replace Picture…", async () => {
+    const f = await pickFile("Images", PICTURES);
+    if (f) await v().replaceImage(f.bytes, f.name);
+  }, { icon: "arrow-repeat", enabled: hasImage });
   def("slides.rotate", "Rotate 90°", () => v().commit("Rotate", M.updateElements(v().deck, v().slide.id, [...v().sel], (e) => ({ rot: ((e.rot || 0) + 90) % 360 }))), { icon: "arrow-clockwise", enabled: hasSel });
 
   // ---- view and show
@@ -136,18 +184,18 @@ export function registerSlidesCommands(app) {
     id: "slides.element",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "element",
-    items: () => ["slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.editText", { label: "Arrange", icon: "layers", items: ["slides.front", "slides.forward", "slides.backward", "slides.back"] }, { label: "Align", icon: "align-center", items: ["slides.align.left", "slides.align.center", "slides.align.right", "-", "slides.align.top", "slides.align.middle", "slides.align.bottom"] }, "slides.rotate", { label: "Animate", icon: "stars", items: ["slides.animate.in-fade", "slides.animate.in-fly", "slides.animate.emphasis-pulse", "slides.animate.out-fade", "slides.animate.path-right", "-", "slides.animate.none", "-", "slides.animations"] }],
+    items: () => ["slides.cut", "slides.copy", "slides.paste", "slides.duplicate", "slides.delete", "-", "slides.editText", "slides.crop", "slides.fillSlide", "slides.replaceImage", "-", "slides.formatPanel", "slides.copyFormat", "slides.pasteFormat", "-", "slides.group", "slides.ungroup", { label: "Arrange", icon: "layers", items: ["slides.front", "slides.forward", "slides.backward", "slides.back", "-", "slides.flipH", "slides.flipV"] }, { label: "Align", icon: "align-center", items: ["slides.align.left", "slides.align.center", "slides.align.right", "-", "slides.align.top", "slides.align.middle", "slides.align.bottom", "-", "slides.distributeH", "slides.distributeV"] }, "slides.rotate", { label: "Animate", icon: "stars", items: ["slides.animate.in-fade", "slides.animate.in-fly", "slides.animate.emphasis-pulse", "slides.animate.out-fade", "slides.animate.path-right", "-", "slides.animate.none", "-", "slides.animations"] }],
   });
   registerContextProvider({
     id: "slides.slide",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "slide",
-    items: () => ["slides.paste", "slides.selectAll", "-", "slides.insertText", "slides.insertShape", "slides.insertImage", "slides.insertTable", "-", { label: "Transition", icon: "collection", items: ["slides.transition.none", "slides.transition.fade", "slides.transition.slide"] }, "slides.newSlide"],
+    items: () => ["slides.paste", "slides.selectAll", "-", "slides.insertText", "slides.insertShape", "slides.insertIcon", "slides.insertImage", "slides.insertTable", "-", { label: "Background", icon: "image-alt", items: ["slides.backgroundImage", "slides.backgroundVideo", "slides.backgroundAll"] }, "slides.formatPanel", { label: "Transition", icon: "collection", items: ["slides.transition.none", "slides.transition.fade", "slides.transition.slide", "slides.transition.morph"] }, "slides.newSlide"],
   });
   registerContextProvider({
     id: "slides.thumb",
     priority: 50,
     matches: (ctx) => isSlides(ctx) && ctx.data.target === "thumb",
-    items: () => ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "-", "slides.presentCurrent"],
+    items: () => ["slides.newSlide", "slides.duplicateSlide", "slides.deleteSlide", "slides.hideSlide", "-", "slides.moveUp", "slides.moveDown", "-", "slides.section", "slides.sectionUp", "slides.sectionDown", "slides.sectionRemove", "-", "slides.presentCurrent"],
   });
 }

@@ -187,12 +187,8 @@ export function find(el, name) {
   const stack = [el];
   while (stack.length) {
     const e = stack.pop();
-    for (let k = e.children.length - 1; k >= 0; k--) {
-      const c = e.children[k];
-      if (typeof c === "string") continue;
-      if (byLocal ? c.local === name : c.name === name) return c;
-      stack.push(c);
-    }
+    if (e !== el && (byLocal ? e.local === name : e.name === name)) return e;
+    for (let k = e.children.length - 1; k >= 0; k--) if (typeof e.children[k] !== "string") stack.push(e.children[k]);
   }
   return null;
 }

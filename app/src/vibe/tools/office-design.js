@@ -99,7 +99,7 @@ export function officeDesignTools(app) {
       const { m, M, D, commit } = await textDoc();
       const p = blockAt(m, index, "paragraph");
       if (!text && !paragraphs?.length) throw new Error("Pass text or paragraphs for the box content.");
-      const paras = paragraphs?.length ? paragraphs.map((q) => ({ align: q.align, runs: (q.runs || []).map((r) => ({ text: r.text, b: r.bold, i: r.italic, u: r.underline, color: r.color, size: r.size })) })) : undefined;
+      const paras = paragraphs?.length ? paragraphs.map((q) => ({ align: q.align, runs: (q.runs || []).map((r) => ({ text: r.text, b: r.bold, i: r.italic, u: r.underline, color: r.color, size: r.size })) })) : (await import("../../engine/office/ai-text.js")).aiParas(text).map((runs) => ({ runs }));
       const box = D.textBox({ text, paras, wrap, width, fill, border: border === "none" ? null : border });
       commit("Text Box", M.replaceTop(m, index, { ...p, runs: [box, ...p.runs] }));
       return { anchor: index, ...box };
@@ -129,11 +129,12 @@ export function officeDesignTools(app) {
     }, ["index"], async ({ index, text = "", label }) => {
       const { m, commit } = await textDoc();
       const R = await import("../../engine/office/refs.js");
+      const { aiPlain } = await import("../../engine/office/ai-text.js");
       const b = blockAt(m, index);
       if (b.type !== "paragraph" && b.type !== "table") throw new Error(`Block ${index} is a ${b.type}; captions belong to pictures, paragraphs and tables.`);
       const table = b.type === "table";
       const used = R.usedLabels(m);
-      const r = R.insertCaption(m, [index], label || used.find((l) => /^tab/i.test(l) === table) || (table ? "Table" : "Figure"), text);
+      const r = R.insertCaption(m, [index], label || used.find((l) => /^tab/i.test(l) === table) || (table ? "Table" : "Figure"), aiPlain(text));
       commit("Insert Caption", r.doc);
       return { at: r.pos.path[0], caption: R.shownText(r.doc, r.pos.path) };
     }),
@@ -283,9 +284,10 @@ export function officeDesignTools(app) {
       total: S.bool("Append a total row summing the numeric columns (default false)"),
     }, ["rows"], async ({ rows, style = "accent", index, total = false }) => {
       const { m, M, D, commit } = await textDoc();
+      const { aiRuns } = await import("../../engine/office/ai-text.js");
       if (!Array.isArray(rows) || !rows.length || rows.length > 500) throw new Error("rows must be 1 to 500 rows of strings.");
       const width = m.page.width - m.page.margins.left - m.page.margins.right;
-      let t = D.tableFromRows(rows.map((r) => (Array.isArray(r) ? r.slice(0, 40).map((v) => String(v ?? "")) : [String(r)])), width, { header: true, style }, m.theme);
+      let t = D.tableFromRows(rows.map((r) => (Array.isArray(r) ? r : [r]).slice(0, 40).map((v) => aiRuns(String(v ?? "")))), width, { header: true, style }, m.theme);
       if (total) t = D.tableTotalRow(t, {}, m.theme);
       const at = Number.isInteger(index) ? index : m.blocks.length;
       const next = insertAt(M, m, at, [t]);
