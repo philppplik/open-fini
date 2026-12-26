@@ -8,6 +8,10 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Fixed
 - **Pixel tools work on a photo right after opening it**: Eraser, Clone, Healing, Blur, Dodge, Liquify and twelve more silently worked on a new, empty layer when no layer was selected. An opened photo is now selected; otherwise a tool takes the picture under the pointer, or the one below a selected adjustment, and shows it as selected. If there is none, a message says what to do. No empty layer stays behind, and a stroke that starts a new layer is one undo step.
+- **Pixel Studio, tidied up**: Move moves the selected pixels (Alt leaves a copy), and a selection outline can be dragged or nudged with the arrow keys. Option bars no longer overlap or cut off buttons; what does not fit is under *More options*. 3D Transform hides the untouched photo behind its preview and shows when it is working. Double click on an adjustment opens its controls, the context menu offers selection, mask and adjustment commands, and photo edits have a menu of their own.
+
+### Changed
+- **Shorter menus in Pixel Studio**: page, master page, text frame, table and shape commands show only while the document has pages or such an object is selected. The command palette still has all of them.
 
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 

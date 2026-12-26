@@ -398,6 +398,9 @@ export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size 
 
 // The gradient editor lives in ui/gradient-editor.js (loaded on demand).
 
+/** Apply and Cancel for the option bar: only when the tool pill, which has the same buttons, is switched off. */
+export const withoutPill = (app, make) => (app.prefs.toolPill === false ? make() : []);
+
 // ------------------------------------------------------------------ schema → form
 
 /**
@@ -409,6 +412,7 @@ export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size 
 export function buildControls(schema, params, { onInput, onChange } = {}) {
   const wrap = h("div.of-form");
   const setters = new Map();
+  wrap.fields = []; // {el, when}
   let lastGroup = null;
   for (const c of schema) {
     if (c.group && c.group !== lastGroup) {
@@ -475,6 +479,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
         continue;
     }
     if (c.hint) field.setAttribute("data-tip", t(c.hint));
+    wrap.fields.push({ el: field, when: c.when });
     wrap.append(field);
   }
   wrap.update = (p) => {

@@ -185,9 +185,10 @@ export function toggleFlag(app, key) {
 export function align(app, mode, { toPage = false } = {}) {
   const doc = app.doc;
   const nodes = topLevelSelection(app).filter((n) => !n.locked);
-  if (!nodes.length) return;
+  if (!nodes.length) return app.toast(app.selection.length ? t("This layer is locked.") : t("Select a layer first."), "warning");
   const page = app.page;
   const ref = toPage || nodes.length === 1 ? { x: 0, y: 0, w: page.w, h: page.h } : pageBoundsOf(nodes);
+  let moved = false;
   doc.tx("Align", () => {
     for (const n of nodes) {
       const b = pageBounds(n);
@@ -201,12 +202,14 @@ export function align(app, mode, { toPage = false } = {}) {
       else if (mode === "centerV") dy = ref.y + ref.h / 2 - (b.y + b.h / 2);
       else if (mode === "bottom") dy = ref.y + ref.h - (b.y + b.h);
       if (!dx && !dy) continue;
+      moved = true;
       const before = doc.snapshot(n, ["m"]);
       nudge(n, dx, dy);
       doc.touch(n);
       doc.recordSet(n, before, "Align");
     }
   });
+  if (!moved) app.status?.(t("Already aligned."));
 }
 
 export function distribute(app, axis) {

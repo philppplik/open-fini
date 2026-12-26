@@ -122,7 +122,8 @@ export function createLayersPanel(app) {
     });
     r.addEventListener("dblclick", (e) => {
       if (e.target.closest("button")) return;
-      rename(node, name);
+      if (node.type === "adjust") app.select([node]), app.dock?.reveal("adjustments"); // its controls; the context menu renames
+      else rename(node, name);
     });
     r.addEventListener("contextmenu", (e) => {
       e.preventDefault();

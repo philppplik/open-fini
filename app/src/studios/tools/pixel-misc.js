@@ -1,7 +1,7 @@
 // Liquify tool shell (the distortion itself is in pixel-liquify-impl.js, on demand); the Crop tool lives in pixel-crop.js.
 import { N_ } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
-import { button } from "../../ui/controls.js";
+import { button, withoutPill } from "../../ui/controls.js";
 import { LazyPixelTool } from "./lazy-pixel-tool.js";
 import { brushBar } from "./pixel-paint.js";
 import { CropTool } from "./pixel-crop.js";
@@ -19,7 +19,7 @@ export class LiquifyTool extends LazyPixelTool {
   ];
   cursor = "none";
   contextBar() {
-    return h("div.of-row.of-inline", brushBar(this.app, { opacity: false, flow: false, hardness: false }), button("Apply", () => this.impl?.commit(), { variant: "primary" }), button("Reset", () => this.impl?.reset()));
+    return h("div.of-row.of-inline", brushBar(this.app, { opacity: false, flow: false, hardness: false }), ...withoutPill(this.app, () => [button("Apply", () => this.impl?.commit(), { variant: "primary" }), button("Reset", () => this.impl?.reset())]));
   }
   pillState() {
     return this.impl?.pillState() || null;

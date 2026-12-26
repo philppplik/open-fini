@@ -11,6 +11,14 @@ Layout or Vector), **missing** (does not exist or cannot be found).
 
 Not tested: pen pressure, touch, documents in CMYK, other browsers, the quality of a result beyond "the right place changed".
 
+**Repaired since** (the tables below show the state before):
+
+- Tools that did nothing on a photo just opened, Fill covering the photo, Wand, Object Eraser, 3D Transform.
+- Moving a selection and its outline; option bars; preview of 3D Transform; double click on an adjustment; Align
+  without a message; Upscale without an explanation; two sets of Apply; context menu; photo edits in a menu of their
+  own; Layout and Vector commands only where they apply.
+- Trace Image to Vector (in 1.4.0-beta.3).
+
 ## The cause behind most of "many tools do not work"
 
 After a photo is opened, **no layer is selected**. A tool that needs a layer then silently creates an empty layer on

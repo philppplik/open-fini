@@ -8,7 +8,7 @@ import { mul, scale as scaleM } from "../../core/math.js";
 import { paintTarget, layerSpaceMask, setMask } from "../../core/pixel.js";
 import { Mask } from "../../engine/pixel/index.js";
 import { rasterizeNodes } from "../../core/raster.js";
-import { N_ } from "../../i18n/index.js";
+import { t as tr, N_ } from "../../i18n/index.js";
 import { NATIVE_EDITS } from "../../engine/pixel/native-edit-list.js";
 
 const WORKER_EDITS = ["remove_background", "auto_white_balance", "color_replace", "upscale"]; // = native-edit.js WORKER_EDITS
@@ -56,6 +56,7 @@ export async function editLayer(app, name, params = {}, { nodeId } = {}) {
   if (name === "upscale") {
     const k = out.width / src.width;
     doc.replacePixels(n, cv, { w: out.width, h: out.height, m: mul(n.m, scaleM(1 / k, 1 / k)) }, EDIT_LABELS[name]);
+    app.toast(tr("The layer now has {w} × {h} px and keeps its size in the document. Document ▸ Resize makes the document larger.", { w: out.width, h: out.height }), "success", 6000);
   } else {
     const sel = layerSpaceMask(app, t);
     if (sel) {

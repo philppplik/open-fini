@@ -342,7 +342,7 @@ export class CanvasView {
         if (rw > 0 && rh > 0) {
           const c = this.cpuPool.get(rw, rh);
           const cctx = this.cpuPool.ctx(c);
-          drawDisplayList(cctx, dl, { base: [base[0], 0, 0, base[3], px - rx, py - ry], region: { x: 0, y: 0, w: rw, h: rh }, pool: this.cpuPool, draft, fastAdjust: !!this.drag });
+          drawDisplayList(cctx, dl, { base: [base[0], 0, 0, base[3], px - rx, py - ry], region: { x: 0, y: 0, w: rw, h: rh }, pool: this.cpuPool, draft, fastAdjust: !!this.drag, swap: app.state.swap });
           ctx.drawImage(c, 0, 0, rw, rh, rx, ry, rw, rh);
           this.cpuPool.release(c);
         }
@@ -351,10 +351,10 @@ export class CanvasView {
         ctx.beginPath();
         ctx.rect(px, py, pw, ph);
         ctx.clip();
-        drawDisplayList(ctx, dl, { base, region: full, pool: this.pool, draft });
+        drawDisplayList(ctx, dl, { base, region: full, pool: this.pool, draft, swap: app.state.swap });
         ctx.restore();
       } else {
-        drawDisplayList(ctx, dl, { base, region: full, pool: this.pool, draft });
+        drawDisplayList(ctx, dl, { base, region: full, pool: this.pool, draft, swap: app.state.swap });
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       app.proof?.(ctx, px, py, pw, ph); // soft proof / gamut warning (ui/color-settings.js), off by default

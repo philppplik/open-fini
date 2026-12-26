@@ -7,7 +7,7 @@ import { WORLD_MENUS } from "../studios/world.js";
 import { SOUND_MENUS } from "../studios/sound.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
-import { menuVisible } from "./menubar-select.js";
+import { menuVisible, pixelItems, pixelState } from "./menubar-select.js";
 
 // Labels in this table are English source text: extracted by scripts/i18n-extract.mjs and translated with t() at render time.
 const DESIGN = ["vector", "pixel", "layout"];
@@ -27,6 +27,11 @@ export const MENUS = [
     label: "Layer",
     studios: DESIGN,
     items: ["layer.newPixel", "layer.newGroup", { label: "New Adjustment", dynamic: "adjustments" }, { label: "New Live Filter", dynamic: "livefilters" }, "layer.addMask", "-", "edit.duplicate", "layer.delete", "-", "layer.mergeDown", "layer.rasterize", "layer.flatten", "-", "arrange.lock", "arrange.hide"],
+  },
+  {
+    label: "Photo",
+    studios: ["pixel"],
+    items: ["photo.autoLevels", "photo.autoContrast", "photo.autoWhiteBalance", "-", "photo.removeBackground", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "-", "photo.upscale"],
   },
   {
     label: "Arrange",
@@ -57,7 +62,7 @@ export const MENUS = [
   {
     label: "Document",
     studios: DESIGN,
-    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon", "-", { label: "Photo Edits", items: ["photo.removeBackground", "photo.autoWhiteBalance", "photo.autoLevels", "photo.autoContrast", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "photo.upscale"] }],
+    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon"],
   },
   {
     label: "View",
@@ -216,7 +221,8 @@ export function createMenubar(app) {
       if (e.target !== dd) return;
       openDd = dd;
       for (const c of [...dd.children]) if (c.tagName === "SL-MENU") c.remove();
-      const all = app.extMenuItems ? m.items.concat(app.extMenuItems(m.label, app.studio)) : m.items;
+      const own = app.studio === "pixel" ? pixelItems(m.items, pixelState(app)) : m.items;
+      const all = app.extMenuItems ? own.concat(app.extMenuItems(m.label, app.studio)) : own;
       dd.append(buildMenu(app, app.customize ? app.customize.filterMenu(all) : all)); // hidden items: Settings > Toolbox and menus
     });
     dd.addEventListener("sl-after-hide", (e) => {

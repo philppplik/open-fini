@@ -43,8 +43,9 @@ export function registerPixelImageCommands(app) {
     const r = await (await import("../studios/tools/native-edit-ops.js"))[fn](a, ...args.map((x) => (typeof x === "function" ? x(a) : x)));
     if (r !== true) a.toast(r, "warning");
   };
-  const px = { enabled: (a) => a.activeNode?.type === "pixel" };
-  for (const [id, label, name, p] of [["removeBackground", N_("Remove Background"), "remove_background"], ["autoWhiteBalance", N_("Auto White Balance"), "auto_white_balance"], ["autoLevels", N_("Auto Levels"), "auto_levels"], ["autoContrast", N_("Auto Contrast"), "auto_contrast"], ["replaceColor", N_("Replace Foreground Color with Background Color"), "color_replace", (a) => ({ from: a.style?.primary, to: a.style?.secondary })], ["sharpen", N_("Unsharp Mask"), "sharpen"], ["denoise", N_("Reduce Noise"), "denoise"], ["vignette", N_("Vignette"), "vignette"], ["tiltShift", N_("Tilt-Shift Blur"), "tilt_shift"], ["upscale", N_("Upscale 2x"), "upscale", { factor: 2 }]]) def(`photo.${id}`, label, ne("editLayer", name, p || {}), px);
+  const photo = (...args) => async (a) => (await import("../studios/tools/pixel-target.js")).toolTarget(a, null) && ne("editLayer", ...args)(a);
+  const px = { enabled: hasDoc };
+  for (const [id, label, name, p] of [["removeBackground", N_("Remove Background"), "remove_background"], ["autoWhiteBalance", N_("Auto White Balance"), "auto_white_balance"], ["autoLevels", N_("Auto Levels"), "auto_levels"], ["autoContrast", N_("Auto Contrast"), "auto_contrast"], ["replaceColor", N_("Replace Foreground Color with Background Color"), "color_replace", (a) => ({ from: a.style?.primary, to: a.style?.secondary })], ["sharpen", N_("Unsharp Mask"), "sharpen"], ["denoise", N_("Reduce Noise"), "denoise"], ["vignette", N_("Vignette"), "vignette"], ["tiltShift", N_("Tilt-Shift Blur"), "tilt_shift"], ["upscale", N_("Upscale 2x"), "upscale", { factor: 2 }]]) def(`photo.${id}`, label, photo(name, p || {}), px);
   def("select.subject", "Select Subject", ne("selectSubject"), { enabled: hasDoc });
 
   // healing (studios/tools/heal-ops.js, lazy; the pixel work runs on the worker pool)
