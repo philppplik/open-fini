@@ -8,6 +8,7 @@ import { vibeStore } from "../../vibe/store.js";
 import { iconEl } from "../toolbox.js";
 import { confirmDialog } from "../dialogs.js";
 import { computerInvoke, computerAvailable } from "../../vibe/tools/computer.js";
+import { refusalCard, checkCard } from "./native-help.js";
 import { normalizeComputerUse, DEFAULT_COMPUTER_USE } from "../../vibe/computer-policy.js";
 
 const OPS = { grant: N_("session allowed"), declined: N_("session declined"), end: N_("session ended"), pause: N_("paused"), resume: N_("resumed"), policy: N_("app lists changed"), screenshot: N_("screenshot"), move: N_("mouse move"), click: N_("click"), drag: N_("drag"), scroll: N_("scroll"), type: N_("typed text"), key: N_("key press") };
@@ -22,16 +23,17 @@ export function createComputerPanel(vs) {
   const fail = (err) => app.toast(err?.message || String(err), "danger", 6000);
   const lines = (text) => String(text || "").split(/\n/).map((s) => s.trim()).filter(Boolean);
   let listening = false;
+  let check = null; // stays, with its result, when the page is drawn again
 
   async function render() {
     const p = get();
     let st = null;
-    let error = "";
+    let error = null;
     if (desktop) {
       try {
         st = await computerInvoke("computer_status");
       } catch (err) {
-        error = err?.message || String(err);
+        error = err;
       }
     }
     empty(el);
@@ -46,9 +48,10 @@ export function createComputerPanel(vs) {
     el.append(h("div.of-vcard", h("strong", t("Computer use")),
       h("p.of-hint", t("Lets the assistant see your screen and, if you allow it, use the mouse and keyboard in other apps (tools computer and computer_info). Off by default and only in the desktop app on Windows and macOS. Every session needs your permission in a system dialog, has a time limit and can be stopped at any time. Screenshots go to the model provider you chose and are not stored by OpenFini. The assistant is told never to type passwords or payment details; enter those yourself.")),
       !desktop ? h("p.of-hint", t("Not available in the browser: a web page cannot see the screen or use the mouse and keyboard. Use the OpenFini desktop app on Windows or macOS."))
-        : error ? h("div.of-empty", error)
+        : error ? (error.refusal ? refusalCard(app, error.refusal) : h("div.of-empty", tm(error.message)))
           : !st.supported ? h("p.of-hint", t("Not available on this operating system yet. Computer use works in the desktop app on Windows and macOS."))
             : on));
+    if (desktop) el.append((check ||= checkCard(app)));
     if (!usable || !p.enabled) return;
 
     if (!listening) {

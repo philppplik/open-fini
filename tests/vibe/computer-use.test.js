@@ -196,8 +196,8 @@ test("the tools are grouped, never offer “Always allow”, and are refused out
   const n = fakeNative();
   vibeStore.settings.computerUse = null;
   assert.equal(computerAvailable(), true);
-  await assert.rejects(t.computer.run({ action: "screenshot" }), /switched off/);
-  await assert.rejects(t.computer_info.run({}), /switched off/);
+  await assert.rejects(t.computer.run({ action: "screenshot" }), (e) => e.refusal.code === "off");
+  await assert.rejects(t.computer_info.run({}), (e) => e.refusal.code === "off");
   assert.equal(n.calls.length, 0, "off: the native side is not even asked");
 });
 
@@ -274,9 +274,9 @@ test("secrets are refused before anything reaches the native side", async () => 
 test("a view-only answer keeps the mouse and keyboard off limits without asking again", async () => {
   const n = fakeNative({ answer: "view" });
   const { computer } = tools();
-  await assert.rejects(call(computer, { action: "left_click", coordinate: [1, 1] }), /view-only session/);
+  await assert.rejects(call(computer, { action: "left_click", coordinate: [1, 1] }), (e) => e.refusal.code === "view-only");
   assert.equal((await call(computer, { action: "screenshot" })).result[1].type, "image");
-  await assert.rejects(call(computer, { action: "type", text: "x" }), /view only/);
+  await assert.rejects(call(computer, { action: "type", text: "x" }), (e) => e.refusal.code === "view-only");
   assert.equal(n.dialogs, 1, "no second dialog to talk the person into control");
   assert.equal(n.inputs().length, 0);
 });
@@ -285,8 +285,8 @@ test("a declined session is not asked for again in the same request", async () =
   const n = fakeNative({ answer: null });
   const { computer } = tools();
   const ctx = { signal: new AbortController().signal };
-  await assert.rejects(call(computer, { action: "screenshot" }, ctx), /declined or stopped/);
-  await assert.rejects(call(computer, { action: "screenshot" }, ctx), /declined or stopped/);
+  await assert.rejects(call(computer, { action: "screenshot" }, ctx), (e) => e.refusal.code === "declined");
+  await assert.rejects(call(computer, { action: "screenshot" }, ctx), (e) => e.refusal.code === "declined");
   assert.equal(n.dialogs, 1);
 });
 

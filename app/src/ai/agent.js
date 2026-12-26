@@ -531,7 +531,7 @@ export async function runAgent(o) {
           }
         } catch (e) {
           if (isAbortError(e) || aborted()) fail("Aborted by the user.");
-          else fail(`Error: ${e && e.message ? e.message : String(e)}`);
+          else fail(e?.forAssistant || `Error: ${e && e.message ? e.message : String(e)}`);
         }
       }
     }

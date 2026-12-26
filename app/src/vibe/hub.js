@@ -222,7 +222,7 @@ export class VibeHub extends Emitter {
   /** Global kill switch: stops every chat and every sub-agent. */
   stopAll() {
     // a computer use session ends with it (desktop app; src-tauri/src/computer.rs)
-    globalThis.window?.__TAURI__?.core?.invoke?.("computer_stop")?.catch?.(() => {});
+    if (globalThis.window?.__TAURI__) import("../platform/native-door.js").then((m) => m.nativeCall("computer_stop")).catch(() => {});
     let n = 0;
     for (const s of this.sessions.values()) {
       if (s.running) {

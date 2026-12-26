@@ -231,7 +231,12 @@ export function createShell(app, root) {
   for (const ev of ["studio", "doc", "docs", "docchange", "saved", "locale"]) app.on(ev, sync);
   sync();
 
-  app.on("toast", ({ message, variant, duration, action }) => {
+  app.on("toast", async ({ message, variant, duration, action }) => {
+    // a raw text of the desktop side says nothing to a person
+    if (globalThis.window?.__TAURI__ && /by ACL|on window|^Command \S+ not|main window\.|os error \d/i.test(message)) {
+      const plain = await import("./vibe/native-help.js").then((m) => m.refusalToast(app, message)).catch(() => null);
+      if (plain) ({ message, action = action } = plain), (duration = Math.max(duration, 8000));
+    }
     const icon = { primary: "info-circle", success: "check2-circle", warning: "exclamation-triangle", danger: "exclamation-octagon", neutral: "gear" }[variant] || "info-circle";
     const a = h("sl-alert", { variant, closable: true, duration }, h("sl-icon", { slot: "icon", name: icon }), message);
     for (const ac of [].concat(action || [])) {

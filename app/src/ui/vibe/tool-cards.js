@@ -5,6 +5,7 @@ import { markContext } from "../context-menu/index.js";
 import { h } from "../../core/util.js";
 import { t, t as tr, localeTag, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
+import { refusalIn } from "../../platform/native-refusal.js";
 import { hostsOf, WEB_TOOL_NAMES, ONCE_ONLY_TOOLS } from "../../vibe/web-hosts.js";
 import { toolTitle, summarizeArgs, formatDuration, formatJson, resultParts, endStatus } from "./tool-format.js";
 
@@ -104,7 +105,7 @@ function openLightbox(src, alt, opener) {
 // ---------------------------------------------------------------- cards
 let uidn = 0;
 
-export function createToolCards({ settings, saveSettings, onGrow, cancelAgent, describe = null }) {
+export function createToolCards({ settings, saveSettings, onGrow, cancelAgent, describe = null, describeRefusal = null }) {
   const recs = new Map(); // tool id -> record
   const agents = new Map(); // sub-agent id -> nested box under its spawn_agent card
   const live = new Set(); // records whose duration ticks
@@ -270,6 +271,9 @@ export function createToolCards({ settings, saveSettings, onGrow, cancelAgent, d
     // the same call worked at the next try: the failure before it is history, not a problem
     for (let p = status === "ok" ? r.before : null; p?.name === r.name && p.status === "error"; p = p.before) setStatus(p, "corrected");
     const { images } = resultParts(result);
+    // refused by the desktop side: who, why and what helps, without opening the call
+    const refusal = isError && refusalIn(resultParts(result).texts.join("\n"));
+    if (refusal && describeRefusal) r.el.insertBefore(describeRefusal(refusal), r.detail);
     if (images.length && status === "ok") setOpen(r, true);
     else if (r.built) renderDetail(r);
     onGrow?.();
