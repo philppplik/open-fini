@@ -28,6 +28,7 @@ import { gitServiceFor } from "./git-service.js";
 import { gitGutter, refreshGutter } from "./git-gutter.js";
 import { embedDropHandlers } from "./embed-ui.js";
 import { syncHighlight, SyncController } from "./sync.js";
+import { ElementTrail } from "./element-trail.js";
 import { platform } from "../../platform/index.js";
 import { DocPreview, docKind } from "./docpreview.js";
 import { createDocTools } from "./doctools.js";
@@ -138,6 +139,7 @@ export class CodeWorkspace extends Emitter {
     const gitEl = h("div.of-side__pane.of-gitpane");
     let gitMounted = false;
     this.gitPane = { el: gitEl, show: () => !gitMounted && ((gitMounted = true), import("./git-panel.js").then((m) => m.mountGit(this, gitEl))) };
+    this.trail = new ElementTrail(this); // first listener after the editors: element numbers follow every edit
     this.preview = new PreviewPane(this);
     this.sync = new SyncController(this); // selection/hover/CSS-rule sync + breadcrumb bar (ui/code/sync.js)
     // Markdown / LaTeX / BibTeX files get a document preview instead of the canvas (docpreview.js)
@@ -411,7 +413,7 @@ export class CodeWorkspace extends Emitter {
   /** Shows an HTML page in the preview; the editor follows (opens that file) unless `follow: false`. */
   showPage(path, { follow = true } = {}) {
     this.preview.showPage(path);
-    this.selection = null;
+    this.#setSelection(null);
     this.emit("selection", null);
     this.emit("page", path);
     if (follow && this.editors.active !== path && this.web.has(path)) this.activateFile(path, { keepPage: true });
@@ -456,23 +458,28 @@ export class CodeWorkspace extends Emitter {
     if (!sel) return null;
     const parsed = this.model.html(sel.file);
     if (!parsed) return null;
-    let el = parsed.elements[sel.id];
-    if (!el || E.elementPath(el).join(",") !== sel.path.join(",")) {
-      el = E.elementAtPath(parsed, sel.path);
-      if (!el) {
+    if (sel.mark?.parsed !== parsed) {
+      // the page changed: the same element, wherever the edit moved it
+      const id = this.trail.now(sel.mark, sel.id);
+      this.trail.drop(sel.mark);
+      if (id == null) {
         this.selection = null;
         return null;
       }
-      sel.id = el.id;
+      Object.assign(sel, { id, path: E.elementPath(parsed.elements[id]), mark: this.trail.mark(sel.file) });
     }
-    return { parsed, el, file: sel.file };
+    return { parsed, el: parsed.elements[sel.id], file: sel.file };
+  }
+  #setSelection(file, el) {
+    if (this.selection?.mark) this.trail.drop(this.selection.mark);
+    this.selection = el ? { file, id: el.id, path: E.elementPath(el), mark: this.trail.mark(file) } : null;
   }
 
   selectElement(id, { reveal = true, scroll = false, source = "ui" } = {}) {
     const file = this.page;
     const parsed = file ? this.model.html(file) : null;
     const el = id != null ? parsed?.elements[id] : null;
-    this.selection = el ? { file, id: el.id, path: E.elementPath(el) } : null;
+    this.#setSelection(file, el);
     this.styleSelector = null; // re-derived by the style panel
     this.preview.selectionChanged();
     if (scroll && el) this.preview.reveal(el.id);
@@ -499,7 +506,12 @@ export class CodeWorkspace extends Emitter {
     if (!r || this.view === "design") return;
     this.editors.openFile(file, { from: r.from, to: r.to });
   }
-  pickFromPreview(id, { shift, alt } = {}) {
+  /**
+   * A click in the preview. `made`: a script of the page made the clicked element, so it has no code of its own in the
+   * page: { copy } = a copy of the element `id`, { hints } = what it and its parents look like (bridge ▸ madeInfo).
+   */
+  pickFromPreview(id, { alt, made } = {}) {
+    if (made) return this.#pickMade(id, made);
     if (alt) {
       // Alt+click selects the parent
       const parsed = this.model.html(this.page);
@@ -507,6 +519,32 @@ export class CodeWorkspace extends Emitter {
       if (parent) id = parent.id;
     }
     this.selectElement(id, { reveal: true });
+  }
+  #pickMade(id, made) {
+    const parsed = this.model.html(this.page);
+    let el = id != null ? parsed?.elements[id] : null;
+    const inTemplate = (e) => !!e && (e.tag === "template" || inTemplate(e.parent));
+    if (made.copy && el) {
+      this.selectElement(id);
+      // a copy of a <template> is written there, and nowhere else
+      if (!inTemplate(el)) this.app.toast(t("This element was made by a script. The code shows the element it was copied from."), "primary", 3000);
+      return;
+    }
+    const code = /\.(html?|[cm]?[jt]sx?|vue|svelte|astro|php|liquid|njk|hbs|ejs)$/i;
+    const files = this.web.paths.filter((p) => code.test(p) && this.web.isText(p) && this.web.text(p) != null).map((path) => ({ path, text: this.web.text(path) }));
+    const pages = files.filter((f) => /\.html?$/i.test(f.path));
+    // in the page itself only its scripts and templates can have made it; other whole pages are not the source of anything here
+    for (const f of pages) f.skip = f.path === this.page ? (at) => !["script", "template"].includes(E.elementAtOffset(parsed, at)?.tag) && !inTemplate(E.elementAtOffset(parsed, at)) : /<(!doctype|html|body)\b/i.test(f.text) ? () => true : null;
+    const hit = E.findMadeSource(files, made.hints);
+    if (hit) {
+      this.selectElement(null);
+      if (this.view === "design") return;
+      this.activateFile(hit.file, { from: hit.from, to: hit.to, keepPage: true });
+      return;
+    }
+    if (!el || el.tag === "body" || el.tag === "html") el = null;
+    this.selectElement(el?.id ?? null);
+    this.app.toast(el ? t("This element was made by a script. The code shows the element it is in.") : t("This element was made by a script. It has no place in the code of the page."), "primary", 3000);
   }
   setHover(id) {
     this.hoverId = id;
@@ -532,15 +570,21 @@ export class CodeWorkspace extends Emitter {
 
   #onCursor(c) {
     this.emit("cursor", c);
-    // moving the caret in the page's HTML selects the element under it (not while typing)
-    if (c && c.path === this.page && this.editors.hasFocus() && this.#lastDocRev === this.web.rev) {
-      const parsed = this.model.html(c.path);
-      const el = parsed ? E.elementAtOffset(parsed, c.head) : null;
-      if (el && el.id !== this.selection?.id) this.selectElement(el.id, { reveal: false, scroll: true, source: "code" });
-    }
-    this.#lastDocRev = this.web.rev;
+    // moving the caret in the page's HTML selects the element under it; while typing, when the typing pauses. A caret
+    // that the app placed (a click in the preview shows its code) selects nothing: the click already did
+    clearTimeout(this.#caretTimer);
+    if (!c || c.placed) return;
+    if (c.edited) this.#caretTimer = setTimeout(() => this.#selectAtCaret(), 350);
+    else this.#selectAtCaret();
   }
-  #lastDocRev = -1;
+  #caretTimer = 0;
+  #selectAtCaret() {
+    const c = this.editors.cursorInfo();
+    if (!c || c.path !== this.page || !this.editors.hasFocus()) return;
+    const parsed = this.model.html(c.path);
+    const el = parsed ? E.elementAtOffset(parsed, c.head) : null;
+    if (el && el.id !== this.current()?.el.id) this.selectElement(el.id, { reveal: false, scroll: true, source: "code" });
+  }
 
   #onText() {
     // keep the selection attached to the same element across edits
@@ -1132,6 +1176,8 @@ export class CodeWorkspace extends Emitter {
 
   dispose() {
     if (!this.built) return;
+    clearTimeout(this.#caretTimer);
+    this.trail.destroy();
     this.localPreview?.destroy();
     this.linked?.dispose();
     this.preview.destroy();

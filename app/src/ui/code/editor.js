@@ -67,6 +67,8 @@ export class CodeEditors extends Emitter {
     this.open = []; // tab order
     this.active = null;
     this.view = null;
+    this.steps = new Map(); // path -> ChangeDesc of the edit that is about to reach the project (takeChanges)
+    this.placing = 0; // > 0 while the app moves the caret (openFile, select): "cursor" events then say `placed`
     this.wrap = new CM.Compartment();
     this.contrib = new CM.Compartment(); // app.editorContributions (VS Code extensions, see vscode/editor-bridge.js)
     this.suggest = new CM.Compartment(); // autocompletion switch and timing (assist.js)
@@ -178,12 +180,13 @@ export class CodeEditors extends Emitter {
           const cur = self.active;
           if (cur) {
             self.states.set(cur, u.state);
+            self.#noteChanges(cur, u.changes);
             if (u.transactions.some((t) => t.isUserEvent("undo") || t.isUserEvent("redo"))) contentRestored(web);
             web.setText(cur, u.state.doc.toString(), origin, editedBy(u.transactions));
             self.emit("doc", { path: cur, origin });
           }
         } else if (u.selectionSet && self.active) self.states.set(self.active, u.state);
-        if (u.selectionSet || u.docChanged) self.emit("cursor", self.cursorInfo());
+        if (u.selectionSet || u.docChanged) self.#emitCursor(u.docChanged);
         if (u.focusChanged) self.emit("focus", u.view.hasFocus);
       }),
       CM.EditorView.domEventHandlers({
@@ -217,6 +220,26 @@ export class CodeEditors extends Emitter {
       });
     }
     return languageSupport(path);
+  }
+
+  #noteChanges(path, changes) {
+    const was = this.steps.get(path);
+    this.steps.set(path, was && was.newLength === changes.length ? was.composeDesc(changes.desc) : changes.desc);
+  }
+  /**
+   * The exact edit behind the "text" event of the project that is being handled, or null when the editor did not make it
+   * (asked once per event, by ElementTrail).
+   */
+  takeChanges(path) {
+    const step = this.steps.get(path) || null;
+    this.steps.delete(path);
+    return step;
+  }
+
+  /** "cursor": the caret, plus `edited` (moved by an edit) and `placed` (moved by the app, not by the person). */
+  #emitCursor(edited = false) {
+    const c = this.cursorInfo();
+    this.emit("cursor", c && { ...c, edited, placed: this.placing > 0 });
   }
 
   stateFor(path) {
@@ -441,6 +464,14 @@ export class CodeEditors extends Emitter {
   openFile(path, { focus = false, from = null, to = null, line = null } = {}) {
     if (!this.web.has(path)) return false;
     if (!this.open.includes(path)) this.open.push(path);
+    this.placing++;
+    try {
+      return this.#open(path, { focus, from, to, line });
+    } finally {
+      this.placing--;
+    }
+  }
+  #open(path, { focus, from, to, line }) {
     this.#activate(path);
     if (!this.web.isText(path)) {
       this.#persist();
@@ -471,6 +502,8 @@ export class CodeEditors extends Emitter {
     this.#hideMedia();
     const st = this.stateFor(path);
     if (!st) return;
+    // already open and in front: setting its state again would lose the scroll position and measure everything anew
+    if (this.view && this.active === path && this.view.state.doc === st.doc && st.doc.toString() === this.web.text(path)) return;
     // keep the project text and the editor in step (e.g. the file changed while closed)
     if (st.doc.toString() !== this.web.text(path)) this.states.delete(path);
     const state = this.stateFor(path);
@@ -482,7 +515,7 @@ export class CodeEditors extends Emitter {
     this.host.classList.remove("hidden");
     this.#renderTabs();
     this.emit("active", path);
-    this.emit("cursor", this.cursorInfo());
+    this.#emitCursor();
   }
 
   close(path, forget = false) {
@@ -524,7 +557,7 @@ export class CodeEditors extends Emitter {
     // the language may change with the extension; everything else (undo history, cursor) stays
     if (st) this.states.set(to, st.update({ effects: CM.StateEffect.reconfigure.of(this.#extensions(to)) }).state);
     if (this.active === from) {
-      this.active = to;
+      this.active = null; // its state is a new one: #activate has to show it
       this.#activate(to);
     } else this.#renderTabs();
     this.#persist();
@@ -556,7 +589,11 @@ export class CodeEditors extends Emitter {
       return true;
     }
     let next = st;
-    for (const c of changes) next = next.update({ changes: { from: c.from, to: c.to, insert: c.insert }, annotations, userEvent: "input.collab" }).state;
+    for (const c of changes) {
+      const tr = next.update({ changes: { from: c.from, to: c.to, insert: c.insert }, annotations, userEvent: "input.collab" });
+      this.#noteChanges(path, tr.changes);
+      next = tr.state;
+    }
     this.states.set(path, next);
     this.web.setText(path, next.doc.toString(), "visual", "collab");
     this.emit("doc", { path, origin: "visual" });
@@ -637,6 +674,7 @@ export class CodeEditors extends Emitter {
     else {
       const tr = st.update(spec);
       this.states.set(path, tr.state);
+      this.#noteChanges(path, tr.changes);
       this.web.setText(path, tr.state.doc.toString(), "visual");
       this.emit("doc", { path, origin: "visual" });
     }
@@ -653,6 +691,7 @@ export class CodeEditors extends Emitter {
       },
       dispatch(tr) {
         self.states.set(path, tr.state);
+        self.#noteChanges(path, tr.changes);
         contentRestored(self.web); // undo and redo only
         self.web.setText(path, tr.state.doc.toString(), "visual", "user");
         self.emit("doc", { path, origin: "visual" });
@@ -679,7 +718,12 @@ export class CodeEditors extends Emitter {
     const len = this.view.state.doc.length;
     from = Math.min(from, len);
     to = Math.min(to, len);
-    this.view.dispatch({ selection: { anchor: from, head: to }, effects: scroll ? CM.EditorView.scrollIntoView(from, { y: "center" }) : [] });
+    this.placing++;
+    try {
+      this.view.dispatch({ selection: { anchor: from, head: to }, effects: scroll ? CM.EditorView.scrollIntoView(from, { y: "center" }) : [] });
+    } finally {
+      this.placing--;
+    }
   }
 
   focus() {

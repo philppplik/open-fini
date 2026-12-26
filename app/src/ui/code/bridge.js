@@ -29,6 +29,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
   // the origin of the app window: only it may send page patches (the frame itself has an opaque origin)
   var HOST_ORIGIN = typeof cfg.host === "string" && cfg.host !== "null" ? cfg.host : "";
   var edit = cfg.mode !== "preview";
+  var docRev = Number(cfg.rev) || 0; // which source of the page the element numbers belong to
   var selectedId = null;
   var hoverId = null;
   var spacing = cfg.spacing !== false;
@@ -40,6 +41,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
 
   function post(msg) {
     msg.of = 1;
+    msg.rev = docRev;
     try {
       TOP.postMessage(msg, "*");
     } catch (e) {
@@ -47,7 +49,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
     }
   }
   // The CSS layout viewport (what 100%-wide boxes and the measure tool use): the viewport minus a classic scrollbar.
-  // With the preview's scrollbar hidden (the default) it equals window.innerWidth by construction.
+  // With the preview's scrollbar hidden it equals window.innerWidth by construction.
   function lw() {
     return document.documentElement.clientWidth || window.innerWidth;
   }
@@ -63,6 +65,42 @@ export function bridgeMain(kit, pageProbe, morpher) {
   }
   function isOurs(el) {
     return !!(el && el.closest && el.closest("#__of_ov"));
+  }
+
+  // ---------------------------------------------------------------- elements made by the page's scripts
+  // They have no code of their own in the page. Without data-of: written by a script; with the data-of of another element:
+  // a copy of it (cloneNode). The parser adds the originals before any script can copy them.
+  var firstOf = {}; // data-of -> the element that had it first
+  var copies = new WeakSet();
+  function register(el) {
+    var id = el.getAttribute("data-of");
+    if (id == null || copies.has(el)) return;
+    var first = firstOf[id];
+    if (first && first !== el && first.isConnected && first.getAttribute("data-of") === id) copies.add(el);
+    else firstOf[id] = el;
+  }
+  function registerIn(root) {
+    if (root.nodeType !== 1) return;
+    register(root);
+    var list = root.querySelectorAll("[data-of]");
+    for (var i = 0; i < list.length; i++) register(list[i]);
+  }
+  function registerAll() {
+    firstOf = {};
+    registerIn(document.documentElement);
+  }
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) registerIn(list[i].addedNodes[j]);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  /** null for an element of the source, else { copy, hints }: what it and its parents look like, the clicked one first. */
+  function madeInfo(el) {
+    if (!el || el.nodeType !== 1) return null;
+    var hints = [];
+    for (var e = el; e && e.nodeType === 1 && !e.hasAttribute("data-of"); e = e.parentElement) {
+      if (hints.length < 6) hints.push({ tag: e.tagName.toLowerCase(), id: String(e.id || "").slice(0, 100), cls: String((e.getAttribute && e.getAttribute("class")) || "").slice(0, 200), text: String(e.textContent || "").slice(0, 60) });
+    }
+    for (var c = e; c && c.nodeType === 1; c = c.parentElement) if (copies.has(c)) return { copy: true, hints: hints };
+    return hints.length ? { copy: false, hints: hints } : null;
   }
 
   // ---------------------------------------------------------------- console capture
@@ -131,18 +169,12 @@ export function bridgeMain(kit, pageProbe, morpher) {
   document.documentElement.appendChild(ov);
 
   // ---------------------------------------------------------------- viewport self-check
-  // The root scrollbar steals ~15px from the layout width. By default it is hidden in the preview so that the configured
-  // viewport width IS the layout width; "Show scrollbar" restores it and the readout then shows the difference.
+  // The root scrollbar would steal ~15px from the layout width. It is hidden in the preview, so the configured viewport
+  // width IS the layout width.
   var sbStyle = document.createElement("style");
   sbStyle.id = "__of_sb";
   sbStyle.textContent = "html{scrollbar-width:none!important}html::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}";
-  var showScrollbar = !!cfg.scrollbar;
-  function applyScrollbar() {
-    if (showScrollbar) {
-      if (sbStyle.parentNode) sbStyle.parentNode.removeChild(sbStyle);
-    } else if (!sbStyle.parentNode) (document.head || document.documentElement).appendChild(sbStyle);
-  }
-  applyScrollbar();
+  (document.head || document.documentElement).appendChild(sbStyle);
   // two invisible fixed probes: width:100% (layout viewport) and width:100vw (viewport including the scrollbar)
   function metricProbe(css) {
     var d = document.createElement("div");
@@ -217,12 +249,18 @@ export function bridgeMain(kit, pageProbe, morpher) {
       matchLayer.appendChild(d);
     }
   }
+  // the element a person points at, when a script made it (its number belongs to another element)
+  var pickedEl = null;
+  var hoverEl = null;
+  function shownFor(id, el) {
+    return el && el.isConnected && (id == null || idOf(el) === id) ? el : byId(id);
+  }
   function redraw() {
     raf = 0;
     drawMatches();
-    var hov = hoverId != null && hoverId !== selectedId && !M.on ? byId(hoverId) : null;
+    var hov = hoverId != null && (hoverId !== selectedId || hoverEl) && !M.on ? shownFor(hoverId, hoverEl) : null;
     place("hover", hov && edit ? hov.getBoundingClientRect() : null);
-    var sel = edit ? byId(selectedId) : null;
+    var sel = edit ? shownFor(selectedId, pickedEl) : null;
     if (sel) {
       var r = sel.getBoundingClientRect();
       place("select", r);
@@ -555,9 +593,11 @@ export function bridgeMain(kit, pageProbe, morpher) {
     return id;
   }
 
-  function setHover(id) {
-    if (id === hoverId) return;
+  function setHover(id, el) {
+    el = el && madeInfo(el) ? el : null;
+    if (id === hoverId && el === hoverEl) return;
     hoverId = id;
+    hoverEl = el;
     schedule();
     post({ type: "hover", id: id });
   }
@@ -565,7 +605,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
   document.addEventListener("mousemove", function (e) {
     if (!edit) return;
     if (drag) return;
-    setHover(target(e));
+    setHover(target(e), e.target);
   }, true);
   document.addEventListener("mouseleave", function () {
     setHover(null);
@@ -582,9 +622,12 @@ export function bridgeMain(kit, pageProbe, morpher) {
     if (e.button !== 0 && e.button !== 2) return;
     if (isOurs(e.target)) return;
     var id = target(e);
-    if (id == null) return;
+    var made = madeInfo(e.target);
+    if (id == null && !made) return;
     swallow(e);
-    if (e.button === 0) drag = { id: id, x: e.clientX, y: e.clientY, moving: false, shift: e.shiftKey };
+    // the page has the keyboard now, not the code editor with its selected text: Delete means the element
+    window.focus();
+    if (e.button === 0) drag = { id: id, el: e.target, made: made, x: e.clientX, y: e.clientY, moving: false, shift: e.shiftKey };
   }, true);
 
   document.addEventListener("mouseup", function (e) {
@@ -602,15 +645,16 @@ export function bridgeMain(kit, pageProbe, morpher) {
     }
     swallow(e);
     selectedId = d.id;
+    pickedEl = d.made ? d.el : null;
     schedule();
-    post({ type: "pick", id: d.id, shift: d.shift || e.shiftKey, alt: e.altKey });
+    post({ type: "pick", id: d.id, shift: d.shift || e.shiftKey, alt: e.altKey, made: d.made });
   }, true);
 
   document.addEventListener("mousemove", function (e) {
     if (!drag) return;
     if (!drag.moving && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) {
       var el = byId(drag.id);
-      if (!el || el === document.body || el === document.documentElement) {
+      if (!el || drag.made || el === document.body || el === document.documentElement) {
         drag = null;
         return;
       }
@@ -640,6 +684,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
     var id = target(e);
     if (id == null) return;
     swallow(e);
+    if (madeInfo(e.target)) return; // the click has shown where it comes from
     if (!startTextEdit(id, e)) post({ type: "dblclick", id: id });
   }, true);
 
@@ -650,6 +695,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
     swallow(e);
     if (id != null) {
       selectedId = id;
+      pickedEl = null;
       schedule();
     }
     post({ type: "context", id: id, x: e.clientX, y: e.clientY });
@@ -690,7 +736,9 @@ export function bridgeMain(kit, pageProbe, morpher) {
     var mod = e.ctrlKey || e.metaKey;
     var key = e.key;
     var forward = false;
-    if (mod && /^[zyxcvdsjpbk\/]$/i.test(key)) forward = true;
+    // while designing, the page has the keyboard but none of its own shortcuts: all of them mean the studio
+    if (edit && (mod || e.altKey) && !/^(Control|Meta|Alt|AltGraph|Shift)$/.test(key)) forward = true;
+    else if (mod && /^[zyxcvdsjpbk\/]$/i.test(key)) forward = true;
     else if (mod && e.shiftKey && /^[ep]$/i.test(key)) forward = true;
     else if (e.altKey && /^[1-5]$/.test(key)) forward = true;
     else if (edit && (key === "Delete" || key === "Backspace" || key === "Escape" || key === "F2" || key === "Enter")) forward = true;
@@ -939,6 +987,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
     var want = morpher.fromTree(m.tree, document); // a detached copy: nothing in it runs or loads scripts
     if (!live || !want || live.tagName !== want.tagName) return false;
     morpher.renumber(document.documentElement, m.keep, m.removed, m.added);
+    docRev = Number(m.rev) || docRev;
     // the element being edited inline is the origin of this edit: it already shows it
     if (!(textEl && (textEl === live || textEl.contains(live)))) {
       morpher.morph(live, want, {
@@ -953,6 +1002,7 @@ export function bridgeMain(kit, pageProbe, morpher) {
         },
       });
     }
+    registerAll();
     liveEls = [];
     lastSel = "";
     schedule();
@@ -1041,10 +1091,12 @@ export function bridgeMain(kit, pageProbe, morpher) {
         break;
       case "select":
         selectedId = m.id == null ? null : m.id;
+        if (pickedEl && idOf(pickedEl) !== selectedId) pickedEl = null;
         schedule();
         break;
       case "hover":
         hoverId = m.id == null ? null : m.id;
+        hoverEl = null;
         schedule();
         break;
       case "spacing":
@@ -1163,11 +1215,6 @@ export function bridgeMain(kit, pageProbe, morpher) {
         schedule();
         break;
       }
-      case "viewportOpts":
-        showScrollbar = !!m.scrollbar;
-        applyScrollbar();
-        reportMetrics(true);
-        break;
       case "metrics":
         reportMetrics(true);
         break;
@@ -1207,6 +1254,11 @@ export function bridgeMain(kit, pageProbe, morpher) {
         try {
           if (m.op === "query") reply.result = pageProbe.query(m);
           else if (m.op === "state") reply.result = pageProbe.state();
+          else if (m.op === "outlined") {
+            var shown = edit ? shownFor(selectedId, pickedEl) : null;
+            var same = shown ? Array.prototype.slice.call(document.getElementsByTagName(shown.tagName)) : [];
+            reply.result = shown ? shown.tagName.toLowerCase() + ":" + same.indexOf(shown) : null;
+          }
           else if (m.op === "act") {
             // behave like preview mode for the moment of the event, so links report "navigate" instead of loading
             edit = false;
