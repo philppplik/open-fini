@@ -10,6 +10,9 @@ All notable changes to OpenFini are documented here. The format follows
 - **Code Studio**: the preview stands on a plain background, and the button for the scrollbar of the page is gone.
 
 ### Fixed
+- **Panels docked at the bottom can be seen in every studio**: in Office, Scene and Vibe they had no height at all. They start
+  tall enough to use, a second one stands beside the first instead of below it in the same height, a low window keeps room
+  for the canvas, and your height is there again next time ([guide](docs/workspaces.md#the-bottom-dock)).
 - **Code Studio, preview and code**: a click in the preview marks exactly the code of that element, also in files that are one long
   line, while the caret stands somewhere else in the code, right after an edit and among equal elements. The selection stays on its
   element when code before it changes. Elements made by a script lead to the script, or a message says where they come from.
