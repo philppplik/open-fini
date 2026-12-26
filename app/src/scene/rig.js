@@ -12,6 +12,7 @@
 //              spin   { rate (units per second) }              adds rate × time (rotation, position, …)
 //   mblur    true = motion blur for this layer (the compositor averages sub-frames over a 180° shutter)
 import { valueAt, isTrack } from "./keyframes.js";
+import { pointAt } from "./paths.js";
 
 export const BEHAVIOR_TYPES = ["wiggle", "loop", "spin"];
 export const BEHAVIOR_PROPS = ["x", "y", "sx", "sy", "rot", "opacity", "ax", "ay"];
@@ -75,6 +76,17 @@ function loopTime(v, b, t) {
  * spin and wiggle add to the keyframed value). Without behaviors this is valueAt(c[prop], kt).
  */
 export function propAt(c, prop, kt) {
+  if (c.mp && (prop === "x" || prop === "y" || (prop === "rot" && c.mp.orient))) {
+    // format 6: along a motion path; the clip's own position is where the path begins
+    const q = pointAt(c.mp.d, valueAt(c.mp.p, kt));
+    const base = baseAt(c, prop, kt);
+    if (prop === "rot") return base + q.angle;
+    const o = pointAt(c.mp.d, 0);
+    return base + (prop === "x" ? q.x - o.x : q.y - o.y);
+  }
+  return baseAt(c, prop, kt);
+}
+function baseAt(c, prop, kt) {
   const v = c[prop] ?? (prop === "ax" || prop === "ay" ? 0 : undefined);
   const list = c.beh?.filter((b) => b.prop === prop);
   if (!list?.length) return valueAt(v, kt);

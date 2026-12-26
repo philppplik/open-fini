@@ -1,6 +1,6 @@
 {
-  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0).",
-  "shellJsGzipKiB": 3758,
+  "$comment": "Set for the second part of 1.4.0-beta.3 to the measured size plus about 2 KiB (shell 3755.7, total 4961.2): the Sound Studio foundation, tables and charts in Document, agents in every studio, the Proto picture painter, vector export around adjustments. SVG and PDF export left the start-up code, whose budget did not change (measured: 308.0). Then 37 KiB more for motion design in Scene (paths, text motion, controls, charts, repeaters, the template library; measured shell 3793.1, total 5003.2, start-up 308.0); template packs load on demand and are not part of the shell. Then 16 KiB more for single assets, the design tools and skills of the assistant (measured shell 3810.1, total 5020.4, start-up 308.0). Then 38 KiB more for films about finance (charts from tables, number formats, styles and brands, data links and their dialogs; measured shell 3845.7, total 5059.7, start-up 308.1); the templates load on demand.",
+  "shellJsGzipKiB": 3850,
   "startupJsGzipKiB": 312,
-  "totalGzipKiB": 4964
+  "totalGzipKiB": 5064
 }

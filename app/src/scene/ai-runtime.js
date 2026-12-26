@@ -264,13 +264,14 @@ export async function openSceneCopy(app, model, name) {
 }
 
 /** Renders and saves the sequence (the user picks the file in the save dialog). */
-export async function exportFile(app, ctx, { format = "mp4", scale = 1, fps, quality = 0.7, audio = true, range = null, signal, report } = {}) {
+export async function exportFile(app, ctx, { format = "mp4", scale = 1, fps, quality = 0.7, audio = true, transparent = false, range = null, signal, report } = {}) {
   const { exportScene, exportSupport } = await import("./export.js");
   const support = await exportSupport();
   const need = { mp4: "mp4", webm: "webm", gif: "gif", frames: "frames", png: "frames", wav: "wav" }[format];
   if (!need) throw new Error("format is mp4, webm, gif, frames, png or wav.");
   if (!support[need]) throw new Error(`This browser cannot encode ${format.toUpperCase()}. ${support.reason || "Try webm, gif or wav."}`);
-  const res = await exportScene(ctx.store, ctx.model(), { format, scale, fps, quality, audio, range, signal, onProgress: (p) => report?.(`Rendering ${Math.round(p * 100)} %`) });
+  if (transparent && !["frames", "png"].includes(format)) throw new Error("Only frames (a PNG sequence) and png keep a transparent ground; the video encoders of the browser drop it.");
+  const res = await exportScene(ctx.store, ctx.model(), { format, scale, fps, quality, audio, transparent, range, signal, onProgress: (p) => report?.(`Rendering ${Math.round(p * 100)} %`) });
   const { platform } = await import("../platform/index.js");
   const { downloadName } = await import("../core/util.js");
   await platform.saveFile({ suggestedName: downloadName(ctx.doc.name, res.ext), bytes: res.bytes, mime: res.mime, filters: [{ name: res.ext.toUpperCase(), extensions: [res.ext] }] });

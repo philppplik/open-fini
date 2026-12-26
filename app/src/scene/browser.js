@@ -9,6 +9,8 @@ import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { EFFECTS } from "./effects.js";
 import { TRANSITION_TYPES } from "./model.js";
+import { TRANS_LABEL } from "./inspector.js";
+import { TEXT_PRESETS } from "./type.js";
 import { CLIP_ANIMATIONS } from "./motion.js";
 
 export const ANIM_PRESET_LABEL = {
@@ -26,7 +28,6 @@ export const ANIM_PRESET_LABEL = {
   pulse: N_("Pulse"),
   float: N_("Float"),
 };
-const TR_LABEL = { fade: N_("Fade"), dissolve: N_("Cross dissolve"), "dip-black": N_("Dip to black"), "dip-white": N_("Dip to white"), "slide-left": N_("Slide left"), "slide-right": N_("Slide right"), "slide-up": N_("Slide up"), "slide-down": N_("Slide down"), "wipe-left": N_("Wipe left"), "wipe-right": N_("Wipe right"), "wipe-up": N_("Wipe up"), "wipe-down": N_("Wipe down"), zoom: N_("Zoom"), blur: N_("Blur") };
 const GROUP_LABEL = { Color: N_("Color"), Keying: N_("Keying"), Blur: N_("Blur"), Stylize: N_("Stylize"), Audio: N_("Audio"), Other: N_("Other") };
 const CONTINUOUS = ["ken-burns", "shake", "pulse", "float"];
 const FAV_KEY = "ofini.scene.favorites";
@@ -51,10 +52,14 @@ function saveFavs(set) {
 export function browserItems() {
   const out = [];
   for (const [type, d] of Object.entries(EFFECTS)) out.push({ id: `fx:${type}`, label: t(d.label), group: t(GROUP_LABEL[d.group] || d.group || "Other"), section: "effects", icon: d.stage === "audio" ? "music-note-beamed" : "stars", hint: d.stage === "audio" ? t("Audio clips") : t("Picture clips") });
-  for (const edge of ["in", "out"]) for (const x of TRANSITION_TYPES) out.push({ id: `tr:${edge}:${x}`, label: t(TR_LABEL[x] || x), group: edge === "in" ? t("Transitions at the start") : t("Transitions at the end"), section: "transitions", icon: "intersect" });
+  for (const edge of ["in", "out"]) for (const x of TRANSITION_TYPES) out.push({ id: `tr:${edge}:${x}`, label: t(TRANS_LABEL[x] || x), group: edge === "in" ? t("Transitions at the start") : t("Transitions at the end"), section: "transitions", icon: "intersect" });
   for (const p of CLIP_ANIMATIONS) {
     if (CONTINUOUS.includes(p)) out.push({ id: `anim:in:${p}`, label: t(ANIM_PRESET_LABEL[p]), group: t("Continuous animation"), section: "animations", icon: "arrow-repeat" });
     else for (const edge of ["in", "out"]) out.push({ id: `anim:${edge}:${p}`, label: t(ANIM_PRESET_LABEL[p]), group: edge === "in" ? t("Animate in") : t("Animate out"), section: "animations", icon: "magic" });
+  }
+  for (const [id, p] of Object.entries(TEXT_PRESETS)) {
+    if (p.loop) out.push({ id: `text:loop:${id}`, label: t(p.label), group: t("Text in motion"), section: "animations", icon: "fonts" });
+    else for (const edge of ["in", "out"]) out.push({ id: `text:${edge}:${id}`, label: t(p.label), group: edge === "in" ? t("Text comes in") : t("Text goes out"), section: "animations", icon: "fonts" });
   }
   return out;
 }

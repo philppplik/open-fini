@@ -211,6 +211,10 @@ export function applyPixel(data, w, h, list, frame = 0) {
         else if (e.type === "vignette") vignette(c, e.p, (x + 0.5) / w, (y + 0.5) / h);
         else if (e.type === "posterize") posterize(c, e.p);
         else if (e.type === "grain") grain(c, e.p, x, y, frame);
+        else if (e.type === "luma-alpha") {
+          c[3] *= luma(c[0], c[1], c[2]);
+          c[0] = c[1] = c[2] = 1;
+        }
       }
       data[i] = c[0] * 255;
       data[i + 1] = c[1] * 255;

@@ -21,6 +21,7 @@ pub const COMMANDS: &[&str] = &[
     "mcp",
     "app",
     "setup",
+    "scene",
     "sound",
     "version",
     "help",

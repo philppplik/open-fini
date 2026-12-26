@@ -3,7 +3,7 @@
 // collab/office-sync.js (the same record engine as the Office Suite apps).
 //
 // Records (last writer wins per record, so two people editing different clips merge):
-//   scene:meta  { version, title, width, height, fps, background, range }     scene:tracks  [track]   scene:markers  [marker]
+//   scene:meta  { version, title, width, height, fps, background, range, look }     scene:tracks  [track]   scene:markers  [marker]
 //   clip:<id>   a clip of the main sequence           comp:<id>  a pre-composition without its clips (tracks, markers, size)
 //   cclip:<comp>/<id>  a clip inside a pre-composition  media:<id>  media description (bytes: chunk records of office-sync.js)
 //   link:<media id>  original and version of a linked item (core/links.js), without its path on this computer
@@ -13,7 +13,7 @@ import { normalizeLink, sharedLink } from "../core/links.js";
 import { normalizeClip, isId, CLIP_TYPES } from "./model.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-const META = ["version", "title", "width", "height", "fps", "background", "range"];
+const META = ["version", "title", "width", "height", "fps", "background", "range", "look"];
 
 function mediaInfo(m) {
   const out = {};

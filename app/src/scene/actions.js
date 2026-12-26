@@ -15,6 +15,7 @@ import { effectParams, EFFECTS } from "./effects.js";
 import { animateClip } from "./motion.js";
 import { propLabel } from "./props.js";
 import * as R from "./rig.js";
+import { withTextMotion } from "./text-motion.js";
 
 const board = { clips: null, keys: null, last: null }; // window-wide clipboard
 
@@ -164,6 +165,13 @@ export function createActions(ui) {
       if (kind === "fx") return A.addEffect(a, [id]);
       if (kind === "tr") return A.addTransition(a, b, [id]);
       if (kind === "anim") return A.animate(b, a, [id]);
+      if (kind === "text") return A.textMotion(b, a, [id]);
+    },
+    /** Sets a text animation (scene/type.js ▸ TEXT_PRESETS; null removes it) for one edge: "in", "out" or "loop". */
+    textMotion(preset, edge, ids) {
+      const list = targets(ids).filter((id) => seq().clips[id]?.type === "text");
+      if (!list.length) return ui.toast(t("Select a text to animate it."));
+      editSelected("Animate Text", (m) => list.reduce((acc, id) => withTextMotion(acc, id, edge, preset), m));
     },
     properties(id = sel()[0]) {
       if (!id) return;

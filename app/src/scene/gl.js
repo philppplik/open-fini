@@ -65,10 +65,11 @@ void main() {
     float s = sin(px.x * 12.9898 + px.y * 78.233 + f[1] * 37.719) * 43758.5453;
     c.rgb = clamp(c.rgb + (fract(s) - 0.5) * f[0], 0.0, 1.0);
   }
+  else if (kind == 8) c = vec4(1.0, 1.0, 1.0, c.a * luma(c.rgb));
   o = c;
 }`;
 
-const KIND = { grade: 1, look: 2, "chroma-key": 3, duotone: 4, vignette: 5, posterize: 6, grain: 7 };
+const KIND = { grade: 1, look: 2, "chroma-key": 3, duotone: 4, vignette: 5, posterize: 6, grain: 7, "luma-alpha": 8 };
 
 function uniforms(e, frame) {
   const p = e.p;
@@ -89,6 +90,8 @@ function uniforms(e, frame) {
       return { f: [p.levels] };
     case "grain":
       return { f: [p.amount, frame] };
+    case "luma-alpha": // track mattes by brightness (scene/render.js)
+      return { f: [] };
     default:
       return null;
   }
