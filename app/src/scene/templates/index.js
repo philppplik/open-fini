@@ -53,6 +53,9 @@ export const TEMPLATE_LIST = [
   T("regions", "finance", "finance", 8, ["Map of tiles", "Kachelkarte"], ["German states or the countries of the EU, one tile each", "Deutsche Bundesländer oder die Länder der EU, je eine Kachel"]),
   T("movers", "finance", "finance", 8, ["Winners and losers", "Gewinner und Verlierer"], ["Gains to the right, losses to the left", "Gewinne nach rechts, Verluste nach links"]),
   T("list", "finance", "finance", 9, ["Table", "Tabelle"], ["Rows come in one after another, changes with arrows", "Zeilen kommen nacheinander, Veränderungen mit Pfeilen"]),
+  T("quotes", "finance", "finance", 14, ["Price ticker", "Kursband"], ["Names, values and changes run along the lower edge", "Namen, Werte und Veränderungen laufen am unteren Rand"], { overlay: true }),
+  T("price", "finance", "finance", 6, ["Price card", "Kurskarte"], ["One value with its change and a small course", "Ein Wert mit Veränderung und kleinem Verlauf"], { overlay: true }),
+  T("timer", "finance", "finance", 3600, ["Countdown", "Countdown"], ["Minutes and seconds until it starts; trim the clip to the length you need", "Minuten und Sekunden bis zum Start; der Clip lässt sich auf die Länge kürzen"], { overlay: true, use: 60, still: 18 }),
 ];
 // Single assets: parts of the templates with their own frame size (at 1080 lines) and no background.
 const A = (id, category, dur, size, name, about, more = {}) => ({ id: `a-${id}`, pack: "parts", category, dur, size, name, about, overlay: true, asset: true, ...more });

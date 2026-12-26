@@ -5,7 +5,7 @@ export const TILE_MAPS = {
     SH: [2, 0, "Schleswig-Holstein"], HH: [2, 1, "Hamburg"], MV: [3, 1, "Mecklenburg-Vorpommern", "Mecklenburg-Western Pomerania"],
     HB: [1, 1, "Bremen"], NI: [1, 2, "Niedersachsen", "Lower Saxony"], ST: [2, 2, "Sachsen-Anhalt", "Saxony-Anhalt"], BE: [3, 2, "Berlin"], BB: [4, 2, "Brandenburg"],
     NW: [0, 3, "Nordrhein-Westfalen", "North Rhine-Westphalia"], HE: [1, 3, "Hessen", "Hesse"], TH: [2, 3, "Thüringen", "Thuringia"], SN: [3, 3, "Sachsen", "Saxony"],
-    RP: [0, 4, "Rheinland-Pfalz", "Rhineland-Palatinate"], SL: [0, 5, "Saarland"], BW: [1, 5, "Baden-Württemberg"], BY: [2, 5, "Bayern", "Bavaria"],
+    RP: [0, 4, "Rheinland-Pfalz", "Rhineland-Palatinate"], SL: [0, 5, "Saarland"], BW: [1, 4, "Baden-Württemberg"], BY: [2, 4, "Bayern", "Bavaria"],
   },
   eu: {
     SE: [4, 0, "Sweden", "Schweden"], FI: [5, 0, "Finland", "Finnland"], DK: [3, 1, "Denmark", "Dänemark"], EE: [6, 1, "Estonia", "Estland"],

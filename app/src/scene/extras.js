@@ -35,7 +35,7 @@ export const MATTE_MODES = ["alpha", "alpha-inv", "luma", "luma-inv"];
 export const REP_MODES = ["line", "grid", "radial"];
 export const CHART_TYPES = ["bar", "hbar", "line", "area", "donut"];
 /** Kinds that need a table (scene/plot.js); the five above work with one, too. */
-export const TABLE_CHARTS = ["stack", "waterfall", "candles", "race", "heat", "tiles", "list", "value", "ticker"];
+export const TABLE_CHARTS = ["stack", "waterfall", "candles", "race", "heat", "tiles", "list", "value", "spark", "ticker"];
 export const TILE_MAP_IDS = ["de", "eu"];
 const PATH_RE = /^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]*$/;
 /** SVG path data, or "" when it holds anything else. */
