@@ -1297,6 +1297,7 @@
   "All styles": "All styles",
   "All sub-agents of one request share it; they are stopped when it is spent.": "All sub-agents of one request share it; they are stopped when it is spent.",
   "All supported files": "All supported files",
+  "All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.": "All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.",
   "All tracks side by side, with volume, meters and effects. It comes with the timeline. Until then, select a track and use Details.": "All tracks side by side, with volume, meters and effects. It comes with the timeline. Until then, select a track and use Details.",
   "Allow": "Allow",
   "Allow “{what}”?": "Allow “{what}”?",

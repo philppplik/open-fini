@@ -8,8 +8,8 @@ All notable changes to OpenFini are documented here. The format follows
 
 ### Changed
 - **The assistant works with a short list of tools** that fits what is open, and looks up the rest. Requests become about ten times
-  smaller, and free and small models choose the right tool more often. *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*
-  switches back to the full list.
+  smaller, and free and small models choose the right tool more often. The *Compact tool list* is switched on once for everyone, also if
+  you had switched it off before; turn it off again in *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*.
 - **The tool search understands everyday words in English and German**, for Vibe and for `ofini`.
 
 ### Fixed

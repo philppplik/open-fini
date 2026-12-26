@@ -159,6 +159,10 @@ function fill(app, menu, items) {
       continue;
     }
     if (it.hidden) continue;
+    if (it.note) {
+      push(h("div.of-menunote", { role: "note" }, it.note)); // a sentence that explains the menu, already translated
+      continue;
+    }
     if (it.items) {
       const parent = h("sl-menu-item", { disabled: !!it.disabled }, t(it.label));
       if (it.icon) parent.prepend(h("sl-icon", { slot: "prefix", name: it.icon }));

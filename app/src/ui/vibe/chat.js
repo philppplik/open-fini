@@ -745,6 +745,7 @@ export function createChat(vs) {
         paintPills();
       },
     }));
+    if (session.settings().compactTools) items.unshift({ note: t("All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.") }, "-");
     items.push("-", { label: t("Turn every group on"), disabled: !off.size, run: () => { session.setOverrides({ disabledTools: null }); paintPills(); } }, { label: t("Manage tools and MCP servers…"), icon: "gear", run: () => vs.openTab("tools") });
     showContextMenu(app, r.left, Math.max(8, r.top - 12 - Math.min(520, items.length * 30)), items);
   }
