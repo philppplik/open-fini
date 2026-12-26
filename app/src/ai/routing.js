@@ -330,7 +330,7 @@ export function createRoutedProvider(o) {
         const step = await raceAbort(it.next(), ctl.signal, () => timeoutErr);
         if (step.done) break;
         const ev = step.value;
-        if (ev.type === "text" || ev.type === "thinking" || ev.type === "tool_call") {
+        if (["text", "thinking", "tool_call", "tool_call_start"].includes(ev.type)) {
           if (firstTimer != null) {
             timers.clear(firstTimer);
             firstTimer = null;

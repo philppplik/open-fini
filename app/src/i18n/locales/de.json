@@ -8142,7 +8142,6 @@
   "Say it now: Vibe reads it at its next step (Enter)": "Jetzt sagen: Vibe liest es beim nächsten Schritt (Enter)",
   "Send it when this run has ended (Ctrl+Enter)": "Senden, wenn dieser Lauf fertig ist (Strg+Enter)",
   "Sent when this run has ended. Click: say it now.": "Wird gesendet, wenn dieser Lauf fertig ist. Klick: jetzt sagen.",
-  "Show the live transcript": "Live-Mitschrift zeigen",
   "Something else…": "Etwas anderes…",
   "Start again": "Neu starten",
   "Still open": "Noch offen",
@@ -12636,5 +12635,7 @@
   "Tables and charts in Document": "Tabellen und Diagramme im Dokument",
   "Adjust rows, columns and borders directly at the table, insert charts, and keep reading while comments scroll with the page.": "Passe Zeilen, Spalten und Rahmen direkt an der Tabelle an und füge Diagramme ein. Kommentare laufen beim Scrollen mit der Seite mit.",
   "3D scenes in films (Labs)": "3D-Szenen in Filmen (Labs)",
-  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest."
+  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest.",
+  "Pointer of the assistant": "Zeiger der KI",
+  "Show while the assistant works": "Zeigen, während die KI arbeitet"
 }

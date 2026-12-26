@@ -30,13 +30,13 @@ test("openai: parses text, thinking, fragmented tool calls, usage", async () => 
   const ev = await collect(p.stream({ ...req, system: "sys", maxTokens: 100, temperature: 0.2, tools: [{ name: "t", description: "d", inputSchema: { type: "object" } }], toolChoice: { name: "t" } }));
   assert.deepEqual(
     ev.map((e) => e.type),
-    ["text", "text", "thinking", "tool_call", "tool_call", "usage", "done"],
+    ["text", "text", "thinking", "tool_call_start", "tool_call", "tool_call_start", "tool_call", "usage", "done"],
   );
   assert.equal(ev[0].delta, "Hel");
-  assert.deepEqual(ev[3], { type: "tool_call", id: "call_a", name: "add_shape", input: { type: "rect", x: 10 } });
-  assert.deepEqual(ev[4].input, {});
-  assert.deepEqual(ev[5], { type: "usage", input: 12, output: 7, cachedInput: 4 });
-  const done = ev[6];
+  assert.deepEqual(ev[4], { type: "tool_call", id: "call_a", name: "add_shape", input: { type: "rect", x: 10 } });
+  assert.deepEqual(ev[6].input, {});
+  assert.deepEqual(ev[7], { type: "usage", input: 12, output: 7, cachedInput: 4 });
+  const done = ev[8];
   assert.equal(done.stopReason, "tool_use");
   assert.deepEqual(
     done.message.content.map((b) => b.type),
