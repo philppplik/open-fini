@@ -14,7 +14,7 @@ guide: [wiki ▸ Presentation App](../wiki/Presentation-App.md).
 | PowerPoint reader / writer | `app/src/office/slides/pptx.js` |
 | OpenDocument reader / writer | `app/src/office/slides/odp.js` |
 | Display lists for PDF / PNG | `app/src/office/slides/render.js` |
-| DOM rendering (canvas, thumbnails, show) | `app/src/office/slides/slide-dom.js` |
+| DOM rendering (canvas, thumbnails, show); `updateSlideNode` builds only what changed, `MediaUrls` holds small copies of pictures | `app/src/office/slides/slide-dom.js` |
 | Editor UI | `app/src/office/slides/view.js` |
 | Slide show and presenter view | `app/src/office/slides/present.js` |
 | Look of objects: shapes, gradients, crops, effects, outlines (pure) | `app/src/office/slides/look.js` |

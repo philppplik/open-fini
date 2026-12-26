@@ -10,7 +10,7 @@ import { button, colorPicker, officeContextMenu } from "../toolkit/ui.js";
 import * as M from "./model.js";
 import * as L from "./look.js";
 import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest } from "./suggest.js";
-import { scaledSlide } from "./slide-dom.js";
+import { updateSlideNode } from "./slide-dom.js";
 
 export const SHAPE_LABELS = {
   rect: N_("Rectangle"), roundRect: N_("Rounded rectangle"), pill: N_("Pill"), ellipse: N_("Ellipse"), triangle: N_("Triangle"), diamond: N_("Diamond"), pentagon: N_("Pentagon"), hexagon: N_("Hexagon"), octagon: N_("Octagon"), star: N_("Star"), heart: N_("Heart"), cloud: N_("Cloud"), speech: N_("Speech bubble"), parallelogram: N_("Parallelogram"), trapezoid: N_("Trapezoid"), plus: N_("Cross"), ring: N_("Ring"), chevron: N_("Chevron"), arrow: N_("Arrow"), doubleArrow: N_("Double arrow"), line: N_("Line"),
@@ -160,7 +160,7 @@ export function createLookPanel(view) {
       out.textContent = `${i.value} ${unit}`;
       onSet(+i.value);
     });
-    i.addEventListener("change", () => ((held = false), refresh()));
+    i.addEventListener("change", () => ((held = false), (shown = ""), refresh()));
     return row(label, i, out);
   };
   const select = (label, value, options, onPick) => {
@@ -260,9 +260,7 @@ export function createLookPanel(view) {
         (f) => h("button", { type: "button", "aria-label": `${f.heading}, ${f.body}` }, h("b", { style: { fontFamily: `"${f.heading}", sans-serif` } }, f.heading), h("span", { style: { fontFamily: `"${f.body}", sans-serif` } }, f.body)),
         (f) => view.commit(N_("Theme Fonts"), applyFonts(deck(), f.id))),
       h("div.of-sl-look__buttons", button({ icon: "palette", label: N_("Themes…"), text: t("Themes…"), onClick: () => view.run("slides.themeDialog") })));
-    const ideas = pseudo ? [] : suggest(deck(), s.id);
-    const layouts = ideas.length > 1 ? section(N_("Layout suggestions"),
-      h("div.of-sl-look__ideas", { role: "group", "aria-label": t("Layout suggestions") }, ...ideas.map((o) => h("button", { type: "button", "aria-label": t(o.name), "data-tip": t(o.name), "data-idea": o.id, onclick: () => view.commit(N_("Layout"), M.updateSlide(deck(), s.id, o.slide)) }, scaledSlide(deck(), o.slide, view.urls, 104))))) : null;
+    const layouts = pseudo ? null : (drawIdeas(), ideaSection);
     const bg = s.background;
     const set = (background, key) => view.commit(N_("Background"), M.updateSlide(deck(), s.id, { background }), key ? { coalesce: `bg:${s.id}:${key}` } : undefined);
     return [
@@ -275,9 +273,59 @@ export function createLookPanel(view) {
     ].filter(Boolean);
   }
 
+  // The suggestions follow the slide a moment later, one after another; a button takes the slide as it is when clicked.
+  const ideaRow = h("div.of-sl-look__ideas", { role: "group", "aria-label": t("Layout suggestions") });
+  const ideaSection = section(N_("Layout suggestions"), ideaRow);
+  const ideaButtons = new Map(); // id → { button, box, node }
+  let ideaTimer = 0, ideaOf = null, shown = "";
+  const useIdea = (id) => {
+    const o = suggest(deck(), view.slide.id).find((x) => x.id === id);
+    if (o) view.commit(N_("Layout"), M.updateSlide(deck(), view.slide.id, o.slide));
+  };
+  function drawIdeas() {
+    if (M.isPseudo(view.cur)) return;
+    const s = view.slide, of = [s, deck().theme, deck().media, deck().master];
+    if (ideaOf?.every((x, i) => x === of[i])) return;
+    const first = !ideaOf || ideaOf[0].id !== s.id;
+    ideaOf = of;
+    clearTimeout(ideaTimer);
+    if (first) showIdeas(suggest(deck(), s.id));
+    ideaTimer = setTimeout(() => {
+      const list = suggest(deck(), view.slide.id);
+      showIdeas(list);
+      const next = () => {
+        const o = list.shift();
+        if (!o || !el.isConnected) return;
+        const b = ideaButtons.get(o.id), { w, h: hh } = deck().size;
+        updateSlideNode(b.node, deck(), o.slide, view.urls.thumbs);
+        Object.assign(b.box.style, { width: "104px", height: `${Math.round((hh * 104) / w)}px` });
+        Object.assign(b.node.style, { transform: `scale(${104 / w})`, transformOrigin: "0 0" });
+        ideaTimer = setTimeout(next);
+      };
+      next();
+    }, first ? 60 : 300);
+  }
+  function showIdeas(list) {
+    ideaSection.hidden = list.length < 2;
+    const nodes = list.map((o) => {
+      let b = ideaButtons.get(o.id);
+      if (!b) {
+        const node = h("div.of-sl-slide"), box = h("div.of-sl-scaled", node);
+        ideaButtons.set(o.id, (b = { node, box, button: h("button", { type: "button", "aria-label": t(o.name), "data-tip": t(o.name), "data-idea": o.id, onclick: () => useIdea(o.id) }, box) }));
+      }
+      return b.button;
+    });
+    if (nodes.length !== ideaRow.children.length || nodes.some((n, i) => n !== ideaRow.children[i])) ideaRow.replaceChildren(...nodes);
+  }
+
   function refresh() {
     if (held) return;
     const els = view.selected;
+    // moving an object or writing does not change what the panel shows about the slide
+    const s = view.slide, { theme, size } = deck();
+    const now = JSON.stringify([els, theme, size, view.cropping, ...(els.length ? [] : [s.id, s.background, s.transition])]);
+    if (now === shown) return els.length ? undefined : drawIdeas();
+    shown = now;
     title.textContent = els.length > 1 ? t("{n} objects", { n: els.length }) : els.length ? t("Format") : t("Slide");
     const focusable = () => [...body.querySelectorAll("select, input, button")];
     const focus = body.contains(document.activeElement) ? focusable().indexOf(document.activeElement) : -1;

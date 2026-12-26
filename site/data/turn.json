@@ -1,0 +1,5 @@
+{
+  "about": "Aurora Isle on the World page: frames of the camera's way around it (degrees of a full turn), and which frames each display mode covers, first and last.",
+  "frames": 96, "from": 194, "degrees": 160,
+  "looks": [["wireframe", 0, 18], ["solid", 15, 44], ["material", 41, 70], ["rendered", 66, 95]]
+}

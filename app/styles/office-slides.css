@@ -29,7 +29,7 @@
 .of-sl-sorter .of-sl-thumb.is-drop::before { left: -9px; top: 0; bottom: 0; width: 3px; height: auto; right: auto; }
 .of-sl-thumb__num { width: 14px; font-size: var(--of-fs-xs); color: var(--of-text-dim); text-align: right; flex: none; }
 .of-sl-thumb__hidden { position: absolute; right: 8px; bottom: 8px; color: var(--of-text-dim); }
-.of-sl-scaled { position: relative; overflow: hidden; flex: none; pointer-events: none; }
+.of-sl-scaled { position: relative; overflow: hidden; flex: none; pointer-events: none; contain: strict; }
 .of-sl-scaled > .of-sl-slide { position: absolute; left: 0; top: 0; }
 
 /* stage and notes */
@@ -39,7 +39,7 @@
 .of-sl-stage[data-ring]:focus { box-shadow: inset 0 0 0 2px var(--of-accent); }
 .of-sl-stage.is-zoomed { place-items: safe center; overflow: auto; }
 .of-sl-stage.is-painting, .of-sl-stage.is-painting * { cursor: copy !important; }
-.of-sl-frame { position: relative; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
+.of-sl-frame { position: relative; contain: size layout style; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
 .of-sl-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* objects may hang over the edge while editing: they stay in reach, a veil shows what the show leaves out */
 .of-sl-slide.of-sl-canvas { overflow: visible; contain: none; }

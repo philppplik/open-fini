@@ -17,7 +17,7 @@ import * as L from "./look.js";
 import * as O from "./objects.js";
 import * as G from "./gestures.js";
 import { TRANSITION_LABELS, createSelectionBar, createLookPanel, shapeMenu, themeColors } from "./look-panel.js";
-import { MediaUrls, slideNode, scaledSlide, elementNode } from "./slide-dom.js";
+import { MediaUrls, slideNode, scaledSlide, elementNode, updateSlideNode, keepPicture, touch } from "./slide-dom.js";
 
 let stylesLoaded = false;
 function ensureStyles() {
@@ -72,7 +72,7 @@ export class SlidesView {
     this.zoom = 1;
     this.picked = new Set(); // more than one slide chosen in the list or the sorter
     this.folded = new Set(); // sections closed in the list (their first slide)
-    this.thumbCache = new Map(); // slide id → { slide, theme, node }
+    this.thumbCache = new Map(); // "slide id|width" → { id, width, item, head, box, node, seen, stale, visible }
     this.editing = null;
     this.build();
     this.offChange = doc.office.on("change", () => this.refresh());
@@ -187,6 +187,7 @@ export class SlidesView {
   // ------------------------------------------------------------------ rendering
 
   refresh() {
+    const played = !!this.animPlayer;
     this.animPlayer?.destroy();
     this.animPlayer = null;
     const deck = this.deck;
@@ -196,7 +197,7 @@ export class SlidesView {
     this.watchSources();
     if (this.editing) return; // the text being typed is the source of truth until it is committed
     this.renderThumbs();
-    this.renderStage();
+    this.renderStage(played);
     if (document.activeElement !== this.notes) this.notes.value = this.slide.notes;
     const pseudo = M.isPseudo(this.cur);
     this.notes.disabled = pseudo;
@@ -218,28 +219,53 @@ export class SlidesView {
     const chosen = this.slideIds();
     let fold = false;
     const items = deck.slides.flatMap((s, i) => {
-      keep.add(s.id);
       const key = `${s.id}|${width}`;
+      keep.add(key);
       let c = this.thumbCache.get(key);
-      if (!c || c.slide !== s || c.theme !== deck.theme || c.size !== deck.size || c.media !== deck.media || c.master !== deck.master || c.index !== i) {
-        c = { slide: s, theme: deck.theme, size: deck.size, media: deck.media, master: deck.master, index: i, node: scaledSlide(deck, s, this.urls, width) };
-        this.thumbCache.set(key, c);
-      }
+      if (!c) this.thumbCache.set(key, (c = { id: s.id, width, box: h("div.of-sl-scaled"), seen: null }));
+      const seen = [s, deck.theme, deck.size, deck.media, deck.master, i];
+      c.stale ||= !c.seen || seen.some((x, k) => x !== c.seen[k]);
+      c.seen = seen;
+      const size = `${deck.size.w} ${deck.size.h}`;
+      if (c.size !== size) Object.assign(c.box.style, { width: `${width}px`, height: `${Math.round((deck.size.h * width) / deck.size.w)}px`, background: deck.theme.bg });
+      c.size = size;
       const title = M.slideTitle(s);
       if (s.section) fold = this.folded.has(s.id);
-      const head = s.section ? [this.sectionHead(s, fold)] : [];
+      const head = s.section ? [this.sectionHead(s, fold, c)] : [];
       if (fold && s.id !== this.cur) return head;
-      return [...head, h(`div.of-sl-thumb${s.id === this.cur ? ".is-current" : ""}${chosen.length > 1 && chosen.includes(s.id) ? ".is-picked" : ""}${s.hidden ? ".is-hidden" : ""}`, { role: "option", "aria-selected": String(chosen.includes(s.id)), "data-id": s.id, draggable: "true", title: title || t("Slide {n}", { n: i + 1 }), "aria-label": `${t("Slide {n}", { n: i + 1 })}${title ? `: ${title}` : ""}` },
-        h("span.of-sl-thumb__num", String(i + 1)), c.node, s.hidden ? h("sl-icon.of-sl-thumb__hidden", { name: "eye-slash", "aria-label": t("Hidden in the show") }) : null,
-        s.transition.type !== "none" ? h("sl-icon.of-sl-thumb__tr", { name: "collection", "aria-label": t("Transition: {name}", { name: t(TRANSITION_LABELS[s.transition.type]) }) }) : null)];
+      const pick = chosen.length > 1 && chosen.includes(s.id), tr = s.transition.type;
+      const sig = JSON.stringify([i, title, s.id === this.cur, !!s.hidden, pick, chosen.includes(s.id), tr]);
+      if (c.sig !== sig) {
+        c.sig = sig;
+        c.item = h(`div.of-sl-thumb${s.id === this.cur ? ".is-current" : ""}${pick ? ".is-picked" : ""}${s.hidden ? ".is-hidden" : ""}`, { role: "option", "aria-selected": String(chosen.includes(s.id)), "data-id": s.id, draggable: "true", title: title || t("Slide {n}", { n: i + 1 }), "aria-label": `${t("Slide {n}", { n: i + 1 })}${title ? `: ${title}` : ""}` },
+          h("span.of-sl-thumb__num", String(i + 1)), c.box, s.hidden ? h("sl-icon.of-sl-thumb__hidden", { name: "eye-slash", "aria-label": t("Hidden in the show") }) : null,
+          tr !== "none" ? h("sl-icon.of-sl-thumb__tr", { name: "collection", "aria-label": t("Transition: {name}", { name: t(TRANSITION_LABELS[tr]) }) }) : null);
+      }
+      return [...head, c.item];
     });
-    for (const k of [...this.thumbCache.keys()]) if (!keep.has(k.split("|")[0])) this.thumbCache.delete(k);
-    list.replaceChildren(...items);
-    list.querySelector(".is-current")?.scrollIntoView?.({ block: "nearest" });
+    for (const [k, c] of this.thumbCache) {
+      if (keep.has(k) || (c.width !== width && M.slideIndex(deck, c.id) >= 0)) continue;
+      this.thumbWatch?.unobserve(c.box);
+      this.thumbCache.delete(k);
+    }
+    const stay = new Set(items);
+    for (const n of [...list.children]) if (!stay.has(n)) n.remove();
+    let place = list.firstChild;
+    for (const n of items) {
+      if (n === place) place = place.nextSibling;
+      else list.insertBefore(n, place);
+    }
+    this.watchThumbs();
+    if (this.shownThumb !== `${this.cur} ${this.mode}`) {
+      this.shownThumb = `${this.cur} ${this.mode}`;
+      list.querySelector(".is-current")?.scrollIntoView?.({ block: "nearest" });
+    }
   }
 
-  sectionHead(s, fold) {
+  sectionHead(s, fold, cache) {
     const n = M.sectionsOf(this.deck).find((x) => x.slides[0].id === s.id)?.slides.length || 0;
+    const sig = JSON.stringify([s.section, fold, n]);
+    if (cache.headSig === sig) return cache.head;
     const b = h("button.of-sl-section", { type: "button", "aria-expanded": String(!fold), "data-section": s.id, title: s.section }, h("sl-icon", { name: fold ? "chevron-right" : "chevron-down", "aria-hidden": "true" }), h("span", s.section), h("small", String(n)));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -247,7 +273,8 @@ export class SlidesView {
       this.renderThumbs();
     });
     b.addEventListener("dblclick", () => (this.goTo(s.id), this.run("slides.section")));
-    return b;
+    cache.headSig = sig;
+    return (cache.head = b);
   }
   /** The slides a command works on: the ones chosen in the list, or the current one. */
   slideIds() {
@@ -266,16 +293,62 @@ export class SlidesView {
     this.app.emit("officestatus");
   }
 
-  renderStage() {
+  /** The small pictures of the slides are drawn after the slide itself, and only those that can be seen. */
+  watchThumbs() {
+    if (!this.thumbWatch && typeof IntersectionObserver === "function") {
+      this.thumbWatch = new IntersectionObserver((list) => {
+        for (const x of list) {
+          const c = [...this.thumbCache.values()].find((y) => y.box === x.target);
+          if (c) c.visible = x.isIntersecting;
+        }
+        this.drawThumbs();
+      }, { rootMargin: "300px 0px" });
+    }
+    for (const c of this.thumbCache.values()) {
+      if (c.watched) continue;
+      c.watched = true;
+      if (this.thumbWatch) this.thumbWatch.observe(c.box);
+      else c.visible = true;
+    }
+    this.thumbTimer ||= setTimeout(() => this.drawThumbs(), 100);
+  }
+  drawThumbs() {
+    clearTimeout(this.thumbTimer);
+    this.thumbTimer = null;
     const deck = this.deck;
-    const node = slideNode(deck, this.slide, this.urls, { hints: true });
-    node.classList.add("of-sl-canvas");
-    this.overlay = h("div.of-sl-overlay");
-    node.append(this.overlay);
-    this.canvas = node;
-    this.frame = h("div.of-sl-frame", node);
-    this.stage.replaceChildren(this.frame);
-    this.fit();
+    const until = performance.now() + 8;
+    for (const c of this.thumbCache.values()) {
+      if (!c.stale || !c.visible) continue;
+      const s = M.slideById(deck, c.id);
+      if (!s) continue;
+      if (performance.now() > until) {
+        this.thumbTimer = setTimeout(() => this.drawThumbs(), 16);
+        return;
+      }
+      c.stale = false;
+      if (!c.node) c.box.append((c.node = h("div.of-sl-slide")));
+      updateSlideNode(c.node, deck, s, this.urls.thumbs);
+      c.node.style.transform = `scale(${c.width / deck.size.w})`;
+      c.node.style.transformOrigin = "0 0";
+    }
+  }
+
+  /** Shows the slide. `fresh`: also builds again what an animation or a gesture changed in the nodes. */
+  renderStage(fresh = false) {
+    const deck = this.deck;
+    const first = !this.canvas;
+    if (first) {
+      this.canvas = h("div.of-sl-slide.of-sl-canvas");
+      this.overlay = h("div.of-sl-overlay");
+      this.canvas.append(this.overlay);
+      this.frame = h("div.of-sl-frame", this.canvas);
+      this.stage.replaceChildren(this.frame);
+    }
+    updateSlideNode(this.canvas, deck, this.slide, this.urls, { hints: true, fresh });
+    this.canvas.classList.remove("is-playing");
+    const size = `${deck.size.w} ${deck.size.h}`;
+    if (first || size !== this.stageSize) this.fit();
+    this.stageSize = size;
     this.drawSelection();
   }
 
@@ -532,6 +605,7 @@ export class SlidesView {
     for (const [id, b] of boxes) {
       for (const n of [this.canvas.querySelector(`.of-sl-el[data-id="${CSS.escape(id)}"]`), this.overlay.querySelector(`.of-sl-sel[data-id="${CSS.escape(id)}"]`)]) {
         if (!n) continue;
+        if (n.classList.contains("of-sl-el")) touch(n); // the model may stay as it was
         n.style.left = `${b.x}px`;
         n.style.top = `${b.y}px`;
         n.style.width = `${b.w}px`;
@@ -542,7 +616,9 @@ export class SlidesView {
           if (this.cropping === id) n.querySelector(".of-sl-ghost")?.replaceWith(G.ghost(this, { ...e, ...b }));
         } else if (e && (b.w !== e.w || b.h !== e.h || b.crop !== e.crop || n.dataset.resized)) {
           n.dataset.resized = "1"; // outlines, crops and lettering follow the new size
-          n.replaceChildren(...elementNode(this.deck, { ...e, ...b }, this.urls, { hints: true }).childNodes);
+          const next = elementNode(this.deck, { ...e, ...b }, this.urls, { hints: true });
+          keepPicture(n, next);
+          n.replaceChildren(...next.childNodes);
         }
       }
     }
@@ -563,7 +639,7 @@ export class SlidesView {
       st.removeEventListener("pointermove", move);
       st.removeEventListener("pointerup", up);
       st.removeEventListener("pointercancel", up);
-      if (e.type === "cancel") return this.renderStage();
+      if (e.type === "cancel") return this.renderStage(true);
       onEnd(this.toSlide(e), start, e);
     };
     this.cancelGesture = () => up({ type: "cancel" });
@@ -746,6 +822,7 @@ export class SlidesView {
     if (!ed) return;
     this.editing = null;
     ed.node.contentEditable = "false";
+    touch(ed.node.closest(".of-sl-el"));
     const text = ed.node.querySelector("div") ? SlidesView.readText(ed.node) : (ed.node.innerText || "").replace(/​/g, "");
     const e = this.slide.elements.find((x) => x.id === ed.id);
     if (!e) return this.refresh();
@@ -1199,7 +1276,7 @@ export class SlidesView {
     clearTimeout(this.previewTimer);
     this.animPlayer.destroy();
     this.animPlayer = null;
-    this.renderStage();
+    this.renderStage(true);
   }
 
   // ------------------------------------------------------------------ suite contract
@@ -1243,6 +1320,8 @@ export class SlidesView {
     this.offChange?.();
     this.ro?.disconnect();
     this.ribbon.destroy?.();
+    this.thumbWatch?.disconnect();
+    clearTimeout(this.thumbTimer);
     this.urls.dispose();
     this.el.remove();
   }

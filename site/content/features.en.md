@@ -30,7 +30,7 @@ Sandboxed `.ofext` extensions add commands, menu items, dock panels, themes, tem
 declares its permissions and is undoable. VS Code themes, snippets and web extensions install from Open VSX or a
 `.vsix` file with an honest compatibility badge. Five bundled extensions are ready to switch on.
 
-[Extensions](https://github.com/philppplik/open-fini/blob/main/wiki/Extensions.md)
+[See them dock](site:extensions/) · [Extensions](https://github.com/philppplik/open-fini/blob/main/wiki/Extensions.md)
 
 ## Make it yours {customization sliders}
 

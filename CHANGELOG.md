@@ -53,6 +53,7 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
 - **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
   its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows
   the board when you scroll, and gets smaller when a note is full; `Escape` takes back a drag; what you draw or insert

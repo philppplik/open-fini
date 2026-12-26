@@ -1,41 +1,40 @@
 ---
 title: Proto Studio
 name: Proto
-description: Proto ist ein geplantes Studio, um Oberflächen gemeinsam mit Agenten zu gestalten, als Prototyp auszuprobieren und an Code zu übergeben. Ziel sind die Versionen 1.3.x.
+description: Oberflächen gestalten, als Prototyp ausprobieren und an Code übergeben, auf einer Fläche aus echtem HTML und CSS. Eine Vorschau seit OpenFini 1.3.0.
 for: Oberflächendesign und Prototypen
-output: HTML und CSS, React, Tailwind, SwiftUI (geplant)
+output: HTML und CSS, React, Tailwind, SwiftUI, PNG, SVG
 lead: >
-  In Proto sollen Oberflächen von Anwendungen gestaltet, als Prototyp erprobt und an Code übergeben werden, von
-  Menschen und Agenten gemeinsam, in einem Dokument, dessen Bedeutung CSS ist. Es ist noch nicht gebaut; diese Seite
-  beschreibt den Plan.
-alt: Das Release-Artwork von OpenFini anstelle eines Bildschirmfotos, weil das Proto-Studio noch nicht gebaut ist.
+  In Proto werden Oberflächen gestaltet, ausprobiert und an Code übergeben, in einem Dokument, das CSS spricht. Es ist
+  eine Vorschau: Sie schalten es in den Einstellungen unter Labs ein.
+alt: Das Proto Studio mit einem fertigen Entwurf aus den mitgelieferten Vorlagen, links die Ebenen, rechts das Design-Bedienfeld.
 coming_from: |
-  Geplant ist der Funktionsumfang eines modernen Werkzeugs für Oberflächendesign, nicht für Illustration: Frames,
-  automatisches Layout, Komponenten mit Varianten und Variablen mit Modi. Geplante Importe sind SVG, HTML und CSS,
-  Sketch, Penpot und Design-Tokens; Figma-Dateien (`.fig`) werden sich nicht öffnen lassen, weil es keine öffentliche
-  Spezifikation des Formats gibt.
+  Proto kann, was man von einem modernen Werkzeug für Oberflächen erwartet: Frames, Auto-Layout, Komponenten mit
+  Varianten und Variablen mit Modi. HTML und CSS, SVG, Sketch-Dateien und Penpot-Exporte kommen als bearbeitbare
+  Ebenen herein. Figma-Dateien (`.fig`) zu lesen ist ein eigener Schalter unter Labs und gelingt so gut es geht, denn
+  für das Format gibt es keine öffentliche Beschreibung.
 limits: |
-  Nichts auf dieser Seite gibt es heute schon. Der Entwurf steht in einem Entscheidungsdokument und einem Konzept mit
-  Bauplan; Details können sich bis 1.3 noch ändern.
+  Proto ändert sich noch, und eine Vorschau darf Ecken und Kanten haben. Figma-Dateien lassen sich lesen, aber nicht
+  schreiben, und Figma-Plugins laufen nur so weit, wie ihre Befehle unterstützt werden.
 ---
 
 ## Gestalten {design}
 
-Frames auf einer unendlichen Fläche, automatisches Layout (Flex) und Grid-Layout, Bedingungen, Komponenten mit
-Varianten und Eigenschaften, Instanzen mit Überschreibungen und Variablen mit Modi für hell und dunkel, Marken und
-Dichten.
+Frames auf einer unendlichen Fläche, Auto-Layout (Flex) und Raster, Komponenten mit Varianten und Eigenschaften,
+Instanzen mit Abweichungen und Variablen mit Modi für Hell und Dunkel oder für Marken. Dazu fünf komplette Vorlagen
+zum Auseinandernehmen.
 
-## Prototypen {prototype}
+## Ausprobieren {prototype}
 
-Interaktionen auf jeder Ebene, Abläufe, Überlagerungen, scrollende und fixierte Ebenen, Variablen und Bedingungen für
-Zustände und ein Player in eigenem Fenster, der sich als einzelne HTML-Datei exportieren lässt.
+Verbinden Sie Ebenen mit Frames, legen Sie fest, was ein Klick tut, und spielen Sie das Ergebnis in einem eigenen
+Fenster ab.
 
-## Für Agenten gebaut {agents}
+## Mit Agenten {agents}
 
-Der Vibe-Assistent erstellt und prüft Frames und Komponenten aus einer Beschreibung, einem Bildschirmfoto oder einer
-URL. Externe Agenten erreichen dasselbe Dokument über einen MCP-Server.
+Der Assistent gestaltet ganze Bildschirme nach einer Beschreibung. Andere Agenten können einen Entwurf über den
+MCP-Server lesen und mit Ihrer Erlaubnis ändern. Jede Änderung lässt sich rückgängig machen.
 
-## Für Code gebaut {code}
+## Von der Fläche zum Code {code}
 
-Was die Fläche zeigt, tut auch der Browser, denn die Fläche ist die Layout-Engine des Browsers. Export nach HTML und
-CSS, React, Tailwind und SwiftUI, und Tokens und Komponenten werden mit dem Code-Studio geteilt.
+Was die Fläche zeigt, tut auch der Browser, denn sie ist seine eigene Layout-Engine. Exportieren Sie HTML und CSS,
+React, Tailwind und SwiftUI und teilen Sie Design-Tokens mit einem Projekt im Code Studio.

@@ -301,7 +301,9 @@ async function cafe(pics) {
     v.toggleLook(true);
     v.select([]);
     await window.jt.quiet();
-    document.querySelector(`[data-idea="${id}"]`).click();
+    const button = () => document.querySelector(`[data-idea="${id}"]`);
+    for (let n = 0; n < 40 && !button(); n++) await new Promise((r) => setTimeout(r, 50)); // suggestions follow a moment later
+    button().click();
     await window.jt.quiet();
   }
 }

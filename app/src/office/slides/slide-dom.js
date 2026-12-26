@@ -9,22 +9,85 @@ import { TEXT_PAD, LINE_HEIGHT, BULLETS, chartItems } from "./render.js";
 import { measure } from "../../core/fonts.js";
 import { displayListToSVG } from "../../engine/backends/svg.js";
 
+const SMALL = 480; // px; decoded in the same frame that shows it (browsers put off only larger pictures)
+
+/** A small copy of a picture for thumbnails, and to show until the picture itself is decoded. */
+async function shrink(m, blob) {
+  if (/svg/.test(m.mime) || (m.w && m.h && m.w * m.h <= SMALL * SMALL)) return null;
+  const b = await createImageBitmap(blob, { resizeWidth: SMALL, resizeQuality: "medium" });
+  const c = new OffscreenCanvas(b.width, b.height);
+  c.getContext("2d").drawImage(b, 0, 0);
+  b.close();
+  return c.convertToBlob({ type: "image/webp", quality: 0.85 });
+}
+
 export class MediaUrls {
   constructor() {
-    this.map = new Map(); // id → { bytes, url }
+    this.map = new Map(); // id → { bytes, url, small: url of the small copy or null while it is made, image, wait }
+    this.queue = Promise.resolve();
   }
-  url(deck, id) {
+  entry(deck, id) {
     const m = deck.media?.[id];
     if (!m?.bytes) return null;
     const hit = this.map.get(id);
-    if (hit && hit.bytes === m.bytes) return hit.url;
-    if (hit) URL.revokeObjectURL(hit.url);
-    const url = URL.createObjectURL(new Blob([m.bytes], { type: m.mime }));
-    this.map.set(id, { bytes: m.bytes, url });
-    return url;
+    if (hit && hit.bytes === m.bytes) return hit;
+    if (hit) this.drop(hit);
+    const blob = new Blob([m.bytes], { type: m.mime });
+    const c = { bytes: m.bytes, url: URL.createObjectURL(blob), small: null, image: null, wait: [] };
+    this.map.set(id, c);
+    if (/^image\//.test(m.mime) && typeof Image === "function") {
+      // one after the other: a deck full of photos does not take the whole computer
+      this.queue = this.queue.then(async () => {
+        if (this.map.get(id) !== c) return;
+        const small = await shrink(m, blob).catch(() => null);
+        if (this.map.get(id) !== c) return;
+        const image = new Image();
+        image.src = small ? URL.createObjectURL(small) : c.url;
+        await image.decode?.().catch(() => {});
+        c.image = image; // held, so that the browser keeps it at hand
+        c.small = image.src;
+        for (const fn of c.wait.splice(0)) fn(c.small);
+      });
+    }
+    return c;
+  }
+  url(deck, id) {
+    return this.entry(deck, id)?.url || null;
+  }
+  /** Calls `fn(url)` with the small copy of a picture, at once when there is one. */
+  small(deck, id, fn) {
+    const c = this.entry(deck, id);
+    if (c?.small) fn(c.small);
+    else c?.wait.push(fn);
+  }
+  /** The picture for an <img>: the small copy lies below it until it is decoded, so that nothing is empty for a moment. */
+  fill(img, deck, id) {
+    const c = this.entry(deck, id);
+    if (c.small && c.small !== c.url) Object.assign(img.style, { backgroundImage: `url("${c.small}")`, backgroundSize: "100% 100%" });
+    img.src = c.url;
+    img.decode?.().catch(() => {}).then(() => requestAnimationFrame(() => {
+      img.dataset.ready = "";
+      img.style.backgroundImage = "";
+    }));
+  }
+  /** The same pictures for thumbnails: only small copies, filled in when they are made. */
+  get thumbs() {
+    return {
+      url: (deck, id) => this.url(deck, id),
+      fill: (img, deck, id) => this.small(deck, id, (url) => (img.src = url)),
+      back: (el, deck, id) => this.small(deck, id, (url) => el.dataset.back === id && (el.style.backgroundImage = `url("${url}")`)),
+    };
+  }
+  back(el, deck, id) {
+    const c = this.entry(deck, id);
+    el.style.backgroundImage = `url("${c.url}")${c.small && c.small !== c.url ? `, url("${c.small}")` : ""}`;
+  }
+  drop(c) {
+    URL.revokeObjectURL(c.url);
+    if (c.small && c.small !== c.url) URL.revokeObjectURL(c.small);
   }
   dispose() {
-    for (const v of this.map.values()) URL.revokeObjectURL(v.url);
+    for (const c of this.map.values()) this.drop(c);
     this.map.clear();
   }
 }
@@ -116,11 +179,11 @@ function shapeSvg(e, { paint = true } = {}) {
 
 /** A picture: the visible part of the crop, cut out in the shape of its mask, with an outline. */
 function pictureNodes(deck, e, urls) {
-  const src = urls?.url(deck, e.media);
-  if (!src) return [h("div.of-sl-missing", t("Picture not available"))];
+  if (!urls?.url(deck, e.media)) return [h("div.of-sl-missing", t("Picture not available"))];
   const alt = deck.media[e.media]?.name || "";
   const b = L.cropBox(e);
-  const img = h("img.of-sl-img", { src, alt, draggable: "false" });
+  const img = h("img.of-sl-img", { alt, draggable: "false" });
+  urls.fill(img, deck, e.media);
   const cut = e.crop || e.mask;
   if (cut) Object.assign(img.style, { position: "absolute", left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, maxWidth: "none" });
   const pic = cut ? h("div.of-sl-pic", { style: e.mask ? { clipPath: `path("${M.pathToSvg(M.outline(e))}")` } : {} }, img) : img;
@@ -135,10 +198,11 @@ function effects(e) {
   return { ...(e.opacity === undefined ? {} : { opacity: String(e.opacity) }), filter: `drop-shadow(${((e.flipH ? -x : x)).toFixed(2)}px ${(e.flipV ? -y : y).toFixed(2)}px ${e.shadow.blur / 2}px rgb(0 0 0 / ${e.shadow.alpha}))` };
 }
 
+const placement = (e) => ({ left: `${e.x}px`, top: `${e.y}px`, width: `${e.w}px`, height: `${Math.max(e.h, 1)}px`, transform: [`rotate(${e.rot || 0}deg)`, e.flipH || e.flipV ? `scale(${e.flipH ? -1 : 1}, ${e.flipV ? -1 : 1})` : ""].join(" "), ...effects(e) });
+
 /** One element as a positioned node (data-id = element id). */
 export function elementNode(deck, e, urls, { hints = false } = {}) {
-  const tf = [`rotate(${e.rot || 0}deg)`, e.flipH || e.flipV ? `scale(${e.flipH ? -1 : 1}, ${e.flipV ? -1 : 1})` : ""].join(" ");
-  const node = h(`div.of-sl-el.is-${e.type}${e.master ? ".is-master" : ""}`, { "data-id": e.master ? null : e.id, style: { left: `${e.x}px`, top: `${e.y}px`, width: `${e.w}px`, height: `${Math.max(e.h, 1)}px`, transform: tf, ...effects(e) } });
+  const node = h(`div.of-sl-el.is-${e.type}${e.master ? ".is-master" : ""}`, { "data-id": e.master ? null : e.id, style: placement(e) });
   if (e.type === "chart") node.append(chartNode(deck, e));
   else if (e.type === "image") node.append(...pictureNodes(deck, e, urls));
   else if (e.type === "table") {
@@ -157,22 +221,76 @@ export function elementNode(deck, e, urls, { hints = false } = {}) {
 }
 
 /** A whole slide at 1:1 (slide px); scale it with CSS transforms. `live`: a background video plays (slide show). */
-export function slideNode(deck, slide, urls, { hints = false, live = false } = {}) {
-  const back = M.backgroundOf(deck, slide);
-  const bg = back?.media ? urls?.url(deck, back.media) : null;
-  const grad = back?.gradient;
-  const el = h("div.of-sl-slide", { style: { width: `${deck.size.w}px`, height: `${deck.size.h}px`, background: back?.color || deck.theme.bg, backgroundImage: grad ? L.gradientCss(grad) : bg ? `url("${bg}")` : null } });
-  const film = live && back?.video && urls?.url(deck, back.video);
-  if (film) el.append(h("video.of-sl-film", { src: film, muted: true, loop: true, autoplay: true, playsInline: true, "aria-hidden": "true" }));
-  el.append(...M.renderElements(deck, slide).map((e) => elementNode(deck, e, urls, { hints: hints && !e.master })));
+export const slideNode = (deck, slide, urls, opts) => updateSlideNode(h("div.of-sl-slide"), deck, slide, urls, opts);
 
+const drawn = new WeakMap(); // slide node → { back, els: Map of key → { sig, at, node } }
+
+/**
+ * Brings a slide node up to date with the model, or to another slide. Only elements that look different are built
+ * again; one that moved is moved, and a picture keeps its <img>, which would have to be decoded again otherwise.
+ * `fresh`: builds every element again (after an animation or a cancelled gesture changed the nodes).
+ */
+export function updateSlideNode(el, deck, slide, urls, { hints = false, fresh = false, live = false } = {}) {
+  let d = drawn.get(el);
+  if (!d) drawn.set(el, (d = { back: "", els: new Map() }));
+  const ground = M.backgroundOf(deck, slide);
+  const grad = ground?.gradient;
+  const media = !grad && ground?.media && urls?.url(deck, ground.media) ? ground.media : null;
+  const back = JSON.stringify([deck.size, ground?.color || deck.theme.bg, grad, media && urls.url(deck, media)]);
+  if (back !== d.back) {
+    d.back = back;
+    Object.assign(el.style, { width: `${deck.size.w}px`, height: `${deck.size.h}px`, backgroundColor: ground?.color || deck.theme.bg, backgroundImage: grad ? L.gradientCss(grad) : "" });
+    el.dataset.back = media || "";
+    if (media) urls.back(el, deck, media);
+  }
+  const theme = JSON.stringify(deck.theme);
+  const next = new Map();
+  for (const [i, e] of M.renderElements(deck, slide).entries()) {
+    const key = e.master ? `master ${i}` : e.id;
+    const was = d.els.get(key);
+    const at = JSON.stringify([e.x, e.y, e.rot, e.flipH, e.flipV]);
+    const sig = JSON.stringify([{ ...e, x: 0, y: 0, rot: 0, flipH: 0, flipV: 0, z: 0 }, theme, e.type === "image" && urls?.url(deck, e.media)]);
+    if (was && !fresh && was.sig === sig && !touched.has(was.node)) {
+      if (was.at !== at) Object.assign(was.node.style, placement(e));
+      next.set(key, { sig, at, node: was.node });
+      continue;
+    }
+    const node = elementNode(deck, e, urls, { hints: hints && !e.master });
+    if (was) keepPicture(was.node, node);
+    next.set(key, { sig, at, node });
+  }
+  const nodes = [...next.values()].map((x) => x.node);
+  const stay = new Set(nodes);
+  for (const x of d.els.values()) if (!stay.has(x.node)) x.node.remove();
+  let place = el.firstChild;
+  for (const n of nodes) {
+    if (n === place) place = place.nextSibling;
+    else el.insertBefore(n, place);
+  }
+  d.els = next;
+  const film = live && ground?.video && urls?.url(deck, ground.video);
+  if (film) el.prepend(h("video.of-sl-film", { src: film, muted: true, loop: true, autoplay: true, playsInline: true, "aria-hidden": "true" }));
   return el;
+}
+
+const touched = new WeakSet();
+/** Says that the content of an element node was changed by hand, so that the next update builds it again. */
+export const touch = (node) => node && touched.add(node);
+
+/** A picture built again keeps its decoded <img>. */
+export function keepPicture(from, to) {
+  const a = from.querySelector("img.of-sl-img"), b = to.querySelector("img.of-sl-img");
+  if (!a || !b || !a.src || a.src !== b.src) return;
+  a.style.cssText = b.style.cssText;
+  a.alt = b.alt;
+  if (a.dataset.ready !== undefined) a.style.backgroundImage = "";
+  b.replaceWith(a);
 }
 
 /** A slide scaled into a box of `width` px (thumbnails, sorter, presenter preview). */
 export function scaledSlide(deck, slide, urls, width) {
   const s = width / deck.size.w;
-  const inner = slideNode(deck, slide, urls);
+  const inner = slideNode(deck, slide, (width <= 320 && urls?.thumbs) || urls);
   inner.style.transform = `scale(${s})`;
   inner.style.transformOrigin = "0 0";
   return h("div.of-sl-scaled", { style: { width: `${width}px`, height: `${Math.round(deck.size.h * s)}px` } }, inner);
