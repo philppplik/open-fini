@@ -8,7 +8,7 @@
 //   downloadCode(ws, { format, ids }) → Promise     exports and saves a ZIP
 //   downloadPrototype(ws) → Promise                 exports the prototype as one offline HTML file and saves it
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { createLinkSection } from "./link.js";
 
 const codegen = () => import("../../engine/proto/codegen/index.js");
@@ -62,7 +62,7 @@ export async function downloadPrototype(ws) {
   const [{ exportPrototype }, { platform }, { downloadName }] = await Promise.all([import("../../engine/proto/prototype-html.js"), import("../../platform/index.js"), import("../../core/util.js")]);
   const m = ws.model();
   const flow = (m.pages[ws.page]?.flows || []).find((f) => f && m.nodes[f.start]) || null;
-  const labels = { flow: t("Flow"), back: t("Back"), restart: t("Restart"), current: t("Current frame"), prototype: t("Prototype"), empty: t("There is no frame to play."), noscript: t("This prototype needs JavaScript to play.") };
+  const labels = { flow: t("proto.flow", "Flow"), back: t("Back"), restart: t("Restart"), current: t("Current frame"), prototype: t("Prototype"), empty: t("There is no frame to play."), noscript: t("This prototype needs JavaScript to play.") };
   const res = await exportPrototype(m, { flow: flow?.id, title: m.meta?.title || undefined, labels });
   for (const w of res.warnings.slice(0, 3)) ws.app?.toast?.(w.message, "warning", 5000);
   const bytes = new TextEncoder().encode(res.files[0].text);
@@ -182,7 +182,7 @@ export function createCodePanel(ws) {
     } catch (e) {
       if (my !== seq) return;
       result = null;
-      code.textContent = e?.message || String(e);
+      code.textContent = tm(e?.message || String(e));
       return;
     }
     if (my !== seq) return;
@@ -193,7 +193,7 @@ export function createCodePanel(ws) {
     const n = sc.ids?.length || 0;
     scope.textContent = n ? (n === 1 ? t("Code of “{name}”", { name: m.nodes[sc.ids[0]]?.name || sc.ids[0] }) : t("Code of {n} layers", { n })) : t("Code of the page “{name}”", { name: m.pages[ws.page]?.name || "" });
     notes.hidden = !res.warnings.length;
-    notes.replaceChildren(h("summary", t("{n} notes", { n: res.warnings.length })), h("ul", ...res.warnings.slice(0, 50).map((w) => h("li", w.message))));
+    notes.replaceChildren(h("summary", t("{n} notes", { n: res.warnings.length })), h("ul", ...res.warnings.slice(0, 50).map((w) => h("li", tm(w.message)))));
     show();
   }
 

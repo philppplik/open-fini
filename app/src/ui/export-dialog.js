@@ -6,7 +6,7 @@
 // Presets (built-in and the user's, stored in the exportPresets preference) fill every option at once; the last
 // settings are remembered per studio (exportLast). Rendering and saving live in core/export-run.js. See docs/export.md.
 import { h, empty } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, N_, tm } from "../i18n/index.js";
 import { openDialog, isDialogOpen, promptDialog, confirmDialog } from "./dialogs.js";
 import { numField, selectField, switchField, colorField, iconButton } from "./controls.js";
 import { platform } from "../platform/index.js";
@@ -183,8 +183,8 @@ export async function exportDialog(app, preset = {}) {
   const slicesTab = createSlicesTab(app);
   // each tab: label of the primary button and what it does
   const tabs = [
-    { id: "image", label: "Image & PDF", action: "Export", el: imageTab, run: () => (remember(), runExport(app, st)) },
-    { id: "slices", label: "Slices", action: "Export slices", el: slicesTab.el, run: () => slicesTab.run() },
+    { id: "image", label: N_("Image & PDF"), action: N_("Export"), el: imageTab, run: () => (remember(), runExport(app, st)) },
+    { id: "slices", label: N_("Slices"), action: N_("Export slices"), el: slicesTab.el, run: () => slicesTab.run() },
   ];
   if (doc.web) tabs.push(createWebsiteTab(app, doc.web), createPublishTab(app, doc.web)); // website projects of the Code studio
   let active = tabs.find((t) => t.id === preset.tab) || (app.studio === "code" && tabs.find((t) => t.id === "website")) || tabs[0];
@@ -192,7 +192,7 @@ export async function exportDialog(app, preset = {}) {
   const group = h(
     "sl-tab-group",
     { class: "of-exporttabs" },
-    tabs.map((t) => h("sl-tab", { slot: "nav", panel: t.id, active: t === active || undefined }, t.label)),
+    tabs.map((t) => h("sl-tab", { slot: "nav", panel: t.id, active: t === active || undefined }, tm(t.label))),
     tabs.map((t) => h("sl-tab-panel", { name: t.id, active: t === active || undefined }, t.el)),
   );
   let submitted = false; // a double click on the primary button must start one export, not two
@@ -217,13 +217,13 @@ export async function exportDialog(app, preset = {}) {
             const { sendByEmailDialog } = await import("./send-email.js");
             await runExport(app, { ...st, deliver: (files) => sendByEmailDialog(app, files, { fallbackSave: () => runExport(app, st) }) });
           } catch (err) {
-            app.toast(err.i18n ? t(...err.i18n) : err.message || "Export failed.", "danger", 6000);
+            app.toast(err.i18n ? t(...err.i18n) : err.message || t("Export failed."), "danger", 6000);
           }
         },
       },
       { label: "Cancel", onClick: (c) => c() },
       {
-        label: active.action,
+        label: t(active.action),
         variant: "primary",
         onClick: async (close) => {
           if (active === tabs[1] && !slicesTab.count()) return app.toast("Add a slice first.", "warning");
@@ -234,7 +234,7 @@ export async function exportDialog(app, preset = {}) {
             await active.run();
           } catch (err) {
             console.error(err);
-            app.toast(err.i18n ? t(...err.i18n) : err.message || "Export failed.", "danger", 6000);
+            app.toast(err.i18n ? t(...err.i18n) : err.message || t("Export failed."), "danger", 6000);
           }
         },
       },

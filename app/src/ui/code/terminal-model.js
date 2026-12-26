@@ -20,6 +20,7 @@
 //   * A line becomes an argv without a shell (parseArgv: quotes only, no operators, variables or globs) and must pass
 //     checkCommand with the user's allow list, deny list and deny patterns. The assistant's on/off switch does not
 //     apply: the person types and starts every command here themselves.
+import { t } from "../../i18n/index.js";
 import { parseArgv, checkCommand, resolveCwd, normalizeTerminal } from "../../vibe/terminal-policy.js";
 
 const BUILTINS = new Set(["cd", "pwd", "clear", "cls", "help", "history"]);
@@ -51,7 +52,7 @@ export function planLine(text, { cwd, root, policy }) {
       const abs = isAbs(norm(target)) ? target : `${norm(cwd)}/${target}`;
       return { kind: "cd", cwd: resolveCwd(abs, [root]) };
     } catch {
-      return { kind: "error", code: "cd-outside", message: `“${argv[1]}” is outside the project folder.`, arg: argv[1] };
+      return { kind: "error", code: "cd-outside", message: t("“{argv}” is outside the project folder.", { argv: argv[1] }), arg: argv[1] };
     }
   }
   const why = checkCommand(argv, { ...normalizeTerminal(policy), enabled: true });

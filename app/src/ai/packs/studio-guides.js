@@ -20,7 +20,6 @@ export const STUDIO_GUIDES = [
 2. describe_page (compact scene: one line per layer with id, type, name, x,y wxh, fill) instead of list_layers. Pass since=<revision> on later calls.
 
 ## Tool order
-- Whole apps: design system first (proto_design_system: color variables with light and dark modes, spacing and radius tokens, text and effect styles, base components with variants), then proto_app (all screens, links and a flow in one step, built from instances and $var bindings). proto_template list and create start from a complete example.
 - Build: run_plan for several known steps (refer to earlier ids with {"$ref":"step.id"}); run_script when the work needs loops, conditions or computed values (dryRun first for large changes; find_tools prints signatures); import_svg for anything complex (icons, logos, illustrations); add_shape/add_text/add_path for single items.
 - Change: query_layers to find ids, then apply_to_many (one undo step) or set_style/transform_layers.
 - Arrange: grid_layout, distribute_layers, align_layers, group_layers; make_component for repeated parts with overrides by child NAME.
@@ -222,6 +221,7 @@ board_describe: every connector has from/to, nothing overlaps, every item has te
 - Formats: scene_reframe for 9:16, 1:1 or 4:5 with a focus point (newDocument keeps the original); scene_highlight_reel for cutdowns.
 
 ## Pitfalls
+- Animating 3D here: a World clip is a finished picture of the 3D scene. Its objects, lights and cameras move in World (world_animate); here you only place, cut and title the clip.
 - Guessing ids or times: read them from scene_describe and scene_transcript.
 - Cutting by transcript when word times are estimated: say so and check the frames around the cuts.
 - Text outside the safe area (keep 5 % from the edges), captions over lower thirds, music louder than speech.
@@ -292,6 +292,8 @@ world_screenshot after every larger step (sheet shows four sides at once; object
 
 ## Choosing how to work
 - One studio, a few steps: do it yourself (update_plan for a visible checklist).
+- Many parts or a long job: task_ledger first (points that can be checked), then part by part; the run goes on until every point is done with evidence, blocked with a reason, or the user is needed.
+- A second look: spawn_agent with tools read-only and the acceptance points, before you call a large job finished.
 - Independent parts in one studio: spawn_agent per part, then wait_agent.
 - Several files, documents or studios (website with logo, photos and copy): plan_work with tasks that name studio, targets, dependsOn and acceptance checks.
 

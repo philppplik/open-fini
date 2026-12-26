@@ -72,6 +72,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
 | `ofini extension <command>` | Tools of the built-in extensions: `list`, `show`, `run` ([below](#extensions)) |
+| `ofini studios [name]` | What each studio is for, what it is not for, and how work moves between them |
 | `ofini app <command>` | Works in the documents of the running desktop app: `list`, `state`, `find`, `describe`, `run`, `picture`, `log` ([below](#working-in-the-running-app)) |
 | `ofini mcp [--file <file> [--write]] [--studio <list>]` | MCP server for agents over stdio: relays to the desktop app, or serves one file without it ([below](#mcp-server)) |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
@@ -255,7 +256,8 @@ Current limits:
   preview has no shadows, image lighting or textures.
 * `--texture-max`, `--webp`, `--avif` and `--meshopt` are reported as skipped: there is no headless image codec or
   meshopt encoder.
-* `bake` and exports to glTF and OBJ evaluate material nodes on the CPU (about 5 to 20 seconds for a tile of 1024 pixels);
+* `bake` and exports to glTF and OBJ evaluate material nodes on the CPU (about 5 to 20 seconds for a tile of 1024 pixels
+  with Node.js, many minutes with the installed program). `--texture-size 256` makes smaller images in a fraction of the time;
   nodes that depend on the camera are baked as seen straight on. A moving material is baked at one moment: `bake --time <s>`
   chooses it, exports take the start of the timeline. Image textures are read from PNG files only. USDZ is not
   supported.
@@ -348,7 +350,7 @@ ofini scene fill party.ofini
 
 ## Sound
 
-`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview: songs make no sound yet).
+`ofini sound <command>` works with songs of the Sound Studio (Labs, an early preview; the app plays them and exports WAV, the command line does not yet).
 `ofini new sound <file> [--template blank|song|beat|speech|effect]` creates one.
 
 | Command | What it does |

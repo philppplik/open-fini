@@ -1,5 +1,6 @@
 // Interactive histogram widgets of the Adjust panel: Levels (draggable points on a histogram), Curves (histogram
 // backdrop, point editing, presets, eyedroppers) and a before / after histogram strip for all other adjustments.
+import { t, N_ } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { numField, segmented, selectField } from "../controls.js";
 import { buildCurveFloat } from "../../engine/pixel/adjustments.js";
@@ -16,7 +17,7 @@ import { AdjustPickerTool } from "./picker-tool.js";
 const PROXY_PIXELS = 160_000;
 const CH_KEYS = { rgb: "master", red: "red", green: "green", blue: "blue" };
 const TAB_CH = { rgb: "rgb", red: "r", green: "g", blue: "b" };
-const TABS = [{ value: "rgb", text: "RGB", label: "RGB (all channels)" }, { value: "red", text: "R", label: "Red" }, { value: "green", text: "G", label: "Green" }, { value: "blue", text: "B", label: "Blue" }];
+const TABS = [{ value: "rgb", text: "RGB", label: N_("RGB (all channels)") }, { value: "red", text: "R", label: "Red" }, { value: "green", text: "G", label: "Green" }, { value: "blue", text: "B", label: "Blue" }];
 
 /** The picture that enters an adjustment layer (everything below it) at a small size, with its histogram; cached while the layers below are unchanged. */
 function createInput(app, node) {
@@ -65,7 +66,7 @@ function createLevels(app, node, { params, set }) {
   const input = createInput(app, node);
   let sets = levelsSets(params);
   let tab = "rgb";
-  const canvas = h("canvas.of-lv__canvas", { role: "img", "aria-label": "Input histogram with black, midtone and white points" });
+  const canvas = h("canvas.of-lv__canvas", { role: "img", "aria-label": t("Input histogram with black, midtone and white points") });
   const strip = h("div.of-lv__strip");
   const outBar = h("div.of-lv__out");
   const clipInfo = h("div.of-hint.of-lv__clip", { "aria-live": "off" });
@@ -113,8 +114,8 @@ function createLevels(app, node, { params, set }) {
   };
   const finish = () => commit(sets, true);
   const abs = (x) => Math.round(x * 255);
-  const hb = mkHandle("black", "Input black point", () => cur().inBlack / 255, (x, final) => (x == null ? finish() : edit({ inBlack: abs(x) }, final)), 0, 254);
-  const hw = mkHandle("white", "Input white point", () => cur().inWhite / 255, (x, final) => (x == null ? finish() : edit({ inWhite: abs(x) }, final)), 1, 255);
+  const hb = mkHandle("black", t("Input black point"), () => cur().inBlack / 255, (x, final) => (x == null ? finish() : edit({ inBlack: abs(x) }, final)), 0, 254);
+  const hw = mkHandle("white", t("Input white point"), () => cur().inWhite / 255, (x, final) => (x == null ? finish() : edit({ inWhite: abs(x) }, final)), 1, 255);
   const hg = mkHandle("gray", "Midtone gamma", () => (cur().inBlack + (cur().inWhite - cur().inBlack) * gammaToMidPos(cur().gamma)) / 255, (x, final) => {
     if (x == null) return finish();
     const c = cur();
@@ -126,14 +127,14 @@ function createLevels(app, node, { params, set }) {
   outBar.append(ob, ow);
 
   const f = {
-    inBlack: numField({ label: "In", title: "Input black point", value: 0, min: 0, max: 254, precision: 0, onChange: (v) => edit({ inBlack: v }) }),
-    gamma: numField({ label: "γ", title: "Midtone gamma", value: 1, min: 0.1, max: 5, step: 0.01, precision: 2, onChange: (v) => edit({ gamma: v }) }),
-    inWhite: numField({ label: "In", title: "Input white point", value: 255, min: 1, max: 255, precision: 0, onChange: (v) => edit({ inWhite: v }) }),
-    outBlack: numField({ label: "Out", title: "Output black", value: 0, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outBlack: v }) }),
-    outWhite: numField({ label: "Out", title: "Output white", value: 255, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outWhite: v }) }),
+    inBlack: numField({ label: "In", title: t("Input black point"), value: 0, min: 0, max: 254, precision: 0, onChange: (v) => edit({ inBlack: v }) }),
+    gamma: numField({ label: "γ", title: t("Midtone gamma"), value: 1, min: 0.1, max: 5, step: 0.01, precision: 2, onChange: (v) => edit({ gamma: v }) }),
+    inWhite: numField({ label: "In", title: t("Input white point"), value: 255, min: 1, max: 255, precision: 0, onChange: (v) => edit({ inWhite: v }) }),
+    outBlack: numField({ label: "Out", title: t("Output black"), value: 0, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outBlack: v }) }),
+    outWhite: numField({ label: "Out", title: t("Output white"), value: 255, min: 0, max: 255, precision: 0, onChange: (v) => edit({ outWhite: v }) }),
   };
   const pick = (kind) => (rgb) => commit(eyedropperLevels(sets, tab, kind, rgb), true);
-  const auto = h("button.of-btn", { type: "button", title: "Set black and white points (and midtones) from the histogram" }, "Auto");
+  const auto = h("button.of-btn", { type: "button", title: t("Set black and white points (and midtones) from the histogram") }, t("Auto"));
   auto.addEventListener("click", () => {
     const g = input.get();
     if (!g) return;
@@ -145,7 +146,7 @@ function createLevels(app, node, { params, set }) {
       commit({ ...sets, [tab]: editLevels(sets[tab], c) }, true);
     }
   });
-  const resetTab = h("button.of-btn", { type: "button", title: "Reset this channel" }, "Reset channel");
+  const resetTab = h("button.of-btn", { type: "button", title: t("Reset this channel") }, t("Reset channel"));
   resetTab.addEventListener("click", () => commit({ ...sets, [tab]: levelsSets({})[tab] }, true));
 
   function refresh() {
@@ -177,15 +178,15 @@ function createLevels(app, node, { params, set }) {
       if (i <= cur().inBlack) lo += inH[i];
       if (i >= cur().inWhite) hi += inH[i];
     }
-    clipInfo.textContent = `Clips ${pct((lo / total) * 100)} shadows, ${pct((hi / total) * 100)} highlights. Line = result.`;
+    clipInfo.textContent = t("Clips {shadows} shadows, {highlights} highlights. Line = result.", { shadows: pct((lo / total) * 100), highlights: pct((hi / total) * 100) });
   }
 
   const el = h("div.of-lv",
     tabs.el, canvas, strip,
     h("div.of-row.of-lv__nums", f.inBlack.el, f.gamma.el, f.inWhite.el),
-    h("div.of-lv__lbl", "Output levels"), outBar,
+    h("div.of-lv__lbl", t("Output levels")), outBar,
     h("div.of-row.of-lv__nums", f.outBlack.el, h("span.grow"), f.outWhite.el),
-    h("div.of-row.of-lv__tools", dropper(app, input, "black", "Set black point: click a shadow in the image", pick("black")), dropper(app, input, "gray", "Set gray point: click something that should be neutral", pick("gray")), dropper(app, input, "white", "Set white point: click a highlight in the image", pick("white")), h("span.grow"), auto, resetTab),
+    h("div.of-row.of-lv__tools", dropper(app, input, "black", t("Set black point: click a shadow in the image"), pick("black")), dropper(app, input, "gray", t("Set gray point: click something that should be neutral"), pick("gray")), dropper(app, input, "white", t("Set white point: click a highlight in the image"), pick("white")), h("span.grow"), auto, resetTab),
     clipInfo);
   onResize(canvas, () => el.isConnected && paint());
   requestAnimationFrame(refresh);
@@ -208,7 +209,7 @@ function createCurves(app, node, { params, set }) {
   let sel = -1;
   let drag = -1;
   const SIZE = 232;
-  const cv = h("canvas.of-cv__canvas", { tabindex: 0, role: "application", "aria-label": "Curve editor. Click to add a point, drag to move, Delete removes the selected point, arrow keys nudge it, [ and ] select the previous or next point." });
+  const cv = h("canvas.of-cv__canvas", { tabindex: 0, role: "application", "aria-label": t("Curve editor. Click to add a point, drag to move, Delete removes the selected point, arrow keys nudge it, [ and ] select the previous or next point.") });
   const readout = h("div.of-hint.of-cv__readout", { "aria-live": "off" }, " ");
   const tabs = segmented(TABS, tab, (v) => {
     tab = v;
@@ -221,27 +222,27 @@ function createCurves(app, node, { params, set }) {
     set({ [CH_KEYS[tab]]: points }, final);
     refresh();
   };
-  const fIn = numField({ label: "In", title: "Input of the selected point (0-255)", min: 0, max: 255, precision: 0, onChange: (v) => selected() && commit(moveCurvePoint(pts(), sel, v / 255, pts()[sel][1]), true) });
-  const fOut = numField({ label: "Out", title: "Output of the selected point (0-255)", min: 0, max: 255, precision: 0, onChange: (v) => selected() && commit(moveCurvePoint(pts(), sel, pts()[sel][0], v / 255), true) });
+  const fIn = numField({ label: "In", title: t("Input of the selected point (0-255)"), min: 0, max: 255, precision: 0, onChange: (v) => selected() && commit(moveCurvePoint(pts(), sel, v / 255, pts()[sel][1]), true) });
+  const fOut = numField({ label: "Out", title: t("Output of the selected point (0-255)"), min: 0, max: 255, precision: 0, onChange: (v) => selected() && commit(moveCurvePoint(pts(), sel, pts()[sel][0], v / 255), true) });
   const selected = () => sel >= 0 && sel < pts().length;
-  const presets = selectField({ label: "Preset", value: "", options: [{ value: "", label: "Preset…" }, ...CURVE_PRESETS.map((p) => ({ value: p.id, label: p.label }))], onChange: (v) => {
+  const presets = selectField({ label: "Preset", value: "", options: [{ value: "", label: t("Preset…") }, ...CURVE_PRESETS.map((p) => ({ value: p.id, label: p.label }))], onChange: (v) => {
     const p = CURVE_PRESETS.find((x) => x.id === v);
     if (p) commit(p.points.map((q) => [...q]), true);
     presets.set("");
   } });
-  presets.select.setAttribute("aria-label", "Curve preset");
-  const del = h("button.of-btn", { type: "button", title: "Delete the selected point" }, "Delete point");
+  presets.select.setAttribute("aria-label", t("Curve preset"));
+  const del = h("button.of-btn", { type: "button", title: t("Delete the selected point") }, t("Delete point"));
   del.addEventListener("click", () => selected() && pts().length > 2 && (commit(removeCurvePoint(pts(), sel), true), (sel = -1), refresh()));
-  const reset = h("button.of-btn", { type: "button", title: "Reset this channel's curve" }, "Reset channel");
+  const reset = h("button.of-btn", { type: "button", title: t("Reset this channel's curve") }, t("Reset channel"));
   reset.addEventListener("click", () => {
     sel = -1;
     commit(curveIdentity(), true);
   });
-  const sampleBtn = h("button.of-lv__drop", { type: "button", title: "Add a point from the image: click a tone in the picture", "aria-label": "Add a point from the image" }, h("sl-icon", { name: "eyedropper" }));
+  const sampleBtn = h("button.of-lv__drop", { type: "button", title: t("Add a point from the image: click a tone in the picture"), "aria-label": t("Add a point from the image") }, h("sl-icon", { name: "eyedropper" }));
   sampleBtn.addEventListener("click", () => {
     sampleBtn.classList.add("active");
     AdjustPickerTool.begin(app, {
-      label: "Add curve point",
+      label: t("Add curve point"),
       sample: (e) => input.sample(e),
       onPick: (rgb) => {
         const v = tab === "rgb" ? (77 * rgb[0] + 150 * rgb[1] + 29 * rgb[2] + 128) >> 8 : rgb[TABS.findIndex((t) => t.value === tab) - 1];
@@ -286,7 +287,7 @@ function createCurves(app, node, { params, set }) {
   });
   cv.addEventListener("pointermove", (e) => {
     const [x, y] = toXY(e);
-    readout.textContent = `In ${Math.round(x * 255)} → Out ${Math.round(buildCurveFloat(pts(), 256)[Math.round(x * 255)] * 255)}`;
+    readout.textContent = t("In {input} → Out {output}", { input: Math.round(x * 255), output: Math.round(buildCurveFloat(pts(), 256)[Math.round(x * 255)] * 255) });
     if (drag < 0) return;
     const next = moveCurvePoint(pts(), drag, x, y);
     cur = { ...cur, [CH_KEYS[tab]]: next };
@@ -375,7 +376,7 @@ function createCurves(app, node, { params, set }) {
     fOut.disable(!selected());
     del.disabled = !selected() || p.length <= 2;
     reset.disabled = isIdentityCurve(p);
-    cv.setAttribute("aria-description", selected() ? `Selected point ${sel + 1} of ${p.length}: input ${Math.round(p[sel][0] * 255)}, output ${Math.round(p[sel][1] * 255)}` : `${p.length} points`);
+    cv.setAttribute("aria-description", selected() ? t("Selected point {sel} of {n}: input {input}, output {output}", { sel: sel + 1, n: p.length, input: Math.round(p[sel][0] * 255), output: Math.round(p[sel][1] * 255) }) : t("{n} points", { n: p.length }));
     paint();
   }
   const el = h("div.of-cv", tabs.el, cv, readout, h("div.of-row.of-lv__nums", fIn.el, fOut.el, del), h("div.of-row.of-lv__tools", sampleBtn, presets.el, h("span.grow"), reset));
@@ -397,8 +398,8 @@ function createBeforeAfter(app, node, eff, { params }) {
   const input = createInput(app, node);
   let p = params;
   let raf = 0;
-  const canvas = h("canvas.of-ba__canvas", { role: "img", "aria-label": "Histogram before and after this adjustment" });
-  const legend = h("div.of-hint.of-ba__legend", "Filled = before, line = after");
+  const canvas = h("canvas.of-ba__canvas", { role: "img", "aria-label": t("Histogram before and after this adjustment") });
+  const legend = h("div.of-hint.of-ba__legend", t("Filled = before, line = after"));
   function paint() {
     raf = 0;
     const g = input.get();
@@ -414,7 +415,7 @@ function createBeforeAfter(app, node, eff, { params }) {
     }
     const ch = "rgb";
     drawHistogram(canvas, { series: seriesFor(g.a, ch), lines: after ? [{ values: displayCurve(channelHistogram(after, "luma")).values }] : [], size });
-    canvas.setAttribute("aria-label", after ? `Histogram before (filled) and after (line) ${eff.label}` : "Histogram before this adjustment");
+    canvas.setAttribute("aria-label", after ? t("Histogram before (filled) and after (line) {label}", { label: t(eff.label) }) : t("Histogram before this adjustment"));
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
   onResize(canvas, () => el.isConnected && schedule());

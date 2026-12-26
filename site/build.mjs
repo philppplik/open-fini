@@ -13,7 +13,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadContent, md } from "./lib/content.js";
-import { highlights, parseChangelog } from "./lib/changelog.js";
+import { highlights, ownNews, parseChangelog } from "./lib/changelog.js";
 import { LANGS, LOCALES, loadStrings, missingKeys, translator, urls } from "./lib/i18n.js";
 import { loadGoodFirstIssues, loadRelease } from "./lib/release.js";
 import { collectDocs, linkResolver, renderDoc } from "./lib/docs.js";
@@ -22,6 +22,7 @@ import { STUDIOS } from "./lib/studios.js";
 import { classifyAsset, formatSize } from "./assets/js/platforms.js";
 import { layout } from "./templates/layout.js";
 import { downloadPage, featuresPage, homePage, notFoundPage, studioPage, studiosIndexPage, styleguidePage } from "./templates/pages.js";
+import { STORIES, STORY_PAGES } from "./templates/stories.js";
 import { devIndex, docPage, docsLanding } from "./templates/docs.js";
 import { changelogPage, communityPage, pressPage, privacyPage, roadmapPage } from "./templates/project.js";
 
@@ -74,7 +75,7 @@ function sprite() {
     const inner = svg.slice(open.index + open[0].length, svg.lastIndexOf("</svg>"));
     return `<symbol id="${id}"${keep}>${inner.trim()}</symbol>`;
   };
-  const studios = STUDIOS.filter((s) => !s.planned).map((s) => symbol(`s-${s.id}`, join(ROOT, "app/assets/icons", `${s.id}.svg`)));
+  const studios = STUDIOS.filter((s) => !s.labs).map((s) => symbol(`s-${s.id}`, join(ROOT, "app/assets/icons", `${s.id}.svg`)));
   const bi = ICONS.map((n) => symbol(n, join(ROOT, "app/vendor/shoelace/assets/icons", `${n}.svg`)));
   return `<svg xmlns="http://www.w3.org/2000/svg">${[...studios, ...bi].join("")}</svg>\n`;
 }
@@ -126,8 +127,10 @@ export async function build(opts) {
   const issues = await loadGoodFirstIssues({ offline: opts.offline, token: process.env.GITHUB_TOKEN, log });
   const perf = performanceFacts(readFileSync(join(ROOT, "docs", "performance.md"), "utf8"));
   const versions = parseChangelog(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"));
-  const section = versions.find((v) => v.version === release?.version) ?? versions[0];
-  const changelog = section ? { version: section.version, title: section.title, items: highlights(section) } : null;
+  // the newest version that is published: a preview if there is one, never a version that is only in the changelog
+  const published = new Set([release?.version, ...[...(release?.history ?? []).map((h) => h.tag), ...(release?.previews ?? [])].map((x) => x.replace(/^v/, ""))]);
+  const section = versions.find((v) => published.has(v.version)) ?? versions[0];
+  const changelog = section ? { version: section.version, title: section.title, items: highlights(section), own: Object.fromEntries(LANGS.map((l) => [l, ownNews(section.version, l)])) } : null;
   const installer = release?.assets.find((a) => classifyAsset(a.name)?.kind === "exe" && classifyAsset(a.name)?.arch === "x64");
   const dates = new Map((release?.history ?? []).map((h) => [h.tag.replace(/^v/, ""), h.publishedAt]));
 
@@ -136,17 +139,15 @@ export async function build(opts) {
   cpSync(join(SITE, "assets"), join(opts.out, "assets"), { recursive: true });
   cpSync(join(SITE, "static"), opts.out, { recursive: true });
   mkdirSync(join(opts.out, "assets", "fonts"), { recursive: true });
+  cpSync(join(ROOT, "site/fonts"), join(opts.out, "assets/fonts"), { recursive: true });
   for (const f of ["inter-latin-wght-normal.woff2", "Inter-OFL.txt"]) cpSync(join(ROOT, "app/vendor/fonts", f), join(opts.out, "assets/fonts", f));
   cpSync(join(ROOT, "app/icons/icon.svg"), join(opts.out, "favicon.svg"));
   cpSync(join(ROOT, "app/icons/apple-touch-icon.png"), join(opts.out, "apple-touch-icon.png"));
   writeFileSync(join(opts.out, "assets", "icons.svg"), sprite());
 
-  const cacheKey = createHash("sha256")
-    .update(readFileSync(join(SITE, "assets/site.css")))
-    .update(readFileSync(join(SITE, "assets/js/site.js")))
-    .update(readFileSync(join(SITE, "assets/js/platforms.js")))
-    .digest("hex")
-    .slice(0, 10);
+  const hash = createHash("sha256");
+  for (const f of walk(join(SITE, "assets")).filter((x) => /\.(css|js)$/.test(x)).sort()) hash.update(readFileSync(f));
+  const cacheKey = hash.digest("hex").slice(0, 10);
   const u = urls(opts.base, opts.origin);
   const pages = [];
   const write = (path, htmlText) => {
@@ -230,6 +231,7 @@ export async function build(opts) {
       release,
       changelog,
       titles,
+      stories: STORIES.filter((s) => STORY_PAGES[s.id]),
       resolve,
       md: (s) => md(s, resolve),
       facts: {
@@ -249,11 +251,15 @@ export async function build(opts) {
       if (!page.noindex) pages.push({ lang, path, langs: page.langs ?? LANGS });
     };
     const home = ctx.content("home");
-    add("", { title: home.meta.title, description: home.meta.description, body: homePage(ctx), fallback: home.fallback, jsonld: appJsonld(lang) });
+    add("", { title: home.meta.title, description: home.meta.description, body: homePage(ctx), fallback: home.fallback, story: "", jsonld: appJsonld(lang) });
     add("studios/", { title: t("studios.title"), description: home.meta.description, body: studiosIndexPage(ctx), section: "studios", card: "studios" });
     for (const s of STUDIOS) {
       const c = ctx.content(`studios/${s.id}`);
       add(`studios/${s.id}/`, { title: c.meta.title, description: c.meta.description, body: studioPage(ctx, s.id), section: "studios", fallback: c.fallback, card: s.id });
+    }
+    for (const s of ctx.stories) {
+      const c = ctx.content(`stories/${s.id}`);
+      add(s.path, { title: c.meta.title, description: c.meta.description, body: STORY_PAGES[s.id](ctx), section: s.section ?? s.id, fallback: c.fallback, card: s.id, story: s.id });
     }
     const feat = ctx.content("features");
     add("features/", { title: feat.meta.title, description: feat.meta.description, body: featuresPage(ctx), section: "features", fallback: feat.fallback, card: "features" });

@@ -1,0 +1,154 @@
+name: Desktop app
+
+# Installs the Windows installers of a release, drafts included, or of a branch on throwaway runners and uses the app
+# like a person (scripts/desktop-app-test.mjs; docs/release-process.md, "Test the desktop app"). Run it with a tag
+# before a draft is published, or with a branch to test a change to the desktop shell.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a release, for example v1.4.0
+      branch:
+        description: Or a branch to build and test (takes longer)
+      arch:
+        description: Processor for a branch
+        type: choice
+        options: [x64, arm64]
+
+permissions: {}
+
+env:
+  TAG: ${{ inputs.tag }}
+  BRANCH: ${{ inputs.branch }}
+  TARGET: ${{ inputs.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
+
+jobs:
+  # drafts are visible only to a token that may write; this job runs no code of the repository with it
+  installers:
+    name: Get the installers
+    if: inputs.tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.get.outputs.version }}
+    steps:
+      - name: Download and compare with the release's checksums
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::$TAG is not a version tag"; exit 1; }
+          mkdir installers && cd installers
+          for arch in arm64 x64; do
+            file="OpenFini_${TAG#v}_${arch}-setup.exe"
+            gh release download "$TAG" --pattern "$file"
+            digest=$(gh release view "$TAG" --json assets --jq ".assets[] | select(.name == \"$file\") | .digest")
+            [ -n "$digest" ] || { echo "::error::no digest for $file"; exit 1; }
+            echo "${digest#sha256:}  $file" | sha256sum --check --strict
+          done
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Pass them on
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers
+          path: installers
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    name: Build the installer of a branch
+    if: ${{ !inputs.tag && inputs.branch }}
+    runs-on: ${{ inputs.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BRANCH }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Rust
+        # dtolnay/rust-toolchain v1, pinned to a commit
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          targets: ${{ env.TARGET }}
+
+      - name: Build
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          node scripts/ofini-bin.mjs --target "$TARGET"
+          npx tauri build --target "$TARGET" --bundles nsis --config src-tauri/tauri.cli.conf.json
+          mkdir installers
+          cp "src-tauri/target/$TARGET/release/bundle/nsis/"*-setup.exe installers/
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Pass it on
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers
+          path: installers
+          retention-days: 1
+          if-no-files-found: error
+
+  test:
+    name: Windows ${{ matrix.arch }}
+    needs: [installers, build]
+    if: ${{ !cancelled() && (needs.installers.result == 'success' || needs.build.result == 'success') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.build.result != 'success' && '["x64","arm64"]' || inputs.arch == 'arm64' && '["arm64"]' || '["x64"]') }}
+    env:
+      VERSION: ${{ needs.installers.outputs.version || needs.build.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Get the installer
+        uses: actions/download-artifact@v8
+        with:
+          name: installers
+          path: installers
+
+      - name: Install, use and remove the app
+        shell: bash
+        run: node scripts/desktop-app-test.mjs --installer "installers/OpenFini_${VERSION}_${ARCH}-setup.exe" --version "$VERSION" --out "$RUNNER_TEMP/desktop-app-test"
+
+      - name: Keep the pictures and the table
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-app-${{ matrix.arch }}
+          path: ${{ runner.temp }}/desktop-app-test
+          retention-days: 14

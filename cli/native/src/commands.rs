@@ -23,6 +23,7 @@ pub const COMMANDS: &[&str] = &[
     "setup",
     "scene",
     "sound",
+    "studios",
     "version",
     "help",
     "completion",

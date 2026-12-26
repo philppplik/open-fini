@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeChord, parseChord, chordFromEvent, formatChord, isSingleKeyChord, eventKey } from "../../app/src/customize/chords.js";
+import { prettyShortcut } from "../../app/src/core/util.js";
+import { normalizeChord, parseChord, chordFromEvent, isSingleKeyChord, eventKey } from "../../app/src/customize/chords.js";
 import { buildEntries, effective, conflictsFor, allConflicts, setChords, resetChords, validateOverrides, filterEntries, KEYMAP_PRESETS, presetOverrides, parseKeymap, exportKeymap } from "../../app/src/customize/keymap.js";
 
 const entries = () => buildEntries({
@@ -33,8 +34,8 @@ test("chords from events", () => {
   assert.equal(chordFromEvent({ key: "}", code: "BracketRight", ctrlKey: true, shiftKey: true }), "Mod+Shift+]");
   assert.equal(chordFromEvent({ key: "z", code: "KeyZ", ctrlKey: true }, true), null);
   assert.equal(eventKey({ key: " ", code: "Space" }), "Space");
-  assert.equal(formatChord("Mod+Shift+Z"), "Ctrl+Shift+Z");
-  assert.equal(formatChord("Mod+Shift+Z", true), "⌘⇧Z");
+  assert.equal(prettyShortcut("Mod+Shift+Z", false), "Ctrl+Shift+Z");
+  assert.equal(prettyShortcut("Mod+Shift+Z", true), "⌘⇧Z");
 });
 
 test("effective, conflicts and scopes", () => {

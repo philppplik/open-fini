@@ -1,5 +1,6 @@
 // Text that fills itself in: page number, page count, date, document and page name, and running headings. A run with
 // `attrs.field` shows the value for the page it is drawn on (text-layout.js); on a master page that is every page.
+import { localeTag } from "../../i18n/index.js";
 import { walk } from "../../core/nodes.js";
 
 const NONE = new Set();
@@ -46,7 +47,7 @@ function runningHeading(doc, pageNo, field, layout) {
 
 /** Values of the used fields on page `pageNo`; `layout` is getStoryLayout (engine/dl.js). */
 export function fieldValues(doc, pageNo, used, layout) {
-  const out = { pageNumber: String(pageNo), pageCount: String(doc.pages.length), date: new Date().toLocaleDateString("en-US"), docName: doc.name, pageName: doc.pages[pageNo - 1]?.name || "" };
+  const out = { pageNumber: String(pageNo), pageCount: String(doc.pages.length), date: new Date().toLocaleDateString(localeTag()), docName: doc.name, pageName: doc.pages[pageNo - 1]?.name || "" };
   for (const f of used) if (/^heading(:|$)/.test(f)) out[f] = runningHeading(doc, pageNo, f, layout);
   return out;
 }

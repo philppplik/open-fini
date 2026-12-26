@@ -1,4 +1,5 @@
 // PDF page commands: insert pages from a PDF, extract pages as a PDF, show the import report of the document.
+import { t } from "../i18n/index.js";
 import { downloadName } from "../core/util.js";
 import { platform } from "../platform/index.js";
 
@@ -23,16 +24,16 @@ export function registerPdfCommands(app) {
     if (!doc) return;
     const { promptDialog } = await import("../ui/dialogs.js");
     const { parsePageRange } = await import("../core/pdf-source.js");
-    const text = await promptDialog({ title: "Extract pages", label: `Pages to extract (1-${doc.pages.length}), for example 1-3, 5`, value: doc.pages.length > 1 ? `${doc.pages.indexOf(a.page) + 1}` : "1", ok: "Extract" });
+    const text = await promptDialog({ title: t("Extract pages"), label: t("Pages to extract (1-{n}), for example 1-3, 5", { n: doc.pages.length }), value: doc.pages.length > 1 ? `${doc.pages.indexOf(a.page) + 1}` : "1", ok: "Extract" });
     if (text == null) return;
     const nums = parsePageRange(text, doc.pages.length);
-    if (!nums || !nums.length) return a.toast("That page range is not valid.", "warning");
+    if (!nums || !nums.length) return a.toast(t("That page range is not valid."), "warning");
     try {
-      a.status("Writing PDF…");
+      a.status(t("Writing PDF…"));
       const { exportPdf } = await import("../core/export-vector.js");
       const bytes = await exportPdf(a, nums.map((n) => doc.pages[n - 1]));
       const res = await platform.saveFile({ suggestedName: downloadName(`${doc.name} pages ${text.replace(/\s+/g, "")}`, "pdf"), bytes, mime: "application/pdf", filters: PDF_FILTERS });
-      if (res) a.toast(`Extracted ${nums.length} page${nums.length === 1 ? "" : "s"} to ${res.name}.`, "success", 2400);
+      if (res) a.toast(t("Extracted {n, plural, one {# page} other {# pages}} to {name}.", { n: nums.length, name: res.name }), "success", 2400);
     } catch (err) {
       a.toast(err.message, "danger", 6000);
     } finally {
@@ -42,7 +43,7 @@ export function registerPdfCommands(app) {
 
   def("file.importReport", "Import Report…", async (a) => {
     const report = a.doc?.importReport;
-    if (!report) return a.toast("This document was not imported from another file format.", "primary", 2600);
+    if (!report) return a.toast(t("This document was not imported from another file format."), "primary", 2600);
     (await import("../ui/import-dialogs.js")).showImportReport(report, a);
   }, { enabled: (a) => !!a.doc?.importReport });
 }

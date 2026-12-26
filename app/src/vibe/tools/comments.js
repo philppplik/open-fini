@@ -14,6 +14,9 @@ import { tool, S, requireDoc, nodeInfo } from "./helpers.js";
 import { describeThread, excerptLines } from "../../collab/comment-context.js";
 import { filterThreads } from "../../collab/comments.js";
 
+/** Comments show text as written: no Markdown marks. */
+const plain = async (s) => (await import("../../engine/office/ai-text.js")).aiPlain(s);
+
 /** Replies and resolves made by the assistant carry its name so people can tell who wrote what. */
 const AI_AUTHOR = { nick: "Vibe (AI)", color: "#7c6df2", ai: true };
 const inRoom = (app) => !!app.collab?.session && app.collab.session.state === "open";
@@ -157,7 +160,7 @@ export function commentTools(app) {
       } else if (node) {
         anchor = { kind: "node", node: node.id, page: node._page?.id, quote: String(node.name || node.type).slice(0, 200) };
       }
-      const th = c.addThread(doc, anchor, a.text, AI_AUTHOR);
+      const th = c.addThread(doc, anchor, await plain(a.text), AI_AUTHOR);
       return { added: th.id, anchor: th.anchor.kind, shared: inRoom(app) };
     }, { needsApproval: (a) => (inRoom(app) ? `Add the comment “${String(a.text).slice(0, 80)}” (it is shared with the room)?` : false) }),
 
@@ -168,7 +171,7 @@ export function commentTools(app) {
       const doc = requireDoc(app);
       const c = await host(app);
       findThread(c, doc, a.thread_id);
-      c.reply(doc, a.thread_id, a.text, AI_AUTHOR);
+      c.reply(doc, a.thread_id, await plain(a.text), AI_AUTHOR);
       return { replied: a.thread_id, shared: inRoom(app) };
     }, { needsApproval: (a) => (inRoom(app) ? `Reply “${String(a.text).slice(0, 80)}” to the comment thread (it is shared with the room)?` : false) }),
 

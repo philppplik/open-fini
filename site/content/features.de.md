@@ -32,7 +32,7 @@ hinzu. Jede nennt ihre Berechtigungen, und alles lässt sich rückgängig machen
 Web-Erweiterungen kommen aus Open VSX oder einer `.vsix`-Datei, mit ehrlicher Kompatibilitätsangabe. Fünf mitgelieferte
 Erweiterungen stehen zum Einschalten bereit.
 
-[Erweiterungen](https://github.com/philppplik/open-fini/blob/main/wiki/Extensions.md)
+[Beim Andocken zusehen](site:extensions/) · [Erweiterungen](https://github.com/philppplik/open-fini/blob/main/wiki/Extensions.md)
 
 ## Ganz nach Ihrem Geschmack {customization sliders}
 

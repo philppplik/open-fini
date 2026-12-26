@@ -3,6 +3,7 @@
 // (officeKinds: ["sheet"]) only show while a spreadsheet is active and skip ids that are not registered yet.
 // Keyboard shortcuts of the grid (Ctrl+B, Ctrl+D, …) are handled by the grid itself; the shortcuts listed here are
 // display hints only where another studio command owns the chord.
+import { t } from "../i18n/index.js";
 import { registerContextProvider } from "../ui/context-menu/index.js";
 
 const S = ["office"];
@@ -86,7 +87,7 @@ export function registerSheetCommands(app) {
   def("sheet.renameSheet", "Rename Sheet…", (x) => x.renameSheet());
   def("sheet.duplicateSheet", "Duplicate Sheet", (x) => x.duplicateSheet());
   def("sheet.deleteSheet", "Delete Sheet", (x) => x.deleteSheet());
-  for (const [id, label] of [["xlsx", "Excel Workbook (.xlsx)…"], ["ods", "OpenDocument Spreadsheet (.ods)…"], ["csv", "CSV (.csv)…"], ["pdf", "PDF…"], ["png", "PNG Image…"]])
+  for (const [id, label] of [["xlsx", t("Excel Workbook (.xlsx)…")], ["ods", t("OpenDocument Spreadsheet (.ods)…")], ["csv", "CSV (.csv)…"], ["pdf", "PDF…"], ["png", "PNG Image…"]])
     def(`sheet.export${id[0].toUpperCase()}${id.slice(1)}`, label, () => import("../office/services/export.js").then((m) => m.exportOfficeDoc(app, app.doc, id)).catch((e) => app.toast(e.message, "danger", 6000)));
 
   registerContextProvider({

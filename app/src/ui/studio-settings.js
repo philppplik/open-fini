@@ -29,8 +29,8 @@ export function studiosSettings(app) {
       if (error) cb.checked = on; // refused: keep the box as it was
       else save(next);
     });
-    const up = h("button.of-studiopick__move", { type: "button", "aria-label": t("Move {studio} left", { studio: s.label }), title: t("Move left"), disabled: !on || index === 0 }, iconEl("chevron-up"));
-    const down = h("button.of-studiopick__move", { type: "button", "aria-label": t("Move {studio} right", { studio: s.label }), title: t("Move right"), disabled: !on || index === visible.length - 1 }, iconEl("chevron-down"));
+    const up = h("button.of-studiopick__move", { type: "button", "aria-label": t("Move {studio} left", { studio: t(s.label) }), title: t("Move left"), disabled: !on || index === 0 }, iconEl("chevron-up"));
+    const down = h("button.of-studiopick__move", { type: "button", "aria-label": t("Move {studio} right", { studio: t(s.label) }), title: t("Move right"), disabled: !on || index === visible.length - 1 }, iconEl("chevron-down"));
     up.addEventListener("click", () => save(moveVisibleStudio(app.visibleStudios, id, -1)));
     down.addEventListener("click", () => save(moveVisibleStudio(app.visibleStudios, id, 1)));
     const el = h(

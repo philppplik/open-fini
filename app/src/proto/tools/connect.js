@@ -114,7 +114,7 @@ export function drawConnections(ctx, ws, { drag = null } = {}) {
     const b = ws.box(f.start);
     if (!b) continue;
     const p = ws.toStage(b.x, b.y);
-    const label = `▶ ${f.name || t("Flow")}`;
+    const label = `▶ ${f.name || t("proto.flow", "Flow")}`;
     const w = ctx.measureText(label).width + 12;
     ctx.fillStyle = accent;
     ctx.beginPath();

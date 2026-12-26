@@ -5,7 +5,7 @@
 //
 // Public API: openContextPanel(vs, anchor, { draft }) → closes itself on outside click or Escape
 import { h, empty } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { vibeStore } from "../../vibe/store.js";
 
@@ -56,7 +56,7 @@ export async function openContextPanel(vs, anchor, { draft = "" } = {}) {
     try {
       pre = await session.previewContext(draft);
     } catch (err) {
-      body.replaceChildren(h("div.of-empty", err?.message || String(err)));
+      body.replaceChildren(h("div.of-empty", tm(err?.message || String(err))));
       return;
     }
     if (!pop.isConnected) return;
@@ -101,7 +101,7 @@ export async function openContextPanel(vs, anchor, { draft = "" } = {}) {
       const rows = h("div.of-ctxpop__rows");
       for (const it of [...list].sort((a, b) => b.tokens - a.tokens).slice(0, 60)) {
         const drop = it.droppable
-          ? h("button.of-btn.of-btn--sm", { type: "button", disabled: session.running && it.kind !== "memory", "aria-label": t("Remove “{item}” from the context", { item: it.label }) }, iconEl("x-lg"))
+          ? h("button.of-btn.of-btn--sm", { type: "button", disabled: session.running && it.kind !== "memory", "aria-label": t("Remove “{item}” from the context", { item: t(it.label) }) }, iconEl("x-lg"))
           : null;
         drop?.addEventListener("click", () => {
           if (it.kind === "memory") chat.memoryExclude = [...new Set([...(chat.memoryExclude || []), it.memoryId])];

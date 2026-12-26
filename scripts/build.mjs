@@ -9,7 +9,8 @@
 //      into content-hashed files in dist/assets/ (code splitting follows import());
 //      files in app/vendor/shoelace stay untouched and external, because the Shoelace
 //      autoloader imports its components at runtime by URL;
-//   3. bundles Web Workers created with `new Worker(new URL("./w.js", import.meta.url))`
+//   3. bundles Web Workers created with `new Worker(new URL("./w.js", import.meta.url))` and modules added with
+//      `audioWorklet.addModule(new URL(...))`
 //      in place, and rewrites such `new URL(..., import.meta.url)` references so they
 //      still resolve from dist/assets/;
 //   4. minifies the <link rel="stylesheet"> files into content-hashed files;
@@ -140,7 +141,7 @@ export async function build({
   const katexDir = join(root, "vendor", "katex");
   const xtermDir = join(root, "vendor", "xterm");
   const threeDir = join(root, "vendor", "three");
-  const wasmDirs = ["manifold", "meshopt", "sqlite"].map((name) => join(root, "vendor", name));
+  const wasmDirs = ["manifold", "meshopt", "sqlite", "engines"].map((name) => join(root, "vendor", name));
   const distOf = (sourceFile) => join(out, relative(root, sourceFile));
 
   // 1. Copy -----------------------------------------------------------------
@@ -212,7 +213,7 @@ export async function build({
           });
           // The Code studio's editor (CodeMirror) is a vendored, already minified bundle. Keeping it a separate
           // file means it is fetched only when the studio is opened and does not count as application code.
-          b.onResolve({ filter: /vendor\/(codemirror|codemirror-modes|pdfjs|katex|xterm|three|manifold|meshopt|sqlite)\// }, async (args) => {
+          b.onResolve({ filter: /vendor\/(codemirror|codemirror-modes|pdfjs|katex|xterm|three|manifold|meshopt|sqlite|engines)\// }, async (args) => {
             if (args.pluginData?.skipExternals || args.kind === "entry-point") return undefined;
             const resolved = await b.resolve(args.path, {
               importer: args.importer,
@@ -239,7 +240,7 @@ export async function build({
                 const target = resolve(dirname(args.path), prefix.split(/[?#]/)[0]);
                 if (!isInside(target, root)) return whole;
                 const suffix = prefix.slice(prefix.split(/[?#]/)[0].length);
-                if (/new\s+(?:Shared)?Worker\(\s*$/.test(source.slice(Math.max(0, offset - 40), offset))) {
+                if (/(?:new\s+(?:Shared)?Worker|\.addModule)\(\s*$/.test(source.slice(Math.max(0, offset - 40), offset))) {
                   workerEntries.add(target);
                 }
                 changed = true;
@@ -424,7 +425,7 @@ export async function build({
     rel.startsWith("tools/") || // the one-file relay is fetched only when someone saves it
     /\.map$/.test(rel) ||
     onDemand.has(rel) ||
-    /^vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite)\//.test(rel) || // large and on demand: the service worker caches them on first use
+    /^vendor\/(pdfjs|katex|xterm|codemirror-modes|three|manifold|meshopt|sqlite|engines)\//.test(rel) || // large and on demand: the service worker caches them on first use
     /^(LICENSE|COPYING|NOTICE)/i.test(basename(rel)) ||
     (rel.startsWith("vendor/") && /\.(md|txt)$/i.test(rel));
 

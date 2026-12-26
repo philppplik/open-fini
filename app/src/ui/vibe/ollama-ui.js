@@ -1,7 +1,8 @@
 // Models tab ▸ Ollama: detect the server, test the connection with a clear verdict, show the exact OLLAMA_ORIGINS fix
 // for this operating system (browser only), list every model with its capabilities and pull a model with progress.
 import { h, empty } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
+import { activity } from "../../core/activity.js";
 import { platform } from "../../platform/index.js";
 import { testOllama, detectOllama, originFixes, detectOs, normalizeOllamaBase, describeOllamaModel, createOllamaFetch, OLLAMA_DEFAULT_BASES } from "../../ai/index.js";
 import { createOllamaProvider } from "../../ai/providers/ollama.js";
@@ -36,7 +37,7 @@ export function createOllamaTools({ getBase, setBase, getKey, cloud = false }) {
       const f = fixes[key];
       const btn = h("button.of-btn", { type: "button" }, t("Copy command"));
       btn.addEventListener("click", () => copy(f.command, btn));
-      fix.append(h("details", { open: key === mine }, h("summary", f.title), h("ol", f.steps.map((s) => h("li", s))), btn));
+      fix.append(h("details", { open: key === mine }, h("summary", tm(f.title)), h("ol", f.steps.map((s) => h("li", tm(s)))), btn));
     }
   }
 
@@ -96,11 +97,13 @@ export function createOllamaTools({ getBase, setBase, getKey, cloud = false }) {
       go.textContent = t("Cancel");
       bar.hidden = false;
       bar.removeAttribute("value");
+      const busy = activity.begin({ label: t("Downloading {name}…", { name }), cancel: () => ctl?.abort() });
       try {
         await prov.pull(name, {
           signal: ctl.signal,
           onProgress: (p) => {
             if (p.fraction != null) bar.value = p.fraction;
+            busy.update({ detail: p.fraction != null ? "" : p.status, progress: p.fraction ?? null });
             text.textContent = p.fraction != null ? `${p.status} ${Math.round(p.fraction * 100)}%` : p.status;
           },
         });
@@ -109,6 +112,7 @@ export function createOllamaTools({ getBase, setBase, getKey, cloud = false }) {
       } catch (e) {
         text.textContent = ctl.signal.aborted ? t("Canceled.") : t("Could not pull {name}: {msg}", { name, msg: e.message });
       } finally {
+        busy.end();
         ctl = null;
         go.textContent = t("Pull");
         bar.hidden = true;
