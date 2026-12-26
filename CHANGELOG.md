@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Apps built with Vibe**: when something failed in the background of an app, the assistant was told "t is not defined" instead of the real reason, and could look for a fault that was not there.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.
