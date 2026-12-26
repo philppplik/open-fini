@@ -36,9 +36,9 @@ const mk = (body, o = {}) => {
 test("anthropic: stream events, thinking signature, tool input, usage", async () => {
   const { p, f } = mk(() => streamResponse([FIXTURE]));
   const ev = await collect(p.stream({ ...req, system: "SYS", tools: [{ name: "add_text", description: "d", inputSchema: { type: "object" } }] }));
-  assert.deepEqual(ev.map((e) => e.type), ["thinking", "thinking", "text", "text", "tool_call", "usage", "done"]);
-  assert.deepEqual(ev[4], { type: "tool_call", id: "toolu_1", name: "add_text", input: { text: "Hi there", x: 42 } });
-  assert.deepEqual(ev[5], { type: "usage", input: 30, output: 40, cachedInput: 5 });
+  assert.deepEqual(ev.map((e) => e.type), ["thinking", "thinking", "text", "text", "tool_call_start", "tool_call", "usage", "done"]);
+  assert.deepEqual(ev[5], { type: "tool_call", id: "toolu_1", name: "add_text", input: { text: "Hi there", x: 42 } });
+  assert.deepEqual(ev[6], { type: "usage", input: 30, output: 40, cachedInput: 5 });
   const done = ev.at(-1);
   assert.equal(done.stopReason, "tool_use");
   assert.deepEqual(done.message.content[0], { type: "thinking", text: "Let me think ✓", signature: "SIG123" });

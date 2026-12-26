@@ -218,6 +218,7 @@ export function createAnthropicProvider(opts = {}) {
           blocks.set(obj.index, b);
           order.push(b);
           if (cb.type === "text" && cb.text) yield { type: "text", delta: cb.text };
+          else if (cb.type === "tool_use" && cb.id && cb.name) yield { type: "tool_call_start", id: cb.id, name: cb.name };
         } else if (type === "content_block_delta") {
           const b = blocks.get(obj.index);
           const d = obj.delta || {};
