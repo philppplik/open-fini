@@ -700,7 +700,11 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   await step("The check of computer use and MCP", async () => {
     await settingsPage(j, "computer");
     await j.until(() => window.jt.find("text=Allow the assistant to use this computer"), "the switch", 20000);
-    await j.click("text=Allow the assistant to use this computer");
+    // the row is as wide as the page, only the switch and its label react
+    await j.click(await j.eval(() => {
+      const r = window.jt.find("text=Allow the assistant to use this computer").getBoundingClientRect();
+      return { x: r.left + 14, y: r.top + r.height / 2 };
+    }));
     await j.until(() => window.jt.find("text=Start a view-only session…"), "the session card");
     const allow = answer("-Press", "Allow control", "-Shot", join(out, `native-computer-dialog-${attempt}.png`));
     allow.catch(() => {});
@@ -749,9 +753,12 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await j.until(() => window.jt.find("text=Run the MCP server"), "the settings in the main window", 20000);
       await noDialog();
       await noDialog(w);
-    } finally {
-      await lastClick(w, "text=Close window");
+      await lastClick(w, '[data-wc="close"]');
       await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+    } catch (e) {
+      await shot(`second-window-${attempt}`, w).catch(() => {});
+      await Promise.race([w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy()).catch(() => {}), sleep(5000)]);
+      throw e;
     }
   });
 
