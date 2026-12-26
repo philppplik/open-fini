@@ -21,14 +21,15 @@ import { promptDialog, confirmDialog } from "../ui/dialogs.js";
 import * as M from "./model.js";
 import { isTrack, valueAt } from "./keyframes.js";
 import { sourceTime } from "./evaluate.js";
-import { createCompositor, textSize } from "./render.js";
+import { createCompositor, contentGeom } from "./render.js";
+import { resizeSeq } from "./format.js";
 import { createMediaStore, probeMedia, mediaKind } from "./media.js";
 import { fingerprint, isOffline, isReferenced, resolveMedia, matchFolder, sameFile, baseName, joinPath } from "./media-refs.js";
 import { createAudioEngine } from "./audio.js";
 import { createTimeline } from "./timeline.js";
 import { createInspector } from "./inspector.js";
 import { createActions } from "./actions.js";
-import { parentMatrix, invert as invertM, apply as applyM } from "./rig.js";
+import { parentMatrix, localMatrix, propAt, mul, invert as invertM, apply as applyM } from "./rig.js";
 import { createBrowser } from "./browser.js";
 import { installSceneMenus } from "./menus.js";
 import { linkBadge } from "../ui/link-badge.js";
@@ -40,6 +41,12 @@ const TOOLS = [
   { id: "slip", icon: "arrows-collapse", label: "Slip tool (Y)", key: "y" },
   { id: "hand", icon: "hand-index", label: "Hand tool (H)", key: "h" },
 ];
+// what a new shape of these kinds starts with
+const SHAPE_START = {
+  path: { d: "M0 60C40 0 80 0 120 60S200 120 240 60", vw: 240, vh: 120, w: 720, h: 360, fill: null, stroke: "#3b82f6", strokeW: 14 },
+  arc: { w: 360, h: 360, a0: 0, a1: 270, inner: 0.78 },
+  chart: { w: 1000, h: 560, chart: { type: "bar", data: [["A", 42], ["B", 58], ["C", 71], ["D", 96]] } },
+};
 const SHUTTLE = [1, 2, 4, 8];
 const isMod = (e) => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? e.metaKey : e.ctrlKey);
 
@@ -185,9 +192,12 @@ export function mountScene(host, doc, app) {
     h("div.of-scene-bin__adds",
       addBtn("fonts", "Text", () => api.addText()),
       addBtn("square", "Shape", () => api.addShape("rect")),
+      addBtn("bezier2", "Path", () => api.editPath({ what: "new" })),
+      addBtn("bar-chart", "Chart", () => api.addShape("chart")),
       addBtn("palette", "Solid color", () => api.addSolid()),
       addBtn("layers-half", "Adjustment", () => api.addAdjustment()),
-      addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null"))),
+      addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null")),
+      addBtn("collection", "Templates", () => api.showBinTab("templates"))),
     compBar);
   const fxPane = h("div.of-scene-bin__pane");
   // Media and Effects are separate dockable panels (docs/workspaces.md); the effects browser is built when it first shows
@@ -431,7 +441,51 @@ export function mountScene(host, doc, app) {
       await api.toggleGraph(true);
       graph?.solo?.(path);
     },
+    // ---- templates (scene/template-panel.js, scene/templates/)
+    /** Adds a template (its id, or a composition) at the playhead or at `start` as one step. @returns the clip id */
+    async addTemplate(what, { start = state.t, track = null, values = null } = {}) {
+      try {
+        const m = model();
+        const [{ insertTemplate }, { buildTemplate }, { templateLang }] = await Promise.all([import("./templates/use.js"), import("./templates/index.js"), import("./template-panel.js")]);
+        const comp = typeof what === "string" ? await buildTemplate(what, { w: m.width, h: m.height, lang: templateLang() }) : what;
+        const r = insertTemplate(rootModel(), api.seq, comp, { start, track, values });
+        api.commit("Add Template", r.model);
+        api.select([r.id]);
+        return r.id;
+      } catch (err) {
+        api.toast(err.message);
+        return null;
+      }
+    },
+    /** The composition the template commands mean: the selected clip's, or the open one. */
+    templateComp() {
+      const c = model().clips[api.primary()];
+      return c?.type === "comp" ? c.comp : api.seq !== "main" ? api.seq : null;
+    },
+    async saveTemplate(id = api.templateComp()) {
+      try {
+        const { toTemplateFile } = await import("./templates/use.js");
+        const text = toTemplateFile(rootModel(), id);
+        await platform.saveFile({ bytes: new TextEncoder().encode(text), suggestedName: `${rootModel().comps[id].name.replace(/[\\/:*?"<>|]+/g, "_")}.scenetemplate.json`, mime: "application/json", filters: [{ name: "Scene template", extensions: ["json"] }] });
+      } catch (err) {
+        if (err?.name !== "AbortError") api.toast(err.message);
+      }
+    },
+    async openTemplateFile() {
+      const [f] = await platform.openFiles({ accept: [{ description: "Scene template", extensions: ["json"] }], multiple: false }).catch(() => []);
+      if (!f) return;
+      try {
+        const { readTemplateFile } = await import("./templates/use.js");
+        await api.addTemplate(readTemplateFile(textOf(f.bytes)));
+      } catch (err) {
+        api.toast(err.message);
+      }
+    },
     showBinTab(which) {
+      if (which === "templates") {
+        ensureTemplates().then(() => templates.focusSearch());
+        return app.dock?.reveal("scene-templates");
+      }
       const fx = which === "effects";
       if (fx) ensureBrowser();
       app.dock?.reveal(fx ? "scene-effects" : "scene-media");
@@ -506,6 +560,16 @@ export function mountScene(host, doc, app) {
 
     // --------------------------------------------------------------------------- editing
     selection: () => [...state.sel].filter((id) => model().clips[id]),
+    /** The one clip the panels and the viewer edit: the selected clip, or the picture of a linked pair. */
+    primary() {
+      const ids = api.selection();
+      if (ids.length < 2) return ids[0] || null;
+      const m = model();
+      const link = m.clips[ids[0]].link;
+      if (!link || ids.some((id) => m.clips[id].link !== link)) return null;
+      const pics = ids.filter((id) => m.clips[id].type !== "audio");
+      return pics.length === 1 ? pics[0] : null;
+    },
     splitAtPlayhead() {
       const m = model();
       const ids = api.selection();
@@ -580,9 +644,17 @@ export function mountScene(host, doc, app) {
       return r.id;
     },
     addText(text = "") {
-      const id = api.addClipAtPlayhead({ type: "text", text: { text: text || t("Your text") } }, "Add Text");
-      requestAnimationFrame(() => inspector.focusText(id));
+      const m = model();
+      // new text fits the frame: sized to its short side, long text wraps before it leaves the picture
+      const size = Math.round(Math.min(m.width, m.height) * 0.09);
+      const id = api.addClipAtPlayhead({ type: "text", text: { text: text || t("Your text"), size, boxW: Math.round(m.width * 0.84) } }, "Add Text");
+      api.editText(id);
       return id;
+    },
+    /** Puts the cursor into the text of a clip, everything selected. */
+    editText(id) {
+      if (!inspector.el.isConnected || !inspector.el.offsetParent) app.dock?.reveal("scene-inspector");
+      requestAnimationFrame(() => inspector.focusText(id));
     },
     // ---- 3D scenes (scene/world-ui.js, loaded with the first one)
     /** The helper of the film's 3D scenes, or null while there are none (or it loads). */
@@ -600,14 +672,31 @@ export function mountScene(host, doc, app) {
       const media = model().clips[clipId]?.media;
       return useWorldLinks().then((w) => w.edit(media));
     },
-    addShape: (kind = "rect") => api.addClipAtPlayhead({ type: "shape", shape: { kind } }, "Add Shape"),
+    addShape: (kind = "rect") => api.addClipAtPlayhead({ type: "shape", shape: { kind, ...SHAPE_START[kind] } }, "Add Shape"),
+    // ---- paths in the viewer (scene/path-tool.js, loaded on first use)
+    /** Draws ({ what: "new" }) or edits ({ id, what: "shape" | "mask" | "motion" }) a path on the picture; null ends it. */
+    async editPath(target) {
+      if (!target) return pathTool?.stop();
+      if (!pathTool) {
+        const { createPathTool } = await import("./path-tool.js");
+        if (destroyed) return;
+        pathTool ||= createPathTool(api, { matrixOf });
+      }
+      api.pause();
+      pathTool.start(target);
+      app.status?.(target.what.startsWith("new") || target.what === "motion-new" ? t("Click to add points, drag for curves. Click the first point to close the path; Enter ends it.") : t("Drag points and handles. Click the line to add a point, Alt-click removes one, double-click switches corner and curve."));
+      api.focus();
+    },
+    get pathTarget() {
+      return pathTool?.target || null;
+    },
     addSolid: () => api.addClipAtPlayhead({ type: "solid" }, "Add Solid"),
     addAdjustment: () => api.addClipAtPlayhead({ type: "adjustment", name: "Adjustment layer" }, "Add Adjustment Layer"),
     editClip(id) {
       if (model().clips[id]?.type === "comp") return api.openCompClip(id);
       if (model().clips[id]?.type === "world") return api.editWorld(id);
       api.select([id]);
-      if (model().clips[id]?.type === "text") requestAnimationFrame(() => inspector.focusText(id));
+      if (model().clips[id]?.type === "text") api.editText(id);
     },
     /** Sets a property: a keyframe at the playhead when the property is animated, else the constant. */
     setProp(id, path, value) {
@@ -622,21 +711,15 @@ export function mountScene(host, doc, app) {
       const m = model();
       const c = m.clips[id];
       if (!c) return;
-      const size = M.layerSize(m, c, textSize);
+      const size = contentGeom(m, M.resolveClip(c, Math.max(0, Math.min(c.dur, state.t - c.start))), state.t);
       const s = mode === "fill" ? Math.max(m.width / size.w, m.height / size.h) : Math.min(m.width / size.w, m.height / size.h);
       api.setProps(id, { x: m.width / 2, y: m.height / 2, sx: s, sy: s });
     },
     /** Changes the frame size and keeps every layer where it was relative to the frame. */
     resizeSequence(w, hgt) {
-      const m = model();
-      const fx = w / m.width;
-      const fy = hgt / m.height;
-      const k = Math.min(fx, fy);
-      // values and tangent speeds (value units per second) scale alike
-      const scaleV = (v, f) => (isTrack(v) ? { kf: v.kf.map((q) => ({ ...q, v: q.v * f, ...(q.i ? { i: [q.i[0] * f, q.i[1]] } : {}), ...(q.o ? { o: [q.o[0] * f, q.o[1]] } : {}) })) } : v * f);
-      const clips = Object.fromEntries(Object.entries(m.clips).map(([id, c]) => [id, c.type === "audio" ? c : { ...c, x: scaleV(c.x, fx), y: scaleV(c.y, fy), sx: scaleV(c.sx, k), sy: scaleV(c.sy, k) }]));
-      if (api.seq !== "main") return api.commitSeq("Change Composition Size", { ...m, width: Math.round(w), height: Math.round(hgt), clips });
-      api.commitSeq("Change Sequence Size", M.normalizeScene({ ...m, width: w, height: hgt, clips }));
+      const next = resizeSeq(model(), w, hgt);
+      if (api.seq !== "main") return api.commitSeq("Change Composition Size", next);
+      api.commitSeq("Change Sequence Size", M.normalizeScene(next));
     },
     async importDialog() {
       const files = await platform.openFiles({ accept: [{ description: "Media", extensions: ["mp4", "m4v", "mov", "webm", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "flac", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "srt", "vtt"] }], multiple: true }).catch(() => []);
@@ -823,6 +906,7 @@ export function mountScene(host, doc, app) {
       cancelAnimationFrame(raf);
       offChange();
       worldLinks?.destroy();
+      templates?.destroy();
       timeline.destroy();
       graph?.destroy();
       ro.disconnect();
@@ -833,6 +917,7 @@ export function mountScene(host, doc, app) {
 
   // context-menu, keyboard and command actions (scene/actions.js); getters such as canPaste stay getters
   Object.defineProperties(api, Object.getOwnPropertyDescriptors(createActions(api)));
+  let pathTool = null;
   let browser = null; // the effects browser (scene/browser.js), created when its panel is first shown
   const ensureBrowser = () => {
     if (!browser) {
@@ -840,6 +925,13 @@ export function mountScene(host, doc, app) {
       fxPane.append(browser.el);
     }
   };
+  const tplPanel = h("div.of-scene-bin", { role: "region", "aria-label": t("Templates") });
+  let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
+  let templatesReady = null;
+  const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
+    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), onPick: (comp, id) => api.addTemplate(id), drag: true });
+    tplPanel.append(templates.el);
+  }));
   let worldLinks = null;
   let worldLinksReady = null;
   const useWorldLinks = () => (worldLinksReady ||= import("./world-ui.js").then((m) => {
@@ -860,6 +952,7 @@ export function mountScene(host, doc, app) {
   /** Media, Effects and Inspector are dockable panels: this scene gives them its content (ui/panels/slots.js). */
   function publishPanels() {
     setPanelSlot(app, "scene-media", { el: mediaPanel });
+    setPanelSlot(app, "scene-templates", { el: tplPanel, show: () => ensureTemplates().then(() => templates.refresh()) });
     setPanelSlot(app, "scene-effects", { el: fxPanel, show: ensureBrowser });
     setPanelSlot(app, "scene-inspector", { el: inspector.el, show: () => inspector.render() });
   }
@@ -956,6 +1049,8 @@ export function mountScene(host, doc, app) {
           const r = M.placeMedia(model(), x.id, { start: state.t });
           api.commitSeq("Add Clip", r.model);
           api.select(r.ids);
+          // the next item goes after this one, not on top of it
+          if (x.kind !== "audio") api.seek(M.clipEnd(r.model.clips[r.ids[0]]));
         } catch (err) {
           api.toast(err.message);
         }
@@ -1057,10 +1152,20 @@ export function mountScene(host, doc, app) {
   function boxOf(c, time) {
     const m = model();
     const local = Math.max(0, Math.min(c.dur, time - c.start));
-    const size = M.layerSize(m, M.resolveClip(c, local), textSize);
-    const sx = valueAt(c.sx, local);
-    const sy = valueAt(c.sy, local);
-    return { x: valueAt(c.x, local), y: valueAt(c.y, local), w: size.w * sx, h: size.h * sy, rot: valueAt(c.rot, local), ox: -(valueAt(c.ax ?? 0, local) || 0) * sx, oy: -(valueAt(c.ay ?? 0, local) || 0) * sy };
+    const g = contentGeom(m, M.resolveClip(c, local), time);
+    const sx = propAt(c, "sx", local);
+    const sy = propAt(c, "sy", local);
+    const x = propAt(c, "x", local) + g.dx;
+    const y = propAt(c, "y", local) + g.dy;
+    return { x, y, w: g.w * sx, h: g.h * sy, rot: propAt(c, "rot", local), ox: (g.ox - (propAt(c, "ax", local) || 0)) * sx, oy: (g.oy - (propAt(c, "ay", local) || 0)) * sy };
+  }
+  // the clip's box space (origin = middle of its content) → sequence pixels, for the path tool
+  function matrixOf(c) {
+    const m = model();
+    const local = Math.max(0, Math.min(c.dur, state.t - c.start));
+    const g = contentGeom(m, M.resolveClip(c, local), state.t);
+    const parent = parentMatrix(m, c, state.t);
+    return { parent, w: g.w, h: g.h, matrix: mul(mul(mul(parent, [1, 0, 0, 1, g.dx, g.dy]), localMatrix(c, local)), [1, 0, 0, 1, g.ox, g.oy]) };
   }
 
   // a point in sequence pixels seen in the parent space of clip c (scene/rig.js ▸ parentMatrix)
@@ -1116,13 +1221,13 @@ export function mountScene(host, doc, app) {
     o.clearRect(0, 0, overlay.width, overlay.height);
     const k = (vw / m.width) * dpr;
     drawGuides(o, m, k);
-    const ids = api.selection();
-    if (ids.length !== 1 || playing) return;
-    const c = m.clips[ids[0]];
-    if (c.type === "audio") return;
+    if (playing) return;
+    if (pathTool?.active) return pathTool.draw(o, k);
+    const c = m.clips[api.primary()];
+    if (!c || c.type === "audio") return;
     // motion path: the position over the clip, ticks per frame, keyframes as squares
     const pm = parentOf(c);
-    if (state.guides?.path !== false && (isTrack(c.x) || isTrack(c.y))) {
+    if (state.guides?.path !== false && (isTrack(c.x) || isTrack(c.y) || c.mp)) {
       o.save();
       o.setTransform(k, 0, 0, k, 0, 0);
       if (pm) o.transform(...pm);
@@ -1132,8 +1237,8 @@ export function mountScene(host, doc, app) {
       const n = Math.min(600, Math.max(2, Math.round(c.dur * m.fps)));
       for (let i = 0; i <= n; i++) {
         const lt = (c.dur * i) / n;
-        const px = valueAt(c.x, lt);
-        const py = valueAt(c.y, lt);
+        const px = propAt(c, "x", lt);
+        const py = propAt(c, "y", lt);
         if (i) o.lineTo(px, py);
         else o.moveTo(px, py);
       }
@@ -1141,9 +1246,9 @@ export function mountScene(host, doc, app) {
       o.fillStyle = "rgba(77, 163, 255, 0.85)";
       for (let i = 0; i <= n; i += Math.max(1, Math.round(n / 120))) {
         const lt = (c.dur * i) / n;
-        o.fillRect(valueAt(c.x, lt) - 1.5 / k, valueAt(c.y, lt) - 1.5 / k, 3 / k, 3 / k);
+        o.fillRect(propAt(c, "x", lt) - 1.5 / k, propAt(c, "y", lt) - 1.5 / k, 3 / k, 3 / k);
       }
-      for (const p of pathKeys(c)) {
+      for (const p of c.mp ? [] : pathKeys(c)) {
         const on = Math.abs(c.start + p.local - state.t) < 0.5 / m.fps;
         o.fillStyle = on ? "#ffd84d" : "#fff";
         o.strokeStyle = "#1e3a8a";
@@ -1196,6 +1301,21 @@ export function mountScene(host, doc, app) {
     const toSeq = (ev) => [((ev.clientX - r.left) / r.width) * m.width, ((ev.clientY - r.top) / r.height) * m.height];
     const [px, py] = toSeq(e);
     const k = m.width / r.width; // sequence pixels per CSS pixel
+    if (pathTool?.active) {
+      if (!pathTool.down(e, px, py, k)) return pathTool.stop();
+      overlay.setPointerCapture(e.pointerId);
+      const mv = (ev) => pathTool.move(ev, ...toSeq(ev));
+      const end = () => {
+        overlay.removeEventListener("pointermove", mv);
+        overlay.removeEventListener("pointerup", end);
+        overlay.removeEventListener("pointercancel", end);
+        pathTool.up();
+      };
+      overlay.addEventListener("pointermove", mv);
+      overlay.addEventListener("pointerup", end);
+      overlay.addEventListener("pointercancel", end);
+      return;
+    }
     const inBox = (c, x0, y0, pad = 0) => {
       const [x, y] = toParent(c, x0, y0);
       const b = boxOf(c, state.t);
@@ -1206,11 +1326,11 @@ export function mountScene(host, doc, app) {
       const ly = dx * Math.sin(a) + dy * Math.cos(a) - b.oy;
       return { hit: Math.abs(lx) <= b.w / 2 + pad && Math.abs(ly) <= b.h / 2 + pad, lx, ly, b };
     };
-    let id = api.selection().length === 1 ? api.selection()[0] : null;
+    let id = api.primary();
     let mode = "move";
     const cur = id && m.clips[id];
     // a keyframe of the motion path: drag it to change the position keyframes at its time
-    const pk = cur && cur.type !== "audio" && state.guides?.path !== false ? pathKeys(cur).find((p) => Math.hypot(p.x - toParent(cur, px, py)[0], p.y - toParent(cur, px, py)[1]) < 8 * k) : null;
+    const pk = cur && !cur.mp && cur.type !== "audio" && state.guides?.path !== false ? pathKeys(cur).find((p) => Math.hypot(p.x - toParent(cur, px, py)[0], p.y - toParent(cur, px, py)[1]) < 8 * k) : null;
     if (pk) {
       overlay.setPointerCapture(e.pointerId);
       const [qx, qy] = toParent(cur, px, py);
@@ -1246,6 +1366,8 @@ export function mountScene(host, doc, app) {
     const b0 = boxOf(c0, state.t);
     const local = Math.max(0, Math.min(c0.dur, state.t - c0.start));
     const s0 = [valueAt(c0.sx, local), valueAt(c0.sy, local)];
+    // the box may sit beside the clip's own position (motion path, behaviors, stuck to another layer)
+    const off = [b0.x - valueAt(c0.x, local), b0.y - valueAt(c0.y, local)];
     const [qx, qy] = toParent(c0, px, py); // the pointer in the clip's parent space (sequence pixels without one)
     const d0 = Math.hypot(qx - b0.x, qy - b0.y) || 1;
     const a0 = Math.atan2(qy - b0.y, qx - b0.x);
@@ -1260,14 +1382,14 @@ export function mountScene(host, doc, app) {
           if (Math.abs(nx - m.width / 2) < 8 * k) nx = m.width / 2;
           if (Math.abs(ny - m.height / 2) < 8 * k) ny = m.height / 2;
         }
-        api.setProps(id, { x: Math.round(nx), y: Math.round(ny) });
+        api.setProps(id, { x: Math.round(nx - off[0]), y: Math.round(ny - off[1]) });
       } else if (mode === "scale") {
         const f = Math.max(0.01, Math.hypot(x - b0.x, y - b0.y) / d0);
         api.setProps(id, { sx: s0[0] * f, sy: s0[1] * f });
       } else {
         let deg = b0.rot + ((Math.atan2(y - b0.y, x - b0.x) - a0) * 180) / Math.PI;
         if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
-        api.setProps(id, { rot: Math.round(deg * 10) / 10 });
+        api.setProps(id, { rot: Math.round((deg - b0.rot + valueAt(c0.rot, local)) * 10) / 10 });
       }
     };
     const up = (ev) => {
@@ -1279,6 +1401,16 @@ export function mountScene(host, doc, app) {
     overlay.addEventListener("pointermove", onMove);
     overlay.addEventListener("pointerup", up);
     overlay.addEventListener("pointercancel", up);
+  });
+
+  // double-click: type into a text, open a composition or a 3D scene, edit the points of a path
+  overlay.addEventListener("dblclick", () => {
+    if (playing || pathTool?.active) return;
+    const c = model().clips[api.primary()];
+    if (!c) return;
+    if (c.type === "shape" && c.shape.kind === "path") return api.editPath({ id: c.id, what: "shape" });
+    if (c.type === "comp" && rootModel().comps[c.comp]?.controls) return api.revealInspector();
+    if (c.type !== "audio") api.editClip(c.id);
   });
 
   // right-click in the viewer selects the topmost layer under the pointer (scene/menus.js shows the viewer menu)
@@ -1382,6 +1514,7 @@ export function mountScene(host, doc, app) {
       e.preventDefault();
       e.stopPropagation();
     };
+    if (pathTool?.active && pathTool.key(e)) return done();
     if (key === "F3" && e.shiftKey) return done(), api.toggleGraph();
     if (key === "F9" && state.keys.length) return done(), api.easeKeys(mod && e.shiftKey ? "easyEaseOut" : e.shiftKey ? "easyEaseIn" : "easyEase");
     if (mod) {
@@ -1452,6 +1585,8 @@ export function mountScene(host, doc, app) {
         return done(), api.rippleTrimTo("end");
       case "t":
         return done(), api.addText();
+      case "p":
+        return done(), api.editPath({ what: "new" });
       case "Delete":
       case "Backspace":
         if (state.keys.length) return done(), api.deleteKeys();
@@ -1478,6 +1613,12 @@ export function mountScene(host, doc, app) {
   resolveRefs().catch((err) => app.toast(err.message, "danger", 6000));
   requestAnimationFrame(() => {
     if (M.duration(model()) > 0) timeline.fit();
+    // a scene made from a template opens with the template selected, at a moment that shows it
+    const only = Object.values(model().clips);
+    if (only.length === 1 && rootModel().comps[only[0].comp]?.controls) {
+      if (!state.t) state.t = M.snapT(model(), only[0].dur * 0.5);
+      api.select([only[0].id]);
+    }
     requestDraw();
   });
   return api;
