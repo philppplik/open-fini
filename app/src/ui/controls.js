@@ -412,7 +412,7 @@ export const withoutPill = (app, make) => (app.prefs.toolPill === false ? make()
 export function buildControls(schema, params, { onInput, onChange } = {}) {
   const wrap = h("div.of-form");
   const setters = new Map();
-  wrap.fields = []; // {el, when}
+  wrap.fields = []; // {el, c: the control}
   let lastGroup = null;
   for (const c of schema) {
     if (c.group && c.group !== lastGroup) {
@@ -479,7 +479,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
         continue;
     }
     if (c.hint) field.setAttribute("data-tip", t(c.hint));
-    wrap.fields.push({ el: field, when: c.when });
+    wrap.fields.push({ el: field, c });
     wrap.append(field);
   }
   wrap.update = (p) => {

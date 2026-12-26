@@ -347,7 +347,7 @@ test("Essentials looks like the 1.1 dock: the studio's top and bottom panels, ri
     const L = baseLayout(id, s, {});
     assert.deepEqual(groups(L).map((g) => g.panels), [s.top, s.bottom]);
     assert.equal(L.regions.right.size, 304);
-    assert.deepEqual(L.regions.right.root.sizes, [0.5, 0.5]);
+    assert.deepEqual(L.regions.right.root.sizes, s.shares || [0.5, 0.5]);
   }
   assert.deepEqual(essentialsSpec(STUDIOS.code).right[0], STUDIOS.code.top);
   const left = baseLayout("pixel", STUDIOS.pixel, { side: "left", width: 400 });
