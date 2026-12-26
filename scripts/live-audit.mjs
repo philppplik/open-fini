@@ -33,8 +33,8 @@ const table = {};
 let bad = 0;
 
 for (const studio of studios) {
-  const room = await new Room({ cdp: browser.cdp, base }).start();
-  const w = new Work(room, studio);
+  let room = await new Room({ cdp: browser.cdp, base }).start();
+  let w = new Work(room, studio);
   try {
     if (count) {
       w.a = await w.person("Ada");
@@ -65,7 +65,15 @@ for (const studio of studios) {
       (table[name] ||= {})[studio] = v;
       if (!["works", "not possible"].includes(v)) bad++;
       console.log(`${studio} · ${name}: ${v}${problems.map((p) => `\n    ${p.slice(0, 420)}`).join("")}`);
-      if (/differs|error|lost/.test(v) && name !== "somebody joins late" && name !== "the host leaves") await within(w.fresh(), 60000).catch((e) => console.log(`    starting again failed: ${e.message.split("\n")[0]}`)); // the next case starts from equal documents
+      if (/differs|error|lost/.test(v) && name !== "somebody joins late" && name !== "the host leaves") {
+        // the next case starts from equal documents, in a new room when this one does not recover
+        await within(w.fresh(), 45000).catch(async () => {
+          await room.close().catch(() => {});
+          room = await new Room({ cdp: browser.cdp, base }).start();
+          w = new Work(room, studio);
+          await w.start();
+        });
+      }
     }
   } catch (e) {
     console.log(`${studio}: ${e.message.split("\n")[0]}`);

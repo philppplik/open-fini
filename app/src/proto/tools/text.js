@@ -4,6 +4,7 @@
 // you type is laid out exactly as the result. Escape, Ctrl/Cmd+Enter or a click elsewhere ends editing. A new text is
 // previewed while you type and created as ONE undo step when you finish (nothing when it stays empty); editing an
 // existing text is one step that keeps the styles of the runs you did not touch; an emptied text is deleted.
+import { mergeText } from "../../collab/merge3.js";
 import { t } from "../../i18n/index.js";
 import { DEFAULT_TEXT_STYLE } from "../../engine/proto/schema.js";
 import { ancestors } from "../../engine/proto/tree.js";
@@ -141,6 +142,8 @@ export function startTextEdit(ws, id, { create = null } = {}) {
     const cur = ws.model();
     const n = cur.nodes[id];
     if (!n) return;
+    const now = E.plainText(n);
+    if (now !== before) text = mergeText(before, text, now); // somebody else wrote in it meanwhile: both changes stay
     if (!text.length) {
       ws.apply({ op: "node.delete", ids: [id] }, t("Delete layers"));
       return;

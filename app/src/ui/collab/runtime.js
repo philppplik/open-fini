@@ -296,6 +296,7 @@ class CollabController {
     const app = this.app;
     s.on("status", () => {
       this.changed("status");
+      if (s.state === "reconnecting" && this.liveMgr) this.#live("away", {});
       if (s.state === "closed" && this.session === s) app.toast("The connection to the room was lost.", "warning", 6000);
     });
     s.on("members", () => {

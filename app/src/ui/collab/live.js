@@ -38,9 +38,12 @@ import { TreeCRDT, flattenDoc, diffOps, validateTreeOp } from "../../collab/tree
 import { applyView } from "../../collab/tree-apply.js";
 import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/text-crdt.js";
 import { validateRecordOp } from "../../collab/office-records.js";
-import { OfficeSync } from "../../collab/office-sync.js";
+import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
+import { RecentWrites, mapOffset } from "../../collab/merge3.js";
 import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
+import { paraText } from "../../engine/office/model.js";
+import { plainText } from "../../engine/layout/text-model.js";
 import { liveKindOf } from "../../core/live-kinds.js";
 import { loadedOfficeApp, officeKindOf } from "../../office/apps.js";
 import { canDo, cleanText, LIMITS } from "../../collab/protocol.js";
@@ -64,6 +67,7 @@ const SYNC_FILE = "collab-live.json";
 const KEEP_SENT_MS = 120_000;
 const KEEP_SENT_CHARS = 24 * 1024 * 1024; // while connected; without a connection nothing is given up
 const CATCH_UP_WAIT_MS = 20_000; // then another member is asked
+const DROP_UNNOTICED_MS = 60_000; // a dead connection may look alive this long: what I wrote then may be missing too
 const ASSET_WAIT_MS = 700; // pictures of one step are fetched together
 
 /** "tree" | "text" | "office" */
@@ -235,6 +239,7 @@ class LiveManager {
       if (event === "op") return this.#onOp(p);
       if (event === "file") return this.#onFile(p);
       if (event === "members") return await this.#onMembers();
+      if (event === "away") return this.bindings.forEach((b) => b.down());
       if (event === "back") return await this.#onBack();
       if (event === "left") return this.#onLeft();
     } catch (e) {
@@ -278,7 +283,6 @@ class LiveManager {
     }
     for (const b of this.bindings.values()) {
       b.flush();
-      b.sendAgain();
       await s.send("live", { doc: b.doc.id, a: "have" }).catch(() => {});
       this.behind.set(b.doc.id, new Set());
     }
@@ -301,6 +305,7 @@ class LiveManager {
       const from = [b.owner, ...(this.holders.get(docId) || [])].find((id) => id !== s.id && online.has(id) && !vain.has(id));
       if (!from) {
         vain.clear(); // everybody was asked: once more when somebody comes
+        b.sendAgain(); // whoever is here without an answer gets my edits
         continue;
       }
       const timer = setTimeout(() => {
@@ -415,7 +420,11 @@ class LiveManager {
       if (b) {
         b.flush(); // the last keystrokes belong to what is put on top again
         b.replaceState(doc, state);
+        b.mergeOnto((b.downAt || Date.now()) - DROP_UNNOTICED_MS);
+        b.downAt = 0;
+        if (b.recent()) b.recent().keepFrom = Infinity;
         b.replaySent();
+        b.sendAgain();
         for (const m of pend.buffer) b.receive(m.sender, m.msg);
       }
     } else if (pend.mode === "copy") {
@@ -733,6 +742,20 @@ class BaseBinding {
     if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
   }
   /** Puts my own edits on top of a state that may not have them yet. */
+  /** The connection is gone: what is written from now on is kept until the others have it. */
+  down() {
+    this.downAt ||= Date.now();
+    if (this.recent()) this.recent().keepFrom = this.downAt - DROP_UNNOTICED_MS;
+  }
+  /** Overridden where the later of two writes wins: what I wrote lately, and putting it on top of a newer state. */
+  recent() {
+    return null;
+  }
+  mergeOnto() {}
+  /** Edits that went into a merged one: the merged one is sent instead. */
+  forgetSent(gone) {
+    this.sent = this.sent.filter((e) => !gone(e.op) || void (this.sentChars -= e.n));
+  }
   replaySent() {
     if (!this.canEdit) return;
     this.replaying = true;
@@ -790,6 +813,7 @@ class TreeBinding extends BaseBinding {
     this.kind = "tree";
     this.cache = new WeakMap();
     this.graveyard = new Map();
+    this.stories = new RecentWrites(); // what was typed lately (collab/merge3.js)
     this.localWrites = new Map(); // `${id}|${field}` → time of my last write
     this.lastSnapshot = 0;
     const flat = flattenDoc(doc, this.cache);
@@ -834,7 +858,7 @@ class TreeBinding extends BaseBinding {
         this.#apply(null, true); // roll the document back to the shared state (no history entry)
       } else {
         this.prev = new Set(flat.keys());
-        const stamped = this.crdt.applyLocal(ops);
+        const stamped = this.#write(ops);
         const now = Date.now();
         for (const op of stamped) this.localWrites.set(`${op.id}|${op.f || "#"}`, now);
         if (this.localWrites.size > 5000) this.localWrites.clear();
@@ -842,6 +866,40 @@ class TreeBinding extends BaseBinding {
       }
     }
     this.#flushPixels();
+  }
+
+  recent() {
+    return this.stories;
+  }
+
+  #story(id) {
+    const v = this.crdt.entry(id).props.get("story")?.v;
+    return v ? JSON.parse(v) : null;
+  }
+
+  /** Applies my own ops and remembers what I typed. */
+  #write(ops) {
+    for (const op of ops) if (op.o === "set" && op.f === "story") this.stories.note(op.id, this.#story(op.id), op.v, true);
+    return this.crdt.applyLocal(ops);
+  }
+
+  /** What I typed goes on top of a story that replaced it without knowing it: ops to send. */
+  #mergeStory(id, since, site) {
+    const v = this.stories.resolve(id, this.#story(id), { since, mineFirst: this.site < site });
+    if (v === undefined || !this.canEdit) return [];
+    const ops = this.#write([{ o: "set", id, f: "story", v }]);
+    this.send({ doc: this.doc.id, kind: "tree" }, ops);
+    return ops;
+  }
+
+  mergeOnto(since) {
+    if (!this.canEdit) return;
+    const ids = this.stories.own(since);
+    const ops = ids.map((id) => [id, this.#mergeStory(id, since, "")]).filter(([, l]) => l.length);
+    const done = new Map(ops.map(([id, l]) => [id, l[0]]));
+    if (!done.size) return;
+    this.forgetSent((op) => op.f === "story" && done.has(op.id) && op !== done.get(op.id));
+    this.#apply(new Set(done.keys()), false);
   }
 
   /** Changed tiles of the pixel layers touched since the last flush (after the tree ops, so new layers exist first). */
@@ -962,7 +1020,14 @@ class TreeBinding extends BaseBinding {
     const lost = [];
     const now = Date.now();
     for (const op of ops) {
+      const text = op.f === "story" && op.o === "set";
+      const before = text ? this.#story(op.id) : null;
       const r = this.crdt.apply(op, sender);
+      if (text && r.fields.length && !this.replaying) {
+        const mine = this.#mergeStory(op.id, now - MERGE_WINDOW_MS, sender);
+        this.stories.note(op.id, before, this.#story(op.id), false);
+        if (mine.length) r.overwrote.length = 0; // both changes are there
+      }
       for (const f of r.fields) changed.add(op.id);
       if (r.structural) changed.add(op.id);
       for (const o of r.overwrote) {
@@ -996,10 +1061,19 @@ class TreeBinding extends BaseBinding {
 
   #apply(changed, full) {
     const doc = this.doc;
+    const typing = this.app.doc === doc ? this.app.textEditor : null; // the caret of the text tool
+    const story = () => (typing ? doc.stories[typing.node.storyId]?.story : null);
+    const was = story();
+    const textBefore = was ? plainText(was) : "";
     this.applying = true;
     this.mgr.c.applyingRemote = true;
     try {
       const r = applyView(doc, this.crdt, { graveyard: this.graveyard, changed: full ? null : changed });
+      const now = story();
+      if (was && now && now !== was) {
+        const text = plainText(now);
+        for (const k of ["caret", "anchor"]) typing[k] = mapOffset(textBefore, text, typing[k]);
+      }
       this.prev = new Set(flattenDoc(doc, this.cache).keys());
       if (r.structure) dlState.version++;
       doc.rev++;
@@ -1079,6 +1153,17 @@ class OfficeBinding extends BaseBinding {
   stateJSON() {
     return this.sync.stateJSON();
   }
+  recent() {
+    return this.sync.recent;
+  }
+  mergeOnto(since) {
+    if (!this.canEdit) return;
+    const r = this.sync.mergeOnto(since, this.doc.office.model);
+    if (!r.ops.length) return;
+    this.forgetSent((op) => r.keys.has(op.k));
+    this.send({ doc: this.doc.id, kind: "office" }, r.ops);
+    this.#set(r.model);
+  }
 
   flush() {
     clearTimeout(this.timer);
@@ -1113,7 +1198,8 @@ class OfficeBinding extends BaseBinding {
     }
     if (!ops.length) return;
     this.flush();
-    const r = this.sync.remote(ops, this.doc.office.model);
+    const r = this.sync.remote(ops, this.doc.office.model, { site: sender, merge: this.canEdit && !this.replaying });
+    this.send({ doc: this.doc.id, kind: "office" }, r.ops);
     if (r.lost && !this.replaying) this.app.toast(t("{name} changed something you just edited; their change is shown.", { name: this.mgr.name(sender) }), "warning", 5000);
     this.#set(r.model);
   }
@@ -1157,7 +1243,11 @@ function remoteSel(app, doc, prev, next) {
   if (!sel?.anchor?.path || !Array.isArray(prev?.blocks) || !Array.isArray(next?.blocks)) return null;
   const map = (p) => {
     const path = [...p.path];
+    const was = prev.blocks[path[0]];
     path[0] = remapBlockIndex(prev.blocks, next.blocks, path[0]);
+    const now = next.blocks[path[0]];
+    // somebody wrote in the same paragraph: the caret stays behind its character
+    if (path.length === 1 && was !== now && was?.runs && now?.runs) return { path, offset: mapOffset(paraText(was), paraText(now), p.offset) };
     return { ...p, path };
   };
   return { anchor: map(sel.anchor), focus: map(sel.focus) };
