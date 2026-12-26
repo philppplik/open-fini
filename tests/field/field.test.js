@@ -1,0 +1,111 @@
+// The runner of the field research (scripts/field, docs/concepts/field-research.md) with a scripted model: no network, no keys.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compare, wilson } from "../../scripts/field/stats.mjs";
+import { conditionName, parseCondition } from "../../scripts/field/conditions.mjs";
+import { claimOf, fromTranscript, repeated, toolsReached } from "../../scripts/field/result.mjs";
+import { TASKS } from "../../scripts/field/tasks.mjs";
+import { main } from "../../scripts/field/field.mjs";
+import { loadResults, report } from "../../scripts/field/report.mjs";
+
+const folder = (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "field-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+test("sixteen tasks, two for every studio, some kept back, each with proofs and one question for a person", () => {
+  assert.equal(TASKS.length, 16);
+  const studios = Object.groupBy(TASKS, (t) => t.studio);
+  assert.equal(Object.keys(studios).length, 8);
+  for (const l of Object.values(studios)) assert.deepEqual(l.map((t) => t.level).sort(), ["easy", "steps"]);
+  assert.equal(TASKS.filter((t) => t.held).length, 4);
+  for (const t of TASKS) assert.ok(t.request.en && t.request.de && t.look.endsWith("?") && t.solution && t.nearMiss && t.needs.length, t.id);
+});
+
+test("statistics: ranges are honest and few runs name no winner", () => {
+  const [low, high] = wilson(3, 3);
+  assert.ok(low < 0.45 && high === 1);
+  const runs = (n, tasks, a, b) => Array.from({ length: tasks }, (_, t) => Array.from({ length: n }, (_, i) => [{ task: `t${t}`, condition: "a", solved: i < a }, { task: `t${t}`, condition: "b", solved: i < b }])).flat(2);
+  assert.equal(compare(runs(2, 10, 0, 2), "a", "b").verdict, "not enough runs");
+  assert.equal(compare(runs(3, 10, 0, 3), "a", "b").verdict, "b is better");
+  assert.equal(compare(runs(3, 10, 2, 2), "a", "b").verdict, "no difference shown");
+  const mixed = runs(3, 10, 1, 2);
+  assert.deepEqual(compare(mixed, "a", "b", { seed: 7 }), compare(mixed, "a", "b", { seed: 7 }));
+});
+
+test("conditions are checked and named", () => {
+  assert.deepEqual(parseCondition("skill=present, tools=all"), { skill: "present", tools: "all" });
+  assert.throws(() => parseCondition("skill=best"), /none, present, improved/);
+  assert.throws(() => parseCondition("speed=fast"), /Unknown condition/);
+  assert.equal(conditionName({ skill: "none", tools: "all", descriptions: "long", examples: "on" }), "tools=all");
+});
+
+test("results: claims, repeated errors, tools never found, looking outside the folder", (t) => {
+  assert.deepEqual([claimOf("DONE. It is red."), claimOf("NOT DONE, no tool"), claimOf("I think so")], [true, false, null]);
+  assert.deepEqual(repeated([{ ok: false, inner: "x", error: "bad" }, { ok: false, inner: "x", error: "bad" }, { ok: true, inner: "x" }]), [{ call: "x: bad", times: 2 }]);
+  const calls = [{ ok: true, tool: "find_tools", found: ["b"] }, { ok: true, tool: "run_tool", inner: "a" }];
+  assert.deepEqual(toolsReached([["a"], ["b"], ["c"]], calls, []).map((x) => x.state), ["used", "seen", "never found"]);
+  const file = join(folder(t), "t.jsonl");
+  const use = (id, input) => JSON.stringify({ message: { id, usage: { input_tokens: 5, cache_read_input_tokens: 7, output_tokens: 3 }, content: [{ type: "tool_use", input }] } });
+  writeFileSync(file, [use("1", { command: 'node "C:/repo/scripts/field/field.mjs" call "C:/runs/one" get_state' }), use("2", { file_path: "C:\\repo\\scripts\\field\\tasks.mjs" })].join("\n"));
+  const r = fromTranscript(file, "C:/runs/one");
+  assert.deepEqual(r.tokens, { in: 10, cached: 14, out: 6 });
+  if (process.platform === "win32") assert.deepEqual(r.outside.paths, ["C:/repo/scripts/field/tasks.mjs"]);
+});
+
+/** A model that plays the given answers, over the interface that local servers have. */
+async function scriptedModel(t, answers) {
+  const seen = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      const q = JSON.parse(body);
+      seen.push(q);
+      const a = answers[Math.min(seen.length, answers.length) - 1];
+      const message = typeof a === "string" ? { content: a } : { content: "", tool_calls: a.map(([name, args], i) => ({ id: `c${seen.length}-${i}`, type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } })) };
+      res.end(JSON.stringify({ choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 10 } }));
+    });
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  t.after(() => server.close());
+  return { url: `http://127.0.0.1:${server.address().port}/v1`, seen };
+}
+
+const RED = ["run_tool", { tool: "world_material", input: { to: "Ball", color: "#c81414", roughness: 0.1 } }];
+const DOWN = ["run_tool", { tool: "world_edit", input: { action: "update", objects: "Ball", set: { position: [0.3, 1, 0.1] } } }];
+
+test("a run: solved, untrue “done”, wrong calls, limit; the model sees neither check nor solution", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const root = folder(t);
+  const go = async (answers, ...more) => {
+    const m = await scriptedModel(t, answers);
+    await main(["run", "world-ball", "--root", root, "--base-url", m.url, "--model", "scripted", ...more]);
+    return m;
+  };
+  const good = await go([[["get_state", {}]], [RED], [DOWN], "DONE The ball is red and lies on the table."]);
+  await go([[["get_state", {}]], [["run_tool", "{broken"]], [RED], "DONE All good."], "--condition", "skill=present");
+  await go([[["paint_ball", {}]]], "--steps", "3");
+  const results = loadResults(root).sort((a, b) => a.started.localeCompare(b.started));
+  assert.deepEqual(results.map((r) => [r.solved, r.untrueDone, r.stopped]), [[true, false, null], [false, true, null], [false, false, "steps"]]);
+  assert.deepEqual(results[0].needs.map((n) => n.state), ["used", "used"]);
+  assert.equal(results[0].tokens.in, 400);
+  assert.equal(Object.values(results[1].wrongCalls).reduce((a, b) => a + b, 0), 1);
+  assert.deepEqual(results[2].repeated.map((r) => r.times), [3]);
+  assert.match(report(results), /skill=present → |not enough runs/);
+  const sent = JSON.stringify(good.seen);
+  assert.ok(!sent.includes("the ball lies on the table") && !sent.includes("nearMiss"));
+  // the folder of the run holds the request and the files, nothing about the check
+  const run = readdirSync(root).find((n) => !n.endsWith(".record"));
+  assert.deepEqual(readdirSync(join(root, run)).sort(), ["HOW-TO.txt", "files", "request.txt"]);
+  assert.match(readFileSync(join(root, run, "request.txt"), "utf8"), /ball/);
+});
+
+test("a server elsewhere needs consent, a price and a limit", async (t) => {
+  await assert.rejects(main(["run", "world-ball", "--root", folder(t), "--base-url", "https://example.com/v1", "--model", "x"]), /--allow-remote/);
+});

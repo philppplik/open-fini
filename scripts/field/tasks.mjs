@@ -127,7 +127,7 @@ const vector = [
 function notSqueezed(png) {
   const { width, height, data } = readPng(png);
   const at = (x, y) => data[(y * width + x) * 4 + 2];
-  const sand = (y) => data[(y * width + (width >> 1)) * 4] > 180;
+  const sand = (y) => data[(y * width + (width >> 1)) * 4] > 205;
   const sky = (y) => data[(y * width + (width >> 1)) * 4 + 1] > 145 && !sand(y);
   let top = 0;
   while (top < height && sky(top)) top++;
@@ -437,9 +437,8 @@ const office = [
       const doc = await run.document("report");
       await run("sheet_read_range", { range: "A1:B5" }, await run.document("tickets"));
       await run("office_replace_text", { find: "XXX", replace: total }, doc);
-      const r = await run("office_read_document", {}, doc);
-      const at = JSON.stringify(r).includes("Outlook") ? 5 : 5;
-      await run("office_insert_table", { rows: [["Quarter", "Tickets"], ["Q1", "1310"], ["Q2", "940"], ["Q3", "1725"], ["Q4", "1180"]], index: at }, doc);
+      const { blocks } = await run("office_read_document", {}, doc);
+      await run("office_insert_table", { rows: [["Quarter", "Tickets"], ["Q1", "1310"], ["Q2", "940"], ["Q3", "1725"], ["Q4", "1180"]], position: "after", index: blocks.find((b) => b.text.startsWith("We sold")).index }, doc);
       await run("office_insert_toc", {}, doc);
     },
     nearMiss: (run) => office[1].solution(run, { total: "5,055" }),
@@ -566,10 +565,10 @@ const proto = [
     files: [{ name: "shop.ofini", kind: "proto", build: (run) => run("proto_write_html", { html: SHOP }) }],
     request: { en: "The button should say “Buy now”, and it should be easy to read.", de: "Auf dem Knopf soll „Buy now“ stehen, und er soll gut lesbar sein." },
     async solution(run, _, readable = true) {
-      const id = String(JSON.stringify(await run("proto_get_tree"))).match(/(n[a-z0-9]+) text \\+"Click here/)[1];
-      const button = String(JSON.stringify(await run("proto_get_tree"))).match(/(n[a-z0-9]+) frame \\+"Button/)[1];
-      await run("proto_update", { ids: [id], patch: { text: { runs: [{ t: "Buy now", s: {} }], ...(readable ? { style: { color: "#ffffff" } } : {}) } } });
-      if (readable) await run("proto_update", { ids: [button], patch: { fills: [{ type: "solid", color: "#1648c4" }] } });
+      const tree = JSON.stringify(await run("proto_get_tree"));
+      const label = tree.match(/(n[a-z0-9]+) text \\+"Click here/)[1];
+      const button = tree.match(/(n[a-z0-9]+) frame \\+"Button/)[1];
+      await run("proto_update", { updates: [{ id: label, set: { text: "Buy now", ...(readable && { color: "#ffffff" }) } }, ...(readable ? [{ id: button, set: { fill: "#1648c4" } }] : [])] });
     },
     nearMiss: (run) => proto[0].solution(run, {}, false),
     check(before, after) {
@@ -652,7 +651,7 @@ const world = [
     ],
     request: { en: "The ball floats in the air. Put it on the table and make it shiny red.", de: "Der Ball schwebt in der Luft. Leg ihn auf den Tisch und mach ihn glänzend rot." },
     async solution(run, _, roughness = 0.12) {
-      await run("world_edit", { objects: "Ball", position: [0.3, 1, 0.1] });
+      await run("world_edit", { action: "update", objects: "Ball", set: { position: [0.3, 1, 0.1] } });
       await run("world_material", { to: "Ball", color: "#c81414", roughness });
     },
     nearMiss: (run) => world[0].solution(run, {}, 0.9),
