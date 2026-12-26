@@ -8140,7 +8140,6 @@
   "Say it now: Vibe reads it at its next step (Enter)": "Jetzt sagen: Vibe liest es beim nächsten Schritt (Enter)",
   "Send it when this run has ended (Ctrl+Enter)": "Senden, wenn dieser Lauf fertig ist (Strg+Enter)",
   "Sent when this run has ended. Click: say it now.": "Wird gesendet, wenn dieser Lauf fertig ist. Klick: jetzt sagen.",
-  "Show the live transcript": "Live-Mitschrift zeigen",
   "Something else…": "Etwas anderes…",
   "Start again": "Neu starten",
   "Still open": "Noch offen",
@@ -12809,5 +12808,7 @@
   "Figures and things": "Figuren und Dinge",
   "Marks and highlights": "Markierungen und Hervorhebungen",
   "Numbers and building blocks": "Zahlen und Bausteine",
-  "Single assets": "Einzelteile"
+  "Single assets": "Einzelteile",
+  "Pointer of the assistant": "Zeiger der KI",
+  "Show while the assistant works": "Zeigen, während die KI arbeitet"
 }
