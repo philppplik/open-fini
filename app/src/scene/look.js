@@ -14,6 +14,7 @@ import { kvGet, kvSet } from "../core/storage.js";
 const HEX = /^#[0-9a-f]{6}$/i;
 const LOGO = /^data:image\/(png|jpeg|webp|svg\+xml);/;
 /** A brand in its stored form. `logo` is a data URL in a saved brand and a media id in a film. */
+const N_ = (s) => s; // translated by the dialog
 export function normBrand(b) {
   if (!b || typeof b !== "object") return null;
   const colors = Object.fromEntries(LOOK_CONTROLS.filter((k) => HEX.test(b.colors?.[k] || "")).map((k) => [k, b.colors[k].toLowerCase()]));
@@ -90,7 +91,7 @@ export function readBrandFile(text) {
     /* reported below */
   }
   const b = raw?.kind === FILE ? normBrand(raw.brand) : null;
-  if (!b) throw new Error("This is not a brand file.");
+  if (!b) throw new Error(N_("This is not a brand file."));
   return b;
 }
 export const listBrands = async () => ((await kvGet(KEY)) || []).map(normBrand).filter(Boolean);
@@ -102,7 +103,7 @@ export async function deleteBrand(name) {
 /** Saves a brand under its name; a brand with the same name (or `was`, its former name) is replaced. */
 export async function saveBrand(b, was = b.name) {
   const brand = normBrand(b);
-  if (!brand) throw new Error("A brand needs at least one color, a font or a logo.");
+  if (!brand) throw new Error(N_("A brand needs at least one color, a font or a logo."));
   const list = [...(await listBrands()).filter((x) => x.name !== brand.name && x.name !== was), brand].sort((x, y) => x.name.localeCompare(y.name)).slice(-50);
   await kvSet(KEY, list);
   return list;

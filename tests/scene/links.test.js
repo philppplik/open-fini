@@ -26,7 +26,8 @@ test("addresses that are not safe or not useful are refused with a reason", asyn
   assert.equal(checkUrl("http://localhost:8080/a.csv"), "http://localhost:8080/a.csv");
   const url = "https://example.org/";
   await assert.rejects(urlTable(null, url, { get: answer("<html>hello</html>") }), /No table/);
-  await assert.rejects(urlTable(null, url, { get: answer("", { ok: false, status: 404 }) }), /404/);
+  await assert.rejects(urlTable(null, url, { get: answer("", { ok: false, status: 404 }) }), /answered with an error/);
+  await assert.rejects(urlTable(null, url, { get: async () => new Response("a,1\n".repeat(600000)) }), /larger than 2 MB/, "without a stated length too");
   await assert.rejects(urlTable(null, url, { get: answer("a".repeat(2e6 + 1)) }), /2 MB/);
   await assert.rejects(urlTable(null, url, { get: async () => { throw new TypeError("x"); } }), /CSV file/);
   await assert.rejects(urlTable({ network: createNetwork(() => true) }, url, { get: () => assert.fail("nothing may be sent") }), /Offline mode/);

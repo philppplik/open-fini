@@ -217,6 +217,48 @@ OpenFini are used.
 
 3D scenes are made and animated in the [World Studio](world-studio.md) and arrive here as clips ([3D scenes](#3d-scenes)).
 
+### Films about numbers
+
+The group *Finance and business* holds 24 templates that belong together: an opener, an agenda and chapter pages;
+charts that draw or run (a course with a moving axis, candles, several lines, a ranking that overtakes, columns with a
+goal, steps from sales to what is left, a heat map, parts of a whole, a map of German states or the EU, winners and
+losers, a table, key figures, before and after, a gauge); a notice as a page or a strip; and overlays for footage (news
+band, chart beside the speaker, price ticker, price card, countdown). All example numbers are invented and say so.
+
+Each chart has the controls that keep it honest: headline, what is measured, period and **source**, number format
+(euro, dollar, pound, franc, percent, points, short forms), notation (English 1,234.5 or German 1.234,5), decimals, and
+**A rise is** good, bad or neutral: a higher rent is not green. Bars and areas start at zero; a bar chart that you let
+start higher says so in the picture. The app gives no advice and checks no legal text: the words of a notice are yours.
+
+### Styles and brands
+
+*Look* at the top of the Templates panel sets one style for the whole film: **Night** (dark, calm), **Paper** (light,
+editorial), **Sober** (white and blue) or **Loud** (bold, for short clips). They differ in type, lines, shapes and
+movement, not only in color. Every template that follows the look changes at once; words, numbers and tables stay. A
+template whose layers you changed by hand keeps them and takes the colors only.
+
+A **brand** puts your colors, font and logo on top of the style. It is saved on this computer for the next film, and
+*Save as File…* passes it on to others. The colors for rising and falling always keep a clear distance from the accent:
+when a brand is red, falling values get another color, so a gain never looks like a loss. In code: `scene/look.js`,
+`scene/templates/styles.js`.
+
+### Data
+
+Select a chart template and press *Edit data…* in Properties, or click the small table. Type into the cells, or paste
+cells copied from any spreadsheet program: names in the first column, numbers after it, names of the columns on top.
+German and English numbers and dates such as 2026-03-01 are understood. The other sources:
+
+- **CSV file…** reads the file once.
+- **Spreadsheet…** takes a range of an open spreadsheet of the Office Studio and remembers it. When its numbers change,
+  Scene tells you and offers *Take over*; nothing changes by itself.
+- **Address…** reads CSV or JSON from an `https://` address that you enter, now and when you press *Refresh*, never by
+  itself. No cookies are sent, offline mode blocks it, and an address that came with somebody else's file is shown to you
+  first. Many websites do not let other pages read their data; then save it as a CSV file.
+
+*Clip ▸ Refresh Chart Data* reads all linked tables of the film again as one undo step. The film stores the numbers, so
+it plays and exports without its sources. A change by hand cuts the link. In code: `scene/table.js`, `scene/links.js`,
+`scene/plot.js`, `scene/numfmt.js`.
+
 ## Effects browser
 
 *Effects* tab of the left panel: every effect (by group), the transitions (at the start / end) and the animation
@@ -367,6 +409,27 @@ If an export stops, the dialog says why and how many frames are finished; *Expor
 is open and the film and settings are the same. A finished file that was not saved is kept too. More on graphics
 problems: [World Studio ▸ When something goes wrong](world-studio.md#when-something-goes-wrong). In code,
 `options.job` (an object of the caller) holds the finished frames; pass it again to continue.
+
+### Overlays for Premiere Pro and other programs
+
+A chart or lower third with a transparent ground goes to another video program as a sequence of PNG pictures:
+
+1. *Sequence ▸ Export Video…*, format *PNG frames*, tick **Transparent background**. Note the frame rate.
+2. Unpack the ZIP file into an empty folder.
+3. In Premiere Pro: *File ▸ Import…*, choose the first picture, tick *Image Sequence*, then *Modify ▸ Interpret Footage*
+   and set the same frame rate. Lay the clip on a track above your video.
+
+After Effects and DaVinci Resolve import the same folder. MP4 has no transparency, the browser's encoder drops it in
+WebM, and Premiere does not read WebM without an extra. ProRes 4444, one file with transparency, is planned as a package of its
+own. Templates stay editable only here; the pictures are finished.
+
+| In Premiere Pro or After Effects | Here |
+| --- | --- |
+| Essential Graphics, a motion graphics template | *Templates* and the named controls in Properties |
+| Replace the CSV of a template | *Edit data…* |
+| Brand kit, colors for a series | *Look* ▸ brand |
+| Nested sequence, pre-composition | Composition |
+| Razor `C`, selection `V`, in and out `I` `O`, `J` `K` `L`, ripple delete `Shift+Delete` | The same keys |
 
 `scene/export.js ▸ exportScene(store, model, options)` is the programmatic entry; `scene/mux.js` writes the
 containers (MP4: `ftyp`, `mdat`, `moov` with one sample per chunk; WebM: clusters at key frames plus cues).
@@ -545,20 +608,20 @@ older OpenFini drops 3D scene clips when it opens such a file. In live collabora
 
 ## Assistant
 
-The Vibe assistant edits scenes natively: 65 tools in four groups, each write call one undo step named
+The Vibe assistant edits scenes natively: 67 tools in four groups, each write call one undo step named
 "Vibe: …", every result readable data (ids, times, one line per clip). In the Scene Studio the compact tool list shows
 these groups; the studio guide `studio-guide-scene` explains the model to the assistant and to `plan_work` sub-agents
 (studio `scene`).
 
 | Group | Tools | What they do |
 | --- | --- | --- |
-| Scene | `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export`, `scene_templates`, `scene_add_template`, `scene_controls`, `scene_make_control` | Inspect (compact summary, full detail of chosen clips), edit tracks and clips, keyframes with easing (and `scene_set_easing` for existing keys, like the graph editor), pre-compose clips into a nested composition, effects, masks and blend modes, sound (dB, pan, fades, EQ, loudness normalization), markers, captions (create, import SRT/VTT, edit, style, export), look at frames (one frame or a numbered contact sheet), export (asks first) |
+| Scene | `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export`, `scene_templates`, `scene_add_template`, `scene_controls`, `scene_make_control`, `scene_look`, `scene_chart_data` | Inspect (compact summary, full detail of chosen clips), edit tracks and clips, keyframes with easing (and `scene_set_easing` for existing keys, like the graph editor), pre-compose clips into a nested composition, effects, masks and blend modes, sound (dB, pan, fades, EQ, loudness normalization), markers, captions (create, import SRT/VTT, edit, style, export), look at frames (one frame or a numbered contact sheet), export (asks first), the look of the film, chart data from a spreadsheet; a web address is only read again after the user has confirmed it |
 | Scene understanding | `scene_transcribe`, `scene_set_transcript`, `scene_transcript`, `scene_detect_shots`, `scene_analyze_audio`, `scene_sample_frames`, `scene_index_note`, `scene_search` | Transcript with word times, shots, silences, loudness, tempo and beats, sampled frames for the vision model, the searchable index |
 | Scene motion | `scene_parent`, `scene_behavior`, `scene_stagger`, `scene_keyframe_edit`, `scene_clip_time`, `scene_link`, `scene_effect_order`, `scene_animate_with_sound`, `scene_beat_markers`, `scene_text_motion`, `scene_draw_path`, `scene_add_chart`, `scene_repeat`, `scene_matte`, `scene_motion_path` | Parenting and null objects, behaviors (wiggle, loop, spin), sequence layers, keyframe selections (move, scale, reverse, delete, ease, value), reverse / freeze / remap, links, effect order and reset, sound-driven keyframes, beat markers; text per letter, word or line and counting numbers, drawn and morphing paths, charts, repeaters, track mattes, motion paths |
 | Scene automation | `scene_cut_transcript`, `scene_remove_silences`, `scene_remove_fillers`, `scene_auto_captions`, `scene_highlight_reel`, `scene_reframe`, `scene_animate_clip`, `scene_title`, `scene_lower_third`, `scene_slideshow`, `scene_beat_cuts` | Edits driven by the analysis and motion presets; everything they create is ordinary clips and keyframes the user can edit |
 
 Skills: `rough-cut-from-transcript`, `video-captions`, `social-cutdowns`, `title-animation`, `lower-third`,
-`photo-slideshow`, `beat-synced-edit`, `video-summary`, `scene-from-templates`, `data-story-video`, `drawn-animation`. 3D scenes are made and
+`photo-slideshow`, `beat-synced-edit`, `video-summary`, `scene-from-templates`, `data-story-video`, `finance-explainer`, `drawn-animation`. 3D scenes are made and
 animated in the World Studio and arrive here as clips; the skills say so. Right-click on the viewer or the timeline ▸ **AI**: describe
 this moment, animate the selection, add captions, remove silences and filler words, make a vertical version,
 summarize the video (and a custom instruction).

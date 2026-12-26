@@ -329,21 +329,24 @@ means that a check failed (for example a QR code lighter than its background); w
 ## Scene templates
 
 `ofini scene <command>` makes videos from the [templates and single assets](scene-studio.md#templates) of the Scene
-Studio. Values are written as `name=value`; `\n` in a value is a line break, chart rows are separated by `;`.
+Studio. Values are written as `name=value`; `\n` in a value is a line break, chart rows are separated by `;`, and
+`name=@file.csv` reads the value from a file.
 
 | Command | What it does |
 | --- | --- |
 | `ofini scene templates [<id>]` | Every template and asset (`--query`, `--assets`, `--lang en\|de`), or the controls of one |
-| `ofini scene new <template> <file> [name=value …]` | A new project (`--format 1080p\|4k\|720p\|vertical\|square\|portrait`, `--title`, `--force`) |
+| `ofini scene new <template> <file> [name=value …]` | A new project (`--format 1080p\|4k\|720p\|vertical\|square\|portrait`, `--style night\|paper\|bank\|loud`, `--title`, `--force`) |
 | `ofini scene add <file> <template> [name=value …]` | Adds one at `--at` (default: the end) with `--dur`, `--x`, `--y`, `--scale` |
+| `ofini scene look <file> [style=… accent=#… font=…]` | Shows or sets one style and brand (`back`, `ink`, `accent`, `up`, `down`, `font`, `name`; `brand=none`) for all templates that follow them |
 | `ofini scene fill <file> [name=value …]` | Shows or sets the controls; `--clip` chooses one of several templates |
 
-`add` and `fill` change the file; `--out <file>` writes another one. Rendering a video needs the app.
+`add`, `look` and `fill` change the file; `--out <file>` writes another one. Rendering a video needs the app.
 
 ```sh
 ofini scene new event party.ofini --format vertical day=12 month=July 'title=Night\nmarket'
 ofini scene add party.ofini a-sticker --at 3 --x 860 --y 300 'text=Free\nentry'
 ofini scene fill party.ofini
+ofini scene new columns report.ofini --style paper data=@sales.csv 'title=Sales in spring'
 ```
 
 ## Sound

@@ -10,6 +10,7 @@ import * as M from "./model.js";
 import { normLink } from "./extras.js";
 import { normTable, parseTable } from "./table.js";
 
+const N_ = (s) => s; // the dialogs translate these messages; this file also runs without the i18n runtime
 const LIMIT = 2e6;
 const trust = new Set(); // addresses the user entered or confirmed since the app started
 export const trusted = (url) => trust.has(url);
@@ -22,16 +23,16 @@ export function checkUrl(url) {
   } catch {
     /* reported below */
   }
-  if (!u || !/^https?:$/.test(u.protocol)) throw new Error("Enter a full address that starts with https://.");
-  if (u.username || u.password) throw new Error("An address with a password is not used. Take the name and the password out.");
-  if (u.protocol === "http:" && !/^(localhost|127(\.\d+){3}|\[::1\])$/.test(u.hostname)) throw new Error("Only https:// addresses are read, or http:// on this computer.");
+  if (!u || !/^https?:$/.test(u.protocol)) throw new Error(N_("Enter a full address that starts with https://."));
+  if (u.username || u.password) throw new Error(N_("An address with a password is not used. Take the name and the password out."));
+  if (u.protocol === "http:" && !/^(localhost|127(\.\d+){3}|\[::1\])$/.test(u.hostname)) throw new Error(N_("Only https:// addresses are read, or http:// on this computer."));
   return u.href;
 }
 
 /** Table of a fetched text: CSV, [[…]], [{ name: value }], or { cols, rows } / { data: […] }. */
 export function tableOf(text, { loc = "en" } = {}) {
-  const src = String(text).trim();
-  if (/^[[{]/.test(src)) {
+  const src = String(text);
+  if (/^\s*[[{]/.test(src)) {
     let j = null;
     try {
       j = JSON.parse(src);
@@ -55,6 +56,28 @@ export function tableOf(text, { loc = "en" } = {}) {
   return parseTable(src, { loc });
 }
 
+/** The text of an answer, given up as soon as it is longer than the limit. */
+async function readText(res) {
+  const big = () => new Error(N_("The data is larger than 2 MB."));
+  if (+res.headers.get("content-length") > LIMIT) throw big();
+  if (!res.body?.getReader) {
+    const text = await res.text();
+    if (text.length > LIMIT) throw big();
+    return text;
+  }
+  const reader = res.body.getReader();
+  const parts = [];
+  for (let size = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+    if ((size += value.length) > LIMIT) {
+      reader.cancel().catch(() => {});
+      throw big();
+    }
+    parts.push(value);
+  }
+}
+
 export async function urlTable(app, url, { loc, get = globalThis.fetch } = {}) {
   const href = checkUrl(url);
   app?.network?.assert?.("other", href);
@@ -65,14 +88,13 @@ export async function urlTable(app, url, { loc, get = globalThis.fetch } = {}) {
     try {
       res = await get(href, { signal: stop.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "follow", cache: "no-store" });
     } catch (err) {
-      throw new Error(stop.signal.aborted ? "The address did not answer within 20 seconds." : "The address could not be read. The server is not reachable, or it does not allow other pages to read it. Save the data as a CSV file and choose that instead.", { cause: err });
+      throw new Error(stop.signal.aborted ? N_("The address did not answer within 20 seconds.") : N_("The address could not be read. The server is not reachable, or it does not allow other pages to read it. Save the data as a CSV file and choose that instead."), { cause: err });
     }
-    if (!res.ok) throw new Error(`The address answered with error ${res.status}.`);
-    if (+res.headers.get("content-length") > LIMIT) throw new Error("The data is larger than 2 MB.");
-    const text = await res.text();
-    if (text.length > LIMIT) throw new Error("The data is larger than 2 MB.");
+    if (!res.ok) throw Object.assign(new Error(N_("The address answered with an error. Check it in the browser.")), { status: res.status });
+    if (res.url) checkUrl(res.url); // a redirect may not lead to an address that would be refused
+    const text = await readText(res);
     const table = tableOf(text, { loc });
-    if (!table) throw new Error("No table was found at this address. It should give CSV or JSON with names and numbers.");
+    if (!table) throw new Error(N_("No table was found at this address. It should give CSV or JSON with names and numbers."));
     trust.add(href);
     return { table, link: { kind: "url", url: href } };
   } finally {
@@ -85,13 +107,13 @@ export async function sheetTable(app, { doc, sheet = "", range = "", id = "" }) 
   const r = await chartFromSheet(app, { spreadsheet: doc, sheet, range, id });
   const { categories, series } = r.chart.data;
   const table = normTable({ cols: ["", ...series.map((s) => s.name)], rows: categories.map((c, i) => [c, ...series.map((s) => s.values[i] ?? null)]) });
-  if (!table) throw new Error(`${r.source.range} on “${r.source.sheet}” has no numbers.`);
+  if (!table) throw new Error(N_("This range of the spreadsheet has no numbers."));
   return { table, link: { kind: "sheet", ...r.source } };
 }
 
 export async function refreshTable(app, link, { loc, get } = {}) {
   const l = normLink(link);
-  if (!l) throw new Error("This table has no source to read again.");
+  if (!l) throw new Error(N_("This table has no source to read again."));
   return (l.kind === "url" ? await urlTable(app, l.url, { loc, get }) : await sheetTable(app, l)).table;
 }
 
@@ -111,4 +133,4 @@ export function setLink(model, seqId, clipId, control, link) {
   return M.commitSequence(model, seqId, { ...m, clips: { ...m.clips, [clipId]: Object.keys(links).length ? { ...c, links } : c } });
 }
 /** What a link is called in the interface. */
-export const linkName = (l) => (l.kind === "url" ? l.url.replace(/^https?:\/\//, "") : `${l.doc} · ${l.sheet} ${l.range}`);
+export const linkName = (l) => (l.kind === "url" ? l.url.replace(/^https?:\/\//, "") : [l.doc, [l.sheet, l.range].filter(Boolean).join(" ")].filter(Boolean).join(" · "));

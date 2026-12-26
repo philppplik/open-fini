@@ -2,7 +2,7 @@
 // fill from a CSV file, an open spreadsheet or an address. Loaded on first use; the reading is in scene/links.js.
 //   openDataDialog(ui, app, { clip, control })     refreshData(ui, app, places?) → reads linked tables again, one step
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { textOf } from "../core/text-encoding.js";
 import { openDialog, confirmDialog } from "../ui/dialogs.js";
@@ -42,7 +42,7 @@ export function openDataDialog(ui, app, { clip, control }) {
     const line = (r, i) => h("tr", ...Array.from({ length: n }, (_, j) => h("td", cell(j ? text(r[j]) : r[0] ?? "", t("Row {r}, column {c}", { r: i + 1, c: j + 1 }), j > 0))));
     const body = table.rows.slice(0, SHOWN);
     grid.replaceChildren(h("table", h("thead", h("tr", ...table.cols.map((c, j) => h("th", cell(c, t("Name of column {c}", { c: j + 1 })))))), h("tbody", ...body.map(line), line([], body.length))));
-    if (table.rows.length > SHOWN) grid.append(h("p.of-scene-insp__hint", t("{n} more rows are not shown.", { n: table.rows.length - SHOWN })));
+    if (table.rows.length > SHOWN) grid.append(h("p.of-scene-insp__hint", t("{n, plural, one {# more row is not shown.} other {# more rows are not shown.}}", { n: table.rows.length - SHOWN })));
   }
   const take = (next, from = null) => {
     table = next;
@@ -105,7 +105,7 @@ export function openDataDialog(ui, app, { clip, control }) {
     if (!f) return;
     const { tableOf } = await import("./links.js");
     const next = tableOf(textOf(f.bytes), { loc });
-    if (!next) throw new Error("No table was found in this file. It should have names in the first column and numbers after it.");
+    if (!next) throw new Error(N_("No table was found in this file. It should have names in the first column and numbers after it."));
     take(next);
   };
   const more = h("div.of-scene-data__more", { hidden: true });
@@ -116,10 +116,10 @@ export function openDataDialog(ui, app, { clip, control }) {
   };
   const sheet = async () => {
     const docs = (app.docs || []).filter((d) => d.office?.kind === "sheet");
-    if (!docs.length) throw new Error("Open the spreadsheet in the Office Studio first, then choose it here.");
+    if (!docs.length) throw new Error(N_("Open the spreadsheet in the Office Studio first, then choose it here."));
     const pick = h("select.of-scene-insp__sel", { "aria-label": t("Spreadsheet") }, docs.map((d) => h("option", { value: d.id }, d.name)));
     const range = h("input.of-scene-insp__text", { type: "text", placeholder: t("Range, e.g. A1:C13 (empty: everything)"), "aria-label": t("Range") });
-    panel(pick, range, button("Read", async () => {
+    panel(pick, range, button(N_("Read"), async () => {
       const d = docs.find((x) => x.id === pick.value);
       const m = /^(?:'?(.+?)'?!)?(.*)$/.exec(range.value.trim());
       const r = await sheetTable(app, { doc: d.name, id: d.id, sheet: m[1] || "", range: m[2] || "" });
@@ -129,7 +129,7 @@ export function openDataDialog(ui, app, { clip, control }) {
   };
   const address = async () => {
     const url = h("input.of-scene-insp__text", { type: "url", placeholder: "https://…", value: link?.kind === "url" ? link.url : "", "aria-label": t("Address") });
-    panel(url, button("Read", async () => {
+    panel(url, button(N_("Read"), async () => {
       say(t("Reading…"));
       const r = await urlTable(app, url.value, { loc });
       take(r.table, r.link);
@@ -139,9 +139,9 @@ export function openDataDialog(ui, app, { clip, control }) {
   draw();
   about();
   return openDialog({
-    title: "Chart Data",
+    title: N_("Chart Data"),
     width: 640,
-    body: h("div.of-scene-data", h("div.of-scene-insp__btns", button("CSV file…", file), button("Spreadsheet…", sheet), button("Address…", address), h("span.of-scene-strip__grow"), button("Add column", () => resize(1)), button("Remove column", () => resize(-1))), more, grid, status),
+    body: h("div.of-scene-data", h("div.of-scene-insp__btns", button(N_("CSV file…"), file), button(N_("Spreadsheet…"), sheet), button(N_("Address…"), address), h("span.of-scene-strip__grow"), button(N_("Add column"), () => resize(1)), button(N_("Remove column"), () => resize(-1))), more, grid, status),
     buttons: [
       { label: "Cancel", onClick: (close) => close() },
       {
@@ -171,7 +171,7 @@ export async function refreshData(ui, app, places = linkedTables(ui.model())) {
   const failed = [];
   for (const p of places) {
     if (p.link.kind === "url" && !trusted(p.link.url)) {
-      const ok = await confirmDialog({ title: "Read This Address?", message: t("The film takes numbers from {address}. The server sees your internet address when the app reads it.", { address: p.link.url }), ok: "Read" });
+      const ok = await confirmDialog({ title: N_("Read This Address?"), message: t("The film takes numbers from {address}. The server sees your internet address when the app reads it.", { address: p.link.url }), ok: "Read" });
       if (!ok) continue;
       confirmUrl(p.link.url);
     }
@@ -187,7 +187,7 @@ export async function refreshData(ui, app, places = linkedTables(ui.model())) {
   }
   if (n) ui.commit("Refresh Data", m);
   if (failed.length) app.toast(failed.join("\n"), "warning", 8000);
-  else app.toast(n ? t("{n} tables have new numbers.", { n }) : t("The numbers are up to date."), "success");
+  else app.toast(n ? t("{n, plural, one {# table has new numbers.} other {# tables have new numbers.}}", { n }) : t("The numbers are up to date."), "success");
   return n;
 }
 

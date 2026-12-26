@@ -17,14 +17,14 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 19 | 0 |
 | Whiteboard | 68 | 21 | 3 | 30 | 6 | 21 | 0 |
-| Scene | 72 | 65 | 9 | 65 | 12 | 65 | 4 |
+| Scene | 73 | 67 | 9 | 67 | 13 | 67 | 5 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
 | World | 224 | 15 | 4 | 15 | 9 | 15 | 26 |
 | Sound | 9 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 80 | 68 | 43 | — | 18 | 34 | 27 |
-| **Total** | **1123** | **451** | **154** | — | **108** | **384** | **91** |
+| **Total** | **1124** | **453** | **154** | — | **109** | **386** | **92** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -35,10 +35,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
 * Studios without MCP tools: Sound.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard.
-* Assistant tools an external agent can call over MCP: 362 of 451.
-* Assistant tools no skill names: 121 of 451.
-* Size of all tool definitions together: about 104k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1123. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 364 of 453.
+* Assistant tools no skill names: 121 of 453.
+* Size of all tool definitions together: about 105k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1124. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -126,11 +126,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Scene
 
-* Commands, scene (72): `scene.addAdjustment`, `scene.addAudioTrack`, `scene.addMarker`, `scene.addNull`, `scene.addShape`, `scene.addSolid`, `scene.addText`, `scene.addVideoTrack`, `scene.clearRange`, `scene.collectMedia`, `scene.copy`, `scene.cut`, `scene.delete`, `scene.drawPath`, `scene.duplicate`, `scene.easyEase`, `scene.effects`, `scene.enable`, `scene.export`, `scene.extract`, `scene.fill`, `scene.findMissingMedia`, `scene.fit`, `scene.freeze`, `scene.goEnd`, `scene.goStart`, `scene.graphEditor`, `scene.import`, `scene.lift`, `scene.link`, `scene.mainSequence`, `scene.newComposition`, `scene.nextEdit`, `scene.nextKeyframe`, `scene.nudgeLeft`, `scene.nudgeRight`, `scene.openComposition`, `scene.openTemplate`, `scene.paste`, `scene.play`, `scene.precompose`, `scene.prevEdit`, `scene.prevKeyframe`, `scene.reverse`, `scene.rippleDelete`, `scene.rippleTrimEnd`, `scene.rippleTrimStart`, `scene.saveTemplate`, `scene.saveWithMedia`, `scene.selectAll`, `scene.setIn`, `scene.setOut`, `scene.showKeyframes`, `scene.shuttleBack`, `scene.shuttleForward`, `scene.shuttleStop`, `scene.snap`, `scene.speed`, `scene.split`, `scene.stepBack`, `scene.stepForward`, `scene.templates`, `scene.timeRemap`, `scene.toolHand`, `scene.toolRazor`, `scene.toolSelect`, `scene.toolSlip`, `scene.trimEnd`, `scene.trimStart`, `scene.zoomFit`, `scene.zoomIn`, `scene.zoomOut`
-* Assistant tools (65): `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export`, `scene_transcribe`, `scene_set_transcript`, `scene_transcript`, `scene_detect_shots`, `scene_analyze_audio`, `scene_sample_frames`, `scene_index_note`, `scene_search`, `scene_cut_transcript`, `scene_remove_silences`, `scene_remove_fillers`, `scene_auto_captions`, `scene_highlight_reel`, `scene_reframe`, `scene_animate_clip`, `scene_title`, `scene_lower_third`, `scene_slideshow`, `scene_beat_cuts`, `scene_templates`, `scene_add_template`, `scene_controls`, `scene_make_control`, `scene_text_motion`, `scene_draw_path`, `scene_add_chart`, `scene_repeat`, `scene_matte`, `scene_motion_path`, `scene_parent`, `scene_behavior`, `scene_stagger`, `scene_keyframe_edit`, `scene_clip_time`, `scene_link`, `scene_effect_order`, `scene_animate_with_sound`, `scene_beat_markers`
-* Skills (12): `rough-cut-from-transcript`, `video-captions`, `social-cutdowns`, `title-animation`, `lower-third`, `photo-slideshow`, `beat-synced-edit`, `video-summary`, `scene-from-templates`, `data-story-video`, `drawn-animation`, `studio-guide-scene`
+* Commands, scene (73): `scene.addAdjustment`, `scene.addAudioTrack`, `scene.addMarker`, `scene.addNull`, `scene.addShape`, `scene.addSolid`, `scene.addText`, `scene.addVideoTrack`, `scene.clearRange`, `scene.collectMedia`, `scene.copy`, `scene.cut`, `scene.delete`, `scene.drawPath`, `scene.duplicate`, `scene.easyEase`, `scene.effects`, `scene.enable`, `scene.export`, `scene.extract`, `scene.fill`, `scene.findMissingMedia`, `scene.fit`, `scene.freeze`, `scene.goEnd`, `scene.goStart`, `scene.graphEditor`, `scene.import`, `scene.lift`, `scene.link`, `scene.mainSequence`, `scene.newComposition`, `scene.nextEdit`, `scene.nextKeyframe`, `scene.nudgeLeft`, `scene.nudgeRight`, `scene.openComposition`, `scene.openTemplate`, `scene.paste`, `scene.play`, `scene.precompose`, `scene.prevEdit`, `scene.prevKeyframe`, `scene.refreshData`, `scene.reverse`, `scene.rippleDelete`, `scene.rippleTrimEnd`, `scene.rippleTrimStart`, `scene.saveTemplate`, `scene.saveWithMedia`, `scene.selectAll`, `scene.setIn`, `scene.setOut`, `scene.showKeyframes`, `scene.shuttleBack`, `scene.shuttleForward`, `scene.shuttleStop`, `scene.snap`, `scene.speed`, `scene.split`, `scene.stepBack`, `scene.stepForward`, `scene.templates`, `scene.timeRemap`, `scene.toolHand`, `scene.toolRazor`, `scene.toolSelect`, `scene.toolSlip`, `scene.trimEnd`, `scene.trimStart`, `scene.zoomFit`, `scene.zoomIn`, `scene.zoomOut`
+* Assistant tools (67): `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export`, `scene_transcribe`, `scene_set_transcript`, `scene_transcript`, `scene_detect_shots`, `scene_analyze_audio`, `scene_sample_frames`, `scene_index_note`, `scene_search`, `scene_cut_transcript`, `scene_remove_silences`, `scene_remove_fillers`, `scene_auto_captions`, `scene_highlight_reel`, `scene_reframe`, `scene_animate_clip`, `scene_title`, `scene_lower_third`, `scene_slideshow`, `scene_beat_cuts`, `scene_templates`, `scene_add_template`, `scene_controls`, `scene_make_control`, `scene_text_motion`, `scene_draw_path`, `scene_add_chart`, `scene_look`, `scene_chart_data`, `scene_repeat`, `scene_matte`, `scene_motion_path`, `scene_parent`, `scene_behavior`, `scene_stagger`, `scene_keyframe_edit`, `scene_clip_time`, `scene_link`, `scene_effect_order`, `scene_animate_with_sound`, `scene_beat_markers`
+* Skills (13): `finance-explainer`, `rough-cut-from-transcript`, `video-captions`, `social-cutdowns`, `title-animation`, `lower-third`, `photo-slideshow`, `beat-synced-edit`, `video-summary`, `scene-from-templates`, `data-story-video`, `drawn-animation`, `studio-guide-scene`
 * Assistant tools not offered over MCP (0): none
-* CLI commands (4): `scene templates`, `scene new`, `scene add`, `scene fill`
+* CLI commands (5): `scene templates`, `scene new`, `scene add`, `scene look`, `scene fill`
 
 ### Proto
 

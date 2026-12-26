@@ -124,7 +124,7 @@ function brandDialog(b, styleId, onSave, onDelete) {
   const value = () => ({ name: name.value.trim() || t("My brand"), colors: colors(), font: font.value.trim(), logo });
   const row = (label, ...c) => h("label.of-scene-insp__row", h("span", t(label)), h("div.of-scene-insp__ctl", ...c));
   openDialog({
-    title: b.name ? "Edit Brand" : "New Brand",
+    title: b.name ? N_("Edit Brand") : N_("New Brand"),
     width: 420,
     body: h("div.of-scene-export", row("Name", name), ...fields.map((f) => f.row), row("Font", font), h("div.of-scene-insp__row", h("span", t("Logo")), h("div.of-scene-insp__ctl", pic, choose, drop)), h("p.of-scene-insp__hint", t("Colors without a check mark come from the style. The brand is saved on this computer.")), note),
     buttons: [

@@ -478,7 +478,7 @@ export function mountScene(host, doc, app) {
         }
         const r = await applyLook(m, "brand" in look ? { ...look, brand } : look);
         api.commit("Look of the Film", r.model);
-        if (r.changed + r.recolored) api.toast(r.recolored ? t("{n} templates follow the look. {k} of them were changed by hand and took the colors only.", { n: r.changed + r.recolored, k: r.recolored }) : t("{n} templates follow the look.", { n: r.changed }), "success");
+        if (r.changed + r.recolored) api.toast(r.recolored ? t("{n} templates follow the look. {k} of them were changed by hand and took the colors only.", { n: r.changed + r.recolored, k: r.recolored }) : t("{n, plural, one {# template follows the look.} other {# templates follow the look.}}", { n: r.changed }), "success");
       } catch (err) {
         api.toast(err.message);
       }

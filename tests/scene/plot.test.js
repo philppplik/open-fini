@@ -13,6 +13,7 @@ function paper() {
   const ctx = new Proxy({ words, font: "10px x", globalAlpha: 1 }, {
     get(o, k) {
       if (k in o) return o[k];
+      if (k === "roundRect") return undefined;
       if (k === "measureText") return (s) => ({ width: String(s).length * 6, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
       if (/Gradient$/.test(String(k))) return () => ({ addColorStop() {} });
       return (...a) => {
@@ -38,7 +39,7 @@ const shape = (type, tb, more = {}, p = 1) => {
 };
 const draw = (s) => {
   const ctx = paper();
-  drawPlot(ctx, s, { font: "Inter" });
+  drawPlot(ctx, s, { font: (weight, size) => `${weight} ${size}px Inter` });
   return ctx.words;
 };
 
@@ -53,8 +54,10 @@ test("the numbers in the picture are the numbers of the table, in the chosen not
   for (const s of ["965,00", "214,50", "Rent"]) assert.ok(words.includes(s), `${s} in ${words}`);
 });
 
-test("a line that does not start at zero says so, columns start at zero", () => {
+test("bars that do not start at zero say so, a line shows the numbers of its axis", () => {
   const high = "\tA\n2026-01-01\t1000\n2026-02-01\t1010\n2026-03-01\t1005";
-  assert.match(draw(shape("line", high)).join(" "), /Axis starts at/);
+  assert.match(draw(shape("bar", high, { from: 900 })).join(" "), /Axis starts at 900/);
+  assert.match(draw(shape("bar", high, { from: 900, loc: "de" })).join(" "), /Achse beginnt bei 900/);
   assert.doesNotMatch(draw(shape("bar", high)).join(" "), /Axis starts at/);
+  assert.match(draw(shape("line", high)).join(" "), /1,000 1,002/);
 });
