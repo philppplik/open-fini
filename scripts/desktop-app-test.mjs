@@ -691,26 +691,68 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     return `after a reload: ${reloaded}, after a restart: ${restarted}`;
   });
 
-  // what the page may ask the native side for, in the main window and in a second one; nothing here changes the computer
-  await step("Computer use and MCP in both windows", async () => {
-    const ask = async () => {
-      const said = {};
-      for (const [cmd, args] of [["computer_status"], ["computer_policy"], ["computer_audit", { limit: 1 }], ["computer_displays"], ["computer_windows"], ["mcp_server_status"], ["proc_policy"], ["files_grants"]]) {
-        said[cmd] = await window.__TAURI__.core.invoke(cmd, args).then(() => "ok", (e) => String(e?.message || e));
-      }
-      return said;
-    };
-    const main = await j.eval(ask);
+  const settingsPage = (w, tab) => w.eval((id) => window.openfini.emit("dialog", { id: "preferences", section: "ai", tab: id }), tab);
+  const noDialog = async (w = j) => {
+    await w.key("Escape");
+    await w.until(() => !window.jt.dialog(), "the settings to close");
+  };
+
+  await step("The check of computer use and MCP", async () => {
+    await settingsPage(j, "computer");
+    await j.until(() => window.jt.find("text=Allow the assistant to use this computer"), "the switch", 20000);
+    await j.click("text=Allow the assistant to use this computer");
+    await j.until(() => window.jt.find("text=Start a view-only session…"), "the session card");
+    const allow = answer("-Press", "Allow control", "-Shot", join(out, `native-computer-dialog-${attempt}.png`));
+    allow.catch(() => {});
+    await j.click("text=Test computer use and MCP");
+    await allow;
+    await j.until(() => /works\.|missing\./.test(document.querySelector("[data-native-check] [role=status]")?.textContent), "the result", 40000);
+    await shot("native-check");
+    const rows = await j.eval(() => [...document.querySelectorAll("[data-native-check] [role=listitem]")].map((e) => [e.dataset.state, e.innerText.replace(/\s+/g, " ").trim()]));
+    ok(rows.length >= 6 && !rows.some(([state]) => state === "refused"), `something is missing: ${JSON.stringify(rows)}`);
+    ok(!(await j.eval(() => window.__TAURI__.core.invoke("computer_status"))).grant, "the session of the check goes on");
+    ok(!(await j.eval(() => window.__TAURI__.core.invoke("mcp_server_status"))), "the server of the check goes on");
+    await noDialog();
+    return rows.map(([state, text]) => `${text}: ${state}`).join("; ");
+  });
+
+  // a second window has no permission of its own for computer use and MCP: it asks the main window
+  await step("Computer use from a second window", async () => {
     const known = (await pages()).map((t) => t.targetId);
     await j.run("window.new");
     const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
     const w = await attach(target.targetId);
-    await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
-    const second = await w.eval(ask);
-    console.log(JSON.stringify({ main, second }, null, 1));
-    await lastClick(w, "text=Close window");
-    await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
-    return `main: ${JSON.stringify(main)}; second: ${JSON.stringify(second)}`;
+    try {
+      await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
+      const said = await w.eval(async () => {
+        const T = window.__TAURI__;
+        const from = T.window.getCurrentWindow().label;
+        const door = new BroadcastChannel("openfini-native");
+        const out = { own: await T.core.invoke("computer_status").then(() => "allowed", String) };
+        for (const [cmd, args] of [["computer_status", {}], ["computer_screenshot", { maxPx: 640 }], ["computer_policy_set", { deny: [], allow: [] }], ["mcp_server_start", { clients: [] }]]) {
+          const id = `${from}:test-${cmd}`;
+          out[cmd] = await new Promise((done) => {
+            door.addEventListener("message", ({ data: m }) => m.id === id && m.type !== "heard" && done(m.type === "done" ? "done" : m.error));
+            door.postMessage({ type: "call", id, from, cmd, args });
+            setTimeout(() => done("no answer"), 8000);
+          });
+        }
+        door.close();
+        return out;
+      });
+      ok(/not allowed/.test(said.own), `the second window has the permission itself: ${said.own}`);
+      ok(said.computer_status === "done", `the main window does not help: ${said.computer_status}`);
+      ok(/no computer use session/.test(said.computer_screenshot), `a picture without a session: ${said.computer_screenshot}`);
+      ok(/not allowed/.test(said.computer_policy_set) && /not allowed/.test(said.mcp_server_start), `too much passes: ${JSON.stringify(said)}`);
+      await settingsPage(w, "mcp");
+      await w.click("text=Open in the main window");
+      await j.until(() => window.jt.find("text=Run the MCP server"), "the settings in the main window", 20000);
+      await noDialog();
+      await noDialog(w);
+    } finally {
+      await lastClick(w, "text=Close window");
+      await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+    }
   });
 
   await step("Private AI: source, size and license before the download", async () => {

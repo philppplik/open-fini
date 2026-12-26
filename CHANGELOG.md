@@ -6,6 +6,13 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A refused action says what helps**: when OpenFini, Windows, macOS or a rule of the computer refuses something the assistant wants to do, you see in plain words what was refused and by whom, with a button to the right place ([guide](docs/vibe-computer-use.md#when-something-is-refused)). The assistant gets the same reason and stops repeating the call.
+- **Test computer use and MCP** (*Settings ▸ Artificial intelligence ▸ Computer use* or *MCP server*) tries each step and names what is missing.
+
+### Fixed
+- **Computer use in a second window** (*New Window*, *Move Document to New Window*) failed with "not allowed by ACL". The second window now asks the main window, which keeps permission, pause and stop. A second window no longer tries to start the MCP server, and its settings page leads to the main window.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.

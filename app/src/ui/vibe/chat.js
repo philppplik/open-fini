@@ -25,6 +25,7 @@ import { createNowLine } from "./now-line.js";
 import { createQueueList } from "./queue-list.js";
 import { createStream } from "./stream-text.js";
 import { endCard, resumeCard } from "./run-end.js";
+import { refusalCard } from "./native-help.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
 
@@ -122,7 +123,7 @@ export function createChat(vs) {
 
   let msgIndex = -1; // index in session.chat.messages of the message being rendered (-1: live, not stored yet)
   registerVibeContext(vs);
-  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, t("Cancelled by you.")), describe: (call) => (call.name === "ask_user" ? t("A question for you") : vs.hub.describeTool?.(call)) });
+  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, t("Cancelled by you.")), describe: (call) => (call.name === "ask_user" ? t("A question for you") : vs.hub.describeTool?.(call)), describeRefusal: (r) => refusalCard(app, r) });
 
   // ------------------------------------------------------------ transcript
   let cur = null; // current assistant bubble { body, text, all, tail, group, thinking }
