@@ -1,0 +1,84 @@
+{
+ "kind": "log-of-one-person",
+ "note": "Numbers from the log of one person who works with free models. Not a sample. Published with consent; no texts, names, ids or times. Tasks and models differ between the groups, so the difference between versions is not an effect of the version alone.",
+ "groups": [
+  {
+   "app": "before 1.4.0-beta.3",
+   "toolsOffered": 410,
+   "runs": 7,
+   "calls": 50,
+   "failed": 9,
+   "kinds": {
+    "unknown tool": 2,
+    "unknown field": 1,
+    "other": 6
+   },
+   "ends": {
+    "error": 6,
+    "step limit": 1
+   },
+   "runsWithoutCall": 4,
+   "models": {
+    "prime-intellect/intellect-4:free": 1,
+    "~recursive/flint-latest:free": 3,
+    "liquid/lfm-3-1.7b:free": 3
+   }
+  },
+  {
+   "app": "before 1.4.0-beta.3",
+   "toolsOffered": 441,
+   "runs": 18,
+   "calls": 115,
+   "failed": 67,
+   "kinds": {
+    "list expected": 46,
+    "number expected": 4,
+    "yes or no expected": 3,
+    "object expected": 1,
+    "unknown field": 4,
+    "named something that does not exist": 2,
+    "unknown tool": 1,
+    "other": 6
+   },
+   "ends": {
+    "finished": 7,
+    "error": 5,
+    "stopped by the person": 5,
+    "step limit": 1
+   },
+   "runsWithoutCall": 9,
+   "models": {
+    "liquid/lfm-3-1.7b:free": 3,
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 13,
+    "google/gemma-4-31b-it:free": 2
+   }
+  },
+  {
+   "app": "1.4.0-beta.3",
+   "toolsOffered": 443,
+   "runs": 22,
+   "calls": 125,
+   "failed": 35,
+   "kinds": {
+    "list expected": 6,
+    "unknown field": 7,
+    "missing field": 4,
+    "named something that does not exist": 2,
+    "value not allowed": 1,
+    "other": 15
+   },
+   "ends": {
+    "finished": 7,
+    "error": 5,
+    "stopped by the person": 9,
+    "step limit": 1
+   },
+   "runsWithoutCall": 10,
+   "models": {
+    "liquid/lfm-3-1.7b:free": 5,
+    "prime-intellect/intellect-4:free": 1,
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 16
+   }
+  }
+ ]
+}

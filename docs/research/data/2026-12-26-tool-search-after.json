@@ -1,0 +1,4456 @@
+{
+ "kind": "tool-search",
+ "date": "2026-12-26T14:22:45.841Z",
+ "version": "1.4.0-beta.3",
+ "commit": "337ebf66",
+ "changed": false,
+ "list": "open",
+ "rows": [
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "all",
+   "query": "Draw a blue circle in the middle of the page.",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 3,
+   "first": [
+    "world_arrange",
+    "board_add_shape",
+    "add_shape"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "studio",
+   "query": "Draw a blue circle in the middle of the page.",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 1,
+   "first": [
+    "add_shape",
+    "add_page",
+    "set_style"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "all",
+   "query": "Zeichne einen blauen Kreis in die Mitte der Seite.",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 1,
+   "first": [
+    "add_shape",
+    "board_add_shape",
+    "slides_add_shape"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "studio",
+   "query": "Zeichne einen blauen Kreis in die Mitte der Seite.",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 1,
+   "first": [
+    "add_shape",
+    "add_page",
+    "set_style"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "all",
+   "query": "draw circle",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 3,
+   "first": [
+    "board_add_shape",
+    "board_arrange",
+    "add_shape"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "studio",
+   "query": "draw circle",
+   "any": [
+    "add_shape",
+    "add_path"
+   ],
+   "rank": 1,
+   "first": [
+    "add_shape",
+    "add_page",
+    "new_document"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "all",
+   "query": "Make the red rectangle green.",
+   "any": [
+    "set_style"
+   ],
+   "rank": 10,
+   "first": [
+    "scene_update_clips",
+    "board_update",
+    "proto_update"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make the red rectangle green.",
+   "any": [
+    "set_style"
+   ],
+   "rank": 2,
+   "first": [
+    "add_shape",
+    "set_style",
+    "apply_to_many"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach das rote Rechteck grün.",
+   "any": [
+    "set_style"
+   ],
+   "rank": null,
+   "first": [
+    "board_add_shape",
+    "add_shape",
+    "slides_add_shape"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach das rote Rechteck grün.",
+   "any": [
+    "set_style"
+   ],
+   "rank": 2,
+   "first": [
+    "add_shape",
+    "set_style",
+    "apply_to_many"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "all",
+   "query": "change color",
+   "any": [
+    "set_style"
+   ],
+   "rank": 7,
+   "first": [
+    "board_update",
+    "proto_update",
+    "scene_update_clips"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "studio",
+   "query": "change color",
+   "any": [
+    "set_style"
+   ],
+   "rank": 2,
+   "first": [
+    "convert_colors",
+    "set_style",
+    "set_color_mode"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "all",
+   "query": "Move the headline 50 pixels to the right.",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 4,
+   "first": [
+    "transform_layer_3d",
+    "add_pixel_layer",
+    "proto_move"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "studio",
+   "query": "Move the headline 50 pixels to the right.",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "transform_layers",
+    "set_style",
+    "align_layers"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "all",
+   "query": "Schieb die Überschrift 50 Pixel nach rechts.",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 6,
+   "first": [
+    "transform_layer_3d",
+    "edit_table",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schieb die Überschrift 50 Pixel nach rechts.",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "transform_layers",
+    "apply_to_many",
+    "set_style"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "all",
+   "query": "move layer",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "transform_layers",
+    "proto_move",
+    "transform_layer_3d"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "studio",
+   "query": "move layer",
+   "any": [
+    "transform_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "transform_layers",
+    "snap_layers",
+    "reorder_layers"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "all",
+   "query": "Delete the photo.",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "proto_delete",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "studio",
+   "query": "Delete the photo.",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "checkpoint",
+    "fix_design_issues"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "all",
+   "query": "Lösch das Foto.",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "proto_delete",
+    "remove_background"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "studio",
+   "query": "Lösch das Foto.",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "checkpoint",
+    "align_layers"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "all",
+   "query": "delete layer",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "proto_delete",
+    "remove_background"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "studio",
+   "query": "delete layer",
+   "any": [
+    "delete_layers"
+   ],
+   "rank": 1,
+   "first": [
+    "delete_layers",
+    "align_layers",
+    "boolean_layers"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "all",
+   "query": "Write “Summer party” at the top of the page.",
+   "any": [
+    "add_text"
+   ],
+   "rank": null,
+   "first": [
+    "write_file",
+    "proto_write_html",
+    "insert_html"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "en",
+   "scope": "studio",
+   "query": "Write “Summer party” at the top of the page.",
+   "any": [
+    "add_text"
+   ],
+   "rank": 3,
+   "first": [
+    "add_shape",
+    "add_comment",
+    "add_text"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "all",
+   "query": "Schreib „Sommerfest“ oben auf die Seite.",
+   "any": [
+    "add_text"
+   ],
+   "rank": 5,
+   "first": [
+    "office_set_page_setup",
+    "office_new_document",
+    "office_read_document"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schreib „Sommerfest“ oben auf die Seite.",
+   "any": [
+    "add_text"
+   ],
+   "rank": 1,
+   "first": [
+    "add_text",
+    "add_page",
+    "describe_document_pages"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "all",
+   "query": "write text",
+   "any": [
+    "add_text"
+   ],
+   "rank": 1,
+   "first": [
+    "add_text",
+    "board_add_text",
+    "write_file"
+   ]
+  },
+  {
+   "studio": "vector",
+   "form": "words",
+   "scope": "studio",
+   "query": "write text",
+   "any": [
+    "add_text"
+   ],
+   "rank": 1,
+   "first": [
+    "add_text",
+    "add_path",
+    "add_shape"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "all",
+   "query": "Make the photo brighter.",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "get_histogram"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make the photo brighter.",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach das Foto heller.",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "get_histogram"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach das Foto heller.",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "get_histogram"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "all",
+   "query": "brighten photo",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "get_histogram"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "studio",
+   "query": "brighten photo",
+   "any": [
+    "apply_adjustment",
+    "auto_correct_suggestion"
+   ],
+   "rank": 1,
+   "first": [
+    "auto_correct_suggestion",
+    "apply_adjustment",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "all",
+   "query": "Cut out the background of the photo.",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 3,
+   "first": [
+    "crop_image",
+    "scene_cut_transcript",
+    "remove_background"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "studio",
+   "query": "Cut out the background of the photo.",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 3,
+   "first": [
+    "crop_image",
+    "trim_edges",
+    "remove_background"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "all",
+   "query": "Stell das Motiv frei, der Hintergrund soll weg.",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 1,
+   "first": [
+    "remove_background",
+    "select_subject",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "studio",
+   "query": "Stell das Motiv frei, der Hintergrund soll weg.",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 1,
+   "first": [
+    "remove_background",
+    "select_subject",
+    "select_area"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "all",
+   "query": "cut out background",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 5,
+   "first": [
+    "trim_edges",
+    "crop_image",
+    "scene_cut_transcript"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "studio",
+   "query": "cut out background",
+   "any": [
+    "remove_background"
+   ],
+   "rank": 3,
+   "first": [
+    "trim_edges",
+    "crop_image",
+    "remove_background"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "all",
+   "query": "Crop the photo to a square.",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "add_shape",
+    "screenshot_layers"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "studio",
+   "query": "Crop the photo to a square.",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "screenshot_layers",
+    "trim_edges"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "all",
+   "query": "Schneid das Foto quadratisch zu.",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "scene_reframe",
+    "trim_edges"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schneid das Foto quadratisch zu.",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "trim_edges",
+    "screenshot_layers"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "all",
+   "query": "crop square",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "trim_edges",
+    "add_shape"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "studio",
+   "query": "crop square",
+   "any": [
+    "crop_image"
+   ],
+   "rank": 1,
+   "first": [
+    "crop_image",
+    "trim_edges",
+    "select_area"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "all",
+   "query": "Scale the picture down to 800 pixels wide.",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "add_pixel_layer",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "studio",
+   "query": "Scale the picture down to 800 pixels wide.",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "type_scale",
+    "add_pixel_layer"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "all",
+   "query": "Verkleinere das Bild auf 800 Pixel Breite.",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "add_pixel_layer",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "studio",
+   "query": "Verkleinere das Bild auf 800 Pixel Breite.",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "add_pixel_layer",
+    "edit_pixels"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "all",
+   "query": "scale picture",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "transform_layers",
+    "scene_parent"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "studio",
+   "query": "scale picture",
+   "any": [
+    "resize_image"
+   ],
+   "rank": 1,
+   "first": [
+    "resize_image",
+    "type_scale",
+    "transform_layer_3d"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "all",
+   "query": "Turn the photo into black and white.",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 2,
+   "first": [
+    "rotate_image",
+    "apply_adjustment",
+    "proto_styles"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "en",
+   "scope": "studio",
+   "query": "Turn the photo into black and white.",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 3,
+   "first": [
+    "rotate_image",
+    "apply_to_many",
+    "apply_adjustment"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach das Foto schwarzweiß.",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 1,
+   "first": [
+    "apply_adjustment",
+    "slides_add_image",
+    "scene_add_layer"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach das Foto schwarzweiß.",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 1,
+   "first": [
+    "apply_adjustment",
+    "crop_image",
+    "resize_image"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "all",
+   "query": "black and white",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 2,
+   "first": [
+    "proto_styles",
+    "apply_adjustment",
+    "set_style"
+   ]
+  },
+  {
+   "studio": "pixel",
+   "form": "words",
+   "scope": "studio",
+   "query": "black and white",
+   "any": [
+    "apply_adjustment"
+   ],
+   "rank": 1,
+   "first": [
+    "apply_adjustment",
+    "content_aware_fill",
+    "apply_to_many"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a table with 3 columns and 4 rows.",
+   "any": [
+    "add_table"
+   ],
+   "rank": 2,
+   "first": [
+    "board_add_table",
+    "add_table",
+    "edit_table"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a table with 3 columns and 4 rows.",
+   "any": [
+    "add_table"
+   ],
+   "rank": 1,
+   "first": [
+    "add_table",
+    "edit_table",
+    "add_chart"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "all",
+   "query": "Füg eine Tabelle mit 3 Spalten und 4 Zeilen ein.",
+   "any": [
+    "add_table"
+   ],
+   "rank": 5,
+   "first": [
+    "sheet_add_sparkline",
+    "sheet_add_chart",
+    "edit_table"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "studio",
+   "query": "Füg eine Tabelle mit 3 Spalten und 4 Zeilen ein.",
+   "any": [
+    "add_table"
+   ],
+   "rank": 2,
+   "first": [
+    "edit_table",
+    "add_table",
+    "add_chart"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "all",
+   "query": "insert table",
+   "any": [
+    "add_table"
+   ],
+   "rank": 6,
+   "first": [
+    "office_insert_table",
+    "latex_insert_table",
+    "office_insert_styled_table"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "studio",
+   "query": "insert table",
+   "any": [
+    "add_table"
+   ],
+   "rank": 1,
+   "first": [
+    "add_table",
+    "edit_table",
+    "list_tables"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "all",
+   "query": "Put a page number on every page.",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "office_set_page_setup",
+    "slides_set_footer"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "studio",
+   "query": "Put a page number on every page.",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "layout_page_list",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "all",
+   "query": "Setz auf jede Seite eine Seitenzahl.",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "layout_page_list",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "studio",
+   "query": "Setz auf jede Seite eine Seitenzahl.",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "layout_page_list",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "all",
+   "query": "page numbers",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "office_set_page_setup",
+    "slides_set_footer"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "studio",
+   "query": "page numbers",
+   "any": [
+    "layout_master"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_master",
+    "layout_page_list",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "all",
+   "query": "Add two more pages at the end.",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_page",
+    "board_add_connector",
+    "office_new_document"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add two more pages at the end.",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_page",
+    "add_page",
+    "add_chart"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "all",
+   "query": "Häng am Ende noch zwei Seiten an.",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_page",
+    "layout_page_list",
+    "reorder_pages"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "studio",
+   "query": "Häng am Ende noch zwei Seiten an.",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_page",
+    "layout_page_list",
+    "layout_master"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "all",
+   "query": "new page",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "layout_page",
+    "add_page",
+    "layout_master"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "studio",
+   "query": "new page",
+   "any": [
+    "layout_page",
+    "add_page"
+   ],
+   "rank": 1,
+   "first": [
+    "add_page",
+    "layout_page",
+    "layout_master"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "all",
+   "query": "Check if this is ready for the print shop.",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "world_lint",
+    "world_export"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "en",
+   "scope": "studio",
+   "query": "Check if this is ready for the print shop.",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "set_color_mode",
+    "convert_colors"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "all",
+   "query": "Prüf, ob das druckfertig ist.",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "world_lint",
+    "preflight_site"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "de",
+   "scope": "studio",
+   "query": "Prüf, ob das druckfertig ist.",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "lint_design",
+    "convert_colors"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "all",
+   "query": "ready to print",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "world_export",
+    "convert_colors"
+   ]
+  },
+  {
+   "studio": "layout",
+   "form": "words",
+   "scope": "studio",
+   "query": "ready to print",
+   "any": [
+    "preflight_pdf",
+    "lint_design"
+   ],
+   "rank": 1,
+   "first": [
+    "preflight_pdf",
+    "set_color_mode",
+    "convert_colors"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "all",
+   "query": "Change the page title in index.html to Bakery.",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": 5,
+   "first": [
+    "layout_master",
+    "office_set_page_setup",
+    "insert_html"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "studio",
+   "query": "Change the page title in index.html to Bakery.",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": 2,
+   "first": [
+    "insert_html",
+    "set_page_meta",
+    "find_replace"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "all",
+   "query": "Ändere den Seitentitel in index.html auf Bäckerei.",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": null,
+   "first": [
+    "layout_page",
+    "reorder_pages",
+    "office_insert_toc"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "studio",
+   "query": "Ändere den Seitentitel in index.html auf Bäckerei.",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": 2,
+   "first": [
+    "insert_html",
+    "set_page_meta",
+    "show_page"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "all",
+   "query": "change title",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": null,
+   "first": [
+    "office_update_style",
+    "set_style",
+    "board_update"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "studio",
+   "query": "change title",
+   "any": [
+    "edit_file",
+    "set_page_meta",
+    "apply_patch",
+    "write_file"
+   ],
+   "rank": 1,
+   "first": [
+    "set_page_meta",
+    "set_element_style",
+    "find_replace"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "all",
+   "query": "Show me what is in style.css.",
+   "any": [
+    "read_file"
+   ],
+   "rank": null,
+   "first": [
+    "set_element_style",
+    "list_effects",
+    "get_viewport"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "studio",
+   "query": "Show me what is in style.css.",
+   "any": [
+    "read_file"
+   ],
+   "rank": null,
+   "first": [
+    "set_element_style",
+    "get_viewport",
+    "set_viewport"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "all",
+   "query": "Zeig mir, was in style.css steht.",
+   "any": [
+    "read_file"
+   ],
+   "rank": null,
+   "first": [
+    "set_element_style",
+    "list_effects",
+    "get_viewport"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "studio",
+   "query": "Zeig mir, was in style.css steht.",
+   "any": [
+    "read_file"
+   ],
+   "rank": null,
+   "first": [
+    "set_element_style",
+    "get_viewport",
+    "set_viewport"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "all",
+   "query": "open file",
+   "any": [
+    "read_file"
+   ],
+   "rank": 1,
+   "first": [
+    "read_file",
+    "file_search",
+    "get_import_report"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "studio",
+   "query": "open file",
+   "any": [
+    "read_file"
+   ],
+   "rank": 1,
+   "first": [
+    "read_file",
+    "file_search",
+    "get_import_report"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "all",
+   "query": "Create a new file about.html.",
+   "any": [
+    "write_file"
+   ],
+   "rank": 3,
+   "first": [
+    "create_website",
+    "insert_html",
+    "write_file"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "studio",
+   "query": "Create a new file about.html.",
+   "any": [
+    "write_file"
+   ],
+   "rank": 3,
+   "first": [
+    "create_website",
+    "insert_html",
+    "write_file"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "all",
+   "query": "Leg eine neue Datei about.html an.",
+   "any": [
+    "write_file"
+   ],
+   "rank": 1,
+   "first": [
+    "write_file",
+    "proto_write_html",
+    "file_search"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "studio",
+   "query": "Leg eine neue Datei about.html an.",
+   "any": [
+    "write_file"
+   ],
+   "rank": 1,
+   "first": [
+    "write_file",
+    "insert_html",
+    "file_search"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "all",
+   "query": "new file",
+   "any": [
+    "write_file"
+   ],
+   "rank": 1,
+   "first": [
+    "write_file",
+    "office_new",
+    "edit_file"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "studio",
+   "query": "new file",
+   "any": [
+    "write_file"
+   ],
+   "rank": 1,
+   "first": [
+    "write_file",
+    "edit_file",
+    "create_website"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "all",
+   "query": "Are there errors on my website?",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 1,
+   "first": [
+    "check_problems",
+    "create_website",
+    "latex_fix_errors"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "en",
+   "scope": "studio",
+   "query": "Are there errors on my website?",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 1,
+   "first": [
+    "check_problems",
+    "lint_design",
+    "latex_fix_errors"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "all",
+   "query": "Gibt es Fehler auf meiner Webseite?",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 1,
+   "first": [
+    "check_problems",
+    "world_lint",
+    "insert_html"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "de",
+   "scope": "studio",
+   "query": "Gibt es Fehler auf meiner Webseite?",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 1,
+   "first": [
+    "check_problems",
+    "lint_design",
+    "show_page"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "all",
+   "query": "find errors",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 7,
+   "first": [
+    "world_lint",
+    "find_replace",
+    "office_find"
+   ]
+  },
+  {
+   "studio": "code",
+   "form": "words",
+   "scope": "studio",
+   "query": "find errors",
+   "any": [
+    "check_problems",
+    "preflight_site"
+   ],
+   "rank": 6,
+   "first": [
+    "find_replace",
+    "latex_fix_errors",
+    "search_assets"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "all",
+   "query": "Replace the word client with customer everywhere.",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 1,
+   "first": [
+    "office_replace_text",
+    "office_set_style",
+    "find_replace"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "studio",
+   "query": "Replace the word client with customer everywhere.",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 1,
+   "first": [
+    "office_replace_text",
+    "find_replace",
+    "office_set_style"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "all",
+   "query": "Ersetz überall das Wort Klient durch Kunde.",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 1,
+   "first": [
+    "office_replace_text",
+    "find_replace",
+    "edit_file"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "studio",
+   "query": "Ersetz überall das Wort Klient durch Kunde.",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 1,
+   "first": [
+    "office_replace_text",
+    "find_replace",
+    "office_rewrite_section"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "all",
+   "query": "find and replace",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 2,
+   "first": [
+    "find_replace",
+    "office_replace_text",
+    "office_find"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "studio",
+   "query": "find and replace",
+   "any": [
+    "office_replace_text"
+   ],
+   "rank": 2,
+   "first": [
+    "find_replace",
+    "office_replace_text",
+    "office_find"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a table with 2 columns after the results.",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 8,
+   "first": [
+    "sheet_read_range",
+    "add_table",
+    "board_add_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a table with 2 columns after the results.",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 2,
+   "first": [
+    "office_tables_to_sheet",
+    "office_insert_table",
+    "office_insert_styled_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "all",
+   "query": "Füg nach den Ergebnissen eine Tabelle mit 2 Spalten ein.",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 4,
+   "first": [
+    "sheet_add_chart",
+    "sheet_add_sparkline",
+    "add_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "studio",
+   "query": "Füg nach den Ergebnissen eine Tabelle mit 2 Spalten ein.",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_table",
+    "office_tables_to_sheet",
+    "office_insert_styled_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "all",
+   "query": "insert table",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_table",
+    "latex_insert_table",
+    "office_insert_styled_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "studio",
+   "query": "insert table",
+   "any": [
+    "office_insert_table",
+    "office_insert_blocks",
+    "office_insert_styled_table"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_table",
+    "office_insert_styled_table",
+    "office_insert_toc"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "all",
+   "query": "Insert a table of contents.",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "office_insert_table",
+    "latex_insert_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "studio",
+   "query": "Insert a table of contents.",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "office_insert_table",
+    "office_insert_styled_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "all",
+   "query": "Füg ein Inhaltsverzeichnis ein.",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "add_page",
+    "office_new_document"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "studio",
+   "query": "Füg ein Inhaltsverzeichnis ein.",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "add_page",
+    "office_new_document"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "all",
+   "query": "table of contents",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "sheet_read_range",
+    "read_table"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "studio",
+   "query": "table of contents",
+   "any": [
+    "office_insert_toc"
+   ],
+   "rank": 1,
+   "first": [
+    "office_insert_toc",
+    "office_insert_table",
+    "office_table_edit"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "all",
+   "query": "Turn on track changes.",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "world_edit",
+    "scene_track"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "studio",
+   "query": "Turn on track changes.",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "find_replace",
+    "office_update_style"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "all",
+   "query": "Schalt die Änderungsverfolgung ein.",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "scene_track",
+    "set_style"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schalt die Änderungsverfolgung ein.",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "office_set_page_setup",
+    "office_design_info"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "all",
+   "query": "record changes",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "board_update",
+    "proto_update"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "studio",
+   "query": "record changes",
+   "any": [
+    "office_track_changes"
+   ],
+   "rank": 1,
+   "first": [
+    "office_track_changes",
+    "office_replace_text",
+    "find_replace"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "all",
+   "query": "Use landscape pages.",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 1,
+   "first": [
+    "office_set_page_setup",
+    "sheet_page_setup",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "en",
+   "scope": "studio",
+   "query": "Use landscape pages.",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 1,
+   "first": [
+    "office_set_page_setup",
+    "office_new_document",
+    "describe_page"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "all",
+   "query": "Stell die Seiten auf Querformat.",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 1,
+   "first": [
+    "office_set_page_setup",
+    "sheet_page_setup",
+    "layout_page"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "de",
+   "scope": "studio",
+   "query": "Stell die Seiten auf Querformat.",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 1,
+   "first": [
+    "office_set_page_setup",
+    "describe_page",
+    "add_page"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "all",
+   "query": "landscape page",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 2,
+   "first": [
+    "sheet_page_setup",
+    "office_set_page_setup",
+    "layout_master"
+   ]
+  },
+  {
+   "studio": "document",
+   "form": "words",
+   "scope": "studio",
+   "query": "landscape page",
+   "any": [
+    "office_set_page_setup"
+   ],
+   "rank": 1,
+   "first": [
+    "office_set_page_setup",
+    "describe_page",
+    "add_page"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "all",
+   "query": "Add up the amounts in B11.",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_set_formula",
+    "add_text",
+    "board_add_text"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add up the amounts in B11.",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 6,
+   "first": [
+    "add_page",
+    "sheet_add_chart",
+    "sheet_add_rule"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "all",
+   "query": "Rechne in B11 die Beträge zusammen.",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_set_formula",
+    "board_add_math",
+    "edit_table"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "studio",
+   "query": "Rechne in B11 die Beträge zusammen.",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_set_formula",
+    "sheet_define_name",
+    "sheet_read_range"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "all",
+   "query": "sum column",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_set_formula",
+    "edit_table",
+    "grid_layout"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "studio",
+   "query": "sum column",
+   "any": [
+    "sheet_set_formula",
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_set_formula",
+    "grid_layout",
+    "column_grid"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "all",
+   "query": "Make a bar chart of the budget.",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 4,
+   "first": [
+    "slides_refresh_charts",
+    "add_chart",
+    "board_add_chart"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make a bar chart of the budget.",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_add_chart",
+    "sheet_chart_data",
+    "sheet_add_sparkline"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach ein Balkendiagramm aus dem Budget.",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 4,
+   "first": [
+    "world_lint",
+    "add_chart",
+    "board_add_chart"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach ein Balkendiagramm aus dem Budget.",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_add_chart",
+    "sheet_chart_data",
+    "sheet_add_sparkline"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "all",
+   "query": "bar chart",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 4,
+   "first": [
+    "slides_refresh_charts",
+    "add_chart",
+    "board_add_chart"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "studio",
+   "query": "bar chart",
+   "any": [
+    "sheet_add_chart"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_add_chart",
+    "sheet_chart_data",
+    "sheet_add_sparkline"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "all",
+   "query": "Show column B in euros.",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 3,
+   "first": [
+    "edit_table",
+    "sheet_add_sparkline",
+    "sheet_format"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "studio",
+   "query": "Show column B in euros.",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 2,
+   "first": [
+    "grid_layout",
+    "sheet_format",
+    "sheet_add_sparkline"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "all",
+   "query": "Zeig Spalte B in Euro an.",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 7,
+   "first": [
+    "edit_table",
+    "sheet_add_sparkline",
+    "grid_layout"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "studio",
+   "query": "Zeig Spalte B in Euro an.",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 5,
+   "first": [
+    "grid_layout",
+    "sheet_add_sparkline",
+    "column_grid"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "all",
+   "query": "currency",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_format",
+    "office_formats",
+    "office_apply_format"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "studio",
+   "query": "currency",
+   "any": [
+    "sheet_format"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_format",
+    "sheet_format_table",
+    "sheet_read_range"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "all",
+   "query": "Write “Rent” into cell A11.",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_write_range",
+    "write_file",
+    "proto_write_html"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "en",
+   "scope": "studio",
+   "query": "Write “Rent” into cell A11.",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_write_range",
+    "sheet_add_sparkline",
+    "sheet_read_range"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "all",
+   "query": "Schreib „Miete“ in Zelle A11.",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_write_range",
+    "write_file",
+    "proto_write_html"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schreib „Miete“ in Zelle A11.",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_write_range",
+    "sheet_add_sparkline",
+    "sheet_add_chart"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "all",
+   "query": "fill cell",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 3,
+   "first": [
+    "content_aware_fill",
+    "scene_remove_silences",
+    "sheet_write_range"
+   ]
+  },
+  {
+   "studio": "sheet",
+   "form": "words",
+   "scope": "studio",
+   "query": "fill cell",
+   "any": [
+    "sheet_write_range"
+   ],
+   "rank": 1,
+   "first": [
+    "sheet_write_range",
+    "convert_colors",
+    "sheet_set_formula"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a slide with the title Team.",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_add_slide",
+    "slides_set_text",
+    "slides_insert_chart"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a slide with the title Team.",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_add_slide",
+    "slides_set_text",
+    "slides_insert_chart"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "all",
+   "query": "Füg eine Folie mit dem Titel Team ein.",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 3,
+   "first": [
+    "slides_insert_chart",
+    "scene_lower_third",
+    "slides_add_slide"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "studio",
+   "query": "Füg eine Folie mit dem Titel Team ein.",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 2,
+   "first": [
+    "slides_insert_chart",
+    "slides_add_slide",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "all",
+   "query": "new slide",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 2,
+   "first": [
+    "slides_insert_chart",
+    "slides_add_slide",
+    "slides_reorder"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "studio",
+   "query": "new slide",
+   "any": [
+    "slides_add_slide"
+   ],
+   "rank": 4,
+   "first": [
+    "slides_insert_chart",
+    "slides_reorder",
+    "add_page"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "all",
+   "query": "Write speaker notes for slide 1: welcome everyone.",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "slides_describe",
+    "slides_add_slide"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "studio",
+   "query": "Write speaker notes for slide 1: welcome everyone.",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "slides_describe",
+    "slides_add_slide"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "all",
+   "query": "Schreib Notizen für Folie 1: alle begrüßen.",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "slides_add_slide",
+    "office_document_to_slides"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schreib Notizen für Folie 1: alle begrüßen.",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "slides_add_slide",
+    "slides_add_shape"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "all",
+   "query": "speaker notes",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "add_table",
+    "slides_describe"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "studio",
+   "query": "speaker notes",
+   "any": [
+    "slides_set_notes"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_set_notes",
+    "slides_describe",
+    "preflight_pdf"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "all",
+   "query": "Move slide 5 to the second position.",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 2,
+   "first": [
+    "scene_move_clips",
+    "slides_reorder",
+    "proto_move"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "studio",
+   "query": "Move slide 5 to the second position.",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_reorder",
+    "slides_apply_layout",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "all",
+   "query": "Schieb Folie 5 an die zweite Stelle.",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_reorder",
+    "slides_apply_layout",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schieb Folie 5 an die zweite Stelle.",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_reorder",
+    "slides_apply_layout",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "all",
+   "query": "move slide",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_reorder",
+    "slides_apply_layout",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "studio",
+   "query": "move slide",
+   "any": [
+    "slides_reorder"
+   ],
+   "rank": 2,
+   "first": [
+    "slides_apply_layout",
+    "slides_reorder",
+    "slides_set_text"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "all",
+   "query": "Give the presentation a dark look.",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_apply_design",
+    "slides_apply_theme",
+    "office_apply_design"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "en",
+   "scope": "studio",
+   "query": "Give the presentation a dark look.",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_apply_design",
+    "slides_apply_theme",
+    "slides_describe"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "all",
+   "query": "Gib der Präsentation ein dunkles Design.",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_apply_design",
+    "slides_apply_theme",
+    "office_document_to_slides"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "de",
+   "scope": "studio",
+   "query": "Gib der Präsentation ein dunkles Design.",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_apply_design",
+    "slides_apply_theme",
+    "slides_describe"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "all",
+   "query": "dark design",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 3,
+   "first": [
+    "office_apply_design",
+    "proto_design_system",
+    "slides_apply_design"
+   ]
+  },
+  {
+   "studio": "slides",
+   "form": "words",
+   "scope": "studio",
+   "query": "dark design",
+   "any": [
+    "slides_apply_theme",
+    "slides_apply_design",
+    "slides_edit_master"
+   ],
+   "rank": 1,
+   "first": [
+    "slides_apply_design",
+    "lint_design",
+    "fix_design_issues"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a yellow note that says Budget.",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "board_add_shape",
+    "board_add_table"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a yellow note that says Budget.",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "board_add_shape",
+    "add_comment"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "all",
+   "query": "Kleb einen gelben Zettel mit „Budget“ hin.",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "world_lint",
+    "board_update"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "studio",
+   "query": "Kleb einen gelben Zettel mit „Budget“ hin.",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "board_page",
+    "board_update"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "all",
+   "query": "sticky note",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "board_add_comment",
+    "office_board_to_document"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "studio",
+   "query": "sticky note",
+   "any": [
+    "board_add_sticky"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_sticky",
+    "board_add_comment",
+    "board_arrange"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "all",
+   "query": "Connect the idea with the plan.",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 2,
+   "first": [
+    "run_plan",
+    "board_add_connector",
+    "board_delete"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "studio",
+   "query": "Connect the idea with the plan.",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 2,
+   "first": [
+    "run_plan",
+    "board_add_connector",
+    "board_delete"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "all",
+   "query": "Verbinde die Idee mit dem Plan.",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 2,
+   "first": [
+    "run_plan",
+    "board_add_connector",
+    "board_delete"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "studio",
+   "query": "Verbinde die Idee mit dem Plan.",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 2,
+   "first": [
+    "run_plan",
+    "board_add_connector",
+    "board_delete"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "all",
+   "query": "connect with arrow",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_connector",
+    "board_delete",
+    "board_arrange"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "studio",
+   "query": "connect with arrow",
+   "any": [
+    "board_add_connector"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_connector",
+    "board_delete",
+    "board_add_diagram"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "all",
+   "query": "Draw a flow chart: order, pay, ship.",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "board_add_chart",
+    "slides_insert_chart"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "studio",
+   "query": "Draw a flow chart: order, pay, ship.",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "board_add_chart",
+    "board_arrange"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "all",
+   "query": "Zeichne einen Ablauf: bestellen, zahlen, versenden.",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "layout_page",
+    "slides_reorder"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "studio",
+   "query": "Zeichne einen Ablauf: bestellen, zahlen, versenden.",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "add_page",
+    "board_add_chart"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "all",
+   "query": "flow chart",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "slides_refresh_charts",
+    "add_chart"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "studio",
+   "query": "flow chart",
+   "any": [
+    "board_add_diagram"
+   ],
+   "rank": 1,
+   "first": [
+    "board_add_diagram",
+    "board_add_chart",
+    "board_arrange"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "all",
+   "query": "Remove the note “Idea”.",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 2,
+   "first": [
+    "content_aware_fill",
+    "board_delete",
+    "board_add_sticky"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "en",
+   "scope": "studio",
+   "query": "Remove the note “Idea”.",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 1,
+   "first": [
+    "board_delete",
+    "board_add_sticky",
+    "board_import"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "all",
+   "query": "Lösch den Zettel „Idee“.",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 1,
+   "first": [
+    "board_delete",
+    "board_add_sticky",
+    "board_page"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "de",
+   "scope": "studio",
+   "query": "Lösch den Zettel „Idee“.",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 1,
+   "first": [
+    "board_delete",
+    "board_add_sticky",
+    "board_page"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "all",
+   "query": "remove note",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 2,
+   "first": [
+    "content_aware_fill",
+    "board_delete",
+    "board_add_sticky"
+   ]
+  },
+  {
+   "studio": "board",
+   "form": "words",
+   "scope": "studio",
+   "query": "remove note",
+   "any": [
+    "board_delete"
+   ],
+   "rank": 1,
+   "first": [
+    "board_delete",
+    "board_add_sticky",
+    "board_import"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "all",
+   "query": "Cut off the first two seconds of the clip.",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_split",
+    "scene_move_clips"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "studio",
+   "query": "Cut off the first two seconds of the clip.",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_split",
+    "scene_cut_transcript"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "all",
+   "query": "Schneid die ersten zwei Sekunden vom Clip ab.",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_split",
+    "scene_update_clips"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "studio",
+   "query": "Schneid die ersten zwei Sekunden vom Clip ab.",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_split",
+    "scene_update_clips"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "all",
+   "query": "shorten clip",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_reframe",
+    "scene_update_clips"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "studio",
+   "query": "shorten clip",
+   "any": [
+    "scene_trim_clip"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_trim_clip",
+    "scene_reframe",
+    "scene_set_format"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "all",
+   "query": "Put the title Holiday at the beginning.",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_title",
+    "office_set_style",
+    "office_apply_design"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "studio",
+   "query": "Put the title Holiday at the beginning.",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_title",
+    "scene_new",
+    "scene_highlight_reel"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "all",
+   "query": "Setz an den Anfang den Titel Urlaub.",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 2,
+   "first": [
+    "scene_lower_third",
+    "scene_title",
+    "office_set_style"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "studio",
+   "query": "Setz an den Anfang den Titel Urlaub.",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_title",
+    "scene_lower_third",
+    "scene_new"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "all",
+   "query": "opening title",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_title",
+    "office_set_style",
+    "office_apply_design"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "studio",
+   "query": "opening title",
+   "any": [
+    "scene_title",
+    "scene_add_layer"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_title",
+    "scene_new",
+    "get_import_report"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "all",
+   "query": "Make the music quieter.",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_remove_silences",
+    "scene_beat_cuts"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make the music quieter.",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_remove_silences",
+    "scene_beat_cuts"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach die Musik leiser.",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_analyze_audio",
+    "scene_animate_with_sound"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach die Musik leiser.",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_analyze_audio",
+    "scene_animate_with_sound"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "all",
+   "query": "music volume",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_beat_cuts",
+    "scene_analyze_audio"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "studio",
+   "query": "music volume",
+   "any": [
+    "scene_audio",
+    "scene_update_clips"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_audio",
+    "scene_beat_cuts",
+    "scene_analyze_audio"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "all",
+   "query": "Play the clip twice as fast.",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "scene_keyframe_edit"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "studio",
+   "query": "Play the clip twice as fast.",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "scene_keyframe_edit"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach den Clip doppelt so schnell.",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "world_to_scene"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach den Clip doppelt so schnell.",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "scene_place_media"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "all",
+   "query": "faster clip",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "scene_place_media"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "studio",
+   "query": "faster clip",
+   "any": [
+    "scene_set_speed"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_set_speed",
+    "scene_clip_time",
+    "scene_place_media"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "all",
+   "query": "Add subtitles.",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 2,
+   "first": [
+    "office_insert_caption",
+    "scene_auto_captions",
+    "scene_captions"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add subtitles.",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_auto_captions",
+    "scene_captions",
+    "scene_captions_export"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "all",
+   "query": "Füg Untertitel hinzu.",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 2,
+   "first": [
+    "office_insert_caption",
+    "scene_auto_captions",
+    "scene_captions"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "de",
+   "scope": "studio",
+   "query": "Füg Untertitel hinzu.",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_auto_captions",
+    "scene_captions",
+    "add_page"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "all",
+   "query": "subtitles",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_auto_captions",
+    "scene_captions",
+    "office_insert_caption"
+   ]
+  },
+  {
+   "studio": "scene",
+   "form": "words",
+   "scope": "studio",
+   "query": "subtitles",
+   "any": [
+    "scene_captions",
+    "scene_auto_captions",
+    "scene_transcribe"
+   ],
+   "rank": 1,
+   "first": [
+    "scene_auto_captions",
+    "scene_captions",
+    "scene_captions_export"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a login button below the buy button.",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 5,
+   "first": [
+    "proto_component",
+    "world_create",
+    "scene_add_layer"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a login button below the buy button.",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 3,
+   "first": [
+    "add_page",
+    "add_comment",
+    "proto_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "all",
+   "query": "Setz unter den Kaufen-Knopf einen Knopf zum Anmelden.",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 3,
+   "first": [
+    "proto_component",
+    "make_component",
+    "proto_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "studio",
+   "query": "Setz unter den Kaufen-Knopf einen Knopf zum Anmelden.",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 2,
+   "first": [
+    "proto_component",
+    "proto_create",
+    "make_component"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "all",
+   "query": "add button",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 4,
+   "first": [
+    "proto_component",
+    "world_create",
+    "create_website"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "studio",
+   "query": "add button",
+   "any": [
+    "proto_create",
+    "proto_write_html",
+    "proto_duplicate"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_create",
+    "proto_component",
+    "add_page"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "all",
+   "query": "Make the button red.",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 2,
+   "first": [
+    "make_component",
+    "proto_update",
+    "proto_component"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make the button red.",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_update",
+    "make_component",
+    "proto_styles"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach den Knopf rot.",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_update",
+    "make_component",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach den Knopf rot.",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_update",
+    "proto_styles",
+    "proto_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "all",
+   "query": "button color",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 3,
+   "first": [
+    "convert_colors",
+    "make_component",
+    "proto_update"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "studio",
+   "query": "button color",
+   "any": [
+    "proto_update",
+    "proto_restyle"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_update",
+    "convert_colors",
+    "make_component"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "all",
+   "query": "When I tap the button, go to the next screen.",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_create",
+    "proto_component"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "studio",
+   "query": "When I tap the button, go to the next screen.",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_create",
+    "proto_component"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "all",
+   "query": "Wenn ich auf den Knopf tippe, soll der nächste Bildschirm kommen.",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_component",
+    "proto_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "studio",
+   "query": "Wenn ich auf den Knopf tippe, soll der nächste Bildschirm kommen.",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_component",
+    "proto_create"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "all",
+   "query": "link screens",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_code_link",
+    "proto_generate_code"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "studio",
+   "query": "link screens",
+   "any": [
+    "proto_interaction"
+   ],
+   "rank": 1,
+   "first": [
+    "proto_interaction",
+    "proto_code_link",
+    "proto_generate_code"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "all",
+   "query": "Can everyone read these colors?",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": null,
+   "first": [
+    "convert_colors",
+    "set_color_mode",
+    "import_palette_from_text"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "en",
+   "scope": "studio",
+   "query": "Can everyone read these colors?",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": null,
+   "first": [
+    "convert_colors",
+    "set_color_mode",
+    "import_palette_from_text"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "all",
+   "query": "Kann man diese Farben gut lesen?",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": 7,
+   "first": [
+    "make_palette",
+    "office_check_accessibility",
+    "office_update_style"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "de",
+   "scope": "studio",
+   "query": "Kann man diese Farben gut lesen?",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": 4,
+   "first": [
+    "make_palette",
+    "proto_update",
+    "export_palette"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "all",
+   "query": "check contrast",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": 4,
+   "first": [
+    "office_check_accessibility",
+    "world_lint",
+    "lint_design"
+   ]
+  },
+  {
+   "studio": "proto",
+   "form": "words",
+   "scope": "studio",
+   "query": "check contrast",
+   "any": [
+    "proto_lint",
+    "proto_a11y"
+   ],
+   "rank": 2,
+   "first": [
+    "lint_design",
+    "proto_lint",
+    "fix_design_issues"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "all",
+   "query": "Add a wooden table.",
+   "any": [
+    "world_create"
+   ],
+   "rank": 6,
+   "first": [
+    "add_table",
+    "sheet_add_sheet",
+    "board_add_table"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "studio",
+   "query": "Add a wooden table.",
+   "any": [
+    "world_create"
+   ],
+   "rank": 1,
+   "first": [
+    "world_create",
+    "world_screenshot",
+    "world_material"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "all",
+   "query": "Stell einen Holztisch hinein.",
+   "any": [
+    "world_create"
+   ],
+   "rank": 3,
+   "first": [
+    "world_material",
+    "world_materials",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "studio",
+   "query": "Stell einen Holztisch hinein.",
+   "any": [
+    "world_create"
+   ],
+   "rank": 3,
+   "first": [
+    "world_material",
+    "world_materials",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "all",
+   "query": "add object",
+   "any": [
+    "world_create"
+   ],
+   "rank": 1,
+   "first": [
+    "world_create",
+    "content_aware_fill",
+    "world_mesh"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "studio",
+   "query": "add object",
+   "any": [
+    "world_create"
+   ],
+   "rank": 1,
+   "first": [
+    "world_create",
+    "add_comment",
+    "world_mesh"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "all",
+   "query": "Make the cube shiny gold.",
+   "any": [
+    "world_material"
+   ],
+   "rank": 2,
+   "first": [
+    "world_mesh",
+    "world_material",
+    "world_materials"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "studio",
+   "query": "Make the cube shiny gold.",
+   "any": [
+    "world_material"
+   ],
+   "rank": 2,
+   "first": [
+    "world_mesh",
+    "world_material",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "all",
+   "query": "Mach den Würfel glänzend golden.",
+   "any": [
+    "world_material"
+   ],
+   "rank": 2,
+   "first": [
+    "world_mesh",
+    "world_material",
+    "world_materials"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "studio",
+   "query": "Mach den Würfel glänzend golden.",
+   "any": [
+    "world_material"
+   ],
+   "rank": 2,
+   "first": [
+    "world_mesh",
+    "world_material",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "all",
+   "query": "gold metal",
+   "any": [
+    "world_material"
+   ],
+   "rank": 1,
+   "first": [
+    "world_material",
+    "world_materials",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "studio",
+   "query": "gold metal",
+   "any": [
+    "world_material"
+   ],
+   "rank": 1,
+   "first": [
+    "world_material",
+    "world_materials",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "all",
+   "query": "Let the cube rotate slowly.",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 3,
+   "first": [
+    "world_mesh",
+    "world_edit",
+    "world_animate"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "studio",
+   "query": "Let the cube rotate slowly.",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 3,
+   "first": [
+    "world_mesh",
+    "world_edit",
+    "world_animate"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "all",
+   "query": "Lass den Würfel sich langsam drehen.",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 3,
+   "first": [
+    "world_mesh",
+    "world_edit",
+    "world_animate"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "studio",
+   "query": "Lass den Würfel sich langsam drehen.",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 3,
+   "first": [
+    "world_mesh",
+    "world_edit",
+    "world_animate"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "all",
+   "query": "spin object",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 5,
+   "first": [
+    "content_aware_fill",
+    "world_mesh",
+    "select_subject"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "studio",
+   "query": "spin object",
+   "any": [
+    "world_animate"
+   ],
+   "rank": 2,
+   "first": [
+    "world_mesh",
+    "world_animate",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "all",
+   "query": "Give me the 3D model as a GLB file.",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "en",
+   "scope": "studio",
+   "query": "Give me the 3D model as a GLB file.",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "all",
+   "query": "Gib mir das 3D-Modell als GLB-Datei.",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "de",
+   "scope": "studio",
+   "query": "Gib mir das 3D-Modell als GLB-Datei.",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "all",
+   "query": "export model",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_create"
+   ]
+  },
+  {
+   "studio": "world",
+   "form": "words",
+   "scope": "studio",
+   "query": "export model",
+   "any": [
+    "world_export"
+   ],
+   "rank": 1,
+   "first": [
+    "world_export",
+    "world_mesh",
+    "world_to_scene"
+   ]
+  }
+ ]
+}

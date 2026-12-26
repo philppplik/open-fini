@@ -23,6 +23,7 @@ const HELP = `field: tests how well an AI model works with OpenFini
   field done <run> "DONE …"                 ends the run and checks it, without telling the agent the result
   field run <task> --base-url http://127.0.0.1:8080/v1 --model name   lets a model behind an OpenAI-compatible server work
              [--repeat n] [--condition c] [--temperature 0.7] [--steps 40] [--minutes 15]
+             [--max-tokens 4096] [--extra '{"chat_template_kwargs":{"enable_thinking":false}}']
              [--allow-remote --max-cost 1.00 --price-in 0.5 --price-out 1.5 --key-env NAME]   for servers elsewhere
   field check <run> [--transcript file.jsonl]   checks a finished run again
   field report [--out file.json]            what the runs show
@@ -178,8 +179,10 @@ async function modelRun(task, o, root, seed) {
   if (o["key-env"] && !key) throw new Error(`The environment variable ${o["key-env"]} is empty.`);
   const r = await startRun({ task: task.id, root, condition: parseCondition(o.condition), seed, model: o.model, limits: { ...(o.steps && { steps: +o.steps }), ...(o.minutes && { minutes: +o.minutes }) } });
   r.info.temperature = +(o.temperature ?? 0.7);
+  if (o.extra) r.info.extra = o.extra;
   write(join(r.record, "run.json"), r.info);
   const s = await begin(r);
+  const extra = JSON.parse(o.extra || "{}"); // for example how a server switches thinking off
   const tokens = { in: 0, cached: 0, out: 0 };
   let cost = remote ? 0 : null;
   let words = "";
@@ -197,7 +200,7 @@ async function modelRun(task, o, root, seed) {
         method: "POST",
         signal: AbortSignal.timeout(Math.max(1000, end - Date.now())),
         headers: { "content-type": "application/json", ...(key && { authorization: `Bearer ${key}` }) },
-        body: JSON.stringify({ model: o.model, messages, tools, temperature: r.info.temperature, seed, max_tokens: 4096 }),
+        body: JSON.stringify({ model: o.model, messages, tools, temperature: r.info.temperature, seed, max_tokens: +(o["max-tokens"] || 4096), ...extra }),
       }).catch((e) => ({ ok: false, status: e.name === "TimeoutError" ? "time" : 0, text: async () => e.message }));
       if (!res.ok) {
         stopped = res.status === "time" ? "time" : `server: ${res.status} ${(await res.text()).slice(0, 200)}`;

@@ -7,6 +7,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export function sourceVersion() {
   const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+  if (process.env.FIELD_COMMIT) return { version, commit: process.env.FIELD_COMMIT, changed: false }; // an unpacked copy without git
   try {
     const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     // the last commit that changed the product, so that commits of the runner itself do not look like another version

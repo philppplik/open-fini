@@ -1,7 +1,7 @@
 // Measures the tool search alone, without a model: does find_tools list a needed tool among the first 1, 5 or 10 for
 // plain requests in English and German and for the few words an agent would type? Asks the real MCP server, so any later
 // search is measured the same way.
-//   node scripts/field/search.mjs [--held] [--out result.json] [--misses]
+//   node scripts/field/search.mjs [--held | --list file.json] [--out result.json] [--misses]
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -14,8 +14,8 @@ import { sourceVersion } from "./version.mjs";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 export const FORMS = ["en", "de", "words"];
 
-export async function measureSearch({ held = false } = {}) {
-  const { requests } = JSON.parse(readFileSync(here(held ? "requests-held.json" : "requests.json"), "utf8"));
+export async function measureSearch({ held = false, list = null } = {}) {
+  const { requests } = JSON.parse(readFileSync(list || here(held ? "requests-held.json" : "requests.json"), "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "ofini-field-"));
   const file = join(dir, "empty.ofini");
   execFileSync(process.execPath, [here("../../cli/ofini.mjs"), "new", "vector", file]);
@@ -44,7 +44,7 @@ export async function measureSearch({ held = false } = {}) {
           rows.push({ studio: r.studio, form, scope, query: r[form], any: r.any, rank: listed.findIndex((n) => r.any.includes(n)) + 1 || null, first: listed.slice(0, 3) });
         }
     }
-    return { kind: "tool-search", date: new Date().toISOString(), ...sourceVersion(), list: held ? "held" : "open", rows };
+    return { kind: "tool-search", date: new Date().toISOString(), ...sourceVersion(), list: list ? "fresh" : held ? "held" : "open", rows };
   } finally {
     await server.close();
     rmSync(dir, { recursive: true, force: true });
@@ -65,7 +65,8 @@ export function searchTable({ rows }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const args = process.argv.slice(2);
-  const result = await measureSearch({ held: args.includes("--held") });
+  const list = args.includes("--list") ? args[args.indexOf("--list") + 1] : null; // a list that is kept outside the repository until it is used
+  const result = await measureSearch({ held: args.includes("--held"), list });
   console.table(searchTable(result));
   if (args.includes("--misses")) for (const r of result.rows.filter((x) => !x.rank || x.rank > 5)) console.log(`${r.form}/${r.scope}  “${r.query}” needs ${r.any.join(" or ")}, got ${r.first.join(", ") || "nothing"}`);
   const out = args[args.indexOf("--out") + 1];
