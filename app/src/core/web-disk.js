@@ -183,23 +183,28 @@ export class DiskProject extends WebProject {
     return this.disk.read(f.path, LIMITS.text).then((r) => decodeFile(f.path, r.bytes)?.text ?? null, () => null);
   }
 
-  /** The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early. */
-  async peekAll(alive = () => true, limit = 64 * 1048576) {
+  /**
+   * The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early; `got(path, text)`
+   * hears of each one as soon as it is read.
+   */
+  async peekAll(alive = () => true, { limit = 64 * 1048576, got } = {}) {
     const out = new Map();
     const todo = [];
+    let next = 0;
     let n = 0;
-    for (const [p, f] of this.files) {
-      if (f.text !== undefined) out.set(p, f.text);
+    for (const p of this.paths) {
+      const f = this.files.get(p);
+      if (f.text !== undefined) out.set(p, f.text), got?.(p, f.text);
       else if (!loaded(f) && sniffable(p) && f.size <= LIMITS.text && (n += f.size) <= limit) todo.push(p);
     }
     const work = async () => {
-      while (todo.length && alive()) {
-        const p = todo.pop();
+      while (next < todo.length && alive()) {
+        const p = todo[next++];
         const text = await this.peek(p);
-        if (text != null) out.set(p, text);
+        if (text != null) out.set(p, text), got?.(p, text);
       }
     };
-    await Promise.all(Array.from({ length: PARALLEL }, work));
+    await Promise.all(Array.from({ length: 2 * PARALLEL }, work));
     return out;
   }
 
