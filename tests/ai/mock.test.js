@@ -5,6 +5,7 @@ import { createMockProvider, planForPrompt } from "../../app/src/ai/providers/mo
 import { runAgent } from "../../app/src/ai/agent.js";
 import { base64ToBytes } from "../../app/src/ai/util.js";
 import { collect } from "./helpers.js";
+import { normalizePlan, taskPrompt } from "../../app/src/vibe/orchestrator.js";
 
 const TOOLS = ["new_document", "add_shape", "add_text", "set_style", "apply_adjustment", "list_layers", "create_website", "write_file", "screenshot"];
 function makeTools(log) {
@@ -126,4 +127,18 @@ test("mock: models, embeddings and images", async () => {
 
 test("mock: planForPrompt returns nothing for unrelated prompts", () => {
   assert.deepEqual(planForPrompt("tell me a joke"), []);
+});
+
+test("mock: the tasks of a planned job make what the plan says, whatever the rules and guides around them mention", () => {
+  const plan = planForPrompt("Orchestrate a launch kit").flatMap((s) => s.calls).find((c) => c.name === "plan_work");
+  const guide = "batch known steps with run_plan. Add a comment, a website, a poster and a sheet.";
+  const made = normalizePlan(plan.input.tasks).map((task) => {
+    const calls = planForPrompt(taskPrompt(task, { goal: plan.input.goal, guide, board: { brand: "batch" } })).flatMap((s) => s.calls);
+    assert.ok(!calls.some((c) => ["run_plan", "plan_work"].includes(c.name)), task.id);
+    return calls.find((c) => c.name.startsWith("add_"));
+  });
+  assert.equal(made[0].input.type, "ellipse");
+  assert.match(made[0].input.fill, /^#f/i); // orange
+  assert.equal(made[1].name, "add_text");
+  assert.equal(made[1].input.text, "Launch");
 });

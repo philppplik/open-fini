@@ -166,12 +166,17 @@ export function registerFileCommands(app) {
     }
   }
   async function writeOfini(a, doc, forceDialog) {
-    const bytes = await activity.run({ label: t("Saving “{name}”…", { name: doc.name }) }, () => saveOfini(doc));
+    // the file holds the name it is saved under, so the content is made once the name is known
+    let bytes = null;
+    const bytesFor = async (name) => (bytes = await activity.run({ label: t("Saving “{name}”…", { name }) }, () => saveOfini(doc, { fileName: name })));
     let res;
-    if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, bytes);
+    if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, await bytesFor(doc.path.split(/[\\/]/).pop()));
     // browser: write to the file it was opened from or last saved to; ask again when that is not allowed any more
-    else if (doc.handle && !forceDialog) res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
-    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
+    else if (doc.handle && !forceDialog) {
+      await bytesFor(doc.handle.name);
+      res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
+    }
+    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytesFor, mime: OFINI_MIME, filters: SAVE_FILTERS });
     if (!res) return;
     if (res.path) doc.path = res.path;
     if (res.handle) doc.handle = res.handle;
