@@ -67,6 +67,9 @@ RAW files, light and color at a professional level and a library over folders on
 How we find out what helps AI models and people, with sixteen checked tasks, a baseline of the tool search and a short test with real people, is described in
 [concepts/field-research.md](concepts/field-research.md).
 
+Approved and proposed ideas, each with its audience, what it builds on and its size, are collected in
+[concepts/ideas-backlog.md](concepts/ideas-backlog.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio

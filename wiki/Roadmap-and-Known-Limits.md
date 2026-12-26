@@ -15,6 +15,7 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/stock-media.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/stock-media.md): Stock pictures, videos and sounds in the Assets panel of every studio.
 - [docs/concepts/photo-raw.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/photo-raw.md): RAW photos, professional light editing and a photo library in Pixel.
 - [docs/concepts/field-research.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/field-research.md): how we test with AI models and people, and what the results may claim.
+- [docs/concepts/ideas-backlog.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/ideas-backlog.md): the growing list of approved and proposed ideas.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
