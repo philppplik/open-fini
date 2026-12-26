@@ -48,7 +48,7 @@
 .of-dkedge { position: absolute; z-index: 3; touch-action: none; }
 .of-dock > .of-dkedge { left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; }
 .of-dkedge--left { right: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; }
-.of-dkedge--bottom { top: -3px; left: 0; right: 0; height: 6px; cursor: row-resize; }
+.of-dkedge--bottom { top: -4px; left: 0; right: 0; height: 8px; cursor: row-resize; }
 .of-dkedge:hover { background: var(--of-accent-soft); }
 
 /* collapsed region: an icon strip; a click flies the panel out */

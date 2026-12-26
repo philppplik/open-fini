@@ -21,7 +21,9 @@ export const REGIONS = ["left", "right", "bottom"];
 export const SIDES = ["left", "right", "top", "bottom"];
 export const LIMITS = {
   side: { min: 160, max: 900, def: 304 }, // left and right region width (px)
-  bottom: { min: 90, max: 700, def: 220 }, // bottom region height (px)
+  // bottom region height (px); `start`: at least this when the first panel docks there, `row`: at least this per stacked
+  // group, `rest`: what the bars and a usable main area above it need of the window
+  bottom: { min: 110, max: 700, def: 220, start: 260, row: 110, rest: 300 },
   float: { minW: 180, minH: 120, maxCount: 20 },
   window: { minW: 200, minH: 140, maxW: 4000, maxH: 3000, span: 20000, def: { w: 320, h: 440 } }, // torn-off windows (screen px)
   minFraction: 0.05, // smallest share of a split child
@@ -271,26 +273,37 @@ function insertGroup(L, g, target) {
   R.collapsed = false;
   if (!R.root) {
     R.root = g;
+    if (region === "bottom") R.size = Math.max(R.size, LIMITS.bottom.start);
     return L;
   }
-  if (target.edge === "stack") {
-    // one more group under (left/right) or beside (bottom) the others, with an even share
+  if (target.edge === "stack" || region === "bottom") {
+    // one more group under (left/right) or beside (bottom) the others, with an even share: the bottom dock is wide and
+    // low, stacked groups would leave each of them a line or two
     const dir = region === "bottom" ? "row" : "column";
     const k = R.root.type === "split" && R.root.dir === dir ? R.root.children.length : 1;
     R.root = split(dir, [R.root, g], [k / (k + 1), 1 / (k + 1)]);
     return L;
   }
-  // regions left/right grow a new column at the window edge (outer) or next to the canvas (inner); bottom grows a row
+  // regions left/right grow a new column at the window edge (outer) or next to the canvas (inner)
   const outer = target.edge !== "inner";
-  if (region === "bottom") {
-    R.root = split("column", outer ? [R.root, g] : [g, R.root]);
-  } else {
-    const first = region === "left" ? outer : !outer;
-    const cols = R.root.type === "split" && R.root.dir === "row" ? R.root.children.length + 1 : 2;
-    R.root = split("row", first ? [g, R.root] : [R.root, g], first ? [1 / cols, 1 - 1 / cols] : [1 - 1 / cols, 1 / cols]);
-    R.size = Math.min(LIMITS.side.max, R.size + 240);
-  }
+  const first = region === "left" ? outer : !outer;
+  const cols = R.root.type === "split" && R.root.dir === "row" ? R.root.children.length + 1 : 2;
+  R.root = split("row", first ? [g, R.root] : [R.root, g], first ? [1 / cols, 1 - 1 / cols] : [1 - 1 / cols, 1 / cols]);
+  R.size = Math.min(LIMITS.side.max, R.size + 240);
   return L;
+}
+
+/** How many groups stand on top of each other in a node, at its tallest place. */
+const rowsOf = (n) => (n?.type !== "split" ? 1 : n.dir === "column" ? n.children.reduce((a, c) => a + rowsOf(c), 0) : Math.max(...n.children.map(rowsOf)));
+
+/**
+ * The height the bottom dock is drawn with: the wanted one (default: the stored one), but every stacked group shows its
+ * tabs and some content, and the main area above keeps its place in a low window. The stored size is not changed.
+ */
+export function bottomHeight(layout, windowHeight = Infinity, px = layout.regions.bottom.size) {
+  const { min, row, rest, max } = LIMITS.bottom;
+  const most = Math.max(min, Math.min(max, windowHeight - rest));
+  return Math.round(clamp(px, Math.min(most, Math.max(min, rowsOf(layout.regions.bottom.root) * row)), most));
 }
 
 function replaceNode(L, region, path, fn) {

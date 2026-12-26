@@ -10,7 +10,7 @@
 .of-layout[data-studio="proto"] .of-officearea,
 .of-layout[data-studio="proto"] .of-scenearea,
 .of-layout[data-studio="proto"] .of-vibearea { display: none !important; }
-.of-layout[data-studio="proto"] { grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h); }
+.of-layout[data-studio="proto"] { --of-context-row: 0px; }
 .of-layout[data-studio="proto"] .of-protoarea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="proto"] .of-welcome { display: none; }
 .of-layout[data-studio="proto"] .of-status__range,

@@ -1,7 +1,7 @@
 /* OpenFini — Scene Studio (video editing and motion design). Layout: bin | viewer | inspector over the timeline. */
 
 .of-scenearea { display: none; }
-.of-layout[data-studio="scene"] { --of-tools-w: 0px; }
+.of-layout[data-studio="scene"] { --of-tools-w: 0px; --of-context-row: 0px; }
 .of-layout[data-studio="scene"] .of-toolbox,
 .of-layout[data-studio="scene"] .of-contextbar,
 .of-layout[data-studio="scene"] .cv,
@@ -9,7 +9,6 @@
 .of-layout[data-studio="scene"] .of-codeside-host,
 .of-layout[data-studio="scene"] .of-officearea,
 .of-layout[data-studio="scene"] .of-vibearea { display: none !important; }
-.of-layout[data-studio="scene"] { grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) 0 var(--of-status-h); }
 .of-layout[data-studio="scene"] .of-scenearea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="scene"] .of-welcome { display: none; }
 .of-layout[data-studio="scene"] .of-status__range,

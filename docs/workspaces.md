@@ -20,7 +20,7 @@ Drag a panel by its **tab** (mouse, pen or touch). While you drag, a highlighted
 | the middle of a group | the panel becomes a tab of that group |
 | the left, right, top or bottom part of a group | the group splits and the panel docks beside it |
 | the left or right edge of the window | a new dock column at that edge |
-| the bottom edge of the canvas | the bottom dock (under the canvas) |
+| the bottom edge of the canvas | the bottom dock (under the canvas), beside the groups that are there |
 | anywhere else (the canvas) | the panel floats in its own small window |
 
 Drag the **empty end of a tab row** to move the whole group with all its tabs. A floating group moves the same way and
@@ -34,6 +34,12 @@ The buttons at the left and right end of the document tabs open them; a button s
 drawer is open at a time. A click beside it, `Escape` and switching the document or studio close it. Commands that bring a
 panel to the front open its drawer. Docks collapsed to icons show their panels in the drawer; your arrangement is unchanged
 when the window gets wider again. The bottom dock stays below the canvas.
+
+### The bottom dock
+
+Every studio has it. The first panel docked there gets a height of 260 px; drag the upper edge to change it (or focus the edge
+and press ↑ / ↓). Your height is saved per studio. The dock never gets lower than one line of tabs and some content per
+stacked group, and in a low window it makes room for the canvas until the window is higher again.
 
 ## Tear a panel off into its own window
 
