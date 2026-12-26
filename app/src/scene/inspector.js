@@ -357,7 +357,7 @@ export function createInspector(ui) {
       const tinted = ["in", "out"].filter((e) => ["panels", "dip-black", "dip-white", "flash"].includes(c[e === "in" ? "tin" : "tout"]?.type));
       out.push(section(N_("Transitions"), trans("in"), trans("out"), ...tinted.map((e) => {
         const key = e === "in" ? "tin" : "tout";
-        return row(e === "in" ? "Color in" : "Color out", color({ get: () => clip()[key]?.color || "#ffffff", set: (v) => clip()[key] && ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, e, clip()[key].type, clip()[key].dur, v), { coalesce: `scene:${id}:${key}` }) }));
+        return row(e === "in" ? N_("Color in") : N_("Color out"), color({ get: () => clip()[key]?.color || "#ffffff", set: (v) => clip()[key] && ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, e, clip()[key].type, clip()[key].dur, v), { coalesce: `scene:${id}:${key}` }) }));
       })));
     }
     if (c.volume !== undefined) {
