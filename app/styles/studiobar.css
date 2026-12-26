@@ -77,7 +77,7 @@ sl-dropdown[open] > .of-studio--more:not(.active) { color: var(--of-text); backg
 .of-studiopick__label { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
 .of-studiopick__label sl-icon { font-size: 18px; flex: none; }
 .of-studiopick__label span { display: grid; min-width: 0; }
-.of-studiopick__label small { color: var(--of-text-dim); font-size: var(--of-fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-studiopick__label small { color: var(--of-text-dim); font-size: var(--of-fs-sm); overflow-wrap: anywhere; }
 .of-studiopick__order { display: inline-flex; gap: 2px; }
 .of-studiopick__move {
   width: 24px; height: 24px; display: grid; place-items: center; padding: 0;

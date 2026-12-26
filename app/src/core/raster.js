@@ -1,4 +1,5 @@
 // Rasterizing parts of the scene graph (merge down, rasterize, flatten) and adjustment/filter layer creation.
+import { t } from "../i18n/index.js";
 import { createNode, worldMatrix, visualBounds, walk } from "./nodes.js";
 import { createCanvas, ctx2d } from "./doc.js";
 import { nodeItems } from "../engine/dl.js";
@@ -60,7 +61,7 @@ export function rasterizeNodes(app, nodes, { clip = true } = {}) {
 export function rasterizeToLayer(app, nodes, { name = "Rasterized", remove = true, above } = {}) {
   const res = rasterizeNodes(app, nodes);
   if (!res) {
-    app.toast("There is nothing visible to rasterize.", "warning");
+    app.toast(t("There is nothing visible to rasterize."), "warning");
     return null;
   }
   const doc = app.doc;
@@ -111,7 +112,7 @@ export function mergeDown(app, node) {
   const idx = parent.children.indexOf(node);
   const below = parent.children[idx - 1];
   if (!below) {
-    app.toast("There is no layer below to merge into.", "warning");
+    app.toast(t("There is no layer below to merge into."), "warning");
     return false;
   }
   const res = rasterizeNodes(app, [below, node], { clip: false });

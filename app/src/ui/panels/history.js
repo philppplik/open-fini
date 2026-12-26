@@ -1,4 +1,5 @@
 // History and Navigator panels.
+import { t, tm, N_ } from "../../i18n/index.js";
 import { h, empty, frameScheduler, debounce } from "../../core/util.js";
 import { emptyHint } from "../empty-hint.js";
 import { buildPageDL } from "../../engine/dl.js";
@@ -7,7 +8,7 @@ import { iconButton } from "../controls.js";
 import { markContext } from "../context-menu/index.js";
 
 export function createHistoryPanel(app) {
-  const list = h("div.of-history__list", { role: "listbox", "aria-label": "History" });
+  const list = h("div.of-history__list", { role: "listbox", "aria-label": t("History") });
   const undo = iconButton({ icon: "arrow-counterclockwise", label: "Undo", onClick: () => app.run("edit.undo") });
   const redo = iconButton({ icon: "arrow-clockwise", label: "Redo", onClick: () => app.run("edit.redo") });
   const clear = iconButton({ icon: "trash3", label: "Clear history", onClick: () => app.doc?.history.clear() });
@@ -20,14 +21,16 @@ export function createHistoryPanel(app) {
     redo.disabled = !doc?.history.canRedo;
     if (!doc) return;
     const hst = doc.history;
-    list.append(historyRow("Open document", hst.index === 0, () => hst.goto(0), doc));
-    if (!hst.entries.length) list.append(emptyHint(app, { icon: "clock-history", title: "Nothing to undo yet", text: "Every change you make is listed here. Click a step to go back to it.", plain: "No steps yet." }));
+    list.append(historyRow(N_("Open document"), hst.index === 0, () => hst.goto(0), doc));
+    if (!hst.entries.length) list.append(emptyHint(app, { icon: "clock-history", title: t("Nothing to undo yet"), text: t("Every change you make is listed here. Click a step to go back to it."), plain: t("No steps yet.") }));
     hst.entries.forEach((e, i) => list.append(historyRow(e.label, hst.index === i + 1, () => hst.goto(i + 1), doc, i + 1 > hst.index)));
     const active = list.querySelector(".active");
     active?.scrollIntoView({ block: "nearest" });
   }
+  /** Steps of the assistant are recorded as "AI: Add shape". */
+  const stepName = (label) => (/^AI: /.test(label) ? t("AI: {label}", { label: tm(label.slice(4)) }) : tm(label));
   function historyRow(label, active, go, doc, dim = false) {
-    const r = h("button.of-history__row", { type: "button", class: `${active ? "active" : ""} ${dim ? "dim" : ""}`, role: "option", "aria-selected": String(active) }, label);
+    const r = h("button.of-history__row", { type: "button", class: `${active ? "active" : ""} ${dim ? "dim" : ""}`, role: "option", "aria-selected": String(active) }, stepName(label));
     markContext(r, "history-item", { label, go: () => (go(), doc.emit("change", { nodes: new Set(), structure: true, history: true, label: "History" })) });
     r.addEventListener("click", () => {
       go();

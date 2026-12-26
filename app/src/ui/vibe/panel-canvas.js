@@ -41,8 +41,8 @@ export function createCanvasPanel(vs) {
   const zoomOut = btn("zoom-out", "Zoom out", () => zoomBy(1 / 1.25));
   const zoomIn = btn("zoom-in", "Zoom in", () => zoomBy(1.25));
   const zoomMenu = h("button.of-vcv__zoom", { type: "button", "aria-haspopup": "menu", "aria-label": t("Zoom level") }, zoomLabel, iconEl("chevron-down"));
-  const compareBtn = btn("layout-split", "Before / after the last AI run", () => (comparing ? stopCompare() : compare()), { "aria-pressed": "false" });
-  const outlineBtn = btn("layers", "Show the layers outline", () => toggleOutline(), { "aria-pressed": "true" });
+  const compareBtn = btn("layout-split", t("Before / after the last AI run"), () => (comparing ? stopCompare() : compare()), { "aria-pressed": "false" });
+  const outlineBtn = btn("layers", t("Show the layers outline"), () => toggleOutline(), { "aria-pressed": "true" });
   const openMain = h("button.of-btn.of-btn--sm.of-vcv__open", { type: "button" });
   const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("Open in another studio") }, iconEl("chevron-down"));
   const reloadBtn = btn("arrow-clockwise", N_("Reload the app"), () => { apps?.reload(); scheduleRender(); }, { hidden: "" });
@@ -323,8 +323,8 @@ export function createCanvasPanel(vs) {
     if (session.running) return emptyEl.replaceChildren(iconEl("easel"), h("p", t("What Vibe builds appears here.")));
     const ideas = [
       ["Build a to-do app", "Build a to-do app with due dates: overdue tasks on top, tick them off, filter by open and done."],
-      ["Design a logo", "Design a clean logo for a coffee roaster called “Ember & Oak” with three color variations."],
-      ["Build a landing page", "Create a landing page for a note-taking app called Fieldnote."],
+      ["Design a logo", t("Design a clean logo for a coffee roaster called “Ember & Oak” with three color variations.")],
+      ["Build a landing page", t("Create a landing page for a note-taking app called Fieldnote.")],
     ];
     emptyEl.replaceChildren(
       iconEl("easel"),

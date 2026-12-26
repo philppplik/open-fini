@@ -7,6 +7,7 @@ import { DEFAULT_WEB, normalizeWeb } from "../../vibe/web-access.js";
 import { parseDomainList } from "../../vibe/web-hosts.js";
 
 const BACKENDS = [
+  ["open", N_("Open knowledge (no key: Wikipedia, Stack Overflow, papers)")],
   ["wikipedia", N_("Wikipedia (no key, articles only)")],
   ["duckduckgo", N_("DuckDuckGo (no key, desktop app; Wikipedia in the browser)")],
   ["searxng", N_("SearXNG (your own instance, no key)")],
@@ -26,7 +27,7 @@ export function createWebPanel() {
     return i;
   };
   const list = (value, onChange) => {
-    const a = h("textarea.of-vfield__in", { rows: 3, spellcheck: false, placeholder: "example.com\n*.example.org" });
+    const a = h("textarea.of-vfield__in", { rows: 3, spellcheck: false, placeholder: t("example.com\n*.example.org") });
     a.value = (value || []).join("\n");
     a.addEventListener("change", () => onChange(parseDomainList(a.value)));
     a.addEventListener("keydown", (e) => e.stopPropagation());

@@ -1,5 +1,6 @@
 // Retouching tools: Clone, Heal, Spot Heal, Red Eye, Smudge, Blur, Sharpen, Dodge, Burn and Sponge. Shells: the retouching
 // itself is in pixel-retouch-impl.js (on demand).
+import { t, N_ } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { LazyPixelTool } from "./lazy-pixel-tool.js";
 import { brushBar } from "./pixel-paint.js";
@@ -13,9 +14,9 @@ class RetouchBase extends LazyPixelTool {
 
 /** Clone and Heal share the "Alt-click to set a source" workflow. */
 class SourceTool extends RetouchBase {
-  static options = [{ key: "aligned", label: "Aligned", type: "bool", default: true }, { key: "opacity", label: "Opacity", type: "range", min: 0.05, max: 1, step: 0.01, default: 1 }];
+  static options = [{ key: "aligned", label: N_("Aligned"), type: "bool", default: true }, { key: "opacity", label: "Opacity", type: "range", min: 0.05, max: 1, step: 0.01, default: 1 }];
   contextBar() {
-    return h("div.of-row.of-inline", super.contextBar(), h("span.of-hint", "Alt-click to set the source"));
+    return h("div.of-row.of-inline", super.contextBar(), h("span.of-hint", t("Alt-click to set the source")));
   }
 }
 
@@ -49,11 +50,11 @@ export class SpotHealTool extends RetouchBase {
 export class RedEyeTool extends RetouchBase {
   static impl = "RedEyeImpl";
   static id = "redeye";
-  static label = "Red Eye Removal";
+  static label = N_("Red Eye Removal");
   static icon = "eye";
   static shortcut = "R";
   static group = "retouch";
-  static options = [{ key: "threshold", label: "Sensitivity", type: "int", min: 10, max: 150, step: 1, default: 50 }];
+  static options = [{ key: "threshold", label: N_("Sensitivity"), type: "int", min: 10, max: 150, step: 1, default: 50 }];
 }
 
 export class SmudgeTool extends RetouchBase {
@@ -119,8 +120,8 @@ export class SpongeTool extends RetouchBase {
   static shortcut = "D";
   static group = "tone";
   static options = [
-    { key: "mode", label: "Mode", type: "select", default: "desaturate", options: [{ value: "desaturate", label: "Desaturate" }, { value: "saturate", label: "Saturate" }] },
-    { key: "flow", label: "Flow", type: "range", min: 0.05, max: 1, step: 0.01, default: 0.4 },
+    { key: "mode", label: "Mode", type: "select", default: "desaturate", options: [{ value: "desaturate", label: N_("Desaturate") }, { value: "saturate", label: N_("Saturate") }] },
+    { key: "flow", label: N_("Flow"), type: "range", min: 0.05, max: 1, step: 0.01, default: 0.4 },
   ];
 }
 

@@ -1,4 +1,5 @@
 // Layout-studio tools and slices: Image Frame and Slice (+ slice overlay). Slices are exported from the export popup.
+import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { createNode, solid, defaultStroke } from "../../core/nodes.js";
 import { translate, rectFromPoints } from "../../core/math.js";
@@ -38,7 +39,7 @@ export class ImageFrameTool extends Tool {
     const node = createNode("rect", { name: "Image Frame", w: r.w, h: r.h, r: [0, 0, 0, 0], m: translate(r.x, r.y), fill: solid("#e5e7eb"), stroke: { ...defaultStroke("#9ca3af", 1) } });
     node.imageFrame = true;
     addNodes(this.app, node, { label: "Add Image Frame" });
-    this.app.status("Place an image into the frame with File ▸ Place Image, or drop a file onto it.");
+    this.app.status(t("Place an image into the frame with File ▸ Place Image, or drop a file onto it."));
     this.app.requestOverlay();
   }
   overlay(ctx) {

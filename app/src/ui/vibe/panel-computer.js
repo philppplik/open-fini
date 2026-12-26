@@ -3,7 +3,7 @@
 // dialog, pause, resume, stop), limits, the app lists (never / only) and the action log.
 // Native side: src-tauri/src/computer.rs; tools: ../../vibe/tools/computer.js; policy: ../../vibe/computer-policy.js.
 import { h, empty, kids } from "../../core/util.js";
-import { t, N_, locale } from "../../i18n/index.js";
+import { t, N_, locale, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { iconEl } from "../toolbox.js";
 import { confirmDialog } from "../dialogs.js";
@@ -129,7 +129,7 @@ export function createComputerPanel(vs) {
       saveLists.addEventListener("click", () => computerInvoke("computer_policy_set", { deny: lines(deny.ta.value), allow: lines(allow.ta.value) }).then(() => { app.toast(t("Saved."), "success", 2000); render(); }, fail));
       el.append(h("div.of-vcard", h("strong", t("Apps")), deny.field, allow.field, g ? h("p.of-hint", t("Stop the session to change the lists.")) : null, h("div.of-vmem__row", saveLists)));
     } catch (err) {
-      el.append(h("div.of-vcard", h("strong", t("Apps")), h("div.of-empty", err?.message || String(err))));
+      el.append(h("div.of-vcard", h("strong", t("Apps")), h("div.of-empty", tm(err?.message || String(err)))));
     }
 
     // ---- action log
@@ -144,7 +144,7 @@ export function createComputerPanel(vs) {
       for (const r of rows) log.append(h("div.of-ailog__row", { "data-status": r.ok ? "ok" : "error" }, h("span", new Date(r.time).toLocaleString(app.i18n?.locale?.() || undefined)), h("span", OPS[r.op] ? t(OPS[r.op]) : r.op), h("span", { title: r.detail }, r.detail), h("span", { title: r.app }, r.app), h("span", { title: r.error || "" }, r.ok ? "" : r.error || t("failed"))));
       if (!rows.length) log.append(h("div.of-empty", t("Nothing recorded yet.")));
     } catch (err) {
-      log.append(h("div.of-empty", err?.message || String(err)));
+      log.append(h("div.of-empty", tm(err?.message || String(err))));
     }
   }
   render();

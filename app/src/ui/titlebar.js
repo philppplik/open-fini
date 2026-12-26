@@ -45,7 +45,7 @@ export function installTitleBar(app, header) {
   const minimize = controlButton("min", "Minimize", () => windowControls.minimize());
   const maximize = controlButton("max", "Maximize", () => windowControls.toggleMaximize());
   const close = controlButton("close", "Close window", () => windowControls.close());
-  const group = h("div.of-wc", { role: "group", ...ta({ "aria-label": "Window controls" }) }, minimize, maximize, close);
+  const group = h("div.of-wc", { role: "group", ...ta({ "aria-label": t("Window controls") }) }, minimize, maximize, close);
   header.append(group);
 
   const setMaximized = (on) => {

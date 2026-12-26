@@ -3,6 +3,7 @@
 // Providers describe menu sections for a kind of target. When a context menu is requested the service collects every
 // matching provider (highest priority first), joins their sections with separators and shows the result with
 // `showContextMenu` (ui/menus.js). See docs/context-menus.md.
+import { t, N_ } from "../../i18n/index.js";
 import { showContextMenu, closeContextMenu } from "../menus.js";
 import { log } from "../../core/log.js";
 import { shouldAllowNativeContextMenu } from "./native-policy.js";
@@ -125,8 +126,8 @@ export function openContextMenu(app, partial) {
   return true;
 }
 
-const LABELS = { "canvas-empty": "Canvas", "canvas-layers": "Selection", "canvas-text": "Text layer", "text-field": "Text", "code-editor": "Editor", "layers-row": "Layer", "doc-tab": "Document tab", "editor-tab": "File tab", "panel-header": "Panel" };
-const menuLabel = (kind) => `${LABELS[kind] || String(kind).replace(/-/g, " ")} context menu`;
+const LABELS = { "canvas-empty": N_("Canvas"), "canvas-layers": N_("Selection"), "canvas-text": N_("Text layer"), "text-field": N_("Text"), "code-editor": N_("Editor"), "layers-row": N_("Layer"), "doc-tab": N_("Document tab"), "editor-tab": N_("File tab"), "panel-header": N_("Panel") };
+const menuLabel = (kind) => (LABELS[kind] ? t("{name}: context menu", { name: t(LABELS[kind]) }) : t("Context menu"));
 
 // ------------------------------------------------------------------------------------------ DOM targets
 

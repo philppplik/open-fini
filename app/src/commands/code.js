@@ -1,5 +1,6 @@
 // Code studio commands (palette, views, files, breakpoints, element editing). They only exist in the Code studio:
 // `studios: ["code"]` keeps their shortcuts from clashing with the design studios' commands.
+import { t } from "../i18n/index.js";
 export function registerCodeCommands(app) {
   const ws = () => app.codeUI;
   const live = (a) => a.studio === "code" && !!a.codeUI?.built;
@@ -46,7 +47,7 @@ export function registerCodeCommands(app) {
   def("code.previewScrollbar", "Show Scrollbar in the Preview", () => ws().preview.setScrollbar(!ws().preview.showScrollbar), { checked: (a) => !!a.codeUI?.preview?.showScrollbar, icon: "layout-sidebar-inset-reverse" });
   def("code.rulers", "Show Rulers and Breakpoint Markers", () => ws().preview.setRulers(!ws().preview.rulersOn), { checked: (a) => a.codeUI?.preview?.rulersOn !== false, icon: "rulers" });
   def("code.viewportRotate", "Rotate Preview (Swap Width and Height)", () => ws().preview.rotate(), { icon: "arrow-repeat" });
-  for (const [id, label, icon] of [["codeLeft", "Split Layout: Code Left, Preview Right", "layout-sidebar"], ["codeRight", "Split Layout: Preview Left, Code Right", "layout-sidebar-inset-reverse"], ["codeTop", "Split Layout: Code Above, Preview Below", "layout-text-window"], ["codeBottom", "Split Layout: Preview Above, Code Below", "layout-text-window-reverse"]]) {
+  for (const [id, label, icon] of [["codeLeft", t("Split Layout: Code Left, Preview Right"), "layout-sidebar"], ["codeRight", t("Split Layout: Preview Left, Code Right"), "layout-sidebar-inset-reverse"], ["codeTop", t("Split Layout: Code Above, Preview Below"), "layout-text-window"], ["codeBottom", t("Split Layout: Preview Above, Code Below"), "layout-text-window-reverse"]]) {
     def(`code.layout.${id}`, label, () => ws().setLayout(id), { checked: (a) => !!a.codeUI?.built && a.codeUI.layoutChoice === id, icon });
   }
   def("code.layout.auto", "Split Layout: Automatic (Stack When Narrow)", () => ws().setLayout("auto"), { checked: (a) => !!a.codeUI?.built && a.codeUI.layoutChoice === "auto" });
@@ -57,7 +58,7 @@ export function registerCodeCommands(app) {
   def("code.zoomOut", "Preview Zoom Out", () => ws().preview.setZoom(Math.max(0.1, +(ws().preview.scale - 0.25).toFixed(2))), { shortcut: "Mod+-" });
   def("code.zoom100", "Preview Zoom: 100%", () => ws().preview.setZoom(1), { shortcut: "Mod+1" });
   for (const [id, label] of [["desktop-2xl", "Desktop 1920"], ["desktop-xl", "Desktop 1440"], ["desktop", "Desktop"], ["tablet", "Tablet"], ["mobile-landscape", "Mobile Landscape"], ["mobile-portrait", "Mobile Portrait"]]) {
-    def(`code.bp.${id}`, `Breakpoint: ${label}`, () => ws().preview.setBreakpoint(id), { checked: (a) => a.codeUI?.preview?.bp.id === id });
+    def(`code.bp.${id}`, () => t("Breakpoint: {name}", { name: t(label) }), () => ws().preview.setBreakpoint(id), { checked: (a) => a.codeUI?.preview?.bp.id === id });
   }
 
   // ---- files

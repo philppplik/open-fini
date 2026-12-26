@@ -1,5 +1,6 @@
 // Builds OpenFini documents from PDF pages: native text frames, image nodes, vector paths with clipping, gradients and
 // opacity. The PDF itself is read by core/pdf-source.js (pdf.js) and engine/formats/pdf-content.js.
+import { t } from "../i18n/index.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { createNode, solid, defaultStroke } from "./nodes.js";
 import { translate, mul, rotate, scale as scaleM } from "./math.js";
@@ -168,7 +169,7 @@ function pathNode(it) {
     const xs = new Set(pts.map((p) => Math.round(p[1] * 100)));
     const ys = new Set(pts.map((p) => Math.round(p[2] * 100)));
     if (xs.size === 2 && ys.size === 2 && b.w > 0.01 && b.h > 0.01) {
-      return createNode("rect", { name: "Rectangle", ...common, w: b.w, h: b.h, m: translate(b.x, b.y), fill: it.fill?.grad ? fillOf({ grad: translateGrad(it.fill.grad, -b.x, -b.y) }, [["M", 0, 0], ["L", b.w, b.h]]) : fill, stroke });
+      return createNode("rect", { name: t("Rectangle"), ...common, w: b.w, h: b.h, m: translate(b.x, b.y), fill: it.fill?.grad ? fillOf({ grad: translateGrad(it.fill.grad, -b.x, -b.y) }, [["M", 0, 0], ["L", b.w, b.h]]) : fill, stroke });
     }
   }
   return createNode("path", { name: stroke && !fill ? "Line" : "Shape", ...common, path: svgDToPath(dFromCmds(d)), rule: it.rule || "nonzero", fill, stroke });
@@ -182,7 +183,7 @@ function translateGrad(g, dx, dy) {
 function placeWithClips(root, entries) {
   /** @type {{entry:any, node:any}[]} */
   let stack = [];
-  const clipNode = (entry) => createNode("path", { name: "Clip", path: svgDToPath(dFromCmds(entry.d)), rule: entry.rule || "nonzero", fill: null, stroke: null, children: [] });
+  const clipNode = (entry) => createNode("path", { name: t("Clip"), path: svgDToPath(dFromCmds(entry.d)), rule: entry.rule || "nonzero", fill: null, stroke: null, children: [] });
   for (const { node, clip } of entries) {
     const chain = clip || [];
     let k = 0;
@@ -249,7 +250,7 @@ async function textNode(doc, block, fontsFor, o) {
   const w = o.reflow ? block.width + first.size * 0.6 : block.width * 1.08 + 4;
   const plain = lines.map((l) => l.text).join(" ");
   const node = createNode("text", {
-    name: plain.slice(0, 28).trim() || "Text", storyId, w, h: Math.max(first.size * 1.3, (nLines - 1) * pitch + first.size * 1.4), mode: "frame", flowIndex: 0,
+    name: plain.slice(0, 28).trim() || t("Text"), storyId, w, h: Math.max(first.size * 1.3, (nLines - 1) * pitch + first.size * 1.4), mode: "frame", flowIndex: 0,
     fill: solid(base.color), opacity: Math.max(0, Math.min(1, first.alpha ?? 1)), visible: !block.hidden || o.showHidden,
   });
   // calibrate line height and the first baseline against the real text layout
@@ -318,7 +319,7 @@ async function buildPages(app, doc, src, pageNums, opt, report, place, progress)
   let done = 0;
   for (const n of pageNums) {
     if (progress?.cancelled) {
-      report.note(`Import was cancelled after ${done} of ${pageNums.length} pages.`);
+      report.note(t("Import was cancelled after {done} of {n} pages.", { done, n: pageNums.length }));
       break;
     }
     progress?.update(done, pageNums.length, n);
@@ -332,8 +333,8 @@ async function buildPages(app, doc, src, pageNums, opt, report, place, progress)
       page = doc.pages[0];
       page.w = w;
       page.h = h;
-    } else page = doc.addPage({ w, h, name: `Page ${n}`, bg: "#ffffff" }, place.index + done);
-    page.name = `Page ${n}`;
+    } else page = doc.addPage({ w, h, name: t("Page {n}", { n }), bg: "#ffffff" }, place.index + done);
+    page.name = t("Page {n}", { n });
     page.bg = "#ffffff";
     const entries = [];
     const ir = await readPage(src, n, { images: opt.mode === "objects", scale: k });
@@ -356,7 +357,7 @@ async function buildPages(app, doc, src, pageNums, opt, report, place, progress)
       while ((vp.width / k) * scale * (vp.height / k) * scale > 60e6) scale *= 0.8;
       const canvas = await renderPageImage(src, raw, scale, textItems.length > 0);
       const id = await addCanvasAsset(doc, canvas, `Page ${n}`);
-      entries.push({ node: createNode("image", { name: `Page ${n} image`, assetId: id, w, h, m: translate(0, 0) }), clip: null });
+      entries.push({ node: createNode("image", { name: t("Page {n} image", { n }), assetId: id, w, h, m: translate(0, 0) }), clip: null });
       stats.images++;
     }
     if (mode === "objects") {
@@ -386,7 +387,7 @@ async function buildPages(app, doc, src, pageNums, opt, report, place, progress)
           }
           const m = mul(it.m, scaleM(ref.ow / ref.w, ref.oh / ref.h));
           // `it.m` maps the original pixel grid; re-express for the (possibly downsampled) asset
-          const node = createNode("image", { name: it.mask ? "Stencil image" : "Image", assetId: ref.id, w: ref.w, h: ref.h, m, opacity: Math.max(0, Math.min(1, it.alpha ?? 1)), blend: blendOf(it.blend) });
+          const node = createNode("image", { name: it.mask ? t("Stencil image") : t("Image"), assetId: ref.id, w: ref.w, h: ref.h, m, opacity: Math.max(0, Math.min(1, it.alpha ?? 1)), blend: blendOf(it.blend) });
           entries.push({ node, clip: it.clip, z: it.z });
           stats.images++;
         }
@@ -424,7 +425,7 @@ async function buildPages(app, doc, src, pageNums, opt, report, place, progress)
   if (stats.shapes) report.kept(`${nodes(stats.shapes, "vector shape")} with fills, strokes, gradients and clipping.`);
   if (stats.images) report.kept(`${nodes(stats.images, "image")}${stats.flattenedPages ? " (including flattened page images)" : ""}.`);
   if (stats.flattenedPages && opt.mode === "images") report.flattened(`${nodes(stats.flattenedPages, "page")} flattened to a background image at ${opt.pageDpi || 150} dpi; text is an editable overlay.`);
-  if (stats.hidden) report.note(`${nodes(stats.hidden, "invisible text block")} (for example the OCR layer of a scan) was added as hidden text. Show it in the Layers panel if you need it.`);
+  if (stats.hidden) report.note(t("{hidden} (for example the OCR layer of a scan) was added as hidden text. Show it in the Layers panel if you need it.", { hidden: nodes(stats.hidden, "invisible text block") }));
   if (fonts.substituted.size) report.flattened(`Fonts that could not be embedded were replaced: ${[...fonts.substituted].slice(0, 6).join("; ")}${fonts.substituted.size > 6 ? `; and ${fonts.substituted.size - 6} more` : ""}. Letter spacing was adjusted to keep line widths.`);
   if (stats.softMasks) report.dropped(`${nodes(stats.softMasks, "soft mask")} (transparency masks) were not kept.`);
   if (stats.tilings) report.dropped("Tiling patterns were replaced by flat colors.");
@@ -455,8 +456,8 @@ export async function openPdfWithPassword(bytes, askPassword) {
 }
 
 function permissionNotice(src, report) {
-  if (src.permissions) report.note("This PDF has permission restrictions (printing, copying or editing may be limited by its owner). OpenFini opens and converts it anyway; respecting the owner's restrictions and applicable rights is your responsibility.");
-  else if (src.encrypted) report.note("This PDF is encrypted.");
+  if (src.permissions) report.note(t("This PDF has permission restrictions (printing, copying or editing may be limited by its owner). OpenFini opens and converts it anyway; respecting the owner's restrictions and applicable rights is your responsibility."));
+  else if (src.encrypted) report.note(t("This PDF is encrypted."));
 }
 
 /**
@@ -475,8 +476,8 @@ export async function openPdfDocument(app, file, options = {}) {
     const doc = new Doc({ name: src.metadata?.Title?.trim() || baseName(file.name), width: 612, height: 792, dpi: 72, studio: "layout", pages: 1, bg: "#ffffff" });
     permissionNotice(src, report);
     await buildPages(app, doc, src, nums, { ...opt, unitScale: 1 }, report, { reuseFirst: true, index: 0 }, options.progress);
-    if (nums.length < src.pages) report.note(`Pages ${options.pages} of ${src.pages} were imported.`);
-    report.note("Form fields are imported as static content; they are not interactive.");
+    if (nums.length < src.pages) report.note(t("Pages {pages} of {pages2} were imported.", { pages: options.pages, pages2: src.pages }));
+    report.note(t("Form fields are imported as static content; they are not interactive."));
     finishDoc(app, doc);
     attachReport(doc, report);
     doc.history.clear();

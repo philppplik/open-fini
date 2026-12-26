@@ -1,4 +1,5 @@
 // Formatting toolbars for Markdown and LaTeX files (shown above the editor) and the outline of such files.
+import { t } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { docKind } from "./docpreview.js";
 import { renderMarkdown, convertLatex } from "../../engine/web/index.js";
@@ -62,7 +63,7 @@ const MD = (ws) => {
     { label: "B", title: "Bold", cls: "b", run: () => wrap(v(), "**", "**", "bold") },
     { label: "I", title: "Italic", cls: "i", run: () => wrap(v(), "*", "*", "italic") },
     { label: "S", title: "Strikethrough", cls: "s", run: () => wrap(v(), "~~", "~~", "text") },
-    { label: "</>", title: "Inline code", run: () => wrap(v(), "`", "`", "code") },
+    { label: "</>", title: t("Inline code"), run: () => wrap(v(), "`", "`", "code") },
     "-",
     { label: "H1", title: "Heading 1", run: () => linePrefix(v(), "# ") },
     { label: "H2", title: "Heading 2", run: () => linePrefix(v(), "## ") },
@@ -70,16 +71,16 @@ const MD = (ws) => {
     "-",
     { icon: "list-ul", title: "Bulleted list", run: () => linePrefix(v(), "- ") },
     { icon: "list-ol", title: "Numbered list", run: () => linePrefix(v(), "1. ", { numbered: true }) },
-    { icon: "check2", title: "Task list", run: () => linePrefix(v(), "- [ ] ") },
+    { icon: "check2", title: t("Task list"), run: () => linePrefix(v(), "- [ ] ") },
     { label: "”", title: "Quote", run: () => linePrefix(v(), "> ") },
     "-",
     { icon: "link-45deg", title: "Link", run: () => linkCommand(v()) },
     { icon: "image", title: "Image", run: () => wrap(v(), "![", "](images/picture.png)", "description") },
     { icon: "table", title: "Table", run: () => insertBlock(v(), "| Column | Column |\n| --- | --- |\n| Cell | Cell |", 2) },
-    { icon: "code-slash", title: "Code block", run: () => insertBlock(v(), "```js\n\n```", 6) },
-    { icon: "hr", title: "Horizontal rule", run: () => insertBlock(v(), "---") },
-    { label: "[^1]", title: "Footnote", run: () => insertFootnote(v()) },
-    { label: "∑", title: "Math ($…$)", run: () => wrap(v(), "$", "$", "x^2") },
+    { icon: "code-slash", title: t("Code block"), run: () => insertBlock(v(), "```js\n\n```", 6) },
+    { icon: "hr", title: t("Horizontal rule"), run: () => insertBlock(v(), "---") },
+    { label: "[^1]", title: t("Footnote"), run: () => insertFootnote(v()) },
+    { label: "∑", title: t("Math ($…$)"), run: () => wrap(v(), "$", "$", "x^2") },
   ];
 };
 
@@ -104,23 +105,23 @@ const TEX = (ws) => {
   const cmd = (name, ph) => () => wrap(v(), `\\${name}{`, "}", ph);
   const env = (name, body = "  ") => () => insertBlock(v(), `\\begin{${name}}\n${body}\n\\end{${name}}`, `\\begin{${name}}\n`.length + body.length);
   return [
-    { label: "B", title: "Bold (\\textbf)", cls: "b", run: cmd("textbf", "bold") },
-    { label: "I", title: "Italic (\\emph)", cls: "i", run: cmd("emph", "text") },
-    { label: "T", title: "Typewriter (\\texttt)", run: cmd("texttt", "code") },
+    { label: "B", title: t("Bold (\\textbf)"), cls: "b", run: cmd("textbf", "bold") },
+    { label: "I", title: t("Italic (\\emph)"), cls: "i", run: cmd("emph", "text") },
+    { label: "T", title: t("Typewriter (\\texttt)"), run: cmd("texttt", "code") },
     "-",
-    { label: "§", title: "Section", run: () => insertBlock(v(), "\\section{Title}\n", 9) },
-    { label: "§§", title: "Subsection", run: () => insertBlock(v(), "\\subsection{Title}\n", 12) },
+    { label: "§", title: t("Section"), run: () => insertBlock(v(), "\\section{Title}\n", 9) },
+    { label: "§§", title: t("Subsection"), run: () => insertBlock(v(), "\\subsection{Title}\n", 12) },
     "-",
-    { icon: "list-ul", title: "Itemize", run: env("itemize", "  \\item First\n  \\item Second") },
-    { icon: "list-ol", title: "Enumerate", run: env("enumerate", "  \\item First\n  \\item Second") },
+    { icon: "list-ul", title: t("Itemize"), run: env("itemize", "  \\item First\n  \\item Second") },
+    { icon: "list-ol", title: t("Enumerate"), run: env("enumerate", "  \\item First\n  \\item Second") },
     { icon: "table", title: "Table", run: () => insertBlock(v(), "\\begin{tabular}{ll}\n  A & B \\\\\n  C & D \\\\\n\\end{tabular}") },
     { icon: "image", title: "Figure", run: () => insertBlock(v(), "\\begin{figure}\n  \\centering\n  \\includegraphics[width=0.6\\textwidth]{images/picture.png}\n  \\caption{Caption}\n  \\label{fig:one}\n\\end{figure}") },
     "-",
-    { label: "$x$", title: "Inline math", run: () => wrap(v(), "$", "$", "x^2") },
+    { label: "$x$", title: t("Inline math"), run: () => wrap(v(), "$", "$", "x^2") },
     { label: "∑", title: "Equation", run: env("equation", "  E = mc^2") },
-    { label: "cite", title: "Citation (\\cite)", run: () => insertText(v(), "\\cite{key}", 1) },
-    { label: "ref", title: "Reference (\\ref)", run: () => insertText(v(), "\\ref{label}", 1) },
-    { label: "fn", title: "Footnote", run: cmd("footnote", "note") },
+    { label: "cite", title: t("Citation (\\cite)"), run: () => insertText(v(), "\\cite{key}", 1) },
+    { label: "ref", title: t("Reference (\\ref)"), run: () => insertText(v(), "\\ref{label}", 1) },
+    { label: "fn", title: t("Footnote"), run: cmd("footnote", "note") },
   ];
 };
 
@@ -133,7 +134,7 @@ export function createDocTools(ws) {
     bar.classList.toggle("hidden", !(kind === "markdown" || kind === "latex"));
     if (kind !== "markdown" && kind !== "latex") return;
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", kind === "markdown" ? "Markdown formatting" : "LaTeX commands");
+    bar.setAttribute("aria-label", kind === "markdown" ? t("Markdown formatting") : t("LaTeX commands"));
     for (const item of kind === "markdown" ? MD(ws) : TEX(ws)) {
       if (item === "-") {
         bar.append(h("span.of-fmtbar__sep"));

@@ -3,6 +3,20 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.3",
+    title: "Longer jobs for the assistant, first beats, agents in every studio",
+    items: [
+      { icon: "stars", title: "The assistant works through long jobs", text: "Vibe keeps a list of what must be true at the end, checks its work, asks when a wrong guess would cost much, and can be continued later. You always see what it does, and you can write while it works." },
+      { icon: "music-note-beamed", title: "First beats in the Sound Studio (Labs)", text: "Play pads, fill the step grid, choose from ten kits and sixty patterns, turn a beat into a song and export it as WAV. This is an early preview: turn it on in Settings ▸ Labs." },
+      { icon: "translate", title: "German everywhere", text: "Thousands of texts that had stayed English are translated, and new pages, sheets and layers are named in your language." },
+      { icon: "diagram-3", title: "Agents work in every studio", text: "Connect Claude Code, Cursor or Codex. You decide how freely each one works, see every change, and can undo, pause or block it." },
+      { icon: "mic", title: "Talk to OpenFini", text: "Press Talk and say “make the headline bigger” or “undo that”. The microphone is off until you press it." },
+      { icon: "puzzle", title: "Eleven new extensions", text: "QR codes, calendars, business cards, boxes, app icons, social media sizes, mockups and more, with a clearer extension manager." },
+      { icon: "table", title: "Tables and charts in Document", text: "Adjust rows, columns and borders directly at the table, insert charts, and keep reading while comments scroll with the page." },
+      { icon: "film", title: "3D scenes in films (Labs)", text: "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working." },
+    ],
+  },
+  {
     version: "1.4.0-beta.2",
     title: "Build apps, private AI on your device, World Studio with materials and animation",
     items: [
