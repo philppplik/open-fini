@@ -11,6 +11,7 @@ import { TEXT_PRESETS } from "./type.js";
 import { withTextMotion, motionOf } from "./text-motion.js";
 import { clipControls, setControls } from "./controls.js";
 import { CHART_TYPES, ANI_ORDERS } from "./extras.js";
+import { templateLang } from "./template-lang.js";
 
 const BY = [{ value: "char", label: N_("Letters") }, { value: "word", label: N_("Words") }, { value: "line", label: N_("Lines") }, { value: "all", label: N_("Whole text") }];
 const ORDER_LABEL = { forward: N_("From the start"), reverse: N_("From the end"), center: N_("From the center"), edges: N_("From the edges"), random: N_("Shuffled") };
@@ -44,9 +45,10 @@ export function createMotionSections({ ui, section, row, num, color, select, che
   // ------------------------------------------------------------------------------------------- template controls
   function controls(c) {
     if (c.type !== "comp") return [];
-    // words and numbers first, then the colors
+    // what is said and shown first, then how it is written, then the colors
     const all = clipControls(ui.model(), ui.seq, c.id);
-    const list = [...all.filter((x) => x.type !== "color"), ...all.filter((x) => x.type === "color")];
+    const rank = (x) => (x.type === "color" ? 2 : x.type === "text" || x.type === "table" || x.type === "data" ? 0 : 1);
+    const list = [0, 1, 2].flatMap((r) => all.filter((x) => rank(x) === r));
     if (!list.length) return [];
     const now = (cid) => clipControls(ui.model(), ui.seq, c.id).find((x) => x.id === cid)?.value;
     const set = (ctl, v) => {
@@ -56,6 +58,28 @@ export function createMotionSections({ ui, section, row, num, color, select, che
         ui.toast(err.message);
       }
     };
+    // the first rows of a table, and where it is edited and read again
+    const tableField = (clip, ctl, get) => {
+      const loc = templateLang();
+      const pic = h("table.of-scene-insp__table", { "aria-hidden": "true" });
+      const from = h("span.of-scene-insp__hint");
+      const again = btn("Refresh", () => ui.refreshData([{ seq: ui.seq, clip: clip.id, control: ctl.id, link: clipNow(clip.id).links[ctl.id] }]), "arrow-repeat");
+      const show = () => {
+        const tb = get();
+        if (!tb?.rows) return;
+        const rows = [...(tb.cols.some(Boolean) ? [tb.cols] : []), ...tb.rows].slice(0, 5).map((r) => r.slice(0, 4));
+        pic.replaceChildren(...rows.map((r) => h("tr", ...r.map((v) => h("td", v === null ? "" : typeof v === "number" ? v.toLocaleString(loc) : v)))));
+        const link = clipNow(clip.id)?.links?.[ctl.id];
+        from.textContent = link ? (link.kind === "url" ? link.url.replace(/^https?:\/\//, "") : link.doc) : t("{r} rows, {c} columns", { r: tb.rows.length, c: tb.cols.length });
+        from.title = from.textContent;
+        again.hidden = !link;
+      };
+      keep(show);
+      show();
+      const box = h("div.of-scene-insp__tablebox", pic, from, h("div.of-scene-insp__btns", btn("Edit data…", () => ui.editData(clip.id, ctl.id), "table"), again));
+      pic.addEventListener("click", () => ui.editData(clip.id, ctl.id));
+      return box;
+    };
     const field = (ctl) => {
       const get = () => now(ctl.id);
       if (ctl.type === "color") return color({ get, set: (v) => set(ctl, v) });
@@ -63,6 +87,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       if (ctl.type === "bool") return check(N_("On"), get, (v) => set(ctl, v));
       if (ctl.type === "choice") return select({ get, set: (v) => set(ctl, ctl.options.find((o) => String(o.v) === v).v), options: ctl.options.map((o) => ({ value: o.v, label: o.label })) });
       if (ctl.type === "data") return words(() => dataText(get()), ctl.label, (v) => /\d/.test(v) && set(ctl, v), Math.min(8, Math.max(3, ctl.value.length)));
+      if (ctl.type === "table") return tableField(c, ctl, get);
       if (ctl.type === "media") {
         const kinds = Object.values(ui.model().media).filter((x) => x.kind === "image" || x.kind === "video");
         if (!kinds.length) return btn("Import a picture…", () => ui.importDialog().then(rebuild));
@@ -71,7 +96,7 @@ export function createMotionSections({ ui, section, row, num, color, select, che
       if (ctl.lines || String(ctl.value).includes("\n")) return words(get, ctl.label, (v) => set(ctl, v), Math.min(7, Math.max(2, String(ctl.value).split("\n").length)));
       return words(get, ctl.label, (v) => set(ctl, v));
     };
-    return [section(N_("Template"), ...list.map((ctl) => row(ctl.label, field(ctl))), h("p.of-scene-insp__hint", t("Open the composition to change more than these.")))];
+    return [section(N_("Template"), ...list.map((ctl) => (ctl.type === "table" ? h("div.of-scene-insp__wide", h("span", ctl.label), field(ctl)) : row(ctl.label, field(ctl)))), h("p.of-scene-insp__hint", t("Open the composition to change more than these.")))];
   }
 
   // ------------------------------------------------------------------------------------------- text

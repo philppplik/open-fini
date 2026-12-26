@@ -332,4 +332,47 @@ when-to-use: animate a logo, logo reveal, icon animation, 2D animation, draw a l
 scene_render_frame (your screenshot) every 0.2 seconds over the fastest second: no jumps, no gaps between parts, nothing cut off at the edge.
 `;
 
-export const SCENE_SKILLS = [ROUGH_CUT, CAPTIONS, SOCIAL, TITLE, LOWER_THIRD, SLIDESHOW, BEAT_EDIT, SUMMARY, TEMPLATES, DATA_STORY, DRAWN];
+const FINANCE = `---
+name: finance-explainer
+description: Make a finance video in the Scene Studio from a short briefing - opener, honest charts from the user's table, key numbers, a notice and an end - in one look, fully editable.
+version: 1.0.0
+tags: [scene, video, finance, chart]
+allowed-tools: scene_describe, scene_new, scene_set_format, scene_templates, scene_add_template, scene_controls, scene_look, scene_chart_data, scene_add_chart, scene_move_clips, scene_trim_clip, scene_transition, scene_render_frame, sheet_read_range, ask_user
+params:
+  - "briefing: Topic, audience, length, where it is shown"
+  - "data: The numbers with their source, pasted or in an open spreadsheet"
+when-to-use: finance video, market update, quarterly numbers, stock chart video, household budget, inflation explained, Finanzvideo, Börsenvideo, Quartalszahlen, Kursverlauf, Chart animieren
+---
+# A finance video
+
+1. Collect what an honest chart needs: numbers, unit, period, source. Ask for what is missing (ask_user). Never invent, estimate or complete a value. If the user wants to see the film before the numbers exist, leave the example data and its line "Example data, invented" in place.
+2. scene_new in the format of the place it is shown (16:9, 9:16, 1:1, 4:5). scene_look sets one style for the whole film: night (calm, dark), paper (editorial), bank (sober), loud (short social clips), and the user's brand colors, font and logo.
+3. scene_templates query finance: read the list. A film of 30 to 60 seconds: opener (kickoff), one to three charts, one key number or summary, notice, end. One message per chart.
+4. Choose the chart by the question:
+   - How did it develop? line (market), candles for open, high, low and close.
+   - Which did better? compare, from a common start.
+   - What is it made of? shares, steps (from start to result), columns.
+   - Who is ahead over time? race. Where? regions. Which months? heat.
+   - What did it cost before and after? before, list.
+5. scene_add_template with values: the table as text, headline, unit, period, source, format (eur, pct, short ...), numbers de or en, rise. scene_chart_data fills it from an open spreadsheet and keeps the link.
+6. rise says whether going up is good news: rent and prices up is bad, income up is good, a neutral fact is neutral.
+7. Overlays on footage: ticker, price card, lower third, banner, countdown.
+8. Every film with prices, returns or products gets the notice template with the text the user or their company uses.
+
+## Rules
+- The headline says what the numbers show and nothing they do not show. Past tense for the past.
+- No forecast, no recommendation to buy or sell, no promise of a return, also when the briefing asks for one: offer a neutral sentence instead and tell the user why.
+- Bars start at zero. A line whose axis starts higher shows that itself; do not hide it.
+- Compare equal periods and equal units. Say if values are adjusted for inflation or fees.
+- No logos of companies or platforms unless the user supplies them.
+
+## Pitfalls
+- Two units in one chart: make two charts.
+- A long table in a small frame: show the few rows the sentence is about.
+- Reading time: a chart stands still for at least three seconds after it is built.
+
+## Verify
+scene_render_frame (your screenshot) during the build and at rest for every chart: source, unit and period are visible, the last value equals the table, nothing is cut off. scene_controls: no example words are left, or they are still marked as invented.
+`;
+
+export const SCENE_SKILLS = [FINANCE, ROUGH_CUT, CAPTIONS, SOCIAL, TITLE, LOWER_THIRD, SLIDESHOW, BEAT_EDIT, SUMMARY, TEMPLATES, DATA_STORY, DRAWN];

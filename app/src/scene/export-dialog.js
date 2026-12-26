@@ -37,6 +37,7 @@ export async function sceneExportDialog(app) {
   const range = sel([{ value: "all", label: t("Whole sequence ({time})", { time: timecode(model, duration(model)) }) }, { value: "io", label: model.range ? t("In to Out ({time})", { time: timecode(model, model.range.out - model.range.in) }) : t("In to Out (not set)"), disabled: !model.range }], "all");
   const sound = h("input", { type: "checkbox" });
   sound.checked = true;
+  const clear = h("input", { type: "checkbox" });
   const estimate = h("p.of-scene-insp__hint");
   const bar = h("sl-progress-bar", { value: "0", style: "display:none" });
   const status = h("p.of-scene-insp__hint", { role: "status" });
@@ -46,6 +47,7 @@ export async function sceneExportDialog(app) {
     const video = f === "mp4" || f === "webm";
     quality.disabled = !video;
     sound.disabled = !video;
+    clear.disabled = f !== "frames" && f !== "png";
     fps.disabled = f === "wav" || f === "png";
     size.disabled = f === "wav";
     range.disabled = f === "png";
@@ -54,7 +56,7 @@ export async function sceneExportDialog(app) {
       const s = +size.value;
       const bits = defaultBitrate(model.width * s, model.height * s, +fps.value, +quality.value) + 160000;
       estimate.textContent = t("About {size} MB.", { size: Math.max(0.1, Math.round(((bits * secs) / 8 / 1e6) * 10) / 10) });
-    } else estimate.textContent = f === "gif" ? t("GIF has 256 colors and no sound. Keep it short and small.") : "";
+    } else estimate.textContent = f === "gif" ? t("GIF has 256 colors and no sound. Keep it short and small.") : f === "frames" ? t("For Premiere Pro and other video programs: unpack the ZIP file, import the first picture as an image sequence, and set its frame rate to {n}.", { n: +fps.value }) : "";
   };
   for (const c of [format, size, fps, quality, range]) c.addEventListener("input", refresh);
   refresh();
@@ -69,6 +71,7 @@ export async function sceneExportDialog(app) {
   const body = h("div.of-scene-export",
     row(t("Format"), format), row(t("Size"), size), row(t("Frame rate"), fps), row(t("Quality"), quality), row(t("Range"), range),
     h("label.of-scene-insp__chk", sound, t("Include sound")),
+    h("label.of-scene-insp__chk", { title: t("PNG pictures only: the video formats of the browser have no transparency") }, clear, t("Transparent background")),
     estimate,
     support.reason ? h("p.of-scene-insp__hint", t(support.reason)) : null,
     cues.length ? h("div.of-scene-insp__btns", subs("srt", formatSrt), subs("vtt", formatVtt)) : null,
@@ -77,7 +80,7 @@ export async function sceneExportDialog(app) {
   let busy = false;
   const job = {}; // finished frames of an export that stopped: the next Export goes on with them
   let ready = null; // a finished file that is not saved yet
-  for (const c of [format, size, fps, quality, range, sound]) c.addEventListener("input", () => (ready = null));
+  for (const c of [format, size, fps, quality, range, sound, clear]) c.addEventListener("input", () => (ready = null));
   const { dlg } = openDialog({
     title: t("Export Video"),
     body,
@@ -102,6 +105,7 @@ export async function sceneExportDialog(app) {
               fps: +fps.value,
               quality: +quality.value,
               audio: sound.checked,
+              transparent: clear.checked && !clear.disabled,
               range: f.id === "png" ? { in: ui.state.t, out: ui.state.t + 1 } : range.value === "io" && model.range ? model.range : null,
               signal: abort.signal,
               onProgress: (p) => (bar.value = Math.round(p * 100)),

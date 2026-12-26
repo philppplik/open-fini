@@ -8,8 +8,13 @@ import { insertTemplate, lookOf } from "./templates/use.js";
 import { addControl, applyControls, checkValue, clipControls, controlValue, removeControl, setControls } from "./controls.js";
 import { withTextMotion } from "./text-motion.js";
 import { TEXT_PRESETS } from "./type.js";
-import { ANI_BY, ANI_ORDERS, CHART_TYPES, CONTROL_TYPES, MATTE_MODES, REP_MODES, chartRows, hexOr, pathData } from "./extras.js";
+import { ANI_BY, ANI_ORDERS, CHART_TYPES, TABLE_CHARTS, TILE_MAP_IDS, CONTROL_TYPES, MATTE_MODES, REP_MODES, chartRows, hexOr, pathData } from "./extras.js";
 import { applyEasing } from "./keyframes.js";
+import { applyLook, normLook } from "./look.js";
+import { STYLES, styleOf } from "./templates/styles.js";
+import { NUMBER_FORMATS } from "./numfmt.js";
+import { linkName, linkedTables, setLink } from "./links.js";
+import { normTable, tableText } from "./table.js";
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const num = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(+v) ? undefined : +v);
@@ -23,7 +28,9 @@ const one = (v, list, what) => {
   return v;
 };
 const place = (m, id) => ({ id, track: M.trackOf(m, m.clips[id].track).name, start: r3(m.clips[id].start), end: r3(M.clipEnd(m.clips[id])) });
-const show = (ctl) => ({ id: ctl.id, label: ctl.label, type: ctl.type, ...(ctl.lines ? { lines: true } : {}), ...(ctl.options ? { options: ctl.options.map((o) => o.v) } : {}), ...(ctl.min !== undefined ? { min: ctl.min } : {}), ...(ctl.max !== undefined ? { max: ctl.max } : {}), value: ctl.value });
+// a long table is told by its size and its first rows: the values are in the film, not in the answer
+const shortTable = (tb) => (tb?.rows ? { rows: tb.rows.length, columns: tb.cols.length, table: tableText({ cols: tb.cols, rows: tb.rows.slice(0, 12) }), ...(tb.rows.length > 12 ? { more: tb.rows.length - 12 } : {}) } : tb);
+const show = (ctl) => ({ id: ctl.id, label: ctl.label, type: ctl.type, ...(ctl.lines ? { lines: true } : {}), ...(ctl.options ? { options: ctl.options.map((o) => o.v) } : {}), ...(ctl.min !== undefined ? { min: ctl.min } : {}), ...(ctl.max !== undefined ? { max: ctl.max } : {}), value: ctl.type === "table" ? shortTable(ctl.value) : ctl.value });
 
 // ---------------------------------------------------------------------------------------------- templates
 
@@ -72,7 +79,7 @@ export function controls(model, a) {
   return { model: next, result: { id: c.id, name: c.name, controls: clipControls(next, seq, c.id).map(show) } };
 }
 
-const TEST = { text: "Test text", color: "#13579b", number: 0.4321, bool: true, data: [{ l: "T", v: 7.5 }] };
+const TEST = { text: "Test text", color: "#13579b", number: 0.4321, bool: true, data: [{ l: "T", v: 7.5 }], table: { cols: ["", "T"], rows: [["T", 7.5]] } };
 /** Gives a composition a named control for one or more properties of its clips, or removes one. */
 export function makeControl(model, a) {
   const k = model.comps[a.comp];
@@ -90,7 +97,7 @@ export function makeControl(model, a) {
   if (a.type === "choice" && !a.options?.length) throw new Error("A choice needs options, for example [\"left\", \"right\"].");
   const targets = a.targets.map((t) => {
     if (!k.clips[t.clip]) throw new Error(`There is no clip “${t.clip}” in “${k.name}”. It has: ${Object.values(k.clips).slice(0, 30).map((c) => `${c.id} (${c.name || c.type})`).join(", ")}.`);
-    const opts = Object.fromEntries(["k", "b", "inv", "map", "line", "word", "mix", "on"].filter((q) => t[q] !== undefined).map((q) => [q, t[q]]));
+    const opts = Object.fromEntries(["k", "b", "inv", "map", "line", "word", "mix", "on", "pick", "col"].filter((q) => t[q] !== undefined).map((q) => [q, t[q]]));
     if (opts.mix) opts.k ??= 0.5;
     return [t.clip, String(t.path || ""), ...(Object.keys(opts).length ? [opts] : [])];
   });
@@ -101,12 +108,49 @@ export function makeControl(model, a) {
   for (const t of targets) {
     const probe = (v) => JSON.stringify(applyControls({ ...k, controls: [{ ...ctl, targets: [t] }] }, { [ctl.id]: v }, { fps: model.fps }).clips);
     const works = a.type === "media" || (a.type === "choice" ? new Set(ctl.options.map((o) => probe(o.v))).size > 1 : a.type === "bool" ? probe(true) !== probe(false) : a.type === "number" ? probe(TEST.number) !== probe(0.8765) : new Set([probe(TEST[a.type]), probe(a.type === "color" ? "#f4f1e8" : TEST[a.type]), JSON.stringify(k.clips)]).size > 1);
-    if (!works) throw new Error(`“${t[1]}” of clip “${t[0]}” does not react to a ${a.type}. Typical paths: text.text, text.color, text.size, shape.fill, shape.stroke, shape.chart.data, color, x, y, sx, opacity, off.`);
+    if (!works) throw new Error(`“${t[1]}” of clip “${t[0]}” does not react to a ${a.type}. Typical paths: text.text, text.color, text.size, shape.fill, shape.stroke, shape.chart.data, shape.chart.table, color, x, y, sx, opacity, off.`);
   }
   let next = addControl(model, k.id, ctl);
   if (a.value !== undefined) next = { ...next, comps: { ...next.comps, [k.id]: applyControls(next.comps[k.id], { [ctl.id]: ctl.def }, { fps: model.fps, keep: true }) } };
   return { model: next, result: list(next) };
 }
+
+// ---------------------------------------------------------------------------------------------- look and data
+
+/** One style and one brand for all templates that follow them; without arguments it tells what the film has. */
+export async function look(model, a = {}) {
+  const styles = Object.entries(STYLES).map(([id, s]) => `${id} — ${s.name[0]}: ${s.about[0]}`);
+  if (a.style === undefined && a.brand === undefined) return { model, result: { look: normLook(model.look), styles, colors: colorsOf(model) } };
+  one(a.style, Object.keys(STYLES), "style");
+  let brand;
+  if (a.brand === null || a.brand === "none") brand = null;
+  else if (a.brand) {
+    const { name, font, logo, ...colors } = a.brand;
+    for (const [k, v] of Object.entries(colors)) if (!hexOr(v, null)) throw new Error(`brand.${k} needs a color such as “#0066cc”, not “${v}”.`);
+    if (logo && model.media[logo]?.kind !== "image") throw new Error("brand.logo is the media id of a picture in this project (scene_import_media).");
+    brand = { name: name || "Brand", colors, font, logo };
+    if (!normLook({ brand })) throw new Error("A brand needs at least one color (back, ink, accent, up, down), a font or a logo.");
+  }
+  const r = await applyLook(model, { ...(a.style ? { style: a.style } : {}), ...(brand !== undefined ? { brand } : {}) });
+  const c = colorsOf(r.model);
+  const moved = ["up", "down"].filter((k) => brand?.colors?.[k] && brand.colors[k].toLowerCase() !== c[k].toLowerCase());
+  return { model: r.model, result: { look: r.model.look, colors: c, changed: r.changed, ...(r.recolored ? { colorsOnly: r.recolored, why: "These templates were changed by hand, so their layers stay and only the colors follow." } : {}), ...(moved.length ? { note: `The accent is too close to the color for ${moved.join(" and ")}; another color is used so a gain never looks like a loss.` } : {}) } };
+}
+const colorsOf = (model) => {
+  const s = styleOf(model.look?.style, model.look?.brand);
+  return Object.fromEntries(["back", "ink", "accent", "up", "down"].map((k) => [k, s[k]]));
+};
+
+/** Puts a table read elsewhere into a control and remembers its source. */
+export function setData(model, a, { table, link }) {
+  const seq = a.seq || "main";
+  const c = clipOf(M.sequence(model, seq), a.id);
+  const ctl = clipControls(model, seq, c.id).find((x) => (a.control ? x.id === a.control : x.type === "table"));
+  if (ctl?.type !== "table") throw new Error(`Clip “${c.name || c.id}” has no ${a.control ? `table “${a.control}”` : "chart data"}. scene_controls shows what it has.`);
+  const m = setLink(setControls(model, seq, c.id, { [ctl.id]: table }), seq, c.id, ctl.id, link);
+  return { model: m, result: { id: c.id, control: ctl.id, from: linkName(link), value: shortTable(table) } };
+}
+export const linked = (model) => linkedTables(model);
 
 // ---------------------------------------------------------------------------------------------- text
 
@@ -172,12 +216,28 @@ export function drawPath(m, a) {
 }
 
 export function addChart(m, a) {
-  one(a.type, CHART_TYPES, "type");
-  const data = chartRows(a.data);
-  if (!data.length) throw new Error("data needs rows such as “Mon: 12”, one per line, or [{ l: \"Mon\", v: 12 }].");
+  one(a.type, [...CHART_TYPES, ...TABLE_CHARTS], "type");
+  one(a.format, NUMBER_FORMATS, "format");
+  one(a.map, TILE_MAP_IDS, "map");
+  one(a.rise, ["good", "bad", "neutral"], "rise");
+  // several columns, or a chart that only exists for tables, are drawn from a table
+  const table = a.table !== undefined ? checkValue({ id: "table", label: "Table", type: "table" }, a.table, null, { loc: a.numbers }) : TABLE_CHARTS.includes(a.type) || a.format || a.live ? normTable(a.data) : null;
+  if (TABLE_CHARTS.includes(a.type) && !table) throw new Error(`A ${a.type} chart needs table: pasted cells or CSV with names in the first column.`);
+  if (a.type === "candles" && table.cols.length < 5) throw new Error("Candles need five columns: day, open, high, low, close.");
+  const data = table ? [] : chartRows(a.data);
+  if (!table && !data.length) throw new Error("data needs rows such as “Mon: 12”, one per line, or [{ l: \"Mon\", v: 12 }].");
   const dur = num(a.dur) ?? 6;
   const build = Math.min(dur, num(a.build) ?? 1.6);
   const k = { type: a.type || "bar", data, ink: color(a.ink, "ink") || "#ffffff", size: num(a.fontSize) ?? Math.round(Math.min(m.width, m.height) * 0.034) };
+  if (table) {
+    const back = color(a.background, "background") || "#0f1715";
+    Object.assign(k, { table, paper: back, fmt: a.format || "", loc: a.numbers === "de" ? "de" : "en", least: Math.round(m.height * (m.height > m.width * 1.3 ? 0.02 : 0.027)) });
+    if (a.live) k.run = "live";
+    if (a.rise) k.rise = a.rise;
+    if (a.map) k.map = a.map;
+    if (num(a.goal) !== undefined) k.ref = num(a.goal);
+    if (a.goalName) k.refl = a.goalName;
+  }
   if (a.highlight !== undefined) k.hi = color(a.highlight, "highlight") || undefined;
   for (const [from, to] of [["prefix", "pre"], ["suffix", "post"], ["decimals", "dec"], ["max", "max"], ["palette", "pal"], ["grid", "grid"]]) if (a[from] !== undefined) k[to] = a[from];
   return addShape(m, { ...a, dur }, { kind: "chart", w: num(a.width) ?? Math.round(m.width * 0.7), h: num(a.height) ?? Math.round(m.height * 0.6), fill: color(a.color, "color") || "#ff5a36", p: build > 0 ? { kf: [{ t: 0, v: 0, e: "easeInOut" }, { t: build, v: 1 }] } : 1, chart: k }, "Chart");

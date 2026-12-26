@@ -93,3 +93,31 @@ test("the tool offers exactly the text animations that exist", () => {
   const list = JSON.parse(JSON.stringify(tool.parameters ?? tool.schema ?? tool.inputSchema)).properties.preset.enum;
   assert.deepEqual(list, [...Object.keys(TEXT_PRESETS), "none"]);
 });
+
+test("finance: a table as text, a look for the whole film, and errors that help", async () => {
+  const r = await D.addTemplate(empty(), { id: "columns", values: { data: "Month,Sales\nJan,1.5\nFeb,2.75" } });
+  const data = D.controls(r.model, { id: r.result.id }).result.controls.find((c) => c.type === "table");
+  assert.deepEqual([data.value.rows, data.value.columns], [2, 2]);
+  assert.match(data.value.table, /Feb\t2\.75/);
+  await assert.rejects(D.addTemplate(empty(), { id: "columns", values: { data: "hello" } }), /table/i);
+
+  const l = await D.look(r.model, { style: "paper", brand: { name: "Mine", accent: "#d22222" } });
+  assert.equal(l.result.changed, 1);
+  assert.notEqual(l.result.colors.down.toLowerCase(), "#d22222");
+  assert.equal(D.controls(l.model, { id: r.result.id }).result.controls.find((c) => c.type === "table").value.table, data.value.table, "numbers stay");
+  assert.equal((await D.look(l.model)).result.look.brand.name, "Mine");
+  assert.equal((await D.look(l.model, { brand: "none" })).result.look.brand, undefined);
+  await assert.rejects(D.look(r.model, { style: "neon" }), /night.*paper/s);
+  await assert.rejects(D.look(r.model, { brand: { accent: "red" } }), /brand\.accent needs a color/);
+
+  const s = D.setData(l.model, { id: r.result.id }, { table: { cols: ["", "A"], rows: [["x", 3]] }, link: { kind: "sheet", doc: "Budget" } });
+  assert.equal(D.linked(s.model).length, 1);
+  assert.match(s.result.from, /Budget/);
+});
+
+test("charts from a table", () => {
+  const c = D.addChart(empty(), { type: "race", table: "Year\tA\tB\n2024\t1\t2\n2025\t3\t1", format: "pct", numbers: "de" });
+  assert.equal(c.model.clips[c.result.id].shape.chart.table.rows.length, 2);
+  assert.throws(() => D.addChart(empty(), { type: "candles", table: "Day\tA\nx\t1" }), /five columns/);
+  assert.throws(() => D.addChart(empty(), { type: "stack" }), /needs table/);
+});

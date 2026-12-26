@@ -2,20 +2,22 @@
 // same cards. A card draws a real frame of the template with the engine and plays it while the pointer or the
 // keyboard focus is on it. Loaded on first use; a template's drawing code loads when its card comes into view.
 //
-//   createTemplateGrid({ format: () => ({ w, h }), onPick(comp, id), drag, assets }) → { el, refresh(), destroy() }
+//   createTemplateGrid({ format: () => ({ w, h }), onPick(comp, id), drag, assets, look(), onLook(look) }) → { el, refresh(), destroy() }
 import { h } from "../core/util.js";
-import { t, N_, locale } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
+import { templateLang } from "./template-lang.js";
+import { lookOf } from "./templates/use.js";
 import { TEMPLATE_LIST, ASSET_LIST, CATEGORIES, ASSET_CATEGORIES, buildTemplate } from "./templates/index.js";
 import { createCompositor } from "./render.js";
 import * as M from "./model.js";
 
 const CATEGORY_LABEL = { opener: N_("Titles"), type: N_("Moving type"), brand: N_("Logos and end cards"), lower: N_("Lower thirds and overlays"), promo: N_("Promos"), data: N_("Numbers"), finance: N_("Finance and business"), explain: N_("Explainers"), short: N_("Short animations"), loop: N_("Backgrounds and music"), figure: N_("Figures and things"), mark: N_("Marks and highlights"), block: N_("Numbers and building blocks") };
-export const templateLang = () => (String(locale() || "en").startsWith("de") ? "de" : "en");
+export { templateLang };
 export const nameOf = (x) => x.name[templateLang() === "de" ? 1 : 0];
 const aboutOf = (x) => x.about[templateLang() === "de" ? 1 : 0];
 
 /** `assets`: also offer single assets, as a second tab; a search looks through both. */
-export function createTemplateGrid({ format, onPick, drag = false, assets = false }) {
+export function createTemplateGrid({ format, onPick, drag = false, assets = false, look = null, onLook = null }) {
   const compositor = createCompositor({ provider: { source: () => null } });
   const search = h("input.of-scene-insp__text.of-scene-tpl__search", { type: "search", placeholder: t("Search templates"), "aria-label": t("Search templates") });
   const list = h("div.of-scene-tpl__list");
@@ -31,6 +33,12 @@ export function createTemplateGrid({ format, onPick, drag = false, assets = fals
     return b;
   }));
   const el = h("div.of-scene-tpl", tabs || null, search, list);
+  let lookRow = null;
+  if (onLook)
+    import("./look-ui.js").then((m) => {
+      lookRow = m.createLookRow({ look, onLook: async (l) => (await onLook(l), api.refresh()) });
+      search.before(lookRow.el);
+    });
   const built = new Map(); // "id|w|h|lang" → Promise<model>
   
   const shapeCards = () => {
@@ -39,11 +47,12 @@ export function createTemplateGrid({ format, onPick, drag = false, assets = fals
     el.classList.toggle("is-tall", w / hh < 0.9);
   };
 
+  const lookKey = () => JSON.stringify(look?.() || null);
   const modelOf = (x) => {
     const { w, h: hh } = format();
-    const key = `${x.id}|${w}|${hh}|${templateLang()}`;
+    const key = `${x.id}|${w}|${hh}|${templateLang()}${x.category === "finance" ? lookKey() : ""}`;
     if (!built.has(key))
-      built.set(key, buildTemplate(x.id, { w, h: hh, lang: templateLang() }).then((comp) => ({ comp, model: M.normalizeScene({ width: comp.width, height: comp.height, fps: 30, background: x.asset ? "#66758a" : x.overlay ? "#3a4150" : "#000000", tracks: comp.tracks, clips: comp.clips }) })));
+      built.set(key, buildTemplate(x.id, { w, h: hh, lang: templateLang(), ...lookOf({ look: look?.() }) }).then((comp) => ({ comp, model: M.normalizeScene({ width: comp.width, height: comp.height, fps: 30, background: x.asset ? "#66758a" : x.overlay ? "#3a4150" : "#000000", tracks: comp.tracks, clips: comp.clips }) })));
     return built.get(key);
   };
 
@@ -64,7 +73,7 @@ export function createTemplateGrid({ format, onPick, drag = false, assets = fals
     };
     const still = async () => {
       const f = format();
-      const key = `${f.w}x${f.h}${templateLang()}`;
+      const key = `${f.w}x${f.h}${templateLang()}${x.category === "finance" ? lookKey() : ""}`;
       if (shown === key) return;
       shown = key;
       try {
@@ -136,11 +145,12 @@ export function createTemplateGrid({ format, onPick, drag = false, assets = fals
   search.addEventListener("input", render);
   shapeCards();
   render();
-  return {
+  const api = {
     el,
     focusSearch: () => search.focus(),
     /** The frame format or the language may have changed: cards in view draw again. */
     refresh() {
+      lookRow?.refresh();
       shapeCards();
       for (const c of list.querySelectorAll(".of-scene-tpl__card")) {
         const r = c.getBoundingClientRect();
@@ -149,4 +159,5 @@ export function createTemplateGrid({ format, onPick, drag = false, assets = fals
     },
     destroy: () => seen?.disconnect(),
   };
+  return api;
 }

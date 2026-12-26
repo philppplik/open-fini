@@ -27,6 +27,7 @@ export function registerSceneCommands(app) {
   def("scene.drawPath", "Draw Path", () => s().editPath({ what: "new" }), { icon: "bezier2", shortcut: "P" });
   def("scene.saveTemplate", "Save Composition as Template…", () => s().saveTemplate(), { enabled: (a) => on(a) && !!a.sceneUI.templateComp() });
   def("scene.openTemplate", "Add Template from File…", () => s().openTemplateFile());
+  def("scene.refreshData", "Refresh Chart Data", () => s().refreshData(), { enabled: (a) => on(a) && Object.values(a.sceneUI.model().clips).some((c) => c.links), icon: "arrow-repeat" });
   def("scene.addText", "Add Text", () => s().addText(), { icon: "fonts" });
   def("scene.addShape", "Add Shape", () => s().addShape("rect"), { icon: "square" });
   def("scene.addSolid", "Add Solid", () => s().addSolid(), { icon: "palette" });

@@ -457,6 +457,8 @@ export function mountScene(host, doc, app) {
         return null;
       }
     },
+    editData: (clip, control) => import("./data-ui.js").then((m) => m.openDataDialog(api, app, { clip, control })),
+    refreshData: (places) => import("./data-ui.js").then((m) => m.refreshData(api, app, places)),
     /** Gives all templates of the film one style and one brand (scene/look.js), as one step. */
     async setLook(look) {
       try {
@@ -919,6 +921,7 @@ export function mountScene(host, doc, app) {
       active = true;
       publishPanels();
       worldLinks?.check();
+      if (Object.values(rootModel().clips).some((c) => c.links)) import("./data-ui.js").then((m) => m.lookForNewData(api, app));
       requestDraw();
     },
     deactivate() {
@@ -953,7 +956,7 @@ export function mountScene(host, doc, app) {
   let templates = null; // the template library (scene/template-panel.js), created when its panel is first shown
   let templatesReady = null;
   const ensureTemplates = () => (templatesReady ||= import("./template-panel.js").then((m) => {
-    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), look: () => rootModel().look, onLook: (look) => api.setLook(look), app, onPick: (comp, id) => api.addTemplate(id), drag: true, assets: true });
+    templates = m.createTemplateGrid({ format: () => ({ w: model().width, h: model().height }), look: () => rootModel().look, onLook: (look) => api.setLook(look), onPick: (comp, id) => api.addTemplate(id), drag: true, assets: true });
     tplPanel.append(templates.el);
   }));
   let worldLinks = null;

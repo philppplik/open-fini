@@ -25,13 +25,13 @@ export function sceneDesignTools(app) {
       return sceneEdit(app, "Add Template", async (m) => (await de()).addTemplate(m, a, { lang: l }));
     }),
 
-    tool("scene_controls", "Reads (without values) or sets the named controls of a template clip: words, colors, numbers, chart data, choices, pictures. A template used several times keeps its own values at each place.", {
+    tool("scene_controls", "Reads (without values) or sets the named controls of a template clip: words, colors, numbers, chart data (a table: CSV text or { cols, rows }), choices, pictures. A template used several times keeps its own values at each place.", {
       id: S.str("Clip id of the template"), values: VALUES, seq: S.str("Composition id the clip is in (default: the main sequence)"),
     }, ["id"], (a) => sceneEdit(app, "Template Values", async (m) => (await de()).controls(m, a))),
 
     tool("scene_make_control", "Turns a composition into a template: adds a named control that writes to properties of its clips (or removes one). Make the composition with scene_precompose; scene_describe with seq shows its clip ids. The user can save it with Clip ▸ Save Composition as Template.", {
       comp: S.str("Composition id"), action: S.str("add (default, also replaces) or remove", { enum: ["add", "remove"] }), id: S.str("Short id, e.g. title"), label: S.str("Name shown to the user"),
-      type: S.str("Kind of value", { enum: ["text", "color", "number", "choice", "bool", "data", "media"] }),
+      type: S.str("Kind of value", { enum: ["text", "color", "number", "choice", "bool", "data", "table", "media"] }),
       targets: { type: "array", items: { type: "object", properties: { clip: S.str("Clip id inside the composition"), path: S.str("Property: text.text, text.color, text.size, shape.fill, shape.stroke, shape.chart.data, color, x, y, opacity, off …"), line: S.num("Text: only the n-th line (0 = first)"), mix: S.str("Color: mixed with this color"), on: S.bool("Color: black or white, whichever reads on it"), k: S.num("Number: factor; mix: share 0-1"), b: S.num("Number: added after the factor"), inv: S.bool("bool: the other way round"), map: { type: "object", description: "choice: value written for each option" } }, required: ["clip", "path"] }, description: "What the control changes" },
       options: { type: "array", items: { type: "string" }, description: "Options of a choice" }, min: S.num("Smallest number"), max: S.num("Largest number"), value: { description: "New value (default: what the clip has now)" },
     }, ["comp", "id"], (a) => sceneEdit(app, a.action === "remove" ? "Remove Control" : "Template Control", async (m) => (await de()).makeControl(m, a))),
@@ -52,13 +52,47 @@ export function sceneDesignTools(app) {
       morphTo: S.str("Second path"), morphAt: S.num("Morph start, seconds from the clip start"), morphDur: S.num("Morph length in seconds"), name: S.str("Layer name"), track: S.str("Track id or name"),
     }, ["d", "box"], (a) => sceneEdit(app, "Draw Path", async (m) => (await de()).drawPath(m, a))),
 
-    tool("scene_add_chart", "Adds an animated chart that builds up from values: columns (bar), bars (hbar), line, area or ring (donut).", {
-      type: S.str("bar (default), hbar, line, area or donut", { enum: ["bar", "hbar", "line", "area", "donut"] }),
+    tool("scene_add_chart", "Adds an animated chart that builds up from values. One series: columns (bar), bars (hbar), line, area, ring (donut) with data. Several columns or a finance chart: pass table (stack, waterfall, candles, race, heat, tiles map, list, cards, circles, ticker). For a whole page with headline, unit, period and source use a finance template instead (scene_templates query finance): numbers without a source are not honest.", {
+      type: S.str("bar (default), hbar, line, area, donut; with table also stack, waterfall (an empty value is a sum), candles (open, high, low, close), race (one column per bar), heat, tiles (a map), list, cards, circles, value, spark, ticker", { enum: ["bar", "hbar", "line", "area", "donut", "stack", "waterfall", "candles", "race", "heat", "tiles", "list", "cards", "circles", "value", "spark", "ticker"] }),
+      table: { anyOf: [{ type: "string" }, { type: "object" }], description: "Table as CSV or pasted cells, first row names, first column labels or ISO dates; or { cols, rows }" },
+      format: S.str("Table charts: how numbers are written", { enum: ["", "eur", "usd", "gbp", "chf", "pct", "pts", "short", "eurshort", "usdshort"] }), numbers: S.str("en (1,234.5) or de (1.234,5)", { enum: ["en", "de"] }), rise: S.str("Whether a rise is good news: decides the color", { enum: ["good", "bad", "neutral"] }),
+      live: S.bool("Line and candles: the axis runs along with the course"), goal: S.num("Dashed reference line at this value"), goalName: S.str("Name of that line"), map: S.str("tiles: German states or the EU", { enum: ["de", "eu"] }), background: S.str("Color behind the chart (default dark); labels are mixed with it"),
       data: { anyOf: [{ type: "string" }, { type: "array", items: { type: "object", properties: { l: S.str("Label"), v: S.num("Value"), c: S.str("Own color") }, required: ["l", "v"] } }], description: "Rows “Label: value”, one per line, or [{ l, v, c }]" },
       start: T("Timeline start (default 0)"), dur: S.num("Seconds (default 6)"), build: S.num("Seconds in which it builds up (default 1.6)"), x: S.num("Center x"), y: S.num("Center y"), width: S.num("Pixels"), height: S.num("Pixels"),
       color: S.str("Color of the values"), highlight: S.str("Color of the largest value"), ink: S.str("Color of the text"), palette: { type: "array", items: { type: "string" }, description: "One color per value" }, fontSize: S.num("Pixels"),
       prefix: S.str("Before each number"), suffix: S.str("After each number, e.g. %"), decimals: S.num("Decimals"), max: S.num("Top of the scale"), grid: S.bool("Grid lines"), track: S.str("Track id or name"), name: S.str("Layer name"),
-    }, ["data"], (a) => sceneEdit(app, "Add Chart", async (m) => (await de()).addChart(m, a))),
+    }, [], (a) => sceneEdit(app, "Add Chart", async (m) => (await de()).addChart(m, a))),
+
+    tool("scene_look", "Reads (no arguments) or sets the look of the whole film: one style and one brand for every template that follows them (the finance templates). Words, numbers and tables stay. The colors for good and bad news keep clear of the accent.", {
+      style: S.str("night (dark), paper (editorial), bank (sober) or loud (social media)", { enum: ["night", "paper", "bank", "loud"] }),
+      brand: { anyOf: [{ type: "object", properties: { name: S.str("Name of the brand"), back: S.str("Background #rrggbb"), ink: S.str("Text #rrggbb"), accent: S.str("Main color #rrggbb"), up: S.str("Good news #rrggbb"), down: S.str("Bad news #rrggbb"), font: S.str("Font family installed on this computer"), logo: S.str("Media id of a picture") } }, { type: "string", enum: ["none"] }], description: "Own colors, font and logo on top of the style; none removes them" },
+    }, [], (a) => sceneEdit(app, "Look of the Film", async (m) => (await de()).look(m, a))),
+
+    tool("scene_chart_data", "Fills the chart of a template from an open spreadsheet and remembers the source, or reads all linked tables again (refresh). Web addresses are entered by the user in Edit data… ▸ Address…; this tool only reads those again that the user has confirmed.", {
+      id: S.str("Clip id of the template"), control: S.str("Table control (default: the first)"), seq: S.str("Composition id the clip is in"), spreadsheet: S.str("Name of an open spreadsheet"), sheet: S.str("Sheet name"), range: S.str("Range such as A1:C13 (default: everything)"), refresh: S.bool("Read every linked table of the film again"),
+    }, [], (a) => sceneEdit(app, "Chart Data", async (m) => {
+      const [D, L] = await Promise.all([de(), import("../../scene/links.js")]);
+      if (!a.refresh) {
+        if (!a.id || !a.spreadsheet) throw new Error("Pass id and spreadsheet, or refresh: true.");
+        return D.setData(m, a, await L.sheetTable(app, { doc: a.spreadsheet, sheet: a.sheet, range: a.range }));
+      }
+      const done = [];
+      let next = m;
+      for (const p of D.linked(m)) {
+        const name = L.linkName(p.link);
+        if (p.link.kind === "url" && !L.trusted(p.link.url)) {
+          done.push(`${p.clip}: not read, the user has to confirm ${name} (select the clip, Refresh)`);
+          continue;
+        }
+        try {
+          next = D.setData(next, { id: p.clip, seq: p.seq, control: p.control }, { table: await L.refreshTable(app, p.link, { loc: await lang() }), link: p.link }).model;
+          done.push(`${p.clip}: ${name}`);
+        } catch (err) {
+          done.push(`${p.clip}: ${err.message}`);
+        }
+      }
+      return { model: next, result: { tables: done.length ? done : "No table of this film has a source." } };
+    })),
 
     tool("scene_repeat", "Repeats a layer in a line, a grid or a circle, each copy a little different: patterns, rays, rain, confetti, rows of dots. Animate it with scene_keyframes on rep.x, rep.y, rep.rot, rep.s, rep.o or rep.r.", {
       id: S.str("Clip id"), n: S.num("Copies, 2-400"), mode: S.str("line (default), grid or radial", { enum: ["line", "grid", "radial"] }), dx: S.num("Step x in pixels"), dy: S.num("Step y in pixels"), columns: S.num("Grid: columns"), radius: S.num("Radial: pixels"),
