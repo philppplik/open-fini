@@ -11385,7 +11385,6 @@
   "The selection does not cover this layer.": "Die Auswahl liegt nicht auf dieser Ebene.",
   "The selection has no merged cells.": "Die Auswahl enthält keine verbundenen Zellen.",
   "The server answered HTTP {status}. This does not look like Ollama.": "Der Server hat mit HTTP {status} geantwortet. Das sieht nicht nach Ollama aus.",
-  "This layer is locked.": "Diese Ebene ist gesperrt.",
   "Tokens this session: {usage}": "Tokens in dieser Sitzung: {usage}",
   "Turn on offline mode": "Offline-Modus einschalten",
   "Unlink Frame": "Verkettung lösen",
@@ -12498,7 +12497,6 @@
   "The lock could not be checked: {message}": "Die Sperre konnte nicht geprüft werden: {message}",
   "The lock was removed and the protected data deleted. Documents saved as files are untouched.": "Die Sperre wurde entfernt und die geschützten Daten gelöscht. Als Dateien gespeicherte Dokumente sind unberührt.",
   "The log is empty.": "Das Protokoll ist leer.",
-  "The Magic Wand needs a pixel layer here. Select one, or set Sample to All layers.": "Der Zauberstab braucht hier eine Pixelebene. Wähle eine aus oder stelle die Aufnahme auf „Alle Ebenen“.",
   "This needs the OpenFini desktop app: a browser cannot open FTP connections.": "Dafür brauchst du die Desktop-App von OpenFini: Ein Browser kann keine FTP-Verbindungen öffnen.",
   "This needs the OpenFini desktop app: a browser cannot open FTP or mail connections or run a relay.": "Dafür brauchst du die Desktop-App von OpenFini: Ein Browser kann keine FTP- oder E-Mail-Verbindungen öffnen und kein Relay betreiben.",
   "This TGA file contains no image.": "Diese TGA-Datei enthält kein Bild.",
@@ -12636,5 +12634,9 @@
   "Tables and charts in Document": "Tabellen und Diagramme im Dokument",
   "Adjust rows, columns and borders directly at the table, insert charts, and keep reading while comments scroll with the page.": "Passe Zeilen, Spalten und Rahmen direkt an der Tabelle an und füge Diagramme ein. Kommentare laufen beim Scrollen mit der Seite mit.",
   "3D scenes in films (Labs)": "3D-Szenen in Filmen (Labs)",
-  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest."
+  "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working.": "Sende eine Szene von World nach Scene als verknüpften Clip, oder rendere sie als Video oder Bild, während du weiterarbeitest.",
+  "The whole layer “{name}” is filled. Select an area first to fill only a part.": "Die ganze Ebene „{name}“ ist gefüllt. Wähle vorher einen Bereich aus, um nur einen Teil zu füllen.",
+  "The layer “{name}” is locked. Unlock it in the Layers panel first.": "Die Ebene „{name}“ ist gesperrt. Entsperre sie zuerst im Ebenen-Bedienfeld.",
+  "The layer “{name}” is hidden. Show it in the Layers panel first.": "Die Ebene „{name}“ ist ausgeblendet. Blende sie zuerst im Ebenen-Bedienfeld ein.",
+  "There is no picture layer here. Select a pixel layer, or turn the object into one with Layer ▸ Rasterize.": "Hier ist keine Bildebene. Wähle eine Pixelebene aus oder wandle das Objekt mit Ebene ▸ Rastern um."
 }

@@ -11,7 +11,7 @@ const TEXT_PROPS = new Set(["textContent", "innerText", "title", "label", "place
 /** The text argument of these is translated (or marked) already. */
 const MARKERS = new Set(["t", "tr", "tm", "N_", "tspan", "ta"]);
 /** Functions that change the document: their capitalized text arguments (and `label`) name the step in the History panel. */
-const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
+const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "commitTarget", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
 /** Elements whose content is code or keys, not language. */
 const CODE_TAGS = /^(style|code|pre|kbd|samp|script)\b/;
 /** Sinks whose texts are kept in English in the data and translated where they are shown (tm() in app/src/i18n/index.js). */

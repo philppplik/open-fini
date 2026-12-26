@@ -7,6 +7,7 @@ All notable changes to OpenFini are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **Pixel tools work on a photo right after opening it**: Eraser, Clone, Healing, Blur, Dodge, Liquify and twelve more silently worked on a new, empty layer when no layer was selected. An opened photo is now selected; otherwise a tool takes the picture under the pointer, or the one below a selected adjustment, and shows it as selected. If there is none, a message says what to do. No empty layer stays behind, and a stroke that starts a new layer is one undo step.
 - Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
 
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere

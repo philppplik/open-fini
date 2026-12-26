@@ -122,6 +122,24 @@ export class History extends Emitter {
     return e;
   }
 
+  /** Joins the newest step into the one before it; it keeps the name of the newest. */
+  joinLast() {
+    const b = this.entries[this.index - 1], a = this.entries[this.index - 2];
+    if (!a) return;
+    a.ops.push(...b.ops);
+    for (const n of b.touched || []) a.touched?.add(n);
+    Object.assign(a, { label: b.label, bytes: (a.bytes || 0) + (b.bytes || 0), time: b.time, structure: a.structure || b.structure, meta: a.meta || b.meta });
+    this.entries.splice(this.index - 1, 1);
+    this.index--;
+    this.emit("change", this);
+  }
+
+  /** Forgets the steps that could be repeated. */
+  dropRedo() {
+    for (const e of this.entries.splice(this.index)) this.bytes -= e.bytes || 0;
+    this.emit("change", this);
+  }
+
   clear() {
     for (const e of this.entries.slice(0, this.index)) if (e.tag?.run) this.trimmedRuns.add(e.tag.run);
     this.entries = [];

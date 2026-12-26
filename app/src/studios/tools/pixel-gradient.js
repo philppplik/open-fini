@@ -5,7 +5,8 @@
 import { frameScheduler } from "../../core/util.js";
 import { apply } from "../../core/math.js";
 import { createCanvas } from "../../core/doc.js";
-import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, layerSpaceMask } from "../../core/pixel.js";
+import { toolTarget, commitTarget, dropTarget, renewTarget } from "./pixel-target.js";
 import { renderGradient } from "../../engine/paint/gradient-raster.js";
 import { gradientHandles, drawGradientHandles, dragGradientHandle, hitGradientHandle } from "../../ui/gradient-handles.js";
 
@@ -64,8 +65,8 @@ export class PixelGradientSession {
       }
     }
     this.end();
-    const t = paintTarget(this.app);
-    if (!t || t.locked) return;
+    const t = toolTarget(this.app, e, { create: "over" });
+    if (!t) return;
     this.t = t;
     this.doc = this.app.doc;
     const [x, y] = toLayer(t, e.x, e.y);
@@ -116,6 +117,7 @@ export class PixelGradientSession {
     if (!d || !g) return;
     if (d.fresh) {
       if (Math.hypot(g.x1 - g.x0, g.y1 - g.y0) < 2) {
+        dropTarget(this.app, this.t);
         this.end();
         this.app.requestOverlay();
         return;
@@ -174,7 +176,7 @@ export class PixelGradientSession {
     this.paint();
     const c = this.t.canvas;
     const after = this.t.ctx.getImageData(0, 0, c.width, c.height);
-    commitPixelEdit(this.app, this.t, { x: 0, y: 0, before: this.before, after }, "Gradient");
+    commitTarget(this.app, this.t, { x: 0, y: 0, before: this.before, after }, "Gradient");
     const h = this.app.doc.history;
     this.entry = h.entries[h.index - 1];
   }
@@ -183,6 +185,7 @@ export class PixelGradientSession {
   replace() {
     if (!this.live) return;
     this.app.doc.undo();
+    renewTarget(this.app, this.t);
     this.commit();
   }
 
