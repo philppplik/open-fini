@@ -45,7 +45,7 @@ export function tableDialog(view) {
     label: existing ? "Apply" : "Format as table",
     variant: "primary",
     onClick: (close) =>
-      attempt(view, close, "Format as Table", () =>
+      attempt(view, close, t("Format as Table"), () =>
         existing
           ? D.updateTable(view.model, view.sid, existing.id, { style: style.value, header: header.box.checked, banded: banded.box.checked })
           : D.addTable(view.model, view.sid, { range: rangeIn.value, style: style.value, header: header.box.checked, banded: banded.box.checked, total: total.box.checked })),

@@ -1,5 +1,6 @@
 // Settings ▸ Appearance: the theme gallery. Swatch cards with a live mini-preview of the app chrome, grouped, arranged
 // as an ARIA radio group (arrow keys move and select, Home/End jump). Applies without reload through the prefs.
+import { t, t as tr } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { listThemes, resolveVars, onThemesChanged } from "./themes.js";
 import { isDark, accentOverride } from "./appearance.js";
@@ -16,16 +17,16 @@ function card(app, theme, dark, selected) {
     h("div.pv-canvas", h("div.pv-page", h("b"))),
     h("div.pv-dock", h("b"), h("b"), h("b")));
   for (const [k, val] of Object.entries(style)) pv.style.setProperty(k, val); // custom properties need setProperty
-  const b = h("button.of-theme", { type: "button", role: "radio", "aria-checked": String(selected), tabindex: selected ? "0" : "-1", "data-theme-id": theme.id, "aria-label": `${theme.name}. ${theme.description}` },
+  const b = h("button.of-theme", { type: "button", role: "radio", "aria-checked": String(selected), tabindex: selected ? "0" : "-1", "data-theme-id": theme.id, "aria-label": `${tr(theme.name)}. ${tr(theme.description)}` },
     pv,
-    h("span.of-theme__name", theme.name, h("sl-icon", { name: "check-circle-fill" })),
-    h("span.of-theme__desc", theme.description));
+    h("span.of-theme__name", tr(theme.name), h("sl-icon", { name: "check-circle-fill" })),
+    h("span.of-theme__desc", tr(theme.description)));
   return b;
 }
 
 /** Builds the gallery element. It re-renders itself when the mode, accent or the registered themes change. */
 export function themeGallery(app) {
-  const root = h("div.of-themes", { role: "radiogroup", "aria-label": "Color theme" });
+  const root = h("div.of-themes", { role: "radiogroup", "aria-label": t("Color theme") });
   function render() {
     const dark = isDark(app.prefs);
     const current = app.prefs.themeId || "default";
@@ -37,7 +38,7 @@ export function themeGallery(app) {
     }
     const exists = listThemes().some((t) => t.id === current);
     for (const [name, list] of groups) {
-      root.append(h("div.of-themes__group", h("h4", name), h("div.of-themes__grid", list.map((t) => card(app, t, dark, t.id === (exists ? current : "default"))))));
+      root.append(h("div.of-themes__group", h("h4", tr(name)), h("div.of-themes__grid", list.map((t) => card(app, t, dark, t.id === (exists ? current : "default"))))));
     }
   }
   const choose = (id) => app.setPref("themeId", id);

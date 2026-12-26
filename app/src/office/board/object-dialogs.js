@@ -2,7 +2,7 @@
 // view.js the first time one is used (Insert menu, double-click on an object). Each dialog resolves with the props
 // to apply, or null when cancelled; the view commits them as one undo step.
 import { h } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { openDialog } from "../toolkit/ui.js";
 import { parseCurve, cellRange } from "./objects.js";
 
@@ -28,7 +28,7 @@ function ask(title, body, validate) {
             c();
             resolve(v);
           } catch (e) {
-            err.textContent = e.message;
+            err.textContent = tm(e.message);
           }
         } },
       ],
@@ -94,7 +94,7 @@ export async function objectDialog(kind, el = null) {
     });
   }
   if (kind === "math") {
-    const ta = h("textarea.of-oinput", { rows: 3, spellcheck: "false", placeholder: "x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}" });
+    const ta = h("textarea.of-oinput", { rows: 3, spellcheck: "false", placeholder: /* i18n-ignore: LaTeX */ "x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}" });
     ta.value = el?.tex || "";
     return ask(el ? t("Edit formula") : t("Insert formula"), [field(t("Formula (TeX: \\frac{a}{b}, \\sqrt{x}, x^{2}, x_{i}, \\alpha, \\sum, \\le, \\left( \\right), \\begin{pmatrix} … \\end{pmatrix} …)"), ta)], () => {
       if (!ta.value.trim()) throw new Error(t("Enter a formula."));

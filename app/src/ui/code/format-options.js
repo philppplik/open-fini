@@ -40,10 +40,10 @@ export function openFormatOptions(app) {
     const own = Object.keys(custom).filter((k) => k !== "preset").length;
     const head = h("div.of-fmtopts__head", h("label", t("Preset"), preset), own ? h("span.of-fmtopts__own", t("{n, plural, one {# own value} other {# own values}}", { n: own })) : null, own ? h("sl-button", { size: "small", onclick: () => (app.setPref("codeFormat", { preset: custom.preset || "default" }), render()) }, t("Reset to preset")) : null);
 
-    const row = (label, ctl, hint) => h("div.of-fmtopts__row", h("div", h("div.of-fmtopts__label", label), hint ? h("div.of-fmtopts__hint", hint) : null), ctl);
+    const row = (label, ctl, hint) => (ctl.localName === "sl-switch" && ctl.setAttribute("aria-label", label), h("div.of-fmtopts__row", h("div", h("div.of-fmtopts__label", label), hint ? h("div.of-fmtopts__hint", hint) : null), ctl));
     const seg = (key, options) => segmented(options.map(([value, label]) => ({ value, label, text: label })), o[key], (v) => set(key, v)).el;
     const sw = (key) => {
-      const el = h("sl-switch", { size: "small", checked: !!o[key], "aria-label": key });
+      const el = h("sl-switch", { size: "small", checked: !!o[key] });
       el.addEventListener("sl-change", () => set(key, el.checked));
       return el;
     };
@@ -74,7 +74,7 @@ export function openFormatOptions(app) {
       rows.push(row(t("Style"), seg("jsStyle", [["beautify", t("Beautify")], ["reindent", t("Re-indent only")]]), t("Beautify fixes spacing and puts statements and blocks on their own lines. Re-indent only changes the indentation. TypeScript and JSX are always re-indented only.")));
       rows.push(row(t("Braces"), seg("jsBraceStyle", [["collapse", t("Same line")], ["allman", t("Next line")]])));
       rows.push(row(t("String quotes"), seg("jsQuote", [["keep", t("Keep")], ["double", '"'], ["single", "'"]])));
-      rows.push(row(t("Space before function parentheses"), sw("jsSpaceBeforeFunctionParen"), "function name (a) { … }"));
+      rows.push(row(t("Space before function parentheses"), sw("jsSpaceBeforeFunctionParen"), t("function name (a) { … }")));
       rows.push(row(t("Short objects on one line"), sw("jsObjectInline"), t("Objects that fit the line width and were on one line stay there.")));
     } else {
       rows.push(row(t("Keep license comments"), sw("keepLicense"), t("Comments starting with /*! or containing @license or @preserve.")));
@@ -99,10 +99,10 @@ function ensureStyles() {
       { "data-of-fmtopts": "" },
       `.of-fmtopts{display:grid;gap:10px}.of-fmtopts__head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.of-fmtopts__head label{display:flex;align-items:center;gap:8px;font-weight:600}
 .of-fmtopts select{background:var(--of-bg-input);color:var(--of-text);border:1px solid var(--of-border);border-radius:4px;padding:3px 6px;font:inherit}
-.of-fmtopts__own{color:var(--of-text-dim);font-size:12px}.of-fmtopts__tabs{display:flex;gap:2px;border-bottom:1px solid var(--of-border-soft)}
+.of-fmtopts__own{color:var(--of-text-dim);font-size:12px}.of-fmtopts__tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--of-border-soft)}
 .of-fmtopts__tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--of-text-dim);padding:6px 12px;cursor:pointer;font:inherit}
 .of-fmtopts__tabs button.active{color:var(--of-text);border-bottom-color:var(--of-accent)}
-.of-fmtopts__body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media (max-width:720px){.of-fmtopts__body{grid-template-columns:1fr}}
+.of-fmtopts__body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media (max-width:720px){.of-fmtopts__body{grid-template-columns:minmax(0,1fr)}.of-fmtopts__row{flex-wrap:wrap}}
 .of-fmtopts__rows{display:grid;gap:10px;align-content:start}.of-fmtopts__row{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .of-fmtopts__label{font-weight:600;font-size:12px}.of-fmtopts__num{width:84px;flex:none}.of-fmtopts__row .of-seg{flex:none}.of-fmtopts__hint{color:var(--of-text-dim);font-size:11px;margin-top:2px}
 .of-fmtopts__preview pre{margin:6px 0 0;max-height:340px;overflow:auto;background:var(--of-editor-bg,var(--of-bg-input));padding:8px 10px;border-radius:var(--of-radius);font:11px/1.5 var(--of-mono);white-space:pre}`,

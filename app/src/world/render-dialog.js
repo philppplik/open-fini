@@ -8,6 +8,7 @@
 // One render at a time; the scene is a snapshot, so editing goes on while it runs.
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
+import { activity } from "../core/activity.js";
 import { platform } from "../platform/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { worldFacts } from "../scene/world-link.js";
@@ -135,12 +136,14 @@ export async function startRender(app, { doc, model, what = "video", options = {
   btns.append(btn(t("Cancel"), () => abort.abort()));
   live.textContent = title.textContent;
   const began = performance.now();
+  const busy = activity.begin({ label: title.textContent, cancel: () => abort.abort() });
   let shown = 0;
   let first = null; // a continued render starts in the middle
   const onProgress = (p) => {
     const now = performance.now();
     if (now - shown < 200) return;
     shown = now;
+    busy.update({ progress: p });
     first ??= p;
     bar.value = Math.round(p * 100);
     const left = p - first > 0.03 ? ((now - began) / 1000 / (p - first)) * (1 - p) : null;
@@ -187,6 +190,7 @@ export async function startRender(app, { doc, model, what = "video", options = {
     btns.replaceChildren(btn(t("Discard"), close), btn(label, go(help.format ? { format: help.format } : {}), true));
     return null;
   } finally {
+    busy.end();
     running = null;
   }
 }
@@ -194,7 +198,7 @@ export async function startRender(app, { doc, model, what = "video", options = {
 /** "Send to Scene" as the button does it. */
 export async function sendWithToast(app, o = {}) {
   const doc = o.doc || app.doc;
-  app.status?.(t("Sending to Scene…"));
+  const busy = activity.begin({ label: t("Sending to Scene…") });
   try {
     const res = await sendToScene(app, { ...o, doc });
     const back = { label: t("Back to World"), run: () => (app.activateDoc(doc), app.setStudio("world")) };
@@ -204,6 +208,6 @@ export async function sendWithToast(app, o = {}) {
     app.toast(t("Could not send the scene: {message}", { message: err.message }), "danger", 7000);
     return null;
   } finally {
-    app.status?.("");
+    busy.end();
   }
 }

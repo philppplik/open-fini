@@ -1,4 +1,5 @@
 // Pixel-studio panels: Brush and Adjustments (adjustment / live filter / develop layers). The Histogram and Info panels live in ui/histogram/.
+import { t, N_ } from "../../i18n/index.js";
 import { h, empty, clone, frameScheduler, debounce } from "../../core/util.js";
 import { listEffects, getEffect, autoLevels, autoContrast, autoColor } from "../../engine/pixel/index.js";
 import { addEffectLayer, mergeDown } from "../../core/raster.js";
@@ -34,7 +35,7 @@ export function createBrushPanel(app) {
     return f.el;
   };
   const presets = h("div.of-presetrow", PRESETS.map((p) => {
-    const btn = h("button.of-chipbtn2", { type: "button", title: `${p.name} — size ${p.size}px` }, p.name);
+    const btn = h("button.of-chipbtn2", { type: "button", title: t("{name} — size {n}px", { name: t(p.name), n: p.size }) }, t(p.name));
     btn.addEventListener("click", () => {
       Object.assign(b, { size: p.size, hardness: p.hardness, opacity: p.opacity, flow: p.flow, spacing: p.spacing, smoothing: p.smoothing });
       for (const k of Object.keys(fields)) fields[k].set(b[k]);
@@ -43,12 +44,12 @@ export function createBrushPanel(app) {
     });
     return btn;
   }));
-  const press = switchField({ label: "Pressure controls size", value: b.pressureSize, onChange: (v) => (b.pressureSize = v) });
-  const pressO = switchField({ label: "Pressure controls flow", value: b.pressureOpacity, onChange: (v) => (b.pressureOpacity = v) });
+  const press = switchField({ label: t("Pressure controls size"), value: b.pressureSize, onChange: (v) => (b.pressureSize = v) });
+  const pressO = switchField({ label: t("Pressure controls flow"), value: b.pressureOpacity, onChange: (v) => (b.pressureOpacity = v) });
   const el = h(
     "div.of-panel",
-    section("Brush", h("div.of-form", presets, preview, mk("size", "Size", 1, 800, 1, 1, "px"), mk("hardness", "Hardness", 0, 1, 0.01, 100, "%"), mk("opacity", "Opacity", 0.01, 1, 0.01, 100, "%"), mk("flow", "Flow", 0.01, 1, 0.01, 100, "%"), mk("spacing", "Spacing", 0.02, 1, 0.01, 100, "%"), mk("smoothing", "Stabilizer", 0, 0.9, 0.01, 100, "%"))),
-    section("Pen & touch", h("div.of-form", press.el, pressO.el)),
+    section("Brush", h("div.of-form", presets, preview, mk("size", "Size", 1, 800, 1, 1, "px"), mk("hardness", "Hardness", 0, 1, 0.01, 100, "%"), mk("opacity", "Opacity", 0.01, 1, 0.01, 100, "%"), mk("flow", N_("Flow"), 0.01, 1, 0.01, 100, "%"), mk("spacing", "Spacing", 0.02, 1, 0.01, 100, "%"), mk("smoothing", "Stabilizer", 0, 0.9, 0.01, 100, "%"))),
+    section(t("Pen & touch"), h("div.of-form", press.el, pressO.el)),
   );
 
   function drawPreview() {
@@ -83,7 +84,7 @@ export function createAdjustmentsPanel(app) {
   let cur = null; // the controls currently shown for the active adjustment layer
 
   const chip = (e) => {
-    const b = h("button.of-chipbtn2", { type: "button", title: `Add ${e.label}` }, e.label);
+    const b = h("button.of-chipbtn2", { type: "button", title: t("Add {label}", { label: t(e.label) }) }, t(e.label));
     b.addEventListener("click", () => addEffectLayer(app, e.kind, e.id, { nested: !!app.nestAdjust }));
     return b;
   };
@@ -102,27 +103,27 @@ export function createAdjustmentsPanel(app) {
         app.emit("docchange", {});
       }
     };
-    return h("div.of-presetrow", button("Auto Levels", run(autoLevels, "Auto Levels")), button("Auto Contrast", run(autoContrast, "Auto Contrast")), button("Auto Color", run(autoColor, "Auto Color")));
+    return h("div.of-presetrow", button("Auto Levels", run(autoLevels, "Auto Levels")), button("Auto Contrast", run(autoContrast, "Auto Contrast")), button(t("Auto Color"), run(autoColor, "Auto Color")));
   }
 
   function build() {
     empty(el);
-    if (!app.doc) return el.append(h("div.of-empty", "Open a document to add adjustments."));
-    const nest = switchField({ label: "Apply to the selected layer only", value: !!app.nestAdjust, onChange: (v) => (app.nestAdjust = v) });
+    if (!app.doc) return el.append(h("div.of-empty", t("Open a document to add adjustments.")));
+    const nest = switchField({ label: t("Apply to the selected layer only"), value: !!app.nestAdjust, onChange: (v) => (app.nestAdjust = v) });
     const node = app.activeNode?.type === "adjust" ? app.activeNode : null;
     if (node) el.append(effectControls(node));
     const cats = new Map();
     for (const e of byKind("adjustment")) (cats.get(e.category) || cats.set(e.category, []).get(e.category)).push(e);
     el.append(
-      section("Add adjustment", h("div.of-form", autoButtons(), nest.el, ...[...cats].map(([c, list]) => h("div", h("div.of-form__group", c), h("div.of-presetrow", list.map(chip)))))),
-      section("Live filters", h("div.of-presetrow", byKind("filter").map(chip)), { open: false }),
-      section("Develop", h("div.of-presetrow", byKind("develop").map(chip)), { open: false }),
+      section("Add adjustment", h("div.of-form", autoButtons(), nest.el, ...[...cats].map(([c, list]) => h("div", h("div.of-form__group", t(c)), h("div.of-presetrow", list.map(chip)))))),
+      section(t("Live filters"), h("div.of-presetrow", byKind("filter").map(chip)), { open: false }),
+      section(t("Develop"), h("div.of-presetrow", byKind("develop").map(chip)), { open: false }),
     );
   }
 
   function effectControls(node) {
     const eff = getEffect(node.effect.group, node.effect.id);
-    if (!eff) return h("div.of-hint", "This effect is not available.");
+    if (!eff) return h("div.of-hint", t("This effect is not available."));
     const doc = app.doc;
     const params = { ...eff.defaults, ...node.params };
     const set = (patch, final) => doc.tx(`Edit ${eff.label}`, () => doc.set(node, { params: { ...node.params, ...patch } }), { coalesce: final ? undefined : `adj:${node.id}` });
@@ -135,11 +136,11 @@ export function createAdjustmentsPanel(app) {
     const slot = h("div.of-adj__widget");
     const strength = sliderField({ label: "Opacity", value: Math.round(node.opacity * 100), min: 0, max: 100, step: 1, unit: "%", onInput: (v) => doc.tx("Opacity", () => doc.set(node, { opacity: v / 100 }), { coalesce: `adjo:${node.id}` }), onChange: (v) => doc.set(node, { opacity: v / 100 }, "Opacity") });
     const on = switchField({ label: "Enabled", value: node.visible, onChange: (v) => doc.set(node, { visible: v }, v ? "Show" : "Hide") });
-    const reset = button("Reset", () => doc.set(node, { params: clone(eff.defaults) }, "Reset Effect"), { title: "Restore the default values" });
-    const apply = button("Apply to layer", () => mergeDown(app, node), { title: "Bake this effect into the layer below" });
+    const reset = button("Reset", () => doc.set(node, { params: clone(eff.defaults) }, "Reset Effect"), { title: t("Restore the default values") });
+    const apply = button(t("Apply to layer"), () => mergeDown(app, node), { title: t("Bake this effect into the layer below") });
     const mask = iconButton({ icon: "circle-half", label: "Add mask to this effect", onClick: () => addLayerMask(app, node, app.state.pixelMask ? "selection" : "reveal") });
     // hold to compare with the effect switched off (not an undo step)
-    const cmp = button("Hold to compare", null, { title: "Press and hold to see the image without this effect" });
+    const cmp = button(t("Hold to compare"), null, { title: t("Press and hold to see the image without this effect") });
     const restore = () => {
       if (!node.visible && cmp._hidden) {
         node.visible = true;

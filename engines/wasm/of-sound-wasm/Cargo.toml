@@ -1,0 +1,17 @@
+[package]
+name = "of-sound-wasm"
+description = "The sound engine as a WebAssembly module (app/vendor/engines/of-sound.wasm)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+of-sound.workspace = true

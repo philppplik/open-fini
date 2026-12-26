@@ -258,13 +258,6 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-vcv__btn[hidden] { display: none; }
 .of-vcv__site.hidden { display: none; }
 .of-vcv__site.waiting { position: absolute; visibility: hidden; }
-.of-vnow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border-radius: var(--of-radius-sm); background: var(--of-accent-soft); }
-.of-vnow.hidden { display: none; }
-.of-vnow sl-spinner { flex: none; font-size: 16px; --track-width: 2px; --indicator-color: var(--of-accent); }
-.of-vnow__text { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.of-vnow strong { font-weight: 600; }
-.of-vnow small { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
-.of-vnow small:empty { display: none; }
 .of-vappcard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; overflow: auto; cursor: default; }
 .of-vappcard p { margin: 0; color: var(--of-text-dim); overflow-wrap: anywhere; }
 .of-vappcard__acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }

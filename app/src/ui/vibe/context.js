@@ -12,7 +12,7 @@ export function registerVibeContext(vs) {
       await navigator.clipboard.writeText(text);
       app.toast(what, "success", 1400);
     } catch {
-      app.toast("The browser blocked clipboard access.", "warning", 3000);
+      app.toast(t("The browser blocked clipboard access."), "warning", 3000);
     }
   };
   const msgs = () => session.chat.messages;
@@ -33,19 +33,19 @@ export function registerVibeContext(vs) {
       const busy = session.running;
       const plan = m ? retryPlan(msgs(), index) : null;
       return [
-        { label: "Copy selection", icon: "clipboard", hidden: !sel, run: () => copy(sel, "Copied.") },
-        { label: "Copy message", icon: "clipboard", run: () => copy(m ? messageText(m) || domText : domText, "Message copied.") },
+        { label: t("Copy selection"), icon: "clipboard", hidden: !sel, run: () => copy(sel, "Copied.") },
+        { label: t("Copy message"), icon: "clipboard", run: () => copy(m ? messageText(m) || domText : domText, "Message copied.") },
         { label: "Copy as Markdown", icon: "markdown", run: () => copy(m ? messageMarkdown(m) : domText, "Markdown copied.") },
-        { label: "Copy whole turn as Markdown", disabled: !m, run: () => copy(turnMarkdown(msgs(), index), "Markdown copied.") },
+        { label: t("Copy whole turn as Markdown"), disabled: !m, run: () => copy(turnMarkdown(msgs(), index), "Markdown copied.") },
         "-",
         {
-          label: role === "user" ? "Retry from this message" : "Retry this answer", icon: "arrow-repeat", disabled: busy || !plan,
-          title: plan || !m ? undefined : "Messages with attachments cannot be sent again.",
+          label: role === "user" ? t("Retry from this message") : t("Retry this answer"), icon: "arrow-repeat", disabled: busy || !plan,
+          title: plan || !m ? undefined : t("Messages with attachments cannot be sent again."),
           run: async () => {
             try {
               await session.send(plan.text, [], plan.keep);
             } catch (err) {
-              app.toast(err.message || "The request failed.", "danger", 5000);
+              app.toast(err.message || t("The request failed."), "danger", 5000);
             }
           },
         },
@@ -53,7 +53,7 @@ export function registerVibeContext(vs) {
           const chat = { id: uid("chat"), title: `Branch: ${session.chat.title}`.slice(0, 60), messages: branchMessages(msgs(), index), created: Date.now(), model: session.chat.model };
           await vibeStore.saveChat(chat);
           await session.openChat(chat.id);
-          app.toast("Started a new chat from this point.", "success", 2200);
+          app.toast(t("Started a new chat from this point."), "success", 2200);
         } },
         { label: t("Start a sub-thread here"), icon: "diagram-2", disabled: !m, run: async () => {
           // a side conversation that starts with the context up to this turn and links back to its main thread
@@ -79,10 +79,10 @@ export function registerVibeContext(vs) {
       const { name, input, toggle, isOpen, detail } = c.data;
       const result = detail?.()?.innerText?.trim() || "";
       return [
-        { label: isOpen?.() ? "Collapse details" : "Expand details", icon: "arrows-expand", run: () => toggle?.() },
-        { label: "Copy tool input (JSON)", icon: "braces", run: () => copy(JSON.stringify(input ?? {}, null, 2), "Input copied.") },
-        { label: "Copy tool result", icon: "clipboard", disabled: !result, run: () => copy(result, "Result copied.") },
-        { label: "Copy tool name", icon: "wrench", run: () => copy(name, "Tool name copied.") },
+        { label: isOpen?.() ? t("Collapse details") : t("Expand details"), icon: "arrows-expand", run: () => toggle?.() },
+        { label: t("Copy tool input (JSON)"), icon: "braces", run: () => copy(JSON.stringify(input ?? {}, null, 2), "Input copied.") },
+        { label: t("Copy tool result"), icon: "clipboard", disabled: !result, run: () => copy(result, "Result copied.") },
+        { label: t("Copy tool name"), icon: "wrench", run: () => copy(name, t("Tool name copied.")) },
       ];
     },
   });

@@ -1,5 +1,5 @@
 // Torn-off panel windows (ADR 0033 ▸ Tear-off, docs/workspaces.md). A torn-off panel group lives in a window of its
-// own: a native window on the desktop (src-tauri/src/lib.rs opens `about:blank#openfini-panel` as a WebviewWindow that
+// own: a native window on the desktop (src-tauri/src/lib.rs opens `about:blank#openfini-panel-<id>` as a WebviewWindow that
 // keeps the opener relationship), a popup window in the browser. The window is an empty same-origin page; the main
 // window keeps running the panel and only moves the panel's element into that page. So the panel stays the very same
 // object (state, listeners, live updates from the document), there is no second copy to keep in sync.
@@ -13,8 +13,27 @@
 //     Ctrl/Cmd reach the main window, and the page's own context menu (Reload, Back) is suppressed.
 // The pure layout side (which groups are torn off, where they go back) is model.js (`win: true` floating entries).
 
-const MARK = "openfini-panel";
-const WIN_URL = `about:blank#${MARK}`;
+const WIN_URL = "about:blank#openfini-panel-";
+let serial = 0;
+/** Names a window for the desktop shell. Never used twice: after a reload, windows of the page before may still close. */
+const newId = () => `${Date.now().toString(36)}${(serial++).toString(36)}`;
+
+/**
+ * Closes a panel window. The desktop shell has to do it: there `win.close()` ends the page but leaves an empty native
+ * window. In browsers, and where the shell refuses (popups of a pop-out window are not its own), the page closes it.
+ */
+export function closeWindow(win, id) {
+  const own = () => {
+    try {
+      win?.close();
+    } catch {
+      /* already gone */
+    }
+  };
+  const invoke = globalThis.__TAURI__?.core?.invoke;
+  if (!invoke) return own();
+  Promise.resolve(invoke("panel_window_close", { id })).catch(own);
+}
 
 // ------------------------------------------------------------------ sheet bridge (constructed style sheets)
 
@@ -124,9 +143,10 @@ if (typeof window !== "undefined") {
 export function openPanelWindow(o) {
   installSheetBridge();
   const { x, y, w, h } = o.rect;
+  const id = newId();
   let win = null;
   try {
-    win = window.open(WIN_URL, o.name, `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
+    win = window.open(WIN_URL + id, o.name, `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
   } catch {
     win = null;
   }
@@ -137,11 +157,7 @@ export function openPanelWindow(o) {
     doc = null;
   }
   if (!win || !doc?.body) {
-    try {
-      win?.close();
-    } catch {
-      /* ignore */
-    }
+    if (win) closeWindow(win, id);
     return null;
   }
 
@@ -246,10 +262,10 @@ export function openPanelWindow(o) {
       finish();
       try {
         doc.body.replaceChildren();
-        win.close();
       } catch {
         /* already gone */
       }
+      closeWindow(win, id);
     },
   };
   const finish = () => {

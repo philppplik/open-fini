@@ -8,6 +8,7 @@
 //   ...type-specific fields
 // }
 // Types: group | rect | ellipse | polygon | star | path | text | image | pixel | adjust | table | chart
+import { t, N_ } from "../i18n/index.js";
 import { uid } from "./util.js";
 import { ident, rectUnion, rectTransform, mul } from "./math.js";
 import { rectPath, ellipsePath, polygonPath, starPath, pathBBox } from "../engine/vector/path.js";
@@ -55,8 +56,8 @@ export function defaultStroke(color = "#000000", width = 1) {
 }
 
 const NAMES = {
-  group: "Group", rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", star: "Star", path: "Curve",
-  text: "Text", image: "Image", pixel: "Pixel Layer", adjust: "Adjustment", table: "Table", chart: "Chart",
+  group: N_("Group"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), polygon: N_("Polygon"), star: N_("Star"), path: N_("Curve"),
+  text: N_("Text"), image: N_("Image"), pixel: N_("Pixel Layer"), adjust: N_("Adjustment"), table: N_("Table"), chart: N_("Chart"),
 };
 
 /** Creates a node with sane defaults. `props` override anything. */
@@ -64,7 +65,7 @@ export function createNode(type, props = {}) {
   const base = {
     id: uid("n"),
     type,
-    name: NAMES[type] || type,
+    name: t(NAMES[type] || type), // stored in the document, in the language of the interface
     visible: true,
     locked: false,
     opacity: 1,

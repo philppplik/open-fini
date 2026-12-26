@@ -7,6 +7,7 @@
 //   checkForUpdates({ fetch, current, os, arch, signal }) -> { status: "available"|"current"|"unknown", ... }
 // Callers must go through `app.network.assert("update")` first (Settings ▸ Security and privacy ▸ Offline mode).
 
+import { t } from "../i18n/index.js";
 export const RELEASES_API = "https://api.github.com/repos/philppplik/open-fini/releases/latest";
 export const RELEASES_PAGE = "https://github.com/philppplik/open-fini/releases";
 
@@ -84,22 +85,22 @@ export function detectPlatform(ua = "") {
  * @param {{fetch?: typeof fetch, current: string|null, os?: string, arch?: string, signal?: AbortSignal}} o
  */
 export async function checkForUpdates({ fetch: f = globalThis.fetch, current, os, arch, signal } = {}) {
-  if (!current) return { status: "unknown", reason: "This is a development build: it has no version to compare." };
+  if (!current) return { status: "unknown", reason: t("This is a development build: it has no version to compare.") };
   let res;
   try {
     res = await f(RELEASES_API, { headers: { Accept: "application/vnd.github+json" }, signal });
   } catch (err) {
-    return { status: "unknown", reason: `Could not reach GitHub (${err.message || "network error"}).` };
+    return { status: "unknown", reason: err.message ? t("Could not reach GitHub ({message}).", { message: err.message }) : t("Could not reach GitHub.") };
   }
-  if (!res.ok) return { status: "unknown", reason: res.status === 403 ? "GitHub is limiting requests right now. Try again later." : `GitHub answered ${res.status}.` };
+  if (!res.ok) return { status: "unknown", reason: res.status === 403 ? t("GitHub is limiting requests right now. Try again later.") : t("GitHub answered {status}.", { status: res.status }) };
   let json;
   try {
     json = await res.json();
   } catch {
-    return { status: "unknown", reason: "GitHub sent an unreadable answer." };
+    return { status: "unknown", reason: t("GitHub sent an unreadable answer.") };
   }
   const release = parseRelease(json, { os, arch });
-  if (!release) return { status: "unknown", reason: "No published release was found." };
+  if (!release) return { status: "unknown", reason: t("No published release was found.") };
   const cmp = compareVersions(release.version, current);
   return { status: cmp > 0 ? "available" : "current", current, release };
 }

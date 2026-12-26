@@ -1,4 +1,5 @@
 // "Settings" dock panel of the Code studio: tag, id, classes, attributes and text of the selected element.
+import { t as tr, N_ } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { classList, getAttr, hasAttr, elementText, relativeRef, mimeOf } from "../../engine/web/index.js";
 import { button, section } from "../controls.js";
@@ -12,8 +13,8 @@ const TAG_FIELDS = {
   input: [["type", "Type", "inputType"], ["name", "Name", "text"], ["placeholder", "Placeholder", "text"], ["value", "Value", "text"], ["required", "Required", "bool"], ["disabled", "Disabled", "bool"]],
   textarea: [["name", "Name", "text"], ["placeholder", "Placeholder", "text"], ["rows", "Rows", "text"], ["required", "Required", "bool"]],
   select: [["name", "Name", "text"], ["required", "Required", "bool"], ["multiple", "Multiple", "bool"]],
-  button: [["type", "Type", "buttonType"], ["name", "Name", "text"], ["disabled", "Disabled", "bool"]],
-  label: [["for", "For", "text"]],
+  button: [["type", "Type", "buttonType"], ["name", "Name", "text"], ["disabled", N_("Disabled"), "bool"]],
+  label: [["for", N_("For"), "text"]],
   form: [["action", "Action", "text"], ["method", "Method", "method"]],
   video: [["src", "Source", "asset"], ["poster", "Poster", "asset"], ["controls", "Controls", "bool"], ["autoplay", "Autoplay", "bool"], ["muted", "Muted", "bool"], ["loop", "Loop", "bool"]],
   audio: [["src", "Source", "asset"], ["controls", "Controls", "bool"], ["autoplay", "Autoplay", "bool"], ["loop", "Loop", "bool"]],
@@ -61,7 +62,7 @@ export function createElementPanel(app) {
     return i;
   }
   function selectInput(options, value, onCommit) {
-    const s = h("select.of-attr__input", options.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
+    const s = h("select.of-attr__input", options.map(([v, l]) => h("option", { value: v, selected: v === value }, tr(l))));
     if (!options.some(([v]) => v === value)) s.append(h("option", { value, selected: true }, value || "—"));
     s.addEventListener("change", () => onCommit(s.value));
     return s;
@@ -81,12 +82,12 @@ export function createElementPanel(app) {
       case "link": {
         const pages = ws.web.pages().map((p) => [relativeRef(ws.page, p), p]);
         const list = h("datalist", { id: `of-pages-${name}` }, pages.map(([r]) => h("option", { value: r })), h("option", { value: "#" }), h("option", { value: "mailto:" }), h("option", { value: "https://" }));
-        return h("span.of-attr__combo", textInput(val, set, { list: list.id, placeholder: "page.html, #section or https://…" }), list);
+        return h("span.of-attr__combo", textInput(val, set, { list: list.id, placeholder: tr("page.html, #section or https://…") }), list);
       }
       case "asset": {
         const assets = ws.web.paths.filter((p) => /^(image|video|audio)\//.test(mimeOf(p)) || /\.(js|mjs)$/.test(p));
         const list = h("datalist", { id: `of-assets-${name}` }, assets.map((p) => h("option", { value: relativeRef(ws.page, p) })));
-        return h("span.of-attr__combo", textInput(val, set, { list: list.id, placeholder: "path or URL" }), list);
+        return h("span.of-attr__combo", textInput(val, set, { list: list.id, placeholder: tr("path or URL") }), list);
       }
       default:
         if (OPTIONS[kind]) return selectInput(OPTIONS[kind], val ?? "", (v) => set(v));
@@ -97,19 +98,19 @@ export function createElementPanel(app) {
   function build() {
     empty(el);
     if (!ws) {
-      el.append(h("div.of-empty", "Open a website project in the Code studio to edit element settings."));
+      el.append(h("div.of-empty", tr("Open a website project in the Code studio to edit element settings.")));
       return;
     }
     const cur = ws.current();
     if (!cur) {
       const meta = ws.pageMeta();
       if (meta) {
-        const t = textInput(meta.title, (v) => ws.setPageMeta({ title: v.trim() }), { placeholder: "Page title" });
-        const d = textInput(meta.description, (v) => ws.setPageMeta({ description: v.trim() }), { placeholder: "Shown in search results" });
+        const t = textInput(meta.title, (v) => ws.setPageMeta({ title: v.trim() }), { placeholder: tr("Page title") });
+        const d = textInput(meta.description, (v) => ws.setPageMeta({ description: v.trim() }), { placeholder: tr("Shown in search results") });
         const l = textInput(meta.lang, (v) => ws.setPageMeta({ lang: v.trim() }), { placeholder: "en-US" });
-        el.append(section(`Page — ${ws.page}`, h("div.of-form", field("Title", t), field("Description", d), field("Language", l), h("p.of-hint", "Shown in the browser tab and in search results."))));
+        el.append(section(tr("Page — {page}", { page: ws.page }), h("div.of-form", field("Title", t), field("Description", d), field("Language", l), h("p.of-hint", tr("Shown in the browser tab and in search results.")))));
       }
-      el.append(h("div.of-empty", "Select an element on the canvas or in the Navigator to edit its settings."));
+      el.append(h("div.of-empty", tr("Select an element on the canvas or in the Navigator to edit its settings.")));
       return;
     }
     const { el: node, parsed } = cur;
@@ -118,14 +119,14 @@ export function createElementPanel(app) {
     if (["html", "head", "body", "script", "style", "link", "meta", "img", "input", "br", "hr", "svg", "video", "audio", "iframe", "textarea", "select", "table"].includes(node.tag)) tagSel.disabled = true;
     const idInput = textInput(getAttr(node, "id"), (v) => {
       const val = v.trim().replace(/\s+/g, "-");
-      if (val && parsed.elements.some((e) => e !== node && getAttr(e, "id") === val)) return app.toast(`The id “${val}” is already used on this page.`, "warning", 2400);
+      if (val && parsed.elements.some((e) => e !== node && getAttr(e, "id") === val)) return app.toast(tr("The id “{val}” is already used on this page.", { val }), "warning", 2400);
       ws.setAttribute("id", val || null);
     }, { placeholder: "none" });
 
     // ---- classes
     const classes = classList(node);
     const known = h("datalist", { id: "of-known-classes" }, ws.model.classNames().map((c) => h("option", { value: c })));
-    const add = h("input.of-attr__input.of-classadd", { type: "text", placeholder: "Add class…", list: "of-known-classes", spellcheck: false, "aria-label": "Add class" });
+    const add = h("input.of-attr__input.of-classadd", { type: "text", placeholder: tr("Add class…"), list: "of-known-classes", spellcheck: false, "aria-label": tr("Add class") });
     add.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter" || e.key === ",") {
@@ -138,12 +139,12 @@ export function createElementPanel(app) {
       }
     });
     const pills = h("div.of-pills", classes.map((c) => {
-      const p = h("span.of-pill", h("span", c), h("button", { type: "button", "aria-label": `Remove class ${c}`, onclick: () => ws.setClasses(classes.filter((x) => x !== c)) }, "×"));
+      const p = h("span.of-pill", h("span", c), h("button", { type: "button", "aria-label": tr("Remove class {value}", { value: c }), onclick: () => ws.setClasses(classes.filter((x) => x !== c)) }, "×"));
       return p;
     }));
 
     el.append(
-      section("Element", h("div.of-form", field("Tag", tagSel), field("ID", idInput), h("div.of-attr.of-attr--col", h("span.of-attr__label", "Classes"), pills, add, known), h("div.of-row", button("Show in code", () => ws.revealInCode(node.id)), button("Select parent", () => ws.selectParent())))),
+      section(tr("Element"), h("div.of-form", field(tr("Tag"), tagSel), field("ID", idInput), h("div.of-attr.of-attr--col", h("span.of-attr__label", tr("Classes")), pills, add, known), h("div.of-row", button(tr("Show in code"), () => ws.revealInCode(node.id)), button(tr("Select parent"), () => ws.selectParent())))),
     );
 
     // ---- tag specific attributes
@@ -157,11 +158,11 @@ export function createElementPanel(app) {
     const others = node.attrs.filter((a) => !shown.has(a.name) && !a.name.startsWith("data-of"));
     const list = h("div.of-form");
     for (const a of others) {
-      const del = h("button.of-attr__del", { type: "button", "aria-label": `Remove ${a.name}`, onclick: () => ws.setAttribute(a.name, null) }, "×");
+      const del = h("button.of-attr__del", { type: "button", "aria-label": tr("Remove {name}", { name: a.name }), onclick: () => ws.setAttribute(a.name, null) }, "×");
       list.append(h("div.of-attr", h("span.of-attr__label", { title: a.name }, a.name), textInput(a.value ?? "", (v) => ws.setAttribute(a.name, v), {}), del));
     }
-    const nameIn = h("input.of-attr__input", { type: "text", placeholder: "name", spellcheck: false, "aria-label": "Attribute name" });
-    const valIn = h("input.of-attr__input", { type: "text", placeholder: "value", spellcheck: false, "aria-label": "Attribute value" });
+    const nameIn = h("input.of-attr__input", { type: "text", placeholder: tr("name"), spellcheck: false, "aria-label": tr("Attribute name") });
+    const valIn = h("input.of-attr__input", { type: "text", placeholder: tr("value"), spellcheck: false, "aria-label": tr("Attribute value") });
     const addAttr = () => {
       const n = nameIn.value.trim().toLowerCase();
       if (!/^[a-z_:][\w:.-]*$/.test(n)) return;
@@ -173,15 +174,15 @@ export function createElementPanel(app) {
       if (e.key === "Enter") addAttr();
     });
     list.append(h("div.of-row", nameIn, valIn, button("Add", addAttr)));
-    el.append(section("Custom attributes", list, { open: others.length > 0 }));
+    el.append(section(tr("Custom attributes"), list, { open: others.length > 0 }));
 
     // ---- text
     const textOnly = !node.void && node.children.every((c) => c.type === "text" || c.type === "comment") && !["script", "style"].includes(node.tag);
     if (textOnly) {
-      const ta = h("textarea.of-attr__text", { rows: 3, spellcheck: true, "aria-label": "Text content" }, elementText(parsed, node));
+      const ta = h("textarea.of-attr__text", { rows: 3, spellcheck: true, "aria-label": tr("Text content") }, elementText(parsed, node));
       ta.addEventListener("keydown", (e) => e.stopPropagation());
       ta.addEventListener("change", () => ws.applyTextEdit(node.id, ta.value, false));
-      el.append(section("Text", h("div.of-form", ta, h("p.of-hint", "Tip: double-click text on the canvas to edit it in place."))));
+      el.append(section("Text", h("div.of-form", ta, h("p.of-hint", tr("Tip: double-click text on the canvas to edit it in place.")))));
     }
     // ---- actions
     el.append(

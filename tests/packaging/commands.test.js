@@ -23,9 +23,12 @@ test("every Tauri command is in the manifest and the default capability", () => 
   const files = own("project-files.json");
   // and the local models (docs/local-models.md)
   const local = own("local-models.json");
-  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs, ...files, ...local].sort();
+  // and closing torn-off panel windows (docs/adr/0033-docking-layout.md)
+  const panels = own("panel-windows.json");
+  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs, ...files, ...local, ...panels].sort();
   assert.deepEqual(manifest, commands, "build.rs COMMANDS must match generate_handler!");
-  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json, programs.json, project-files.json and local-models.json must allow every command, once");
+  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json, programs.json, project-files.json, local-models.json and panel-windows.json must allow every command, once");
+  assert.deepEqual(panels, ["panel_window_close"]);
   assert.ok(mcp.every((c) => c.startsWith("mcp_server_")) && commands.filter((c) => c.startsWith("mcp_server_")).every((c) => mcp.includes(c)), "every mcp_server_ command lives in mcp-server.json only");
   assert.ok(computer.every((c) => c.startsWith("computer_")) && commands.filter((c) => c.startsWith("computer_")).every((c) => computer.includes(c)), "every computer_ command lives in computer-use.json only");
   const inFolder = (c) => /^(linked_\w+|workspace_(list|read|stat|write|mkdir|rename|remove|watch|unwatch))$/.test(c);

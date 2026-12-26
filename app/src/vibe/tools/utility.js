@@ -20,7 +20,7 @@ export function utilityTools(app) {
       op: S.str("add, diff or info", { enum: ["add", "diff", "info"] }), date: S.str("Date"), other: S.str("Second date (diff)"), amount: S.num("Amount (add)"), unit: S.str("years, months, weeks, days, hours or minutes (add)"),
     }, ["op"], async (a) => (await lib()).dateMath(a), { readOnly: true }),
 
-    tool("run_code", "Runs JavaScript in an isolated sandbox for calculations and data wrangling: a Web Worker without network, storage, DOM or imports, stopped after the time limit (default 5 s, at most 30 s). The code is an async function body: use return for the result and console.log for output. It cannot touch the document; use the design tools for that.", {
+    tool("run_code", "Runs JavaScript on its own, without the document: longer calculations and reshaping data you pass in (with the document: evaluate to read, run_script to change). Isolated: a Web Worker without network, storage, DOM or imports, stopped after the time limit (default 5 s, at most 30 s). The code is an async function body: use return for the result and console.log for output. It cannot touch the document; use the design tools for that.", {
       code: S.str("Function body, e.g. const xs = [1,2,3]; return xs.reduce((a, b) => a + b, 0);"), timeoutMs: S.num("Time limit in ms", { minimum: 100, maximum: 30000 }),
     }, ["code"], async (a) => {
       if (typeof Worker === "undefined") throw new Error("Workers are not available here.");

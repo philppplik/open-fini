@@ -33,7 +33,7 @@ export function parseChord(chord, mac = process.platform === "darwin") {
 }
 
 // Runs in the page before the app: helpers every journey can use as window.jt.
-const PAGE_HELPERS = `(() => {
+export const PAGE_HELPERS = `(() => {
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
   // every element, open shadow roots included, in document order
   const all = (root = document, out = []) => { for (const el of root.querySelectorAll("*")) { out.push(el); if (el.shadowRoot) all(el.shadowRoot, out); } return out; };
@@ -83,15 +83,20 @@ export class Journey {
     this.allowed.push(...patterns);
   }
 
-  async open({ studio = "vector", lang = "en", theme = "light", view = VIEW, query = "", prefs = {} } = {}) {
-    const { s } = this;
+  /** Collects every error of the page in `errors`. */
+  async watch() {
     this.page.on((method, p) => {
       if (method === "Runtime.exceptionThrown") this.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
       else if (method === "Runtime.consoleAPICalled" && p.type === "error") this.errors.push(p.args.map((a) => a.value ?? a.description ?? "").join(" "));
-      else if (method === "Page.javascriptDialogOpening") s("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); // "Leave site?"
+      else if (method === "Page.javascriptDialogOpening") this.s("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); // "Leave site?"
       else if (method === "Log.entryAdded" && p.entry.level === "error") this.errors.push(`${p.entry.text} ${p.entry.url || ""}`);
     });
-    await s("Log.enable");
+    await this.s("Log.enable");
+  }
+
+  async open({ studio = "vector", lang = "en", theme = "light", view = VIEW, query = "", prefs = {} } = {}) {
+    const { s } = this;
+    await this.watch();
     await s("Emulation.setFocusEmulationEnabled", { enabled: true });
     await s("Page.bringToFront");
     await s("Emulation.setDeviceMetricsOverride", { ...view, deviceScaleFactor: 1, mobile: false });
@@ -243,10 +248,21 @@ export class Journey {
   }
 }
 
+/** A browser that stopped answering must not hold up the whole run: opening and closing a page have limits, too. */
+export function within(promise, ms, what) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => (timer = setTimeout(() => no(Object.assign(new Error(`${what}: no answer from the browser after ${ms / 1000} s`), { stalled: true })), ms)))]).finally(() => clearTimeout(timer));
+}
+
 /** Runs one journey in its own browser context (fresh storage). Returns { name, ms, error }. */
 export async function runJourney(cdp, def, { base, shots, log = () => {}, timeout = 60000 }) {
   const t0 = Date.now();
-  const page = await newPage(cdp);
+  let page;
+  try {
+    page = await within(newPage(cdp), 20000, "opening a page");
+  } catch (error) {
+    return { name: def.name, ms: Date.now() - t0, error };
+  }
   const j = new Journey(page, { base, shots, log });
   j.name = def.name;
   let timer;
@@ -262,11 +278,11 @@ export async function runJourney(cdp, def, { base, shots, log = () => {}, timeou
     await Promise.race([work, new Promise((_, no) => (timer = setTimeout(() => no(Object.assign(new Error(`took longer than ${timeout / 1000} s; the last steps were:\n    ${(j.now || []).join("\n    ")}`), { stalled: true })), timeout)))]);
   } catch (err) {
     error = err;
-    await j.shot("failed").catch(() => {});
+    await within(j.shot("failed"), 15000, "picture").catch(() => {});
     if (j.errors.length) err.message += `\n  console: ${[...new Set(j.errors)].slice(0, 5).join("\n           ")}`;
   } finally {
     clearTimeout(timer);
-    await page.close().catch(() => {});
+    await within(page.close(), 15000, "closing a page").catch(() => {});
   }
   return { name: def.name, ms: Date.now() - t0, error };
 }

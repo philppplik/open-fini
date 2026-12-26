@@ -2,7 +2,7 @@
 // approvals, errors, token usage), filter chips, per-run undo, click-to-reveal and copy/clear.
 // The data comes from the pure Timeline (timeline.js) that run-log.js feeds from the session's events.
 import { h, empty } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, t as tr, localeTag } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { copyText, toolIcon } from "./tool-cards.js";
 import { FILTERS, visibleEntries, undoPlan, formatLog, summarizeTouched } from "./timeline.js";
@@ -12,7 +12,7 @@ import { undoRuns, redoRun, runScope } from "./undo-ui.js";
 const FILTER_LABEL = { all: "All", changes: "Changes", errors: "Errors" };
 const RUN_ICON = { running: "arrow-repeat", done: "check-circle-fill", error: "exclamation-triangle-fill", aborted: "x-circle-fill" };
 const STATUS_ICON = { ok: "check2", error: "exclamation-circle", declined: "slash-circle", aborted: "x-circle", awaiting: "shield-lock" };
-const time = (t) => new Date(t).toLocaleTimeString("en-US", { hour12: false });
+const time = (t) => new Date(t).toLocaleTimeString(localeTag(), { hour12: false });
 
 export function createActivityPanel(vs) {
   const { app, session } = vs;
@@ -22,9 +22,9 @@ export function createActivityPanel(vs) {
   let raf = 0;
   let ticker = null;
 
-  const chips = h("div.of-vlog__chips", { role: "group", "aria-label": "Filter the log" });
-  const copyBtn = h("button.of-btn", { type: "button", title: "Copy the log as plain text" }, iconEl("clipboard"), "Copy log");
-  const clearBtn = h("button.of-btn", { type: "button", title: "Clear the log (does not undo anything)" }, iconEl("trash3"), "Clear");
+  const chips = h("div.of-vlog__chips", { role: "group", "aria-label": tr("Filter the log") });
+  const copyBtn = h("button.of-btn", { type: "button", title: tr("Copy the log as plain text") }, iconEl("clipboard"), tr("Copy log"));
+  const clearBtn = h("button.of-btn", { type: "button", title: tr("Clear the log (does not undo anything)") }, iconEl("trash3"), tr("Clear"));
   const summary = h("div.of-vlog__sum", { "aria-live": "off" });
   const planBox = h("div.of-vlog__plan");
   const list = h("div.of-vlog__runs");
@@ -51,7 +51,7 @@ export function createActivityPanel(vs) {
       const n = doc.find?.(t.ref);
       if (!n) return app.toast("That layer no longer exists.", "warning", 1800);
       app.select(n);
-      app.toast(`Selected “${n.name || n.type || t.ref}”.`, "primary", 1400);
+      app.toast(tr("Selected “{name}”.", { name: n.name || n.type || t.ref }), "primary", 1400);
     } else if (doc.web?.has(t.ref)) {
       await app.setStudio("code");
       app.codeUI?.openFile?.(t.ref, { focus: true });
@@ -91,11 +91,11 @@ export function createActivityPanel(vs) {
     }
     const touches = (e.touches || []).filter(resolvable).slice(0, 3);
     const main = h("div.of-vlog__main", h("div.of-vlog__title", h("span", title), dur ? h("small", dur) : null), sub ? h("div.of-vlog__sub", sub) : null, e.kind === "tool" && e.status !== "ok" && e.status !== "running" && e.result ? h("div.of-vlog__sub.err", e.result) : null);
-    const row = h("li.of-vlog__entry", { class: cls }, h("span.of-vlog__ico", { title: e.kind === "tool" ? STATUS_LABEL[e.status] : "" }, icon), h("time.of-vlog__time", { datetime: new Date(e.at).toISOString() }, time(e.at)), main);
+    const row = h("li.of-vlog__entry", { class: cls }, h("span.of-vlog__ico", { title: e.kind === "tool" ? t(STATUS_LABEL[e.status]) : "" }, icon), h("time.of-vlog__time", { datetime: new Date(e.at).toISOString() }, time(e.at)), main);
     if (touches.length) {
       const wrap = h("div.of-vlog__touch");
       for (const t of touches) {
-        const b = h("button.of-vlog__go", { type: "button", title: t.type === "node" ? "Select this layer" : "Open this file in the Code studio" }, iconEl(t.type === "node" ? "cursor" : "file-earmark-code"), label(t));
+        const b = h("button.of-vlog__go", { type: "button", title: t.type === "node" ? tr("Select this layer") : tr("Open this file in the Code studio") }, iconEl(t.type === "node" ? "cursor" : "file-earmark-code"), label(t));
         b.addEventListener("click", () => reveal(t));
         wrap.append(b);
       }
@@ -146,9 +146,9 @@ export function createActivityPanel(vs) {
     const tools = run.entries.filter((e) => e.kind === "tool").length;
     const errs = run.entries.filter((e) => e.kind === "error" || (e.kind === "tool" && e.status === "error")).length;
     const touched = summarizeTouched(run);
-    const meta = [time(run.startedAt), dur, `${run.steps || 1} step${(run.steps || 1) === 1 ? "" : "s"}`, `${tools} tool call${tools === 1 ? "" : "s"}`];
-    if (errs) meta.push(`${errs} error${errs === 1 ? "" : "s"}`);
-    if (run.usage.reported) meta.push(`${(run.usage.input + run.usage.output).toLocaleString("en-US")} tokens`);
+    const meta = [time(run.startedAt), dur, t("{run, plural, one {# step} other {# steps}}", { run: run.steps || 1 }), t("{tools, plural, one {# tool call} other {# tool calls}}", { tools })];
+    if (errs) meta.push(t("{n, plural, one {# error} other {# errors}}", { n: errs }));
+    if (run.usage.reported) meta.push(t("{n} tokens", { n: (run.usage.input + run.usage.output).toLocaleString(localeTag()) }));
     const body = h("div.of-vlog__body", { id: `of-run-${run.id}`, hidden: !open });
     const head = h("button.of-vlog__head", { type: "button", "aria-expanded": String(open), "aria-controls": body.id }, iconEl("chevron-right"), h("span.of-vlog__rico", { class: run.status }, run.status === "running" ? h("sl-spinner") : iconEl(RUN_ICON[run.status] || "circle")), h("span.of-vlog__rtitle", { class: run.status === "running" ? "of-shimmer" : "" }, `“${run.title}”`));
     head.addEventListener("click", () => {
@@ -180,14 +180,14 @@ export function createActivityPanel(vs) {
     else if (run.status !== "running") undoRow.append(muted(null, t("No document or file edits")));
     body.append(undoRow);
 
-    if (touched.paths.length || touched.nodes) body.append(h("div.of-vlog__touched", iconEl("files"), [touched.nodes ? `${touched.nodes} layer${touched.nodes === 1 ? "" : "s"}` : null, ...touched.paths.slice(0, 4), touched.paths.length > 4 ? `+${touched.paths.length - 4} files` : null].filter(Boolean).join(", ")));
+    if (touched.paths.length || touched.nodes) body.append(h("div.of-vlog__touched", iconEl("files"), [touched.nodes ? t("{nodes, plural, one {# layer} other {# layers}}", { nodes: touched.nodes }) : null, ...touched.paths.slice(0, 4), touched.paths.length > 4 ? `+${touched.paths.length - 4} files` : null].filter(Boolean).join(", ")));
 
     if (run.plan.length) {
       const done = run.plan.filter((s) => s.status === "done").length;
       const controls = run === latestTaskRun();
-      body.append(h("div.of-vlog__plan", h("h3", `Plan · ${done}/${run.plan.length}`), run.plan.map((s) => h("div.of-vplan__step", { class: s.status }, iconEl(s.status === "done" ? "check-circle-fill" : s.status === "active" ? "arrow-right-circle-fill" : "circle"), h("span", s.text), controls && s.task ? taskControls(s) : null))));
+      body.append(h("div.of-vlog__plan", h("h3", tr("Plan · {done}/{n}", { done, n: run.plan.length })), run.plan.map((s) => h("div.of-vplan__step", { class: s.status }, iconEl(s.status === "done" ? "check-circle-fill" : s.status === "active" ? "arrow-right-circle-fill" : "circle"), h("span", s.text), controls && s.task ? taskControls(s) : null))));
     }
-    body.append(entries.length ? h("ol.of-vlog__list", entries.map(entryRow)) : h("div.of-empty", run.entries.length ? "Nothing matches this filter." : run.status === "running" ? "Waiting for the first step…" : "No tool calls in this run."));
+    body.append(entries.length ? h("ol.of-vlog__list", entries.map(entryRow)) : h("div.of-empty", run.entries.length ? tr("Nothing matches this filter.") : run.status === "running" ? tr("Waiting for the first step…") : tr("No tool calls in this run.")));
     card.append(body);
     return card;
   }
@@ -196,10 +196,10 @@ export function createActivityPanel(vs) {
     raf = 0;
     const runs = timeline.runs;
     const t = timeline.totals();
-    summary.textContent = runs.length ? `${t.runs} run${t.runs === 1 ? "" : "s"} · ${t.tools} tool call${t.tools === 1 ? "" : "s"} · ${t.errors} error${t.errors === 1 ? "" : "s"} · ${formatDuration(t.ms)}` : "";
+    summary.textContent = runs.length ? tr("{runs, plural, one {# run} other {# runs}} · {tools, plural, one {# tool call} other {# tool calls}} · {errors, plural, one {# error} other {# errors}} · {formatDuration}", { runs: t.runs, tools: t.tools, errors: t.errors, formatDuration: formatDuration(t.ms) }) : "";
     copyBtn.disabled = clearBtn.disabled = !runs.length;
     empty(list);
-    if (!runs.length) list.append(h("div.of-vlog__empty", iconEl("activity"), h("strong", "No activity yet"), h("span", "Ask Vibe to make something. Plan, tool calls, approvals, errors and undo points show up here while it works.")));
+    if (!runs.length) list.append(h("div.of-vlog__empty", iconEl("activity"), h("strong", tr("No activity yet")), h("span", tr("Ask Vibe to make something. Plan, tool calls, approvals, errors and undo points show up here while it works."))));
     else {
       const plan = undoPlan(runs, session.runs);
       runs.slice().reverse().forEach((r, i) => list.append(runCard(r, i, plan)));
@@ -217,7 +217,7 @@ export function createActivityPanel(vs) {
 
   copyBtn.addEventListener("click", async () => {
     const ok = await copyText(formatLog(timeline.runs, filter));
-    app.toast(ok ? "Log copied." : "Could not copy to the clipboard.", ok ? "success" : "warning", 1400);
+    app.toast(ok ? tr("Log copied.") : "Could not copy to the clipboard.", ok ? "success" : "warning", 1400);
   });
   clearBtn.addEventListener("click", () => timeline.clear());
   // a chat can be undone only while its edits are on top of the document history (docs/adr/0008-vibe-hub.md)

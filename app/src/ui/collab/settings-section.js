@@ -3,7 +3,7 @@
 // loads the collaboration runtime when the avatar is changed. None of these values are part of exported profiles
 // (.ofprofile): customize/schema.js does not list them, and invite codes are never stored at all.
 import { h } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { COLORS, LIMITS, initialsOf } from "../../collab/protocol.js";
 
 const sw = (key, label, hint) => ({ type: "switch", key, label, hint });
@@ -67,7 +67,7 @@ function profileEditor(app, rerender) {
       await (await runtime()).setAvatar(url);
       rerender();
     } catch (e) {
-      err.textContent = e.message;
+      err.textContent = tm(e.message);
     }
   });
   const pick = h("button.of-collab-btn", { type: "button" }, t("Choose picture…"));

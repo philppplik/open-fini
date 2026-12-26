@@ -12,26 +12,33 @@ import { LATEX_COMMANDS, LATEX_ENVIRONMENTS, latexCompletionContext, latexLabels
 import { fileIcon, fuzzyScore, trimmedChange, rebaseChanges } from "./util.js";
 import { markContext } from "../context-menu/index.js";
 import { registerCodeContext, openEditorMenu } from "./context.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
+
+/** The words of CodeMirror's own bars and screen reader messages ("$" is a number). */
+const EDITOR_PHRASES = [
+  N_("Find"), N_("Replace"), N_("next"), N_("previous"), N_("all"), N_("match case"), N_("regexp"), N_("by word"), N_("replace"), N_("replace all"), N_("close"),
+  N_("Go to line"), N_("go"), N_("current match"), N_("on line"), N_("replaced $ matches"), N_("replaced match on line $"), N_("Selection deleted"), N_("Completions"),
+  N_("Control character"), N_("Diagnostics"), N_("No diagnostics"), N_("folded code"), N_("unfold"), N_("to"),
+];
 
 const SNIPPETS_HTML = [
-  { label: "html5", detail: "HTML document", template: `<!doctype html>\n<html lang="en-US">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1" />\n    <title>\${Title}</title>\n    <link rel="stylesheet" href="css/style.css" />\n  </head>\n  <body>\n    \${}\n    <script src="js/main.js"></script>\n  </body>\n</html>\n` },
-  { label: "link:css", detail: "stylesheet link", template: `<link rel="stylesheet" href="\${css/style.css}" />` },
-  { label: "script:src", detail: "script tag", template: `<script src="\${js/main.js}"></script>` },
+  { label: "html5", detail: N_("HTML document"), template: `<!doctype html>\n<html lang="en-US">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1" />\n    <title>\${Title}</title>\n    <link rel="stylesheet" href="css/style.css" />\n  </head>\n  <body>\n    \${}\n    <script src="js/main.js"></script>\n  </body>\n</html>\n` },
+  { label: "link:css", detail: N_("stylesheet link"), template: `<link rel="stylesheet" href="\${css/style.css}" />` },
+  { label: "script:src", detail: N_("script tag"), template: `<script src="\${js/main.js}"></script>` },
   { label: "img", detail: "image", template: `<img src="\${}" alt="\${}" />` },
   { label: "a:link", detail: "link", template: `<a href="\${#}">\${Link}</a>` },
   { label: "section", detail: "section", template: `<section class="\${section}">\n  <div class="container">\n    \${}\n  </div>\n</section>` },
   { label: "ul>li", detail: "list", template: `<ul>\n  <li>\${}</li>\n  <li></li>\n  <li></li>\n</ul>` },
   { label: "form", detail: "form", template: `<form action="\${}" method="post">\n  <label>\n    \${Name}\n    <input type="text" name="\${name}" required />\n  </label>\n  <button type="submit">\${Send}</button>\n</form>` },
-  { label: "meta:vp", detail: "viewport meta", template: `<meta name="viewport" content="width=device-width, initial-scale=1" />` },
+  { label: "meta:vp", detail: N_("viewport meta"), template: `<meta name="viewport" content="width=device-width, initial-scale=1" />` },
 ];
 const SNIPPETS_CSS = [
-  { label: "flex-center", detail: "center with flexbox", template: `display: flex;\nalign-items: center;\njustify-content: center;` },
-  { label: "grid-cols", detail: "responsive grid", template: `display: grid;\ngrid-template-columns: repeat(auto-fit, minmax(\${240px}, 1fr));\ngap: \${24px};` },
-  { label: "media-tablet", detail: "@media (max-width: 991px)", template: `@media (max-width: 991px) {\n  \${}\n}` },
-  { label: "media-mobile", detail: "@media (max-width: 767px)", template: `@media (max-width: 767px) {\n  \${}\n}` },
-  { label: "media-small", detail: "@media (max-width: 478px)", template: `@media (max-width: 478px) {\n  \${}\n}` },
-  { label: "reset", detail: "box-sizing reset", template: `*, *::before, *::after {\n  box-sizing: border-box;\n}` },
+  { label: "flex-center", detail: N_("center with flexbox"), template: `display: flex;\nalign-items: center;\njustify-content: center;` },
+  { label: "grid-cols", detail: N_("responsive grid"), template: `display: grid;\ngrid-template-columns: repeat(auto-fit, minmax(\${240px}, 1fr));\ngap: \${24px};` },
+  { label: "media-tablet", detail: N_("@media (max-width: 991px)"), template: `@media (max-width: 991px) {\n  \${}\n}` },
+  { label: "media-mobile", detail: N_("@media (max-width: 767px)"), template: `@media (max-width: 767px) {\n  \${}\n}` },
+  { label: "media-small", detail: N_("@media (max-width: 478px)"), template: `@media (max-width: 478px) {\n  \${}\n}` },
+  { label: "reset", detail: N_("box-sizing reset"), template: `*, *::before, *::after {\n  box-sizing: border-box;\n}` },
 ];
 
 /** Edits the person at the keyboard makes (or a room member), not a tool: `by` of the project's "text" event. */
@@ -66,8 +73,8 @@ export class CodeEditors extends Emitter {
     this.assistC = new CM.Compartment(); // suggestions, hover popovers and color swatches (assist.js, loaded below)
     this.langC = new CM.Compartment(); // syntax highlighting (languages.js; rarer languages load their mode on demand)
     this.assist = null;
-    this.tabsEl = h("div.of-etabs", { role: "tablist", "aria-label": "Open files" });
-    this.placeholder = h("div.of-editor__empty", h("sl-icon", { name: "code-slash" }), h("p", "Open a file from the Explorer"), h("p.of-hint", "Quick open  Ctrl+P · Commands  Ctrl+Shift+P"));
+    this.tabsEl = h("div.of-etabs", { role: "tablist", "aria-label": t("Open files") });
+    this.placeholder = h("div.of-editor__empty", h("sl-icon", { name: "code-slash" }), h("p", t("Open a file from the Explorer")), h("p.of-hint", t("Quick open  Ctrl+P · Commands  Ctrl+Shift+P")));
     this.host = h("div.of-editor__host");
     this.media = h("div.of-editor__media.hidden");
     this.fmtbar = h("div.of-fmtbar.hidden"); // formatting buttons for Markdown and LaTeX (see doctools.js)
@@ -132,6 +139,7 @@ export class CodeEditors extends Emitter {
       CM.drawSelection(),
       CM.dropCursor(),
       CM.EditorState.allowMultipleSelections.of(true),
+      CM.EditorState.phrases.of(Object.fromEntries(EDITOR_PHRASES.map((x) => [x, t(x)]))), // the search and “go to line” bars
       CM.indentOnInput(),
       CM.syntaxHighlighting(CM.classHighlighter),
       CM.bracketMatching(),
@@ -190,7 +198,7 @@ export class CodeEditors extends Emitter {
         dragover: (e, view) => self.onDragOver?.(e, view) || false,
         drop: (e, view) => self.onDrop?.(e, view) || false,
       }),
-      CM.EditorView.contentAttributes.of({ "aria-label": `Editor for ${path}`, spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
+      CM.EditorView.contentAttributes.of({ "aria-label": t("Editor for {path}", { path }), spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
     ];
   }
 
@@ -405,7 +413,7 @@ export class CodeEditors extends Emitter {
               if (n < 40 && node.type.isError) {
                 n++;
                 const from = Math.min(node.from, text.length);
-                if (!out.some((d) => d.start <= from && d.end >= from && d.severity === "error")) out.push({ severity: "error", code: "syntax", message: "Syntax error", start: from, end: Math.max(from + 1, node.to) });
+                if (!out.some((d) => d.start <= from && d.end >= from && d.severity === "error")) out.push({ severity: "error", code: "syntax", message: t("Syntax error"), start: from, end: Math.max(from + 1, node.to) });
               }
             },
           });
@@ -579,7 +587,7 @@ export class CodeEditors extends Emitter {
         { role: "tab", class: `${path === this.active ? "active" : ""} ${this.web.dirtySet?.has(path) ? "dirty" : ""}`, "aria-selected": String(path === this.active), title: path, draggable: "true" },
         fileIcon(path),
         h("span.of-etab__name", names[i], dup ? h("small", ` ${path.split("/").slice(-2, -1)[0] || ""}`) : null),
-        h("button.of-etab__close", { type: "button", "aria-label": `Close ${path}`, onclick: (e) => {
+        h("button.of-etab__close", { type: "button", "aria-label": t("Close {path}", { path }), onclick: (e) => {
           e.stopPropagation();
           this.close(path);
         } }, h("sl-icon", { name: "x-lg" })),
@@ -755,7 +763,7 @@ export class CodeEditors extends Emitter {
     const text = this.web.text(path);
     const r = formatRange(lang, text, sel.from, sel.to, this.formatOptions(path));
     if (!r.ok) {
-      this.app.toast(`Cannot format the selection: ${r.error}`, "warning");
+      this.app.toast(t("Cannot format the selection: {error}", { error: r.error }), "warning");
       return false;
     }
     if (r.insert !== text.slice(r.from, r.to)) this.applyChanges(path, [{ from: r.from, to: r.to, insert: r.insert }], { userEvent: "input.format" });
@@ -768,7 +776,7 @@ export class CodeEditors extends Emitter {
     // formatters contributed at run time (VS Code extensions) win over the built-in ones
     const fmt = (this.app.codeFormatters || []).find((f) => f.match(path));
     if (fmt) {
-      Promise.resolve(fmt.format(path)).then((ok) => ok || this.app.toast(`${fmt.name} could not format ${path}.`, "warning"), (err) => this.app.toast(`Cannot format ${path}: ${err.message}`, "warning"));
+      Promise.resolve(fmt.format(path)).then((ok) => ok || this.app.toast(t("{name} could not format {path}.", { name: fmt.name, path }), "warning"), (err) => this.app.toast(t("Cannot format {path}: {message}", { path, message: err.message }), "warning"));
       return true;
     }
     const text = this.web.text(path);
@@ -776,7 +784,7 @@ export class CodeEditors extends Emitter {
     if (canFormat(lang)) {
       const r = formatText(lang, text, this.formatOptions(path));
       if (!r.ok) {
-        this.app.toast(`Cannot format ${path}: ${r.error}`, "warning");
+        this.app.toast(t("Cannot format {path}: {error}", { path, error: r.error }), "warning");
         return false;
       }
       if (r.text !== text) this.applyChanges(path, [trimmedChange(text, r.text)], { userEvent: "input.format" });
@@ -857,9 +865,9 @@ export class CodeEditors extends Emitter {
     else if (mime.startsWith("audio/")) body = h("div.of-media__canvas", h("audio", { src: this.mediaUrl, controls: true }));
     else if (/font|woff|ttf|otf/.test(mime) || /\.(woff2?|ttf|otf)$/i.test(path)) {
       const family = `of-preview-${Math.abs([...path].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7))}`;
-      body = h("div.of-media__font", { style: { fontFamily: `"${family}", sans-serif` } }, h("p", { style: { fontSize: "44px" } }, "The quick brown fox"), h("p", { style: { fontSize: "28px" } }, "jumps over the lazy dog 0123456789"), h("p", { style: { fontSize: "16px" } }, "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz"));
-      new FontFace(family, f.bytes.slice().buffer).load().then((ff) => document.fonts.add(ff)).catch(() => body.append(h("p.of-hint", "This font could not be previewed.")));
-    } else body = h("div.of-media__canvas", h("p.of-hint", "No preview for this file type."));
+      body = h("div.of-media__font", { style: { fontFamily: `"${family}", sans-serif` } }, h("p", { style: { fontSize: "44px" } }, t("The quick brown fox")), h("p", { style: { fontSize: "28px" } }, t("jumps over the lazy dog 0123456789")), h("p", { style: { fontSize: "16px" } }, t("ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz")));
+      new FontFace(family, f.bytes.slice().buffer).load().then((ff) => document.fonts.add(ff)).catch(() => body.append(h("p.of-hint", t("This font could not be previewed."))));
+    } else body = h("div.of-media__canvas", h("p.of-hint", t("No preview for this file type.")));
     this.media.append(meta, body);
   }
 

@@ -1,4 +1,5 @@
 // Brush, Pencil, Eraser and the Pixel fill (loaded on demand, see lazy-pixel-tool.js).
+import { t as tr } from "../../i18n/index.js";
 import { StrokeEngine } from "../../engine/brush.js";
 import { floodFill, Mask } from "../../engine/pixel/index.js";
 import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
@@ -48,7 +49,7 @@ export class PaintImpl extends PixelToolImpl {
     const app = this.app;
     const t = paintTarget(app);
     if (!t) return;
-    if (t.locked) return app.toast("This layer is locked.", "warning");
+    if (t.locked) return app.toast(tr("This layer is locked."), "warning");
     this.t = t;
     const mask = layerSpaceMask(app, t);
     this.engine = new StrokeEngine(t.canvas, { ...this.#settings(t), mask });
@@ -137,7 +138,7 @@ export class PaintImpl extends PixelToolImpl {
 export function pixelFill(app, e, opts) {
   const t = paintTarget(app);
   if (!t) return;
-  if (t.locked) return app.toast("This layer is locked.", "warning");
+  if (t.locked) return app.toast(tr("This layer is locked."), "warning");
   const [lx, ly] = toLayer(t, e.x, e.y);
   const W = t.canvas.width;
   const H = t.canvas.height;

@@ -1,5 +1,6 @@
 // Command palette and quick open (Ctrl+Shift+P / Ctrl+P). Prefix the query with ">" for commands, "#" for page
 // elements and ":" for a line number; no prefix searches files.
+import { t } from "../../i18n/index.js";
 import { h, empty, prettyShortcut } from "../../core/util.js";
 import { classList, getAttr } from "../../engine/web/index.js";
 import { fileIcon, fuzzyScore, offsetOf } from "./util.js";
@@ -9,9 +10,9 @@ let open = null;
 export function openCommandPalette(ws, initial = "") {
   open?.close();
   const app = ws.app;
-  const input = h("input.of-palette__input", { type: "text", value: initial, spellcheck: false, autocomplete: "off", "aria-label": "Command palette", placeholder: "Search files by name (type > for commands, # for elements, : for a line)" });
+  const input = h("input.of-palette__input", { type: "text", value: initial, spellcheck: false, autocomplete: "off", "aria-label": t("Command palette"), placeholder: t("Search files by name (type > for commands, # for elements, : for a line)") });
   const list = h("div.of-palette__list", { role: "listbox" });
-  const box = h("div.of-palette__box", { role: "dialog", "aria-label": "Command palette" }, input, list);
+  const box = h("div.of-palette__box", { role: "dialog", "aria-label": t("Command palette") }, input, list);
   const back = h("div.of-palette", box);
   let items = [];
   let sel = 0;
@@ -59,14 +60,14 @@ export function openCommandPalette(ws, initial = "") {
     else if (mode === "line") {
       const n = parseInt(q, 10);
       const path = ws.editors.active;
-      items = path && n > 0 ? [{ label: `Go to line ${n} in ${path}`, icon: "arrow-return-right", run: () => ws.editors.select(offsetOf(ws.web.text(path) || "", n)) }] : [{ label: "Type a line number", icon: "123", run() {} }];
+      items = path && n > 0 ? [{ label: t("Go to line {value} in {path}", { value: n, path }), icon: "arrow-return-right", run: () => ws.editors.select(offsetOf(ws.web.text(path) || "", n)) }] : [{ label: t("Type a line number"), icon: "123", run() {} }];
     } else items = fileItems(q);
     sel = Math.min(sel, Math.max(0, items.length - 1));
     paint();
   }
   function paint() {
     empty(list);
-    if (!items.length) list.append(h("div.of-empty", "No matches"));
+    if (!items.length) list.append(h("div.of-empty", t("No matches")));
     items.forEach((it, i) => {
       const row = h("div.of-palette__item", { role: "option", class: i === sel ? "active" : "", "aria-selected": String(i === sel) }, it.file ? fileIcon(it.file) : it.icon ? h("sl-icon", { name: it.icon.includes(":") ? it.icon.split(":")[1] : it.icon, library: it.icon.startsWith("of:") ? "of" : undefined }) : h("span.of-palette__sp"), h("span.of-palette__label", it.label), it.hint ? h("span.of-palette__hint", it.hint) : null);
       row.addEventListener("pointermove", () => {

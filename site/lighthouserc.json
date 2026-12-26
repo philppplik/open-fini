@@ -4,6 +4,12 @@
       "staticDistDir": "site/dist",
       "url": [
         "http://localhost/index.html",
+        "http://localhost/vision/index.html",
+        "http://localhost/voice/index.html",
+        "http://localhost/ai/index.html",
+        "http://localhost/extensions/index.html",
+        "http://localhost/studios/world/index.html",
+        "http://localhost/studios/sound/index.html",
         "http://localhost/studios/vector/index.html",
         "http://localhost/download/index.html",
         "http://localhost/docs/vector-studio/index.html"

@@ -149,5 +149,5 @@ export function openChangesDialog(vs, { title, set, doc, runId = null, focus = n
   }
   buttons.push({ label: "Close", variant: "primary", onClick: (c) => c() });
   paint();
-  openDialog({ title: title || "Changes", body: h("div.of-vdiff", nav, body, status), width: 1040, cls: "of-vdiff-dialog", buttons });
+  openDialog({ title: title || t("Changes"), body: h("div.of-vdiff", nav, body, status), width: 1040, cls: "of-vdiff-dialog", buttons });
 }

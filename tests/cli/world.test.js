@@ -310,7 +310,8 @@ test("world: the assistant's tools as commands (built from the registry)", async
   assert.equal(made.code, 0, made.err);
   assert.equal(JSON.parse(made.out).ids.length, 2);
   assert.equal((await ofini(["world", "arrangement-apply", "isle.ofini", "--objects", "Tree", "--layout", "scatter", "--on", "Island", "--count", "9", "--in-place"])).code, 0);
-  assert.equal((await ofini(["world", "light-update", "isle.ofini", "--look", "sunset", "--out", "isle.glb"])).code, 0, "other formats through --out");
+  assert.equal((await ofini(["world", "light-update", "isle.ofini", "--look", "sunset", "--out", "isle.glb", "--texture-size", "32"])).code, 0, "other formats through --out");
+  assert.equal((await ofini(["world", "convert", "isle.ofini", "isle.obj", "--texture-size", "huge"])).code, 2);
   const text = (await ofini(["world", "scene-get", "isle.ofini", "--json"])).out;
   assert.match(text, /Island/);
   const wrong = await ofini(["world", "object-create", "isle.ofini", "--objects", '[{"type":"palace"}]', "--in-place"]);

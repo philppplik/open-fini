@@ -35,7 +35,7 @@ export const OPENABLE = /\.(ofini|svg|png|jpe?g|gif|webp|avif|bmp|psd|psb|idml|p
  */
 export async function openFolderEntries(app, entries, hintName = "") {
   entries = entries.filter((e) => e.path && !/(^|\/)\./.test(e.path));
-  if (!entries.length) return app.toast("That folder has no files OpenFini can use.", "warning");
+  if (!entries.length) return app.toast(t("That folder has no files OpenFini can use."), "warning");
   // a single common top-level folder is the project root
   const tops = new Set(entries.map((e) => e.path.split("/")[0]));
   let name = hintName;
@@ -52,11 +52,11 @@ export async function openFolderEntries(app, entries, hintName = "") {
   const open = entries.filter((e) => OPENABLE.test(e.path));
   if (!open.length) {
     if (entries.some((e) => WEB.test(e.path))) return openAsWebsite(app, entries, name);
-    return app.toast("That folder has no files OpenFini can open (OpenFini documents, images, SVG, PSD, IDML or a website).", "warning", 5000);
+    return app.toast(t("That folder has no files OpenFini can open (OpenFini documents, images, SVG, PSD, IDML or a website)."), "warning", 5000);
   }
   void design;
   if (open.length > 3) {
-    const ok = await confirmDialog({ title: "Open folder", message: `Open ${Math.min(open.length, 12)} document${open.length === 1 ? "" : "s"} from “${name}”${open.length > 12 ? ` (the first 12 of ${open.length})` : ""}?`, ok: "Open" });
+    const ok = await confirmDialog({ title: "Open folder", message: open.length > 12 ? t("Open the first 12 of {n} documents from “{name}”?", { n: open.length, name }) : t("Open {n, plural, one {# document} other {# documents}} from “{name}”?", { n: open.length, name }), ok: "Open" });
     if (!ok) return;
   }
   let n = 0;
@@ -69,14 +69,14 @@ export async function openFolderEntries(app, entries, hintName = "") {
       app.toast(`${e.path}: ${err.message}`, "danger", 6000);
     }
   }
-  if (n) app.toast(`Opened ${n} document${n === 1 ? "" : "s"} from “${name}”.`, "success", 2200);
+  if (n) app.toast(t("Opened {n, plural, one {# document} other {# documents}} from “{name}”.", { n, name }), "success", 2200);
 }
 
 async function openAsWebsite(app, entries, name) {
   let total = 0;
   for (const e of entries) total += e.file.size;
-  if (total > MAX_IMPORT_BYTES) return app.toast(`That folder is too large (${(total / 1048576).toFixed(0)} MB, limit ${MAX_IMPORT_BYTES / 1048576} MB).`, "danger", 6000);
-  app.status("Reading folder…");
+  if (total > MAX_IMPORT_BYTES) return app.toast(t("That folder is too large ({total} MB, limit {limit} MB).", { total: (total / 1048576).toFixed(0), limit: MAX_IMPORT_BYTES / 1048576 }), "danger", 6000);
+  app.status(t("Reading folder…"));
   try {
     const files = {};
     for (const e of entries) {
@@ -197,7 +197,7 @@ async function onDisk(app, handle) {
 /** Window-wide drop: files open as documents, folders open as projects. */
 export function installDropToOpen(app) {
   let depth = 0;
-  const veil = h("div.of-dropveil.hidden", h("div", h("strong", "Drop to open"), h("span", "Files open as documents. A folder or a .zip opens as a project.")));
+  const veil = h("div.of-dropveil.hidden", h("div", h("strong", t("Drop to open")), h("span", t("Files open as documents. A folder or a .zip opens as a project."))));
   document.body.append(veil);
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
   const hide = () => {

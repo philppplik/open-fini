@@ -1,5 +1,6 @@
 // Text tools with an in-canvas editor. A hidden <textarea> receives keyboard/IME input; caret,
 // selection and hit-testing come from the layout engine, so editing works across linked frames.
+import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { h } from "../../core/util.js";
 import { worldMatrix } from "../../core/nodes.js";
@@ -147,7 +148,7 @@ export class TextTool extends Tool {
 
   #ensureInput() {
     if (this.input?.isConnected) return;
-    const ta = h("textarea.of-textinput", { autocapitalize: "off", autocomplete: "off", spellcheck: false, rows: 1, "aria-label": "Text input", tabIndex: -1 });
+    const ta = h("textarea.of-textinput", { autocapitalize: "off", autocomplete: "off", spellcheck: false, rows: 1, "aria-label": t("Text input"), tabIndex: -1 });
     Object.assign(ta.style, { position: "absolute", left: "0", top: "0", width: "1px", height: "1px", opacity: "0", padding: "0", border: "0", resize: "none", pointerEvents: "none", userSelect: "text" });
     this.app.cv.stage.append(ta);
     this.input = ta;

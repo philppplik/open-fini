@@ -111,11 +111,16 @@ function notice(S) {
   const title = S.words("title", L("Headline", "Überschrift"), L("Please note", "Bitte beachten"));
   const body = S.words("text", L("Notice (check the words yourself)", "Hinweis (Wortlaut bitte selbst prüfen)"), LEGAL(L), { lines: true });
   ground(S, c.back);
-  const x = S.wide ? W * 0.36 : m;
-  const y = S.wide ? H * 0.3 : S.tall ? H * 0.26 : H * 0.2;
-  S.rect({ x: m, y: y - 20 * u, pin: TL, h: 5 * u, w: W - m * 2, fill: c.accent, sx: k([0, 0, E.inOut], [0.9, 1], [dur - 0.6, 1, E.in], [dur - 0.05, 0]) });
-  S.text(title, { x: m, y: y + 24 * u, pin: TL, align: "left", size: 60 * u, ...headType(S), weight: 700, color: c.accent, fitW: S.wide ? x - m * 1.5 : W - m * 2, ani: [{ by: "all", y: 1.1, clip: true, dur: 0.7, at: 0.3 }, leave(S)] });
-  S.text(body, { x, y: y + (S.wide ? 24 : 130) * u, pin: TL, align: "left", size: 58 * u, weight: 500, track: -0.015, lineHeight: 1.32, color: c.ink, boxW: W - x - m, fitH: S.wide ? H * 0.55 : H * 0.5, ani: [{ by: "line", o: 0, y: 0.3, dur: 0.7, step: 0.1, at: 0.5 }, leave(S)] });
+  // the block stands in the middle; a line above it fills while it can be read, so the page is not a still
+  const x = S.wide ? W * 0.34 : m;
+  const mid = H * (S.wide ? 0.5 : S.tall ? 0.46 : 0.53);
+  const gap = (S.wide ? 64 : 150) * u;
+  const top = { stick: { to: "body", x: 0, y: 0 }, pin: TL };
+  const gone = [[dur - 0.6, 1, E.in], [dur - 0.05, 0]];
+  S.rect({ ...top, x: m, y: mid - gap, h: 3 * u, w: W - m * 2, fill: c.ink, opacity: 0.22, sx: k([0, 0, E.inOut], [0.9, 1], ...gone) });
+  S.rect({ ...top, x: m, y: mid - gap - 2 * u, h: 7 * u, w: W - m * 2, fill: c.accent, sx: k([0.3, 0, E.lin], [dur - 0.7, 1], [dur - 0.05, 1]), opacity: k([dur - 0.6, 1, E.in], [dur - 0.1, 0]) });
+  S.text(title, { ...top, x: m, y: S.wide ? mid + 4 * u : mid - gap + 34 * u, align: "left", size: 62 * u, ...headType(S), weight: 700, color: c.accent, fitW: S.wide ? x - m * 1.5 : W - m * 2, ani: [{ by: "all", y: 1.1, clip: true, dur: 0.7, at: 0.3 }, leave(S)] });
+  S.text(body, { id: "body", x, y: mid, pin: ML, align: "left", size: 68 * u, weight: 500, track: -0.018, lineHeight: 1.3, color: c.ink, boxW: W - x - m, fitH: S.wide ? H * 0.62 : H * 0.55, ani: [{ by: "line", o: 0, y: 0.35, dur: 0.8, step: 0.38, at: 0.45 }, leave(S)] });
 }
 
 /** The end: the accent falls over the picture, a course runs through to the edge, one sentence and where to go stay. */

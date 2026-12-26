@@ -7,6 +7,7 @@
 //   layout      panel visibility, dock side/width, named workspaces (toolbox-model.js)
 //   profiles    export/import, named profiles (profile.js)
 //   registry    registerSetting / registerToolboxEntry for extensions (registry.js)
+import { t, N_ } from "../i18n/index.js";
 import { STUDIOS, dockDef, dockKeyOf } from "../studios/index.js";
 import { buildEntries, setChords, resetChords, validateOverrides, presetOverrides, effective, parseKeymap, exportKeymap } from "./keymap.js";
 import { SETTINGS, customizationDefaults, validateSetting, getSettingDef, describeSettings } from "./schema.js";
@@ -28,7 +29,7 @@ export function installCustomization(app, { defaults } = {}) {
   function registerToolCommands() {
     for (const [id, C] of app.toolClasses) {
       if (app.commands.has(TOOL_CMD + id) || !C.label) continue;
-      app.registerCommand(TOOL_CMD + id, { label: `Tool: ${C.label}`, icon: C.icon, studios: C.studios, enabled: (a) => !!a.doc && a.studio !== "code" && a.studio !== "vibe", run: (a) => a.setTool(id) });
+      app.registerCommand(TOOL_CMD + id, { label: () => t("Tool: {label}", { label: t(C.label) }), icon: C.icon, studios: C.studios, enabled: (a) => !!a.doc && a.studio !== "code" && a.studio !== "vibe", run: (a) => a.setTool(id) });
     }
   }
 
@@ -72,7 +73,7 @@ export function installCustomization(app, { defaults } = {}) {
       const commands = [...app.commands.values()]
         .filter((c) => c.label && !c.id.startsWith(TOOL_CMD) && c.palette !== false)
         .map((c) => ({ id: c.id, label: c.label, studios: c.studios, defaults: c._def || [c.shortcut, c.altShortcut], group: groupOf(c.id) }));
-      const tools = [...app.toolClasses].filter(([, C]) => C.label).map(([id, C]) => ({ id: TOOL_CMD + id, label: C.label, studios: C.studios, defaults: [C._defShortcut ?? C.shortcut] }));
+      const tools = [...app.toolClasses].filter(([, C]) => C.label).map(([id, C]) => ({ id: TOOL_CMD + id, label: t(C.label), studios: C.studios, defaults: [C._defShortcut ?? C.shortcut] }));
       return buildEntries({ commands, tools });
     },
     get shortcutOverrides() {
@@ -344,20 +345,20 @@ export function installCustomization(app, { defaults } = {}) {
 
   // commands that open the customization UI and reset the layout
   const openSettings = (section) => app.emit("dialog", { id: "preferences", section });
-  app.registerCommand("customize.shortcuts", { label: "Customize Keyboard Shortcuts…", icon: "keyboard", run: () => openSettings("shortcuts") });
-  app.registerCommand("customize.toolbox", { label: "Customize Toolbox and Menus…", icon: "tools", run: () => openSettings("toolbox") });
-  app.registerCommand("customize.layout", { label: "Customize Layout and Workspaces…", icon: "layout-sidebar-inset", run: () => openSettings("layout") });
-  app.registerCommand("customize.profiles", { label: "Profiles: Export, Import and Switch…", icon: "sliders2", run: () => openSettings("profiles") });
-  app.registerCommand("workspace.reset", { label: "Reset Layout of this Studio", icon: "arrow-counterclockwise", run: (a) => a.customize.resetLayout(dockKeyOf(a)) });
+  app.registerCommand("customize.shortcuts", { label: N_("Customize Keyboard Shortcuts…"), icon: "keyboard", run: () => openSettings("shortcuts") });
+  app.registerCommand("customize.toolbox", { label: N_("Customize Toolbox and Menus…"), icon: "tools", run: () => openSettings("toolbox") });
+  app.registerCommand("customize.layout", { label: N_("Customize Layout and Workspaces…"), icon: "layout-sidebar-inset", run: () => openSettings("layout") });
+  app.registerCommand("customize.profiles", { label: N_("Profiles: Export, Import and Switch…"), icon: "sliders2", run: () => openSettings("profiles") });
+  app.registerCommand("workspace.reset", { label: N_("Reset Layout of this Studio"), icon: "arrow-counterclockwise", run: (a) => a.customize.resetLayout(dockKeyOf(a)) });
   app.registerCommand("workspace.save", {
-    label: "Save Current Layout as Workspace…",
+    label: N_("Save Current Layout as Workspace…"),
     icon: "save",
     run: async (a) => {
       const { promptDialog } = await import("../ui/dialogs.js");
-      const name = await promptDialog({ title: "Save workspace", label: "Name", value: "My workspace", ok: "Save" });
+      const name = await promptDialog({ title: t("Save workspace"), label: "Name", value: t("My workspace"), ok: "Save" });
       if (name == null) return;
       const n = a.customize.saveWorkspace(dockKeyOf(a), name);
-      a.toast(n ? `Workspace “${n}” saved for the ${STUDIOS[a.studio].label} studio.` : "Enter a name for the workspace.", n ? "success" : "warning", 2200);
+      a.toast(n ? t("Workspace “{value}” saved for the {label} studio.", { value: n, label: t(STUDIOS[a.studio].label) }) : t("Enter a name for the workspace."), n ? "success" : "warning", 2200);
     },
   });
   return api;

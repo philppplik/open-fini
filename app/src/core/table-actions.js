@@ -1,5 +1,6 @@
 // Table actions on the current cell selection: used by the Data panel, the Table tool, context menus and commands.
 // The cell selection lives on `app.tableSel` ({node, ar, ac, fr, fc, all}); every edit is one undo step.
+import { t } from "../i18n/index.js";
 import { clone } from "./util.js";
 import { editTable, addTableNode, isTable } from "./data-nodes.js";
 import { measurer } from "./fonts.js";
@@ -82,7 +83,7 @@ export function deleteColumns(app) {
 }
 export function moveRows(app, dir) {
   const r = selRect(app);
-  if (!r || r.r0 !== r.r1) return app.toast("Select a single row to move it.", "warning"), false;
+  if (!r || r.r0 !== r.r1) return app.toast(t("Select a single row to move it."), "warning"), false;
   const to = r.r0 + dir;
   const ok = tableEdit(app, "Move Row", (m) => M.moveLine(m, "row", r.r0, to) || "This row cannot move (merged cells or table edge).");
   if (ok) keepSel(app, activeTable(app), to, r.c0, to, r.c1);
@@ -90,7 +91,7 @@ export function moveRows(app, dir) {
 }
 export function moveColumns(app, dir) {
   const r = selRect(app);
-  if (!r || r.c0 !== r.c1) return app.toast("Select a single column to move it.", "warning"), false;
+  if (!r || r.c0 !== r.c1) return app.toast(t("Select a single column to move it."), "warning"), false;
   const to = r.c0 + dir;
   const ok = tableEdit(app, "Move Column", (m) => M.moveLine(m, "col", r.c0, to) || "This column cannot move (merged cells or table edge).");
   if (ok) keepSel(app, activeTable(app), r.r0, to, r.r1, to);
@@ -241,11 +242,11 @@ export function flowAcrossPages(app) {
   const heights = node._tl.rowHeights;
   const total = heights.reduce((a, b) => a + b, 0);
   if (total <= first + 0.5) {
-    app.toast("The table already fits on the page.", "primary");
+    app.toast(t("The table already fits on the page."), "primary");
     return 1;
   }
   if (node._parent !== page.root) {
-    app.toast("Move the table out of its group first.", "warning");
+    app.toast(t("Move the table out of its group first."), "warning");
     return 0;
   }
   const chunks = M.paginateRows(node, heights, first, next, { repeatHeader: node.repeatHeader !== false });
@@ -267,6 +268,6 @@ export function flowAcrossPages(app) {
     }
     doc.relayoutPages(doc.settings.facing);
   });
-  app.toast(`Table split across ${pieces.length} pages. Continuation tables repeat the header rows.`, "success", 5000);
+  app.toast(t("Table split across {n} pages. Continuation tables repeat the header rows.", { n: pieces.length }), "success", 5000);
   return pieces.length;
 }

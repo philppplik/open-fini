@@ -62,7 +62,7 @@ export async function signInOpenAI(app, existingId) {
   const redirectUri = lib.loopbackRedirect(port);
   const rec = await lib.completeSignIn({ fetch: (...a) => fetch(...a), query, expect: { state: pk.state, nonce, verifier: pk.verifier, redirectUri, hostId: host, clientId: prev?.clientId } });
   const preset = lib.PROVIDER_PRESETS.find((p) => p.id === "openai-account");
-  const saved = await vibeStore.saveProvider({ id: existingId, preset: "openai-account", label: rec.email ? `OpenAI (${rec.email})` : preset.label, kind: preset.kind, baseUrl: preset.baseUrl, apiKey: JSON.stringify(rec) });
+  const saved = await vibeStore.saveProvider({ id: existingId, preset: "openai-account", label: rec.email ? t("OpenAI ({email})", { email: rec.email }) : preset.label, kind: preset.kind, baseUrl: preset.baseUrl, apiKey: JSON.stringify(rec) });
   return saved;
 }
 

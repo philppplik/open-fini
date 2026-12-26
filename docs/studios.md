@@ -317,8 +317,35 @@ Labs ▸ World Studio*; it is registered in `studios/world.js` and starts in the
 ## Sound studio (Labs)
 
 Beats, songs, speech and sound effects on tracks. Off by default: turn it on in *Settings ▸ Labs ▸ Sound Studio*; it is
-registered in `studios/sound.js` and starts in the *More* menu. This first version creates, changes, saves and opens
-songs; it makes no sound yet.
+registered in `studios/sound.js` and starts in the *More* menu.
+
+**Beats.** *New ▸ Beat* opens a finished beat with the *Pads*, the *Step Grid* and the *Sounds* panel; press Play. Pick
+another of 60 patterns or 10 drum kits on the left, click boxes to place hits, and choose *Make a Song from This* to turn
+the loop into 40 bars with intro, verses, choruses and an end. All sounds are made by the engine; there are no samples.
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play or pause |
+| `1`–`4`, `Q`–`R`, `A`–`F`, `Z`–`V` (by position) | Play the 16 pads; `K` turns this on and off, `Esc` frees the keys |
+| `Shift+R` | Record what you play; one undo takes it back |
+| Arrow keys, `Enter` in the grid | Move between the boxes, place or remove a hit |
+| `Shift+↑` / `Shift+↓` in the grid | Louder / quieter |
+
+Drag up or down on a hit for its loudness; the strip below the grid holds loudness, chance and rolls. A right click on a
+row (or its **⋯** button in a narrow window) fills, copies, moves or repeats it. *Connect MIDI Keyboard or Pads…* is in
+the menu of the pads; the browser asks for permission.
+
+*Export* (`Mod+Shift+E`) writes a WAV file with 16 or 24 bit. *Exact bars* lays what still sounds after the end over the
+beginning, so the file loops without a gap.
+
+**Delay of the pads.** Measured with `npm run journeys -- sound-pad-latency` (headless Chromium, Windows on ARM): 6 to
+7 ms in the middle, 11 ms at most, from the key to the first sample that leaves the engine. The way through the sound device comes on top; that browser
+names 48 ms for it, so the goal of 40 ms from pad to ear is not proven there. It has not been measured with a
+microphone, on other computers or in the desktop app.
+
+**Limits.** There is no recording of a microphone, no import of sound files, no mixer with effects and no MP3 export
+yet; clips cannot be moved in the timeline. The length after which a row repeats and the solo of a row belong to your session and are not saved; the
+hits themselves are. The kits and patterns were checked by level, spectrum and clipping, not yet by ear.
 
 ## Office studio
 

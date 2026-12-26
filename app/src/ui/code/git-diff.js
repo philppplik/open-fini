@@ -1,4 +1,5 @@
 // Diff viewer for Source Control: unified or side-by-side, with long unchanged stretches folded.
+import { t } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { diffBlocks, splitLines } from "../../engine/git/diff.js";
 
@@ -38,14 +39,14 @@ const clean = (s) => s.replace(/\n$/, "");
 
 /** @param {{ binary?: boolean, oldText: string, newText: string }} d @param {"unified"|"split"} mode */
 export function renderDiff(d, mode = "unified") {
-  const root = h("div.of-gdiff", { role: "table", "aria-label": "File changes" });
+  const root = h("div.of-gdiff", { role: "table", "aria-label": t("File changes") });
   if (d.binary) {
-    root.append(h("div.of-empty", "Binary file. Its contents cannot be shown as text."));
+    root.append(h("div.of-empty", t("Binary file. Its contents cannot be shown as text.")));
     return root;
   }
   let rows = diffRows(d.oldText, d.newText);
   if (!rows.some((r) => r.t === "add" || r.t === "del")) {
-    root.append(h("div.of-empty", "No changes in this file."));
+    root.append(h("div.of-empty", t("No changes in this file.")));
     return root;
   }
   const draw = () => {
@@ -80,7 +81,7 @@ export function renderDiff(d, mode = "unified") {
       h("span.of-gdiff__text", { class: r ? (r.t === "add" ? "of-gdiff__add" : "") : "of-gdiff__blank" }, r ? clean(r.text) : ""),
     );
   const skipRow = (r) => {
-    const b = h("button.of-gdiff__skip", { type: "button" }, `${r.n} unchanged lines — show`);
+    const b = h("button.of-gdiff__skip", { type: "button" }, t("{value} unchanged lines — show", { value: r.n }));
     b.addEventListener("click", () => {
       const a = splitLines(d.oldText);
       const bb = splitLines(d.newText);

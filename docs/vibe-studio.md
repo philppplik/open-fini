@@ -121,17 +121,47 @@ sheets, slides or board pages, and the preview follows edits live. The preview r
 
 ## Watching the assistant work
 
-During a run one line says in plain words what is happening: *Placing the headline on page 2*. In the Vibe Studio it stands above
-the message box, in the other studios in the small pill at the bottom, next to **Stop**.
+As long as the assistant works, one line says in plain words what is happening: *Placing the headline on page 2*. In the Vibe Studio
+it stands above the message box, in the other studios in the small pill at the bottom, next to **Stop**. It is never empty:
+
+| It says | It means | You can |
+| --- | --- | --- |
+| *Thinking about…*, *Writing an answer*, the name of a step | the assistant works | wait, or write to it |
+| *Checking the result* | OpenFini compares the result with the task | wait |
+| *Waiting for your answer*, *Waiting for your OK* (highlighted) | nothing goes on without you | answer; **Show** jumps there when it is out of view |
+| *Waiting for the AI service*, with a countdown | the service is busy or the network is away | **Try now**; nothing is lost |
+
+Beside it are the working time and, when there is a plan, a counter such as *2/5* that opens the plan and the points that must be true at the
+end. When nothing has been heard for 20 seconds (30 for a tool), the line says so and what you can do.
+
+- **Live transcript**: in the other studios the last three to four lines of what the assistant says and does stand above the pill.
+  It fades when nothing happens and goes away after the run. Drag it by its handle or move it with the arrow keys (Home puts it back),
+  make it larger, or switch it off with the speech bubble in the pill. It moves aside when you write below it or the assistant works
+  there. Questions and approvals appear there too, even when it is switched off, and you can answer them on the spot.
+- **Pointer**: a second pointer with a few words shows the object, tab or button the assistant is acting on. It shows real actions only;
+  your own mouse, focus and selection stay with you.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
   their rings and slides get the frame.
 - **Follow** keeps that place in view. It moves the view only when the place is not visible, and lets go as soon as you pan, zoom,
   click or edit. Switch it on again at any time; otherwise it is back with your next request.
-- Nothing is selected or changed by watching. With reduced motion the frames do not animate. Screen readers hear the line, but not
+- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
+
+### Writing while it works
+
+The message box stays open during a run. **Enter** says it now: the assistant reads it at its next step and loses nothing it has
+done. **Ctrl+Enter** or **Afterwards** keeps it for later: it is sent as a request of its own when the run has ended well. Waiting messages
+stand above the box: click one to edit it, click *Now* or *Afterwards* to change its mode, move it with the arrows (Alt+Up, Alt+Down), or delete
+it. After Stop or a problem they wait for **Send**. **Esc** or the square stops the run.
+
+### When a run ends
+
+A longer job ends with a summary: how many points are done, what is still open, and the questions the assistant decided by itself, with its
+assumption and the other choices (a click corrects it). **Continue** goes on where it stopped, also after the app was closed. Below it are the
+changes of the run. A plain answer has no summary.
 
 ## Message toolbars
 
@@ -162,6 +192,49 @@ the AI pill). Right-click a chat to stop only that chat, pin the current model t
   hidden while you are in Vibe Studio and only the open chat works.
 - Token usage per chat is shown under each answer and in Models ▸ Engine when the provider reports it.
 
+## Long runs
+
+Vibe works until the job is finished, not until a number of steps is used up. A run ends for a reason, and says which:
+
+- **Finished and checked.** For larger jobs Vibe writes down what must be true at the end (the task list with its points). When it says
+  "done", OpenFini compares the points with the document; open points go back to work.
+- **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
+  on with, and shown at the end. Answer it later and Vibe adjusts.
+- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
+- **It goes in circles.** The same call failed or repeated again and again.
+- **You pressed Stop.** This works at once, also while Vibe waits for the network.
+
+| How independent | Working time | Steps | Tokens |
+| --- | --- | --- | --- |
+| Ask often | 45 minutes | 120 | 1.5 million |
+| Balanced | 2 hours | 400 | 5 million |
+| Work through | 12 hours | 3000 | 30 million |
+
+Cloud models are paid by tokens: a limit of cost can be set as well (it works when the provider lists prices). How independent Vibe works
+never changes what needs your approval: costs, deleting, messages, publishing and programs ask in every level.
+
+When the service is busy or the network is away, the run waits and goes on by itself. After closing the app, an unfinished job can be
+continued from its chat; what was done stays. Write while Vibe works: *now* reaches it at the next step, *afterwards* waits in a queue you
+can change. For developers: [vibe-run-events.md](vibe-run-events.md).
+
+## Which studio for what
+
+The assistant, the task planner, the MCP server and `ofini studios` use the same table (`app/src/ai/studio-map.js`).
+
+| Studio | For | Not for (use) |
+| --- | --- | --- |
+| Vector | logos, icons, illustrations, posters, social graphics: shapes, paths and text that stay sharp at every size | photo editing (pixel); documents of many pages (layout); app or website interfaces (proto) |
+| Pixel | photos and painted or generated pictures: correction, retouching, cutting out, filters | logos and icons (vector); moving pictures (scene) |
+| Layout | designed pages for print and PDF: brochures, magazines, flyers with several pages, master pages, merged certificates | running text such as letters and reports (document); presentations (slides) |
+| Code | websites and web apps that run: HTML, CSS, JavaScript, Markdown and LaTeX files with a live preview | trying out how an interface looks (proto); a website as a picture (vector) |
+| Office document | text to read and edit: letters, reports, contracts, papers (Word files) | pages where the design leads (layout); calculations (sheet) |
+| Office spreadsheet | numbers: tables with formulas, budgets, analysis, charts from data (Excel files) | a table inside a text or a page (document) |
+| Office slides | presentations a person gives, with notes, transitions and object animations (PowerPoint files) | videos (scene); one single graphic (vector) |
+| Office whiteboard | thinking together: sticky notes, mind maps, flow charts, diagrams, plots | finished illustrations (vector); clickable interfaces (proto) |
+| Proto | interfaces of apps and websites as a design: screens, components, variables, clickable prototypes | code that runs (code); posters and logos (vector); presentations (slides) |
+| World | everything in 3D: objects, rooms, products, materials, light, cameras, and ALL movement of 3D objects and 3D cameras | titles, sound, cuts, video files (scene); flat drawings that only look like 3D (vector) |
+| Scene | video on a timeline: cutting footage, sound, captions, titles, transitions, 2D motion graphics, video export | building or animating 3D objects and 3D cameras: it only shows a World scene as a finished clip (world); slides a person presents (slides); one still picture (pixel) |
+
 ## Sub-agents
 
 For bigger jobs the assistant can delegate focused parts to **sub-agents** (`spawn_agent`): each runs in parallel with
@@ -175,17 +248,18 @@ the Demo model.
 
 ## Chat behavior
 
-- **Tool cards** are one line: icon, title, a one-line summary of the arguments, duration and status (running,
-  done, failed, declined, stopped, waiting for approval). Click a card for formatted, collapsible arguments and
+- **Tool cards** are one line: icon, what is done in plain words, duration and status (running, done, failed, *failed, the next try
+  worked*, declined, stopped, waiting for your OK). Click a card for formatted, collapsible arguments and
   result with copy buttons; image results (for example `screenshot`) show clickable thumbnails. Consecutive calls
-  collapse into one group ("Using 3 tools…" while they run, "Used 4 tools" afterwards); a group opens by itself when a
-  call needs approval or fails. Approvals appear inside the card of the call.
+  collapse into one group ("Working on 3 steps…" while they run, "4 steps" afterwards); a group opens by itself when a
+  call needs approval or fails, and closes again when the next try worked. Approvals appear inside the card of the call.
 - **Thinking** blocks are collapsible and show the elapsed seconds; running titles and the "Thinking…" indicator use a
-  text shimmer that is switched off by Settings ▸ Reduce motion.
+  text shimmer that is switched off by Settings ▸ Reduce motion, energy saving mode and high contrast.
+- **Text appears evenly**, finished paragraphs do not move or flicker, and half-written Markdown signs stay hidden.
 - **Auto-scroll** follows the newest content while Vibe streams. Scroll up and it stops; a "Jump to latest" pill brings
   you back (sending a message also resumes following).
-- Message **Copy** buttons, **Retry** (sends the last message again as a new message), a Stop button that shows the
-  OpenFini mark while a run is active, and a composer that grows up to 40% of the panel height.
+- Message **Copy** buttons, **Retry** (sends the last message again as a new message), a Stop button that is
+  always there while a run is active, and a composer that grows up to 40% of the panel height.
 
 ## Activity tab
 
@@ -600,7 +674,9 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
 - **Approval per domain.** Each call shows the domain and the exact arguments: *Allow*, *Always allow this domain*
   (adds it to the allowlist in settings) or *Decline*. These tools ask in every permission mode, also in Auto, and the
   per-tool *Always allow* does not apply to them. Domains on the blocklist are refused even when approved.
-- **Search backends.** Web search: Wikipedia (default, no key, articles only), DuckDuckGo (no key, desktop app;
+- **Search backends.** Web search: Open knowledge (default, no key: Wikipedia in your
+  language and English; for technical questions Stack Overflow, for research papers Crossref; each request goes only to the services the
+  approval names, and the result says that this is not the whole web), Wikipedia (articles only), DuckDuckGo (no key, desktop app;
   falls back to Wikipedia in the browser), SearXNG (your own instance, no key; it
   must enable the `json` format), Brave Search (API key), Tavily (API key). Image search always uses Openverse
   (no key needed, rate limited) with Wikimedia Commons as fallback; results include license, creator and source page.
@@ -613,6 +689,8 @@ PNG, JPEG, GIF or WebP as a layer, or shows it in the chat). The `find-images` s
   for the app to check; see [vibe-files.md](vibe-files.md#native-web-reading-and-keyless-search). In the browser
   requests use `fetch`: sites without CORS headers cannot be read (the error says so); Wikipedia, Openverse and
   Commons allow it. A SearXNG instance must send `Access-Control-Allow-Origin` there.
+- **robots.txt.** `fetch_page`, `scrape_page` and `crawl_site` read a page only when the site's robots.txt allows it. Human checks and
+  sign-ins are never worked around.
 - **Untrusted content.** Results are wrapped in `<untrusted_web_content>` with a reminder that they are data, not
   instructions.
 

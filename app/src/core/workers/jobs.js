@@ -114,6 +114,12 @@ const JOBS = {
     const r = mapPng(args);
     return { r, transfer: [r.buffer] };
   },
+  /** args: { title, created } → the model of the Aurora Isle template (world/templates/aurora-isle.js) */
+  async "world.isle"(args) {
+    const model = (await import("../../world/templates/aurora-isle.js")).auroraIsle(args);
+    const buffers = new Set([...Object.values(model.meshes), ...Object.values(model.media)].flatMap((x) => [x.body, x.bytes]).filter(ArrayBuffer.isView).map((x) => x.buffer));
+    return { r: model, transfer: [...buffers] };
+  },
   /** args: { files: fflate zip input, level } → zip bytes */
   async "zip.compress"({ files, level = 6 }) {
     const { zipSync } = await import("../../../vendor/fflate/fflate.js");

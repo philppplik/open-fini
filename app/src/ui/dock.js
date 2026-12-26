@@ -1,13 +1,14 @@
 // Panel docks around the canvas (ADR 0033, docs/workspaces.md). This start-up module only creates the three dock hosts
 // (left, right, bottom) and forwards to the docking engine in ui/docking/, which is loaded right after start-up and
 // renders tab groups, splitters, floating panels and the Window menu. Until it is there, calls are queued.
+import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { dockKeyOf } from "../studios/registry.js";
 
 export function createDock(app) {
-  const el = h("aside.of-dock", { "aria-label": "Panels" });
-  const left = h("aside.of-dockhost.of-dockhost--left", { "aria-label": "Left panels" });
-  const bottom = h("section.of-dockhost.of-dockhost--bottom", { "aria-label": "Bottom panels" });
+  const el = h("aside.of-dock", { "aria-label": t("Panels") });
+  const left = h("aside.of-dockhost.of-dockhost--left", { "aria-label": t("Left panels") });
+  const bottom = h("section.of-dockhost.of-dockhost--bottom", { "aria-label": t("Bottom panels") });
   let engine = null;
   const queue = [];
   const call = (name, ...args) => (engine ? engine[name]?.(...args) : (queue.push([name, args]), undefined));

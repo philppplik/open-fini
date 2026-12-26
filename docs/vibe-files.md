@@ -65,6 +65,11 @@ limited or answered with a human check, which OpenFini reports and never tries t
 page cannot be read, so this backend falls back to Wikipedia, and the approval card shows Wikipedia as the host that
 is contacted.
 
+**Why there is no keyless search of the whole web by default.** No search service of that size offers programs free access
+without an account. The default *Open knowledge* therefore asks Wikipedia, Stack Overflow and Crossref, whose rules allow it
+(`app/src/vibe/web-open.js`). Left out: OpenAlex (needs a key since 2026) and Marginalia (its public key is shared, often
+exhausted, and limited to non-commercial use). For the whole web choose DuckDuckGo, your own SearXNG, or a key.
+
 **Not built: a headless browser.** Rendering pages with JavaScript in a hidden web view was considered and left out:
 Tauri 2 offers no supported way to read a page's DOM back from a remote-origin web view without granting that page IPC
 access, and a hidden window running arbitrary sites with the app's network position is a larger attack surface than

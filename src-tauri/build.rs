@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "update_install_kind",
     "cli_setup",
     "launch_ready",
+    "panel_window_close",
     "oauth_loopback_start",
     "oauth_loopback_wait",
     "relay_start",

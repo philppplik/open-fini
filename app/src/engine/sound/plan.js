@@ -10,6 +10,7 @@
 //       onWarning  ({ code, path, message }) for parts that cannot be played yet
 //   songLength(model) → frames
 //   diffPlan(before, after) → patch           patchPlan(before, patch) → after
+//   swung(tick, swing) → where a tick of the grid is heard (patterns.js ▸ unswung is the way back)
 //
 // The plan (all positions are frames of the song at `rate`, counted from its start; gains are dB, the engine converts
 // them, because powers are not equal on every system; pan is −1 … 1)
@@ -74,7 +75,7 @@ const unit = (h) => h / 4294967296; // [0, 1)
 // ------------------------------------------------------------------------------------------------- notes
 
 /** Moves the second sixteenth of a pair: at 0.5 nothing changes, at 0.66 it sits on the triplet. */
-function swung(tick, swing) {
+export function swung(tick, swing) {
   if (swing === 0.5) return tick;
   const pos = ((tick % (2 * STEP)) + 2 * STEP) % (2 * STEP);
   const base = tick - pos;

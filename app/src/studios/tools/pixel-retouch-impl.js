@@ -1,5 +1,6 @@
 // Clone, Heal, Spot Heal, Red Eye, Smudge, Blur, Sharpen, Dodge, Burn and Sponge on the pixel engine's per-dab
 // operations (loaded on demand, see lazy-pixel-tool.js).
+import { t as tr } from "../../i18n/index.js";
 import { TileSnapshot } from "../../engine/brush.js";
 import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
 import { makeBrushFalloff, cloneDab, healPatch, spotHeal, removeRedEye, smudgeDab, createSmudgeState, blurDab, sharpenDab, dodgeBurnDab, spongeDab } from "../../engine/pixel/index.js";
@@ -29,7 +30,7 @@ class RetouchImpl extends PixelToolImpl {
     const t = paintTarget(app);
     if (!t || t.locked) return;
     if (this.needsSource && e.alt) return this.setSource(t, e);
-    if (this.needsSource && !this.source) return app.toast("Alt-click to set the source point first.", "warning");
+    if (this.needsSource && !this.source) return app.toast(tr("Alt-click to set the source point first."), "warning");
     this.t = t;
     this.snap = new TileSnapshot(t.canvas);
     this.sel = layerSpaceMask(app, t);
@@ -161,7 +162,7 @@ class SourceImpl extends RetouchImpl {
     this.source = toLayer(t, e.x, e.y);
     this.offset = null;
     this.srcPage = [e.x, e.y];
-    this.app.status("Source point set");
+    this.app.status(tr("Source point set"));
     this.app.requestOverlay();
   }
   sourcePatch(t, x, y, d) {

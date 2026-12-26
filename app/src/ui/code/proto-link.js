@@ -71,7 +71,7 @@ export function createProtoLink(ws) {
     }
     toDOM() {
       const name = layerName(this.id);
-      const b = h("button.of-protomark", { type: "button", title: t("Open in Proto"), "data-edited": this.edited ? "true" : undefined }, h("sl-icon", { name: "bezier2" }), name ? `Proto · ${name}` : "Proto", this.edited ? h("span.of-protomark__edited", t("edited")) : null);
+      const b = h("button.of-protomark", { type: "button", title: t("Open in Proto"), "data-edited": this.edited ? "true" : undefined }, h("sl-icon", { name: "bezier2" }), name ? t("Proto · {name}", { name }) : "Proto", this.edited ? h("span.of-protomark__edited", t("edited")) : null);
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", (e) => {
         e.preventDefault();

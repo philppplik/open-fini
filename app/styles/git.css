@@ -102,6 +102,7 @@
 .of-pub { display: grid; gap: 10px; }
 .of-pub__row { display: flex; gap: 6px; align-items: end; }
 .of-pub__row > label { flex: 1; min-width: 0; }
+@media (max-width: 480px) { .of-pub__row { flex-wrap: wrap; } .of-pub__row > label { flex-basis: 100%; } }
 .of-pub__issues { display: grid; gap: 3px; max-height: 150px; overflow: auto; font-size: var(--of-fs-sm); border: 1px solid var(--of-border-soft); border-radius: var(--of-radius-sm); padding: 6px; }
 .of-pub__issue { display: flex; gap: 6px; }
 .of-pub__issue .sev { flex: none; width: 56px; font-weight: 600; }

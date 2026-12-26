@@ -3,7 +3,7 @@
 // dialog is ui/update-dialog.js). Builds without a configured update key, portable copies and the web app fall back to
 // the release page (core/updates.js). Honors offline mode (`app.network.assert("update")`).
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, localeTag } from "../i18n/index.js";
 import { buildInfo } from "../core/env.js";
 import { checkForUpdates, compareVersions, detectPlatform, RELEASES_PAGE } from "../core/updates.js";
 import { shouldAutoCheck, shouldPrompt } from "../core/update-policy.js";
@@ -96,11 +96,11 @@ export async function maybeAutoCheck(app) {
 
 /** Rows for Settings > About. */
 export function updateRows(app, { button }) {
-  const status = h("div.of-set__hint", { role: "status", "aria-live": "polite" }, app.prefs.updateLastCheck ? t("Last checked {date}.", { date: new Date(app.prefs.updateLastCheck).toLocaleString() }) : t("Not checked yet."));
-  const check = button("Check for updates", async () => {
+  const status = h("div.of-set__hint", { role: "status", "aria-live": "polite" }, app.prefs.updateLastCheck ? t("Last checked {date}.", { date: new Date(app.prefs.updateLastCheck).toLocaleString(localeTag()) }) : t("Not checked yet."));
+  const check = button(t("Check for updates"), async () => {
     status.textContent = t("Checking…");
     await checkForUpdatesCommand(app);
-    status.textContent = t("Last checked {date}.", { date: new Date(app.prefs.updateLastCheck || Date.now()).toLocaleString() });
+    status.textContent = t("Last checked {date}.", { date: new Date(app.prefs.updateLastCheck || Date.now()).toLocaleString(localeTag()) });
   });
   const sw = (key, label) => {
     const el = h("sl-switch", { size: "small", "aria-label": label });

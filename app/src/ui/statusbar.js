@@ -1,14 +1,21 @@
 // Bottom status bar: hints/status text, document info, zoom controls.
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 import { ta } from "../i18n/dom.js";
 import { iconButton } from "./controls.js";
 import { STUDIOS } from "../studios/index.js";
 import { createErrorIndicator } from "./error-indicator.js";
+import { activity } from "../core/activity.js";
 import { canSaveAsSource, saveTarget } from "../core/source-format.js";
 
 export function createStatusBar(app) {
   const msg = h("span.of-status__msg");
+  const busy = h("span.of-busy", { hidden: true }); // what the app is busy with; its content is loaded on demand
+  let bar = null;
+  const showBusy = () => (bar ||= import("./activity-bar.js").then((m) => m.createActivityBar(app, busy)));
+  activity.on("change", showBusy);
+  activity.painter = async () => (await showBusy()).painted();
+  setTimeout(showBusy, 2500); // ready before the first long piece of work
   const info = h("span.of-status__info");
   const perf = h("span.of-status__perf", ta({ tip: "Low-power mode reduces effects and resolution to keep older devices responsive" }));
   // the file type File ▸ Save writes for the active document (.txt, .docx, .ofini ...)
@@ -16,15 +23,15 @@ export function createStatusBar(app) {
   const zoomIn = iconButton({ icon: "plus-lg", label: "Zoom in", onClick: () => app.run("view.zoomIn") });
   const zoomOut = iconButton({ icon: "dash-lg", label: "Zoom out", onClick: () => app.run("view.zoomOut") });
   const zoomLabel = h("button.of-status__zoom", { type: "button", ...ta({ tip: "Fit page" }), onclick: () => app.run("view.fit") }, "100%");
-  const range = h("sl-range", { min: 0, max: 100, step: 0.1, tooltip: "none", class: "of-status__range", ...ta({ "aria-label": "Zoom" }) });
+  const range = h("sl-range", { min: 0, max: 100, step: 0.1, tooltip: "none", class: "of-status__range", ...ta({ "aria-label": t("Zoom") }) });
   // items other modules add (VS Code extensions' status bar items): app.statusItems = Map(key -> { parts: [{ text } |
   // { icon: Bootstrap icon name }], tooltip, side: "left" | "right", priority, kind: "" | "warning" | "error", studios?, run? })
   const itemsL = h("span.of-status__items");
   const itemsR = h("span.of-status__items");
   const voiceText = h("span", t("Talk"));
-  const voice = h("button.of-status__item.of-status__voice", { type: "button", ...ta({ tip: "Talk to OpenFini", "aria-label": "Talk to OpenFini" }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
+  const voice = h("button.of-status__item.of-status__voice", { type: "button", ...ta({ tip: N_("Talk to OpenFini"), "aria-label": N_("Talk to OpenFini") }), onclick: () => app.run("voice.talk") }, h("sl-icon", { name: "mic" }), voiceText);
   app.on("locale", () => (voiceText.textContent = t("Talk")));
-  const el = h("footer.of-status", h("div.of-status__left", msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", voice, itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
+  const el = h("footer.of-status", h("div.of-status__left", busy, msg, itemsL), h("div.of-status__mid", info), h("div.of-status__right", voice, itemsR, createErrorIndicator(app), target, perf, zoomOut, range, zoomIn, zoomLabel));
   function renderItems() {
     const all = [...(app.statusItems?.values() || [])].filter((it) => !it.studios || it.studios.includes(app.studio)).sort((a, b) => (b.priority || 0) - (a.priority || 0));
     for (const [box, side] of [[itemsL, "left"], [itemsR, "right"]]) {
@@ -80,8 +87,8 @@ export function createStatusBar(app) {
       return;
     }
     if (app.studio === "office") {
-      info.textContent = app.officeUI?.statusText?.() || "Office Studio";
-      perf.textContent = app.perf.low ? "Low-power" : "";
+      info.textContent = app.officeUI?.statusText?.() || t("Office Studio");
+      perf.textContent = app.perf.low ? t("Low-power") : "";
       return;
     }
     if (app.studio === "code") {
@@ -98,7 +105,7 @@ export function createStatusBar(app) {
     zoomLabel.textContent = `${Math.round(v.zoom * 1000) / 10}%`;
     range.value = toSlider(v.zoom);
     const p = app.page;
-    info.textContent = p && app.studio !== "world" && app.studio !== "sound" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: STUDIOS[app.studio].label, page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
+    info.textContent = p && app.studio !== "world" && app.studio !== "sound" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: t(STUDIOS[app.studio].label), page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
     perf.textContent = app.perf.low ? t("Low-power") : "";
   }
   for (const ev of ["view", "doc", "page", "studio", "prefs", "docchange", "codestatus", "codeui", "officestatus", "locale", "docs", "saved"]) app.on(ev, update);
@@ -106,7 +113,7 @@ export function createStatusBar(app) {
   app.on("tool", () => {
     const C = app.toolClasses.get(app.tool?.id);
     if (C) {
-      setMsg(`${C.label}${C.shortcut ? ` (${C.shortcut})` : ""}`);
+      setMsg(`${t(C.label)}${C.shortcut ? ` (${C.shortcut})` : ""}`);
       clearTimeout(msgTimer);
       msgTimer = setTimeout(() => setMsg(""), 2500);
     }

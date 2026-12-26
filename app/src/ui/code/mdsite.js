@@ -1,5 +1,6 @@
 // Markdown sites in the Code studio: regenerates the HTML pages when content/, layouts/ or site.json change, and
 // creates new Markdown / LaTeX documents. The generator itself is pure (engine/web/ssg.js).
+import { t } from "../../i18n/index.js";
 import { buildMarkdownSite, planWrites, usesMarkdownSite, isSiteSource } from "../../engine/web/index.js";
 
 const timers = new WeakMap();
@@ -8,7 +9,7 @@ const timers = new WeakMap();
 export function buildNow(ws, { toast = false } = {}) {
   const web = ws.web;
   if (!usesMarkdownSite(web.source)) {
-    if (toast) ws.app.toast("This project has no content/ folder with Markdown files and a layouts/ folder.", "warning", 3500);
+    if (toast) ws.app.toast(t("This project has no content/ folder with Markdown files and a layouts/ folder."), "warning", 3500);
     return { written: [], skipped: [], diagnostics: [] };
   }
   const build = buildMarkdownSite(web.source);
@@ -21,7 +22,7 @@ export function buildNow(ws, { toast = false } = {}) {
   if (toast) {
     const problems = build.diagnostics.filter((d) => d.severity !== "info");
     ws.app.toast(
-      `${written.length ? `Updated ${written.length} page${written.length === 1 ? "" : "s"}` : "Pages are up to date"} from Markdown.${plan.skipped.length ? ` Skipped ${plan.skipped.length} hand-written file${plan.skipped.length === 1 ? "" : "s"}: ${plan.skipped.slice(0, 2).join(", ")}.` : ""}${problems.length ? ` ${problems[0].message}` : ""}`,
+      `${written.length ? t("Updated {n, plural, one {# page} other {# pages}} from Markdown.", { n: written.length }) : t("The pages from Markdown are up to date.")}${plan.skipped.length ? ` ${t("Skipped {n, plural, one {# hand-written file} other {# hand-written files}}: {files}.", { n: plan.skipped.length, files: plan.skipped.slice(0, 2).join(", ") })}` : ""}${problems.length ? ` ${problems[0].message}` : ""}`,
       problems.length || plan.skipped.length ? "warning" : "success",
       4200,
     );

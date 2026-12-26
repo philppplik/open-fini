@@ -32,7 +32,7 @@ export const EFFECTS = {
   "chroma-key": { label: "Chroma key", stage: "pixel", group: "Keying", params: { color: C("Key color", "#00d000"), tolerance: P("Tolerance", 0.3, 0, 1), softness: P("Softness", 0.1, 0, 1), spill: P("Spill removal", 0.5, 0, 1) } },
   duotone: { label: "Duotone", stage: "pixel", group: "Stylize", params: { shadows: C("Shadows", "#1e1b4b"), highlights: C("Highlights", "#fde68a"), amount: P("Amount", 1, 0, 1) } },
   vignette: { label: "Vignette", stage: "pixel", group: "Stylize", params: { amount: P("Amount", 0.5, 0, 1), size: P("Size", 0.5, 0, 1), softness: P("Softness", 0.5, 0.01, 1) } },
-  posterize: { label: "Posterize", stage: "pixel", group: "Stylize", params: { levels: P("Levels", 6, 2, 32, 1) } },
+  posterize: { label: "Posterize", stage: "pixel", group: "Stylize", params: { levels: P("Number of levels", 6, 2, 32, 1) } },
   grain: { label: "Film grain", stage: "pixel", group: "Stylize", params: { amount: P("Amount", 0.15, 0, 1) } },
   eq: { label: "Equalizer", stage: "audio", group: "Audio", params: { low: P("Low (dB)", 0, -24, 24, 0.5), mid: P("Mid (dB)", 0, -24, 24, 0.5), high: P("High (dB)", 0, -24, 24, 0.5) } },
   compressor: { label: "Compressor", stage: "audio", group: "Audio", params: { threshold: P("Threshold (dB)", -24, -60, 0, 1), ratio: P("Ratio", 4, 1, 20, 0.5), makeup: P("Make-up gain (dB)", 0, 0, 24, 0.5) } },

@@ -1,10 +1,66 @@
-// Import and export of sound files (task SO-A4). `file.export` (Ctrl+Shift+E) runs "sound.export" in this studio.
+// Export of songs as sound files (WAV; more formats and import are task SO-A4). `file.export` (Ctrl+Shift+E and the
+// Export button) runs "sound.export" in this studio.
 //
-//   importFiles(ws, files) → Promise<ids of the new clips>        COMMANDS (commands/sound.js)
+//   renderSong(ws, { loop }?, { onProgress, signal }?) → Promise<{ rate, channels }>   the whole song, without solo, with
+//                                                      the last sounds fading out; loop: exactly its bars, for looping
+//   COMMANDS (commands/sound.js)
+import { h, downloadName } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
+import { platform } from "../../platform/index.js";
+import { compilePlan } from "../../engine/sound/plan.js";
+import { encodeWav, foldLoop, trimEnd } from "../../engine/sound/files/wav.js";
+import { openDialog } from "../../ui/dialogs.js";
+import { selectField } from "../../ui/controls.js";
 
-export const COMMANDS = [{ id: "sound.export", label: N_("Export Sound…"), icon: "box-arrow-up", run: (ws) => ws.app.toast(t("Export to MP3 and WAV comes with the sound engine. Save keeps everything in an OpenFini file."), "primary", 6000) }];
+const TAIL = 8; // seconds for the last sounds and echoes; silence is cut off again
 
-export async function importFiles() {
-  throw new Error(t("Sound files cannot be imported yet. This comes with one of the next versions."));
+export const COMMANDS = [{ id: "sound.export", label: N_("Export Sound…"), icon: "box-arrow-up", run: (ws) => exportDialog(ws) }];
+
+export async function renderSong(ws, { loop = false } = {}, options) {
+  const plan = compilePlan(ws.model());
+  const heard = await ws.runtime.renderOffline(plan, { from: 0, to: plan.length + TAIL * plan.rate }, options);
+  return loop ? foldLoop(heard, plan.length) : trimEnd(heard, plan.length);
+}
+
+function exportDialog(ws) {
+  const { app } = ws;
+  if (!compilePlan(ws.model()).notes.length && !Object.keys(ws.model().media).length) return void app.toast(t("There is nothing to hear in this song yet."), "warning", 5000);
+  const choice = { loop: false, bits: 16 };
+  const end = selectField({ label: N_("End"), value: false, options: [{ value: false, label: N_("Let the last sound fade out") }, { value: true, label: N_("Exact bars, to loop it") }], onChange: (v) => (choice.loop = v) });
+  const bits = selectField({ label: N_("Quality"), value: 16, options: [{ value: 16, label: N_("16 bit, plays everywhere") }, { value: 24, label: N_("24 bit, for further mixing") }], onChange: (v) => (choice.bits = Number(v)) });
+  const status = h("p.of-sound-export__status", { role: "status" });
+  const stop = new AbortController();
+  let busy = false;
+  openDialog({
+    title: N_("Export as WAV"),
+    width: 420,
+    body: h("div.of-sound-export", end.el, bits.el, status),
+    onClose: () => stop.abort(),
+    buttons: [
+      { label: N_("Cancel"), onClick: (close) => close() },
+      {
+        label: N_("Export"),
+        variant: "primary",
+        focus: true,
+        async onClick(close) {
+          if (busy) return;
+          busy = true;
+          try {
+            const show = (part) => (status.textContent = t("Exporting… {n} %", { n: Math.round(part * 100) }));
+            // the place is asked for first: browsers allow that only right after the click
+            const bytesFor = async () => (show(0), encodeWav(await renderSong(ws, choice, { onProgress: show, signal: stop.signal }), choice));
+            const res = await platform.saveFile({ suggestedName: downloadName(ws.doc.name || t("Sound"), "wav"), bytesFor, mime: "audio/wav", filters: [{ name: "WAV", extensions: ["wav"] }] });
+            if (!res) return void (status.textContent = "");
+            app.toast(t("Exported as {name}", { name: res.name }), "success", 2500);
+            close();
+          } catch (err) {
+            if (stop.signal.aborted) return;
+            status.textContent = t("The sound could not be exported: {message}", { message: err.message });
+          } finally {
+            busy = false;
+          }
+        },
+      },
+    ],
+  });
 }

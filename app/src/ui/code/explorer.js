@@ -17,8 +17,8 @@ export function createExplorer(ws) {
   const expanded = new Set(web.settings.expanded || []);
   let selected = null;
   let renaming = null;
-  const list = h("div.of-tree", { role: "tree", tabindex: "0", "aria-label": "Project files" });
-  const head = h("div.of-side__head", h("span.of-side__title", "Explorer"));
+  const list = h("div.of-tree", { role: "tree", tabindex: "0", "aria-label": t("Project files") });
+  const head = h("div.of-side__head", h("span.of-side__title", t("Explorer")));
   const actions = h(
     "div.of-side__actions",
     iconButton({ icon: "file-earmark-plus", label: "New file…", onClick: () => newFile(currentDir()) }),
@@ -43,7 +43,7 @@ export function createExplorer(ws) {
 
   /** Git status badge (A, M, D, U) for a file, or a dot for a folder that contains changes. */
   const gitBadge = (n) => {
-    const d = n.type === "file" ? ws.git?.decoration(n.path) : ws.git?.folderDecorated(n.path) ? { letter: "●", kind: "modified", title: "Contains changes" } : null;
+    const d = n.type === "file" ? ws.git?.decoration(n.path) : ws.git?.folderDecorated(n.path) ? { letter: "●", kind: "modified", title: t("Contains changes") } : null;
     return d ? h("span.of-git__badge.of-tree__git", { "data-k": d.letter === "●" ? "M" : d.letter, title: d.title }, d.letter) : null;
   };
 
@@ -57,8 +57,8 @@ export function createExplorer(ws) {
       }
     };
     add(tree, 0);
-    if (!tree.length) list.append(h("div.of-empty", "This project has no files yet."));
-    const sum = `${web.files.size} file${web.files.size === 1 ? "" : "s"} · ${formatBytes(web.totalBytes())}`;
+    if (!tree.length) list.append(h("div.of-empty", t("This project has no files yet.")));
+    const sum = t("{n, plural, one {# file} other {# files}} · {formatBytes}", { n: web.files.size, formatBytes: formatBytes(web.totalBytes()) });
     // where the files are, with what can be done about it (disk-folder.js)
     const home = web.disk ? { icon: "laptop", label: t("On disk"), title: t("You edit the files of “{folder}” itself. Save writes them.", { folder: web.disk.root || web.disk.name }) } : web.settings.disk ? { icon: "exclamation-triangle", label: t("Folder not connected"), title: t("Only your unsaved files are here. Connect the folder to go on.") } : ws.doc.source?.kind === "text" ? null : { icon: "file-earmark-zip", label: t("Copy in this document"), title: t("Changes stay in this document. No folder on disk is changed.") };
     empty(info);
@@ -80,7 +80,7 @@ export function createExplorer(ws) {
     const nameEl =
       renaming === n.path
         ? renameInput(n)
-        : h("span.of-tree__name", n.name, n.type === "file" && n.path === web.entry ? h("sl-icon.of-tree__home", { name: "house-door-fill", "data-tip": "Home page (entry)" }) : null);
+        : h("span.of-tree__name", n.name, n.type === "file" && n.path === web.entry ? h("sl-icon.of-tree__home", { name: "house-door-fill", "data-tip": t("Home page (entry)") }) : null);
     const r = h(
       "div.of-tree__row",
       {
@@ -135,7 +135,7 @@ export function createExplorer(ws) {
   }
 
   function renameInput(n) {
-    const input = h("input.of-tree__rename", { value: n.name, spellcheck: false, "aria-label": "New name" });
+    const input = h("input.of-tree__rename", { value: n.name, spellcheck: false, "aria-label": t("New name") });
     let done = false;
     const finish = (commit) => {
       if (done) return;
@@ -214,7 +214,7 @@ export function createExplorer(ws) {
   }
 
   async function newFile(dir) {
-    const value = await promptDialog({ title: "New file", label: "File name (folders allowed, e.g. css/about.css)", value: dir ? `${dir}/` : "", ok: "Create" });
+    const value = await promptDialog({ title: t("New file"), label: t("File name (folders allowed, e.g. css/about.css)"), value: dir ? `${dir}/` : "", ok: "Create" });
     if (!value) return;
     try {
       const path = value
@@ -234,7 +234,7 @@ export function createExplorer(ws) {
   }
 
   async function newFolder(dir) {
-    const value = await promptDialog({ title: "New folder", label: "Folder name", value: dir ? `${dir}/` : "", ok: "Create" });
+    const value = await promptDialog({ title: t("New folder"), label: t("Folder name"), value: dir ? `${dir}/` : "", ok: "Create" });
     if (!value) return;
     const path = value
       .split("/")
@@ -256,7 +256,7 @@ export function createExplorer(ws) {
   async function remove(n) {
     const count = n.type === "dir" ? [...web.files.keys()].filter((p) => p.startsWith(`${n.path}/`)).length : 1;
     const where = !web.disk ? "" : ` ${web.disk.trash ? t("It goes to the trash of this computer.") : t("A browser has no trash: it is deleted from the disk for good.")}`;
-    const ok = await confirmDialog({ title: n.type === "dir" ? "Delete folder" : "Delete file", message: n.type === "dir" ? `Delete “${n.path}” and the ${count} file${count === 1 ? "" : "s"} inside it?` + where : `Delete “${n.path}”?` + where, ok: "Delete", danger: true });
+    const ok = await confirmDialog({ title: n.type === "dir" ? t("Delete folder") : t("Delete file"), message: n.type === "dir" ? t("Delete “{path}” and the {n, plural, one {# file} other {# files}} inside it?", { path: n.path, n: count }) + where : t("Delete “{path}”?", { path: n.path }) + where, ok: "Delete", danger: true });
     if (!ok) return;
     ws.removeFile(n.path);
     if (selected === n.path) selected = null;
@@ -271,16 +271,16 @@ export function createExplorer(ws) {
     const files = await pickFiles({ directory: true });
     if (!files.length) return;
     const entries = entriesFromPicked(files, { directory: true });
-    if (!entries.length) return app.toast("That folder has no importable files.", "warning");
+    if (!entries.length) return app.toast(t("That folder has no importable files."), "warning");
     await importFiles(entries, "");
   }
   async function importFiles(entries, dir) {
     try {
       const res = await importInto(ws, entries, {
         prefix: dir,
-        confirmReplace: (paths) => confirmDialog({ title: "Replace files?", message: `${paths.length} file${paths.length === 1 ? "" : "s"} already exist${paths.length === 1 ? "s" : ""} (${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ", …" : ""}). Replace ${paths.length === 1 ? "it" : "them"}?`, ok: "Replace", cancel: "Keep existing" }),
+        confirmReplace: (paths) => confirmDialog({ title: "Replace files?", message: t("{n, plural, one {# file already exists ({names}). Replace it?} other {# files already exist ({names}). Replace them?}}", { n: paths.length, names: `${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ", …" : ""}` }), ok: "Replace", cancel: t("Keep existing") }),
       });
-      app.toast(`Imported ${res.added + res.replaced} file${res.added + res.replaced === 1 ? "" : "s"}${res.skipped ? ` (${res.skipped} skipped)` : ""}.`, "success");
+      app.toast(`${t("Imported {n, plural, one {# file} other {# files}}.", { n: res.added + res.replaced })}${res.skipped ? ` ${t("{n} skipped.", { n: res.skipped })}` : ""}`, "success");
       if (dir) expanded.add(dir);
       ws.afterImport?.(entries);
     } catch (err) {

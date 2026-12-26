@@ -5,11 +5,12 @@
 //
 // Registration is kept in this one file plus one clearly marked block in studios/index.js so it can move to the studio
 // registry (visible-studios preference, "More" menu) without touching anything else.
+import { N_ } from "../i18n/index.js";
 export const OFFICE_STUDIO = {
   id: "office",
   label: "Office",
   icon: "office",
-  blurb: "Documents and more: Word, OpenDocument, templates",
+  blurb: N_("Documents and more: Word, OpenDocument, templates"),
   workspace: true,
   order: 60,
   // File ▸ New in this studio opens the Office launcher (new document per app, templates, recent files)

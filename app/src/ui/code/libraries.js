@@ -2,6 +2,7 @@
 // project. The panel (libraries-ui.js) and the Vibe tools (vibe/tools/frameworks.js) both use it, so the rules are the
 // same everywhere: libraries come from CDNs the desktop CSP allows, every network access goes through
 // `app.network.assert("cdn")` (offline mode), and nothing changes on the page without an editor edit that can be undone.
+import { t } from "../../i18n/index.js";
 import {
   listPageLibraries, listCodeImports, addLibraryToPage, removeLibraryFromPage, retargetLibrary, catalogUrl, CATALOG, cdnUrl, parseCdnUrl,
   isAllowedCdnUrl, compareVersions, isPrerelease, npmSearchUrl, parseNpmSearch, jsdelivrPackageUrl, parseJsdelivrPackage, jsdelivrFilesUrl,
@@ -108,7 +109,7 @@ export function createLibraryManager(ws) {
       const page = pagePath(spec.page);
       if (!/^https?:\/\//i.test(spec.url) && !spec.url.startsWith("./") && !spec.url.startsWith("../")) throw new Error("A library URL must start with https://.");
       if (/^https?:/i.test(spec.url) && !isAllowedCdnUrl(spec.url)) {
-        app.toast?.("This host is not allowed by the desktop app's security policy (jsDelivr, cdnjs and unpkg are). It may still work in the web version.", "warning", 5000);
+        app.toast?.(t("This host is not allowed by the desktop app's security policy (jsDelivr, cdnjs and unpkg are). It may still work in the web version."), "warning", 5000);
       }
       const changes = addLibraryToPage(ws.model.html(page), spec);
       if (!changes.length) return { page, added: false };

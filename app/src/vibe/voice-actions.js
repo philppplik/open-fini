@@ -305,7 +305,7 @@ export async function perform(app, step) {
       const b = dlg?.buttons.find((x) => x.label === step.button);
       if (!b) return { ok: false, say: t("This button is not there any more.") };
       b.run();
-      return { ok: true, say: t("Done: {name}", { name: b.label }), revert: () => t(NO_UNDO) };
+      return { ok: true, say: t("Done: {name}", { name: t(b.label) }), revert: () => t(NO_UNDO) };
     }
     case "cancel":
       if (dlg) dlg.close();

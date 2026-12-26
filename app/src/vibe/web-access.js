@@ -13,7 +13,7 @@ export { parseDomainList, hostMatches, hostsOf, allAllowed } from "./web-hosts.j
 
 export const DEFAULT_WEB = () => ({
   enabled: false,
-  searchBackend: "wikipedia", // wikipedia (no key) | duckduckgo (no key, desktop app) | searxng (your instance) | brave (key) | tavily (key)
+  searchBackend: "open", // open (no key: Wikipedia, Stack Overflow, papers) | wikipedia (no key) | duckduckgo (no key, desktop app) | searxng (your instance) | brave (key) | tavily (key)
   searxngUrl: "",
   apiKey: "", // Brave / Tavily
   allowDomains: [], // approved with "always for this domain"; a leading "*." matches subdomains
@@ -286,7 +286,7 @@ export function validateImage(bytes, web) {
 const q = (o) => Object.entries(o).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
 
 /** The URL a search would contact (used for the approval card). */
-export function searchEndpoint(w, images, native = nativeWebAvailable()) {
+export function searchEndpoint(w, images, native = nativeWebAvailable()) { // searchBackend open: openHosts() in web-hosts.js
   if (images) return "https://api.openverse.org/v1/images/";
   if (String(w.searchBackend).startsWith("engine:")) return `search engine “${w.searchBackend.slice(7)}”`;
   if (w.searchBackend === "searxng") return new URL("search", `${(w.searxngUrl || "https://searx.invalid").replace(/\/+$/, "")}/`).href;
@@ -299,7 +299,7 @@ export function searchEndpoint(w, images, native = nativeWebAvailable()) {
 const strip = (s) => decode(stripTags(String(s || ""))).replace(/\s+/g, " ").trim();
 
 /** Web search. Returns [{ title, url, snippet }]. */
-export async function webSearch(query, web, { fetchImpl = webFetch, signal, limit = 8, native = nativeWebAvailable() } = {}) {
+export async function webSearch(query, web, { fetchImpl = webFetch, signal, limit = 8, native = nativeWebAvailable(), about, lang } = {}) {
   const w = normalizeWeb(web);
   const run = async (url, init) => {
     const u = checkUrl(url, w);
@@ -308,6 +308,7 @@ export async function webSearch(query, web, { fetchImpl = webFetch, signal, limi
     return res.json();
   };
   const b = w.searchBackend;
+  if (b === "open") return (await import("./web-open.js")).openSearch(query, { getJson: (url) => run(url), about, lang, limit, clean: strip });
   if (String(b).startsWith("engine:")) {
     // a search engine from the engine registry (an extension or an MCP adapter, platform/engines.js)
     const { engines } = await import("../platform/engines.js");

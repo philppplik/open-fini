@@ -84,7 +84,7 @@
 .of-ofind__opt { display: inline-flex; align-items: center; gap: 4px; font-size: var(--of-fs-sm); color: var(--of-text-dim); }
 
 /* ---- pages */
-.of-oed { min-height: 100%; display: flex; padding: 28px 24px 64px; box-sizing: border-box; outline: none; }
+.of-oed { position: relative; min-height: 100%; display: flex; padding: 28px 24px 64px; box-sizing: border-box; outline: none; }
 .of-oed__zoom { position: relative; flex: none; margin-inline: auto; /* centered, but never past the left edge, where it could not be scrolled to */ }
 .of-oed__pages { position: relative; transform-origin: 0 0; color: #000; }
 .of-oed__sheets { position: absolute; inset: 0; pointer-events: none; }

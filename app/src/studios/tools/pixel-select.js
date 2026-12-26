@@ -1,4 +1,5 @@
 // Pixel selection tools (shells: the selecting itself is in pixel-select-impl.js, on demand) and the marching-ants overlay.
+import { N_ } from "../../i18n/index.js";
 import { LazyPixelTool } from "./lazy-pixel-tool.js";
 
 const MODE_OPTION = {
@@ -7,10 +8,10 @@ const MODE_OPTION = {
   type: "select",
   default: "replace",
   options: [
-    { value: "replace", label: "New selection" },
-    { value: "add", label: "Add (Shift)" },
-    { value: "subtract", label: "Subtract (Alt)" },
-    { value: "intersect", label: "Intersect (Shift+Alt)" },
+    { value: "replace", label: N_("New selection") },
+    { value: "add", label: N_("Add (Shift)") },
+    { value: "subtract", label: N_("Subtract (Alt)") },
+    { value: "intersect", label: N_("Intersect (Shift+Alt)") },
   ],
 };
 const FEATHER_OPTION = { key: "feather", label: "Feather", type: "range", min: 0, max: 100, step: 1, unit: "px", default: 0 };
@@ -69,7 +70,7 @@ export class WandTool extends SelectTool {
     MODE_OPTION,
     { key: "tolerance", label: "Tolerance", type: "int", min: 0, max: 255, step: 1, default: 32 },
     { key: "contiguous", label: "Contiguous", type: "bool", default: true },
-    { key: "sample", label: "Sample", type: "select", default: "layer", options: [{ value: "layer", label: "Active layer" }, { value: "merged", label: "All layers" }] },
+    { key: "sample", label: N_("Sample"), type: "select", default: "layer", options: [{ value: "layer", label: N_("Active layer") }, { value: "merged", label: N_("All layers") }] },
     FEATHER_OPTION,
   ];
 }
@@ -84,8 +85,8 @@ export class ColorRangeTool extends SelectTool {
     MODE_OPTION,
     { key: "tolerance", label: "Range", type: "int", min: 0, max: 255, step: 1, default: 40 },
     { key: "fuzziness", label: "Softness", type: "range", min: 0, max: 100, step: 1, unit: "%", default: 30 },
-    { key: "size", label: "Sample Size", type: "select", default: "1", options: [{ value: "1", label: "Point" }, { value: "3", label: "3 × 3 average" }, { value: "5", label: "5 × 5 average" }, { value: "11", label: "11 × 11 average" }] },
-    { key: "sample", label: "Sample", type: "select", default: "merged", options: [{ value: "merged", label: "All layers" }, { value: "layer", label: "Active layer" }] },
+    { key: "size", label: N_("Sample Size"), type: "select", default: "1", options: [{ value: "1", label: "Point" }, { value: "3", label: N_("3 × 3 average") }, { value: "5", label: N_("5 × 5 average") }, { value: "11", label: N_("11 × 11 average") }] },
+    { key: "sample", label: N_("Sample"), type: "select", default: "merged", options: [{ value: "merged", label: N_("All layers") }, { value: "layer", label: N_("Active layer") }] },
     { key: "invert", label: "Invert", type: "bool", default: false },
     FEATHER_OPTION,
   ];
