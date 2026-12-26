@@ -281,8 +281,9 @@ export function tableFromRows(rows, width, { header = true, style } = {}, theme)
   let t = M.createTable(rows.length, n, width, { header });
   t.rows.forEach((row, r) =>
     row.cells.forEach((cell, c) => {
-      const v = String(rows[r]?.[c] ?? "");
-      cell.blocks = [M.para(v, "Normal", r >= (header ? 1 : 0) && parseNumber(v) !== null ? { props: { align: "right" } } : undefined)];
+      const raw = rows[r]?.[c] ?? ""; // a text or runs
+      const v = Array.isArray(raw) ? raw.map((x) => (M.isText(x) ? x.text : " ")).join("") : String(raw);
+      cell.blocks = [M.para(Array.isArray(raw) ? raw : v, "Normal", r >= (header ? 1 : 0) && parseNumber(v) !== null ? { props: { align: "right" } } : undefined)];
     }),
   );
   if (style) t = applyTableStyle(t, style, { header, banded: true }, theme);

@@ -1,6 +1,7 @@
 // Operations on master pages, shared by the capabilities (capabilities/defs/layout/masters.js) and the Pages panel.
 // Pure: no UI, runs in Node. The model and the drawing are in masters.js. Every function records undo steps on `doc`;
 // callers wrap several calls into one transaction.
+import { t } from "../../i18n/index.js";
 import { createNode, solid, walk } from "../../core/nodes.js";
 import { translate } from "../../core/math.js";
 import { storyFromPlain, applyCharAttrs } from "./text-model.js";
@@ -88,7 +89,7 @@ export function clearRunningText(doc, master, { header, footer, pageNumber } = {
 
 export const masterName = (doc) => {
   for (let i = 0; ; i++) {
-    const name = `Master ${i < 26 ? String.fromCharCode(65 + i) : i + 1}`;
+    const name = t("Master {letter}", { letter: i < 26 ? String.fromCharCode(65 + i) : i + 1 });
     if (!doc.masters.some((m) => m.name === name)) return name;
   }
 };

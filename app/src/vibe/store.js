@@ -27,7 +27,13 @@ export const DEFAULT_SETTINGS = () => ({
   embedModel: "",
   approval: "balanced", // careful: confirm every change · balanced: confirm costs, deletes and new tools · auto: apply everything except new tools and MCP calls
   reasoning: "off", // off | low | medium | high
-  maxSteps: 24,
+  // how much Vibe does by itself, and when a run pauses (vibe/run-control.js, docs/vibe-studio.md)
+  autonomy: null, // ask | balanced | through; null follows the approval mode. Never changes what needs approval
+  runSteps: null, // limits of one run: null = the default of the level, 0 = none
+  runMinutes: null, // working minutes
+  runTokens: null,
+  runCost: null, // US dollars, for models whose prices the service lists
+  limitsVersion: 2, // 1: up to 1.4.0-beta.2, with maxSteps = 24 and small limits for sub-agents
   disabledTools: [],
   terminal: null, // Settings ▸ Artificial intelligence ▸ Terminal; defaults in vibe/terminal-policy.js (off)
   webAccess: null, // Settings ▸ Artificial intelligence ▸ Web access; defaults in vibe/web-access.js (off)
@@ -42,9 +48,9 @@ export const DEFAULT_SETTINGS = () => ({
   maxChats: 4, // chats that may run at the same time
   maxAgents: 3, // sub-agents running at once per chat (more are queued)
   agentModel: "", // model id for sub-agents on the chat's provider ("" = same model as the chat)
-  agentSteps: 12, // step limit per sub-agent
-  agentBudgetSteps: 80, // total sub-agent steps per request
-  agentBudgetTokens: 400000, // total sub-agent tokens per request (when the provider reports usage)
+  agentSteps: 40, // step limit per sub-agent
+  agentBudgetSteps: 400, // total sub-agent steps per request
+  agentBudgetTokens: 6000000, // total sub-agent tokens per request (when the provider reports usage)
   enforceSkillTools: true, // honor `enforce-tools: true` in skills
   compactTools: false, // list only the tools for what is open; the rest through find_tools + call_tool (saves tokens)
   suggestSkills: true, // show the "Use skill X?" chip under the composer
@@ -66,6 +72,17 @@ export const DEFAULT_SETTINGS = () => ({
   memoryPerRequest: 8, // relevant memories sent per request (pinned ones come on top)
 });
 
+/**
+ * The settings were always stored as a whole, the old limits with them. Values the person never changed give way to the
+ * new defaults; a step limit of their own stays one.
+ */
+export function migrateLimits(s) {
+  if (!s || s.limitsVersion >= 2) return s || {};
+  const { maxSteps, ...rest } = s;
+  for (const [k, old] of [["agentSteps", 12], ["agentBudgetSteps", 80], ["agentBudgetTokens", 400000]]) if (rest[k] === old) delete rest[k];
+  return { ...rest, ...(maxSteps && maxSteps !== 24 ? { runSteps: maxSteps } : {}), limitsVersion: 2 };
+}
+
 /** The single store instance; emits "change" with the key group that changed. */
 class VibeStore extends Emitter {
   settings = DEFAULT_SETTINGS();
@@ -85,7 +102,7 @@ class VibeStore extends Emitter {
     if (this.loaded) return this;
     const [settings, providers, secrets, chats, skills, tools, mcp, memory, skillStats] = await Promise.all([K.settings, K.providers, K.secrets, K.chats, K.skills, K.tools, K.mcp, K.memory, K.skillStats].map((k) => kvGet(k)));
     this.skillStats = skillStats || {};
-    this.settings = { ...DEFAULT_SETTINGS(), ...(settings || {}) };
+    this.settings = { ...DEFAULT_SETTINGS(), ...migrateLimits(settings) };
     this.providers = providers || [];
     this.chats = chats || [];
     this.skills = skills || [];
@@ -263,7 +280,7 @@ class VibeStore extends Emitter {
   #chatsQueue = Promise.resolve();
 
   async saveChat(chat) {
-    const meta = { id: chat.id, title: chat.title, updated: Date.now(), model: chat.model || "", ...(chat.parent?.id ? { parent: chat.parent.id } : {}) };
+    const meta = { id: chat.id, title: chat.title, updated: Date.now(), model: chat.model || "", ...(chat.parent?.id ? { parent: chat.parent.id } : {}), ...(chat.run?.state === "running" ? { openRun: chat.run.at } : {}) };
     await kvSet(K.chat(chat.id), chat);
     await this.#updateChats((list) => [meta, ...list.filter((c) => c.id !== chat.id)].sort((a, b) => b.updated - a.updated));
   }

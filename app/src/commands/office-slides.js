@@ -5,7 +5,7 @@
 import { registerContextProvider } from "../ui/context-menu/index.js";
 import * as M from "../office/slides/model.js";
 import * as O from "../office/slides/objects.js";
-import { N_ } from "../i18n/index.js";
+import { N_, t } from "../i18n/index.js";
 
 const S = ["office"];
 let done = false;
@@ -60,7 +60,7 @@ export function registerSlidesCommands(app) {
     const view = v();
     const { promptDialog } = await import("../ui/dialogs.js");
     const s = view.slide;
-    const name = await promptDialog({ title: s.section ? "Rename section" : "New section", label: "Name of the section that starts with this slide", value: s.section || "" });
+    const name = await promptDialog({ title: s.section ? t("Rename section") : t("New section"), label: "Name of the section that starts with this slide", value: s.section || "" });
     if (name?.trim()) view.commit("Section", M.updateSlide(view.deck, s.id, { section: name }));
   }, { icon: "bookmark", enabled: (a) => on(a) && !M.isPseudo(a.officeUI.cur) });
   const inSection = (a) => on(a) && !!a.officeUI.slide.section;
@@ -145,7 +145,7 @@ export function registerSlidesCommands(app) {
     def(`slides.${id}`, label, () => v().commit(label, M.arrange(v().deck, v().slide.id, [...v().sel], id)), { icon, enabled: hasSel, shortcut: key });
   }
   def("slides.align", "Align Objects", (a, o) => v().commit("Align", O.align(v().deck, v().slide.id, [...v().sel], o?.how || "center", o?.to)), { icon: "align-center", enabled: hasSel });
-  for (const [how, label] of [["left", "Align Left Edges"], ["center", "Align Centers"], ["right", "Align Right Edges"], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
+  for (const [how, label] of [["left", t("Align Left Edges")], ["center", "Align Centers"], ["right", t("Align Right Edges")], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
     def(`slides.align.${how}`, label, () => app.run("slides.align", { how }), { enabled: hasSel });
   }
   const several = (n) => (a) => hasSel(a) && a.officeUI.sel.size >= n;

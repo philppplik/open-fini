@@ -159,9 +159,9 @@ export function searchTools(tools, query, { group, groups = {}, limit = 12 } = {
 
 /**
  * Always listed, whatever the user works on: look, find and call any other tool, batch, undo, skills, the person. A model
- * chooses badly from more than 30 to 50 tools, so the compact list is at most 12 core tools plus 20 per studio.
+ * chooses badly from more than 30 to 50 tools, so the compact list is at most 13 core tools plus 20 per studio.
  */
-export const CORE_TOOLS = ["get_document_info", "new_document", "screenshot", "find_tools", "call_tool", "read_result", "run_plan", "run_script", "undo", "use_skill", "ask_user", "update_plan"];
+export const CORE_TOOLS = ["get_document_info", "new_document", "screenshot", "find_tools", "call_tool", "read_result", "run_plan", "run_script", "undo", "use_skill", "ask_user", "update_plan", "task_ledger"];
 /** What is listed for the studio or Office app that is open. Everything else is one find_tools call away. */
 export const STUDIO_TOOLSETS = {
   vector: ["list_layers", "query_layers", "describe_page", "describe_selection", "add_shape", "add_text", "add_path", "import_svg", "set_style", "transform_layers", "delete_layers", "group_layers", "align_layers", "grid_layout", "boolean_layers", "apply_to_many", "generate_asset", "lint_design", "fix_design_issues", "export_document"],

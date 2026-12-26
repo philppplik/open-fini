@@ -1,5 +1,6 @@
 // Pixel sources for histograms: composite, active layer, selection and "up to this layer", rendered to a bounded
 // proxy for live updates and, for large pages, analyzed exactly in row strips that yield to the UI between strips.
+import { t, N_ } from "../../i18n/index.js";
 import { buildPageDL, nodeItems } from "../../engine/dl.js";
 import { renderToCanvas, CanvasPool } from "../../engine/backends/canvas.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
@@ -9,10 +10,10 @@ import { pageItems } from "../../core/raster.js";
 import { createAnalysis, accumulate, analyzeImage } from "../../engine/pixel/histogram-analysis.js";
 
 export const SOURCES = [
-  { value: "composite", label: "Composite (all layers)" },
-  { value: "layer", label: "Active layer" },
+  { value: "composite", label: N_("Composite (all layers)") },
+  { value: "layer", label: N_("Active layer") },
   { value: "selection", label: "Selection" },
-  { value: "upto", label: "With adjustments up to this layer" },
+  { value: "upto", label: N_("With adjustments up to this layer") },
 ];
 
 /** Pixels rendered for live updates; larger pages are sampled until an exact pass has finished. */
@@ -83,18 +84,18 @@ export function resolveSource(app, source, nodeOverride = null) {
   }
   const base = { page, bg: page.bg, mask: null, label: "composite", note, kind };
   if (kind === "layer") {
-    if (!nodeOverride && app.state?.maskTarget && node.mask) return { ...base, bg: null, label: "layer mask", maskCanvas: doc.getPixels(node.mask), items: [] };
-    return { ...base, bg: null, label: `layer “${node.name}”`, items: pageItems(doc, page, [node]), parts: [nodeItems(node, { doc, page, requestAsset: doc.requestAsset })] };
+    if (!nodeOverride && app.state?.maskTarget && node.mask) return { ...base, bg: null, label: t("layer mask"), maskCanvas: doc.getPixels(node.mask), items: [] };
+    return { ...base, bg: null, label: t("layer “{name}”", { name: node.name }), items: pageItems(doc, page, [node]), parts: [nodeItems(node, { doc, page, requestAsset: doc.requestAsset })] };
   }
   if (kind === "upto") {
     const u = itemsUpTo(app, node, true);
-    return { ...base, label: `result up to “${node.name}”`, items: u.items, parts: u.parts };
+    return { ...base, label: t("result up to “{name}”", { name: node.name }), items: u.items, parts: u.parts };
   }
   const dl = buildPageDL(doc, page);
   const res = { ...base, items: dl.items, parts: [dl.items] };
   if (kind === "selection") {
     res.mask = app.state.pixelMask;
-    res.label = "selection";
+    res.label = t("selection");
   }
   return res;
 }

@@ -118,10 +118,10 @@ export async function placeForExtension(app, params, runTool, placeSvg = appPlac
   } else {
     bytes = o.data instanceof Uint8Array ? o.data : null;
     mime = v.oneOf(o.mime, "mime", Object.keys(MIMES));
-    if (!bytes?.length) throw bad("Pass svg, or data (Uint8Array) with its mime type.");
+    if (!bytes?.length) throw bad(/* i18n-ignore: for the author of the extension */ "Pass svg, or data (Uint8Array) with its mime type.");
   }
   const natural = svg ? svgSize(svg) : await pictureSize(bytes, mime).catch(() => {
-    throw bad("The picture could not be read.");
+    throw bad(/* i18n-ignore: for the author of the extension */ "The picture could not be read.");
   });
   if (svg && unit === "mm") Object.assign(natural, { w: natural.w * px, h: natural.h * px }); // coordinates in mm
   const kind = doc?.office?.kind;

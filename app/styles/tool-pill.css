@@ -1,28 +1,63 @@
-/* Tool pill (ui/tool-pill.js): floating context actions at the bottom center of the canvas area. */
+/* The row of the floating pills (ui/pill-row.js): one height, one baseline, centered as a group. With too little room for
+   both, the second one gets a line of its own. */
+.of-pills {
+  position: fixed;
+  left: 0;
+  bottom: calc(var(--of-status-h, 24px) + 12px);
+  width: 100%;
+  z-index: 790;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  container: of-pills / inline-size;
+}
+.of-pills > * { pointer-events: auto; box-sizing: border-box; min-height: 36px; }
+/* beside another pill its words must not push the buttons around: one width for all of them */
+.of-pills:has(> .of-toolpill.is-in) > .of-aipill { flex: 0 1 340px; }
+.of-pills:has(> .of-toolpill.is-in) .of-aipill__open { flex: 1; }
+/* the assistant can be stopped above a dialog, the selection waits */
+body:has(sl-dialog[open]) .of-pills { z-index: 900; }
+body:has(sl-dialog[open]) .of-toolpill { display: none; }
+@container of-pills (max-width: 640px) {
+  .of-toolpill__text { display: none; }
+  .of-toolpill .of-toolpill__short:not(:empty) { display: inline-flex; }
+  .of-pills > .of-toolpill { padding-left: 6px; }
+  .of-pills > .of-toolpill:has(.of-toolpill__short:not(:empty)) { padding-left: 12px; }
+  .of-pills > .of-aipill .of-follow > span:last-child { display: none; }
+}
+@container of-pills (max-width: 480px) {
+  .of-pills:has(> .of-toolpill.is-in[data-kind="layers"]) > .of-aipill { flex-basis: 170px; flex-grow: 1; }
+  .of-toolpill[data-kind="layers"] .of-toolpill__btn > span { display: none; }
+  .of-toolpill[data-kind="layers"] .of-toolpill__btn sl-icon { display: block; font-size: 12px; }
+}
+
+/* Tool pill (ui/tool-pill.js): the state of the tool or selection, with its actions. */
 .of-toolpill {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  z-index: 40;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - 32px);
+  max-width: 100%;
   padding: 5px 6px 5px 14px;
   border-radius: 999px;
   background: var(--of-bg-raised);
   color: var(--of-text);
   border: 1px solid var(--of-border);
-  box-shadow: 0 6px 22px rgb(0 0 0 / 0.28);
+  box-shadow: var(--of-shadow);
   font-size: var(--of-fs-sm);
   line-height: 1.2;
   opacity: 0;
-  transform: translate(-50%, 8px);
+  transform: translateY(8px);
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 .of-toolpill[hidden] { display: none; }
-.of-toolpill.is-in { opacity: 1; transform: translate(-50%, 0); }
-.of-toolpill__text { white-space: nowrap; color: var(--of-text-dim); font-variant-numeric: tabular-nums; }
+.of-toolpill.is-in { opacity: 1; transform: none; }
+.of-toolpill__short { display: none; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.of-toolpill__text { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--of-text-dim); font-variant-numeric: tabular-nums; }
 .of-toolpill__actions { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .of-toolpill__btn {
   appearance: none;
@@ -35,12 +70,12 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.of-toolpill__btn sl-icon { display: none; }
 .of-toolpill__btn:hover:not(:disabled) { background: var(--of-hover); }
 .of-toolpill__btn:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
 .of-toolpill__btn:disabled { opacity: 0.4; cursor: default; }
 .of-toolpill__btn.is-primary { background: var(--of-accent-soft); color: color-mix(in srgb, var(--of-accent) 55%, var(--of-text)); font-weight: 600; }
 .of-toolpill__btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--of-accent) 28%, transparent); }
-@media (max-width: 640px) { .of-toolpill__text { display: none; } .of-toolpill { padding-left: 6px; } }
 @media (prefers-reduced-motion: reduce) { .of-toolpill { transition: none; } }
 .of-reduce-motion .of-toolpill { transition: none; }
 /* glass styles: one blur, directly on the pill (it is a floating surface, never inside another blurred one) */

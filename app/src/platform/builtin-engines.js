@@ -1,5 +1,6 @@
 // The engines OpenFini ships, registered once in the app-wide registry (platform/engines.js). Each one loads its
 // implementation on first use, so registering costs nothing at start-up. docs/engines.md.
+import { t } from "../i18n/index.js";
 import { engines } from "./engines.js";
 
 let done = false;
@@ -12,10 +13,10 @@ export function ensureBuiltinEngines(registry = engines) {
   // Chromium-based browsers and WebView2 send the audio to the vendor's online recognizer: not local
   registry.register("stt", { id: "system", label: "System speech recognition", local: false, listen: async (o) => (await speech()).listen(o) });
   // the Voice settings keep it to on-device voices unless the user allows online voices
-  registry.register("tts", { id: "system", label: "System voices", local: true, speak: async (text, o = {}) => (await speech()).speak(text, o.settings || {}, o.lang || "en"), stop: async () => (await speech()).stopSpeaking() });
+  registry.register("tts", { id: "system", label: t("System voices"), local: true, speak: async (text, o = {}) => (await speech()).speak(text, o.settings || {}, o.lang || "en"), stop: async () => (await speech()).stopSpeaking() });
   registry.register("rag-loader", {
     id: "pdf",
-    label: "PDF text layer",
+    label: t("PDF text layer"),
     local: true,
     extensions: [".pdf"],
     mimes: ["application/pdf"],

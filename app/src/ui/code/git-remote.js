@@ -1,6 +1,7 @@
 // Remote side of Source Control: connect/clone dialogs, push and pull with confirmations, repository ZIP import.
 // Honest transport rules (see docs/git-and-publishing.md): GitHub through its REST API (works from a browser with a
 // personal access token); any other HTTPS Git server only through a CORS proxy you configure.
+import { t as tr } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { openDialog, confirmDialog } from "../dialogs.js";
 import { getSecret, setSecret } from "./secrets.js";
@@ -40,34 +41,34 @@ export function openRemoteDialog(ws, svc) {
   const app = ws.app;
   const existing = svc.repo.remotes()[0];
   const url = input({ type: "url", placeholder: "https://github.com/owner/repository", value: existing?.url || "" });
-  const token = input({ type: "password", placeholder: "Personal access token", "aria-label": "Access token" });
-  const proxy = input({ type: "url", placeholder: "Optional: https://cors-proxy.example/", value: svc.remoteSettings.proxy || "" });
+  const token = input({ type: "password", placeholder: tr("Personal access token"), "aria-label": tr("Access token") });
+  const proxy = input({ type: "url", placeholder: tr("Optional: https://cors-proxy.example/"), value: svc.remoteSettings.proxy || "" });
   const note = h("p.of-git__hint");
   const upd = async () => {
     const u = url.value.trim();
-    const t = /^https?:\/\/github\.com\//i.test(u) && !proxy.value.trim() ? "GitHub REST API (api.github.com)" : "smart HTTP through your CORS proxy";
-    note.textContent = u ? `Transport: ${t}. The token is sent only to ${t.startsWith("GitHub") ? "api.github.com" : hostOf(proxy.value.trim()) || "the proxy (set one)"}.` : "";
+    const t = /^https?:\/\/github\.com\//i.test(u) && !proxy.value.trim() ? tr("GitHub REST API (api.github.com)") : "smart HTTP through your CORS proxy";
+    note.textContent = u ? tr("Transport: {transport}. The token is sent only to {host}.", { transport: t, host: t.startsWith("GitHub") ? "api.github.com" : hostOf(proxy.value.trim()) || tr("the proxy (set one)") }) : "";
     const have = u ? !!(await getSecret(`git:${hostOf(u)}`).catch(() => "")) : false;
-    token.placeholder = have ? "Saved on this device — leave empty to keep" : "Personal access token";
+    token.placeholder = have ? tr("Saved on this device — leave empty to keep") : tr("Personal access token");
   };
   url.addEventListener("input", upd);
   proxy.addEventListener("input", upd);
   upd();
   const body = h(
     "div.of-gitform",
-    field("Repository address", url),
-    field("Access token", token, "GitHub: a fine-grained token with Contents read/write for this repository. Stored privately on this device (never in the document)."),
-    field("CORS proxy (only for non-GitHub servers)", proxy, "Browsers cannot talk to most Git servers directly. Use a proxy you trust: it can read your token and your code."),
+    field(tr("Repository address"), url),
+    field(tr("Access token"), token, tr("GitHub: a fine-grained token with Contents read/write for this repository. Stored privately on this device (never in the document).")),
+    field(tr("CORS proxy (only for non-GitHub servers)"), proxy, tr("Browsers cannot talk to most Git servers directly. Use a proxy you trust: it can read your token and your code.")),
     note,
-    h("p.of-git__hint", "Nothing is sent until you press Push or Pull and confirm."),
+    h("p.of-git__hint", tr("Nothing is sent until you press Push or Pull and confirm.")),
   );
   openDialog({
-    title: "Remote repository",
+    title: tr("Remote repository"),
     body,
     width: 520,
     buttons: [
       { label: "Cancel", onClick: (c) => c() },
-      ...(existing ? [{ label: "Remove remote", onClick: async (c) => (await svc.setRemote(null), c(), svc.panel?.render()) }] : []),
+      ...(existing ? [{ label: tr("Remove remote"), onClick: async (c) => (await svc.setRemote(null), c(), svc.panel?.render()) }] : []),
       {
         label: "Save",
         variant: "primary",
@@ -80,7 +81,7 @@ export function openRemoteDialog(ws, svc) {
             if (token.value) await setSecret(`git:${hostOf(u)}`, token.value.trim());
             close();
             svc.panel?.render();
-            app.toast("Remote saved.", "success", 1800);
+            app.toast(tr("Remote saved."), "success", 1800);
           } catch (err) {
             app.toast(err.message, "warning", 4500);
           }
@@ -105,15 +106,15 @@ export async function syncAction(ws, svc, kind) {
   if (!token && kind === "push") return openRemoteDialog(ws, svc);
   const st = svc.status;
   const where = svc.transportFor(remote.url) === "github-api" ? "api.github.com" : hostOf(svc.remoteSettings.proxy) || host;
-  const what = kind === "push" ? `Push the branch “${st?.branch}” (${st?.upstream ? `${st.upstream.ahead} new commit${st.upstream.ahead === 1 ? "" : "s"}` : "all commits"}) to ${remote.url}?` : `Download new commits of “${st?.branch}” from ${remote.url} and merge them?`;
-  if (!(await confirmDialog({ title: kind === "push" ? "Push to remote" : "Pull from remote", message: `${what}\nYour access token is sent only to ${where}.`, ok: kind === "push" ? "Push" : "Pull" }))) return;
+  const what = kind === "push" ? st?.upstream ? tr("Push the branch “{branch}” ({n, plural, one {# new commit} other {# new commits}}) to {url}?", { branch: st.branch, n: st.upstream.ahead, url: remote.url }) : tr("Push the branch “{branch}” (all commits) to {url}?", { branch: st?.branch, url: remote.url }) : tr("Download new commits of “{branch}” from {url} and merge them?", { branch: st?.branch, url: remote.url });
+  if (!(await confirmDialog({ title: kind === "push" ? tr("Push to remote") : tr("Pull from remote"), message: tr("{what}\nYour access token is sent only to {where}.", { what, where }), ok: kind === "push" ? "Push" : "Pull" }))) return;
   const ac = new AbortController();
-  app.status(kind === "push" ? "Pushing…" : "Pulling…");
+  app.status(kind === "push" ? tr("Pushing…") : tr("Pulling…"));
   try {
     const onProgress = (t) => app.status(typeof t === "string" ? t : t?.text || "");
     const res = await svc[kind]({ token, onProgress, signal: ac.signal });
-    if (kind === "pull" && res.result === "conflict") app.toast(`Pulled, but ${res.conflicts.length} file${res.conflicts.length === 1 ? " conflicts" : "s conflict"}. Resolve them, stage and commit.`, "warning", 8000);
-    else app.toast(kind === "push" ? res.message : { "up-to-date": "Already up to date.", "fast-forward": "Pulled new commits.", merged: "Pulled and merged." }[res.result], "success", 3000);
+    if (kind === "pull" && res.result === "conflict") app.toast(tr("Pulled, but {n, plural, one {# file conflicts} other {# files conflict}}. Resolve them, stage and commit.", { n: res.conflicts.length }), "warning", 8000);
+    else app.toast(kind === "push" ? res.message : { "up-to-date": tr("Already up to date."), "fast-forward": tr("Pulled new commits."), merged: tr("Pulled and merged.") }[res.result], "success", 3000);
   } catch (err) {
     if (err.name !== "AbortError") app.toast(err.message, "warning", 7000);
   } finally {
@@ -125,19 +126,19 @@ export async function syncAction(ws, svc, kind) {
 /** Clone a GitHub repository into a new project document. */
 export function openCloneDialog(ws) {
   const app = ws.app;
-  const repo = input({ placeholder: "owner/repository or https://github.com/owner/repository" });
-  const branch = input({ placeholder: "Branch (default branch if empty)" });
-  const token = input({ type: "password", placeholder: "Personal access token" });
+  const repo = input({ placeholder: tr("owner/repository or https://github.com/owner/repository") });
+  const branch = input({ placeholder: tr("Branch (default branch if empty)") });
+  const token = input({ type: "password", placeholder: tr("Personal access token") });
   const remember = h("input", { type: "checkbox", id: "of-git-remember" });
-  const body = h("div.of-gitform", field("Repository", repo), field("Branch", branch), field("Access token", token, "Needed by the GitHub API (public repositories too). Sent only to api.github.com."), h("label.of-gitform__check", remember, "Remember the token on this device"), h("p.of-git__hint", "Clones the branch's latest 100 commits into a new project. Other Git servers: open a repository ZIP instead."));
+  const body = h("div.of-gitform", field(tr("Repository"), repo), field(tr("Branch"), branch), field(tr("Access token"), token, tr("Needed by the GitHub API (public repositories too). Sent only to api.github.com.")), h("label.of-gitform__check", remember, tr("Remember the token on this device")), h("p.of-git__hint", tr("Clones the branch's latest 100 commits into a new project. Other Git servers: open a repository ZIP instead.")));
   openDialog({
-    title: "Clone from GitHub",
+    title: tr("Clone from GitHub"),
     body,
     width: 500,
     buttons: [
       { label: "Cancel", onClick: (c) => c() },
       {
-        label: "Clone",
+        label: tr("Clone"),
         variant: "primary",
         onClick: async (close) => {
           try {
@@ -149,12 +150,12 @@ export function openCloneDialog(ws) {
             if (!tk) tk = await getSecret("git:github.com");
             if (!tk) throw new Error("Enter a GitHub personal access token.");
             close();
-            app.status("Cloning…");
+            app.status(tr("Cloning…"));
             const api = new G.GitHubApi({ token: tk, fetch: (...a) => fetch(...a) });
             const out = await G.cloneFromGitHub(api, { owner: r.owner, name: r.name, branch: branch.value.trim() || undefined, onProgress: (t) => app.status(t) });
             if (remember.checked && token.value.trim()) await setSecret("git:github.com", token.value.trim());
             openProjectDoc(app, { name: r.name, files: out.files, git: out.git });
-            app.toast(`Cloned ${r.owner}/${r.name}.`, "success", 2500);
+            app.toast(tr("Cloned {owner}/{name}.", { owner: r.owner, name: r.name }), "success", 2500);
           } catch (err) {
             app.toast(err.message, "warning", 7000);
           } finally {
@@ -176,8 +177,8 @@ export async function importRepoZipDialog(ws) {
     const { files, git } = importRepoZip(new Uint8Array(await file.arrayBuffer()));
     if (!files.size) throw new Error("The ZIP contains no files.");
     openProjectDoc(app, { name: file.name.replace(/\.zip$/i, ""), files, git });
-    app.toast(git ? "Opened the repository with its history." : "Opened the ZIP as a project (it has no .git folder).", "success", 3000);
+    app.toast(git ? tr("Opened the repository with its history.") : tr("Opened the ZIP as a project (it has no .git folder)."), "success", 3000);
   } catch (err) {
-    app.toast(err.message || "That ZIP could not be opened.", "danger", 5000);
+    app.toast(err.message || tr("That ZIP could not be opened."), "danger", 5000);
   }
 }

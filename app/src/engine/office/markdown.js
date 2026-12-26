@@ -6,10 +6,11 @@ import { normalizeDoc, createDocument, headingLevel, tableGrid, isText, paraText
 import { dataUri } from "./media.js";
 import { createReport, plural } from "./report.js";
 
+/** `o.markdown`: options of the renderer; `o.html(html)`: a last change before the HTML is read (ai-text.js). */
 export function readMarkdown(source, o = {}) {
   const report = o.report || createReport("Markdown", o.name);
-  const { html, meta } = renderMarkdown(String(source ?? "").slice(0, 20 * 1024 * 1024), { idPrefix: "md-" });
-  const { doc } = readHtml(html, { report, format: "Markdown" });
+  const { html, meta } = renderMarkdown(String(source ?? "").slice(0, 20 * 1024 * 1024), { idPrefix: "md-", ...o.markdown });
+  const { doc } = readHtml(o.html ? o.html(html) : html, { report, format: "Markdown" });
   if (typeof meta?.title === "string") doc.meta.title = meta.title;
   if (typeof meta?.author === "string") doc.meta.author = meta.author;
   report.note("Markdown has no page setup, fonts or colors; the document uses the default styles.");

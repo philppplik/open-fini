@@ -287,7 +287,7 @@ export function createBoardSidebar(ctx) {
       return wrap;
     };
     const select = (value, choices, onSet, label) => {
-      const s = h("select.of-bside__select", { "aria-label": label, disabled: locked }, choices.map(([v, l]) => h("option", { value: v }, l)));
+      const s = h("select.of-bside__select", { "aria-label": label, disabled: locked }, choices.map(([v, l]) => h("option", { value: v }, t(l))));
       s.value = value;
       s.addEventListener("change", () => onSet(s.value));
       return s;

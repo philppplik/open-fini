@@ -2,7 +2,7 @@
 // active deck and refuse other documents; every edit is one undoable step (commitOffice "Vibe: …"). Slides are
 // addressed by 1-based number (as the user sees them) or by id; elements by placeholder role or id from
 // slides_describe. Creating decks is office_new (kind "slides"), exporting is office_export.
-import { tool, S } from "./helpers.js";
+import { tool, S, withPlainText } from "./helpers.js";
 import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
 import * as O from "../../office/slides/objects.js";
@@ -42,7 +42,16 @@ export function slidesTools(app, ctx = {}) {
   const slideArg = S.str("Slide number (1-based) or slide id");
   const box = { x: S.num("Left in px (the slide is size.w × size.h, usually 960 × 540)"), y: S.num("Top in px"), w: S.num("Width in px"), h: S.num("Height in px") };
 
-  return [
+  /** Text of a model for a box: marks become formats, "- " in a box with bullets becomes a level. */
+  const boxText = async (raw, role, box) => {
+    const { aiLines } = await import("../../engine/office/ai-text.js");
+    const title = role === "title" || role === "subtitle";
+    const r = aiLines(raw, { bullets: box?.style?.bullets || /^body/.test(role || "") ? "level" : "dot" });
+    if (r.changed && (r.spans.length || r.levels.length || !/^\t/m.test(r.text))) return { text: r.text, levels: r.levels, ...(title ? {} : { spans: r.spans }) };
+    return M.textWithLevels(raw);
+  };
+
+  return withPlainText([
     tool("slides_describe", "Describes the active presentation: size, theme, and per slide its number, id, layout, title, elements (id, type, placeholder, box [x, y, w, h], text) and speaker notes, plus footer and master info. Call this before editing.", { slide: S.str("Only this slide (number or id), or @master for the master graphics, footer and edited layouts; default all") }, [], ({ slide } = {}) => {
       const deck = deckDoc().office.model;
       const d = M.describeDeck(deck, { full: true });
@@ -55,10 +64,14 @@ export function slidesTools(app, ctx = {}) {
       layout: S.str("Layout", { enum: LAYOUT_IDS }),
       after: S.str("Insert after this slide (number or id); default at the end"),
       title: S.str("Title text"), subtitle: S.str("Subtitle text (title and section layouts)"), body: S.str("Body text; lines become bullets"), body2: S.str("Right column text (two-content layout)"),
-    }, [], ({ layout = "title-content", after, title, subtitle, body, body2 } = {}) => {
+    }, [], async ({ layout = "title-content", after, title, subtitle, body, body2 } = {}) => {
       const doc = deckDoc();
       const deck = doc.office.model;
-      const r = M.addSlide(deck, { layout, after: after != null ? slideOf(deck, after).id : null, text: { title, subtitle, body, body2 } });
+      const r = M.addSlide(deck, { layout, after: after != null ? slideOf(deck, after).id : null, text: {} });
+      for (const [role, raw] of Object.entries({ title, subtitle, body, body2 })) {
+        const el = raw == null || raw === "" ? null : M.slideById(r.deck, r.id).elements.find((e) => e.ph === role);
+        if (el) r.deck = M.updateElements(r.deck, r.id, [el.id], await boxText(raw, role, el));
+      }
       commit(doc, "Add Slide", r.deck);
       return { ok: true, slide: num(r.deck, r.id), id: r.id };
     }),
@@ -74,24 +87,23 @@ export function slidesTools(app, ctx = {}) {
     tool("slides_set_text", "Sets the text of a placeholder (title, subtitle, body, body2) or of an element by id. Missing placeholders are added in the layout position. Sub-bullets: start a line with one tab per list level (\\t\\t = level 2) or pass levels. Watch out: levels count paragraphs (lines), 0 = top level, at most 8.", {
       slide: slideArg, placeholder: S.str("Placeholder role", { enum: PH }), element: S.str("Element id from slides_describe (instead of placeholder)"), text: S.str("New text; \\n separates paragraphs, leading tabs set the list level"),
       levels: { type: "array", items: { type: "number" }, description: "List level (0-8) per paragraph, instead of leading tabs" },
-    }, ["slide", "text"], ({ slide, placeholder, element, text: raw, levels: given }) => {
-      const parsed = M.textWithLevels(raw);
-      const text = parsed.text;
-      const levels = Array.isArray(given) ? given : parsed.levels;
+    }, ["slide", "text"], async ({ slide, placeholder, element, text: raw, levels: given }) => {
       const doc = deckDoc();
       let deck = doc.office.model;
       const s = slideOf(deck, slide);
       let el = element ? s.elements.find((e) => e.id === element) : s.elements.find((e) => e.ph === (placeholder || "title"));
       if (element && !el) throw new Error(`Slide ${num(deck, s.id)} has no element ${element}.`);
       if (el && typeof el.text !== "string") throw new Error(`Element ${el.id} is a ${el.type} and has no text.`);
+      const content = await boxText(raw, el ? el.ph : placeholder || "title", el);
+      if (Array.isArray(given)) content.levels = given;
       if (!el) {
         const role = placeholder || "title";
         const proto = M.layoutElements(M.LAYOUTS.find((l) => l.ph.some((p) => p[0] === role))?.id || "title-content", deck.size).find((e) => e.ph === role) || { type: "text", x: 60, y: 60, w: 400, h: 80 };
-        const r = M.addElement(deck, s.id, { ...proto, ph: role, text, levels });
+        const r = M.addElement(deck, s.id, { ...proto, ph: role, ...content });
         commit(doc, "Set Text", r.deck);
         return { ok: true, element: r.id, added: true };
       }
-      deck = M.updateElements(deck, s.id, [el.id], { text, levels });
+      deck = M.updateElements(deck, s.id, [el.id], content);
       commit(doc, "Set Text", deck);
       return { ok: true, element: el.id };
     }),
@@ -100,14 +112,14 @@ export function slidesTools(app, ctx = {}) {
       slide: slideArg, shape: S.str("Shape", { enum: ["textbox", ...M.SHAPES] }), ...box,
       fill: S.str("Fill color #rrggbb (none for transparent)"), stroke: S.str("Outline color #rrggbb"), text: S.str("Text inside"),
       size: S.num("Font size in points (default: as large as fits into the shape)"), color: S.str("Text color #rrggbb"), bold: S.bool("Bold text"), align: S.str("Text alignment", { enum: ["left", "center", "right"] }), rotation: S.num("Rotation in degrees, clockwise"),
-    }, ["slide", "shape"], (a) => {
+    }, ["slide", "shape"], async (a) => {
       const doc = deckDoc();
       const deck = doc.office.model;
       const s = slideOf(deck, a.slide);
       const isText = a.shape === "textbox";
       const size = a.size ?? (!isText && a.text && a.shape !== "line" ? textSize(String(a.text).split("\n"), { w: (a.w ?? 200) * 0.8, h: (a.h ?? 120) * 0.7 }, 48) : undefined);
       const style = Object.fromEntries(Object.entries({ size, color: a.color, bold: a.bold, align: a.align ?? (isText ? undefined : "center"), valign: isText ? undefined : "middle" }).filter(([, v]) => v !== undefined));
-      const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: a.x ?? deck.size.w / 2 - 100, y: a.y ?? deck.size.h / 2 - 60, w: a.w ?? 200, h: a.h ?? (a.shape === "line" ? 0 : 120), rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), text: a.text || "", style });
+      const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: a.x ?? deck.size.w / 2 - 100, y: a.y ?? deck.size.h / 2 - 60, w: a.w ?? 200, h: a.h ?? (a.shape === "line" ? 0 : 120), rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), ...(await boxText(a.text || "")), style });
       commit(doc, isText ? "Add Text Box" : "Add Shape", r.deck);
       return { ok: true, element: r.id };
     }),
@@ -426,5 +438,5 @@ export function slidesTools(app, ctx = {}) {
       const steps = A.showSteps(M.slideById(next, s.id));
       return { ok: true, animations: steps.reduce((n, x) => n + x.items.length, 0), clicks: steps.filter((x) => !x.auto).length };
     }),
-  ];
+  ], { slides_set_notes: { notes: "lines" }, slides_set_footer: { text: "cell", date: "cell" }, slides_edit_master: { text: "lines" } });
 }

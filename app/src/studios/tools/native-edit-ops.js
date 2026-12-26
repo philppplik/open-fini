@@ -8,21 +8,22 @@ import { mul, scale as scaleM } from "../../core/math.js";
 import { paintTarget, layerSpaceMask, setMask } from "../../core/pixel.js";
 import { Mask } from "../../engine/pixel/index.js";
 import { rasterizeNodes } from "../../core/raster.js";
+import { N_ } from "../../i18n/index.js";
 import { NATIVE_EDITS } from "../../engine/pixel/native-edit-list.js";
 
 const WORKER_EDITS = ["remove_background", "auto_white_balance", "color_replace", "upscale"]; // = native-edit.js WORKER_EDITS
 
 export const EDIT_LABELS = {
-  remove_background: "Remove Background",
-  auto_white_balance: "Auto White Balance",
-  auto_levels: "Auto Levels",
-  auto_contrast: "Auto Contrast",
-  color_replace: "Replace Color",
-  sharpen: "Unsharp Mask",
-  denoise: "Reduce Noise",
-  vignette: "Vignette",
-  tilt_shift: "Tilt-Shift Blur",
-  upscale: "Upscale",
+  remove_background: N_("Remove Background"),
+  auto_white_balance: N_("Auto White Balance"),
+  auto_levels: N_("Auto Levels"),
+  auto_contrast: N_("Auto Contrast"),
+  color_replace: N_("Replace Color"),
+  sharpen: N_("Unsharp Mask"),
+  denoise: N_("Reduce Noise"),
+  vignette: N_("Vignette"),
+  tilt_shift: N_("Tilt-Shift Blur"),
+  upscale: N_("Upscale"),
 };
 
 const run = async (name, args, transfer) => (await import("../../core/workers/index.js")).runJob(name, args, { transfer });

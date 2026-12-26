@@ -101,7 +101,7 @@ export function openPlayer(ws, o = {}) {
   let following = !!o.follow;
 
   // ------------------------------------------------------------------------------------------- DOM
-  const flowSel = h("select.of-proto-player__flows", { "aria-label": t("Flow") });
+  const flowSel = h("select.of-proto-player__flows", { "aria-label": t("proto.flow", "Flow") });
   flowSel.addEventListener("change", () => setFlow(flowSel.value || null));
   const btn = (icon, label, fn, key) => {
     const b = h("button.of-ibtn", { type: "button", "aria-label": key ? `${label} (${key})` : label, "data-tip": key ? `${label} (${key})` : label }, h("sl-icon", { name: icon }));

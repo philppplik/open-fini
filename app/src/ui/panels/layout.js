@@ -182,11 +182,11 @@ export function createStylesPanel(app) {
   const el = h(
     "div.of-panel.of-styles",
     section(
-      "Paragraph styles",
-      h("div", paraList, h("div.of-row", button("New from selection", () => createStyle("paragraph")), button("Add defaults", addDefaults))),
+      t("Paragraph styles"),
+      h("div", paraList, h("div.of-row", button(t("New from selection"), () => createStyle("paragraph")), button(t("Add defaults"), addDefaults))),
     ),
-    section("Character styles", h("div", charList, h("div.of-row", button("New from selection", () => createStyle("character"))))),
-    h("p.of-hint", "Select text (or a text frame), then click a style to apply it. Use “Update” to redefine a style from the current formatting."),
+    section(t("Character styles"), h("div", charList, h("div.of-row", button(t("New from selection"), () => createStyle("character"))))),
+    h("p.of-hint", t("Select text (or a text frame), then click a style to apply it. Use “Update” to redefine a style from the current formatting.")),
   );
 
   function stylesCopy() {
@@ -195,8 +195,8 @@ export function createStylesPanel(app) {
 
   async function createStyle(kind) {
     const f = currentFormat(app);
-    if (!f) return app.toast("Select some text first.", "warning");
-    const name = await promptDialog({ title: `New ${kind} style`, label: "Name", value: kind === "paragraph" ? "Paragraph Style" : "Character Style" });
+    if (!f) return app.toast(t("Select some text first."), "warning");
+    const name = await promptDialog({ title: kind === "paragraph" ? t("New paragraph style") : t("New character style"), label: "Name", value: kind === "paragraph" ? t("Paragraph Style") : t("Character Style") });
     if (!name) return;
     const styles = stylesCopy();
     const id = uid("st");
@@ -225,7 +225,7 @@ export function createStylesPanel(app) {
   function applyStyle(kind, id) {
     const { session, nodes } = textTargets(app);
     const doc = app.doc;
-    if (!nodes.length) return app.toast("Select some text first.", "warning");
+    if (!nodes.length) return app.toast(t("Select some text first."), "warning");
     const fn = kind === "paragraph" ? T.applyParaStyle : T.applyCharStyle;
     doc.tx("Apply Style", () => {
       for (const n of nodes) {
@@ -245,10 +245,10 @@ export function createStylesPanel(app) {
     empty(list);
     const defs = app.doc?.styles[kind] || {};
     const ids = Object.keys(defs);
-    if (!ids.length) list.append(h("div.of-empty", kind === "paragraph" ? "No paragraph styles yet." : "No character styles yet."));
+    if (!ids.length) list.append(h("div.of-empty", kind === "paragraph" ? t("No paragraph styles yet.") : t("No character styles yet.")));
     for (const id of ids) {
       const st = defs[id];
-      const row = h("div.of-stylerow", h("button.of-stylerow__name", { type: "button", title: "Apply style" }, st.name));
+      const row = h("div.of-stylerow", h("button.of-stylerow__name", { type: "button", title: t("Apply style") }, st.name));
       row.firstChild.addEventListener("click", () => applyStyle(kind, id));
       row.append(
         iconButton({ icon: "arrow-repeat", label: "Update style from current formatting", onClick: () => {
