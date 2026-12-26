@@ -101,9 +101,9 @@ Rules that explain most of the code:
 * Commits: Conventional Commits (`feat(scope): summary`), body explains *what and why*. PRs are squash-merged, so the PR title becomes the history line.
 * PR description: Summary, What changed, How verified, Limits/not verified, Docs. Keep unverified things explicit: never claim a test you did not run.
 * Shared files (`core/app.js`, `ui/shell.js`, `ui/menus.js`, `ui/settings-dialog.js`, `commands/index.js`, `vibe/tools/index.js`,
-  `CHANGELOG.md`, `app/index.html`) are conflict hot spots when several people work in parallel: make small additive edits,
+  `app/index.html`) are conflict hot spots when several people work in parallel: make small additive edits,
   put new code in new files and new CSS in your own stylesheet, merge `main` often.
-* Update the docs of the area you changed and add a bullet to `CHANGELOG.md` under `## [Unreleased]`.
+* Update the docs of the area you changed and add a small file to [`changes/`](../changes/README.md); leave `CHANGELOG.md` alone.
 * The wiki lives in `wiki/` and is published to the GitHub wiki on merge to `main`; if you change a shortcut or command, run `npm run wiki:shortcuts` (a test fails when `wiki/Keyboard-Shortcuts.md` is stale) and update the affected wiki page ([wiki-maintenance.md](wiki-maintenance.md)).
 * If you add or rename a command, assistant tool, skill, MCP tool or CLI command, run `npm run capabilities` (a test fails when `docs/capabilities.md` is stale).
 * Design decisions that are hard to reverse get an ADR in [adr/](adr/README.md) (context, decision, consequences).
