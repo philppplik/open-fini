@@ -691,6 +691,28 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     return `after a reload: ${reloaded}, after a restart: ${restarted}`;
   });
 
+  // what the page may ask the native side for, in the main window and in a second one; nothing here changes the computer
+  await step("Computer use and MCP in both windows", async () => {
+    const ask = async () => {
+      const said = {};
+      for (const [cmd, args] of [["computer_status"], ["computer_policy"], ["computer_audit", { limit: 1 }], ["computer_displays"], ["computer_windows"], ["mcp_server_status"], ["proc_policy"], ["files_grants"]]) {
+        said[cmd] = await window.__TAURI__.core.invoke(cmd, args).then(() => "ok", (e) => String(e?.message || e));
+      }
+      return said;
+    };
+    const main = await j.eval(ask);
+    const known = (await pages()).map((t) => t.targetId);
+    await j.run("window.new");
+    const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
+    const w = await attach(target.targetId);
+    await w.until(() => window.jt && window.openfini?.cv, "the second window to start", 40000);
+    const second = await w.eval(ask);
+    console.log(JSON.stringify({ main, second }, null, 1));
+    await lastClick(w, "text=Close window");
+    await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+    return `main: ${JSON.stringify(main)}; second: ${JSON.stringify(second)}`;
+  });
+
   await step("Private AI: source, size and license before the download", async () => {
     await j.eval(() => window.openfini.emit("dialog", { id: "preferences", section: "ai", tab: "models" }));
     // since beta.3 the cards have a page of their own behind "Open"
