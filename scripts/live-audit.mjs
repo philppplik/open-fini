@@ -65,7 +65,7 @@ for (const studio of studios) {
       (table[name] ||= {})[studio] = v;
       if (!["works", "not possible"].includes(v)) bad++;
       console.log(`${studio} · ${name}: ${v}${problems.map((p) => `\n    ${p.slice(0, 420)}`).join("")}`);
-      if (/differs|error/.test(v) && name !== "somebody joins late" && name !== "the host leaves") await within(w.fresh(), 60000).catch((e) => console.log(`    starting again failed: ${e.message.split("\n")[0]}`)); // the next case starts from equal documents
+      if (/differs|error|lost/.test(v) && name !== "somebody joins late" && name !== "the host leaves") await within(w.fresh(), 60000).catch((e) => console.log(`    starting again failed: ${e.message.split("\n")[0]}`)); // the next case starts from equal documents
     }
   } catch (e) {
     console.log(`${studio}: ${e.message.split("\n")[0]}`);

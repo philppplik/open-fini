@@ -334,6 +334,7 @@ class CollabController {
     // shared documents and "Edit together" (beta): handled in order by the lazily loaded live.js
     for (const ev of ["share", "live", "op"]) s.on(ev, (p) => this.#live(ev, p));
     s.on("members", () => this.liveMgr && this.#live("members", {}));
+    s.on("back", () => this.liveMgr && this.#live("back", {}));
     s.on("removed", ({ rotated } = {}) => {
       this.session = null;
       if (this.liveMgr) this.#live("left", {});

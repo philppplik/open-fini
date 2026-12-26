@@ -59,6 +59,12 @@ const PACE_MSGS_PER_S = 40;
 const PACE_BYTES_PER_S = 1.5 * 1024 * 1024;
 const PACE_BURST = 20;
 const SYNC_FILE = "collab-live.json";
+// what I sent in the last minutes is kept: nobody confirms an edit, so after a drop it is sent again (every edit is
+// idempotent), and everything made without a connection with it
+const KEEP_SENT_MS = 120_000;
+const KEEP_SENT_CHARS = 24 * 1024 * 1024; // while connected; without a connection nothing is given up
+const CATCH_UP_WAIT_MS = 20_000; // then another member is asked
+const ASSET_WAIT_MS = 700; // pictures of one step are fetched together
 
 /** "tree" | "text" | "office" */
 export const docKind = (doc) => (doc?.web ? "text" : doc?.office ? "office" : "tree");
@@ -98,6 +104,8 @@ class LiveManager {
     this.holders = new Map(); // docId → Set(member id) members that have the live document open
     this.pending = new Map(); // docId → { from, mode, buffer:[], timer } sync requests in flight
     this.cards = new Map(); // docId → card element
+    this.behind = new Map(); // docId → Set(member id) asked in vain: documents that missed edits during a drop
+    this.assetTimers = new Map(); // docId → timer: pictures whose bytes are on another device
     this.events = new EventTarget();
     for (const ev of ["docs", "doc", "prefs", "studio", "saved"]) this.app.on(ev, () => this.decorate());
     window.addEventListener("resize", () => this.decorate());
@@ -226,7 +234,8 @@ class LiveManager {
       if (event === "live") return this.#onLive(p);
       if (event === "op") return this.#onOp(p);
       if (event === "file") return this.#onFile(p);
-      if (event === "members") return this.#onMembers();
+      if (event === "members") return await this.#onMembers();
+      if (event === "back") return await this.#onBack();
       if (event === "left") return this.#onLeft();
     } catch (e) {
       log.warn("collab", `Live editing: ${e.message}`);
@@ -252,10 +261,87 @@ class LiveManager {
           await s.send("live", { doc: b.doc.id, a: "have" }).catch(() => {});
         }
       }
+      if (this.behind.size) this.#catchUp();
     }
     this.changed();
   }
   known = new Set();
+
+  /** The connection is back: my edits go out again, and what the others did meanwhile is fetched. */
+  async #onBack() {
+    const s = this.session;
+    if (s?.state !== "open") return;
+    this.known = new Set();
+    for (const [docId, p] of this.pending) {
+      // a document that was on its way
+      if (p.mode === "live" || p.mode === "copy") await s.send("live", { doc: docId, a: "req", to: p.from }).catch(() => {});
+    }
+    for (const b of this.bindings.values()) {
+      b.flush();
+      b.sendAgain();
+      await s.send("live", { doc: b.doc.id, a: "have" }).catch(() => {});
+      this.behind.set(b.doc.id, new Set());
+    }
+    this.#catchUp();
+    this.changed();
+  }
+
+  /** Asks somebody who has the document for its state; asks again when nobody was there or no answer came. */
+  #catchUp() {
+    const s = this.session;
+    if (s?.state !== "open") return;
+    const online = new Set(s.members.map((m) => m.id));
+    for (const [docId, vain] of this.behind) {
+      const b = this.bindings.get(docId);
+      if (!b) {
+        this.behind.delete(docId);
+        continue;
+      }
+      if (this.pending.has(docId)) continue;
+      const from = [b.owner, ...(this.holders.get(docId) || [])].find((id) => id !== s.id && online.has(id) && !vain.has(id));
+      if (!from) {
+        vain.clear(); // everybody was asked: once more when somebody comes
+        continue;
+      }
+      const timer = setTimeout(() => {
+        if (this.pending.get(docId)?.timer !== timer) return;
+        const { buffer } = this.pending.get(docId);
+        this.pending.delete(docId);
+        for (const m of buffer) this.bindings.get(docId)?.receive(m.sender, m.msg);
+        vain.add(from);
+        this.#catchUp();
+      }, CATCH_UP_WAIT_MS);
+      this.pending.set(docId, { from, owner: b.owner, mode: "catch-up", buffer: [], timer });
+      s.send("live", { doc: docId, a: "req", to: from }).catch(() => {});
+    }
+  }
+
+  /** The bytes of pictures do not travel with the edit that places them: ask the member who placed them. */
+  needAssets(docId, from) {
+    if (this.assetTimers.has(docId)) return;
+    const timer = setTimeout(() => {
+      this.assetTimers.delete(docId);
+      const b = this.bindings.get(docId);
+      const s = this.session;
+      if (!b?.missingAssets?.().length || s?.state !== "open") return;
+      if (this.pending.has(docId)) return this.needAssets(docId, from);
+      const online = new Set(s.members.map((m) => m.id));
+      const tried = (b.assetsAsked ||= new Map());
+      const next = [from, b.owner, ...(this.holders.get(docId) || [])].filter((id) => id && id !== s.id && online.has(id)).sort((x, y) => (tried.get(x) || 0) - (tried.get(y) || 0))[0];
+      if (!next || (tried.get(next) || 0) >= 3) return;
+      tried.set(next, (tried.get(next) || 0) + 1);
+      const wait = setTimeout(() => {
+        if (this.pending.get(docId)?.timer !== wait) return;
+        const { buffer } = this.pending.get(docId);
+        this.pending.delete(docId);
+        for (const m of buffer) this.bindings.get(docId)?.receive(m.sender, m.msg);
+        this.needAssets(docId, null);
+      }, 90_000);
+      this.pending.set(docId, { from: next, owner: b.owner, mode: "assets", buffer: [], timer: wait });
+      s.send("live", { doc: docId, a: "req", to: next }).catch(() => {});
+    }, ASSET_WAIT_MS);
+    this.assetTimers.set(docId, timer);
+  }
 
   #onShare({ sender, msg, isHost }) {
     const b = this.bindings.get(msg.doc);
@@ -283,7 +369,10 @@ class LiveManager {
 
   async #onLive({ sender, msg }) {
     const set = this.holders.get(msg.doc) || this.holders.set(msg.doc, new Set()).get(msg.doc);
-    if (msg.a === "have") set.add(sender);
+    if (msg.a === "have") {
+      set.add(sender);
+      if (this.behind.has(msg.doc)) this.#catchUp();
+    }
     else if (msg.a === "bye") set.delete(sender);
     else if (msg.a === "req" && msg.to === this.session?.id) {
       const b = this.bindings.get(msg.doc);
@@ -297,7 +386,7 @@ class LiveManager {
 
   #onOp({ sender, msg }) {
     const pend = this.pending.get(msg.doc);
-    if (pend) {
+    if (pend && pend.mode !== "assets") {
       if (pend.buffer.length < 5000) pend.buffer.push({ sender, msg });
       return;
     }
@@ -316,6 +405,19 @@ class LiveManager {
     if (pend.mode === "resync") {
       const b = this.bindings.get(doc.id);
       b?.replaceState(doc, state);
+    } else if (pend.mode === "assets") {
+      const b = this.bindings.get(doc.id);
+      b?.takeAssets(doc);
+      if (b?.missingAssets().length) this.needAssets(doc.id, null);
+    } else if (pend.mode === "catch-up") {
+      this.behind.delete(doc.id);
+      const b = this.bindings.get(doc.id);
+      if (b) {
+        b.flush(); // the last keystrokes belong to what is put on top again
+        b.replaceState(doc, state);
+        b.replaySent();
+        for (const m of pend.buffer) b.receive(m.sender, m.msg);
+      }
     } else if (pend.mode === "copy") {
       doc.id = `d_${randomB64u(6)}`;
       this.#open(doc);
@@ -354,6 +456,9 @@ class LiveManager {
     for (const id of [...this.cards.keys()]) this.#removeCard(id);
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
+    for (const timer of this.assetTimers.values()) clearTimeout(timer);
+    this.assetTimers.clear();
+    this.behind.clear();
     this.changed();
   }
 
@@ -530,7 +635,8 @@ class LiveManager {
       return el;
     };
     const parts = [h("sl-icon", { name: "people", "aria-hidden": "true" }), h("span.of-live-bar__text", st.paused ? t("Editing paused · {n, plural, one {# person} other {# people}}", { n: st.people }) : t("Editing together · {n, plural, one {# person} other {# people}}", { n: st.people })), h("span.of-live-bar__beta", t("beta"))];
-    if (!st.canEdit && !st.paused) parts.push(h("span.of-live-bar__note", t("view only")));
+    if (s && s.state !== "open") parts.push(h("span.of-live-bar__note", t("Not connected: your changes are kept and sent later")));
+    else if (!st.canEdit && !st.paused) parts.push(h("span.of-live-bar__note", t("view only")));
     if (st.dropped) parts.push(btn(t("Resync"), "arrow-repeat", () => this.resync(doc.id), t("{n} remote edits were dropped while editing was paused", { n: st.dropped })));
     if (s && (s.isHost || b.owner === s.id)) parts.push(btn(st.paused ? t("Resume") : t("Pause"), st.paused ? "play-circle" : "pause", () => this.setPaused(doc.id, !st.paused)));
     if (s && b.owner !== s.id && !st.dropped) parts.push(btn(t("Resync"), "arrow-repeat", () => this.resync(doc.id), t("Get the current state (also brings pixel content and images)")));
@@ -576,13 +682,15 @@ class BaseBinding {
     this.applying = false;
     this.timer = null;
     this.offs = [];
+    this.sent = []; // { at, base, op, n }: what I sent in the last minutes, or could not send yet
+    this.sentChars = 0;
   }
   get session() {
     return this.mgr.session;
   }
   get canEdit() {
     const s = this.session;
-    return !!s && s.state === "open" && canDo(s.myRole, "op") && !this.paused;
+    return !!s && canDo(s.myRole, "op") && !this.paused; // also without a connection: it is sent later
   }
   setPaused(on, by, ts = Date.now()) {
     this.paused = !!on;
@@ -596,8 +704,46 @@ class BaseBinding {
       this.flush();
     }, FLUSH_MS);
   }
-  /** Sends ops in messages that stay below the frame limit (paced by the manager's queue, in order). */
+  /** Sends ops, or keeps them until there is a connection. */
   send(base, ops) {
+    const at = Date.now();
+    for (const op of ops) {
+      const n = JSON.stringify(op).length;
+      this.sent.push({ at, base, op, n });
+      this.sentChars += n;
+    }
+    if (this.session?.state === "open" && !this.mgr.behind.has(this.doc.id)) {
+      let i = 0;
+      for (; i < this.sent.length && (this.sent[i].at < at - KEEP_SENT_MS || this.sentChars > KEEP_SENT_CHARS); i++) this.sentChars -= this.sent[i].n;
+      if (i) this.sent.splice(0, i);
+    }
+    this.#post(base, ops);
+  }
+  /** Runs of kept ops that belong to the same file or kind, in the order they were made. */
+  #runs() {
+    const runs = [];
+    for (const { base, op } of this.sent) {
+      const last = runs.at(-1);
+      if (last && last.base.kind === base.kind && last.base.path === base.path) last.ops.push(op);
+      else runs.push({ base, ops: [op] });
+    }
+    return runs;
+  }
+  sendAgain() {
+    if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
+  }
+  /** Puts my own edits on top of a state that may not have them yet. */
+  replaySent() {
+    if (!this.canEdit) return;
+    this.replaying = true;
+    try {
+      for (const r of this.#runs()) this.receive(this.site, { ...r.base, ops: r.ops, ts: 0 });
+    } finally {
+      this.replaying = false;
+    }
+  }
+  /** Messages that stay below the frame limit (paced by the manager's queue, in order). */
+  #post(base, ops) {
     const s = this.session;
     if (!s || s.state !== "open" || !ops.length) return;
     let batch = [];
@@ -825,9 +971,27 @@ class TreeBinding extends BaseBinding {
         if (when && now - when < CONFLICT_WINDOW_MS && o.site === this.site) lost.push({ id: op.id, field: o.field });
       }
     }
-    if (lost.length) this.#conflict(sender, lost);
+    if (lost.length && !this.replaying) this.#conflict(sender, lost);
     this.#apply(changed, false);
     this.#drainWaitingPixels();
+    if (this.missingAssets().length) this.mgr.needAssets(this.doc.id, sender);
+  }
+
+  /** Pictures that are in the document without their bytes. */
+  missingAssets() {
+    return Object.keys(this.doc.assets || {}).filter((id) => !this.doc.assets[id]?.bytes);
+  }
+
+  /** Takes only the bytes that are missing here from somebody's document. */
+  takeAssets(fresh) {
+    let some = false;
+    for (const id of this.missingAssets()) {
+      const a = fresh.assets?.[id];
+      if (!a?.bytes) continue;
+      this.doc.assets[id] = a;
+      some = true;
+    }
+    if (some) this.#apply(null, true);
   }
 
   #apply(changed, full) {
@@ -950,7 +1114,7 @@ class OfficeBinding extends BaseBinding {
     if (!ops.length) return;
     this.flush();
     const r = this.sync.remote(ops, this.doc.office.model);
-    if (r.lost) this.app.toast(t("{name} changed something you just edited; their change is shown.", { name: this.mgr.name(sender) }), "warning", 5000);
+    if (r.lost && !this.replaying) this.app.toast(t("{name} changed something you just edited; their change is shown.", { name: this.mgr.name(sender) }), "warning", 5000);
     this.#set(r.model);
   }
 

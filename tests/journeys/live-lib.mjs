@@ -31,6 +31,8 @@ async function forwarder(port) {
   };
 }
 
+let shared = 0;
+
 export class Room {
   /** @param {{ cdp: object, base: string, prefs?: object, log?: Function }} o */
   constructor(o) {
@@ -81,17 +83,23 @@ export class Room {
 
   /** Shares the open document and returns its id. */
   async share(j) {
-    this.doc = await j.eval(async () => {
+    this.doc = await j.eval(async (name) => {
       const app = window.openfini;
+      app.doc.name = name; // somebody who joins late sees a card for every shared document
       await (await app.collab.live()).share(app.doc, "live");
       return app.doc.id;
-    });
+    }, (this.docName = `Shared ${++shared}`));
     return this.doc;
   }
 
   /** Accepts the card of the shared document, as a person does. */
   async open(j) {
-    await j.click("text=Open live", { within: ".of-live-card" });
+    await j.until((name) => {
+      const card = [...document.querySelectorAll(".of-live-card")].find((c) => c.innerText.includes(`“${name}”`));
+      if (card) card.dataset.current = name;
+      return !!card;
+    }, "the card of the shared document", 20000, this.docName);
+    await j.click("text=Open live", { within: `.of-live-card[data-current="${this.docName}"]` });
     await j.until(() => document.querySelector("sl-dialog[open] sl-button[variant=primary]"), "the question");
     await j.click("text=Open live", { within: "sl-dialog[open]" });
     await j.until((id) => window.openfini.doc?.id === id && window.openfini.collab.liveStatus(window.openfini.doc).live, "the shared document", 40000, this.doc);
@@ -147,10 +155,11 @@ function installLive() {
       const d = doc(id);
       const json = JSON.parse(window.jt.state(d));
       delete json.studio; // the studio somebody works in is their own
+      json.assets &&= Object.values(json.assets).sort((a, b) => (a.id < b.id ? -1 : 1)); // a list to look things up in, its order means nothing
       const bytes = {};
       for (const [k, m] of Object.entries(d.office?.model?.media || {})) bytes[k] = m.bytes ? hash(m.bytes) : "missing";
       for (const [k, a] of Object.entries(d.assets || {})) bytes[k] = a.bytes ? hash(a.bytes) : "missing";
-      return JSON.stringify({ ...json, bytes });
+      return JSON.stringify({ ...json, bytes: Object.fromEntries(Object.entries(bytes).sort(([a], [b]) => (a < b ? -1 : 1))) });
     },
   };
 }

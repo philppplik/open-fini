@@ -161,7 +161,12 @@ export class CollabSession extends Emitter {
     tr.onFrame((f) => this.#enqueue(f));
     this.offStatus = tr.onStatus((s) => {
       if (tr !== this.transport) return;
-      if (s.state === "open") this.#setState("open", { peers: s.peers ?? null });
+      if (s.state === "open") {
+        const back = this.state === "reconnecting";
+        this.#setState("open", { peers: s.peers ?? null });
+        // back after a drop: ask who is here, get the room's state, and let the documents catch up (ui/collab/live.js)
+        if (back) this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true }).catch(() => {}).then(() => this.emit("back", {}));
+      }
       else if (s.state === "reconnecting") this.#setState("reconnecting");
       else if (s.state === "closed" && this.state !== "left") this.#setState("closed", { error: s.error });
       else if (s.state === "error") this.emit("error", { error: s.error });
