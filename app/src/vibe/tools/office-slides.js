@@ -5,6 +5,7 @@
 import { tool, S } from "./helpers.js";
 import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
+import * as O from "../../office/slides/objects.js";
 import * as A from "../../office/slides/anim.js";
 import { DASHES, ENDS, MASKS, inkOn } from "../../office/slides/look.js";
 import { COLOR_SETS, FONT_PAIRS, applyColors, applyFonts, suggest, textSize } from "../../office/slides/suggest.js";
@@ -149,11 +150,11 @@ export function slidesTools(app, ctx = {}) {
       if (a.mask) patch.mask = a.mask === "none" ? null : a.mask;
       if (!Object.keys(patch).length && !a.order && !a.align && !a.distribute && !a.group) throw new Error("Nothing to change: pass at least one property besides slide and elements.");
       if (Object.keys(patch).length) deck = M.updateElements(deck, s.id, ids, (e) => ({ ...patch, ...(patch.stroke && !e.strokeWidth && !patch.strokeWidth ? { strokeWidth: 2 } : {}) }));
-      if (a.align) deck = M.align(deck, s.id, ids, a.align);
-      if (a.distribute) deck = M.distribute(deck, s.id, ids, a.distribute);
+      if (a.align) deck = O.align(deck, s.id, ids, a.align);
+      if (a.distribute) deck = O.distribute(deck, s.id, ids, a.distribute);
       if (a.order) deck = M.arrange(deck, s.id, ids, a.order);
-      if (a.group === "group") deck = M.group(deck, s.id, ids).deck;
-      if (a.group === "ungroup") deck = M.ungroup(deck, s.id, ids);
+      if (a.group === "group") deck = O.group(deck, s.id, ids).deck;
+      if (a.group === "ungroup") deck = O.ungroup(deck, s.id, ids);
       commit(doc, "Edit Objects", deck);
       return { ok: true, elements: M.slideById(deck, s.id).elements.filter((e) => ids.includes(e.id)).map((e) => ({ id: e.id, box: [e.x, e.y, e.w, e.h].map(Math.round), ...(e.group ? { group: e.group } : {}) })) };
     }),
@@ -196,7 +197,7 @@ export function slidesTools(app, ctx = {}) {
     }),
 
     tool("slides_set_sections", "Divides the deck into named sections (headings in the slide list and sorter, sections in PowerPoint). Replaces the present ones; an empty list removes them all.", {
-      sections: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["slide", "name"], properties: { slide: S.str("First slide of the section (number or id)"), name: S.str("Name") } } },
+      sections: { type: "array", maxItems: 100, description: "The sections in order, each with its first slide", items: { type: "object", additionalProperties: false, required: ["slide", "name"], properties: { slide: S.str("First slide of the section (number or id)"), name: S.str("Name") } } },
     }, ["sections"], ({ sections }) => {
       const doc = deckDoc();
       let deck = doc.office.model;

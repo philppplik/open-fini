@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as M from "../../app/src/office/slides/model.js";
+import * as O from "../../app/src/office/slides/objects.js";
 import { readPptx, writePptx } from "../../app/src/office/slides/pptx.js";
 import { readOdp, writeOdp } from "../../app/src/office/slides/odp.js";
 import { readZip, writeZip } from "../../app/src/engine/office/zip.js";
@@ -76,9 +77,9 @@ test("element operations: update, arrange, align, layout and theme", () => {
   assert.equal(M.slideById(d, sid).elements.at(-1).id, a.id);
   d = M.arrange(d, sid, [a.id], "backward");
   assert.equal(M.slideById(d, sid).elements.at(-2).id, a.id);
-  d = M.align(d, sid, [a.id, b.id], "right");
+  d = O.align(d, sid, [a.id, b.id], "right");
   for (const e of M.slideById(d, sid).elements.filter((x) => !x.ph)) assert.equal(e.x + e.w, 250);
-  d = M.align(d, sid, [b.id], "center");
+  d = O.align(d, sid, [b.id], "center");
   assert.equal(M.slideById(d, sid).elements.find((e) => e.id === b.id).x, 455);
   // layout: title text survives, body placeholder appears
   d = M.updateElements(d, sid, [M.slideById(d, sid).elements.find((e) => e.ph === "title").id], { text: "Hello" });

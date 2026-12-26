@@ -38,7 +38,6 @@ import { animsOf, normAnims } from "./anim.js";
 import { SHAPES, normLook, normGradient, luma, mixColor, inkOn } from "./look.js";
 import { keepVisible } from "./contrast.js";
 export { SHAPES, shapePath, outline } from "./look.js";
-export { align, distribute, group, ungroup, withGroups } from "./objects.js";
 
 export const SLIDES_VERSION = 1;
 export const SIZES = { "16:9": { w: 960, h: 540 }, "4:3": { w: 960, h: 720 }, "16:10": { w: 960, h: 600 } };
