@@ -57,7 +57,6 @@ export class PreviewPane extends Emitter {
     this.altHeld = false;
     this.zoomSetting = this.web.settings.zoom ?? "fit";
     this.rulersOn = this.web.settings.rulers !== false;
-    this.showScrollbar = this.web.settings.scrollbar === true; // hidden by default so viewport width = layout width
     this.metrics = null; // last { iw, cw, ... } reported by the frame (see describeLayout)
     this.measure = { on: false, unit: UNITS.includes(this.app.prefs.codeMeasureUnit) ? this.app.prefs.codeMeasureUnit : "px", ppi: this.app.prefs.codeMeasurePpi > 0 ? this.app.prefs.codeMeasurePpi : 96, dprAware: !!this.app.prefs.codeMeasureDpr, details: false, box: null, pins: 0 };
     this.markerCache = { rev: -1, list: [] };
@@ -72,7 +71,9 @@ export class PreviewPane extends Emitter {
     this.dirtyFiles = new Set();
     this.last = null; // PreviewResult of the document on screen
     this.timer = 0;
-    this.shown = null; // { page, src } the page source the frame on screen shows
+    this.shown = null; // { page, src, parsed, rev, mark } the page source the frame on screen shows
+    this.docRev = 0; // number of the last source sent to a frame; every message of the frame says which one it is about
+    this.sources = new Map(); // rev -> { page, mark } the last few of them, to know which element a number meant
     this.patchSeq = 0;
     this.patching = null; // { seq, timer } a patch the frame has not confirmed yet
     this.textSel = null; // { a, b } last text selection reported by the frame (restored after a rebuild)
@@ -184,15 +185,6 @@ export class PreviewPane extends Emitter {
     this.label.title = lay.consistent
       ? t("CSS pixels, independent of the zoom. Layout width is what 100%-wide boxes and media queries see.")
       : t("The preview frame reports different sizes than configured (self-check failed): {issues}", { issues: lay.issues.join(", ") });
-  }
-
-  /** Shows or hides the classic root scrollbar in the frame (hidden = the layout width equals the viewport width). */
-  setScrollbar(on) {
-    this.showScrollbar = !!on;
-    this.web.settings.scrollbar = this.showScrollbar;
-    this.#post({ type: "viewportOpts", scrollbar: this.showScrollbar });
-    this.emit("viewport", this.viewport());
-    this.bar.sync();
   }
 
   /**
@@ -328,6 +320,28 @@ export class PreviewPane extends Emitter {
     }
   }
 
+  // ------------------------------------------------------------ element numbers
+  // The frame numbers the elements of the source it shows. The project can be ahead of it (typing, a page that loads
+  // slowly), so numbers are translated in both directions and never taken over as they are.
+
+  #remember(src) {
+    const rev = ++this.docRev;
+    const mark = this.ws.trail.mark(this.page);
+    this.sources.set(rev, { page: this.page, mark });
+    for (const [r, s] of this.sources) if (r < rev - 8 && r !== this.shown?.rev) this.ws.trail.drop(s.mark), this.sources.delete(r);
+    return { page: this.page, src, parsed: this.ws.model?.html(this.page), rev, mark };
+  }
+  /** The element of the project that the frame called `id` in a message about source `rev`; null when it is gone. */
+  #fromFrameId(id, rev) {
+    if (id == null) return null;
+    const s = this.sources.get(rev);
+    return s && s.page === this.page ? this.ws.trail.now(s.mark, Number(id)) : null;
+  }
+  /** What the frame calls the element `id` of the project; null when it does not show it yet. */
+  #toFrameId(id) {
+    return id == null || this.shown?.page !== this.page ? null : this.ws.trail.then(this.shown.mark, id);
+  }
+
   /** Applies an edit of the page's HTML to the frame on screen without reloading it, or rebuilds when it cannot. */
   #patchPage() {
     const src = this.web.text(this.page) ?? "";
@@ -355,13 +369,13 @@ export class PreviewPane extends Emitter {
     if (!tree) return this.rebuild();
     this.last = res;
     this.emit("built", res);
-    this.shown = { page: this.page, src, parsed: this.ws.model?.html(this.page) };
+    this.shown = this.#remember(src);
     const seq = ++this.patchSeq;
     clearTimeout(this.patching?.timer);
     // a frame that never confirms (a crashed page) is rebuilt
     this.patching = { seq, timer: setTimeout(() => this.patching?.seq === seq && this.rebuild(), 2000) };
     this.liveClear();
-    this.#post({ type: "patch", seq, tree, root: plan.root, keep: plan.keep, removed: plan.removed, added: plan.added });
+    this.#post({ type: "patch", seq, rev: this.shown.rev, tree, root: plan.root, keep: plan.keep, removed: plan.removed, added: plan.added });
   }
 
   #patched(m) {
@@ -378,11 +392,11 @@ export class PreviewPane extends Emitter {
   }
 
   /** Builds the preview document of the current page, or null (with a toast) when that fails. */
-  #build() {
+  #build(rev = 0) {
     try {
       return buildPreview(this.files, this.page, {
         bridge: bridgeSource,
-        config: { mode: this.edit ? "edit" : "preview", accent: "#4f8cff", spacing: true, scrollbar: this.showScrollbar, host: location.origin },
+        config: { mode: this.edit ? "edit" : "preview", accent: "#4f8cff", spacing: true, host: location.origin, rev },
         // with "Run JavaScript in the preview" off, only the inspector runs: page scripts become empty
         makeScriptUrl: (code, info) => scriptUrl(scriptsBlocked(this.app.prefs, this.ws.doc) && info?.file !== "openfini-bridge.js" ? "" : code),
         makeAssetUrl: toDataUrl,
@@ -408,7 +422,8 @@ export class PreviewPane extends Emitter {
     clearTimeout(this.patching?.timer);
     this.patching = null;
     const src = this.web.text(this.page) ?? "";
-    const res = this.#build();
+    const shown = this.#remember(src);
+    const res = this.#build(shown.rev);
     if (!res) return;
     this.stats.rebuilds++;
     this.last = res;
@@ -424,7 +439,7 @@ export class PreviewPane extends Emitter {
       referrerpolicy: "no-referrer",
     });
     frame.style.visibility = "hidden";
-    this.pending = { frame, started: performance.now(), shown: { page: this.page, src } };
+    this.pending = { frame, started: performance.now(), shown };
     this.device.append(frame);
     this.layout();
     // an app with a database (appdata/module.js): the frame gets answers from this project's data, and from nothing else
@@ -472,7 +487,7 @@ export class PreviewPane extends Emitter {
     this.#postMark(false);
     this.#post({ type: "mode", edit: this.edit });
     this.#postMeasure();
-    this.#post({ type: "viewportOpts", scrollbar: this.showScrollbar }); // also asks the frame for fresh layout metrics
+    this.#post({ type: "metrics" });
     if (this.matchSel) this.#post({ type: "matchSel", selector: this.matchSel });
     this.selectionChanged();
     this.emit("swap");
@@ -498,7 +513,9 @@ export class PreviewPane extends Emitter {
   }
   #postMark(scroll) {
     const parsed = this.mark && this.ws.model?.html(this.page);
-    const pts = parsed ? textPointsFor(parsed, this.mark.from, this.mark.to) : null;
+    const found = parsed ? textPointsFor(parsed, this.mark.from, this.mark.to) : null;
+    const at = (p) => ({ ...p, id: this.#toFrameId(p.id) });
+    const pts = found && { a: at(found.a), b: at(found.b) };
     if (!pts && !this.markShown) return;
     this.markShown = !!pts;
     this.#post({ type: "markText", a: pts?.a || null, b: pts?.b || null, scroll });
@@ -508,10 +525,10 @@ export class PreviewPane extends Emitter {
   selectionChanged() {
     const id = this.ws.selection?.id ?? null;
     this.selectedId = id;
-    this.#post({ type: "select", id });
+    this.#post({ type: "select", id: this.#toFrameId(id) });
   }
   hover(id) {
-    this.#post({ type: "hover", id });
+    this.#post({ type: "hover", id: this.#toFrameId(id) });
   }
   /** Outlines every element matching `selector` in the frame (null clears); the count arrives as a "matchCount" event. */
   matchSelector(selector) {
@@ -520,7 +537,7 @@ export class PreviewPane extends Emitter {
     this.#post({ type: "matchSel", selector: selector || "" });
   }
   reveal(id) {
-    this.#post({ type: "reveal", id });
+    this.#post({ type: "reveal", id: this.#toFrameId(id) });
   }
   scrollTo(x, y) {
     this.#post({ type: "scroll", x, y });
@@ -529,13 +546,13 @@ export class PreviewPane extends Emitter {
     this.#post({ type: "spacing", on });
   }
   live(id, decls) {
-    this.#post({ type: "live", id, decls });
+    this.#post({ type: "live", id: this.#toFrameId(id), decls });
   }
   liveClear() {
     this.#post({ type: "liveClear" });
   }
   startTextEdit(id) {
-    this.#post({ type: "textEditStart", id });
+    this.#post({ type: "textEditStart", id: this.#toFrameId(id) });
   }
 
   /** Computed style values of an element in the frame. Resolves to { values, rect, … } or null. */
@@ -551,7 +568,7 @@ export class PreviewPane extends Emitter {
         clearTimeout(timer);
         resolve(m.values ? m : null);
       });
-      this.#post({ type: "computed", id, props, reqId });
+      this.#post({ type: "computed", id: this.#toFrameId(id), props, reqId });
     });
   }
 
@@ -638,7 +655,7 @@ export class PreviewPane extends Emitter {
         clearTimeout(timer);
         resolve(sanitizeBox(m.box));
       });
-      this.#post({ type: "measureBox", id, reqId });
+      this.#post({ type: "measureBox", id: this.#toFrameId(id), reqId });
     });
   }
 
@@ -670,9 +687,10 @@ export class PreviewPane extends Emitter {
       }, 500);
       this.reqs.set(reqId, (m) => {
         clearTimeout(timer);
-        resolve({ parentId: m.parentId, index: m.index });
+        const parentId = this.#fromFrameId(m.parentId, m.rev);
+        resolve(m.parentId != null && parentId == null ? null : { parentId, index: m.index }); // the place is gone
       });
-      this.#post({ type: "dropProbe", x: p.x, y: p.y, reqId, movingId });
+      this.#post({ type: "dropProbe", x: p.x, y: p.y, reqId, movingId: this.#toFrameId(movingId) });
     });
   }
   dropEnd() {
@@ -735,6 +753,10 @@ export class PreviewPane extends Emitter {
       if (m.type === "console") this.ws.log(m.level, m.text);
       return;
     }
+    const id = this.#fromFrameId(m.id, m.rev);
+    const parentId = this.#fromFrameId(m.parentId, m.rev);
+    if (m.id != null && id == null && !m.made && /^(pick|dblclick|textEdit|htmlEdit|moveDrop)$/.test(m.type)) return; // deleted meanwhile
+    if (m.parentId != null && parentId == null) return;
     switch (m.type) {
       case "matchCount":
         if (m.selector === (this.matchSel || "") && Number.isInteger(m.count)) {
@@ -751,43 +773,43 @@ export class PreviewPane extends Emitter {
         this.ws.log(m.level, m.text);
         break;
       case "pick":
-        this.ws.pickFromPreview(m.id, { shift: m.shift, alt: m.alt });
+        this.ws.pickFromPreview(id, { shift: m.shift, alt: m.alt, made: m.made && typeof m.made === "object" ? { copy: m.made.copy === true, hints: Array.isArray(m.made.hints) ? m.made.hints.slice(0, 6) : [] } : null });
         break;
       case "hover":
-        this.ws.setHover(m.id);
+        this.ws.setHover(id);
         break;
       case "context": {
         const p = this.fromFrame(m.x, m.y);
-        this.ws.elementMenu(m.id, p.x, p.y);
+        this.ws.elementMenu(id, p.x, p.y);
         break;
       }
       case "key":
         this.ws.previewKey(m);
         break;
       case "dblclick":
-        this.ws.revealInCode(m.id);
+        this.ws.revealInCode(id);
         break;
       case "textSel": {
         const a = sanitizeTextPoint(m.a);
         const b = sanitizeTextPoint(m.b);
         this.textSel = a && b && a.data != null && b.data != null ? { a, b } : null;
-        this.ws.revealTextSelection(m.a, m.b); // untrusted points: validated by engine/web/text-map.js
+        this.ws.revealTextSelection(a && { ...a, id: this.#fromFrameId(a.id, m.rev) }, b && { ...b, id: this.#fromFrameId(b.id, m.rev) }); // untrusted points: validated by engine/web/text-map.js
         break;
       }
       case "patched":
         this.#patched(m);
         break;
       case "textEdit":
-        this.ws.applyTextEdit(m.id, m.text, false);
+        this.ws.applyTextEdit(id, m.text, false);
         break;
       case "htmlEdit":
-        this.ws.applyTextEdit(m.id, m.html, true);
+        this.ws.applyTextEdit(id, m.html, true);
         break;
       case "moveDrop":
-        this.ws.moveElement(m.id, m.parentId, m.index);
+        this.ws.moveElement(id, parentId, m.index);
         break;
       case "dropFiles":
-        this.ws.dropFiles(m.files, m.parentId, m.index);
+        this.ws.dropFiles(m.files, parentId, m.index);
         break;
       case "navigate":
         this.ws.navigatePreview(m.href);

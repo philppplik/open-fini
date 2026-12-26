@@ -1,7 +1,8 @@
 // Two-way sync between the preview and the code editor of the Code studio.
 //
-//   preview -> code   the selected element's start tag keeps a subtle line highlight in the editor (and the editor scrolls
-//                     to it on selection, see Workspace#selectElement); hovering an element highlights its lines lightly.
+//   preview -> code   the selected element's start tag is marked in the editor, with its line when the line is its own (and
+//                     the editor scrolls to it on selection, see Workspace#selectElement); hovering an element highlights
+//                     its lines lightly.
 //   code -> preview   the caret in the page's HTML selects the element (Workspace#onCursor); hovering a line of the page's
 //                     HTML outlines the element in the preview; the caret inside a CSS rule outlines every element that
 //                     rule matches (bridge "matchSel") and shows "N elements".
@@ -19,17 +20,19 @@ const setRanges = CM.StateEffect.define();
 
 const selLine = CM.Decoration.line({ class: "of-sync-sel" });
 const hoverLine = CM.Decoration.line({ class: "of-sync-hover" });
+const selTag = CM.Decoration.mark({ class: "of-sync-el" }); // the start tag itself: several elements can share a line
 
 /** CodeMirror extension: line highlights for the selected (`sel`) and hovered (`hover`) element, set with `setSyncRanges`. */
 export const syncHighlight = CM.StateField.define({
-  create: () => ({ sel: null, hover: null, deco: CM.Decoration.none }),
+  create: () => ({ sel: null, hover: null, tag: null, deco: CM.Decoration.none }),
   update(v, tr) {
-    let { sel, hover } = v;
+    let { sel, hover, tag } = v;
     let changed = false;
     for (const e of tr.effects) {
       if (e.is(setRanges)) {
         sel = e.value.sel;
         hover = e.value.hover;
+        tag = e.value.sel?.tag || null;
         changed = true;
       }
     }
@@ -37,12 +40,13 @@ export const syncHighlight = CM.StateField.define({
     if (tr.docChanged && !changed) {
       sel = sel && { from: tr.changes.mapPos(sel.from), to: tr.changes.mapPos(sel.to) };
       hover = hover && { from: tr.changes.mapPos(hover.from), to: tr.changes.mapPos(hover.to) };
+      tag = tag && { from: tr.changes.mapPos(tag.from, 1), to: tr.changes.mapPos(tag.to, -1) };
     }
     const len = tr.state.doc.length;
-    const b = new CM.RangeSetBuilder();
+    const ranges = [];
     const items = [];
     for (const [r, deco] of [[sel, selLine], [hover, hoverLine]]) {
-      if (!r || r.from > len) continue;
+      if (!r || r.from > len || r.own === false) continue;
       const first = tr.state.doc.lineAt(Math.min(r.from, len)).number;
       const last = tr.state.doc.lineAt(Math.min(r.to, len)).number;
       for (let n = first; n <= Math.min(last, first + 60); n++) items.push([tr.state.doc.line(n).from, n, deco]);
@@ -51,10 +55,11 @@ export const syncHighlight = CM.StateField.define({
     let prev = -1;
     for (const [from, , deco] of items) {
       if (from === prev) continue; // one decoration per line: the selection wins over the hover
-      b.add(from, from, deco);
+      ranges.push(deco.range(from));
       prev = from;
     }
-    return { sel, hover, deco: b.finish() };
+    if (tag && tag.to > tag.from && tag.to <= len) ranges.push(selTag.range(tag.from, tag.to));
+    return { sel, hover, tag, deco: CM.Decoration.set(ranges, true) };
   },
   provide: (f) => CM.EditorView.decorations.from(f, (v) => v.deco),
 });
@@ -133,7 +138,8 @@ export class SyncController {
     this.rules = [];
     if (cur && this.on) {
       const src = ws.web.text(cur.file) || "";
-      this.sel = { file: cur.file, ...E.openTagLines(src, cur.el) };
+      const tag = E.startTagRange(src, cur.el);
+      this.sel = { file: cur.file, ...E.openTagLines(src, cur.el), own: tag.own, tag };
       const files = ws.web.paths.filter((p) => /\.css$/i.test(p)).map((p) => ({ file: p, parsed: ws.model.css(p) }));
       // universal resets (`*, *::before`) apply to everything and only add noise
       this.rules = E.rulesForElement(files, cur.el).filter((r) => !r.selector.startsWith("*")).slice(0, 12);
@@ -157,7 +163,7 @@ export class SyncController {
     if (id != null && this.on) {
       const parsed = ws.page ? ws.model.html(ws.page) : null;
       const el = parsed?.elements[id];
-      if (el) this.hover = { file: ws.page, ...E.openTagLines(ws.web.text(ws.page) || "", el) };
+      if (el) this.hover = { file: ws.page, ...E.openTagLines(parsed.source, el), own: E.startTagRange(parsed.source, el).own };
     }
     this.#apply();
   }

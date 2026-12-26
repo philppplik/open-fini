@@ -153,13 +153,9 @@ preview frame**. By definition they agree:
 
 * **Viewport** = the configured width × height of the frame (`window.innerWidth/innerHeight` inside the page).
 * **Layout width** = `documentElement.clientWidth` = what a `width: 100%` element, `%` units and the measure tool use. It equals the
-  viewport width as long as the page has no classic scrollbar. A classic scrollbar steals its own width from the layout (15 px on a
-  desktop, a fractional amount such as 15.33 at a device pixel ratio of 1.5), which is why a 100 % wide box used to measure 375 px in
-  a 390 px viewport. The preview therefore **hides the root scrollbar by default** (scrolling by wheel, touch or keys still works);
-  the *Show the page scrollbar* button (command `code.previewScrollbar`) shows it again and the readout then says
-  `390 × 844 · layout 374.67 (scrollbar 15.33)`.
-* **Media queries** use the viewport width including the scrollbar (`100vw`), exactly like a real browser, so breakpoints trigger at
-  the configured width in both modes.
+  viewport width, because the preview **hides the root scrollbar** (scrolling by wheel, touch or keys still works): a classic
+  scrollbar would take 15 px or so from the layout, and a 100 % wide box would measure 375 px in a 390 px viewport.
+* **Media queries** use the viewport width (`100vw`), exactly like a real browser, so breakpoints trigger at the configured width.
 * **Zoom** is a CSS `transform: scale()` on the frame box. The page itself is laid out at the unscaled size and `getBoundingClientRect`
   inside the frame is unaffected, so measurements never depend on the zoom; the host divides pointer coordinates by the scale. The
   device box is not rounded (it used to be), so the frame and its box cannot drift by a pixel.
@@ -176,9 +172,14 @@ preview frame**. By definition they agree:
 
 *Settings ▸ Code studio ▸ Sync highlighting* (command `code.syncHighlight`) controls all of this:
 
-* **Preview to code**: selecting an element scrolls the editor to its start tag and keeps a subtle line highlight with an accent
-  bar on those lines. Hovering an element in the preview lightly highlights its lines.
-* **Code to preview**: the caret in the page's HTML selects the element in the preview; hovering a line of the page's HTML outlines
+* **Preview to code**: selecting an element scrolls the editor to its start tag and marks exactly that tag; when the line belongs
+  to this element alone, the whole line gets a subtle highlight with an accent bar. Hovering an element in the preview lightly
+  highlights its lines.
+* **Elements made by a script** of the page have no code of their own there. A click opens the place in the project where the
+  script writes them, when there is exactly one; a copy shows the element it was copied from. Otherwise a message says so and the
+  element around it is marked, never an unrelated one.
+* **Code to preview**: the caret in the page's HTML selects the element in the preview, while you type when the typing pauses;
+  hovering a line of the page's HTML outlines
   the element there. The caret inside a **CSS rule** outlines every element the rule matches (the selector is evaluated in the
   frame with `querySelectorAll`; states such as `:hover` and pseudo-elements are ignored) and shows a badge "7 elements".
 * **Breadcrumb bar** above the editor: `html › body › section.hero › h1`. Click selects the element and shows its code; hovering
@@ -570,12 +571,16 @@ studio is opened, so it adds nothing to application start-up.
   `set_viewport`, `get_viewport`, `measure_element`, `set_code_layout` in `vibe/tools/web-view.js`.
 * **Preview probe** (`ui/code/probe.js`): `probeKit` is injected next to the bridge and answers `probe` messages (`query`, `state`, `act`) for the Vibe tools `preview_query`, `preview_state` and `preview_interact`; `PreviewPane.probe()` is the host side. The kit is self-contained ES5, never evaluates code, and its replies pass `sanitizeProbe` before use.
 
-* **Layout metrics and sync** (additive bridge messages): host to frame `viewportOpts {scrollbar}`, `metrics`, `matchSel {selector}`;
+* **Element numbers**: `data-of` in the frame is the position of the element in the source the frame shows. Every message of the
+  frame carries the number of that source (`rev`), and `PreviewPane` translates in both directions with `ElementTrail`
+  (`ui/code/element-trail.js`, on top of the pure `engine/web/element-map.js`), which follows the exact edits of the editor. So a
+  click is right while the preview is still catching up, and the selection stays on its element when others come before it.
+* **Layout metrics and sync** (additive bridge messages): host to frame `metrics`, `matchSel {selector}`;
   frame to host `layoutMetrics`, `matchCount`. Sync lives in `ui/code/sync.js` (`SyncController`: line highlights as a CodeMirror
   `StateField`, hover links, breadcrumb bar) on top of the pure `engine/web/sync.js` (`crumbsOf`, `openTagLines`, `cssRuleAt`,
   `matchableSelector`, `rulesForElement`; tests in `tests/web/sync.test.js`). Formatters: `engine/web/format.js`; editor entry points
   `CodeEditors#format`, `#formatSelection`, format-on-paste in `editor.js`.
-* **Live updates** (bridge messages): host to frame `patch {seq, tree, root, keep, removed, added}`, `restore {x, y, sel}`,
+* **Live updates** (bridge messages): host to frame `patch {seq, rev, tree, root, keep, removed, added}`, `restore {x, y, sel}`,
   `reportScroll`, `markText {a, b, scroll}`; frame to host `patched {seq, ok}`, `restored`. Planning is pure
   (`engine/web/live-patch.js`: `changedRange`, `planPagePatch`, the serialized `morphKit`); `PreviewPane#flush` decides between
   hot CSS, patch and rebuild, and `PreviewPane.stats` counts patches and rebuilds. See [Live updates](#live-updates).
