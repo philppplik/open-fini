@@ -73,7 +73,7 @@ export function chartRows(v) {
   let list = v;
   if (typeof v === "string") {
     list = v.split(/\r?\n|;/).map((line) => {
-      const m = /^\s*(.*?)\s*[:=\t]\s*([-+]?[\d.,]+)\s*%?\s*$/.exec(line);
+      const m = line.length < 300 && /^(.*?)\s*[:=\t]\s*([-+]?[\d.,]+)\s*%?$/.exec(line.trim()); // longer: no row, and slow to search
       if (!m) return null;
       const s = m[2];
       // "1.250,5" and "1,250.5" are both read; a single comma is a decimal comma
