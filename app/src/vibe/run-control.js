@@ -37,6 +37,18 @@ export function outageDelay({ category, attempt, retryAfterMs, error, retryable,
   return Math.min(max - waited, retryAfterMs ?? Math.min(5 * MIN, 5000 * 2 ** Math.min(attempt - 1, 8)));
 }
 
+/** What happened and what helps, in plain words; the words of the service follow. Unknown errors stay as they are. */
+export function explainError(error, info) {
+  const plain = {
+    rate_limit: BILLING.test(error) ? t("The quota or credit of this AI service is used up. Add credit there, or choose another model.") : /:free\b/i.test(error) ? t("This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.") : t("The AI service allows no more requests right now. Wait a few minutes, or choose another model."),
+    overloaded: t("The AI service is overloaded. Wait a few minutes, or choose another model."),
+    timeout: t("The AI service did not answer in time. Try again, or choose another model."),
+    model_unavailable: t("This model is not available for this request. Choose another model."),
+  }[info?.category];
+  if (!error) return plain || t("The request failed.");
+  return plain ? `${plain} (${String(error).replace(/\s+/g, " ").slice(0, 200)})` : error;
+}
+
 export class RunControl {
   /**
    * @param {object} o
@@ -194,7 +206,7 @@ export class RunControl {
   }
 
   /** One sentence for the person about how the run ended. */
-  message(reason, error = "") {
+  message(reason, error = "", info = null) {
     const l = this.limits;
     if (reason === "budget") {
       const what = { steps: t("{n} steps", { n: l.steps }), minutes: t("{n} minutes of work", { n: l.minutes }), tokens: t("{n} million tokens", { n: (l.tokens / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }) }), cost: t("{n} US dollars", { n: l.cost }) }[this.limit];
@@ -207,7 +219,7 @@ export class RunControl {
       incomplete: t("Some points are still open. Vibe did not get further by itself."),
       no_progress: t("Paused: the same step failed or repeated again and again."),
       stopped: t("Stopped."),
-      error: error || t("The request failed."),
+      error: explainError(error, info),
     }[reason] || "";
   }
 }

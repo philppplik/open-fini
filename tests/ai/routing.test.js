@@ -117,7 +117,9 @@ test("tool and vision compatibility skip targets", async () => {
   assert.equal(a.calls, 0);
   const img = { model: "x", messages: [{ role: "user", content: [{ type: "image", mime: "image/png", data: "AA" }] }] };
   const p2 = mk([T(a, "a", { capabilities: { vision: false } })]);
-  await assert.rejects(drain(p2, img), (e) => e instanceof RouteError && /cannot read images/.test(e.message));
+  assert.equal(textOf(await drain(p2, img)), "Hello from a", "alone, it goes on without the picture (model-limits.js)");
+  const c = prov("c");
+  assert.equal(textOf(await drain(mk([T(a, "a", { capabilities: { vision: false } }), T(c)]), img)), "Hello from c", "a model that sees is preferred");
 });
 
 test("context_length error switches only to a larger window", async () => {

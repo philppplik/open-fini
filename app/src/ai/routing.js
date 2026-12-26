@@ -237,10 +237,12 @@ export function createRoutedProvider(o) {
     const need = { tools: !!(request.tools && request.tools.length) && request.toolChoice !== "none", vision: hasImages(request) };
     const estimate = estimateRequestTokens(request);
     const note = (t, why) => skipped.push({ target: targetLabel(t), key: targetKey(t), skipped: why });
-    let usable = targets.filter((t) => {
+    // pictures: a model that sees them is preferred; when there is none, the text goes on without them (ai/model-limits.js)
+    const someoneSees = need.vision && targets.some((t) => t.capabilities?.vision !== false && !(need.tools && t.capabilities?.tools === false));
+    const usable = targets.filter((t) => {
       const c = t.capabilities || {};
       if (need.tools && c.tools === false) return note(t, "model has no tool support"), false;
-      if (need.vision && c.vision === false) return note(t, "model cannot read images"), false;
+      if (someoneSees && c.vision === false) return note(t, "model cannot read images"), false;
       if (c.contextWindow && estimate > c.contextWindow * 0.95) return note(t, "request exceeds its context window"), false;
       return true;
     });

@@ -17,6 +17,9 @@ All notable changes to OpenFini are documented here. The format follows
 - **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
 
 ### Fixed
+- **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
+  picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
+- When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.
 - **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
 - **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
   its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows

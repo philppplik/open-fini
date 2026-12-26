@@ -12812,5 +12812,16 @@
   "Pointer of the assistant": "Zeiger der KI",
   "Show while the assistant works": "Zeigen, während die KI arbeitet",
   "Color in": "Farbe am Anfang",
-  "Color out": "Farbe am Ende"
+  "Color out": "Farbe am Ende",
+  "{model} cannot see pictures. It works on with the text; your pictures stay in the chat.": "{model} kann keine Bilder sehen. Es arbeitet mit dem Text weiter, deine Bilder bleiben im Chat.",
+  "{model} takes only {n} tools at once. Vibe gives it the most important ones, and it can look for the others.": "{model} nimmt nur {n} Werkzeuge auf einmal. Vibe gibt ihm die wichtigsten, die anderen kann es suchen.",
+  "Choose another model": "Anderes Modell wählen",
+  "If you do not want to wait: stop, and choose another model.": "Wenn du nicht warten willst: Stoppe und wähle ein anderes Modell.",
+  "The AI service allows no more requests right now. Wait a few minutes, or choose another model.": "Der KI-Dienst lässt gerade keine weiteren Anfragen zu. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "The AI service did not answer in time. Try again, or choose another model.": "Der KI-Dienst hat nicht rechtzeitig geantwortet. Versuche es erneut oder wähle ein anderes Modell.",
+  "The AI service did not take the picture. Vibe works on with the text; your picture stays in the chat.": "Der KI-Dienst hat das Bild nicht angenommen. Vibe arbeitet mit dem Text weiter, dein Bild bleibt im Chat.",
+  "The AI service is overloaded. Wait a few minutes, or choose another model.": "Der KI-Dienst ist überlastet. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "The quota or credit of this AI service is used up. Add credit there, or choose another model.": "Das Kontingent oder Guthaben bei diesem KI-Dienst ist aufgebraucht. Lade es dort auf oder wähle ein anderes Modell.",
+  "This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.": "Dieses kostenlose Modell ist überlastet: Gerade nutzen es zu viele. Warte ein paar Minuten oder wähle ein anderes Modell.",
+  "This model is not available for this request. Choose another model.": "Dieses Modell ist für diese Anfrage nicht verfügbar. Wähle ein anderes Modell."
 }
