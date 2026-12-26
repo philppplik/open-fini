@@ -5,6 +5,8 @@
 //   Adapter  el(app)            the canvas element (marks are clipped to it; input there ends following)
 //            rects(app, place)  [{ left, top, width, height }] in window coordinates, [] when it is not on this page
 //            reveal(app, place) brings it into view without selecting anything; called only when it is not visible
+//            canvas?(app)       the one 2D canvas everything is drawn on, or
+//            els?(app, place, ids)  the elements of new things (ai-appear.js: they come in together with the pointer)
 //            camera?(app)       [what is shown, position and zoom]: the second part changing alone is the person moving
 // Every function may throw (a view can go away at any time); the live view treats that as "not on screen".
 import { pageBounds } from "../../core/transform.js";
@@ -21,6 +23,7 @@ const nodesOf = (place) => (place.ids || []).map((id) => place.doc.find(id)).fil
 /** Vector, Pixel and Layout share one canvas. */
 const page = {
   el: (app) => app.cv.stage,
+  canvas: (app) => app.cv.main,
   rects(app, place) {
     const o = app.cv.stage.getBoundingClientRect();
     return nodesOf(place).filter((n) => n._page === app.page).map((n) => {
@@ -56,6 +59,7 @@ const office = {
       const left = Math.min(...l.map((r) => r.left));
       return [{ left, top, width: Math.max(...l.map((r) => r.right)) - left, height: Math.max(...l.map((r) => r.bottom)) - top }];
     },
+    els: (app, place) => office.document.paras(app, place),
     reveal: (app, place) => office.document.paras(app, place)[0]?.scrollIntoView({ block: "center" }),
   },
   sheet: {
@@ -90,6 +94,7 @@ const office = {
       if (place.ids.includes(s.id)) return [rect(o)];
       return s.elements.filter((e) => place.ids.includes(e.id)).map((e) => ({ left: o.left + e.x * ui.scale, top: o.top + e.y * ui.scale, width: e.w * ui.scale, height: e.h * ui.scale }));
     },
+    els: (app, place, ids) => [...app.officeUI.canvas.querySelectorAll(".of-sl-el")].filter((x) => ids.has(x.dataset.id)),
     reveal(app, place) {
       const s = office.slides.slideOf(place);
       if (s && s.id !== app.officeUI.cur) app.officeUI.goTo(s.id);
@@ -97,6 +102,7 @@ const office = {
   },
   board: {
     el: (app) => app.officeUI.stage,
+    canvas: (app) => app.officeUI.stage.querySelector(".of-board__scene"),
     rects: (app, place) => (place.ids || []).map((id) => app.officeUI.rectOf(id)).filter(Boolean),
     reveal(app, place) {
       const id = place.ids?.find((x) => place.doc.office.model.elements[x]);
@@ -127,6 +133,7 @@ const proto = {
       return { left: o.left + p.x, top: o.top + p.y, width: b.w * ui.view.camera.zoom, height: b.h * ui.view.camera.zoom };
     });
   },
+  els: (app, place, ids) => [...ids].filter((id) => !ids.has(place.doc.office.model.nodes[id]?.parent)).map((id) => app.protoUI.view.elementOf(id)),
   reveal(app, place) {
     const ui = app.protoUI;
     const id = proto.ids(place)[0];

@@ -139,9 +139,11 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
   make it larger, or switch it off with the eye in the pill. It moves aside when you write below it or the assistant works
   there. Questions and approvals appear there too, even when it is switched off, and you can answer them on the spot.
 - **Pointer**: a second pointer with a few words travels to the control that belongs to an action (a tool, a panel, a layer row, a menu, a
-  file, a clip on the timeline), presses it, and goes on to the object on the canvas. At rest it floats a little, and a soft light runs
+  file, a clip on the timeline), presses it, and goes on to the object on the canvas. It leaves as soon as the assistant begins to write the step, and a new object
+  comes in together with it. Far ways are a short jump, and when several helpers work at the same time, each has a pointer with its own
+  color and name. At rest it floats a little, and a soft light runs
   over its words while the assistant thinks. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
-  selection stay with you. It shows real actions only. When they come fast it leaves some out, and the work never waits for it. With
+  selection stay with you. It shows real actions only. When they come fast it goes straight to the objects and leaves some out; the work never waits for it. With
   reduced motion or in energy saving mode it stands at the object at once. Switch it off with the eye in the pill.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board

@@ -1,19 +1,44 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { labelAt, path, pointAt } from "../../app/src/ui/vibe/ai-motion.js";
+import { labelAt, path, pointAt, sweep, timing } from "../../app/src/ui/vibe/ai-motion.js";
 import { selectorsOf, unwrap } from "../../app/src/ui/vibe/ai-anchors.js";
+import { freshOf } from "../../app/src/ui/vibe/places.js";
 import { doing } from "../../app/src/ui/vibe/now-text.js";
 
-test("the way: exact ends, a gentle curve, longer ways take longer but never long", () => {
-  const p = path([0, 0], [600, 0]);
+test("the way: exact ends, a gentle curve over the top", () => {
+  const p = path([0, 0], [600, 0], 200);
   assert.deepEqual([p.points[0], p.points.at(-1)], [[0, 0], [600, 0]]);
   assert.ok(p.points[12][1] < -20 && p.points[12][1] > -80, "over the top");
-  assert.ok(path([600, 0], [0, 0]).points[12][1] < -20, "also on the way back");
-  assert.ok(path([0, 0], [40, 0]).ms < p.ms && path([0, 0], [4000, 3000]).ms <= 720);
-  assert.ok(path([0, 0], [600, 0], 0.6).ms < p.ms, "in a hurry");
+  assert.ok(path([600, 0], [0, 0], 200).points[12][1] < -20, "also on the way back");
   assert.ok(p.points[1][0] < 5 && p.points[23][0] > 595, "slow at both ends");
   assert.deepEqual([pointAt(p, 0), pointAt(p, p.ms), pointAt(p, 9999)], [[0, 0], [600, 0], [600, 0]]);
-  assert.ok(path([5, 5], [5, 5]).points.every(([x, y]) => Math.abs(x - 5) + Math.abs(y - 5) < 1e-6), "nowhere to go");
+  assert.ok(path([5, 5], [5, 5], 100).points.every(([x, y]) => Math.abs(x - 5) + Math.abs(y - 5) < 1e-6), "nowhere to go");
+});
+
+test("the time of a trip: 120 to 250 ms by distance, shorter when it is late, a jump when it is far", () => {
+  const near = timing([0, 0], [10, 0]);
+  const wide = timing([0, 0], [600, 0]);
+  assert.ok(near.ms === 120 && wide.ms > near.ms && wide.ms <= 250 && !wide.jump);
+  assert.equal(timing([0, 0], [600, 0], 140).ms, 140);
+  assert.equal(timing([0, 0], [100, 0], -500).ms, 110, "never without a way");
+  assert.ok(timing([0, 0], [600, 0], 0).jump && timing([0, 0], [1200, 300]).jump && timing([0, 0], [10, 0], 300, true).jump, "late and wide, far, another canvas");
+});
+
+test("several things of one step: one way over them, line by line", () => {
+  const r = (left, top) => ({ left, top, width: 30, height: 30 });
+  assert.deepEqual(sweep([r(200, 0), r(0, 100), r(0, 2)]), [[16, 20], [216, 18], [16, 118]]);
+  assert.equal(sweep([]).length, 0);
+});
+
+test("what is new: only things that were not there, a longer document, nothing for a plain canvas", () => {
+  const doc = {};
+  const slides = (...ids) => ({ slides: [{ id: "s1", elements: ids.map((id) => ({ id })) }] });
+  const step = (before, after) => ({ parts: [{ doc, office: { before, after } }] });
+  assert.deepEqual([...freshOf(step(slides("a"), slides("a", "b")), { doc, ids: ["a", "b"] })], ["b"]);
+  assert.equal(freshOf(step(slides("a"), slides("a")), { doc, ids: ["a"] }), null);
+  assert.ok(freshOf(step({ blocks: [1] }, { blocks: [1, 2] }), { doc, blocks: [1, 2] }));
+  assert.equal(freshOf(step({ blocks: [1] }, { blocks: [2] }), { doc, blocks: [0, 1] }), null);
+  assert.equal(freshOf({ parts: [{ doc, ops: 1 }] }, { doc, ids: ["a"] }), null);
 });
 
 test("the words stay inside of the work area, whatever the pointer stands on", () => {

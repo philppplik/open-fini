@@ -2,6 +2,7 @@
 //
 //   placeOfStep(step, files, doc?) → Place | null     what a finished step changed (vibe/checkpoints.js)
 //   placeOfCall(name, input, doc) → Place | null      what a call that just started names in its arguments
+//   freshOf(step, place) → Set of ids | null            which of them are new (Office and Proto; the others need no answer)
 //   nameOf(doc, id) / pageOf(doc, id)                 what the person calls it, and the page it is on (null: only one)
 //
 // Place: { doc, ids?: string[], blocks?: [from, to], cells?: { sheet, r0, c0, r1, c1 }, file?: { path, from, to } }
@@ -56,6 +57,14 @@ export function placeOfStep(step, files, active = null) {
   }
   const ops = doc.history.entries.filter((e) => e.tag?.step === step.id).flatMap((e) => e.ops);
   return { doc, ids: touchedNodes(ops).map((n) => n.id) };
+}
+
+export function freshOf(step, place) {
+  const o = step.parts.find((p) => p.doc === place.doc)?.office;
+  if (!o) return null;
+  if (place.blocks) return (o.after.blocks?.length || 0) > (o.before.blocks?.length || 0) ? new Set(["blocks"]) : null;
+  const ids = (place.ids || []).filter((id) => !lookup({ office: { model: o.before } }, id));
+  return ids.length ? new Set(ids) : null;
 }
 
 function lookup(doc, id) {

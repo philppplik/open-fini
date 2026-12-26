@@ -117,6 +117,9 @@
 
 /* ---- the pointer of the assistant */
 .of-aicursor { position: fixed; top: 0; left: 0; z-index: 61; opacity: 0; pointer-events: none; transition: opacity 0.2s; contain: layout style; }
+.of-aicursor__arrow path { fill: var(--of-ai-tint, var(--of-accent)); stroke: var(--of-on-accent, #fff); }
+.of-aicursor[style*="--of-ai-tint"] { --of-on-accent: #fff; }
+.of-aicover { position: absolute; pointer-events: none; }
 .of-aicursor__float { display: flex; }
 /* at rest it floats a little; while the assistant thinks a soft light runs over the words */
 .of-aicursor.is-resting .of-aicursor__float { animation: of-aicursor-float 3.4s ease-in-out 0.4s infinite; }
@@ -124,11 +127,11 @@
 .of-aicursor.is-in { opacity: 1; }
 .of-aicursor.is-over { z-index: 950; }
 .of-aicursor__arrow { display: block; width: 20px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
-.of-aicursor__label { position: absolute; left: 0; top: 0; max-width: min(240px, calc(100vw - 24px)); padding: 2px 8px; border-radius: 9px; background: var(--of-accent); color: var(--of-on-accent, #fff); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; }
+.of-aicursor__label { position: absolute; left: 0; top: 0; max-width: min(240px, calc(100vw - 24px)); padding: 2px 8px; border-radius: 9px; background: var(--of-ai-tint, var(--of-accent)); color: var(--of-on-accent, #fff); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; }
 .of-aicursor__label[hidden] { display: none; }
 .of-aicursor.is-thinking .of-aicursor__label::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%); transform: translateX(-100%); animation: of-aicursor-shimmer 2.2s ease-in-out infinite; }
 @keyframes of-aicursor-shimmer { 60%, 100% { transform: translateX(100%); } }
-.of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-accent); opacity: 0; }
+.of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-ai-tint, var(--of-accent)); opacity: 0; }
 .of-aimarks.has-cursor .of-aimark span { display: none; }
 :is(.of-reduce-motion, .of-low-power) :is(.of-aicursor, .of-aicursor__float, .of-aicursor__label::after) { transition: none; animation: none !important; }
 :is(.of-reduce-motion, .of-low-power) .of-aihud.is-placed { transition: none; }

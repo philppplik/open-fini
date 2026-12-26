@@ -3,7 +3,7 @@
 // The model is a script in the page: it goes on only when the journey says so. Nothing leaves the machine.
 import { installState } from "./lib.mjs";
 
-/** window.sim: turns are { text?, thinking?, calls?, error? }; next() lets the model answer once. */
+/** window.sim: turns are { text?, thinking?, calls?, stream? (ms the arguments of a call take), lost? (name of a call whose arguments never come), error? }; next() lets the model answer once. */
 function model(turns) {
   return (async () => {
     const [{ getVibeHub }, { ProviderError }] = await Promise.all([import("/src/vibe/hub.js"), import("/src/ai/util.js")]);
@@ -27,6 +27,12 @@ function model(turns) {
         if (a.text) content.push({ type: "text", text: a.text });
         for (const [name, input] of a.calls || []) {
           const call = { id: `c${++n}`, name, input };
+          if (a.pause) await new Promise((r) => setTimeout(r, a.pause));
+          if (a.stream) {
+            yield { type: "tool_call_start", id: call.id, name };
+            await new Promise((r) => setTimeout(r, a.stream)); // the arguments arrive
+            if (a.lost === name) continue;
+          }
           yield { type: "tool_call", ...call };
           content.push({ type: "tool_use", ...call });
         }
@@ -293,7 +299,7 @@ const pointer = [["", { view: WIDE }], ["-dark", { view: WIDE, theme: "dark" }],
     await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
     const long = "Picture area with a very long name for a layer";
     await j.eval(model, [
-      { text: "I start with the picture area.", calls: [box(long, 560)] },
+      { text: "I start with the picture area.", calls: [box(long, 560)], stream: 450 },
       { calls: [["add_text", { text: "Summer market", x: 60, y: 60, fontSize: 48, name: "Headline" }]] },
       { calls: Array.from({ length: 8 }, (_, i) => box(`Dot ${i}`, 40 + i * 60, { y: 400, w: 30, h: 30 })) },
       { calls: [["ask_user", { question: "Which color?", options: ["Violet", "Green"] }]] },
@@ -324,8 +330,8 @@ const pointer = [["", { view: WIDE }], ["-dark", { view: WIDE, theme: "dark" }],
       const [a, b] = await j.eval(() => window.trips);
       const rect = await button("rect");
       j.ok(on(xy(a.to), rect), `first to the rectangle tool ${JSON.stringify([a, rect])}`);
-      j.ok(b && b.from === a.to.replace(/\.0px/g, ".0px") && !on(xy(b.to), rect), `then on to the object ${JSON.stringify(b)}`);
-      j.ok(a.props === "transform" && a.ms <= 720 && b.ms <= 720, "one short animation of the transform");
+      j.ok(b && !on(xy(b.to), rect), `then on to the object ${JSON.stringify(b)}`);
+      j.ok(/^transform(,offset)?$/.test(a.props) && a.ms <= 250 && b.ms <= 250, `one short animation of the transform ${JSON.stringify([a, b])}`);
       const [p, q, m] = [b.from, b.to, b.mid].map(xy);
       j.ok(Math.abs((q[0] - p[0]) * (m[1] - p[1]) - (q[1] - p[1]) * (m[0] - p[0])) / Math.hypot(q[0] - p[0], q[1] - p[1]) > 8, "on a curve");
     }
@@ -356,6 +362,124 @@ const pointer = [["", { view: WIDE }], ["-dark", { view: WIDE, theme: "dark" }],
     await j.until(() => !document.querySelector(".of-aicursor"), "the pointer to go", 15000);
   },
 }));
+
+// how far behind the work the pointer is, for 40 quick steps: all in one answer (the app has no time to paint in between),
+// one after the other without an early name, and one after the other with it (the arguments stream for a moment)
+const late = {
+  name: "vibe-pointer-late",
+  timeout: 120000,
+  options: { view: WIDE },
+  async run(j) {
+    await j.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await installState(j);
+    await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
+    let n = 0;
+    const dot = () => (n++, box(`Dot ${n}`, 40 + ((n * 7) % 12) * 60, { y: 40 + ((n * 5) % 9) * 60, w: 30, h: 30 }));
+    const list = (k, f) => Array.from({ length: k }, f);
+    await j.eval(model, [{ calls: [dot()] }, { calls: list(40, dot) }, ...list(40, () => ({ thinking: "Next.", calls: [dot()], pause: 250 })), ...list(40, () => ({ thinking: "Next.", calls: [dot()], stream: 250 })), { text: "Done." }]);
+    await j.eval(() => window.sim.hub.active.setOverrides({ approval: "auto", autonomy: "alone" }));
+    await j.eval(() => {
+      const { hub } = window.sim;
+      const list = (window.steps = []);
+      hub.steps.on("step", () => {
+        const s = { n: Infinity, t: performance.now(), there: null, seen: 0 };
+        queueMicrotask(() => (s.n = hub.live?.me.places || 0)); // the live view has counted it by then
+        requestAnimationFrame(() => setTimeout(() => (s.seen = performance.now()))); // painted: now the person can see it
+        list.push(s);
+      });
+      setInterval(() => {
+        for (const s of list) if (s.there === null && s.n <= hub.live?.cursor?.arrived) s.there = performance.now(); // there, or at a newer one
+      }, 4);
+    });
+    const run = async (turns) => {
+      await j.eval((k) => {
+        window.steps.length = 0;
+        for (let i = 0; i < k; i++) window.sim.next();
+      }, turns);
+      await j.until(() => window.steps.length === 40 && window.steps.every((s) => s.there !== null), "the pointer to be there", 60000);
+      const all = await j.eval(() => window.steps.map((s) => [s.there - s.t, Math.max(0, s.there - s.seen)]));
+      const sorted = [0, 1].map((i) => all.map((x) => Math.round(x[i])).sort((a, b) => a - b));
+      const text = ["change", "visible"].map((k, i) => `${k} ${sorted[i][20]} (90 %: ${sorted[i][36]}, most: ${sorted[i][39]})`).join(", ");
+      return { text, middle: sorted[0][20] };
+    };
+    await j.eval(() => window.sim.send("Many dots"));
+    await next(j);
+    await rest(j, "the first dot", ".of-aimark");
+    for (const [what, turns] of [["one answer", 1], ["no early name", 40], ["early name", 40]]) {
+      const { text, middle } = await run(turns);
+      console.log(`pointer behind the ${what}, ms after the`, text);
+      j.ok(middle < 700, `the pointer keeps up (${what}: ${text})`); // about 250 on a quiet computer; before 1.4.0-beta.4: 1700 and more
+    }
+    // new things come in with the pointer, and nothing of that stays
+    await j.until(() => !document.querySelector(".of-aicover"), "no cover to be left");
+  },
+};
+
+// a call that is announced and then does not come, or fails: no words of a step that never was
+const dropped = {
+  name: "vibe-pointer-dropped",
+  options: { view: WIDE },
+  async run(j) {
+    await j.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await installState(j);
+    await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
+    await j.eval(model, [{ calls: [box("Card", 60)] }, { calls: [box("Second", 180)], stream: 900 }, { calls: [box("Lost", 300), ["describe_page", {}]], stream: 900, lost: "add_shape" }, { calls: [["add_shape", { type: "nothing" }]], stream: 900 }, { calls: [["ask_user", { question: "Go on?", options: ["Yes", "No"] }]] }, { text: "Done." }]);
+    await j.eval(() => window.sim.hub.active.setOverrides({ approval: "auto", autonomy: "ask" }));
+    await j.eval(() => window.sim.send("Make a card"));
+    const words = () => document.querySelector(".of-aicursor.is-in .of-aicursor__label:not([hidden])")?.textContent || "";
+    const quietly = (what) => j.until(() => !/Placing/.test(document.querySelector(".of-aicursor.is-in .of-aicursor__label:not([hidden])")?.textContent || ""), what);
+    await next(j); // the pointer is loaded with the first step
+    await rest(j, "the card", ".of-aimark");
+    await new Promise((r) => setTimeout(r, 700)); // no quick steps: then it takes the way over the tool
+    await next(j);
+    await rest(j, "the tool, while the arguments still arrive", '.of-toolbox [data-tool="rect"]');
+    j.ok(/^Placing/.test(await j.eval(words)), "it says what is known");
+    j.equal(await j.eval(() => window.openfini.page.root.children.length), 1, "and nothing has happened yet");
+    await rest(j, "the object", ".of-aimark");
+    await new Promise((r) => setTimeout(r, 700));
+    await next(j);
+    await rest(j, "the tool again", '.of-toolbox [data-tool="rect"]');
+    await quietly("no words after the call was lost");
+    j.equal(await j.eval(() => window.openfini.page.root.children.length), 2, "the lost call did nothing");
+    await next(j);
+    await next(j);
+    await j.until(() => window.sim.hub.active.pendingAsks.length, "the question");
+    await quietly("no words after the call failed");
+    await j.eval(() => window.sim.hub.active.pendingAsks[0].resolve("Yes"));
+    await next(j);
+    await j.until(() => !window.sim.hub.active.running, "the end");
+  },
+};
+
+// several helpers at the same time: a pointer for each, with its own color and name, and one again when only one is left
+const helpers = {
+  name: "vibe-pointer-helpers",
+  options: { view: WIDE },
+  async run(j) {
+    await j.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await installState(j);
+    await j.eval(async () => void (await window.jt.tool("new_document", { name: "Flyer", width: 800, height: 600, studio: "vector" })));
+    const spawn = (role) => ["spawn_agent", { role, task: `Draw the ${role}`, tools: ["add_shape"] }];
+    const dots = Array.from({ length: 6 }, (_, i) => ({ calls: [box(`Dot ${i}`, 60 + i * 110, { y: 80 + (i % 2) * 300 })] }));
+    await j.eval(model, [{ calls: [spawn("Header"), spawn("Footer"), ["wait_agent", {}]] }, ...dots, { text: "Header is ready." }, { text: "Footer is ready." }, { text: "Done." }]);
+    await j.eval(() => window.sim.hub.active.setOverrides({ approval: "auto", autonomy: "alone" }));
+    await j.eval(() => window.sim.send("Two parts at once"));
+    await next(j);
+    const names = () => [...document.querySelectorAll(".of-aicursor.is-in")].map((c) => c.innerText).filter((x) => /^(Header|Footer): /.test(x));
+    for (let i = 0; i < 4; i++) {
+      await next(j);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await j.until((f) => new Function(`return (${f})()`)().length === 2, "a pointer for each helper", 15000, String(names));
+    await new Promise((r) => setTimeout(r, 500));
+    await j.shot("two");
+    const looks = await j.eval(() => [...document.querySelectorAll(".of-aicursor.is-in .of-aicursor__label")].map((l) => getComputedStyle(l).backgroundColor));
+    j.equal(new Set(looks).size, looks.length, "each has its own color");
+    for (let i = 0; i < 5; i++) await next(j);
+    await j.until(() => !window.sim.hub.active.running, "the end");
+    await j.until((f) => !new Function(`return (${f})()`)().length, "the helpers' pointers to go", 15000, String(names));
+  },
+};
 
 // the table of controls (ai-anchors.js) points at things that are really there
 const T1 = { type: "text", text: "Hi" };
@@ -400,4 +524,4 @@ const controls = Object.entries(CONTROLS).map(([studio, [make, calls]]) => ({
   },
 }));
 
-export const journeys = [...chat, ...elsewhere, ...pills, ...pointer, ...controls];
+export const journeys = [...chat, ...elsewhere, ...pills, ...pointer, late, dropped, helpers, ...controls];
