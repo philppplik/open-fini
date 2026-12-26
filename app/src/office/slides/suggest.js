@@ -227,12 +227,12 @@ export function suggest(deck, slideId) {
       return [deco({ x: rx + 8, y, w: rw - 8, h: i ? 2 : 6, fill: i ? faint : strong }), piece(p, size, t.text, { type: "text", x: rx, y: y + 8, w: rw, h: Math.round(rh - 14), style: { align: "left" } })];
     })]);
 
-    // from left to right along a line that runs off the slide
+    // from left to right along a line through the whole slide, the steps evenly over the width
     if (n >= 3 && c.paras.every((p) => p.length <= 90)) {
-      const cw = (W * 0.92 - x0) / n, y = Math.round(H * 0.42), size = partSize(c.paras, { w: cw - 12, h: H * 0.42 }, 28);
-      offer("timeline", N_("Timeline"), [...head(56, 0.06, 0.24), deco({ x: x0, y: y - 2, w: W - x0, h: 4, fill: faint }), ...c.paras.flatMap((p, i) => {
-        const x = Math.round(x0 + cw * i), d = i ? 24 : 36;
-        return [deco({ shape: "ellipse", x: x + 10, y: Math.round(y - d / 2), w: d, h: d, fill: i ? strong : second }), piece(p, size, t.text, { type: "text", x, y: y + 26, w: Math.round(cw - 12), h: Math.round(H * 0.94 - y - 26), style: { align: "left", valign: "top" } }, { headColor: strong })];
+      const cw = (W - x0) / n, y = Math.round(H * 0.42), size = partSize(c.paras, { w: cw - 12, h: H * 0.42 }, 28);
+      offer("timeline", N_("Timeline"), [...head(56, 0.06, 0.24), deco({ x: 0, y: y - 2, w: W, h: 4, fill: faint }), ...c.paras.flatMap((p, i) => {
+        const x = Math.round(x0 / 2 + cw * i + 6), d = i ? 24 : 36;
+        return [deco({ shape: "ellipse", x: Math.round(x + (cw - 12 - d) / 2), y: Math.round(y - d / 2), w: d, h: d, fill: i ? strong : second }), piece(p, size, t.text, { type: "text", x, y: y + 26, w: Math.round(cw - 12), h: Math.round(H * 0.94 - y - 26), style: { align: "center", valign: "top" } }, { headColor: strong })];
       })]);
     }
 

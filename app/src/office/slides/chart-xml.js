@@ -90,7 +90,7 @@ export function pptxChartXml(chart) {
   const legend = chart.options?.legend === "none" || (!pie && series.length < 2 && chart.options?.legend === "auto") ? "" : `<c:legend><c:legendPos val="${legendPos}"/><c:overlay val="0"/></c:legend>`;
   const title = chart.title ? `<c:title>${richText(chart.title)}<c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>` : '<c:autoTitleDeleted val="1"/>';
   const font = chart.options?.fontFamily ? `<a:latin typeface="${escAttr(chart.options.fontFamily)}"/>` : "";
-  const txPr = `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200">${chart.options?.textColor ? solidFill(chart.options.textColor) : ""}${font}</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`;
+  const txPr = `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1400">${chart.options?.textColor ? solidFill(chart.options.textColor) : ""}${font}</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`;
   return `${HEAD}<c:chartSpace ${C_NS}><c:roundedCorners val="0"/><c:chart>${title}<c:plotArea><c:layout/>${plot}${axes}</c:plotArea>${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${txPr}</c:chartSpace>`;
 }
 
@@ -157,7 +157,7 @@ export function odfChartXml(chart, { w = 480, h = 320 } = {}) {
   const list = pie ? series.slice(0, 1) : series;
   const stacked = /^stacked-/.test(chart.type), percent = chart.type === "percent-column";
   const styles = [`<style:style style:name="ch1" style:family="chart"><style:chart-properties chart:vertical="${/bar$/.test(chart.type) ? "true" : "false"}"${stacked ? ' chart:stacked="true"' : ""}${percent ? ' chart:percentage="true"' : ""} chart:three-dimensional="false"/></style:style>`];
-  styles.push(`<style:style style:name="chText" style:family="chart"><style:text-properties fo:font-size="12pt"${chart.options?.textColor ? ` fo:color="${chart.options.textColor}"` : ""}${chart.options?.fontFamily ? ` fo:font-family="${escAttr(chart.options.fontFamily)}"` : ""}/></style:style>`);
+  styles.push(`<style:style style:name="chText" style:family="chart"><style:text-properties fo:font-size="14pt"${chart.options?.textColor ? ` fo:color="${chart.options.textColor}"` : ""}${chart.options?.fontFamily ? ` fo:font-family="${escAttr(chart.options.fontFamily)}"` : ""}/></style:style>`);
   const series_ = list.map((s, i) => {
     const col = colName(i + 1);
     const name = `S${i}`;

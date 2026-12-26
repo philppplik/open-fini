@@ -6,6 +6,7 @@ import * as L from "../../app/src/office/slides/look.js";
 import { OfficeProject } from "../../app/src/core/office.js";
 import { slidesTools } from "../../app/src/vibe/tools/office-slides.js";
 import { groundsOf } from "../../app/src/office/slides/contrast.js";
+import { chartItems } from "../../app/src/office/slides/render.js";
 import * as O from "../../app/src/office/slides/objects.js";
 import { morphPairs } from "../../app/src/office/slides/transitions.js";
 import * as S from "../../app/src/office/slides/suggest.js";
@@ -258,4 +259,25 @@ test("suggestions with pictures: portraits, scrim and pictures up to the edge", 
   const full = ideas.find((x) => x.id === "picture-full").slide.elements;
   assert.ok(full.find((e) => e.part === "deco").gradient.stops[0].alpha < 0.5);
   for (const id of ["picture-right", "picture-left", "picture-bleed", "picture-top", "picture-round"]) assert.ok(ideas.some((x) => x.id === id), id);
+});
+
+test("a timeline spreads its steps over the width of the slide", () => {
+  for (const n of [3, 4, 6]) {
+    const r = M.addSlide(M.createDeck({ template: "blank" }), { layout: "title-content", text: { title: "Way", body: Array.from({ length: n }, (_, i) => `Step ${i + 1}: work`).join("\n") } });
+    const { elements } = S.suggest(r.deck, r.id).find((x) => x.id === "timeline").slide;
+    const at = elements.filter((e) => e.shape === "ellipse").map((e) => e.x + e.w / 2);
+    assert.equal(at.length, n);
+    assert.ok(Math.abs(at[0] - (960 - at.at(-1))) < 4, "as much room on the left as on the right");
+    assert.ok(at.at(-1) - at[0] > 960 * (1 - 1 / n) * 0.9, "the whole width is used");
+  }
+});
+
+test("chart labels are readable from the back of a room", () => {
+  const deck = M.createDeck({ template: "blank" });
+  const chart = { type: "column", data: { categories: ["A", "B"], series: [{ name: "S", values: [1, 2] }] } };
+  for (const [w, h] of [[566, 454], [380, 270], [864, 380]]) {
+    const e = M.normElement({ type: "chart", x: 0, y: 0, w, h, chart });
+    const sizes = chartItems(deck, e, () => 40).filter((x) => x.t === "text").flatMap((x) => x.runs.map((r) => r.font.size / M.PT));
+    assert.ok(sizes.length && Math.min(...sizes) >= 13.9, `${w} x ${h}: ${Math.min(...sizes)} pt`);
+  }
 });

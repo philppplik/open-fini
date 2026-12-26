@@ -35,6 +35,7 @@ import { keyBetween, isKey } from "../../collab/fractional.js";
 import { normalizeChart } from "../../engine/layout/chart-data.js";
 import { localeTag } from "../../i18n/index.js";
 import { animsOf, normAnims } from "./anim.js";
+import { baseFontSize } from "../../engine/layout/chart-render.js";
 import { SHAPES, normLook, normGradient, luma, mixColor, inkOn } from "./look.js";
 import { keepVisible } from "./contrast.js";
 export { SHAPES, shapePath, outline } from "./look.js";
@@ -878,7 +879,10 @@ export function spanSegments(text, spans, from = 0, to = text.length) {
 export function slideChart(deck, e) {
   const t = deck.theme;
   const dark = luma(t.bg) < 0.45;
-  return { ...e.chart, options: { ...e.chart.options, fontFamily: t.body, textColor: t.text, theme: dark ? "dark" : "light", palette: e.chart.options.palette === "default" ? [t.accent, t.accent2, "#64748b", "#10b981", "#ef4444", "#8b5cf6"] : e.chart.options.palette, background: null } };
+  // labels (0.9 of the base size) are readable from the back of a room: 14 pt, less only in a small chart
+  const label = Math.min(14 * PT, e.w / 14, e.h / 11);
+  const fontScale = Math.max(e.chart.options.fontScale || 1, label / (0.9 * baseFontSize(e.w, e.h)));
+  return { ...e.chart, options: { ...e.chart.options, fontScale, fontFamily: t.body, textColor: t.text, theme: dark ? "dark" : "light", palette: e.chart.options.palette === "default" ? [t.accent, t.accent2, "#64748b", "#10b981", "#ef4444", "#8b5cf6"] : e.chart.options.palette, background: null } };
 }
 /** Replaces a chart element's data snapshot (refresh from its spreadsheet). */
 export function setChartData(deck, slideId, elementId, chart) {
