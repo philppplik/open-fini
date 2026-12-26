@@ -82,7 +82,7 @@ export class PreviewPane extends Emitter {
     this.device = h("div.of-prev__device");
     this.dwrap = h("div.of-prev__dwrap", this.device);
     this.stage = h("div.of-prev__stage", this.dwrap);
-    this.empty = h("div.of-prev__empty.hidden", h("sl-icon", { name: "window" }), h("p", "This project has no pages yet."), h("p.of-hint", "Create an HTML file in the Explorer."));
+    this.empty = h("div.of-prev__empty.hidden", h("sl-icon", { name: "window" }), h("p", t("This project has no pages yet.")), h("p.of-hint", t("Create an HTML file in the Explorer.")));
     this.rulers = createRulers(this);
     this.bar = createViewportBar(this);
     this.body = h("div.of-prev__body", this.rulers.corner, this.rulers.h, this.rulers.v, this.stage);
@@ -180,7 +180,7 @@ export class PreviewPane extends Emitter {
     const lay = describeLayout(this.vw, this.vh || this.vhEff, this.metrics);
     this.layoutInfo = lay;
     const zoom = this.scale !== 1 ? ` · ${Math.round(this.scale * 100)}%` : "";
-    this.label.textContent = `${this.bp.label}${zoom} · ${lay.text}${lay.consistent ? "" : " ⚠"}`;
+    this.label.textContent = `${t(this.bp.label)}${zoom} · ${lay.text}${lay.consistent ? "" : " ⚠"}`;
     this.label.title = lay.consistent
       ? t("CSS pixels, independent of the zoom. Layout width is what 100%-wide boxes and media queries see.")
       : t("The preview frame reports different sizes than configured (self-check failed): {issues}", { issues: lay.issues.join(", ") });
@@ -390,7 +390,7 @@ export class PreviewPane extends Emitter {
       });
     } catch (err) {
       console.error(err);
-      this.app.toast(`Preview failed: ${err.message}`, "danger", 5000);
+      this.app.toast(t("Preview failed: {message}", { message: err.message }), "danger", 5000);
       return null;
     }
   }
@@ -420,7 +420,7 @@ export class PreviewPane extends Emitter {
     const { sandbox, srcdoc: html } = previewFrame(this.app, this.ws.doc, res.html, { sandbox: "allow-scripts allow-forms allow-modals allow-popups allow-downloads" });
     const frame = h("iframe.of-prev__frame", {
       sandbox,
-      title: "Website preview",
+      title: t("Website preview"),
       referrerpolicy: "no-referrer",
     });
     frame.style.visibility = "hidden";
@@ -563,11 +563,11 @@ export class PreviewPane extends Emitter {
    */
   probe(op, args = {}, timeoutMs = 3000) {
     return new Promise((resolve) => {
-      if (!this.current) return resolve({ error: "The preview shows no page." });
+      if (!this.current) return resolve({ error: t("The preview shows no page.") });
       const reqId = this.reqSeq++;
       const timer = setTimeout(() => {
         this.reqs.delete(reqId);
-        resolve({ error: "The preview did not answer (the page may still be loading)." });
+        resolve({ error: t("The preview did not answer (the page may still be loading).") });
       }, timeoutMs);
       this.reqs.set(reqId, (m) => {
         clearTimeout(timer);
@@ -796,7 +796,7 @@ export class PreviewPane extends Emitter {
         this.ws.openExternal(m.href);
         break;
       case "submit":
-        this.app.toast("Forms are not submitted in the preview.", "primary", 1800);
+        this.app.toast(t("Forms are not submitted in the preview."), "primary", 1800);
         break;
       case "measureInfo":
         // untrusted: the page's own scripts can post to the parent too, so everything is validated

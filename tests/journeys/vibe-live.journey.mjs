@@ -178,6 +178,7 @@ export const journeys = [
       }
       await j.until(markSeen, "the mark");
       j.ok(await j.until(pill, "the pill"), "the sentence");
+      j.ok(await j.eval(() => { const bar = document.querySelector(".of-proto-tools")?.getBoundingClientRect(); return !bar?.height || document.querySelector(".of-aipill").getBoundingClientRect().bottom <= bar.top; }), "the pill leaves the tools free");
       await j.shot(kind);
       await finish(j);
       const before = await j.eval(() => window.openfini.doc.history.index);

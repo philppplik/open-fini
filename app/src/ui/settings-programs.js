@@ -3,7 +3,7 @@
 // tools cannot reach them, and loosening one is confirmed in a native dialog. Every loosened control says in one plain
 // sentence what it exposes. Docs: docs/security.md ▸ "Programs and the terminal".
 import { h, empty } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, localeTag } from "../i18n/index.js";
 import { button } from "./controls.js";
 import { programsAvailable, call, savePolicy } from "../platform/programs.js";
 
@@ -63,23 +63,23 @@ export function programSettings(app) {
     mode.addEventListener("change", () => save({ approval: mode.value }));
     host.append(row(t("Commands of the assistant"), MODES[p.approval][1], mode, p.approval !== "always"));
     if (p.approval === "list") host.append(row(t("Commands without a question"), t("One per line. “npm test” also covers “npm test -- --watch”."), area(t("Commands without a question"), p.list, "list")));
-    if (p.approval === "once" && approved.length) host.append(row(t("Approved commands"), approved.slice(-20).join(" · "), button("Forget all", act(() => call("proc_approvals_clear")))));
+    if (p.approval === "once" && approved.length) host.append(row(t("Approved commands"), approved.slice(-20).join(" · "), button(t("Forget all"), act(() => call("proc_approvals_clear")))));
 
     const box = h("details.of-prog__more", { open: more }, h("summary", t("Variables, network and log")),
       toggle("filterEnv", t("Pass on only known environment variables"), t("Programs get the variables they need to work, not passwords or keys stored in others."), t("Every program can read all your environment variables, including passwords and keys stored there.")),
       p.filterEnv ? row(t("Further variables"), t("Names to pass on as well, one per line. Every program can read them."), area(t("Further variables"), p.env, "env")) : null,
       toggle("loopback", t("Development servers on this computer only"), t("A command that opens a port to your network is stopped. In your own terminal you are told instead."), t("Other devices in your network can open development servers and what they serve.")),
       toggle("log", t("Keep a log of programs"), t("Records on this device what ran, where, and whether you or the assistant started it. Values that look like secrets are hidden."), t("You cannot look up later which programs ran and who started them.")),
-      row(t("Log"), t("Changes of trust and of these settings are always recorded."), [button("Show…", () => showLog()), button("Clear", act(() => call("proc_log_clear")))]));
+      row(t("Log"), t("Changes of trust and of these settings are always recorded."), [button(t("Show…"), () => showLog()), button("Clear", act(() => call("proc_log_clear")))]));
     box.addEventListener("toggle", () => (more = box.open));
     host.append(box, h("p.of-hint", t("There is no sandbox: a program you allow can do everything you can. Only you can change these settings, never the assistant.")));
   }
 
   async function showLog() {
     const rows = await call("proc_log");
-    const text = rows.map((r) => [new Date(r.time).toLocaleString(), r.event, r.folder, r.detail].filter(Boolean).join("  ")).join("\n");
+    const text = rows.map((r) => [new Date(r.time).toLocaleString(localeTag()), r.event, r.folder, r.detail].filter(Boolean).join("  ")).join("\n");
     const { openDialog } = await import("./dialogs.js");
-    openDialog({ title: "Log of programs", width: 760, cls: "of-dlg-760", body: h("pre.of-diag__preview", { tabindex: 0 }, text || t("Nothing has run yet.")), buttons: [{ label: "Close", variant: "primary", onClick: (c) => c() }] });
+    openDialog({ title: t("Log of programs"), width: 760, cls: "of-dlg-760", body: h("pre.of-diag__preview", { tabindex: 0 }, text || t("Nothing has run yet.")), buttons: [{ label: "Close", variant: "primary", onClick: (c) => c() }] });
   }
 
   draw();

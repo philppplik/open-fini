@@ -236,10 +236,10 @@ export function createInspector(ui) {
       ta.dataset.sceneText = id;
       ta.addEventListener("input", () => upd({ text: { text: ta.value } }, "Edit Text"));
       const tx = (k) => () => clip().text[k];
-      const setT = (k) => (v) => upd({ text: { [k]: v } }, "Change Text Style");
+      const setT = (k) => (v) => upd({ text: { [k]: v } }, t("Change Text Style"));
       const font = h("input.of-scene-insp__text", { type: "text", value: c.text.font, list: "of-scene-fonts", "aria-label": t("Font") });
       font.addEventListener("change", () => setT("font")(font.value));
-      const anim = (k) => select({ get: () => clip().text.anim[k], set: (v) => upd({ text: { anim: { [k]: v } } }, "Change Text Animation"), options: M.TEXT_ANIMS.map((a) => ({ value: a, label: ANIM_LABEL[a] })) });
+      const anim = (k) => select({ get: () => clip().text.anim[k], set: (v) => upd({ text: { anim: { [k]: v } } }, t("Change Text Animation")), options: M.TEXT_ANIMS.map((a) => ({ value: a, label: ANIM_LABEL[a] })) });
       out.push(section(N_("Text"), ta,
         row("Font", font, select({ get: tx("weight"), set: (v) => setT("weight")(+v), options: [100, 200, 300, 400, 500, 600, 700, 800, 900], title: N_("Weight") })),
         h("div.of-scene-insp__btns",
@@ -268,7 +268,7 @@ export function createInspector(ui) {
         animRow(id, "Width", "shape.w", { min: 1, max: 16000 }),
         animRow(id, "Height", "shape.h", { min: 1, max: 16000 }),
         c.shape.fill ? animColor(id, "Fill", "shape.fill") : null,
-        row(c.shape.fill ? "Fill on" : "Fill", color({ get: sh("fill"), set: setS("fill"), none: true })),
+        row(c.shape.fill ? t("Fill on") : "Fill", color({ get: sh("fill"), set: setS("fill"), none: true })),
         row("Outline", color({ get: sh("stroke"), set: (v) => upd({ shape: { stroke: v, strokeW: v ? (typeof clip().shape.strokeW === "number" ? clip().shape.strokeW : 0) || 6 : clip().shape.strokeW } }), none: true })),
         animRow(id, "Outline width", "shape.strokeW", { min: 0, max: 400 }),
         c.shape.kind === "rect" ? animRow(id, "Corner radius", "shape.radius", { min: 0, max: 8000 }) : null,
@@ -299,14 +299,14 @@ export function createInspector(ui) {
         animRow(id, "Opacity", "opacity", { min: 0, max: 1, step: 1, unit: "%", scale: 100, slider: false }),
         animRow(id, "Anchor X", "ax", { step: 1 }),
         animRow(id, "Anchor Y", "ay", { step: 1 }),
-        row("Blend mode", select({ get: () => clip().blend, set: (v) => upd({ blend: v }, "Change Blend Mode"), options: M.BLEND_MODES.map((b) => ({ value: b, label: BLEND_LABEL[b] || b })) })),
+        row("Blend mode", select({ get: () => clip().blend, set: (v) => upd({ blend: v }, t("Change Blend Mode")), options: M.BLEND_MODES.map((b) => ({ value: b, label: BLEND_LABEL[b] || b })) })),
         row("Parent", select({ get: () => clip().parent || "", set: (v) => ui.setParent(v || null, [id]), options: [{ value: "", label: "None" }, ...M.clipList(m).filter((p) => p.type !== "audio" && p.id !== id && !parentCycle(m, id, p.id)).map((p) => ({ value: p.id, label: p.name || p.type }))], title: N_("Move, turn and scale with another layer (a null object, for example)") })),
         check(N_("Motion blur"), () => clip().mblur, () => ui.toggleMotionBlur([id]), N_("Blur the layer along its movement (180° shutter)")),
         h("div.of-scene-insp__btns",
           btn("Fit", () => ui.fitClip(id, "fit")),
           btn("Fill", () => ui.fitClip(id, "fill")),
           btn("Center", () => ui.setProps(id, { x: m.width / 2, y: m.height / 2 })),
-          btn(linked ? "Unlink scale" : "Link scale", () => {
+          btn(linked ? t("Unlink scale") : t("Link scale"), () => {
             ui.state.splitScale ||= new Set();
             if (linked) {
               ui.state.splitScale.add(id);
@@ -349,7 +349,7 @@ export function createInspector(ui) {
         c.mask ? null : h("p.of-scene-insp__hint", t("A mask shows only part of the layer; its edges and feather can be animated."))));
       const trans = (edge) => {
         const key = edge === "in" ? "tin" : "tout";
-        return row(edge === "in" ? "Transition in" : "Transition out",
+        return row(edge === "in" ? t("Transition in") : t("Transition out"),
           select({ get: () => clip()[key]?.type || "none", set: (v) => ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, edge, v === "none" ? null : v, clip()[key]?.dur || 0.5)), options: [{ value: "none", label: "None" }, ...M.TRANSITION_TYPES.map((x) => ({ value: x, label: TRANS_LABEL[x] }))] }),
           num({ get: () => clip()[key]?.dur || 0.5, set: (v) => clip()[key] && ui.commitSeq("Set Transition", M.setTransition(ui.seqModel(), id, edge, clip()[key].type, v)), min: 0.04, max: 30, step: 0.05, unit: "s" }));
       };

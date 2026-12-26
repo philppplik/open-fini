@@ -2,6 +2,7 @@
 // template. Every way ends in the consent dialog, and in a message that leads to the extension.
 import { platform } from "../../platform/index.js";
 import { t } from "../../i18n/index.js";
+import { activity } from "../../core/activity.js";
 import { promptDialog } from "../dialogs.js";
 import { consentDialog } from "./dialogs.js";
 
@@ -70,7 +71,7 @@ export async function installFromUrl(app, url) {
   const host = await hostOf(app);
   url ??= await promptDialog({ title: t("Install from a link"), label: t("Address of the extension (an .ofext file, https)"), ok: t("Download") });
   if (!url) return null;
-  return attempt(app, async () => installed(app, host, await host.install(await host.fetchPackage(url.trim()), consentDialog)));
+  return attempt(app, async () => installed(app, host, await host.install(await activity.run({ label: t("Downloading the extension…") }, () => host.fetchPackage(url.trim())), consentDialog)));
 }
 
 export async function newExtension(app) {

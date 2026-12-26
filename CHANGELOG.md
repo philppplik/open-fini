@@ -9,6 +9,32 @@ All notable changes to OpenFini are documented here. The format follows
 ### Added
 - **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
 - **Scene Studio: animated templates** ([guide](docs/scene-studio.md#templates)) on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+
+### Fixed
+- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+
+## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
+### Added
+- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*, [guide](docs/studios.md)): *New ▸ Beat* opens a beat that plays. Sixteen pads for mouse, touch, keyboard and MIDI, a step grid with chance, rolls and swing, ten drum kits and sixty patterns, all made by an engine of its own on your device without recorded samples. Hits can be recorded into the grid, a beat becomes a whole song with one click, and *Export* writes a WAV file. `ofini sound` describes and checks songs. Many parts are still missing, see *Known faults*.
+- **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
+- **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
+- The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
+- **Write while it works** ([user guide](docs/vibe-studio.md#writing-while-it-works)): Enter says it now, Ctrl+Enter afterwards; waiting messages can be edited, moved and deleted.
+- **The status bar says what the app is busy with** ([guide](docs/activity.md)): opening, saving, importing, exporting, rendering and downloads show a label, a bar, the time and *Cancel* where the work can be stopped, in every studio.
+- **Vibe works on long jobs by itself** ([user guide](docs/vibe-studio.md#long-runs)): a run no longer ends after 24 steps. It keeps a list of what must be true at the end, checks it against the document before it says "done", waits when the service is busy, and can be continued after a limit or after closing the app. Costs, deleting, messages and publishing still ask.
+- **Vibe asks when a wrong guess would cost much**, with short choices. When it works through alone, it notes the question and its assumption instead.
+- Messages you write while Vibe works reach it at the next step, or wait in a queue.
+- Web search without a key asks Wikipedia, Stack Overflow and Crossref. Pages are read only when the site's robots.txt allows it.
+- Vibe can point to a service, model or extension that would make something possible, with cost and privacy. It connects nothing by itself.
+- `ofini studios`: what each studio is for and how work moves between them.
+- **Settings are easier to find**: *Artificial intelligence*, *Code studio* and *Security and privacy* open into pages in the sidebar. The search
+  lists single settings, opens their page and highlights them. The last page is remembered, the arrow keys move through the list, and
+  small windows show the list first with a way back.
+- **Insert an answer into a document**: the "⋯" menu of an answer in Vibe puts it at the caret, with real headings, lists and tables. Pasted
+  text that contains Markdown stays as it is, and a message offers to format it.
 - **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
 - **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause, block and forget. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
 - **Agents cannot get around you**: questions start on *No* and show the real destination; *Pause* also stops what waits; files with keys stay closed, however their path is written; files that other programs run ask each time; a website that an agent changed has no internet in its preview and works on a copy of its data until you allow it; and your undo steps and versions are never replaced by an agent's ([details](docs/security.md#mcp-server-for-coding-agents)).
@@ -40,6 +66,8 @@ All notable changes to OpenFini are documented here. The format follows
 - **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
 
 ### Changed
+- World Studio: *Aurora Isle* is built beside the app instead of blocking it, and large scenes are prepared in short slices with a progress bar.
+- Vibe's tool calls fail less often: harmless mistakes (a number as text, another name for the same field) are corrected, and other errors show the corrected call. The assistant knows better which studio is for what, so 3D movement is made in World and not in Scene.
 - **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
 - For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
 - **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
@@ -47,7 +75,18 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
-- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+- Desktop app: *Dock Back* closes the window of a panel; it brought the panel back but left an empty window open. A reload no longer leaves old panel windows behind. Proven on Windows x64, not yet on Windows on ARM.
+- **German everywhere.** About 4,000 texts stayed English in the German interface: shortcuts, toolbox, layout, profiles, security, extensions and export dialogs, tool and effect names, context menus, history steps, import notes and errors. They are translated now. One word per thing: a flow in Proto is an *Ablauf*, a panel a *Bedienfeld*, and the app addresses you as *du* throughout. Dates, numbers and the search bar of the code editor follow the language too.
+- **New documents, pages, sheets and layers are named in your language** ("Seite 1", "Tabelle1", "Rechteck"). Existing files keep their names.
+- Longer German labels wrap instead of ending in "…" in the settings and on narrow windows.
+- `ofini world` exports with node materials took many minutes in the installed program; `--texture-size` makes smaller images much faster ([docs](docs/cli.md#world-scenes)).
+- Very long or crafted texts from an assistant or an agent can no longer stall the app while Markdown is recognized.
+- The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.
+- Stop also works while Vibe prepares a request, and a message sent during a run is no longer lost.
+- **Comments scroll with the page** in Document and Code: markers, highlights and the open comment lagged behind the text while scrolling.
+- **Text from an assistant no longer shows Markdown marks** in Document, Spreadsheet, Presentation and Whiteboard, such as "## Title",
+  "**bold**", "\n" or a fence around the text: they become headings, lists, tables, footnotes and formats. Code, "C#" or "5 * 3" stay.
+  Footnotes and pictures of inserted Markdown were lost or mixed up with existing ones.
 - Desktop builds can update themselves from this version on: update files are signed, and a beta finds the next stable release. A stable release without update files is no longer reported as a failed check ([docs](docs/updates.md#pre-releases)).
 - The voice bar covers nothing any more: the studio above makes room for it, so the message box and the place where the assistant is working stay visible, also in narrow windows ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app)).
 - **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
@@ -91,6 +130,16 @@ All notable changes to OpenFini are documented here. The format follows
 - Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
 - Mail merge: file names of single letters have no double spaces where a character is not allowed.
 - German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
+### Known faults
+
+- **Sound Studio (preview)**: no recording, no import of sound files, no mixer and no MP3 or FLAC; clips cannot be moved or cut in the timeline yet; the assistant has no tools for sound. Large songs take 31 to 39 seconds to export (three minutes, 24 tracks). If a pad is the very first click after a restart, its sound can come up to a quarter of a second late. The length of a repeating row and the solo of a row are not saved, and kit names keep the language in which the beat was made.
+- **World Studio to Scene Studio**: finished films have no glow or ambient occlusion and no transparency, and older versions of OpenFini drop the 3D clips when they open such a film. On graphics cards whose driver fault is not known yet, the first frames can have holes; a note asks you to look at them.
+- **`ofini world` exports** with node materials still take many minutes at the full texture size; `--texture-size 256` is much faster.
+- **Undo of single steps of the assistant** is gone after a restart, and it does not notice when other code still needs what a step had added.
+- **Talk to OpenFini**: Chrome, Edge and the Windows app usually send speech to an online service of the browser's maker; the bar says so. Things can be named by voice in Vector, Pixel and Layout only. Sound from another program can trigger a harmless command while *Keep listening* is on.
+- **Proto Studio**: SVG files have no inner shadows and no background blur, and the opacity of a picture fill works only when it is the only fill of a layer.
+- **Not tested**: Firefox and Safari, macOS and Linux in daily use, a real microphone, MIDI devices, screen readers, printing on paper, and runs of the assistant over hours with a paid AI service.
 
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 

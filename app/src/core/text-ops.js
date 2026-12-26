@@ -1,4 +1,5 @@
 // Creating and styling text frames/stories.
+import { t } from "../i18n/index.js";
 import { createNode, solid } from "./nodes.js";
 import { translate } from "./math.js";
 import { clone, uid } from "./util.js";
@@ -27,7 +28,7 @@ export function addTextNode(app, { text = "", x = 0, y = 0, w = null, h = null, 
     const storyId = doc.createStory(story);
     doc.stories[storyId].defaults = { char, para };
     node = createNode("text", {
-      name: text ? text.slice(0, 24) : "Text",
+      name: text ? text.slice(0, 24) : t("Text"),
       storyId,
       w,
       h,

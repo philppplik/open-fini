@@ -72,7 +72,7 @@ export function designTools(app, ctx) {
       };
     }, { readOnly: true }),
 
-    tool("new_document", "Creates a new document and opens it. Pixel documents start with an empty pixel layer; use studio 'code' for websites (then use create_website).", {
+    tool("new_document", "Creates a new design document (Vector, Pixel or Layout: one document that all three studios can edit) and opens it. Pixel documents start with an empty pixel layer. For anything else use its own tool: create_website (website), office_new (text, spreadsheet, slides, whiteboard), scene_new (video), world_new (3D), proto_new (interface design).", {
       name: S.str("Document name"),
       width: S.num("Width in px", { minimum: 1, maximum: 16000 }),
       height: S.num("Height in px", { minimum: 1, maximum: 16000 }),

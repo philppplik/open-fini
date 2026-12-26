@@ -1,0 +1,34 @@
+# The native engines of OpenFini (docs/adr/0044-sound-engine.md, docs/concepts/optimization-native-engines.md).
+# crates/ holds plain Rust without input or output, wasm/ the thin wrappers that become app/vendor/engines/*.wasm.
+[workspace]
+resolver = "3"
+members = ["crates/of-sound-dsp", "crates/of-sound", "wasm/of-sound-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/philppplik/open-fini"
+publish = false
+
+[workspace.dependencies]
+of-sound-dsp = { path = "crates/of-sound-dsp" }
+of-sound = { path = "crates/of-sound" }
+# Without the "arch" feature every function is plain Rust, so all systems compute the same bits.
+libm = { version = "0.2", default-features = false }
+
+[workspace.lints.clippy]
+disallowed_methods = "deny"
+# several arrays run side by side in most loops of signal processing
+needless_range_loop = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# tests of the sound run through seconds of audio
+[profile.dev]
+opt-level = 2

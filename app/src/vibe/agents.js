@@ -18,7 +18,7 @@
 export const MAX_DEPTH = 2;
 const AGENT_TOOLS = ["spawn_agent", "wait_agent", "list_agents", "cancel_agent"];
 // children work autonomously: no questions to the user, no new persistent tools or memories, no skill creation
-const CHILD_EXCLUDED = new Set(["ask_user", "propose_plan", "create_app", "create_tool", "remember", "create_skill", "install_extension_from_url", "create_extension", "plan_work", "work_task"]);
+const CHILD_EXCLUDED = new Set(["ask_user", "task_ledger", "suggest_capability", "propose_plan", "create_app", "create_tool", "remember", "create_skill", "install_extension_from_url", "create_extension", "plan_work", "work_task"]);
 
 /** Named tool sets a parent can grant (combined with explicit tool names). */
 export const TOOLSETS = {
@@ -125,6 +125,7 @@ export class AgentManager {
    * @param {(ev:object)=>void} [o.onEvent] agent_status / agent_event notifications
    * @param {(req:object)=>Promise<boolean>} [o.approve] bubbles a child's approval to the parent chat
    * @param {(agent:object, tools:object[])=>object[]} [o.toolsFor] lets the session bind per-agent tools (lock owner, nested agent tools)
+   * @param {(agent:object)=>object} [o.runOptions] more options for the child's loop (waiting for the network, compaction)
    * @param {object} [o.budget] shared budget object (children of children share their root's budget)
    */
   constructor(o) {
@@ -132,8 +133,8 @@ export class AgentManager {
     this.depth = o.depth ?? 0;
     const s = o.settings || {};
     this.maxConcurrent = Math.max(1, s.maxConcurrent ?? 3);
-    this.maxSteps = Math.max(1, s.maxSteps ?? 16);
-    this.budget = o.budget || { steps: 0, tokens: 0, maxSteps: s.budgetSteps ?? 80, maxTokens: s.budgetTokens ?? 400000 };
+    this.maxSteps = Math.max(1, s.maxSteps ?? 40);
+    this.budget = o.budget || { steps: 0, tokens: 0, maxSteps: s.budgetSteps ?? 400, maxTokens: s.budgetTokens ?? 6000000 };
     this.agents = new Map();
     this.queue = [];
     this.seq = 0;
@@ -207,15 +208,19 @@ export class AgentManager {
     const tools = this.o.toolsFor ? this.o.toolsFor(a, a.tools) : a.tools;
     const pid = (x) => `${a.id}:${x}`;
     const guide = await this.#guide(a);
+    const limit = Math.min(a.maxSteps, remaining);
     let res;
     try {
       res = await this.o.runAgent({
+        ...this.o.runOptions?.(a),
+        // the last step is for the report: work that is cut off without one is lost for the parent
+        beforeStep: ({ step }) => (step === limit && limit > 2 ? { say: "[Vibe check] This is your last step. Do not call a tool. Report what is done (ids, files) and exactly what is still open." } : null),
         provider: this.o.provider,
         model: this.o.model,
         system: childSystem({ role: a.role, task: a.task, constraints: a.constraints, depth: a.depth, guide }),
         messages: [{ role: "user", content: a.task }],
         tools,
-        maxSteps: Math.min(a.maxSteps, remaining),
+        maxSteps: limit,
         signal: a.ctl.signal,
         toolContext: { owner: a.id, agent: a },
         approve: (call) => (this.o.approve ? this.o.approve({ ...call, id: pid(call.id), agent: { id: a.id, role: a.role } }) : false),
@@ -254,9 +259,12 @@ export class AgentManager {
     a.unlink?.();
     const summary = lastText(res.messages || []) || (res.error ? `Failed: ${res.error}` : "The agent finished without a summary.");
     a.status = a.cancelReason ? "cancelled" : res.stopReason === "error" ? "error" : res.stopReason === "aborted" ? "cancelled" : "done";
-    if (res.stopReason === "max_steps") a.note = "Stopped at its step limit; the task may be incomplete.";
+    if (a.status === "done" && (res.stopReason === "max_steps" || res.stopReason === "no_progress" || (a.steps >= limit && limit > 2))) {
+      a.note = res.stopReason === "no_progress" ? "It went in circles and was ended; the task is incomplete." : "Stopped at its step limit; the task may be incomplete.";
+      a.incomplete = true;
+    }
     a.error = a.cancelReason || res.error || undefined;
-    a.result = { id: a.id, role: a.role, status: a.status, summary, artifacts: collectArtifacts(a.calls), steps: a.steps, usage: a.usage, ms: a.ended - a.started, ...(a.note ? { note: a.note } : {}), ...(a.error ? { error: a.error } : {}) };
+    a.result = { id: a.id, role: a.role, status: a.status, summary, artifacts: collectArtifacts(a.calls), steps: a.steps, usage: a.usage, ms: a.ended - a.started, ...(a.note ? { note: a.note, incomplete: true } : {}), ...(a.error ? { error: a.error } : {}) };
     this.#emit({ type: "agent_status", agent: this.#public(a) });
     a.resolveDone(a.result);
     this.#pump();
@@ -267,7 +275,7 @@ export class AgentManager {
    * @param {string[]} [ids]
    * @param {{timeoutMs?:number, signal?:AbortSignal}} [o]
    */
-  async wait(ids, { timeoutMs = 600000, signal } = {}) {
+  async wait(ids, { timeoutMs = 600000, signal, interrupt } = {}) {
     const list = ids?.length ? ids.map((id) => this.agents.get(id) || null) : [...this.agents.values()];
     const unknown = ids?.filter((id) => !this.agents.has(id)) || [];
     if (unknown.length) throw new Error(`Unknown agent id(s): ${unknown.join(", ")}. Known: ${[...this.agents.keys()].join(", ") || "none"}.`);
@@ -275,9 +283,9 @@ export class AgentManager {
     const timeout = new Promise((r) => (timer = setTimeout(() => r("timeout"), timeoutMs)));
     const aborted = new Promise((r) => signal?.addEventListener("abort", () => r("aborted"), { once: true }));
     const all = Promise.all(list.map((a) => a.done));
-    const r = await Promise.race([all, timeout, aborted]);
+    const r = await Promise.race([all, timeout, aborted, ...(interrupt ? [interrupt.then(() => "message")] : [])]);
     clearTimeout(timer);
-    if (r === "timeout" || r === "aborted") return list.map((a) => a.result || { id: a.id, role: a.role, status: a.status, summary: r === "timeout" ? "Still running (wait timed out)." : "Waiting was stopped." });
+    if (typeof r === "string") return list.map((a) => a.result || { id: a.id, role: a.role, status: a.status, summary: { timeout: "Still running (wait timed out).", message: "Still running. The user wrote something: read it first, then wait again or cancel what is no longer wanted." }[r] || "Waiting was stopped." });
     return r;
   }
 

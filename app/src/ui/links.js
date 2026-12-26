@@ -1,5 +1,6 @@
 // One place where links leave OpenFini for the user's browser or mail program. It honors the "Ask before opening links
 // in your browser" setting (prefs.confirmExternal) and refuses anything but http(s), mailto and tel.
+import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { confirmDialog } from "./dialogs.js";
 import { log } from "../core/log.js";
@@ -27,7 +28,7 @@ export async function openLink(href, { app = globalThis.openfini, confirmed = fa
   }
   if (!confirmed && app?.prefs?.confirmExternal !== false) {
     const shown = url.length > 160 ? `${url.slice(0, 160)}…` : url;
-    const ok = await confirmDialog({ title: "Open link", message: `Open ${shown} in your browser?`, ok: "Open" });
+    const ok = await confirmDialog({ title: "Open link", message: t("Open {shown} in your browser?", { shown }), ok: "Open" });
     if (!ok) return false;
   }
   try {
@@ -35,7 +36,7 @@ export async function openLink(href, { app = globalThis.openfini, confirmed = fa
     return true;
   } catch (err) {
     log.warn("links", "Could not open a link", err);
-    app?.toast?.("The link could not be opened.", "warning", 3000);
+    app?.toast?.(t("The link could not be opened."), "warning", 3000);
     return false;
   }
 }

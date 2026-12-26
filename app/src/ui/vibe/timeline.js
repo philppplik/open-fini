@@ -3,6 +3,7 @@
 //   run   = one user request: plan, entries, usage, duration, the session runs it can undo
 //   entry = tool call | approval | error | retry
 // The UI (panel-activity.js) renders it and `run-log.js` feeds it from a VibeSession.
+import { t, localeTag } from "../../i18n/index.js";
 import { toolTitle, summarizeArgs, isReadTool, endStatus, touchedBy, resultPreview, formatDuration } from "./tool-format.js";
 
 export const FILTERS = ["all", "changes", "errors"];
@@ -81,13 +82,13 @@ export class Timeline {
         run.usage.reported = true;
         break;
       case "retry":
-        run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "retry", at: this.now(), attempt: ev.attempt, text: `Provider busy, retry ${ev.attempt}${ev.status ? ` (HTTP ${ev.status})` : ""}`, detail: ev.error ? String(ev.error).slice(0, 200) : "" });
+        run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "retry", at: this.now(), attempt: ev.attempt, text: `${t("Provider busy, retry {attempt}", { attempt: ev.attempt })}${ev.status ? ` (HTTP ${ev.status})` : ""}`, detail: ev.error ? String(ev.error).slice(0, 200) : "" });
         break;
       case "route_fallback":
         run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "fallback", at: this.now(), text: ev.text, detail: ev.reason ? String(ev.reason).slice(0, 200) : "" });
         break;
       case "route_retry":
-        run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "retry", at: this.now(), attempt: ev.attempt, text: `Retrying ${ev.target} in ${Math.max(1, Math.round((ev.delayMs || 0) / 1000))} s`, detail: ev.reason ? String(ev.reason).slice(0, 200) : "" });
+        run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "retry", at: this.now(), attempt: ev.attempt, text: t("Retrying {target} in {delayMs} s", { target: ev.target, delayMs: Math.max(1, Math.round((ev.delayMs || 0) / 1000)) }), detail: ev.reason ? String(ev.reason).slice(0, 200) : "" });
         break;
       default:
         return;
@@ -100,7 +101,7 @@ export class Timeline {
     const run = this.#run();
     const tool = this.#tool(req.id);
     if (tool && tool.status === "running") tool.status = "awaiting";
-    run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "approval", toolId: req.id, name: req.name, at: this.now(), text: req.reason || `Allow ${toolTitle(req.name)}?`, decision: null });
+    run.entries.push({ id: `${run.id}.${run.entries.length + 1}`, kind: "approval", toolId: req.id, name: req.name, at: this.now(), text: req.reason || t("Allow {name}?", { name: toolTitle(req.name) }), decision: null });
     this.#changed();
   }
   approvalDecided(toolId, ok) {
@@ -216,14 +217,14 @@ export function undoPlan(runs, sessionRuns) {
   return out;
 }
 
-const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour12: false });
+const clock = (t) => new Date(t).toLocaleTimeString(localeTag(), { hour12: false });
 
 /** Plain-text log for "Copy log". */
 export function formatLog(runs, filter = "all") {
   const lines = [];
   for (const run of runs) {
     const dur = formatDuration((run.endedAt ?? Date.now()) - run.startedAt);
-    const usage = run.usage.reported ? `, ${run.usage.input.toLocaleString("en-US")} tokens in / ${run.usage.output.toLocaleString("en-US")} out` : "";
+    const usage = run.usage.reported ? `, ${run.usage.input.toLocaleString(localeTag())} tokens in / ${run.usage.output.toLocaleString(localeTag())} out` : "";
     lines.push(`# ${clock(run.startedAt)} “${run.title}” — ${run.status}, ${dur}, ${run.steps || 1} step${run.steps === 1 ? "" : "s"}${usage}`);
     for (const s of run.plan) lines.push(`  plan [${s.status}] ${s.text}`);
     for (const e of visibleEntries(run, filter)) {

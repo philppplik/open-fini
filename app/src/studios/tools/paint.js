@@ -234,7 +234,7 @@ export class GradientTool extends Tool {
       [
         { value: "linear", label: "Linear", icon: "grad-linear", lib: "of" },
         { value: "radial", label: "Radial", icon: "grad-radial", lib: "of" },
-        { value: "conic", label: "Conical", icon: "grad-conic", lib: "of" },
+        { value: "conic", label: t("Conical"), icon: "grad-conic", lib: "of" },
       ],
       type,
       (t) => {

@@ -3,6 +3,7 @@
 // and checksum, delete). Logic: ../../vibe/speech.js (pure) and ../../vibe/speech-runtime.js. docs/vibe-voice.md.
 import { h, empty, formatBytes } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
+import { activity } from "../../core/activity.js";
 import { vibeStore } from "../../vibe/store.js";
 import { confirmDialog } from "../dialogs.js";
 import { iconEl } from "../toolbox.js";
@@ -131,10 +132,12 @@ export function createVoicePanel(vs) {
     downloads.set(m.id, { pct: 0, ctl });
     render();
     let last = 0;
+    const busy = activity.begin({ label: t("Downloading {name}…", { name: label(m) }), cancel: () => ctl.abort(new Error(t("Download cancelled."))) });
     try {
       await R.downloadModel(app, m.id, { signal: ctl.signal, onProgress: (d, total) => {
         const pct = Math.floor((d / total) * 100);
         downloads.get(m.id).pct = pct;
+        busy.update({ progress: d / total });
         if (pct !== last) {
           last = pct;
           const b = el.querySelector(`input[aria-label="${CSS.escape(t("Use {model}", { model: label(m) }))}"]`)?.closest(".of-vmem__item")?.querySelector(".of-vmem__acts button");
@@ -146,6 +149,7 @@ export function createVoicePanel(vs) {
     } catch (err) {
       app.toast(err.message || String(err), "danger", 5000);
     } finally {
+      busy.end();
       downloads.delete(m.id);
       render();
     }

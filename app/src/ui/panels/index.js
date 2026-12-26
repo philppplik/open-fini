@@ -22,7 +22,7 @@ const lazyPanel = (loader) => (app) => {
       el.classList.remove("of-panel--loading");
       inst.show?.();
     })
-    .catch((err) => el.replaceChildren(h("div.of-empty", `This panel could not be loaded: ${err.message}`)));
+    .catch((err) => el.replaceChildren(h("div.of-empty", t("This panel could not be loaded: {message}", { message: err.message }))));
   return { el, show: () => inst?.show?.() };
 };
 
