@@ -186,7 +186,7 @@ export const isRichShape = (s) => !!(s.kind === "path" || s.kind === "arc" || s.
 
 /** A shape of any kind centered on the origin. `picture` fills it (s.pic). */
 export function drawRichShape(ctx, s, picture) {
-  if (s.kind === "chart") return drawChart(ctx, s, { font: (weight, size) => `${weight} ${size}px ${FALLBACK}` });
+  if (s.kind === "chart") return drawChart(ctx, s, { font: (weight, size) => `${weight} ${size}px ${s.chart.font ? `"${String(s.chart.font).replace(/["\\]/g, "")}", ` : ""}${FALLBACK}` });
   const subs = shapeSubs(s);
   const paint = s.fill && s.fill2 ? gradient(ctx, s.fill, s.fill2, s.ang ?? 90, s.w, s.h, s.grad === "radial") : s.fill;
   ctx.lineJoin = s.cap ? "miter" : "round";

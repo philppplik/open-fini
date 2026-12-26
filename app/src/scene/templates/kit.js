@@ -13,6 +13,7 @@
 // Invariant: pure and deterministic (ids are counted, not random), so the same input gives the same composition.
 import { normalizeClip } from "../model.js";
 import { inkOn, mixColor } from "../controls.js";
+import { styleOf } from "./styles.js";
 import { chartRows, normControls } from "../extras.js";
 import { normTable, pickValue } from "../table.js";
 
@@ -46,6 +47,10 @@ class Ref {
   line(n) {
     return new Ref(this.ctl, String(this.val).split("\n")[n] ?? "", { line: n });
   }
+  /** `text` when line n has words, else nothing: numbers and marks beside a list. */
+  mark(n, text) {
+    return new Ref(this.ctl, String(this.val).split("\n")[n] ? text : "", { line: n, give: text });
+  }
   /** One letter: column c of line r. */
   cell(r, c) {
     return new Ref(this.ctl, [...(String(this.val).split("\n")[r] ?? "")][c] ?? "", { line: r, ch: c });
@@ -70,8 +75,9 @@ class Ref {
 
 const CLIP_KEYS = new Set(["x", "y", "sx", "sy", "rot", "opacity", "ax", "ay", "pin", "stick", "hug", "rep", "matte", "mp", "mask", "parent", "beh", "blend", "mblur", "effects", "tin", "tout", "off", "name", "vals", "st", "in", "speed", "remap", "collapse"]);
 
-export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fps = 30, u = Math.min(w, h) / 1080 }) {
+export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fps = 30, u = Math.min(w, h) / 1080, style = "night", brand = null }) {
   const controls = [];
+  let styled = false;
   const targets = new Map();
   const layers = [];
   let n = 0;
@@ -129,7 +135,10 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
     return cid;
   }
 
+  const look = styleOf(style, brand);
   const S = {
+    style: look,
+    logo: brand?.logo || "",
     W: w,
     H: h,
     u,
@@ -148,10 +157,12 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
     bool: (cid, label, def = true) => control("bool", cid, label, def),
     data: (cid, label, def) => control("data", cid, label, chartRows(def)),
     table: (cid, label, cols, rows) => control("table", cid, label, normTable({ cols, rows })),
-    media: (cid, label) => control("media", cid, label, ""),
+    media: (cid, label, def = "") => control("media", cid, label, def),
+    /** The template follows the style: it takes its colors and its headline from S.style. */
+    follow: () => (styled = true),
     choice: (cid, label, def, options) => control("choice", cid, label, def, { options }),
     /** Text; `track` is the letter spacing in ems. */
-    text: (text, { track = 0, size = 60, ...p } = {}) => add("text", { text, size, tracking: size * track, lineHeight: 1.05, weight: 600, ...p }, "text"),
+    text: (text, { track = 0, size = 60, ...p } = {}) => add("text", { text, size, tracking: size * track, lineHeight: 1.05, weight: 600, ...(look.font ? { font: look.font } : {}), ...p }, "text"),
     shape: (kind, p = {}) => add("shape", { kind, ...p }, "shape"),
     rect: (p = {}) => add("shape", { kind: "rect", ...p }, "shape"),
     circle: (d, p = {}) => add("shape", { kind: "ellipse", w: d, h: d, ...p }, "shape"),
@@ -192,6 +203,7 @@ export function stage({ id, name, w, h, lang = "en", dur = 6, stretch = null, fp
         controls: normControls(controls.filter((c) => targets.get(c.id).length).map((c) => ({ ...c, targets: targets.get(c.id) }))),
         ...(stretch ? { stretch: { a: stretch[0], b: stretch[1] } } : {}),
         tpl: id,
+        ...(styled ? { style: look.id } : {}),
       };
     },
   };

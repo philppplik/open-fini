@@ -5,7 +5,7 @@
 //   comp.controls [{ id, label, type, targets: [[clip id, path, options?]], def }]     path "text.text", "color",
 //     "shape.fill", "shape.chart.data", "off", "vals.<id>" (a control of a nested composition) …
 //     options: k, b (number × k + b), inv (bool), map { choice: value }, line / word (the n-th line or word of a text),
-//     line + ch (one letter of a line),
+//     line + give (this text when the line is not empty), line + ch (one letter of a line),
 //     pick + col (last, first, change, max, min, sum, name, from, to: one value of a table, scene/table.js),
 //     mix + k (color mixed with another), with + k (mixed with
 //     the color of another control), on: true (black or white, whichever reads better on the color)
@@ -36,6 +36,7 @@ function targetValue(ctl, value, o, old, now, before) {
   if (ctl.type === "text") {
     const line = o?.line !== undefined ? String(value).split("\n")[o.line] ?? "" : "";
     if (o?.ch !== undefined) return [...line][o.ch] ?? "";
+    if (o?.give !== undefined) return line ? o.give : "";
     if (o?.line !== undefined) return line;
     if (o?.word !== undefined) return String(value).split(/\s+/).filter(Boolean)[o.word] ?? "";
     return String(value);

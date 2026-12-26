@@ -40,13 +40,16 @@ export function drawPlot(ctx, s, { font }) {
   const L = -W / 2;
   const T = -H / 2;
   const size = k.size ?? 28;
-  const small = size * 0.82;
+  // nothing is smaller than `least`: the template sets it from the height of the picture
+  const least = k.least || 0;
+  const small = Math.max(size * 0.84, least);
   const ink = k.ink || "#ffffff";
   const main = s.fill || PLOT_COLORS[0];
   const loc = k.loc || "en";
-  const up = k.up || "#19b37d";
-  const down = k.down || "#f0596a";
   const paper = k.paper || (inkOn(ink) === "#ffffff" ? "#ffffff" : "#101418");
+  // whether a rise is good news decides the colors; the sign and the arrow always tell the direction
+  const [good, bad] = [k.up || "#19b37d", k.down || "#f0596a"];
+  const [up, down] = k.rise === "bad" ? [bad, good] : k.rise === "neutral" ? [mixColor(paper, ink, 0.7), mixColor(paper, ink, 0.42)] : [good, bad];
   const ser = cols.slice(1).map((_, i) => i + 1);
   const color = (i) => k.pal?.[i % k.pal.length] || (i === 0 ? main : PLOT_COLORS[i % PLOT_COLORS.length]);
   const biggest = rows.reduce((a, r) => r.slice(1).reduce((b, v) => Math.max(b, Math.abs(v ?? 0)), a), 0);
@@ -61,7 +64,7 @@ export function drawPlot(ctx, s, { font }) {
   const text = (str, x, y, { align = "center", weight = 500, a = 1, sz = size, max = Infinity, fill = ink, halo = false } = {}) => {
     if (a <= 0.01 || str === "") return 0;
     const w = width(str, weight, sz);
-    const f = w > max ? Math.max(0.3, max / w) : 1;
+    const f = w > max ? Math.max(Math.min(1, (least || sz * 0.3) / sz), max / w) : 1;
     ctx.save();
     ctx.globalAlpha *= a;
     ctx.fillStyle = fill;
@@ -69,10 +72,9 @@ export function drawPlot(ctx, s, { font }) {
     ctx.textBaseline = "alphabetic";
     ctx.font = font(weight, sz * f);
     if (halo) {
-      ctx.strokeStyle = paper;
-      ctx.lineWidth = sz * 0.55;
-      ctx.lineJoin = "round";
-      ctx.strokeText(str, x, y);
+      ctx.fillStyle = paper;
+      ctx.fillRect(x - (w * f) / 2 - sz * 0.22, y - sz * 0.92, w * f + sz * 0.44, sz * 1.2);
+      ctx.fillStyle = ink;
     }
     ctx.fillText(str, x, y);
     ctx.restore();
@@ -80,13 +82,25 @@ export function drawPlot(ctx, s, { font }) {
   };
   // a name on one line, cut with an ellipsis when it would have to become too small to read
   const name = (str, x, y, o) => {
-    const { max = Infinity, weight = 500, sz = size, least = 0.78 } = o;
-    if (width(str, weight, sz) * least > max) {
+    const { max = Infinity, weight = 500, sz = size } = o;
+    const low = Math.max(o.least ?? 0.78, least / sz);
+    if (width(str, weight, sz) * low > max) {
       let cut = str;
-      while (cut.length > 1 && width(`${cut}…`, weight, sz * least) > max) cut = cut.slice(0, -1);
+      while (cut.length > 1 && width(`${cut}…`, weight, sz * low) > max) cut = cut.slice(0, -1);
       str = `${cut.trimEnd()}…`;
     }
     return text(str, x, y, o);
+  };
+  // the two halves of a name, parted at the space or hyphen nearest to its middle
+  const halve = (q) => {
+    const at = [...q.matchAll(/[ -]/g)].map((z) => z.index + (z[0] === "-" ? 1 : 0)).sort((x, y) => Math.abs(x - q.length / 2) - Math.abs(y - q.length / 2))[0];
+    return at === undefined ? [q] : [q.slice(0, at).trim(), q.slice(at).trim()];
+  };
+  // a name that goes on two lines before it is cut; y is the baseline of one line
+  const name2 = (str, x, y, o) => {
+    const { max = Infinity, weight = 500, sz = size } = o;
+    const parts = width(str, weight, sz) * Math.max(0.86, least / sz) > max ? halve(str) : [str];
+    parts.forEach((q, i) => name(q, x, y + (i - (parts.length - 1) / 2) * sz * 1.06, o));
   };
   const box = (x, y, w, h, r, fill, a = 1) => {
     if (!(Math.abs(w) > 0.01) || !(Math.abs(h) > 0.01) || a <= 0) return;
@@ -252,7 +266,7 @@ export function drawPlot(ctx, s, { font }) {
         tags[0] = { v: now, y: Y(now), x, c };
       }
     } else {
-      const lw = k.lw ?? Math.max(3, size * (ser.length > 1 ? 0.15 : 0.19));
+      const lw = Math.max(3, size * (ser.length > 1 ? 0.15 : 0.19)) * (k.lw ?? 1);
       // the first column is the subject and lies on top
       for (const c of [...ser].reverse()) {
         const hv = at(h, c);
@@ -357,30 +371,68 @@ export function drawPlot(ctx, s, { font }) {
     const labels = !k.noValues && (steps || ((ser.length === 1 || stack) && n <= 14));
     const axis = !labels || !!k.grid;
     const x0 = L + (axis ? axisRoom(lo, hi) : 0);
-    const slot = (W - (k.ref !== undefined && k.refl ? size * 3 : 0)) / n;
+    const xe = W / 2 - (k.ref !== undefined && k.refl ? size * 3 : 0);
+    const slot = (xe - x0) / n;
     // narrow columns: the numbers go without their unit, which then stands once above the chart
     const cur = { eur: "€", usd: "$", gbp: "£", chf: "CHF", pct: "%" }[(k.fmt || "").replace("short", "")] || "";
     const word = unit > 1 ? formatValue(unit, { fmt: "short", loc, dec: 0 }).replace(/^[\d.,]+\s*/, "") : "";
     const seen = steps ? falls.map((f) => f.v) : rows.map((q) => q.slice(1).reduce((x, v) => x + (v ?? 0), 0));
     const tight = labels && (cur || word) && Math.max(...seen.map((v) => width(fmt(v, { sign: steps || !!k.sign }), 700, size))) > slot * 1.05;
     const val = (v, o) => (tight ? formatValue(v / unit, { loc, dec: k.dec ?? defaultDec(k.fmt), ...o }) : fmt(v, o));
+    // names under the columns: on one line, on two, or slanted, but never cut while there is room
+    const names = rows.map((q) => niceLabel(q[0], loc, { year: false }));
+    const fitsIn = (q, w) => width(q, 600, small) * 0.95 <= w;
+    const halves = names.map(halve);
+    const dates = rows.every((q) => /^\d{4}-\d\d/.test(q[0]));
+    const way = dates ? "axis" : names.every((q) => fitsIn(q, slot * 0.96)) ? "one" : halves.every((q) => q.every((z) => fitsIn(z, slot * 0.96))) ? "two" : n <= 24 ? "slant" : "axis";
+    const longest = Math.min(H * 0.34, Math.max(...names.map((q) => width(q, 600, small))) * 0.66);
+    const foot = way === "two" ? small * 2.9 : way === "slant" ? longest + small * 1.4 : size * 1.9;
     const top = T + (legend ? size * 2 : 0) + (tight ? size * 1.2 : 0) + (labels ? size * 1.6 : size * 0.4);
-    const base = T + H - size * 1.9 - (lo < 0 && labels ? size * 1.2 : 0);
-    // the reference line has its name at its right end, outside of the columns
-    const xe = W / 2 - (k.ref !== undefined && k.refl ? Math.min(W * 0.2, width(k.refl, 600, small)) + size * 0.5 : 0);
+    const base = T + H - foot - (lo < 0 && labels ? size * 1.2 : 0);
+    // columns start at zero; when somebody lets them start higher, the picture says so
+    const cut = !steps && !stack && k.from > 0 && k.from < Math.min(...flat) ? k.from : 0;
+    if (cut) lo = cut;
     const a0 = ease(OUT, c01(p * 5));
     if (axis) {
       const st = niceStep((hi - lo) / 5);
-      [lo, hi] = [Math.floor(lo / st + 1e-9) * st, Math.ceil(hi / st - 1e-9) * st];
+      [lo, hi] = [cut || Math.floor(lo / st + 1e-9) * st, Math.ceil(hi / st - 1e-9) * st];
     }
     const Y = axis ? yAxis(lo, hi, top, base, x0, xe, a0) : (v) => base - ((v - lo) / (hi - lo || 1)) * (base - top);
     const col = (xe - x0) / n;
     if (tight) text(loc === "de" || !cur || cur === "%" ? [word, cur].filter(Boolean).join(NB) : cur + word, L, T + small * 0.75 + (legend ? size * 1.6 : 0), { align: "left", sz: small, a: a0 * 0.7 });
     const X = (i) => x0 + col * (i + 0.5);
-    if (!axis) hair(x0, Y(0), x0 + (xe - x0) * a0, Y(0), 0.5);
-    const names = rows.map((q) => niceLabel(q[0], loc, { year: false }));
-    if (steps || names.every((q) => width(q, 500, small) * 0.8 < col * 0.96)) names.forEach((q, i) => name(q, X(i), T + H - size * 0.35, { sz: small, a: 0.85 * smooth(0, 0.3, rowP(i)), max: col * 0.94, least: 0.62, weight: falls[i]?.total ? 700 : 500 }));
-    else xAxis(X, L, W / 2, T + H - size * 0.35, n, a0);
+    const zero = Y(cut);
+    if (!axis) hair(x0, zero, x0 + (xe - x0) * a0, zero, 0.5);
+    if (cut) {
+      text(`${loc === "de" ? "Achse beginnt bei" : "Axis starts at"} ${fmt(cut)}`, xe, T + small * 0.75, { align: "right", sz: small, weight: 700, a: a0 });
+      later.push(() => {
+        // a break through every column shows that a part is missing
+        const y = base - size * 0.8;
+        ctx.save();
+        ctx.globalAlpha *= a0;
+        ctx.strokeStyle = paper;
+        ctx.lineWidth = size * 0.22;
+        ctx.beginPath();
+        for (let x = x0, i = 0; x <= xe; x += size * 0.5, i++) i ? ctx.lineTo(x, y + (i % 2 ? -1 : 1) * size * 0.16) : ctx.moveTo(x, y);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+    if (way === "axis") xAxis(X, L, W / 2, T + H - size * 0.35, n, a0);
+    else
+      names.forEach((q, i) => {
+        const o = { sz: small, a: 0.85 * smooth(0, 0.3, rowP(i)), max: col * 0.96, least: 0.8, weight: falls[i]?.total ? 700 : 500 };
+        const y = T + H - foot + size * 0.7;
+        if (way === "one") name(q, X(i), T + H - size * 0.35, o);
+        else if (way === "two") halves[i].forEach((z, j) => name(z, X(i), y + small * (0.45 + j * 1.12), o));
+        else {
+          ctx.save();
+          ctx.translate(X(i) + small * 0.35, y);
+          ctx.rotate(-0.7);
+          name(q, 0, 0, { ...o, align: "right", max: longest / 0.64 });
+          ctx.restore();
+        }
+      });
     if (legend) {
       let x = x0;
       for (const c of ser) {
@@ -431,8 +483,8 @@ export function drawPlot(ctx, s, { font }) {
         const x = X(i) - w / 2 + one * j;
         const fill = ser.length > 1 ? color(j) : k.sign ? (v < 0 ? down : up) : k.hi && i === (k.mark === "last" ? n - 1 : best) ? k.hi : main;
         const y = Y(Math.max(0, v));
-        box(x + g / 2, y, one - g, Math.abs(Y(v) - Y(0)), v < 0 ? [0, 0, r, r] : [r, r, 0, 0], fill);
-        if (labels) later.push(() => text(val(v, { sign: !!k.sign }), x + one / 2, v < 0 ? Y(v) + size * 1.15 : y - size * 0.45, { weight: 700, a: smooth(0, 0.35, e), max: col * 0.98, halo: near(i) }));
+        box(x + g / 2, y, one - g, Math.max(0, Math.abs(Y(v) - zero)), v < 0 ? [0, 0, r, r] : [r, r, 0, 0], fill);
+        if (labels && Y(v) <= zero + (v < 0 ? H : 0)) later.push(() => text(val(v, { sign: !!k.sign }), x + one / 2, v < 0 ? Y(v) + size * 1.15 : y - size * 0.45, { weight: 700, a: smooth(0, 0.35, e), max: col * 0.98, halo: near(i) }));
       });
     });
     for (const f of later) f();
@@ -454,7 +506,7 @@ export function drawPlot(ctx, s, { font }) {
       const N = 9;
       let sum = 0;
       for (let j = 0; j < N; j++) {
-        const t = Math.max(0, Math.min(n - 1, h + (j / (N - 1) - 0.5) * 0.7));
+        const t = Math.max(0, Math.min(n - 1, h + (j / (N - 1) - 0.5) * 0.5));
         const mine = at(t, it.i + 1) ?? 0;
         for (const o of items) {
           const v = at(t, o.i + 1) ?? 0;
@@ -463,7 +515,10 @@ export function drawPlot(ctx, s, { font }) {
       }
       return sum / N;
     };
-    const row = H / show;
+    // in a tall frame the year stands below the bars, in a wide one in the corner they leave free
+    const big = Math.min(H * 0.2, W * (W < H ? 0.17 : 0.13));
+    const Hb = race && W < H ? H - big * 1.05 : H;
+    const row = Hb / show;
     const fs = Math.min(size, row * 0.44);
     const lo = race ? 0 : Math.min(0, ...items.map((it) => it.v));
     const top = Math.max(race ? 1e-9 : 0, ...items.map((it) => it.v));
@@ -483,24 +538,27 @@ export function drawPlot(ctx, s, { font }) {
     const intro = ease(OUT, c01(p * (race ? 10 : 4)));
     if (race) {
       const st = niceStep(top / 4);
-      for (let v = st; v <= top; v += st) hair(zx + X(v), T, zx + X(v), T + H, 0.13 * intro * smooth(0, st * 0.12, top - v));
-      const big = Math.min(H * 0.2, W * 0.13);
+      for (let v = st; v <= top; v += st) hair(zx + X(v), T, zx + X(v), T + Hb, 0.13 * intro * smooth(0, st * 0.12, top - v));
       text(niceLabel(rows[Math.min(n - 1, Math.round(h))][0], loc), W / 2, T + H - big * 0.12, { align: "right", weight: 800, sz: big, a: 0.22 * intro, max: W * 0.5 });
     }
-    for (const it of items.map((q) => ({ ...q, at: place(q) })).sort((a, b) => b.at - a.at)) {
-      if (it.at > show - 0.02) continue;
+    const placed = items.map((q) => ({ ...q, at: place(q) })).sort((a, b) => (race ? a.v - b.v : b.at - a.at));
+    placed.forEach((it, z) => {
+      if (it.at > show - 0.02) return;
       const e = race ? intro : ease(OUT, rowP(it.i));
       const y = T + row * it.at;
       const hh = row * 0.7;
       const v = it.v * e;
+      // two that overtake each other: the smaller one passes behind, and its words step back until there is room again
+      const clear = race ? placed.slice(z + 1).reduce((a, o) => Math.min(a, smooth(0.5, 0.86, Math.abs(o.at - it.at))), 1) : 1;
       ctx.save();
       ctx.globalAlpha *= race ? smooth(show - 0.05, show - 0.75, it.at) : smooth(0, 0.25, e);
+      if (race && z > 0) box(zx, y + (row - hh) / 2 - size * 0.12, X(v) + size * 0.12, hh + size * 0.24, r, paper, 1);
       box(zx, y + (row - hh) / 2, X(v), hh, v < 0 ? [r, 0, 0, r] : [0, r, r, 0], it.c);
-      name(it.name, zx + (v < 0 ? 1 : -1) * fs * 0.6, y + row / 2 + fs * 0.35, { align: v < 0 ? "left" : "right", weight: 600, sz: fs, max: names - fs * 0.6 });
-      text(fmt(v, { sign: !!k.sign }), zx + X(v) + (v < 0 ? -1 : 1) * fs * 0.45, y + row / 2 + fs * 0.35, { align: v < 0 ? "right" : "left", weight: 700, sz: fs });
+      name2(it.name, zx + (v < 0 ? 1 : -1) * fs * 0.6, y + row / 2 + fs * 0.35, { align: v < 0 ? "left" : "right", weight: 600, sz: fs, a: clear, max: names - fs * 0.6 });
+      text(fmt(v, { sign: !!k.sign }), zx + X(v) + (v < 0 ? -1 : 1) * fs * 0.45, y + row / 2 + fs * 0.35, { align: v < 0 ? "right" : "left", weight: 700, sz: fs, a: clear });
       ctx.restore();
-    }
-    hair(zx, -(H / 2) * intro, zx, (H / 2) * intro, 0.5);
+    });
+    hair(zx, T, zx, T + Hb * intro, 0.5);
     return;
   }
 
@@ -520,14 +578,16 @@ export function drawPlot(ctx, s, { font }) {
       const cw = (W - lab) / m;
       const ch = (H - head) / n;
       const g = Math.max(2, Math.min(cw, ch) * 0.05);
-      const fs = Math.min(small * 1.05, ch * 0.42);
+      const fs = Math.min(small * 1.1, ch * 0.62);
       // the numbers share one size, so none looks more important than the others
       const wide = Math.max(...seen.map((v) => width(fmt(v, { sign: true }), 600, fs)));
-      const fit = Math.min(fs, (fs * (cw - g * 3)) / wide);
+      const fit = Math.min(fs, (fs * (cw - g * 2.4)) / wide);
+      // twelve narrow columns are months: their first letters are enough
+      const heads = m === 12 && cols.slice(1).some((c) => width(c, 500, small) > cw * 0.88) ? cols.map((c) => c.slice(0, 1)) : cols;
       rows.forEach((q, i) => {
         name(niceLabel(q[0], loc), L + lab - size * 0.6, T + head + ch * (i + 0.5) + small * 0.35, { align: "right", weight: 600, sz: small, a: c01(rowP(i) * 3), max: lab - size * 0.6 });
         for (let j = 0; j < m; j++) {
-          if (i === 0 && names) name(cols[j + 1], L + lab + cw * (j + 0.5), T + size * 0.85, { sz: small, a: 0.75 * c01(rowP(j, m) * 3), max: cw * 0.96 });
+          if (i === 0 && names) name(heads[j + 1], L + lab + cw * (j + 0.5), T + size * 0.85, { sz: small, a: 0.75 * c01(rowP(j, m) * 3), max: cw * 0.96 });
           const v = q[j + 1];
           const e = ease(OUT, c01((p - ((i + j) / Math.max(1, n + m - 2)) * 0.6) / 0.4));
           if (e <= 0 || v === null) continue;
@@ -552,7 +612,7 @@ export function drawPlot(ctx, s, { font }) {
     if (side) {
       const order = list.map((q) => ({ q, v: rows.find((z) => q.names.includes(z[0].trim().toLowerCase()))?.[1] ?? null })).filter((q) => q.v !== null).sort((q, z) => z.v - q.v);
       const m = Math.min(3, Math.floor(order.length / 2));
-      const rh = Math.min(size * 1.9, H / 9.5);
+      const rh = Math.min(size * 2.1, H / 9.5);
       const w = Math.min(W * 0.42, size * 17);
       [[k.refl, order.slice(0, m)], [k.since, order.slice(-m).reverse()]].forEach(([head, part], g) => {
         const y0 = T + g * (m + 1.7) * rh + rh * 0.6;
@@ -565,7 +625,10 @@ export function drawPlot(ctx, s, { font }) {
           hair(L, y - rh * 0.68, L + w * e, y - rh * 0.68, 0.18);
           const vw = text(fmt(v), L + w, y, { align: "right", weight: 700 });
           const long = map[q.id][2 + (loc === "de" && k.map === "eu" ? 1 : 0)] || map[q.id][2];
-          name(loc === "en" && k.map !== "eu" ? map[q.id][3] || long : long, L, y, { align: "left", weight: 500, max: w - vw - size });
+          const said = loc === "en" && k.map !== "eu" ? map[q.id][3] || long : long;
+          // a name that has no room gives way to the short form on its tile
+          const room = w - vw - size * 0.6;
+          text(width(said, 500, size) * Math.max(0.8, least / size) > room ? q.id : said, L, y, { align: "left", weight: 500, max: room });
           ctx.restore();
         });
       });
@@ -579,8 +642,10 @@ export function drawPlot(ctx, s, { font }) {
       const [x, y, w] = [mx + (q.x - (nx - 1) / 2) * d, (q.y - (ny - 1) / 2) * d, d * 0.94 * e];
       box(x - w / 2, y - w / 2, w, w, d * 0.12, c);
       const on = v === null ? mixColor(ink, paper, 0.45) : inkOn(c);
-      text(q.id, x, y + d * (v === null ? 0.08 : -0.05), { sz: d * 0.23, weight: 600, fill: on, a: c01(e) });
-      if (v !== null) text(fmt(v), x, y + d * 0.27, { sz: d * 0.23, weight: 800, fill: on, a: c01(e), max: d * 0.82 });
+      // small tiles carry the name only; the lists beside the map have the values that stand out
+      const both = v !== null && d * 0.29 >= least;
+      text(q.id, x, y + d * (both ? -0.06 : 0.13), { sz: d * (both ? 0.27 : 0.36), weight: 600, fill: on, a: c01(e) });
+      if (both) text(fmt(v), x, y + d * 0.29, { sz: d * 0.29, weight: 800, fill: on, a: c01(e), max: d * 0.84 });
     });
     return;
   }
@@ -641,7 +706,7 @@ export function drawPlot(ctx, s, { font }) {
       right[j] = x;
       x -= (ws[j] + fs * 1.5) * f;
     }
-    if (names) cols.forEach((c, j) => name(c, j ? right[j] : L, T + rh * 0.62, { align: j ? "right" : "left", sz: fs * 0.82, a: 0.66 * c01(p * 6), max: j ? ws[j] * f + 1 : x - L }));
+    if (names) cols.forEach((c, j) => name2(c, j ? right[j] : L, T + rh * 0.62, { align: j ? "right" : "left", sz: fs * 0.82, a: 0.66 * c01(p * 6), max: j ? ws[j] * f + 1 : x - L }));
     rows.forEach((q, i) => {
       const e = ease(OUT, rowP(i, n, 0.65));
       if (e <= 0) return;
@@ -652,7 +717,7 @@ export function drawPlot(ctx, s, { font }) {
       ctx.translate(0, (1 - e) * rh * 0.5);
       if (k.hi && k.mark === "last" && i === n - 1) box(L - fs * 0.6, y, W + fs * 1.2, rh, r, k.hi, 0.18);
       hair(L, y, L + W * e, y, 0.2);
-      name(niceLabel(q[0], loc), L, mid + fs * 0.35, { align: "left", weight: 600, sz: fs, max: x - L });
+      name2(niceLabel(q[0], loc), L, mid + fs * 0.35, { align: "left", weight: 600, sz: fs, max: x - L });
       for (let j = 1; j < cols.length; j++) {
         const v = q[j];
         const w = text(cell(v === null ? null : pct[j] ? v : v * e, j), right[j], mid + fs * 0.35, { align: "right", weight: 600, sz: fs, max: ws[j] * f });
@@ -678,11 +743,92 @@ export function drawPlot(ctx, s, { font }) {
     pts.push([X(h), Y(now)]);
     ctx.beginPath();
     pts.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q)));
+    if (k.zero) {
+      // as a silhouette: everything under the line is filled
+      ctx.lineTo(X(h), H / 2);
+      ctx.lineTo(L, H / 2);
+      ctx.fillStyle = main;
+      ctx.fill();
+      return;
+    }
     ctx.strokeStyle = main;
     ctx.lineWidth = lw;
     ctx.lineJoin = ctx.lineCap = "round";
     ctx.stroke();
     if (p < 1) dot(X(h), Y(now), lw * 1.5, main);
+    return;
+  }
+
+  // ------------------------------------------------------------------------------------------ key figures
+  if (k.type === "cards") {
+    // name, value, change in percent: beside each other in a wide frame, below each other in a tall one
+    const list = rows.slice(0, 6);
+    const m = list.length;
+    const nx = W / Math.min(m, 4) > size * 9 && W > H * 0.8 ? (m > 4 ? 3 : m) : m > 4 ? 2 : 1;
+    const ny = Math.ceil(m / nx);
+    const [cw, ch] = [W / nx, H / ny];
+    const pad = size * 1.1;
+    const one = Math.max(...list.map((q) => width(q[1] === null ? "" : fmt(q[1], { scale: q[1] }), 800, 100))) / 100;
+    // in a low row the change stands at the right end instead of below the number
+    const flatRow = nx === 1 && ch < size * 5;
+    const sz = Math.min((cw - pad * 1.6) / one, ch * (flatRow ? 0.5 : 0.42));
+    list.forEach((q, i) => {
+      const e = ease(OUT, rowP(i, m, 0.5));
+      if (e <= 0) return;
+      const row = Math.floor(i / nx);
+      const x = L + (i % nx) * cw + (i % nx ? pad : 0);
+      const mid = T + (row + 0.5) * ch;
+      const change = cols.length > 2 && q[2] !== null;
+      if (i % nx) hair(x - pad, mid - ch * 0.4 * e, x - pad, mid + ch * 0.4 * e, 0.25);
+      if (row) hair(L + (i % nx) * cw, T + row * ch, L + (i % nx) * cw + (cw - pad * 0.4) * e, T + row * ch, 0.25);
+      const y = mid + sz * 0.36 - (change && !flatRow ? size * 0.4 : -size * 0.3);
+      name(q[0], x, y - sz * 0.86 - size * 0.25, { align: "left", weight: 600, a: e, max: cw - pad * 1.4 });
+      if (q[1] !== null) text(fmt(q[1] * e, { scale: q[1] }), x, y, { align: "left", weight: 800, sz, a: c01(e * 1.5), fill: i === 0 ? main : ink });
+      if (!change) return;
+      if (flatRow) {
+        const w = text(formatValue(q[2], { fmt: "pct", loc, sign: true }), W / 2, y, { align: "right", weight: 700, a: e });
+        if (q[2]) arrow(W / 2 - w - size * 0.6, y - size * 0.36, size * 0.6, q[2] < 0 ? -1 : 1, q[2] < 0 ? down : up);
+        if (cols[2]) text(cols[2], W / 2, y - size * 1.25, { align: "right", sz: small, a: e * 0.7 });
+        return;
+      }
+      const yy = y + size * 1.55;
+      const dx = q[2] ? size : 0;
+      if (q[2]) arrow(x + size * 0.36, yy - size * 0.36, size * 0.6, q[2] < 0 ? -1 : 1, q[2] < 0 ? down : up);
+      const w = text(formatValue(q[2], { fmt: "pct", loc, sign: true }), x + dx, yy, { align: "left", weight: 700, a: e });
+      if (cols[2] && width(cols[2], 500, small) < cw - pad * 1.2 - size * 0.45 - dx - w) text(cols[2], x + dx + w + size * 0.45, yy, { align: "left", sz: small, a: e * 0.7 });
+    });
+    return;
+  }
+
+  // ------------------------------------------------------------------------------------------ circles, areas in proportion
+  if (k.type === "circles") {
+    const list = rows.slice(0, 4).map((q) => ({ name: q[0], v: Math.max(0, q[1] ?? 0) }));
+    const m = list.length;
+    const wide = W >= H;
+    const root = list.map((q) => Math.sqrt(q.v));
+    const [most, all] = [Math.max(...root) || 1, root.reduce((a, b) => a + b, 0) || 1];
+    const foot = size * 1.9;
+    const gap = size * 1.2;
+    // the areas, not the diameters, are in proportion
+    const f = wide ? Math.min((H - foot) / most, (W - gap * (m - 1)) / all) : Math.min((W * 0.62) / most, (H - gap * (m - 1)) / all);
+    let pos = -(all * f + gap * (m - 1)) / 2;
+    list.forEach((q, i) => {
+      const d = root[i] * f;
+      const e = ease([0.34, 1.25, 0.64, 1], rowP(i, m, 0.4));
+      const [x, y] = wide ? [pos + d / 2, H / 2 - foot - d / 2] : [L + (W * 0.62) / 2, pos + d / 2];
+      pos += d + gap;
+      if (e <= 0) return;
+      const c = i === m - 1 ? main : mixColor(paper, ink, 0.2 + i * 0.06);
+      dot(x, y, Math.max(0, (d / 2) * e), c);
+      const str = fmt(q.v * c01(e));
+      const fits = Math.min(d * 0.34, ((d * 0.8) / width(fmt(q.v), 800, 100)) * 100);
+      const inside = fits > Math.max(size * 0.7, least);
+      const a = c01(rowP(i, m, 0.4) * 2);
+      if (inside) text(str, x, y + fits * 0.36, { weight: 800, sz: fits, fill: inkOn(c), a });
+      const label = inside ? q.name : `${q.name} ${str}`;
+      if (wide) name(label, x, H / 2 - size * 0.35, { weight: 600, a, max: Math.max(d, W / m - gap) });
+      else name(label, L + W * 0.67, y + size * 0.35, { align: "left", weight: 600, a, max: W * 0.33 });
+    });
     return;
   }
 
@@ -733,14 +879,14 @@ export function drawPlot(ctx, s, { font }) {
     if (k.noDelta) return;
     const d = first ? ((v - first) / Math.abs(first)) * 100 : 0;
     const str = formatValue(d, { fmt: "pct", loc, sign: true });
-    const flat = !/[1-9]/.test(str);
-    const c = flat ? mixColor(paper, ink, 0.2) : d < 0 ? down : up;
+    const still = !/[1-9]/.test(str);
+    const c = still ? mixColor(paper, ink, 0.2) : d < 0 ? down : up;
     const on = inkOn(c);
-    const fs = H * 0.17;
-    const w = width(str, 700, fs) + fs * (flat ? 1 : 1.8);
+    const fs = Math.max(H * 0.17, least);
+    const w = width(str, 700, fs) + fs * (still ? 1 : 1.8);
     const y = T + H - fs * 0.8;
     box(L, y - fs * 0.8, w, fs * 1.6, fs * 0.3, c, a);
-    if (!flat) arrow(L + fs * 0.85, y, fs * 0.56, d < 0 ? -1 : 1, on);
+    if (!still) arrow(L + fs * 0.85, y, fs * 0.56, d < 0 ? -1 : 1, on);
     text(str, L + w - fs * 0.5, y + fs * 0.355, { align: "right", weight: 700, sz: fs, fill: on, a });
     if (k.since) name(k.since.replace("{from}", niceLabel(rows[0][0], loc)), L + w + fs * 0.6, y + fs * 0.355, { align: "left", sz: fs * 0.9, a: a * 0.75, max: W - w - fs * 0.6 });
   }

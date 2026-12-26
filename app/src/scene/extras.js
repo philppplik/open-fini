@@ -35,7 +35,7 @@ export const MATTE_MODES = ["alpha", "alpha-inv", "luma", "luma-inv"];
 export const REP_MODES = ["line", "grid", "radial"];
 export const CHART_TYPES = ["bar", "hbar", "line", "area", "donut"];
 /** Kinds that need a table (scene/plot.js); the five above work with one, too. */
-export const TABLE_CHARTS = ["stack", "waterfall", "candles", "race", "heat", "tiles", "list", "value", "spark", "ticker"];
+export const TABLE_CHARTS = ["stack", "waterfall", "candles", "race", "heat", "tiles", "list", "value", "spark", "ticker", "cards", "circles"];
 export const TILE_MAP_IDS = ["de", "eu"];
 const PATH_RE = /^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]*$/;
 /** SVG path data, or "" when it holds anything else. */
@@ -113,9 +113,11 @@ function normChart(k = {}) {
     for (const f of ["zero", "noTag", "noDelta"]) if (k[f]) out[f] = true;
     if (k.run === "live") out.run = "live";
     if (k.mark === "last") out.mark = "last";
+    if (["bad", "neutral"].includes(k.rise)) out.rise = k.rise;
+    if (typeof k.font === "string" && k.font.trim()) out.font = k.font.slice(0, 100);
     if (TILE_MAP_IDS.includes(k.map)) out.map = k.map;
     for (const f of ["refl", "since"]) if (typeof k[f] === "string" && k[f]) out[f] = k[f].slice(0, 80);
-    numbers(k, out, [["ref", 0, -1e15, 1e15], ["top", 8, 1, 25]]);
+    numbers(k, out, [["ref", 0, -1e15, 1e15], ["top", 8, 1, 25], ["from", 0, -1e15, 1e15], ["least", 0, 0, 400]]);
   }
   if (Array.isArray(k.pal)) out.pal = k.pal.filter((c) => hexOr(c, null)).slice(0, 12);
   if (hexOr(k.ink, null)) out.ink = k.ink;

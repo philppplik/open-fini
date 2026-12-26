@@ -3,7 +3,7 @@
 //
 //   TEMPLATE_LIST [{ id, pack, category, name: [en, de], about: [en, de], dur, overlay?, formats? }]
 //   ASSET_LIST     single parts of the templates, the same entries plus size: [w, h] (at 1080 lines)
-//   await buildTemplate(id, { w, h, lang }) → composition (tracks, clips, controls) for scene/model.js ▸ comps
+//   await buildTemplate(id, { w, h, lang, style, brand }) → composition (tracks, clips, controls) for scene/model.js ▸ comps
 export const CATEGORIES = { opener: "Titles", type: "Moving type", lower: "Lower thirds and overlays", brand: "Logos and end cards", promo: "Promos", data: "Numbers", finance: "Finance and business", explain: "Explainers", short: "Short animations", loop: "Backgrounds and music" };
 const T = (id, pack, category, dur, name, about, more = {}) => ({ id, pack, category, dur, name, about, ...more });
 export const TEMPLATE_LIST = [
@@ -42,6 +42,12 @@ export const TEMPLATE_LIST = [
   T("ending", "stage", "brand", 10, ["The curtain falls", "Der Vorhang fällt"], ["A theater curtain closes, your thanks take the spotlight, two pictures come down on ropes", "Ein Theatervorhang schließt sich, dein Dank steht im Licht, zwei Bilder kommen an Seilen herab"]),
   T("credits", "stage", "brand", 14, ["Credits", "Abspann"], ["Jobs and names roll by at reading speed", "Aufgaben und Namen rollen im Lesetempo vorbei"]),
   // finance and business: the controls back, ink, accent, up and down are the same in all of them
+  T("kickoff", "desk", "finance", 6, ["Mountain of a course", "Kurs als Berg"], ["A course fills the frame, the title stands above it", "Ein Kurs füllt das Bild, der Titel steht darüber"]),
+  T("agenda", "desk", "finance", 7, ["Agenda", "Ablauf"], ["Up to six points, one of them marked if you like", "Bis zu sechs Punkte, auf Wunsch einer markiert"]),
+  T("chapter", "desk", "finance", 4.5, ["Chapter", "Kapitel"], ["A color opens like a door, a huge number stays", "Eine Farbe öffnet sich wie eine Tür, eine riesige Nummer bleibt"]),
+  T("figures", "finance", "finance", 7, ["Key figures", "Kennzahlen"], ["Two to six figures with their change", "Zwei bis sechs Zahlen mit ihrer Veränderung"]),
+  T("before", "finance", "finance", 7, ["Before and after", "Vorher und nachher"], ["Amounts as circles whose areas are in proportion", "Beträge als Kreise, deren Flächen im Verhältnis stehen"]),
+  T("meter", "desk", "finance", 7, ["Gauge", "Messuhr"], ["One value on a scale from low to high", "Ein Wert auf einer Skala von niedrig bis hoch"]),
   T("market", "finance", "finance", 12, ["The course runs", "Der Kurs läuft"], ["A line moves on, its axis follows, a large number counts with it", "Eine Linie läuft weiter, ihre Achse folgt, eine große Zahl zählt mit"], { still: 9 }),
   T("candles", "finance", "finance", 12, ["Candles", "Kerzen"], ["Open, high, low and close grow day by day; rising candles are hollow", "Eröffnung, Hoch, Tief und Schluss wachsen Tag für Tag; steigende Kerzen sind hohl"], { still: 9 }),
   T("compare", "finance", "finance", 9, ["Several lines", "Mehrere Linien"], ["Up to five courses from the same start, named at their ends", "Bis zu fünf Verläufe vom selben Start, am Ende benannt"]),
@@ -53,9 +59,13 @@ export const TEMPLATE_LIST = [
   T("regions", "finance", "finance", 8, ["Map of tiles", "Kachelkarte"], ["German states or the countries of the EU, one tile each", "Deutsche Bundesländer oder die Länder der EU, je eine Kachel"]),
   T("movers", "finance", "finance", 8, ["Winners and losers", "Gewinner und Verlierer"], ["Gains to the right, losses to the left", "Gewinne nach rechts, Verluste nach links"]),
   T("list", "finance", "finance", 9, ["Table", "Tabelle"], ["Rows come in one after another, changes with arrows", "Zeilen kommen nacheinander, Veränderungen mit Pfeilen"]),
-  T("quotes", "finance", "finance", 14, ["Price ticker", "Kursband"], ["Names, values and changes run along the lower edge", "Namen, Werte und Veränderungen laufen am unteren Rand"], { overlay: true }),
-  T("price", "finance", "finance", 6, ["Price card", "Kurskarte"], ["One value with its change and a small course", "Ein Wert mit Veränderung und kleinem Verlauf"], { overlay: true }),
-  T("timer", "finance", "finance", 3600, ["Countdown", "Countdown"], ["Minutes and seconds until it starts; trim the clip to the length you need", "Minuten und Sekunden bis zum Start; der Clip lässt sich auf die Länge kürzen"], { overlay: true, use: 60, still: 18 }),
+  T("notice", "desk", "finance", 7, ["Notice", "Hinweis"], ["A disclaimer as a calm page; check its words yourself", "Ein Haftungshinweis als ruhige Seite; den Wortlaut bitte selbst prüfen"]),
+  T("fineprint", "desk", "finance", 7, ["Notice strip", "Hinweiszeile"], ["The same notice as a strip under the picture", "Derselbe Hinweis als Streifen unter dem Bild"], { overlay: true }),
+  T("banner", "desk", "finance", 7, ["News band", "Meldung"], ["A label and one headline", "Eine Beschriftung und eine Schlagzeile"], { overlay: true }),
+  T("inset", "desk", "finance", 10, ["Chart beside the speaker", "Diagramm neben der Person"], ["A card with a running chart leaves room for the person in the picture", "Eine Karte mit laufendem Diagramm lässt Platz für die Person im Bild"], { overlay: true }),
+  T("quotes", "desk", "finance", 14, ["Price ticker", "Kursband"], ["Names, values and changes run along the lower edge", "Namen, Werte und Veränderungen laufen am unteren Rand"], { overlay: true }),
+  T("price", "desk", "finance", 6, ["Price card", "Kurskarte"], ["One value with its change and a small course", "Ein Wert mit Veränderung und kleinem Verlauf"], { overlay: true }),
+  T("timer", "desk", "finance", 3600, ["Countdown", "Countdown"], ["Minutes and seconds until it starts; trim the clip to the length you need", "Minuten und Sekunden bis zum Start; der Clip lässt sich auf die Länge kürzen"], { overlay: true, use: 60, still: 18 }),
 ];
 // Single assets: parts of the templates with their own frame size (at 1080 lines) and no background.
 const A = (id, category, dur, size, name, about, more = {}) => ({ id: `a-${id}`, pack: "parts", category, dur, size, name, about, overlay: true, asset: true, ...more });
@@ -102,18 +112,19 @@ const PACKS = {
   lower: () => import("./lower.js").then((m) => m.lower),
   light: () => import("./light.js").then((m) => m.lights),
   stage: () => import("./stage.js").then((m) => m.stages),
+  desk: () => import("./desk.js").then((m) => m.desk),
   finance: () => import("./finance.js").then((m) => m.finance),
   promo: () => import("./promo.js").then((m) => m.promo),
 };
 
-export async function buildTemplate(id, { w = 1920, h = 1080, lang = "en" } = {}) {
+export async function buildTemplate(id, { w = 1920, h = 1080, lang = "en", style, brand } = {}) {
   const info = TEMPLATE_LIST.find((t) => t.id === id) || ASSET_LIST.find((t) => t.id === id);
   if (!info) throw new Error(`There is no template “${id}”. Templates: ${TEMPLATE_LIST.map((t) => t.id).join(", ")}. Assets: ${ASSET_LIST.map((t) => t.id).join(", ")}.`);
   const [{ stage }, pack] = await Promise.all([import("./kit.js"), PACKS[info.pack]()]);
   const def = pack[id];
   const u = Math.min(w, h) / 1080;
   const size = info.size ? { w: Math.round(info.size[0] * u), h: Math.round(info.size[1] * u), u } : { w, h };
-  const S = stage({ id, name: info.name[lang === "de" ? 1 : 0], ...size, lang: lang === "de" ? "de" : "en", dur: def.dur, stretch: def.stretch });
+  const S = stage({ id, name: info.name[lang === "de" ? 1 : 0], ...size, lang: lang === "de" ? "de" : "en", dur: def.dur, stretch: def.stretch, style, brand });
   def.build(S);
   return S.done();
 }
