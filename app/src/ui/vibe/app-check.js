@@ -21,7 +21,7 @@ const FRAME_SANDBOX = "allow-scripts allow-forms allow-modals";
 const QUIET = 700; // no news for this long after loading: the app has settled
 const LONGEST = 8000;
 
-/** Runs inside the frame, before the app's own scripts. */
+/** Runs inside the frame, before the app's own scripts. It is sent as text: nothing of this module exists there, not even t(). */
 function reporter() {
   const send = (kind, text, file, line) => parent.postMessage({ ofApp: 1, kind, text: String(text).slice(0, 2000), file: file || "", line: line || 0 }, "*");
   const short = (v) => {
@@ -41,7 +41,7 @@ function reporter() {
     if (e.target && e.target !== window) send("page", `<${e.target.tagName.toLowerCase()}> could not be loaded: ${String(e.target.src || e.target.href || "").slice(0, 200)}`);
     else send("page", e.message || "Error", e.filename, e.lineno);
   }, true);
-  addEventListener("unhandledrejection", (e) => send("page", t("Unhandled promise rejection: {reason}", { reason: short(e.reason) })));
+  addEventListener("unhandledrejection", (e) => send("page", /* i18n-ignore: goes to the model */ `Unhandled promise rejection: ${short(e.reason)}`));
   const real = window.fetch;
   window.fetch = async (input, init) => {
     const name = `${(init && init.method) || "GET"} ${String((input && input.url) || input).split("?")[0].slice(0, 200)}`;
