@@ -43,14 +43,18 @@ function expand6(ip) {
   return [...l, ...mid, ...r].map((x) => x.padStart(4, "0")).join("");
 }
 
+/** Positive and without a leading zero byte: readers refuse a number that is written longer than needed. */
+export function serialNumber(bytes = randomBytes(16)) {
+  bytes[0] = (bytes[0] & 0x7f) | 0x40;
+  return bytes;
+}
+
 /** A self-signed ECDSA P-256 certificate for the given IP addresses and host names. */
 export function selfSignedCert({ ips = [], dns = ["localhost"], days = 397, name = "OpenFini relay (self-signed)" } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const spki = publicKey.export({ type: "spki", format: "der" });
   const ecdsaSha256 = seq(oid("1.2.840.10045.4.3.2"));
   const dn = seq(set(seq(oid("2.5.4.3"), utf8(name))));
-  const serial = randomBytes(16);
-  serial[0] &= 0x7f;
   const now = new Date(Date.now() - 60_000);
   const until = new Date(now.getTime() + days * 86400_000);
   const san = seq(...dns.map((d) => tlv(0x82, Buffer.from(d))), ...ips.map((ip) => tlv(0x87, ipBytes(ip))));
@@ -64,7 +68,7 @@ export function selfSignedCert({ ips = [], dns = ["localhost"], days = 397, name
       ext("2.5.29.37", seq(oid("1.3.6.1.5.5.7.3.1"))), // extKeyUsage: serverAuth
     ),
   );
-  const tbs = seq(tlv(0xa0, int(Buffer.from([2]))), int(serial), ecdsaSha256, dn, seq(time(now), time(until)), dn, spki, extensions);
+  const tbs = seq(tlv(0xa0, int(Buffer.from([2]))), int(serialNumber()), ecdsaSha256, dn, seq(time(now), time(until)), dn, spki, extensions);
   const sig = sign("sha256", tbs, privateKey); // DER-encoded ECDSA signature
   const der = seq(tbs, ecdsaSha256, tlv(0x03, Buffer.concat([Buffer.from([0]), sig])));
   const cert = `-----BEGIN CERTIFICATE-----\n${der.toString("base64").match(/.{1,64}/g).join("\n")}\n-----END CERTIFICATE-----\n`;
