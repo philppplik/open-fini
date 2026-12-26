@@ -20,13 +20,13 @@
 .of-sl-sorter .of-sl-thumb.is-drop::before { left: -9px; top: 0; bottom: 0; width: 3px; height: auto; right: auto; }
 .of-sl-thumb__num { width: 14px; font-size: var(--of-fs-xs); color: var(--of-text-dim); text-align: right; flex: none; }
 .of-sl-thumb__hidden { position: absolute; right: 8px; bottom: 8px; color: var(--of-text-dim); }
-.of-sl-scaled { position: relative; overflow: hidden; flex: none; pointer-events: none; }
+.of-sl-scaled { position: relative; overflow: hidden; flex: none; pointer-events: none; contain: strict; }
 .of-sl-scaled > .of-sl-slide { position: absolute; left: 0; top: 0; }
 
 /* stage and notes */
 .of-sl-main { display: flex; flex-direction: column; height: 100%; min-width: 0; }
 .of-sl-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; outline: none; background: var(--of-bg-app); touch-action: none; }
-.of-sl-frame { position: relative; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
+.of-sl-frame { position: relative; contain: size layout style; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
 .of-sl-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .of-sl-notes { flex: none; height: 96px; min-height: 40px; max-height: 50%; resize: vertical; border: 0; border-top: 1px solid var(--of-border); padding: 8px 12px; font: 13px/1.45 system-ui, sans-serif; background: var(--of-bg-panel); color: var(--of-text); }
 .of-sl-notes:focus { outline: 2px solid var(--of-accent-soft); outline-offset: -2px; }

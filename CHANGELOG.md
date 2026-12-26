@@ -6,6 +6,9 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
+
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.
