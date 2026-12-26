@@ -33,7 +33,7 @@ export function parseChord(chord, mac = process.platform === "darwin") {
 }
 
 // Runs in the page before the app: helpers every journey can use as window.jt.
-const PAGE_HELPERS = `(() => {
+export const PAGE_HELPERS = `(() => {
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
   // every element, open shadow roots included, in document order
   const all = (root = document, out = []) => { for (const el of root.querySelectorAll("*")) { out.push(el); if (el.shadowRoot) all(el.shadowRoot, out); } return out; };
@@ -83,15 +83,20 @@ export class Journey {
     this.allowed.push(...patterns);
   }
 
-  async open({ studio = "vector", lang = "en", theme = "light", view = VIEW, query = "", prefs = {} } = {}) {
-    const { s } = this;
+  /** Collects every error of the page in `errors`. */
+  async watch() {
     this.page.on((method, p) => {
       if (method === "Runtime.exceptionThrown") this.errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
       else if (method === "Runtime.consoleAPICalled" && p.type === "error") this.errors.push(p.args.map((a) => a.value ?? a.description ?? "").join(" "));
-      else if (method === "Page.javascriptDialogOpening") s("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); // "Leave site?"
+      else if (method === "Page.javascriptDialogOpening") this.s("Page.handleJavaScriptDialog", { accept: true }).catch(() => {}); // "Leave site?"
       else if (method === "Log.entryAdded" && p.entry.level === "error") this.errors.push(`${p.entry.text} ${p.entry.url || ""}`);
     });
-    await s("Log.enable");
+    await this.s("Log.enable");
+  }
+
+  async open({ studio = "vector", lang = "en", theme = "light", view = VIEW, query = "", prefs = {} } = {}) {
+    const { s } = this;
+    await this.watch();
     await s("Emulation.setFocusEmulationEnabled", { enabled: true });
     await s("Page.bringToFront");
     await s("Emulation.setDeviceMetricsOverride", { ...view, deviceScaleFactor: 1, mobile: false });
