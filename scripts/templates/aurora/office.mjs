@@ -101,8 +101,8 @@ export function slides(t) {
   const steps = [
     [t("March", "März"), t("Floor, walls, lamps", "Boden, Wände, Lampen")],
     ["April", t("Kitchen, tasting,\nfirst posters", "Küche, Probeessen,\nerste Plakate")],
-    [t("Last week", "Letzte Woche"), t("Letters to\nthe neighbors", "Briefe an\ndie Nachbarn")],
-    [t("1 May", "1. Mai"), t("Open from\\n9 am", "Offen ab\\n9 Uhr")],
+    [t("Last week", "Kurz davor"), t("Letters to\nthe neighbors", "Briefe an\ndie Nachbarn")],
+    [t("1 May", "1. Mai"), t("Open from\n9 am", "Offen ab\n9 Uhr")],
   ];
   const deck = [
     { background: { media: "island" }, elements: [
@@ -124,7 +124,7 @@ export function slides(t) {
       ]),
     ] },
     { background: { color: C.paper }, elements: [
-      title(t("The buns pay\nfor the lamp oil.", "Die Schnecken\nzahlen das Lampenöl."), 48, 60, 400, 140, 33, C.night),
+      title(t("The buns pay\nfor the lamp oil.", "Die Schnecken\nzahlen das Öl."), 48, 60, 400, 140, 33, C.night),
       txt(t("This is what we expect to sell on a normal day. Example figures: change them in the chart.", "Das erwarten wir an einem normalen Tag. Beispielzahlen: Du änderst sie im Diagramm."), 50, 226, 330, 230, 20, C.night),
       { type: "chart", x: 410, y: 40, w: 516, h: 460, chart: { type: "bar", title: t("Sold per day", "Verkauft am Tag"), data: { categories: [t("Filter coffee", "Filterkaffee"), t("Cinnamon bun", "Zimtschnecke"), t("Flat white", "Flat White"), t("Apple cake", "Apfelkuchen"), t("Breakfast", "Frühstück")], series: [{ name: t("Sold", "Verkauft"), values: [60, 45, 35, 18, 14], color: C.coral }] }, options: { legend: "none", fontScale: 1.25 } } },
     ] },
@@ -190,7 +190,7 @@ export function prototype(t) {
   const go = { order: t("Order ahead", "Vorbestellen"), next: t("To the order", "Zur Bestellung"), pay: t("Order for 9:15", "Für 9:15 Uhr bestellen"), back: t("Back to the start", "Zurück zum Anfang") };
   const screens = [
     [t("Home", "Start"), `<div class="s d"><img class="p1" alt="${t("Harbor", "Hafen")}" src="PICTURE1"><div class="i"><h1>${t("Good morning.", "Guten Morgen.")}</h1><p>${t("What can we get ready for you?", "Was dürfen wir vorbereiten?")}</p><div class="g"></div><div class="b">${go.order}</div><div class="b o">${t("Find the jetty", "Weg zum Steg")}</div></div></div>`],
-    [t("Menu", "Karte"), `<div class="s"><img class="p2" alt="" src="PICTURE2"><div class="i"><h1>${t("Pick something", "Such dir was aus")}</h1><div>${row(t("Filter coffee", "Filterkaffee"), "3.20")}${row(t("Flat white", "Flat White"), "3.90")}${row(t("Cinnamon bun", "Zimtschnecke"), "2.80")}${row(t("Apple cake", "Apfelkuchen"), "4.20")}</div><div class="g"></div><div class="b">${go.next}</div></div></div>`],
+    [t("Menu", "Karte"), `<div class="s"><img class="p2" alt="" src="PICTURE2"><div class="i"><h1>${t("Pick something", "Was magst du?")}</h1><div>${row(t("Filter coffee", "Filterkaffee"), "3.20")}${row(t("Flat white", "Flat White"), "3.90")}${row(t("Cinnamon bun", "Zimtschnecke"), "2.80")}${row(t("Apple cake", "Apfelkuchen"), "4.20")}</div><div class="g"></div><div class="b">${go.next}</div></div></div>`],
     [t("Your order", "Deine Bestellung"), `<div class="s"><div class="i top"><h1>${t("Your order", "Deine Bestellung")}</h1><div>${row(t("1 × Flat white", "1 × Flat White"), "3.90")}${row(t("2 × Cinnamon bun", "2 × Zimtschnecke"), "5.60")}${row(t("Total", "Summe"), "9.50")}</div><div class="g"></div><h2>${t("When are you coming?", "Wann kommst du?")}</h2><div class="w"><div class="k">9:00</div><div class="k n">9:15</div><div class="k">9:30</div></div><p>${t("Pay when you pick it up. We hold it for half an hour.", "Du zahlst beim Abholen. Wir heben alles eine halbe Stunde auf.")}</p><div class="b">${go.pay}</div></div></div>`],
     [t("Done", "Fertig"), `<div class="s c"><div class="i top">${mark(250, { one: C.night, crop: true })}<div class="g"></div><h2>${t("Ready at", "Fertig um")}</h2><div class="big">9:15</div><p>${t("We call your name at the counter. The buns are still warm.", "Wir rufen dich am Tresen auf. Die Schnecken sind noch warm.")}</p><div class="g"></div><div class="b n">${go.back}</div></div></div>`],
   ];
@@ -202,6 +202,8 @@ export function prototype(t) {
     const { roots } = await tool("proto_write_html", { html: html.replace("PICTURE1", uri("phone.jpg")).replace("PICTURE2", uri("phone-menu.jpg")), width: 390, x, y: 0, select: false });
     await tool("proto_rename", { ids: roots });
     await tool("proto_update", { updates: [{ id: roots[0], set: { name } }] });
+    // on a very busy machine the import can measure a page before it has a size: build again then
+    if (openfini.doc.office.model.nodes[roots[0]].h.value !== 844) throw new Error("a screen has no size");
     made.push(roots[0]);
   }
   // a button is the frame around the text with its label
