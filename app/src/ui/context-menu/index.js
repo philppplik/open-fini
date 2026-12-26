@@ -2,7 +2,6 @@
 //   import { registerContextProvider, openContextMenu, markContext } from "../context-menu/index.js";
 // See docs/context-menus.md.
 import { installContextMenus, openContextMenu } from "./service.js";
-import { registerBuiltinProviders } from "./providers.js";
 import { isTable, isChart } from "../../core/data-nodes.js";
 import { pick } from "../../engine/hit.js";
 
@@ -10,7 +9,7 @@ export { registerContextProvider, openContextMenu, resolveContextItems, matching
 
 /** Registers the built-in providers and installs the global right-click / long-press handling. Call once. */
 export function initContextMenus(app) {
-  registerBuiltinProviders();
+  import("./providers.js").then((m) => m.registerBuiltinProviders()); // right after the start, not part of it
   installContextMenus(app);
   // the canvas (and the layers panel) announce right-clicks as an app event
   app.on("contextmenu", (p) => openCanvasMenu(app, p));
