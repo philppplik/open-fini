@@ -65,6 +65,7 @@ test("tm() translates finished messages: templates, counts and names in quotatio
   assert.equal(tm("4 notes left"), "4 Notizen übrig");
   assert.equal(tm("Could not open “Save As…”."), "„Save As…“ konnte nicht geöffnet werden.");
   assert.equal(tm("Not in the catalog at all"), "Not in the catalog at all");
+  assert.equal(tm("Unexpected token \\{ in {file}"), "Unexpected token \\{ in {file}", "a foreign text is no message with placeholders");
   await initI18n({ search: "", languages: ["en"] });
   assert.equal(tm("Page 3 of 7"), "Page 3 of 7");
 });

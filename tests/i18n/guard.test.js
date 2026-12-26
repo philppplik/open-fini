@@ -57,3 +57,8 @@ test("the guard finds a t() that is something else at that place", () => {
   assert.deepEqual(at("ui/x.js", `${head}function f(x) { { const t = x; use(t); } return t("Known text") + x.map((tr) => tr.id); }`), []);
   assert.deepEqual(at("ui/x.js", 'import { N_ } from "../i18n/index.js";\nfunction f() { const t = (id) => id; t("row"); }'), [], "a file that does not import t may use the name");
 });
+
+test("a backslash and braces in a template stay what they are in the message", () => {
+  const [found] = findTexts("app.toast(`C:\\\\Users {x} ${name}`)");
+  assert.equal(found.value, "C:\\\\Users \\{x\\} {name}");
+});
