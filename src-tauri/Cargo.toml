@@ -55,7 +55,7 @@ tauri-plugin-process = "2"
 # out: xcap needs PipeWire, GBM and Wayland development packages the build machines do not have; there the commands
 # answer "not supported".
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
-xcap = { version = "0.9", default-features = false }
+xcap = { version = "0.10", default-features = false }
 enigo = { version = "0.6", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tauri-plugin-global-shortcut = "2"
