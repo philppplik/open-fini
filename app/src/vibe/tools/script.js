@@ -170,8 +170,11 @@ export function scriptTools(app, ctx) {
       if (a.names?.length) return { tools: a.names.map((n) => tsSignature(lookup(n), { full: true })).join("\n\n") };
       if (!a.query && !a.group) return { groups: Object.fromEntries(Object.entries(TOOL_GROUPS).map(([g, names]) => [g, names.join(", ")])), note: "Call find_tools with a query, a group or names for signatures." };
       const hits = searchTools(all, a.query, { group: a.group, groups: TOOL_GROUPS, limit: a.limit || 12, prefer: ctx.openTools?.() });
-      if (!hits.length) return { tools: "", note: "Nothing matched. Call find_tools without arguments to see the groups. If OpenFini really cannot do it, call_tool suggest_capability shows what could be added." };
-      return { count: hits.length, tools: hits.map((h) => `/* ${h.group}${h.tool.readOnly ? ", read-only" : ""} */ ${tsSignature(h.tool)}`).join("\n") };
+      // skills are found the same way: their descriptions are not in the short instructions
+      const skills = searchTools((ctx.skills || []).map((x) => ({ name: x.name, description: x.description })), a.query, { limit: 3 }).filter((x) => x.score > 4).map((x) => `${x.tool.name}: ${String(x.tool.description || "").slice(0, 160)}`);
+      const also = skills.length && !a.group ? { skills, use: "use_skill loads one" } : {};
+      if (!hits.length) return { ...also, tools: "", note: "Nothing matched. Call find_tools without arguments to see the groups. If OpenFini really cannot do it, call_tool suggest_capability shows what could be added." };
+      return { ...also, count: hits.length, tools: hits.map((h) => `/* ${h.group}${h.tool.readOnly ? ", read-only" : ""} */ ${tsSignature(h.tool)}`).join("\n") };
     }, { readOnly: true }),
 
     tool("call_tool", "Runs any OpenFini tool by name. Use it when the tool you need is not in your tool list (the compact tool list shows only the tools for what is open): find it with find_tools, then call it here with its arguments. The tool's own rules apply unchanged, including every approval.", {

@@ -18,8 +18,10 @@
 import { Emitter, uid } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
-import { advertisedTools, STUDIO_TOOLSETS } from "./script-lib.js";
-import { LABS_TOOLS } from "./tool-sets.js";
+import { advertisedTools, essentialTools, STUDIO_TOOLSETS } from "./script-lib.js";
+import { ESSENTIAL_STUDIO, LABS_TOOLS } from "./tool-sets.js";
+import { isSmallJob, outgrown } from "./small-job.js";
+import { openNow, withOpen } from "./tools/open-now.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
 import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
@@ -276,6 +278,7 @@ export class VibeSession extends Emitter {
 
   /** Messages of the person that arrive during a run, as part of the transcript. */
   async #deliver(items) {
+    this.widen?.(); // the job has grown
     const out = [];
     for (const x of items) {
       const blocks = [...(x.files.length ? await this.#attachmentBlocks(x.files) : []), { type: "text", text: x.text }];
@@ -392,8 +395,11 @@ export class VibeSession extends Emitter {
     const ai = await this.hub.ai();
     const tools = await this.#buildTools();
     const mem = await this.#memoryFor(draft);
+    const s = this.settings();
+    if (!this.running) this.lean = this.#isSmall(s, draft, false);
+    const lists = this.#advertise(s);
     const system = this.#systemPrompt(ai, this.settings(), mem.selected);
-    return { system, tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), memory: mem.selected, considered: mem.considered, skills: (this.ctx?.skills || []).map((x) => x.name), last: this.lastContext || null };
+    return { system, tools: tools.filter((t) => !lists || lists(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), memory: mem.selected, open: this.lean ? await openNow(this.app, draft) : "", considered: mem.considered, skills: (this.ctx?.skills || []).map((x) => x.name), last: this.lastContext || null };
   }
 
   #building() {
@@ -414,12 +420,29 @@ export class VibeSession extends Emitter {
     const builtIn = new Set(Object.values(TOOL_GROUPS).flat());
     let of = null;
     let listed = null;
+    const start = this.lean ? this.#context() : "";
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
     return (t) => {
       const now = this.#context();
-      if (now !== of) listed = this.#advertised((of = now));
+      const key = `${now} ${this.lean}`;
+      if (key !== of) {
+        listed = this.#advertised(now, [...(this.restrict || []), ...this.#pinned(s)], this.lean);
+        // work moved to another studio: what was listed stays, the new tools join
+        if (this.lean && now !== start && ESSENTIAL_STUDIO[now]) for (const n of essentialTools(TOOL_GROUPS, start) || []) listed.add(n);
+        of = key;
+      }
       return listed.has(t.name) || !builtIn.has(t.name);
     };
+  }
+
+  /** Tools of the groups that the person always wants listed (Settings ▸ Tools). */
+  #pinned(s) {
+    return (s.pinnedGroups || []).flatMap((g) => TOOL_GROUPS[g] || []);
+  }
+
+  /** A small job gets short instructions and few tools; `state` says what is open. Anything unusual gets everything. */
+  #isSmall(s, text, goingOn) {
+    return !!s.compactTools && !goingOn && !this.#building() && !!ESSENTIAL_STUDIO[this.#context()] && !!this.app.doc && isSmallJob(text) && !this.computerPrompt;
   }
 
   /** Keeps the full text of a result that was cut and tells the model how to read on (read_result). */
@@ -437,17 +460,20 @@ export class VibeSession extends Emitter {
   }
 
   #systemPrompt(ai, s, memory, small = null) {
+    const lean = !small && this.lean;
     const app = this.app;
     const target = app.doc;
     return ai.buildSystemPrompt({
       compact: !!small,
+      lean,
+      short: !!s.compactTools,
       studio: app.studio,
-      doc: target ? { name: target.name, pages: target.pages.length, page: app.page && { width: Math.round(app.page.w), height: Math.round(app.page.h) }, website: !!target.web, office: officeSummary(target), selection: app.selection?.length ? app.selection.slice(0, 20).map((n) => ({ id: n.id, type: n.type, name: n.name || undefined })) : undefined, attachments: this.attachments.length ? this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") : undefined } : this.attachments.length ? { attachments: this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") } : null,
+      doc: target ? { name: target.name, pages: target.pages.length, page: app.page && { width: Math.round(app.page.w), height: Math.round(app.page.h) }, website: !!target.web, office: officeSummary(target), selection: !lean && app.selection?.length ? app.selection.slice(0, 20).map((n) => ({ id: n.id, type: n.type, name: n.name || undefined })) : undefined, attachments: this.attachments.length ? this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") : undefined } : this.attachments.length ? { attachments: this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") } : null,
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
       level: this.hidden ? undefined : levelOf(s),
-      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
+      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || (s.compactTools && !lean) ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
   }
@@ -701,9 +727,9 @@ export class VibeSession extends Emitter {
     return raw.map((t) => this.#wrap(t, s));
   }
 
-  /** The tools listed for the model while `context` is open. */
-  #advertised(context) {
-    const names = advertisedTools(TOOL_GROUPS, context, this.restrict ? [...this.restrict] : []);
+  /** The tools listed for the model while `context` is open; `lean`: the few for a small job. Labs tools that are off never. */
+  #advertised(context, extra = [...(this.restrict || [])], lean = false) {
+    const names = (lean && essentialTools(TOOL_GROUPS, context, extra)) || advertisedTools(TOOL_GROUPS, context, extra);
     for (const [n, pref] of Object.entries(LABS_TOOLS)) if (!this.hub.app.prefs?.[pref]) names.delete(n);
     return names;
   }
@@ -821,6 +847,15 @@ export class VibeSession extends Emitter {
     const mem = await this.#memoryFor(text).catch(() => ({ selected: [], considered: 0 }));
     // a model on this device gets short instructions and as many tools as its memory allows (ai/local.js)
     const small = vibeStore.provider(providerId)?.preset === "openfini-local" ? (await import("../ai/local.js")).planFor(tools, this.#context(), await (await this.providerFor(providerId)).contextOf(model), TOOL_GROUPS, this.#appPrompts().join("").length) : null;
+    this.lean = !small && this.#isSmall(s, text, goingOn);
+    if (this.lean || small) {
+      const on = new Set(tools.map((x) => x.name));
+      const open = vibeStore.settings.sendOpen === false ? "" : await openNow(app, text, (name) => on.has(name));
+      if (open) {
+        userMsg.open = small ? open.slice(0, 2400) : open;
+        this.emit("open", userMsg); // the chat says what went along
+      }
+    }
     const jobNote = goingOn && hasContent(this.chat.ledger) ? ledgerText(this.chat.ledger) : earlier ? `${ledgerText(earlier, { title: "An earlier job of this chat that was not finished" })}\nThe user has written something new. Go on with the earlier job only when they ask for it.` : "";
     this.jobNote = small ? jobNote.slice(0, 1200) : jobNote;
     const system = this.#systemPrompt(ai, s, mem.selected, small);
@@ -873,7 +908,17 @@ export class VibeSession extends Emitter {
       local: /^https?:\/\/(localhost|127\.|\[::1\])/i.test(vibeStore.provider(providerId)?.baseUrl || ""),
     }));
     this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
+    const lists = small ? null : this.#advertise(s);
+    const startedIn = this.#context();
+    let instructions = system;
+    const widen = (this.widen = () => {
+      if (!this.lean) return;
+      this.lean = false;
+      instructions = this.#systemPrompt(ai, s, mem.selected);
+    });
     const emitEvent = (ev) => {
+      // more than a small job after all: from now on everything a large one gets is listed
+      if (this.lean && (outgrown(ev, { known: (n) => byName.has(n), listed: (n) => !lists || !byName.has(n) || lists(byName.get(n)) }) || this.#context() !== startedIn)) widen();
       runLog?.event(ev);
       control.event(ev, kindOf, effect);
       this.status_.event(ev);
@@ -939,8 +984,8 @@ export class VibeSession extends Emitter {
       const r = await run({
         provider,
         model,
-        system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
-        messages: this.chat.messages.slice(),
+        system: () => (turns === 1 ? instructions : this.#systemPrompt(ai, s, mem.selected)), // later turns: the app is open now
+        messages: withOpen(this.chat.messages, vibeStore.settings.sendOpen !== false),
         tools: ordered,
         ...control.hooks(),
         onFailure,
@@ -954,7 +999,7 @@ export class VibeSession extends Emitter {
         signal: this.abortCtl.signal,
         onEvent: emitEvent,
         approve,
-        advertise: small ? (x) => small.names.has(x.name) || !!this.restrict?.has(x.name) : this.#advertise(s),
+        advertise: small ? (x) => small.names.has(x.name) || !!this.restrict?.has(x.name) : lists,
         ...(small ? { contextBudget: small.history, maxResultChars: small.result } : {}),
         onTruncated: (x) => this.#storeResult(x),
       });

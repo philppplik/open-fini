@@ -418,7 +418,7 @@ export async function runAgent(o) {
 
   async function callModel(view) {
     const specs = listed();
-    const request = { model, system, messages: view, tools: specs.length ? specs : undefined, maxTokens, temperature, reasoning, toolChoice };
+    const request = { model, system: typeof system === "function" ? system() : system, messages: view, tools: specs.length ? specs : undefined, maxTokens, temperature, reasoning, toolChoice };
     for (let attempt = 0; ; attempt++) {
       try {
         return await consume(request);
