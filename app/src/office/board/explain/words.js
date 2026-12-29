@@ -6,6 +6,9 @@ export const ACTIONS = ["write", "math", "draw", "split", "axis", "fold", "equal
 export const FIGURES = ["rect", "square", "triangle", "right-triangle", "circle", "axes", "circuit"];
 export const DRAWINGS = ["sun", "cloud", "drop", "waves", "mountain", "tree", "plant", "leaf", "house", "person", "lamp", "book", "clock", "heart", "star"];
 
+/** Ready explanations (samples.js). */
+export const SAMPLE_NAMES = ["symmetry", "fractions", "pythagoras", "water", "photosynthesis", "market", "circuit"];
+
 /** What a stroke shows, for screen readers and search, in the language of the explanation. */
 export const ALT = {
   en: { underline: "Underline", circle: "Circle", cross: "Crossed out", tick: "Tick", axis: "Axis of symmetry", fold: "Fold", equal: "Equally long", rightAngle: "Right angle", angle: "Angle", measure: "Length", hatch: "Hatched", split: "Equal parts:", arrow: "Arrow", line: "Line", point: "Point", toAxes: "Lines to the axes", axes: "Coordinate axes", current: "Direction of the current", rect: "Rectangle", square: "Square", triangle: "Triangle", "right-triangle": "Right triangle", circuit: "Circuit", battery: "Battery", switch: "Switch", lamp: "Lamp", resistor: "Resistor", sun: "Sun", cloud: "Cloud", drop: "Drop", waves: "Water", mountain: "Mountain", tree: "Tree", plant: "Plant", leaf: "Leaf", house: "House", person: "Person", book: "Book", clock: "Clock", heart: "Heart", star: "Star" },

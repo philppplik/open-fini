@@ -471,7 +471,12 @@ export function write(text, { hand = "clear", seed = 1, size = 24, width = Infin
       if (cx > 0.5 && air.includes(words.length)) cx += 0.9;
       const top = 2.4 + row * leading;
       const put = ([px, py, p, pt]) => [x + (cx + px) * size, y + (top + py + (cx + px) * line.slope) * size, p, t + pt];
-      for (const s of w.strokes) strokes.push({ points: s.points.map(put), width: pen.hand.pen.width * size * 1.35 * (0.4 + 0.6 * pen.hand.scale) * s.thin, word: words.length, line: row });
+      for (const s of w.strokes) {
+        const [xs, ys] = [0, 1].map((k) => s.points.map((p) => p[k]));
+        const dot = Math.max(...xs) - Math.min(...xs) < 0.16 && Math.max(...ys) - Math.min(...ys) < 0.22; // a pen rests on a dot, so it is thicker than a line
+        const points = s.points.map(put).map((p) => (dot ? [p[0], p[1], Math.max(0.62, p[2]), p[3]] : p));
+        strokes.push({ points, width: pen.hand.pen.width * size * 1.35 * (0.4 + 0.6 * pen.hand.scale) * s.thin * (dot ? 1.5 : 1), word: words.length, line: row });
+      }
       words.push({ text: part, line: row, start: t, end: t + w.duration, box: [x + (cx + w.left) * size, y + (top - 2.2) * size, (w.width - w.left) * size, 3.2 * size] });
       right = Math.max(right, (cx + w.width) * size);
       cx += w.width + pen.space() + (air.includes(words.length - 1) ? 0.9 : 0);

@@ -18,7 +18,7 @@ import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
 import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
 import { SOUND_COMMANDS, SOUND_SUMMARY } from "./sound.mjs";
 import { SCENE_COMMANDS, SCENE_SUMMARY } from "./scene.mjs";
-import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
+import { BOARD_COMMANDS, BOARD_SUMMARY, LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
 import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
 import { APP_COMMANDS, APP_SUMMARY } from "./app.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
@@ -584,6 +584,7 @@ export const COMMANDS = {
   unpack: { summary: "Unpack an .ofini file into a folder", usage: "ofini unpack <file> [folder]", flags: { ...IO_FLAGS, ...FORCE, pretty: { type: "bool", desc: "Indent document.json (for diffs in Git)" } }, run: cmdUnpack, examples: ["ofini unpack poster.ofini --pretty"] },
   diff: { summary: "Compare two projects structurally; exit code 1 when they differ", usage: "ofini diff <a> <b>", flags: {}, run: cmdDiff, examples: ["ofini diff v1.ofini v2.ofini"] },
   proto: { summary: PROTO_SUMMARY, usage: "ofini proto <command> [options] <file...>", flags: {}, subcommands: PROTO_COMMANDS, run: null, examples: ["ofini proto tree app.ofini", "ofini proto render app.ofini --node n1 -o checkout.svg", "ofini proto lint 'designs/*.ofini' --format sarif > lint.sarif", "ofini proto help render"] },
+  board: { summary: BOARD_SUMMARY, usage: "ofini board <command> [options] <file>", flags: {}, subcommands: BOARD_COMMANDS, run: null, examples: ["ofini board explain lesson.ofini --sample fractions --in-place", "ofini board explain lesson.ofini --script moon.json --in-place", "ofini new board water.ofini --template explain-water"] },
   layout: { summary: LAYOUT_SUMMARY, usage: "ofini layout <command> [options] <file>", flags: {}, subcommands: LAYOUT_COMMANDS, run: null, examples: ["ofini layout page-list book.ofini", "ofini help layout page-create"] },
   world: { summary: WORLD_SUMMARY, usage: "ofini world <command> [options] <file...>", flags: {}, subcommands: WORLD_COMMANDS, run: null, examples: ["ofini world info chair.glb", "ofini world convert chair.glb chair.ofini", "ofini world lint scene.ofini --format sarif > world.sarif", "ofini world render scene.ofini --preview"] },
   studios: { summary: "What each studio is for, what it is not for, and how work moves between them", usage: "ofini studios [name]", flags: {}, run: cmdStudios, examples: ["ofini studios", "ofini studios world", "ofini studios --json"] },

@@ -14,7 +14,7 @@ const SAMPLES = {
       { say: t("It works the other way too.", "Das geht auch in der anderen Richtung."), pen: "blue", do: [{ axis: "horizontal", of: "r" }, { fold: "horizontal", of: "r" }] },
       { say: t("So there are two axes of symmetry.", "Es gibt also zwei Symmetrieachsen."), pen: "black", write: t("A rectangle has exactly {axes(r) in words} axes of symmetry.", "Ein Rechteck hat genau {axes(r) in words} Symmetrieachsen."), id: "result", as: "result" },
       { pen: "red", circle: t('result.word "two"', 'result.word "zwei"') },
-      { say: t("A square is special: it has four.", "Ein Quadrat ist besonders: Es hat vier."), pen: "black", do: [{ draw: "square", id: "q", size: 4, place: { below: "result", gap: "large" } }, { axis: "all", of: "q", pen: "green" }, { write: t("Square: {axes(q)}", "Quadrat: {axes(q)}"), as: "note", pen: "black", place: { below: "q", gap: "large" } }] },
+      { say: t("A square is special: it has four.", "Ein Quadrat ist besonders: Es hat vier."), pen: "black", do: [{ draw: "square", id: "q", size: 4 }, { axis: "all", of: "q", pen: "green" }, { write: t("Square: {axes(q)}", "Quadrat: {axes(q)}"), pen: "black", place: { rightOf: "q", gap: "large" } }] },
     ],
   },
   fractions: {
