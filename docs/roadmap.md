@@ -43,6 +43,27 @@ in [concepts/suite-tools-and-skills.md](concepts/suite-tools-and-skills.md): one
 all studios, tools and skills per studio, print, digital and technical work, UX budgets, a bug hunt and waves S1 to S4.
 [capabilities.md](capabilities.md) is generated from the code and shows what exists per studio today.
 
+Smart objects, smart effects, masks with rules and layer functions for all studios are planned in
+[concepts/smart-layer.md](concepts/smart-layer.md).
+
+One record of who changed what, with which AI, in all studios, with suggestions, version comparison and honest marks in
+exports, is planned in [concepts/provenance-and-history.md](concepts/provenance-and-history.md).
+
+The next Code Studio, with a calm bar, motion for the web, shared parts and tools for whole applications, is planned in
+[concepts/code-studio-next.md](concepts/code-studio-next.md).
+
+One export window for all studios, presets by purpose, checks before export, the depth for print, video, office and 3D, and the engines for it, is planned in
+[concepts/export.md](concepts/export.md).
+
+Working together, security first: lasting identities, invitations that are asked for and expire, tasks in comments, guest review, offline work, variants and agents as participants, is planned in
+[concepts/collaboration.md](concepts/collaboration.md).
+
+Pictures, videos, music and sounds from free providers in the Assets panel of every studio, with license and credits, are planned in
+[concepts/stock-media.md](concepts/stock-media.md).
+
+RAW files, light and color at a professional level and a library over folders on disk, as a mode in Pixel, are planned in
+[concepts/photo-raw.md](concepts/photo-raw.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
