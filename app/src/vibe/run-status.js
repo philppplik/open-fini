@@ -27,7 +27,7 @@ export class RunStatus {
   }
 
   #reset() {
-    Object.assign(this, { runId: null, state: "idle", since: this.now(), tools: new Map(), agents: new Map(), steps: 0, tokens: 0, cost: null, points: { done: 0, total: 0 }, limits: {}, started: 0, ended: 0, paused: 0, reason: null, message: "", nothing: false, detail: {} });
+    Object.assign(this, { runId: null, state: "idle", since: this.now(), tools: new Map(), agents: new Map(), steps: 0, tokens: 0, cost: null, points: { done: 0, total: 0 }, limits: {}, started: 0, ended: 0, paused: 0, reason: null, message: "", nothing: false, left: [], detail: {} });
     this.waits.clear();
   }
 
@@ -107,13 +107,16 @@ export class RunStatus {
     }
   }
 
-  /** `nothing`: a change was asked for and none was made; the interface says so in one calm line. */
-  finish(reason, { message = "", nothing = false } = {}) {
+  /**
+   * `nothing`: a change was asked for and none was made; the interface says so in one calm line. `left`: sentences for
+   * the person about what still looks like a mistake in the layout.
+   */
+  finish(reason, { message = "", nothing = false, left = [] } = {}) {
     if (!this.runId || this.ended) return;
     if (this.waits.size) this.paused += this.now() - this.pausedAt;
     this.waits.clear();
     this.tools.clear();
-    Object.assign(this, { state: reason === "stopped" ? "stopped" : "done", since: this.now(), ended: this.now(), reason, message, nothing, detail: {} });
+    Object.assign(this, { state: reason === "stopped" ? "stopped" : "done", since: this.now(), ended: this.now(), reason, message, nothing, left, detail: {} });
     this.#changed();
   }
 
@@ -140,6 +143,7 @@ export class RunStatus {
       ...(wait ? wait.extra : this.detail),
       agents,
       nothing: this.nothing,
+      left: this.left,
       progress: { steps: this.steps, ms: this.activeMs(), tokens: this.tokens, cost: this.cost, done: this.points.done, total: this.points.total, limits: this.limits },
       reason: this.reason,
       message: this.message,

@@ -45,6 +45,23 @@ function parked(session, q) {
 
 const nothingLine = () => h("p.of-vnothing", { role: "status" }, iconEl("info-circle"), h("span", t("Nothing was changed.")));
 
+/** What still looks like a mistake in the layout, in plain words, and a way to have it repaired. */
+function leftPart(session, left, fail) {
+  if (!left?.length) return null;
+  const b = h("button.of-btn.of-btn--sm", { type: "button" }, t("Let Vibe repair it"));
+  b.addEventListener("click", () => {
+    b.disabled = true;
+    Promise.resolve(session.send(`${t("Please repair this:")}\n${left.map((x) => `- ${x}`).join("\n")}`)).catch((err) => {
+      b.disabled = false;
+      fail(err);
+    });
+  });
+  const el = list(t("This does not look right yet"), left);
+  el.classList.add("of-vend__left");
+  el.append(h("div.of-vend__acts", b));
+  return el;
+}
+
 export function endCard(session, status, { fail = () => {} } = {}) {
   const l = session.ledger;
   const { done, total, steps, ms } = status.progress;
@@ -52,12 +69,13 @@ export function endCard(session, status, { fail = () => {} } = {}) {
   const open = [...points, ...(l?.open || [])];
   const asked = session.parked || [];
   const good = status.reason === "complete" || status.reason === "answered";
-  if (good && !total && !open.length && !asked.length) return status.nothing ? nothingLine() : null;
-  const head = good ? (open.length ? t("Finished, with open points") : t("Finished")) : status.message || t("Stopped.");
+  if (good && !total && !open.length && !asked.length && !status.left?.length) return status.nothing ? nothingLine() : null;
+  const head = good ? (open.length || status.left?.length ? t("Finished, with open points") : t("Finished")) : status.message || t("Stopped.");
   const facts = [total ? t("{done} of {total} points done", { done, total }) : "", steps ? t("{n, plural, one {# step} other {# steps}}", { n: steps }) : "", ms >= 1000 ? clock(ms) : ""].filter(Boolean).join(" · ");
   const el = h("section.of-vend", { "data-reason": status.reason, role: status.reason === "error" ? "alert" : "status" },
     h("div.of-vend__head", iconEl(good ? "check2-circle" : status.reason === "error" ? "exclamation-triangle" : status.reason === "question" ? "question-circle" : "pause"), h("strong", head), h("small", facts)),
     list(t("Still open"), open),
+    leftPart(session, status.left, fail),
     asked.length ? h("div.of-vend__part", h("b", t("Decided without you")), asked.map((q) => parked(session, q))) : null,
     status.canContinue && status.reason !== "question" ? h("div.of-vend__acts", go(session, () => el, fail), h("small", t("Or write what should happen next."))) : null,
   );
@@ -66,6 +84,8 @@ export function endCard(session, status, { fail = () => {} } = {}) {
 
 export function resumeCard(session, { fail = () => {} } = {}) {
   const r = session.resumable;
+  const left = !r && !session.running && session.chat.run?.left;
+  if (left?.length) return h("section.of-vend", { "data-reason": "answered", role: "status" }, h("div.of-vend__head", iconEl("check2-circle"), h("strong", t("Finished, with open points"))), leftPart(session, left, fail));
   if (!r) return session.chat.run?.nothing && session.chat.run.reason === "answered" && !session.running ? nothingLine() : null;
   const el = h("section.of-vend", { "data-reason": "interrupted", role: "status" },
     h("div.of-vend__head", iconEl("pause"), h("strong", r.reason === "interrupted" ? t("This job was interrupted") : t("This job is not finished")), h("small", r.total ? t("{done} of {total} points done", { done: r.done, total: r.total }) : "")),

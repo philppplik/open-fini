@@ -12,6 +12,7 @@
 //   * Changes run under the write lock of the assistant (vibe/locks.js), tagged with the agent, and end up as one undo
 //     step; files of website projects go through a journal (vibe/file-journal.js).
 import { createOpenFiniTools, TOOL_GROUPS } from "../vibe/tools/index.js";
+import { withLayoutFacts } from "../vibe/place/check.js";
 import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
@@ -253,7 +254,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
       ...contextOf(s), images: null, knowledge: null, memory: null, skills: [], attachments: () => [], files: journal, chatId: chatOf(s),
       labelPrefix: `MCP · ${agentName(s)}`, lookup: inner, toolNames: () => [...byName.keys()].filter((n) => inner(n)), allowed: (name) => !!inner(name), policy: () => false,
     };
-    byName = new Map(createOpenFiniTools(view, ctx).map((t) => [t.name, t]));
+    byName = new Map(withLayoutFacts(createOpenFiniTools(view, ctx), view).map((t) => [t.name, t]));
     return byName;
   }
 

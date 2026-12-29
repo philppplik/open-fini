@@ -35,6 +35,7 @@ import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
 import { RunControl, levelOf } from "./run-control.js";
 import { effectOf } from "./claims.js";
+import { LayoutWatch, leftLines, withLayoutFacts } from "./place/check.js";
 import { MessageQueue } from "./message-queue.js";
 import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
@@ -502,12 +503,15 @@ export class VibeSession extends Emitter {
           }
           // optional observer (ui/vibe/change-recorder.js): before/after snapshots for the chat's diff view; never fails a call
           if (!t.readOnly && hub.changeProbe) probe = await Promise.resolve().then(() => hub.changeProbe.before({ session: this, id: c.id, name: t.name, input, doc, run: this.runId })).catch(() => null);
+          if (!t.readOnly && this.running) await this.watch?.before(doc);
           if (disk && !t.readOnly) {
             const result = await disk.withDisk([doc], input, () => t.run(input, c));
             if (t.name === "run_command") await doc.web.sync(); // what the program wrote is there for the next call
             return result;
           }
-          return await t.run(input, c);
+          const result = await t.run(input, c);
+          if (!t.readOnly && this.running) await this.watch?.after(app.doc, t.name);
+          return result;
         } finally {
           try {
             probe?.after?.(app.doc);
@@ -682,7 +686,7 @@ export class VibeSession extends Emitter {
       results: this.results || (this.results = new Map()),
     };
     this.ctx = ctx;
-    const base = createOpenFiniTools(app, ctx);
+    const base = withLayoutFacts(createOpenFiniTools(app, ctx), app);
     const byName = new Map(base.map((t) => [t.name, t]));
     // custom tools may call any OpenFini tool
     const callTool = async (name, args) => {
@@ -843,6 +847,7 @@ export class VibeSession extends Emitter {
       return !!effectOf(byName.get(name), name);
     };
     this.blind = () => provider.sees?.(model) === false;
+    this.watch = new LayoutWatch(this.app, this.watch?.open);
     const control = (this.control = new RunControl({
       status: this.status_,
       settings: s,
@@ -854,6 +859,7 @@ export class VibeSession extends Emitter {
       look: this.blind() ? "a describe or read tool (you cannot see pictures)" : LOOK_WITH[this.#context()],
       deliver: (items) => this.#deliver(items),
       facts: () => this.#facts(tools),
+      layout: () => this.watch.left(),
       canList: () => byName.has("task_ledger") && (!small || small.names.has("task_ledger")) && (!this.restrict || this.restrict.has("task_ledger")),
       quick: this.hidden,
       prices: s.runCost > 0 ? await this.#prices(provider, model) : null,
@@ -982,6 +988,7 @@ export class VibeSession extends Emitter {
       failed = res.stopReason === "error";
       const reason = { aborted: "stopped", error: "error" }[res.stopReason] || res.reason || (res.stopReason === "end" ? "answered" : "budget");
       res = { ...res, reason, message: control.message(reason, res.error, res.errorInfo) };
+      if (reason !== "stopped") res.left = leftLines((this.watch.open = await control.leftovers()), t);
       this.#finish(res);
       if (failed) log.warn("ai", `The assistant run failed: ${String(res.error || "unknown error").slice(0, 300)}`);
       this.emit("done", res);
@@ -1016,11 +1023,11 @@ export class VibeSession extends Emitter {
     return ["complete", "answered"].includes(this.chat.run?.reason) ? "good" : "paused";
   }
 
-  #finish({ reason, message }) {
+  #finish({ reason, message, left = [] }) {
     const nothing = !!this.control?.nothing && ["answered", "incomplete"].includes(reason);
-    this.status_.finish(reason, { message, nothing });
+    this.status_.finish(reason, { message, nothing, left });
     const { canContinue } = this.status_.snapshot();
-    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, ...(canContinue ? {} : { request: undefined }) };
+    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, left: left.length ? left.slice(0, 12) : undefined, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);
   }
 
