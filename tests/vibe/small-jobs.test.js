@@ -57,7 +57,7 @@ test("the start of every request stays the same, so services can reuse what they
 });
 
 test("what is open is sent as data and is not shown as words of the person", async () => {
-  const c = scriptedChat(() => ({ calls: null, text: "Done." }));
+  const c = scriptedChat(() => ({ calls: null, text: "I see a box." })); // claims no change, so nothing goes back (claims.js)
   await c.session.send("Make it bigger.");
   await c.session.send("Add a box.");
   const shown = c.session.chat.messages.filter((m) => m.role === "user").map((m) => m.content);
@@ -120,7 +120,7 @@ test("the long list and the long instructions come with the next request after a
     "a skill that is not there": { name: "use_skill", input: { name: "nothing" } },
     "a tool that fails": { name: "set_style", input: { ids: ["nothing-here"], fill: "#ff0000" } },
   };
-  for (const [what, call] of Object.entries(signs)) assert.deepEqual(await grow((n) => (n === 1 ? { calls: [call] } : done)), [few, all], what);
+  for (const [what, call] of Object.entries(signs)) assert.deepEqual(await grow((n) => (n === 1 ? { calls: [call] } : { text: "I see a box." })), [few, all], what); // claims no change, so there is no third request
 });
 
 test("a second studio and a message in between count, too", async () => {
