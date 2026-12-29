@@ -71,7 +71,7 @@ export default {
     host.replaceChildren(ws.el);
     ws.kind = "document";
     ws.destroy = () => (ws.merge?.close(), ws.toolbar.destroy(), ws.el.remove());
-    ws.exportDialog = () => import("../../ui/office/dialogs.js").then((m) => m.exportOfficeDialog(app, ws));
+    ws.exportDialog = (format) => import("../../ui/office/dialogs.js").then((m) => m.exportOfficeDialog(app, ws, format));
     return ws;
   },
 

@@ -170,6 +170,11 @@ A longer job ends with a summary: how many points are done, what is still open, 
 assumption and the other choices (a click corrects it). **Continue** goes on where it stopped, also after the app was closed. Below it are the
 changes of the run. A plain answer has no summary.
 
+An answer can say "I've added the total" although nothing was done; small models do that. When you asked for a change and no step was
+even tried, **Nothing was changed.** stands under the answer. When the answer claims a change that never happened, Vibe sends the
+assistant back once; if it only repeats the claim, the run ends as unfinished with *Continue*. Questions and texts for the chat are
+left alone, and when OpenFini is not sure, it says nothing.
+
 ## Message toolbars
 
 Answers: copy, retry (newest answer), helpful / not helpful (stored on this device only), and **⋯** with copy as

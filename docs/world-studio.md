@@ -392,8 +392,8 @@ look at the first frames.
 ## Import and export
 
 *File ▸ Import into World…*, or drop files on the viewport: GLB, glTF (with its `.bin` and images), OBJ (with `.mtl` and
-images), STL and PLY. With the studio on, *File ▸ Open* accepts these types too. *File ▸ Export* writes GLB, glTF, OBJ,
-STL or PLY with modifiers applied. Materials made of nodes are baked into images of 1024 pixels for glTF and OBJ. A message lists what a format cannot hold, for example an area light in glTF.
+images), STL and PLY. With the studio on, *File ▸ Open* accepts these types too. *File ▸ Export* asks for the format, the file name and what belongs in the file, then writes GLB, glTF, OBJ,
+STL or PLY with modifiers applied. *Picture…* and *Film…* in the same window lead to rendering. Materials made of nodes are baked into images of 1024 pixels for glTF and OBJ. A message lists what a format cannot hold, for example an area light in glTF.
 
 ## Accessibility
 

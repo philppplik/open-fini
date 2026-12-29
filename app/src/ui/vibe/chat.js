@@ -753,6 +753,7 @@ export function createChat(vs) {
         paintPills();
       },
     }));
+    if (session.settings().compactTools) items.unshift({ note: t("All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.") }, "-");
     items.push("-", { label: t("Turn every group on"), disabled: !off.size, run: () => { session.setOverrides({ disabledTools: null }); paintPills(); } }, { label: t("Manage tools and MCP servers…"), icon: "gear", run: () => vs.openTab("tools") });
     showContextMenu(app, r.left, Math.max(8, r.top - 12 - Math.min(520, items.length * 30)), items);
   }
@@ -865,7 +866,7 @@ export function createChat(vs) {
           rec = null;
           if (auto && voiceOn) heard.trim() ? send() : stopVoice();
         },
-        onError: (e) => app.toast(e.message, "warning", 3000),
+        onError: (e) => ["no-speech", "aborted"].includes(e.code) || import("../../vibe/voice-input.js").then((m) => app.toast(t(m.PROBLEMS[m.problemOf(e)]), "warning", 6000)),
       });
     } catch (e) {
       mic.classList.remove("active");
@@ -1019,6 +1020,9 @@ export function createChat(vs) {
         break;
       case "tool_note":
         tools.note(ev.id, ev.notes);
+        break;
+      case "step": // a new answer after a check starts its own paragraph; one that was cut off goes on where it stopped
+        if (/[.!?:…)"”“*`]\s*$/.test(cur?.text || "")) endText();
         break;
       case "retry": // the state line has said why
         dropText();

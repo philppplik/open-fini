@@ -67,6 +67,9 @@ export class CodeEditors extends Emitter {
     this.open = []; // tab order
     this.active = null;
     this.view = null;
+    this.checked = new Map(); // path -> { text, list }: the problems of a file, as long as it has this text
+    this.steps = new Map(); // path -> ChangeDesc of the edit that is about to reach the project (takeChanges)
+    this.placing = 0; // > 0 while the app moves the caret (openFile, select): "cursor" events then say `placed`
     this.wrap = new CM.Compartment();
     this.contrib = new CM.Compartment(); // app.editorContributions (VS Code extensions, see vscode/editor-bridge.js)
     this.suggest = new CM.Compartment(); // autocompletion switch and timing (assist.js)
@@ -99,6 +102,7 @@ export class CodeEditors extends Emitter {
       if (origin !== "editor" && origin !== "visual") this.#syncFromProject(path, origin);
     });
     web.on("tree", (ev) => {
+      for (const p of this.checked.keys()) if (!web.has(p)) this.checked.delete(p);
       if (ev.kind === "remove") for (const p of ev.paths) this.close(p, true);
       else if (ev.kind === "rename") for (const [from, to] of ev.pairs) this.#renamed(from, to);
     });
@@ -179,12 +183,13 @@ export class CodeEditors extends Emitter {
           const cur = self.active;
           if (cur) {
             self.states.set(cur, u.state);
+            self.#noteChanges(cur, u.changes);
             if (u.transactions.some((t) => t.isUserEvent("undo") || t.isUserEvent("redo"))) contentRestored(web);
             web.setText(cur, u.state.doc.toString(), origin, editedBy(u.transactions));
             self.emit("doc", { path: cur, origin });
           }
         } else if (u.selectionSet && self.active) self.states.set(self.active, u.state);
-        if (u.selectionSet || u.docChanged) self.emit("cursor", self.cursorInfo());
+        if (u.selectionSet || u.docChanged) self.#emitCursor(u.docChanged);
         if (u.focusChanged) self.emit("focus", u.view.hasFocus);
       }),
       CM.EditorView.domEventHandlers({
@@ -218,6 +223,26 @@ export class CodeEditors extends Emitter {
       });
     }
     return languageSupport(path);
+  }
+
+  #noteChanges(path, changes) {
+    const was = this.steps.get(path);
+    this.steps.set(path, was && was.newLength === changes.length ? was.composeDesc(changes.desc) : changes.desc);
+  }
+  /**
+   * The exact edit behind the "text" event of the project that is being handled, or null when the editor did not make it
+   * (asked once per event, by ElementTrail).
+   */
+  takeChanges(path) {
+    const step = this.steps.get(path) || null;
+    this.steps.delete(path);
+    return step;
+  }
+
+  /** "cursor": the caret, plus `edited` (moved by an edit) and `placed` (moved by the app, not by the person). */
+  #emitCursor(edited = false) {
+    const c = this.cursorInfo();
+    this.emit("cursor", c && { ...c, edited, placed: this.placing > 0 });
   }
 
   stateFor(path) {
@@ -393,20 +418,30 @@ export class CodeEditors extends Emitter {
 
   // ------------------------------------------------------------ diagnostics
 
-  /** Problems of one file: parser diagnostics for HTML/CSS plus syntax errors from the language parser. */
+  /** Problems of one file: parser diagnostics for HTML/CSS plus syntax errors from the language parser. Kept until the text changes. */
   diagnosticsFor(path) {
     const text = this.web.text(path);
     if (text == null) return [];
+    const hit = this.checked.get(path);
+    if (hit?.text === text) return hit.list;
+    const { list, done } = this.#check(path, text);
+    if (done) this.checked.set(path, { text, list });
+    return list;
+  }
+  #check(path, text) {
     const lang = languageOf(path);
+    let done = true;
     const out = [];
     if (lang === "html") for (const d of this.model.html(path).errors) out.push(d);
     else if (lang === "css") for (const d of this.model.css(path).errors) out.push(d);
     if (lang === "javascript" || lang === "json" || lang === "css" || lang === "html") {
-      const st = this.stateFor(path);
+      // a file without a tab gets a state for this check only: a full editor state per file of the project fills the memory
+      const st = this.states.get(path) || CM.EditorState.create({ doc: text, extensions: languageSupport(path) });
       if (st) {
         try {
           // an incomplete parse (time budget) ends in a zero-length error node: only trust finished parses
-          const tree = CM.ensureSyntaxTree(st, st.doc.length, 400);
+          const tree = CM.ensureSyntaxTree(st, st.doc.length, 50);
+          done = !!tree;
           let n = 0;
           (tree || CM.syntaxTree(st)).iterate({
             enter: (node) => {
@@ -423,18 +458,30 @@ export class CodeEditors extends Emitter {
         }
       }
     }
-    return out;
+    return { list: out, done };
   }
 
+  /** The files that can have problems. */
+  checkable() {
+    return this.web.paths.filter((p) => ["html", "css", "javascript", "json"].includes(languageOf(p)) && this.web.isText(p));
+  }
   /** Problems of every code file in the project: [{path, severity, message, start, end}] */
   allProblems() {
-    const out = [];
-    for (const p of this.web.paths) {
-      const lang = languageOf(p);
-      if (!["html", "css", "javascript", "json"].includes(lang) || !this.web.isText(p)) continue;
-      for (const d of this.diagnosticsFor(p)) out.push({ ...d, path: p });
+    return this.checkable().flatMap((p) => this.diagnosticsFor(p).map((d) => ({ ...d, path: p })));
+  }
+  /** Checks the changed files in pieces of a few milliseconds, so typing goes on meanwhile. False: `alive()` said stop. */
+  async checkInPieces(alive) {
+    let since = performance.now();
+    for (const p of this.checkable()) {
+      if (this.checked.get(p)?.text === this.web.text(p)) continue;
+      if (performance.now() - since > 8) {
+        await new Promise((r) => setTimeout(r, 0));
+        if (!alive()) return false;
+        since = performance.now();
+      }
+      if (this.web.isText(p)) this.diagnosticsFor(p);
     }
-    return out;
+    return true;
   }
 
   // ------------------------------------------------------------ tabs and activation
@@ -442,6 +489,14 @@ export class CodeEditors extends Emitter {
   openFile(path, { focus = false, from = null, to = null, line = null } = {}) {
     if (!this.web.has(path)) return false;
     if (!this.open.includes(path)) this.open.push(path);
+    this.placing++;
+    try {
+      return this.#open(path, { focus, from, to, line });
+    } finally {
+      this.placing--;
+    }
+  }
+  #open(path, { focus, from, to, line }) {
     this.#activate(path);
     if (!this.web.isText(path)) {
       this.#persist();
@@ -472,6 +527,8 @@ export class CodeEditors extends Emitter {
     this.#hideMedia();
     const st = this.stateFor(path);
     if (!st) return;
+    // already open and in front: setting its state again would lose the scroll position and measure everything anew
+    if (this.view && this.active === path && this.view.state.doc === st.doc && st.doc.toString() === this.web.text(path)) return;
     // keep the project text and the editor in step (e.g. the file changed while closed)
     if (st.doc.toString() !== this.web.text(path)) this.states.delete(path);
     const state = this.stateFor(path);
@@ -483,7 +540,7 @@ export class CodeEditors extends Emitter {
     this.host.classList.remove("hidden");
     this.#renderTabs();
     this.emit("active", path);
-    this.emit("cursor", this.cursorInfo());
+    this.#emitCursor();
   }
 
   close(path, forget = false) {
@@ -525,7 +582,7 @@ export class CodeEditors extends Emitter {
     // the language may change with the extension; everything else (undo history, cursor) stays
     if (st) this.states.set(to, st.update({ effects: CM.StateEffect.reconfigure.of(this.#extensions(to)) }).state);
     if (this.active === from) {
-      this.active = to;
+      this.active = null; // its state is a new one: #activate has to show it
       this.#activate(to);
     } else this.#renderTabs();
     this.#persist();
@@ -557,7 +614,11 @@ export class CodeEditors extends Emitter {
       return true;
     }
     let next = st;
-    for (const c of changes) next = next.update({ changes: { from: c.from, to: c.to, insert: c.insert }, annotations, userEvent: "input.collab" }).state;
+    for (const c of changes) {
+      const tr = next.update({ changes: { from: c.from, to: c.to, insert: c.insert }, annotations, userEvent: "input.collab" });
+      this.#noteChanges(path, tr.changes);
+      next = tr.state;
+    }
     this.states.set(path, next);
     this.web.setText(path, next.doc.toString(), "visual", "collab");
     this.emit("doc", { path, origin: "visual" });
@@ -579,6 +640,18 @@ export class CodeEditors extends Emitter {
   }
 
   #renderTabs() {
+    const front = () => this.tabsEl.querySelector(".active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // the same tabs as before: only the one in front or the dot of unsaved ones changed
+    const tabs = [...this.tabsEl.children];
+    if (tabs.length === this.open.length && tabs.every((x, i) => x.title === this.open[i])) {
+      for (const x of tabs) {
+        const on = x.title === this.active;
+        x.classList.toggle("active", on);
+        x.classList.toggle("dirty", !!this.web.dirtySet?.has(x.title));
+        x.setAttribute("aria-selected", String(on));
+      }
+      return front();
+    }
     empty(this.tabsEl);
     const names = this.open.map((p) => p.split("/").pop());
     for (const [i, path] of this.open.entries()) {
@@ -615,7 +688,7 @@ export class CodeEditors extends Emitter {
       this.tabsEl.append(tab);
     }
     this.tabsEl.classList.toggle("hidden", !this.open.length);
-    this.tabsEl.querySelector(".active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    front();
   }
 
   // ------------------------------------------------------------ editing API
@@ -638,6 +711,7 @@ export class CodeEditors extends Emitter {
     else {
       const tr = st.update(spec);
       this.states.set(path, tr.state);
+      this.#noteChanges(path, tr.changes);
       this.web.setText(path, tr.state.doc.toString(), "visual");
       this.emit("doc", { path, origin: "visual" });
     }
@@ -654,6 +728,7 @@ export class CodeEditors extends Emitter {
       },
       dispatch(tr) {
         self.states.set(path, tr.state);
+        self.#noteChanges(path, tr.changes);
         contentRestored(self.web); // undo and redo only
         self.web.setText(path, tr.state.doc.toString(), "visual", "user");
         self.emit("doc", { path, origin: "visual" });
@@ -680,7 +755,12 @@ export class CodeEditors extends Emitter {
     const len = this.view.state.doc.length;
     from = Math.min(from, len);
     to = Math.min(to, len);
-    this.view.dispatch({ selection: { anchor: from, head: to }, effects: scroll ? CM.EditorView.scrollIntoView(from, { y: "center" }) : [] });
+    this.placing++;
+    try {
+      this.view.dispatch({ selection: { anchor: from, head: to }, effects: scroll ? CM.EditorView.scrollIntoView(from, { y: "center" }) : [] });
+    } finally {
+      this.placing--;
+    }
   }
 
   focus() {

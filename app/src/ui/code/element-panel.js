@@ -138,7 +138,7 @@ export function createElementPanel(app) {
         }
       }
     });
-    const pills = h("div.of-pills", classes.map((c) => {
+    const pills = h("div.of-classchips", classes.map((c) => {
       const p = h("span.of-pill", h("span", c), h("button", { type: "button", "aria-label": tr("Remove class {value}", { value: c }), onclick: () => ws.setClasses(classes.filter((x) => x !== c)) }, "×"));
       return p;
     }));

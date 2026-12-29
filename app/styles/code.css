@@ -70,6 +70,8 @@
 
 .of-side__panes { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .of-side__pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* the tree scrolls, not the panel around it: the head stays, and only the rows that can be seen are drawn (virtual-rows.js) */
+.of-panel--slot:has(> .of-explorer, > .of-outlinepane) { height: 100%; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; }
 .of-side__head { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 12px; flex: none; }
 .of-side__title { font: 600 11px var(--of-font); color: var(--of-text-dim); flex: 1; }
 .of-side__actions { display: flex; gap: 0; }
@@ -97,7 +99,7 @@
 .of-tree { flex: 1; min-height: 0; overflow: auto; padding: 2px 0 8px; outline: none; position: relative; }
 .of-tree__row {
   display: flex; align-items: center; gap: 5px; height: 24px; padding-right: 8px; cursor: default; color: var(--of-text);
-  font-size: var(--of-fs-md); white-space: nowrap; border-left: 2px solid transparent;
+  font-size: var(--of-fs-md); white-space: nowrap; border-left: 2px solid transparent; contain: layout style;
 }
 .of-tree__row:hover, .of-tree__row.hover { background: var(--of-hover); }
 .of-tree__row.selected { background: var(--of-accent-soft); }
@@ -281,7 +283,7 @@
 .of-prev__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: 20px minmax(0, 1fr); }
 .of-prev__body.no-rulers { grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: 0 minmax(0, 1fr); }
 .of-prev__body.no-rulers .of-ruler, .of-prev__body.no-rulers .of-ruler__corner { display: none; }
-.of-prev__stage { grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; overflow: auto; padding: 0 28px 12px; background-image: radial-gradient(var(--of-border-soft) 1px, transparent 1px); background-size: 18px 18px; }
+.of-prev__stage { grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; overflow: auto; padding: 0 28px 12px; }
 .of-prev__dwrap { position: relative; }
 .of-prev__device { position: relative; width: 100%; height: 100%; background: #fff; box-shadow: 0 0 0 1px var(--of-border), 0 10px 40px rgba(0, 0, 0, 0.35); border-radius: 4px 4px 0 0; overflow: hidden; }
 .of-prev.is-resizing { user-select: none; }
@@ -465,7 +467,7 @@
 .of-attr__combo { flex: 1; min-width: 0; display: flex; }
 .of-attr__del { width: 20px; height: 20px; border-radius: 4px; color: var(--of-text-faint); }
 .of-attr__del:hover { background: var(--of-active); color: var(--of-danger); }
-.of-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.of-classchips { display: flex; flex-wrap: wrap; gap: 4px; }
 .of-pill { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; height: 22px; border-radius: 11px; background: var(--of-accent-soft); color: var(--of-accent); font: 600 11.5px var(--of-mono); }
 .of-pill button { width: 18px; height: 18px; border-radius: 9px; color: var(--of-text); opacity: 0.75; }
 .of-pill button:hover { opacity: 1; background: var(--of-active); }
@@ -480,7 +482,7 @@
 .of-stylepanel { overflow: auto; padding-bottom: 24px; }
 .of-selector { padding: 10px 12px 8px; border-bottom: 1px solid var(--of-border-soft); display: flex; flex-direction: column; gap: 7px; position: sticky; top: 0; z-index: 4; background: var(--of-bg-panel); }
 .of-selector__el { display: flex; align-items: center; gap: 6px; font-size: var(--of-fs-sm); }
-.of-pills--sel { align-items: center; }
+.of-classchips--sel { align-items: center; }
 .of-selpill {
   height: 22px; padding: 0 9px; border-radius: 11px; border: 1px solid var(--of-border); background: var(--of-bg-input); color: var(--of-text-dim);
   font: 600 11.5px var(--of-mono);
@@ -572,6 +574,7 @@
 
 /* ------------------------------------------------------------------ preview <-> code sync */
 .cm-line.of-sync-sel { background: var(--of-accent-soft); box-shadow: inset 3px 0 0 var(--of-accent); }
+.of-editor .of-sync-el { background: color-mix(in srgb, var(--of-accent) 26%, transparent); border-radius: 2px; }
 .cm-line.of-sync-hover { background: color-mix(in srgb, var(--of-accent) 7%, transparent); }
 .of-crumbs { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 8px; border-bottom: 1px solid var(--of-border-soft); background: var(--of-bg-panel); font: 11px var(--of-mono); color: var(--of-text-dim); overflow: hidden; }
 .of-crumbs.hidden { display: none; }

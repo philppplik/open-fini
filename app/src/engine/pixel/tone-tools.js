@@ -154,3 +154,42 @@ export const CURVE_PRESETS = [
   { id: "fade", label: "Faded blacks", points: [[0, 0.08], [0.5, 0.5], [1, 0.95]] },
   { id: "negative", label: "Negative", points: [[0, 1], [1, 0]] },
 ];
+
+/**
+ * Black, gray or white point of a curves adjustment from a picked color: every color channel gets its own point, so
+ * the pick becomes black, a neutral gray or white. Returns the changed channels.
+ * @param {{red:number[][],green:number[][],blue:number[][]}} params
+ * @param {"black"|"gray"|"white"} kind
+ * @param {number[]} rgb
+ */
+export function curvesFromPick(params, kind, rgb) {
+  const keys = ["red", "green", "blue"];
+  const curves = keys.map((k) => params[k] || curveIdentity());
+  if (kind !== "gray") {
+    const last = kind === "white";
+    return Object.fromEntries(keys.map((k, i) => [k, moveCurvePoint(curves[i], last ? curves[i].length - 1 : 0, rgb[i] / 255, last ? 1 : 0)]));
+  }
+  const target = curves.reduce((s, c, i) => s + curveAt(c, rgb[i] / 255), 0) / 3;
+  return Object.fromEntries(keys.map((k, i) => [k, addCurvePoint(curves[i], rgb[i] / 255, target).points]));
+}
+
+// ------------------------------------------------------------------ color wheels
+
+const AXES = [0, 120, 240].map((a) => [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)]); // red, green, blue
+
+/** Position on a color wheel (red to the right, green up left; length 0..1) of three color values -100..100. */
+export function wheelPoint(rgb) {
+  const p = [0, 0];
+  AXES.forEach((a, i) => {
+    p[0] += (a[0] * rgb[i] * 2) / 300;
+    p[1] += (a[1] * rgb[i] * 2) / 300;
+  });
+  return p;
+}
+
+/** The three values for a wheel position; what `rgb` has in common for all three (its brightness) stays. */
+export function wheelValues([x, y], rgb = [0, 0, 0]) {
+  const common = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  const k = Math.max(1, Math.hypot(x, y));
+  return AXES.map((a) => clamp(Math.round(((a[0] * x + a[1] * y) / k) * 100 + common), -100, 100));
+}

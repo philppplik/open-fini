@@ -37,6 +37,7 @@ import { appMeta } from "../appdata/module.js";
 import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
 import { RunControl, levelOf } from "./run-control.js";
+import { effectOf } from "./claims.js";
 import { MessageQueue } from "./message-queue.js";
 import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
@@ -58,7 +59,7 @@ const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_imag
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
-const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
+const LIVE_TYPES = new Set(["text", "step", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
 // tools whose result is only a picture, and what reads the same without one
 const PICTURES = { screenshot: "describe_page", office_screenshot: "office_describe", proto_screenshot: "proto_describe", world_screenshot: "world_describe", scene_render_frame: "scene_describe" };
 
@@ -875,6 +876,10 @@ export class VibeSession extends Emitter {
       const x = byName.get(name);
       return !x ? "" : !x.readOnly ? (name === "ask_user" ? "" : "change") : LOOKS.test(name) ? "look" : "";
     };
+    const effect = (name, input) => {
+      if (name === "call_tool" && input?.name) name = String(input.name);
+      return !!effectOf(byName.get(name), name);
+    };
     this.blind = () => provider.sees?.(model) === false;
     const control = (this.control = new RunControl({
       status: this.status_,
@@ -883,6 +888,7 @@ export class VibeSession extends Emitter {
       ledger: () => this.chat.ledger,
       queue: this.messages,
       request,
+      fresh: !goingOn,
       look: this.blind() ? "a describe or read tool (you cannot see pictures)" : LOOK_WITH[this.#context()],
       deliver: (items) => this.#deliver(items),
       facts: () => this.#facts(tools),
@@ -904,7 +910,7 @@ export class VibeSession extends Emitter {
       // more than a small job after all: from now on everything a large one gets is listed
       if (this.lean && (outgrown(ev, { known: (n) => byName.has(n), listed: (n) => !lists || !byName.has(n) || lists(byName.get(n)) }) || this.#context() !== startedIn)) widen();
       runLog?.event(ev);
-      control.event(ev, kindOf);
+      control.event(ev, kindOf, effect);
       this.status_.event(ev);
       if (LIVE_TYPES.has(ev.type)) this.#keepLive(ev);
       const was = this.activity;
@@ -1059,9 +1065,10 @@ export class VibeSession extends Emitter {
   }
 
   #finish({ reason, message }) {
-    this.status_.finish(reason, { message });
+    const nothing = !!this.control?.nothing && ["answered", "incomplete"].includes(reason);
+    this.status_.finish(reason, { message, nothing });
     const { canContinue } = this.status_.snapshot();
-    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, ...(canContinue ? {} : { request: undefined }) };
+    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);
   }
 
