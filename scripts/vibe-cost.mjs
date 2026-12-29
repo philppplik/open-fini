@@ -35,7 +35,7 @@ const CSS = Array.from({ length: 40 }, (_, i) => `.rule${i} { color: #334455; pa
 export const HEADLINE = "Fresh bread from the harbor";
 
 /** Runs the job in the version at `root`. `stream(request, options, api)` answers as a model; without it a scripted one does. */
-export async function job({ root = ".", stream = null, model = "scripted", settings = {}, request = null } = {}) {
+export async function job({ root = ".", stream = null, model = "scripted", settings = {}, request = null, readOnly = false } = {}) {
   const at = (p) => import(pathToFileURL(resolve(root, p)).href);
   const { VibeHub } = await at("app/src/vibe/hub.js");
   const { vibeStore } = await at("app/src/vibe/store.js");
@@ -55,6 +55,7 @@ export async function job({ root = ".", stream = null, model = "scripted", setti
   app.studio = "code";
   app.docStudio = () => "code";
   codeUI(app);
+  if (readOnly) app.codeUI.editors.applyChanges = () => false;
   const comments = await getComments(app);
   const line = HTML.split("\n").findIndex((l) => l.includes("<h1>")) + 1;
   const thread = comments.addThread(doc, codeAnchor({ path: "index.html", from: { line, col: 0 }, to: null, quote: "<h1>Welcome to our website</h1>" }), `Please change this headline to “${HEADLINE}”.`, { nick: "Mia", color: "#cc5500" });

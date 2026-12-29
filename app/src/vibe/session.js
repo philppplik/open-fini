@@ -20,7 +20,7 @@ import { vibeStore } from "./store.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
 import { advertisedTools, essentialTools, STUDIO_TOOLSETS } from "./script-lib.js";
 import { ESSENTIAL_STUDIO } from "./tool-sets.js";
-import { isBigJob } from "./completion.js";
+import { isSmallJob, outgrown } from "./small-job.js";
 import { openNow, withOpen } from "./tools/open-now.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
@@ -56,7 +56,6 @@ const LOOK_WITH = { vector: "screenshot or describe_page", layout: "screenshot o
 const NO_LIMIT = new Set(["ask_user", "propose_plan", "wait_agent", "plan_work", "work_task"]);
 const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_image|edit_image|^mcp_|^ext_|call_tool|add_source|crawl|to_scene|install|search_packages|computer/;
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
-const SMALL_STEPS = 6; // a small job that needs more than this gets the tools and the room of a large one
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
 const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
@@ -275,6 +274,7 @@ export class VibeSession extends Emitter {
 
   /** Messages of the person that arrive during a run, as part of the transcript. */
   async #deliver(items) {
+    this.widen?.(); // the job has grown
     const out = [];
     for (const x of items) {
       const blocks = [...(x.files.length ? await this.#attachmentBlocks(x.files) : []), { type: "text", text: x.text }];
@@ -440,7 +440,7 @@ export class VibeSession extends Emitter {
 
   /** A small job gets short instructions and few tools; `state` says what is open. Anything unusual gets everything. */
   #isSmall(s, text, goingOn) {
-    return !!s.compactTools && !goingOn && !this.#building() && !!ESSENTIAL_STUDIO[this.#context()] && !!this.app.doc && !isBigJob(text) && !this.computerPrompt;
+    return !!s.compactTools && !goingOn && !this.#building() && !!ESSENTIAL_STUDIO[this.#context()] && !!this.app.doc && isSmallJob(text) && !this.computerPrompt;
   }
 
   /** Keeps the full text of a result that was cut and tells the model how to read on (read_result). */
@@ -888,9 +888,17 @@ export class VibeSession extends Emitter {
       local: /^https?:\/\/(localhost|127\.|\[::1\])/i.test(vibeStore.provider(providerId)?.baseUrl || ""),
     }));
     this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
+    const lists = small ? null : this.#advertise(s);
+    const startedIn = this.#context();
+    let instructions = system;
+    const widen = (this.widen = () => {
+      if (!this.lean) return;
+      this.lean = false;
+      instructions = this.#systemPrompt(ai, s, mem.selected);
+    });
     const emitEvent = (ev) => {
       // more than a small job after all: from now on everything a large one gets is listed
-      if (ev.type === "step" && this.lean && ev.n > SMALL_STEPS) this.lean = false;
+      if (this.lean && (outgrown(ev, { known: (n) => byName.has(n), listed: (n) => !lists || !byName.has(n) || lists(byName.get(n)) }) || this.#context() !== startedIn)) widen();
       runLog?.event(ev);
       control.event(ev, kindOf);
       this.status_.event(ev);
@@ -956,7 +964,7 @@ export class VibeSession extends Emitter {
       const r = await run({
         provider,
         model,
-        system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
+        system: () => (turns === 1 ? instructions : this.#systemPrompt(ai, s, mem.selected)), // later turns: the app is open now
         messages: withOpen(this.chat.messages),
         tools: ordered,
         ...control.hooks(),
@@ -971,7 +979,7 @@ export class VibeSession extends Emitter {
         signal: this.abortCtl.signal,
         onEvent: emitEvent,
         approve,
-        advertise: small ? (x) => small.names.has(x.name) || !!this.restrict?.has(x.name) : this.#advertise(s),
+        advertise: small ? (x) => small.names.has(x.name) || !!this.restrict?.has(x.name) : lists,
         ...(small ? { contextBudget: small.history, maxResultChars: small.result } : {}),
         onTruncated: (x) => this.#storeResult(x),
       });

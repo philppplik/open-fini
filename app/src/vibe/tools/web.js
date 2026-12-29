@@ -114,6 +114,8 @@ export function webTools(app) {
       ws.editors.applyChanges(a.path, changes, { userEvent: "input.ai" });
       const now = ws.web.text(a.path);
       const at = changes[0].from;
+      // what the editor really holds: a file that cannot be changed must not count as done, nor settle a comment
+      if (now === text || !now.startsWith(a.newText, at)) throw new Error(a.oldText === a.newText ? "Nothing was changed: newText is the same as oldText." : `“${a.path}” was not changed: the editor did not take the edit.`);
       const line = now.slice(0, at).split("\n").length;
       // what stands there now, so that nobody has to read the file again to be sure
       const out = { ok: true, replaced: changes.length, line, now: now.split("\n").slice(line - 1, line + a.newText.split("\n").length - 1).join("\n").slice(0, 600) };

@@ -236,10 +236,17 @@ small job ("change this headline", "make the box blue") Vibe therefore sends lit
   the lines they point at. The context panel counts it.
 
 So the first answer can already be the change. `edit_file` with `resolves` changes the text and answers and resolves the comment in one
-call; in a shared room it asks first, like every answer that others can read. The result says what stands in the file now.
+call; in a shared room it asks first, like every answer that others can read. The comment stays open when the edit did not happen. The result says what stands in the file now.
 
-Long messages, lists, words such as "the whole website", building an app and computer use get the full instructions and the longer list
-from the start. A small job that needs more than six steps gets the longer list, too.
+**What counts as small** (`vibe/small-job.js`): one short sentence in English or German that names one plain change (change, delete,
+move, add, make it blue or bigger), or a short question about what is there. Everything else is a large job, above all "everywhere", "all", "nicer",
+"translate", "create" and anything for another studio.
+
+A wrong guess costs one request. The full instructions and the longer list come with the next request as soon as the assistant looks
+for a tool or a skill, calls one that is not listed, a call fails, the work moves to another studio, you send a message in between, or
+six steps were not enough.
+
+The safety rules are the same in the short and in the long instructions (`tests/ai/safety-rules.test.js`).
 
 *Settings ▸ Artificial intelligence ▸ Tools* shows the groups. **When needed** is the normal choice, **Always** sends a group with every
 request, **Off** takes it away from the assistant.
@@ -250,7 +257,7 @@ request, **Off** takes it away from the assistant.
 | --- | --- | --- | --- |
 | 1.4.0-beta.3 | 7 | 106,000 tokens | 748,000 tokens |
 | 1.4.0-beta.4 | 7 | 11,900 | 89,300 |
-| now | 2 | 3,600 | 7,300 |
+| now | 2 | 3,700 | 7,500 |
 
 Tokens are estimated as characters / 4. The scripted model takes the shortest way; a real one may need more steps.
 

@@ -6,6 +6,7 @@ import { ESSENTIAL_STUDIO, ESSENTIAL_TOOLS } from "../../app/src/vibe/tool-sets.
 import { essentialTools } from "../../app/src/vibe/script-lib.js";
 import { TOOL_GROUPS, createOpenFiniTools } from "../../app/src/vibe/tools/index.js";
 import { withOpen } from "../../app/src/vibe/tools/open-now.js";
+import { isSmallJob } from "../../app/src/vibe/small-job.js";
 import { rect, scriptedChat } from "./scripted.js";
 import { fakeApp } from "./helpers.js";
 import { vibeStore } from "../../app/src/vibe/store.js";
@@ -84,4 +85,52 @@ test("a group that is set to Always is listed from the first request on", async 
   } finally {
     vibeStore.settings.pinnedGroups = [];
   }
+});
+
+const ONLY_LOOK_SMALL = [
+  "Change the logo everywhere", "Make it nicer", "Translate the page", "Add a contact page", "Make the site responsive", "Fix the layout",
+  "Replace the colors on all slides", "Add dark mode", "Turn this into a presentation", "Make the header more modern", "Add a gallery and a form, then export it", "Set every price in euros", "Clean this up",
+  "Mach es schöner", "Übersetze die Seite", "Ändere das Logo überall", "Setze alle Überschriften in Blau", "Mach daraus eine Präsentation", "Füge einen Blog hinzu und veröffentliche ihn", "Kürze die Texte", "Räum die Ebenen auf", "Lösche die anderen Ebenen", "Und jetzt das Gleiche nochmal", "Do the same again",
+];
+const SMALL = [
+  "Change this headline to “Fresh bread every day”", "Make the box blue", "Make the headline bigger", "Delete the second button", "Change the headline as the comment asks and resolve the comment.", "Rename the layer to “Create everything better”", "Where is the logo?", "Move the circle to the left",
+  "Ändere die Überschrift in „Alles neu“ und schließe den Kommentar", "Mach den Kreis grün", "Mach die Schrift etwas größer", "Lösche den Knopf", "Füge ein Rechteck ein", "Welche Farbe hat der Knopf?", "Zentriere den Titel",
+];
+
+test("requests that only look small get everything; plain single changes are small", () => {
+  assert.deepEqual(ONLY_LOOK_SMALL.filter(isSmallJob), []);
+  assert.deepEqual(SMALL.filter((x) => !isSmallJob(x)), []);
+});
+
+/** Sends one small request; `script` answers. Returns what every request listed and said. */
+async function grow(script, during) {
+  const c = scriptedChat((n) => (during?.(n, c), script(n)));
+  await c.session.send("Add a box.");
+  return c.provider.requests.map((r) => ({ many: names(r).includes("task_ledger"), rules: /Larger jobs/.test(r.system) }));
+}
+const few = { many: false, rules: false };
+const all = { many: true, rules: true };
+const done = { text: "Done." };
+
+test("the long list and the long instructions come with the next request after a first sign", async () => {
+  const signs = {
+    "a tool that is not listed": { name: "make_palette", input: { base: "#ff0000" } },
+    "a tool that does not exist": { name: "paint_house", input: {} },
+    "a search for tools": { name: "find_tools", input: { query: "spreadsheet" } },
+    "a skill that is not there": { name: "use_skill", input: { name: "nothing" } },
+    "a tool that fails": { name: "set_style", input: { ids: ["nothing-here"], fill: "#ff0000" } },
+  };
+  for (const [what, call] of Object.entries(signs)) assert.deepEqual(await grow((n) => (n === 1 ? { calls: [call] } : done)), [few, all], what);
+});
+
+test("a second studio and a message in between count, too", async () => {
+  const studio = await grow((n) => (n < 3 ? { calls: [rect(n)] } : done), (n, c) => n === 2 && (c.app.studio = "pixel"));
+  assert.deepEqual([studio[0], studio.at(-1)], [few, all]);
+  const message = await grow((n) => (n < 3 ? { calls: [rect(n)] } : done), (n, c) => n === 1 && c.session.messages.add("And do it on the other pages, too.", [], "now"));
+  assert.deepEqual([message[0], message[1]], [few, all]);
+});
+
+test("a comment is settled only when the edit really happened", async () => {
+  const r = await job({ readOnly: true });
+  assert.deepEqual([r.done.headline, r.done.resolved], [false, false]);
 });
