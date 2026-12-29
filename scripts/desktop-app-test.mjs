@@ -211,7 +211,12 @@ const closeButton = (win = j) => win.until(() => {
 async function closeSecond(w, target) {
   await closeButton(w);
   await lastClick(w, '[data-wc="close"]');
-  await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+  await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close").catch(async (err) => {
+    await shot("second-window-stays", w).catch(() => {});
+    const state = await Promise.race([w.eval(() => ({ docs: window.openfini.docs.map((d) => [d.name, d.saved]), dialogs: [...document.querySelectorAll("sl-dialog[open]")].map((d) => d.innerText.slice(0, 200)), toasts: [...document.querySelectorAll("sl-alert")].map((d) => d.innerText.slice(0, 120)), focus: document.hasFocus() })), sleep(4000).then(() => "no answer")]).catch(String);
+    await Promise.race([w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy()).catch(() => {}), sleep(3000)]);
+    throw new Error(`${err.message}: ${JSON.stringify(state)}`);
+  });
 }
 
 /** What a second window hears when it asks the main window for a command of the desktop side. */
