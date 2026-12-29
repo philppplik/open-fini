@@ -599,7 +599,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
         await lastClick(j, '[data-wc="close"]');
         await poll(async () => !(await pages()).some(isMain), "the main window to close", 20000);
         lines.push(`main closed; ${old.label} ping: ${await ping(old.w)}`);
-        await old.w.eval(() => window.__TAURI__.core.invoke("native_door_main_window"));
+        await old.w.eval(() => window.__TAURI__.core.invoke("native_door_main_window")).catch(() => new Promise((r) => spawn(exe, [], { cwd: work, stdio: "ignore" }).once("exit", r))); // beta.4 has no such command
         await connectMain();
         await installState(j);
         lines.push(`main back; ${old.label} ping: ${await ping(old.w)}`);
