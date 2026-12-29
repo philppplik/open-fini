@@ -15,7 +15,8 @@ It uses the official Tauri v2 updater plugin. Release builds carry the signing k
 3. The plugin compares versions (no downgrade), downloads over https and **verifies the signature against the public key
    built into the app**. A bad signature stops the update with a clear message; nothing is installed.
 4. "Restart now" first autosaves the open documents into the recovery store (restored at the next start), then installs
-   and relaunches. On Windows the NSIS installer closes the app itself, so the dialog tells people to save files first.
+   and relaunches. On Windows the setup closes the app itself, so the dialog tells people to save files first. The updater
+   starts it with `/P /R /UPDATE /ARGS …`: its window shows the progress, asks nothing, closes itself and opens the app again ([installer.md](installer.md)).
    "Later" keeps the downloaded update for this session only; it is offered again at the next check.
 
 The flow is a small state machine (`app/src/core/update-flow.js`, tested with a fake plugin). The update policy is the

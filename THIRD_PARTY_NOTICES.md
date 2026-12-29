@@ -89,12 +89,15 @@ project and are covered by the project license.
 | [image](https://github.com/image-rs/image) (scaling and JPEG encoding of screenshots; Windows and macOS builds only) | MIT or Apache-2.0 | `src-tauri/Cargo.toml` |
 | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) through [rquickjs](https://github.com/DelSkayn/rquickjs) (the JavaScript engine of the `ofini` command line tool) | MIT | `cli/native/Cargo.toml`; © Fabrice Bellard, Charlie Gordon, the QuickJS-ng contributors, Mees Delzenne |
 | [wasmi](https://github.com/wasmi-labs/wasmi) (WebAssembly interpreter of the `ofini` command line tool) | MIT or Apache-2.0 | `cli/native/Cargo.toml` |
+| [windows-rs](https://github.com/microsoft/windows-rs) (`windows`, `windows-numerics`: Windows interfaces for the window of the Windows setup) | MIT or Apache-2.0 | `setup/Cargo.toml`; © Microsoft Corporation |
+| [AccessKit](https://github.com/AccessKit/accesskit) (`accesskit`, `accesskit_windows`: screen readers in the Windows setup) | MIT or Apache-2.0 | `setup/Cargo.toml`; © The AccessKit Authors |
+| [Inter](https://github.com/rsms/inter) (three weights inside the Windows setup, renamed "OpenFini Setup") | OFL-1.1 | `setup/fonts/`; license in `setup/fonts/Inter-OFL.txt` |
 | Operating-system WebView (WebView2, WKWebView, WebKitGTK) | OS vendor terms | Not redistributed |
 
 ## Build and test tooling (not shipped)
 
 [esbuild](https://esbuild.github.io) (MIT), [Tauri CLI](https://tauri.app) (MIT / Apache-2.0),
-[Node.js](https://nodejs.org) (MIT and others). The vendored `pdfjs-dist` files are copied from the npm package `pdfjs-dist@6.4.299` (not a project dependency).
+[Node.js](https://nodejs.org) (MIT and others), [winresource](https://github.com/BenjaminRi/winresource) (MIT). The vendored `pdfjs-dist` files are copied from the npm package `pdfjs-dist@6.4.299` (not a project dependency).
 
 ## MIT license (applies to the MIT components above)
 
