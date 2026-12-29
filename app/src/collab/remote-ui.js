@@ -206,7 +206,7 @@ export function readSnapshot(v) {
     prefs: { nick: str(prefs.nick, LIMITS.nick), relay: str(prefs.relay, LIMITS.url), offline: !!prefs.offline },
     me: { id: str(me.id, 128), ids: ids(me.ids, 4), profile: profile(me.profile), studio: str(me.studio, 16), docName: str(me.docName, 120) },
     session: session(v.session),
-    doc: v.doc && typeof v.doc === "object" && id(v.doc.id) ? { id: v.doc.id, name: str(v.doc.name, 120) } : null,
+    doc: v.doc && typeof v.doc === "object" && id(v.doc.id) ? { id: v.doc.id, name: str(v.doc.name, 120), ...(v.doc.notLive ? { notLive: str(v.doc.notLive, 300) } : {}) } : null,
     docIds: ids(v.docIds, 200),
     threads: arr(v.threads, LIMITS.threads).map(thread),
   };

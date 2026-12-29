@@ -2,6 +2,7 @@
 // (move, resize, rotate), in-place text editing, speaker notes, slide sorter and the export dialog. Mounted by
 // app.js ▸ mount(); the instance becomes app.officeUI. Every change goes through commitOffice (undo, collaboration);
 // ribbon buttons and keys run the slides.* commands (commands/office-slides.js), which call the methods below.
+import { mergeText } from "../../collab/merge3.js";
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
@@ -656,7 +657,8 @@ export class SlidesView {
     if (target.contentEditable !== "plaintext-only") target.contentEditable = "true";
     target.classList.add("is-editing");
     target.spellcheck = true;
-    this.editing = { id, node: target, cell: e.type === "table" ? [+target.dataset.r, +target.dataset.c] : null };
+    const cellAt = e.type === "table" ? [+target.dataset.r, +target.dataset.c] : null;
+    this.editing = { id, node: target, cell: cellAt, was: cellAt ? (e.rows[cellAt[0]]?.[cellAt[1]] ?? "") : e.text || "" };
     this.drawSelection();
     target.focus();
     const range = document.createRange();
@@ -793,9 +795,12 @@ export class SlidesView {
     this.editing = null;
     ed.node.contentEditable = "false";
     touch(ed.node.closest(".of-sl-el"));
-    const text = ed.node.querySelector("div") ? SlidesView.readText(ed.node) : (ed.node.innerText || "").replace(/​/g, "");
+    let text = ed.node.querySelector("div") ? SlidesView.readText(ed.node) : (ed.node.innerText || "").replace(/​/g, "");
     const e = this.slide.elements.find((x) => x.id === ed.id);
-    if (!e) return this.refresh();
+    if (!e || (ed.cell && e.rows?.[ed.cell[0]]?.[ed.cell[1]] === undefined)) return this.refresh();
+    // somebody else wrote in the same text meanwhile: both changes stay
+    const now = ed.cell ? e.rows[ed.cell[0]][ed.cell[1]] : e.text || "";
+    if (typeof now === "string" && typeof ed.was === "string" && now !== ed.was) text = mergeText(ed.was, text, now);
     if (ed.cell) {
       const rows = e.rows.map((r) => r.slice());
       rows[ed.cell[0]][ed.cell[1]] = text;

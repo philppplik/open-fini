@@ -80,6 +80,7 @@ export function createRemoteModel({ act, toast = () => {} }) {
     profile: () => snap?.me.profile || GUEST,
     profileChanged() {},
     status: () => ({ connected: session?.state === "open", members: (session?.members.length || 0) + 1 }),
+    notLiveText: () => snap?.doc?.notLive || "",
     presencePayload: () => ({ studio: snap?.me.studio || "", docName: snap?.me.docName || "" }),
     markRead() {
       if (!session?.chatStore.unread) return;

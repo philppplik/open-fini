@@ -164,7 +164,8 @@ export class DocRecords {
   }
 
   /** The step from → to on top of cur, block by block (the identities of `from` are matched to `to` by position). */
-  rebase(cur, from, to) {
+  rebase(cur, from, to, value = (_now, _was, v) => v) {
+    const now = this.records(cur);
     const saved = { last: this.last, z: new Map(this.z) };
     let changes;
     try {
@@ -172,8 +173,8 @@ export class DocRecords {
       const a = this.records(from);
       const b = this.records(to);
       changes = {};
-      for (const [k, v] of Object.entries(b)) if (a[k] !== v && JSON.stringify(a[k]) !== JSON.stringify(v)) changes[k] = v;
-      for (const k of Object.keys(a)) if (!(k in b)) changes[k] = null;
+      for (const [k, v] of Object.entries(b)) if (a[k] !== v && JSON.stringify(a[k]) !== JSON.stringify(v)) changes[k] = value(now[k], a[k], v);
+      for (const k of Object.keys(a)) if (!(k in b)) changes[k] = value(now[k], a[k], null);
     } finally {
       this.last = saved.last;
       this.z = saved.z;

@@ -102,7 +102,7 @@ function snapshot(app, c) {
           live: c.liveMgr ? c.liveMgr.list() : [],
         }
       : null,
-    doc: d ? { id: d.id, name: d.name } : null,
+    doc: d ? { id: d.id, name: d.name, notLive: c.notLiveText(d) } : null,
     docIds: app.docs.map((x) => x.id),
     threads,
   });

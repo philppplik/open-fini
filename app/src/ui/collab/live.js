@@ -28,7 +28,7 @@
 // document are rolled back to the shared state; a pre-merge version is saved before a remote edit overwrites a field
 // this user changed in the last seconds (never silent data loss).
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { localeTag, t } from "../../i18n/index.js";
 import { log } from "../../core/log.js";
 import { saveOfini, loadOfini } from "../../core/ofini.js";
 import { markByAgent, markUntrusted } from "../../core/security.js";
@@ -38,9 +38,13 @@ import { TreeCRDT, flattenDoc, diffOps, validateTreeOp } from "../../collab/tree
 import { applyView } from "../../collab/tree-apply.js";
 import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/text-crdt.js";
 import { validateRecordOp } from "../../collab/office-records.js";
-import { OfficeSync } from "../../collab/office-sync.js";
+import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
+import { RecentWrites, mapOffset, rebaseValue } from "../../collab/merge3.js";
+import { compareBack } from "../../collab/reconnect.js";
 import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
+import { paraText } from "../../engine/office/model.js";
+import { plainText } from "../../engine/layout/text-model.js";
 import { liveKindOf } from "../../core/live-kinds.js";
 import { loadedOfficeApp, officeKindOf } from "../../office/apps.js";
 import { canDo, cleanText, LIMITS } from "../../collab/protocol.js";
@@ -59,6 +63,13 @@ const PACE_MSGS_PER_S = 40;
 const PACE_BYTES_PER_S = 1.5 * 1024 * 1024;
 const PACE_BURST = 20;
 const SYNC_FILE = "collab-live.json";
+// what I sent in the last minutes is kept: nobody confirms an edit, so after a drop it is sent again (every edit is
+// idempotent), and everything made without a connection with it
+const KEEP_SENT_MS = 120_000;
+const KEEP_SENT_CHARS = 24 * 1024 * 1024; // while connected; without a connection nothing is given up
+const CATCH_UP_WAIT_MS = 20_000; // then another member is asked
+const DROP_UNNOTICED_MS = 60_000; // a dead connection may look alive this long: what I wrote then may be missing too
+const ASSET_WAIT_MS = 700; // pictures of one step are fetched together
 
 /** "tree" | "text" | "office" */
 export const docKind = (doc) => (doc?.web ? "text" : doc?.office ? "office" : "tree");
@@ -98,6 +109,8 @@ class LiveManager {
     this.holders = new Map(); // docId → Set(member id) members that have the live document open
     this.pending = new Map(); // docId → { from, mode, buffer:[], timer } sync requests in flight
     this.cards = new Map(); // docId → card element
+    this.behind = new Map(); // docId → Set(member id) asked in vain: documents that missed edits during a drop
+    this.assetTimers = new Map(); // docId → timer: pictures whose bytes are on another device
     this.events = new EventTarget();
     for (const ev of ["docs", "doc", "prefs", "studio", "saved"]) this.app.on(ev, () => this.decorate());
     window.addEventListener("resize", () => this.decorate());
@@ -162,7 +175,7 @@ class LiveManager {
     if (!s || s.state !== "open") throw new Error(t("Join or create a room first."));
     if (mode !== "copy" && docKind(doc) === "office") await loadAdapter(doc);
     if (mode === "copy" || !liveKindOf(doc) || (docKind(doc) === "office" && !officeAdapter(doc))) {
-      if (mode !== "copy") this.app.toast("This document is shared as a copy: its kind cannot be edited together.", "primary", 6000);
+      if (mode !== "copy") this.app.toast(this.c.notLiveText(doc), "warning", 9000);
       return this.c.shareDoc(doc);
     }
     if (!canDo(s.myRole, "share")) throw new Error(t("Only editors can share a live document. Ask the host for the Editor role, or share a copy."));
@@ -226,7 +239,9 @@ class LiveManager {
       if (event === "live") return this.#onLive(p);
       if (event === "op") return this.#onOp(p);
       if (event === "file") return this.#onFile(p);
-      if (event === "members") return this.#onMembers();
+      if (event === "members") return await this.#onMembers();
+      if (event === "away") return this.bindings.forEach((b) => b.down());
+      if (event === "back") return await this.#onBack();
       if (event === "left") return this.#onLeft();
     } catch (e) {
       log.warn("collab", `Live editing: ${e.message}`);
@@ -252,10 +267,87 @@ class LiveManager {
           await s.send("live", { doc: b.doc.id, a: "have" }).catch(() => {});
         }
       }
+      if (this.behind.size) this.#catchUp();
     }
     this.changed();
   }
   known = new Set();
+
+  /** The connection is back: my edits go out again, and what the others did meanwhile is fetched. */
+  async #onBack() {
+    const s = this.session;
+    if (s?.state !== "open") return;
+    this.known = new Set();
+    for (const [docId, p] of this.pending) {
+      // a document that was on its way
+      if (p.mode === "live" || p.mode === "copy") await s.send("live", { doc: docId, a: "req", to: p.from }).catch(() => {});
+    }
+    for (const b of this.bindings.values()) {
+      b.flush();
+      await s.send("live", { doc: b.doc.id, a: "have" }).catch(() => {});
+      this.behind.set(b.doc.id, new Set());
+    }
+    this.#catchUp();
+    this.changed();
+  }
+
+  /** Asks somebody who has the document for its state; asks again when nobody was there or no answer came. */
+  #catchUp() {
+    const s = this.session;
+    if (s?.state !== "open") return;
+    const online = new Set(s.members.map((m) => m.id));
+    for (const [docId, vain] of this.behind) {
+      const b = this.bindings.get(docId);
+      if (!b) {
+        this.behind.delete(docId);
+        continue;
+      }
+      if (this.pending.has(docId)) continue;
+      const from = [b.owner, ...(this.holders.get(docId) || [])].find((id) => id !== s.id && online.has(id) && !vain.has(id));
+      if (!from) {
+        vain.clear(); // everybody was asked: once more when somebody comes
+        b.sendAgain(); // whoever is here without an answer gets my edits
+        continue;
+      }
+      const timer = setTimeout(() => {
+        if (this.pending.get(docId)?.timer !== timer) return;
+        const { buffer } = this.pending.get(docId);
+        this.pending.delete(docId);
+        for (const m of buffer) this.bindings.get(docId)?.receive(m.sender, m.msg);
+        vain.add(from);
+        this.#catchUp();
+      }, CATCH_UP_WAIT_MS);
+      this.pending.set(docId, { from, owner: b.owner, mode: "catch-up", buffer: [], timer });
+      s.send("live", { doc: docId, a: "req", to: from }).catch(() => {});
+    }
+  }
+
+  /** The bytes of pictures do not travel with the edit that places them: ask the member who placed them. */
+  needAssets(docId, from) {
+    if (this.assetTimers.has(docId)) return;
+    const timer = setTimeout(() => {
+      this.assetTimers.delete(docId);
+      const b = this.bindings.get(docId);
+      const s = this.session;
+      if (!b?.missingAssets?.().length || s?.state !== "open") return;
+      if (this.pending.has(docId)) return this.needAssets(docId, from);
+      const online = new Set(s.members.map((m) => m.id));
+      const tried = (b.assetsAsked ||= new Map());
+      const next = [from, b.owner, ...(this.holders.get(docId) || [])].filter((id) => id && id !== s.id && online.has(id)).sort((x, y) => (tried.get(x) || 0) - (tried.get(y) || 0))[0];
+      if (!next || (tried.get(next) || 0) >= 3) return;
+      tried.set(next, (tried.get(next) || 0) + 1);
+      const wait = setTimeout(() => {
+        if (this.pending.get(docId)?.timer !== wait) return;
+        const { buffer } = this.pending.get(docId);
+        this.pending.delete(docId);
+        for (const m of buffer) this.bindings.get(docId)?.receive(m.sender, m.msg);
+        this.needAssets(docId, null);
+      }, 90_000);
+      this.pending.set(docId, { from: next, owner: b.owner, mode: "assets", buffer: [], timer: wait });
+      s.send("live", { doc: docId, a: "req", to: next }).catch(() => {});
+    }, ASSET_WAIT_MS);
+    this.assetTimers.set(docId, timer);
+  }
 
   #onShare({ sender, msg, isHost }) {
     const b = this.bindings.get(msg.doc);
@@ -283,7 +375,10 @@ class LiveManager {
 
   async #onLive({ sender, msg }) {
     const set = this.holders.get(msg.doc) || this.holders.set(msg.doc, new Set()).get(msg.doc);
-    if (msg.a === "have") set.add(sender);
+    if (msg.a === "have") {
+      set.add(sender);
+      if (this.behind.has(msg.doc)) this.#catchUp();
+    }
     else if (msg.a === "bye") set.delete(sender);
     else if (msg.a === "req" && msg.to === this.session?.id) {
       const b = this.bindings.get(msg.doc);
@@ -297,7 +392,7 @@ class LiveManager {
 
   #onOp({ sender, msg }) {
     const pend = this.pending.get(msg.doc);
-    if (pend) {
+    if (pend && pend.mode !== "assets") {
       if (pend.buffer.length < 5000) pend.buffer.push({ sender, msg });
       return;
     }
@@ -309,6 +404,8 @@ class LiveManager {
     const pend = this.pending.get(transfer.doc);
     if (!pend || transfer.from !== pend.from || transfer.purpose !== "live") return;
     clearTimeout(pend.timer);
+    // my version as it is now, in case it cannot all be merged (edits of the others wait in pend.buffer meanwhile)
+    const mine = pend.mode === "catch-up" ? await this.bindings.get(transfer.doc)?.keepMine() : null;
     this.pending.delete(transfer.doc);
     const { doc, state } = await unpackSnapshot(bytes);
     if (doc.id !== transfer.doc) throw new Error("the snapshot is for another document");
@@ -316,6 +413,25 @@ class LiveManager {
     if (pend.mode === "resync") {
       const b = this.bindings.get(doc.id);
       b?.replaceState(doc, state);
+    } else if (pend.mode === "assets") {
+      const b = this.bindings.get(doc.id);
+      b?.takeAssets(doc);
+      if (b?.missingAssets().length) this.needAssets(doc.id, null);
+    } else if (pend.mode === "catch-up") {
+      this.behind.delete(doc.id);
+      const b = this.bindings.get(doc.id);
+      if (b) {
+        b.flush(); // the last keystrokes belong to what is put on top again
+        b.replaceState(doc, state);
+        const theirs = mine && b.places();
+        b.mergeOnto((b.downAt || Date.now()) - DROP_UNNOTICED_MS);
+        b.downAt = 0;
+        if (b.recent()) b.recent().keepFrom = Infinity;
+        b.replaySent();
+        if (mine) await this.#tellMerged(b, compareBack({ ...mine, theirs, final: b.places() }), mine.bytes, bytes).catch((e) => log.warn("collab", `Versions after reconnecting: ${e.message}`));
+        b.sendAgain();
+        for (const m of pend.buffer) b.receive(m.sender, m.msg);
+      }
     } else if (pend.mode === "copy") {
       doc.id = `d_${randomB64u(6)}`;
       this.#open(doc);
@@ -345,6 +461,27 @@ class LiveManager {
     this.changed();
   }
 
+  /** After a reconnection: says what came together, and keeps both versions where only one change could stay. */
+  async #tellMerged(b, r, mineBytes, theirBytes) {
+    if (!r.mine.length && !r.theirs.length) return;
+    const { doc } = b;
+    const time = new Date().toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" });
+    const kept = [];
+    for (const [side, bytes, name] of [["mine", mineBytes, t("My version before reconnecting, {time}", { time })], ["theirs", theirBytes, t("The version of the others, {time}", { time })]]) {
+      if (!r.dropped[side].length) continue;
+      const meta = await this.c.versions.add({ docId: doc.id, docName: doc.name, name, note: b.names(r.dropped[side]).join(", ").slice(0, 300), author: (this.session?.profile || {}).nick || "", auto: false, reason: "merge", bytes });
+      kept.push({ name, id: meta.id });
+    }
+    this.c.changed("versions");
+    const sum = t("“{doc}” is connected again. Your changes: {mine}, changes of the others: {theirs}. They are together now.", { doc: doc.name, mine: r.mine.length, theirs: r.theirs.length });
+    const both = new Set([...r.dropped.mine, ...r.dropped.theirs]);
+    const names = b.names([...both]);
+    const text = kept.length ? `${sum} ${t("{n, plural, one {# place was} other {# places were}} changed in two ways, so only one could stay. Both versions are kept in Versions.", { n: both.size })}${names.length ? ` (${names.slice(0, 5).join(", ")})` : ""}` : sum;
+    this.app.toast(text, kept.length ? "warning" : "success", kept.length ? 20_000 : 6000, kept.map((k) => ({ label: k.name, run: () => this.c.restoreVersion(k.id).catch((e) => this.app.toast(e.message, "danger", 5000)) })));
+    this.session?.chatStore.addSystem(text, Date.now());
+    this.c.changed("chat");
+  }
+
   #onLeft() {
     this.outq.length = 0;
     for (const b of this.bindings.values()) b.detach();
@@ -354,6 +491,9 @@ class LiveManager {
     for (const id of [...this.cards.keys()]) this.#removeCard(id);
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
+    for (const timer of this.assetTimers.values()) clearTimeout(timer);
+    this.assetTimers.clear();
+    this.behind.clear();
     this.changed();
   }
 
@@ -530,7 +670,8 @@ class LiveManager {
       return el;
     };
     const parts = [h("sl-icon", { name: "people", "aria-hidden": "true" }), h("span.of-live-bar__text", st.paused ? t("Editing paused · {n, plural, one {# person} other {# people}}", { n: st.people }) : t("Editing together · {n, plural, one {# person} other {# people}}", { n: st.people })), h("span.of-live-bar__beta", t("beta"))];
-    if (!st.canEdit && !st.paused) parts.push(h("span.of-live-bar__note", t("view only")));
+    if (s && s.state !== "open") parts.push(h("span.of-live-bar__note", t("Not connected: your changes are kept and sent later")));
+    else if (!st.canEdit && !st.paused) parts.push(h("span.of-live-bar__note", t("view only")));
     if (st.dropped) parts.push(btn(t("Resync"), "arrow-repeat", () => this.resync(doc.id), t("{n} remote edits were dropped while editing was paused", { n: st.dropped })));
     if (s && (s.isHost || b.owner === s.id)) parts.push(btn(st.paused ? t("Resume") : t("Pause"), st.paused ? "play-circle" : "pause", () => this.setPaused(doc.id, !st.paused)));
     if (s && b.owner !== s.id && !st.dropped) parts.push(btn(t("Resync"), "arrow-repeat", () => this.resync(doc.id), t("Get the current state (also brings pixel content and images)")));
@@ -576,13 +717,15 @@ class BaseBinding {
     this.applying = false;
     this.timer = null;
     this.offs = [];
+    this.sent = []; // { at, base, op, n }: what I sent in the last minutes, or could not send yet
+    this.sentChars = 0;
   }
   get session() {
     return this.mgr.session;
   }
   get canEdit() {
     const s = this.session;
-    return !!s && s.state === "open" && canDo(s.myRole, "op") && !this.paused;
+    return !!s && canDo(s.myRole, "op") && !this.paused; // also without a connection: it is sent later
   }
   setPaused(on, by, ts = Date.now()) {
     this.paused = !!on;
@@ -596,8 +739,87 @@ class BaseBinding {
       this.flush();
     }, FLUSH_MS);
   }
-  /** Sends ops in messages that stay below the frame limit (paced by the manager's queue, in order). */
+  /** Sends ops, or keeps them until there is a connection. */
   send(base, ops) {
+    const at = Date.now();
+    for (const op of ops) {
+      const n = JSON.stringify(op).length;
+      this.sent.push({ at, base, op, n });
+      this.sentChars += n;
+    }
+    if (this.session?.state === "open" && !this.mgr.behind.has(this.doc.id)) {
+      let i = 0;
+      for (; i < this.sent.length && (this.sent[i].at < at - KEEP_SENT_MS || this.sentChars > KEEP_SENT_CHARS); i++) this.sentChars -= this.sent[i].n;
+      if (i) this.sent.splice(0, i);
+    }
+    this.#post(base, ops);
+  }
+  /** Runs of kept ops that belong to the same file or kind, in the order they were made. */
+  #runs() {
+    const runs = [];
+    for (const { base, op } of this.sent) {
+      const last = runs.at(-1);
+      if (last && last.base.kind === base.kind && last.base.path === base.path) last.ops.push(op);
+      else runs.push({ base, ops: [op] });
+    }
+    return runs;
+  }
+  sendAgain() {
+    if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
+  }
+  /** What the document holds now: Map(place → Map(field → JSON)), see collab/reconnect.js. */
+  places() {
+    return new Map();
+  }
+  /** Names a person knows for some places; places without one are left out. */
+  names(ids) {
+    return [...new Set(ids.map((id) => this.nameOf(id)).filter(Boolean))];
+  }
+  nameOf(id) {
+    return id;
+  }
+  placeOf(base, op) {
+    return op.id ?? op.k ?? base.path;
+  }
+  /** Before catching up: { base, mine, touched, bytes }, or null when I changed nothing. */
+  async keepMine() {
+    this.flush();
+    const since = (this.downAt || Date.now()) - DROP_UNNOTICED_MS;
+    const touched = new Set(this.sent.filter((e) => e.at >= since).map((e) => this.placeOf(e.base, e.op)));
+    const base = this.downPlaces;
+    this.downPlaces = null;
+    if (!base) return null;
+    const bytes = touched.size ? await saveOfini(this.doc) : null;
+    this.flush();
+    return { base, mine: this.places(), touched, bytes };
+  }
+  /** The connection is gone: what is written from now on is kept until the others have it. */
+  down() {
+    this.flush();
+    this.downPlaces ||= this.places();
+    this.downAt ||= Date.now();
+    if (this.recent()) this.recent().keepFrom = this.downAt - DROP_UNNOTICED_MS;
+  }
+  /** Overridden where the later of two writes wins: what I wrote lately, and putting it on top of a newer state. */
+  recent() {
+    return null;
+  }
+  mergeOnto() {}
+  /** Edits that went into a merged one: the merged one is sent instead. */
+  forgetSent(gone) {
+    this.sent = this.sent.filter((e) => !gone(e.op) || void (this.sentChars -= e.n));
+  }
+  replaySent() {
+    if (!this.canEdit) return;
+    this.replaying = true;
+    try {
+      for (const r of this.#runs()) this.receive(this.site, { ...r.base, ops: r.ops, ts: 0 });
+    } finally {
+      this.replaying = false;
+    }
+  }
+  /** Messages that stay below the frame limit (paced by the manager's queue, in order). */
+  #post(base, ops) {
     const s = this.session;
     if (!s || s.state !== "open" || !ops.length) return;
     let batch = [];
@@ -644,8 +866,12 @@ class TreeBinding extends BaseBinding {
     this.kind = "tree";
     this.cache = new WeakMap();
     this.graveyard = new Map();
+    this.stories = new RecentWrites(); // what was typed lately (collab/merge3.js)
     this.localWrites = new Map(); // `${id}|${field}` → time of my last write
     this.lastSnapshot = 0;
+    const rebase = (cur, from, to) => rebaseValue(cur, from, to); // Undo takes back my words, not those of the others
+    doc.rebaseStory = rebase;
+    this.offs.push(() => doc.rebaseStory === rebase && delete doc.rebaseStory);
     const flat = flattenDoc(doc, this.cache);
     this.crdt = opts.state ? TreeCRDT.fromJSON(opts.state, opts.site) : TreeCRDT.fromFlat(flat, opts.site);
     this.crdt.site = opts.site;
@@ -688,7 +914,7 @@ class TreeBinding extends BaseBinding {
         this.#apply(null, true); // roll the document back to the shared state (no history entry)
       } else {
         this.prev = new Set(flat.keys());
-        const stamped = this.crdt.applyLocal(ops);
+        const stamped = this.#write(ops);
         const now = Date.now();
         for (const op of stamped) this.localWrites.set(`${op.id}|${op.f || "#"}`, now);
         if (this.localWrites.size > 5000) this.localWrites.clear();
@@ -696,6 +922,53 @@ class TreeBinding extends BaseBinding {
       }
     }
     this.#flushPixels();
+  }
+
+  recent() {
+    return this.stories;
+  }
+
+  places() {
+    const out = new Map();
+    for (const [id, pos, live, props] of this.crdt.toJSON().e) out.set(id, new Map([["#live", live && !live[0] ? "0" : "1"], ["#in", pos ? pos[0] : ""], ...props.map(([f, v]) => [f, v])]));
+    for (const [id, l] of this.px.layers) for (const [tile, hash] of l.hashes) out.get(id)?.set(`#px ${tile}`, String(hash));
+    return out;
+  }
+  nameOf(id) {
+    const n = this.doc.find(id);
+    if (n) return n.name || n.type;
+    const name = this.crdt.propsOf(id)?.get?.("name");
+    return name ? JSON.parse(name) : "";
+  }
+
+  #story(id) {
+    const v = this.crdt.entry(id).props.get("story")?.v;
+    return v ? JSON.parse(v) : null;
+  }
+
+  /** Applies my own ops and remembers what I typed. */
+  #write(ops) {
+    for (const op of ops) if (op.o === "set" && op.f === "story") this.stories.note(op.id, this.#story(op.id), op.v, true);
+    return this.crdt.applyLocal(ops);
+  }
+
+  /** What I typed goes on top of a story that replaced it without knowing it: ops to send. */
+  #mergeStory(id, since, site) {
+    const v = this.stories.resolve(id, this.#story(id), { since, mineFirst: this.site < site });
+    if (v === undefined || !this.canEdit) return [];
+    const ops = this.#write([{ o: "set", id, f: "story", v }]);
+    this.send({ doc: this.doc.id, kind: "tree" }, ops);
+    return ops;
+  }
+
+  mergeOnto(since) {
+    if (!this.canEdit) return;
+    const ids = this.stories.own(since);
+    const ops = ids.map((id) => [id, this.#mergeStory(id, since, "")]).filter(([, l]) => l.length);
+    const done = new Map(ops.map(([id, l]) => [id, l[0]]));
+    if (!done.size) return;
+    this.forgetSent((op) => op.f === "story" && done.has(op.id) && op !== done.get(op.id));
+    this.#apply(new Set(done.keys()), false);
   }
 
   /** Changed tiles of the pixel layers touched since the last flush (after the tree ops, so new layers exist first). */
@@ -816,7 +1089,14 @@ class TreeBinding extends BaseBinding {
     const lost = [];
     const now = Date.now();
     for (const op of ops) {
+      const text = op.f === "story" && op.o === "set";
+      const before = text ? this.#story(op.id) : null;
       const r = this.crdt.apply(op, sender);
+      if (text && r.fields.length && !this.replaying) {
+        const mine = this.#mergeStory(op.id, now - MERGE_WINDOW_MS, sender);
+        this.stories.note(op.id, before, this.#story(op.id), false);
+        if (mine.length) r.overwrote.length = 0; // both changes are there
+      }
       for (const f of r.fields) changed.add(op.id);
       if (r.structural) changed.add(op.id);
       for (const o of r.overwrote) {
@@ -825,17 +1105,44 @@ class TreeBinding extends BaseBinding {
         if (when && now - when < CONFLICT_WINDOW_MS && o.site === this.site) lost.push({ id: op.id, field: o.field });
       }
     }
-    if (lost.length) this.#conflict(sender, lost);
+    if (lost.length && !this.replaying) this.#conflict(sender, lost);
     this.#apply(changed, false);
     this.#drainWaitingPixels();
+    if (this.missingAssets().length) this.mgr.needAssets(this.doc.id, sender);
+  }
+
+  /** Pictures that are in the document without their bytes. */
+  missingAssets() {
+    return Object.keys(this.doc.assets || {}).filter((id) => !this.doc.assets[id]?.bytes);
+  }
+
+  /** Takes only the bytes that are missing here from somebody's document. */
+  takeAssets(fresh) {
+    let some = false;
+    for (const id of this.missingAssets()) {
+      const a = fresh.assets?.[id];
+      if (!a?.bytes) continue;
+      this.doc.assets[id] = a;
+      some = true;
+    }
+    if (some) this.#apply(null, true);
   }
 
   #apply(changed, full) {
     const doc = this.doc;
+    const typing = this.app.doc === doc ? this.app.textEditor : null; // the caret of the text tool
+    const story = () => (typing ? doc.stories[typing.node.storyId]?.story : null);
+    const was = story();
+    const textBefore = was ? plainText(was) : "";
     this.applying = true;
     this.mgr.c.applyingRemote = true;
     try {
       const r = applyView(doc, this.crdt, { graveyard: this.graveyard, changed: full ? null : changed });
+      const now = story();
+      if (was && now && now !== was) {
+        const text = plainText(now);
+        for (const k of ["caret", "anchor"]) typing[k] = mapOffset(textBefore, text, typing[k]);
+      }
       this.prev = new Set(flattenDoc(doc, this.cache).keys());
       if (r.structure) dlState.version++;
       doc.rev++;
@@ -916,6 +1223,27 @@ class OfficeBinding extends BaseBinding {
     return this.sync.stateJSON();
   }
 
+  places() {
+    const { map } = this.sync.stateJSON();
+    return new Map(Object.entries(map).filter(([, e]) => e.v !== null && e.v !== undefined).map(([k, e]) => [k, new Map([["v", JSON.stringify(e.v)]])]));
+  }
+  nameOf(key) {
+    const v = this.sync.crdt.map.get(key)?.v;
+    const text = v && typeof v === "object" ? v.name || v.title || (typeof v.text === "string" ? v.text : "") || (Array.isArray(v.runs) ? v.runs.map((r) => r.text || "").join("") : "") : "";
+    return typeof text === "string" ? cleanText(text.replace(/<[^>]*>/g, " "), 40) : "";
+  }
+  recent() {
+    return this.sync.recent;
+  }
+  mergeOnto(since) {
+    if (!this.canEdit) return;
+    const r = this.sync.mergeOnto(since, this.doc.office.model);
+    if (!r.ops.length) return;
+    this.forgetSent((op) => r.keys.has(op.k));
+    this.send({ doc: this.doc.id, kind: "office" }, r.ops);
+    this.#set(r.model);
+  }
+
   flush() {
     clearTimeout(this.timer);
     this.timer = null;
@@ -949,8 +1277,9 @@ class OfficeBinding extends BaseBinding {
     }
     if (!ops.length) return;
     this.flush();
-    const r = this.sync.remote(ops, this.doc.office.model);
-    if (r.lost) this.app.toast(t("{name} changed something you just edited; their change is shown.", { name: this.mgr.name(sender) }), "warning", 5000);
+    const r = this.sync.remote(ops, this.doc.office.model, { site: sender, merge: this.canEdit && !this.replaying });
+    this.send({ doc: this.doc.id, kind: "office" }, r.ops);
+    if (r.lost && !this.replaying) this.app.toast(t("{name} changed something you just edited; their change is shown.", { name: this.mgr.name(sender) }), "warning", 5000);
     this.#set(r.model);
   }
 
@@ -993,7 +1322,11 @@ function remoteSel(app, doc, prev, next) {
   if (!sel?.anchor?.path || !Array.isArray(prev?.blocks) || !Array.isArray(next?.blocks)) return null;
   const map = (p) => {
     const path = [...p.path];
+    const was = prev.blocks[path[0]];
     path[0] = remapBlockIndex(prev.blocks, next.blocks, path[0]);
+    const now = next.blocks[path[0]];
+    // somebody wrote in the same paragraph: the caret stays behind its character
+    if (path.length === 1 && was !== now && was?.runs && now?.runs) return { path, offset: mapOffset(paraText(was), paraText(now), p.offset) };
     return { ...p, path };
   };
   return { anchor: map(sel.anchor), focus: map(sel.focus) };
@@ -1020,6 +1353,10 @@ export class TextBinding extends BaseBinding {
         this.schedule();
       }),
     );
+  }
+
+  places() {
+    return new Map([...this.files].map(([path, c]) => [path, new Map([["text", JSON.stringify(c.text())]])]));
   }
 
   stateJSON() {
