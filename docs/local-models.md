@@ -42,6 +42,17 @@ providers work as before.
 | Large | Gemma 4 12B | 7 GB | Apache-2.0 |
 | For code | Qwen2.5 Coder 7B | 4.7 GB | Apache-2.0 |
 
+For speech there is one more model. It turns what you say into text, runs in an engine of its own next to the chat model and always uses the
+processor:
+
+| Model | Download | Memory | Languages tested | License |
+| --- | --- | --- | --- | --- |
+| Cohere Transcribe 2.0 Nano | 0.47 GB | about 0.75 GB | German, English | Apache-2.0 |
+
+It is built into the native side; the button for it follows with the voice settings. Sound in which nobody speaks is not given to the model,
+because it would invent a sentence for silence. When the speech model is installed, the chat model leaves room for it in the memory if enough
+remains for a useful conversation.
+
 Sources, exact versions and checksums are in `src-tauri/local-models.json`.
 
 ## Privacy and safety
@@ -68,10 +79,12 @@ Sources, exact versions and checksums are in `src-tauri/local-models.json`.
 | Memory, graphics, processor, disk | `src-tauri/src/device.rs` |
 | Downloads and unpacking | `src-tauri/src/packs.rs` |
 | Running the engine, commands `local_ai_*` | `src-tauri/src/inference.rs` |
+| Speech: second engine, sound to text (`local_ai_hear`), the check for silence | `src-tauri/src/inference/speech.rs` |
 | Provider, what fits, the plan for a small context | `app/src/ai/local.js` |
 | Settings card | `app/src/ui/vibe/local-models-ui.js` |
 
 `node scripts/local-models.mjs --check` compares every value of the catalog with its source (it reads file headers, no models).
 `node scripts/local-models.mjs --run --engine <llama-server> --model <file.gguf>` starts an engine you have with the arguments of the
 catalog on the processor (`--graphics`: on the graphics chip) and checks the key, streaming, a tool call and a request that is too long. Run both when you change the catalog. The test
-`real_engine` in `src-tauri/src/inference/tests.rs` does the same through the native side of the app.
+`real_engine` in `src-tauri/src/inference/tests.rs` does the same through the native side of the app, `real_speech` in
+`src-tauri/src/inference/speech_tests.rs` turns a recording into text.

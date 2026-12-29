@@ -189,9 +189,18 @@ fn run(req: OllamaRequest, on_event: &Channel<serde_json::Value>) -> NetResult<(
     let addrs = resolve(&t, &kind).map_err(NetError::Msg)?;
     let idle = Duration::from_millis(req.timeout_ms.unwrap_or(300_000).clamp(1_000, 900_000));
     let job = req.job.clone().unwrap_or_default();
-    exchange(&t, &addrs, &method, &headers, &body, idle, &job, &|v| {
-        let _ = on_event.send(v);
-    })
+    exchange(
+        &t,
+        &addrs,
+        &method,
+        &headers,
+        body.as_bytes(),
+        idle,
+        &job,
+        &|v| {
+            let _ = on_event.send(v);
+        },
+    )
 }
 
 /// Sends one checked request and passes the answer on as `head`, `chunk` (base64) and `end` events. Also used for the
@@ -202,7 +211,7 @@ pub fn exchange(
     addrs: &[SocketAddr],
     method: &str,
     headers: &[(String, String)],
-    body: &str,
+    body: &[u8],
     idle: Duration,
     job: &str,
     send: &dyn Fn(serde_json::Value),
@@ -255,7 +264,7 @@ pub fn exchange(
     }
     head.push_str("\r\n");
     conn.write_all(head.as_bytes())?;
-    conn.write_all(body.as_bytes())?;
+    conn.write_all(body)?;
     conn.flush()?;
 
     let mut buf = Vec::new();

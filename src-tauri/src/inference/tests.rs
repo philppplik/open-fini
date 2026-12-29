@@ -44,16 +44,16 @@ fn engine_role() {
     let l = TcpListener::bind((host, after("--port").parse::<u16>().unwrap())).unwrap();
     for s in l.incoming() {
         let mut s = s.unwrap();
-        let mut head = Vec::new();
+        let mut raw = Vec::new();
         let mut b = [0u8; 4096];
-        while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+        while !raw.windows(4).any(|w| w == b"\r\n\r\n") {
             let n = s.read(&mut b).unwrap();
             if n == 0 {
                 break;
             }
-            head.extend_from_slice(&b[..n]);
+            raw.extend_from_slice(&b[..n]);
         }
-        let head = String::from_utf8_lossy(&head).to_string();
+        let head = String::from_utf8_lossy(&raw).to_string();
         let reply = |status: &str, body: &str| {
             format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
         };
@@ -63,6 +63,23 @@ fn engine_role() {
             let _ = s.write_all(reply("401 Unauthorized", "{}").as_bytes());
         } else if role == "gpu-dies" && on_gpu {
             std::process::exit(3);
+        } else if head.starts_with("POST /v1/audio/transcriptions") {
+            let size = head.to_lowercase();
+            let size = size.split("content-length: ").nth(1).unwrap_or("0");
+            let size: usize = size.lines().next().unwrap().trim().parse().unwrap();
+            // the start of the form can be in the same packet as the head
+            let mut form =
+                raw[raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4..].to_vec();
+            while form.len() < size {
+                let n = s.read(&mut b).unwrap();
+                form.extend_from_slice(&b[..n]);
+            }
+            let text = String::from_utf8_lossy(&form);
+            let lang = text.split("name=\"language\"\r\n\r\n").nth(1).unwrap();
+            let at = form.windows(4).position(|w| w == b"RIFF").unwrap();
+            let sound = u32::from_le_bytes(form[at + 4..at + 8].try_into().unwrap()) + 8;
+            let said = format!("{} {} {sound}", &lang[..2], after("--mmproj"));
+            let _ = s.write_all(reply("200 OK", &json!({ "text": said }).to_string()).as_bytes());
         } else if role == "slow" {
             thread::sleep(Duration::from_secs(20));
         } else {
@@ -84,11 +101,14 @@ fn engine_role() {
     }
 }
 
-fn launch(role: &str, id: &str) -> Launch {
+pub(super) fn launch(role: &str, id: &str) -> Launch {
     let mut env: Vec<(OsString, OsString)> =
         std::env::vars_os().filter(|(k, _)| k != ROLE).collect();
     env.push((ROLE.into(), role.into()));
     Launch {
+        title: "Test",
+        args: &catalog().engine.args,
+        sound: None,
         program: std::env::current_exe().unwrap(),
         lead: [HELPER, "--exact", "--ignored", "--nocapture", "--"]
             .map(String::from)
@@ -101,13 +121,13 @@ fn launch(role: &str, id: &str) -> Launch {
 }
 
 /// Asks the stand-in; returns the text of the answer.
-fn ask(ai: &LocalAi, host: &Host, role: &str, id: &str, job: &str) -> NetResult<String> {
+pub(super) fn ask(ai: &LocalAi, host: &Host, role: &str, id: &str, job: &str) -> NetResult<String> {
     let out = Mutex::new(Vec::new());
     ai.ask(
         host,
         id,
         false,
-        ("{}", job),
+        Ask::chat("{}", job),
         || Ok(launch(role, id)),
         &|v| {
             if v["type"] == "chunk" {
@@ -145,7 +165,7 @@ fn starts_once_streams_and_switches_the_model() {
         &[a],
         "POST",
         &[],
-        "{}",
+        b"{}",
         Duration::from_secs(5),
         "",
         &|v| {
@@ -302,6 +322,9 @@ fn real_engine() {
     let (ai, host) = (LocalAi::default(), Host::default());
     let start = || {
         Ok(Launch {
+            title: "Test",
+            args: &catalog().engine.args,
+            sound: None,
             program: path("OPENFINI_ENGINE"),
             lead: Vec::new(),
             env: environment(std::env::vars_os(), &Policy::default(), false, &[]),
@@ -313,7 +336,7 @@ fn real_engine() {
     let body = r#"{"model":"real","stream":true,"max_tokens":32,"messages":[{"role":"user","content":"Name three colors."}]}"#;
     let out = Mutex::new(Vec::new());
     let begun = Instant::now();
-    ai.ask(&host, "real", false, (body, ""), start, &|v| {
+    ai.ask(&host, "real", false, Ask::chat(body, ""), start, &|v| {
         if v["type"] == "chunk" {
             lock(&out).extend(crate::wire::b64_decode(v["data"].as_str().unwrap()).unwrap());
         }

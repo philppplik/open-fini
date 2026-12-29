@@ -76,6 +76,7 @@ const COMMANDS: &[&str] = &[
     "local_ai_processor",
     "local_ai_stop",
     "local_ai_chat",
+    "local_ai_hear",
     "files_grants",
     "files_grant_pick",
     "files_grant_set_write",
