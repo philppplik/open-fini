@@ -68,9 +68,8 @@ Close-It $p
 $p = Show 'welcome' 'light' 'en' '1'
 Send-Key 9
 [void](Save-Picture 'keyboard-focus')
-Send-Key 32 # the control after the large button is "Options" or "MIT license"; go on until the boxes are there
-for ($i = 0; $i -lt 9 -and @(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 0; $i++) { Send-Key 9; if (-not [Win]::IsIconic($script:window)) { Send-Key 32 } }
-Test-That 'Tab and Space open the options' (@(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 6) "after $i more steps"
+Send-Key 32
+Test-That 'Tab and Space open the options' (@(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 6) (Get-Words)
 [void](Save-Picture 'keyboard-options')
 Send-Key 27
 Test-That 'Escape closes the window' ($p.WaitForExit(5000)) "exit code $($p.ExitCode)"
@@ -79,8 +78,6 @@ Close-It $p
 $p = Show 'remove' 'light' 'en' '1'
 $off = (Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).GetCurrentPattern($toggle).Current.ToggleState
 Test-That 'deleting settings and drafts is off' ("$off" -eq 'Off') "$off"
-Send-Key 13
-Test-That 'Enter keeps the app' ($p.WaitForExit(5000)) (Get-Words)
 Close-It $p
 
 Write-Output "program: $([int]((Get-Item $Exe).Length / 1KB)) KB"

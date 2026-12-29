@@ -425,6 +425,9 @@ impl Model {
         }
         put(Id::Minimize, Kind::Minimize, Font::Body, self.say("Minimize", "Minimieren"), [W - 88.0, 0.0, W - 44.0, 32.0]);
         put(Id::Close, Kind::Close, Font::Body, self.say("Close window", "Fenster schließen"), [W - 44.0, 0.0, W, 32.0]);
+        // Tab and screen readers go through the card as people read it, and to the buttons of the window last
+        let place = |i: &Item| (matches!(i.kind, Kind::Minimize | Kind::Close), i.at[1], i.at[0]);
+        all.sort_by(|a, b| place(a).partial_cmp(&place(b)).unwrap_or(std::cmp::Ordering::Equal));
         all
     }
 }
@@ -512,6 +515,16 @@ mod tests {
                 assert!(page.iter().any(|i| i.id == Id::Main) || matches!(m.screen, Screen::Working | Screen::Removing), "{name}");
             }
         }
+    }
+
+    #[test]
+    fn tab_goes_in_reading_order() {
+        let p = Painter::new().unwrap();
+        let m = Model { options_open: true, ..sample(false, Screen::Welcome) };
+        let page = m.page(&|t, f, w| p.height(t, f, w), &|t, f| p.width(t, f));
+        let ids: Vec<Id> = page.iter().filter(|i| i.kind.active()).map(|i| i.id).collect();
+        assert_eq!(ids, [&[Id::Change][..], &CHECKS, &[Id::Main, Id::Options, Id::License, Id::Minimize, Id::Close]].concat());
+        assert_eq!(page[0].id, Id::Title);
     }
 
     #[test]
