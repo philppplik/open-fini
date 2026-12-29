@@ -23,8 +23,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Sound | 12 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
-| Whole app | 80 | 68 | 43 | — | 18 | 34 | 28 |
-| **Total** | **1126** | **453** | **156** | — | **108** | **384** | **92** |
+| Whole app | 80 | 68 | 43 | — | 18 | 34 | 29 |
+| **Total** | **1126** | **453** | **156** | — | **108** | **384** | **93** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -196,7 +196,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools with names of their own (12): `list_documents`, `get_state`, `find_tools`, `describe_tools`, `run_read_tool`, `run_tool`, `take_picture`, `read_skill`, `undo_my_changes`, `show_document`, `read_log`, `list_studio_tools`
 * Assistant tools not offered over MCP (46): `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_security_status`, `run_doctor`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `get_save_target`, `read_chat`, `share_document`, `get_sharing_status`, `list_shared_documents`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
-* CLI commands (28): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `studios`, `extension list`, `extension show`, `extension run`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `setup`, `version`, `help`, `completion`
+* CLI commands (29): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `studios`, `extension list`, `extension show`, `extension run`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `open`, `setup`, `version`, `help`, `completion`
 
 ## Registry reference
 
