@@ -29,7 +29,7 @@ export const STUDIO_TOOLSETS = {
  * is open. A free or local model reads the whole list before its first word, with every request, so each tool costs time.
  * Larger jobs, and small ones that turn out larger, get CORE_TOOLS and STUDIO_TOOLSETS.
  */
-export const ESSENTIAL_TOOLS = ["find_tools", "call_tool", "read_result", "screenshot", "undo", "ask_user", "use_skill"];
+export const ESSENTIAL_TOOLS = ["find_tools", "call_tool", "screenshot", "undo", "ask_user", "use_skill"];
 export const ESSENTIAL_STUDIO = {
   vector: ["list_layers", "describe_page", "add_shape", "add_text", "set_style", "transform_layers", "delete_layers", "align_layers", "export_document"],
   pixel: ["list_layers", "describe_page", "apply_adjustment", "crop_image", "resize_image", "select_subject", "remove_background", "generate_image", "edit_image", "add_text"],

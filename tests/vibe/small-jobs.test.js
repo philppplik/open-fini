@@ -8,6 +8,7 @@ import { TOOL_GROUPS, createOpenFiniTools } from "../../app/src/vibe/tools/index
 import { withOpen } from "../../app/src/vibe/tools/open-now.js";
 import { rect, scriptedChat } from "./scripted.js";
 import { fakeApp } from "./helpers.js";
+import { vibeStore } from "../../app/src/vibe/store.js";
 
 const size = (s) => s.system + s.tools + s.history;
 const names = (r) => r.tools.map((t) => t.name);
@@ -71,4 +72,16 @@ test("in a shared room an edit that answers a comment asks first", () => {
   app.collab = { session: { state: "open" } };
   assert.match(String(edit.needsApproval(call)), /shared with the room/);
   assert.ok(!edit.needsApproval({ ...call, resolves: undefined }));
+});
+
+test("a group that is set to Always is listed from the first request on", async () => {
+  const c = scriptedChat(() => ({ text: "Done." }));
+  const [group, list] = Object.entries(TOOL_GROUPS).find(([, l]) => l.includes("make_palette"));
+  vibeStore.settings.pinnedGroups = [group];
+  try {
+    await c.session.send("Add a box.");
+    for (const n of list) assert.ok(names(c.provider.requests[0]).includes(n), n);
+  } finally {
+    vibeStore.settings.pinnedGroups = [];
+  }
 });

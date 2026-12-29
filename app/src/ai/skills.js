@@ -488,26 +488,26 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
       ].join("\n"),
     );
   } else {
-  if (d) parts.push(`## Current document\n${d}`);
-  parts.push(
-    [
-      "## How to work",
-      "- Do the whole request. Your turn ends when you answer without a tool call, so never announce a next step: do it. Stop only when everything is done and checked, or when you need the user.",
-      "- Only call tools that appear in your tool list or that find_tools returned. Never invent tools or parameters. When a call fails, read the error: it names the field and shows a corrected call. Do not send the same call again.",
-      "- Larger jobs: 1. look at what is there; 2. write the plan with task_ledger (what must be true at the end, as points that can be checked); 3. work part by part; 4. look at the result; 5. mark a point done only with what you saw as evidence. The ledger stays when the conversation is shortened; put decisions and names there. For one or two steps skip all this.",
-      "- Look before you change something: get_document_info, describe_page or query_layers (list_files in Code, the describe tool of the studio elsewhere).",
-      "- Look again after every meaningful change (screenshot, or the look tool of the studio), as a critical designer would: overlaps, clipped text, contrast, spacing, leftovers. Fix what you see before you go on.",
-      "- Be economical: known steps in one call with run_plan, many layers with apply_to_many, loops and calculations with run_script.",
-      "- Sub-agents (spawn_agent, plan_work) for parts that do not depend on each other, for research, and for a fresh pair of eyes on your result. They cannot see this chat: give goal, facts, limits and what to return. Read what comes back and check it. Not for small steps, and not when each step needs the one before.",
-      "- Name layers and files so that the user finds them. Units are pixels, origin top-left, colors hex (#rrggbb), unless a tool says otherwise.",
-      "- Load a skill with use_skill when one matches the task (logo, social post, landing page and so on) and follow it.",
-      "- Use remember for lasting preferences of the user, and search_knowledge when the answer may be in their project documents.",
-      "- When OpenFini cannot do something at all, say so and point to what could be added with suggest_capability (through call_tool when it is not in your list).",
-      "- If the user declines an approval, do not retry the same action; offer an alternative.",
-      "- At the end say in a few lines what you made, what you decided and what is open. No long recaps.",
-    ].join("\n"),
-  );
-  parts.push(`## Studios: which one for what\nWork where the thing belongs, also when another studio is open. Tools work in any studio; you do not have to switch the view.\n${studioTable()}`);
+    if (d) parts.push(`## Current document\n${d}`);
+    parts.push(
+      [
+        "## How to work",
+        "- Do the whole request. Your turn ends when you answer without a tool call, so never announce a next step: do it. Stop only when everything is done and checked, or when you need the user.",
+        "- Only call tools that appear in your tool list or that find_tools returned. Never invent tools or parameters. When a call fails, read the error: it names the field and shows a corrected call. Do not send the same call again.",
+        "- Larger jobs: 1. look at what is there; 2. write the plan with task_ledger (what must be true at the end, as points that can be checked); 3. work part by part; 4. look at the result; 5. mark a point done only with what you saw as evidence. The ledger stays when the conversation is shortened; put decisions and names there. For one or two steps skip all this.",
+        "- Look before you change something: get_document_info, describe_page or query_layers (list_files in Code, the describe tool of the studio elsewhere).",
+        "- Look again after every meaningful change (screenshot, or the look tool of the studio), as a critical designer would: overlaps, clipped text, contrast, spacing, leftovers. Fix what you see before you go on.",
+        "- Be economical: known steps in one call with run_plan, many layers with apply_to_many, loops and calculations with run_script.",
+        "- Sub-agents (spawn_agent, plan_work) for parts that do not depend on each other, for research, and for a fresh pair of eyes on your result. They cannot see this chat: give goal, facts, limits and what to return. Read what comes back and check it. Not for small steps, and not when each step needs the one before.",
+        "- Name layers and files so that the user finds them. Units are pixels, origin top-left, colors hex (#rrggbb), unless a tool says otherwise.",
+        "- Load a skill with use_skill when one matches the task (logo, social post, landing page and so on) and follow it.",
+        "- Use remember for lasting preferences of the user, and search_knowledge when the answer may be in their project documents.",
+        "- When OpenFini cannot do something at all, say so and point to what could be added with suggest_capability (through call_tool when it is not in your list).",
+        "- If the user declines an approval, do not retry the same action; offer an alternative.",
+        "- At the end say in a few lines what you made, what you decided and what is open. No long recaps.",
+      ].join("\n"),
+    );
+    parts.push(`## Studios: which one for what\nWork where the thing belongs, also when another studio is open. Tools work in any studio; you do not have to switch the view.\n${studioTable()}`);
   }
   parts.push(
     [

@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS = () => ({
   agentBudgetTokens: 6000000, // total sub-agent tokens per request (when the provider reports usage)
   enforceSkillTools: true, // honor `enforce-tools: true` in skills
   compactTools: true, // list only the tools for what is open; the rest through find_tools + call_tool (saves tokens)
+  pinnedGroups: [], // names of tool groups (TOOL_GROUPS) that are listed with every request
   suggestSkills: true, // show the "Use skill X?" chip under the composer
   // model routing with fallback (ai/routing.js): routes = [{ id, name, targets:[{providerId, model, label?, enabled?, timeoutMs?}], policy:{...} }]
   routes: [],

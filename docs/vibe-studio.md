@@ -224,6 +224,36 @@ When the service is busy or the network is away, the run waits and goes on by it
 continued from its chat; what was done stays. Write while Vibe works: *now* reaches it at the next step, *afterwards* waits in a queue you
 can change. For developers: [vibe-run-events.md](vibe-run-events.md).
 
+## Small jobs
+
+A free or local model reads the whole request again before each answer, so the length of the request decides how long you wait. For a
+small job ("change this headline", "make the box blue") Vibe therefore sends little:
+
+* **Few tools:** six that every job needs and up to ten for the studio that is open. The assistant finds the others with `find_tools`.
+* **Short instructions,** without the list of skills and studios.
+* **What is open,** as `[Open now]`: the page of a website (whole when it is short, otherwise its headings with line numbers), the
+  selected element, the layers of a page with up to 24 of them, and, when your message is about comments, up to four open comments with
+  the lines they point at. The context panel counts it.
+
+So the first answer can already be the change. `edit_file` with `resolves` changes the text and answers and resolves the comment in one
+call; in a shared room it asks first, like every answer that others can read. The result says what stands in the file now.
+
+Long messages, lists, words such as "the whole website", building an app and computer use get the full instructions and the longer list
+from the start. A small job that needs more than six steps gets the longer list, too.
+
+*Settings ▸ Artificial intelligence ▸ Tools* shows the groups. **When needed** is the normal choice, **Always** sends a group with every
+request, **Off** takes it away from the assistant.
+
+`node scripts/vibe-cost.mjs` measures one such job (change a headline, resolve its comment) with a scripted model:
+
+| Version | Requests | First request | All requests |
+| --- | --- | --- | --- |
+| 1.4.0-beta.3 | 7 | 106,000 tokens | 748,000 tokens |
+| 1.4.0-beta.4 | 7 | 11,900 | 89,300 |
+| now | 2 | 3,600 | 7,300 |
+
+Tokens are estimated as characters / 4. The scripted model takes the shortest way; a real one may need more steps.
+
 ## Which studio for what
 
 The assistant, the task planner, the MCP server and `ofini studios` use the same table (`app/src/ai/studio-map.js`).

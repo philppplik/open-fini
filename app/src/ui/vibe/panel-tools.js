@@ -1,5 +1,5 @@
 // Settings ▸ Artificial intelligence ▸ Tools: OpenFini's built-in tools, your custom tools, and MCP servers.
-import { tm, t as tr } from "../../i18n/index.js";
+import { N_, tm, t as tr } from "../../i18n/index.js";
 import { h, empty, uid } from "../../core/util.js";
 import { vibeStore } from "../../vibe/store.js";
 import { TOOL_GROUPS } from "../../vibe/tools/index.js";
@@ -23,9 +23,22 @@ export function createToolsPanel(vs) {
     const all = await session.toolList().catch(() => []);
     const names = new Set(all.map((t) => t.name));
     // ---- built-in tools
-    const builtin = h("div.of-vcard", h("div.of-vcard__head", h("strong", `${tr("OpenFini tools")} (${[...names].filter((n) => Object.values(TOOL_GROUPS).flat().includes(n)).length})`)), h("p.of-hint", tr("Everything the assistant can do inside your studios. Turn off what you do not want it to touch.")));
+    const builtin = h("div.of-vcard", h("div.of-vcard__head", h("strong", `${tr("OpenFini tools")} (${[...names].filter((n) => Object.values(TOOL_GROUPS).flat().includes(n)).length})`)), h("p.of-hint", tr("Everything the assistant can do inside your studios. Turn off what you do not want it to touch.")), h("p.of-hint", tr("A small job starts with the most used tools of the open studio; the assistant looks up the others when it needs them. “Always” sends a group with every request, which makes free and local models slower.")));
     for (const [group, list] of Object.entries(TOOL_GROUPS)) {
-      const det = h("details.of-vgroup", h("summary", tr(group)));
+      const off = list.every((n) => s.disabledTools.includes(n));
+      const how = h("select.of-vfield__in", { "aria-label": tr("{group}: when the assistant gets these tools", { group: tr(group) }) },
+        ...[["auto", N_("When needed")], ["always", N_("Always")], ["off", N_("Off")]].map(([v, label]) => h("option", { value: v }, tr(label))));
+      how.value = off ? "off" : (s.pinnedGroups || []).includes(group) ? "always" : "auto";
+      how.addEventListener("change", async () => {
+        const rest = s.disabledTools.filter((n) => !list.includes(n));
+        await vibeStore.saveSettings({
+          // back from Off, single tools that were switched off before are on again
+          disabledTools: how.value === "off" ? [...rest, ...list] : off ? rest : s.disabledTools,
+          pinnedGroups: [...(s.pinnedGroups || []).filter((g) => g !== group), ...(how.value === "always" ? [group] : [])],
+        });
+        render();
+      });
+      const det = h("details.of-vgroup", h("summary", `${tr(group)} (${list.length})`));
       for (const n of list) {
         const t = all.find((x) => x.name === n) || { name: n, description: "" };
         const sw = h("sl-switch", { size: "small", "aria-label": n });
@@ -33,7 +46,7 @@ export function createToolsPanel(vs) {
         sw.addEventListener("sl-change", () => vibeStore.saveSettings({ disabledTools: sw.checked ? s.disabledTools.filter((x) => x !== n) : [...s.disabledTools, n] }));
         det.append(h("div.of-vtool", h("div", h("code", n), h("small", (t.description || "").split(". ")[0].slice(0, 110))), sw));
       }
-      builtin.append(det);
+      builtin.append(h("div.of-vgrouprow", det, how));
     }
     el.append(builtin);
 

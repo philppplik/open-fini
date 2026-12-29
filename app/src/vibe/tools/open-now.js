@@ -81,7 +81,8 @@ async function comments(app, doc, request) {
   const one = (th) => {
     const { target, messages } = describeThread(th, env);
     const src = target.type === "code" && target.exists ? doc.web?.text(target.path) : null;
-    const place = src != null ? `${target.path}, line ${target.line}:\n${excerptLines(src, target.line, target.endLine, { before: 2, after: 2, maxChars: 700 }).text}` : cut(JSON.stringify(target), 500);
+    const there = src != null && target.path === (app.codeUI?.page || doc.web.entry) && src.length <= PAGE; // the page is above
+    const place = src != null ? `${target.path}, line ${target.line}${there ? ` (${cut(src.split("\n")[target.line - 1]?.trim() || "", 200)})` : `:\n${excerptLines(src, target.line, target.endLine, { before: 2, after: 2, maxChars: 700 }).text}`}` : cut(JSON.stringify(target), 500);
     return `Comment ${th.id}: ${messages.map((m) => `${m.author}: “${cut(m.text, 400)}”`).join(" / ")}\nIt points at ${place}`;
   };
   return `${open.slice(0, 4).map(one).join("\n")}${open.length > 4 ? `\n${open.length - 4} more open comments: list_comments` : ""}`;
