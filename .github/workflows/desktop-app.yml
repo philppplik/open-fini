@@ -114,7 +114,7 @@ jobs:
     needs: [installers, build]
     if: ${{ !cancelled() && (needs.installers.result == 'success' || needs.build.result == 'success') }}
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -141,7 +141,19 @@ jobs:
           name: installers
           path: installers
 
+      # an earlier version to upgrade from; the last one without the window of our own
+      - name: Get version 1.4.0-beta.4
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.4.0-beta.4 --repo "$GITHUB_REPOSITORY" --pattern "OpenFini_1.4.0-beta.4_${ARCH}-setup.exe" --dir old
+
+      - name: Install, upgrade, cancel and remove through the setup window
+        shell: powershell
+        run: ./setup/install-test.ps1 -Setup "installers/OpenFini_${env:VERSION}_${env:ARCH}-setup.exe" -Old "old/OpenFini_1.4.0-beta.4_${env:ARCH}-setup.exe" -Version $env:VERSION -Out "$env:RUNNER_TEMP/desktop-app-test/setup"
+
       - name: Install, use and remove the app
+        if: ${{ !cancelled() }}
         shell: bash
         run: node scripts/desktop-app-test.mjs --installer "installers/OpenFini_${VERSION}_${ARCH}-setup.exe" --version "$VERSION" --out "$RUNNER_TEMP/desktop-app-test"
 

@@ -1,17 +1,29 @@
-//! Proof of the window of the Windows setup: drawn with Direct2D and DirectWrite, sharp at every scale, light, dark and
-//! high contrast, usable with the keyboard and a screen reader. It installs nothing; "Install" plays the drawing.
+//! The window of the OpenFini setup for Windows (docs/installer.md). It carries the NSIS installer, runs it silently and draws
+//! how far it is: one line through the studios that ends in the mark.
 //!
-//! openfini-setup [--lang de|en] [--theme light|dark] [--progress 0..1] [--scale 1.5] [--seconds 20]
+//! OpenFini_<version>_<processor>-setup.exe            asks, installs, offers to open the app
+//!   /S ...                                            no window: the NSIS installer with the same arguments
+//!   /P ... or /UPDATE ... (the updater of the app)    starts at once and closes itself
+//! openfini-setup.exe /uninstall                       the copy beside the app: asks and removes it
+//! --preview <page> [--lang de] [--theme dark] [--scale 1.5] [--line 0.6]     shows a page for the tests, does nothing
 #![windows_subsystem = "windows"]
 
 mod access;
 mod draw;
-mod mark;
+mod drawing;
+mod install;
+mod page;
+mod payload;
 
-use draw::Painter;
+use draw::{Font, Painter, Palette};
+use install::{Found, Left, Order, Outcome, Problem, Step, Watch, CANCEL, LAST_STEP, WM_OVER, WM_STEP, WM_UNPACK};
+use page::{Id, Item, Model, Screen, CHECKS, H, W};
+use payload::Payload;
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::time::Instant;
-use windows::core::{w, Result, BOOL};
+use windows::core::{w, Result, BOOL, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
@@ -19,96 +31,40 @@ use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, GetMonitorInfoW, GetSysColor, InvalidateRect, MonitorFromWindow, ScreenToClient, COLOR_HIGHLIGHT,
     COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, PAINTSTRUCT, SYS_COLOR_INDEX,
 };
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_ESCAPE, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB};
+use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, ShellExecuteW, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// Size of the window at 100 %.
-pub const W: f32 = 760.0;
-pub const H: f32 = 480.0;
-/// A screen reader pressed the control whose number is in wparam.
+/// A screen reader pressed (lparam 1) or focused (0) the control whose number is in wparam.
 pub const WM_PRESS: u32 = WM_APP + 1;
 const TICK: usize = 1;
-const QUIT: usize = 2;
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Control {
-    Main = 10,
-    Minimize = 11,
-    Close = 12,
-}
-
-/// Everything the window shows; drawing and the screen reader both read it.
-#[derive(Clone)]
-pub struct Model {
-    pub german: bool,
-    pub palette: draw::Palette,
-    /// None: the welcome page; Some: how far the installation is
-    pub progress: Option<f32>,
-    pub focus: Control,
-    /// show the focus ring only after a key was used
-    pub keyboard: bool,
-    pub scale: f32,
-}
-
-impl Model {
-    pub fn text(&self, en: &'static str, de: &'static str) -> &'static str {
-        if self.german { de } else { en }
-    }
-    pub fn done(&self) -> bool {
-        self.progress.is_some_and(|p| p >= 1.0)
-    }
-    pub fn title(&self) -> &'static str {
-        match self.progress {
-            None => self.text("Install OpenFini", "OpenFini installieren"),
-            Some(_) if self.done() => self.text("OpenFini is ready", "OpenFini ist bereit"),
-            Some(_) => self.text("Installing OpenFini", "OpenFini wird installiert"),
-        }
-    }
-    pub fn lead(&self) -> &'static str {
-        match self.progress {
-            None => self.text(
-                "Drawing, photos, layout, office, sound, film and code in one app.",
-                "Zeichnen, Fotos, Layout, Office, Ton, Film und Code in einer App.",
-            ),
-            Some(_) => self.text("This is a test window. It installs nothing.", "Das ist ein Testfenster. Es installiert nichts."),
-        }
-    }
-    pub fn button(&self) -> &'static str {
-        match self.progress {
-            None => self.text("Install", "Installieren"),
-            Some(_) if self.done() => self.text("Close", "Schließen"),
-            Some(_) => self.text("Cancel", "Abbrechen"),
-        }
-    }
-    pub fn label(&self, c: Control) -> &'static str {
-        match c {
-            Control::Main => self.button(),
-            Control::Minimize => self.text("Minimize", "Minimieren"),
-            Control::Close => self.text("Close window", "Fenster schließen"),
-        }
-    }
-}
-
-/// Where a control is, in units of 100 %.
-pub fn bounds(c: Control) -> [f32; 4] {
-    match c {
-        Control::Main => [423.0, 372.0, 717.0, 420.0],
-        Control::Minimize => [672.0, 0.0, 716.0, 32.0],
-        Control::Close => [716.0, 0.0, 760.0, 32.0],
-    }
-}
+const LICENSE: &str = include_str!("../../LICENSE");
+const HOME: &str = "https://github.com/philppplik/open-fini";
 
 struct App {
     model: Model,
-    painter: Option<Painter>,
+    page: Vec<Item>,
+    painter: Painter,
     access: Option<accesskit_windows::SubclassingAdapter>,
-    started: Option<Instant>,
+    payload: Option<Payload>,
+    /// started by the app or with /P: nobody is asked, and the window closes itself
+    alone: Option<String>,
+    preview: bool,
+    /// Windows shows no animations
     calm: bool,
     forced_scale: Option<f32>,
+    unpacked: f32,
+    watch: Option<Watch>,
+    step_since: Instant,
+    last_tick: Instant,
+    outcome: Option<Outcome>,
+    details: String,
+    exit: i32,
 }
 
 thread_local!(static APP: RefCell<Option<App>> = const { RefCell::new(None) });
@@ -119,132 +75,476 @@ fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.as_mut().map(f)))
 }
 
-fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().collect();
-    let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
-    let number = |name: &str| arg(name).and_then(|v| v.parse::<f32>().ok());
-    unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        // 0x07: German in every country
-        let german = arg("--lang").map_or((GetUserDefaultUILanguage() & 0x3ff) == 0x07, |l| l == "de");
-        let palette = match arg("--theme").as_deref() {
-            Some("light") => draw::Palette::light(),
-            Some("dark") => draw::Palette::dark(),
-            _ => system_palette(),
-        };
-        let forced_scale = number("--scale");
-        let model = Model { german, palette, progress: number("--progress"), focus: Control::Main, keyboard: false, scale: 1.0 };
-
-        let module = GetModuleHandleW(None)?;
-        let class = w!("OpenFiniSetup");
-        RegisterClassW(&WNDCLASSW {
-            lpfnWndProc: Some(window_proc),
-            hInstance: module.into(),
-            hCursor: LoadCursorW(None, IDC_ARROW)?,
-            lpszClassName: class,
-            ..Default::default()
-        });
-        let style = WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX;
-        let hwnd = CreateWindowExW(WS_EX_APPWINDOW, class, w!("OpenFini"), style, 0, 0, 0, 0, None, None, Some(module.into()), None)?;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4);
-
-        let mut moving = BOOL(1);
-        let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut moving as *mut _ as _), Default::default());
-        let app = App { model, painter: Some(Painter::new()?), access: None, started: None, calm: !moving.as_bool(), forced_scale };
-        APP.with(|a| *a.borrow_mut() = Some(app));
-        let access = access::attach(hwnd);
-        with(|a| a.access = Some(access));
-
-        place(hwnd);
-        let _ = ShowWindow(hwnd, SW_SHOW);
-        let _ = SetForegroundWindow(hwnd);
-        if let Some(s) = number("--seconds") {
-            SetTimer(Some(hwnd), QUIT, (s * 1000.0) as u32, None);
-        }
-        let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        // give the graphics and screen reader objects back now: when the thread ends, their libraries may be gone already
-        let app = APP.with(|a| a.borrow_mut().take());
-        drop(app);
-    }
-    Ok(())
+/// The state for a screen reader that asks for the first time.
+pub fn first_tree() -> Option<accesskit::TreeUpdate> {
+    APP.with(|a| a.try_borrow().ok().and_then(|a| a.as_ref().map(|a| access::tree(&a.model, &a.page))))
 }
 
-/// The state for a screen reader that asks for the first time.
-pub fn current_model() -> Option<Model> {
-    APP.with(|a| a.try_borrow().ok().and_then(|a| a.as_ref().map(|a| a.model.clone())))
+fn main() {
+    let line = install::command_line();
+    let arguments = install::tail(&line);
+    let own_folder = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+    let payload = payload::find();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let preview = args.iter().any(|a| a == "--preview");
+    let from = args.iter().position(|a| a == "/uninstall-from").and_then(|i| args.get(i + 1)).map(PathBuf::from);
+
+    let code = if preview || from.is_some() {
+        window(payload, from, None, &args)
+    } else if let Some(p) = payload {
+        if install::has(arguments, "/S") {
+            install::silently(&p, arguments)
+        } else {
+            let alone = install::has(arguments, "/P") || install::has(arguments, "/UPDATE");
+            window(Some(p), None, alone.then(|| install::without(arguments, "/P")), &args)
+        }
+    } else {
+        // the copy beside the app, which only removes it
+        let plain = install::without(arguments, "/uninstall");
+        if plain.contains("_?=") || install::has(arguments, "/S") {
+            install::plain_uninstall(&own_folder, &plain)
+        } else {
+            install::hand_over(&own_folder).map_or(2, |_| 0)
+        }
+    };
+    std::process::exit(code);
+}
+
+fn window(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Option<String>, args: &[String]) -> i32 {
+    unsafe { run(payload, remove_from, alone, args) }.unwrap_or(2)
+}
+
+unsafe fn run(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Option<String>, args: &[String]) -> Result<i32> {
+    let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let number = |name: &str| arg(name).and_then(|v| v.parse::<f32>().ok());
+    let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok();
+
+    // the primary language 7 is German, in every country
+    let german = arg("--lang").map_or((GetUserDefaultUILanguage() & 0x3ff) == 7, |l| l == "de");
+    let palette = match arg("--theme").as_deref() {
+        Some("light") => Palette::light(),
+        Some("dark") => Palette::dark(),
+        _ => system_palette(),
+    };
+    let found = install::found();
+    let asked = install::asked_folder(install::tail(&install::command_line()));
+    let folder = remove_from.clone().or(asked).or_else(|| found.folder.clone()).unwrap_or_else(install::default_folder);
+    let mut model = Model {
+        german,
+        palette,
+        scale: 1.0,
+        screen: if remove_from.is_some() { Screen::AskRemove } else { Screen::Welcome },
+        version: payload.as_ref().map_or_else(|| "1.4.0".into(), |p| p.version.clone()),
+        size: payload.as_ref().map_or(23 << 20, |p| p.installed),
+        app_open: install::app_runs(&folder),
+        folder,
+        found,
+        choices: install::remembered(),
+        options_open: false,
+        remover: remove_from.is_some(),
+        delete_data: false,
+        step: Step::Unpack,
+        copied: 0,
+        may_cancel: true,
+        canceling: false,
+        line: 0.0,
+        focus: Id::Main,
+        keyboard: false,
+    };
+    let preview = arg("--preview");
+    if let Some(name) = &preview {
+        show_page(&mut model, name, number("--line").unwrap_or(0.62));
+    }
+
+    let mut moving = BOOL(1);
+    let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut moving as *mut _ as _), Default::default());
+    let now = Instant::now();
+    let app = App {
+        model,
+        page: Vec::new(),
+        painter: Painter::new()?,
+        access: None,
+        payload,
+        alone,
+        preview: preview.is_some(),
+        calm: !moving.as_bool(),
+        forced_scale: number("--scale"),
+        unpacked: 0.0,
+        watch: None,
+        step_since: now,
+        last_tick: now,
+        outcome: None,
+        details: String::new(),
+        exit: 1,
+    };
+    APP.with(|a| *a.borrow_mut() = Some(app));
+
+    let module = GetModuleHandleW(None)?;
+    let class = w!("OpenFiniSetup");
+    RegisterClassW(&WNDCLASSW {
+        lpfnWndProc: Some(window_proc),
+        hInstance: module.into(),
+        hCursor: LoadCursorW(None, IDC_ARROW)?,
+        // number 1 is the icon of the program (build.rs)
+        hIcon: LoadIconW(Some(module.into()), PCWSTR(1 as _)).unwrap_or_default(),
+        lpszClassName: class,
+        ..Default::default()
+    });
+    let style = WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX;
+    let hwnd = CreateWindowExW(WS_EX_APPWINDOW, class, w!("OpenFini"), style, 0, 0, 0, 0, None, None, Some(module.into()), None)?;
+    let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4);
+    place(hwnd);
+    changed(hwnd);
+    let access = access::attach(hwnd);
+    with(|a| a.access = Some(access));
+    if with(|a| a.alone.is_some()) == Some(true) {
+        start(hwnd);
+    }
+    let _ = ShowWindow(hwnd, SW_SHOW);
+    let _ = SetForegroundWindow(hwnd);
+    let mut msg = MSG::default();
+    while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+        let _ = TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    // give the graphics and screen reader objects back now: when the thread ends, their libraries may be gone already
+    let app = APP.with(|a| a.borrow_mut().take());
+    Ok(app.map_or(2, |a| a.exit))
+}
+
+/// The pages by name, for the tests and pictures.
+fn show_page(m: &mut Model, name: &str, line: f32) {
+    m.found = Found::default();
+    m.app_open = false;
+    m.folder = PathBuf::from(r"C:\Users\Kim\AppData\Local\OpenFini");
+    m.step = Step::Copy;
+    m.line = line;
+    m.copied = (m.size as f32 * ((line - 0.3) / 0.55).clamp(0.0, 1.0)) as u64;
+    m.remover = name.starts_with("remov");
+    m.screen = match name {
+        "options" => {
+            m.options_open = true;
+            Screen::Welcome
+        }
+        "update" => {
+            m.found.version = Some("1.4.0-beta.4".into());
+            m.version = "1.4.0-beta.5".into();
+            m.app_open = true;
+            Screen::Welcome
+        }
+        "working" => Screen::Working,
+        "done" => Screen::Done,
+        "space" => Screen::Failed(Problem::NoSpace(m.folder.clone(), 25 << 20, 9 << 20)),
+        "failed" => Screen::Failed(Problem::Files(m.folder.clone(), Left::Undone)),
+        "canceled" => Screen::Failed(Problem::Canceled(Left::Undone)),
+        "remove" => Screen::AskRemove,
+        "removing" => Screen::Removing,
+        "removed" => Screen::Removed,
+        _ => Screen::Welcome,
+    };
 }
 
 /// High contrast first, then the light or dark mode of apps.
-unsafe fn system_palette() -> draw::Palette {
+unsafe fn system_palette() -> Palette {
     let mut hc = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
     let on = SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, Some(&mut hc as *mut _ as _), Default::default()).is_ok();
     if on && hc.dwFlags.contains(HCF_HIGHCONTRASTON) {
         let c = |i: SYS_COLOR_INDEX| COLORREF(GetSysColor(i));
-        return draw::Palette::contrast(c(COLOR_WINDOW), c(COLOR_WINDOWTEXT), c(COLOR_HIGHLIGHT), c(COLOR_HIGHLIGHTTEXT));
+        return Palette::contrast(c(COLOR_WINDOW), c(COLOR_WINDOWTEXT), c(COLOR_HIGHLIGHT), c(COLOR_HIGHLIGHTTEXT));
     }
     let (mut light, mut size) = (1u32, 4u32);
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
     let _ = RegGetValueW(HKEY_CURRENT_USER, key, w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut light as *mut _ as _), Some(&mut size));
-    if light == 0 { draw::Palette::dark() } else { draw::Palette::light() }
+    if light == 0 { Palette::dark() } else { Palette::light() }
 }
 
 /// Sizes the window for its screen and puts it in the middle.
 unsafe fn place(hwnd: HWND) {
-    let scale = with(|a| a.forced_scale).flatten().unwrap_or(GetDpiForWindow(hwnd) as f32 / 96.0);
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let _ = GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mut info);
     let r = info.rcWork;
     // a small screen with a large scale: the whole window stays visible
     let room = ((r.right - r.left) as f32 / W).min((r.bottom - r.top) as f32 / H);
-    let scale = if with(|a| a.forced_scale.is_some()) == Some(true) { scale } else { scale.min(room) };
+    let scale = with(|a| a.forced_scale).flatten().unwrap_or((GetDpiForWindow(hwnd) as f32 / 96.0).min(room));
     with(|a| a.model.scale = scale);
     let (w, h) = ((W * scale).round() as i32, (H * scale).round() as i32);
     let _ = SetWindowPos(hwnd, None, r.left + (r.right - r.left - w) / 2, r.top + (r.bottom - r.top - h) / 2, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-/// Something changed: draw again and tell the screen reader.
+/// Something changed: lay the page out, draw it and tell the screen reader.
 unsafe fn changed(hwnd: HWND) {
-    let _ = InvalidateRect(Some(hwnd), None, false);
     let events = with(|a| {
-        let model = a.model.clone();
-        a.access.as_mut().and_then(|x| x.update_if_active(|| access::tree(&model)))
+        a.page = a.model.page(&|t, f: Font, w| a.painter.height(t, f, w), &|t, f| a.painter.width(t, f));
+        if !a.page.iter().any(|i| i.id == a.model.focus) {
+            let first = [Id::Main, Id::Second, Id::Close].into_iter().find(|id| a.page.iter().any(|i| i.id == *id));
+            a.model.focus = first.unwrap_or(Id::Close);
+        }
+        let (model, page) = (&a.model, &a.page);
+        a.access.as_mut().and_then(|x| x.update_if_active(|| access::tree(model, page)))
     });
     if let Some(events) = events.flatten() {
         events.raise();
     }
+    let _ = InvalidateRect(Some(hwnd), None, false);
 }
 
-unsafe fn press(hwnd: HWND, c: Control) {
-    match c {
-        Control::Minimize => {
-            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+unsafe fn show(hwnd: HWND, screen: Screen) {
+    with(|a| {
+        a.model.screen = screen;
+        a.model.focus = Id::Main;
+    });
+    changed(hwnd);
+}
+
+unsafe fn begin(hwnd: HWND, screen: Screen) {
+    with(|a| {
+        let removing = screen == Screen::Removing;
+        a.model.line = if removing { 1.0 } else { 0.0 };
+        a.model.step = Step::Unpack;
+        a.model.copied = 0;
+        a.model.may_cancel = !removing;
+        a.model.canceling = false;
+        a.unpacked = 0.0;
+        a.watch = None;
+        a.outcome = None;
+        a.step_since = Instant::now();
+        a.last_tick = Instant::now();
+    });
+    show(hwnd, screen);
+    SetTimer(Some(hwnd), TICK, 15, None);
+}
+
+/// Installs or updates.
+unsafe fn start(hwnd: HWND) {
+    let work = with(|a| {
+        let p = a.payload.clone()?;
+        let order = Order {
+            folder: a.model.folder.clone(),
+            choices: a.alone.is_none().then_some(a.model.choices),
+            arguments: a.alone.clone().unwrap_or_default(),
+        };
+        Some((p, order))
+    });
+    match work.flatten() {
+        Some((p, order)) => {
+            begin(hwnd, Screen::Working);
+            install::start(p, order, hwnd.0 as isize);
         }
-        Control::Close => {
-            let _ = DestroyWindow(hwnd);
-        }
-        Control::Main if with(|a| a.model.progress.is_none()).unwrap_or(false) => {
-            with(|a| {
-                a.model.progress = Some(0.0);
-                a.started = Some(Instant::now());
-            });
-            SetTimer(Some(hwnd), TICK, 15, None);
-            changed(hwnd);
-        }
-        Control::Main => {
-            let _ = DestroyWindow(hwnd);
-        }
+        None => show(hwnd, Screen::Failed(Problem::Damaged)),
     }
 }
 
-fn hit(x: f32, y: f32) -> Option<Control> {
-    [Control::Main, Control::Minimize, Control::Close].into_iter().find(|c| {
-        let b = bounds(*c);
-        x >= b[0] && x < b[2] && y >= b[1] && y < b[3]
+unsafe fn remove(hwnd: HWND) {
+    if let Some((folder, data)) = with(|a| (a.model.folder.clone(), a.model.delete_data)) {
+        begin(hwnd, Screen::Removing);
+        install::remove(folder, data, hwnd.0 as isize);
+    }
+}
+
+unsafe fn again(hwnd: HWND) {
+    if with(|a| a.model.remover) == Some(true) { remove(hwnd) } else { start(hwnd) }
+}
+
+unsafe fn cancel(hwnd: HWND) {
+    if with(|a| a.model.screen == Screen::Working && a.model.may_cancel) == Some(true) {
+        CANCEL.store(true, Ordering::SeqCst);
+        with(|a| a.model.canceling = true);
+        changed(hwnd);
+    }
+}
+
+/// The cross, Escape and "Close": cancels what can be taken back, and waits for the few seconds that cannot.
+unsafe fn leave(hwnd: HWND) {
+    if with(|a| !a.preview && matches!(a.model.screen, Screen::Working | Screen::Removing)) == Some(true) {
+        cancel(hwnd);
+    } else {
+        let _ = DestroyWindow(hwnd);
+    }
+}
+
+unsafe fn open(what: &str) {
+    ShellExecuteW(None, w!("open"), &HSTRING::from(what), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+}
+
+/// Shows a text in the editor of Windows; nothing goes over the network.
+unsafe fn open_text(name: &str, text: &str) {
+    let path = std::env::temp_dir().join(name);
+    if std::fs::write(&path, text.replace("\r\n", "\n").replace('\n', "\r\n")).is_ok() {
+        ShellExecuteW(None, w!("open"), w!("notepad.exe"), &HSTRING::from(format!("\"{}\"", path.display())), PCWSTR::null(), SW_SHOWNORMAL);
+    }
+}
+
+unsafe fn pick_folder(hwnd: HWND) -> Option<PathBuf> {
+    let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+    let options = dialog.GetOptions().ok()?;
+    dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+    dialog.Show(Some(hwnd)).ok()?;
+    let name = dialog.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+    let folder = name.to_string().ok().map(PathBuf::from);
+    CoTaskMemFree(Some(name.0 as _));
+    // a folder of its own, so that removing the app later touches nothing else
+    let folder = folder?;
+    Some(if folder.file_name().is_some_and(|n| n.eq_ignore_ascii_case("OpenFini")) { folder } else { folder.join("OpenFini") })
+}
+
+unsafe fn press(hwnd: HWND, id: Id) {
+    let Some((screen, preview)) = with(|a| (a.model.screen.clone(), a.preview)) else { return };
+    match id {
+        Id::Minimize => {
+            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+        }
+        Id::Close | Id::Quit => leave(hwnd),
+        Id::Options => {
+            with(|a| a.model.options_open = !a.model.options_open);
+            changed(hwnd);
+        }
+        Id::DeleteData => {
+            with(|a| a.model.delete_data = !a.model.delete_data);
+            changed(hwnd);
+        }
+        _ if CHECKS.contains(&id) => {
+            with(|a| {
+                let i = id as usize - Id::Assoc as usize;
+                a.model.choices.on[i] = !a.model.choices.on[i];
+            });
+            changed(hwnd);
+        }
+        // the tests look at a page; it does nothing
+        _ if preview => {}
+        Id::Change => {
+            if let Some(folder) = pick_folder(hwnd) {
+                with(|a| a.model.folder = folder);
+                changed(hwnd);
+            }
+        }
+        Id::License => open_text("OpenFini-LICENSE.txt", LICENSE),
+        Id::Link if screen == Screen::Done => open(&format!("{HOME}#readme")),
+        Id::Link => {
+            let text = with(|a| format!("OpenFini {}\n{}\n", a.model.version, a.details)).unwrap_or_default();
+            open_text("OpenFini-setup.txt", &text);
+        }
+        Id::Main => match screen {
+            Screen::Welcome => start(hwnd),
+            Screen::Done => {
+                if let Some(exe) = with(|a| a.model.folder.join(install::APP)) {
+                    // through Explorer the app starts as the person, also when the setup had more rights
+                    let quoted = HSTRING::from(format!("\"{}\"", exe.display()));
+                    ShellExecuteW(None, w!("open"), w!("explorer.exe"), &quoted, PCWSTR::null(), SW_SHOWNORMAL);
+                }
+                leave(hwnd);
+            }
+            Screen::Failed(Problem::NoSpace(..) | Problem::NotWritable(_)) if with(|a| a.model.updating()) == Some(false) => {
+                if let Some(folder) = pick_folder(hwnd) {
+                    with(|a| a.model.folder = folder);
+                    start(hwnd);
+                }
+            }
+            Screen::Failed(Problem::Damaged) => open(&format!("{HOME}/releases")),
+            Screen::Failed(Problem::Msi) => open("ms-settings:appsfeatures"),
+            Screen::Failed(_) => again(hwnd),
+            _ => leave(hwnd),
+        },
+        Id::Second => match screen {
+            Screen::Working => cancel(hwnd),
+            Screen::AskRemove => remove(hwnd),
+            Screen::Failed(_) => again(hwnd),
+            _ => leave(hwnd),
+        },
+        _ => {}
+    }
+}
+
+/// The installer starts a step. The answer 1 stops it.
+unsafe fn step(hwnd: HWND, n: usize) -> isize {
+    LAST_STEP.store(n, Ordering::SeqCst);
+    let Some(step) = Step::from_number(n) else { return 0 };
+    let stop = with(|a| {
+        a.model.step = step;
+        a.step_since = Instant::now();
+        // a new installation can be taken back until its files are copied, an update only before the first file changes
+        let (last_answer, last_button) = if a.model.updating() { (4, 3) } else { (6, 5) };
+        a.model.may_cancel = !a.model.remover && n <= last_button;
+        if step == Step::Copy {
+            a.watch = Some(Watch::new(&a.model.folder));
+        }
+        CANCEL.load(Ordering::SeqCst) && n <= last_answer
+    });
+    changed(hwnd);
+    (stop == Some(true)) as isize
+}
+
+/// Moves the line towards what is really done.
+unsafe fn tick(hwnd: HWND) {
+    let next = with(|a| {
+        let dt = a.last_tick.elapsed().as_secs_f32().min(0.1);
+        a.last_tick = Instant::now();
+        let m = &mut a.model;
+        let removing = m.screen == Screen::Removing;
+        let failed = a.outcome.as_ref().is_some_and(|o| o.problem.is_some());
+        let over = a.outcome.is_some() && !failed;
+        let (from, to) = if removing {
+            match m.step {
+                Step::Copy => (0.15, 0.6),
+                Step::StartMenu => (0.6, 0.95),
+                _ => (0.0, 0.15),
+            }
+        } else {
+            m.step.part()
+        };
+        // bytes where there are bytes; else the line goes slowly up to the border of the step and waits there
+        let share = match m.step {
+            Step::Unpack if !removing => a.unpacked,
+            Step::Copy if !removing => {
+                m.copied = a.watch.as_ref().map_or(0, Watch::bytes).max(m.copied);
+                m.copied as f32 / m.size.max(1) as f32
+            }
+            _ if a.calm => 0.0,
+            _ => 1.0 - (-a.step_since.elapsed().as_secs_f32() / 3.0).exp(),
+        };
+        let target = if over { 1.0 } else { from + (to - from) * share.min(1.0) };
+        let done = if removing { 1.0 - m.line } else { m.line };
+        let next = if a.calm {
+            target.max(done)
+        } else {
+            // never faster than the eye can follow, never backwards
+            done + ((target - done).max(0.0) * (1.0 - (-dt * 7.0).exp())).min(dt * 1.1).max(if over { dt * 0.5 } else { 0.0 })
+        };
+        let next = if over && next > 0.997 { 1.0 } else { next.min(if over { 1.0 } else { 0.995 }) };
+        m.line = if removing { 1.0 - next } else { next };
+        if failed || next >= 1.0 { a.outcome.take() } else { None }
+    });
+    let Some(Some(outcome)) = next else {
+        changed(hwnd);
+        return;
+    };
+    let _ = KillTimer(Some(hwnd), TICK);
+    let removing = with(|a| {
+        a.details = outcome.details;
+        a.exit = match outcome.problem {
+            None => 0,
+            Some(Problem::Canceled(_)) => 1,
+            Some(_) => 2,
+        };
+        a.model.remover
+    });
+    match outcome.problem {
+        Some(p) => show(hwnd, Screen::Failed(p)),
+        // the installer has started the app again (/R)
+        None if with(|a| a.alone.is_some()) == Some(true) => {
+            let _ = DestroyWindow(hwnd);
+        }
+        None => show(hwnd, if removing == Some(true) { Screen::Removed } else { Screen::Done }),
+    }
+}
+
+fn hit(p: POINT) -> Option<Id> {
+    with(|a| {
+        let (x, y) = (p.x as f32 / a.model.scale, p.y as f32 / a.model.scale);
+        let on = |i: &&Item| i.kind.active() && x >= i.at[0] && x < i.at[2] && y >= i.at[1] && y < i.at[3];
+        a.page.iter().find(on).map(|i| i.id)
     })
+    .flatten()
 }
 
 fn point(lp: LPARAM) -> POINT {
@@ -252,18 +552,15 @@ fn point(lp: LPARAM) -> POINT {
 }
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    let scale = || with(|a| a.model.scale).unwrap_or(1.0);
     match msg {
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             BeginPaint(hwnd, &mut ps);
             with(|a| {
-                if let Some(p) = &mut a.painter {
-                    // a lost graphics device: the painter starts again with the next picture
-                    if p.paint(hwnd, &a.model).is_err() {
-                        p.reset();
-                        let _ = InvalidateRect(Some(hwnd), None, false);
-                    }
+                // a lost graphics device: the painter starts again with the next picture
+                if a.painter.paint(hwnd, &a.model, &a.page).is_err() {
+                    a.painter.reset();
+                    let _ = InvalidateRect(Some(hwnd), None, false);
                 }
             });
             let _ = EndPaint(hwnd, &ps);
@@ -273,18 +570,31 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             // everything that is not a control moves the window
             let mut p = point(lp);
             let _ = ScreenToClient(hwnd, &mut p);
-            let s = scale();
-            return LRESULT(if hit(p.x as f32 / s, p.y as f32 / s).is_some() { HTCLIENT } else { HTCAPTION } as isize);
+            return LRESULT(if hit(p).is_some() { HTCLIENT } else { HTCAPTION } as isize);
+        }
+        WM_SETCURSOR if (lp.0 & 0xffff) as u32 == HTCLIENT => {
+            if let Ok(hand) = LoadCursorW(None, IDC_HAND) {
+                SetCursor(Some(hand));
+            }
+            return LRESULT(1);
         }
         WM_LBUTTONUP => {
-            let (p, s) = (point(lp), scale());
-            if let Some(c) = hit(p.x as f32 / s, p.y as f32 / s) {
-                press(hwnd, c);
+            if let Some(id) = hit(point(lp)) {
+                with(|a| {
+                    a.model.keyboard = false;
+                    a.model.focus = id;
+                });
+                press(hwnd, id);
             }
         }
         WM_PRESS => {
-            if let Some(c) = access::control(wp.0 as u64) {
-                press(hwnd, c);
+            let id = with(|a| a.page.iter().find(|i| i.kind.active() && i.id as usize == wp.0).map(|i| i.id)).flatten();
+            if let Some(id) = id {
+                with(|a| a.model.focus = id);
+                changed(hwnd);
+                if lp.0 == 1 {
+                    press(hwnd, id);
+                }
             }
         }
         WM_KEYDOWN => {
@@ -292,40 +602,45 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             if key == VK_TAB.0 {
                 let back = GetKeyState(VK_SHIFT.0 as i32) < 0;
                 with(|a| {
+                    let all: Vec<Id> = a.page.iter().filter(|i| i.kind.active()).map(|i| i.id).collect();
+                    let now = all.iter().position(|id| *id == a.model.focus).unwrap_or(0);
                     a.model.keyboard = true;
-                    a.model.focus = match (a.model.focus, back) {
-                        (Control::Main, false) | (Control::Close, true) => Control::Minimize,
-                        (Control::Minimize, false) | (Control::Main, true) => Control::Close,
-                        _ => Control::Main,
-                    };
+                    a.model.focus = all[(now + if back { all.len() - 1 } else { 1 }) % all.len()];
                 });
                 changed(hwnd);
             } else if key == VK_RETURN.0 || key == VK_SPACE.0 {
-                if let Some(c) = with(|a| a.model.focus) {
-                    press(hwnd, c);
+                // held down: only once, so that it does not run through the next pages
+                if lp.0 & (1 << 30) == 0 {
+                    if let Some(id) = with(|a| a.model.focus) {
+                        press(hwnd, id);
+                    }
                 }
             } else if key == VK_ESCAPE.0 {
-                press(hwnd, Control::Close);
+                leave(hwnd);
             }
         }
-        WM_TIMER if wp.0 == TICK => {
-            let done = with(|a| {
-                let t = a.started.map_or(1.0, |s| s.elapsed().as_secs_f32() / 2.5).min(1.0);
-                // reduced motion: the drawing appears in four still steps
-                a.model.progress = Some(if a.calm { (t * 4.0).floor() / 4.0 } else { t });
-                t >= 1.0
+        WM_CLOSE => leave(hwnd),
+        WM_STEP => return LRESULT(step(hwnd, wp.0)),
+        WM_UNPACK => {
+            with(|a| a.unpacked = wp.0 as f32 / 1000.0);
+        }
+        WM_OVER => {
+            let outcome = *Box::from_raw(lp.0 as *mut Outcome);
+            with(|a| a.outcome = Some(outcome));
+        }
+        WM_TIMER => tick(hwnd),
+        WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => {
+            let palette = system_palette();
+            with(|a| {
+                if !a.preview {
+                    a.model.palette = palette;
+                }
             });
-            if done == Some(true) {
-                let _ = KillTimer(Some(hwnd), TICK);
-            }
             changed(hwnd);
-        }
-        WM_TIMER => {
-            let _ = DestroyWindow(hwnd);
         }
         WM_DPICHANGED => {
             let r = *(lp.0 as *const RECT);
-            with(|a| a.model.scale = a.forced_scale.unwrap_or((wp.0 & 0xffff) as f32 / 96.0));
+            with(|a| a.model.scale = a.forced_scale.unwrap_or((r.right - r.left) as f32 / W));
             let _ = SetWindowPos(hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
             changed(hwnd);
         }

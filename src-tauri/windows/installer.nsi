@@ -86,6 +86,36 @@ Var AssocChoice
 Var OpenWithChoice
 Var FolderChoice
 Var DesktopChoice
+Var DesktopAsked
+Var StartMenuChoice
+Var StartMenuAsked
+Var CliChoice
+
+; OPENFINI: our own window (setup/) runs this installer silently and shows what happens. It passes its handle with
+; /OFWINDOW= and gets a message at every step; the numbers are those of `Step` in setup/src/install.rs.
+; The answer 1 means that the person pressed Cancel. Without a window (/S from a terminal) nothing is sent.
+Var StatusWindow
+Var StatusReply
+!macro OPENFINI_STEP CODE
+  StrCpy $StatusReply 0
+  ${If} $StatusWindow != ""
+    SendMessage $StatusWindow 0x8002 ${CODE} 0 $StatusReply /TIMEOUT=2000
+  ${EndIf}
+!macroend
+!macro OPENFINI_STEP_OR_CANCEL CODE
+  !insertmacro OPENFINI_STEP ${CODE}
+  ${If} $StatusReply = 1
+    Abort
+  ${EndIf}
+!macroend
+; Reads "/NAME=0" or "/NAME=1" into a variable and leaves it alone when the option is not there.
+!macro OPENFINI_CHOICE NAME VARIABLE
+  ClearErrors
+  ${GetOptions} $CMDLINE "/${NAME}=" $0
+  ${IfNot} ${Errors}
+    StrCpy ${VARIABLE} $0 1
+  ${EndIf}
+!macroend
 Var OptAssocCtl
 Var OptOpenWithCtl
 Var OptFolderCtl
@@ -94,6 +124,18 @@ Var OptDesktopCtl
 Name "${PRODUCTNAME}"
 BrandingText "${COPYRIGHT}"
 OutFile "${OUTFILE}"
+
+; OPENFINI: puts the finished installer into our own window. It happens before the bundler signs the file, so its name,
+; signature and place in latest.json stay as they were. The program comes from scripts/ofini-bin.mjs.
+!define OPENFINI_SETUP "${OPENFINI_ROOT}\src-tauri\binaries\openfini-setup-${ARCH}.exe"
+!if /FileExists "${OPENFINI_SETUP}"
+  !finalize 'node "${OPENFINI_ROOT}\scripts\setup-wrap.mjs" "${OPENFINI_SETUP}" "%1" "${VERSION}" "${ESTIMATEDSIZE}"' = 0
+!else
+  !if "$%CI%" == "true"
+    !error "OpenFini: ${OPENFINI_SETUP} is missing. Run scripts/ofini-bin.mjs first: a release must have its own window."
+  !endif
+  !warning "OpenFini: ${OPENFINI_SETUP} is missing, so this installer has the plain NSIS pages. Run scripts/ofini-bin.mjs first."
+!endif
 
 ; We don't actually use this value as default install path,
 ; it's just for nsis to append the product name folder in the directory selector
@@ -695,6 +737,32 @@ Function .onInit
   ${If} $0 != ""
     StrCpy $DesktopChoice $0
   ${EndIf}
+  StrCpy $StartMenuChoice 1
+  ReadRegStr $0 SHCTX "${MANUPRODUCTKEY}" "StartMenu"
+  ${If} $0 != ""
+    StrCpy $StartMenuChoice $0
+  ${EndIf}
+  StrCpy $CliChoice 1
+  ReadRegStr $0 SHCTX "${MANUPRODUCTKEY}" "Cli"
+  ${If} $0 != ""
+    StrCpy $CliChoice $0
+  ${EndIf}
+  ; and by the command line: our own window passes what was chosen in it, and administrators can do the same with /S
+  !insertmacro OPENFINI_CHOICE "ASSOC" $AssocChoice
+  !insertmacro OPENFINI_CHOICE "OPENWITH" $OpenWithChoice
+  !insertmacro OPENFINI_CHOICE "FOLDERMENU" $FolderChoice
+  !insertmacro OPENFINI_CHOICE "STARTMENU" $StartMenuAsked
+  ${If} $StartMenuAsked != ""
+    StrCpy $StartMenuChoice $StartMenuAsked
+  ${EndIf}
+  !insertmacro OPENFINI_CHOICE "CLI" $CliChoice
+  !insertmacro OPENFINI_CHOICE "DESKTOP" $DesktopAsked
+  ${If} $DesktopAsked != ""
+    StrCpy $DesktopChoice $DesktopAsked
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $CMDLINE "/OFWINDOW=" $StatusWindow
+  ClearErrors
 
   ; Abort downgrades if they are disabled, in the modes that skip the reinstall page choice:
   ; silent, passive and update
@@ -730,6 +798,7 @@ Function .onInit
 FunctionEnd
 
 Section WebView2
+  !insertmacro OPENFINI_STEP_OR_CANCEL 1
   ; Check if Webview2 is already installed and skip this section
   ${If} ${RunningX64}
     ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
@@ -748,12 +817,14 @@ Section WebView2
       !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
         Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
         DetailPrint "$(webview2Downloading)"
+        !insertmacro OPENFINI_STEP_OR_CANCEL 2
         NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
         Pop $0
         ${If} $0 == "success"
           DetailPrint "$(webview2DownloadSuccess)"
         ${Else}
           DetailPrint "$(webview2DownloadError)"
+          !insertmacro OPENFINI_STEP 101
           Abort "$(webview2AbortError)"
         ${EndIf}
         StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
@@ -780,12 +851,14 @@ Section WebView2
 
       install_webview2:
         DetailPrint "$(installingWebview2)"
+        !insertmacro OPENFINI_STEP_OR_CANCEL 3
         ; $6 holds the path to the webview2 installer
         ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
         ${If} $1 = 0
           DetailPrint "$(webview2InstallSuccess)"
         ${Else}
           DetailPrint "$(webview2InstallError)"
+          !insertmacro OPENFINI_STEP 102
           Abort "$(webview2AbortError)"
         ${EndIf}
       webview2_done:
@@ -824,12 +897,15 @@ SectionEnd
 Section Install
   SetOutPath $INSTDIR
 
+  !insertmacro OPENFINI_STEP_OR_CANCEL 4 ; OPENFINI: from here on files change
   !ifmacrodef NSIS_HOOK_PREINSTALL
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
+  !insertmacro OPENFINI_STEP_OR_CANCEL 5
+  ClearErrors
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
 
@@ -845,6 +921,34 @@ Section Install
   {{#each binaries}}
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
+
+  ; OPENFINI: a silent installer skips a file it cannot write. Say so instead of ending with half a program.
+  ${If} ${Errors}
+    !insertmacro OPENFINI_STEP 103
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  !insertmacro OPENFINI_STEP 6
+  ${If} $StatusReply = 1
+    ; canceled while a new installation was copied (the window does not offer it for an update): take the files away again
+    Delete "$INSTDIR\${MAINBINARYNAME}.exe"
+    {{#each resources}}
+      Delete "$INSTDIR\\{{this.[1]}}"
+    {{/each}}
+    {{#each binaries}}
+      Delete "$INSTDIR\\{{this}}"
+    {{/each}}
+    SetOutPath "$TEMP"
+    RMDir "$INSTDIR"
+    Abort
+  ${EndIf}
+  ; OPENFINI: the same window without an installer inside asks before it removes the app
+  !if /FileExists "${OPENFINI_SETUP}"
+    SetOverwrite try
+    File "/oname=openfini-setup.exe" "${OPENFINI_SETUP}"
+    SetOverwrite on
+    ClearErrors
+  !endif
 
   ; Create file associations
   ; OPENFINI: only when chosen on the integration page (default: yes, also for silent installs).
@@ -875,6 +979,8 @@ Section Install
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "OpenWith" "$OpenWithChoice"
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "FolderMenu" "$FolderChoice"
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "DesktopShortcut" "$DesktopChoice"
+  WriteRegStr SHCTX "${MANUPRODUCTKEY}" "StartMenu" "$StartMenuChoice"
+  WriteRegStr SHCTX "${MANUPRODUCTKEY}" "Cli" "$CliChoice"
 
   !if "${INSTALLMODE}" == "both"
     ; Save install mode to be selected by default for the next installation such as updating
@@ -898,7 +1004,13 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""
-  WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  ; OPENFINI: Windows opens our own window; the silent way stays the plain uninstaller
+  !if /FileExists "${OPENFINI_SETUP}"
+    WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\openfini-setup.exe$\" /uninstall"
+    WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
+  !else
+    WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  !endif
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoModify" "1"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoRepair" "1"
 
@@ -913,19 +1025,43 @@ Section Install
     WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "${HOMEPAGE}"
   !endif
 
+  !insertmacro OPENFINI_STEP 7
   ; Create start menu shortcut
+  ; OPENFINI: only when chosen
+  ${If} $StartMenuChoice = 1
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
     Call CreateOrUpdateStartMenuShortcut
   !insertmacro MUI_STARTMENU_WRITE_END
+  ${EndIf}
+  ; OPENFINI: switched off for an installation that has them: take them away
+  ${If} $StartMenuAsked = 0
+  ${AndIf} $StartMenuAsked != ""
+    !insertmacro IsShortcutTarget "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Pop $0
+    ${If} $0 = 1
+      Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    ${EndIf}
+  ${EndIf}
+  ${If} $DesktopAsked = 0
+  ${AndIf} $DesktopAsked != ""
+    !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Pop $0
+    ${If} $0 = 1
+      Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+    ${EndIf}
+  ${EndIf}
 
   ; Create desktop shortcut for silent and passive installers
   ; because finish page will be skipped
-  ; OPENFINI: or when the integration page asked for one
-  ${If} $PassiveMode = 1
-  ${OrIf} ${Silent}
-  ${OrIf} $DesktopChoice = 1
-    Call CreateOrUpdateDesktopShortcut
+  ; OPENFINI: or when the integration page asked for one; a choice on the command line comes first
+  ${If} $DesktopAsked != "0"
+    ${If} $PassiveMode = 1
+    ${OrIf} ${Silent}
+    ${OrIf} $DesktopChoice = 1
+      Call CreateOrUpdateDesktopShortcut
+    ${EndIf}
   ${EndIf}
+  !insertmacro OPENFINI_STEP 8
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
@@ -968,9 +1104,16 @@ Function un.onInit
   ${IfNot} ${Errors}
     StrCpy $UpdateMode 1
   ${EndIf}
+
+  ; OPENFINI: our own window asks the questions
+  ClearErrors
+  ${GetOptions} $CMDLINE "/OFWINDOW=" $StatusWindow
+  !insertmacro OPENFINI_CHOICE "DELETEAPPDATA" $DeleteAppDataCheckboxState
+  ClearErrors
 FunctionEnd
 
 Section Uninstall
+  !insertmacro OPENFINI_STEP 4
 
   !ifmacrodef NSIS_HOOK_PREUNINSTALL
     !insertmacro NSIS_HOOK_PREUNINSTALL
@@ -980,6 +1123,7 @@ Section Uninstall
 
   ; Delete the app directory and its content from disk
   ; Copy main executable
+  !insertmacro OPENFINI_STEP 5 ; OPENFINI
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
 
   ; Delete resources
@@ -1010,12 +1154,14 @@ Section Uninstall
 
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
+  Delete "$INSTDIR\openfini-setup.exe" ; OPENFINI
 
   {{#each resources_ancestors}}
   RMDir /REBOOTOK "$INSTDIR\\{{this}}"
   {{/each}}
   RMDir "$INSTDIR"
 
+  !insertmacro OPENFINI_STEP 7 ; OPENFINI
   ; Remove shortcuts if not updating
   ${If} $UpdateMode <> 1
     !insertmacro DeleteAppUserModelId

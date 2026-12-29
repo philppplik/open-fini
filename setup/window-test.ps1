@@ -1,132 +1,87 @@
-# Opens the test window of the setup on a throwaway runner, looks at it and uses it as a screen reader and the keyboard do.
+# Opens every page of the setup on a throwaway runner, looks at it and uses it as a screen reader and the keyboard do.
+# It installs nothing.
 # powershell -File setup/window-test.ps1 -Exe <openfini-setup.exe> -Out <folder>
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Out)
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class Win {
-  [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint how);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int h2, uint how);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr extra);
-}
-'@
-[void][Win]::SetProcessDPIAware()
+. (Join-Path $PSScriptRoot 'test-common.ps1')
 New-Item -ItemType Directory -Force $Out | Out-Null
-$script:failed = 0
-function Test-That([string]$What, [bool]$Ok, [string]$Seen) {
-  Write-Output ("{0} {1}  {2}" -f $(if ($Ok) { 'ok  ' } else { 'FAIL' }), $What, $Seen)
-  if (-not $Ok) { $script:failed++ }
-}
-function Open-Window([string[]]$With) {
-  $clock = [Diagnostics.Stopwatch]::StartNew()
-  $p = Start-Process -FilePath $Exe -ArgumentList $With -PassThru
-  $null = $p.Handle # without it PowerShell forgets the exit code
-  while ($p.MainWindowHandle -eq 0) {
-    if ($p.HasExited -or $clock.Elapsed.TotalSeconds -gt 20) { throw "no window, exit code $($p.ExitCode)" }
-    Start-Sleep -Milliseconds 10
-    $p.Refresh()
-  }
-  $script:opened = $clock.ElapsedMilliseconds
-  Start-Sleep -Milliseconds 400
+
+$pages = 'welcome', 'options', 'update', 'working', 'done', 'space', 'failed', 'canceled', 'remove', 'removing', 'removed'
+function Show([string]$Page, [string]$Theme, [string]$Lang, [string]$Scale) {
+  $p = Open-Setup $Exe "--preview $Page $(if ($Theme) { "--theme $Theme" }) --lang $Lang --scale $Scale"
+  $null = Wait-Until { [Win]::IsWindowVisible($script:window) } 5
+  Start-Sleep -Milliseconds 250
+  $name = "$Page-$(if ($Theme) { $Theme } else { 'contrast' })-$Lang-$([int]([double]$Scale * 100))"
+  $b = Save-Picture $name
+  $colors = @{}
+  for ($x = 0; $x -lt $b.Width; $x += 5) { for ($y = 0; $y -lt $b.Height; $y += 5) { $colors[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+  Test-That "picture $name" (($b.Width -eq [int](820 * [double]$Scale)) -and $colors.Count -gt 3) "$($b.Width)x$($b.Height), $($colors.Count) colors, open after $script:opened ms, $([int]($p.PrivateMemorySize64 / 1MB)) MB"
   $p
 }
-function Save-Picture($P, [string]$Name) {
-  $r = New-Object Win+R
-  [void][Win]::GetWindowRect($P.MainWindowHandle, [ref]$r)
-  $b = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T)
-  $g = [Drawing.Graphics]::FromImage($b)
-  # the window's own picture (2: with everything the graphics card draws): the runner may show something in front of it
-  $dc = $g.GetHdc()
-  [void][Win]::PrintWindow($P.MainWindowHandle, $dc, 2)
-  $g.ReleaseHdc($dc)
-  $b.Save((Join-Path $Out "$Name.png"))
-  $g.Dispose()
-  $b
-}
-function Get-Parts($P) {
-  $w = [Windows.Automation.AutomationElement]::FromHandle($P.MainWindowHandle)
-  $w.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-}
-function Get-Kind($E) { $E.Current.ControlType.ProgrammaticName -replace 'ControlType\.', '' }
-
-# how it looks: both themes and languages, two scales, start and middle
-foreach ($theme in 'light', 'dark') {
-  foreach ($scale in '1', '1.5') {
-    foreach ($progress in $null, '0.62') {
-      $lang = if ($theme -eq 'light') { 'de' } else { 'en' }
-      $with = @('--theme', $theme, '--lang', $lang, '--scale', $scale, '--seconds', '30')
-      if ($progress) { $with += '--progress', $progress }
-      $p = Open-Window $with
-      $name = "$theme-$lang-$([int]([double]$scale * 100))$(if ($progress) { '-progress' })"
-      $b = Save-Picture $p $name
-      $colors = @{}
-      for ($x = 0; $x -lt $b.Width; $x += 5) { for ($y = 0; $y -lt $b.Height; $y += 5) { $colors[$b.GetPixel($x, $y).ToArgb()] = 1 } }
-      Test-That "picture $name" (($b.Width -eq [int](760 * [double]$scale)) -and $colors.Count -gt 5) "$($b.Width)x$($b.Height), $($colors.Count) colors, open after $script:opened ms, $([int]($p.PrivateMemorySize64 / 1MB)) MB"
-      Stop-Process -Id $p.Id
-    }
-  }
+function Close-It($P) {
+  if (-not $P.HasExited) { Stop-Process -Id $P.Id; $P.WaitForExit() }
 }
 
-# a screen reader: names and roles, press the button, follow the progress
-$p = Open-Window @('--theme', 'light', '--lang', 'en', '--seconds', '60')
-$parts = Get-Parts $p
+# how it looks: every page in both languages and themes; the larger scales with the fullest pages
+foreach ($page in $pages) { foreach ($look in @('light', 'de'), @('dark', 'en')) { Close-It (Show $page $look[0] $look[1] '1') } }
+foreach ($scale in '1.25', '1.5', '2') { foreach ($page in 'options', 'working', 'failed') { Close-It (Show $page 'light' 'de' $scale) } }
+
+# high contrast: the colors come from Windows. On a computer of its own the setting may be changed; it is put back.
+$hc = New-Object Win+HC
+$hc.Size = [Runtime.InteropServices.Marshal]::SizeOf($hc)
+[void][Win]::SystemParametersInfo(0x42, $hc.Size, [ref]$hc, 0)
+$before = $hc.Flags
+$hc.Flags = $before -bor 1
+[void][Win]::SystemParametersInfo(0x43, $hc.Size, [ref]$hc, 0)
+Start-Sleep -Seconds 2
+foreach ($page in 'options', 'working', 'failed', 'remove') { Close-It (Show $page '' 'de' '1') }
+$hc.Flags = $before
+[void][Win]::SystemParametersInfo(0x43, $hc.Size, [ref]$hc, 0)
+Start-Sleep -Seconds 1
+
+# a screen reader: kinds, names, places and states
+$p = Show 'options' 'light' 'en' '1'
+$parts = Get-Parts
 $parts | ForEach-Object { Write-Output ("     {0}: {1}" -f (Get-Kind $_), $_.Current.Name) }
-$install = $parts | Where-Object { (Get-Kind $_) -eq 'Button' -and $_.Current.Name -eq 'Install' }
-Test-That 'the button Install is found' ($null -ne $install) ''
-$box = $install.Current.BoundingRectangle
-Test-That 'it has a place on the screen' ($box.Width -gt 200 -and $box.Height -gt 40) "$box"
-$install.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-$seen = @()
-for ($i = 0; $i -lt 40 -and ($seen.Count -eq 0 -or $seen[-1] -lt 100); $i++) {
-  Start-Sleep -Milliseconds 100
-  $bar = Get-Parts $p | Where-Object { (Get-Kind $_) -eq 'ProgressBar' }
-  if ($bar) { $seen += $bar.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
-}
-Test-That 'the progress is told and reaches 100' ($seen.Count -gt 2 -and $seen[-1] -eq 100) ($seen -join ' ')
-$ready = Get-Parts $p | Where-Object { $_.Current.Name -eq 'OpenFini is ready' }
-Test-That 'the end is told' ($null -ne $ready) ''
-[void](Save-Picture $p 'ready')
-
-# the keyboard: Tab moves the focus, Escape closes
-# the first-run page of Windows can cover the runner's screen, so the window goes in front and gets a click beside its controls
-[void][Win]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 3)
-$r = New-Object Win+R
-[void][Win]::GetWindowRect($p.MainWindowHandle, [ref]$r)
-[void][Win]::SetCursorPos($r.L + 20, $r.T + 20)
-[Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
-[Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-Start-Sleep -Milliseconds 500
-[void][Win]::SetForegroundWindow($p.MainWindowHandle)
+$boxes = @($parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' })
+Test-That 'six boxes with a name' ($boxes.Count -eq 6 -and -not ($boxes | Where-Object { -not $_.Current.Name })) "$($boxes.Count)"
+$toggle = [Windows.Automation.TogglePattern]::Pattern
+$first = $boxes[0].Current.Name
+$old = (Get-Part $first).GetCurrentPattern($toggle).Current.ToggleState
+Flip $first
 Start-Sleep -Milliseconds 300
-$front = [Win]::GetForegroundWindow() -eq $p.MainWindowHandle
-function Send-Key([string]$Name, [int]$Code) {
-  if ($front) { [Windows.Forms.SendKeys]::SendWait($Name) } else { [void][Win]::PostMessage($p.MainWindowHandle, 0x100, [IntPtr]$Code, [IntPtr]::Zero) }
-  Start-Sleep -Milliseconds 400
-}
-Write-Output "     keys: $(if ($front) { 'typed' } else { 'sent to the window only, because Windows keeps another window in front' })"
-Send-Key '{TAB}' 9
-if ($front) {
-  $focus = [Windows.Automation.AutomationElement]::FocusedElement.Current.Name
-  Test-That 'Tab moves the focus' ($focus -eq 'Minimize') $focus
-}
-[void](Save-Picture $p 'keyboard')
-$window = $p.MainWindowHandle
-Send-Key '{ENTER}' 13
-Test-That 'Tab and Enter minimize the window' ([Win]::IsIconic($window)) ''
-[void][Win]::PostMessage($window, 0x100, [IntPtr]27, [IntPtr]::Zero)
-$ended = $p.WaitForExit(5000)
-Test-That 'Escape closes the window' ($ended -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
-$p = Open-Window @('--seconds', '1')
-$ended = $p.WaitForExit(8000)
-Test-That 'it ends cleanly without a screen reader' ($ended -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
+Test-That 'a box can be switched' ((Get-Part $first).GetCurrentPattern($toggle).Current.ToggleState -ne $old) $first
+$install = Get-Part 'Install'
+$box = $install.Current.BoundingRectangle
+Test-That 'the button Install has its place on the screen' ($box.Width -gt 200 -and $box.Height -gt 40) "$box"
+Press 'Options'
+Start-Sleep -Milliseconds 300
+Test-That 'the options fold away' (@(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 0) (Get-Words)
+Close-It $p
+
+$p = Show 'working' 'light' 'en' '1'
+$bar = Get-Parts | Where-Object { (Get-Kind $_) -eq 'ProgressBar' }
+$value = $bar.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+Test-That 'the progress is told' ($value -eq 62) "$value"
+Close-It $p
+
+# the keyboard alone. The keys go to the window as messages, because Windows may keep another window in front on a runner.
+$p = Show 'welcome' 'light' 'en' '1'
+Send-Key 9
+[void](Save-Picture 'keyboard-focus')
+Send-Key 32 # the control after the large button is "Options" or "MIT license"; go on until the boxes are there
+for ($i = 0; $i -lt 9 -and @(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 0; $i++) { Send-Key 9; if (-not [Win]::IsIconic($script:window)) { Send-Key 32 } }
+Test-That 'Tab and Space open the options' (@(Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).Count -eq 6) "after $i more steps"
+[void](Save-Picture 'keyboard-options')
+Send-Key 27
+Test-That 'Escape closes the window' ($p.WaitForExit(5000)) "exit code $($p.ExitCode)"
+Close-It $p
+
+$p = Show 'remove' 'light' 'en' '1'
+$off = (Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).GetCurrentPattern($toggle).Current.ToggleState
+Test-That 'deleting settings and drafts is off' ("$off" -eq 'Off') "$off"
+Send-Key 13
+Test-That 'Enter keeps the app' ($p.WaitForExit(5000)) (Get-Words)
+Close-It $p
+
 Write-Output "program: $([int]((Get-Item $Exe).Length / 1KB)) KB"
 exit $script:failed

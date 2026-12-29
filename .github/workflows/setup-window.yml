@@ -19,7 +19,7 @@ jobs:
   window:
     name: Windows ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +38,12 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
+          components: clippy
+
+      - name: Check the code
+        run: |
+          cargo test --locked --manifest-path setup/Cargo.toml --target ${{ matrix.target }}
+          cargo clippy --locked --all-targets --manifest-path setup/Cargo.toml --target ${{ matrix.target }} -- -D warnings
 
       - name: Build
         run: cargo build --release --locked --manifest-path setup/Cargo.toml --target ${{ matrix.target }}

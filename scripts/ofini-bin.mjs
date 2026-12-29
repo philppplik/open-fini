@@ -1,5 +1,6 @@
 // Builds the standalone `ofini` program (docs/adr/0038-installed-cli.md): bundles the command line, compiles
-// cli/native with it inside, and puts the result where the desktop bundler expects it.
+// cli/native with it inside, and puts the result where the desktop bundler expects it. For Windows it builds the window of
+// the setup (setup/, docs/installer.md) too, because every build of an installer comes through here.
 //
 //   npm run ofini:bin                                     this computer → src-tauri/binaries/ofini-<target>[.exe]
 //   node scripts/ofini-bin.mjs --target aarch64-pc-windows-msvc
@@ -31,3 +32,14 @@ const out = resolve(ROOT, "src-tauri/binaries", `ofini-${target}${ext}`);
 mkdirSync(resolve(out, ".."), { recursive: true });
 copyFileSync(built, out);
 console.log(`${out} (${kb(statSync(out).size)})`);
+
+if (target.includes("windows")) {
+  const setup = resolve(ROOT, "setup");
+  // crt-static: the setup must open on a computer without the Visual C++ runtime
+  const RUSTFLAGS = `${process.env.RUSTFLAGS || ""} -C target-feature=+crt-static`.trim();
+  execFileSync("cargo", ["build", "--release", "--locked", "--target", target], { cwd: setup, stdio: "inherit", env: { ...process.env, RUSTFLAGS } });
+  const program = resolve(process.env.CARGO_TARGET_DIR || resolve(setup, "target"), target, "release/openfini-setup.exe");
+  const to = resolve(ROOT, "src-tauri/binaries", `openfini-setup-${target.startsWith("aarch64") ? "arm64" : "x64"}.exe`);
+  copyFileSync(program, to);
+  console.log(`${to} (${kb(statSync(to).size)})`);
+}
