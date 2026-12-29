@@ -34,6 +34,29 @@ export const PROP_LABEL = {
   "shape.radius": N_("Corner radius"),
   "shape.strokeW": N_("Outline width"),
   "shape.fill": N_("Fill"),
+  "text.n": N_("Number"),
+  "text.color2": N_("Second color"),
+  "text.ang": N_("Gradient angle"),
+  "text.accent": N_("Accent color"),
+  "shape.fill2": N_("Second color"),
+  "shape.ang": N_("Gradient angle"),
+  "shape.stroke": N_("Outline color"),
+  "shape.trimS": N_("Line start"),
+  "shape.trimE": N_("Line end"),
+  "shape.trimO": N_("Line offset"),
+  "shape.dashO": N_("Dash offset"),
+  "shape.morph": N_("Morph"),
+  "shape.a0": N_("Start angle"),
+  "shape.a1": N_("End angle"),
+  "shape.inner": N_("Hole"),
+  "shape.p": N_("Chart progress"),
+  "rep.x": N_("Copies: step X"),
+  "rep.y": N_("Copies: step Y"),
+  "rep.rot": N_("Copies: turn"),
+  "rep.s": N_("Copies: scale"),
+  "rep.o": N_("Copies: last opacity"),
+  "rep.r": N_("Copies: radius"),
+  "mp.p": N_("Progress on the path"),
 };
 
 /** The translated label of a property path of clip `c` ("Opacity", "Gaussian blur › Radius"). */
@@ -45,6 +68,15 @@ export function propLabel(c, path) {
   return def ? `${t(def.label)} › ${t(def.params[p]?.label || p)}` : p;
 }
 
+const shapePaths = (s) => [
+  ...(s.fill2 ? ["shape.fill2", "shape.ang"] : []),
+  ...(s.stroke ? ["shape.stroke", "shape.trimS", "shape.trimE", "shape.trimO"] : []),
+  ...(s.dash ? ["shape.dashO"] : []),
+  ...(s.kind === "path" && s.d2 ? ["shape.morph"] : []),
+  ...(s.kind === "arc" ? ["shape.a0", "shape.a1", "shape.inner"] : []),
+  ...(s.kind === "chart" ? ["shape.p"] : []),
+];
+
 /** Every property path clip `c` can animate, in panel order (also those without keyframes). */
 export function animatablePaths(c) {
   const out = [];
@@ -53,8 +85,10 @@ export function animatablePaths(c) {
   if (c.volume !== undefined) out.push("volume", "pan");
   if (c.type === "video" || c.type === "image" || c.type === "world") out.push("crop.l", "crop.t", "crop.r", "crop.b");
   if (c.mask) out.push("mask.x", "mask.y", "mask.w", "mask.h", "mask.feather");
-  if (c.type === "text") out.push("text.size", "text.tracking", "text.lineHeight", "text.strokeW", "text.color");
-  if (c.type === "shape") out.push("shape.w", "shape.h", "shape.radius", "shape.strokeW", ...(c.shape.fill ? ["shape.fill"] : []));
+  if (c.type === "text") out.push("text.size", "text.tracking", "text.lineHeight", "text.strokeW", "text.color", ...["n", "color2", "ang", "accent"].filter((k) => c.text[k] !== undefined && (k !== "ang" || c.text.color2)).map((k) => `text.${k}`));
+  if (c.type === "shape") out.push("shape.w", "shape.h", "shape.radius", "shape.strokeW", ...(c.shape.fill ? ["shape.fill"] : []), ...shapePaths(c.shape));
+  if (c.rep) out.push("rep.x", "rep.y", "rep.rot", "rep.s", "rep.o", ...(c.rep.mode === "radial" ? ["rep.r"] : []));
+  if (c.mp) out.push("mp.p");
   for (const e of c.effects || []) {
     const def = EFFECTS[e.type];
     if (!def || def.stage === "audio") continue;

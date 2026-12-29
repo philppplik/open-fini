@@ -32,6 +32,7 @@ const lazyPanel = (loader) => (app) => {
  */
 const EMPTY_TEXT = {
   "scene-media": N_("Import video, audio or pictures to fill the media bin."),
+  "scene-templates": N_("Open a scene to add templates to it."),
   "scene-effects": N_("Select a clip on the timeline to add effects."),
   "scene-inspector": N_("Select a clip to edit its properties."),
   "proto-pages": N_("Open a Proto design to see its pages."),
@@ -106,6 +107,7 @@ export const PANELS = {
   "code-terminal": { title: "Terminal", icon: "terminal-fill", create: slotPanel("code-terminal") },
   // Scene Studio (scene/view.js)
   "scene-media": { title: "Media", icon: "film", create: slotPanel("scene-media") },
+  "scene-templates": { title: "Templates", icon: "collection", create: slotPanel("scene-templates") },
   "scene-effects": { title: "Effects", icon: "stars", create: slotPanel("scene-effects") },
   "scene-inspector": { title: "Inspector", icon: "sliders", create: slotPanel("scene-inspector") },
   // Proto Studio (proto/panels/: pages.js, layers.js, design.js, assets.js, variables.js, code.js)

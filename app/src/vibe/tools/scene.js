@@ -211,12 +211,12 @@ export function sceneTools(app, ctxS = {}) {
     tool("scene_export", "Exports the sequence as MP4, WebM, GIF, PNG frames (ZIP), a PNG still (at range.in) or WAV sound; the user approves and picks the file. Only formats this browser can encode work (the error says which).", {
       format: S.str("mp4, webm, gif, frames, png or wav", { enum: ["mp4", "webm", "gif", "frames", "png", "wav"] }),
       scale: S.num("Size factor 0.25-1 (default 1)"), fps: S.num("Frames per second (default: the sequence)"), quality: S.num("0.1-1 (default 0.7)"),
-      audio: S.bool("Include sound (default true)"), range: OBJ("Timeline range { in, out } (default: everything)", { in: S.num("Start seconds"), out: S.num("End seconds") }),
+      transparent: S.bool("frames and png: leave the ground empty, for an overlay in another video program"), audio: S.bool("Include sound (default true)"), range: OBJ("Timeline range { in, out } (default: everything)", { in: S.num("Start seconds"), out: S.num("End seconds") }),
     }, ["format"], async (a, c) => {
       const R = await rt();
       const ctx = await R.sceneTarget(app);
       const range = a.range ? { in: +a.range.in || 0, out: +a.range.out || (+a.range.in || 0) + 1 / ctx.model().fps } : null;
-      return R.exportFile(app, ctx, { format: a.format, scale: a.scale || 1, fps: a.fps, quality: a.quality ?? 0.7, audio: a.audio !== false, range, signal: c?.signal, report: c?.report });
+      return R.exportFile(app, ctx, { format: a.format, scale: a.scale || 1, fps: a.fps, quality: a.quality ?? 0.7, audio: a.audio !== false, transparent: !!a.transparent, range, signal: c?.signal, report: c?.report });
     }, { needsApproval: (a) => `Export the scene as ${String(a.format || "mp4").toUpperCase()} (a save dialog opens; rendering takes about real time)?` }),
   ];
 }
