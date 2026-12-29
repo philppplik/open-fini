@@ -474,12 +474,14 @@ export class VibeSession extends Emitter {
         if (this.#blocked(t)) throw new Error(GATE_ERROR);
         if (PICTURES[t.name] && !c.agent && this.blind?.()) return `Nothing was rendered: you cannot see pictures. Read the document with ${PICTURES[t.name]} instead, and take no more screenshots.`;
         const pinned = this.pinnedDoc && app.docs?.includes(this.pinnedDoc) ? this.pinnedDoc : null;
-        const needLock = !t.readOnly || t.exclusive || (pinned && pinned !== app.doc);
+        // call_tool locks like the tool it calls: a job that waits for agents must not keep them from working
+        const called = (t.name === "call_tool" && this.ctx?.lookup?.(input?.name)) || t;
+        const needLock = !called.readOnly || called.exclusive || (pinned && pinned !== app.doc);
         // a folder on disk: files are read when they are needed, and what a call changes is written when it ends
         const diskDoc = pinned || app.doc;
         const disk = diskDoc?.web?.disk ? await import("./disk-files.js") : null;
-        if (disk && t.readOnly) await disk.loadNamed(diskDoc.web, input);
-        if (!needLock || t.waitsForUser) return t.run(input, c); // others may work while the person reads a plan
+        if (disk && called.readOnly) await disk.loadNamed(diskDoc.web, called === t ? input : input.args || {});
+        if (!needLock || called.waitsForUser) return t.run(input, c); // others may work while the person reads a plan
         const owner = c.owner || this.id;
         const release = await hub.lock.acquire(owner, { signal: c.signal, label: `${this.chat.title.slice(0, 30)} · ${t.name}` });
         const step = t.readOnly ? null : hub.steps.begin({ chat: this.id, run: this.runId, call: c.id, name: t.name, input, ...(c.owner && c.owner !== this.id ? { agent: c.owner } : {}), ...(c.agent?.taskId ? { task: c.agent.taskId } : {}) });

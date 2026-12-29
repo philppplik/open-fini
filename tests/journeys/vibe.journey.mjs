@@ -16,6 +16,19 @@ const ask = async (j, text) => {
 
 export const journeys = [
   {
+    // plan_work is not in the short list of tools, so it goes through call_tool; its agents must be able to work meanwhile
+    name: "vibe-job-with-agents",
+    options: {},
+    async run(j) {
+      await j.eval(() => window.openfini.setStudio("vibe"));
+      await j.until(() => !!(window.openfini.vibe?.vs?.chat && window.openfini.vibeHub), "the chat", 20000);
+      await j.eval(() => void window.openfini.vibeHub.active.send("Orchestrate a launch kit"));
+      const made = () => { const types = []; for (const d of window.openfini.docs) d.walkAll((n) => void (n.type !== "group" && types.push(n.type))); return types.includes("ellipse") && types.includes("text"); };
+      await j.until(made, "the work of both agents", 40000);
+      await j.until(() => !window.openfini.vibeHub.active.running, "the end of the run", 20000);
+    },
+  },
+  {
     name: "vibe-edit-then-other-chat",
     options: { studio: "vibe" },
     async run(j) {
