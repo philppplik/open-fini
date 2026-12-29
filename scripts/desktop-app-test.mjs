@@ -531,7 +531,17 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     await shot("aurora-isle");
     ok(["webgpu", "webgl2"].includes(s.backend), `no graphics: ${s.backend}`);
     const c = await colors(s.rect);
-    ok(c.different > 300, `the picture has only ${c.different} colors`);
+    if (c.different <= 300) {
+      // keep what a later look needs: state, messages, and whether the picture comes with time
+      const facts = async () => ({ at: new Date().toISOString(), colors: (await colors(s.rect)).different, state: await j.eval(() => { const v = window.openfini.worldUI?.view; const c = document.querySelector(".of-world canvas"); return { stats: v?.stats?.() ?? null, canvas: c && [c.width, c.height, c.isConnected], visible: document.visibilityState, focus: document.hasFocus() }; }) });
+      const log = [{ step: s }, await facts()];
+      await sleep(5000);
+      log.push(await facts());
+      await shot("aurora-isle-later");
+      await screen("aurora-isle-desktop").catch(() => {});
+      await writeFile(join(out, "aurora-isle.json"), JSON.stringify({ log, errors: j.errors }, null, 2));
+      throw new Error(`the picture has only ${c.different} colors, ${log[2].colors} after five more seconds (aurora-isle.json)`);
+    }
     await j.eval(() => window.openfini.closeDoc(window.openfini.doc));
     return `${s.backend}, ${s.triangles} triangles, ${s.fps.toFixed(1)} frames per second, ${s.chip}`;
   }, { limit: 180000 });
@@ -768,11 +778,24 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
 
   // closed main window, open second one: it looks like the main window but may not use the computer or run MCP
   await step("The main window closes and comes back", async () => {
-    const known = (await pages()).map((t) => t.targetId);
-    await j.run("window.new");
-    const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
-    const w = await attach(target.targetId);
-    await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
+    const second = async (open) => {
+      const known = (await pages()).map((t) => t.targetId);
+      await open();
+      const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
+      const w = await attach(target.targetId);
+      await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
+      return { target, w };
+    };
+    const names = (win) => win.eval(() => window.openfini.docs.map((d) => d.name));
+    // an unsaved document moves over and the main window closes at once: it must live in one window only
+    await j.run("file.newBlank.vector");
+    await j.until(() => window.openfini.studio === "vector" && window.openfini.doc, "the drawing");
+    await j.eval(() => ((window.openfini.doc.name = "Travels"), (window.openfini.doc.saved = true)));
+    const { target, w } = await second(() => j.run("window.popout"));
+    await w.until(() => window.openfini.docs.some((d) => d.name === "Travels"), "the document in the second window");
+    await poll(async () => !(await names(j)).includes("Travels"), "the document to leave the main window");
+    await w.eval(() => (window.openfini.doc.saved = false));
+    await w.eval(() => window.openfini.autosaveNow());
     const mainPages = async () => (await pages()).filter((t) => t.url.includes("tauri.localhost") && !t.url.includes("popout="));
     const from = async (cmd) => w.eval(async (c) => (await import("/src/platform/native-door.js")).nativeCall(c).then(() => "done", (e) => e.refusal?.code || String(e)), cmd);
     const ways = [];
@@ -785,12 +808,22 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await poll(async () => !(await mainPages()).length, "the main window to close");
       ok((await from("computer_status")) === "main-gone", "the second window does not notice that the main window is closed");
       await back();
+      // the second window is busy while the main one starts and looks for documents of lost windows
+      const busy = w.eval(async () => { for (const end = Date.now() + 12000; Date.now() < end; await new Promise((r) => setTimeout(r))) for (const t = Date.now() + 1500; Date.now() < t; ); });
       await connectMain();
+      await busy;
+      await sleep(1500);
+      ok(!(await names(j)).includes("Travels"), `the document is open twice after ${way}`);
+      ok((await names(w)).join() === "Travels", `the second window lost its document after ${way}`);
       await poll(async () => (await from("computer_status")) === "done", `the main window to answer after ${way}`, 20000);
       ok((await j.eval(() => window.__TAURI__.core.invoke("computer_status"))).supported, `the main window may not after ${way}`);
       ways.push(way);
     }
     await shot("main-window-again");
+    const third = await second(() => j.run("window.new")); // its label must not be the one of the open window
+    await lastClick(third.w, '[data-wc="close"]');
+    await poll(async () => !(await pages()).some((t) => t.targetId === third.target.targetId), "the third window to close");
+    await w.eval(() => [...window.openfini.docs].forEach((d) => window.openfini.closeDoc(d)));
     await lastClick(w, '[data-wc="close"]');
     await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
     return ways.join(", ");

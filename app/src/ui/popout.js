@@ -57,7 +57,8 @@ async function openWindow({ studio, doc, pid, size = { w: 1280, h: 840, minW: 72
   if (platform.isDesktop) {
     const W = window.__TAURI__?.webviewWindow?.WebviewWindow;
     if (!W) throw new Error("The Tauri window API is not available (app.withGlobalTauri).");
-    const label = nextWindowLabel(registry.labels());
+    // ask the desktop, not only the registry: a main window that was closed and opened again does not know the open ones
+    const label = nextWindowLabel([...registry.labels(), ...(await window.__TAURI__.webviewWindow.getAllWebviewWindows()).map((w) => w.label)]);
     const mac = windowControls.mode === "overlay";
     const win = new W(label, { url, title: /* i18n-ignore: name and number */ `OpenFini (${Number(label.split("-")[1]) + 1})`, width: size.w, height: size.h, minWidth: size.minW, minHeight: size.minH, decorations: mac, ...(mac ? { titleBarStyle: "overlay", hiddenTitle: true } : {}) });
     await new Promise((resolve, reject) => {
@@ -176,7 +177,10 @@ export async function popoutDoc(app, doc, { mode = "move", studio } = {}) {
     app.toast(t("The new window did not take the document. It stays here."), "warning", 5000);
     return false;
   }
-  if (mode === "move") app.closeDoc(doc);
+  if (mode === "move") {
+    app.closeDoc(doc);
+    await saveSessionNow(app); // or this window, closed at once, would bring the document back a second time
+  }
   return true;
 }
 
@@ -209,6 +213,9 @@ async function readHandoff(id, ms = 10000) {
 
 const reconnectFolder = async (app, doc) => doc.web?.settings.disk && (await import("./code/disk-folder.js")).reconnect(app, doc);
 
+/** Writes the session of this window without waiting for the autosave timer. */
+const saveSessionNow = (app) => app.prefs.autosave && app.autosaveNow?.();
+
 /** Opens the document of handoff `id` in this window; confirms to the sender. */
 async function adopt(app, id) {
   const env = await readHandoff(id);
@@ -223,6 +230,7 @@ async function adopt(app, id) {
   app.openDoc(doc);
   app.setStudio(docStudio(doc));
   requestAnimationFrame(() => app.cv?.fitPage());
+  await saveSessionNow(app); // before the sender lets go
   await kvDelete(handoffKey(id));
   post({ type: "adopted", id });
   return true;
@@ -233,6 +241,7 @@ export async function bootPopout(app, params) {
   app.popout = params;
   app.sessionKey = sessionKey(params.id);
   document.documentElement.classList.add("is-popout");
+  navigator.locks?.request(sessionKey(params.id), () => new Promise(() => {})).catch(() => {}); // held as long as the window lives
   if (params.studio && hasStudio(params.studio)) app.setStudio(params.studio);
   if (params.doc && !(await adopt(app, params.doc))) app.toast(t("The document for this window could not be found."), "warning", 6000);
   // closing: offer to return the documents to the main window; unsaved ones are also autosaved for recovery
@@ -289,6 +298,8 @@ export async function recoverPopouts(app, onlyId) {
   post({ type: "ping" });
   await new Promise((r) => setTimeout(r, 500));
   channel?.removeEventListener("message", listen);
+  // a window that is too busy to answer still holds its lock
+  for (const l of (await navigator.locks?.query().catch(() => null))?.held || []) if (l.name.startsWith("popout-session:")) live.add(l.name.slice("popout-session:".length));
   let n = 0;
   for (const key of keys) {
     if (live.has(key.slice("popout-session:".length))) continue;
