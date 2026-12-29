@@ -196,11 +196,13 @@ export function installDrivers() {
     pages: () => model().pages.map((p) => p.name),
     picture: async (label) => {
       const bytes = await png(label);
+      if (!Object.keys(model().elements).length) await board.add("like");
       const like = Object.values(model().elements)[0];
       await commit("Picture", { ...model(), media: { ...model().media, [label]: { id: label, mime: "image/png", name: label, w: 300, h: 200, bytes } }, elements: { ...model().elements, [`i${label}`]: { ...like, id: `i${label}`, type: "image", media: label, text: "", x: 0, y: 300, w: 150, h: 100, z: `${like.z}V` } } });
     },
     hasPicture: (label) => bytesOk(model().media[label]),
     many: async (n) => {
+      if (!Object.keys(model().elements).length) await board.add("like");
       const like = Object.values(model().elements)[0];
       const zs = await keysBetween(like.z, null, n);
       await commit("Many", { ...model(), elements: { ...model().elements, ...Object.fromEntries(zs.map((z, i) => [`many${i}`, { ...like, id: `many${i}`, z, text: `m${i}`, x: (i % 40) * 50, y: Math.floor(i / 40) * 50 }])) } });

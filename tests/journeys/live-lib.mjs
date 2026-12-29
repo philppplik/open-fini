@@ -155,6 +155,7 @@ function installLive() {
       const d = doc(id);
       const json = JSON.parse(window.jt.state(d));
       delete json.studio; // the studio somebody works in is their own
+      if (json.office?.type !== "slides" && json.office?.pages?.[0]?.z) json.office.pages.sort((a, b) => (a.z < b.z || (a.z === b.z && a.id < b.id) ? -1 : 1)); // shown in this order
       json.assets &&= Object.values(json.assets).sort((a, b) => (a.id < b.id ? -1 : 1)); // a list to look things up in, its order means nothing
       const bytes = {};
       for (const [k, m] of Object.entries(d.office?.model?.media || {})) bytes[k] = m.bytes ? hash(m.bytes) : "missing";
