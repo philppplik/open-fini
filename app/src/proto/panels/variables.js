@@ -138,13 +138,16 @@ export function createVariablesPanel(ws) {
     if (r) ws.app?.toast?.(t("Tokens imported: {c} new, {u} updated, {s} styles, {k} skipped.", { c: r.created, u: r.updated, s: r.styles, k: r.skipped.length }), r.skipped.length ? "warning" : "success", 5000);
   }
   async function exportTokens(format) {
-    const out = P.tokenExport(ws.model(), format);
-    const ext = out.name.split(".").pop();
-    try {
-      await platform.saveFile({ suggestedName: out.name, bytes: new TextEncoder().encode(out.text), mime: out.mime, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
-    } catch (e) {
-      ws.app?.toast?.(e?.message || String(e), "warning", 4000);
-    }
+    const { askExport } = await import("../../ui/export-ask.js");
+    const files = EXPORTS.map(([id, label]) => ({ id, label, out: P.tokenExport(ws.model(), id) }));
+    const kind = (name) => /^(.*?)((?:\.\w+)+)$/.exec(name) || [name, name, ""];
+    askExport(ws.app, {
+      title: N_("Export variables"),
+      name: kind(files[0].out.name)[1],
+      formats: files.map(({ id, label, out }) => ({ id, label, ext: kind(out.name)[2].slice(1), mime: out.mime })),
+      format,
+      make: async (st) => ({ bytes: new TextEncoder().encode(files.find((f) => f.id === st.format).out.text) }),
+    });
   }
 
   // ------------------------------------------------------------------------------------------- table

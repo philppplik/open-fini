@@ -1,6 +1,6 @@
 // Source Control pane of the Code studio: changes, staging, commit, history graph, branches, tags and remotes.
 // Loaded the first time the pane is opened. All Git work goes through GitService (git-service.js).
-import { t, t as tr, localeTag, tm } from "../../i18n/index.js";
+import { t, t as tr, N_, localeTag, tm } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { openDialog, promptDialog, confirmDialog } from "../dialogs.js";
@@ -453,11 +453,15 @@ export function mountGit(ws, el) {
   const switchMenu = () => branchPick(tr("Switch to branch"), (n) => run(() => svc.checkout(n), tr("Switched to {value}.", { value: n })));
   const mergeMenu = () => branchPick(tr("Merge into the current branch"), mergeBranch);
   async function exportZip() {
-    const bytes = await run(() => svc.exportZip());
-    if (!bytes) return;
-    const { platform } = await import("../../platform/index.js");
-    const r = await platform.saveFile({ suggestedName: `${(app.doc.name || "website").replace(/[\\/:*?"<>|]+/g, "_")}-repo.zip`, bytes, mime: "application/zip", filters: [{ name: "ZIP archive", extensions: ["zip"] }] });
-    if (r) app.toast(tr("Exported {name} with a real .git folder.", { name: r.name }), "success", 3000);
+    const { askExport } = await import("../export-ask.js");
+    askExport(app, {
+      title: N_("Export the repository"),
+      name: `${app.doc.name || "website"}-repo`,
+      formats: [{ id: "zip", label: "ZIP", ext: "zip", mime: "application/zip", filter: N_("ZIP archive"), hint: N_("The files with a real .git folder: every Git program can open it.") }],
+      async make() {
+        return { bytes: await svc.exportZip() };
+      },
+    });
   }
 
   let rendering = 0;

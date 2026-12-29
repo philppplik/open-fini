@@ -202,4 +202,40 @@ export const journeys = [
       j.equal(await read("orte.csv"), "PLZ;Ort\r\n01067;Köln\r\n", "a CSV file keeps its codes, separator and encoding");
     },
   },
+  {
+    name: "close-all",
+    options: { studio: "code" },
+    async run(j) {
+      await j.eval(fakeDisk);
+      const open = () => j.eval(async () => {
+        for (const n of ["a.txt", "b.txt", "c.txt"]) {
+          window.disk[n] = new TextEncoder().encode("one\n");
+          await window.openfini.openFile({ name: n, bytes: window.disk[n], mime: "text/plain", handle: window.fileHandle(n) });
+          const { web } = window.openfini.doc;
+          if (n !== "c.txt") web.setText([...web.files.keys()][0], "two\n", "editor", "user");
+        }
+      });
+      const count = () => j.eval(() => window.openfini.docs.length);
+      const answer = async (label) => {
+        await j.eval(() => void window.openfini.run("file.closeAll"));
+        await j.until(() => window.jt.dialog(), "one question for all documents", 3000);
+        await j.eval((l) => {
+          const all = [...document.querySelectorAll("sl-dialog[open] sl-button, sl-dialog[open] button")];
+          all.find((b) => b.textContent.trim() === l).click();
+        }, label);
+        await j.until(() => !document.querySelector("sl-dialog[open]"), "the question is gone", 5000);
+      };
+      await open();
+      const before = await count();
+      await answer("Cancel");
+      j.equal(await count(), before, "Cancel keeps every document open");
+      await answer("Save All");
+      await j.until(() => window.openfini.docs.length === 0, "everything is closed", 8000);
+      j.equal(await j.eval(() => ["a.txt", "b.txt"].map(window.diskText).join("")), "two\ntwo\n", "Save All writes both files first");
+      await open();
+      await answer("Discard");
+      await j.until(() => window.openfini.docs.length === 0, "everything is closed", 8000);
+      j.equal(await j.eval(() => window.diskText("a.txt")), "one\n", "Discard leaves the files alone");
+    },
+  },
 ];

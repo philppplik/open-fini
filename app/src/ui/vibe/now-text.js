@@ -41,7 +41,7 @@ const SENTENCES = [
   [/^(run_command|git_|add_library)/, N_("Working on the project")],
   [/^(publish_site)$/, N_("Publishing the website")],
   [/^(remember|forget_memory|create_skill|create_tool|use_skill|save_version)$/, N_("Taking notes")],
-  [/^(set_(setting|shortcut|theme|model_route|studio|viewport|code_layout)|install_|start_tour|create_extension|add_publish_target)/, N_("Adjusting the app")],
+  [/^(set_(setting|shortcut|theme|model_route|studio|viewport|code_layout)|install_|start_tour|show_me|create_extension|add_publish_target)/, N_("Adjusting the app")],
   [/comment/, N_("Working on the comments")],
   [/^(post_chat_message|share_document)$/, N_("Working with your team")],
   [/^(create_markdown_document|find_replace)$|^office_(insert_blocks|rewrite_section|replace_text)$/, N_("Writing the text")],

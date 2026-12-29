@@ -36,7 +36,7 @@ export function createShell(app, root) {
   brand.addEventListener("sl-show", (e) => {
     if (e.target !== brand) return;
     for (const c of [...brand.children]) if (c.tagName === "SL-MENU") c.remove();
-    brand.append(buildMenu(app, ["help.about", "-", "edit.preferences", "file.saveAll", "file.openFolder", "-", "collab.open", "file.lock", "-", "help.palette", "help.shortcuts", "help.tour", "help.docs", "help.issues", "help.troubleshoot"]));
+    brand.append(buildMenu(app, ["help.about", "-", "edit.preferences", "file.saveAll", "file.closeAll", "file.openFolder", "-", "collab.open", "file.lock", "-", "help.palette", "help.shortcuts", "help.tour", "help.docs", "help.issues", "help.troubleshoot"]));
   });
   const studioBar = createStudioBar(app); // max five studios + a More menu (ui/studio-bar.js)
   const undo = iconButton({ icon: "arrow-counterclockwise", label: "Undo", shortcut: "Mod+Z", onClick: () => app.run("edit.undo") });

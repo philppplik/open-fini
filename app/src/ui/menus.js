@@ -7,7 +7,7 @@ import { WORLD_MENUS } from "../studios/world.js";
 import { SOUND_MENUS } from "../studios/sound.js";
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
-import { menuVisible } from "./menubar-select.js";
+import { menuVisible, pixelItems, pixelState } from "./menubar-select.js";
 
 // Labels in this table are English source text: extracted by scripts/i18n-extract.mjs and translated with t() at render time.
 const DESIGN = ["vector", "pixel", "layout"];
@@ -16,7 +16,7 @@ const DESIGN = ["vector", "pixel", "layout"];
 export const MENUS = [
   {
     label: "File",
-    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "assets.credits", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close"],
+    items: ["file.new", { label: "New Blank", dynamic: "newBlank" }, "window.new", "file.open", "file.openFolder", { label: "Open Recent", dynamic: "recent" }, "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.export", "world.export.glb", "world.export.gltf", "world.export.obj", "world.export.stl", "world.export.ply", "file.preflight", { label: "Quick Export", items: ["file.exportPNG", "file.exportJPG", "file.exportWEBP", "file.exportSVG", "file.exportPDF", "file.exportOra"] }, "-", "file.place", "proto.import", "world.import", "file.insertPdf", "file.extractPages", "file.importReport", { label: "Swatches", items: ["file.importPalette", "-", "file.exportPalette.gpl", "file.exportPalette.ase", "file.exportPalette.aco"] }, "file.docSetup", "assets.credits", "color.settings", { label: "Convert Colors", items: ["color.toCmyk", "color.toRgb"] }, "-", "window.popoutStudio", "window.returnToMain", "-", "file.close", "file.closeAll"],
   },
   {
     label: "Edit",
@@ -27,6 +27,11 @@ export const MENUS = [
     label: "Layer",
     studios: DESIGN,
     items: ["layer.newPixel", "layer.newGroup", { label: "New Adjustment", dynamic: "adjustments" }, { label: "New Live Filter", dynamic: "livefilters" }, "layer.addMask", "-", "edit.duplicate", "layer.delete", "-", "layer.mergeDown", "layer.rasterize", "layer.flatten", "-", "arrange.lock", "arrange.hide"],
+  },
+  {
+    label: "Photo",
+    studios: ["pixel"],
+    items: ["photo.autoLevels", "photo.autoContrast", "photo.autoWhiteBalance", "-", "photo.removeBackground", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "-", "photo.upscale"],
   },
   {
     label: "Arrange",
@@ -57,7 +62,7 @@ export const MENUS = [
   {
     label: "Document",
     studios: DESIGN,
-    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon", "-", { label: "Photo Edits", items: ["photo.removeBackground", "photo.autoWhiteBalance", "photo.autoLevels", "photo.autoContrast", "photo.replaceColor", "-", "photo.sharpen", "photo.denoise", "photo.vignette", "photo.tiltShift", "photo.upscale"] }],
+    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon"],
   },
   {
     label: "View",
@@ -102,7 +107,7 @@ export const MENUS = [
   ...SOUND_MENUS,
   { label: "Window", studios: [...DESIGN, "code", "proto", "world", "sound", "office", "scene"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }, "-", "window.popout"] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
-  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
+  { label: "Help", items: ["help.palette", "help.showMe", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
 ];
 
 function itemFor(app, cmdId) {
@@ -154,11 +159,16 @@ function fill(app, menu, items) {
         const sm = h("sl-menu", { slot: "submenu" });
         fill(app, sm, sub);
         parent.append(sm);
+        besideOrBelow(parent);
         push(parent);
       } else fill(app, menu, sub);
       continue;
     }
     if (it.hidden) continue;
+    if (it.note) {
+      push(h("div.of-menunote", { role: "note" }, it.note)); // a sentence that explains the menu, already translated
+      continue;
+    }
     if (it.items) {
       const parent = h("sl-menu-item", { disabled: !!it.disabled }, t(it.label));
       if (it.icon) parent.prepend(h("sl-icon", { slot: "prefix", name: it.icon }));
@@ -167,6 +177,7 @@ function fill(app, menu, items) {
       trimSeparators(sm);
       if (!sm.children.length) continue;
       parent.append(sm);
+      besideOrBelow(parent);
       push(parent);
     } else if (it.run) {
       // ad-hoc item: {label, run, disabled, checked, icon, shortcut, hidden, id, title}
@@ -181,6 +192,16 @@ function fill(app, menu, items) {
       push(el);
     }
   }
+}
+
+/** In a narrow window a submenu fits on neither side: it opens below its entry instead of outside the window. */
+function besideOrBelow(parent) {
+  if (innerWidth > 640) return;
+  customElements.whenDefined("sl-menu-item").then(() => requestAnimationFrame(async () => {
+    await parent.updateComplete;
+    const popup = parent.shadowRoot?.querySelector("sl-popup");
+    if (popup) Object.assign(popup, { flipFallbackPlacements: "left-start bottom-end", shift: true });
+  }));
 }
 
 function trimSeparators(menu) {
@@ -216,7 +237,8 @@ export function createMenubar(app) {
       if (e.target !== dd) return;
       openDd = dd;
       for (const c of [...dd.children]) if (c.tagName === "SL-MENU") c.remove();
-      const all = app.extMenuItems ? m.items.concat(app.extMenuItems(m.label, app.studio)) : m.items;
+      const own = app.studio === "pixel" ? pixelItems(m.items, pixelState(app)) : m.items;
+      const all = app.extMenuItems ? own.concat(app.extMenuItems(m.label, app.studio)) : own;
       dd.append(buildMenu(app, app.customize ? app.customize.filterMenu(all) : all)); // hidden items: Settings > Toolbox and menus
     });
     dd.addEventListener("sl-after-hide", (e) => {

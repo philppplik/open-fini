@@ -26,11 +26,11 @@ Code studio preview so responsive checks do not need a browser resize.
 
 ## Shared files
 
-`core/app.js`, `ui/shell.js`, `ui/menus.js`, `ui/settings-dialog.js`, `commands/index.js`, `vibe/tools/index.js`, `CHANGELOG.md` and `app/index.html` are conflict hot spots: make small additive edits, put new code in new files and new CSS in your own stylesheet, and merge `main` often.
+`core/app.js`, `ui/shell.js`, `ui/menus.js`, `ui/settings-dialog.js`, `commands/index.js`, `vibe/tools/index.js` and `app/index.html` are conflict hot spots: make small additive edits, put new code in new files and new CSS in your own stylesheet, and merge `main` often.
 
 ## Changelog
 
-Add a bullet under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog format, one bullet group per area). Do not edit other headings or bump versions in a feature PR.
+Add one small file to `changes/`, named after your change, with a heading such as `### Fixed` and a list item below it. Leave `CHANGELOG.md` alone: `npm run changes:collect` moves the files into it when a release is prepared. Do not bump versions in a feature PR.
 
 ## Versioning
 

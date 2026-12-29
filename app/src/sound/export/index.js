@@ -4,6 +4,7 @@
 //   renderSong(ws, { loop }?, { onProgress, signal }?) → Promise<{ rate, channels }>   the whole song, without solo, with
 //                                                      the last sounds fading out; loop: exactly its bars, for looping
 //   COMMANDS (commands/sound.js)
+import { nameField } from "../../ui/export-ask.js";
 import { h, downloadName } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { platform } from "../../platform/index.js";
@@ -28,13 +29,14 @@ function exportDialog(ws) {
   const choice = { loop: false, bits: 16 };
   const end = selectField({ label: N_("End"), value: false, options: [{ value: false, label: N_("Let the last sound fade out") }, { value: true, label: N_("Exact bars, to loop it") }], onChange: (v) => (choice.loop = v) });
   const bits = selectField({ label: N_("Quality"), value: 16, options: [{ value: 16, label: N_("16 bit, plays everywhere") }, { value: 24, label: N_("24 bit, for further mixing") }], onChange: (v) => (choice.bits = Number(v)) });
+  const file = nameField(ws.doc.name || t("Sound"));
   const status = h("p.of-sound-export__status", { role: "status" });
   const stop = new AbortController();
   let busy = false;
   openDialog({
     title: N_("Export as WAV"),
     width: 420,
-    body: h("div.of-sound-export", end.el, bits.el, status),
+    body: h("div.of-sound-export", file.el, end.el, bits.el, status),
     onClose: () => stop.abort(),
     buttons: [
       { label: N_("Cancel"), onClick: (close) => close() },
@@ -49,7 +51,7 @@ function exportDialog(ws) {
             const show = (part) => (status.textContent = t("Exporting… {n} %", { n: Math.round(part * 100) }));
             // the place is asked for first: browsers allow that only right after the click
             const bytesFor = async () => (show(0), encodeWav(await renderSong(ws, choice, { onProgress: show, signal: stop.signal }), choice));
-            const res = await platform.saveFile({ suggestedName: downloadName(ws.doc.name || t("Sound"), "wav"), bytesFor, mime: "audio/wav", filters: [{ name: "WAV", extensions: ["wav"] }] });
+            const res = await platform.saveFile({ suggestedName: downloadName(file.value(), "wav"), bytesFor, mime: "audio/wav", filters: [{ name: "WAV", extensions: ["wav"] }] });
             if (!res) return void (status.textContent = "");
             app.toast(t("Exported as {name}", { name: res.name }), "success", 2500);
             close();
