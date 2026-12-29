@@ -104,7 +104,7 @@ export function createDocking(app, hosts) {
         px = r === "bottom" ? STRIP.bottom : STRIP.side;
       } else if (R.root) {
         kids.push(max?.region === r ? groupEl(max.group, { region: r }) : nodeEl(R.root, r, []), regionSash(r));
-        px = R.size;
+        px = drawnSize(r);
       }
       host.replaceChildren(...kids);
       host.classList.toggle(r === "right" ? "of-dock--empty" : "of-dockhost--empty", !R.root);
@@ -333,15 +333,18 @@ export function createDocking(app, hosts) {
   }
   const focusSash = (region, path, i) => hosts.layout.querySelector(`[data-sash="${region}:${path.join(".")}:${i}"]`)?.focus();
 
+  /** The size a region has on screen; the stored size stays when the window has no room for it now. */
+  const drawnSize = (r) => (r === "bottom" ? M.bottomHeight(L, window.innerHeight) : L.regions[r].size);
+
   // the inner edge of a dock region resizes the whole region
   function regionSash(r) {
     const R = L.regions[r];
     const v = r === "bottom";
-    const s = h(`div.of-dkedge.of-dkedge--${r}`, { role: "separator", tabindex: "0", "aria-orientation": v ? "horizontal" : "vertical", "aria-label": t("Resize the dock"), "aria-valuenow": String(R.size) });
-    let px = R.size;
+    const s = h(`div.of-dkedge.of-dkedge--${r}`, { role: "separator", tabindex: "0", "aria-orientation": v ? "horizontal" : "vertical", "aria-label": t("Resize the dock"), "aria-valuenow": String(drawnSize(r)) });
+    let px = drawnSize(r);
     const setPx = (n) => {
-      const lim = v ? M.LIMITS.bottom : M.LIMITS.side;
-      px = Math.round(Math.min(lim.max, Math.max(lim.min, n)));
+      const lim = M.LIMITS.side;
+      px = v ? M.bottomHeight(L, window.innerHeight, n) : Math.round(Math.min(lim.max, Math.max(lim.min, n)));
       hosts.layout.style.setProperty(VARS[r], `${px}px`);
       s.setAttribute("aria-valuenow", String(px));
     };
@@ -351,7 +354,8 @@ export function createDocking(app, hosts) {
       s.setPointerCapture?.(e.pointerId);
       const x0 = e.clientX;
       const y0 = e.clientY;
-      const mv = (ev) => setPx(R.size + (r === "left" ? ev.clientX - x0 : r === "right" ? x0 - ev.clientX : y0 - ev.clientY));
+      const from = px;
+      const mv = (ev) => setPx(from + (r === "left" ? ev.clientX - x0 : r === "right" ? x0 - ev.clientX : y0 - ev.clientY));
       const up = () => {
         s.removeEventListener("pointermove", mv);
         s.removeEventListener("pointerup", up);
@@ -841,6 +845,8 @@ export function createDocking(app, hosts) {
   // ------------------------------------------------------------------ wiring
 
   const onResize = () => {
+    const bottom = L.regions.bottom;
+    if (bottom.root && !bottom.collapsed) hosts.layout.style.setProperty(VARS.bottom, `${drawnSize("bottom")}px`);
     if (!L.floating.length) return;
     const next = M.normalize(L, { viewport: viewport() });
     if (next && !M.sameLayout(next, L)) {

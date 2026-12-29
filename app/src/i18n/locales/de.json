@@ -2024,7 +2024,6 @@
   "Show Problems": "Probleme anzeigen",
   "Show QR code": "QR-Code anzeigen",
   "Show Rulers and Breakpoint Markers": "Lineale und Breakpoint-Markierungen anzeigen",
-  "Show Scrollbar in the Preview": "Bildlaufleiste in der Vorschau anzeigen",
   "Show Selected Element in Code": "Ausgewähltes Element im Code anzeigen",
   "Show Shadow Clipping": "Beschneidung der Tiefen anzeigen",
   "Show suggestions while typing": "Vorschläge beim Tippen anzeigen",
@@ -2045,7 +2044,6 @@
   "Show rulers": "Lineale anzeigen",
   "Show rulers and breakpoint markers": "Lineale und Breakpoint-Markierungen anzeigen",
   "Show the assistant's avatar": "Avatar des Assistenten zeigen",
-  "Show the page scrollbar (it reduces the layout width)": "Bildlaufleiste der Seite anzeigen (sie verringert die Layoutbreite)",
   "Show the tail": "Zipfel zeigen",
   "Show the tool pill": "Werkzeug-Pille anzeigen",
   "Show tooltips": "Kurzinfos anzeigen",
@@ -12953,5 +12951,8 @@
   "The page is added beside this file. A page with the same name is replaced. Math uses the KaTeX stylesheet from a CDN.": "Die Seite kommt neben diese Datei. Eine Seite mit demselben Namen wird ersetzt. Formeln nutzen das KaTeX-Stylesheet von einem CDN.",
   "The same as GLB, as readable text with the images beside it.": "Dasselbe wie GLB, als lesbarer Text mit den Bildern daneben.",
   "The TeX engine on this computer sets the document. That can take a while.": "Die TeX-Engine auf diesem Computer setzt das Dokument. Das kann eine Weile dauern.",
-  "The values of the table for Excel, Numbers and other programs, without its design.": "Die Werte der Tabelle für Excel, Numbers und andere Programme, ohne ihre Gestaltung."
+  "The values of the table for Excel, Numbers and other programs, without its design.": "Die Werte der Tabelle für Excel, Numbers und andere Programme, ohne ihre Gestaltung.",
+  "This element was made by a script. It has no place in the code of the page.": "Dieses Element hat ein Skript erzeugt. Im Code der Seite gibt es keine Stelle dafür.",
+  "This element was made by a script. The code shows the element it is in.": "Dieses Element hat ein Skript erzeugt. Der Code zeigt das Element, in dem es liegt.",
+  "This element was made by a script. The code shows the element it was copied from.": "Dieses Element hat ein Skript erzeugt. Der Code zeigt das Element, von dem es kopiert wurde."
 }

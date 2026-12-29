@@ -26,3 +26,4 @@ export * from "./format.js";
 export * from "./sync.js";
 export * from "./text-map.js";
 export * from "./live-patch.js";
+export * from "./element-map.js";
