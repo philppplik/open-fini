@@ -11,7 +11,7 @@ Decision record: [ADR 0010](adr/0010-collaboration-e2e-relay.md). Security summa
 | Live in a room | Not live (by design, in this release) |
 | --- | --- |
 | Chat: messages, @mentions with autocomplete and notification, replies, threads, reactions, edit/delete, typing indicator, links that jump to a layer, page or code line | — |
-| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects and one-file text documents (character-level merge in every text file), every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents, Proto designs (Labs) and Sound Studio songs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | Placed image data of Vector and Layout documents (image assets) is not live: it travels with the snapshot and on *Resync*. In the Code studio, creating text files is live; deleting or renaming files and binary files are not. Office kinds added by extensions without a collaboration adapter are shared as copies. |
+| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects and one-file text documents (character-level merge in every text file), every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents, Proto designs (Labs) and Sound Studio songs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | In the Code studio only typing in existing text files is live: new, renamed and deleted files, folders and binary files are not. World scenes are not live; the room says so when one is open. Office kinds added by extensions without a collaboration adapter are shared as copies. |
 | Files (encrypted, chunked, up to 25 MB, allow-listed types, never opened automatically) | Documents shared as a *copy* are snapshots: members choose *Open*, *Open as copy* or *Update my copy* (a version of the old copy is saved first). |
 | Activity feed: "Hana · Move · 3 layers on Page 2 · Jump · Show", generated from each member's own edits (can be turned off); it is the "who changed what" feed of live documents too | Undo across people: Undo only reverts your own steps. |
 | Comments on layers, pages, text and code lines: threads, replies, resolve/reopen, @mentions, synced between members who have the same document (same document id) open | Comments written before you joined are only in documents you share. |
@@ -379,6 +379,16 @@ should use the same version.
   (`proto/controller.js ▸ opStep`) (Undo used to restore the whole older document and send that to the room).
   Pixel: Undo restores the rectangle of your stroke, including what others painted inside it since.
 
+### Without a connection
+
+Everybody can go on working. Edits are kept in the open document and sent when the connection is back; first the state of
+somebody who stayed in the room is fetched, then the own edits go on top (`live.js` ▸ `#catchUp`, `mergeOnto`, `replaySent`).
+Text that two people changed is merged by characters, objects field by field (`collab/merge3.js`). A message and a line in the
+chat say how many places each side changed. Where both changed the same thing and only one change can stay, or one deleted what
+the other changed, both versions are kept under Versions and can be opened from the message (`collab/reconnect.js`).
+
+Limits: after closing OpenFini, or when the room key changed while somebody was away, unsent edits stay in their own copy only.
+
 ### Design
 
 Decision record: [ADR 0011](adr/0011-live-editing-sync.md). Two CRDTs, both pure modules in `app/src/collab/`:
@@ -673,6 +683,9 @@ control; the fingerprint words detect a relay that tries to impersonate members.
   (join, chat with mentions/threads, late joiners, permissions, files, hostile frames, removal and rotation), and the real
   relay on a random port with a WebSocket client built on `node:http` (rooms, token pinning, limits, rate limiting, origin
   check, end-to-end chat and file transfer while asserting the relay never saw plaintext).
+* `npm run journeys -- live-`: two people in one room in every studio, with a connection that drops (short choice, runs in CI).
+  `npm run audit:live`: every case in every studio (`--studio`, `--case`, `--large 2000`); results in
+  [audits/live-work.md](audits/live-work.md).
 * Manual check: two tabs of the dev server (`node scripts/serve.mjs --port 4300`) with a *This device* room, then with
   `npm run relay` and a relay room: join, chat with a mention, reply and thread, a file, a comment resolved in the other
   tab, the cursor visible in the other tab, follow, save and restore a version.

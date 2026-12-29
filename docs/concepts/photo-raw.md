@@ -20,7 +20,7 @@ RAW files, light and color at a professional level, and order in many pictures. 
 * **A DNG or NEF opens today as its small preview, without a warning.** That comes first.
 * New in Pixel: the mode ***Photos*** beside *Edit*. Choose a folder, rate, develop, export. No import, no catalog: the folder stays the truth.
 * A float pipeline in linear light from the sensor to the preview; only the result becomes 8 bit for the layers, until 16-bit layers (R13) exist.
-* **DNG first with our own decoder**, from the public specification. Other cameras through an optional pack; which one is an owner decision.
+* **DNG first with our own decoder**, from the public specification. Other cameras through an optional pack; LibRaw.
 * For beginners: *Auto*, six sliders, looks. Everything else is one click away.
 
 ## What exists
@@ -222,11 +222,12 @@ Order of the calculation, all in float and linear light with a wide color space 
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Other cameras than DNG: LibRaw as an optional download, separated from our program, with its license? | Yes. It is honest about the license, keeps our code MIT and covers the most cameras. FlashRaw again when the origin of its color data is clear |
-| 2 | A mode *Photos* in Pixel instead of a studio of its own? | Yes |
-| 3 | Lens data of Lensfun (CC BY-SA 3.0) as an optional download? | Yes, in PR8, with name and license shown |
+Decided on 2026-12-29:
+
+1. **Other cameras than DNG:** LibRaw as an optional pack, separated from our program, with license text and notice in it, never part of the start-up.
+   FlashRaw again when the origin of its color data is clear.
+2. **A mode *Photos* in Pixel**, no studio of its own.
+3. **Lens data of Lensfun** (CC BY-SA 3.0) as an optional download in PR8, with credit and license shown.
 
 ## Not verified
 

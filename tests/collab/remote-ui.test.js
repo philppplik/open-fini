@@ -205,6 +205,10 @@ test("model: snapshots become the shapes the Collaboration UI reads", () => {
   assert.equal(c.received.get("f1").transfer.ext, "ofini");
   assert.equal(c.threads()[0].where, "Layer “Logo”");
   assert.deepEqual(app.doc, { id: "d1", name: "Poster" });
+  assert.equal(c.notLiveText(), "");
+  model.update(makeSnapshot({ ...bridge().state, doc: { id: "d3", name: "Island", notLive: "not together yet" } }));
+  assert.equal(c.notLiveText(), "not together yet");
+  model.update(makeSnapshot(bridge().state));
   assert.ok(app.docs.some((d) => d.id === "d2"));
   assert.equal(app.prefs.collabNick, "Ann");
   assert.equal("shareInviteCode" in c.session, false, "the model never holds the invite code");

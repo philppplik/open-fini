@@ -10,6 +10,7 @@
 // comment threads anchored with comments.js; the Comment tool (C) and "Add comment" place new ones. The sidebar
 // (sidebar.js: Comments, Outline, Properties, Library) docks on the right and becomes a drawer on narrow windows.
 // Instance API (used by commands/office-board.js and the Vibe tools): see the object returned by mountBoard().
+import { mergeText } from "../../collab/merge3.js";
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
@@ -1141,7 +1142,7 @@ export function mountBoard(host, doc, app) {
       }
     });
     ta.addEventListener("blur", () => editing?.ta === ta && finishEditing());
-    editing = { id, ta, created, place };
+    editing = { id, ta, created, place, was: value };
     stage.append(ta);
     place();
     invalidate(true);
@@ -1160,7 +1161,9 @@ export function mountBoard(host, doc, app) {
     const el = base.elements[ed.id];
     draft = null;
     if (!el) return invalidate(true);
-    const text = ed.ta.value.replace(/\s+$/, "");
+    let text = ed.ta.value.replace(/\s+$/, "");
+    const now = (el.type === "frame" ? el.name : el.text) || "";
+    if (now !== ed.was) text = mergeText(ed.was, text, now); // somebody else wrote in it meanwhile: both changes stay
     if (el.type === "text" && !text.trim()) {
       commit("Delete Text", ed.created ? null : M.removeElements(prj.model, [el.id]));
       setSelection([]);
