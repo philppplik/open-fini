@@ -22,7 +22,8 @@
 import { Emitter } from "../core/util.js";
 import { N_ } from "../i18n/index.js";
 import { interpret, normalize, resolveOther } from "./voice-commands.js";
-import { answers, approvalAsk, makeAsk } from "./voice-risk.js";
+import { answers, approvalAsk, makeAsk, replies } from "./voice-risk.js";
+import { isYes } from "./grave.js";
 import { LANGUAGES } from "./voice-words.js";
 
 const ASK_MS = 20_000;
@@ -322,7 +323,9 @@ export class VoiceSession extends Emitter {
     const hit = (q.options || []).find((o) => normalize(o) === said) ?? (q.options || [])[this.#ordinal(said)];
     // free words only after a press of the button: with an open microphone anybody could answer
     const answer = hit ?? (this.io.always() || Object.values(LANGUAGES).some((L) => L.stop.test(said) || L.cancel.test(said)) ? null : text);
-    if (answer == null) return false;
+    if (answer == null && !isYes(text)) return false;
+    // agreeing takes a click, or words that say what should happen
+    if (answer == null || replies(text, q, hit) == null) return this.#say(this.io.t(N_("“Yes” alone is not enough by voice. Say what should happen, or click an answer.")), "ask"), true;
     this.#set({ question: null, say: "", tone: "busy" });
     q.resolve(answer);
     return true;

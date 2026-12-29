@@ -5,6 +5,7 @@
 //   dialogAsk(dialog) → { verb: "ok", ok, object }                   the main button of a question the app asks
 //                                                                verb "label": the name of the command is the sentence
 //   makeAsk(risk, lang) → { …risk, say }                             `say`: the sentence that confirms, "" when only a click does
+//   replies(text, { question, options, permission }) → string | null             a spoken answer to a question of the assistant, null: not by voice
 //   answers(text, ask, lang) → "yes" | "name" | "no" | null          "name": agreed, but without naming the thing
 //
 // Invariants
@@ -14,6 +15,7 @@
 //     requests (vibe/session.js); this file never answers for the person.
 import { LANGUAGES } from "./voice-words.js";
 import { normalize } from "./voice-commands.js";
+import { graveAbout, isYes, strictYes } from "./grave.js";
 
 /** The verbs of a confirmation: how it is shown, and the beginnings of the words that count. */
 const VERBS = {
@@ -100,6 +102,17 @@ function close(a, b) {
     row = next;
   }
   return row[b.length] <= max;
+}
+
+export function replies(text, { question = "", options = [], permission = false }, hit = options.find((o) => normalize(o) === normalize(text))) {
+  const about = graveAbout(question);
+  const grave = permission || about.length > 0;
+  if (hit != null) return strictYes(hit) || (grave && isYes(hit)) ? null : hit;
+  if (isYes(text)) return null;
+  // about sending, buying or deleting: the answer says it too, or says no
+  const said = normalize(text);
+  const no = /^(?:no|nope|nein|ne|nee|stop|stopp|wait|warte)\b/.test(said) || Object.values(LANGUAGES).some((L) => L.never.test(said));
+  return !grave || no || about.some((re) => re.test(said)) ? text : null;
 }
 
 export function answers(text, ask, lang) {

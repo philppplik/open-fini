@@ -71,7 +71,8 @@ export function metaTools(app, ctx) {
       if (!ctx.ask) throw new Error("The user cannot be asked right now.");
       const choices = (a.options || []).map((o) => (typeof o === "string" ? { label: o } : o));
       const r = await ctx.ask({ question: a.question, choices, allowText: a.allowText !== false || !choices.length, assumption: a.assumption || "", permission: a.kind === "permission" });
-      if (r.parked) return { parked: true, id: r.id, goOnWith: r.assumption, note: "The user wants you to work through. The question is noted and shown at the end with this assumption. Go on with it. It is not a permission: actions that need approval still ask." };
+      if (r.parked && r.held) return { parked: true, id: r.id, goOnWith: r.assumption, note: "Do not do what you asked about. Go on with the rest of the job and say at the end that this was not done and waits for the user. Your own assumption is no permission." };
+      if (r.parked) return { parked: true, id: r.id, goOnWith: r.assumption, note: "The user wants you to work through. The question is noted and shown at the end with this assumption. Go on with it. It is not a permission: send, buy, publish or accept nothing because of it, and actions that need approval still ask." };
       return { answer: r.answer };
     }, { waitsForUser: true }),
 

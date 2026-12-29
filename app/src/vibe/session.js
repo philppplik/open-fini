@@ -222,18 +222,21 @@ export class VibeSession extends Emitter {
   /**
    * A question of the assistant. In the level "Work through" it does not stop the run: it is noted with the assumption the
    * assistant goes on with. Never for a permission, and never while the assistant uses the computer, where asking is what
-   * keeps it from doing something final (vibe/computer-policy.js).
+   * keeps it from doing something final (vibe/computer-policy.js). No assumption agrees to something final (vibe/grave.js).
    */
-  #ask({ question, choices = [], allowText = true, assumption = "", permission = false }) {
+  async #ask({ question, choices = [], allowText = true, assumption = "", permission = false }) {
     if (levelOf(this.settings()) === "through" && !permission && !this.computerPrompt && !this.hidden && this.chat.ledger) {
-      const q = parkQuestion(this.chat.ledger, { question, options: choices.map((c) => c.label), assumption: assumption || (choices[0] ? choices[0].label : "Your own sensible choice; note it with task_ledger (decisions).") });
+      const options = choices.map((c) => c.label);
+      const { withoutAnswer } = await import("./grave.js");
+      const own = withoutAnswer({ question, options, assumption });
+      const q = parkQuestion(this.chat.ledger, { question, options, assumption: own.held ? t(own.assumption) : own.assumption });
       this.#ledgerChanged();
       this.emit("parked", this.parked);
-      return Promise.resolve({ parked: true, id: q.id, assumption: q.assumption });
+      return { parked: true, id: q.id, assumption: q.assumption, held: own.held };
     }
     return new Promise((resolve) => {
       const endWait = this.status_.wait("question", { question });
-      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, chatId: this.id, resolve: (v) => {
+      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, permission, chatId: this.id, resolve: (v) => {
         endWait();
         this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
         this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
