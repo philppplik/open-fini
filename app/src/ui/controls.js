@@ -112,7 +112,7 @@ export function numField({ label = "", name = "", value = 0, min = -Infinity, ma
   const input = h("input.of-num__input", { type: "text", inputMode: "decimal", value: fmt(value, precision), spellcheck: false, "aria-label": t(title || label || name) });
   const lab = label ? h("span.of-num__label", { "data-tip": title ? t(title) : undefined }, t(label)) : null;
   const un = unit ? h("span.of-num__unit", t(unit)) : null;
-  const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}` }, lab, input, un);
+  const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}`, "data-field": label || name || undefined }, lab, input, un);
   const commit = (v, final) => {
     v = clamp(v, min, max);
     cur = v;

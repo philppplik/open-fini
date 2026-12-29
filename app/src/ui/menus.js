@@ -107,7 +107,7 @@ export const MENUS = [
   ...SOUND_MENUS,
   { label: "Window", studios: [...DESIGN, "code", "proto", "world", "sound", "office", "scene"], items: [{ dynamic: "dockPanels" }, "-", { label: "Workspace", dynamic: "workspaces" }, "-", "window.popout"] }, // ui/docking/view.js
   { label: "Studio", items: [{ dynamic: "studios" }, "-", "collab.open", "collab.addComment", "collab.saveVersion", "-", "ext.manage", { label: "Extension Commands", dynamic: "extCommands" }] },
-  { label: "Help", items: ["help.palette", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
+  { label: "Help", items: ["help.palette", "help.showMe", "help.tour", "help.studioTour", "help.whatsThis", "-", "help.shortcuts", "help.whatsNew", "help.docs", "help.website", "help.askOpenFini", "help.issues", "help.troubleshoot", "help.doctor", "help.security", "help.commandLine", "-", "help.checkUpdates", "help.about"] },
 ];
 
 function itemFor(app, cmdId) {
@@ -159,6 +159,7 @@ function fill(app, menu, items) {
         const sm = h("sl-menu", { slot: "submenu" });
         fill(app, sm, sub);
         parent.append(sm);
+        besideOrBelow(parent);
         push(parent);
       } else fill(app, menu, sub);
       continue;
@@ -176,6 +177,7 @@ function fill(app, menu, items) {
       trimSeparators(sm);
       if (!sm.children.length) continue;
       parent.append(sm);
+      besideOrBelow(parent);
       push(parent);
     } else if (it.run) {
       // ad-hoc item: {label, run, disabled, checked, icon, shortcut, hidden, id, title}
@@ -190,6 +192,16 @@ function fill(app, menu, items) {
       push(el);
     }
   }
+}
+
+/** In a narrow window a submenu fits on neither side: it opens below its entry instead of outside the window. */
+function besideOrBelow(parent) {
+  if (innerWidth > 640) return;
+  customElements.whenDefined("sl-menu-item").then(() => requestAnimationFrame(async () => {
+    await parent.updateComplete;
+    const popup = parent.shadowRoot?.querySelector("sl-popup");
+    if (popup) Object.assign(popup, { flipFallbackPlacements: "left-start bottom-end", shift: true });
+  }));
 }
 
 function trimSeparators(menu) {

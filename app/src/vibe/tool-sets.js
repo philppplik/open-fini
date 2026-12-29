@@ -4,7 +4,7 @@
  * Always listed, whatever the user works on: look, find and call any other tool, batch, undo, skills, the person. A model
  * chooses badly from more than 30 to 50 tools, so the compact list is at most 15 core tools plus 20 per studio.
  */
-export const CORE_TOOLS = ["get_document_info", "new_document", "screenshot", "find_tools", "call_tool", "read_result", "run_plan", "run_script", "undo", "use_skill", "ask_user", "update_plan", "task_ledger", "spawn_agent", "wait_agent"];
+export const CORE_TOOLS = ["get_document_info", "new_document", "screenshot", "find_tools", "call_tool", "read_result", "run_plan", "run_script", "undo", "use_skill", "ask_user", "show_me", "update_plan", "task_ledger", "spawn_agent", "wait_agent"];
 /** What is listed for the studio or Office app that is open. Everything else is one find_tools call away. */
 export const STUDIO_TOOLSETS = {
   // nothing is open yet: ways to begin

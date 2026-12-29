@@ -1,14 +1,13 @@
 // Coach-mark tour engine: a popover anchored to real UI, a highlight ring, progress dots, keyboard control
 // (Left/Right, Esc, Tab stays inside), focus management and ARIA. Steps come from tour-steps.js.
-import { h, uid as makeUid } from "../core/util.js";
+import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { TOURS } from "./tour-steps.js";
+import { createCoach, visible } from "./coach.js";
 
 let active = null;
 
 export const isTourActive = () => !!active;
-
-const visible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== "hidden";
 
 /** Steps of a tour that apply right now (document state) and whose target is on screen. */
 export function applicableSteps(app, key) {
@@ -29,8 +28,8 @@ export function startTour(app, key) {
   return new Promise((resolve) => {
     let i = 0;
     const previous = document.activeElement;
-    const uid = makeUid("of-coach");
-    const ring = h("div.of-coach__ring", { "aria-hidden": "true" });
+    const coach = createCoach();
+    const { el: pop, live, uid } = coach;
     const title = h("h3.of-coach__title", { id: `${uid}-t` });
     const body = h("p.of-coach__body", { id: `${uid}-b` });
     const count = h("span.of-coach__count");
@@ -39,47 +38,19 @@ export function startTour(app, key) {
     const next = h("button.of-btn.of-btn--primary", { type: "button" }, t("Next"));
     const skip = h("button.of-coach__link", { type: "button" }, t("Skip tour"));
     const never = h("button.of-coach__link", { type: "button" }, t("Don't show again"));
-    const live = h("div.of-sr-only", { "aria-live": "polite", role: "status" });
-    const pop = h("div.of-coach", { role: "dialog", "aria-modal": "false", "aria-labelledby": `${uid}-t`, "aria-describedby": `${uid}-b`, tabindex: "-1" },
+    pop.append(
       h("div.of-coach__head", count, dots),
       title, body,
       h("div.of-coach__foot", h("div.of-coach__links", skip, never), h("div.of-coach__nav", back, next)),
     );
-    document.body.append(ring, pop, live);
     let timer = 0;
     let done = false;
 
     const target = () => document.querySelector(steps[i].target);
 
     function place() {
-      const step = steps[i];
       const el = target();
-      if (!visible(el)) return;
-      const r = el.getBoundingClientRect();
-      const pad = step.placement === "center" ? 0 : 4;
-      const vw = innerWidth;
-      const vh = innerHeight;
-      const big = r.width > vw * 0.5 && r.height > vh * 0.5; // huge areas (canvas, welcome): no ring, popover inside
-      ring.style.cssText = big ? "display:none" : `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
-      const pw = pop.offsetWidth;
-      const ph = pop.offsetHeight;
-      let x;
-      let y;
-      let p = step.placement;
-      if (big || p === "center") {
-        x = r.left + r.width / 2 - pw / 2;
-        y = r.top + r.height / 2 - ph / 2;
-      } else {
-        const fits = { bottom: r.bottom + 12 + ph < vh, top: r.top - 12 - ph > 0, right: r.right + 12 + pw < vw, left: r.left - 12 - pw > 0 };
-        if (!fits[p]) p = ["bottom", "top", "right", "left"].find((k) => fits[k]) || "bottom";
-        if (p === "bottom") [x, y] = [r.left + r.width / 2 - pw / 2, r.bottom + 12];
-        else if (p === "top") [x, y] = [r.left + r.width / 2 - pw / 2, r.top - ph - 12];
-        else if (p === "right") [x, y] = [r.right + 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
-        else [x, y] = [r.left - pw - 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
-      }
-      pop.style.left = `${Math.max(8, Math.min(x, vw - pw - 8))}px`;
-      pop.style.top = `${Math.max(8, Math.min(y, vh - ph - 8))}px`;
-      pop.dataset.placement = p;
+      if (visible(el)) coach.place(el, steps[i].placement);
     }
 
     function show(n, dir = 1) {
@@ -108,9 +79,7 @@ export function startTour(app, key) {
       document.removeEventListener("keydown", onKey, true);
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
-      ring.remove();
-      pop.remove();
-      live.remove();
+      coach.remove();
       active = null;
       if (previous?.isConnected && previous.focus) previous.focus({ preventScroll: true });
       resolve(result);

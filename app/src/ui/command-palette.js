@@ -1,6 +1,6 @@
 // Global command palette (Ctrl/Cmd+K or F1): every registered command, fuzzy search, shortcuts, recent commands and
 // studio-aware ranking. Lists the commands that can run right now. Ranking lives in command-search.js.
-import { t } from "../i18n/index.js";
+import { t, tm } from "../i18n/index.js";
 import { h, empty, prettyShortcut, uid as makeUid } from "../core/util.js";
 import { STUDIOS } from "../studios/index.js";
 import { rankCommands, pushRecent } from "./command-search.js";
@@ -44,6 +44,7 @@ export function openCommandPalette(app, initial = "") {
   const back = h("div.of-palette", box);
   const entries = paletteEntries(app);
   let items = [];
+  let guideFor = null; // "how do I …" is answered by a guide (guide/guides.js)
   let sel = 0;
 
   function paint() {
@@ -78,6 +79,8 @@ export function openCommandPalette(app, initial = "") {
   }
   function refresh() {
     items = rankCommands(entries, input.value, { studio: app.studio, recent: app.prefs.recentCommands || [] });
+    const guide = guideFor?.(input.value);
+    if (guide) items.unshift({ id: "help.showMe", label: t("Show me: {what}", { what: tm(guide.title) }), section: "Help", question: input.value });
     sel = 0;
     paint();
   }
@@ -93,7 +96,7 @@ export function openCommandPalette(app, initial = "") {
     close();
     app.setPref("recentCommands", pushRecent(app.prefs.recentCommands || [], it.id));
     // let the palette disappear and focus return before the command (which may open a dialog) runs
-    setTimeout(() => app.run(it.id), 0);
+    setTimeout(() => app.run(it.id, it.question && { question: it.question }), 0);
   }
   function onKey(e) {
     if (e.key === "Escape") {
@@ -129,6 +132,10 @@ export function openCommandPalette(app, initial = "") {
       const e = c.command && entries.find((x) => x.id === c.command);
       if (e) e.keywords = c.keywords;
     }
+    if (input.value) refresh();
+  }, () => {});
+  import("./guide/guides.js").then((m) => {
+    guideFor = m.guideFor;
     if (input.value) refresh();
   }, () => {});
   input.focus();
