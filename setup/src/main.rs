@@ -127,6 +127,8 @@ fn window(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Option<
     // no message of Windows about a broken program: the guard goes on
     unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
     unsafe { run(payload, remove_from, alone, args) }.unwrap_or_else(|e| {
+        // as at the end of `run`: not when the thread ends
+        drop(APP.with(|a| a.borrow_mut().take()));
         install::log(&format!("no window: {e}"));
         install::NO_WINDOW
     })

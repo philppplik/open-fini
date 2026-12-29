@@ -320,9 +320,10 @@ Part 'The window breaks down' {
   $env:OPENFINI_SETUP_FAULT = 'open'
   $null = (Get-Entry).UninstallString -match '^"(.+)" (.+)$'
   Start-Process $Matches[1] -ArgumentList $Matches[2]
-  # the uninstaller of NSIS runs a copy of itself with another name
-  Test-That 'Removing without the window: the ordinary pages come' (Wait-Until { Get-Process | Where-Object { $_.MainWindowTitle -match 'OpenFini Uninstall' } } 40) (Get-Log)
-  Get-Process | Where-Object { $_.MainWindowTitle -match 'OpenFini Uninstall' } | Stop-Process -Force
+  # the uninstaller of NSIS runs a copy of itself with another name (Un.exe, Un_A.exe)
+  $come = Wait-Until { Get-Process | Where-Object { $_.MainWindowTitle -match 'OpenFini' -and $_.Name -match '^Un|^uninstall' } } 40
+  Test-That 'Removing without the window: the ordinary pages come' $come "$((Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -match '^Un' } | ForEach-Object { "$($_.Name)=$($_.MainWindowTitle)" }) -join ', '); $(Get-Log)"
+  Get-Process | Where-Object { $_.Name -match '^Un([._]|$)|^uninstall$' } | Stop-Process -Force
   Remove-Item Env:OPENFINI_SETUP_FAULT
 }
 
@@ -350,7 +351,8 @@ Part 'No animations in Windows' {
 }
 
 Remove-All
-Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*' | ForEach-Object { Write-Host "     left in the temporary folder: $($_.Name)" }
+$folders = @(Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*').Count
+Test-That 'No temporary folder is left' ($folders -eq 0) "$folders"
 Test-That 'The runner is clean for the next test' (-not (Test-Clean)) (Test-Clean)
 $table = @("### Setup ${Version}: $(if ($script:failed) { "$script:failed failed" } else { 'passed' })", '', '| Check | Result | Details |', '| --- | --- | --- |') + $script:rows
 $table -join "`n" | Out-File (Join-Path $Out 'setup.md') -Encoding utf8

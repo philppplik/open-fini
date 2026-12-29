@@ -77,7 +77,9 @@ function Get-Kind($E) { $E.Current.ControlType.ProgrammaticName -replace 'Contro
 function Get-Words { (Get-Parts | ForEach-Object { try { $_.Current.Name } catch {} }) -join ' / ' }
 function Get-Part([string]$Name) { Get-Parts | Where-Object { try { $_.Current.Name -eq $Name } catch { $false } } | Select-Object -First 1 }
 function Press([string]$Name) {
-  $e = Get-Part $Name
+  # the parts are asked for one by one: a page that is just changing can miss one
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while (-not ($e = Get-Part $Name) -and $clock.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 100 }
   if (-not $e) { throw "no control '$Name' in: $(Get-Words)" }
   $how = $null
   if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$how)) { $how.Invoke(); return }

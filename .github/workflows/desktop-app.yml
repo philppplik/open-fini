@@ -100,6 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
+          # a branch still has the number of the last release: for the test it is a little newer, so that it is an upgrade
+          node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json")); p.version = p.version.includes("-") ? p.version + ".1" : p.version.replace(/\d+$/, (n) => +n + 1) + "-test.1"; fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n")'
           node scripts/ofini-bin.mjs --target "$TARGET"
           npx tauri build --target "$TARGET" --bundles nsis --config src-tauri/tauri.cli.conf.json
           mkdir installers

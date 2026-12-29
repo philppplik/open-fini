@@ -200,7 +200,8 @@ impl Model {
                         "Zeichnen, Fotos, Layout, Office, Ton, Film und Code in einer App.",
                     ))),
                     Some(old) => {
-                        all.push((false, true, format!("{old} \u{2192} {}", self.version)));
+                        let same = *old == self.version;
+                        all.push((false, true, if same { format!("Version {old}") } else { format!("{old} \u{2192} {}", self.version) }));
                         all.push(dim(self.say("Your documents and settings stay as they are.", "Deine Dokumente und Einstellungen bleiben, wie sie sind.")));
                     }
                 }
@@ -225,7 +226,8 @@ impl Model {
                         Step::CheckWebView => self.say("Looking for Microsoft WebView2", "Microsoft WebView2 wird gesucht"),
                         Step::LoadWebView => self.say("Downloading WebView2 from Microsoft", "WebView2 wird von Microsoft geladen"),
                         Step::InstallWebView => self.say("Installing Microsoft WebView2", "Microsoft WebView2 wird installiert"),
-                        Step::CloseApp => self.say("Closing OpenFini", "OpenFini wird geschlossen"),
+                        Step::CloseApp if self.app_open => self.say("Closing OpenFini", "OpenFini wird geschlossen"),
+                        Step::CloseApp => self.say("Preparing the folder", "Ordner wird vorbereitet"),
                         Step::Copy => self.say("Copying the program", "Programm wird kopiert"),
                         Step::FileTypes => self.say("Setting up file types", "Dateitypen werden eingerichtet"),
                         Step::StartMenu => self.say("Adding OpenFini to the start menu", "OpenFini kommt ins Startmenü"),
