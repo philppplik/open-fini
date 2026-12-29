@@ -69,6 +69,7 @@ export function mountBoard(host, doc, app) {
   let spaceDown = false;
   let hoverBind = null;
   let destroyed = false;
+  let player = null; // an explanation being played (explain/player.js)
 
   // ------------------------------------------------------------------------------------------- DOM
   const scene = h("canvas.of-board__scene", { "aria-hidden": "true" });
@@ -97,11 +98,16 @@ export function mountBoard(host, doc, app) {
   const gridBtn = button({ icon: "grid-3x3", label: N_("Show grid"), toggle: true, pressed: view.grid, onClick: () => toggleGrid() });
   const snapBtn = button({ icon: "magnet", label: N_("Snap to grid"), toggle: true, pressed: view.snap, onClick: () => toggleSnap() });
   const sideBtn = button({ icon: "layout-sidebar-inset-reverse", label: N_("Show or hide the sidebar"), shortcut: "Mod+\\", toggle: true, pressed: false, onClick: () => toggleSidebar() });
+  const explainBtn = button({ icon: "mortarboard", label: N_("Explain…"), onClick: () => app.run("board.explain") });
+  explainBtn.dataset.control = "board.explain";
+  const syncLabs = () => (explainBtn.hidden = !app.prefs.labsExplain);
+  syncLabs();
+  const offPrefs = app.on("prefs", syncLabs);
   const zoom = zoomControl({ value: view.zoom, min: 0.1, max: 8, onChange: (z) => zoomAt(z, null) });
   const bar = ribbon([
     { id: "tools", label: N_("Tools"), items: TOOLS.slice(0, 6).map(toolBtn) },
     { id: "shapes", label: N_("Shapes"), items: TOOLS.slice(6, 11).map(toolBtn) },
-    { id: "insert", label: N_("Insert"), items: TOOLS.slice(11, 15).map(toolBtn) },
+    { id: "insert", label: N_("Insert"), items: [...TOOLS.slice(11, 15).map(toolBtn), explainBtn] },
     { id: "review", label: N_("Review"), items: [toolBtn(TOOLS[15]), sideBtn] },
     { id: "style", label: N_("Style"), items: [strokePick.el, fillPick.el, fillSel, widthSel, dashSel, roughBtn] },
     { id: "text", label: N_("Text"), items: [fontSel] },
@@ -133,6 +139,7 @@ export function mountBoard(host, doc, app) {
   let cm = null; // the comments host (ui/collab/comments-host.js), loaded with the board
   let cui = null; // the inline comment UI (composer, thread popover, pins), loaded on first use
   const lastPin = new Map(); // thread id -> last board point where its element was seen (pins of deleted elements stay there)
+  const playEls = new Map(); // frame id -> Play button of an explanation
   const pinEls = new Map(); // thread id (or cluster key) -> pin button
   const seenStore = (() => {
     let map = {};
@@ -304,6 +311,7 @@ export function mountBoard(host, doc, app) {
     }
     paintOverlay();
     placePins();
+    placePlays();
     if (laser.length) invalidate();
   }
 
@@ -322,7 +330,7 @@ export function mountBoard(host, doc, app) {
     const [vx1, vy1] = toWorld(size.w, size.h);
     const items = [];
     for (const el of M.pageElements(m, page())) {
-      if (el.hidden) continue;
+      if (el.hidden || player?.hides(el)) continue;
       const b = M.bounds(el);
       if (b.x > vx1 || b.y > vy1 || b.x + b.w < vx0 || b.y + b.h < vy0) continue;
       const shown = editing?.id === el.id ? { ...el, text: "", name: el.type === "frame" ? el.name : undefined } : el;
@@ -433,6 +441,11 @@ export function mountBoard(host, doc, app) {
       }
       ctx.restore();
     }
+    if (player) {
+      ctx.save();
+      player.paint(ctx);
+      ctx.restore();
+    }
     // selection
     const f = gesture?.kind === "ink" ? null : selectionFrame();
     if (f) {
@@ -524,6 +537,7 @@ export function mountBoard(host, doc, app) {
   const offChange = prj.on("change", () => {
     if (!prj.model.pages.some((p) => p.id === page())) prj.view.boardPage = M.sortedPages(prj.model)[0].id;
     for (const id of [...sel]) if (!prj.model.elements[id] || prj.model.elements[id].page !== page()) sel.delete(id);
+    player?.update();
     renderPages();
     syncStyleControls();
     invalidate(true);
@@ -641,6 +655,7 @@ export function mountBoard(host, doc, app) {
     }
     if (e.button === 2) return;
     e.preventDefault();
+    if (player && !player.done && tool === "select") return player.toggle(); // like a video: a click pauses and goes on
     const m = prj.model;
     const pt = snapP(w);
     switch (tool) {
@@ -1089,17 +1104,19 @@ export function mountBoard(host, doc, app) {
   function onDouble(e) {
     if (inEditor(e)) return;
     const w = toWorld(...eventPoint(e));
+    if (player && !player.done) return;
     const hit = M.elementAt(prj.model, page(), w[0], w[1], 6 / view.zoom);
+    if (hit?.type === "frame" && hit.explain) return playExplanation(hit.id);
     if (hit?.type === "portal" && prj.model.pages.some((p) => p.id === hit.target)) return gotoPage(hit.target);
     if (hit && !hit.locked && M.OBJECT_TYPES.includes(hit.type)) return editObject(hit.id);
-    if (hit && !hit.locked && hit.type !== "image" && !M.INK.includes(hit.type)) return editText(hit.id);
+    if (hit && !hit.locked && hit.type !== "image" && hit.type !== "ink" && !M.INK.includes(hit.type)) return editText(hit.id);
     if (!hit && tool === "select") createText(snapP(w));
   }
 
   function editText(id, created = false) {
     if (editing) finishEditing();
     const el = model().elements[id];
-    if (!el) return;
+    if (!el || el.type === "ink" || el.type === "image") return;
     setSelection([id], { announce: false });
     const frame = el.type === "frame";
     const value = frame ? el.name || "" : el.text || "";
@@ -1183,6 +1200,7 @@ export function mountBoard(host, doc, app) {
     const m = prj.model;
     const ids = [...sel];
     const done = () => (e.preventDefault(), e.stopPropagation());
+    if (player?.key(e)) return done();
     if (k === " " && !e.repeat) {
       spaceDown = true;
       stage.dataset.space = "1";
@@ -1470,6 +1488,7 @@ export function mountBoard(host, doc, app) {
     const next = typeof target === "number" ? pages[Math.max(0, Math.min(pages.length - 1, i + target))] : pages.find((p) => p.id === target);
     if (!next || next.id === page()) return;
     if (editing) finishEditing();
+    player?.close();
     prj.view.boardPage = next.id;
     setSelection([], { announce: false });
     renderPages();
@@ -1582,6 +1601,26 @@ export function mountBoard(host, doc, app) {
   }
 
   /** Pins of the open threads on this page, clustered where they would overlap. Runs with every paint. */
+  /** A Play button above the right corner of every explanation on the page (none while one is open). */
+  function placePlays() {
+    const films = player ? [] : M.pageElements(model(), page()).filter((e) => e.type === "frame" && e.explain && !e.hidden);
+    for (const [id, b] of playEls) if (!films.some((f) => f.id === id)) (b.remove(), playEls.delete(id));
+    for (const f of films) {
+      let b = playEls.get(f.id);
+      if (!b) {
+        b = h("button.of-board__play", { type: "button" }, h("sl-icon", { name: "anim-play", library: "of", "aria-hidden": "true" }), t("Play"));
+        b.addEventListener("pointerdown", (e) => e.stopPropagation());
+        b.addEventListener("click", (e) => (e.stopPropagation(), playExplanation(f.id)));
+        playEls.set(f.id, b);
+        stage.append(b);
+      }
+      b.setAttribute("aria-label", t("Play “{name}”", { name: f.name || t("Frame") }));
+      const [x, y] = toScreen(f.x + f.w, f.y);
+      b.hidden = x < 60 || x > size.w + 60 || y < -20 || y > size.h + 40;
+      b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y) - 6}px) translate(-100%, -100%)`;
+    }
+  }
+
   function placePins() {
     if (!cui || !cm || !cui.pinsVisible()) {
       if (pinLayer.childElementCount) pinLayer.replaceChildren();
@@ -1735,7 +1774,58 @@ export function mountBoard(host, doc, app) {
   }
 
   // ------------------------------------------------------------------------------------------- instance
+  // ------------------------------------------------------------------------------------------- explanations
+  async function playExplanation(id) {
+    const el = prj.model.elements[id];
+    if (!el?.explain) return false;
+    const { createPlayer } = await import("./explain/player.js");
+    if (destroyed) return false;
+    player?.close();
+    if (editing) finishEditing();
+    if (el.page !== page()) gotoPage(el.page);
+    setSelection([], { announce: false });
+    // the whole frame in view, with room for the bar below it
+    const b = M.bounds(el);
+    const z = Math.max(0.1, Math.min(1.5, (size.w - 48) / b.w, (size.h - 150) / b.h));
+    view.zoom = z;
+    view.x = b.x + b.w / 2 - size.w / 2 / z;
+    view.y = b.y + b.h / 2 - (size.h - 110) / 2 / z;
+    zoom.set(z);
+    invalidate(true);
+    player = createPlayer({
+      stage,
+      model: () => prj.model,
+      invalidate,
+      toScreen,
+      zoom: () => view.zoom,
+      onClose: (focusBack) => {
+        player = null;
+        invalidate(true);
+        if (focusBack) stage.focus({ preventScroll: true });
+      },
+    }, id);
+    stage.focus({ preventScroll: true });
+    return true;
+  }
+  /** The explanation that is meant: the selected frame, the frame of the selected ink, or the only one on the page. */
+  function explanationId() {
+    const els = [...sel].map((id) => prj.model.elements[id]);
+    const film = (id) => (prj.model.elements[id]?.explain ? id : null);
+    for (const e of els) {
+      const id = film(e?.id) || film(e?.frame);
+      if (id) return id;
+    }
+    const all = M.pageElements(prj.model, page()).filter((e) => e.type === "frame" && e.explain);
+    return all.length === 1 ? all[0].id : null;
+  }
+
   const inst = {
+    playExplanation: (id = explanationId()) => playExplanation(id),
+    explanationId,
+    isInk: () => prj.model.elements[[...sel][0]]?.type === "ink",
+    get player() {
+      return player;
+    },
     insertImageFile,
     kind: "board",
     doc,
@@ -1853,11 +1943,14 @@ export function mountBoard(host, doc, app) {
       requestAnimationFrame(() => stage.focus({ preventScroll: true }));
     },
     deactivate() {
+      player?.pause();
       if (editing) finishEditing();
     },
     destroy() {
       destroyed = true;
       offChange?.();
+      offPrefs?.();
+      player?.close();
       ro.disconnect();
       cm?.events.removeEventListener("change", onComments);
       sidebar.destroy();

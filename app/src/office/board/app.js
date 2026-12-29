@@ -6,6 +6,7 @@
 // vibe/tools/office-board.js), collabAdapter (one record per element, page, image: last writer wins per element).
 import { templateBoard, normalizeBoard, describeBoard, boardRecords, applyBoardRecords, sortedPages, MEDIA_INLINE } from "./model.js";
 import { FONT_FAMILY } from "./render.js";
+import { locale } from "../../i18n/index.js";
 
 /** The model as stored; normalized once when a document opens (older files, Vibe edits, collaborators). */
 export function ensureBoard(prj) {
@@ -39,10 +40,20 @@ const currentPage = (model, doc) => {
   return model.pages.some((p) => p.id === id) ? id : sortedPages(model)[0].id;
 };
 
+async function explanationBoard(id, title) {
+  const [{ sampleScript }, { buildExplanation }, { addExplanation }] = await Promise.all([import("./explain/samples.js"), import("./explain/build.js"), import("./explain/insert.js")]);
+  const script = sampleScript(id, locale());
+  if (!script) throw new Error(`There is no explanation “${id}”.`);
+  const model = templateBoard("blank", { title: title || script.title });
+  return addExplanation(model, buildExplanation(script), { page: model.pages[0].id }).model;
+}
+
 export default {
   kind: "board",
 
+  /** A model, or a promise of one for the templates that are explanations. */
   create({ template = "blank", title = "" } = {}) {
+    if (template.startsWith("explain-")) return explanationBoard(template.slice(8), title);
     return templateBoard(template, { title });
   },
 

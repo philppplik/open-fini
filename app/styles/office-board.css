@@ -180,3 +180,45 @@
 }
 @keyframes of-bside-in { from { transform: translateX(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 @media print { .of-bside, .of-bside__scrim, .of-board__pins { display: none !important; } }
+
+/* ---- explanations: the Play button on a frame */
+.of-board__play {
+  position: absolute; left: 0; top: 0; z-index: 1; height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 9px; border: 0; border-radius: 14px;
+  background: var(--of-accent); color: var(--of-on-accent); font: inherit; font-size: var(--of-fs-md); font-weight: 600; cursor: pointer;
+}
+.of-board__play[hidden] { display: none; }
+.of-board__play:hover { background: var(--of-accent-strong); }
+.of-board__play:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 2px; }
+
+/* ---- explanations: the bar and the spoken sentence (explain/player.js) */
+.of-xplay { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
+.of-xplay__say {
+  max-width: 68ch; margin: 0; padding: 7px 14px; border-radius: var(--of-radius, 8px); background: rgba(20, 22, 30, 0.86); color: #fff;
+  font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance;
+}
+.of-xplay__say[hidden] { display: none; }
+.of-xplay__panel {
+  pointer-events: auto; max-width: 100%; overflow: hidden; border: 1px solid var(--of-border); border-radius: var(--of-radius, 8px);
+  background: var(--of-bg-raised, var(--of-bg-panel)); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+.of-xplay__line { display: block; height: 3px; background: var(--of-border-soft); }
+.of-xplay__fill { display: block; height: 100%; background: var(--of-accent); transform: scaleX(0); transform-origin: left; }
+.of-xplay__bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; }
+.of-xplay__bar .of-tk-btn { min-width: 32px; height: 32px; }
+.of-xplay__bar .of-xplay__main { width: 40px; background: var(--of-accent); color: var(--of-on-accent); }
+.of-xplay__where { min-width: 13ch; padding: 0 6px; color: var(--of-text-dim); font-size: var(--of-fs-md); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.of-xplay__speed { height: 28px; }
+
+/* the Explain dialog (explain/dialog.js) */
+.of-xdlg__ask { display: flex; gap: 8px; }
+.of-xdlg__ask .of-oinput { flex: 1; min-width: 0; }
+.of-xdlg h3 { margin: 18px 0 8px; font-size: var(--of-fs-md); font-weight: 600; }
+.of-xdlg__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.of-xdlg__item {
+  width: 100%; height: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--of-border); border-radius: var(--of-radius, 8px);
+  background: var(--of-bg-app); color: var(--of-text); font: inherit; text-align: left; cursor: pointer;
+}
+.of-xdlg__item:hover { border-color: var(--of-accent); background: var(--of-hover); }
+.of-xdlg__item:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.of-xdlg__item span { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
+.of-board .of-tk-btn[hidden] { display: none; }

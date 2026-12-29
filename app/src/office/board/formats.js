@@ -236,7 +236,7 @@ export function writeExcalidraw(model) {
         inkStrokes(e).forEach((s, k) => {
           const abs = s.points.map(([x, y]) => rotate([e.x + x, e.y + y], center(e), e.angle || 0));
           const [x0, y0] = [Math.min(...abs.map((p) => p[0])), Math.min(...abs.map((p) => p[1]))];
-          const part = { ...e, id: k ? `${e.id}-${k}` : e.id, x: x0, y: y0, w: Math.max(...abs.map((p) => p[0])) - x0, h: Math.max(...abs.map((p) => p[1])) - y0, angle: 0, group: e.group || `ink-${e.id}` };
+          const part = { ...e, id: k ? `${e.id}-${k}` : e.id, x: x0, y: y0, w: Math.max(...abs.map((p) => p[0])) - x0, h: Math.max(...abs.map((p) => p[1])) - y0, angle: 0, group: e.group || "ink-".concat(e.id) };
           elements.push({ ...common(part, dx, { frameId }), type: "freedraw", strokeWidth: Math.max(0.5, s.width / 4), points: abs.map(([x, y]) => [x - x0, y - y0]), pressures: s.points.map((p) => p[2]), simulatePressure: false, lastCommittedPoint: null, roughness: 0 });
         });
         notes.add("Handwriting became freehand lines; its text and the playback stay in OpenFini files.");
