@@ -179,12 +179,14 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
   function catalog() {
     if (list) return list;
     list = new Map();
+    const defs = new Map();
     const caps = fromRegistry();
-    for (const t of createOpenFiniTools(app, {})) {
+    for (const t of createOpenFiniTools(app, { lookup: (n) => defs.get(n), toolNames: () => [...defs.keys()] })) {
+      defs.set(t.name, t); // for the repair of calls inside a plan
       const group = groupOf.get(t.name) || "";
       const cls = toolClass(t.name, group, !!t.readOnly, caps.get(t.name)?.access);
       const needsDoc = !NO_DOCUMENT.has(t.name) && (cls !== "create" || FROM_DOCUMENT.test(t.name));
-      list.set(t.name, { name: t.name, title: readable(t.name), description: t.description, schema: t.inputSchema, cls, group, studio: STUDIO_OF[group] || (group === "Office suite" ? "document" : "all"), keywords: t.keywords || [], needsDoc, hidden: covered.has(t.name), ...(caps.has(t.name) ? { examples: caps.get(t.name).examples } : {}) });
+      list.set(t.name, { name: t.name, title: readable(t.name), description: t.description, schema: t.inputSchema, ...(t.accept ? { accept: t.accept } : {}), ...(t.prepare ? { prepare: t.prepare } : {}), cls, group, studio: STUDIO_OF[group] || (group === "Office suite" ? "document" : "all"), keywords: t.keywords || [], needsDoc, hidden: covered.has(t.name), ...(caps.has(t.name) ? { examples: caps.get(t.name).examples } : {}) });
     }
     return list;
   }

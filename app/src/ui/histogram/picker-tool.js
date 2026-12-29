@@ -11,8 +11,9 @@ export class AdjustPickerTool extends Tool {
   cursor = "crosshair";
   cfg = null;
   back = null;
+  from = null; // where a drag began
 
-  /** Starts sampling. cfg: { label, sample(e) → [r,g,b]|null, onPick(rgb, e), onEnd?() } */
+  /** Starts sampling. cfg: { label, sample(e) → [r,g,b]|null, onPick(rgb, e), onDrag?(up, final), onEnd?() } */
   static begin(app, cfg) {
     const prev = app.tool?.id === AdjustPickerTool.id ? app.tool.back : app.tool?.id;
     app.setTool(AdjustPickerTool.id);
@@ -38,6 +39,16 @@ export class AdjustPickerTool extends Tool {
     if (!this.cfg) return this.end();
     const rgb = this.cfg.sample(e);
     if (rgb) this.cfg.onPick(rgb, e);
+    if (rgb && this.cfg.onDrag) this.from = e.sy;
+    else this.end();
+  }
+  pointerMove(e) {
+    if (this.from != null) this.cfg?.onDrag(this.from - e.sy, false);
+  }
+  pointerUp(e) {
+    if (this.from == null) return;
+    this.cfg?.onDrag(this.from - e.sy, true);
+    this.from = null;
     this.end();
   }
   keyDown(ev) {
@@ -46,6 +57,7 @@ export class AdjustPickerTool extends Tool {
     return true;
   }
   cancel() {
+    this.from = null;
     const cfg = this.cfg;
     this.cfg = null;
     cfg?.onEnd?.();

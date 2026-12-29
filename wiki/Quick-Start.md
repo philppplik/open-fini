@@ -44,6 +44,8 @@ Press the **Export** button in the header (`Mod+Shift+E`). Choose PNG, JPEG, Web
 
 ## Where to learn more
 
+**Show me how:** ask "How do I cut somebody out?" in the Help menu, the command search (`Mod+K`) or Vibe, and a pointer leads you through the real interface step by step. You do every click. Five guides work without AI.
+
 The in-app tours (*Help ▸ Take the Tour*, *Tour of This Studio*) show real UI. This wiki starts with [[Concepts]]; [[FAQ]] answers common questions.
 
 ## See also

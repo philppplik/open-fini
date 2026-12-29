@@ -297,13 +297,23 @@ export function officeBoardTools(app) {
       kind: S.str("Diagram kind", { enum: ["mindmap", "tree", "timeline", "cycle", "matrix"] }),
       title: S.str("Center topic, root or heading"),
       items: { type: "array", items: { type: "object", properties: { text: { type: "string" }, children: { type: "array", items: { type: "object", properties: { text: { type: "string" }, children: { type: "array", items: { type: "object" } } } } } }, required: ["text"] }, description: "Items with optional children" },
-      x: S.num("Left edge (default 0)"), y: S.num("Top edge (default 0)"), style: S.str("hand-drawn (default) or clean", { enum: ["hand-drawn", "clean"] }), page: S.str("Page id"),
+      x: S.num("Left edge (without x and y: a free place)"), y: S.num("Top edge"), style: S.str("hand-drawn (default) or clean", { enum: ["hand-drawn", "clean"] }), page: S.str("Page id"),
     }, ["kind", "items"], async (a) => {
       const { M, page, commit, model } = await board(app);
       const { buildDiagram } = await import("../../office/board/diagrams.js");
-      const r = buildDiagram(a.kind, { title: a.title || "", items: a.items, page: page(a.page), at: [a.x || 0, a.y || 0], style: { rough: a.style === "clean" ? 0 : 1 } });
+      const here = page(a.page);
+      const build = (at) => buildDiagram(a.kind, { title: a.title || "", items: a.items, page: here, at, style: { rough: a.style === "clean" ? 0 : 1 } });
+      let r = build([a.x || 0, a.y || 0]);
+      let box = M.unionBounds(r.elements);
+      if (a.x == null && a.y == null) {
+        const { freeSpot } = await import("../../engine/place/free-spot.js");
+        const spot = freeSpot(box, M.pageElements(model(), here).map(M.bounds), { gap: 80 });
+        if (spot.x !== box.x || spot.y !== box.y) r = build([spot.x - box.x, spot.y - box.y]);
+        box = M.unionBounds(r.elements);
+      }
       commit("Add Diagram", M.addElements(model(), r.elements));
-      return { ok: true, kind: a.kind, ids: r.elements.map((e) => e.id), ...r.ids };
+      const px = (v) => Math.round(v);
+      return { ok: true, kind: a.kind, x: px(box.x), y: px(box.y), w: px(box.w), h: px(box.h), ids: r.elements.map((e) => e.id), ...r.ids };
     }),
 
     tool("board_draw", "Draws a free graphic from points: a polyline or closed polygon (straight or smoothed), for icons, outlines, arrows along a path, geometric figures or annotations. Returns its id. Watch out: points are absolute board coordinates [[x, y], …]; at least 2 points; use board_add_plot for anything in math coordinates.", {

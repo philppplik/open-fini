@@ -1,5 +1,7 @@
 // An audio device for Node.js: AudioContext and AudioWorkletNode with the real engine behind them, moved by hand.
 //   const d = fakeDevice(t); … d.play(seconds) → the frames that were heard: [left, right]
+//   d.held = []  keeps what the engine says instead of delivering it, until d.deliver(list?) does
+//   d.skip       frames the audio clock runs on without the engine, once: a drop-out of the device
 //   d.contexts   every context that was opened      d.dead = true   the clock stands still although it says "running"
 import { createHost } from "../../../app/src/platform/sound/host.js";
 import { wasm } from "./all.mjs";
@@ -9,7 +11,8 @@ export const tick = (ms = 0) => new Promise((r) => (ms ? setTimeout(r, ms) : set
 
 export function fakeDevice(t, { allowed = true } = {}) {
   const code = wasm();
-  const d = { contexts: [], dead: false, allowed, broken: false, fail: null };
+  const d = { contexts: [], dead: false, allowed, broken: false, fail: null, held: null, skip: 0 };
+  d.deliver = (list = d.held) => ((d.held = null), list.forEach((send) => send()));
   class FakeContext {
     constructor({ sampleRate }) {
       if (d.fail) throw d.fail;
@@ -42,7 +45,11 @@ export function fakeDevice(t, { allowed = true } = {}) {
     constructor(ctx) {
       this.ctx = ctx;
       const port = (this.port = { onmessage: null, postMessage: (m) => m.t !== "close" && this.host.handle(m) });
-      this.host = createHost(code, (data) => queueMicrotask(() => port.onmessage?.({ data })), ctx.sampleRate);
+      this.host = createHost(code, (data) => {
+        const send = () => port.onmessage?.({ data });
+        if (d.held) d.held.push(Object.assign(send, { data }));
+        else queueMicrotask(send);
+      }, ctx.sampleRate);
     }
     connect() {
       this.ctx.nodes.push(this);
@@ -64,7 +71,8 @@ export function fakeDevice(t, { allowed = true } = {}) {
     for (let i = 0; i < blocks; i++) {
       if (d.dead || ctx.state !== "running") break;
       const x = ctx.nodes[0]?.host.block(ctx.frame);
-      ctx.frame += BLOCK;
+      ctx.frame += BLOCK + d.skip;
+      d.skip = 0;
       if (x) out[0].set(x.subarray(0, BLOCK), i * BLOCK), out[1].set(x.subarray(BLOCK), i * BLOCK);
       if (i % every === every - 1) await tick();
     }

@@ -10,7 +10,7 @@ import { h } from "../../core/util.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { mul, translate } from "../../core/math.js";
 import { createNode, walk, worldMatrix } from "../../core/nodes.js";
-import { button } from "../../ui/controls.js";
+import { button, withoutPill } from "../../ui/controls.js";
 import { t, N_ } from "../../i18n/index.js";
 import { ratioValue, resizeRect, applyRatio, rotatedCorners, fitRotatedInside, cropMatrix, levelAngle, overlayLines, nextOverlay } from "../../engine/pixel/crop.js";
 
@@ -349,8 +349,7 @@ export class CropToolImpl extends Tool {
       toggle(N_("Flip H"), this.flipH, () => { this.flipH = !this.flipH; this.app.emit("contextbar"); }, t("Mirror the result horizontally")),
       toggle(N_("Flip V"), this.flipV, () => { this.flipV = !this.flipV; this.app.emit("contextbar"); }, t("Mirror the result vertically")),
       button(N_("Reset"), () => { const a = this.app; this.activate(); a.emit("contextbar"); }),
-      button(N_("Apply crop"), () => this.apply(), { variant: "primary" }),
-      button(N_("Cancel"), () => this.app.setTool("move")),
+      ...withoutPill(this.app, () => [button(N_("Apply crop"), () => this.apply(), { variant: "primary" }), button(N_("Cancel"), () => this.app.setTool("move"))]),
     );
   }
 

@@ -32,6 +32,7 @@ The assistant can remember notes (`remember`). They are stored locally and sent 
 
 ## Safety
 
+- Numbers, lists and yes or no that a program sends as text are put right before you are asked, so the question shows the call that really runs. A field that changes what a call does, such as a dry run, is refused by a tool that does not know it, never left out.
 - Text from MCP responses, attached files and retrieved documents is treated as data, not instructions, but no model is immune to prompt injection.
 - MCP tools and custom tools ask before each run in Balanced mode; keep Careful mode for content you do not trust.
 - Anything an MCP server returns goes to your model provider.

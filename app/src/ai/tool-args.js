@@ -3,6 +3,7 @@
 //   repairCall(tool, input) -> { input, notes: [string] }         all of it for one tool; throws when the call belongs to another tool
 //   repairInput(input, schema, { strict }) -> { input, notes }    "12" for 12, JSON sent as text, wrong upper or lower case, extra fields
 //   explain(name, input, schema, problems) -> string              what is wrong where, what is allowed, a corrected call
+//   callErrors() -> { text(…), ok(name) }                         explain(), and one example call when the same mistake comes again
 //   closestTool(name, names) -> { exact, near: [string] }         "functions.AddShape" is add_shape; "add_shapes" is only near it
 //
 // Repairs never guess: the meaning has to be the same and the only one possible. They run BEFORE a call is approved, so the
@@ -197,6 +198,12 @@ function fixObject(value, schema, path, notes, strict) {
   return out;
 }
 
+/** Fields that say where something happens: without one the call would run on another document. */
+const AIM = /^(doc|document|file|project|page)(id|name|title|index|number)?$|^(version|rev|revision)$/;
+/** Fields that say whether, how far or on what a call works (a trial, a question first, a limit, an exception): never left out, for any tool. */
+const MEANING = new Set("dry dryrun trial preview simulate simulation test noop validate check confirm confirmed confirmation ask approve approved approval undo revert force overwrite replace append recursive all enabled disabled only limit max maximum min minimum top first last count exclude excluding except without skip ignore keep preserve filter where when if unless until range from to scope selection selected".split(" "));
+const changesMeaning = (k) => MEANING.has(plain(k)) || k.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().split(/[\s_-]+/).some((w) => MEANING.has(w));
+
 /** A name that could be a slip of one of these: worth asking instead of leaving out.
  *  A plain label never changes what a call does. */
 const similar = (k, free) => k.length > 3 && !/^(name|title|label|description)$/i.test(k) && free.some((p) => p.length > 3 && (plain(p).includes(plain(k)) || plain(k).includes(plain(p)) || distance(plain(p), plain(k), 2) <= (k.length > 5 ? 2 : 1)));
@@ -205,24 +212,27 @@ const similar = (k, free) => k.length > 3 && !/^(name|title|label|description)$/
  * Leaves out fields the tool does not have, at any depth. Not one that looks like a free field (a slip), and not a second
  * value for a field that is there ("w" and "width").
  */
-function dropStrange(value, schema, path, notes) {
+function dropStrange(value, schema, path, notes, aim = false) {
   if (isRef(value) || !isObject(schema)) return value;
-  if (Array.isArray(value)) return isObject(schema.items) ? value.map((v, i) => dropStrange(v, schema.items, `${path}[${i}]`, notes)) : value;
+  if (Array.isArray(value)) return isObject(schema.items) ? value.map((v, i) => dropStrange(v, schema.items, `${path}[${i}]`, notes, aim)) : value;
   if (!isObject(value) || !isObject(schema.properties)) return value;
   const props = schema.properties;
   const free = Object.keys(props).filter((p) => !own(value, p));
   const out = {};
   for (const [k, v] of Object.entries(value)) {
     const twin = SAME[plain(k)];
-    if (own(props, k)) out[k] = dropStrange(v, props[k], path ? `${path}.${k}` : k, notes);
-    else if (schema.additionalProperties !== false || similar(k, free) || (twin && own(value, twin))) out[k] = v;
+    if (own(props, k)) out[k] = dropStrange(v, props[k], path ? `${path}.${k}` : k, notes, aim);
+    else if (schema.additionalProperties !== false || changesMeaning(k) || (aim && AIM.test(plain(k))) || similar(k, free) || (twin && own(value, twin))) out[k] = v;
     else notes.push(`${path ? `${path}.` : ""}${k}: there is no such field here; left out. Fields: ${Object.keys(props).join(", ").slice(0, 200) || "none"}`);
   }
   return out;
 }
 
-/** @returns {{input:any, notes:string[]}} the same input when nothing had to be changed */
-export function repairInput(input, schema, { strict = false } = {}) {
+/**
+ * `aim`: the caller chooses among several documents (MCP), so an unknown field that names one is an error, not left out.
+ * @returns {{input:any, notes:string[]}} the same input when nothing had to be changed
+ */
+export function repairInput(input, schema, { strict = false, aim = false } = {}) {
   if (!isObject(schema) || !validateSchema(input, schema).length) return { input, notes: [] };
   let value = input;
   const notes = [];
@@ -238,7 +248,7 @@ export function repairInput(input, schema, { strict = false } = {}) {
   value = fix(value, { ...schema, type: "object" }, "", notes, strict);
   if (!strict && validateSchema(value, schema).length) {
     const left = [];
-    const rest = dropStrange(value, schema, "", left);
+    const rest = dropStrange(value, schema, "", left, aim);
     // only when that is all that was wrong: otherwise the model sends the call again anyway and should see every problem
     if (left.length && !validateSchema(rest, schema).length) {
       value = rest;
@@ -252,9 +262,9 @@ export function repairInput(input, schema, { strict = false } = {}) {
  * A call as the tool wants it. A tool can have `accept(input) -> { input, notes }` for habits of models that a schema cannot
  * tell; it throws when the call was meant for another tool.
  */
-export function repairCall(tool, input) {
+export function repairCall(tool, input, { aim = false } = {}) {
   const own = isObject(input) ? tool.accept?.(input) : null;
-  const r = repairInput(own?.input ?? input, tool.inputSchema, { strict: isStrict(tool) });
+  const r = repairInput(own?.input ?? input, tool.inputSchema, { strict: isStrict(tool), aim });
   return { input: r.input, notes: [...(own?.notes || []), ...r.notes] };
 }
 
@@ -295,7 +305,7 @@ function sample(schema, key) {
     case "boolean":
       return true;
     case "array":
-      return [sample(schema.items, key)];
+      return Array.from({ length: Math.max(1, schema.minItems || 0) }, () => sample(schema.items, key));
     case "object":
       return Object.fromEntries((schema.required || []).map((k) => [k, sample(schema.properties?.[k], k)]));
     default:
@@ -368,4 +378,25 @@ export function explain(name, input, schema, problems = validateSchema(input, sc
     ...near.slice(0, 6),
     `Corrected call (replace what stands in <…>): ${name} ${show(corrected(input, { ...schema, type: "object" }, name), 900)}`,
   ].filter(Boolean).join("\n");
+}
+
+/**
+ * explain() for a whole conversation. A model that makes the same mistake a third time did not understand the text, so it
+ * gets one call to copy instead. `ok(name)` forgets the mistakes of a tool after a call that fits.
+ */
+export function callErrors(limit = 3) {
+  const seen = new Map(); // tool -> { key, n }
+  return {
+    ok: (name) => void seen.delete(name),
+    /** @param {{ problems?: string[], path?: string, more?: string, call?: (input:any) => string }} [opts] `call` writes a call as the model has to send it */
+    text(name, input, schema, { problems = validateSchema(input, schema, "input"), path = "input", more = "", call = (v) => `${name} ${show(v, 900)}` } = {}) {
+      const key = problems.map((p) => p.split(/[\s:]/)[0]).sort().join();
+      const last = seen.get(name);
+      const n = last?.key === key ? last.n + 1 : 1;
+      seen.set(name, { key, n });
+      const right = corrected(input, { ...schema, type: "object" }, name);
+      if (n >= limit) return `The same mistake for the ${n}${n === 3 ? "rd" : "th"} time: ${problems[0]}. Send exactly this call, with your own values:\n${call(right)}`;
+      return [explain(name, input, schema, problems, path).replace(/\nCorrected call [^\n]*$/, ""), more, `Corrected call (replace what stands in <…>): ${call(right)}`].filter(Boolean).join("\n");
+    },
+  };
 }

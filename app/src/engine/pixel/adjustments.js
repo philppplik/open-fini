@@ -6,7 +6,7 @@
 // tone-only operations are collapsed into 256-entry lookup tables.
 
 import { clamp, clamp01, clampByte, smoothstep, luma8, parseColor, LUMA_R, LUMA_G, LUMA_B } from "./image.js";
-import { rgbToHsl, hslToRgb, hueDistance, HSL_OUT, RGB_OUT, srgbToLinear, linearToSrgb, SRGB_TO_LINEAR } from "./color.js";
+import { HUE_BANDS, rgbToHsl, hslToRgb, hueDistance, HSL_OUT, RGB_OUT, srgbToLinear, linearToSrgb, SRGB_TO_LINEAR } from "./color.js";
 import { gaussianBlurPlane, lumaPlane } from "./blur.js";
 
 /**
@@ -488,8 +488,9 @@ export const ADJUSTMENTS = {
       range("saturation", "Saturation", -100, 100, 0),
       range("lightness", "Lightness", -100, 100, 0),
     ],
-    {},
+    { ranges: null }, // optional values per color range: { blue: [hue, saturation, lightness] } (names: HUE_BANDS)
     (img, p) => {
+      if (p.ranges) hueRanges(img, p.ranges);
       const hue = p.hue;
       const sat = clamp(p.saturation, -100, 100) / 100;
       const lig = clamp(p.lightness, -100, 100) / 100;
@@ -1113,6 +1114,36 @@ function selectiveColor(img, p) {
     d[i + 2] = nb * 255;
   }
   return img;
+}
+
+/**
+ * Hue, saturation and lightness per color range. Between the centers of two ranges the values blend, grays stay as
+ * they are. Older versions keep `ranges` in the file but show only the values for the whole picture.
+ */
+function hueRanges(img, ranges) {
+  const t = HUE_BANDS.map(([name]) => {
+    const v = Array.isArray(ranges[name]) ? ranges[name] : [];
+    return [clamp(+v[0] || 0, -180, 180), clamp(+v[1] || 0, -100, 100) / 100, clamp(+v[2] || 0, -100, 100) / 100];
+  });
+  if (t.every((v) => !v[0] && !v[1] && !v[2])) return;
+  const d = img.data;
+  for (let i = 0, n = d.length; i < n; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const w = smoothstep(5, 51, Math.max(r, g, b) - Math.min(r, g, b));
+    if (w <= 0) continue;
+    rgbToHsl(r, g, b);
+    const h = HSL_OUT[0], s = HSL_OUT[1], l = HSL_OUT[2];
+    let k = HUE_BANDS.length - 1;
+    while (HUE_BANDS[k][1] > h) k--;
+    const e = (k + 1) % HUE_BANDS.length;
+    const f = (h - HUE_BANDS[k][1]) / ((e ? HUE_BANDS[e][1] : 360) - HUE_BANDS[k][1]);
+    const ds = (t[k][1] + (t[e][1] - t[k][1]) * f) * w, dl = (t[k][2] + (t[e][2] - t[k][2]) * f) * w * s;
+    hslToRgb(h + (t[k][0] + (t[e][0] - t[k][0]) * f) * w, ds > 0 ? s + (1 - s) * ds : s * (1 + ds), dl > 0 ? l + (1 - l) * dl : l * (1 + dl));
+    d[i] = RGB_OUT[0];
+    d[i + 1] = RGB_OUT[1];
+    d[i + 2] = RGB_OUT[2];
+  }
 }
 
 function recolor(img, p) {
