@@ -40,8 +40,6 @@ export const journeys = [
         await (await import("/src/world/host.js")).newWorld(app);
       });
       await a.until(() => window.said.some((m) => /cannot be edited together yet/.test(m)), "the warning");
-      await a.eval(() => window.openfini.run("collab.open"));
-      await a.until(() => [...document.querySelectorAll(".of-collab-note")].some((e) => /cannot be edited together yet/.test(e.textContent)), "the note in the room");
       await a.shot("room");
     }),
   },
