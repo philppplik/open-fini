@@ -11,6 +11,8 @@ import { applyCharFormat, applyParaFormat } from "../../studios/tools/text.js";
 import { storyFromPlain } from "../../engine/layout/text-model.js";
 import { svgDToPath, linePath } from "../../engine/vector/path.js";
 import { placeSvg, exportRaster } from "../../core/io.js";
+import { measureTexts } from "../../engine/dl.js";
+import { freeSpot } from "../../engine/place/free-spot.js";
 import { Doc } from "../../core/doc.js";
 
 const STUDIOS = ["vector", "pixel", "layout", "code"];
@@ -27,6 +29,31 @@ function parentFor(app, parentId) {
 function placement(parent, x, y) {
   const [lx, ly] = toLocal(parent, x, y);
   return translate(lx, ly);
+}
+
+/** Where new nodes go when the call gives no position: at the usual spot, or beside what is already there. */
+function spotFor(app, a, want, self = null) {
+  if (a.x != null || a.y != null || a.parentId) return { x: a.x ?? want.x, y: a.y ?? want.y };
+  const { w, h, root } = app.page;
+  measureTexts(app.doc, root.children);
+  return freeSpot(want, root.children.filter((n) => n !== self && n.visible !== false).map(boxOf), { area: { x: 0, y: 0, w, h } });
+}
+
+const boxOf = (n) => {
+  try {
+    return pageBounds(n);
+  } catch {
+    return null;
+  }
+};
+
+/** What every tool that adds a layer answers: the id and the real box on the page, so nobody has to guess it. */
+function added(app, n, spot) {
+  const i = nodeInfo(app, n, { maxDepth: 0 });
+  const { w, h } = app.page;
+  const out = Math.round(Math.max(-i.x, -i.y, i.x + i.w - w, i.y + i.h - h));
+  const notes = [spot?.free === false && "No free place on the page: it lies on other layers. Give x and y.", n.type === "text" && out > 1 && `The words leave the page by ${out} px: give a width (w) or a smaller size.`].filter(Boolean);
+  return { id: n.id, type: n.type, name: n.name, x: i.x, y: i.y, w: i.w, h: i.h, ...(notes.length && { note: notes.join(" ") }) };
 }
 
 function shapeNode(type, a) {
@@ -125,7 +152,7 @@ export function designTools(app, ctx) {
       return [{ type: "text", text: `Page “${page.name}” ${Math.round(area.w)}×${Math.round(area.h)} px, shown at ${r.width}×${r.height}.` }, { type: "image", mime: "image/png", data: btoa(bin) }];
     }, { readOnly: true }),
 
-    tool("add_shape", "Adds a rectangle, ellipse, polygon, star or line at page coordinates (x, y = top-left). Returns the new layer id.", {
+    tool("add_shape", "Adds a rectangle, ellipse, polygon, star or line at page coordinates (x, y = top-left; without them it goes to a free place). Returns the id and the box.", {
       type: S.str("Shape type", { enum: ["rect", "ellipse", "polygon", "star", "line"] }),
       x: S.num("Left in page px"), y: S.num("Top in page px"), w: S.num("Width (lines: horizontal extent)"), h: S.num("Height (lines: vertical extent)"),
       x2: S.num("Line end x"), y2: S.num("Line end y"),
@@ -142,14 +169,15 @@ export function designTools(app, ctx) {
         if (a.stroke) n.stroke = defaultStroke(a.stroke, a.strokeWidth ?? 2);
       }
       if (a.type === "line") n.m = placement(parent, n._lineAt[0], n._lineAt[1]);
-      else n.m = placement(parent, a.x ?? 0, a.y ?? 0);
+      const spot = a.type === "line" ? null : spotFor(app, a, { x: 0, y: 0, w: n.w, h: n.h });
+      if (spot) n.m = placement(parent, spot.x, spot.y);
       delete n._lineAt;
       if (a.opacity != null) n.opacity = a.opacity;
       addNodes(app, n, { parent, label: "AI: Add shape" });
-      return { id: n.id, type: n.type, name: n.name };
+      return added(app, n, spot);
     }),
 
-    tool("add_text", "Adds a text layer. Use for headlines, labels and body copy. Width makes it a wrapping text frame; omit width for a single-line label.", {
+    tool("add_text", "Adds a text layer. Use for headlines, labels and body copy. Width makes it a wrapping text frame; omit width for a single-line label. Without x and y it goes to a free place. Returns the id and the real box of the words.", {
       text: S.str("The text (use \\n for new paragraphs)"),
       x: S.num("Left in page px"), y: S.num("Top in page px"), w: S.num("Frame width in px (wraps)", { minimum: 10 }),
       fontFamily: S.str("Font family, e.g. Inter, Georgia"), fontSize: S.num("Size in px", { minimum: 1 }), fontWeight: S.num("100-900", { minimum: 100, maximum: 900 }),
@@ -158,14 +186,25 @@ export function designTools(app, ctx) {
     }, ["text"], (a) => {
       requireDoc(app);
       const parent = parentFor(app, a.parentId);
+      let node;
+      let spot;
       const [lx, ly] = toLocal(parent, a.x ?? 0, a.y ?? 0);
-      const node = addTextNode(app, {
-        text: a.text, x: lx, y: ly, w: a.w ?? null, parent, label: "AI: Add text",
-        defaults: { char: { ...(a.fontFamily && { fontFamily: a.fontFamily }), ...(a.fontSize && { fontSize: a.fontSize }), ...(a.fontWeight && { fontWeight: a.fontWeight }) }, para: { ...(a.align && { align: a.align }), ...(a.lineHeight && { lineHeight: a.lineHeight }) } },
-        fill: a.color ? toPaint(a.color) : undefined,
+      app.doc.tx("AI: Add text", () => {
+        node = addTextNode(app, {
+          text: a.text, x: lx, y: ly, w: a.w ?? null, parent, label: "AI: Add text",
+          defaults: { char: { ...(a.fontFamily && { fontFamily: a.fontFamily }), ...(a.fontSize && { fontSize: a.fontSize }), ...(a.fontWeight && { fontWeight: a.fontWeight }) }, para: { ...(a.align && { align: a.align }), ...(a.lineHeight && { lineHeight: a.lineHeight }) } },
+          fill: a.color ? toPaint(a.color) : undefined,
+        });
+        if (a.name) app.doc.set(node, { name: a.name });
+        // the size of a text is known only now
+        if (a.x == null && a.y == null && !a.parentId) {
+          measureTexts(app.doc, [node]);
+          const b = boxOf(node) || { w: 0, h: 0 };
+          spot = spotFor(app, a, { x: 0, y: 0, w: b.w, h: b.h }, node);
+          if (spot.x || spot.y) app.doc.set(node, { m: placement(parent, spot.x, spot.y) });
+        }
       });
-      if (a.name) app.doc.set(node, { name: a.name });
-      return { id: node.id, name: node.name };
+      return added(app, node, spot);
     }),
 
     tool("add_path", "Adds a vector path from SVG path data (M, L, C, Q, A, Z — absolute or relative). Coordinates are relative to (x, y).", {
@@ -177,9 +216,12 @@ export function designTools(app, ctx) {
       const path = svgDToPath(a.d);
       if (!path.subpaths.length) throw new Error("The path data could not be parsed into any shape.");
       const n = createNode("path", { name: a.name || "Path", path, fill: a.fill === undefined ? solid("#7c6df2") : toPaint(a.fill), stroke: a.stroke ? defaultStroke(a.stroke, a.strokeWidth ?? 2) : null });
-      n.m = placement(parent, a.x ?? 0, a.y ?? 0);
+      const b = pageBounds(n) || { x: 0, y: 0, w: 1, h: 1 };
+      const spot = spotFor(app, a, b);
+      const given = a.x != null || a.y != null || a.parentId;
+      n.m = given ? placement(parent, a.x ?? 0, a.y ?? 0) : placement(parent, spot.x - b.x, spot.y - b.y);
       addNodes(app, n, { parent, label: "AI: Add path" });
-      return { id: n.id };
+      return added(app, n, spot);
     }),
 
     tool("import_svg", "Imports complete SVG markup as an editable group — the best way to draw complex illustrations, icons and logos.", {

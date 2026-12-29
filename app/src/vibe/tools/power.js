@@ -11,6 +11,7 @@
 import { tool, S, paintSummary, nodeText, nodesById, requireDoc } from "./helpers.js";
 import { pageBounds } from "../../core/transform.js";
 import { exportRaster } from "../../core/io.js";
+import { measureTexts } from "../../engine/dl.js";
 import { validateSchema } from "../../ai/agent.js";
 import { explain, prepareCall } from "../../ai/tool-args.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
@@ -41,6 +42,7 @@ function b64(bytes) {
 /** Facts of every layer of a page (flat list and tree). */
 export function pageFacts(app, page, { maxText = 120 } = {}) {
   const doc = app.doc;
+  measureTexts(doc, page.root.children);
   const flat = [];
   const visit = (n, parent, depth, ancestors) => {
     let b = null;
