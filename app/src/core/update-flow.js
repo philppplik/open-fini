@@ -69,7 +69,8 @@ export function createUpdateFlow({ native = null, current = "", policy = "off", 
     return set({ phase: "available", version: update.version, date: update.date || "", notes: update.body || "", checkedAt: now() });
   }
 
-  /** Downloads and verifies the update (the plugin refuses a bad signature). Progress is in state.downloaded / total. */
+  /** Downloads and verifies the update (the plugin refuses a bad signature). Progress is in state.downloaded / total;
+   *  `verifying` is true once everything is here and the signature is being checked. An error keeps how far it came. */
   async function download() {
     if (state.phase !== "available" || !update) return state;
     const meta = info();
@@ -81,11 +82,11 @@ export function createUpdateFlow({ native = null, current = "", policy = "off", 
         if (ev.event === "Started") total = ev.data?.contentLength || 0;
         else if (ev.event === "Progress") downloaded += ev.data?.chunkLength || 0;
         else if (ev.event === "Finished") downloaded = total || downloaded;
-        set({ phase: "downloading", ...meta, downloaded, total });
+        set({ phase: "downloading", ...meta, downloaded, total, verifying: ev.event === "Finished" });
       });
     } catch (err) {
       update = null;
-      return fail(err, meta);
+      return fail(err, { ...meta, downloaded, total });
     }
     return set({ phase: "ready", ...meta, downloaded, total });
   }

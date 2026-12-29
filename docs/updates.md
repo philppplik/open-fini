@@ -1,7 +1,7 @@
 # In-app updates
 
 The desktop app can update itself: **Help ▸ Check for Updates** (and *Settings ▸ About ▸ Check for updates*) shows the new
-version, its date and release notes, then **Download and install** with a progress bar, then **Restart now** or **Later**.
+version, its date and release notes, then **Download and install** with its progress, then **Restart now** or **Later**.
 It uses the official Tauri v2 updater plugin. Release builds carry the signing key since 1.4.0-beta.3. Builds without it
 (older versions, forks) point to the release page; nothing breaks and no error is shown.
 
@@ -22,6 +22,11 @@ The flow is a small state machine (`app/src/core/update-flow.js`, tested with a 
 existing setting: automatic checks off (default), on (a quiet toast, at most once a day, at start-up) and, with
 *Download updates in the background*, the update is also downloaded and verified. Nothing is ever installed or restarted
 without the user choosing *Restart now*. Offline mode blocks the check; a network failure shows "could not reach github.com".
+
+The progress is a drawing: one line through the studios that ends in the OpenFini mark (`app/src/ui/line-drawing.js`, loaded with
+the dialog only). The line and the percentage are the downloaded bytes. The mark fills when the signature is checked too. After a
+failed download the line stops with a red cross, and the dialog says that the installed version keeps working and offers another try or the release page.
+The Windows setup draws the same line ([installer.md](installer.md)).
 
 ### Where updating is not offered
 

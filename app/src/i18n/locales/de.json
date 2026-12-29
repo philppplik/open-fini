@@ -4753,6 +4753,8 @@
   "Check for Updates…": "Nach Updates suchen…",
   "Checking for updates…": "Suche nach Updates…",
   "Download and install": "Herunterladen und installieren",
+  "Checking that the update really comes from OpenFini…": "Prüfe, ob das Update wirklich von OpenFini stammt…",
+  "Your version {current} keeps working.": "Deine Version {current} funktioniert weiter.",
   "Download progress": "Download-Fortschritt",
   "Download updates in the background": "Updates im Hintergrund herunterladen",
   "Downloading version {version}…": "Lade Version {version} herunter…",
