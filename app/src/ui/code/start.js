@@ -3,6 +3,7 @@ import { h } from "../../core/util.js";
 import { TEMPLATES, STARTERS, STARTER_CATEGORIES, loadStarter, isTextPath } from "../../engine/web/index.js";
 import { t as tr, N_ } from "../../i18n/index.js"; // `t` names templates in this file
 import { Doc } from "../../core/doc.js";
+import { textOf } from "../../core/text-encoding.js";
 import { ensureWeb } from "../../core/web.js";
 import { openDialog } from "../dialogs.js";
 import { iconEl } from "../toolbox.js";
@@ -68,7 +69,7 @@ async function filesFromPicked(files, directory) {
   const out = {};
   for (const e of entries) {
     const bytes = new Uint8Array(await e.file.arrayBuffer());
-    out[e.path] = isTextPath(e.path) ? new TextDecoder().decode(bytes) : bytes;
+    out[e.path] = isTextPath(e.path) ? textOf(bytes) : bytes;
   }
   return out;
 }

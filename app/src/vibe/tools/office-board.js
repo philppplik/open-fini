@@ -1,7 +1,7 @@
 // Vibe tools of the Whiteboard app (Office Suite kind "board", docs/office-board.md ▸ Vibe). Static tools that check
 // the active document's kind at run time; every change is one undoable commitOffice step ("Vibe: …"). The model and
 // its pure operations live in office/board/model.js; the implementation is loaded on first use.
-import { tool, S } from "./helpers.js";
+import { tool, S, withPlainText } from "./helpers.js";
 
 const COLORS = "CSS hex color, e.g. #1e1e1e";
 const ids = (d) => ({ type: "array", items: { type: "string" }, description: d, minItems: 1 });
@@ -34,7 +34,7 @@ const style = (a) => {
 };
 
 export function officeBoardTools(app) {
-  return [
+  return withPlainText([
     tool("board_describe", "Describes the active whiteboard: pages, element counts and every element (id, type, page, x, y, w, h, text, connector from/to, group, frame), plus the current page and selection. Call it before editing.", {
       page: S.str("Only this page id (default: all pages)"),
       limit: S.num("Maximum number of elements to list (default 200)"),
@@ -416,5 +416,9 @@ export function officeBoardTools(app) {
       const th = c.addThread(doc, anchor, a.text, { nick: "Vibe (AI)", color: "#7c6df2", ai: true });
       return { added: th.id, target: C.describeBoardAnchor(anchor, model()), shared: !!app.collab?.session && app.collab.session.state === "open" };
     }, { needsApproval: (a) => (app.collab?.session?.state === "open" ? `Add the comment “${String(a.text).slice(0, 80)}” (it is shared with the room)?` : false) }),
-  ];
+  ], {
+    board_add_shape: { text: "lines" }, board_add_sticky: { text: "lines" }, board_add_text: { text: "lines" }, board_add_connector: { label: "cell" },
+    board_update: { text: "lines" }, board_add_table: { rows: "cell" }, board_edit_table: { rows: "cell", cells: "cell" },
+    board_add_diagram: { title: "cell", items: "cell" }, board_add_comment: { text: "lines" },
+  });
 }

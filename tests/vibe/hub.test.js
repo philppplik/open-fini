@@ -194,3 +194,22 @@ test("attachments are listed and offered to the model", async () => {
   assert.equal(r.opened, false, "honest result when no document was opened");
   await assert.rejects(tools.find((t) => t.name === "open_attachment").run({ name: "zzz" }), /No attachment matches. Attached: 1\. notes\.md/);
 });
+
+test("retry or edit and resend: answers are dropped only when the message is really sent", async () => {
+  const hub = new VibeHub(fakeApp());
+  const a = hub.active;
+  await a.send("hello");
+  const before = a.chat.messages.slice();
+  assert.ok(before.length >= 2);
+  const max = vibeStore.settings.maxChats;
+  hub.assertCanStart = () => {
+    throw new Error("4 chats are already running");
+  };
+  await assert.rejects(a.send("hello again", [], []), /already running/);
+  assert.deepEqual(a.chat.messages, before, "a request that cannot start loses nothing");
+  delete hub.assertCanStart;
+  assert.equal(vibeStore.settings.maxChats, max);
+  await a.send("hello again", [], []);
+  assert.equal(a.chat.messages[0].content, "hello again");
+  assert.equal(a.chat.messages.filter((m) => m.content === "hello").length, 0);
+});

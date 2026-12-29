@@ -8,7 +8,7 @@
 //
 // Results are list boxes, one per source: arrow keys move through all of them, the marked result is described below
 // with its license, and Enter places it. Pictures are drawn from the cleaned SVG (svg.js) as image data, never as markup.
-import { h, debounce } from "../core/util.js";
+import { h, debounce, kids } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { showContextMenu } from "../ui/menus.js";
 import { openLink } from "../ui/links.js";
@@ -257,12 +257,12 @@ export function createAssetPanel(app, { own = null } = {}) {
     const kind = c ? licenseInfo(c.license).kind : "";
     const href = c && (c.licenseUrl || licenseInfo(c.license).url);
     const ext = (label, url) => (url ? h("button.of-assets__link", { type: "button", title: url, onClick: () => openLink(url, { app }) }, label) : h("span", label));
-    detail.replaceChildren(
+    detail.replaceChildren(...kids(
       h("strong.of-assets__name", o._item.name),
       h("sl-button", { size: "small", variant: "primary", onClick: () => place(o._item) }, t("Place")),
       c ? h("span.of-assets__by", ext(c.set || t("Unknown set"), c.url), c.author && c.author !== c.set ? ` · ${c.author}` : "") : h("span.of-assets__by", t("In this document")),
       c ? h("span.of-assets__license", { class: `is-${kind}` }, ext(licenseLabel(c), href), h("span", t(LICENSE_HINTS[kind]))) : null,
-    );
+    ));
     if (!pointer) return showDetail();
     // after a click the details wait a moment, so they never slide under the second click of a double click
     setTimeout(() => {

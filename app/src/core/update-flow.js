@@ -2,7 +2,7 @@
 // (an object with check(), relaunch(), installKind()); everything is injected, so the tests use a fake.
 //
 // Phases: idle, checking, current, available, downloading, ready, installing, error, blocked, manual, web.
-//   error.kind: "signature" | "offline" | "failed"     manual.reason: "package" | "portable" | "unconfigured"
+//   error.kind: "signature" | "offline" | "failed"     manual.reason: "package" | "portable" | "unconfigured" | "no-manifest"
 // Nothing is installed without the user: `download()` and `install()` are separate steps (the auto-download policy
 // only runs `download()`); `install()` saves the work first and is the only step that may close the app.
 
@@ -22,6 +22,12 @@ export function classifyError(err) {
 /** True when the plugin is missing or not set up (no public key in this build): the UI falls back to the release page. */
 export function isUnconfigured(err) {
   return /not allowed|not found|unknown (plugin|command)|not (registered|configured)|endpoints|missing field|is not a function|undefined/i.test(String(err?.message ?? err ?? ""));
+}
+
+/** True when GitHub answered, but the latest stable release has no latest.json (it was built without the update key, or
+ *  this is a pre-release and the stable release is older): the release list decides, it is not a failure. */
+export function hasNoManifest(err) {
+  return /valid release JSON/i.test(String(err?.message ?? err ?? ""));
 }
 
 export function createUpdateFlow({ native = null, current = "", policy = "off", saveWork = async () => {}, canCheck = () => true, now = Date.now } = {}) {
@@ -56,6 +62,7 @@ export function createUpdateFlow({ native = null, current = "", policy = "off", 
       update = await native.check();
     } catch (err) {
       if (isUnconfigured(err)) return set({ phase: "manual", reason: "unconfigured" });
+      if (hasNoManifest(err)) return set({ phase: "manual", reason: "no-manifest" });
       return set({ phase: "error", error: { kind: classifyError(err), message: String(err?.message ?? err) }, checkedAt: now() });
     }
     if (!update) return set({ phase: "current", checkedAt: now() });

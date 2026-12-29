@@ -4,7 +4,7 @@ import { parseVersion, validRange, hostSatisfies } from "./semver.js";
 
 export const MANIFEST_FILE = "openfini-extension.json";
 export const API_VERSION = 1;
-export const STUDIO_IDS = ["vector", "pixel", "layout", "code", "vibe"];
+export const STUDIO_IDS = ["vector", "pixel", "layout", "code", "vibe", "office", "scene", "proto", "world"];
 export const MENU_NAMES = ["File", "Edit", "Layer", "Arrange", "Shape", "Select", "Filter", "Text", "Document", "View", "Insert", "Go", "Studio", "Help", "context:canvas", "context:code", "context:explorer", "context:layers", "context:text"];
 export const FLAG_PERMISSIONS = ["document.read", "document.write", "ui", "storage", "files", "export", "vibe", "commands", "assets"];
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,30}\.[a-z0-9][a-z0-9-]{1,40}$/;
@@ -15,7 +15,7 @@ const ICON_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const VAR_RE = /^--(of|sl)-[a-z0-9-]{1,60}$/;
 const VALUE_RE = /^(?!.*(url\(|@import|expression|javascript:))[#a-zA-Z0-9\s.,%()/_+*-]{1,200}$/;
 const KEY_RE = /^(?:(?:Mod|Alt|Shift)\+)*(?:[A-Z0-9]|F\d{1,2}|Enter|Escape|Tab|Space|Backspace|Delete|Arrow(?:Up|Down|Left|Right)|[\[\]\\;'",./=+-])$/;
-const ACTIVATION = /^(onStartup|onAssets|onStudio:(vector|pixel|layout|code|vibe)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$/;
+const ACTIVATION = /^(onStartup|onAssets|onStudio:(vector|pixel|layout|code|vibe|office|scene|proto|world)|onCommand:[A-Za-z][A-Za-z0-9._-]{0,63}|onFileType:[a-z0-9]{1,10})$/;
 const LIMITS = { commands: 100, menus: 100, keybindings: 100, panels: 10, themes: 20, templates: 50, importers: 20, exporters: 20, vibeTools: 20, vibeSkills: 20, snippets: 300, settings: 40 };
 
 /** Normalizes an origin pattern ("https://api.example.com", "https://*.example.com", "http://localhost:8080") or null. */
@@ -104,7 +104,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
     r.err("manifest", "must be a JSON object");
     return { ok: false, errors: r.errors, warnings: r.warnings, manifest: null };
   }
-  const KNOWN = ["$schema", "id", "name", "version", "description", "publisher", "icon", "engines", "main", "activationEvents", "permissions", "contributes", "homepage", "license", "repository", "keywords"];
+  const KNOWN = ["$schema", "id", "name", "version", "description", "publisher", "icon", "preview", "engines", "main", "activationEvents", "permissions", "contributes", "homepage", "license", "repository", "keywords"];
   for (const k of Object.keys(raw)) if (!KNOWN.includes(k)) r.warn(k, "is not a known manifest field and is ignored");
 
   const id = str(r, "id", raw.id, { max: 72, re: ID_RE, reHint: "must look like publisher.name (lowercase letters, digits and “-”, e.g. acme.grid-tools)" });
@@ -124,6 +124,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
     if (typeof raw.icon === "string" && ICON_NAME.test(raw.icon)) icon = raw.icon;
     else icon = pathStr(r, "icon", raw.icon, /\.(png|svg|webp)$/i);
   }
+  const preview = raw.preview === undefined ? undefined : pathStr(r, "preview", raw.preview, /\.(png|svg|webp)$/i);
   const main = raw.main === undefined ? undefined : pathStr(r, "main", raw.main, /\.js$/i);
 
   // permissions
@@ -195,7 +196,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
     const title = str(r, `${p}.title`, x.title, { max: 30 });
     const html = pathStr(r, `${p}.html`, x.html, /\.html?$/i);
     const st = studios(r, `${p}.studios`, x.studios) || ["vector", "pixel", "layout", "code"];
-    if (st.includes("vibe")) r.err(`${p}.studios`, "Vibe Studio has no dock; panels can live in vector, pixel, layout and code");
+    if (st.includes("vibe")) r.err(`${p}.studios`, "Vibe Studio has no dock; panels can live in every other studio");
     if (x.location !== undefined && !["top", "bottom"].includes(x.location)) r.err(`${p}.location`, 'must be "top" or "bottom"');
     if (pid && title && html) panels.push({ id: pid, title, html, icon: x.icon === undefined ? "puzzle" : str(r, `${p}.icon`, x.icon, { max: 41, re: ICON_NAME }), studios: st.filter((s) => s !== "vibe"), location: x.location });
   }
@@ -361,7 +362,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
   const manifest = r.errors.length
     ? null
     : {
-        id, name, version, description, publisher: id.split(".")[0], icon, engines: { openfini: engine }, main, activationEvents, permissions,
+        id, name, version, description, publisher: id.split(".")[0], icon, preview, engines: { openfini: engine }, main, activationEvents, permissions,
         homepage: typeof raw.homepage === "string" && /^https:\/\//.test(raw.homepage) ? raw.homepage.slice(0, 200) : undefined,
         license: typeof raw.license === "string" ? raw.license.slice(0, 40) : undefined,
         contributes: { commands, menus, keybindings, panels, themes, templates, importers, exporters, vibeTools, vibeSkills, settings, snippets },
@@ -374,6 +375,7 @@ export function referencedFiles(m) {
   const out = [];
   if (m.main) out.push(m.main);
   if (m.icon && /[./]/.test(m.icon)) out.push(m.icon);
+  if (m.preview) out.push(m.preview);
   for (const p of m.contributes.panels) out.push(p.html);
   for (const s of m.contributes.vibeSkills) if (s.file) out.push(s.file);
   for (const t of m.contributes.templates) if (t.files) out.push(...Object.values(t.files));
@@ -386,19 +388,28 @@ export function checkPackageFiles(m, paths) {
   return referencedFiles(m).filter((f) => !have.has(f)).map((f) => `The manifest refers to “${f}”, but the package has no such file.`);
 }
 
-/** One-line human summary of a permission for the consent dialog. */
+const N_ = (text) => text; // marks texts for the translation catalog; this module runs without the i18n runtime
+
+const PERMISSION_TEXT = {
+  "document.read": { icon: "eye", label: N_("See your document"), risk: "medium", text: N_("Reads the layers, pages, selection and files of the document that is open.") },
+  "document.write": { icon: "pencil", label: N_("Change your document"), risk: "high", text: N_("Adds, changes and deletes content of the open document. You can undo every step.") },
+  ui: { icon: "chat-left-text", label: N_("Show messages and panels"), risk: "low", text: N_("Shows notices, asks you questions, opens its own panels and switches studios.") },
+  storage: { icon: "save2", label: N_("Remember its own data"), risk: "low", text: N_("Keeps up to 1 MB on this device, separate from everything else.") },
+  files: { icon: "folder2-open", label: N_("Open and save files you choose"), risk: "medium", text: N_("Sees only a file you pick and saves only where you say, in the usual dialog.") },
+  export: { icon: "image", label: N_("Make pictures of your pages"), risk: "medium", text: N_("Turns pages and layers into pictures. Saving them needs the permission for files.") },
+  vibe: { icon: "stars", label: N_("Help the assistant"), risk: "medium", text: N_("Gives the assistant additional tools and instructions. The assistant asks you before it uses such a tool.") },
+  commands: { icon: "terminal", label: N_("Use every menu command"), risk: "high", text: N_("Runs any command of OpenFini, for example save, close or export.") },
+  assets: { icon: "collection", label: N_("Offer assets"), risk: "low", text: N_("Adds a source to the Assets panel. It gets the words you search for there, not your document.") },
+};
+
+/** A command title without the name of its extension in front ("Palette Pro: Check Contrast" under "Palette Pro"). */
+export const shortTitle = (title, name) => (title.startsWith(`${name}: `) ? title.slice(name.length + 2) : title);
+
+/**
+ * A permission in plain words. `label` and `text` are translation keys with the placeholders in `params`.
+ * @returns {{ icon: string, label: string, text: string, risk: "low"|"medium"|"high", params?: object }}
+ */
 export function describePermission(p) {
-  if (p.startsWith("network:")) return { label: `Connect to ${p.slice(8)}`, risk: "high", text: `Can send and receive data from ${p.slice(8)} (only that address, and only while network access is not blocked in Settings).` };
-  const T = {
-    "document.read": { label: "Read your document", risk: "medium", text: "Can see layers, selection, pages and website files of the open document." },
-    "document.write": { label: "Change your document", risk: "high", text: "Can add, edit and delete layers and files through the same tools the Vibe assistant uses. Every change is one undo step." },
-    ui: { label: "Show messages and dialogs", risk: "low", text: "Can show notices, ask you questions, open its panels and switch studios." },
-    storage: { label: "Store its own data", risk: "low", text: "Keeps a small private store on this device (up to 1 MB)." },
-    files: { label: "Open and save files", risk: "medium", text: "Can ask you to pick files to read or choose where to save a file. It never gets access without your dialog." },
-    export: { label: "Render exports", risk: "medium", text: "Can render pages and layers of the open document to PNG, JPEG, WebP or SVG data (it still needs the Save permission to write files)." },
-    vibe: { label: "Extend the Vibe assistant", risk: "medium", text: "Can add tools and skills to Vibe Studio. Its tools always ask for your approval before running." },
-    commands: { label: "Run other commands", risk: "high", text: "Can run any OpenFini menu command, for example save, close or export." },
-    assets: { label: "Add a source to the Assets panel", risk: "low", text: "Can offer icons in the Assets panel. It gets the words you search for there, not your document." },
-  };
-  return { label: T[p]?.label || p, risk: T[p]?.risk || "high", text: T[p]?.text || "" };
+  if (p.startsWith("network:")) return { icon: "globe2", label: N_("Connect to {address}"), risk: "high", text: N_("Sends and receives data at this address only, never while offline mode is on."), params: { address: p.slice(8).replace(/^https:\/\//, "") } };
+  return PERMISSION_TEXT[p] || { icon: "question-circle", label: p, risk: "high", text: "" };
 }

@@ -245,6 +245,12 @@ A tool key is a single letter pressed while the canvas has focus. Several tools 
 | --- | --- | --- | --- |
 | Convert to Curves | `Mod+Enter` |  | `shape.convert` |
 
+### Voice
+
+| Command | Shortcut | Alternative | Id |
+| --- | --- | --- | --- |
+| Talk to OpenFini | `Mod+Alt+V` |  | `voice.talk` |
+
 ## Not in the registry
 
 Studio switching (`Alt+1` to `Alt+5`, following the order of the studios in the header) is derived from the studio registry at run time, not from a command table. Some keys belong to the code editor (CodeMirror) or to text editing and are not commands. They are listed on [[Code Studio]] and [[Office Studio]].

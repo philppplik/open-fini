@@ -51,6 +51,14 @@ export function accumulate(sum, frame, flipY, width, height) {
   return sum;
 }
 
+/**
+ * Tells three.js that a new moment begins. It redraws shadow maps and reads lights once per screen refresh; frames
+ * rendered faster than that (or in a hidden window, which has no refresh) would keep the shadows of the frame before.
+ */
+export function newMoment(renderer) {
+  renderer._nodes?.nodeFrame?.update(); // not public; tests/world/render/boundary.test.js checks that three.js has it
+}
+
 const MAX_SIDE = 8192;
 
 /**
@@ -67,6 +75,7 @@ export async function capture(THREE, renderer, scene, camera, o = {}) {
   const samples = Math.max(1, Math.min(4096, Math.floor(o.samples || 64)));
   const passes = new Set(o.passes || ["beauty"]);
   const flipY = !!renderer.backend?.isWebGLBackend;
+  newMoment(renderer);
   const target = new THREE.RenderTarget(width, height, { type: THREE.FloatType, depthBuffer: true, samples: 0 });
   const saved = { tone: renderer.toneMapping, target: renderer.getRenderTarget(), bg: scene.background, override: scene.overrideMaterial, view: camera.view ? { ...camera.view } : null };
   const restoreView = () => {

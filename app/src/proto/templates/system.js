@@ -10,6 +10,9 @@
 //   palette(brand, neutral) → { light: { token: hex }, dark: { token: hex } }   the color tokens (tested)
 //   icon(name, { size?, color? }) → a vector layer spec (ICONS: original 24 px stroke icons)
 //   contrast(a, b) → WCAG 2 contrast ratio of two hex colors
+import { createResolver } from "../../engine/proto/resolve.js";
+import { layout } from "../../engine/proto/layout.js";
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Hex to { h, s, l } (degrees, 0..100, 0..100). */
@@ -30,6 +33,13 @@ export function toHsl(hex) {
     h *= 60;
   }
   return { h, s: s * 100, l: l * 100 };
+}
+
+/** The lower edge of a top-level layer (laid out). */
+export function bottomOf(model, id) {
+  const r = createResolver(model).tree(id);
+  const y = model.nodes[id].y;
+  return (typeof y === "number" ? y : 0) + ((r && layout(r, { origin: true }).boxes.get(r.key)?.h) || 0);
 }
 
 /** { h, s, l } to #rrggbb. */
@@ -233,9 +243,8 @@ export function designSystem(b, o = {}) {
   out.page = page;
   let y = 0;
   const place = (id) => {
-    const n = b.model.nodes[id];
     b.op({ op: "node.update", id, set: { x: 0, y } });
-    y += estimateHeight(n) + 80;
+    y = Math.ceil(bottomOf(b.model, id) + 80);
   };
   if (want.has("Button")) {
     const list = [];
@@ -368,9 +377,3 @@ export function designSystem(b, o = {}) {
   return out;
 }
 
-/** A rough height of a top-level component or set for stacking them on the Components page. */
-function estimateHeight(n) {
-  if (n?.h?.mode === "fixed") return n.h.value;
-  if (n?.type === "componentSet") return 360;
-  return 200;
-}

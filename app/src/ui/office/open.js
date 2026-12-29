@@ -84,7 +84,7 @@ export async function openOfficeFile(app, file) {
     if (hit.format.write) doc.source = { name: file.name, ...(file.path ? { path: file.path } : {}), ...(file.handle ? { handle: file.handle } : {}), format: ext, kind: "office", officeKind: hit.app.kind, officeId: hit.format.id, lossy: !!hit.format.lossy, ...(res.traits ? { traits: res.traits } : {}) };
   }
   if (!asNew) addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r)).catch(() => {});
-  if (report.attention) app.toast(t("Opened {name}: {summary}.", { name: file.name, summary: report.summary() }), "primary", 6000, { label: t("Details"), run: () => import("../import-dialogs.js").then((m) => m.showImportReport(report, app)) });
+  if (report.attention) app.toast(t("Opened {name}: {summary}.", { name: file.name, summary: report.localSummary() }), "primary", 6000, { label: t("Details"), run: () => import("../import-dialogs.js").then((m) => m.showImportReport(report, app)) });
   return doc;
 }
 

@@ -1,0 +1,44 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.mockup-frames",
+  "name": "Mockup Maker",
+  "version": "1.0.0",
+  "description": "Shows your design on a phone, tablet, laptop or monitor, in a browser window or in a picture frame.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "mockup",
+    "device",
+    "phone",
+    "presentation",
+    "frame"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "document.write",
+    "export",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Mockup Maker",
+        "icon": "phone",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

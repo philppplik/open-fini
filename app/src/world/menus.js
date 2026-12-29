@@ -41,7 +41,8 @@ export const WORLD_MENU_ITEMS = [
     items: [
       "world.anim.play", "world.anim.key", { label: "Set Key For", items: ["world.anim.key.location", "world.anim.key.rotation", "world.anim.key.scale"] }, "world.anim.auto", "world.anim.nextKey", "world.anim.prevKey", "-",
       "world.anim.turntable", "world.anim.orbit", "world.anim.dolly", "world.anim.followPath", "world.anim.lookAt", "-",
-      "world.anim.cut", "world.anim.marker", "-", "world.anim.clear", "-", "world.anim.timeline",
+      "world.anim.cut", "world.anim.marker", "-", "world.anim.clear", "-", "world.anim.timeline", "-",
+      "world.send.scene", { label: "Send To", items: ["world.send.new", "world.send.copy", "world.send.pixel"] }, "world.render.video", "world.render.still",
     ],
   },
   {

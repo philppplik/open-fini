@@ -229,56 +229,111 @@ export function gaussianTable(seed) {
   return t;
 }
 
+const step32 = (s) => {
+  s ^= s << 13;
+  s ^= s >>> 17;
+  return s ^ (s << 5);
+};
+/** The generator is linear over bits, so n steps are one 32 × 32 bit matrix (its columns). */
+const applyBits = (m, v) => {
+  let r = 0;
+  for (let i = 0; v; i++, v >>>= 1) if (v & 1) r ^= m[i];
+  return r;
+};
+function stepsMatrix(n) {
+  let p = Int32Array.from({ length: 32 }, (_, i) => step32(1 << i));
+  let r = Int32Array.from({ length: 32 }, (_, i) => 1 << i);
+  for (; n > 0; n = Math.floor(n / 2)) {
+    if (n % 2) r = r.map((c) => applyBits(p, c));
+    p = p.map((c) => applyBits(p, c));
+  }
+  return r;
+}
+
 /**
- * Adds seeded noise. The same seed on the same image always yields identical output.
+ * Adds seeded noise. The grain belongs to the page: one grain is one page pixel at every zoom, the same part of the page
+ * has the same grain wherever the view is scrolled to, and zoomed out several grains average in one pixel. At 100 % the
+ * numbers are the ones of one sequence over the whole page, row by row.
  * @param {{width:number,height:number,data:Uint8ClampedArray}} img modified in place
  * @param {number} amount 0..100 (100 = standard deviation of about 60 levels)
  * @param {boolean} gaussian gaussian (true) or uniform (false) distribution
  * @param {boolean} mono same noise on all channels (true) or independent per channel
  * @param {number} seed integer seed
+ * @param {{scale?:number, x?:number, y?:number, w?:number}} [at] zoom, where the image starts on the page (px of the
+ *   image) and the width of the page (page px)
  * @returns {typeof img}
  */
-export function noiseAdd(img, amount, gaussian, mono, seed) {
+export function noiseAdd(img, amount, gaussian, mono, seed, { scale = 1, x: ox = 0, y: oy = 0, w } = {}) {
   const sigma = (amount / 100) * 60;
   if (!(sigma > 0)) return img;
-  const amp = sigma * 1.7320508;
+  const W = img.width;
+  const H = img.height;
+  const cols = Math.max(1, Math.round(w || W / scale));
   const table = gaussian ? gaussianTable(seed) : null;
   let s = (Math.imul(seed | 0, 2654435761) ^ 0x2545f491) | 0;
   if (s === 0) s = 0x1234567;
   const d = img.data;
-  const n = d.length;
-  for (let j = 0; j < n; j += 4) {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    const u = s;
-    let u2 = 0;
-    if (!mono) {
-      s ^= s << 13;
-      s ^= s >>> 17;
-      s ^= s << 5;
-      u2 = s;
+  // zoomed out: n × n grains per pixel; from 25 % down only 4 × 4 of them, weakened as if all were averaged
+  const all = Math.max(1, Math.round(1 / scale));
+  const n = Math.min(4, all);
+  const k = (gaussian ? sigma : (sigma * 1.7320508) / 32768) / (n * n) / (all / n);
+  const cell = (p, o, i) => (n === 1 ? Math.floor((p + 0.5 + o) / scale + 1e-6) : Math.round((p + o) / scale) + Math.floor((i * all) / n));
+  // grains left of and above the page (bleed) come from its far side
+  const wrap = (c) => ((c % cols) + cols) % cols;
+  const at = new Int32Array(W * n);
+  let last = 0;
+  for (let x = 0; x < W; x++) for (let i = 0; i < n; i++) last = Math.max(last, (at[x * n + i] = wrap(cell(x, ox, i))));
+  const grains = new Float64Array((last + 1) * 3);
+  const sum = new Float64Array(W * 3);
+  const jumps = [stepsMatrix(cols * (mono ? 1 : 2))]; // 1, 2, 4 … rows
+  const above = cell(0, oy, 0) < 0 ? 1 << 20 : 0;
+  let row = 0; // `s` is the state before this row
+  let shown = -1;
+  const load = (r) => {
+    for (let b = 0, m = r - row; m; b++, m >>= 1) {
+      jumps[b] ||= jumps[b - 1].map((c) => applyBits(jumps[b - 1], c));
+      if (m & 1) s = applyBits(jumps[b], s);
     }
-    if (d[j + 3] === 0) continue;
-    let nr, ng, nb;
-    if (gaussian) {
-      nr = table[u & 0x7fff] * sigma;
-      if (mono) ng = nb = nr;
-      else {
-        ng = table[(u >>> 15) & 0x7fff] * sigma;
-        nb = table[u2 & 0x7fff] * sigma;
-      }
-    } else {
-      nr = (((u & 0xffff) - 32768) / 32768) * amp;
-      if (mono) ng = nb = nr;
-      else {
-        ng = ((((u >>> 16) & 0xffff) - 32768) / 32768) * amp;
-        nb = (((u2 & 0xffff) - 32768) / 32768) * amp;
+    row = r;
+    let u = s;
+    for (let c = 0, g = 0; c <= last; c++, g += 3) {
+      u = step32(u);
+      const a = u;
+      if (!mono) u = step32(u);
+      if (gaussian) {
+        grains[g] = table[a & 0x7fff];
+        grains[g + 1] = table[(a >>> 15) & 0x7fff];
+        grains[g + 2] = table[u & 0x7fff];
+      } else {
+        grains[g] = (a & 0xffff) - 32768;
+        grains[g + 1] = ((a >>> 16) & 0xffff) - 32768;
+        grains[g + 2] = (u & 0xffff) - 32768;
       }
     }
-    d[j] += nr;
-    d[j + 1] += ng;
-    d[j + 2] += nb;
+  };
+  for (let y = 0; y < H; y++) {
+    const first = cell(y, oy, 0) + above;
+    if (first !== shown) {
+      sum.fill(0);
+      for (let i = 0; i < n; i++) {
+        load(cell(y, oy, i) + above);
+        for (let x = 0, q = 0, a = 0; x < W; x++, q += 3) {
+          for (let e = a + n; a < e; a++) {
+            const g = at[a] * 3;
+            sum[q] += grains[g];
+            sum[q + 1] += grains[g + 1];
+            sum[q + 2] += grains[g + 2];
+          }
+        }
+      }
+      shown = first;
+    }
+    for (let x = 0, q = 0, j = y * W * 4; x < W; x++, q += 3, j += 4) {
+      if (d[j + 3] === 0) continue;
+      d[j] += sum[q] * k;
+      d[j + 1] += sum[mono ? q : q + 1] * k;
+      d[j + 2] += sum[mono ? q : q + 2] * k;
+    }
   }
   return img;
 }

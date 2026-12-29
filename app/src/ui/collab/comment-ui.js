@@ -173,13 +173,27 @@ export function installCommentUI(app, c) {
   }
 
   function place(el, at, anchorRect) {
-    document.body.append(el);
+    // in a text document the card is part of the scrolled page, like its pin
+    const layer = document.querySelector(".of-cmarks.is-inpage");
+    const page = app.studio === "office" && layer?.isConnected ? layer : null;
+    (page ? page.parentNode : document.body).append(el); // beside the marks, which are redrawn
+    const view = page ? app.officeUI.scroller.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     const r = el.getBoundingClientRect();
     const x = anchorRect ? anchorRect.right : at?.x ?? innerWidth / 2;
     const y = anchorRect ? anchorRect.top : at?.y ?? innerHeight / 3;
-    const p = popoverPosition({ x, y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight });
-    el.style.left = `${p.left}px`;
-    el.style.top = `${p.top}px`;
+    const p = popoverPosition({ x: x - view.left, y: y - view.top, w: r.width, h: r.height, vw: page ? app.officeUI.scroller.clientWidth : view.width, vh: view.height });
+    const o = page ? page.getBoundingClientRect() : { left: 0, top: 0 };
+    el.style.left = `${p.left + view.left - o.left}px`;
+    el.style.top = `${p.top + view.top - o.top}px`;
+  }
+
+  /** The editor below scrolled: a card over the window moves with its pin (in a text document it scrolls by itself). */
+  function follow() {
+    if (pop?.kind !== "thread" || pop.el.closest(".of-oed")) return;
+    const pin = document.querySelector(`.of-cpin[data-thread="${CSS.escape(pop.id)}"]`)?.getBoundingClientRect();
+    if (!pin) return;
+    if (pop.pin) for (const [side, d] of [["left", pin.left - pop.pin.left], ["top", pin.top - pop.pin.top]]) pop.el.style[side] = `${parseFloat(pop.el.style[side]) + d}px`;
+    pop.pin = pin;
   }
 
   function popoverShell(label, ...kids) {
@@ -331,7 +345,8 @@ export function installCommentUI(app, c) {
     }
     renderThread(th);
     const pin = document.querySelector(`.of-cpin[data-thread="${CSS.escape(id)}"]`);
-    place(el, at || lastPointer, pin?.getBoundingClientRect());
+    pop.pin = pin?.getBoundingClientRect();
+    place(el, at || lastPointer, pop.pin);
     app.requestOverlay();
     if (focus && !hover) el.querySelector("textarea")?.focus();
   }
@@ -608,6 +623,7 @@ export function installCommentUI(app, c) {
     composeFor,
     compose,
     openThread,
+    follow,
     closePopover,
     step,
     makePin,

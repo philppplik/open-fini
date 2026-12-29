@@ -18,7 +18,7 @@ const RESET = `:host{all:initial;position:absolute;left:0;top:0;display:block;ov
 div,span,svg{box-sizing:border-box;margin:0}
 div{display:block}
 span{white-space:inherit}
-svg{display:block;overflow:visible;width:100%;height:100%}`;
+svg{display:block;overflow:visible;width:100%;height:100%;min-width:1px;min-height:1px}`;
 
 /**
  * @param {Document} doc the document the screen will live in

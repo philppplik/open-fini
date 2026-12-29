@@ -265,3 +265,16 @@ test("copy and paste: new ids, structure kept, valid, one undo step", () => {
   assert.equal(children(m3, "nG").at(-1), r2.ids[0]);
   assert.equal(E.pasteNodes(m, { kind: "x" }, { page: PAGE }), null);
 });
+
+test("reparent out of a turned frame keeps the place, the angle and a filled size", () => {
+  let m = design();
+  m = run(m, { op: "node.update", id: "nF", set: { rot: 90 } });
+  // nL (20 × 20) sits near the top left of nF (200 × 100 at 0, 0), so on the canvas near its top right
+  const turned = { x: 120, y: -40, w: 20, h: 20, rot: 90, rw: 20, rh: 20 };
+  const out = run(m, E.reparent(m, ["nL"], null, {}, () => turned));
+  assert.deepEqual([out.nodes.nL.x, out.nodes.nL.y, out.nodes.nL.rot], [120, -40, 90]);
+  const frame = { x: 50, y: -50, w: 100, h: 200, rot: 90, rw: 200, rh: 100 };
+  const back = run(out, E.reparent(out, ["nL"], "nF", {}, (id) => (id === "nF" ? frame : turned)));
+  assert.deepEqual([back.nodes.nL.x, back.nodes.nL.y, back.nodes.nL.rot ?? 0], [10, 10, 0]);
+  assert.deepEqual(E.keepSize({ type: "rect", w: { mode: "fill" }, h: { mode: "fixed", value: 5 } }, { w: 33, h: 5 }), { w: { mode: "fixed", value: 33 } });
+});

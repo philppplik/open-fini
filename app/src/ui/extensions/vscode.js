@@ -7,7 +7,7 @@
 //   renderVscodeTab(app, container)  draws the tab into `container`; returns { refresh, dispose }
 //   installVsixFile(app, {name, bytes})   install flow for a .vsix handed over by the OS or a drop (consent first)
 //   pickAndInstallVsix(app)          file picker flow
-import { h, empty, optVal, optDecode } from "../../core/util.js";
+import { h, empty, optVal, optDecode, kids } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { button } from "../controls.js";
 import { confirmDialog } from "../dialogs.js";
@@ -210,7 +210,7 @@ async function registryDetails(app, host, item, onInstalled) {
   box.append(h("div.of-ext-detail__head", h("div", h("h2", d.displayName), h("small", `${d.id} · v${d.version} · ${t("by {p}", { p: d.namespace })}${d.verified ? ` · ${t("verified publisher")}` : ""}`))));
   box.append(h("p.of-vsx-meta", `${compact(d.downloads)} ${t("downloads")}`, d.rating !== null ? ` · ★ ${d.rating} (${d.reviews})` : "", ` · ${t("License")}: ${d.license || t("not declared")}`, d.categories.length ? ` · ${d.categories.join(", ")}` : ""));
   if (d.description) box.append(h("p", d.description));
-  if (compat) box.append(h("p", compatBadge(compat), " ", h("span.of-hint", t("(from its manifest; the code is checked again after download)"))), compat.adds.length ? h("p", h("strong", t("What it adds: ")), compat.adds.join(", ")) : null, compat.reasons.length ? h("ul.of-vsx-reasons", compat.reasons.map((r) => h("li", r))) : null);
+  if (compat) box.append(...kids(h("p", compatBadge(compat), " ", h("span.of-hint", t("(from its manifest; the code is checked again after download)"))), compat.adds.length ? h("p", h("strong", t("What it adds: ")), compat.adds.join(", ")) : null, compat.reasons.length ? h("ul.of-vsx-reasons", compat.reasons.map((r) => h("li", r))) : null));
   if (d.deprecated) box.append(h("p.of-ext-warn", t("This extension is marked as deprecated on Open VSX.")));
   const actions = h("div.of-ext-actions");
   actions.append(

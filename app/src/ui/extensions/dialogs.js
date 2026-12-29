@@ -1,10 +1,23 @@
 // Dialogs of the extension system: the install consent (permissions are always shown) and the form dialog
 // behind `openfini.ui.form`.
 import { h, optVal, optDecode } from "../../core/util.js";
+import { t } from "../../i18n/index.js";
 import { openDialog } from "../dialogs.js";
 import { describePermission } from "../../extensions/manifest.js";
 
-const RISK = { low: "Low", medium: "Medium", high: "High" };
+/** A permission as a list row: icon, plain words, one sentence. Red icon: it can change or send something. */
+export function permissionRow(p, tag = "li") {
+  const d = describePermission(p);
+  return h(`${tag}.of-ext-perm`, { class: `risk-${d.risk}` }, h("sl-icon", { name: d.icon }), h("div", h("strong", t(d.label, d.params)), h("small", t(d.text, d.params))));
+}
+
+const SOURCES = {
+  bundled: () => t("Made for OpenFini and part of the app."),
+  url: (s) => t("Downloaded from {address}", { address: s.url }),
+  unpacked: (s) => t("From the folder “{name}” (developer mode)", { name: s.name }),
+  assistant: () => t("Written by the assistant for you."),
+  file: (s) => (s.name ? t("From the file {name}", { name: s.name }) : t("From a file")),
+};
 
 /** Shows what an extension is and what it may do. Resolves true only when the user presses Install/Update. */
 export function consentDialog({ manifest, existing, warnings = [], source = {}, newPermissions = [] }) {
@@ -16,36 +29,31 @@ export function consentDialog({ manifest, existing, warnings = [], source = {}, 
         resolve(v);
       }
     };
-    const perms = manifest.permissions.length
-      ? manifest.permissions.map((p) => {
-          const d = describePermission(p);
-          return h("li.of-ext-perm", { class: `risk-${d.risk}` }, h("span.of-ext-perm__risk", RISK[d.risk]), h("div", h("strong", d.label), h("small", d.text)));
-        })
-      : [h("li.of-ext-perm.risk-low", h("span.of-ext-perm__risk", "None"), h("div", h("strong", "No special permissions"), h("small", "It can only add the things listed under “What it adds”.")))];
-    const c = manifest.contributes;
-    const adds = [["command", c.commands], ["panel", c.panels], ["theme", c.themes], ["template", c.templates], ["file importer", c.importers], ["file exporter", c.exporters], ["Vibe tool", c.vibeTools], ["Vibe skill", c.vibeSkills], ["snippet", c.snippets]]
-      .filter(([, l]) => l.length)
-      .map(([n, l]) => `${l.length} ${n}${l.length === 1 ? "" : "s"}`);
-    const src = source.type === "url" ? `Downloaded from ${source.url}` : source.type === "unpacked" ? `Unpacked folder “${source.name}” (developer mode)` : source.type === "assistant" ? "Written by the Vibe assistant for you" : source.type === "bundled" ? "Ships with OpenFini (not installed by default)" : source.name ? `File ${source.name}` : "Local package";
+    const fresh = existing ? newPermissions : manifest.permissions;
+    const known = manifest.permissions.filter((p) => !fresh.includes(p));
+    const own = source.type === "bundled";
+    const src = (SOURCES[source.type] || SOURCES.file)(source);
     const body = h(
       "div.of-ext-consent",
-      h("div.of-ext-consent__head", h("h3", manifest.name), h("small", `${manifest.id} · version ${manifest.version}`)),
       manifest.description ? h("p", manifest.description) : null,
       h("p.of-ext-consent__src", src),
-      adds.length ? h("p", h("strong", "What it adds: "), adds.join(", "), ".") : null,
-      h("h4", existing ? `Permissions${newPermissions.length ? ` (${newPermissions.length} new)` : ""}` : "Permissions it asks for"),
-      h("ul.of-ext-perms", perms),
-      warnings.length ? h("p.of-ext-warn", `Notes: ${warnings.join(" ")}`) : null,
-      h("p.of-ext-consent__warn", "Extensions run code that someone else wrote. They live in a sandbox and can only do what is listed above, but you should install only extensions you trust. You can switch off any permission later."),
+      existing && !fresh.length ? h("p", t("It may do the same as before.")) : null,
+      !existing && !fresh.length ? h("p", t("It needs no access to your documents, files or the internet.")) : null,
+      fresh.length ? h("h4", existing ? t("New: it may also") : t("It may")) : null,
+      fresh.length ? h("ul.of-ext-perms", fresh.map((p) => permissionRow(p))) : null,
+      existing && fresh.length && known.length ? h("details.of-ext-consent__known", h("summary", t("As before")), h("ul.of-ext-perms", known.map((p) => permissionRow(p)))) : null,
+      warnings.length ? h("p.of-ext-warn", warnings.join(" ")) : null,
+      own ? null : h("p.of-ext-consent__warn", t("Install it only if you trust where it comes from.")),
+      h("p.of-hint", t("It runs apart from the app and can do nothing else. You can take back any permission later.")),
     );
     openDialog({
-      title: existing ? `Update “${existing.name}”?` : "Install extension?",
+      title: existing ? t("Update {name}?", { name: existing.name }) : t("Install {name}?", { name: manifest.name }),
       body,
-      width: 560,
+      width: 480,
       cls: "of-ext-dialog",
       buttons: [
-        { label: "Cancel", onClick: (close) => (finish(false), close()) },
-        { label: existing ? "Update" : "Install", variant: "primary", onClick: (close) => (finish(true), close()) },
+        { label: t("Cancel"), onClick: (close) => (finish(false), close()) },
+        { label: existing ? t("Update") : t("Install"), variant: "primary", onClick: (close) => (finish(true), close()) },
       ],
       onClose: () => finish(false),
     });

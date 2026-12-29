@@ -115,6 +115,69 @@ export function radialRadii(f, w, h) {
   return [Math.max(cx, 1 - cx) * w * Math.SQRT2, Math.max(cy, 1 - cy) * h * Math.SQRT2];
 }
 
+const byte = (v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0");
+const rgba = (hex) => {
+  let s = hex.slice(1);
+  if (s.length <= 4) s = [...s].map((c) => c + c).join("");
+  return [0, 2, 4, 6].map((i) => (i === 6 && s.length < 8 ? 255 : parseInt(s.slice(i, i + 2), 16)));
+};
+/** The color between two hex colors as CSS mixes them: with premultiplied alpha (a fade to transparent stays clean). */
+function between(a, b, t) {
+  const p = rgba(a);
+  const q = rgba(b);
+  const al = p[3] * (1 - t) + q[3] * t;
+  const mix = (i) => (al > 0 ? (p[i] * p[3] * (1 - t) + q[i] * q[3] * t) / al : p[i]);
+  return `#${byte(mix(0))}${byte(mix(1))}${byte(mix(2))}${byte(al)}`;
+}
+
+/**
+ * A gradient fill for renderers with plain gradients only (2D canvas, SVG), drawn like its CSS in a w × h box:
+ *   { type: "linear", x0, y0, x1, y1, stops } | { type: "radial", cx, cy, rx, ry, stops } | { type: "conic", cx, cy, angle, stops }
+ * stops: [{ at 0..1, color }]; repeats are written out along a longer gradient line. Null without usable stops.
+ */
+export function gradientPaint(f, w, h) {
+  if (!isGradient(f)) return null;
+  let ramp = gradientStopList(f).map((s) => ({ at: s.at, color: s.color }));
+  if (!ramp.length) return null;
+  const cx = numOr(f.center?.[0], 0.5) * w;
+  const cy = numOr(f.center?.[1], 0.5) * h;
+  const [rx, ry] = f.type === "radial" ? radialRadii(f, w, h).map((r) => Math.max(0.001, r)) : [1, 1];
+  let k = 1; // how much longer the drawn gradient line is than the CSS one
+  if (f.spread === "repeat" || f.spread === "reflect") {
+    const p = periodOf(f);
+    const reach = f.type === "radial" ? Math.max(1, Math.hypot(Math.max(cx, w - cx) / rx, Math.max(cy, h - cy) / ry)) : 1;
+    const n = Math.min(400, Math.ceil(reach / p - 1e-6));
+    if (ramp[0].at > 0) ramp.unshift({ ...ramp[0], at: 0 });
+    if (ramp[ramp.length - 1].at < 1) ramp.push({ ...ramp[ramp.length - 1], at: 1 });
+    const back = ramp.map((s) => ({ ...s, at: 1 - s.at })).reverse();
+    k = n * p;
+    ramp = Array.from({ length: n }, (_, i) => (i % 2 && f.spread === "reflect" ? back : ramp).map((s) => ({ ...s, at: (i + s.at) / n }))).flat();
+  }
+  const stops = [];
+  ramp.forEach((s, i) => {
+    const a = ramp[i - 1];
+    if (a && s.at > a.at && rgba(a.color)[3] !== rgba(s.color)[3]) for (let j = 1; j < 8; j++) stops.push({ at: a.at + ((s.at - a.at) * j) / 8, color: between(a.color, s.color, j / 8) });
+    stops.push(s);
+  });
+  if (f.type === "radial") return { type: "radial", cx, cy, rx: rx * k, ry: ry * k, stops };
+  if (f.type === "conic") {
+    // a turn cannot be made longer: cut the ramp at the full turn
+    const out = [];
+    for (const s of stops) {
+      const at = s.at * k;
+      if (at <= 1) out.push({ at, color: s.color });
+      else {
+        const a = out[out.length - 1];
+        if (a && a.at < 1) out.push({ at: 1, color: between(a.color, s.color, (1 - a.at) / (at - a.at)) });
+        break;
+      }
+    }
+    return { type: "conic", cx, cy, angle: numOr(f.angle, 0), stops: out };
+  }
+  const [x0, y0, x1, y1] = linearLine(f.angle, w, h);
+  return { type: "linear", x0, y0, x1: x0 + (x1 - x0) * k, y1: y0 + (y1 - y0) * k, stops };
+}
+
 /** Parses "in oklab" / "in srgb-linear" out of a gradient's first argument → [rest, space | null]. */
 export function takeSpace(arg) {
   const m = /\s*\bin\s+(oklab|srgb-linear|srgb)\b/i.exec(arg);

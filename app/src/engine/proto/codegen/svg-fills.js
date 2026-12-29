@@ -5,7 +5,7 @@
 //   fillsMarkup(s) → SVG elements, bottom to top       s: css.js `svg` with fills, d, rule, w and h
 import { sampleGradient } from "../../paint/gradient.js";
 import { meshMean } from "../css.js";
-import { gradientStopList, isGradient, linearLine, periodOf, radialRadii, toModel } from "../gradient.js";
+import { gradientPaint, gradientStopList, isGradient, linearLine, periodOf, radialRadii, toModel } from "../gradient.js";
 import { escHtml } from "./util.js";
 
 const WEDGES = 180;
@@ -28,7 +28,7 @@ function colorAttrs(hex, name, opacity = 1) {
 
 function gradientDef(f, w, h) {
   const p = periodOf(f);
-  const stops = gradientStopList(f).map((s) => `<stop offset="${f3(s.at)}" ${colorAttrs(s.color, "stop-color")}/>`).join("");
+  const stops = gradientPaint({ ...f, spread: undefined }, w, h).stops.map((s) => `<stop offset="${f3(s.at)}" ${colorAttrs(s.color, "stop-color")}/>`).join("");
   const spread = f.spread === "repeat" || f.spread === "reflect" ? ` spreadMethod="${f.spread}"` : "";
   if (f.type === "linear") {
     const [x0, y0, x1, y1] = linearLine(f.angle, w, h);

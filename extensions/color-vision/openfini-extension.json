@@ -1,0 +1,44 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.color-vision",
+  "name": "Color Vision Check",
+  "version": "1.0.0",
+  "description": "Shows how people with a color vision deficiency see your design, finds colors they mix up and suggests better ones.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "color blind",
+    "accessibility",
+    "contrast",
+    "deuteranopia",
+    "check"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "document.write",
+    "export",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Color Vision Check",
+        "icon": "eye",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

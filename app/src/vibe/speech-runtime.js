@@ -84,23 +84,40 @@ export const systemSttAvailable = () => !!(globalThis.SpeechRecognition || globa
 /**
  * Starts the browser's or operating system's recognizer. Chromium-based browsers send the audio to an online service;
  * the Voice settings say so before this engine can be chosen.
+ * `onText(text, final)` gets everything heard so far, `onResult({ text, final, index })` each utterance on its own; the
+ * error of `onError` carries the recognizer's `code`. `onDevice`: only when systemSttOnDevice() said yes.
  * @returns {{stop:()=>void}}
  */
-export function listen({ lang = "en-US", continuous = true, onText, onEnd, onError }) {
+export function listen({ lang = "en-US", continuous = true, onDevice = false, onText, onResult, onEnd, onError }) {
   const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   if (!SR) throw new Error("Speech input is not available here.");
   const rec = new SR();
   rec.lang = lang;
   rec.interimResults = true;
   rec.continuous = continuous; // false: ends after one utterance (voice chat)
-  rec.onresult = (e) => onText?.([...e.results].map((r) => r[0].transcript).join(""), [...e.results].every((r) => r.isFinal));
+  if (onDevice) rec.processLocally = true;
+  rec.onresult = (e) => {
+    const all = [...e.results];
+    onText?.(all.map((r) => r[0].transcript).join(""), all.every((r) => r.isFinal));
+    if (onResult) for (let i = e.resultIndex || 0; i < all.length; i++) onResult({ text: all[i][0].transcript, final: all[i].isFinal, index: i });
+  };
   rec.onend = () => onEnd?.();
   rec.onerror = (e) => {
-    onError?.(new Error(e.error === "not-allowed" ? "Microphone access was denied." : `Speech input failed (${e.error}).`));
+    onError?.(Object.assign(new Error(e.error === "not-allowed" ? "Microphone access was denied." : `Speech input failed (${e.error}).`), { code: e.error }));
     rec.stop();
   };
   rec.start();
   return { stop: () => rec.stop() };
+}
+
+/** True when the browser says it recognizes this language on the device (newer Chromium with the language installed). */
+export async function systemSttOnDevice(lang) {
+  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  try {
+    return (await SR?.available?.({ langs: [lang], processLocally: true })) === "available";
+  } catch {
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ local models (download, verify, store)
@@ -194,10 +211,14 @@ export const localRuntimeAvailable = async () => !!(await localEngine());
  * (`transcribe`) get one utterance recorded from the microphone (speech-capture.js) and the chosen model.
  * Same callbacks as listen(); returns { stop }.
  */
-export async function listenLocal({ lang = "en-US", continuous = true, model = "", onText, onEnd, onError }) {
+export async function listenLocal({ lang = "en-US", continuous = true, model = "", onText, onResult, onEnd, onError }) {
   const engine = await localEngine();
   if (!engine) throw new Error("No local speech recognizer is installed. OpenFini does not bundle one yet; an extension can add one (docs/engines.md). Downloaded models are kept for it. Use the system recognizer or type.");
-  if (engine.listen) return engine.listen({ lang, continuous, onText, onEnd, onError, model });
+  if (engine.listen) {
+    let n = 0;
+    const heard = (text, final) => (onText?.(text, final), onResult?.({ text, final, index: final ? n++ : n }));
+    return engine.listen({ lang, continuous, onText: heard, onEnd, onError, model });
+  }
   const ctl = new AbortController();
   (async () => {
     try {
@@ -207,7 +228,7 @@ export async function listenLocal({ lang = "en-US", continuous = true, model = "
         const file = model ? await openModel(model) : null;
         const r = await engine.transcribe(pcm, { lang, sampleRate: CAPTURE.rate, signal: ctl.signal, model: file ? { id: model, file } : null });
         const text = String(r?.text ?? "").trim();
-        if (text) onText?.(text, true);
+        if (text) onText?.(text, true), onResult?.({ text, final: true, index: 0 });
       }
     } catch (err) {
       if (!ctl.signal.aborted) onError?.(err instanceof Error ? err : new Error(String(err)));

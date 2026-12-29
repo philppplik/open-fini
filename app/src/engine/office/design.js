@@ -160,6 +160,7 @@ export function applyTableStyle(t, id, { header = true, banded = true, firstCol 
     });
     const out = { cells };
     if (isHead) out.header = true;
+    if (row.height) out.height = row.height;
     return out;
   });
   const borders = s.border === "none" ? { ...t.borders, style: "none" } : { style: "single", width: t.borders?.width || 0.5, color: s.border || t.borders?.color || "#808080" };
@@ -197,6 +198,13 @@ export function tableText(t) {
   return g.map((row) => row.map((x) => (x ? cellText(t.rows[x.r].cells[x.ci]) : "")));
 }
 
+/** A first row that is not marked as header but names a column of numbers. */
+function looksLikeHead(t, col) {
+  const keys = t.rows.map((r) => cellText(r.cells[col]));
+  const body = keys.slice(1).filter(Boolean);
+  return !!keys[0] && parseNumber(keys[0]) === null && body.length > 0 && body.every((k) => parseNumber(k) !== null);
+}
+
 /**
  * Sorts the body rows by a grid column (numbers numerically when every non-empty cell is a number, text otherwise).
  * The header row and a styled total row stay in place. Tables with merged cells cannot be sorted.
@@ -204,7 +212,7 @@ export function tableText(t) {
 export function tableSort(t, col, { desc = false } = {}, theme) {
   if (hasSpans(t)) throw new Error("Tables with merged cells cannot be sorted. Split the cells first.");
   if (!(col >= 0 && col < t.cols.length)) throw new Error(`Column ${col} does not exist; the table has ${t.cols.length} columns (0-based).`);
-  const head = t.rows[0]?.header ? 1 : 0;
+  const head = t.rows[0]?.header || looksLikeHead(t, col) ? 1 : 0;
   const tail = t.design?.total && t.rows.length - head > 1 ? 1 : 0;
   const body = t.rows.slice(head, t.rows.length - tail);
   const keys = body.map((r) => cellText(r.cells[col]));
@@ -220,6 +228,13 @@ export function tableSort(t, col, { desc = false } = {}, theme) {
   const out = { ...t, rows: [...t.rows.slice(0, head), ...order.map((i) => body[i]), ...t.rows.slice(t.rows.length - tail)] };
   // banding follows the new order
   return t.design ? applyTableStyle(out, t.design.style, t.design, theme) : out;
+}
+
+/** After rows or columns changed: the gallery style again (banding), unless cells were colored by hand. */
+export function tableRestyle(before, next, theme) {
+  const styled = (t) => applyTableStyle(t, t.design.style, t.design, theme);
+  const look = (t) => JSON.stringify(t.rows.map((r) => r.cells.map((c) => c.shading || "")));
+  return next.design && look(styled(before)) === look(before) ? styled(next) : next;
 }
 
 /** Equal column widths, keeping the table width (or `width`). */
@@ -266,8 +281,9 @@ export function tableFromRows(rows, width, { header = true, style } = {}, theme)
   let t = M.createTable(rows.length, n, width, { header });
   t.rows.forEach((row, r) =>
     row.cells.forEach((cell, c) => {
-      const v = String(rows[r]?.[c] ?? "");
-      cell.blocks = [M.para(v, "Normal", r >= (header ? 1 : 0) && parseNumber(v) !== null ? { props: { align: "right" } } : undefined)];
+      const raw = rows[r]?.[c] ?? ""; // a text or runs
+      const v = Array.isArray(raw) ? raw.map((x) => (M.isText(x) ? x.text : " ")).join("") : String(raw);
+      cell.blocks = [M.para(Array.isArray(raw) ? raw : v, "Normal", r >= (header ? 1 : 0) && parseNumber(v) !== null ? { props: { align: "right" } } : undefined)];
     }),
   );
   if (style) t = applyTableStyle(t, style, { header, banded: true }, theme);

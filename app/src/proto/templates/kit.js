@@ -3,9 +3,7 @@
 // left-to-right placement of top-level frames. Pure: they only return layer specs (proto/ai-ops.js ▸ SPEC_HELP).
 //
 // Spacing numbers are token steps: 4 means { $var: "space/4" } (16 px). Pass { px: n } for a literal pixel value.
-import { icon } from "./system.js";
-import { createResolver } from "../../engine/proto/resolve.js";
-import { layout } from "../../engine/proto/layout.js";
+import { icon, bottomOf } from "./system.js";
 
 export { icon };
 
@@ -96,13 +94,7 @@ export function screen(place, name, w, h, children, o = {}) {
 
 /** The y below every top-level layer of a page (laid out), plus `gap`: where to add more components. */
 export function below(model, page, gap = 120) {
-  const res = createResolver(model);
   let y = 0;
-  for (const n of Object.values(model.nodes)) {
-    if (n.page !== page || n.parent != null) continue;
-    const r = res.tree(n.id);
-    const box = r && layout(r, { origin: true }).boxes.get(r.key);
-    y = Math.max(y, (typeof n.y === "number" ? n.y : 0) + (box?.h || 0));
-  }
+  for (const n of Object.values(model.nodes)) if (n.page === page && n.parent == null) y = Math.max(y, bottomOf(model, n.id));
   return Math.ceil(y + gap);
 }

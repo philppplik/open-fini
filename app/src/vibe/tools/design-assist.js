@@ -98,7 +98,7 @@ export function designAssistTools(app, ctx) {
       if (app.doc === doc && applied) {
         mergeSince(doc.history, mark, "AI: Fix design issues");
         const top = doc.history.entries[doc.history.index - 1];
-        if (top && doc.history.tag && !top.tag) top.tag = doc.history.tag;
+        if (top && doc.history.tag && !top.tag && !top.person) top.tag = doc.history.tag;
       }
       const after = await lintAll(a);
       return { applied, ...(failed.length ? { failed: failed.slice(0, 20) } : {}), remaining: after.reduce((s, p) => s + p.total, 0), remainingIssues: after.flatMap((p) => p.issues).slice(0, 30).map((i) => ({ rule: i.rule, ids: i.ids, message: i.message })) };
@@ -231,7 +231,7 @@ export function designAssistTools(app, ctx) {
       if (app.doc === doc) {
         mergeSince(doc.history, mark, "AI: Data merge");
         const top = doc.history.entries[doc.history.index - 1];
-        if (top && doc.history.tag && !top.tag) top.tag = doc.history.tag;
+        if (top && doc.history.tag && !top.tag && !top.person) top.tag = doc.history.tag;
       }
       app.setActivePage?.(tpl);
       app.emit("render");

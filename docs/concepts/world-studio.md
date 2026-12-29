@@ -1304,7 +1304,7 @@ T1 + T2 ─> T7 ─┬─> T16
 * Status: built, in review. Deviations: the definitions live in the capability registry (ADR 0039,
   `app/src/capabilities/defs/world/`), so Vibe, `ofini` and the MCP adapter share them; 15 tools with a few actions instead of
   25; the skills are `app/src/ai/packs/world.js`. The running MCP server still serves only Proto until it reads the registry.
-  Open: 3D text (T18), a World clip that follows its scene (T17; `world_to_scene` sends a rendered copy).
+  `world_to_scene` puts the scene into a film as a linked clip (T17). Open: 3D text (T18).
 * Scope: `vibe/tools/world.js` (static definitions of section 10), `world/ai-ops.js` and `ai-runtime.js` (spec
   parsing for `world_create`, rule-based selections for `world_mesh_edit`, multi-view contact sheets, pick, measure,
   stats, lint in `engine/world/lint.js`), procedural generators (`engine/world/procedural/`: scatter, terrain, rocks,
@@ -1327,6 +1327,9 @@ T1 + T2 ─> T7 ─┬─> T16
   dependency.
 
 **T17 · Renders into Pixel and Scene, the World clip** — M — deps: T4, T11
+* Status: built with the linked object of the suite (IX-1). Different from the plan: frames come from
+  `world/render/offline.js` (samples averaged on the graphics card), not `capture.js`; clips render their final frames
+  during the export; a scene goes to Scene as a live clip instead of a rendered sequence. Open: shadow catcher.
 * Scope: *Render ▸ To Pixel* (new document or layer, passes as layers, shadow catcher), *Render ▸ Turntable /
   Animation to Scene* (rendered sequence as a clip), the Scene clip type `world` (model field, evaluation through
   `capture.js` at clip time, camera override, export frame-exact), the render dialog with presets (square product,

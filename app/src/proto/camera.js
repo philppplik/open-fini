@@ -37,11 +37,13 @@ export function zoomAt(cam, sx, sy, zoom) {
 export const panBy = (cam, dx, dy) => ({ x: cam.x + dx, y: cam.y + dy, zoom: cam.zoom });
 
 /**
- * The camera that shows `rect` ({ x, y, w, h } in world units) centered in a view of viewW × viewH stage pixels.
+ * The camera that shows `rect` ({ x, y, w, h } in world units) centered in a view of viewW × viewH stage pixels;
+ * `bottom` pixels at its lower edge are covered (the tool bar).
  * @param {{ x: number, y: number, w: number, h: number }|null} rect
  */
-export function fitRect(rect, viewW, viewH, { padding = 48, maxZoom = 1 } = {}) {
+export function fitRect(rect, viewW, viewH, { padding = 48, maxZoom = 1, bottom = 0 } = {}) {
   if (!rect || !(viewW > 0) || !(viewH > 0)) return { x: 0, y: 0, zoom: 1 };
+  if (viewH > bottom * 4) viewH -= bottom;
   const w = Math.max(1, rect.w);
   const h = Math.max(1, rect.h);
   const availW = Math.max(1, viewW - padding * 2);

@@ -17,6 +17,7 @@
 // Proto layers keep their media: the payload carries the bytes of the images its layers use (up to 16 MiB in all).
 import { t } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
+import { textOf } from "../core/text-encoding.js";
 import { attachReport } from "../core/import-report.js";
 import * as E from "./tools/edit.js";
 import { isContainer, field } from "../engine/proto/schema.js";
@@ -40,11 +41,11 @@ export function clipOf(model, ids) {
   const payload = E.copyNodes(model, ids);
   const media = {};
   let budget = MEDIA_BUDGET;
-  for (const n of payload.nodes) for (const f of n.fills || []) {
-    const m = f?.type === "image" ? model.media?.[f.media] : null;
-    if (!m?.bytes || media[f.media] || m.bytes.length > budget) continue;
+  const used = JSON.stringify([payload.nodes, payload.deps]);
+  for (const [id, m] of Object.entries(model.media || {})) {
+    if (!m?.bytes || m.bytes.length > budget || !used.includes(`"${id}"`)) continue;
     budget -= m.bytes.length;
-    media[f.media] = { mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), data: b64(m.bytes) };
+    media[id] = { mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), data: b64(m.bytes) };
   }
   const full = { ...payload, media };
   const json = JSON.stringify(full);
@@ -197,7 +198,7 @@ const stagePoint = (ws, w) => {
 function announce(app, report) {
   if (!report) return;
   if (app.doc) attachReport(app.doc, report);
-  if (report.attention) app.toast(t("Imported: {summary}.", { summary: report.summary() }), "primary", 6000, { label: t("Details"), run: () => app.run("file.importReport") });
+  if (report.attention) app.toast(t("Imported: {summary}.", { summary: report.localSummary() }), "primary", 6000, { label: t("Details"), run: () => app.run("file.importReport") });
 }
 
 /** Runs an import result as one undo step and selects what it created. */
@@ -220,18 +221,22 @@ export async function insertItem(ws, app, item, { at = null } = {}) {
   const model = ws.model();
   if (item.kind === "proto") {
     const p = item.payload;
-    const media = [];
-    for (const [id, m] of Object.entries(p.media || {})) if (!model.media?.[id] && m?.data) media.push({ op: "media.put", id, media: { mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), bytes: unb64(m.data) } });
+    // copied in this window: the images themselves, also those too large for the clipboard
+    const media = { ...ws.copiedMedia };
+    for (const [id, m] of Object.entries(p.media || {})) if (!model.media?.[id] && !media[id] && m?.data) media[id] = { mime: m.mime, name: m.name || "", ...(m.w ? { w: m.w, h: m.h } : {}), bytes: unb64(m.data) };
     const where = target(ws, at);
     const src = p.nodes.filter((n) => p.roots.includes(n.id));
     const offset = where.parent && where.flow ? [0, 0] : [where.at[0] - Math.min(...src.map((n) => n.x ?? 0)), where.at[1] - Math.min(...src.map((n) => n.y ?? 0))];
     // layers of this design without a place to go: next to the originals, as before (proto/workspace.js)
     if (!at && !where.parent && p.roots.every((id) => model.nodes[id])) return ws.pasteLocal(p)?.ids || [];
-    const res = E.pasteNodes(model, p, { parent: where.parent, page: where.page, offset });
+    const res = E.pasteNodes(model, p, { parent: where.parent, page: where.page, offset, media });
     if (!res) return [];
-    const out = ws.apply(media.length ? { op: "batch", ops: [...media, res.op] } : res.op, t("Paste"));
-    if (out) ws.select(res.ids);
-    return out ? res.ids : [];
+    const out = ws.apply(res.op, t("Paste"));
+    if (!out) return [];
+    ws.select(res.ids);
+    const now = ws.model();
+    if (p.nodes.some((n) => (n.fills || []).some((f) => f?.type === "image" && f.media && !now.media?.[f.media] && !model.media?.[f.media]))) app.toast(t("Some images were too large for the clipboard and are missing here. Copy them within one window, or place them again."), "warning", 8000);
+    return res.ids;
   }
   if (item.kind === "files") return importFiles(ws, app, item.files, { at });
   if (item.kind === "text") {
@@ -285,7 +290,7 @@ export async function importFiles(ws, app, files, { at = null } = {}) {
       let probe = null;
       if (fmt === "html") {
         const { probeHtml } = await import("./html-probe.js");
-        probe = await probeHtml(new TextDecoder().decode(f.bytes), { width: 1280 });
+        probe = await probeHtml(textOf(f.bytes), { width: 1280 });
       }
       result = fmt === "image" ? I.importImage(ws.model(), { bytes: f.bytes, mime: f.mime, name: f.name }) : I.importInto(ws.model(), { name: f.name, bytes: f.bytes, probe, allowFig });
     } catch (err) {

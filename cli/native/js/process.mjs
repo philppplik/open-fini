@@ -38,6 +38,12 @@ export const process = {
   exit(code) {
     N.exit(code ?? this.exitCode ?? 0);
   },
+  /** Only the question whether a process runs (signal 0), as in Node.js. */
+  kill(pid, signal) {
+    if (signal !== 0) throw new Error("Only signal 0 is supported.");
+    if (!N.alive(pid)) throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" });
+    return true;
+  },
   stdout: stream(1),
   stderr: stream(2),
   stdin: { fd: 0, isTTY: N.isTTY(0) || undefined },

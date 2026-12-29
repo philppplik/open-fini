@@ -1311,13 +1311,17 @@ export function mountBoard(host, doc, app) {
     input.click();
   }
 
-  async function insertImageFile(file, at = null, i = 0) {
+  /** `known`: the size of a picture that createImageBitmap cannot measure (SVG). */
+  async function insertImageFile(file, at = null, i = 0, known = null) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 20 * 1024 * 1024) return app.toast(t("“{name}” is larger than 20 MB.", { name: file.name }), "warning");
     let w = 320;
     let hh = 240;
     let natural = [w, hh];
-    try {
+    if (known) {
+      natural = [known.w, known.h];
+      [w, hh] = natural;
+    } else try {
       const bmp = await createImageBitmap(new Blob([bytes], { type: file.type }));
       const s = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
       w = bmp.width * s;
@@ -1707,6 +1711,7 @@ export function mountBoard(host, doc, app) {
 
   // ------------------------------------------------------------------------------------------- instance
   const inst = {
+    insertImageFile,
     kind: "board",
     doc,
     el: root,
@@ -1763,8 +1768,19 @@ export function mountBoard(host, doc, app) {
         else app.toast(t("Use Ctrl+V to paste (the browser blocked clipboard access)."), "warning", 3500);
       }
     },
+    /** Where an element is in the window, or null when another page is shown (marks of the assistant). */
+    rectOf(id) {
+      const el = prj.model.elements[id];
+      if (!el || el.page !== page()) return null;
+      const b = M.bounds(el);
+      const [x, y] = toScreen(b.x, b.y);
+      const r = stage.getBoundingClientRect();
+      return { left: r.left + x, top: r.top + y, width: b.w * view.zoom, height: b.h * view.zoom };
+    },
+    stage,
+    camera: () => [`${page()}/${size.w}`, `${view.x},${view.y},${view.zoom}`],
     /** Shows an element (comments, Vibe): switches to its page and centers it. */
-    reveal(id, { zoom: fitIt = false } = {}) {
+    reveal(id, { zoom: fitIt = false, select = true } = {}) {
       const el = prj.model.elements[id];
       if (!el) return false;
       gotoPage(el.page);
@@ -1776,7 +1792,7 @@ export function mountBoard(host, doc, app) {
       }
       view.x = b.x + b.w / 2 - size.w / 2 / view.zoom;
       view.y = b.y + b.h / 2 - size.h / 2 / view.zoom;
-      setSelection([id]);
+      if (select) setSelection([id]);
       invalidate(true);
       app.emit("officestatus");
       return true;

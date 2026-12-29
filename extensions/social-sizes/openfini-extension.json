@@ -1,0 +1,44 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.social-sizes",
+  "name": "Social Media Sizes",
+  "version": "1.0.0",
+  "description": "Saves your page in all usual formats for posts, stories, covers and link previews at once.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "social",
+    "post",
+    "story",
+    "resize",
+    "banner"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.read",
+    "export",
+    "files",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Social Media Sizes",
+        "icon": "aspect-ratio",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

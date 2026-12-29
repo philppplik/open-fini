@@ -362,6 +362,7 @@ pub fn install<'js>(
         Ok(())
     });
     def!("isTTY", term::is_tty);
+    def!("alive", term::alive);
     def!("columns", || term::columns().unwrap_or(80));
     def!("setRaw", term::set_raw);
     let tx = events.clone();

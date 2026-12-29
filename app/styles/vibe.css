@@ -35,7 +35,7 @@
 .of-vmsg { display: flex; gap: 12px; }
 .of-vmsg--user { justify-content: flex-end; }
 .of-vmsg--user .of-vmsg__body { background: var(--of-accent-soft); padding: 9px 14px; border-radius: 16px 16px 4px 16px; max-width: 86%; }
-.of-vmsg__avatar { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--of-accent-soft); color: var(--of-accent); border: 1px solid color-mix(in srgb, var(--of-accent) 35%, transparent); font-size: var(--of-fs-lg); margin-top: 2px; }
+.of-vmsg__avatar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: var(--of-text); font-size: 20px; margin-top: 2px; }
 .of-vmsg--assistant .of-vmsg__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .of-vmsg__text { white-space: pre-wrap; word-break: break-word; line-height: 1.55; font-size: 14px; }
 .of-vmsg--assistant .of-vmsg__text { white-space: normal; }
@@ -55,10 +55,12 @@
 .of-md blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--of-border); color: var(--of-text-dim); }
 .of-md table { border-collapse: collapse; }
 
-/* ---- text shimmer: a highlight sweeps through the text (only background-position animates) */
-.of-shimmer { background-image: linear-gradient(100deg, var(--of-text-dim) 42%, var(--of-text) 50%, var(--of-text-dim) 58%); background-size: 300% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: of-shimmer 1.8s linear infinite; }
-@keyframes of-shimmer { to { background-position: 0% 0; } }
-.of-reduce-motion .of-shimmer { animation: none; background: none; color: var(--of-text-dim); -webkit-text-fill-color: currentColor; }
+/* ---- shimmer: a soft light passes over the text of what is in progress (a layer that moves by transform) */
+.of-shimmer { position: relative; overflow: hidden; color: var(--of-text-dim); }
+.of-shimmer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--of-shimmer-bg, var(--of-bg-panel)) 72%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: of-shimmer 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes of-shimmer { 60%, to { transform: translateX(100%); } }
+:is(.of-reduce-motion, .of-low-power, .of-high-contrast) .of-shimmer::after { content: none; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) { .of-shimmer::after { content: none; } }
 .of-vibe [hidden], .of-lightbox [hidden] { display: none !important; }
 
 /* ---- tool cards: one compact line, details on demand */
@@ -67,7 +69,7 @@
 .of-tcall__head:hover, .of-tgroup__head:hover { background: var(--of-hover); }
 .of-tcall__head:focus-visible, .of-tgroup__head:focus-visible, .of-think__head:focus-visible, .of-vlog__head:focus-visible, .of-tcall__thumb:focus-visible, .of-vjump:focus-visible, .of-copy:focus-visible, .of-vlog__go:focus-visible, .of-vlog__chip:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
 .of-tcall__head > sl-icon:first-child { color: var(--of-accent); font-size: var(--of-fs-lg); flex: none; }
-.of-tcall__title { font-weight: 600; flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-tcall__title { font-weight: 600; flex: 0 1 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-tcall__sum { flex: 1 1 0; min-width: 0; color: var(--of-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--of-fs-sm); }
 .of-tcall__time { flex: none; color: var(--of-text-faint); font-size: var(--of-fs-xs); font-variant-numeric: tabular-nums; }
 .of-tcall__stat { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: 14px; color: var(--of-text-dim); }
@@ -77,6 +79,9 @@
 .of-tcall[data-status="ok"] .of-tcall__stat { color: var(--of-ok); }
 .of-tcall[data-status="error"] .of-tcall__stat, .of-tcall[data-status="declined"] .of-tcall__stat { color: var(--of-danger); }
 .of-tcall[data-status="awaiting"] .of-tcall__stat { color: var(--of-accent); }
+.of-tcall[data-status="corrected"] .of-tcall__title { color: var(--of-text-dim); }
+.of-tcall__name { font: 11px var(--of-mono); color: var(--of-text-faint); }
+.of-tcall__note { display: flex; align-items: center; gap: 6px; padding: 0 10px 6px 34px; color: var(--of-text-faint); font-size: var(--of-fs-xs); }
 .of-tcall[data-status="error"] { border-color: color-mix(in srgb, var(--of-danger) 55%, transparent); }
 .of-tcall[data-status="awaiting"] { border-color: var(--of-accent); }
 .of-tcall[data-status="declined"] .of-tcall__title, .of-tcall[data-status="aborted"] .of-tcall__title { color: var(--of-text-dim); text-decoration: line-through; text-decoration-thickness: 1px; }
@@ -118,7 +123,6 @@
 /* groups of consecutive calls */
 .of-tgroup__head { color: var(--of-text-dim); }
 .of-tgroup__label { font-weight: 600; color: var(--of-text); flex: none; }
-.of-tgroup__label.of-shimmer { color: transparent; }
 .of-tgroup__cur { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--of-fs-sm); }
 .of-tgroup__list { display: none; flex-direction: column; gap: 6px; padding: 0 8px 8px; }
 .of-tgroup.open > .of-tgroup__list { display: flex; }
@@ -137,6 +141,8 @@
 .of-think__body { margin: 2px 0 0 12px; padding: 2px 0 2px 12px; border-left: 2px solid var(--of-border-soft); }
 .of-think__text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--of-fs-md); line-height: 1.5; color: var(--of-text-dim); max-height: 220px; overflow-y: auto; }
 .of-vpending { font-size: var(--of-fs-md); line-height: 28px; }
+.of-vchat__tail.quiet { visibility: hidden; }
+.of-vmsg__steer { display: block; color: var(--of-text-dim); font-size: var(--of-fs-xs); }
 
 /* approvals, questions, notes */
 .of-approval, .of-ask { border: 1px solid var(--of-accent); border-radius: var(--of-radius-card); padding: 12px 14px; background: var(--of-accent-soft); display: flex; flex-direction: column; gap: 8px; font-size: var(--of-fs-md); min-width: 0; }
@@ -152,6 +158,8 @@
 .of-approval.resolved { flex-direction: row; align-items: center; gap: 10px; }
 .of-ask__q { display: flex; gap: 8px; align-items: center; font-weight: 600; }
 .of-ask__in { flex: 1; min-width: 120px; height: 28px; padding: 0 10px; border: 1px solid var(--of-border); border-radius: var(--of-radius-sm); background: var(--of-bg-input); color: var(--of-text); font: 13px var(--of-font); }
+.of-ask__choice.of-btn { height: auto; min-height: 28px; padding: 5px 12px; gap: 1px; flex-direction: column; align-items: flex-start; text-align: left; }
+.of-ask__choice small { color: var(--of-text-dim); font-weight: 400; white-space: normal; }
 .of-vnote { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--of-radius-card); background: var(--of-bg-panel); color: var(--of-text-dim); font-size: var(--of-fs-md); }
 .of-vnote__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .of-vnote .of-btn { flex: none; }
@@ -171,7 +179,7 @@
 
 /* empty state */
 .of-vempty { margin: 8vh auto 0; max-width: 640px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.of-vempty__logo { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; color: var(--of-on-accent); background: var(--of-accent); }
+.of-vempty__logo { width: 56px; height: 56px; display: grid; place-items: center; font-size: 48px; color: var(--of-text); }
 .of-vempty h1 { margin: 8px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .of-vempty p { margin: 0; color: var(--of-text-dim); line-height: 1.5; max-width: 520px; }
 .of-vempty__ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; width: 100%; text-align: left; }
@@ -215,7 +223,7 @@
 .of-modelpop__body .of-side__search { margin: 4px 0 6px; }
 
 /* side panel */
-.of-vside__body { height: 100%; overflow: auto; padding: 12px; background: var(--of-bg-bar); }
+.of-vside__body { height: 100%; overflow: auto; padding: 12px; }
 
 .of-vlead { margin: 0 0 12px; color: var(--of-text-dim); font-size: var(--of-fs-md); line-height: 1.5; }
 .of-vcard { border: 1px solid var(--of-border-soft); border-radius: var(--of-radius-card); background: var(--of-bg-panel); padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }

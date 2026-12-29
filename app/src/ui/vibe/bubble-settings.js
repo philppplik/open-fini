@@ -6,7 +6,7 @@
 // Public API: bubbleSettingsPane(app) → element
 // Accessibility: every control is a labeled sl-select / sl-switch / native input; the preview is aria-hidden sample
 // content (not interactive), warnings are announced through a polite live region.
-import { h, optVal, optDecode } from "../../core/util.js";
+import { h, optVal, optDecode, kids } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { BUBBLE_DEFAULTS, normalizeBubbles, BUBBLE_PRESETS } from "../../customize/bubbles.js";
@@ -97,7 +97,7 @@ export function bubbleSettingsPane(app) {
     const tailOn = state.shape === "speech" || state.shape === "thought";
     const custom = state.preset === "custom";
     const fallback = (k) => (preview.style.getPropertyValue(`--of-bub-${k}-surface`) || "#4f46e5").trim();
-    controls.replaceChildren(
+    controls.replaceChildren(...kids(
       row(t("Shape"), select("shape", SHAPES, t("Bubble shape"))),
       tailOn ? row(t("Tail"), sw("tail", t("Show the tail")), select("tailSide", [["sender", N_("Towards the author")], ["left", N_("Always left")], ["right", N_("Always right")]], t("Tail side"))) : null,
       state.shape === "rounded" || state.shape === "speech" ? row(t("Corner radius"), ...range("radius", 0, 32, t("Corner radius"))) : null,
@@ -111,7 +111,7 @@ export function bubbleSettingsPane(app) {
       row(t("Chat text size"), ...range("fontSize", 12, 20, t("Chat text size"))),
       row(t("Avatars"), sw("avatars", t("Show the assistant's avatar"))),
       h("div.of-bubset__row", h("span"), reset),
-    );
+    ));
     paint();
   }
   const root = h("div.of-bubset__root", previewWrap, controls);

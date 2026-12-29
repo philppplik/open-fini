@@ -1,8 +1,8 @@
-// Tool pill: a small floating pill at the bottom center of the canvas area that names the active state in words and offers
+// Tool pill: a small floating pill at the bottom of the canvas area (in one row with the AI pill, ui/pill-row.js) that names the active state in words and offers
 // its context actions: "Selection active · 1,240 × 860 px  [Deselect] [Invert] [Feather…] [To layer mask] [Fill]", Apply /
 // Cancel for crop and liquify, Finish / Close path for the pen, Done editing for text.
 //
-// Public API: mountToolPill(app, host) -> { destroy }. Loaded lazily by ui/shell.js (it is not needed at start-up).
+// Public API: mountToolPill(app) -> { destroy }. Loaded lazily by ui/shell.js (it is not needed at start-up).
 // What it shows is decided by the pure model in ui/tool-pill-model.js; tools opt in with two optional methods:
 //   pillState() -> null | { key|text, params?, actions: [{ id, label, key?, primary? }] }   (an in-progress modal-like state)
 //   pillAction(id)                                                                          (runs one of those actions)
@@ -12,6 +12,8 @@
 // preventDefault); respects reduced motion through CSS (.of-reduce-motion and prefers-reduced-motion).
 import { h, prettyShortcut } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
+import { iconEl } from "./toolbox.js";
+import { pillRow } from "./pill-row.js";
 import { buildPillModel, pillSignature } from "./tool-pill-model.js";
 
 // Messages built in the model and in the tools' pillState() are translated at render time; they are listed here so that
@@ -25,11 +27,12 @@ export const PILL_MESSAGES = [
 
 const STUDIOS = new Set(["pixel", "vector", "layout"]);
 
-export function mountToolPill(app, host) {
+export function mountToolPill(app) {
   const text = h("span.of-toolpill__text", { "aria-live": "polite" });
+  const short = h("span.of-toolpill__short", { "aria-hidden": "true" }); // little room: how many instead of the words
   const actions = h("span.of-toolpill__actions");
-  const el = h("div.of-toolpill", { role: "group", hidden: true }, text, actions);
-  host.append(el);
+  const el = h("div.of-toolpill", { role: "group", hidden: true }, text, short, actions);
+  pillRow().append(el);
 
   let sig = "";
   let boundsCache = null; // { mask, rev, bounds }
@@ -86,9 +89,11 @@ export function mountToolPill(app, host) {
     el.dataset.kind = model.kind;
     el.setAttribute("aria-label", t("Context actions"));
     text.textContent = t(model.key, model.params);
+    el.title = text.textContent;
+    short.replaceChildren(...(model.kind === "layers" ? [iconEl("bounding-box"), String(app.selection.length)] : []));
     actions.replaceChildren(
       ...model.actions.map((a) => {
-        const b = h("button.of-toolpill__btn", { type: "button", title: a.key ? `${t(a.label)} (${prettyShortcut(a.key)})` : t(a.label) }, t(a.label));
+        const b = h("button.of-toolpill__btn", { type: "button", title: a.key ? `${t(a.label)} (${prettyShortcut(a.key)})` : t(a.label), "aria-label": t(a.label) }, a.id === "deselect" ? iconEl("x-lg") : null, h("span", t(a.label)));
         b.classList.toggle("is-primary", !!a.primary);
         b._cmd = a.command || null;
         if (a.command) b.disabled = !app.isEnabled(a.command);

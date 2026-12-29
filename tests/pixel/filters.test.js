@@ -416,3 +416,54 @@ test("glitch is seeded and only moves pixels when channel shift is off", () => {
   }
   assert.ok(maxDiff(moved, img) > 0);
 });
+
+/** A part of the page at a zoom, and the average of `n` × `n` blocks. */
+const at = (id, params, scale, { x = 0, y = 0, w = 96, h = 96, page = 96, tone = 128 } = {}) =>
+  FILTERS[id].apply(solid(Math.round(w * scale), Math.round(h * scale), [tone, tone, tone]), { ...FILTERS[id].defaults, ...params }, { scale, x: x * scale, y: y * scale, w: page });
+const shrink = (img, n) => {
+  const out = createImage(img.width / n, img.height / n);
+  for (let y = 0; y < out.height; y++)
+    for (let x = 0; x < out.width; x++)
+      for (let c = 0; c < 4; c++) {
+        let s = 0;
+        for (let i = 0; i < n * n; i++) s += img.data[((y * n + Math.floor(i / n)) * img.width + x * n + (i % n)) * 4 + c];
+        out.data[(y * out.width + x) * 4 + c] = s / (n * n);
+      }
+  return out;
+};
+const cutout = (img, x, y, w, h) => {
+  const out = createImage(w, h);
+  for (let r = 0; r < h; r++) out.data.set(img.data.subarray(((y + r) * img.width + x) * 4, ((y + r) * img.width + x + w) * 4), r * w * 4);
+  return out;
+};
+
+test("noise belongs to the page: the same grain at every zoom and scroll position", () => {
+  for (const params of [{ amount: 30, monochrome: true }, { amount: 30, monochrome: false, distribution: "uniform" }]) {
+    const full = at("noise-add", params, 1);
+    assert.equal(maxDiff(run("noise-add", solid(96, 96, [128, 128, 128]), params), full), 0, "100 % is what older versions drew");
+    assert.ok(maxDiff(shrink(at("noise-add", params, 2), 2), full) <= 1, "200 %");
+    assert.ok(maxDiff(at("noise-add", params, 0.5), shrink(full, 2)) <= 1, "50 %");
+    assert.equal(maxDiff(at("noise-add", params, 1, { x: 17, y: 30, w: 40, h: 20 }), cutout(full, 17, 30, 40, 20)), 0, "scrolled");
+  }
+  const small = at("noise-add", { amount: 30 }, 0.1, { w: 960, h: 960, page: 960 });
+  near(Math.sqrt(variance(small, 0)), 1.8, 0.4, "10 %: a hundred grains in a pixel nearly cancel out");
+});
+
+test("noise at 100 % did not change (seed 3, amount 20)", () => {
+  const img = run("noise-add", solid(8, 2, [128, 128, 128]), { amount: 20, seed: 3, monochrome: true });
+  assert.deepEqual([...Array(16).keys()].map((i) => img.data[i * 4]), [142, 117, 127, 140, 118, 122, 140, 141, 121, 151, 141, 116, 123, 103, 144, 121]);
+});
+
+test("halftone belongs to the page: the same dots at every zoom and scroll position", () => {
+  for (const mode of ["gray", "cmyk"]) {
+    const params = { size: 12, mode, angle: 20 };
+    const full = at("halftone", params, 1);
+    const mean1 = (a, b) => a.data.reduce((s, v, i) => s + Math.abs(v - b.data[i]), 0) / a.data.length;
+    assert.ok(mean1(shrink(at("halftone", params, 2), 2), full) < 6, "200 %");
+    assert.ok(mean1(at("halftone", params, 0.5), shrink(full, 2)) < 12, "50 %");
+    const part = at("halftone", params, 1, { x: 17, y: 30, w: 40, h: 40 });
+    assert.ok(mean1(part, cutout(full, 17, 30, 40, 40)) < 1, "scrolled");
+  }
+  const far = at("halftone", { size: 8, mode: "gray" }, 0.1, { w: 400, h: 400 });
+  assert.ok(maxDiff(far, solid(40, 40, [128, 128, 128])) <= 2, "dots smaller than a pixel show their tone, not larger dots");
+});

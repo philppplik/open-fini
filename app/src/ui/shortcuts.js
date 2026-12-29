@@ -49,7 +49,7 @@ export function installShortcuts(app) {
     if (!c || (!c.id.startsWith("file.") && ev.target.closest?.(".of-cpop"))) return false; // a comment being written stays open
     ev.preventDefault();
     const field = ev.target;
-    if (/INPUT$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
+    if (/(INPUT|TEXTAREA)$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
     if (app.isEnabled(c.id)) app.run(c.id);
     return true;
   }
@@ -70,6 +70,7 @@ export function installShortcuts(app) {
       return true;
     }
     // commands
+    let known = false;
     for (const t of table) {
       if (t.studios && !t.studios.includes(app.studio)) continue;
       if (!t.studios && workspaceStudio(app.studio) && !(app.studio === "code" || app.studio === "vibe" ? generalInCode : generalInOffice).test(t.id)) continue;
@@ -77,10 +78,18 @@ export function installShortcuts(app) {
         if (app.isEnabled(t.id)) {
           ev.preventDefault();
           app.run(t.id);
-        } else if (app.commands.has(t.id)) ev.preventDefault();
+        } else if (app.commands.has(t.id)) {
+          ev.preventDefault();
+          // Ctrl+K is Link in a text document and the command palette in a spreadsheet
+          if (t.studios && workspaceStudio(app.studio)) {
+            known = true;
+            continue;
+          }
+        }
         return true;
       }
     }
+    if (known) return true;
     // Mod+Plus on layouts where '+' needs shift
     if (mod && !ev.altKey && (key === "+" || key === "=")) {
       ev.preventDefault();
@@ -121,9 +130,9 @@ export function installShortcuts(app) {
   window.addEventListener("keydown", (ev) => {
     dispatch(ev);
   });
-  // most one-line fields keep their keys to themselves, so they are asked on the way down (text editors handle their own)
+  // most fields keep their keys to themselves, so they are asked on the way down (text editors handle their own)
   window.addEventListener("keydown", (ev) => {
-    if (/INPUT$/.test(ev.target?.tagName) && !document.querySelector("sl-dialog[open]") && fromField(ev)) ev.stopPropagation();
+    if (/(INPUT|TEXTAREA)$/.test(ev.target?.tagName) && !document.querySelector("sl-dialog[open]") && fromField(ev)) ev.stopPropagation();
   }, true);
   /** Used by the in-canvas text editor to let app-level shortcuts (save, zoom, ...) through. */
   app.handleShortcut = (ev) => dispatch(ev, true);

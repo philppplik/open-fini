@@ -1,11 +1,12 @@
 // Lorem & Data Filler: deterministic placeholder content (seeded). Pure; no OpenFini API.
-// The packer strips `export` and prepends this file to main.js / panel.js; keep it import-free.
+// The packer strips `export` and prepends this file to main.js / panel.js; its only import is the shared text helper.
+import { N_ } from "../../_shared/text.js";
 
 export const STRINGS = {
   title: "Lorem & Data Filler",
-  noText: "Select text layers (or frames in the Code studio) to fill.",
-  filled: "Filled {n} layers.",
-  inserted: "Inserted {n} items.",
+  noText: "Select the text layers to fill first.",
+  filled: "{n, plural, one {# layer filled.} other {# layers filled.}}",
+  inserted: "{n, plural, one {# item inserted.} other {# items inserted.}}",
 };
 
 /** mulberry32: small, fast, deterministic PRNG. Seeds may be numbers or strings. */
@@ -82,18 +83,18 @@ export function company(r) {
 
 /** Kinds offered by the UI: id -> [label, generator(r, opts)]. */
 export const KINDS = {
-  words: ["Lorem words", (r, o) => words(r, o.count || 5)],
-  sentences: ["Lorem sentences", (r, o) => Array.from({ length: o.count || 2 }, () => sentence(r)).join(" ")],
-  paragraphs: ["Lorem paragraphs", (r, o) => Array.from({ length: o.count || 2 }, () => paragraph(r)).join("\n\n")],
-  name: ["Full name", (r) => fullName(r)],
-  email: ["Email", (r) => email(r)],
-  address: ["Address", (r) => address(r)],
-  phone: ["Phone", (r) => phone(r)],
-  date: ["Date", (r, o) => date(r, { style: o.dateStyle || "long" })],
-  price: ["Price", (r, o) => price(r, { currency: o.currency || "$" })],
-  product: ["Product name", (r) => product(r)],
-  company: ["Company", (r) => company(r)],
-  initials: ["Initials (avatar)", (r) => initials(fullName(r))],
+  words: [N_("Lorem words"), (r, o) => words(r, o.count || 5)],
+  sentences: [N_("Lorem sentences"), (r, o) => Array.from({ length: o.count || 2 }, () => sentence(r)).join(" ")],
+  paragraphs: [N_("Lorem paragraphs"), (r, o) => Array.from({ length: o.count || 2 }, () => paragraph(r)).join("\n\n")],
+  name: [N_("Full name"), (r) => fullName(r)],
+  email: [N_("Email"), (r) => email(r)],
+  address: [N_("Address"), (r) => address(r)],
+  phone: [N_("Phone"), (r) => phone(r)],
+  date: [N_("Date"), (r, o) => date(r, { style: o.dateStyle || "long" })],
+  price: [N_("Price"), (r, o) => price(r, { currency: o.currency || "$" })],
+  product: [N_("Product name"), (r) => product(r)],
+  company: [N_("Company"), (r) => company(r)],
+  initials: [N_("Initials (avatar)"), (r) => initials(fullName(r))],
 };
 
 /** Generates `count` values of one kind, deterministically for a seed. */
@@ -152,12 +153,12 @@ export const HTML_BLOCKS = { list: htmlList, table: htmlTable, cards: htmlCards 
 // ---- presets ---------------------------------------------------------------------------------------------------
 
 export const PRESETS = [
-  { id: "article", label: "Article block", kind: "paragraphs", count: 3 },
-  { id: "headline", label: "Headline", kind: "words", count: 6 },
-  { id: "people", label: "People names", kind: "name", count: 1 },
-  { id: "shop", label: "Product + price", kind: "product", count: 1 },
-  { id: "contact", label: "Email", kind: "email", count: 1 },
-  { id: "smart", label: "Smart fill (by layer name)", kind: "auto", count: 1 },
+  { id: "article", label: N_("Article block"), kind: "paragraphs", count: 3 },
+  { id: "headline", label: N_("Headline"), kind: "words", count: 6 },
+  { id: "people", label: N_("People names"), kind: "name", count: 1 },
+  { id: "shop", label: N_("Product + price"), kind: "product", count: 1 },
+  { id: "contact", label: N_("Email"), kind: "email", count: 1 },
+  { id: "smart", label: N_("Smart fill (by layer name)"), kind: "auto", count: 1 },
 ];
 
 // ---- API-driven operations (take the `openfini` object so tests can pass a mock) ----------------------------------
@@ -168,11 +169,14 @@ const flatten = (layers) => layers.flatMap((l) => (l.children ? flatten(l.childr
 export async function fillSelection(api, { kind = "auto", seed = 1 } = {}) {
   const { selection } = await api.document.readSelection();
   const targets = flatten(selection).filter((l) => l.type === "text");
-  for (const [i, layer] of targets.entries()) {
-    await api.document.callTool("set_style", { ids: [layer.id], text: fillValue(layer, { kind, seed, index: i }) });
-    // set_style renames a text layer after its new text; keep the designer's layer name (it drives "smart" fill)
-    if (layer.name) await api.document.callTool("set_style", { ids: [layer.id], name: layer.name });
-  }
+  if (!targets.length) return 0;
+  await api.document.group("Fill Text", async () => {
+    for (const [i, layer] of targets.entries()) {
+      await api.document.callTool("set_style", { ids: [layer.id], text: fillValue(layer, { kind, seed, index: i }) });
+      // set_style renames a text layer after its new text; keep the designer's layer name (it drives "smart" fill)
+      if (layer.name) await api.document.callTool("set_style", { ids: [layer.id], name: layer.name });
+    }
+  });
   return targets.length;
 }
 
@@ -183,11 +187,13 @@ export async function insertAvatars(api, { count = 4, seed = 1, size = 96 } = {}
   const colors = ["#c7d2fe", "#fecaca", "#bbf7d0", "#fde68a", "#bae6fd", "#fbcfe8"];
   const x0 = Math.max(0, ((info?.width || 800) - count * (size + 16)) / 2);
   const y0 = Math.max(0, ((info?.height || 600) - size) / 2);
-  for (let i = 0; i < count; i++) {
-    const x = x0 + i * (size + 16);
-    await api.document.callTool("add_shape", { type: "ellipse", x, y: y0, w: size, h: size, fill: r.pick(colors), name: "Avatar" });
-    await api.document.callTool("add_text", { text: initials(fullName(r)), x: x + size * 0.2, y: y0 + size * 0.3, w: size * 0.6, fontSize: Math.round(size * 0.32), fontWeight: 600, align: "center", color: "#1f2937", name: "Avatar initials" });
-  }
+  await api.document.group("Insert Avatars", async () => {
+    for (let i = 0; i < count; i++) {
+      const x = x0 + i * (size + 16);
+      await api.document.callTool("add_shape", { type: "ellipse", x, y: y0, w: size, h: size, fill: r.pick(colors), name: "Avatar" });
+      await api.document.callTool("add_text", { text: initials(fullName(r)), x: x + size * 0.2, y: y0 + size * 0.3, w: size * 0.6, fontSize: Math.round(size * 0.32), fontWeight: 600, align: "center", color: "#1f2937", name: "Avatar initials" });
+    }
+  });
   return count;
 }
 

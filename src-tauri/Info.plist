@@ -11,6 +11,11 @@
 -->
 <plist version="1.0">
 <dict>
+  <!-- shown by macOS the first time the microphone button is pressed (docs/vibe-voice.md) -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>OpenFini listens only after you press the microphone, to turn what you say into commands or text.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>OpenFini uses the speech recognition of your Mac to understand spoken commands and dictation.</string>
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>

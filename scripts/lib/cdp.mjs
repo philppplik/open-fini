@@ -95,7 +95,7 @@ export async function newPage(cdp) {
   const s = (method, params) => cdp.send(method, params, sessionId);
   await s("Page.enable");
   await s("Runtime.enable");
-  return { s, targetId, on: (fn) => cdp.listen(sessionId, fn), close: () => cdp.send("Target.disposeBrowserContext", { browserContextId }) };
+  return { s, targetId, on: (fn) => cdp.listen(sessionId, fn), listen: (id, fn) => cdp.listen(id, fn), send: (method, params, id) => cdp.send(method, params, id), close: () => cdp.send("Target.disposeBrowserContext", { browserContextId }) };
 }
 
 export async function evaluate(s, expression) {

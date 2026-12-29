@@ -13,11 +13,9 @@ import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { showContextMenu } from "../menus.js";
 import { scriptsBlocked } from "../../core/security.js";
-import { withOfflinePreviewCsp } from "../../core/network.js";
 import { exportRaster } from "../../core/io.js";
 import { layerIcon } from "./layer-icons.js";
 import { layerBounds } from "./composer-mentions.js";
-import { createNowLine } from "./now-line.js";
 import { appMeta } from "../../appdata/module.js";
 
 const MAX_RENDER = 1800;
@@ -66,7 +64,7 @@ export function createCanvasPanel(vs) {
   const outline = h("div.of-vcv__outline", { role: "tree", "aria-label": t("Layers") });
   const outlineWrap = h("section.of-vcv__outwrap", h("h3", t("Layers")), outline);
   const emptyEl = h("div.of-vcv__empty");
-  const el = h("div.of-vcv", createNowLine(session), toolbar, stage, touched, info, outlineWrap, emptyEl);
+  const el = h("div.of-vcv", toolbar, stage, touched, info, outlineWrap, emptyEl);
 
   let apps = null; // the app builder's part (app-stage.js), once an app was shown
   let url = null;
@@ -209,7 +207,7 @@ export function createCanvasPanel(vs) {
         }
         apps?.leave();
         site.classList.remove("hidden");
-        const [{ buildPreview }, { toDataUrl }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js")]);
+        const [{ buildPreview }, { toDataUrl }, { previewFrame }] = await Promise.all([import("../../engine/web/index.js"), import("../code/preview.js"), import("../code/preview-frame.js")]);
         const entry = doc.web.settings?.page && doc.web.has(doc.web.settings.page) ? doc.web.settings.page : doc.web.entry;
         // a folder on disk: contents arrive when the page asks for them, then this is drawn again
         if (doc.web.disk) {
@@ -221,7 +219,7 @@ export function createCanvasPanel(vs) {
           makeScriptUrl: (code) => `data:text/javascript;charset=utf-8,${encodeURIComponent(scriptsBlocked(app.prefs, doc) ? "" : code)}`,
           makeAssetUrl: toDataUrl,
         });
-        site.srcdoc = withOfflinePreviewCsp(res.html, app.network?.offline);
+        site.srcdoc = previewFrame(app, doc, res.html, { sandbox: "" }).srcdoc;
         sizeSite();
         return;
       }
@@ -307,6 +305,7 @@ export function createCanvasPanel(vs) {
     pageSel.classList.toggle("hidden", doc.pages.length < 2);
   }
   pageSel.addEventListener("change", () => {
+    vs.hub.live?.release(); // the person chose where to look
     if (app.doc?.office && office) {
       officeIdx = Number(pageSel.value);
       return scheduleRender();
@@ -513,7 +512,26 @@ export function createCanvasPanel(vs) {
       render();
     },
     compare,
+    // the live view (live-view.js): this panel as the canvas, when no studio is open
+    live: {
+      el: stage,
+      visible,
+      /** Shows page `i` of an Office document or design. */
+      showIndex(i) {
+        if (i < 0 || i === officeIdx) return;
+        officeIdx = i;
+        scheduleRender();
+      },
+      /** A rectangle of the shown page in window coordinates. */
+      toWindow(b) {
+        const r = paper.getBoundingClientRect();
+        const k = scaleNow();
+        return { left: r.left + b.x * k, top: r.top + b.y * k, width: b.w * k, height: b.h * k };
+      },
+      index: () => (office && !stale ? officeIdx : -1),
+    },
   };
   vs.canvas = api;
+  vs.hub.canvas = api.live;
   return api;
 }

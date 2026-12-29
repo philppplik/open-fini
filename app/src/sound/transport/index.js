@@ -61,6 +61,15 @@ export const COMMANDS = [
   { id: "sound.tap", label: N_("Tap Tempo"), icon: "hand-index-thumb", shortcut: "T", menu: "Playback", group: 2, enabled: musical, run: tapNow },
 ];
 
+/** Problems of the runtime (platform/sound/index.js) in words for the person at the keyboard. */
+const PROBLEMS = {
+  "no-output": N_("No sound output was found. Connect speakers or headphones and press Play again."),
+  suspended: N_("The browser holds the sound back. Click into the page and press Play again."),
+  "too-slow": N_("This device cannot keep up, so the sound may crackle. Close other programs or mute a track."),
+  "engine-lost": N_("The sound stopped working for a moment and was started again."),
+  "effect-failed": N_("An effect of this song does not work here and is left out."),
+};
+
 export function mountTransport(ws) {
   const run = (id) => () => ws.app.run(id);
   const toStart = iconButton({ icon: "anim-start", lib: "of", label: N_("Back to the Start"), shortcut: "Enter", onClick: () => ws.transport.seek(0) });
@@ -83,8 +92,8 @@ export function mountTransport(ws) {
     meter.blur(); // letters are shortcuts again
   }
   const loud = h("output.of-sound-transport__loud", { "data-tip": t("Loudness of the last three seconds. Music services play songs at about −14 LUFS.") });
-  // honest where no sound can be heard (platform/sound: kind "silent")
-  const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("This device has no sound output. You can build and save.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
+  // a place without an audio device: the clock runs, nothing is heard
+  const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("There is no sound output here. You can build and save, but you will not hear anything.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
   const music = h("span.of-sound-transport__music", tempo.el, tapping, meter);
   const el = h("div.of-sound-transport", { role: "toolbar", "aria-label": t("Playback") }, toStart, play, record, loop, click, position, music, h("span.of-sound-transport__space"), silent, loud);
 
@@ -133,6 +142,13 @@ export function mountTransport(ws) {
     recording();
     tick();
   };
+  // what the listener has to know; the same message at most every half minute
+  const said = new Map();
+  ws.on("problem", ({ code }) => {
+    if (!PROBLEMS[code] || performance.now() - (said.get(code) ?? -Infinity) < 30000) return;
+    said.set(code, performance.now());
+    ws.app.toast(t(PROBLEMS[code]), "warning", 6000);
+  });
   ws.on("model", update);
   ws.on("session", () => (session(), recording()));
   ws.on("transport", () => (recording(), tick()));

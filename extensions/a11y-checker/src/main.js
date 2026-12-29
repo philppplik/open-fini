@@ -1,9 +1,7 @@
 // Accessibility Checker: commands. lib.js (and the shared color math) are prepended by the packer.
-const t = (key, vars = {}) => String(STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+const t = (key, vars) => tr(STRINGS[key] ?? key, vars);
 
 async function activate(openfini) {
-  await openfini.commands.register("open", () => openfini.ui.openPanel("a11y"));
-
   await openfini.commands.register("audit", async () => {
     const res = await runAudit(openfini);
     const s = summarize(res.issues);

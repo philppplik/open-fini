@@ -25,6 +25,7 @@ import { startOf } from "../../proto/player/state.js";
 import { escHtml } from "./codegen/util.js";
 import { normalizeMesh, meshKey } from "../paint/mesh-gradient.js";
 import { meshPng } from "../paint/mesh-image.js";
+import { fadedMesh } from "./css.js";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml"]);
@@ -108,13 +109,12 @@ function playableModel(model) {
   for (const n of Object.values(plain.nodes || {})) {
     if (!Array.isArray(n?.fills)) continue;
     n.fills = n.fills.map((f) => {
-      const mesh = f?.type === "mesh" ? normalizeMesh(f) : null;
+      const mesh = f?.type === "mesh" ? normalizeMesh(fadedMesh(f)) : null;
       if (!mesh) return f;
       const id = `mesh-${meshKey(mesh).replace(/[^A-Za-z0-9]/g, "")}`;
       if (!plain.meshMedia[id]) plain.meshMedia[id] = meshPng(mesh);
       plain.media[id] = { id, name: `${id}.png`, mime: "image/png" };
       const img = { type: "image", media: id, fit: "fill" };
-      if (f.opacity !== undefined) img.opacity = f.opacity;
       if (f.visible !== undefined) img.visible = f.visible;
       return img;
     });

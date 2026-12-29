@@ -140,7 +140,7 @@ test("search backends parse results and image search records licenses", async ()
     assert.match(u, /^https:\/\/en\.wikipedia\.org\/w\/api\.php/);
     return Response.json({ query: { search: [{ title: "Red panda", snippet: "a <span>small</span> mammal" }] } });
   };
-  assert.deepEqual(await webSearch("red panda", {}, { fetchImpl: wiki }), [{ title: "Red panda", url: "https://en.wikipedia.org/wiki/Red_panda", snippet: "a small mammal" }]);
+  assert.deepEqual(await webSearch("red panda", { searchBackend: "wikipedia" }, { fetchImpl: wiki }), [{ title: "Red panda", url: "https://en.wikipedia.org/wiki/Red_panda", snippet: "a small mammal" }]);
   await assert.rejects(webSearch("x", { searchBackend: "brave" }), /API key/);
   await assert.rejects(webSearch("x", { searchBackend: "searxng", searxngUrl: "http://localhost:8080" }), /local/);
   const ov = async () => Response.json({ results: [{ title: "Panda", url: "https://img.example/p.jpg", foreign_landing_url: "https://src.example/p", license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", creator: "Ann", source: "flickr", width: 800, height: 600 }] });

@@ -177,8 +177,8 @@ World makes the pictures, Scene makes the film: titles, sound, cuts between clip
 1. Picture format first: world_new takes size, [1920,1080] for a video, [1080,1920] for a phone, [1080,1080] for a post.
 2. Finish the movement in World: length, cameras, cuts. Leave calm room in the picture where a title will stand (margin 1.4, subject to one side).
 3. Check start, middle and end with world_screenshot and time, then world_lint. What is wrong now is wrong in every frame.
-4. world_to_scene renders and opens a new Scene project with the clip on its timeline. A few seconds of video take up to some minutes; up to 60 s at once. Try 640 pixels first when you are unsure. still true gives one picture instead, for a title card.
-5. The clip is a copy: after a change in World, send it again and replace the clip.
+4. world_to_scene puts the scene on the timeline of a film as a linked clip, of any length; nothing is rendered yet, the export draws every frame in final quality. transparent true shows the clips below around the objects. still true holds one moment, for a title card.
+5. The clip is linked: after a change in World call world_to_scene again. The film gets the new version, the clip keeps its place, length and look.
 6. In Scene: scene_describe, then scene_title, scene_audio, scene_transition; look with scene_render_frame. A loop may be placed several times in a row.
 7. Exporting the video is up to the person in Scene Studio.
 
@@ -190,5 +190,5 @@ world_animate {"objects":"Logo","motion":"reveal","duration":4,"start":0,"end":1
 world_animate {"motion":"dolly","amount":0.15}
 world_screenshot {"time":4,"width":256}
 world_lint {}
-world_to_scene {"width":1280}`,
+world_to_scene {}`,
 ];

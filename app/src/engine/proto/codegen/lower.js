@@ -41,7 +41,7 @@
 //   dataIds     true: elements carry data-proto-id="<key>" (round trips and live links)
 //   collapse    false: keep wrappers that add nothing (default true)
 import { createResolver } from "../resolve.js";
-import { nodeCss, boxModel, textStyleOf, varRules } from "../css.js";
+import { nodeCss, boxModel, positionOf, textStyleOf, varRules } from "../css.js";
 import { field } from "../schema.js";
 import { indexOf, pageKey } from "../tree.js";
 import { pickVariant, propsOfTarget, bindingsOf, setOf, slotTargets } from "../components.js";
@@ -267,6 +267,13 @@ export function lower(model, opts = {}) {
         };
         ir.svg = { ...css.svg, w: sz("w"), h: sz("h") };
         if (!decls.some(([p]) => p === "overflow")) decls.push(["overflow", "visible"]);
+        // browsers do not draw an SVG without a width or height: a level or upright line gets 1 px that takes no space
+        for (const [axis, prop, margin] of [["w", "width", "margin-right"], ["h", "height", "margin-bottom"]]) {
+          const d = decls.find(([p, v]) => p === prop && v === "0px");
+          if (!d || sz(axis) !== 0) continue;
+          d[1] = "1px";
+          if (positionOf(r, parentR) === "flow") decls.push([margin, "-1px"]);
+        }
       }
       // a picture: <img> when the layer is only an image (fixed, fill or relative sizes keep the canvas geometry)
       const fills = Array.isArray(r.node.fills) ? r.node.fills.filter((f) => isObj(f) && f.visible !== false) : [];

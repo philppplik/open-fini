@@ -59,6 +59,7 @@ export function mountSound(host, doc, app) {
   const runtime = createSoundRuntime();
   let planned = null; // { model, solo, rows, plan }
   let loaded = null; // the plan the runtime has
+  let ready = false; // the runtime finished loading a first plan
   let raf = 0;
   let active = false;
 
@@ -117,7 +118,7 @@ export function mountSound(host, doc, app) {
     },
     trigger(track, note, velocity) {
       if (ws.readOnly) return () => {};
-      if (loaded) return runtime.trigger(track, note, velocity);
+      if (ready) return runtime.trigger(track, note, velocity);
       let release = null;
       let over = false;
       refresh(true).then(() => ((release = runtime.trigger(track, note, velocity)), over && release()), (err) => app.toast(err.message, "danger", 6000));
@@ -188,6 +189,7 @@ export function mountSound(host, doc, app) {
     sending = (first ? runtime.load(plan, mediaOf) : runtime.patch(plan)).finally(() => (sending = null));
     try {
       await sending;
+      ready = true;
     } catch (err) {
       if (first) loaded = null; // the next try loads again
       throw err;

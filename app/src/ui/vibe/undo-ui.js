@@ -25,9 +25,22 @@ async function onDisk(app, run) {
 export async function undoRuns(app, session, count = 1) {
   let n = 0;
   let runs = 0;
+  let alone = false; // the last run went step by step: the reason why it did not go as a whole does not matter
   for (let k = 0; k < count; k++) {
+    const rec = session.runs.at(-1);
     let d = await onDisk(app, () => session.undoLastRun());
     let u = session.lastUndo;
+    // something came after the run: its steps can still go one by one, and the later work stays
+    alone = false;
+    if (!d && rec && session.runs.at(-1) === rec && !session.running) {
+      d = (await session.undoRunAlone()).undone;
+      if (d) {
+        n += d;
+        runs++;
+        alone = true;
+        continue;
+      }
+    }
     if (!d && u?.partial) {
       const go = await confirmDialog({ title: t("Undo the rest of this run?"), message: `${session.lastUndoError}\n\n${t("Nothing has been undone yet. You can undo everything else and keep these as they are.")}`, ok: t("Undo the rest") });
       if (!go) break;
@@ -38,7 +51,7 @@ export async function undoRuns(app, session, count = 1) {
     if (d) runs++;
     n += d;
   }
-  const why = session.lastUndoError;
+  const why = alone ? "" : session.lastUndoError;
   if (n) app.toast(`${t("{n, plural, one {Undid # change} other {Undid # changes}}", { n })} (${t("{n, plural, one {# run} other {# runs}}", { n: runs })}).${why ? `\n${why}` : ""}`, why ? "warning" : "success", why ? 6000 : 1800);
   else app.toast(why || t("Nothing to undo."), "warning", 6000);
   return n;

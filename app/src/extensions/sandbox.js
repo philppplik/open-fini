@@ -17,6 +17,10 @@ function onMessage(e) {
   }
 }
 
+const PING_TIMEOUT = WATCHDOG.intervalMs * (WATCHDOG.misses + 1);
+/** A panel behind another tab is not in the page, so it has no document that could answer: that is no hang. */
+export const ping = (sb) => (sb.frame.isConnected ? sb.invoke("ping", {}, PING_TIMEOUT).catch((err) => (sb.frame.isConnected ? Promise.reject(err) : null)) : Promise.resolve());
+
 /**
  * @param {{doc: string, label: string, hidden?: boolean, onRequest: (msg:any, sb:any)=>Promise<any>, onLog?: (level:string,text:string)=>void,
  *   onHang?: (sb:any)=>void, onViolation?: (kind:string, sb:any)=>void}} o
@@ -75,7 +79,7 @@ export function createSandbox({ doc, label, hidden = true, onRequest, onLog, onH
           readyFlag = true;
           sb.mode = m.mode === "worker" ? "worker" : "frame";
           if (!m.error && onHang) {
-            sb.heartbeat = createHeartbeat({ ping: () => sb.invoke("ping", {}, WATCHDOG.intervalMs * (WATCHDOG.misses + 1)), onHang: () => onHang(sb) });
+            sb.heartbeat = createHeartbeat({ ping: () => ping(sb), onHang: () => onHang(sb) });
             sb.heartbeat.start();
           }
           readyDone(m.error ? { error: String(m.error) } : { mode: sb.mode });

@@ -2,7 +2,7 @@
 // and print PDF export (PDF/X-1a, PDF/X-4, CMYK documents) with its preflight. See docs/color-management.md.
 import { createColorContext, normalizeColorSettings } from "../engine/color/context.js";
 import { preflight, hasTransparency } from "../engine/color/preflight.js";
-import { pdfPageLists, writePdf, rasterizeList } from "./io.js";
+import { pdfPageLists, writePdf, rasterizeList } from "./export-vector.js";
 
 const cache = new WeakMap();
 
@@ -105,8 +105,8 @@ export function refreshCmykPreviews(doc) {
 export async function printPdf(app, pages, { standard = null, bleed = false, bleedPx, cropMarks = false, rasterDpi = 300, dryRun = false, lists: prepared, pdf = {} } = {}) {
   const doc = app.doc;
   const ctx = getColorContext(doc);
-  const lists = prepared || pdfPageLists(app, pages, { rasterDpi });
   const bleedOf = (p) => (bleedPx !== undefined ? bleedPx : bleed ? p.bleed || 0 : 0);
+  const lists = prepared || pdfPageLists(app, pages, { rasterDpi, bleed: Math.max(...pages.map(bleedOf)) });
   const flattened = [];
   if (standard === "x1a") {
     lists.forEach((dl, i) => {

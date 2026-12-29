@@ -13,6 +13,7 @@ import { createStatusBar } from "./statusbar.js";
 import { createDocTabs } from "./tabs.js";
 import { visibleRecents } from "../core/recents.js";
 import { iconButton } from "./controls.js";
+import { activity } from "../core/activity.js";
 import { STUDIOS, listStudios, onStudioRegistered, studioIconSpec } from "../studios/registry.js";
 import { createStudioBar } from "./studio-bar.js";
 import { installTitleBar } from "./titlebar.js";
@@ -30,7 +31,7 @@ export function createShell(app, root) {
 
   // ---- header: brand, menus, studio switcher, quick actions
   // The brand opens the application menu: settings, save all, shortcuts, about …
-  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": "OpenFini menu" }), "aria-haspopup": "menu" }, h("span.of-brand__logo", h("img", { src: "./icons/mark-white.svg", alt: "", width: 16, height: 16 })), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
+  const brandBtn = h("button.of-brand", { type: "button", slot: "trigger", ...ta({ "aria-label": "OpenFini menu" }), "aria-haspopup": "menu" }, h("span.of-logo.of-brand__logo", { "aria-hidden": "true" }), h("span", "OpenFini"), h("sl-icon.of-brand__caret", { name: "chevron-down" }));
   const brand = h("sl-dropdown.of-brandmenu", { distance: 4, hoist: true }, brandBtn);
   brand.addEventListener("sl-show", (e) => {
     if (e.target !== brand) return;
@@ -68,6 +69,12 @@ export function createShell(app, root) {
   markContext(cv.vRuler, "ruler", { cv, axis: "v" });
   const welcome = createWelcome(app);
 
+  // the first visit to a studio loads it: say so when that takes a moment
+  const opening = (id, work) => {
+    const a = activity.begin({ label: t("Opening {studio}…", { studio: t(STUDIOS[id].label) }) });
+    return work.finally(a.end);
+  };
+
   // Code studio: its sidebar and workbench are mounted lazily (the module is loaded the first time it is needed)
   const codeMain = h("div.of-codearea");
   const canvasArea = h("main.of-canvasarea", cv.el, codeMain, welcome.el);
@@ -75,7 +82,7 @@ export function createShell(app, root) {
   root.append(layout);
   app.dock = dock;
   dock.start(layout); // lazy: the docking engine (ui/docking/)
-  import("./tool-pill.js").then((m) => m.mountToolPill(app, canvasArea)).catch((err) => console.error(err)); // lazy: floating context actions
+  import("./tool-pill.js").then((m) => m.mountToolPill(app)).catch((err) => console.error(err)); // lazy: floating context actions
 
   // Vibe Studio (the AI workspace) is also loaded on first use; it does not need an open document
   const vibeArea = h("div.of-vibearea");
@@ -84,7 +91,7 @@ export function createShell(app, root) {
   let vibeMounted = false;
   async function syncVibe() {
     if (app.studio !== "vibe") return;
-    vibeMod ||= import("./vibe/workspace.js");
+    vibeMod ||= opening("vibe", import("./vibe/workspace.js"));
     try {
       const mod = await vibeMod;
       const v = mod.vibeStudio(app);
@@ -105,7 +112,7 @@ export function createShell(app, root) {
   canvasArea.append(officeArea);
   const syncOffice = () => {
     if (app.studio !== "office" && !app.officeUI) return;
-    import("../office/host.js").then((m) => m.syncOfficeSuite(app, officeArea)).catch((err) => {
+    opening("office", import("../office/host.js").then((m) => m.syncOfficeSuite(app, officeArea))).catch((err) => {
       console.error(err);
       app.toast(`Office Studio could not be loaded: ${err.message}`, "danger", 6000);
     });
@@ -117,7 +124,7 @@ export function createShell(app, root) {
   canvasArea.append(sceneArea);
   const syncScene = () => {
     if (app.studio !== "scene" && !app.sceneUI) return;
-    import("../scene/host.js").then((m) => m.syncScene(app, sceneArea)).catch((err) => {
+    opening("scene", import("../scene/host.js").then((m) => m.syncScene(app, sceneArea))).catch((err) => {
       console.error(err);
       app.toast(t("The Scene Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
     });
@@ -130,7 +137,7 @@ export function createShell(app, root) {
   const syncProto = () => {
     protoArea.hidden = app.studio !== "proto";
     if (app.studio !== "proto" && !app.protoUI) return;
-    import("../proto/host.js").then((m) => m.syncProto(app, protoArea)).catch((err) => {
+    opening("proto", import("../proto/host.js").then((m) => m.syncProto(app, protoArea))).catch((err) => {
       console.error(err);
       app.toast(t("The Proto Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
     });
@@ -143,7 +150,7 @@ export function createShell(app, root) {
   const syncWorld = () => {
     worldArea.hidden = app.studio !== "world";
     if (app.studio !== "world" && !app.worldUI) return;
-    import("../world/host.js").then((m) => m.syncWorld(app, worldArea)).catch((err) => {
+    opening("world", import("../world/host.js").then((m) => m.syncWorld(app, worldArea))).catch((err) => {
       console.error(err);
       app.toast(t("The World Studio could not be loaded: {message}", { message: err.message }), "danger", 6000);
     });
@@ -167,7 +174,7 @@ export function createShell(app, root) {
   let mountedCode = null;
   async function syncCode() {
     if (app.studio !== "code" || !app.doc) return;
-    codeModule ||= import("./code/workspace.js");
+    codeModule ||= opening("code", import("./code/workspace.js"));
     const doc = app.doc;
     let mod;
     try {
@@ -253,7 +260,7 @@ export function createShell(app, root) {
         return newDocumentDialog(app, d);
       }
       case "preferences":
-        return preferencesDialog(app, d.section, { tab: d.tab });
+        return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
       case "about":
         return aboutDialog(app);
       case "shortcuts":
@@ -288,7 +295,7 @@ function createWelcome(app) {
   const el = h(
     "div.of-welcome",
     h("div.of-welcome__inner",
-      h("img", { src: "./icons/icon.svg", alt: "", width: 84, height: 84 }),
+      h("span.of-logo", { "aria-hidden": "true" }),
       h("h1", "OpenFini"),
       h("p", { "data-i18n": "Design, code and publish — in one lightweight app." }, t("Design, code and publish — in one lightweight app.")),
       cards,

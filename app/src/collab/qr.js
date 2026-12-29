@@ -1,24 +1,28 @@
-// A tiny QR code encoder (byte mode, error correction L or M, versions 1-10: up to 271 bytes). Pure, no dependencies.
+// A tiny QR code encoder (byte mode, error correction L, M, Q or H, versions 1-20: up to 858 bytes). Pure, no dependencies.
 // Used by the relay (`scripts/relay.mjs --lan` prints the join link as a QR code in the terminal) and by the app
 // (Collaboration ▸ People ▸ invite link as a QR code). Written for OpenFini after the structure of Project Nayuki's
 // MIT-licensed "QR Code generator" and ISO/IEC 18004; tests: tests/collab/qr.test.js.
 //
 // Public API
-//   encodeQR(text, { ecl = "M" }) → { size, version, modules: boolean[][] (row-major, true = dark) }
+//   encodeQR(text, { ecl = "M", maxVersion = 10 }) → { size, version, modules: boolean[][] (row-major, true = dark) }
 //   qrToText(qr, { quiet = 2, invert = false }) → string     two rows per line with ▀ ▄ █ (terminal)
 //   qrToSvgPath(qr) → string                                 SVG path data ("M x y h1 v1 h-1 z …"), 1 unit per module
 //   formatBits(ecl, mask), rsRemainder(data, degree)         exported for tests
-const ECL = { L: { idx: 0, bits: 1 }, M: { idx: 1, bits: 0 } };
-// per version 1..10: error correction codewords per block and number of blocks (ISO/IEC 18004 table 9)
+const ECL = { L: { idx: 0, bits: 1 }, M: { idx: 1, bits: 0 }, Q: { idx: 2, bits: 3 }, H: { idx: 3, bits: 2 } };
+// per version 1..20: error correction codewords per block and number of blocks (ISO/IEC 18004 table 9)
 const ECC_PER_BLOCK = [
-  [7, 10, 15, 20, 26, 18, 20, 24, 30, 18],
-  [10, 16, 26, 18, 24, 16, 18, 22, 22, 26],
+  [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28],
+  [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26],
+  [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30],
+  [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28],
 ];
 const BLOCKS = [
-  [1, 1, 1, 1, 1, 2, 2, 2, 2, 4],
-  [1, 1, 1, 2, 2, 4, 4, 4, 5, 5],
+  [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8],
+  [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16],
+  [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20],
+  [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25],
 ];
-const MAX_VERSION = 10;
+const TOP_VERSION = 20;
 
 function rawModules(ver) {
   let r = (16 * ver + 128) * ver + 64;
@@ -29,7 +33,8 @@ function rawModules(ver) {
   }
   return r;
 }
-const dataCodewords = (ver, e) => Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK[e][ver - 1] * BLOCKS[e][ver - 1];
+/** Bytes of data a version holds (without error correction). */
+export const dataCodewords = (ver, e) => Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK[e][ver - 1] * BLOCKS[e][ver - 1];
 
 function gfMul(x, y) {
   let z = 0;
@@ -94,16 +99,17 @@ const MASKS = [
   (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-export function encodeQR(text, { ecl = "M" } = {}) {
-  if (!ECL[ecl]) throw new Error("error correction level must be L or M");
+export function encodeQR(text, { ecl = "M", maxVersion = 10 } = {}) {
+  if (!ECL[ecl]) throw new Error("error correction level must be L, M, Q or H");
+  const last = Math.min(TOP_VERSION, maxVersion);
   const e = ECL[ecl].idx;
   const bytes = [...new TextEncoder().encode(String(text))];
   let ver = 1;
-  for (; ver <= MAX_VERSION; ver++) {
+  for (; ver <= last; ver++) {
     const bits = 4 + (ver < 10 ? 8 : 16) + bytes.length * 8;
     if (bits <= dataCodewords(ver, e) * 8) break;
   }
-  if (ver > MAX_VERSION) throw new Error("text too long for a QR code");
+  if (ver > last) throw new Error("text too long for a QR code");
   // data bits
   const bits = [];
   const put = (v, n) => {

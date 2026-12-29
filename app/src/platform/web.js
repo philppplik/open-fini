@@ -143,6 +143,7 @@ export const platform = {
         return { name: handle.name, handle };
       } catch (err) {
         if (isAbort(err)) return null;
+        if (err?.name === "QuotaExceededError") throw new Error("There is not enough space on the disk.", { cause: err }); // a download would fail too
         // No user activation, sandboxed frame, ...: fall through to a download.
       }
     }

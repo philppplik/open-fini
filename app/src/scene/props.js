@@ -51,7 +51,7 @@ export function animatablePaths(c) {
   if (c.type !== "audio") out.push("x", "y", "sx", "sy", "rot", "opacity", "ax", "ay");
   if (c.remap !== undefined) out.push("remap");
   if (c.volume !== undefined) out.push("volume", "pan");
-  if (c.type === "video" || c.type === "image") out.push("crop.l", "crop.t", "crop.r", "crop.b");
+  if (c.type === "video" || c.type === "image" || c.type === "world") out.push("crop.l", "crop.t", "crop.r", "crop.b");
   if (c.mask) out.push("mask.x", "mask.y", "mask.w", "mask.h", "mask.feather");
   if (c.type === "text") out.push("text.size", "text.tracking", "text.lineHeight", "text.strokeW", "text.color");
   if (c.type === "shape") out.push("shape.w", "shape.h", "shape.radius", "shape.strokeW", ...(c.shape.fill ? ["shape.fill"] : []));

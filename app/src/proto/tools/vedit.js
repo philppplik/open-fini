@@ -36,9 +36,9 @@ export function frameOf(ws, id) {
   const n = ws.model().nodes[id];
   const b = ws.box(id);
   if (!n || !b) return null;
-  const w = field(n, "w")?.mode === "fixed" ? field(n, "w").value : b.w;
-  const h = field(n, "h")?.mode === "fixed" ? field(n, "h").value : b.h;
-  const rot = ((field(n, "rot") || 0) * Math.PI) / 180;
+  const w = field(n, "w")?.mode === "fixed" ? field(n, "w").value : (b.rw ?? b.w);
+  const h = field(n, "h")?.mode === "fixed" ? field(n, "h").value : (b.rh ?? b.h);
+  const rot = ((b.rot ?? (field(n, "rot") || 0)) * Math.PI) / 180;
   const c = Math.cos(rot);
   const s = Math.sin(rot);
   const cx = b.x + b.w / 2;

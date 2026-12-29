@@ -1,0 +1,47 @@
+{
+  "$schema": "../../sdk/schema/openfini-extension.schema.json",
+  "id": "openfini.box-maker",
+  "name": "Box & Envelope Maker",
+  "version": "1.0.0",
+  "description": "Draws cutting patterns for folding boxes, trays, lids, sleeves and envelopes that fit your content, with cut and fold lines.",
+  "icon": "icon.svg",
+  "preview": "preview.svg",
+  "license": "MIT",
+  "keywords": [
+    "packaging",
+    "dieline",
+    "box",
+    "envelope",
+    "fold",
+    "cut"
+  ],
+  "engines": {
+    "openfini": ">=1.4.0-beta.2"
+  },
+  "main": "main.js",
+  "permissions": [
+    "document.write",
+    "vibe"
+  ],
+  "contributes": {
+    "commands": [],
+    "panels": [
+      {
+        "id": "panel",
+        "title": "Box & Envelope Maker",
+        "icon": "box",
+        "html": "panel/index.html",
+        "studios": [
+          "vector",
+          "pixel",
+          "layout",
+          "code",
+          "office",
+          "scene",
+          "proto"
+        ],
+        "location": "bottom"
+      }
+    ]
+  }
+}

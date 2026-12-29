@@ -167,6 +167,9 @@
 /* ---- inline comments: pins, highlights, composer / thread popovers, comment mode (ui/collab/comment-ui.js) */
 .of-cpin { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: auto; min-width: 22px; height: 22px; padding: 0 5px; border: 2px solid #fff; border-radius: 11px 11px 11px 2px; background: var(--of-collab-color, var(--of-accent)); color: #fff; font: 600 11px/18px var(--of-font, system-ui, sans-serif); text-align: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); touch-action: none; }
 .of-cmarks { position: fixed; inset: 0; pointer-events: none; z-index: 850; }
+.of-cmarks.is-inpage { position: absolute; z-index: 5; }
+.of-ccarets.is-inpage { position: absolute; z-index: 5; }
+.of-oed > .of-cpop { position: absolute; z-index: 6; }
 .of-cmarks .of-cpin { position: absolute; }
 /* spreadsheet cells: a corner instead of a pin, so no number is covered; the button is a little larger than it looks */
 .of-cmarks .of-cpin--corner { min-width: 0; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 0; font-size: 0; box-shadow: none; background: linear-gradient(to top right, transparent 50%, var(--of-collab-color, var(--of-accent)) 50%) top right / 10px 10px no-repeat; }

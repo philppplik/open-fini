@@ -59,8 +59,7 @@ const deleteMark = (author, dropObjects = false) => (r) => (r.ins === author ? n
 export function trackDelete(doc, from, to, author) {
   [from, to] = M.comparePos(from, to) <= 0 ? [from, to] : [to, from];
   const next = M.mapParagraphs(doc, from, to, (p, path) => {
-    const a = M.samePath(path, from.path) ? from.offset : 0;
-    const b = M.samePath(path, to.path) ? to.offset : Infinity;
+    const [a, b] = M.selectedPart(doc, from, to, path);
     return { ...p, runs: mapRange(p.runs, a, b, deleteMark(author)) };
   });
   // the caret stays at `from`; own insertions removed before it do not shift it

@@ -102,6 +102,9 @@ export function startTextEdit(ws, id, { create = null } = {}) {
     if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       finish();
+    } else if ((e.ctrlKey || e.metaKey) && /^[so]$/i.test(e.key)) {
+      finish(); // saving includes what was just typed
+      ws.app.handleShortcut?.(e);
     }
   };
   const onPaste = (e) => {

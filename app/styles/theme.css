@@ -35,7 +35,7 @@
   --of-border-soft: #2f3037;
   --of-text: #e8e9ee;
   --of-text-dim: #a3a5ae;
-  --of-text-faint: #6f717b;
+  --of-text-faint: #9395a0; /* 4.5:1 on panels and bars (tests/journeys/access.journey.mjs) */
   --of-hover: rgba(255, 255, 255, 0.07);
   --of-active: rgba(255, 255, 255, 0.12);
   --of-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -68,7 +68,7 @@
   --of-border-soft: #dfe0e6;
   --of-text: #1c1d22;
   --of-text-dim: #5d5f69;
-  --of-text-faint: #7c7e88;
+  --of-text-faint: #666872;
   --of-hover: rgba(0, 0, 0, 0.06);
   --of-active: rgba(0, 0, 0, 0.1);
   --of-shadow: 0 8px 28px rgba(20, 20, 40, 0.2);

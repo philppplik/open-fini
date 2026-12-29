@@ -8,6 +8,7 @@ import { seededRandom } from "../../app/src/engine/proto/ids.js";
 import { createResolver } from "../../app/src/engine/proto/resolve.js";
 import { treeCss } from "../../app/src/engine/proto/css.js";
 import { changedRoots, entriesFor, planPatch, planStats, cullState, estimateBox, LOD_ZOOM, BLOCK_ZOOM } from "../../app/src/proto/patch.js";
+import { createGeometry, corners, hitTest, ownRect } from "../../app/src/proto/geometry.js";
 import * as C from "../../app/src/proto/camera.js";
 
 const PAGE = "p1";
@@ -146,6 +147,8 @@ test("camera: conversions, zoom around a point, fit and preset steps", () => {
   assert.equal(f.zoom, 0.5);
   assert.deepEqual(C.toScreen(f, 500, 250), { x: 300, y: 200 }, "the rect is centered");
   assert.equal(C.fitRect({ x: 0, y: 0, w: 10, h: 10 }, 600, 400).zoom, 1, "never zooms in past maxZoom");
+  const b = C.fitRect({ x: 0, y: 0, w: 100, h: 1000 }, 600, 400, { padding: 50, bottom: 60 });
+  assert.equal(C.toScreen(b, 0, 1000).y, 290, "stays above the tool bar");
   assert.equal(C.stepZoom(1, 1), 1.5);
   assert.equal(C.stepZoom(1, -1), 0.667);
   assert.equal(C.stepZoom(0.7, -1), 0.667);
@@ -154,4 +157,36 @@ test("camera: conversions, zoom around a point, fit and preset steps", () => {
   const w = C.wheelZoom(cam, 300, 250, -100);
   assert.ok(w.zoom > cam.zoom);
   assert.deepEqual(C.toWorld(w, 300, 250), { x: 100, y: 100 });
+});
+
+test("cullState: small layers are drawn in full unless the page is very large; what sticks out keeps a layer live", () => {
+  const view = { x: 0, y: 0, w: 10000, h: 10000 };
+  const box = { x: 0, y: 0, w: 390, h: 844 };
+  assert.equal(cullState({ box, view, zoom: 0.06, simplify: false }), "live");
+  assert.equal(cullState({ box, view, zoom: 0.03, simplify: false }), "live");
+  assert.equal(cullState({ box, view, zoom: 0.06 }), "lod");
+  const away = { x: -500, y: 0, w: 100, h: 100 };
+  assert.equal(cullState({ box: away, view, zoom: 1 }), "hidden");
+  assert.equal(cullState({ box: away, reach: { x: -500, y: 0, w: 900, h: 100 }, view, zoom: 1 }), "live");
+});
+
+test("geometry: a turned layer is hit and outlined where it is drawn", () => {
+  // 100 × 20, turned by 90°: 20 wide and 100 high around the same center
+  const e = { key: "a", id: "a", parent: null, type: "rect", x: 40, y: 0, w: 20, h: 100, rot: 90, rw: 100, rh: 20, order: 0, clip: null };
+  assert.deepEqual(ownRect(e), { x: 0, y: 40, w: 100, h: 20 });
+  const [tl] = corners(e);
+  assert.deepEqual([Math.round(tl.x), Math.abs(Math.round(tl.y))], [60, 0]);
+  const geo = createGeometry();
+  geo.setRoot("d", [{ ...e, key: "d", id: "d", root: "d", sel: "d", x: 0, y: 0, w: 100, h: 100, rot: 45, rw: 70.7, rh: 70.7 }]);
+  assert.equal(hitTest(geo, 50, 50)[0]?.id, "d");
+  assert.equal(hitTest(geo, 3, 3).length, 0, "the corner of the box around it is empty");
+});
+
+test("geometry: reordered top-level layers change their paint order without being measured again", () => {
+  const geo = createGeometry();
+  const mk = (id, order) => [{ key: id, id, sel: id, root: id, parent: null, type: "frame", x: 0, y: 0, w: 10, h: 10, order, clip: null }];
+  geo.setRoot("a", mk("a", 0));
+  geo.setRoot("b", mk("b", 1e6));
+  geo.reorderRoot("a", 2e6);
+  assert.equal(hitTest(geo, 5, 5)[0].id, "a");
 });

@@ -108,7 +108,7 @@ export function reverseClip(m, id, { withSound = true } = {}) {
   const c = m.clips[id];
   if (!c) throw new Error(`There is no clip “${id}”.`);
   if (c.type === "audio") return toggleRev(m, [id]);
-  if (c.type !== "video" && c.type !== "comp") throw new Error("Only video, sound and composition clips can play in reverse.");
+  if (!M.TIMED_TYPES.includes(c.type)) throw new Error("Only video, 3D scene, sound and composition clips can play in reverse.");
   const f = 1 / m.fps;
   if (c.remap !== undefined && !isTrack(c.remap)) return m;
   const sound = withSound ? soundPartners(m, id) : [];
@@ -124,7 +124,7 @@ export function reverseClip(m, id, { withSound = true } = {}) {
 export function reverseClips(m, ids) {
   let next = m;
   const done = new Set();
-  for (const id of ids) if (["video", "comp"].includes(m.clips[id]?.type)) {
+  for (const id of ids) if (M.TIMED_TYPES.includes(m.clips[id]?.type)) {
     for (const a of soundPartners(next, id)) done.add(a);
     next = reverseClip(next, id);
   }
@@ -139,7 +139,7 @@ export function reverseClips(m, ids) {
 export function freezeFrame(m, id, t) {
   const c = m.clips[id];
   if (!c) throw new Error(`There is no clip “${id}”.`);
-  if (c.type !== "video" && c.type !== "comp") throw new Error("Only video and composition clips can hold a frame.");
+  if (!M.TIMED_TYPES.includes(c.type)) throw new Error("Only video, 3D scene and composition clips can hold a frame.");
   const at = M.snapT(m, t);
   const local = Math.max(0, Math.min(c.dur, at - c.start));
   const src = c.remap !== undefined ? valueAt(c.remap, local) : c.in + local * c.speed;

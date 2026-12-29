@@ -6,7 +6,7 @@ import { createNode, solid } from "../../app/src/core/nodes.js";
 import { translate } from "../../app/src/core/math.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../../app/src/core/ofini.js";
 import { sniffMime } from "../../app/src/core/io.js";
-import { prepareVectorDL } from "../../app/src/core/io.js";
+import { prepareVectorDL } from "../../app/src/core/vector-dl.js";
 import { displayListToSVGResult } from "../../app/src/engine/backends/svg.js";
 import { buildPageDL } from "../../app/src/engine/dl.js";
 

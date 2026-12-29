@@ -55,11 +55,11 @@ export function registerProtoCommands(app) {
   // Figma plugins (proto/plugins/host.js, engine/proto/plugins/; docs/figma-plugins.md)
   const plugins = () => import("../proto/plugins/host.js");
   def("proto.plugins", "Plugins…", () => plugins().then((P) => P.openPlugins(app, ws())), { icon: "puzzle", enabled: editable });
-  def("proto.plugins.runLast", "Run Last Plugin", () => plugins().then((P) => P.runLast(app, ws())), { icon: "play", enabled: editable });
+  def("proto.plugins.runLast", "Run Last Plugin", () => plugins().then((P) => P.runLast(app, ws())), { icon: "play-circle", enabled: editable });
   def("proto.plugins.installFolder", "Install Plugin from Folder…", () => plugins().then((P) => P.installFromFolder(app)), { icon: "folder-plus", enabled: on });
   def("proto.plugins.installZip", "Install Plugin from ZIP…", () => plugins().then((P) => P.installFromZip(app)), { icon: "file-zip", enabled: on });
   def("proto.plugins.dev", "Run Plugin from Folder (Development)…", () => plugins().then((P) => P.runFromFolder(app, ws())), { icon: "code-slash", enabled: editable });
-  def("proto.plugins.stop", "Stop Plugin", () => plugins().then((P) => P.stopPlugin()), { icon: "stop-circle", enabled: on });
+  def("proto.plugins.stop", "Stop Plugin", () => plugins().then((P) => P.stopPlugin()), { icon: "stop-fill", enabled: on });
   def("proto.placeImage", "Image…", () => paste().then((P) => P.chooseImages(ws(), app)), { icon: "image", enabled: editable });
 
   // edit

@@ -7,6 +7,8 @@
 //   sel     the stored node a click selects for this entry: the node itself, or the outermost instance it belongs to
 //   root    the top-level layer (a node id) the entry belongs to; parent: the parent's key (null for the root)
 //   order   paint order across the page (higher paints on top); clip: the world rect the entry is visible in, or null
+//   rot, rw, rh   only for turned layers: the angle on the canvas (degrees, parents included) and the size before
+//           turning; x, y, w and h are then the box around the turned layer, which has the same center
 //
 // Public API
 //   createGeometry() → geo   .setRoot(rootId, entries[]) .dropRoot(rootId) .get(key) .rootBox(rootId) .entries()
@@ -14,9 +16,44 @@
 //   pickAt(geo, x, y, { deep, context, whole }) → node id to select, or null
 //   marqueeSelect(geo, rect, { scope }) → node ids
 //   unionRect(rects) / rectsIntersect(a, b) / normRect(x0, y0, x1, y1)
+//   ownRect(entry) → the box before turning;  corners(entry) → its four corners on the canvas;  turnPoint(p, c, deg)
 
 export const rectsIntersect = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const contains = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+/** `p` turned by `deg` degrees (clockwise on screen) around `c`. */
+export function turnPoint(p, c, deg) {
+  const a = (deg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const dx = p.x - c.x;
+  const dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+}
+const centerOf = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+/** The box of an entry before turning (the entry's own box when it is not turned). */
+export function ownRect(e) {
+  if (!e?.rot) return e;
+  const c = centerOf(e);
+  return { x: c.x - e.rw / 2, y: c.y - e.rh / 2, w: e.rw, h: e.rh };
+}
+
+/** The four corners of a layer on the canvas: top left, top right, bottom right, bottom left (turned with it). */
+export function corners(e) {
+  const r = ownRect(e);
+  const c = centerOf(e);
+  const pts = [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+  return e.rot ? pts.map((p) => turnPoint(p, c, e.rot)) : pts;
+}
+
+/** Whether a world point lies in the layer, turned as it is drawn. */
+function inLayer(e, x, y) {
+  if (!contains(e, x, y)) return false;
+  if (!e.rot) return true;
+  const p = turnPoint({ x, y }, centerOf(e), -e.rot);
+  return contains(ownRect(e), p.x, p.y);
+}
 
 /** A rect from two corners in any order. */
 export const normRect = (x0, y0, x1, y1) => ({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) });
@@ -62,6 +99,11 @@ export function createGeometry() {
       for (const e of entries) byKey.set(e.key, e);
       rev++;
     },
+    /** Moves the entries of a top-level layer in the paint order (it changed places with others, nothing else did). */
+    reorderRoot(rootId, by) {
+      for (const e of roots.get(rootId) || []) e.order += by;
+      rev++;
+    },
     dropRoot(rootId) {
       for (const e of roots.get(rootId) || []) byKey.delete(e.key);
       if (roots.delete(rootId)) rev++;
@@ -90,7 +132,7 @@ export function createGeometry() {
 export function hitTest(geo, x, y) {
   const out = [];
   for (const e of geo.entries()) {
-    if (!(e.w >= 0 && e.h >= 0) || !contains(e, x, y)) continue;
+    if (!(e.w >= 0 && e.h >= 0) || !inLayer(e, x, y)) continue;
     if (e.clip && !contains(e.clip, x, y)) continue;
     out.push(e);
   }

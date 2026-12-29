@@ -4,6 +4,7 @@
 // Public API
 //   serveFrame(frame, web, { scratch })   answers the data messages of this preview frame with the project's database.
 //                                         scratch: a throwaway copy, so that an automatic check never touches real data
+//   frameReady(frame)                     waits until its database answers
 //   dropFrame(frame)                      forgets a frame and its throwaway copy
 //   flushData(web)                        writes pending data into the project file now
 //   dataFor(web) -> { call(message), close() }
@@ -114,6 +115,9 @@ export function dropFrame(frame) {
   if (x?.scratch) x.data.close();
   frames.delete(frame);
 }
+
+/** Waits until the database of a frame answers: its page has asked its first questions by then. */
+export const frameReady = (frame) => frames.get(frame)?.data.call({ op: "exec", sql: "SELECT 1", params: [] });
 
 export function serveFrame(frame, web, { scratch = false } = {}) {
   for (const f of [...frames.keys()]) if (!f.isConnected || f === frame) dropFrame(f);

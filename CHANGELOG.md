@@ -6,6 +6,120 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*): songs, beats, speech and effects on tracks, with drum voices, a synthesizer, effects and an engine of its own that plays on your device. New songs end in a limiter, so a loud mix does not distort. `ofini sound` describes and checks songs. It is unfinished; known faults and gaps:
+  - Sound files cannot be imported or exported yet. The engine itself needs 31 to 39 seconds for a large song (three minutes, 24 tracks), longer than planned.
+  - The mixer and parts of the timeline are missing, and the assistant has no tools for sound yet.
+  - If a click on a pad is the very first click after a restart, the sound can come up to a quarter of a second late.
+  - Tested in Chromium only; not with Firefox, Safari or real audio hardware.
+- **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
+- **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
+- The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
+- **Write while it works** ([user guide](docs/vibe-studio.md#writing-while-it-works)): Enter says it now, Ctrl+Enter afterwards; waiting messages can be edited, moved and deleted.
+- **The status bar says what the app is busy with** ([guide](docs/activity.md)): opening, saving, importing, exporting, rendering and downloads show a label, a bar, the time and *Cancel* where the work can be stopped, in every studio.
+- **Vibe works on long jobs by itself** ([user guide](docs/vibe-studio.md#long-runs)): a run no longer ends after 24 steps. It keeps a list of what must be true at the end, checks it against the document before it says "done", waits when the service is busy, and can be continued after a limit or after closing the app. Costs, deleting, messages and publishing still ask.
+- **Vibe asks when a wrong guess would cost much**, with short choices. When it works through alone, it notes the question and its assumption instead.
+- Messages you write while Vibe works reach it at the next step, or wait in a queue.
+- Web search without a key asks Wikipedia, Stack Overflow and Crossref. Pages are read only when the site's robots.txt allows it.
+- Vibe can point to a service, model or extension that would make something possible, with cost and privacy. It connects nothing by itself.
+- `ofini studios`: what each studio is for and how work moves between them.
+- **Settings are easier to find**: *Artificial intelligence*, *Code studio* and *Security and privacy* open into pages in the sidebar. The search
+  lists single settings, opens their page and highlights them. The last page is remembered, the arrow keys move through the list, and
+  small windows show the list first with a way back.
+- **Insert an answer into a document**: the "⋯" menu of an answer in Vibe puts it at the caret, with real headings, lists and tables. Pasted
+  text that contains Markdown stays as it is, and a message offers to format it.
+- **Agents work in every studio** ([guide](docs/mcp-server.md), [ADR 0045](docs/adr/0045-agents-in-every-studio.md)): Claude Code, Cursor, Codex and others reach the tools and skills of all studios through one connection with twelve tools, see the state of a document and who changed what, take pictures, and take back their own changes. A change is refused when you changed the document meanwhile.
+- **You decide how free an agent works**: look only, work with me (default), free in chosen documents, or free, the last two with a time limit. Settings show each agent with its documents and latest steps, with undo, pause, block and forget. Saving files asks unless you choose otherwise; internet, sending and publishing always ask.
+- **Agents cannot get around you**: questions start on *No* and show the real destination; *Pause* also stops what waits; files with keys stay closed, however their path is written; files that other programs run ask each time; a website that an agent changed has no internet in its preview and works on a copy of its data until you allow it; and your undo steps and versions are never replaced by an agent's ([details](docs/security.md#mcp-server-for-coding-agents)).
+- **Every agent has a connection of its own**: *Connect an agent* shows the setup with its token once; the app keeps only a hash. No agent can use the permissions of another by taking its name, and *Forget* ends a token at once. Programs you set up before go on as *Earlier connection* and ask again for each document.
+- **`ofini mcp --file` serves every kind of `.ofini` file**, not only Proto designs, and **`ofini app`** works in the documents of the running app from a script ([docs](docs/cli.md#working-in-the-running-app)).
+- **Tables in Document that can be adjusted** ([guide](docs/office-studio.md#editing)): select rows, columns or the whole table with bars at
+  its edge, insert, move and delete with a small toolbar, drag column and row borders, or type exact sizes. All of it is also in the *Table*
+  menu. Row heights are new and are kept, like column widths, in DOCX, ODT, RTF and HTML files.
+- **Charts in Document**: *Insert ▸ Chart…*, from the table at the caret or typed numbers; a double-click edits the chart.
+- **Window menu** in the Office and Scene studios.
+- **New extensions for digital graphics**:
+  - *App Icon Set*: one design as every icon file for a website, a phone app or a computer program.
+  - *Social Media Sizes*: your page as post, story, link preview and covers at once.
+  - *Color Vision Check*: see your design as people with a color vision deficiency do, and repair colors they mix up.
+  - *Infographic Maker*: people out of 100, treemaps, funnels, pyramids and time plans from a few lines of text.
+  - *Mockup Maker*: your design on a phone, tablet, laptop, monitor, in a browser window or picture frame.
+- **New extensions for print and making** ([list](docs/bundled-extensions.md#catalog)), each with a panel, for the assistant, and for `ofini extension run`:
+  - *QR & Barcode Maker*: QR codes for links, Wi-Fi, contacts and payments, product barcodes, checked for print.
+  - *Pattern Maker*: 16 patterns without a seam, as shapes or CSS.
+  - *Calendar & Paper Maker*: calendars, plans, ruled, squared, dotted, isometric and music paper.
+  - *Cards on a Sheet*: business cards, labels or name badges on one sheet with crop marks.
+  - *Box & Envelope Maker*: cutting patterns that fit your content.
+  - *Technical Shapes*: gears, bolts, discs with holes, rulers and protractors in exact millimeters.
+- `ofini extension list | show | run`: the tools of the built-in extensions on the command line ([guide](docs/cli.md#extensions)).
+- **Talk to OpenFini** ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app), [ADR 0046](docs/adr/0046-voice-control.md)): press *Talk* at the bottom of the window and say "open World Studio", "make the headline bigger", "undo that" or "stop", in German or English. These commands need no language model. Everything else goes to the assistant, which answers in short spoken sentences. "No, the other one" corrects it. Deleting, sharing and other risky actions wait until you name the thing or click; the microphone is off until you press it.
+- **See what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work), [ADR 0043](docs/adr/0043-vibe-steps-and-live-view.md)): one line in plain words, a mark on the canvas where it works, and *Follow*, which keeps the place in view and lets go as soon as you pan, zoom or edit.
+- **Undo single steps of the assistant** ([user guide](docs/vibe-studio.md#undoing-a-single-step)): every step of a run has its own *Undo* and *Bring back*. Your later edits stay; if a step cannot go alone, Vibe says what builds on it.
+- **World Studio and Scene Studio: a graphics problem is no dead end** ([user guide](docs/world-studio.md#when-something-goes-wrong)): the 3D view and final renders start again, draw in parts or change to WebGL 2 by themselves. If that is not enough, a sentence says what happened and one button goes on. A stopped export continues with its finished frames, and a file that could not be saved is kept.
+- **World Studio to Scene Studio (Labs, tasks T17 and IX-1)** ([user guide](docs/world-studio.md#render-and-send)): *Send to Scene* puts a 3D scene on the timeline of a film as a linked clip, with trim, speed, camera and a transparent background over footage. *Edit in World* and *Update* bring changes into the film as one undo step. *Render Animation* and *Render Picture* write videos, GIFs and PNGs with exact frames while you keep working, or open a picture in the Pixel Studio, on request with depth, normals and objects as layers. New: `ofini world send` and the assistant tool `world_to_scene`.
+
+### Changed
+- World Studio: *Aurora Isle* is built beside the app instead of blocking it, and large scenes are prepared in short slices with a progress bar.
+- Vibe's tool calls fail less often: harmless mistakes (a number as text, another name for the same field) are corrected, and other errors show the corrected call. The assistant knows better which studio is for what, so 3D movement is made in World and not in Scene.
+- **The logo stands by itself**: no colored tile behind it at the top left, on the start page, in Vibe, in the About box and on the lock screen. It has the color of the text, so it is clear in every theme.
+- For authors: `openfini.document.place` puts a drawing or picture into whatever is open, in every studio that can hold one, as one undo step ([guide](docs/extensions.md#placing-a-drawing)).
+- **The extension manager is new** ([user guide](docs/extensions.md#installing)): cards with a picture and one sentence, search, a filter by studio, and a page for each extension that says where it appears and what it may do, in plain words. Developer functions moved to *More*.
+- Panels of extensions no longer crowd the dock: they open when you want them, in every studio (now also Office, Scene, Proto and World), follow the language of the app, and offer *Restart* when an extension was stopped. All extensions that ship with OpenFini are translated into German.
+- For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
+
+### Fixed
+- `ofini world` exports with node materials took many minutes in the installed program; `--texture-size` makes smaller images much faster ([docs](docs/cli.md#world-scenes)).
+- Very long or crafted texts from an assistant or an agent can no longer stall the app while Markdown is recognized.
+- The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.
+- Stop also works while Vibe prepares a request, and a message sent during a run is no longer lost.
+- **Comments scroll with the page** in Document and Code: markers, highlights and the open comment lagged behind the text while scrolling.
+- **Text from an assistant no longer shows Markdown marks** in Document, Spreadsheet, Presentation and Whiteboard, such as "## Title",
+  "**bold**", "\n" or a fence around the text: they become headings, lists, tables, footnotes and formats. Code, "C#" or "5 * 3" stay.
+  Footnotes and pictures of inserted Markdown were lost or mixed up with existing ones.
+- Desktop builds can update themselves from this version on: update files are signed, and a beta finds the next stable release. A stable release without update files is no longer reported as a failed check ([docs](docs/updates.md#pre-releases)).
+- The voice bar covers nothing any more: the studio above makes room for it, so the message box and the place where the assistant is working stay visible, also in narrow windows ([user guide](docs/vibe-voice.md#hands-free-talking-to-the-app)).
+- **Tables in Document**: *Table Styles…* changed nothing; deleting or typing with several cells selected changed only the first one; sorting
+  a new table moved its headings; a new column pushed the table over the page edge; *Split Cell* did nothing on a normal cell; nothing
+  could be written above a table at the start of a document; the right border was cut off.
+- **SVG pictures in documents** were missing in PDF, Word and Rich Text exports.
+- **Accessibility**: Tab, Shift+Tab and Escape lead out of the canvas in Proto; color chips, sliders and number fields have names for screen
+  readers; hints, tab close buttons, the *Deselect* button and track names reach the contrast of WCAG AA.
+- *Settings ▸ Security* and other places showed the word “null”.
+- **Adjustments and live filters**:
+  - *Apply to the selected layer only* works on pictures, shapes and text; it stopped with an error before.
+  - SVG and PDF exports keep shapes and real text. Only what lies below an adjustment becomes a picture (with masks: only the layers in the masked area; inside an isolated group: only this group), and a note says so.
+  - PNG, JPG, SVG and PDF show a page with adjustments like the editor: the page color stays as it is.
+  - *Halftone* and *Add Noise* look the same at every zoom, while scrolling and in exports. At 100 % nothing changes for existing files.
+- **Proto Studio shows frames as they are**:
+  - Frames no longer turn into gray boxes when you zoom out (only on pages with more than 5,000 layers).
+  - A frame that was moved or changed outside the view or while zoomed out no longer stays empty or shows its old state.
+  - Every page keeps its own view and fits into the canvas the first time; the lowest frames are no longer behind the tool bar.
+  - Turned frames have a turned outline and handles, show their real size, are clicked where they are drawn, and keep their size and place when you resize them or move layers inside them.
+  - Level and upright lines are visible, also in the preview and in HTML exports.
+  - Text typed over the edge of a frame no longer pushes the content of the frame away.
+  - Clicks hit the frame in front after a change of order. Outlines are sharp after a move to another screen.
+  - Component sets no longer collapse into a narrow column, and the ones in the templates no longer lie on top of each other.
+  - The opacity of picture and mesh gradient fills and reversed stacks work as set.
+- **Pictures of a Proto design look like the canvas** (PNG, JPG, WebP, PDF and SVG, also the ones the assistant sees): strokes, shadows, blur, blend modes, opacity, turned and clipped frames, gradients, picture fills, line ends and cut texts.
+- **World Studio: films rendered with WebGL 2 no longer have holes in single frames after a camera cut.** Some graphics drivers kept depth information of the picture before; the picture is now cleared in a way that avoids it, and a few frames are checked by drawing them twice.
+- **The extensions that ship with OpenFini** ([list](docs/bundled-extensions.md)) work as they should again. An extension whose panel was behind another tab for about 20 seconds was stopped as "not responding" and switched off after three times. One click in an extension panel is now one undo step and keeps your selection; *Copy* works; a closed or moved extension panel stays where you left it after a restart.
+- Accessibility Checker: *Fix all* writes each file once, results of another document are no longer shown, minified files are skipped. Code Snippets: a snippet that is a whole page creates a new page instead of being put into the current one, and *Format* offers the start page first. Batch Export & Rename: a broken search pattern is reported.
+- Extensions can only call the assistant's tools that read or change open documents. Tools that run programs, use the network, files, the clipboard or other tools are closed to them; before, some of these could be called without the question the assistant has to ask.
+- The assistant gets the result of an extension command, and the reason when it failed, instead of always "ok".
+- The list of available extensions uses the whole window, and the chart presets keep their layout.
+- **Code: work with files can be undone.** Deleting, renaming, importing and replacing in files take one Ctrl+Z, and a deleted file has an *Undo* button in its message; before, a deleted file was gone for good. Dropping a picture on the page no longer replaces another one with the same name. The first style of an element is one undo step.
+- **Code: new folders show up** in the Explorer and are saved with the document. Files with Windows line ends keep them, and selecting an element marks the right code; uploaded files in the old Windows encoding keep their umlauts.
+- **Vibe: chats keep their messages.** Starting to edit a message, then writing in another chat cut that chat off; a retry that could not start dropped the old answer. The list of chats no longer ends at 80, and two OpenFini windows no longer remove each other's chats from it.
+- Proto: layers copied to another design arrive with their components, variables, styles and images. Before, pasting was refused as soon as a layer used one of them, and a pasted component lost the connection between its properties and its layers.
+- Ctrl+S (⌘S) saves while you type a text on the Proto canvas and in multi-line fields of the panels, with what you just typed.
+- Umlauts and accents survive when an SVG or web page saved in an older Windows encoding is imported into Proto or opened as a drawing.
+- The PDF import dialog and the import report follow the language of the app.
+- Icons that were missing: headings 4 to 6 in the Code Studio elements, the Proto plugin commands and one entry of *What's New*.
+- Office: Ctrl+K opens the command palette in spreadsheets, slides and whiteboards; there it did nothing, because it is *Link* in text documents.
+- Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
+- Mail merge: file names of single letters have no double spaces where a character is not allowed.
+- German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 
 If you use 1.4.0-beta.1, please update: this version fixes the repair function that emptied the texts of design files, work that
@@ -163,6 +277,11 @@ could get lost while saving and closing, and graphics memory that grew with ever
 - The *Crescent* preset shape is no longer empty.
 - **Vibe Studio: undo of runs that edit code**: *Undo this run*, *Undo Last AI Run*, `/undo`, *Undo back to here*, *Undo task* and the quick-action bar ignored changes in code files: a code-only run could not be undone and a mixed run was undone only in part. One undo now restores every file a run edited, created, deleted or renamed, together with its document edits in all open documents ([user guide](docs/vibe-studio.md#undoing-a-run)). Files changed by you or another chat since are never overwritten: Vibe names them and asks before it undoes the rest. New: **Redo this run**; checkpoints also cover code files, last for the whole chat and no longer discard later work of yours. Not kept after a restart; at most 64 MB of earlier contents.
 - Vector boolean operations, Expand Stroke and offsets no longer fail or hang on most almost coincident edges, keep islands inside holes, and keep outlines that have exactly one corner.
+
+## [1.3.3] — Security update for LaTeX projects
+
+### Fixed
+- **Security: compiling a LaTeX project no longer runs its settings file.** latexmk runs a `latexmkrc` in the project as a program, so a project from somebody else could start code on your computer. The desktop app now ignores such files ([user guide](docs/latex.md)).
 
 ## [1.3.2] — Your work stays safe
 

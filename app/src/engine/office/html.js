@@ -118,7 +118,7 @@ export function writeHtml(input, o = {}) {
       if (r === 0 && head > 0) x += "<thead>";
       if (r === Math.max(0, head) && head !== -1) x += "<tbody>";
       if (head === -1 && r === 0) x += "<thead>";
-      x += "<tr>";
+      x += row.height ? `<tr style="height:${r2(row.height)}pt">` : "<tr>";
       for (let c = 0; c < t.cols.length; c++) {
         const g = grid[r][c];
         if (!g || !g.origin) {
@@ -561,6 +561,8 @@ function readTable(el, ctx, out) {
           row.cells.push(cell);
         }
         if (header || (allTh && row.cells.length && rows.length === 0)) row.header = true;
+        const height = cssLengthPt(parseCss(getAttr(c, "style")).height);
+        if (height > 0) row.height = height;
         if (row.cells.length) rows.push(row);
       } else if (c.tag !== "caption" && c.tag !== "colgroup") visit(c, header);
     }
@@ -570,7 +572,9 @@ function readTable(el, ctx, out) {
   const ncols = Math.max(1, ...rows.map((r) => r.cells.reduce((n, c) => n + (c.colspan || 1), 0)));
   const css = parseCss(getAttr(el, "style"));
   const tw = cssLengthPt(css.width) || 450;
-  const cols = Array.from({ length: ncols }, () => Math.round((Math.min(tw, 1000) / ncols) * 100) / 100);
+  const group = (el.children || []).filter((c) => c.type === "element" && c.tag === "colgroup").flatMap((c) => c.children.filter((x) => x.type === "element" && x.tag === "col"));
+  const own = group.map((c) => cssLengthPt(parseCss(getAttr(c, "style")).width));
+  const cols = own.length === ncols && own.every((w) => w > 0) ? own : Array.from({ length: ncols }, () => Math.round((Math.min(tw, 1000) / ncols) * 100) / 100);
   const border = getAttr(el, "border");
   const bordered = /\bb\b/.test(getAttr(el, "class") || "") || (border && border !== "0") || !/\bnb\b/.test(getAttr(el, "class") || "");
   const caption = (el.children || []).find((c) => c.type === "element" && c.tag === "caption");

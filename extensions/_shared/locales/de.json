@@ -1,0 +1,19 @@
+{
+ "Insert": "Einfügen",
+ "Inserted.": "Eingefügt.",
+ "Copy": "Kopieren",
+ "Copied.": "Kopiert.",
+ "Select the text and copy it.": "Markiere den Text und kopiere ihn.",
+ "Save as file…": "Als Datei speichern…",
+ "Saved.": "Gespeichert.",
+ "New document": "Neues Dokument",
+ "Opens a page of this size with the drawing on it": "Öffnet eine Seite in dieser Größe mit der Zeichnung darauf",
+ "Width": "Breite",
+ "Height": "Höhe",
+ "Length": "Länge",
+ "Size": "Größe",
+ "Color": "Farbe",
+ "Background": "Hintergrund",
+ "Line width": "Linienstärke",
+ "Inserted. It is larger than the page.": "Eingefügt. Es ist größer als die Seite."
+}

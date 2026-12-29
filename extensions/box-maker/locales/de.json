@@ -1,0 +1,21 @@
+{
+ "This box is much deeper than wide. Swap width and depth.": "Diese Schachtel ist viel tiefer als breit. Vertausche Breite und Tiefe.",
+ "Flat size: {w} × {h} mm. Red lines are cut, dashed blue lines are folded.": "Flach: {w} × {h} mm. Rote Linien werden geschnitten, gestrichelte blaue gefaltet.",
+ "Fits on A4 paper.": "Passt auf A4-Papier.",
+ "Too large for A4; it fits on A3 paper.": "Zu groß für A4; passt auf A3-Papier.",
+ "Larger than A3 paper: it needs a print shop, a plotter or several sheets.": "Größer als A3-Papier: Dafür brauchst du eine Druckerei, einen Plotter oder mehrere Bögen.",
+ "Box": "Schachtel",
+ "Boxes and envelopes that fit your content, ready to print, cut and fold.": "Schachteln und Umschläge, die zu deinem Inhalt passen, zum Drucken, Schneiden und Falten.",
+ "What do you need?": "Was brauchst du?",
+ "Folding box with lid": "Faltschachtel mit Deckel",
+ "Open tray": "Offene Schale",
+ "Lid for a tray": "Deckel für eine Schale",
+ "Sleeve around a box": "Banderole um eine Schachtel",
+ "Envelope for a card": "Umschlag für eine Karte",
+ "Depth": "Tiefe",
+ "Thickness of the paper": "Dicke des Papiers",
+ "Card stock is about 0.3 to 0.5 mm.": "Karton hat etwa 0,3 bis 0,5 mm.",
+ "Mark where glue goes": "Klebeflächen markieren",
+ "Box & Envelope Maker": "Schachteln und Umschläge",
+ "Draws cutting patterns for folding boxes, trays, lids, sleeves and envelopes that fit your content, with cut and fold lines.": "Zeichnet Schnittmuster für Faltschachteln, Schalen, Deckel, Banderolen und Umschläge, die zu deinem Inhalt passen, mit Schnitt- und Falzlinien."
+}

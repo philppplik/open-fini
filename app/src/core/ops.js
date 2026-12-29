@@ -29,7 +29,7 @@ export function addNodes(app, nodes, { parent = app.context, label = "Add", sele
   const doc = app.doc;
   const list = Array.isArray(nodes) ? nodes : [nodes];
   doc.tx(label, () => {
-    for (const n of list) doc.insert(n, parent, index ?? parent.children.length);
+    for (const n of list) doc.insert(n, parent, index ?? undefined);
   });
   if (select) app.select(list);
   return list;
@@ -77,7 +77,7 @@ export function duplicateSelection(app, { offset = 0 } = {}) {
 // ---------------------------------------------------------------- reparenting
 
 /** Moves `node` under `parent` at `index`, keeping its on-page appearance. */
-export function reparent(doc, node, parent, index = parent.children.length) {
+export function reparent(doc, node, parent, index) {
   const oldW = node._parent ? worldMatrix(node._parent) : ident();
   const newW = worldMatrix(parent);
   const inv = invert(newW) || ident();

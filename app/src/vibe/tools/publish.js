@@ -66,7 +66,7 @@ export function publishTools(app) {
       const web = app.doc?.web;
       const s = web ? publishServiceFor(app, web) : null;
       const p = s ? s.profile(a.target) || (s.profiles().length === 1 ? s.profiles()[0] : null) : null;
-      return `Publish the website (about ${web?.files.size ?? "?"} project files) to ${p ? `${p.label} (${s.destination(p)})` : "a publish target"}? This makes it public.`;
+      return `Publish the website (about ${web?.files.size ?? "?"} project files) to ${p ? `${p.label} (${[s.destination(p), p.config?.repo, p.config?.branch, p.config?.siteName].filter(Boolean).join(", ")})` : "a publish target"}? This makes it public.`;
     } }),
   ];
 }

@@ -1,0 +1,38 @@
+/* What the app is busy with, in the status bar (ui/activity-bar.js). Only transform and opacity move. */
+.of-busy { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; color: var(--of-text); }
+.of-busy[hidden] { display: none; }
+.of-status__left .of-busy { animation: of-busy-in 0.16s ease-out; }
+/* while something runs, it has the left side of the bar; the hints come back afterwards */
+.of-status.is-busy .of-status__msg { display: none; }
+.of-status:has(.of-busylist), .of-status:has(.of-busylist) .of-status__left { overflow: visible; }
+.of-busy__bar { flex: none; position: relative; width: 72px; height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--of-text) 18%, transparent); }
+.of-busy__fill { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--of-accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s ease-out; }
+.of-busy__bar.is-open .of-busy__fill { width: 40%; animation: of-busy-run 1.5s ease-in-out infinite; transition: none; }
+.of-busy__open { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; padding: 1px 4px; border-radius: 4px; font: inherit; color: inherit; text-align: left; }
+button.of-busy__open:hover { background: var(--of-hover); }
+.of-busy__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.of-busy__more { flex: none; color: var(--of-text-dim); font-variant-numeric: tabular-nums; }
+.of-busy__more:empty { display: none; }
+.of-busy__x { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; font-size: 10px; color: var(--of-text-dim); }
+.of-busy__x[hidden] { display: none; }
+.of-busy__x:hover { color: var(--of-danger); background: var(--of-hover); }
+.of-busy__x:disabled { opacity: 0.4; }
+.of-busy button:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -1px; }
+.of-busylist { position: fixed; left: 8px; bottom: calc(var(--of-status-h) + 6px); z-index: 1300; width: min(420px, calc(100vw - 16px)); max-height: 50vh; overflow: auto; padding: 6px; border: 1px solid var(--of-border); border-radius: var(--of-radius-panel); background: var(--of-bg-raised); box-shadow: var(--of-shadow); animation: of-busy-in 0.14s ease-out; }
+.of-busylist ul { margin: 0; padding: 0; list-style: none; }
+.of-busylist .of-busy { display: flex; min-height: 32px; padding: 0 6px; }
+.of-busylist .of-busy__open { flex: 1; justify-content: space-between; }
+.of-busylist .of-busy__x { width: 24px; height: 24px; }
+@keyframes of-busy-in { from { opacity: 0; } }
+@keyframes of-busy-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* without motion: a full, dimmed bar says "working, nobody knows how long" */
+.of-reduce-motion .of-busy__bar.is-open .of-busy__fill, .of-low-power .of-busy__bar.is-open .of-busy__fill { width: 100%; animation: none; transform: none; opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .of-busy__bar.is-open .of-busy__fill { width: 100%; transform: none; opacity: 0.45; } }
+.of-high-contrast .of-busy__bar { height: 6px; outline: 1px solid var(--of-text); }
+@media (forced-colors: active) { .of-busy__bar { outline: 1px solid CanvasText; } .of-busy__fill { background: Highlight; } }
+@media (max-width: 640px) {
+  .of-status.is-busy :is(.of-status__mid, .of-status__target, .of-status__items, .of-status__voice, .of-status__zoom, .of-ibtn, .of-status__perf) { display: none; }
+  .of-status.is-busy .of-status__right { flex: 0 0 auto; }
+  .of-busy__bar { width: 48px; }
+  .of-busy__x { width: 24px; height: 24px; }
+}

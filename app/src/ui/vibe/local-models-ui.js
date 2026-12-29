@@ -3,6 +3,7 @@
 // The native part is src-tauri/src/inference.rs; the rules about what fits are in ai/local.js.
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
+import { activity } from "../../core/activity.js";
 import { platform } from "../../platform/index.js";
 import { invokeNet, onNetProgress } from "../../platform/native-net.js";
 import { vibeStore } from "../../vibe/store.js";
@@ -129,21 +130,25 @@ export function createLocalModels(vs) {
     if (job) return;
     const mine = (job = { id: `local-${Date.now().toString(36)}`, model: m.id, what: "engine", done: 0, total: 0, paint: null });
     draw();
+    const busy = activity.begin({ label: t("Downloading {name}…", { name: m.name }), cancel: () => invokeNet("net_cancel", { job: mine.id }).catch(() => {}) });
     const off = await onNetProgress(mine.id, (p) => {
       Object.assign(mine, { what: p.text, done: p.done, total: p.total });
+      busy.update({ label: p.text === "engine" ? t("Downloading the engine…") : t("Downloading {name}…", { name: m.name }), progress: p.total ? p.done / p.total : null });
       mine.paint?.();
     });
     try {
       await call("local_ai_download", { id: m.id, job: mine.id });
       job = null;
+      busy.end();
       await use(m);
       await refresh();
-      if (await trial(m, state.compare)) app.toast(t("{name} is ready.", { name: m.name }), "success", 4000);
+      if (await activity.run({ label: t("Trying {name}…", { name: m.name }) }, () => trial(m, state.compare))) app.toast(t("{name} is ready.", { name: m.name }), "success", 4000);
     } catch (e) {
       job = null;
       await refresh();
       say(e.message, e.code === "CANCELLED" ? "" : "bad");
     } finally {
+      busy.end();
       off?.();
     }
   }

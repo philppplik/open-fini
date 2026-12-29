@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseSelector, queryFacts, resolveRefs, sceneText, gridCells, distribute, page, nearest, globToRegExp, resultValue } from "../../app/src/vibe/query.js";
-import { activityLabel, pillText } from "../../app/src/ui/vibe/activity-label.js";
 
 const facts = [
   { id: "n1", type: "rect", name: "Card A", x: 0, y: 0, w: 200, h: 100, fill: "#3b82f6", visible: true },
@@ -66,18 +65,4 @@ test("layout helpers: grid cells, distribute, paging, nearest", () => {
   const p = page([{ a: 1, b: 2 }, { a: 3, b: 4 }, { a: 5 }], { offset: 1, limit: 1, fields: ["a"] });
   assert.deepEqual(p, { items: [{ a: 3 }], total: 3, offset: 1, limit: 1, more: true });
   assert.equal(nearest("add_shap", ["add_text", "add_shape", "set_style"])[0], "add_shape");
-});
-
-test("activity labels for the AI pill", () => {
-  assert.equal(activityLabel("add_shape"), "adding shapes");
-  assert.equal(activityLabel("add_text"), "adding text");
-  assert.equal(activityLabel("run_plan"), "running a plan");
-  assert.equal(activityLabel("git_commit"), "working with Git");
-  assert.equal(activityLabel("mcp_x_y"), "using a connected tool");
-  assert.equal(activityLabel(""), "working");
-  assert.equal(activityLabel("frobnicate"), "working");
-  assert.equal(pillText([]), "");
-  assert.equal(pillText([{ activity: "screenshot" }]), "AI is checking the result…");
-  assert.equal(pillText([{ activity: "x", waiting: true }]), "AI needs your approval");
-  assert.equal(pillText([{}, {}]), "2 AI tasks running");
 });

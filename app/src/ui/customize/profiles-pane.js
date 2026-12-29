@@ -1,5 +1,5 @@
 // Settings > Profiles and backup: export / import .ofprofile files with a preview, named profiles, reset everything.
-import { h } from "../../core/util.js";
+import { h, kids } from "../../core/util.js";
 import { platform } from "../../platform/index.js";
 import { button } from "../controls.js";
 import { openDialog, confirmDialog, promptDialog } from "../dialogs.js";
@@ -35,12 +35,12 @@ export function profilesPane(app) {
     const body = h("div.of-cz__preview");
     const draw = () => {
       const p = cz.previewProfile(text, mode);
-      body.replaceChildren(
+      body.replaceChildren(...kids(
         h("p", `“${p.profile.name}” from ${fileName}: ${p.diff.length ? `${p.diff.length} setting${p.diff.length === 1 ? "" : "s"} would change.` : "nothing would change."}`),
         h("div.of-seg", { role: "group", "aria-label": "Import mode" }, ...[["merge", "Merge (keep what the file does not mention)"], ["replace", "Replace (everything else returns to the default)"]].map(([m, l]) => { const b = h("button.of-seg__btn", { type: "button", "aria-pressed": String(m === mode) }, l); b.addEventListener("click", () => ((mode = m), draw())); return b; })),
         p.warnings.length ? h("p.of-set__hint", p.warnings.slice(0, 4).join(" ")) : null,
         h("table.of-cz__diff", h("thead", h("tr", h("th", "Setting"), h("th", "Now"), h("th", "After"))), h("tbody", ...p.diff.map((d) => h("tr", h("td", d.label), h("td", summarizeValue(d.key, d.from)), h("td", summarizeValue(d.key, d.to)))))),
-      );
+      ));
     };
     draw();
     openDialog({

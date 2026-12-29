@@ -101,7 +101,7 @@ function showLockScreen(app, record) {
     const msg = h("p.of-lock__err", { id: "of-lock-msg", role: "alert" });
     const unlock = h("button.of-btn.of-btn--primary", { type: "button" }, "Unlock");
     const forgot = h("button.of-lock__link", { type: "button" }, "Forgot your passphrase?");
-    const main = h("div", h("img", { src: "./icons/mark.svg", alt: "", width: 44, height: 44 }), h("h2#of-lock-title", "OpenFini is locked"), h("p", "Enter your passphrase to continue. Your documents stay open and unchanged."), h("div.of-lock__row", input, unlock), msg, forgot);
+    const main = h("div", h("span.of-logo", { "aria-hidden": "true" }), h("h2#of-lock-title", "OpenFini is locked"), h("p", "Enter your passphrase to continue. Your documents stay open and unchanged."), h("div.of-lock__row", input, unlock), msg, forgot);
     const card = h("div.of-lock__card", main);
     overlay = h("div.of-lock", { role: "dialog", "aria-modal": "true", "aria-labelledby": "of-lock-title" }, card);
     document.body.append(overlay);

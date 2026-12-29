@@ -10,7 +10,7 @@ import world from "../../app/src/capabilities/defs/world/index.js";
 import { UsageError } from "./args.mjs";
 import { CliError, EXIT, projectKind, readOfini, writeOfini } from "./project.mjs";
 import { needArgs, readInput, replaceFile, writeOutput } from "./io.mjs";
-import { openWorld, saveWorld, WORLD_COMMANDS as SCENE_COMMANDS } from "./world.mjs";
+import { openWorld, saveWorld, TEXTURES, WORLD_COMMANDS as SCENE_COMMANDS } from "./world.mjs";
 
 const WRITE = {
   out: { type: "string", short: "o", desc: "Write the changed document here" },
@@ -73,7 +73,7 @@ async function run(cap, files, flags, args, ctx) {
 /** The first sentence, for lists of commands. */
 const short = (text) => text.split(/(?<=[^.]\.)\s(?=[A-Z])/)[0];
 
-function group(defs, summary, files) {
+function group(defs, summary, files, writeFlags = WRITE) {
   const registry = new CapabilityRegistry(defs);
   const subcommands = {};
   for (const cap of registry.list({ surface: "cli" })) {
@@ -82,7 +82,7 @@ function group(defs, summary, files) {
       summary: short(cap.summary),
       details: short(cap.summary) === cap.summary ? undefined : cap.summary.split(/(?<=\.) /),
       usage: `ofini ${cap.studio} ${cliName(cap)} <file.ofini> [options]${reads ? "" : " (--out <file> | --in-place | --dry-run)"}`,
-      flags: { ...cliFlags(cap), ...(reads ? {} : WRITE) },
+      flags: { ...cliFlags(cap), ...(reads ? {} : writeFlags) },
       examples: cap.examples.map((e) => `${cliExample(cap, e)}${reads ? "" : " --in-place"}`),
       run: (flags, args, ctx) => run(cap, files, flags, args, ctx),
     };
@@ -93,4 +93,4 @@ function group(defs, summary, files) {
 export const LAYOUT_SUMMARY = "Pages and master pages of a layout: list, add, copy, move, apply";
 export const LAYOUT_COMMANDS = group(layout, LAYOUT_SUMMARY, DESIGN).subcommands;
 /** The file commands of world.mjs and the building commands of the registry. */
-export const WORLD_COMMANDS = { ...SCENE_COMMANDS, ...group(world, "", WORLD).subcommands };
+export const WORLD_COMMANDS = { ...SCENE_COMMANDS, ...group(world, "", WORLD, { ...WRITE, ...TEXTURES }).subcommands };

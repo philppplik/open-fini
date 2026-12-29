@@ -9,7 +9,7 @@ import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { showContextMenu } from "../../ui/menus.js";
 import { MASTER, own, trackList } from "../../engine/sound/model.js";
-import { ICONS, armTracks, armed, busesFor, change, muteTracks, openEffect, sendToNewRoom, setSend, soloTracks, trackColors, trackName } from "../arrange/tracks.js";
+import { ICONS, RECORDS, armTracks, armed, busesFor, change, muteTracks, openEffect, sendToNewRoom, setSend, soloTracks, trackColors, trackName } from "../arrange/tracks.js";
 import { formatPan } from "../arrange/automation.js";
 import { trackItems } from "../arrange/commands.js";
 import { formatDb, levelAt, makeFader, makeKnob, makeMeter, parseDb, place } from "./controls.js";
@@ -37,7 +37,7 @@ export function mountMixer(ws) {
     const toggle = (letter, label, cls, run) => h("button.of-strip__toggle", { type: "button", class: cls, "aria-label": named(t(label)), "data-tip": t(label), onclick: (e) => (e.stopPropagation(), run(e)) }, letter);
     const mute = toggle("M", N_("Mute"), "is-mute", () => muteTracks(ws, [id]));
     const solo = master ? null : toggle("S", N_("Solo"), "is-solo", (e) => soloTracks(ws, [id], { only: e.ctrlKey || e.metaKey }));
-    const arm = master || track.type === "bus" ? null : toggle("●", N_("Ready to record"), "is-arm", () => armTracks(ws, [id]));
+    const arm = !RECORDS.includes(track.type) ? null : toggle("●", N_("Ready to record"), "is-arm", () => armTracks(ws, [id]));
     const fader = makeFader({ label: named(t("Volume")), onInput: change(ws, id, "gain", N_("Change Volume")) });
     const pan = makeKnob({ label: named(t("Left and right")), min: -1, max: 1, reset: 0, step: 0.01, format: formatPan, onInput: change(ws, id, "pan", N_("Change Position")), cls: "is-pan" });
     const meter = makeMeter();

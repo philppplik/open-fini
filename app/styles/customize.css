@@ -57,7 +57,7 @@
 .of-cz__item.active { background: var(--of-accent-soft); }
 .of-cz__grip { color: var(--of-text-faint); cursor: grab; }
 .of-cz__names { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--of-fs-md); }
-.of-cz__names small, .of-cz__menu small { color: var(--of-text-faint); font-size: var(--of-fs-xs); }
+.of-cz__names small, .of-cz__menu small { color: var(--of-text-dim); font-size: var(--of-fs-xs); }
 .of-cz__tool, .of-cz__cmd, .of-cz__check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--of-fs-md); }
 .of-cz__tool kbd, .of-cz__cmd kbd { margin-left: 4px; }
 .of-cz__move { width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: var(--of-radius-sm); color: var(--of-text-dim); }

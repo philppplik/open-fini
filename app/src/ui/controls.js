@@ -73,7 +73,7 @@ export function button(label, onClick, { variant = "default", icon: ic, cls = ""
 export function segmented(options, value, onChange, { cls = "" } = {}) {
   const el = h("div.of-seg", { class: cls, role: "group" });
   const btns = options.map((o) => {
-    const b = h("button.of-seg__btn", { type: "button", "data-tip": t(o.label), "aria-pressed": String(o.value === value) }, o.icon ? h("sl-icon", { name: o.icon, library: o.lib }) : t(o.text || o.label));
+    const b = h("button.of-seg__btn", { type: "button", "data-tip": t(o.label), "aria-label": t(o.label), "aria-pressed": String(o.value === value) }, o.icon ? h("sl-icon", { name: o.icon, library: o.lib }) : t(o.text || o.label));
     b.addEventListener("click", () => {
       set(o.value);
       onChange(o.value);
@@ -107,9 +107,9 @@ function evalExpr(s) {
 }
 
 /** Compact numeric input with a drag-to-scrub label. */
-export function numField({ label = "", value = 0, min = -Infinity, max = Infinity, step = 1, unit = "", precision = 2, scrub = true, onInput, onChange, title, cls = "", wide = false } = {}) {
+export function numField({ label = "", name = "", value = 0, min = -Infinity, max = Infinity, step = 1, unit = "", precision = 2, scrub = true, onInput, onChange, title, cls = "", wide = false } = {}) {
   let cur = value;
-  const input = h("input.of-num__input", { type: "text", inputMode: "decimal", value: fmt(value, precision), spellcheck: false, "aria-label": t(title || label) });
+  const input = h("input.of-num__input", { type: "text", inputMode: "decimal", value: fmt(value, precision), spellcheck: false, "aria-label": t(title || label || name) });
   const lab = label ? h("span.of-num__label", { "data-tip": title ? t(title) : undefined }, t(label)) : null;
   const un = unit ? h("span.of-num__unit", unit) : null;
   const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}` }, lab, input, un);
@@ -176,10 +176,10 @@ export function numField({ label = "", value = 0, min = -Infinity, max = Infinit
 // ------------------------------------------------------------------ slider
 
 /** Labeled slider (Shoelace range) with a numeric readout. */
-export function sliderField({ label, value = 0, min = 0, max = 100, step = 1, unit = "", precision = 0, scale = 1, onInput, onChange, cls = "" } = {}) {
-  const range = h("sl-range", { min, max, step, value, tooltip: "none", "aria-label": t(label) });
+export function sliderField({ label, name = label, value = 0, min = 0, max = 100, step = 1, unit = "", precision = 0, scale = 1, onInput, onChange, cls = "" } = {}) {
+  const range = h("sl-range", { min, max, step, value, tooltip: "none", "aria-label": t(name || "") });
   const num = numField({
-    value: value * scale, min: min * scale, max: max * scale, step: step * scale, unit, precision, scrub: false,
+    value: value * scale, min: min * scale, max: max * scale, step: step * scale, unit, precision, scrub: false, name,
     onChange: (v) => {
       range.value = v / scale;
       onChange?.(v / scale);
@@ -232,8 +232,9 @@ export function colorField({ value = "#000000", alpha = true, swatches = DEFAULT
 
 // ------------------------------------------------------------------ select / switch
 
-export function selectField({ label, value, options, onChange, cls = "", size = "small" } = {}) {
-  const sel = h("sl-select", { value: optVal(value), size, hoist: true, "aria-label": t(label) });
+/** `name` is for screen readers when the field shows no label. */
+export function selectField({ label, name = label, value, options, onChange, cls = "", size = "small" } = {}) {
+  const sel = h("sl-select", { value: optVal(value), size, hoist: true, "aria-label": t(name || "") });
   for (const o of options) sel.append(h("sl-option", { value: optVal(o.value) }, t(o.label)));
   sel.addEventListener("sl-change", () => onChange?.(optDecode(sel.value)));
   const el = h("div.of-select", { class: cls }, label ? h("span.of-num__label", t(label)) : null, sel);

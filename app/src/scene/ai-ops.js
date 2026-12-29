@@ -56,6 +56,7 @@ export function clipLine(m, c) {
   if (c.media) parts.push(`media=${c.media}`);
   if (c.in !== undefined && (c.in || c.speed !== 1)) parts.push(`in=${r3(c.in)}${c.speed !== 1 ? ` speed=${c.speed}` : ""}`);
   if (c.type === "text") parts.push(`text=${JSON.stringify(c.text.text.slice(0, 80))}${c.caption ? " caption" : ""}`);
+  if (c.type === "world") parts.push(`view=${c.view.camera || "scene camera"}${c.view.transparent ? " transparent" : ""}`);
   if (c.type === "shape") parts.push(`shape=${c.shape.kind} ${c.shape.w}×${c.shape.h} ${c.shape.fill || "none"}`);
   if (c.type === "solid") parts.push(`color=${c.color}`);
   if (c.type !== "audio") {
@@ -117,7 +118,7 @@ export function summary(model, { seq = "main", from = 0, to = Infinity, clips = 
     ...(full.size ? { detail: [...full].map((id) => (m.clips[id] ? M.describeClip(m, m.clips[id]) : { id, error: "no such clip" })) } : {}),
     markers: m.markers.map((k) => `${k.id} ${r3(k.t)}s ${JSON.stringify(k.name)}`),
     ...((seq === "main" || !seq) && model.range ? { range: model.range } : {}),
-    media: Object.values(model.media).map((x) => `${x.id} ${x.kind} ${JSON.stringify(x.name)}${x.duration ? ` ${r3(x.duration)}s` : ""}${x.w ? ` ${x.w}×${x.h}` : ""}${x.kind === "video" && !x.hasAudio ? " no-sound" : ""}`),
+    media: Object.values(model.media).map((x) => `${x.id} ${x.kind} ${JSON.stringify(x.name)}${x.duration ? ` ${r3(x.duration)}s` : ""}${x.w ? ` ${x.w}×${x.h}` : ""}${x.kind === "video" && !x.hasAudio ? " no-sound" : ""}${x.kind === "world" ? (model.links?.[x.id]?.doc ? " 3D scene, linked" : " 3D scene, copy") : ""}`),
     analysis: analysisSummary(model),
     captions: M.clipList(m).filter((c) => c.caption).length,
     compositions: Object.values(model.comps).map((k) => `${k.id} ${JSON.stringify(k.name)} ${k.width}×${k.height} ${r3(M.duration(k))}s`),
@@ -155,6 +156,7 @@ export function clipProps(a = {}) {
   if (a.text !== undefined) p.text = typeof a.text === "string" ? { text: a.text } : pick(a.text, TEXT_KEYS);
   if (a.style) p.text = { ...(p.text || {}), ...pick(a.style, TEXT_KEYS) };
   if (a.shape) p.shape = a.shape;
+  if (a.view) p.view = pick(a.view, ["camera", "scene", "transparent"]);
   if (p.mask && p.mask !== null && !["rect", "ellipse"].includes(p.mask.shape)) throw new Error("mask.shape is rect or ellipse.");
   return p;
 }
@@ -184,10 +186,10 @@ export function placeMedia(m, a) {
   const start = a.start === undefined || a.start === null ? M.duration(m) : time(m, a.start);
   const sIn = num(a.sourceIn) ?? 0;
   const sOut = num(a.sourceOut);
-  if (md.duration && sIn >= md.duration) throw new Error(`sourceIn ${sIn} is past the end of “${md.name}” (${r3(md.duration)} s).`);
+  if (md.duration && md.kind !== "world" && sIn >= md.duration) throw new Error(`sourceIn ${sIn} is past the end of “${md.name}” (${r3(md.duration)} s).`);
   const speed = num(a.speed) ?? 1;
   if (!(speed >= 0.05 && speed <= 20)) throw new Error("speed is between 0.05 and 20 (1 = normal).");
-  const srcLen = md.kind === "image" ? null : Math.min(sOut ?? md.duration, md.duration || Infinity) - sIn;
+  const srcLen = md.kind === "image" ? null : md.kind === "world" ? (sOut ?? Math.max(md.duration, sIn + (num(a.dur) ?? 0))) - sIn : Math.min(sOut ?? md.duration, md.duration || Infinity) - sIn;
   if (srcLen !== null && !(srcLen > 0)) throw new Error("sourceOut must be after sourceIn.");
   const tk = findTrack(m, a.track, md.kind === "audio" ? "audio" : "video");
   // placed at speed 1 from sourceIn, then sped up or slowed down (the duration follows), then cut to dur
@@ -273,7 +275,11 @@ export function updateClips(m, a) {
   const list = ids(m, a.ids);
   const patch = clipProps(a.props || {});
   if (!Object.keys(patch).length) throw new Error("props is empty. Pass e.g. { x, y, scale, opacity, blend, text, style, shape, color, crop, mask }.");
-  for (const id of list) next = M.updateClip(next, id, patch);
+  for (const id of list) {
+    const c = next.clips[id];
+    if (patch.view && c.type !== "world") throw new Error(`view belongs to 3D scene clips; ${id} is a ${c.type} clip.`);
+    next = M.updateClip(next, id, patch.view ? { ...patch, view: { ...c.view, ...patch.view } } : patch);
+  }
   return { model: next, result: { clips: list.map((id) => clipLine(next, next.clips[id])) } };
 }
 

@@ -194,7 +194,7 @@ export function pasteSpecialDialog(view) {
   const clip = view.clip;
   if (!clip) return view.app.toast(t("Copy cells in this spreadsheet first (Paste Special works with cells copied here)."), "warning", 4000);
   const what = select([["all", N_("All")], ["values", N_("Values")], ["formulas", N_("Formulas")], ["formats", N_("Formats")]], "values");
-  const op = select([["none", N_("None")], ["add", N_("Add")], ["sub", N_("Subtract")], ["mul", N_("Multiply")], ["div", N_("Divide")]], "none");
+  const op = select([["none", N_("None")], ["add", N_("Add values")], ["sub", N_("Subtract values")], ["mul", N_("Multiply")], ["div", N_("Divide")]], "none");
   const skip = check(N_("Skip blanks"));
   const transpose = check(N_("Transpose"));
   openDialog({

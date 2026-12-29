@@ -9,7 +9,8 @@ import { cellAt } from "../engine/layout/table-render.js";
 import { originOf, looksTabular, parseTextMatrix, tableToCSV, expandRect } from "../engine/layout/table-model.js";
 import { platform } from "../platform/index.js";
 
-const hasDoc = (a) => !!a.doc;
+// a table or chart node needs a design page; documents of Office have their own commands (office.insertTable, office.insertChart)
+const hasDoc = (a) => !!a.doc && !a.doc.office;
 const hasTable = (a) => !!a.doc && !!A.activeTable(a);
 const hasChart = (a) => !!a.doc && a.selection.length === 1 && isChart(a.selection[0]);
 

@@ -56,7 +56,7 @@ export async function produceSource(app, doc, decision) {
       return { bytes: out.bytes, notes: [...officeFidelityNotes(model, s.officeId), ...out.notes] };
     }
     case "vector": {
-      const { exportSvg } = await import("../core/io.js");
+      const { exportSvg } = await import("../core/export-vector.js");
       const r = exportSvg(app, doc.pages[0]);
       return { bytes: new TextEncoder().encode(r.svg), notes: r.warnings || [] };
     }
@@ -73,7 +73,7 @@ async function produceCopy(app, doc) {
     return { bytes: encodeText(f?.text || "", { ...s, original: null }), notes: [] };
   }
   if (s.kind === "vector") {
-    const { exportSvg } = await import("../core/io.js");
+    const { exportSvg } = await import("../core/export-vector.js");
     const r = exportSvg(app, doc.pages[0]);
     return { bytes: new TextEncoder().encode(r.svg), notes: r.warnings || [] };
   }

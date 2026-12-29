@@ -156,11 +156,18 @@ export function messageToolbar(vs, o) {
       app.toast(err?.message || t("Could not share."), "danger", 4000);
     }
   };
+  // an open text document takes the answer at its caret, with real headings, lists and tables
+  const textDoc = () => app.studio === "office" && app.doc?.office?.kind === "document" && app.officeUI?.doc === app.doc && app.officeUI.editor;
+  const insert = async () => {
+    const { aiDocument } = await import("../../engine/office/ai-text.js");
+    textDoc()?.insertFragment(aiDocument(o.getMarkdown()), "Insert Answer", { own: true });
+  };
   const long = () => (o.el.innerText || "").length > 1400;
   const collapse = () => o.el.classList.toggle("of-vmsg--collapsed");
 
   row.append(act("three-dots", "More actions", (b) => menu(b, [
     { label: t("Copy as Markdown"), icon: "markdown", run: () => copy(o.getMarkdown(), "Markdown copied.") },
+    { label: t("Insert into the document"), icon: "file-earmark-text", hidden: !textDoc(), run: insert },
     { label: t("Retry with another model…"), icon: "cpu", disabled: session.running || !retryPlan(msgs(), idx()), run: () => vs.openModelPicker(b, { onPick: () => o.onRetryAt?.(idx()) }) },
     { label: speaking ? t("Stop reading") : t("Read aloud"), icon: speaking ? "stop-fill" : "volume-up", disabled: !window.speechSynthesis, run: speak },
     "-",

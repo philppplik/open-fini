@@ -114,7 +114,7 @@ export function tableStylesDialog(app, ws) {
   const grid = h("div.of-odesign__grid");
   const apply = () => {
     const table = ws.prj.model.blocks[ti];
-    if (t?.type !== "table") return;
+    if (table?.type !== "table") return;
     const next = D.applyTableStyle(table, chosen, { header: header.get(), banded: banded.get(), firstCol: firstCol.get(), total: total.get() }, ws.prj.model.theme);
     ed.commit(M.replaceTop(ws.prj.model, ti, next), { label: t("Table Style"), sel: ed.sel });
   };

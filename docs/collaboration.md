@@ -64,6 +64,7 @@ cancels.
 Document, Spreadsheet and Presentation show their comments beside the page: the panel appears with the first open comment
 when the window is wide enough, and closes when everything is resolved. Its close button and *View ▸ Comments* override
 that for the open document. Texts are highlighted with a pin in the page margin, cells get a corner, objects a pin.
+In Document and Code these marks are part of the scrolled page, so they move with the text in every frame.
 
 * `Ctrl+Alt+M` comments the selection, or answers when the cell or object already has an open comment.
   `Ctrl+Alt+PageDown` / `PageUp` go to the next and previous comment in reading order.

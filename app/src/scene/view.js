@@ -31,6 +31,7 @@ import { createActions } from "./actions.js";
 import { parentMatrix, invert as invertM, apply as applyM } from "./rig.js";
 import { createBrowser } from "./browser.js";
 import { installSceneMenus } from "./menus.js";
+import { linkBadge } from "../ui/link-badge.js";
 import { markContext } from "../ui/context-menu/index.js";
 
 const TOOLS = [
@@ -94,7 +95,7 @@ export function mountScene(host, doc, app) {
     dirty = true;
     if (!raf && !destroyed) raf = requestAnimationFrame(tick);
   };
-  const store = createMediaStore(rootModel, () => requestDraw());
+  const store = createMediaStore(rootModel, () => requestDraw(), { preference: () => app.prefs.worldRenderer || "auto" });
   const audio = createAudioEngine(store);
 
   // Referenced media (scene/media-refs.js): on the desktop, imported video and sound files stay where they are and
@@ -184,7 +185,7 @@ export function mountScene(host, doc, app) {
     h("div.of-scene-bin__adds",
       addBtn("fonts", "Text", () => api.addText()),
       addBtn("square", "Shape", () => api.addShape("rect")),
-      addBtn("palette", "Solid", () => api.addSolid()),
+      addBtn("palette", "Solid color", () => api.addSolid()),
       addBtn("layers-half", "Adjustment", () => api.addAdjustment()),
       addBtn("plus-square-dotted", "Null object", () => api.addLayerAt("null"))),
     compBar);
@@ -295,6 +296,27 @@ export function mountScene(host, doc, app) {
       commitOffice(doc, label, next, opts);
       return next;
     },
+    /** Where a clip is in the window at the playhead, or null when it is not on screen (marks of the assistant). */
+    rectOf(id) {
+      const m = model();
+      const c = m.clips[id];
+      if (!c || c.type === "audio" || state.t < c.start || state.t >= c.start + c.dur) return null;
+      const b = boxOf(c, state.t);
+      const pm = parentOf(c);
+      const r = overlay.getBoundingClientRect();
+      const k = r.width / m.width;
+      const a = ((b.rot || 0) * Math.PI) / 180;
+      const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+        const x = b.ox + (i * b.w) / 2;
+        const y = b.oy + (j * b.h) / 2;
+        const p = [b.x + x * Math.cos(a) - y * Math.sin(a), b.y + x * Math.sin(a) + y * Math.cos(a)];
+        return pm ? applyM(pm, ...p) : p;
+      });
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      return { left: r.left + Math.min(...xs) * k, top: r.top + Math.min(...ys) * k, width: (Math.max(...xs) - Math.min(...xs)) * k, height: (Math.max(...ys) - Math.min(...ys)) * k };
+    },
+    stage,
     /** Applies an edited sequence (from seqModel()) as one undo step. */
     commitSeq(label, next, opts = {}) {
       if (!next || next === model()) return prj.model;
@@ -562,11 +584,28 @@ export function mountScene(host, doc, app) {
       requestAnimationFrame(() => inspector.focusText(id));
       return id;
     },
+    // ---- 3D scenes (scene/world-ui.js, loaded with the first one)
+    /** The helper of the film's 3D scenes, or null while there are none (or it loads). */
+    get worldLinks() {
+      return worldLinks;
+    },
+    /** Something about the links or the facts of 3D scenes is known now: show it. */
+    linksChanged() {
+      inspector.refresh();
+      binKey = "";
+      requestDraw();
+    },
+    editWorld(clipId) {
+      api.pause();
+      const media = model().clips[clipId]?.media;
+      return useWorldLinks().then((w) => w.edit(media));
+    },
     addShape: (kind = "rect") => api.addClipAtPlayhead({ type: "shape", shape: { kind } }, "Add Shape"),
     addSolid: () => api.addClipAtPlayhead({ type: "solid" }, "Add Solid"),
     addAdjustment: () => api.addClipAtPlayhead({ type: "adjustment", name: "Adjustment layer" }, "Add Adjustment Layer"),
     editClip(id) {
       if (model().clips[id]?.type === "comp") return api.openCompClip(id);
+      if (model().clips[id]?.type === "world") return api.editWorld(id);
       api.select([id]);
       if (model().clips[id]?.type === "text") requestAnimationFrame(() => inspector.focusText(id));
     },
@@ -772,6 +811,7 @@ export function mountScene(host, doc, app) {
     activate() {
       active = true;
       publishPanels();
+      worldLinks?.check();
       requestDraw();
     },
     deactivate() {
@@ -782,6 +822,7 @@ export function mountScene(host, doc, app) {
       destroyed = true;
       cancelAnimationFrame(raf);
       offChange();
+      worldLinks?.destroy();
       timeline.destroy();
       graph?.destroy();
       ro.disconnect();
@@ -799,6 +840,15 @@ export function mountScene(host, doc, app) {
       fxPane.append(browser.el);
     }
   };
+  let worldLinks = null;
+  let worldLinksReady = null;
+  const useWorldLinks = () => (worldLinksReady ||= import("./world-ui.js").then((m) => {
+    worldLinks = m.createWorldLinks(api, app);
+    if (destroyed) worldLinks.destroy();
+    else worldLinks.check().then(() => api.linksChanged());
+    return worldLinks;
+  }));
+  const hasWorlds = () => Object.values(rootModel().media).some((x) => x.kind === "world");
   const timeline = createTimeline(api);
   const inspector = createInspector(api);
   installSceneMenus();
@@ -853,7 +903,7 @@ export function mountScene(host, doc, app) {
   let binKey = "";
   function renderBin() {
     const m = model();
-    const key = Object.values(m.media).map((x) => x.id + x.name + (isOffline(x) ? "!" : "") + (x.path || "")).join("|") + refs.busy + "#" + Object.values(m.comps).map((k) => `${k.id}${k.name}${M.duration(k)}${k.id === state.seq}`).join("|");
+    const key = Object.values(m.media).map((x) => x.id + x.name + (x.kind === "world" ? `${x.duration}${worldLinks?.stateOf(x.id)}${m.links?.[x.id]?.version}` : "") + (isOffline(x) ? "!" : "") + (x.path || "")).join("|") + refs.busy + "#" + Object.values(m.comps).map((k) => `${k.id}${k.name}${M.duration(k)}${k.id === state.seq}`).join("|");
     if (key === binKey) return;
     binKey = key;
     renderComps(m);
@@ -869,12 +919,14 @@ export function mountScene(host, doc, app) {
     }
     binList.replaceChildren(...(items.length ? items.map((x) => {
       const off = isOffline(x);
-      const thumb = h("span.of-scene-bin__thumb", h("sl-icon", { name: off ? "link-45deg" : x.kind === "audio" ? "music-note-beamed" : x.kind === "image" ? "image" : "file-earmark-play" }));
+      const thumb = h("span.of-scene-bin__thumb", h("sl-icon", { name: off ? "link-45deg" : x.kind === "audio" ? "music-note-beamed" : x.kind === "image" ? "image" : x.kind === "world" ? "box" : "file-earmark-play" }));
       if (x.kind !== "audio" && !off) {
+        let first = true; // the row is not in the page yet
         const paint = () => {
           const c = store.thumb(x.id, Math.min(1, x.duration / 2 || 0), 40);
           if (c) thumb.replaceChildren(Object.assign(h("img", { alt: "" }), { src: c.toDataURL("image/jpeg", 0.7) }));
-          else if (!destroyed && thumb.isConnected) setTimeout(paint, 400);
+          else if (!destroyed && (first || thumb.isConnected)) setTimeout(paint, 400);
+          first = false;
         };
         paint();
       }
@@ -892,8 +944,9 @@ export function mountScene(host, doc, app) {
       const tip = off
         ? t("{path} is offline (moved, renamed, changed or not readable). Relink it to show its clips again.", { path: x.path })
         : isReferenced(x) ? t("Linked file: {path}. Drag to the timeline, or double-click to add at the playhead.", { path: x.path }) : t("Drag to the timeline, or double-click to add at the playhead");
+      const newer = x.kind === "world" ? linkBadge({ link: rootModel().links?.[x.id], state: worldLinks?.stateOf(x.id), compact: true, onUpdate: () => useWorldLinks().then((w) => w.update(x.id)) }) : null;
       const el = h(`div.of-scene-bin__item${off ? ".is-offline" : ""}`, { role: "listitem", draggable: "true", tabindex: "0", title: tip },
-        thumb, h("span.of-scene-bin__name", x.name), off && !refs.busy ? relink : h("span.of-scene-bin__dur", off ? status : x.duration ? M.timecode(m, x.duration).slice(3, 8) : ""), del);
+        thumb, h("span.of-scene-bin__name", x.name), off && !refs.busy ? relink : newer || h("span.of-scene-bin__dur", off ? status : x.duration ? M.timecode(m, x.duration).slice(3, 8) : ""), del);
       el.addEventListener("dragstart", (e) => {
         e.dataTransfer.setData("application/x-ofini-scene-media", x.id);
         e.dataTransfer.effectAllowed = "copy";
@@ -1288,6 +1341,7 @@ export function mountScene(host, doc, app) {
       tc.textContent = M.timecode(m, state.t);
       if (document.activeElement !== zoomSlider) zoomSlider.value = zoomToSlider(state.zoom);
       total.textContent = M.timecode(m, M.duration(m));
+      if (!worldLinksReady && hasWorlds()) useWorldLinks();
       if (!playing) {
         inspector.render();
         renderBin();

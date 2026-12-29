@@ -251,7 +251,7 @@ async function produce(app, ws, data, records, kind, by) {
     const names = new Set();
     const { default: impl } = ext === "docx" ? await import("../../office/document/app.js") : {};
     const files = await each(async (d, r, i) => {
-      const own = String(r[col] || "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 80) || `${base} ${i + 1}`;
+      const own = String(r[col] || "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 80) || `${base} ${i + 1}`;
       let name = own;
       for (let k = 2; names.has(name.toLowerCase()); k++) name = `${own} ${k}`;
       names.add(name.toLowerCase());

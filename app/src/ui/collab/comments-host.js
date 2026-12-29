@@ -20,6 +20,7 @@ import { log } from "../../core/log.js";
 import { applyCommentOp, newThread, normalizeThreads } from "../../collab/comments.js";
 import { cleanText, parseMentions, COLORS, LIMITS, canDo } from "../../collab/protocol.js";
 import { randomB64u } from "../../collab/crypto.js";
+import { realApp } from "../../core/real-app.js";
 import { followOffice } from "./office-anchors.js";
 
 const AUTHOR_KEY = "openfini.collab.author";
@@ -95,8 +96,7 @@ export class CommentsHost {
   }
 
   /** Where a new comment goes: the code line, the Office selection, the selected layer, or the page. */
-  currentAnchor() {
-    const app = this.app;
+  currentAnchor(app = this.app) {
     if (app.studio === "code") {
       const ed = app.codeUI?.editors;
       if (ed?.view && ed.active && app.codeUI.doc === app.doc) {
@@ -258,5 +258,5 @@ export class CommentsHost {
 
 /** The comments host of this window (created on first use; the collaboration runtime attaches to it later). */
 export function getComments(app) {
-  return app.comments || new CommentsHost(app);
+  return app.comments || new CommentsHost(realApp(app));
 }

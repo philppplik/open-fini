@@ -92,6 +92,7 @@ Built-in workspaces:
 | Layout | Essentials, Typography, Data, Review (comments over pages and history) |
 | Code | Essentials (Explorer and friends on the left, style panels on the right, Problems/Console/Terminal closed until Ctrl+J), Review (Explorer and Source Control, comments first, Problems below), Focus (editor and Explorer only) |
 | Scene | Essentials (Media and Effects left, Inspector right), Motion (Effects and a wider Inspector), Audio (Media and Inspector) |
+| Sound (Labs) | Essentials (Sounds left, Inspector right, Pads/Step Grid/Mixer below), Beat (Pads and Step Grid side by side) |
 | Vibe | Essentials (Chats left, Canvas and Activity right) |
 | Office: Document | Essentials (Outline and Styles left), Review (Outline only) |
 | Office: Presentation | Essentials (Slides left) |

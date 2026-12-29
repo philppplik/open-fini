@@ -80,6 +80,7 @@ export function applyAppearance(app) {
   // accessibility
   const reduce = p.reduceMotion === "on" || (p.reduceMotion === "auto" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   root.classList.toggle("of-reduce-motion", reduce);
+  root.classList.toggle("of-low-power", !!app.perf?.low);
   root.classList.toggle("of-high-contrast", !!p.highContrast);
   root.classList.toggle("of-focus-rings", !!p.focusRings);
   root.classList.toggle("of-no-tips", p.showHints === false);

@@ -1,12 +1,13 @@
-// Image/SVG import and raster/SVG/PDF export.
+// Image/SVG import and raster export. SVG and PDF: core/export-vector.js, which loads with the first export.
 import { createNode } from "./nodes.js";
+import { textOf } from "./text-encoding.js";
 import { Doc, createCanvas, ctx2d } from "./doc.js";
 import { translate, scale as scaleM, mul } from "./math.js";
 import { uid } from "./util.js";
-import { dlState, buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
-import { renderToCanvas, itemBounds, dlHasAdjust, CanvasPool } from "../engine/backends/canvas.js";
-import { displayListToSVGResult } from "../engine/backends/svg.js";
+import { dlState, buildPageDL, ensureHyphenation, ensurePaintEngines } from "../engine/dl.js";
+import { renderToCanvas, CanvasPool } from "../engine/backends/canvas.js";
 import { importSVG } from "../engine/vector/svg-import.js";
+import { MAX_SIDE, MAX_PIXELS } from "./export-limits.js";
 import { addNodes } from "./ops.js";
 import { addImportedText } from "./text-ops.js";
 import { canvasToBytes } from "./ofini.js";
@@ -77,7 +78,7 @@ export async function placeFile(app, file, { x, y } = {}) {
   const doc = app.doc;
   const page = app.page;
   const mime = sniffMime(file.bytes, file.name);
-  if (mime === "image/svg+xml") return placeSvg(app, new TextDecoder().decode(file.bytes), file.name, { x, y });
+  if (mime === "image/svg+xml") return placeSvg(app, textOf(file.bytes), file.name, { x, y });
   if (!mime.startsWith("image/")) throw new Error(`“${file.name}” is not an image or SVG file.`);
   const base = file.name.replace(/\.[^.]+$/, "");
   if (app.studio === "pixel") {
@@ -120,7 +121,7 @@ export async function placeFile(app, file, { x, y } = {}) {
 }
 
 /** Imports SVG markup into the active document as an editable group. */
-export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {}) {
+export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false, fit = true, images = null } = {}) {
   const res = importSVG(text, { name: name.replace(/\.svg$/i, "") });
   let doc = app.doc;
   let target = app.context;
@@ -136,14 +137,17 @@ export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {
     for (const t of res.texts) addImportedText(doc, t, t._svgText);
     doc.insert(group, target, target.children.length);
   });
-  // embedded raster images decode asynchronously
-  (async () => {
+  // embedded raster images decode asynchronously; `images(promise)` lets a caller wait for them
+  const loaded = (async () => {
+    const assets = new Map(); // the same picture used several times is one asset
     for (const n of res.pendingImages) {
       try {
-        const resp = await fetch(n._dataUrl);
-        const bytes = new Uint8Array(await resp.arrayBuffer());
-        const mime = sniffMime(bytes);
-        const a = await makeAsset(doc, { name: "Embedded image", bytes, mime });
+        let a = assets.get(n._dataUrl);
+        if (!a) {
+          const bytes = new Uint8Array(await (await fetch(n._dataUrl)).arrayBuffer());
+          a = await makeAsset(doc, { name: "Embedded image", bytes, mime: sniffMime(bytes) });
+          assets.set(n._dataUrl, a);
+        }
         n.assetId = a.id;
         delete n._dataUrl;
         doc.touch(n);
@@ -153,8 +157,9 @@ export function placeSvg(app, text, name = "SVG", { x, y, asNewDoc = false } = {
       }
     }
   })();
+  images?.(loaded);
   if (!asNewDoc && doc === app.doc) {
-    const s = fitInto(page, res.width, res.height);
+    const s = fit ? fitInto(page, res.width, res.height) : 1; // false: the size of the drawing is meant exactly
     const w = res.width * s;
     const h = res.height * s;
     const cx = x ?? page.w / 2;
@@ -201,8 +206,6 @@ export const RASTER_FORMATS = {
   webp: { mime: "image/webp", ext: "webp", label: "WebP", alpha: true },
 };
 
-const MAX_SIDE = 16384;
-const MAX_PIXELS = 140e6;
 
 /**
  * Renders a page (or part of it) to a raster image.
@@ -226,117 +229,4 @@ export async function exportRaster(app, o = {}) {
   // encode: false returns only the canvas (the Export dialog encodes PNG, TIFF and grayscale output itself)
   const bytes = o.encode === false ? null : await canvasToBytes(canvas, fmt.mime, o.quality ?? 0.92);
   return { bytes, mime: fmt.mime, ext: fmt.ext, width: w, height: h, canvas };
-}
-
-function ensureRgba(ref) {
-  if (ref.rgba || !ref.source) return;
-  const c = createCanvas(ref.width, ref.height);
-  const ctx = ctx2d(c);
-  ctx.drawImage(ref.source, 0, 0);
-  ref.rgba = ctx.getImageData(0, 0, ref.width, ref.height).data;
-}
-
-function groupHasUnsupported(g) {
-  if (g.fx || g.mask) return true;
-  for (const it of g.items) {
-    if (it.t === "adjust") return true;
-    if (it.t === "group" && groupHasUnsupported(it)) return true;
-  }
-  return false;
-}
-
-/**
- * Prepares a page display list for vector backends (SVG/PDF): groups with live effects, masks or
- * adjustments are rasterized at `rasterScale`; pixel data is made available as RGBA.
- */
-export function prepareVectorDL(dl, { rasterScale = 2 } = {}) {
-  if (dlHasAdjust(dl.items)) {
-    const c = renderToCanvas(dl, { scale: rasterScale, bg: null });
-    const ref = { id: uid("r"), width: c.width, height: c.height, source: c, flat: true };
-    ensureRgba(ref);
-    return { width: dl.width, height: dl.height, items: [{ t: "image", img: ref, m: [1 / rasterScale, 0, 0, 1 / rasterScale, 0, 0], smooth: true }] };
-  }
-  const walk = (items) =>
-    items.map((it) => {
-      if (it.t === "group") {
-        if (groupHasUnsupported(it)) {
-          const b = itemBounds(it);
-          if (!b || b.w < 0.5 || b.h < 0.5) return null;
-          const w = Math.min(MAX_SIDE, Math.ceil(b.w * rasterScale));
-          const h = Math.min(MAX_SIDE, Math.ceil(b.h * rasterScale));
-          const c = renderToCanvas({ width: dl.width, height: dl.height, items: [it] }, { crop: b, width: w, height: h, bg: null });
-          const ref = { id: uid("r"), width: w, height: h, source: c, flat: true };
-          ensureRgba(ref);
-          return { t: "image", img: ref, m: [b.w / w, 0, 0, b.h / h, b.x, b.y], smooth: true };
-        }
-        return { ...it, _p2d: undefined, _bb: undefined, _ib: undefined, items: walk(it.items).filter(Boolean) };
-      }
-      if (it.t === "image") {
-        ensureRgba(it.img);
-        return it;
-      }
-      return it;
-    });
-  return { width: dl.width, height: dl.height, items: walk(dl.items).filter(Boolean) };
-}
-
-const imageDataUrlCache = new WeakMap();
-function encodeImage(ref) {
-  if (imageDataUrlCache.has(ref)) return imageDataUrlCache.get(ref);
-  let url = null;
-  if (ref.source) {
-    const c = createCanvas(ref.width, ref.height);
-    ctx2d(c).drawImage(ref.source, 0, 0);
-    url = c.toDataURL ? c.toDataURL("image/png") : null;
-  }
-  imageDataUrlCache.set(ref, url);
-  return url;
-}
-
-export function exportSvg(app, page = app.page, { background = true } = {}) {
-  const dl = prepareVectorDL(buildPageDL(app.doc, page), { rasterScale: 2 });
-  return displayListToSVGResult(dl, { background: background ? page.bg : null, encodeImage, conicImage: conicImageUrl, title: app.doc.name });
-}
-
-/** Display lists of pages prepared for PDF (effects flattened, page color painted behind content). */
-export function pdfPageLists(app, pages, { rasterDpi = 200 } = {}) {
-  const doc = app.doc;
-  const rasterScale = Math.max(1, rasterDpi / doc.dpi);
-  return pages.map((p) => {
-    const dl = prepareVectorDL(buildPageDL(doc, p), { rasterScale });
-    if (p.bg) dl.items.unshift({ t: "path", d: [["M", 0, 0], ["L", p.w, 0], ["L", p.w, p.h], ["L", 0, p.h], ["Z"]], rule: "nonzero", fill: { type: "solid", color: p.bg.slice(0, 7), alpha: 1 }, stroke: null, m: [1, 0, 0, 1, 0, 0], pageBg: true });
-    return dl;
-  });
-}
-
-/** Rasterizes a whole display list into one opaque image item (PDF/X-1a transparency flattening). */
-export function rasterizeList(dl, scale, bg = "#ffffff") {
-  const w = Math.min(MAX_SIDE, Math.ceil(dl.width * scale));
-  const h = Math.min(MAX_SIDE, Math.ceil(dl.height * scale));
-  const c = renderToCanvas(dl, { crop: { x: 0, y: 0, w: dl.width, h: dl.height }, width: w, height: h, bg, pool: new CanvasPool({ cpu: true }) });
-  const ref = { id: uid("r"), width: w, height: h, source: c, flat: true };
-  ensureRgba(ref);
-  return { width: dl.width, height: dl.height, items: [{ t: "image", img: ref, m: [dl.width / w, 0, 0, dl.height / h, 0, 0], smooth: true }] };
-}
-
-/** Writes PDF bytes from prepared page display lists (`extra`: color, pdfx and report options of createPDF). */
-export async function writePdf(app, lists, { bleed = 0, cropMarks = false, ...extra } = {}) {
-  const { createPDF } = await import("../engine/backends/pdf.js");
-  return createPDF(lists, {
-    pxPerInch: app.doc.dpi,
-    title: app.doc.name,
-    creator: "OpenFini",
-    producer: "OpenFini",
-    bleed,
-    cropMarks,
-    fontProvider: (font) => app.fontBytes?.(font) || null,
-    ...extra,
-  });
-}
-
-export async function exportPdf(app, pages = app.doc.pages, { bleed = false, cropMarks = false, rasterDpi = 200 } = {}) {
-  await ensureHyphenation();
-  await ensurePaintEngines();
-  const lists = pdfPageLists(app, pages, { rasterDpi });
-  return writePdf(app, lists, { bleed: bleed ? Math.max(...pages.map((p) => p.bleed || 0)) : 0, cropMarks });
 }

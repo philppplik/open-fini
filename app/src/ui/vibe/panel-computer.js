@@ -2,7 +2,7 @@
 // macOS), the operating system permissions (macOS), the session (start with a scope and time limit through the native
 // dialog, pause, resume, stop), limits, the app lists (never / only) and the action log.
 // Native side: src-tauri/src/computer.rs; tools: ../../vibe/tools/computer.js; policy: ../../vibe/computer-policy.js.
-import { h, empty } from "../../core/util.js";
+import { h, empty, kids } from "../../core/util.js";
 import { t, N_, locale } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { iconEl } from "../toolbox.js";
@@ -73,7 +73,7 @@ export function createComputerPanel(vs) {
     const session = h("div.of-vcard", h("strong", t("Session")));
     if (g) {
       const mins = Math.max(1, Math.ceil(g.expiresInMs / 60000));
-      session.append(
+      session.append(...kids(
         h("p", { role: "status" }, g.scope === "control" ? t("Active: the assistant can see the screen and use the mouse and keyboard.") : t("Active: the assistant can see the screen (view only).")),
         h("p.of-hint", t("{minutes, plural, one {# minute} other {# minutes}} left · {actions, plural, one {# action} other {# actions}} so far", { minutes: mins, actions: g.actions }), " · ", g.scope !== "control" ? "" : g.autoLowRisk ? t("Clicks, scrolling and navigation keys run without asking; typing, shortcuts and drags ask.") : t("Every action asks for your approval.")),
         g.paused ? h("p", { role: "status" }, t(REASONS[g.paused] || REASONS.user)) : null,
@@ -82,7 +82,7 @@ export function createComputerPanel(vs) {
             ? h("button.of-btn", { type: "button", onclick: () => computerInvoke("computer_resume").then(render, fail) }, t("Resume"))
             : h("button.of-btn", { type: "button", onclick: () => computerInvoke("computer_pause").then(render, fail) }, t("Pause"))) : null,
           h("button.of-btn.of-btn--danger", { type: "button", onclick: () => computerInvoke("computer_stop").then(render, fail) }, iconEl("stop-fill"), t("Stop session"))),
-        h("p.of-hint", t("You can also stop with the Stop button in the bar at the top of the screen or with {shortcut}. Pressing Esc pauses.", { shortcut: st.stopShortcut })));
+        h("p.of-hint", t("You can also stop with the Stop button in the bar at the top of the screen or with {shortcut}. Pressing Esc pauses.", { shortcut: st.stopShortcut }))));
     } else {
       const minutes = h("select.of-vfield__in", { "aria-label": t("Time limit") }, ...[5, 15, 30, 60].map((m) => h("option", { value: String(m), selected: m === p.minutes }, t("{n} minutes", { n: m }))));
       minutes.addEventListener("change", () => save({ minutes: Number(minutes.value) }));

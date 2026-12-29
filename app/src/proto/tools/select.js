@@ -5,7 +5,7 @@
 // (Shift keeps the ratio or 15° steps, Alt resizes around the center; children follow their constraints), padding and
 // gap handles of auto layout containers, and Alt-hover measurements. Every drag previews live (workspace.preview)
 // and ends in ONE operation (one undo step).
-import { normRect, unionRect, marqueeSelect, hitTest } from "../geometry.js";
+import { corners, normRect, ownRect, turnPoint, unionRect, marqueeSelect, hitTest } from "../geometry.js";
 import { toScreen } from "../camera.js";
 import { roots as rootIds, indexOf } from "../../engine/proto/tree.js";
 import { field, isContainer } from "../../engine/proto/schema.js";
@@ -41,8 +41,11 @@ export function createMoveTool(ws) {
     if (!editableSel()) return null;
     const u = unionRect(ws.selection.map(box));
     if (!u) return null;
-    const sr = stageRect(ws.view.camera, u);
     const single = ws.selection.length === 1;
+    const own = single ? box(ws.selection[0]) : null;
+    const sr = stageRect(ws.view.camera, own?.rot ? ownRect(own) : u);
+    // a turned layer has turned handles: look at the pointer in the layer's own directions
+    if (own?.rot) p = turnPoint(p, { x: sr.x + sr.w / 2, y: sr.y + sr.h / 2 }, -own.rot);
     const h = M.hitHandle(sr, p.x, p.y, 5, { rotate: single, edges: sr.w > 14 || sr.h > 14 });
     if (!h) return null;
     if (h.startsWith("rot-")) return { kind: "rotate", handle: h };
@@ -55,7 +58,7 @@ export function createMoveTool(ws) {
     const id = ws.selection[0];
     const n = model().nodes[id];
     const L = field(n, "layout");
-    if (!n || !isContainer(n.type) || (L?.type !== "flex" && L?.type !== "grid")) return null;
+    if (!n || box(id)?.rot || !isContainer(n.type) || (L?.type !== "flex" && L?.type !== "grid")) return null;
     const b = box(id);
     if (!b) return null;
     const pad = Array.isArray(L.pad) && L.pad.every((v) => typeof v === "number") ? L.pad : L.pad === undefined ? [0, 0, 0, 0] : null;
@@ -175,7 +178,11 @@ export function createMoveTool(ws) {
       const id = ids[0];
       const b = boxes.get(id);
       st = { mode: "rotate", id, c: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, w0: w, base: field(model().nodes[id], "rot") || 0, op: null, angle: 0 };
-    } else st = { mode: "resize", handle: h.handle, ids, boxes, u, w0: w, op: null, guides: null, rect: u };
+    } else {
+      const one = ids.length === 1 ? boxes.get(ids[0]) : null;
+      const turn = one?.rot || 0;
+      st = { mode: "resize", handle: h.handle, ids, boxes, u: turn ? ownRect(one) : u, w0: w, op: null, guides: null, rect: u, turn };
+    }
   }
 
   function beginMove() {
@@ -286,8 +293,13 @@ export function createMoveTool(ws) {
           // a flow child dragged out floats where the pointer is until it lands
           const pb = box(n.parent) || { x: 0, y: 0 };
           const b = st.boxes.get(id);
-          ops.push({ op: "node.update", id, set: { pos: "abs", x: r2(b.x + dx - pb.x), y: r2(b.y + dy - pb.y) } });
-        } else ops.push(E.moveBy(m, [id], dx, dy));
+          ops.push({ op: "node.update", id, set: { pos: "abs", x: r2(b.x + dx - pb.x), y: r2(b.y + dy - pb.y), ...E.keepSize(n, b) } });
+        } else {
+          // inside a turned parent, x and y run along its turned edges
+          const turn = n.parent != null ? box(n.parent)?.rot || 0 : 0;
+          const d = turn ? turnPoint({ x: dx, y: dy }, { x: 0, y: 0 }, -turn) : { x: dx, y: dy };
+          ops.push(E.moveBy(m, [id], d.x, d.y));
+        }
       }
     st.op = E.batch(ops);
     ws.preview(st.op);
@@ -310,7 +322,28 @@ export function createMoveTool(ws) {
     st.op = null;
   }
 
+  /** Resizes a turned layer along its own edges; the opposite edge stays where it is. */
+  function resizeTurned(e, w) {
+    const m = model();
+    const id = st.ids[0];
+    const n = m.nodes[id];
+    const zero = { x: 0, y: 0 };
+    const d = turnPoint({ x: w.x - st.w0.x, y: w.y - st.w0.y }, zero, -st.turn);
+    const r = M.resizeRect(st.u, st.handle, d.x, d.y, { ratio: e.shiftKey, center: e.altKey });
+    const x1 = Math.round(r.x + r.w - st.u.x);
+    const y1 = Math.round(r.y + r.h - st.u.y);
+    const x0 = Math.round(r.x - st.u.x);
+    const y0 = Math.round(r.y - st.u.y);
+    const size = { w: st.handle.length === 1 && "ns".includes(st.handle) && !e.shiftKey ? st.u.w : Math.max(1, x1 - x0), h: st.handle.length === 1 && "ew".includes(st.handle) && !e.shiftKey ? st.u.h : Math.max(1, y1 - y0) };
+    // the layer turns around its center, so the center moves along the turned directions
+    const c = turnPoint({ x: x0 + size.w / 2 - st.u.w / 2, y: y0 + size.h / 2 - st.u.h / 2 }, zero, field(n, "rot"));
+    const to = { x: field(n, "x") + c.x + (st.u.w - size.w) / 2, y: field(n, "y") + c.y + (st.u.h - size.h) / 2, ...size };
+    st.op = E.resizeTo(m, id, to, { from: { w: st.u.w, h: st.u.h }, measured: (cid) => ownRect(box(cid)) });
+    ws.preview(st.op);
+  }
+
   function moveResize(e, w) {
+    if (st.turn) return resizeTurned(e, w);
     const m = model();
     const dx = w.x - st.w0.x;
     const dy = w.y - st.w0.y;
@@ -337,7 +370,7 @@ export function createMoveTool(ws) {
       const n = m.nodes[id];
       const pb = n.parent != null ? box(n.parent) || { x: 0, y: 0 } : { x: 0, y: 0 };
       // the stored position is the unrotated top-left; rotated layers keep their rotation
-      return E.resizeTo(m, id, { x: nb.x - pb.x, y: nb.y - pb.y, w: nb.w, h: nb.h }, { from: { w: b0.w, h: b0.h }, measured: (cid) => box(cid) });
+      return E.resizeTo(m, id, { x: nb.x - pb.x, y: nb.y - pb.y, w: nb.w, h: nb.h }, { from: { w: b0.w, h: b0.h }, measured: (cid) => ownRect(box(cid)) });
     });
     st.op = E.batch(ops);
     ws.preview(st.op);
@@ -395,7 +428,7 @@ export function createMoveTool(ws) {
     // into another container (or back to the page): keep the place on the canvas
     const moved = (id) => {
       const b = s.boxes.get(id);
-      return b ? { x: b.x + s.dx, y: b.y + s.dy, w: b.w, h: b.h } : box(id);
+      return b ? { ...b, x: b.x + s.dx, y: b.y + s.dy } : box(id);
     };
     const where = s.insert && target != null ? { index: s.insert.index } : {};
     const op = E.reparent(m, s.moving, target, { ...where, page: ws.page }, moved);
@@ -409,7 +442,7 @@ export function createMoveTool(ws) {
     const h = handleAt(p);
     const lh = h ? null : layoutHandleAt(w);
     hot = h || lh;
-    const rot = ws.selection.length === 1 ? field(model().nodes[ws.selection[0]], "rot") || 0 : 0;
+    const rot = ws.selection.length === 1 ? box(ws.selection[0])?.rot || 0 : 0;
     ws.setCursor(h ? M.cursorFor(h.handle, rot) : lh ? (lh.kind === "gap" ? (lh.T.L.dir === "column" ? "row-resize" : "col-resize") : lh.side % 2 ? "col-resize" : "row-resize") : "");
     ws.setHover(h || lh ? null : pickLayer(ws, w, { deep: isMod(e) }));
     ws.requestDraw();
@@ -445,7 +478,10 @@ export function createMoveTool(ws) {
             ctx.fillStyle = "#ffffff";
             ctx.strokeStyle = accent;
             ctx.lineWidth = 1;
-            for (const hp of M.handlePoints(r).filter((q) => q.id.length === 1)) {
+            const one = ws.selection.length === 1 ? box(ws.selection[0]) : null;
+            const mid = (a, b) => toScreen(cam, (a.x + b.x) / 2, (a.y + b.y) / 2);
+            const pts = one?.rot ? corners(one).map((q, i, all) => mid(q, all[(i + 1) % 4])) : M.handlePoints(r).filter((q) => q.id.length === 1);
+            for (const hp of pts) {
               ctx.fillRect(Math.round(hp.x) - 3, Math.round(hp.y) - 3, 7, 7);
               ctx.strokeRect(Math.round(hp.x) - 2.5, Math.round(hp.y) - 2.5, 6, 6);
             }
