@@ -83,3 +83,21 @@ test("names of files that decide what runs, of code and of keys", () => {
   for (const p of [".git-credentials", ".aws/credentials", "x/.ssh/config", ".kube/config", ".docker/config.json", "service-account.json", "serviceAccountKey.json", "client_secret_1.apps.json", "my-app-firebase-adminsdk-x1.json", ".env"]) assert.ok(secret(p), p);
   for (const p of ["config.json", "docker/config.json", ".env.example", "src/credentials.js", "service.json"]) assert.ok(!secret(p), p);
 });
+
+test("the paths of Windows: a short name, the long prefix and upper or lower case lead to the same question", async () => {
+  const long = "C:\\Users\\Runner Admin\\Documents\\Prüf Ordner\\Web Projekt";
+  const w = { id: "9", path: long, trusted: true };
+  all.push(w);
+  const { invoke } = window.__TAURI__.core;
+  // workspace_find resolves the path on the disk first (src-tauri/src/workspace.rs), so every spelling gives the folder
+  window.__TAURI__.core.invoke = async (name, a) => (name === "workspace_find" ? { ...w } : invoke(name, a));
+  assert.ok(await noteGuestFiles("C:\\Users\\RUNNER~1\\Documents\\PRFORD~1\\Web Projekt", [{ path: "package.json", who: ["Gast"] }]));
+  for (const path of [long, `\\\\?\\${long}`, long.toLowerCase(), long.replace(/\\/g, "/")]) {
+    assert.ok(sameTree(path, long), path);
+    assert.equal(await mayStart({ ...w, path, trusted: true }), false, path);
+    let said = "";
+    assert.equal(await requestTrust({ ...w, path }, async (o) => ((said = o.message), false)), false);
+    assert.match(said, /Gast[^]*\npackage\.json\n/, path);
+  }
+  window.__TAURI__.core.invoke = invoke;
+});

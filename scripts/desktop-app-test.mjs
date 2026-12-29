@@ -603,7 +603,13 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   await step("A guest changes package.json: programs end and ask again", async () => {
     const guestFile = join(project, "package.json");
     const terminal = () => j.eval(() => !!document.querySelector(".of-xterm textarea"));
-    const question = () => j.until(() => window.jt.dialog()?.innerText.includes("package.json") && window.jt.dialog().innerText.includes("Gast"), "the question with the name and the file", 15000);
+    // the big button, never the “+” in the header: that has the same label, opens a menu, and is alone until the end of the program arrives
+    const start = () => j.click(".of-term-start sl-button");
+    const question = () => j.until(() => window.jt.dialog()?.innerText.includes("package.json") && window.jt.dialog().innerText.includes("Gast"), "the question with the name and the file", 15000).catch(async (err) => {
+      const now = await j.eval(async (p) => ({ terminal: document.querySelector(".of-term-start")?.innerText, dialog: window.jt.dialog()?.innerText?.slice(0, 200), folder: await window.__TAURI__.core.invoke("workspace_find", { path: p }), menu: !!window.jt.find("text=Security settings…") }), project).catch((e) => ({ error: e.message }));
+      await screen(`${String(++shots).padStart(2, "0")}-no-question`).catch(() => {});
+      throw new Error(`${err.message}: ${JSON.stringify(now)}`);
+    });
     const relay = await startRelay({ port: 0, log: false });
     let guest = null;
     try {
@@ -611,10 +617,12 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       if (!(await terminal())) {
         const trusted = await j.eval(async (p) => (await window.__TAURI__.core.invoke("workspace_find", { path: p }))?.trusted, project);
         ok(trusted || attempt === 2, "the folder is not trusted any more");
-        const yes = trusted ? null : answer("-Press", "Allow");
-        yes?.catch(() => {});
-        await j.click(trusted || attempt === 1 ? "text=New terminal" : "text=Start terminal…");
-        await yes;
+        await start();
+        if (!trusted) {
+          await sleep(1000);
+          if (await j.eval(() => !!window.jt.dialog())) await j.click("text=Start anyway", { within: "sl-dialog[open]" });
+          await answer("-Press", "Allow");
+        }
         await j.until(() => document.querySelector(".of-xterm textarea"), "the terminal", 20000);
       }
       await rm(join(project, "server.json"), { force: true });
@@ -648,13 +656,13 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await poll(async () => (await readFile(guestFile, "utf8")) !== before, "the change on disk");
       await poll(async () => !(await portOpen(SERVER_PORT)) && !alive(pid), "the program to end", 10000);
 
-      await j.click("text=New terminal");
+      await start();
       await question();
       await shot("guest-question");
       await j.click("text=Do not start", { within: "sl-dialog[open]" });
       await sleep(1500);
       ok(!(await terminal()), "a terminal opens after “Do not start”");
-      await j.click("text=New terminal");
+      await start();
       await question();
       // trust was taken back, so the system's question follows
       const native = answer("-Press", "Allow");
