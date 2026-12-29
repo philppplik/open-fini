@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "native-door-main",
+  "description": "The main window answers what a second window asks for (src-tauri/src/native_door.rs). The native side checks the window again.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-native-door-open",
+    "allow-native-door-answer"
+  ]
+}

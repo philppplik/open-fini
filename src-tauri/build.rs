@@ -100,6 +100,10 @@ const COMMANDS: &[&str] = &[
     "computer_input",
     "computer_audit",
     "computer_audit_clear",
+    "native_door_open",
+    "native_door_ask",
+    "native_door_answer",
+    "native_door_main_window",
 ];
 
 fn main() {
