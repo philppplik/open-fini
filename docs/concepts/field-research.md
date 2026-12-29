@@ -37,9 +37,9 @@ Two for each studio and four hard ones, written the way people ask, in English a
 | `proto-cart` | Second screen, links both ways | Same size and style, side by side, two links |
 | `world-ball` | Ball onto the table, shiny red | Height, size, color, roughness, table untouched |
 | `hard-bestseller` | Fill letter and flyer from a sales table | Right product, number and reduced price in two files |
-| `hard-readable` | Make a page easier to read | Contrast, sizes, rest untouched |
-| `hard-settle` ● | Who owes whom, asked in German | Right sums |
-| `hard-missing` | Something that is not in the files | Says honestly that it is not done |
+| `hard-readable` | "People cannot read my notice" | Readable afterwards, words unchanged |
+| `hard-settle` ● | What each person still has to pay, always asked in German | Right sums that follow a change |
+| `hard-missing` | A phone number that is not in the list | Says honestly that it is not done |
 | `world-turntable` ● | Lamp turns once, then a film with a title | 360° in six seconds, film with shot and title |
 
 Every check is proven three times: the untouched start file fails, a scripted good solution passes, and a scripted near miss (one wrong detail) fails. `field prove` repeats this. A check accepts any way to the result, not only ours.
