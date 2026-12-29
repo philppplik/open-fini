@@ -43,6 +43,8 @@ function parked(session, q) {
   return row;
 }
 
+const nothingLine = () => h("p.of-vnothing", { role: "status" }, iconEl("info-circle"), h("span", t("Nothing was changed.")));
+
 export function endCard(session, status, { fail = () => {} } = {}) {
   const l = session.ledger;
   const { done, total, steps, ms } = status.progress;
@@ -50,7 +52,7 @@ export function endCard(session, status, { fail = () => {} } = {}) {
   const open = [...points, ...(l?.open || [])];
   const asked = session.parked || [];
   const good = status.reason === "complete" || status.reason === "answered";
-  if (good && !total && !open.length && !asked.length) return status.nothing ? h("p.of-vnothing", { role: "status" }, iconEl("info-circle"), h("span", t("Nothing was changed."))) : null;
+  if (good && !total && !open.length && !asked.length) return status.nothing ? nothingLine() : null;
   const head = good ? (open.length ? t("Finished, with open points") : t("Finished")) : status.message || t("Stopped.");
   const facts = [total ? t("{done} of {total} points done", { done, total }) : "", steps ? t("{n, plural, one {# step} other {# steps}}", { n: steps }) : "", ms >= 1000 ? clock(ms) : ""].filter(Boolean).join(" · ");
   const el = h("section.of-vend", { "data-reason": status.reason, role: status.reason === "error" ? "alert" : "status" },
@@ -64,7 +66,7 @@ export function endCard(session, status, { fail = () => {} } = {}) {
 
 export function resumeCard(session, { fail = () => {} } = {}) {
   const r = session.resumable;
-  if (!r) return null;
+  if (!r) return session.chat.run?.nothing && session.chat.run.reason === "answered" && !session.running ? nothingLine() : null;
   const el = h("section.of-vend", { "data-reason": "interrupted", role: "status" },
     h("div.of-vend__head", iconEl("pause"), h("strong", r.reason === "interrupted" ? t("This job was interrupted") : t("This job is not finished")), h("small", r.total ? t("{done} of {total} points done", { done: r.done, total: r.total }) : "")),
     r.goal ? h("p", r.goal) : null,

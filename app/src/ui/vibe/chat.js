@@ -1007,6 +1007,9 @@ export function createChat(vs) {
       case "tool_note":
         tools.note(ev.id, ev.notes);
         break;
+      case "step": // a new answer after a check starts its own paragraph; one that was cut off goes on where it stopped
+        if (/[.!?:…)"”“*`]\s*$/.test(cur?.text || "")) endText();
+        break;
       case "retry": // the state line has said why
         dropText();
         showPending(true);

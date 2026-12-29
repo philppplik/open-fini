@@ -56,7 +56,7 @@ const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_imag
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
-const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
+const LIVE_TYPES = new Set(["text", "step", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
 // tools whose result is only a picture, and what reads the same without one
 const PICTURES = { screenshot: "describe_page", office_screenshot: "office_describe", proto_screenshot: "proto_describe", world_screenshot: "world_describe", scene_render_frame: "scene_describe" };
 
@@ -1015,9 +1015,10 @@ export class VibeSession extends Emitter {
   }
 
   #finish({ reason, message }) {
-    this.status_.finish(reason, { message, nothing: !!this.control?.nothing && ["answered", "incomplete"].includes(reason) });
+    const nothing = !!this.control?.nothing && ["answered", "incomplete"].includes(reason);
+    this.status_.finish(reason, { message, nothing });
     const { canContinue } = this.status_.snapshot();
-    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, ...(canContinue ? {} : { request: undefined }) };
+    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);
   }
 
