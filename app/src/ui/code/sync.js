@@ -20,6 +20,9 @@ const setRanges = CM.StateEffect.define();
 const selLine = CM.Decoration.line({ class: "of-sync-sel" });
 const hoverLine = CM.Decoration.line({ class: "of-sync-hover" });
 
+/** The part of `r` that lies in a text of `len` characters, or null: ranges come from a page model that can be older than the text. */
+const inText = (r, len) => (r && r.from >= 0 && r.from <= len ? { ...r, to: Math.max(r.from, Math.min(r.to, len)) } : null);
+
 /** CodeMirror extension: line highlights for the selected (`sel`) and hovered (`hover`) element, set with `setSyncRanges`. */
 export const syncHighlight = CM.StateField.define({
   create: () => ({ sel: null, hover: null, deco: CM.Decoration.none }),
@@ -28,8 +31,8 @@ export const syncHighlight = CM.StateField.define({
     let changed = false;
     for (const e of tr.effects) {
       if (e.is(setRanges)) {
-        sel = e.value.sel;
-        hover = e.value.hover;
+        sel = inText(e.value.sel, tr.state.doc.length); // a position behind the end would make every later edit fail
+        hover = inText(e.value.hover, tr.state.doc.length);
         changed = true;
       }
     }
