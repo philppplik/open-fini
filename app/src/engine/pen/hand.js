@@ -1,6 +1,7 @@
-// Handwriting prototype: text → pen strokes with position, pressure and time. Pure (no DOM, no app code).
+// Handwriting: text → pen strokes with position, pressure and time. Pure (no DOM, no app code).
+// How it was chosen and measured: docs/concepts/whiteboard-next.md ▸ Handwriting.
 //
-// How a stroke is made. A letter is a list of points the pen passes (letters.mjs), not an outline. Between two points
+// How a stroke is made. A letter is a list of points the pen passes (letters.js), not an outline. Between two points
 // the hand makes one short movement whose speed follows a bell curve that rises fast and falls slowly (lognormal, the
 // kinematic theory of R. Plamondon). A movement starts before the last one has ended, so the pen never stops inside a
 // letter, turns become round or open into small loops, and speed and pressure come from the movement itself.
@@ -10,7 +11,7 @@
 //   letter   another form of the letter, another size, lean, reach and direction, each time
 //   line     slow drift of baseline, size and lean, as in real lines
 // Nothing is added to the finished curve: noise on a curve looks like a shaking font, noise in the movement does not.
-import { LETTERS } from "./letters.mjs";
+import { LETTERS } from "./letters.js";
 
 /** Small seeded generator (mulberry32) with a normal distribution. */
 export function rng(seed) {
@@ -478,3 +479,6 @@ export function write(text, { hand = "clear", seed = 1, size = 24, width = Infin
   }
   return { strokes, words, w: right, h: (2.4 + row * leading + 1.2) * size, duration: t };
 }
+
+/** The characters of a text that no hand can write (they would become a dot). */
+export const unwritable = (text) => [...new Set([...String(text)].filter((c) => !/\s/.test(c) && !SMALL[c] && !LETTERS[c] && !LETTERS[c.normalize("NFD")[0]]))];
