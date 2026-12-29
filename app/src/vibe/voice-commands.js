@@ -316,13 +316,23 @@ export function resolveOther(text, step, ctx) {
   return null;
 }
 
+/** The command a recognizer most likely misheard ("Word Studio"), or null. Never for a command that is not certain. */
+function meant(text, ctx, L) {
+  const s = polite(normalize(text), L);
+  const fixed = (L.misheard || []).reduce((a, [re, to]) => a.replace(re, to), s);
+  const r = fixed !== s && inLanguage(fixed, ctx, L);
+  return r?.type === "run" ? r : null;
+}
+
 /** See the head of the file. The language spoken is tried first, then the other ones. */
 export function interpret(text, ctx) {
   const own = LANGUAGES[ctx.lang] || LANGUAGES.en;
   for (const L of [own, ...Object.values(LANGUAGES).filter((l) => l !== own)]) {
     const r = inLanguage(text, ctx, L);
-    if (r) return r;
+    if (r && !(r.type === "choose" && meant(text, ctx, L))) return r;
   }
+  const heard = meant(text, ctx, own);
+  if (heard) return heard;
   const s = polite(normalize(text), own);
   return { type: "assistant", text: String(text).trim(), request: own.request.test(s) && !own.never.test(s) };
 }

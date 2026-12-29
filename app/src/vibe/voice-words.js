@@ -5,6 +5,7 @@
 // A new language is one more entry in LANGUAGES with the same keys (docs/vibe-voice.md ▸ "Adding words or a language").
 //
 //   frames    [verb, pattern]: the part named x is what the verb is about ("open {x}")
+//   misheard  [pattern, words instead]: tried when nothing else fits
 //   phrases   [command ids, pattern]: the first command that exists in the studio in front runs
 //   Verbs: open close on off add select delete duplicate hide bigger smaller move front back center rotate paint
 
@@ -105,6 +106,8 @@ const EN = {
   numbers: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"],
   studios: { vector: ["vector", "vectors", "vector drawing"], pixel: ["pixel", "pixels", "photo", "photo editor"], layout: ["layout", "page layout"], code: ["code", "coding"], vibe: ["vibe", "vibes", "assistant"], office: ["office"], scene: ["scene", "video", "video editor", "film"], proto: ["proto", "prototype", "prototyping"], world: ["world", "3d", "three d", "worlds"] },
   unclear: { word: ["world", "office"] },
+  // what recognizers write instead of a word that is rare in speech; used only when the sentence means nothing as it is
+  misheard: [[/\b(?:word|worlds|whirled|wold) studio$/, "world studio"], [/\b(?:pixie|pixels) studio$/, "pixel studio"], [/\b(?:victor|factor) studio$/, "vector studio"]],
   phrases: [
     [C.zoomIn, /^zoom (?:further )?in(?: (?:a (?:little|bit)|more|further|closer))?$|^(?:(?:zoom|go|get|move) )?(?:in )?(?:a (?:little|bit) )?closer$/],
     [C.zoomOut, /^zoom (?:further )?out(?: (?:a (?:little|bit)|more|further))?$/],
@@ -221,6 +224,8 @@ const DE = {
   numbers: ["null", "eins", "zwei", "drei", "vier", "fuenf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwoelf", "dreizehn", "vierzehn", "fuenfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "zwanzig"],
   studios: { vector: ["vector", "vektor", "vektoren"], pixel: ["pixel", "foto", "bildbearbeitung"], layout: ["layout"], code: ["code", "programmieren"], vibe: ["vibe", "assistent", "assistenten"], office: ["office", "buero"], scene: ["scene", "szene", "video", "videoschnitt"], proto: ["proto", "prototyp", "prototypen"], world: ["world", "welt", "3d", "drei d"] },
   unclear: { word: ["world", "office"] },
+  // what recognizers write instead: "zeigt das Raster" for "zeig das Raster". Used only when the sentence means nothing as it is
+  misheard: [[/^zeigt (?=.)/, "zeig "], [/^schliesst (?=.)/, "schliess "], [/^oeffnet (?=.)/, "oeffne "], [/^macht (?=.)/, "mach "], [/^geht (?=.)/, "geh "], [/^stellt (?=.)/, "stell "], [/\b(?:word|wort|volt|wert|welt) ?studio$/, "world studio"], [/\b(?:viktor|faktor) ?studio$/, "vector studio"]],
   phrases: [
     [C.zoomIn, /^(?:zoome? )?(?:(?:ein )?(?:bisschen|wenig|stueck|etwas|weiter) )?(?:naeher )?(?:rein|hinein|ran|heran)(?:zoomen)?$|^(?:ansicht|zoom) (?:vergroessern|groesser)$|^zoome? naeher(?: ran)?$|^naeher ran$/],
     [C.zoomOut, /^(?:zoome? )?(?:(?:ein )?(?:bisschen|wenig|stueck|etwas|weiter) )?(?:raus|heraus|hinaus|weg)(?:zoomen)?$|^(?:ansicht|zoom) (?:verkleinern|kleiner)$/],

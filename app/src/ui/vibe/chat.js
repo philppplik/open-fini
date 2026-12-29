@@ -8,6 +8,7 @@ import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
 import { vibeStore } from "../../vibe/store.js";
 import { platform } from "../../platform/index.js";
+import { normalizeVoice } from "../../vibe/speech.js";
 import { showContextMenu } from "../menus.js";
 import { createToolCards } from "./tool-cards.js";
 import { markEl } from "./logo.js";
@@ -813,8 +814,7 @@ export function createChat(vs) {
   }
 
   // speech input, spoken replies and voice chat (vibe/speech-runtime.js, loaded on first use; docs/vibe-voice.md)
-  const voiceCfg = () => vibeStore.settings.voice || {};
-  const sttEngine = () => voiceCfg().stt || "system";
+  const voiceCfg = () => normalizeVoice(vibeStore.settings.voice);
   const speechLang = () => {
     const l = app.i18n?.locale?.() || "en";
     return l.includes("-") ? l : { de: "de-DE", en: "en-US" }[l] || l;
@@ -831,21 +831,20 @@ export function createChat(vs) {
     speech?.stopSpeaking();
   }
   async function dictate({ auto = false } = {}) {
-    if (rec) return rec.stop();
+    if (rec) return rec.finish ? rec.finish() : rec.stop();
     const R = await loadSpeech();
     R.stopSpeaking();
-    const local = sttEngine() === "local";
-    if (!local && (sttEngine() === "off" || !R.systemSttAvailable())) {
-      app.toast(t("Speech input is off or not available here (Settings ▸ Artificial intelligence ▸ Voice)."), "warning", 3000);
+    const who = await R.speechInput(voiceCfg().stt);
+    if (!["local", "system"].includes(who)) {
+      app.toast(t((await import("../../vibe/voice-input.js")).PROBLEMS[who]), "warning", 5000);
+      if (who === "setup") app.run("settings.open", { section: "ai", tab: "voice" });
       return stopVoice();
     }
     const base = input.value;
     let heard = "";
     mic.classList.add("active");
     try {
-      // local: a registered on-device engine (platform/engines.js); none is bundled, listenLocal says so
-      rec = await (local ? R.listenLocal : R.listen)({
-        model: voiceCfg().sttModel || "",
+      rec = await (who === "local" ? R.listenLocal : R.listen)({
         lang: speechLang(),
         continuous: !auto, // voice chat: one utterance, then send
         onText: (text) => {
@@ -889,7 +888,7 @@ export function createChat(vs) {
   }, { "aria-pressed": "false" });
   const paintVoice = () => {
     voiceBtn.hidden = !voiceCfg().voiceMode;
-    mic.hidden = sttEngine() === "off" || (sttEngine() === "system" && !(window.SpeechRecognition || window.webkitSpeechRecognition));
+    mic.hidden = voiceCfg().stt === "off" || (voiceCfg().stt !== "local" && !platform.isDesktop && !(window.SpeechRecognition || window.webkitSpeechRecognition));
     if (voiceBtn.hidden && voiceOn) stopVoice();
   };
   mic.after(voiceBtn);

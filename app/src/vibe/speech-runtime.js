@@ -1,11 +1,7 @@
 // Speech in the browser and the desktop web view: expressive playback with the Web Speech API (on-device voices by
-// default), the system speech recognizer, and the local model manager (downloads verified chunk by chunk with SHA-256,
-// stored in the origin-private file system). Pure parts: speech.js. docs/vibe-voice.md.
-//
-// Honest status: no local speech-to-text engine is bundled (whisper.cpp in WebAssembly is not built here). Models can
-// be downloaded, verified, listed and deleted; `listenLocal` uses a local `stt` engine from the engine registry when an
-// extension provides one and otherwise says that none is installed. See docs/vibe-voice.md ▸ Local models.
-import { planSpeech, pickVoice, languageOf, verifyStream, SPEECH_MODELS, normalizeVoice } from "./speech.js";
+// default), the system speech recognizer, and recognizers on this device (local-speech.js, or an `stt` engine of an
+// extension). Pure parts: speech.js. docs/vibe-voice.md.
+import { planSpeech, pickVoice, languageOf, OLD_SPEECH_MODELS, normalizeVoice } from "./speech.js";
 
 const DIR = "speech-models";
 const START_MS = 10_000; // a voice that has not begun by then will not begin
@@ -132,121 +128,109 @@ export async function systemSttOnDevice(lang) {
   }
 }
 
-// ------------------------------------------------------------------ local models (download, verify, store)
+// ------------------------------------------------------------------ Whisper files of earlier versions
 
-async function modelDir(create = true) {
-  if (!navigator.storage?.getDirectory) throw new Error("This browser cannot store local models (no origin-private file system).");
-  const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle(DIR, { create });
-}
+const oldFiles = async () => (await navigator.storage?.getDirectory?.())?.getDirectoryHandle(DIR);
 
-/** Installed (downloaded and verified) models: [{ id, bytes, sha256, time }]. */
-export async function installedModels() {
-  let dir;
-  try {
-    dir = await modelDir(false);
-  } catch {
-    return [];
-  }
+/** Downloads of earlier versions that nothing here can run: [{ id, label, size }]. */
+export async function oldModels() {
+  const dir = await oldFiles().catch(() => null);
   const out = [];
-  for (const m of SPEECH_MODELS) {
-    try {
-      const meta = JSON.parse(await (await (await dir.getFileHandle(`${m.id}.json`)).getFile()).text());
-      if (meta.sha256 === m.sha256) out.push({ id: m.id, ...meta });
-    } catch {
-      /* not installed */
-    }
-  }
+  for (const m of dir ? OLD_SPEECH_MODELS : []) if (await dir.getFileHandle(m.file).catch(() => null)) out.push(m);
   return out;
 }
 
-/**
- * Downloads a model from the catalog, hashing while writing; a mismatch deletes the partial file. The caller asks
- * the user first (size, source, license). Offline mode blocks it.
- */
-export async function downloadModel(app, id, { onProgress, signal } = {}) {
-  const m = SPEECH_MODELS.find((x) => x.id === id);
-  if (!m) throw new Error(`Unknown model ${id}.`);
-  app?.network?.assert?.("other", m.url);
-  const est = await navigator.storage?.estimate?.().catch(() => null);
-  if (est?.quota && est.quota - est.usage < m.size * 1.1) throw new Error("Not enough storage space for this model.");
-  const dir = await modelDir(true);
-  const fh = await dir.getFileHandle(m.file, { create: true });
-  const out = await fh.createWritable();
-  try {
-    const res = await fetch(m.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", signal });
-    if (!res.ok || !res.body) throw new Error(`The download failed (${res.status}).`);
-    const r = await verifyStream(res.body, m, { onChunk: (c) => out.write(c), onProgress, signal });
-    await out.close();
-    const meta = await (await dir.getFileHandle(`${m.id}.json`, { create: true })).createWritable();
-    await meta.write(JSON.stringify({ bytes: r.bytes, sha256: r.sha256, time: Date.now() }));
-    await meta.close();
-    return r;
-  } catch (err) {
-    await out.abort?.().catch(() => {});
-    await dir.removeEntry(m.file).catch(() => {});
-    throw err;
-  }
+export async function deleteOldModels() {
+  await (await navigator.storage.getDirectory()).removeEntry(DIR, { recursive: true });
 }
 
-export async function deleteModel(id) {
-  const m = SPEECH_MODELS.find((x) => x.id === id);
-  if (!m) return;
-  const dir = await modelDir(false).catch(() => null);
-  if (!dir) return;
-  await dir.removeEntry(`${m.id}.json`).catch(() => {});
-  await dir.removeEntry(m.file).catch(() => {});
-}
+// ------------------------------------------------------------------ recognizers on this device
 
-/** A downloaded and verified model as a File (for local engines), or null. */
-export async function openModel(id) {
-  const m = SPEECH_MODELS.find((x) => x.id === id);
-  if (!m || !(await installedModels()).some((x) => x.id === id)) return null;
-  const dir = await modelDir(false);
-  return (await dir.getFileHandle(m.file)).getFile();
-}
+/** What OpenFini can run itself (local-speech.js): null in the browser and where there is no engine for the computer. */
+export const deviceSpeech = async (o) => (globalThis.window?.__TAURI__?.core ? (await import("./local-speech.js")).localSpeech(o) : null);
 
-// ------------------------------------------------------------------ local recognizers (engine registry)
-// No local recognizer is bundled (whisper.cpp WebAssembly needs a reproducible build and a size decision, see
-// docs/vibe-voice.md). Any `stt` engine with `local: true` from an extension plugs in here (platform/engines.js).
-
-const localEngine = async () => {
+async function localEngine() {
   const { ensureBuiltinEngines } = await import("../platform/builtin-engines.js");
+  await deviceSpeech();
   return ensureBuiltinEngines().pick("stt", { local: true });
-};
+}
 
-/** True when a local speech-to-text engine is registered. */
-export const localRuntimeAvailable = async () => !!(await localEngine());
+/**
+ * Who turns speech into text with this setting: "local", "system", "off", "setup" (possible after a download) or "none".
+ * An engine of an extension is used only by those who chose "local".
+ */
+export async function speechInput(stt) {
+  if (stt === "off") return "off";
+  const mine = await deviceSpeech();
+  if (stt !== "online" && (mine?.installed || (stt === "local" && (await localEngine())))) return "local";
+  if (stt !== "local" && systemSttAvailable()) return "system";
+  return mine ? "setup" : "none";
+}
 
 /**
  * Recognizes speech with the first local engine. Streaming engines (`listen`) are used directly; batch engines
- * (`transcribe`) get one utterance recorded from the microphone (speech-capture.js) and the chosen model.
- * Same callbacks as listen(); returns { stop }.
+ * (`transcribe`) get utterances recorded from the microphone (speech-capture.js), also at a pause: the text so far is shown,
+ * and when `complete(text)` says that it is a whole command, nobody has to wait for the end of the pause.
+ * Same callbacks as listen(); returns { stop, finish }: `stop` drops what was not recognized yet, `finish` still uses it.
  */
-export async function listenLocal({ lang = "en-US", continuous = true, model = "", onText, onResult, onEnd, onError }) {
+export async function listenLocal({ lang = "en-US", continuous = true, complete, onText, onResult, onEnd, onError }) {
   const engine = await localEngine();
-  if (!engine) throw new Error("No local speech recognizer is installed. OpenFini does not bundle one yet; an extension can add one (docs/engines.md). Downloaded models are kept for it. Use the system recognizer or type.");
+  if (!engine) throw new Error("No local speech recognizer is installed.");
   if (engine.listen) {
     let n = 0;
     const heard = (text, final) => (onText?.(text, final), onResult?.({ text, final, index: final ? n++ : n }));
-    return engine.listen({ lang, continuous, onText: heard, onEnd, onError, model });
+    return engine.listen({ lang, continuous, onText: heard, onEnd, onError });
   }
   const ctl = new AbortController();
-  (async () => {
+  const done = new AbortController();
+  const { recordUtterances, CAPTURE } = await import("./speech-capture.js");
+  let index = 0;
+  let before = "";
+  let early = null; // the text at the last pause: { samples, text }
+  let error = null;
+  const fail = (err) => {
+    if (error || ctl.signal.aborted) return;
+    error = err instanceof Error ? err : new Error(String(err));
+    ctl.abort();
+  };
+  const say = (text, final) => {
+    if (!text || ctl.signal.aborted) return;
+    onText?.(`${before} ${text}`.trim(), final);
+    onResult?.({ text, final, index });
+  };
+  const ask = async (pcm) => String((await engine.transcribe(pcm, { lang, sampleRate: CAPTURE.rate, signal: ctl.signal }))?.text ?? "").trim();
+  // one after the other; while a person speaks the engine starts already
+  let queue = Promise.resolve(engine.prepare?.({ lang, signal: ctl.signal })).catch(fail);
+  const next = (fn) => {
+    const p = queue.then(() => (ctl.signal.aborted ? undefined : fn()));
+    queue = p.catch(fail);
+    return p;
+  };
+  const run = async () => {
     try {
-      const { recordUtterance, CAPTURE } = await import("./speech-capture.js");
-      const pcm = await recordUtterance({ signal: ctl.signal });
-      if (pcm.length && !ctl.signal.aborted) {
-        const file = model ? await openModel(model) : null;
-        const r = await engine.transcribe(pcm, { lang, sampleRate: CAPTURE.rate, signal: ctl.signal, model: file ? { id: model, file } : null });
-        const text = String(r?.text ?? "").trim();
-        if (text) onText?.(text, true), onResult?.({ text, final: true, index: 0 });
-      }
+      await recordUtterances({
+        signal: ctl.signal, finish: done.signal, once: !continuous,
+        onPause: (pcm) => next(async () => {
+          const text = await ask(pcm);
+          early = { samples: pcm.length, text, whole: !!text && !!complete?.(text) };
+          say(text, false);
+          return early.whole;
+        }),
+        onUtterance: (pcm) => next(async () => {
+          // ended at the pause it was asked about: the text is there already
+          const text = early?.whole && pcm.length - early.samples < CAPTURE.rate ? early.text : await ask(pcm);
+          early = null;
+          say(text, true);
+          if (text) (before = `${before} ${text}`.trim()), index++;
+        }),
+      });
+      await queue;
     } catch (err) {
-      if (!ctl.signal.aborted) onError?.(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      onEnd?.();
+      fail(err);
     }
-  })();
-  return { stop: () => ctl.abort() };
+    if (error) onError?.(error);
+    onEnd?.();
+  };
+  run();
+  return { stop: () => ctl.abort(), finish: () => done.abort() };
 }

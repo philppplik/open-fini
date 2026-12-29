@@ -182,13 +182,14 @@ export async function detectShotsOf(ctx, mediaId, { fps, threshold = "auto", min
 export async function speechEngines(id = null) {
   const [{ engines }, { ensureBuiltinEngines }] = await Promise.all([import("../platform/engines.js"), import("../platform/builtin-engines.js")]);
   ensureBuiltinEngines();
+  await (await import("../vibe/speech-runtime.js")).deviceSpeech(); // joins the registry when it is set up
   const all = engines.list("stt");
   const batch = all.filter((e) => typeof e.transcribe === "function");
   const chosen = id ? all.find((e) => e.id === id) || null : batch.find((e) => e.local) || batch[0] || null;
   return { all, batch, chosen };
 }
 
-export const NO_ENGINE = "No speech engine on this device can transcribe a file. The built-in system recognizer only listens to the microphone. Install an extension that registers a batch speech engine (for example a Whisper WebAssembly build, see docs/engines.md), or give me a transcript or subtitle file to use with scene_set_transcript.";
+export const NO_ENGINE = "No speech engine on this device can transcribe a file. The built-in system recognizer only listens to the microphone. In the desktop app, set up speech recognition on this device (Settings ▸ Artificial intelligence ▸ Voice), or install an extension that registers a batch speech engine (docs/engines.md), or give me a transcript or subtitle file to use with scene_set_transcript.";
 
 // word times from a chunk result, shifted to source seconds
 function chunkWords(res, a, b) {

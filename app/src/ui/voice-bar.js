@@ -8,6 +8,7 @@ import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { iconEl } from "./toolbox.js";
 import { vibeStore } from "../vibe/store.js";
+import { gb } from "../ai/local.js";
 import { PROBLEMS } from "../vibe/voice-control.js";
 import { announcer } from "./announce.js";
 import { followSwitch } from "./vibe/live-view.js";
@@ -85,7 +86,7 @@ export function createVoiceBar(app, voice) {
   function paintActs() {
     const { ask, choices, question, tone } = session.state;
     const { problem } = voice;
-    const key = JSON.stringify([telling, problem, ask && [ask.say, ask.since], choices?.map((c) => c.label), question?.question, ask || choices || question ? "" : tone, app.prefs.aiEnabled]);
+    const key = JSON.stringify([telling, problem, voice.offer?.need, ask && [ask.say, ask.since], choices?.map((c) => c.label), question?.question, ask || choices || question ? "" : tone, app.prefs.aiEnabled]);
     if (key === shown) return;
     shown = key;
     const kids = [];
@@ -100,10 +101,11 @@ export function createVoiceBar(app, voice) {
     } else if (question) for (const o of question.options || []) kids.push(btn(o, () => (question.resolve(o), session.settled(question))));
     else if (choices) choices.forEach((c, i) => kids.push(btn(`${i + 1}. ${c.label}`, () => session.choose(i))));
     else if (problem) {
-      if (problem === "off") kids.push(btn(t("Turn on"), () => vibeStore.saveSettings({ voice: { ...voice.settings, stt: "system" } }).then(() => voice.talk()), { cls: ".of-btn--primary" }));
+      if (voice.offer) kids.push(btn(t("Set up speech on this device ({size} GB)", { size: gb(voice.offer.need) }), () => openSettings("voice"), { cls: ".of-btn--primary", icon: "shield-check" }));
+      if (problem === "off") kids.push(btn(t("Turn on"), () => vibeStore.saveSettings({ voice: { ...voice.settings, stt: "auto" } }).then(() => voice.talk()), { cls: ".of-btn--primary" }));
       else if (problem === "offlineMode") kids.push(btn(t("Privacy settings"), () => app.run("settings.open", { section: "security" })));
-      else if (problem !== "none") kids.push(btn(t("Try again"), () => voice.talk(), { icon: "mic" }));
-      if (form.hidden && !["none", "nomic", "offlineMode"].includes(problem)) kids.push(btn(t("Type instead"), () => showForm(true), { icon: "keyboard" }));
+      else if (!["none", "setup"].includes(problem)) kids.push(btn(t("Try again"), () => voice.talk(), { icon: "mic" }));
+      if (form.hidden && !["none", "nomic", "offlineMode", "setup"].includes(problem)) kids.push(btn(t("Type instead"), () => showForm(true), { icon: "keyboard" }));
       if (problem === "none") kids.push(btn(t("Voice settings"), () => openSettings("voice")));
     } else if (tone === "hint") kids.push(btn(t("Ask the assistant"), () => session.askAssistant(), { icon: "stars" }));
     else if (tone === "setup" && !app.prefs.aiEnabled) {
@@ -114,7 +116,7 @@ export function createVoiceBar(app, voice) {
     acts.replaceChildren(...kids);
     acts.hidden = !kids.length;
     // a problem without a microphone: the field is there at once
-    if (["none", "nomic", "offlineMode"].includes(problem) && form.hidden) showForm(true);
+    if (["none", "nomic", "offlineMode", "setup"].includes(problem) && form.hidden) showForm(true);
   }
 
   let timer = 0;

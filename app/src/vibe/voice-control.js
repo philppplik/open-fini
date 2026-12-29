@@ -12,6 +12,7 @@ import { vibeStore } from "./store.js";
 import { getVibeHub } from "./hub.js";
 import { normalizeVoice, speakableText } from "./speech.js";
 import * as R from "./speech-runtime.js";
+import { interpret } from "./voice-commands.js";
 import { VoiceSession, shortAnswer } from "./voice-session.js";
 import { createVoiceInput, watchOnset, PROBLEMS } from "./voice-input.js";
 import { accessOf, buildContext, labelNames, perform, riskInput, topDialog } from "./voice-actions.js";
@@ -59,14 +60,15 @@ class Voice extends Emitter {
     this.input = createVoiceInput({
       settings: () => this.settings,
       lang: () => TAGS[this.lang] || this.lang,
+      // a whole command does not wait for the end of a pause; dictation and requests in words do
+      complete: (text) => this.session.state.mode !== "dictation" && interpret(text, buildContext(app, this.lang, this.names)).type === "run",
       onHear: (u) => {
         this.problem = "";
         this.session.hear(u).then(() => this.#after(u));
       },
       onState: () => this.emit("change"),
       onProblem: (code) => {
-        this.problem = code;
-        this.emit("change");
+        this.#fail(code);
       },
     });
     this.session = new VoiceSession({
@@ -131,12 +133,15 @@ class Voice extends Emitter {
   /** One utterance. Pressed again while listening: done speaking. */
   async talk() {
     R.stopSpeaking();
-    if (this.input.listening) return this.quiet();
+    if (this.input.listening) {
+      this.always = false;
+      this.input.finish();
+      return void this.emit("change");
+    }
     this.problem = "";
     this.place = await this.input.where();
     if (this.place === "browser" && this.app.network?.offline) {
-      this.problem = "offlineMode";
-      return void this.emit("change");
+      return this.#fail("offlineMode");
     }
     if (!this.settings.told && (this.place === "browser" || this.place === "device")) return this.emit("tell"); // once: where speech is processed
     await this.input.start({ once: !this.always });
@@ -146,6 +151,16 @@ class Voice extends Emitter {
     this.input.stop();
     this.emit("change");
     if (on) await this.talk();
+  }
+  /** Says what is wrong and, where it helps, offers speech recognition on this device at once. */
+  async #fail(code) {
+    this.problem = code;
+    this.offer = null;
+    this.emit("change");
+    const s = ["refused", "offline", "offlineMode", "setup"].includes(code) && (await R.deviceSpeech());
+    if (!s || s.installed || this.problem !== code) return;
+    this.offer = s;
+    this.emit("change");
   }
   quiet() {
     this.always = false;

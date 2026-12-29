@@ -4,7 +4,8 @@
 //
 //   const input = createVoiceInput({ settings(), lang(), onHear({ text, final, id }), onState(listening), onProblem(code) })
 //   input.start({ once })   one utterance (once) or until stop();  input.stop();  input.listening
-//   input.where() → Promise<"device" | "browser" | "none" | "off">    where speech becomes text
+//   input.finish()          done speaking: what was said still counts, where the recognizer can do that
+//   input.where() → Promise<"device" | "browser" | "setup" | "none" | "off">    where speech becomes text
 //   PROBLEMS[code] → the sentence for the person; every code has a next step in ui/voice-bar.js
 //   createOnset(…) → { reset(), push(level) → boolean }   pure: a person starts to speak over the app's own voice
 //   watchOnset(fn) → stop()                               the same with the microphone (echo cancelled), while the app speaks
@@ -14,6 +15,9 @@ export const PROBLEMS = {
   denied: N_("The microphone is blocked. Allow it in the address bar or in the privacy settings of your computer, then try again."),
   nomic: N_("No microphone was found. Connect one and try again, or type what to do."),
   none: N_("This browser cannot turn speech into text. Type what to do, or use Chrome, Edge or Safari for voice."),
+  setup: N_("Speech recognition on this device is not set up yet. It needs one download, then it works without the internet."),
+  memory: N_("Not enough free memory for speech recognition on this device. Close other programs and try again, or type what to do."),
+  engine: N_("Speech recognition on this device did not start. Try again, or type what to do."),
   off: N_("Speech input is switched off in the settings."),
   offline: N_("Speech recognition did not answer. It needs the internet in this browser. Check the connection, or type what to do."),
   refused: N_("The online speech service did not accept the request, although you are online. This is a known fault of some versions of Edge and of the Windows web view, not of your microphone. Type what to do, or try again."),
@@ -21,7 +25,7 @@ export const PROBLEMS = {
   failed: N_("Listening did not work. Try again, or type what to do."),
   silence: N_("I heard nothing. Press the microphone and speak, or type what to do."),
 };
-const CODES = { "not-allowed": "denied", "service-not-allowed": "offline", "audio-capture": "nomic", network: "offline", "language-not-supported": "none" };
+const CODES = { "not-allowed": "denied", "service-not-allowed": "offline", "audio-capture": "nomic", network: "offline", "language-not-supported": "none", NOT_INSTALLED: "setup", NO_ENGINE: "none", LOW_MEMORY: "memory", ENGINE_MEMORY: "memory", ENGINE_START: "engine", ENGINE_ENDED: "engine", SPEECH_FAILED: "failed" };
 /** The entry of PROBLEMS for an error of the recognizer. */
 export function problemOf(err, online = globalThis.navigator?.onLine !== false) {
   if (err?.code === "network" && online) return "refused";
@@ -29,7 +33,7 @@ export function problemOf(err, online = globalThis.navigator?.onLine !== false) 
 }
 const QUIET_MS = 120_000; // an open microphone nobody speaks into goes off
 
-export function createVoiceInput({ settings, lang, onHear, onState, onProblem }) {
+export function createVoiceInput({ settings, lang, complete, onHear, onState, onProblem }) {
   let rec = null;
   let run = 0; // every start gets a number; events of an older one are ignored
   let seq = 0;
@@ -37,10 +41,10 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
   const runtime = () => import("./speech-runtime.js");
   async function where() {
     const { stt } = settings();
-    if (stt === "off") return "off";
     const R = await runtime();
-    if (stt === "local") return (await R.localRuntimeAvailable()) ? "device" : "none";
-    if (!R.systemSttAvailable()) return "none";
+    const who = await R.speechInput(stt);
+    if (who === "local") return "device";
+    if (who !== "system") return who;
     return (await R.systemSttOnDevice(lang())) ? "device" : "browser";
   }
 
@@ -52,14 +56,23 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
     if (r) onState(false);
   }
 
+  let finishing = false;
+  function finish() {
+    if (!rec?.finish) return stop();
+    finishing = true;
+    rec.finish();
+  }
+
   async function start({ once = true } = {}) {
     stop();
     const my = ++run;
+    finishing = false;
     const place = await where();
     if (my !== run) return;
-    if (place === "off" || place === "none") return void onProblem(place);
+    if (["off", "none", "setup"].includes(place)) return void onProblem(place);
     const R = await runtime();
-    const local = settings().stt === "local";
+    const local = (await R.speechInput(settings().stt)) === "local";
+    if (my !== run) return;
     let heardAt = Date.now();
     let heard = false;
     let quickEnds = 0;
@@ -68,7 +81,7 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
       const base = (seq += 1000); // utterances of one recognizer are numbered from here
       let ended = false;
       const r = await (local ? R.listenLocal : R.listen)({
-        lang: lang(), continuous: !once, model: settings().sttModel || "", onDevice: place === "device",
+        lang: lang(), continuous: !once, complete, onDevice: place === "device",
         onResult: ({ text, final, index }) => {
           if (my !== run || !text.trim()) return;
           heard = true;
@@ -84,9 +97,9 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
         onEnd: () => {
           ended = true;
           if (my !== run) return;
-          if (once) {
+          if (once || finishing) {
             stop();
-            if (!heard) onProblem("silence");
+            if (!heard && !finishing) onProblem("silence");
             return;
           }
           // recognizers end by themselves after a pause: go on, but not for ever and not in a tight loop
@@ -102,14 +115,14 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
     const fail = (err) => {
       if (my !== run) return;
       stop();
-      onProblem(/denied/i.test(err?.message) ? "denied" : "failed");
+      onProblem(problemOf(err));
     };
     onState(true);
     rec = { stop() {} };
     await open().catch(fail);
   }
 
-  return { start, stop, where, get listening() { return !!rec; } };
+  return { start, stop, finish, where, get listening() { return !!rec; } };
 }
 
 /**

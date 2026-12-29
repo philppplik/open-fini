@@ -1,13 +1,13 @@
-// Records one utterance from the microphone as 16 kHz mono PCM for batch speech-to-text engines (the `transcribe`
-// shape of an `stt` engine, platform/engines.js), for example a whisper.cpp WebAssembly build from an extension.
-// Lazy: loaded only when a local engine is used. The audio stays in memory and goes only to the chosen engine.
+// Records utterances from the microphone as 16 kHz mono PCM for batch speech-to-text engines (the `transcribe`
+// shape of an `stt` engine, platform/engines.js). Lazy: loaded only when such an engine is used. The audio stays in memory
+// and goes only to the chosen engine.
 //
 //   resampleMono(chunks, inRate, outRate = 16000) -> Float32Array      (pure, tested)
 //   rms(samples) -> number                                              (pure, tested)
-//   createEndpointer({ ... }) -> { push(level, ms) -> "listening" | "speaking" | "done" }   silence end (pure, tested)
-//   recordUtterance({ signal, maxMs, onLevel }) -> Promise<Float32Array>  microphone (browser)
+//   createEndpointer({ ... }) -> { push(level, ms) -> "listening" | "speaking" | "pause" | "done", spoke }   (pure, tested)
+//   recordUtterances({ ... }) -> Promise<void>                          microphone (browser)
 
-export const CAPTURE = Object.freeze({ rate: 16000, maxMs: 30_000, silenceMs: 1200, startTimeoutMs: 8000, threshold: 0.012 });
+export const CAPTURE = Object.freeze({ rate: 16000, maxMs: 30_000, startTimeoutMs: 8000, threshold: 0.012, pauseMs: 600, silenceMs: 1200, longestMs: 2200, before: 500 });
 
 /** Concatenates Float32 chunks and resamples them linearly to `outRate`. */
 export function resampleMono(chunks, inRate, outRate = CAPTURE.rate) {
@@ -39,12 +39,20 @@ export function rms(samples) {
 }
 
 /**
- * Decides when an utterance is over: "listening" until the level first exceeds the threshold, "speaking" after that,
- * "done" after `silenceMs` below the threshold, after `maxMs` in total, or when nobody spoke within `startTimeoutMs`.
+ * Decides when an utterance is over. "listening" until the level first exceeds the threshold, then "speaking".
+ *
+ * There is no fixed silence after which people are cut off:
+ *   - After `pauseMs` of silence it says "pause", once per pause. Whoever listens may end there when what was said is already
+ *     a whole command (listenLocal in speech-runtime.js).
+ *   - Otherwise it waits: `silenceMs`, and longer for somebody who pauses inside a sentence, 1.5 times the longest pause so
+ *     far plus 300 ms, at most `longestMs`. Then "done".
+ * "done" also after `maxMs` in total, or when nobody spoke within `startTimeoutMs`.
  */
-export function createEndpointer({ threshold = CAPTURE.threshold, silenceMs = CAPTURE.silenceMs, maxMs = CAPTURE.maxMs, startTimeoutMs = CAPTURE.startTimeoutMs } = {}) {
+export function createEndpointer({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs } = {}) {
+  const c = { ...CAPTURE, ...Object.fromEntries(Object.entries({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs }).filter(([, v]) => v != null)) };
   let t = 0;
   let quiet = 0;
+  let longest = 0; // pause inside this utterance
   let spoke = false;
   return {
     get spoke() {
@@ -52,50 +60,78 @@ export function createEndpointer({ threshold = CAPTURE.threshold, silenceMs = CA
     },
     push(level, ms) {
       t += ms;
-      if (level >= threshold) {
+      const before = quiet;
+      if (level >= c.threshold) {
+        if (spoke) longest = Math.max(longest, quiet);
         spoke = true;
         quiet = 0;
       } else quiet += ms;
-      if (t >= maxMs || (spoke && quiet >= silenceMs) || (!spoke && t >= startTimeoutMs)) return "done";
-      return spoke ? "speaking" : "listening";
+      if (t >= c.maxMs || (!spoke && t >= c.startTimeoutMs)) return "done";
+      if (!spoke) return "listening";
+      if (quiet >= Math.min(c.longestMs, Math.max(c.silenceMs, longest * 1.5 + 300))) return "done";
+      return before < c.pauseMs && quiet >= c.pauseMs ? "pause" : "speaking";
     },
   };
 }
 
-/** Records until the speaker pauses (or the time cap); resolves with 16 kHz mono PCM (empty when nobody spoke). */
-export async function recordUtterance({ signal, maxMs = CAPTURE.maxMs, onLevel } = {}) {
+/**
+ * Records one utterance (`once`) or one after the other with an open microphone, until nobody speaks for a while.
+ * `onPause(pcm)` gets what was said so far at a pause; when it resolves to true and the person is still silent, the utterance
+ * ends there. `onUtterance(pcm)` gets the whole one. `signal` ends at once and drops what was not handed over;
+ * `finish` (a signal too) hands over what was said and ends.
+ */
+export async function recordUtterances({ signal, finish, once = true, onPause, onUtterance }) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot record from the microphone.");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).catch((e) => {
-    throw new Error(e?.name === "NotAllowedError" ? "Microphone access was denied." : `The microphone could not be opened (${e?.message || e}).`);
+    const code = { NotAllowedError: "not-allowed", NotFoundError: "audio-capture" }[e?.name];
+    throw Object.assign(new Error(code === "not-allowed" ? "Microphone access was denied." : `The microphone could not be opened (${e?.message || e}).`), { code });
   });
   const ctx = new AudioContext();
-  const chunks = [];
+  let node = null;
   try {
+    if (signal?.aborted || finish?.aborted) return;
     const source = ctx.createMediaStreamSource(stream);
     // ScriptProcessorNode is deprecated but universally available and needs no extra worklet file
-    const node = ctx.createScriptProcessor(4096, 1, 1);
-    const end = createEndpointer({ maxMs });
+    node = ctx.createScriptProcessor(2048, 1, 1);
     await new Promise((resolve, reject) => {
-      const stop = () => resolve();
-      signal?.addEventListener("abort", stop, { once: true });
+      let chunks = [];
+      let end = createEndpointer();
+      let at = 0; // counts utterances and the pauses in them, so that a late answer about an old pause ends nothing
+      let silent = false;
+      const sound = () => resampleMono(chunks, ctx.sampleRate);
+      const over = () => {
+        const spoke = end.spoke;
+        if (spoke) onUtterance(sound());
+        chunks = [];
+        end = createEndpointer();
+        at++;
+        silent = false;
+        if (once || !spoke) resolve();
+      };
+      signal?.addEventListener("abort", () => resolve(), { once: true });
+      finish?.addEventListener("abort", () => (over(), resolve()), { once: true });
       node.onaudioprocess = (e) => {
+        if (signal?.aborted || finish?.aborted) return;
         const data = new Float32Array(e.inputBuffer.getChannelData(0));
+        const ms = (data.length / ctx.sampleRate) * 1000;
         chunks.push(data);
         const level = rms(data);
-        onLevel?.(level);
-        if (end.push(level, (data.length / ctx.sampleRate) * 1000) === "done") {
-          if (!end.spoke) chunks.length = 0;
-          stop();
-        }
+        const state = end.push(level, ms);
+        // before somebody speaks only the last moment is kept: a soft beginning belongs to the word
+        if (state === "listening") return void (chunks.length * ms > CAPTURE.before && chunks.shift());
+        if (level >= CAPTURE.threshold && silent) (silent = false), at++;
+        if (state === "done") return over();
+        if (state !== "pause") return;
+        silent = true;
+        const asked = at;
+        onPause?.(sound()).then((whole) => whole && silent && asked === at && !signal?.aborted && !finish?.aborted && over(), () => {});
       };
       source.connect(node);
       node.connect(ctx.destination);
       ctx.resume().catch(reject);
     });
-    node.disconnect();
-    source.disconnect();
-    return resampleMono(chunks, ctx.sampleRate);
   } finally {
+    if (node) (node.onaudioprocess = null), node.disconnect();
     for (const tr of stream.getTracks()) tr.stop();
     ctx.close().catch(() => {});
   }
