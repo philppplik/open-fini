@@ -514,6 +514,7 @@ export class App extends Emitter {
       const r = c.run(this, args);
       // async commands report their failures here too (callers that await the result still see the rejection)
       if (r && typeof r.then === "function") r.catch((err) => (err?.name === "AbortError" ? undefined : fail(err)));
+      if (r !== false) this.emit("ran", id); // a person or a program started it ("Show me" waits for this)
       return r ?? true;
     } catch (err) {
       fail(err);

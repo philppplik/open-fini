@@ -97,7 +97,7 @@ export const TOOL_GROUPS = {
   "Local files": ["local_list_folders", "local_list_files", "local_read_file", "local_write_file"],
   "Computer use": ["computer", "computer_info"],
   "Model routing": ["get_model_route", "set_model_route"],
-  "Appearance and help": ["list_themes", "set_theme", "start_tour", "list_commands"],
+  "Appearance and help": ["list_themes", "set_theme", "start_tour", "show_me", "list_commands"],
   Color: ["set_color_mode", "convert_colors", "preflight_pdf"],
   "File formats": ["list_supported_formats", "import_palette_from_text", "export_palette"],
   Export: ["list_export_options", "export_document"],

@@ -1,0 +1,207 @@
+// "Show me" (docs/show-me.md): leads a person through the real interface, one step at a time. The person does every click.
+//   startGuide(app, guide) → Promise<"done" | "ended">      guide: guides.js, or stepsGuide() of ask.js
+//   endGuide()
+//
+// Invariants: this file never runs a command, clicks, types or changes a document; the one button that does something ("Do
+// it for me") hands the task to Vibe, with its permissions and undo. A step counts when the app says so (step.done), not
+// because time went by. When the person does something else, the way is worked out again: ways are never stored.
+import { h } from "../../core/util.js";
+import { t, tm } from "../../i18n/index.js";
+import { createCoach, visible } from "../coach.js";
+import { AiCursor } from "../vibe/ai-cursor.js";
+import { endTour } from "../tour.js";
+import { labelOf, locate } from "./controls.js";
+
+const TICK = 250;
+let active = null;
+const of = (x, app) => (typeof x === "function" ? x(app) : x);
+
+/** Where the person is: the index of the step to show, or steps.length. Pure, for the tests. */
+export function nextStep(steps, i, app, marks, ran) {
+  const done = (k) => {
+    const s = steps[k];
+    if (!s.done) return ran.has(k);
+    try {
+      return !!s.done(app, marks[k]);
+    } catch {
+      return false; // the document is gone, a studio is loading
+    }
+  };
+  const at = i;
+  while (i < steps.length && done(i)) i++;
+  if (i > at) return i;
+  const back = steps.findIndex((s, k) => k < i && s.keep && !done(k));
+  return back >= 0 ? back : i;
+}
+
+/** The sign that a step without `done` was done, by the kind of its control. */
+function signOf(id) {
+  const [kind, name] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
+  if (kind === "tool") return (app) => app.tool?.id === name;
+  if (kind === "studio") return (app) => app.studio === name;
+  if (kind === "panel") return (app) => {
+    const x = locate(app, id);
+    return !!x.el && x.way === null;
+  };
+  return null;
+}
+
+export function startGuide(app, guide) {
+  active?.("ended");
+  endTour();
+  return new Promise((resolve) => {
+    const steps = guide.steps.map((s) => (s.done || typeof s.control === "function" ? s : { ...s, done: signOf(s.control) || undefined }));
+    const marks = [];
+    const ran = new Set();
+    let i = 0;
+    let entered = -1;
+    let shown = "";
+    let over = false;
+    let target = null;
+    let trips = 0;
+
+    const coach = createCoach({ ring: "clear" });
+    const pointer = new AiCursor();
+    pointer.el.style.zIndex = "6002"; // over open menus and the ring
+    const title = h("h3.of-coach__title", { id: `${coach.uid}-t` }, tm(guide.title));
+    const body = h("p.of-coach__body", { id: `${coach.uid}-b` });
+    const count = h("span.of-coach__count");
+    const go = h("button.of-coach__link", { type: "button" }, t("Go to the control"));
+    const doIt = guide.task !== false && app.prefs.aiEnabled ? h("button.of-coach__link", { type: "button" }, t("Do it for me")) : null;
+    const next = h("button.of-btn", { type: "button" }, t("Next"));
+    const end = h("button.of-btn", { type: "button" }, t("End"));
+    coach.el.classList.add("is-guide");
+    coach.el.append(h("div.of-coach__head", title, count), body, h("div.of-coach__foot", h("div.of-coach__links", go, doIt), h("div.of-coach__nav", next, end)));
+
+    const offs = [
+      app.on("ran", (id) => {
+        const s = steps[i];
+        if (s && of(s.control, app) === `cmd:${id}`) ran.add(i);
+        tick();
+      }),
+      app.on("selection", () => tick()),
+      app.on("tool", () => tick()),
+    ];
+    // a control without a sign of its own (a button that a model chose): the person has pressed it
+    const pressed = (e) => {
+      const s = steps[i];
+      if (s && !s.done && target && e.target instanceof Node && target.contains(e.target) && locate(app, of(s.control, app), s.in).way === null) ran.add(i);
+    };
+    document.addEventListener("click", pressed, true);
+
+    function say(words, el, step, id) {
+      const key = `${step}|${words}`;
+      if (key !== shown) {
+        shown = key;
+        body.textContent = words;
+        count.textContent = step ? t("{n} of {total}", { n: step, total: steps.length }) : "";
+        coach.live.textContent = step ? `${t("Step {n} of {total}.", { n: step, total: steps.length })} ${words}` : words;
+        trips++;
+      }
+      go.hidden = !el;
+      target = el;
+      const area = id.startsWith("area:");
+      coach.place(el, area && !id.startsWith("area:formula") ? "center" : "bottom");
+      const r = el?.getBoundingClientRect();
+      if (!r) return pointer.hide();
+      const at = area ? [r.left + r.width / 2, r.top + r.height / 2] : [r.left + Math.min(r.width * 0.6, r.width - 4), r.top + r.height * 0.6];
+      pointer.look({ stops: [at], place: trips, born: Date.now(), label: "", area: { left: 0, top: 0, width: innerWidth, height: innerHeight, right: innerWidth, bottom: innerHeight }, thinking: false, where: "guide" });
+    }
+
+    /** A command does not say what to press; the other steps do. */
+    const pick = (id) => (/^(cmd|studio):/.test(id) ? t("Choose “{name}”.", { name: labelOf(app, id) }) : "");
+
+    function tick() {
+      if (over) return;
+      if (guide.here && !guide.here(app)) {
+        const id = of(guide.need.control, app);
+        const x = locate(app, id);
+        return say([tm(of(guide.need.say, app)), x.way || pick(id)].filter(Boolean).join(" "), x.el, 0, id);
+      }
+      const now = nextStep(steps, i, app, marks, ran);
+      if (now !== i) for (const k of [...ran]) if (k >= now) ran.delete(k);
+      i = now;
+      if (i >= steps.length) return finished();
+      if (entered !== i) {
+        entered = i;
+        try {
+          marks[i] = steps[i].mark?.(app);
+        } catch {
+          marks[i] = undefined;
+        }
+      }
+      const id = of(steps[i].control, app);
+      const x = locate(app, id, steps[i].in);
+      say([x.way || pick(id), tm(of(steps[i].say, app))].filter(Boolean).join(" "), x.el, i + 1, id);
+    }
+
+    function finished() {
+      stop();
+      count.textContent = "";
+      title.textContent = t("Done");
+      body.textContent = guide.after ? tm(guide.after) : tm(guide.title);
+      coach.live.textContent = `${t("Done")}. ${body.textContent}`;
+      go.remove();
+      doIt?.remove();
+      next.remove();
+      end.textContent = t("Close");
+      coach.place(null);
+      result = "done";
+    }
+    let result = "ended";
+
+    /** No more waiting; the card may stay. */
+    function stop() {
+      over = true;
+      clearInterval(timer);
+      for (const off of offs) off();
+      document.removeEventListener("click", pressed, true);
+      pointer.hide();
+    }
+    function close(r = result) {
+      if (!active) return;
+      active = null;
+      stop();
+      document.removeEventListener("keydown", onKey, true);
+      coach.remove();
+      resolve(r);
+    }
+    function onKey(e) {
+      if (e.key !== "Escape") return;
+      // an open menu, list or dialog closes first
+      if (document.querySelector("sl-dropdown[open], sl-dialog[open], .of-ctxmenu.open, .of-flyout, .of-palette")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+
+    go.addEventListener("click", () => {
+      const el = target;
+      if (!visible(el)) return;
+      const f = el.matches("button, input, select, textarea, [tabindex]") ? el : el.querySelector("button, input, select, textarea, [tabindex]") || el;
+      f.focus({ preventScroll: true });
+    });
+    next.addEventListener("click", () => {
+      if (guide.here && !guide.here(app)) return;
+      steps[i] = { ...steps[i], done: () => true, keep: false }; // the person says that it is done
+      tick();
+    });
+    end.addEventListener("click", () => close());
+    doIt?.addEventListener("click", async () => {
+      close();
+      const [{ getVibeHub }, { vibeStore }] = await Promise.all([import("../../vibe/hub.js"), import("../../vibe/store.js")]);
+      await vibeStore.load();
+      getVibeHub(app).active.send(guide.ask || tm(guide.title)).catch((err) => app.toast(err.message, "warning"));
+    });
+    document.addEventListener("keydown", onKey, true);
+    const timer = setInterval(tick, TICK);
+    active = close;
+    tick();
+  });
+}
+
+export const endGuide = () => active?.("ended");
+export const isGuideActive = () => !!active;
+
+/** A guide for controls that a model or a search has chosen. `steps`: [{ control, say? }], all of them checked. */
+export const stepsGuide = (app, title, steps, extra = {}) => ({ id: "free", title, steps: steps.map((s) => ({ control: s.control, in: s.in, say: s.say || labelOf(app, s.control) })), ...extra });
