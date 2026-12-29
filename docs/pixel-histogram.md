@@ -50,6 +50,17 @@ standard deviation under 38, *high contrast* above 80, clipping "some" from 1% a
 luminosity 0-1 or 254-255, and a possible color cast when the channel means differ by 14 levels (warm / cool) or 10
 (green / magenta). Dark, low-key or high-key images are often intentional, so treat it as a hint.
 
+## The Adjust panel
+
+The first level shows the histogram of the picture, **Auto**, a search, *On this picture* (the adjustments and filters it
+has: drag or `Alt` + arrow keys for the order, eye, strength, mask sign, remove) and a short list by task: Light, Color,
+Detail, Effects. *All* shows the rest of a task. Holding the button next to *Auto* shows the picture without any of them.
+
+A click opens an entry on the picture. **Back** without a change takes it off again, without an undo step; an effect that
+shows at once (Black & White, a blur) stays with **Keep** or with any change. In its header: back, hold to compare, mask,
+eye, reset. Below the controls: **Strength**, **Only the layer below**, **Apply to layer**, **Remove**. Sliders that go
+both ways fill from the middle; a double click on the name, or the small arrow, sets one back. A drag is one undo step.
+
 ## Interactive Levels
 
 Add *Levels* from the Adjust panel. The graph shows the histogram of what enters the layer (everything below it)
@@ -57,30 +68,40 @@ with a line for the result.
 
 * Drag the **black**, **gray** (midtone / gamma) and **white** triangles under the graph; arrow keys move the focused
   triangle by one level (`Shift` = 10). Output black and white are the two triangles under the gradient bar.
-* Numeric fields for input black, gamma, input white, output black and output white.
+* Numeric fields for black, midtones (gamma) and white, and for output black and white. *Output levels* is folded in a
+  low window.
 * Tabs **RGB / R / G / B** edit the master or a single channel (stored in the layer's `channels`; the master and the
   channel settings are combined).
 * Eyedroppers: **black point** and **white point** use the luminosity of the clicked pixel (in a channel tab: that
   channel); the **gray point** neutralizes a color cast so the clicked color becomes gray (per-channel gamma). They
   sample the picture *below* the adjustment layer; the sample size follows *Info > Sample*. `Esc` cancels.
-* **Auto** sets black / white point and gamma from the histogram (0.1% clipping). **Reset channel** and the panel's
+* **Auto** sets black / white point and gamma from the histogram (0.1% clipping). the round arrow (reset this channel) and the panel's
   **Reset** restore defaults. A line shows how much would clip at each end.
 
 ## Interactive Curves
 
-* Click the curve to add a point, drag to move, double-click or right-click a point (or press `Delete`) to remove it.
-  Keys: `[` / `]` select the previous / next point, arrow keys nudge it (`Shift` = 10 levels).
+* Click the curve to add a point, drag to move. Pull a point out of the graph, double-click or right-click it, or press
+  `Delete` to remove it. Keys: `[` / `]` select the previous / next point, arrow keys nudge it (`Shift` = 10 levels),
+  `0` to `9` set its output in steps of ten percent.
 * Tabs RGB / R / G / B, numeric *In* / *Out* fields for the selected point, presets (medium and strong contrast,
-  lighter, darker, lift shadows, faded blacks, negative), **Reset channel**, and an eyedropper that adds a point for the
-  clicked tone. The histogram of the input is drawn behind the curve; hovering shows *In -> Out*.
+  lighter, darker, lift shadows, faded blacks, negative), the round arrow (reset this channel), pickers for the black, gray and white point, and
+  one for a tone: click it in the picture and drag up or down. The histogram of the input is drawn behind the curve.
+
+## Color wheels and color ranges
+
+* **Color Balance** has a wheel each for shadows, midtones and highlights. Drag the point toward a color; arrow keys move
+  it, a double click or `Delete` sets it back. The numbers belong to the wheel used last.
+* **Hue / Saturation / Lightness** has a graph with a point for each of eight color ranges and tabs for the three values.
+  Drag a point, choose a range by its color, or click a color in the picture and drag up or down. The first swatch
+  changes all colors. Ranges are stored as `ranges`, for example `{ "blue": [0, 40, -10] }`, only when used. Versions
+  before 1.4.0-beta.4 show the layer without its ranges but keep them when they save; *Reset* there removes them.
 
 ## Other adjustments
 
 Every adjustment layer (Exposure, Brightness / Contrast, Shadows / Highlights, HSL, ...) and Develop show a small
 **before / after histogram** (filled = before, line = after, luminosity) above their controls. The effect runs on a
-~160 000-pixel proxy for this preview. Common to all adjustment layers: **Enabled**, **Opacity**, **Hold to compare**
-(shows the picture without the effect while the button is held, no undo step), a mask button, **Reset** and
-**Apply to layer**. The controls follow undo / redo and Reset.
+~160 000-pixel proxy for this preview. White Balance has a picker for something that should be neutral. Long lists come in groups with
+the most used controls first; Selective Color and Develop show one color at a time.
 
 ## Info panel
 

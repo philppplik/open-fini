@@ -126,7 +126,7 @@ export function h(tag, attrs, ...children) {
       const v = attrs[k];
       if (v == null || v === false) continue;
       if (k === "class") el.className = (el.className ? el.className + " " : "") + v;
-      else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+      else if (k === "style" && typeof v === "object") for (const p in v) p[0] === "-" ? el.style.setProperty(p, v[p]) : (el.style[p] = v[p]);
       else if (k === "dataset") Object.assign(el.dataset, v);
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
       else if (k in el && k !== "list" && !k.includes("-")) {

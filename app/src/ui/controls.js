@@ -260,10 +260,10 @@ export function row(...children) {
 // ------------------------------------------------------------------ curve editor
 
 /** Canvas curve editor. value: [[x,y],...] in 0..1 (monotone cubic interpolation is done by the effect). */
-export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size = 168 } = {}) {
+export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size = 168, label } = {}) {
   let pts = value.map((p) => [...p]);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const cv = h("canvas.of-curve", { width: size * dpr, height: size * dpr, style: { width: `${size}px`, height: `${size}px` } });
+  const cv = h("canvas.of-curve", { role: "img", "aria-label": label ? t(label) : undefined, width: size * dpr, height: size * dpr, style: { width: `${size}px`, height: `${size}px` } });
   const ctx = cv.getContext("2d");
   let drag = -1;
   const pos = (e) => {
@@ -412,7 +412,7 @@ export const withoutPill = (app, make) => (app.prefs.toolPill === false ? make()
 export function buildControls(schema, params, { onInput, onChange } = {}) {
   const wrap = h("div.of-form");
   const setters = new Map();
-  wrap.fields = []; // {el, when}
+  wrap.fields = []; // {el, c: the control}
   let lastGroup = null;
   for (const c of schema) {
     if (c.group && c.group !== lastGroup) {
@@ -460,7 +460,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
         break;
       }
       case "curve": {
-        const f = curveEditor({ value: v, onInput: input, onChange: change });
+        const f = curveEditor({ label: c.label, value: v, onInput: input, onChange: change });
         setters.set(c.key, f.set);
         field = h("div.of-curve-wrap", h("span.of-slider__label", t(c.label)), f.el);
         break;
@@ -479,7 +479,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
         continue;
     }
     if (c.hint) field.setAttribute("data-tip", t(c.hint));
-    wrap.fields.push({ el: field, when: c.when });
+    wrap.fields.push({ el: field, c });
     wrap.append(field);
   }
   wrap.update = (p) => {
