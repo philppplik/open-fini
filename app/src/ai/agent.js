@@ -273,6 +273,7 @@ export async function runAgent(o) {
   } = o;
   let { contextBudget } = o;
   const sleepFn = o.sleep || defaultSleep;
+  const clock = o.now || Date.now;
   const emit = (e) => {
     try {
       const r = onEvent && onEvent(e);
@@ -338,7 +339,7 @@ export async function runAgent(o) {
     return r;
   };
 
-  async function consume(request) {
+  async function consume(request, lap) {
     let text = "";
     let thinking = "";
     let message = null;
@@ -360,6 +361,7 @@ export async function runAgent(o) {
     async function read() {
       for await (const ev of provider.stream(request, { signal })) {
         if (aborted()) throw abortError(signal);
+        if (!["usage", "route_retry", "route_fallback", "model_limit"].includes(ev.type)) lap("first");
         switch (ev.type) {
           case "tool_call_start": // the name comes from the model: only tools that exist, and each call once
             if (toolMap.has(ev.name) && typeof ev.id === "string" && !told.has(ev.id)) {
@@ -392,6 +394,7 @@ export async function runAgent(o) {
           case "route_retry": // from a routed provider (ai/routing.js)
           case "model_limit": // something was left out for this model (ai/model-limits.js)
             drop(); // the answer begins again
+            if (ev.type !== "model_limit") lap("again", ev);
             emit(ev);
             break;
           case "done":
@@ -417,25 +420,67 @@ export async function runAgent(o) {
   async function callModel(view) {
     const specs = listed();
     const request = { model, system: typeof system === "function" ? system() : system, messages: view, tools: specs.length ? specs : undefined, maxTokens, temperature, reasoning, toolChoice };
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await consume(request);
-      } catch (e) {
-        if (isAbortError(e) || aborted()) throw abortError(signal);
-        if (e?.category === "context_length") throw e;
-        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000);
-        if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
-          emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
-          continue;
+    // where the time of this request goes: refused tries and pauses, until the first sign of an answer, the rest of it
+    const time = { wait: 0, first: 0, rest: 0, limited: 0, ok: false };
+    let at = clock();
+    let seen = false;
+    let pause = 0; // a pause a routed provider has announced
+    const spent = (part) => {
+      const d = clock() - at;
+      const p = Math.min(d, pause);
+      time.wait += p;
+      time[part] += d - p;
+      at += d;
+      pause = 0;
+    };
+    const failed = (e) => {
+      spent(seen ? "rest" : "wait");
+      seen = false;
+      if (e?.status === 429 || e?.category === "rate_limit") time.limited++;
+    };
+    const lap = (what, ev) => {
+      if (what === "again") {
+        failed(ev);
+        pause = ev.delayMs || 0;
+      } else if (!seen) {
+        spent("first");
+        seen = true;
+      }
+    };
+    try {
+      const answer = await tries();
+      spent(seen ? "rest" : "first");
+      time.ok = true;
+      return answer;
+    } finally {
+      if (!time.ok) spent(seen ? "rest" : "wait");
+      emit({ type: "timing", ...time });
+    }
+
+    async function tries() {
+      for (let attempt = 0; ; attempt++) {
+        spent("wait"); // the pause before this try
+        if (attempt) emit({ type: "request", attempt });
+        try {
+          return await consume(request, lap);
+        } catch (e) {
+          failed(e);
+          if (isAbortError(e) || aborted()) throw abortError(signal);
+          if (e?.category === "context_length") throw e;
+          const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000);
+          if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
+            emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
+            continue;
+          }
+          if (!wait && e && e.retryable && attempt < retries) {
+            const delay = e.retryAfterMs != null ? Math.min(e.retryAfterMs, 60000) : Math.min(30000, 1000 * 2 ** attempt);
+            emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, category: e.category, delayMs: delay });
+            await sleepFn(delay, signal);
+            if (aborted()) throw abortError(signal);
+            continue;
+          }
+          throw e;
         }
-        if (!wait && e && e.retryable && attempt < retries) {
-          const delay = e.retryAfterMs != null ? Math.min(e.retryAfterMs, 60000) : Math.min(30000, 1000 * 2 ** attempt);
-          emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: delay });
-          await sleepFn(delay, signal);
-          if (aborted()) throw abortError(signal);
-          continue;
-        }
-        throw e;
       }
     }
   }
@@ -617,7 +662,7 @@ export async function runAgent(o) {
       res = await ask();
     } catch (e) {
       if (isAbortError(e) || aborted()) return result("aborted");
-      return result("error", { error: String((e && e.message) || e), errorInfo: e && { code: e.code, status: e.status, category: e.category } });
+      return result("error", { error: String((e && e.message) || e), errorInfo: e && { code: e.code, status: e.status, category: e.category, retryAfterMs: e.retryAfterMs } });
     }
     const { message, stopReason, callErrors } = res;
     const content = toBlocks(message.content).slice();

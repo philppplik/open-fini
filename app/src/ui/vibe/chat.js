@@ -26,6 +26,8 @@ import { createNowLine } from "./now-line.js";
 import { createQueueList } from "./queue-list.js";
 import { createStream } from "./stream-text.js";
 import { endCard, resumeCard } from "./run-end.js";
+import { shortModel } from "./run-line.js";
+import { timingLine, otherModels } from "./run-timing.js";
 import { refusalCard } from "./native-help.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
@@ -588,7 +590,7 @@ export function createChat(vs) {
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
   const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), laterBtn, stopBtn, sendBtn), mentions.popover, mentions.live);
-  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()) }), createQueueList(session, { note }), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
+  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()), other: (b) => otherModels(app, vs, session, b) }), createQueueList(session, { note }), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
 
   // grows with the text up to 40% of the panel height (max 220 px), then scrolls inside
   const autosize = () => {
@@ -1066,12 +1068,28 @@ export function createChat(vs) {
   /** The end of a run: what came out, what is open, how to go on. */
   function ended() {
     const status = session.runStatus;
+    if (session.session.switching) {
+      note(t("Goes on with {model}. What is done stays.", { model: shortModel(session.session.switching) }), "info");
+      return true;
+    }
     const card = endCard(session, status, { fail: (err) => note(err.message, "error") });
     if (!card) return false;
     if (status.reason === "error") card.querySelector(".of-vend__acts")?.append(h("button.of-btn.of-btn--sm", { type: "button", onclick: () => (card.remove(), retryLast()) }, t("Start again")), h("button.of-btn.of-btn--sm", { type: "button", onclick: chooseModel }, t("Choose another model")));
     thread.append(card);
     follow();
     return true;
+  }
+  /** Where the time went; and when a service made us wait for long, a quicker way for the next request. */
+  function timing(usage) {
+    const status = session.runStatus;
+    const el = timingLine(status, usage);
+    if (!el) return;
+    thread.append(el);
+    const x = status.spent;
+    if (!x?.limited || x.wait < 10_000 || x.wait < x.total / 3) return;
+    const b = h("button.of-btn.of-btn--sm", { type: "button" }, t("Another model"));
+    b.addEventListener("click", () => otherModels(app, vs, session, b));
+    el.append(b);
   }
   session.on("error", (err) => {
     settleRun();
@@ -1085,8 +1103,7 @@ export function createChat(vs) {
     finishBubble(cur, true);
     cur = null;
     ended();
-    const u = res.usage;
-    if (u?.input || u?.output) thread.append(h("div.of-vusage", t("{input} tokens in · {output} out", { input: formatNumber(u.input || 0), output: formatNumber(u.output || 0) })));
+    timing(res.usage);
     runSummary(vs.hub.active?.runId);
     if (res.stopReason !== "aborted") speakReply();
     follow();

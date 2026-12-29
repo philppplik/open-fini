@@ -5,6 +5,7 @@ import { t } from "../i18n/index.js";
 import { sleep } from "../ai/util.js";
 import { judge } from "./completion.js";
 import { ledgerText, hasContent } from "./ledger.js";
+import { isFree, limitOf } from "./service-limits.js";
 
 // limits per level; 0 = none. Minutes are working time: waiting for the person or the network does not count
 export const LEVELS = {
@@ -30,6 +31,7 @@ export function outageDelay({ category, attempt, retryAfterMs, error, retryable,
   const max = OUTAGE[category];
   if (!max) return retryable && attempt <= 5 && worked ? Math.min(MIN, 2000 * 2 ** attempt) : 0;
   if (BILLING.test(error || "") && !retryAfterMs) return 0;
+  if (category === "rate_limit" && limitOf(error) === "day" && !(retryAfterMs <= 15 * MIN)) return 0; // nobody waits hours for a new day
   if (local && attempt > 3) return 0; // a program on this computer that is not running does not come back by waiting
   // nothing was done yet: a wrong address or no connection should be said at once
   if (!worked && (category === "network" || category === "timeout")) return 0;
@@ -39,8 +41,10 @@ export function outageDelay({ category, attempt, retryAfterMs, error, retryable,
 
 /** What happened and what helps, in plain words; the words of the service follow. Unknown errors stay as they are. */
 export function explainError(error, info) {
+  const today = info?.category === "rate_limit" && limitOf(error) === "day";
+  const back = today && info.retryAfterMs > 0 ? new Date(Date.now() + info.retryAfterMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   const plain = {
-    rate_limit: BILLING.test(error) ? t("The quota or credit of this AI service is used up. Add credit there, or choose another model.") : /:free\b/i.test(error) ? t("This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.") : t("The AI service allows no more requests right now. Wait a few minutes, or choose another model."),
+    rate_limit: today ? (back ? t("Today's requests of this AI service are used up. New ones come at {time}. Until then choose a model of another service.", { time: back }) : t("Today's requests of this AI service are used up. Until tomorrow choose a model of another service.")) : BILLING.test(error) ? t("The quota or credit of this AI service is used up. Add credit there, or choose another model.") : /:free\b/i.test(error) ? t("This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.") : t("The AI service allows no more requests right now. Wait a few minutes, or choose another model."),
     overloaded: t("The AI service is overloaded. Wait a few minutes, or choose another model."),
     timeout: t("The AI service did not answer in time. Try again, or choose another model."),
     model_unavailable: t("This model is not available for this request. Choose another model."),
@@ -57,7 +61,7 @@ export class RunControl {
    * @param {string} o.request the words of the person @param {string} [o.look] tool that shows the result
    * @param {(items: object[]) => Promise<object[]>} o.deliver turns "now" messages into transcript messages
    * @param {() => Promise<string>} [o.facts] what a checking tool says about the document
-   * @param {() => boolean} [o.canList] @param {boolean} [o.quick] a small action without checks
+   * @param {() => boolean} [o.canList] @param {boolean} [o.quick] a small action without checks @param {string} [o.model]
    * @param {{promptPerM:number, completionPerM:number}|null} [o.prices] @param {boolean} [o.local]
    */
   constructor(o) {
@@ -180,7 +184,7 @@ export class RunControl {
     const delay = outageDelay({ ...e, worked: this.stats.calls > 0 || this.steps > 1, waited: this.waited, local: this.o.local });
     if (!delay) return false;
     const until = Date.now() + delay;
-    const end = this.o.status.wait("network", { until, attempt: e.attempt, category: OUTAGE[e.category] ? e.category : "overloaded", error: String(e.error).slice(0, 300) });
+    const end = this.o.status.wait("network", { until, attempt: e.attempt, category: OUTAGE[e.category] ? e.category : "overloaded", error: String(e.error).slice(0, 300), free: isFree(this.o.model), limit: e.category === "rate_limit" ? limitOf(e.error) : undefined });
     const ctl = new AbortController();
     const stop = () => ctl.abort();
     this.wakes.add(stop);

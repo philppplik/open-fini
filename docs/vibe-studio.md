@@ -129,7 +129,9 @@ it stands above the message box, in the other studios in the small pill at the b
 | *Thinking about…*, *Writing an answer*, the name of a step | the assistant works | wait, or write to it |
 | *Checking the result* | OpenFini compares the result with the task | wait |
 | *Waiting for your answer*, *Waiting for your OK* (highlighted) | nothing goes on without you | answer; **Show** jumps there when it is out of view |
-| *Waiting for the AI service*, with a countdown | the service is busy or the network is away | **Try now**; nothing is lost |
+| *Waiting for (model) to answer: 0:12* | the request is sent, the model has not begun to answer | wait, or stop |
+| *(Model) is being loaded into the memory of this computer* | a local program such as Ollama gets the model ready; that can take minutes the first time | wait; later answers begin sooner |
+| *Waiting for the AI service*, with the reason and a countdown | the service is busy, limits the requests, or the network is away | **Try now**, or **Another model** when it has refused twice or the pause is long; nothing is lost |
 
 Beside it are the working time and, when there is a plan, a counter such as *2/5* that opens the plan and the points that must be true at the
 end. When nothing has been heard for 20 seconds (30 for a tool), the line says so and what you can do.
@@ -156,6 +158,21 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
   screen belongs to it; give the control a `data-control` when it has no stable attribute yet. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
+
+### Where the time goes
+
+Under each answer one line says how long the request took and what took longest: *3 steps, 41 s: 26 s waiting, because the AI service limits
+the requests*. Open it for the other parts and the tokens: until the model began to answer, while it wrote, and the work in OpenFini itself.
+Waiting for you does not count.
+
+- **Another model** proposes up to four models that can take over: free ones of the same service (first those that have answered on this
+  device, with their usual time) and the same model at another service you have set up. The menu says which are free and which may cost
+  money. OpenFini never switches by itself, unless you have set up a fallback chain. What is done stays, and the job goes on with the new
+  model.
+- When a limit per minute or per day is reached, other free models of that service do not help, so they are not proposed. When today's
+  requests are used up, the run ends at once and says when new ones come, instead of waiting for hours.
+- With a free model, helpers work one after the other: such services refuse requests that come at the same time.
+- The times per model stay in this browser: names, times and counts, no content.
 
 ### Writing while it works
 
