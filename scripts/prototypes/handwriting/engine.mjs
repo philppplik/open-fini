@@ -30,13 +30,19 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
- * Three invented hands. join: chance that the pen stays down between two letters that can be joined; overlap: how early
- * the next movement starts; habit: size of the hand's own letter habits; loose: variation from letter to letter.
+ * Three invented hands, meant to be told apart at a glance.
+ *   scale, wide, up, down   size of small letters, their width, reach of tall letters and of tails
+ *   joined, join            how often a word is written in one line, and how often the pen then stays down
+ *   gap, word               distance between letters and between words
+ *   overlap                 how early the next movement starts: more is faster and rounder
+ *   habit, loose            size of the hand's own letter habits, variation from letter to letter
+ *   fade                    how much letters shrink towards the end of a word
+ *   drift                   how far the line wanders up and down
  */
 export const HANDS = {
-  clear: { name: "Clear", seed: 11, slant: 0.03, wide: 1.14, up: 0.94, down: 0.86, join: 0.06, joined: 0, gap: 0.27, word: 0.95, overlap: 0.34, habit: 0.035, loose: 0.8, tempo: 0.72, pen: { base: 0.5, down: 0.1, fast: 0.12, width: 0.115 } },
-  flowing: { name: "Flowing", seed: 29, slant: 0.3, wide: 0.92, up: 1.08, down: 1.02, join: 0.96, joined: 1, gap: 0.3, word: 0.85, overlap: 0.46, habit: 0.04, loose: 0.9, tempo: 0.62, pen: { base: 0.46, down: 0.3, fast: 0.22, width: 0.1 } },
-  quick: { name: "Quick", seed: 77, slant: 0.13, wide: 0.86, up: 1.16, down: 1.15, join: 0.55, joined: 0.25, gap: 0.2, word: 0.98, overlap: 0.48, habit: 0.045, loose: 1.25, tempo: 0.5, pen: { base: 0.48, down: 0.18, fast: 0.26, width: 0.095 } },
+  clear: { name: "Clear", seed: 11, scale: 1, slant: 0, wide: 1.3, up: 0.8, down: 0.78, join: 0, joined: 0, gap: 0.33, word: 0.95, overlap: 0.32, habit: 0.028, loose: 0.7, fade: 0.02, drift: 0.6, tempo: 0.74, pen: { base: 0.56, down: 0.04, fast: 0.06, width: 0.17 } },
+  flowing: { name: "Flowing", seed: 29, scale: 0.95, slant: 0.36, wide: 0.9, up: 1.12, down: 1.1, join: 1, joined: 1, gap: 0.33, word: 0.75, overlap: 0.46, habit: 0.036, loose: 0.85, fade: 0.05, drift: 0.8, tempo: 0.62, pen: { base: 0.44, down: 0.42, fast: 0.2, width: 0.1 } },
+  quick: { name: "Quick", seed: 77, scale: 0.68, slant: 0.14, wide: 1.12, up: 1.55, down: 1.35, join: 0.8, joined: 0.5, gap: 0.17, word: 0.95, overlap: 0.5, habit: 0.045, loose: 1.3, fade: 0.2, drift: 3.2, tempo: 0.5, pen: { base: 0.48, down: 0.14, fast: 0.28, width: 0.1 } },
 };
 
 // ------------------------------------------------------------------------------------------------ movement
@@ -118,7 +124,7 @@ function arc(a, b, from, to) {
 }
 
 /** Runs the pen through the points of one stroke: [{ x, y, t }], t in seconds from the start of the stroke. */
-function move(points, hand, tempo) {
+export function move(points, hand, tempo) {
   const n = points.length - 1;
   const run = (P) => {
     const out = [];
@@ -174,7 +180,7 @@ function move(points, hand, tempo) {
 }
 
 /** Pressure from the movement: more on the way down, less when fast, soft at both ends. */
-function press(samples, pen, level, tempo) {
+export function press(samples, pen, level, tempo) {
   const n = samples.length;
   const raw = samples.map((s, i) => {
     const a = samples[Math.max(0, i - 1)];
@@ -198,7 +204,8 @@ function press(samples, pen, level, tempo) {
 const SMALL = {};
 [..."₀₁₂₃₄₅₆₇₈₉"].forEach((c, i) => (SMALL[c] = { as: String(i), y: -0.42 }));
 [..."⁰¹²³⁴⁵⁶⁷⁸⁹"].forEach((c, i) => (SMALL[c] = { as: String(i), y: 1.05 }));
-const RAISED = new Set(["-", "–", "+", "=", "·", "×", "→"]);
+const KNOWN = new Set("der die das und ist in zu den von mit ein eine es im auf wir wie aus für the of and to in is it a on we how at by for".split(" "));
+const RAISED = new Set(["-", "–", "+", "=", "·", "×", "→", "±", "≠", "≈", "≤", "≥"]);
 
 /**
  * A pen that writes word after word, so it can start while the text is still arriving. Positions are in letter units
@@ -249,7 +256,7 @@ export function createWriter({ hand = "clear", seed = 1 } = {}) {
     const loose = 0.034 * H.loose;
     const mini = SMALL[ch];
     const wide = H.wide * own.wide * (1 + r.normal() * loose * 1.3);
-    const tall = 1 + drift.size + r.normal() * loose * 1.1 + place * 0.05;
+    const tall = 1 + drift.size + r.normal() * loose * 1.1 + place * H.fade;
     const lean = H.slant + drift.lean + r.normal() * loose * 0.8;
     const lift = drift.base + r.normal() * loose * 0.7;
     let n = 0;
@@ -287,6 +294,7 @@ export function createWriter({ hand = "clear", seed = 1 } = {}) {
     let placed = [];
     let x = 0;
     wander("tempo", 0.6, 0.05);
+    const known = KNOWN.has(text.toLowerCase().replace(/[^a-zäöüß]/g, "")) ? 0.82 : 1; // short words one writes all the time
     const cursive = r.next() < H.joined + (H.joined > 0 && H.joined < 1 ? 0.1 : 0);
     const small = (c) => !!c && /[a-zäöü]/.test(c);
     const forms = chars.map((ch) => choose(ch, cursive && small(ch)));
@@ -295,7 +303,7 @@ export function createWriter({ hand = "clear", seed = 1 } = {}) {
     chars.forEach((ch, i) => {
       wander("lean", 0.85, 0.012 * H.loose);
       wander("size", 0.85, 0.014 * H.loose);
-      wander("base", 0.88, 0.014 * H.loose);
+      wander("base", 0.92, 0.014 * H.drift);
       const canJoin = small(ch);
       const L = letter(ch, forms[i], canJoin && cursive, i === 0 ? 0.6 : -Math.min(1, (i / Math.max(4, chars.length)) * 1.2));
       // spacing: move the letter left until the gap to the earlier letters looks like this hand's gap
@@ -305,7 +313,7 @@ export function createWriter({ hand = "clear", seed = 1 } = {}) {
       for (const b of Object.keys(left)) if (right[b] !== undefined) shift = Math.max(shift, right[b] - left[b]);
       if (shift === -Infinity) shift = x;
       const link = pen && canJoin;
-      const gap = H.gap * (link ? 0.95 : 1) * (1 + r.normal() * 0.13 * H.loose) + (RAISED.has(ch) ? 0.12 : 0) + (small(ch) && i && !small(chars[i - 1]) ? 0.07 : 0);
+      const gap = H.gap * (link ? 0.95 : 1) * (1 + r.normal() * 0.13 * H.loose) + (RAISED.has(ch) ? 0.12 : 0) + (small(ch) && i && !small(chars[i - 1]) ? (/[PFTVWY]/.test(chars[i - 1]) ? 0.2 - H.gap * 0.4 : 0.07) : 0);
       shift = i ? Math.max(shift + gap, x - 0.45) : 0;
       const go = (s) => s.map((p) => ({ ...p, x: p.x + shift }));
       const strokes = L.strokes.map(go);
@@ -348,29 +356,90 @@ export function createWriter({ hand = "clear", seed = 1 } = {}) {
     for (const run of [...runs, ...later]) {
       const P = run.points;
       if (from) t += (0.07 + 0.05 * Math.sqrt(dist(from, P[0]))) * H.tempo; // through the air
-      const samples = move(P, H, H.tempo * Math.exp(drift.tempo));
+      const samples = move(P, H, H.tempo * known * Math.exp(drift.tempo));
       const pressure = press(samples, H.pen, level, H.tempo);
       const pts = [];
       samples.forEach((s, k) => {
         const q = pts[pts.length - 1];
         if (!q || k === samples.length - 1 || Math.hypot(s.x - q[0], -s.y - q[1]) > 0.035) pts.push([s.x, -s.y, pressure[k], t + s.t]);
       });
-      strokes.push({ points: pts, from: run.from, to: run.to });
+      strokes.push({ points: pts, from: run.from, to: run.to, thin: SMALL[chars[run.from]] || chars[run.from] === "°" ? 0.66 : 1 });
       t += samples[samples.length - 1].t;
       from = P[P.length - 1];
     }
-    const all = strokes.flatMap((s) => s.points.map((p) => p[0]));
-    return { text, strokes, width: Math.max(...all), left: Math.min(...all), duration: t };
+    // distances between words are seen at the height of small letters, not at the tip of a tall one
+    const all = strokes.flatMap((s) => s.points);
+    const low = all.filter(([, y]) => y > -1.2 && y < 0.2).map((p) => p[0]);
+    const xs = (low.length ? low : all.map((p) => p[0])).map((v) => v * H.scale);
+    for (const p of all) {
+      p[0] *= H.scale;
+      p[1] *= H.scale;
+    }
+    return { text, strokes, width: Math.max(...xs), left: Math.min(...xs), duration: t };
   };
 
-  const space = () => H.word * (1 + r.normal() * 0.12 * H.loose);
+  const space = () => H.word * H.scale * (1 + r.normal() * 0.05 * H.loose);
   /** New line: the hand starts again a little higher or lower and further in or out. */
   const line = () => {
-    drift.base = r.normal() * 0.03 * H.loose;
+    drift.base = r.normal() * 0.03 * H.drift;
     drift.size *= 0.5;
-    return { indent: r.normal() * 0.18 * H.loose, slope: r.normal() * 0.008 * H.loose };
+    return { indent: r.normal() * 0.18 * H.loose, slope: r.normal() * 0.006 * H.drift };
   };
   return { hand: H, word, space, line, random: r };
+}
+
+/** The pause after a word, in seconds: people breathe at a comma and think at a full stop. */
+export const pause = (word, hand) => (/[.!?:]$/.test(word) ? 0.55 : /[,;]$/.test(word) ? 0.3 : 0.14) * hand.tempo;
+
+/**
+ * What a teacher does with the pen besides writing, as strokes like those of letters. Boxes are [x, y, w, h] in px,
+ * size as in write().
+ *   underline(box), circle(box), arrow([x, y], [x, y])
+ */
+export function createMarks({ hand = "clear", seed = 1, size = 24 } = {}) {
+  const H = typeof hand === "string" ? HANDS[hand] : hand;
+  const r = rng(hash(`${seed}/marks/${H.name}`));
+  const near = (v, d) => v + r.normal() * d;
+  const draw = (paths, start) => {
+    let t = start;
+    return paths.map((path) => {
+      const samples = move(path.map(([x, y, corner]) => ({ x: x / size, y: -y / size, corner: !!corner })), H, H.tempo * 1.25);
+      const p = press(samples, H.pen, 0.05, H.tempo);
+      const points = samples.map((s, i) => [s.x * size, -s.y * size, p[i], t + s.t]);
+      t += samples[samples.length - 1].t + 0.16 * H.tempo;
+      return { points, width: H.pen.width * size * 1.35 * (0.4 + 0.6 * H.scale) };
+    });
+  };
+  const s = size;
+  return {
+    underline: ([x, y, w, h], t = 0) => {
+      const b = y + h;
+      return draw([[[near(x - 0.2 * s, 0.12 * s), near(b, 0.06 * s)], [x + w * 0.5, near(b + 0.08 * s, 0.05 * s)], [near(x + w + 0.25 * s, 0.15 * s), near(b - 0.04 * s, 0.07 * s)]]], t);
+    },
+    circle: ([x, y, w, h], t = 0) => {
+      const [cx, cy, a, b] = [x + w / 2, y + h / 2, w / 2 + 0.52 * s, h / 2 + 0.42 * s];
+      // starts at the upper left, runs over its own beginning, never closes exactly
+      const from = -2.2 + r.normal() * 0.12;
+      return draw([Array.from({ length: 10 }, (_, i) => {
+        const w0 = from - (i / 9) * (Math.PI * 2 + 0.45);
+        const k = 1 + (i / 9 - 0.5) * 0.12 + r.normal() * 0.02;
+        return [cx + Math.cos(w0) * a * k, cy + Math.sin(w0) * b * k];
+      })], t);
+    },
+    arrow: ([x0, y0], [x1, y1], t = 0) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const [ux, uy] = [(x1 - x0) / len, (y1 - y0) / len];
+      const bow = near(0.1, 0.03) * len;
+      const at = (back, side) => [x1 - ux * back - uy * side, y1 - uy * back + ux * side];
+      // the head follows the way the shaft arrives, which the bow has turned
+      const turn = Math.atan2(4 * bow, len) * 0.9;
+      const head = (q) => at(0.75 * s * Math.cos(q), 0.75 * s * Math.sin(q));
+      return draw([
+        [[x0, y0], [(x0 + x1) / 2 + uy * bow, (y0 + y1) / 2 - ux * bow], [x1, y1]],
+        [head(0.55 - turn), [x1, y1, true], head(-0.6 - turn)],
+      ], t);
+    },
+  };
 }
 
 /**
@@ -397,13 +466,14 @@ export function write(text, { hand = "clear", seed = 1, size = 24, width = Infin
     for (const part of para.split(/\s+/).filter(Boolean)) {
       const w = pen.word(part);
       if (cx > 0.5 && (cx + w.width) * size > width) feed();
+      cx -= Math.min(0, w.left);
       const top = 2.4 + row * leading;
       const put = ([px, py, p, pt]) => [x + (cx + px) * size, y + (top + py + (cx + px) * line.slope) * size, p, t + pt];
-      for (const s of w.strokes) strokes.push({ points: s.points.map(put), width: pen.hand.pen.width * size * 1.35, word: words.length, line: row });
+      for (const s of w.strokes) strokes.push({ points: s.points.map(put), width: pen.hand.pen.width * size * 1.35 * (0.4 + 0.6 * pen.hand.scale) * s.thin, word: words.length, line: row });
       words.push({ text: part, line: row, start: t, end: t + w.duration, box: [x + (cx + w.left) * size, y + (top - 2.2) * size, (w.width - w.left) * size, 3.2 * size] });
       right = Math.max(right, (cx + w.width) * size);
       cx += w.width + pen.space();
-      t += w.duration + 0.13 * pen.hand.tempo;
+      t += w.duration + pause(part, pen.hand);
     }
   }
   return { strokes, words, w: right, h: (2.4 + row * leading + 1.2) * size, duration: t };
