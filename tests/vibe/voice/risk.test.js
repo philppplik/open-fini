@@ -1,7 +1,7 @@
 // What needs a confirmation, and which sentences give it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { answers, approvalAsk, dialogAsk, makeAsk, riskOf } from "../../../app/src/vibe/voice-risk.js";
+import { answers, approvalAsk, dialogAsk, makeAsk, riskOf, isYes } from "../../../app/src/vibe/voice-risk.js";
 
 const cmd = (id, label, access = "write") => ({ step: { do: "command", id }, command: { id, label, access } });
 
@@ -57,4 +57,9 @@ test("nothing to name means a click", () => {
   assert.equal(makeAsk(approvalAsk({ name: "add_shape", input: { name: "Sticker" }, reason: "Allow “add_shape”?" }), "en").say, "allow Sticker");
   assert.equal(makeAsk(dialogAsk({ title: "Close?", message: "Continue?", ok: "OK" }), "en").say, "");
   assert.equal(makeAsk(dialogAsk({ title: "Delete", message: "Delete the page “Prices”?", ok: "Delete" }), "en").say, "Delete Prices");
+});
+
+test("agreement is known in its near forms, a sentence that says something is not", () => {
+  for (const x of ["Okay.", "Ja bitte!", "okay mach", "yep", "sure", "ja, okay", "ja mach das jetzt", "yes, go ahead", "of course", "in Ordnung", "weiter"]) assert.equal(isYes(x), true, x);
+  for (const x of ["", "bitte", "nein", "grün", "Ja, senden", "rückgängig", "mach das Logo blau", "go to layout"]) assert.equal(isYes(x), false, x);
 });

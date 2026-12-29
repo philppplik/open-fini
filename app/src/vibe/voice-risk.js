@@ -5,6 +5,8 @@
 //   dialogAsk(dialog) → { verb: "ok", ok, object }                   the main button of a question the app asks
 //                                                                verb "label": the name of the command is the sentence
 //   makeAsk(risk, lang) → { …risk, say }                             `say`: the sentence that confirms, "" when only a click does
+//   isYes(text)                                                  agreement and nothing else: “Okay.”, “ja bitte”, “okay mach”
+//   replies(text, { question, options }) → string | null             a spoken answer to a question of the assistant, null: not by voice
 //   answers(text, ask, lang) → "yes" | "name" | "no" | null          "name": agreed, but without naming the thing
 //
 // Invariants
@@ -100,6 +102,28 @@ function close(a, b) {
     row = next;
   }
   return row[b.length] <= max;
+}
+
+const AGREE = new Set("yes yeah yep yup ya sure ok okay okey alright right correct exactly fine good confirm confirmed allow approve approved accept agreed proceed continue definitely absolutely ja jo joa jep jup jawohl klar sicher genau richtig gut passt gerne gern weiter los mach machs mache tu einverstanden erlaube erlauben erlaubt bestaetige bestaetigen bestaetigt genehmigt natuerlich do go".split(" "));
+const FILL = new Set("i we please it that this now then so on ahead course of thanks bitte das es mal doch jetzt dann einfach ich danke in ordnung very sehr aber".split(" "));
+const strictYes = (s) => Object.values(LANGUAGES).some((L) => L.yes.test(normalize(s)));
+/** A recognizer can write "Okay" for "Rückgängig", so agreement alone never answers anything by voice. */
+export function isYes(text) {
+  const words = normalize(text).split(" ").filter(Boolean);
+  return strictYes(text) || (words.some((w) => AGREE.has(w)) && words.every((w) => AGREE.has(w) || FILL.has(w))) || /^(?:of course|in ordnung)$/.test(words.join(" "));
+}
+
+/** Questions about something that cannot be taken back, in the words a person or the assistant uses for it. */
+const GRAVE = [/delet|\bremov|\beras|loesch|entfern/, /\bsen[dt]\b|\bsending|send[eu]|schick|submit|\bmail/, /publish|veroeffentlich|\bupload|hochlad/, /\bshar(?:e|ing)|\bteil(?:e|en)\b|freigeb/, /\bbuy|purchas|\border\b|\bpay|checkout|kauf|bestell|\b(?:be)?zahl(?:e|en|t)?\b|ueberweis/, /overwrit|\breplac|ueberschreib|ersetz/, /\baccept|\bagree|akzeptier|zustimm/];
+
+export function replies(text, { question = "", options = [] }, hit = options.find((o) => normalize(o) === normalize(text))) {
+  if (isYes(hit ?? text) && (hit == null || strictYes(hit))) return null;
+  if (hit != null) return hit;
+  // about sending, buying or deleting: the answer says it too, or says no
+  const asked = GRAVE.filter((re) => re.test(normalize(question)));
+  const said = normalize(text);
+  const no = /^(?:no|nope|nein|ne|nee|stop|stopp|wait|warte)\b/.test(said) || Object.values(LANGUAGES).some((L) => L.never.test(said));
+  return !asked.length || no || asked.some((re) => re.test(said)) ? text : null;
 }
 
 export function answers(text, ask, lang) {

@@ -225,3 +225,69 @@ test("short answers for the ear", () => {
   assert.ok(shortAnswer("word ".repeat(300)).length < 320);
   assert.equal(shortAnswer(""), "");
 });
+
+test("a bare yes answers no question of the assistant: a recognizer can write “Okay” for “Rückgängig”", async () => {
+  for (const always of [false, true]) {
+    const { s, w, say } = setup({ lang: "de", always });
+    let answer = null;
+    const q = (options) => s.question({ question: "Soll ich die Einladung jetzt an alle senden?", options, resolve: (v) => (answer = v) });
+    q([]);
+    for (const x of ["Okay.", "Ja", "yes", "ok", "mach das", "ja bitte", "okay mach", "yep", "sure"]) await say(x);
+    assert.equal(answer, null);
+    assert.match(s.state.say, /not enough/);
+    assert.ok(s.state.question, "the question stays");
+    q(["Ja", "Nein"]);
+    await say("Okay.");
+    await say("Ja");
+    assert.equal(answer, null);
+    await say("Nein");
+    assert.equal(answer, "Nein", "a no counts at once");
+    q(["Jetzt senden", "Erst zeigen"]);
+    await say("Erst zeigen");
+    assert.equal(answer, "Erst zeigen");
+    assert.deepEqual(w.sent, []);
+  }
+});
+
+test("“Okay” heard instead of “Rückgängig” or “Stopp” confirms no deletion, sending or publishing", async () => {
+  const { s, w, say, ops } = setup({ lang: "de" });
+  await say("lösche das Logo");
+  assert.ok(s.state.ask);
+  await say("Okay.");
+  assert.deepEqual(ops(), []);
+  let ok = null;
+  for (const reason of ["Send the mail “Sommerfest”?", "Publish the page “Sommerfest”?"]) {
+    s.offer({ name: "web_publish", reason, resolve: (v) => (ok = v) });
+    await say("Okay.");
+    assert.equal(ok, null);
+    await say("Stopp!");
+    assert.equal(ok, false, "stop ends the question");
+    ok = null;
+  }
+  assert.deepEqual(w.sent, []);
+});
+
+test("a grave question needs words that name the action, a harmless one is answered as before", async () => {
+  const { s, say } = setup({ lang: "de" });
+  let answer = null;
+  const q = (question, options = []) => ((answer = null), s.question({ question, options, resolve: (v) => (answer = v) }));
+  q("Soll ich die Bestellung jetzt bezahlen?");
+  for (const x of ["Okay.", "ja klar", "weiter", "Brückenge"]) await say(x);
+  assert.equal(answer, null);
+  await say("Ja, bezahlen");
+  assert.equal(answer, "Ja, bezahlen");
+  q("Soll ich die Bestellung jetzt bezahlen?");
+  await say("Nein, erst die Adresse ändern");
+  assert.equal(answer, "Nein, erst die Adresse ändern");
+  q("Should I delete the old mails?", ["OK", "Keep them"]);
+  for (const x of ["OK", "Okay.", "the first one"]) await say(x);
+  assert.equal(answer, null);
+  await say("Keep them");
+  assert.equal(answer, "Keep them");
+  q("Blau oder grün?");
+  await say("grün");
+  assert.equal(answer, "grün");
+  q("Blau oder grün?", ["Blau", "Grün"]);
+  await say("Grün");
+  assert.equal(answer, "Grün");
+});
