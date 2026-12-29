@@ -18,6 +18,7 @@
 //   frame                      + name; elements whose `frame` is its id move with it
 // Invariants: (x, y, w, h) is the unrotated box; points stay inside it after normalizePoints(); connectors are
 // re-routed by layoutConnectors() after every change that moves or resizes elements (the ops below call it).
+import { route } from "../../engine/place/route.js";
 import { initialKey, keyBetween, isKey } from "../../collab/fractional.js";
 import { OBJECT_TYPES, normalizeObject, objectText } from "./objects.js";
 import { t } from "../../i18n/index.js";
@@ -261,9 +262,14 @@ export function bindTargetAt(model, page, x, y, { pad = 12, except = null } = {}
   return null;
 }
 
-/** Re-routes every connector bound to an element that exists (only connectors whose geometry changes are replaced). */
+/**
+ * Re-routes every connector bound to an element that exists (only connectors whose geometry changes are replaced).
+ * `route: "elbow"` runs level and upright around everything else; `start.side` / `end.side` keep it on one side.
+ */
 export function layoutConnectors(model) {
   let elements = null;
+  const seen = {}; // page → boxes an arrow with `route: "elbow"` runs around
+  const obstacles = (page) => (seen[page] ||= Object.values(model.elements).filter((x) => x.page === page && !x.hidden && x.type !== "frame" && !LINEAR.includes(x.type) && !INK.includes(x.type)).map(bounds));
   for (const el of Object.values(model.elements)) {
     if (!LINEAR.includes(el.type) || (!el.start && !el.end)) continue;
     const s = el.start && model.elements[el.start.id];
@@ -271,10 +277,14 @@ export function layoutConnectors(model) {
     const pts = absPoints(el);
     if (pts.length < 2) continue;
     const n = pts.length;
-    const next = pts.map((p) => [...p]);
-    if (s) next[0] = attachPoint(s, n > 2 ? pts[1] : e ? center(e) : pts[n - 1]);
-    if (e) next[n - 1] = attachPoint(e, n > 2 ? pts[n - 2] : s ? center(s) : pts[0]);
-    const changed = next.some((p, i) => Math.abs(p[0] - pts[i][0]) > 0.01 || Math.abs(p[1] - pts[i][1]) > 0.01);
+    let next = pts.map((p) => [...p]);
+    if (el.route === "elbow") {
+      next = route(s ? { ...bounds(s), side: el.start.side } : pts[0], e ? { ...bounds(e), side: el.end.side } : pts[n - 1], obstacles(el.page)).points;
+    } else {
+      if (s) next[0] = attachPoint(s, n > 2 ? pts[1] : e ? center(e) : pts[n - 1]);
+      if (e) next[n - 1] = attachPoint(e, n > 2 ? pts[n - 2] : s ? center(s) : pts[0]);
+    }
+    const changed = next.length !== n || next.some((p, i) => Math.abs(p[0] - pts[i][0]) > 0.01 || Math.abs(p[1] - pts[i][1]) > 0.01);
     const unbound = (el.start && !s) || (el.end && !e);
     if (!changed && !unbound) continue;
     elements ||= { ...model.elements };
