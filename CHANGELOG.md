@@ -6,6 +6,22 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.4] — Fewer failed steps, animated templates and tools that hit the right layer
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
+**1.4.0-beta.3 does not announce this version.** *Check for Updates* in a beta offers the next stable version only, so please
+download this one from the release page.
+
+**Please try:**
+
+- Give the assistant a picture, then go on with a model that cannot see. The chat must go on.
+- Ask for something bigger with a free or small model: do fewer steps fail than before?
+- Computer use and the connection for agents, from the main window and from a second one. *Settings ▸ Artificial intelligence ▸
+  Computer use* has a test that says what is missing.
+- Open a photo in the Pixel Studio and use a brush, an eraser or a retouching tool at once.
+- Build a short film from the animated templates in the Scene Studio.
+
 ### Added
 - **A refused action says what helps**: when OpenFini, Windows, macOS or a rule of the computer refuses something the assistant wants to do, you see in plain words what was refused and by whom, with a button to the right place ([guide](docs/vibe-computer-use.md#when-something-is-refused)). The assistant gets the same reason and stops repeating the call.
 - **Test computer use and MCP** (*Settings ▸ Artificial intelligence ▸ Computer use* or *MCP server*) tries each step and names what is missing.
@@ -47,6 +63,31 @@ All notable changes to OpenFini are documented here. The format follows
 - **Apps built with Vibe**: when something failed in the background of an app, the assistant was told "t is not defined" instead of the real reason, and could look for a fault that was not there.
 - **Pixel tools work on a photo right after opening it**: Eraser, Clone, Healing, Blur, Dodge, Liquify and twelve more silently worked on a new, empty layer when no layer was selected. An opened photo is now selected; otherwise a tool takes the picture under the pointer, or the one below a selected adjustment, and shows it as selected. If there is none, a message says what to do. No empty layer stays behind, and a stroke that starts a new layer is one undo step.
 - Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
+- The assistant can format a whole file of a website again; the tool stopped with an error.
+- Live rooms on your own network: in rare cases the relay did not start, because the certificate it had made for itself was not valid.
+- Scene Studio: pasting a very long line into the values of a chart no longer freezes the window.
+- Scene Studio: the colors of a transition have German names.
+
+### Known faults
+
+- **Live rooms (Beta)**: if the connection drops while several people work, changes made in the meantime can be lost, in every studio.
+  In Code, new, renamed and deleted files do not reach the others. Save a copy before you work together; repairs come with the next
+  beta.
+- **The short tool list is on for everyone once.** Whoever had switched *Compact tool list* off finds it on again after the update,
+  because the old setting does not say whether it was a choice. It can be switched off again under *Settings ▸ Artificial intelligence
+  ▸ Models ▸ Engine*, and then stays off.
+- **Trial runs of the assistant**: when a tool does not know the field "dry run", the field can get lost and the change is made for
+  real. Undo takes it back.
+- **Tool search**: whole German sentences do not always lead to the right tool; two or three words work better. The new tools for
+  Scene templates are not in the short list, the assistant has to look them up.
+- **Computer use and the connection for agents** need the main window. If you closed it and a second window stays open, that window
+  looks the same but may not use them. This is also the likely cause when "not allowed by ACL" seemed to come from the main window.
+  Close all windows and start OpenFini again; the repair comes next.
+- **The pointer of the assistant** stands still when energy saving is on; *Automatic* switches it on for computers with few cores.
+- **Scene templates**: controls of your own can be made by the assistant only, not in a dialog yet.
+- **Still open from 1.4.0-beta.3**: see the known faults there, above all Sound Studio, films with 3D scenes, and exports of `ofini world`.
+- **Not tested**: these changes with real models of paid services, Firefox and Safari, right-to-left text with moving letters,
+  camera files, screen readers.
 
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 
