@@ -144,9 +144,11 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
   file, a clip on the timeline), presses it, and goes on to the object on the canvas. It leaves as soon as the assistant begins to write the step, and a new object
   comes in together with it. Far ways are a short jump, and when several helpers work at the same time, each has a pointer with its own
   color and name. Its tip stands still on the exact
-  point. A soft light around it breathes while the assistant thinks and tightens when it presses something. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
+  point. A soft light around it breathes while the assistant thinks and tightens when it presses something. While it moves it leaves a short trail. A soft
+  round frame lies around the area it works on, outside of the thing and without handles, so that it is not mistaken for
+  a selection; it goes when the pointer leaves, and replaces the "AI" mark while the pointer is on. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
   selection stay with you. It shows real actions only. When they come fast it goes straight to the objects and leaves some out; the work never waits for it. With
-  reduced motion or in energy saving mode it stands at the object at once, with a second outline instead of the light. Switch it off with the eye in the pill.
+  reduced motion or in energy saving mode it stands at the object at once, with a second outline instead of the light, a still frame and no trail. Switch it off with the eye in the pill.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep

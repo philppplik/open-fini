@@ -172,7 +172,7 @@ export class AiCursor {
   /** The frame: styles are written only when the thing or the view has moved. */
   #surround() {
     const { rects = [], area, place, thinking } = this.now;
-    const f = this.shown && this.arrived === place && place ? frameOf(rects, area) : null;
+    const f = this.shown && !this.at && place && this.arrived === place ? frameOf(rects, area) : null;
     this.frame.classList.toggle("is-in", !!f);
     this.frame.classList.toggle("is-thinking", !!f && thinking);
     if (!f) return;
@@ -240,7 +240,7 @@ export class AiCursor {
     for (let i = 1; i < stops.length; i++) frames.push({ transform: tr(stops[i]), offset: (ms + (sweep * i) / (stops.length - 1)) / (ms + sweep), ...(jump ? { opacity: 1 } : {}) });
     this.#stand(last, false); // where it is when the animation ends
     const anim = this.el.animate(frames, { duration: ms + sweep });
-    if (kind === "object") this.#surround(); // it leaves the thing before
+    this.#surround(); // it leaves the thing before
     if (!jump) this.#trail(way);
     const trip = (this.trip = { way, anim, jump, from, ms, sweep, to: kind, t0: performance.now() });
     const end = () => this.trip === trip && arrive();
