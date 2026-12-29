@@ -22,7 +22,7 @@ import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cl
 import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
 import { APP_COMMANDS, APP_SUMMARY } from "./app.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";
-import { SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
+import { OPEN_COMMAND, SETUP_COMMAND, cmdSetup, installation, installationRows } from "./setup.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const VERSION = (() => {
@@ -592,6 +592,7 @@ export const COMMANDS = {
   sound: { summary: SOUND_SUMMARY, usage: "ofini sound <command> [options] <file>", flags: {}, subcommands: SOUND_COMMANDS, run: null, examples: ["ofini sound describe jingle.ofini", "ofini sound validate jingle.ofini", "ofini sound plan jingle.ofini"] },
   app: { summary: APP_SUMMARY, usage: "ofini app <command> [options]", flags: {}, subcommands: APP_COMMANDS, run: null, examples: ["ofini app state", "ofini app find align layers", "ofini app picture -o now.png"] },
   mcp: { ...MCP_COMMAND, run: (flags, args, ctx) => cmdMcp(flags, args, ctx, VERSION) },
+  open: OPEN_COMMAND,
   setup: { ...SETUP_COMMAND, run: cmdSetup },
   version: { summary: "Print the version", usage: "ofini version", flags: {}, run: cmdVersion, examples: [] },
   help: { summary: "Help for a command", usage: "ofini help [command]", flags: {}, run: cmdHelp, examples: ["ofini help doctor"] },

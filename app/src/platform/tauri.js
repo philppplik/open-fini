@@ -11,6 +11,8 @@ import {
   detectDesktopOs,
   dirname,
   isSafeExternalUrl,
+  isTooLarge,
+  MEDIA_FILE,
   mimeFromName,
   normalizeFilters,
   rgbaToPngBlob,
@@ -48,8 +50,12 @@ function toDialogFilters(filters) {
 }
 
 /** @param {string} path @returns {Promise<PlatformFile>} */
-async function readPath(path) {
+async function readPath(path, limit = false) {
   try {
+    if (limit && MEDIA_FILE.test(path)) {
+      const { size } = await api().fs.stat(path);
+      if (isTooLarge(path, size)) return { name: basename(path), path, size };
+    }
     const bytes = await api().fs.readFile(path);
     const name = basename(path);
     return { name, path, bytes, mime: mimeFromName(name) };
@@ -63,7 +69,7 @@ async function readPaths(paths) {
   const files = [];
   for (const path of paths) {
     try {
-      files.push(await readPath(path));
+      files.push(await readPath(path, true));
     } catch (err) {
       console.warn("OpenFini:", err);
     }
@@ -139,7 +145,7 @@ export const platform = {
   isDesktop: true,
   os: detectDesktopOs(),
 
-  async openFiles({ accept = [], multiple = false } = {}) {
+  async openFiles({ accept = [], multiple = false, limit = false } = {}) {
     let picked;
     try {
       picked = await api().dialog.open({ multiple: Boolean(multiple), directory: false, filters: toDialogFilters(accept) });
@@ -148,7 +154,7 @@ export const platform = {
     }
     if (picked == null) return [];
     const paths = Array.isArray(picked) ? picked : [picked];
-    const files = await Promise.all(paths.map(readPath));
+    const files = await Promise.all(paths.map((p) => readPath(p, limit)));
     if (paths.length > 0) lastDirectory = dirname(paths[0]) || lastDirectory;
     return files;
   },

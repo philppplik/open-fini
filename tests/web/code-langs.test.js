@@ -9,7 +9,7 @@ import { Doc } from "../../app/src/core/doc.js";
 import { WebProject } from "../../app/src/core/web.js";
 import { describeSource, canSaveAsSource } from "../../app/src/core/source-format.js";
 import { decodeText, encodeText } from "../../app/src/core/text-encoding.js";
-import { OPEN_FILTERS } from "../../app/src/core/io.js";
+import { OPEN_FILTERS } from "../../app/src/core/open-filters.js";
 import { existsSync } from "node:fs";
 
 test("common source and config files have a language", () => {

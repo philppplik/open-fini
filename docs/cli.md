@@ -75,6 +75,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini studios [name]` | What each studio is for, what it is not for, and how work moves between them |
 | `ofini app <command>` | Works in the documents of the running desktop app: `list`, `state`, `find`, `describe`, `run`, `picture`, `log` ([below](#working-in-the-running-app)) |
 | `ofini mcp [--file <file> [--write]] [--studio <list>]` | MCP server for agents over stdio: relays to the desktop app, or serves one file without it ([below](#mcp-server)) |
+| `ofini open <file...>` | Opens files or a folder in the app: a video becomes a film, music a song |
 | `ofini setup [action]` | Shows, installs, repairs or removes the installed commands ([above](#install)) |
 | `ofini version` | Version, document format, JavaScript engine and platform |
 | `ofini help [command]` | Help, options and examples of a command |

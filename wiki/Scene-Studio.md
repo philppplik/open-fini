@@ -13,6 +13,7 @@ Everything runs on your device.
 - **Templates:** the start screen and the *Templates* tab show ready animations. Pick one, then change its words, colors
   and values in Properties. *Single assets* in the same tab are parts for any film: figures, arrows, speech bubbles,
   counters, charts.
+- **Open a video:** *File ▸ Open*, a drop or a double click (*Open with*) makes a film with its size and frame rate.
 - **Add media:** *Import media…* in the Media panel, or drop video, audio and image files. Drag an item to the
   timeline, or double-click it to add it at the playhead. A video with sound becomes a video clip and an audio clip.
 - **Save:** *File ▸ Save* writes an `.ofini` file that contains the scene and its media.
