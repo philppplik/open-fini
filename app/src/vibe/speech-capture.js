@@ -7,7 +7,7 @@
 //   createEndpointer({ ... }) -> { push(level, ms) -> "listening" | "speaking" | "pause" | "done", spoke }   (pure, tested)
 //   recordUtterances({ ... }) -> Promise<void>                          microphone (browser)
 
-export const CAPTURE = Object.freeze({ rate: 16000, maxMs: 30_000, startTimeoutMs: 8000, threshold: 0.012, pauseMs: 600, silenceMs: 1200, longestMs: 2200, before: 500 });
+export const CAPTURE = Object.freeze({ rate: 16000, maxMs: 30_000, startTimeoutMs: 8000, threshold: 0.012, pauseMs: 600, silenceMs: 1200, longestMs: 2200, before: 500, settleMs: 400 });
 
 /** Concatenates Float32 chunks and resamples them linearly to `outRate`. */
 export function resampleMono(chunks, inRate, outRate = CAPTURE.rate) {
@@ -46,10 +46,12 @@ export function rms(samples) {
  *     a whole command (listenLocal in speech-runtime.js).
  *   - Otherwise it waits: `silenceMs`, and longer for somebody who pauses inside a sentence, 1.5 times the longest pause so
  *     far plus 300 ms, at most `longestMs`. Then "done".
+ * The first `settleMs` belong to the click on the button or key that opened the microphone: only sound that goes on after
+ * them is speech.
  * "done" also after `maxMs` in total, or when nobody spoke within `startTimeoutMs`.
  */
-export function createEndpointer({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs } = {}) {
-  const c = { ...CAPTURE, ...Object.fromEntries(Object.entries({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs }).filter(([, v]) => v != null)) };
+export function createEndpointer({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs, settleMs } = {}) {
+  const c = { ...CAPTURE, ...Object.fromEntries(Object.entries({ threshold, pauseMs, silenceMs, longestMs, maxMs, startTimeoutMs, settleMs }).filter(([, v]) => v != null)) };
   let t = 0;
   let quiet = 0;
   let longest = 0; // pause inside this utterance
@@ -61,7 +63,7 @@ export function createEndpointer({ threshold, pauseMs, silenceMs, longestMs, max
     push(level, ms) {
       t += ms;
       const before = quiet;
-      if (level >= c.threshold) {
+      if (level >= c.threshold && (spoke || t > c.settleMs)) {
         if (spoke) longest = Math.max(longest, quiet);
         spoke = true;
         quiet = 0;

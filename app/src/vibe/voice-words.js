@@ -107,7 +107,8 @@ const EN = {
   studios: { vector: ["vector", "vectors", "vector drawing"], pixel: ["pixel", "pixels", "photo", "photo editor"], layout: ["layout", "page layout"], code: ["code", "coding"], vibe: ["vibe", "vibes", "assistant"], office: ["office"], scene: ["scene", "video", "video editor", "film"], proto: ["proto", "prototype", "prototyping"], world: ["world", "3d", "three d", "worlds"] },
   unclear: { word: ["world", "office"] },
   // what recognizers write instead of a word that is rare in speech; used only when the sentence means nothing as it is
-  misheard: [[/\b(?:word|worlds|whirled|wold) studio$/, "world studio"], [/\b(?:pixie|pixels) studio$/, "pixel studio"], [/\b(?:victor|factor) studio$/, "vector studio"]],
+  misheard: [[/\b(?:word|worlds|whirled|wold|work) ?studio$/, "world studio"], [/\b(?:pixie|pixels) studio$/, "pixel studio"], [/\b(?:victor|factor) studio$/, "vector studio"],
+    [/^(?:under|on do|and do|undue)(?= that$|$)/, "undo"], [/^(?:re do|we do|redoo|read do)$/, "redo"], [/^(?:council|counsel|cancer|chancel)$/, "cancel"], [/(?<=\b(?:next|previous|this|the|page|list)) (?:tap|tep|tabs)$/, " tab"], [/(?<=\b(?:the|a)) (?:grit|greed|gret|grids)$/, " grid"]],
   phrases: [
     [C.zoomIn, /^zoom (?:further )?in(?: (?:a (?:little|bit)|more|further|closer))?$|^(?:(?:zoom|go|get|move) )?(?:in )?(?:a (?:little|bit) )?closer$/],
     [C.zoomOut, /^zoom (?:further )?out(?: (?:a (?:little|bit)|more|further))?$/],
@@ -225,7 +226,8 @@ const DE = {
   studios: { vector: ["vector", "vektor", "vektoren"], pixel: ["pixel", "foto", "bildbearbeitung"], layout: ["layout"], code: ["code", "programmieren"], vibe: ["vibe", "assistent", "assistenten"], office: ["office", "buero"], scene: ["scene", "szene", "video", "videoschnitt"], proto: ["proto", "prototyp", "prototypen"], world: ["world", "welt", "3d", "drei d"] },
   unclear: { word: ["world", "office"] },
   // what recognizers write instead: "zeigt das Raster" for "zeig das Raster". Used only when the sentence means nothing as it is
-  misheard: [[/^zeigt (?=.)/, "zeig "], [/^schliesst (?=.)/, "schliess "], [/^oeffnet (?=.)/, "oeffne "], [/^macht (?=.)/, "mach "], [/^geht (?=.)/, "geh "], [/^stellt (?=.)/, "stell "], [/\b(?:word|wort|volt|wert|welt) ?studio$/, "world studio"], [/\b(?:viktor|faktor) ?studio$/, "vector studio"]],
+  misheard: [[/^zeigt (?=.)/, "zeig "], [/^schliesst (?=.)/, "schliess "], [/^oeffnet (?=.)/, "oeffne "], [/^macht (?=.)/, "mach "], [/^geht (?=.)/, "geh "], [/^stellt (?=.)/, "stell "], [/\b(?:word|wort|volt|wert|welt|work) ?studio$/, "world studio"], [/\b(?:viktor|faktor) ?studio$/, "vector studio"],
+    [/(?<=\b(?:naechster|naechsten|vorheriger|vorherigen|diesen|den|zum)) (?:tap|tapp|tappe|tepp|top|takt)\b/, " tab"]],
   phrases: [
     [C.zoomIn, /^(?:zoome? )?(?:(?:ein )?(?:bisschen|wenig|stueck|etwas|weiter) )?(?:naeher )?(?:rein|hinein|ran|heran)(?:zoomen)?$|^(?:ansicht|zoom) (?:vergroessern|groesser)$|^zoome? naeher(?: ran)?$|^naeher ran$/],
     [C.zoomOut, /^(?:zoome? )?(?:(?:ein )?(?:bisschen|wenig|stueck|etwas|weiter) )?(?:raus|heraus|hinaus|weg)(?:zoomen)?$|^(?:ansicht|zoom) (?:verkleinern|kleiner)$/],
