@@ -1,4 +1,7 @@
 {
+  "Programs run with your rights. OpenFini knows such files by their names and cannot judge ordinary source files, which can do harm as well. Look at the changes first if you are not sure.": "Programme laufen mit deinen Rechten. OpenFini erkennt solche Dateien am Namen und kann gewöhnliche Quelltexte nicht beurteilen, die ebenfalls Schaden anrichten können. Sieh dir die Änderungen zuerst an, wenn du unsicher bist.",
+  "{who} changed program code ({files}). A program that runs in this folder may use it at once. OpenFini cannot judge what code does.": "{who} hat Programmcode geändert ({files}). Ein Programm, das in diesem Ordner läuft, kann ihn sofort verwenden. OpenFini kann nicht beurteilen, was Code tut.",
+  "Others changed files that decide what runs. Start it again.": "Andere haben Dateien geändert, die bestimmen, was läuft. Starte es noch einmal.",
   "“{path}” was changed on disk meanwhile, so it was not deleted.": "„{path}“ wurde inzwischen auf der Festplatte geändert und deshalb nicht gelöscht.",
   "“{path}” was deleted by {who}, but this place has no recycle bin. The file stays in your folder.": "„{path}“ wurde von {who} gelöscht, aber an diesem Ort gibt es keinen Papierkorb. Die Datei bleibt in deinem Ordner.",
   "{n, plural, one {{names} uses an older version of OpenFini} other {{names} use an older version of OpenFini}}: new files, new names and deletions do not reach them.": "{n, plural, one {{names} nutzt eine ältere Version von OpenFini} other {{names} nutzen eine ältere Version von OpenFini}}: Neue Dateien, neue Namen und Löschungen kommen dort nicht an.",
@@ -20,7 +23,6 @@
   "Its name does not work on every computer.": "Ihr Name funktioniert nicht auf jedem Computer.",
   "Keep the file": "Datei behalten",
   "Look at them": "Ansehen",
-  "Programs run with your rights. Look at the files first if you are not sure.": "Programme laufen mit deinen Rechten. Sieh dir die Dateien zuerst an, wenn du unsicher bist.",
   "Red lines are only on disk, green lines come with the next save.": "Rote Zeilen gibt es nur auf der Festplatte, grüne kommen mit dem nächsten Speichern dazu.",
   "Renamed, before: {path}": "Umbenannt, vorher: {path}",
   "Save all": "Alle speichern",

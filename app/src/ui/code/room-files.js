@@ -4,9 +4,10 @@
 //   stayMark(web, path) → element | null
 //   roomNotes(ws) → elements above the file list
 //   beforeGuests(app, web)     hook for DiskProject: files that decide what runs are named before the next start
+//   beforeFolder(app, doc, disk)    the same when a project that others changed is saved to a folder
 import { h, empty } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
-import { runsPrograms } from "../../collab/shared-path.js";
+import { runsPrograms, isCode } from "../../collab/shared-path.js";
 import { openDialog } from "../dialogs.js";
 
 const REASONS = {
@@ -31,7 +32,7 @@ export function stayMark(web, path) {
 /** [{ path, who: [names], kind }] of what others changed and nobody saved. */
 function waiting(web) {
   if (!web.disk) return [];
-  const list = [...web.guests].map(([path, who]) => {
+  const list = [...web.guests].filter(([path]) => web.isDirty(path)).map(([path, who]) => {
     const f = web.get(path);
     return { path, who: [...who], kind: f?.from ? t("Renamed, before: {path}", { path: f.from }) : f?.stamp || f?.hash ? t("Changed") : t("New") };
   });
@@ -82,10 +83,24 @@ function look(ws) {
 /** Called before files of others are written. What runs in the folder ends, and the next start names them and asks. */
 export function beforeGuests(app, web) {
   return async (files) => {
+    if (!web.disk?.root) return;
     const list = files.filter((f) => runsPrograms(f.path));
-    if (!list.length || !web.disk?.root) return;
-    const { noteGuestFiles } = await import("../../platform/programs.js");
+    const code = files.filter((f) => isCode(f.path));
+    if (!list.length && !code.length) return;
+    const { noteGuestFiles, programsRun } = await import("../../platform/programs.js");
+    if (!list.length) {
+      if (await programsRun(web.disk.root))
+        app.toast(t("{who} changed program code ({files}). A program that runs in this folder may use it at once. OpenFini cannot judge what code does.", { who: [...new Set(code.flatMap((f) => f.who))].join(", "), files: code.map((f) => f.path).slice(0, 4).join(", ") }), "warning", 12_000);
+      return;
+    }
     if (await noteGuestFiles(web.disk.root, list))
       app.toast(t("{who} changed files that decide what runs here ({files}). Programs of this folder were ended. OpenFini asks before the next start.", { who: [...new Set(list.flatMap((f) => f.who))].join(", "), files: list.map((f) => f.path).slice(0, 4).join(", ") }), "warning", 12_000);
   };
+}
+
+/** A project with changes of a room, or of unknown origin, gets a folder: programs that may run there ask again. */
+export async function beforeFolder(app, doc, disk) {
+  if (!disk.root || !(doc.untrusted || doc.web.settings.agentChanged)) return;
+  const list = doc.web.paths.filter(runsPrograms).map((path) => ({ path, who: [t("Someone")] }));
+  if (list.length) await (await import("../../platform/programs.js")).noteGuestFiles(disk.root, list, { ifOpen: true });
 }

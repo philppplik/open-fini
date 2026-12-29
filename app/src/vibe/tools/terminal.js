@@ -69,7 +69,7 @@ export function terminalTools(app) {
         throw new Error("The user did not allow programs in this folder.");
       }
     }
-    return call("proc_describe", { workspace: w.id, argv: a.argv, cwd });
+    return { ...(await call("proc_describe", { workspace: w.id, argv: a.argv, cwd })), root };
   }
 
   return [
@@ -83,6 +83,12 @@ export function terminalTools(app) {
       const key = keyOf(a);
       const d = described.get(key) || (await describe(a));
       const seen = described.delete(key);
+      if (seen) {
+        // others can have changed files between the question and the start
+        const { findWorkspace, mayStart } = await programs();
+        const now = await findWorkspace(d.root);
+        if (!now || !(await mayStart(now))) throw new Error("Other people changed files that decide what runs in this folder. Call run_command again, so that the user is asked.");
+      }
       const timeoutMs = Math.min(a.timeoutMs || p.timeoutMs, 600000);
       // reaching this point with a description means the approval was given; without one the desktop app refuses
       const r = await runDescribed(d.ticket, seen && d.ask, { timeoutMs, maxOutputBytes: p.maxOutputBytes, signal: c?.signal, title: d.command, onOutput: (x) => c?.report?.(x.slice(-200)) });

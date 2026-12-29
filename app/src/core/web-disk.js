@@ -12,7 +12,8 @@
 //   await peekAll(alive)                                  the texts of all files, for a search
 //   await peek(path)                                        text of a file without keeping it (search)
 //   dirtyPaths(), isDirty(path), isLoaded(path)
-//   await save(paths?) -> { saved, conflicts, errors }      writes unsaved edits
+//   await save(paths?, { own }) -> { saved, conflicts, errors }   writes unsaved edits; `own`: nobody asked for it (auto save,
+//                                                           a tool of the assistant), so files with changes of others stay unsaved
 //   await sync()                                            takes over what changed on disk
 //   conflicts: Map(path → { kind: "changed" | "deleted", text }) ; await resolve(path, "mine" | "theirs")
 //   await settle()                                          waits for the disk; throws what went wrong since the last call
@@ -20,7 +21,8 @@
 //   await embed()                                         everything into memory, for a copy without the folder
 //   hold(who, fn)                                         what fn creates, renames and deletes waits for save(), like typing
 //   guests: Map(path → Set(names)) ; gone: Map(path → { who }) ; byGuest(path, who)   what others changed and nobody saved
-//   beforeGuests(files)                                     async hook before files of others are written; no write when it fails
+//   beforeGuests(files)                                     async hook before files of others are written; no write when it fails.
+//                                                           Every write, rename and deletion on disk passes it, whoever asks for it
 //   keptHere: Set(path)                                     deletions of others that failed because there is no recycle bin
 //   live                                                    file source for the preview: missing contents are loaded
 // Events besides WebProject: "load" { paths }, "state" (unsaved, conflicts), "diskerror" { message, paths, trash? }
@@ -68,6 +70,7 @@ export class DiskProject extends WebProject {
     this.holding = null; // name of the person whose changes wait for save()
     this.gone = new Map();
     this.guests = new Map();
+    this.left = new Map(); // the same for files that are gone from the project: an undo can bring their text back
     this.newDirs = new Set();
     this.keptHere = new Set();
     this.link = {}; // how the next start finds the folder again (ui/code/disk-folder.js)
@@ -262,8 +265,24 @@ export class DiskProject extends WebProject {
       this.#state();
     }
   }
-  byGuest(path, who) {
-    if (this.disk) (this.guests.get(path) || this.guests.set(path, new Set()).get(path)).add(who);
+  byGuest(path, ...who) {
+    if (!this.disk) return;
+    const set = this.guests.get(path) || this.guests.set(path, new Set()).get(path);
+    for (const n of who) set.add(n);
+  }
+  /** What others wrote is not in this file any more, but an undo can bring it back: then it is theirs again. */
+  #leave(path) {
+    if (this.guests.has(path)) this.left.set(path, this.guests.get(path));
+    this.guests.delete(path);
+  }
+  #back(path) {
+    const who = this.left.get(path);
+    if (who) this.left.delete(path), this.byGuest(path, ...who);
+  }
+  /** Files of others that are about to reach the disk. `passed`: the save that runs has told about them already. */
+  async #gate(files) {
+    const list = files.filter((f) => f.who.length && !this.passed?.has(f.path));
+    if (list.length) await this.beforeGuests?.(list);
   }
   /** Does this operation have to wait for save()? */
   #waits(...paths) {
@@ -287,6 +306,7 @@ export class DiskProject extends WebProject {
   }
 
   setText(path, text, origin, by) {
+    if (this.left.size && by !== "disk") this.#back(this.get(path)?.path);
     const done = super.setText(path, text, origin, by);
     const f = this.get(path);
     if (done && this.disk) {
@@ -328,6 +348,12 @@ export class DiskProject extends WebProject {
   }
 
   create(path, content, opts = {}) {
+    const theirs = !this.holding && this.left.get(normalizePath(path));
+    if (theirs) {
+      const f = this.hold([...theirs].join(", "), () => this.create(path, content, opts));
+      this.left.delete(f.path);
+      return f;
+    }
     const f = super.create(path, content, opts);
     if (f.text !== undefined && this.forms.has(f.path)) f.enc = this.forms.get(f.path); // deleted before, and back by an undo
     else if (f.eol === "crlf") f.enc = { encoding: "utf-8", bom: false, eol: "\r\n" };
@@ -381,6 +407,7 @@ export class DiskProject extends WebProject {
     this.#op([path], () => this.#write(f, path));
   }
   async #write(f, path) {
+    if (this.guests.has(path)) await this.#gate([{ path, who: [...this.guests.get(path)] }]);
     const text = f.text;
     const bytes = f.bytes ?? encodeFile(text, f.enc);
     const r = await this.disk.write(path, bytes, f.hash || f.stamp || "new");
@@ -391,6 +418,7 @@ export class DiskProject extends WebProject {
     }
     if (text !== undefined || f.bytes === bytes) f.fresh = undefined;
     Object.assign(f, { hash: r.hash, stamp: r.stamp, size: bytes.length });
+    if (!unsaved(f)) this.guests.delete(path); // else somebody wrote on meanwhile
     return r;
   }
 
@@ -402,7 +430,7 @@ export class DiskProject extends WebProject {
     const wait = this.disk && this.#waits(p);
     const old = wait && [...this.files.values()].filter((f) => within(f.path, p));
     const gone = super.remove(p);
-    for (const x of gone) this.conflicts.delete(x), this.guests.delete(x);
+    for (const x of gone) this.conflicts.delete(x), this.#leave(x);
     if (wait) {
       for (const f of old) if (f.hash || f.stamp) this.gone.set(onDisk(f), { hash: f.hash, stamp: f.stamp, base: f.base, who: this.holding });
       for (const d of [...this.newDirs]) if (within(d, p)) this.newDirs.delete(d);
@@ -455,7 +483,8 @@ export class DiskProject extends WebProject {
   duplicate(path) {
     if (this.disk && this.get(path) && !loaded(this.get(path))) throw new Error(t("“{path}” is not loaded yet. Try again.", { path }));
     const enc = this.get(path)?.enc;
-    const f = super.duplicate(path);
+    const who = this.guests.get(this.get(path)?.path);
+    const f = who ? this.hold([...who].join(", "), () => super.duplicate(path)) : super.duplicate(path);
     if (enc) f.enc = { ...enc };
     return f;
   }
@@ -476,22 +505,29 @@ export class DiskProject extends WebProject {
 
   // ------------------------------------------------------------ saving
 
-  save(paths) {
+  save(paths, { own = false } = {}) {
     const out = { saved: [], conflicts: [], errors: [], guests: [] }; // guests: files with changes of others that are on disk now
     // the paths of now: a rename that comes later is behind us in the queue
     const list = (paths || this.dirtyPaths()).map((p) => [p, this.get(p)]);
     const job = this.queue.then(async () => {
-      const guests = [...list.filter(([, f]) => f && this.guests.has(f.path)).map(([, f]) => ({ path: f.path, who: [...this.guests.get(f.path)] })), ...(paths ? [] : [...this.gone].filter(([, g]) => g.who).map(([path, g]) => ({ path, who: [g.who] })))];
-      if (guests.length) await this.beforeGuests?.(guests);
+      const theirs = (f) => own && this.guests.has(f.path);
+      const guests = [
+        ...list.filter(([, f]) => f && !theirs(f) && this.guests.has(f.path)).map(([, f]) => ({ path: f.path, who: [...this.guests.get(f.path)] })),
+        ...(paths ? [] : [...this.gone].filter(([, g]) => g.who).map(([path, g]) => ({ path, who: [g.who] }))),
+      ];
+      this.passed = null;
+      await this.#gate(guests);
+      this.passed = new Set(guests.map((g) => g.path));
       if (!paths) for (const d of [...this.newDirs]) await this.disk.mkdir(d).then(() => this.newDirs.delete(d), (err) => out.errors.push({ path: d, message: String(err?.message || err) }));
       for (const p of paths ? list.filter(([, f]) => !f).map(([p]) => p) : [...this.gone.keys()]) await this.#bury(p, out);
-      for (const [, f] of list) if (f) await this.#place(f, out);
+      for (const [, f] of list) if (f && !theirs(f)) await this.#place(f, out);
       for (const [p, f] of list) {
-        if (!f || !unsaved(f) || f.from) continue;
+        if (!f || !unsaved(f) || f.from || theirs(f)) continue;
         if (this.conflicts.has(f.path)) {
           out.conflicts.push(p);
           continue;
         }
+        const who = [...(this.guests.get(f.path) || [])];
         try {
           const r = await this.#write(f, f.path);
           if (r.conflict) {
@@ -501,15 +537,15 @@ export class DiskProject extends WebProject {
             else if (this.isDirty(f.path)) out.errors.push({ path: p, message: t("“{path}” was changed or deleted on disk.", { path: p }) });
           } else {
             out.saved.push(p);
-            if (this.guests.has(f.path)) out.guests.push({ path: f.path, who: [...this.guests.get(f.path)] });
-            this.guests.delete(f.path);
+            if (who.length) out.guests.push({ path: f.path, who });
           }
         } catch (err) {
           out.errors.push({ path: p, code: err?.code, message: String(err?.message || err) });
         }
       }
+      if (!paths) for (const p of [...this.guests.keys()]) if (!this.isDirty(p)) this.guests.delete(p); // as on disk again
       this.#state();
-    });
+    }).finally(() => (this.passed = null));
     this.queue = job.catch(() => {});
     return job.then(() => out);
   }
@@ -518,6 +554,7 @@ export class DiskProject extends WebProject {
   async #bury(path, out) {
     const g = this.gone.get(path);
     if (!g) return;
+    if (g.who) await this.#gate([{ path, who: [g.who] }]);
     this.gone.delete(path);
     try {
       if (this.disk.trash === false) throw new Error("trash: none"); // a browser deletes for good
@@ -544,6 +581,7 @@ export class DiskProject extends WebProject {
     busy.add(f);
     const to = f.path;
     try {
+      if (this.guests.has(to)) await this.#gate([{ path: to, who: [...this.guests.get(to)] }]);
       await this.#bury(to, out);
       const other = [...this.files.values()].find((x) => x !== f && x.from === to);
       if (other && busy.has(other)) {
@@ -582,8 +620,8 @@ export class DiskProject extends WebProject {
     try {
       const result = await fn();
       const mine = [...touched].filter((p) => this.isDirty(p));
-      const { conflicts, errors } = await this.save(mine.filter((p) => !before.has(p)));
-      const kept = [...mine.filter((p) => before.has(p)), ...conflicts];
+      const { conflicts, errors } = await this.save(mine.filter((p) => !before.has(p)), { own: true });
+      const kept = [...mine.filter((p) => before.has(p) || this.guests.has(p)), ...conflicts];
       if (errors.length) throw new Error(errors.map((e) => e.message).join(" "));
       await this.settle();
       return { result, kept };
@@ -707,7 +745,7 @@ export class DiskProject extends WebProject {
 
   #take(f, { text, enc, hash, stamp, size }) {
     f.fresh = undefined;
-    this.guests.delete(f.path);
+    this.#leave(f.path);
     Object.assign(f, { base: text, enc, hash, stamp, size });
     super.setText(f.path, text, "disk", "disk");
   }
@@ -724,7 +762,7 @@ export class DiskProject extends WebProject {
       if (loaded(f)) this.held -= f.size || 0;
       this.files.delete(p);
       this.conflicts.delete(p);
-      this.guests.delete(p);
+      this.#leave(p);
     }
     if (paths.includes(this.entry)) this.entry = this.pages()[0] || this.entry;
     this.#tree({ kind: "remove", path: paths[0], paths });
@@ -805,7 +843,7 @@ export class DiskProject extends WebProject {
     return {
       entry: this.entry,
       files: list.map(([path, f]) => ({ path, mime: f.mime, binary: f.text === undefined })),
-      settings: { ...rest, openFiles: openFiles.filter((p) => this.files.has(p)), activeFile: this.files.has(activeFile) ? activeFile : null, ...(this.disk && this.session ? { disk: { ...this.link, entry: this.entry, versions: Object.fromEntries(list.map(([p, f]) => [p, f.hash || ""])) } } : {}) },
+      settings: { ...rest, openFiles: openFiles.filter((p) => this.files.has(p)), activeFile: this.files.has(activeFile) ? activeFile : null, ...(this.disk && this.session ? { disk: { ...this.link, entry: this.entry, versions: Object.fromEntries(list.map(([p, f]) => [p, f.hash || ""])), room: this.#roomState() } } : {}) },
     };
   }
   entries() {
@@ -814,8 +852,42 @@ export class DiskProject extends WebProject {
     return out;
   }
 
-  /** Puts unsaved files of an earlier session back: { path: text or bytes }, with the versions they were based on. */
-  async restore(texts, versions = {}) {
+  /** What others changed and nobody saved, for the next start: names, new names, deletions, folders. */
+  #roomState() {
+    const names = (m) => Object.fromEntries([...m].map(([p, who]) => [p, [...who]]));
+    return {
+      guests: names(this.guests),
+      left: names(this.left),
+      from: Object.fromEntries([...this.files.values()].filter((f) => f.from).map((f) => [f.path, f.from])),
+      gone: Object.fromEntries([...this.gone].map(([p, g]) => [p, { who: g.who || "", hash: g.hash || "" }])),
+      dirs: [...this.newDirs],
+    };
+  }
+  async #roomBack({ guests = {}, left = {}, from = {}, gone = {}, dirs = [] }) {
+    await this.load([...Object.keys(gone), ...Object.values(from)]);
+    const todo = Object.entries(gone).filter(([p, g]) => this.files.has(p) && (!g.hash || this.files.get(p).hash === g.hash));
+    for (const [p, g] of todo) this.hold(g.who, () => this.remove(p)), (this.gone.get(p) || {}).who = g.who;
+    const moves = Object.entries(from).map(([to, at]) => ({ to, at })).filter((m) => this.files.has(m.at));
+    const who = (p) => (guests[p] || []).join(", ");
+    for (const m of moves) if (this.files.has(m.to)) {
+      const other = moves.find((o) => o.at === m.to);
+      if (!other) continue; // something else is there now: the old name stays
+      const aside = `${m.to}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+      this.hold(who(other.to), () => this.rename(m.to, aside));
+      other.at = aside;
+    }
+    for (const m of moves) if (!this.files.has(m.to)) this.hold(who(m.to), () => this.rename(m.at, m.to));
+    for (const d of dirs) if (!this.files.has(d) && !this.folders().includes(d)) this.hold("", () => this.mkdir(d));
+    this.guests.clear(); // hold() marked with the joined names
+    for (const [map, names] of [[this.guests, guests], [this.left, left]]) for (const [p, list] of Object.entries(names)) map.set(p, new Set(list));
+  }
+
+  /**
+   * Puts unsaved files of an earlier session back: { path: text or bytes }, with the versions they were based on and what
+   * others in a room had changed (`room`), so that it still waits for the person.
+   */
+  async restore(texts, versions = {}, room = null) {
+    if (room) await this.#roomBack(room);
     await this.load(Object.keys(texts));
     for (const [p, text] of Object.entries(texts)) {
       const f = this.files.get(p);

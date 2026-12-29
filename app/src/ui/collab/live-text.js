@@ -578,14 +578,14 @@ export class TextBinding extends BaseBinding {
   }
 
   /** Writes changes into a file and the editor without adding them to the editor's undo history. */
-  #write(ch, changes, sender) {
+  #write(ch, changes, sender, names = sender && sender !== this.site ? [this.mgr.name(sender)] : []) {
     const { path } = this.shown.get(ch);
     if (!changes.length || !this.web.isText(path)) return;
     this.#guard(() => {
-      if (sender && sender !== this.site) this.web.byGuest?.(path, this.mgr.name(sender));
+      if (names.length) this.web.byGuest?.(path, ...names);
       const ed = this.app.codeUI?.doc === this.doc ? this.app.codeUI.editors : null;
       if (!(ed?.applyRemote && ed.applyRemote(path, changes))) this.web.setText(path, this.files.get(ch).text(), "collab", "collab");
-    }, !!sender);
+    }, !!names.length);
     this.#changed();
   }
 
@@ -638,6 +638,21 @@ export class TextBinding extends BaseBinding {
     this.#guard(() => {}, true);
     this.mgr.changed();
   }
+  /**
+   * Who wrote what a state brings: always at least one name, so it waits for the person like every change of others. The
+   * member who sent the state says who wrote what, so a name here is a hint and no proof.
+   */
+  #authors(ch, { from, insert }) {
+    const ids = new Set();
+    let at = 0;
+    for (const it of this.files.get(ch).items) {
+      if (it.del) continue;
+      if (at >= from && at < from + insert.length) ids.add(it.s);
+      at += it.ch.length;
+    }
+    ids.delete(this.site);
+    return ids.size ? [...new Set([...ids].map((s) => this.mgr.name(s)))] : [t("Someone")];
+  }
   settle() {
     this.stale = false;
     this.#project(null);
@@ -645,7 +660,7 @@ export class TextBinding extends BaseBinding {
       const text = this.files.get(ch)?.text();
       if (text === undefined || !this.web.isText(path)) continue;
       const d = textDiff(this.web.text(path), text);
-      if (d) this.#write(ch, [d], "");
+      if (d) this.#write(ch, [d], "", this.#authors(ch, d));
     }
     this.#expect(null);
     this.scanDue = true; // files that are only here

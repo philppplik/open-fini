@@ -4,6 +4,7 @@
 //
 //   checkShared(path) → path in Unicode form NFC, or throws      foldPath(path) → the same for names Windows and Mac take as one
 //   shareable(path) → boolean                                    runsPrograms(path) → does this file decide what runs?
+//   isCode(path) → source code of a program
 //   freePath(path, taken, mark) → "name (mark).ext" that is not taken (taken(fold) → boolean)
 import { secret } from "../core/disk-text.js";
 
@@ -40,12 +41,17 @@ const RUNS = [
   /(^|\/)(package|composer|deno|bunfig|turbo|nx|lerna|project|tasks|launch|settings)\.(json|jsonc|toml)$/i,
   /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|requirements[^/]*\.txt|pipfile(\.lock)?|poetry\.lock|pyproject\.toml|setup\.(py|cfg)|gemfile(\.lock)?|rakefile|cargo\.(toml|lock)|build\.rs|go\.(mod|sum)|pom\.xml|[^/]*\.(gradle|gradle\.kts|csproj|sln|targets|props))$/i,
   /(^|\/)(makefile|gnumakefile|justfile|taskfile\.ya?ml|procfile|dockerfile[^/]*|(docker-)?compose[^/]*\.ya?ml|cmakelists\.txt|vagrantfile|latexmkrc|\.latexmkrc|\.envrc|\.editorconfig|\.gitattributes|\.gitmodules)$/i,
+  // task runners, hooks before a commit, versions of tools, tests and tools of Python that load by name
+  /(^|\/)((gulp|grunt|jake)file(\.[^/]+)?|\.pnpmfile\.[cm]?js|pnpm-workspace\.yaml|\.?lefthook(-local)?\.(ya?ml|toml|json)|\.pre-commit-config\.yaml|\.?mise(\.[^/]+)?\.toml|\.tool-versions|conftest\.py|manage\.py|noxfile\.py|tox\.ini|sitecustomize\.py)$/i,
+  // AI agents take orders from these and start programs from them
+  /(^|\/)(\.?mcp\.json|(claude|agents|gemini)(\.local)?\.md)$/i,
   /(^|\/)[^/]*\.(sh|bash|zsh|fish|command|bat|cmd|ps1|psm1|psd1|vbs|vbe|wsf|wsh|hta|js?se|scr|com|exe|msi|dll|so|dylib|node|jar|app|lnk|url|desktop|reg|inf|cpl|pif|mk)$/i,
   /(^|\/)[^/]*(\.|-)?(config|conf|rc|setup|plugin|preload)\.[cm]?[jt]s$/i,
   /(^|\/)\.[^/]*rc(\.[^/]+)?$/i,
-  /(^|\/)(\.vscode|\.idea|\.husky|\.github|\.gitlab|\.circleci|\.devcontainer|\.cargo|\.yarn|\.pnp|node_modules|scripts?|bin|hooks|tasks)\//i,
+  /(^|\/)(\.vscode|\.claude|\.cursor|\.config|\.idea|\.husky|\.github|\.gitlab|\.circleci|\.devcontainer|\.cargo|\.yarn|\.pnp|node_modules|scripts?|bin|hooks|tasks)\//i,
 ];
 export const runsPrograms = (path) => RUNS.some((r) => r.test(path));
+export const isCode = (path) => /\.([cm]?[jt]sx?|vue|svelte|astro|pyw?|rb|php\d?|pl|pm|lua|go|rs|java|kts?|scala|groovy|clj|cs|fs|vb|swift|dart|exs?|erl|r|jl|c|cc|cpp|cxx|h|hpp|zig|nim|sql|ipynb|wasm)$/i.test(path);
 
 export function freePath(path, taken, mark) {
   const slash = path.lastIndexOf("/") + 1;

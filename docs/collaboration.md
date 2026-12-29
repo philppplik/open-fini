@@ -391,7 +391,8 @@ New, renamed, moved, deleted, replaced and binary files and empty folders reach 
   file list names the people and the number of files, with *Save* and *Look at them*. Auto save leaves such files alone, and
   closing asks. Deleted files go to the recycle bin when you save; where there is none, the file is kept and you are told.
 * **Programs.** When you save such a change to a file that decides what runs (`package.json`, build and task files, scripts, `.vscode` and
-  the like), programs of this folder end, and the next start names the people and files and asks ([security](security.md#collaboration-rooms)).
+  the like), programs of this folder and of folders around it end, and the next start names the people and files and asks. OpenFini goes by the names of files
+  and cannot judge ordinary code: look at it before you run it ([security](security.md#collaboration-rooms)).
 * **What stays on your computer** has a small mark with the reason: `.env` and other files that usually hold keys, names that do not
   work on every system, files over 25 MB, very long text files, anything beyond 2,000 files or 200 MB. `.git` is never part of a project.
 * **Too much from one person** pauses their changes, with a message.

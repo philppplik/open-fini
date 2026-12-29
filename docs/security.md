@@ -472,9 +472,13 @@ the design decision is [ADR 0010](adr/0010-collaboration-e2e-relay.md). In short
 * **Files of a shared Code project** ([details](collaboration.md#files-of-a-code-project)): what others change is written to your folder only when
   you save, never by auto save. Paths are checked on arrival (no `..`, `.git`, key files, stream or reserved names, no
   hidden characters) and again by the desktop app on every write, after resolving links. When you save a guest's change to a file that decides what
-  runs, OpenFini takes the trust of the folder back, ends its programs, and names the person and the files before the next start. Limits:
-  the list of such files is made by name, so a script that your own program loads (for example `src/index.js`) does not trigger the
-  question. Read changes before you run them.
+  runs, OpenFini takes back the trust of the folder and of every folder that contains it or lies in it, ends their programs, and names
+  the person and the files before the next start. This also holds for changes that arrive after a lost connection and for unsaved
+  ones after a restart; auto save and the assistant's tools do not write files with such changes.
+  **OpenFini cannot judge source code.** It knows files that decide what runs by their names. Ordinary code that your own program loads (for
+  example `src/index.js`) can do the same harm: there you only get a line when you save it while a program runs. Read
+  changes before you run them. Text that the assistant read in a guest's file and writes into another one counts as the assistant's.
+  After a lost connection the names come from the member who sent the current state, so they are a hint, not a proof.
 * **Verification**: compare the six verification words (*Collaboration ▸ People*) out of band. Different words mean you
   are not in the room you think.
 * **Removal and leaving rotate the key** (new secret and room id, wrapped per member with ECDH), so a removed member

@@ -317,3 +317,84 @@ test("a file changed on disk is not lost to a deletion or a new file of others",
   assert.equal(has(mem, "n.js"), "mine on disk");
   assert.ok(web.has("b.js") && web.conflicts.has("n.js"));
 });
+
+test("no way around the question: put, copy, undo of a deletion and auto save", async () => {
+  const { mem, web } = await shared();
+  const told = [];
+  web.beforeGuests = async (files) => void told.push(...files.map((f) => f.path));
+  const guest = (text) => (web.byGuest("a.js", "Ben"), web.setText("a.js", text, "collab", "collab"));
+  guest("theirs");
+  await web.save(["a.js"], { own: true });
+  assert.ok(has(mem, "a.js") === "a" && !told.length);
+  const copy = web.duplicate("a.js");
+  await web.settle();
+  assert.ok(!has(mem, copy.path) && web.guests.has(copy.path), "a copy has their text too");
+  web.remove("a.js");
+  await web.settle();
+  web.create("a.js", "theirs");
+  await web.settle();
+  assert.ok(has(mem, "a.js") !== "theirs" && web.guests.has("a.js"), "back by an undo");
+  assert.deepEqual((await web.save()).errors, []);
+  assert.deepEqual([...new Set(told)].sort(), [copy.path, "a.js"].sort());
+  assert.ok(web.clean && !web.guests.size);
+  told.length = 0;
+  guest("more");
+  web.put("a.js", new TextEncoder().encode("whole file by a tool"));
+  await web.settle();
+  assert.deepEqual(told, ["a.js"], "a direct write asks first");
+});
+
+test("a guest who writes on while the file is saved keeps the mark", async () => {
+  const { web } = await shared();
+  web.byGuest("a.js", "Ben");
+  web.setText("a.js", "one", "collab", "collab");
+  const write = web.disk.write;
+  web.disk.write = async (...a) => {
+    const r = await write.call(web.disk, ...a);
+    if (web.text("a.js") === "one") web.setText("a.js", "one two", "collab", "collab");
+    return r;
+  };
+  await web.save();
+  assert.ok(web.isDirty("a.js") && web.guests.has("a.js"));
+});
+
+test("a failing question writes nothing", async () => {
+  const { mem, web } = await shared();
+  web.beforeGuests = async () => {
+    throw new Error("no");
+  };
+  web.hold("Ben", () => (web.remove("b.js"), web.rename("a.js", "c.js"), web.create("n.js", "n")));
+  await assert.rejects(web.save());
+  assert.ok(has(mem, "a.js") === "a" && has(mem, "b.js") === "b" && !has(mem, "n.js") && web.guests.size === 2 && web.gone.size === 1);
+});
+
+test("after a restart changes of others still wait, with their names", async () => {
+  const { mem, web } = await shared();
+  web.hold("Ben", () => {
+    web.create("new.js", "n");
+    web.rename("a.js", "t");
+    web.rename("b.js", "a.js");
+    web.rename("t", "b.js");
+    web.remove("css/c.css");
+    web.mkdir("empty");
+  });
+  web.byGuest("a.js", "Cleo");
+  web.setText("a.js", "b by Cleo", "collab", "collab");
+  web.session = true;
+  const m = JSON.parse(JSON.stringify(web.manifest()));
+  const texts = Object.fromEntries(Object.entries(web.entries()).map(([p, b]) => [p.replace("web/files/", ""), new TextDecoder().decode(b)]));
+  const next = await DiskProject.open(Object.assign(handleDisk(mem.root), { trash: true }));
+  await next.restore(texts, m.settings.disk.versions, m.settings.disk.room);
+  assert.deepEqual([...next.guests].map(([p, w]) => [p, ...w]).sort(), [["a.js", "Ben", "Cleo"], ["b.js", "Ben"], ["new.js", "Ben"]]);
+  assert.equal(next.gone.get("css/c.css").who, "Ben");
+  assert.equal(next.conflicts.size, 0);
+  const writes = mem.writes;
+  await next.save(next.dirtyPaths(), { own: true });
+  assert.equal(mem.writes, writes);
+  const told = [];
+  next.beforeGuests = async (files) => void told.push(...files.map((f) => f.path));
+  assert.deepEqual((await next.save()).errors, []);
+  assert.deepEqual(told.sort(), ["a.js", "b.js", "css/c.css", "new.js"]);
+  assert.deepEqual([has(mem, "a.js"), has(mem, "b.js"), has(mem, "new.js"), has(mem, "css/c.css")], ["b by Cleo", "a", "n", null]);
+  assert.ok(next.clean);
+});

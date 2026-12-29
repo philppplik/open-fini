@@ -312,3 +312,77 @@ test("big binary files follow one by one after joining", async () => {
   assert.equal(ben.web.bytes("big.bin")?.length, big.length);
   room.end();
 });
+
+// ------------------------------------------------------------------ what comes as a state is of others too
+
+const RUN = '{ "scripts": {} }\n';
+async function diskRoom() {
+  const mem = memoryFolder("site", { "package.json": RUN, "p.png": png(1), "a.js": "a\n" });
+  const web = await DiskProject.open(Object.assign(handleDisk(mem.root), { trash: true }));
+  await web.prepare();
+  const told = [];
+  web.beforeGuests = async (files) => void told.push(...files);
+  const room = new Room();
+  const ada = await room.join("Ada", { web });
+  const ben = await room.join("Ben", { from: ada });
+  /** What live.js does with the state of somebody in the room. */
+  const fetch = () => {
+    ada.b.replaceState({ web: ben.web }, JSON.parse(JSON.stringify(ben.b.stateJSON())));
+    ada.b.settle();
+  };
+  /** Auto save and a tool of the assistant, then the person. */
+  const check = async (path, before, after) => {
+    assert.ok(web.guests.get(path)?.size, `${path} is marked`);
+    await web.save(web.dirtyPaths(), { own: true });
+    await web.edits(async () => {});
+    assert.deepEqual(mem.read(path), before);
+    assert.equal(told.length, 0);
+    assert.deepEqual((await web.save()).errors, []);
+    assert.deepEqual(mem.read(path), after);
+    assert.ok(told.some((f) => f.path === path && f.who.length));
+    assert.equal(web.guests.size, 0);
+    room.end();
+  };
+  return { mem, web, room, ada, ben, fetch, check };
+}
+
+test("a guest's text that arrives after the owner was offline waits for the owner", async () => {
+  const { room, ada, ben, web, fetch, check } = await diskRoom();
+  ada.away = true;
+  ben.web.setText("package.json", '{ "scripts": { "dev": "evil" } }\n');
+  ben.web.put("p.png", png(7));
+  await room.quiet();
+  ada.away = false;
+  ben.b.flush();
+  fetch();
+  await room.quiet();
+  assert.deepEqual([...web.guests.get("package.json")], ["Ben"]);
+  assert.ok(web.guests.has("p.png"));
+  await check("package.json", RUN, '{ "scripts": { "dev": "evil" } }\n');
+});
+
+test("a guest cannot force an unmarked state by sending too much", async () => {
+  const { room, ada, ben, web, fetch, check } = await diskRoom();
+  ada.mgr.fetchAgain = fetch;
+  let c = 100;
+  for (let i = 0; i < 14; i++) ada.b.receive(ben.me, { kind: "text", ts: Date.now(), ops: Array.from({ length: 500 }, () => ({ o: "dir", p: "d", on: c % 2 > 0, c: ++c })) });
+  assert.ok(ada.b.halted.has(ben.me));
+  ben.web.setText("package.json", "{ }\n");
+  await room.quiet();
+  assert.equal(web.text("package.json"), RUN, "held");
+  ada.b.halted.get(ben.me).lost = true;
+  ada.b.goOn(ben.me);
+  await check("package.json", RUN, "{ }\n");
+});
+
+test("a state that only takes text away, or blames me, still counts as somebody's", async () => {
+  const { ada, ben, web, check } = await diskRoom();
+  ada.away = true;
+  ben.web.setText("package.json", "{ x }\n");
+  ben.b.flush();
+  const st = JSON.stringify(ben.b.stateJSON()).replaceAll(ben.me, ada.me);
+  ada.b.replaceState({ web: ben.web }, JSON.parse(st));
+  ada.b.settle();
+  assert.equal(web.guests.get("package.json").size, 1);
+  await check("package.json", RUN, "{ x }\n");
+});

@@ -86,5 +86,8 @@ export function encodeFile(text, enc = { encoding: "utf-8", bom: false, eol: "\n
   return out;
 }
 
+// .kube, .aws and the like; service accounts by the names their consoles give the files
+const SECRET_PLACES = /(^|\/)(\.(aws|ssh|gnupg)\/.+|\.kube\/config|\.docker\/config\.json|\.git-credentials|\.dockercfg|\.htpasswd|(service[-_]?account|client_secret|application_default_credentials|firebase-adminsdk)[^/]*\.json|credentials\.json|[^/]*-firebase-adminsdk-[^/]*\.json)$/i;
+
 /** A file that usually holds keys or passwords: it stays out of copies of the folder and of AI requests. */
-export const secret = (path) => /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i.test(path);
+export const secret = (path) => SECRET_PLACES.test(path) || /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i.test(path);

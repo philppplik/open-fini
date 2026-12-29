@@ -79,6 +79,12 @@ export class AppServer extends Emitter {
     }
     const { startProgram } = await this.api();
     await this.web.settle?.(); // every file is on disk
+    if (via) {
+      // others can have changed files between the question and the start
+      const { findWorkspace, mayStart } = await this.api();
+      const now = await findWorkspace(this.web.disk?.root);
+      if (now && !(await mayStart(now))) throw new Error(t("Others changed files that decide what runs. Start it again."));
+    }
     const w = via ? null : await this.#workspace();
     this.#set(what === "install" ? "installing" : "starting");
     this.#write(`\n$ ${COMMANDS[what].join(" ")}\n`);
