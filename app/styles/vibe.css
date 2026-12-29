@@ -211,7 +211,7 @@
 .of-composer__send { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--of-accent); color: var(--of-on-accent); font-size: 16px; }
 .of-composer__send.running { background: var(--of-text); color: var(--of-bg-app); }
 .of-composer__hint { margin: 8px 0 0; text-align: center; color: var(--of-text-faint); font-size: var(--of-fs-xs); }
-.of-ibtn.active { color: var(--of-danger); }
+.of-composer .of-ibtn.active { color: var(--of-danger); } /* the microphone while it listens */
 
 /* model picker popover */
 .of-modelpop { position: fixed; z-index: 5000; width: 360px; max-height: 60vh; display: flex; flex-direction: column; background: var(--of-bg-raised); border: 1px solid var(--of-border); border-radius: var(--of-radius-panel); box-shadow: var(--of-shadow); overflow: hidden; }

@@ -4,8 +4,7 @@
 //   toggleLoop(ws)      the loop off, or on around what is selected (without a selection: the last loop, or the first bars)
 //   tapTempo() → (now) => bpm | null            pure; the middle of the last taps, a pause of two seconds begins again
 //
-// Recording belongs to the packages that can record: the button runs the command "sound.record" and is off while no
-// package offers it. The metronome is a part of the played plan only (engine/sound/click.js).
+// The record button runs the command "sound.record" (beat/): what is played on the pads and keys is written down. The metronome is a part of the played plan only (engine/sound/click.js).
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { button, iconButton, numField } from "../../ui/controls.js";
@@ -127,7 +126,9 @@ export function mountTransport(ws) {
   function recording() {
     const c = ws.app.commands.get("sound.record");
     record.disabled = !c || !ws.app.isEnabled("sound.record");
-    record.dataset.tip = c ? t("Record") : t("Recording comes with one of the next versions.");
+    // it writes down pads and keys; recording a microphone is not possible yet
+    record.dataset.tip = record.disabled ? t("Choose an instrument track to record what you play") : t("Record what you play on the pads and keys (Shift+R)");
+    record.setAttribute("aria-label", record.dataset.tip);
     pressed(record, c?.checked?.(ws.app));
   }
   const update = () => {

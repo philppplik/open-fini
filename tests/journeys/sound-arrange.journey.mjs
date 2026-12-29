@@ -261,9 +261,17 @@ export const journeys = [
       // docs/concepts/suite-tools-and-skills.md: at most 75 with something selected; library entries are content and the pads an instrument
       const controls = await j.eval(() => [...document.querySelectorAll("button, input, select, textarea, sl-button, sl-select, sl-range, sl-switch, sl-input, [role=button], [role=slider], [role=tab], a[href]")].filter((e) => !e.closest(".of-library__list, .of-pads__main") && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0).length);
       j.ok(controls <= 75, `${controls} visible controls`);
+      // the slider of a fade reaches as far as the clip has room
+      j.equal(await j.eval(() => document.querySelectorAll(".of-sound-details sl-range")[1].max), 20, "seconds");
       await j.eval(() => window.openfini.setPref("theme", "dark"));
       await j.settle();
       await j.shot("audio-dark");
+      // a kit with few sounds: only those, all of them whole
+      j.equal(await j.eval(() => {
+        const room = document.querySelector(".of-pads__main").getBoundingClientRect();
+        const pads = [...document.querySelectorAll(".of-pad")].filter((p) => p.checkVisibility());
+        return [pads.length, pads.every((p) => { const r = p.getBoundingClientRect(); return r.top >= room.top && r.bottom <= room.bottom && r.height >= 40 && p.textContent.trim(); })];
+      }), [4, true], "four pads, none cut off");
       await j.eval(() => window.openfini.dock.showPanel("sound-mixer"));
       await j.settle();
       await j.shot("mixer-dark");

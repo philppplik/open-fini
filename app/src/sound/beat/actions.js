@@ -141,11 +141,12 @@ export async function makeSong(ws) {
     return ws.app.toast(err.message, "warning", 6000);
   }
   if (!made.ops.length) return ws.app.toast(t("There is no pattern to make a song from yet."), "neutral", 4000);
+  await beat.record(false, { quiet: true });
   beat.edit(made.ops, N_("Make a Song"));
   beat.set({ pattern: shown });
   ws.set({ clips: [] });
   await ws.transport.seek(0);
-  ws.app.toast(t("Your song has {n} bars: intro, verses, choruses and an end. One undo brings back the loop.", { n: made.bars }), "success", 6000);
+  ws.app.toast(t("Your song has {n} bars.", { n: made.bars }), "success", 5000, { label: t("Undo"), run: () => ws.app.run("edit.undo") });
 }
 
 export const canMakeSong = (ws) => {

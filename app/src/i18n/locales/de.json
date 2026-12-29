@@ -8427,7 +8427,6 @@
   "Window Seat": "Fensterplatz",
   "Wood block": "Holzblock",
   "Yellow Taxi": "Gelbes Taxi",
-  "Your song has {n} bars: intro, verses, choruses and an end. One undo brings back the loop.": "Dein Song hat {n} Takte: Intro, Strophen, Refrains und ein Ende. Einmal Rückgängig bringt die Schleife zurück.",
   "Zap": "Zap",
   " — 2021 to today": " – 2021 bis heute",
   " ({sets} with variants)": " ({sets} mit Varianten)",
@@ -12978,7 +12977,6 @@
   "Delete Point": "Punkt löschen",
   "Delete Section": "Abschnitt löschen",
   "Drive": "Verzerrung",
-  "Drop a sound here, record, or start with a beat.": "Zieh einen Klang hierher, nimm etwas auf oder beginne mit einem Beat.",
   "Duplicate Clips": "Clips duplizieren",
   "Earlier in the Chain": "Weiter nach vorn in der Kette",
   "Echoes in time": "Echos im Takt",
@@ -13046,7 +13044,6 @@
   "Puts the sound in a room": "Stellt den Klang in einen Raum",
   "Ready to record": "Aufnahmebereit",
   "Ready to Record": "Aufnahmebereit",
-  "Recording comes with one of the next versions.": "Die Aufnahme kommt mit einer der nächsten Versionen.",
   "Remove Send": "Send entfernen",
   "Remove the send to {name}": "Send an {name} entfernen",
   "Repeat Clips": "Clips wiederholen",
@@ -13107,5 +13104,11 @@
   "Videos": "Videos",
   "“{name}” is too large": "„{name}“ ist zu groß",
   "It has {size} GB. OpenFini opens videos and sound up to {limit} MB for now. Make a smaller copy, or cut it into parts with the program it comes from.": "Die Datei hat {size} GB. OpenFini öffnet Videos und Musik vorerst bis {limit} MB. Mach eine kleinere Kopie oder teile sie in dem Programm, aus dem sie stammt.",
-  "Import Audio Files…": "Audiodateien importieren…"
+  "Import Audio Files…": "Audiodateien importieren…",
+  "Choose an instrument track to record what you play": "Wähle eine Instrumentenspur, um dein Spiel aufzunehmen",
+  "Drop a sound here, or start with a beat.": "Zieh einen Klang hierher oder beginne mit einem Beat.",
+  "Listen to {name}": "{name} anhören",
+  "Record what you play on the pads and keys (Shift+R)": "Nimmt auf, was du auf Pads und Tasten spielst (Umschalt+R)",
+  "Your song has {n} bars.": "Dein Song hat {n} Takte.",
+  "Stop the preview": "Anhören beenden"
 }

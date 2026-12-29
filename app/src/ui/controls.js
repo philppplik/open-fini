@@ -199,6 +199,10 @@ export function sliderField({ label, name = label, value = 0, min = 0, max = 100
       range.value = v;
       num.set(v * scale);
     },
+    /** Another end of the slider; what is typed keeps the limits of the field. */
+    limit(max) {
+      if (range.max !== max) range.max = max;
+    },
   };
 }
 

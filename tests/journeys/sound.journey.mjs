@@ -124,6 +124,20 @@ export const journeys = [
       j.equal(await j.eval(model), before, "one undo takes the recording back");
 
       // a kit and a pattern from the panel, then a song
+      // listening to a pattern changes nothing; a second press ends it, and so does the song
+      const listen = (name) => j.eval((n) => [...document.querySelectorAll(".of-library__row")].find((r) => r.textContent.includes(n)).querySelector(".of-library__listen").click(), name);
+      const heard = () => j.eval(() => [...document.querySelectorAll(".of-library__row")].filter((r) => r.querySelector(".of-library__listen.active")).map((r) => r.querySelector("b").textContent));
+      const patterns = await j.eval(() => JSON.stringify(window.openfini.soundUI.model().patterns));
+      await listen("Open Doors");
+      j.equal(await heard(), ["Open Doors"], "it is heard");
+      j.equal(await j.eval(() => [window.openfini.soundUI.transport.playing, JSON.stringify(window.openfini.soundUI.model().patterns)]), [false, patterns], "the song stands still and is unchanged");
+      await j.eval(() => document.querySelector(".of-library__listen.active").scrollIntoView({ block: "center" }));
+      await j.shot("listening");
+      await listen("Open Doors");
+      j.equal(await heard(), [], "stopped");
+      await listen("Open Doors");
+      await j.eval(() => window.openfini.soundUI.transport.start());
+      j.equal(await heard(), [], "the song takes over");
       await j.eval(() => [...document.querySelectorAll(".of-library__item")].find((b) => /Open Doors/.test(b.textContent)).click());
       await j.until(() => window.openfini.doc.office.model.tempo[0].bpm === 124, "the pattern with its tempo");
       await j.run("sound.pattern.vary");

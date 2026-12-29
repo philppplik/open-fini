@@ -96,14 +96,18 @@ export function mountDetails(ws) {
       sets.push((c) => transpose.set(c.transpose || 0));
     } else if (c0.type === "audio") {
       const fade = (side, text) => {
-        const s = slide({ label: text, min: 0, max: 5, step: 0.01, unit: "s", precision: 2, set: (v) => {
+        const s = slide({ label: text, min: 0, max: 86400, step: 0.01, unit: "s", precision: 2, set: (v) => {
           const c = ws.model().clips[id];
           const span = clipSpan(ws.model(), c);
           const next = [...c.fade];
           next[side] = Math.round(Math.max(0, Math.min(c.frames - next[1 - side], (v * ws.model().rate * c.frames) / span.len)));
           put("fade", N_("Change Fade"))(next);
         } });
-        sets.push((c, model) => s.set((c.fade[side] * clipSpan(model, c).len) / c.frames / model.rate));
+        sets.push((c, model) => {
+          const seconds = clipSpan(model, c).len / model.rate;
+          s.limit(Math.max(0.01, Math.round(seconds * (1 - c.fade[1 - side] / c.frames) * 100) / 100)); // up to the other fade
+          s.set((c.fade[side] / c.frames) * seconds);
+        });
         return s.el;
       };
       const tune = slide({ label: N_("Pitch in semitones"), min: -24, max: 24, step: 0.1, precision: 1, set: put("semitones", N_("Transpose Clip")) });

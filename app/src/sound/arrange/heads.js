@@ -95,7 +95,7 @@ export function mountHeads(tl) {
     const none = !tl.rows.length;
     if (none && empty.hidden) {
       const offer = (id, label, variant) => ws.app.commands.has(id) && h("button.of-btn", { type: "button", class: `of-btn--${variant}`, onclick: () => ws.app.run(id) }, t(label));
-      empty.replaceChildren(h("b", ws.app.commands.has("sound.import") ? t("Drop a sound here, record, or start with a beat.") : t("Start with a track. You can add more at any time.")), h("div", offer("sound.import", N_("Import"), "default"), offer("sound.track.drums", N_("Beat"), "primary"), offer("sound.track.pattern", N_("Instrument"), ws.app.commands.has("sound.track.drums") ? "default" : "primary"), offer("sound.track.audio", N_("Audio Track"), "default")));
+      empty.replaceChildren(h("b", ws.app.commands.has("sound.import") ? t("Drop a sound here, or start with a beat.") : t("Start with a track. You can add more at any time.")), h("div", offer("sound.import", N_("Import"), "default"), offer("sound.track.drums", N_("Beat"), "primary"), offer("sound.track.pattern", N_("Instrument"), ws.app.commands.has("sound.track.drums") ? "default" : "primary"), offer("sound.track.audio", N_("Audio Track"), "default")));
     }
     empty.hidden = !none;
     if (!more.firstChild) more.append(h("button.of-tl__add", { type: "button", onclick: (e) => addMenu(e.currentTarget) }, h("sl-icon", { name: "plus-lg", "aria-hidden": "true" }), t("Add Track")));

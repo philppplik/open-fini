@@ -8,7 +8,7 @@
 //   beat.set(changes)                   changes the view
 //   beat.hit(note, velocity, { when }) → release()     plays a pad, records it, and repeats it while it is held
 //   beat.record(on?) / beat.recording   hits are written as they are played and all of them are one undo step
-//   beat.on(event, fn) → off()          "view" | "hit" ({ note, velocity }: by hand or from the pattern) | "record"
+//   beat.on(event, fn) → off()          "view" | "hit" ({ note, velocity }: by hand or from the pattern) | "record" ({ count } at the end)
 //
 // A beat turns in a loop until it becomes a song: in a document that began as a beat and has no sections yet the loop is
 // the clip of the pattern that is being worked on, so what is seen is what is heard. As soon as the person sets another loop, or none, it is left alone.
@@ -113,7 +113,8 @@ function createBeat(ws) {
     get recording() {
       return !!recording;
     },
-    async record(on = !recording) {
+    /** `quiet`: nothing is said at the end, because a larger step has its own message. */
+    async record(on = !recording, { quiet = false } = {}) {
       if (on === !!recording) return;
       if (on) {
         if (!beat.clip()) return ws.app.toast(t("Add a drum track first. Then your hits have a place to go."), "neutral", 4000);
@@ -124,9 +125,9 @@ function createBeat(ws) {
         flush(true);
         const { count, lost } = recording;
         recording = null;
-        events.emit("record");
+        events.emit("record", { count: quiet ? 0 : count }); // the pads say it; a message would cover the song
+        if (quiet) return;
         if (lost) ws.app.toast(t("{n, plural, one {# hit was} other {# hits were}} played where this track has no pattern, so nothing was written there.", { n: lost }), "warning", 6000);
-        else if (count) ws.app.toast(t("{n, plural, one {# hit} other {# hits}} recorded. One undo takes them back.", { n: count }), "success", 3000);
       }
     },
   };
