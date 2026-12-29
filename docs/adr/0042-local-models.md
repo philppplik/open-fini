@@ -16,7 +16,8 @@ app promises: no hidden downloads, no server others can reach, no surprise about
    (which would grow several times over); it is fetched with the first model.
 2. **Catalog in the repository:** `src-tauri/local-models.json` names every file with source, exact version (release tag or commit), size,
    SHA-256, license and the memory its conversation needs. It is compiled into the app. The page passes only the id of an entry, never an
-   address or a checksum. Only open licenses (Apache-2.0, MIT). `node scripts/local-models.mjs --check` reads every value at its source
+   address or a checksum. Only open licenses: Apache-2.0 and MIT, and for speech models also CC-BY-4.0 (decided 2026-12-29). CC-BY-4.0
+   needs the name of the maker and the license next to the download and in the third-party notices, and the edition without voice cloning. `node scripts/local-models.mjs --check` reads every value at its source
    again.
 3. **Downloads:** after a click next to which source, size and license are named. https only, from the hosts of the catalog, redirects
    followed by hand, space checked first, resumable, SHA-256 at the end. A wrong file is deleted under its temporary name and so never

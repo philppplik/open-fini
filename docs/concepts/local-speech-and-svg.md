@@ -1,7 +1,6 @@
 # Local speech and SVG models: what to offer
 
-Status: **research and proposal**, nothing built. All web pages were read on 2026-12-26; no model or runtime was downloaded
-or run. This page details VC-4 of [ai-native-suite.md](ai-native-suite.md#local-or-cloud) and changes its choice of runtime.
+Status: **research, first test done (SP-0)**, nothing built. Web pages were read on 2026-12-26, the test ran on 2026-12-26 and 2026-12-29. This page details VC-4 of [ai-native-suite.md](ai-native-suite.md#local-or-cloud) and changes its choice of runtime.
 
 *Maker* marks a claim of the people who built the model. *Third party* marks a measurement by somebody else. *Estimate* marks
 our own reckoning. WER is the share of wrong words, lower is better. "10x" means ten seconds of sound per second of computing.
@@ -28,6 +27,40 @@ contain both; SP-0 has to confirm it. No second runtime is needed.
 - It is not a streaming model. Text appears after a pause, or by repeating the recognition while the person speaks.
 
 If Nano fails SP-0, take **Parakeet Ultra** with sherpa-onnx. It is a second runtime, but fast on an old laptop.
+
+## First test (SP-0)
+
+One Windows ARM64 computer (10 cores, 16 GB), llama.cpp b13638, 4 threads, processor only, other programs running (German commands
+at 54 to 82 percent load, English ones at up to 100; under full load times were several times longer). All speech was made by computers; **no person was recorded yet**. "Understood" means that the fixed commands
+of the voice bar did the right thing.
+
+| | Nano | Parakeet Ultra, 8 bit, sherpa-onnx |
+| --- | --- | --- |
+| German commands, voice *juergen*, two readings | **34 of 40** | **35 of 40** |
+| the same with noise (10 dB) | 28 of 40 | 29 of 40 |
+| English commands, three voices | 60 of 60 | 59 of 60 |
+| the same with noise | 58 of 60 | 56 of 60 |
+| German longer answers, wrong words | 1 of 67 | 1 of 67 |
+| Time for a German command, median | 0.11 s | 0.15 to 0.25 s |
+| Silence | invented a sentence for digital silence; nothing for noise | nothing |
+| Memory | about 0.7 GB | about 1.0 GB |
+
+| Pocket TTS, German, ready voice | |
+| --- | --- |
+| First sound, median and longest | 0.53 s, 0.59 s |
+| Speed | 3.2x |
+| Memory | about 0.43 GB |
+| Eight answers, three readings each | every word understood by Nano, for *juergen* and for *alba* |
+
+- **English passes. German does not reach 95 of 100 yet.** Both recognizers fail on much the same clips ("schließ", "World Studio"), so the
+  made-up speech has a part in it. Recordings of a real person decide.
+- Parakeet is not clearly better and needs a second runtime and 0.67 GB. Stay with Nano.
+- Some misses can be repaired in our command words: "zeigt das Raster" for "zeig das Raster", "Word Studio" for "World Studio".
+- **Model and voice must come from the same edition.** The German file of EryriLabs has other weights than Kyutai's present German model.
+  With Kyutai's ready voices it broke off after 0.3 s. After we put Kyutai's own weights, word list and codec into the file, no word was
+  lost. Without the ready voice, each request first encodes a speaker clip, 2.5 to 3.2 s under full load.
+- The app waits for 1.2 s of silence before it recognizes anything. That is now the largest part of the delay.
+- Not measured: x64, macOS, Linux, a second person listening.
 
 ## Speech recognition
 
@@ -83,11 +116,15 @@ Three points on Pocket TTS:
 - **License.** The weights allow a download from an MIT app if we name Kyutai and the license. The model card also lists forbidden
   uses, mainly imitating people without consent. Our catalog accepts only Apache-2.0 and MIT
   ([ADR 0042](../adr/0042-local-models.md)), so CC-BY-4.0 needs a decision. Offer the version without voice cloning.
-- **Voices.** The only German one is *juergen*. A Kyutai collaborator says the recording is
+- **Voices.** The only German speaker is *juergen*; the other 26 voices belong to speakers of other languages. A Kyutai collaborator says the recording is
   [CC0 from a Mozilla dataset](https://github.com/kyutai-labs/pocket-tts/issues/439). A later question about the exact source has no
   answer yet. The English *alba* is CC-BY-4.0.
-- **Files.** The German file for llama.cpp comes from one person and has no built-in voice. We should convert Kyutai's files
-  ourselves and publish them with a checksum.
+- **Files.** The German file for llama.cpp comes from one person, has no built-in voice and is another edition (see SP-0). We should
+  convert Kyutai's files ourselves and publish them with a checksum.
+
+**Next candidate if *juergen* does not convince:** [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) (Apache-2.0, 82M
+parameters, 16 languages) with four German voices, Lena, Greta, Jonas and Felix: 83 MB, or 47 MB with 4 bits, plus 7 MB of German voices.
+It needs ONNX Runtime. Whether sherpa-onnx 2.0.4 runs this edition was not found, and neither was a speed or an independent listening test.
 
 ## Runtimes
 
@@ -104,7 +141,9 @@ Three points on Pocket TTS:
 - **Missing in `inference.rs`:** it runs one model at a time, so speech would push the chat model out of memory or get
   `ENGINE_BUSY`. It sends only to `/v1/chat/completions`. A catalog entry has one file, and these models have two.
 - **Missing in the page:** spoken replies always use the system voice, although the registry knows `tts`.
-- **Misleading today:** the voice settings offer four Whisper downloads that nothing in OpenFini can run. Hide them until then.
+- **Whisper:** the four files are in the format of whisper.cpp. Our llama.cpp server has only the first half of Whisper and cannot run them.
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) has ready programs for Windows and Linux of 4 to 10 MB, none for macOS.
+  Until such an engine is in the app, the downloads are not offered (`fix/system-speech`).
 
 ## How a person uses it
 
@@ -127,7 +166,7 @@ S = up to 1 day of agent work, M = 2 to 4 days. SP-1 to SP-5 replace VC-4.
 
 | ID | Content | Size | Done when |
 | --- | --- | --- | --- |
-| SP-0 | Try both models with b13638 on Windows ARM64 and x64: 50 short commands and 20 sentences per language, silence, music. Compare with Parakeet Ultra. Needs approval for the downloads | S | At least 95 of 100 commands right, half of them within 0.5 s after the pause, no text from silence. Otherwise Parakeet |
+| SP-0 (done on ARM64, except for a real speaker) | Try both models with b13638 on Windows ARM64 and x64: 50 short commands and 20 sentences per language, silence, music. Compare with Parakeet Ultra. Needs approval for the downloads | S | At least 95 of 100 commands right, half of them within 0.5 s after the pause, no text from silence. Otherwise Parakeet |
 | SP-1 | A second engine slot for speech, two files per model, audio in and out; key and port stay native | M | Chat and speech work at the same time; memory is checked for both |
 | SP-2 | Recognizer as `stt` engine with fixed language and temperature 0; text while speaking by repeating | M | Voice bar and dictation work without a network |
 | SP-3 | Convert and publish the two voices; `tts` engine, played sentence by sentence; stops within 0.2 s | M | A German and an English listener accept the voice |
@@ -162,7 +201,7 @@ online models copy pictures better than Unlimited-SVG. Its promise is different:
 
 ## Not found or not checked
 
-- Any speed of Nano or Pocket TTS on a Windows laptop, x64 or ARM64, and of Pocket TTS inside llama.cpp.
+- Any speed of Nano or Pocket TTS on a Windows laptop with an x64 processor.
 - The upstream notes for `/v1/audio/transcriptions` (sound formats, fields) were cut off in our reader.
 - Whether llama.cpp runs Unlimited-SVG without changes. Only a kit for one special chip was found.
 - Most pages were read through a tool that summarizes them. Check licenses and sizes at the source again before they enter the catalog.
