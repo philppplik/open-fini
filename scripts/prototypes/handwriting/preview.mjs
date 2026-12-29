@@ -7,7 +7,7 @@
 // keeps only what changes makes the files about 20 times smaller.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { write, HANDS } from "./engine.mjs";
+import { write, HANDS } from "../../../app/src/engine/pen/hand.js";
 import { createBoard, symmetryAxes } from "./board.mjs";
 import { strokesSvg, outlinePath, page } from "./svg.mjs";
 

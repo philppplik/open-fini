@@ -96,11 +96,18 @@ function smooth(P) {
       t2 * ((b[k] - a[k]) / t1 - (c[k] - a[k]) / (t1 + t2) + (c[k] - b[k]) / t2),
       t2 * ((c[k] - b[k]) / t2 - (d[k] - b[k]) / (t2 + t3) + (d[k] - c[k]) / t3),
     ];
-    const [[mx0, mx1], [my0, my1]] = [tangent(0), tangent(1)].map((m) => m.map((v) => v * 0.85)); // a little tighter: no bulges after sharp turns
+    const [[mx0, mx1], [my0, my1]] = [tangent(0), tangent(1)];
+    // the more the line turns at a point, the less the curve swings there: corners stay corners, without a bulge
+    const calm = (p, q, r) => {
+      const [u, v] = [[q[0] - p[0], q[1] - p[1]], [r[0] - q[0], r[1] - q[1]]];
+      const turn = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]));
+      return 0.9 * Math.max(0, Math.min(1, (1.25 - turn) / 0.6));
+    };
+    const [k0, k1] = [calm(a, b, c), calm(b, c, d)];
     for (let j = 1; j <= n; j++) {
       const u = j / n;
       const [h1, h2, h3, h4] = [2 * u ** 3 - 3 * u * u + 1, u ** 3 - 2 * u * u + u, -2 * u ** 3 + 3 * u * u, u ** 3 - u * u];
-      out.push([h1 * b[0] + h2 * mx0 + h3 * c[0] + h4 * mx1, h1 * b[1] + h2 * my0 + h3 * c[1] + h4 * my1, b[2] + (c[2] - b[2]) * u, b[3] + (c[3] - b[3]) * u]);
+      out.push([h1 * b[0] + h2 * k0 * mx0 + h3 * c[0] + h4 * k1 * mx1, h1 * b[1] + h2 * k0 * my0 + h3 * c[1] + h4 * k1 * my1, b[2] + (c[2] - b[2]) * u, b[3] + (c[3] - b[3]) * u]);
     }
   }
   return out;

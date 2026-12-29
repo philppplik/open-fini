@@ -10,8 +10,8 @@
 //     { axis: "vertical", of: "r" },            // through the middle of r, checked: is it an axis of symmetry?
 //   ]);
 //   board.strokes → [{ points: [[x, y, pressure, seconds]], width, ink }], in the order of writing
-import { createMarks, createWriter, press, move, write, HANDS } from "./engine.mjs";
-import { SYMBOLS } from "./letters.mjs";
+import { createMarks, createWriter, press, move, write, HANDS } from "../../../app/src/engine/pen/hand.js";
+import { SYMBOLS } from "../../../app/src/engine/pen/letters.js";
 
 export const INKS = { black: "#1d2433", red: "#c2352b", blue: "#2b57b8", green: "#2f8a4a", orange: "#d9771f" };
 

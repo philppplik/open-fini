@@ -5,6 +5,7 @@ import { buildExplanation, ExplainError } from "../../app/src/office/board/expla
 import { addExplanation } from "../../app/src/office/board/explain/insert.js";
 import { SAMPLE_IDS, sampleScript, listSamples } from "../../app/src/office/board/explain/samples.js";
 import { checkFormula, checkSentence } from "../../app/src/office/board/explain/facts.js";
+import { packInk, unpackInk } from "../../app/src/engine/pen/ink.js";
 import * as M from "../../app/src/office/board/model.js";
 import { writeExcalidraw, writeTldraw } from "../../app/src/office/board/formats.js";
 import { pageDisplayList } from "../../app/src/office/board/render.js";
@@ -120,6 +121,21 @@ test("ink can be resized, hit, drawn and exported", () => {
   assert.ok(ex.json.elements.filter((e) => e.type === "freedraw").length > 50);
   assert.equal(new Set(ex.json.elements.map((e) => e.id)).size, ex.json.elements.length);
   assert.ok(writeTldraw(model).json.records.filter((r) => r.type === "draw").length > 50);
+});
+
+test("stored ink stays on the line that was drawn, corners included", () => {
+  const off = (p, a, b) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dy * k);
+  };
+  for (const s of buildExplanation(sampleScript("symmetry")).steps) for (const p of s.parts) {
+    const k = packInk(p.strokes);
+    unpackInk(k.ink).forEach((u, i) => {
+      const O = p.strokes[i].points;
+      for (const q of u.points) assert.ok(O.some((a, n) => n && off([q[0] + k.x, q[1] + k.y], O[n - 1], a) < 1), `${p.kind}: ${q}`);
+    });
+  }
 });
 
 test("damaged ink and playback data are left out", () => {

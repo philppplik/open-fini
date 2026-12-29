@@ -63,6 +63,11 @@ export const journeys = [
       await j.key("Escape");
       v = await j.eval(look);
       j.ok(!v.open && v.play === 1, "Escape closes, the frame keeps a Play button");
+      await j.eval(() => window.openfini.officeUI.zoomTo(4));
+      await j.settle();
+      await j.shot("close-up");
+      await j.eval(() => window.openfini.officeUI.fit());
+      await j.settle();
       await j.click(".of-board__play");
       await j.until(() => window.openfini.officeUI.player?.playing, "plays from the frame");
       await j.run("edit.undo");
