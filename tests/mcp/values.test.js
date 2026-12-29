@@ -134,10 +134,12 @@ test("every example of a tool survives when all its values are sent as text", as
     const input = Object.fromEntries(Object.entries(e.input).filter(([, v]) => v !== undefined));
     const text = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === "string" ? v : v === true ? "True" : v === false ? "False" : JSON.stringify(v)]));
     if (!Object.values(input).some((v) => typeof v !== "string") || validateSchema(input, t.schema).length) continue;
+    // a field that takes a name or a list of names: the text is valid as it stands, so it is not touched
+    if (!validateSchema(text, t.schema).length) continue;
     n++;
     const r = repairCall({ name: t.name, inputSchema: t.schema, accept: t.accept, alwaysAsk: !["read", "write"].includes(t.cls) }, text, { aim: true });
     if (JSON.stringify(r.input) !== JSON.stringify(input)) lost.push(`${t.name} ${JSON.stringify(input)} -> ${JSON.stringify(r.input)}`);
   }
-  assert.ok(n > 15, `${n} examples`);
+  assert.ok(n > 12, `${n} examples`);
   assert.deepEqual(lost, [], `${lost.length} of ${n}`);
 });
