@@ -1,6 +1,7 @@
 // The card beside a control and the ring around it, shared by the tours (tour.js) and "Show me" (guide/show.js).
 //   const c = createCoach({ ring?: "dim" | "clear" })   c.el, c.ring, c.live (polite announcements)
 //   c.place(target, placement)     beside the target and inside the window; without a target at the lower edge
+//   c.rest(area, avoid)            in the corner of the area that covers the least of the boxes to keep clear
 //   c.remove()
 import { h, uid as makeUid } from "../core/util.js";
 
@@ -52,5 +53,19 @@ export function createCoach({ ring: kind = "dim" } = {}) {
     el.dataset.placement = p;
   }
 
-  return { el, ring, live, uid, place, remove: () => [ring, el, live].forEach((x) => x.remove()) };
+  /** `avoid`: boxes to keep clear, the most important first. */
+  function rest(area, avoid) {
+    const [pw, ph] = [el.offsetWidth, el.offsetHeight];
+    const [l, r, top, b] = [Math.max(8, area.left + 12), Math.min(innerWidth - 8, area.right - 12) - pw, Math.max(8, area.top + 12), Math.min(innerHeight - 8, area.bottom - 12) - ph];
+    const boxes = avoid.filter((x) => x && x.width > 0 && x.height > 0);
+    const above = boxes.length ? Math.max(top, Math.min(b, ...boxes.slice(0, 2).filter((x) => x.top > innerHeight / 2).map((x) => x.top - 12 - ph))) : b;
+    const cost = ([x, y]) => boxes.reduce((sum, o, i) => sum + (Math.max(0, Math.min(x + pw, o.right) - Math.max(x, o.left)) * Math.max(0, Math.min(y + ph, o.bottom) - Math.max(y, o.top))) * 8 ** (boxes.length - i), 0);
+    const spots = [[r, b], [l, b], [(l + r) / 2, above], [r, above], [l, above], [r, top], [l, top]];
+    const [x, y] = spots.reduce((best, s) => (cost(s) < cost(best) ? s : best));
+    el.style.left = `${Math.max(8, x)}px`;
+    el.style.top = `${Math.max(8, y)}px`;
+    el.dataset.placement = "rest";
+  }
+
+  return { el, ring, live, uid, place, rest, remove: () => [ring, el, live].forEach((x) => x.remove()) };
 }

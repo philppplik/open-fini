@@ -47,12 +47,24 @@ const PHOTO = async () => {
   const app = window.openfini;
   const c = Object.assign(document.createElement("canvas"), { width: 640, height: 420 });
   const x = c.getContext("2d");
-  const sky = x.createLinearGradient(0, 0, 0, 420);
-  sky.addColorStop(0, "#9ec9ec"), sky.addColorStop(1, "#e8f1f6");
-  x.fillStyle = sky, x.fillRect(0, 0, 640, 420);
-  x.fillStyle = "#4a2a1c", x.beginPath(), x.ellipse(320, 400, 130, 140, 0, 0, 7), x.fill();
-  x.fillStyle = "#d9a27c", x.beginPath(), x.ellipse(320, 190, 62, 78, 0, 0, 7), x.fill();
-  x.fillStyle = "#3a2417", x.beginPath(), x.ellipse(320, 140, 68, 46, 0, 0, 7), x.fill();
+  // a portrait, drawn: soft background, light from the left, neck and shoulders, a little grain
+  const grad = (x0, y0, x1, y1, ...cs) => { const g = x.createLinearGradient(x0, y0, x1, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
+  const oval = (fill, ...a) => { x.fillStyle = fill; x.beginPath(); x.ellipse(...a, 0, 0, 7); x.fill(); };
+  x.fillStyle = grad(0, 0, 0, 420, "#b9d3e6", "#d9e4e4", "#b8c9a8"), x.fillRect(0, 0, 640, 420);
+  x.filter = "blur(18px)";
+  for (const [a, b, r, k] of [[70, 300, 90, "#8fae84"], [560, 280, 110, "#7f9f7c"], [180, 120, 50, "#e9f1f2"], [500, 90, 60, "#f3f6f4"]]) oval(k, a, b, r, r);
+  x.filter = "blur(0.8px)";
+  oval(grad(180, 0, 470, 0, "#38577d", "#243a57"), 320, 440, 150, 125);
+  x.fillStyle = grad(285, 0, 355, 0, "#d9a582", "#a87353"), x.fillRect(290, 235, 60, 95);
+  oval("#33211a", 320, 165, 82, 92);
+  oval(grad(262, 0, 378, 0, "#ecc0a0", "#c08c6b"), 320, 188, 58, 76);
+  x.fillStyle = "#33211a", x.beginPath(), x.moveTo(260, 180), x.quadraticCurveTo(290, 100, 350, 118), x.quadraticCurveTo(382, 130, 380, 185), x.quadraticCurveTo(350, 140, 260, 180), x.fill();
+  for (const a of [298, 342]) oval("#2a1d18", a, 188, 5, 4);
+  x.strokeStyle = "#9a5a4a", x.lineWidth = 3, x.beginPath(), x.arc(320, 218, 16, 0.4, 2.7), x.stroke();
+  x.filter = "none";
+  const px = x.getImageData(0, 0, 640, 420);
+  for (let i = 0, k = 7; i < px.data.length; i += 4) { k = (k * 16807) % 2147483647; const n = (k % 9) - 4; for (let q = 0; q < 3; q++) px.data[i + q] += n; }
+  x.putImageData(px, 0, 0);
   const blob = await new Promise((r) => c.toBlob(r, "image/png"));
   const { openDroppedFiles } = await import("/src/ui/open-drop.js");
   await openDroppedFiles(app, [{ path: "photo.png", file: new File([blob], "photo.png", { type: "image/png" }) }]);
@@ -110,7 +122,7 @@ export const journeys = [
       await begin(j, "How do I add page numbers?");
       j.ok(/Layout/.test(await text(j)), "it says where");
       await j.click(await spot(j));
-      await j.until(() => window.openfini.studio === "layout" && /1 of 1/.test(document.querySelector(".of-coach.is-guide .of-coach__count").textContent), "Layout is open");
+      await j.until(() => window.openfini.studio === "layout" && /Text/.test(document.querySelector(".of-coach.is-guide .of-coach__body").textContent), "Layout is open");
       await follow(j);
       await done(j, () => window.openfini.page.root.children.some(function has(n) { return n.type === "text" || !!n.children?.some(has); }), "the number is there");
     },

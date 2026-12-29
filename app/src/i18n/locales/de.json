@@ -12931,7 +12931,6 @@
   "First open a spreadsheet, or create one.": "Öffne zuerst eine Tabelle, oder leg eine an.",
   "First open the photo.": "Öffne zuerst das Foto.",
   "Go to “{name}”.": "Geh auf „{name}“.",
-  "Go to the control": "Zum Steuerelement",
   "How do I cut somebody out?": "Wie stelle ich jemanden frei?",
   "Open the menu “{name}”.": "Öffne das Menü „{name}“.",
   "Open the panel “{name}”.": "Öffne das Bedienfeld „{name}“.",
@@ -12941,7 +12940,6 @@
   "Photos are edited in Pixel.": "Fotos bearbeitest du in Pixel.",
   "Press {key} and type “{name}”.": "Drück {key} und tippe „{name}“.",
   "Press and hold here, and choose “{name}”.": "Halte hier gedrückt und wähle „{name}“.",
-  "Press this button. The mask hides everything else, and the photo itself stays complete.": "Drück diesen Knopf. Die Maske verdeckt alles andere, das Foto selbst bleibt vollständig.",
   "Round the corners of a rectangle": "Die Ecken eines Rechtecks abrunden",
   "Search all commands": "Alle Befehle durchsuchen",
   "Shapes are drawn in Vector.": "Formen zeichnest du in Vector.",
@@ -12955,8 +12953,14 @@
   "There is no guide for this yet.": "Dafür gibt es noch keine Anleitung.",
   "This may be close. Choose one to see where it is:": "Das könnte passen. Wähle etwas aus, und du siehst, wo es ist:",
   "To have it on every page, put it on a master page.": "Soll sie auf jeder Seite stehen, setz sie auf eine Musterseite.",
-  "Type =SUM(B2:B6) with the first and the last cell of your numbers, and press Enter.": "Tippe =SUMME(B2:B6) mit der ersten und der letzten Zelle deiner Zahlen, und drück Enter.",
   "Type a number, for example 24, and press Enter.": "Tippe eine Zahl, zum Beispiel 24, und drück Enter.",
   "What do you want to do?": "Was möchtest du tun?",
-  "One moment, OpenFini is working on it.": "Einen Moment, OpenFini arbeitet daran."
+  "One moment, OpenFini is working on it.": "Einen Moment, OpenFini arbeitet daran.",
+  "Take me there": "Bring mich hin",
+  "Skip": "Überspringen",
+  "Type =SUM({range}) and press Enter.": "Tippe =SUMME({range}) und drück Enter.",
+  "Press this button: the mask hides everything that is not selected. Is a part of the person not selected? First circle it with the Freehand Lasso while you hold Shift.": "Drück diesen Knopf: Die Maske verdeckt alles, was nicht ausgewählt ist. Fehlt ein Teil der Person in der Auswahl? Dann umkreise ihn vorher mit dem Lasso und halte dabei die Umschalttaste.",
+  "You can change the number at any time. 0 makes the corners sharp again.": "Du kannst die Zahl jederzeit ändern. Mit 0 werden die Ecken wieder spitz.",
+  "Both parts are clips of their own now: move, shorten or delete one of them.": "Beide Teile sind jetzt eigene Clips: Verschieb, kürze oder lösch einen davon.",
+  "Do you want to know something else? Help ▸ Show Me How… answers questions like this one.": "Willst du noch etwas wissen? Hilfe ▸ Zeig es mir … beantwortet Fragen wie diese."
 }

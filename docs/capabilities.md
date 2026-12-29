@@ -23,8 +23,8 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Sound | 12 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
-| Whole app | 80 | 68 | 43 | — | 18 | 34 | 28 |
-| **Total** | **1126** | **453** | **156** | — | **108** | **384** | **92** |
+| Whole app | 81 | 69 | 44 | — | 18 | 34 | 28 |
+| **Total** | **1127** | **454** | **157** | — | **108** | **384** | **92** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -35,10 +35,10 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
 * Studios without MCP tools: Sound.
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard.
-* Assistant tools an external agent can call over MCP: 362 of 453.
-* Assistant tools no skill names: 123 of 453.
-* Size of all tool definitions together: about 105k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1126. The others have no link to a tool yet.
+* Assistant tools an external agent can call over MCP: 362 of 454.
+* Assistant tools no skill names: 123 of 454.
+* Size of all tool definitions together: about 106k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1127. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -187,15 +187,15 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Commands, comments (3): `comments.next`, `comments.panel`, `comments.previous`
 * Commands, ext (1): `ext.manage`
 * Commands, file (30): `file.clearRecent`, `file.close`, `file.docSetup`, `file.export`, `file.exportJPG`, `file.exportOra`, `file.exportPDF`, `file.exportPNG`, `file.exportPalette.aco`, `file.exportPalette.ase`, `file.exportPalette.gpl`, `file.exportSVG`, `file.exportWEBP`, `file.extractPages`, `file.importPalette`, `file.importReport`, `file.insertPdf`, `file.lock`, `file.new`, `file.open`, `file.openFolder`, `file.openRecent`, `file.pasteSystem`, `file.place`, `file.placeFiles`, `file.preflight`, `file.save`, `file.saveAll`, `file.saveAs`, `file.saveAsOfini`
-* Commands, help (21): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
+* Commands, help (22): `help.about`, `help.askOpenFini`, `help.checkUpdates`, `help.commandLine`, `help.copyReport`, `help.docs`, `help.doctor`, `help.issues`, `help.palette`, `help.resetData`, `help.resetTours`, `help.safeMode`, `help.saveBundle`, `help.security`, `help.shortcuts`, `help.showMe`, `help.studioTour`, `help.tour`, `help.troubleshoot`, `help.website`, `help.whatsNew`, `help.whatsThis`
 * Commands, security (1): `security.offline`
 * Commands, settings (1): `settings.open`
 * Commands, studio (1): `studio.choose`
 * Commands, window (4): `window.new`, `window.popout`, `window.popoutStudio`, `window.returnToMain`
-* Assistant tools (68): `get_document_info`, `new_document`, `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_app_logs`, `get_diagnostics`, `get_security_status`, `run_doctor`, `get_import_report`, `list_pdf_pages`, `describe_document_pages`, `extract_pdf_text`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `list_supported_formats`, `import_palette_from_text`, `export_palette`, `list_export_options`, `export_document`, `get_save_target`, `list_versions`, `save_version`, `get_collab_status`, `read_chat`, `post_chat_message`, `share_document`, `get_sharing_status`, `list_shared_documents`, `list_comments`, `get_comment_context`, `add_comment`, `reply_comment`, `resolve_comment`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
+* Assistant tools (69): `get_document_info`, `new_document`, `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `show_me`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_app_logs`, `get_diagnostics`, `get_security_status`, `run_doctor`, `get_import_report`, `list_pdf_pages`, `describe_document_pages`, `extract_pdf_text`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `list_supported_formats`, `import_palette_from_text`, `export_palette`, `list_export_options`, `export_document`, `get_save_target`, `list_versions`, `save_version`, `get_collab_status`, `read_chat`, `post_chat_message`, `share_document`, `get_sharing_status`, `list_shared_documents`, `list_comments`, `get_comment_context`, `add_comment`, `reply_comment`, `resolve_comment`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
 * Skills (18): `copywriting`, `help-me-use-openfini`, `copy-localization`, `about-the-developer`, `address-comments`, `studio-guide-computer`, `openfini-overview`, `openfini-studios`, `openfini-formats`, `openfini-ofini-format`, `openfini-how-to`, `openfini-shortcuts`, `openfini-settings`, `openfini-extensions`, `openfini-collaboration`, `openfini-security-privacy`, `openfini-troubleshooting`, `openfini-licensing`
 * MCP tools with names of their own (12): `list_documents`, `get_state`, `find_tools`, `describe_tools`, `run_read_tool`, `run_tool`, `take_picture`, `read_skill`, `undo_my_changes`, `show_document`, `read_log`, `list_studio_tools`
-* Assistant tools not offered over MCP (46): `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_security_status`, `run_doctor`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `get_save_target`, `read_chat`, `share_document`, `get_sharing_status`, `list_shared_documents`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
+* Assistant tools not offered over MCP (47): `set_studio`, `undo`, `redo`, `list_themes`, `set_theme`, `start_tour`, `show_me`, `list_commands`, `get_platform_info`, `list_recent_files`, `list_extensions`, `run_extension_command`, `install_extension_from_url`, `create_extension`, `get_security_status`, `run_doctor`, `encode_text`, `decode_text`, `transform_file_text`, `get_settings`, `set_setting`, `list_shortcuts`, `set_shortcut`, `export_profile`, `get_save_target`, `read_chat`, `share_document`, `get_sharing_status`, `list_shared_documents`, `web_search`, `fetch_page`, `scrape_page`, `crawl_site`, `http_request`, `download_image`, `calculate`, `convert_units`, `date_calc`, `run_code`, `clipboard_read`, `run_command`, `local_list_folders`, `local_list_files`, `local_read_file`, `local_write_file`, `computer`, `computer_info`
 * CLI commands (28): `info`, `validate`, `doctor`, `export`, `convert`, `formats`, `extract`, `ls`, `new`, `pack`, `unpack`, `diff`, `studios`, `extension list`, `extension show`, `extension run`, `app list`, `app state`, `app find`, `app describe`, `app run`, `app picture`, `app log`, `mcp`, `setup`, `version`, `help`, `completion`
 
 ## Registry reference

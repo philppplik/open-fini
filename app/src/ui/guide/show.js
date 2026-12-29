@@ -6,15 +6,26 @@
 // it for me") hands the task to Vibe, with its permissions and undo. A step counts when the app says so (step.done), not
 // because time went by. When the person does something else, the way is worked out again: ways are never stored.
 import { h } from "../../core/util.js";
-import { t, tm } from "../../i18n/index.js";
+import { t, tm, N_ } from "../../i18n/index.js";
 import { createCoach, visible } from "../coach.js";
 import { AiCursor } from "../vibe/ai-cursor.js";
 import { endTour } from "../tour.js";
-import { labelOf, locate } from "./controls.js";
+import { AREAS, labelOf, locate } from "./controls.js";
 
 const TICK = 250;
 let active = null;
 const of = (x, app) => (typeof x === "function" ? x(app) : x);
+
+const pill = () => [...document.querySelectorAll(".of-pills > *")].find(visible)?.getBoundingClientRect() || null;
+/** The page on the canvas, as a box of the window; null in studios without one. */
+function pageBox(app) {
+  const stage = document.querySelector(".cv__stage");
+  if (!visible(stage) || !app.page || !app.view?.toScreen) return null;
+  const r = stage.getBoundingClientRect();
+  const [x, y] = app.view.toScreen(app.page.x || 0, app.page.y || 0);
+  const [w, h] = [app.page.w * app.view.zoom, app.page.h * app.view.zoom];
+  return { left: r.left + x, top: r.top + y, width: w, height: h, right: r.left + x + w, bottom: r.top + y + h };
+}
 
 /** Where the person is: the index of the step to show, or steps.length. Pure, for the tests. */
 export function nextStep(steps, i, app, marks, ran) {
@@ -68,9 +79,9 @@ export function startGuide(app, guide) {
     const title = h("h3.of-coach__title", { id: `${coach.uid}-t` }, tm(guide.title));
     const body = h("p.of-coach__body", { id: `${coach.uid}-b` });
     const count = h("span.of-coach__count");
-    const go = h("button.of-coach__link", { type: "button" }, t("Go to the control"));
+    const go = h("button.of-coach__link", { type: "button" }, t("Take me there"));
     const doIt = guide.task !== false && app.prefs.aiEnabled ? h("button.of-coach__link", { type: "button" }, t("Do it for me")) : null;
-    const next = h("button.of-btn", { type: "button" }, t("Next"));
+    const next = h("button.of-btn", { type: "button" }, t("Skip"));
     const end = h("button.of-btn", { type: "button" }, t("End"));
     coach.el.classList.add("is-guide");
     coach.el.append(h("div.of-coach__head", title, count), body, h("div.of-coach__foot", h("div.of-coach__links", go, doIt), h("div.of-coach__nav", next, end)));
@@ -103,14 +114,21 @@ export function startGuide(app, guide) {
       if (key !== shown) {
         shown = key;
         body.textContent = words;
-        count.textContent = step ? t("{n} of {total}", { n: step, total: steps.length }) : "";
-        coach.live.textContent = step ? `${t("Step {n} of {total}.", { n: step, total: steps.length })} ${words}` : words;
+        next.hidden = !step;
+        count.textContent = step && steps.length > 1 ? t("{n} of {total}", { n: step, total: steps.length }) : "";
+        coach.live.textContent = step && steps.length > 1 ? `${t("Step {n} of {total}.", { n: step, total: steps.length })} ${words}` : words;
         trips++;
       }
       go.hidden = !el;
       target = el;
       const area = id.startsWith("area:");
-      coach.place(el, area && !id.startsWith("area:formula") ? "center" : "bottom");
+      const inside = area && !id.startsWith("area:formula");
+      const settle = () => {
+        coach.place(el, inside ? "center" : "bottom");
+        if (inside && el) coach.rest(el.getBoundingClientRect(), [pill(), pageBox(app)]);
+      };
+      settle();
+      if (el !== followed) follow((followed = el), settle);
       const r = el?.getBoundingClientRect();
       if (!r) return pointer.hide();
       const at = area ? [r.left + r.width / 2, r.top + r.height / 2] : [r.left + Math.min(r.width * 0.6, r.width - 4), r.top + r.height * 0.6];
@@ -145,7 +163,8 @@ export function startGuide(app, guide) {
       // a menu closes a moment before its command starts: do not point at the menu again right away
       if (inMenu && !x.el?.closest("sl-menu") && Date.now() - inMenu < 700) return;
       inMenu = x.el?.closest("sl-menu") ? Date.now() : 0;
-      say([x.way || pick(id), tm(of(steps[i].say, app))].filter(Boolean).join(" "), x.el, i + 1, id);
+      // on the way there is only the way; what the step is about comes with the control itself
+      say(x.way || [pick(id), tm(of(steps[i].say, app))].filter(Boolean).join(" "), x.el, i + 1, id);
     }
 
     function waiting() {
@@ -162,16 +181,35 @@ export function startGuide(app, guide) {
       stop();
       count.textContent = "";
       title.textContent = t("Done");
-      body.textContent = guide.after ? tm(guide.after) : tm(guide.title);
+      body.textContent = tm(guide.after || N_("Do you want to know something else? Help ▸ Show Me How… answers questions like this one."));
       coach.live.textContent = `${t("Done")}. ${body.textContent}`;
       go.remove();
       doIt?.remove();
       next.remove();
       end.textContent = t("Close");
-      coach.place(null);
+      const last = target?.isConnected ? target.getBoundingClientRect() : null;
+      coach.ring.style.cssText = "display:none";
+      const area = document.querySelector(AREAS.canvas.sel.split(", ").find((s) => visible(document.querySelector(s))) || "body").getBoundingClientRect();
+      coach.rest(area, [pill(), last && last.width * last.height < innerWidth * innerHeight * 0.3 ? last : null, pageBox(app)]);
       result = "done";
     }
     let result = "ended";
+
+    let frames = 0;
+    let followed = null;
+    /** A menu or a panel is still moving when it opens: the ring stays on its target. */
+    function follow(el, settle) {
+      cancelAnimationFrame(frames);
+      const until = Date.now() + 600;
+      let was = el && JSON.stringify(el.getBoundingClientRect());
+      const look = () => {
+        if (over || !el?.isConnected || Date.now() > until) return;
+        const now = JSON.stringify(el.getBoundingClientRect());
+        if (now !== was) (was = now), settle();
+        frames = requestAnimationFrame(look);
+      };
+      frames = requestAnimationFrame(look);
+    }
 
     /** No more waiting; the card may stay. */
     function stop() {

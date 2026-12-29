@@ -7,7 +7,7 @@
 //              without `mark` describes a state and is skipped when it is already so
 //     keep     must stay true: when the person undoes it, the guide goes back to it
 //   after    one sentence at the end
-import { N_ } from "../../i18n/index.js";
+import { N_, t } from "../../i18n/index.js";
 
 const picture = (n) => n?.type === "pixel" || n?.type === "image";
 const pictures = (app) => !!app.page?.root?.children?.some(function has(n) {
@@ -24,6 +24,13 @@ const cellOf = (r, c) => {
 };
 const cellAt = (v, r, c) => v?.sheet?.cells?.[cellOf(r, c)];
 const filled = (x) => !!x && (x.f !== undefined || (x.v !== undefined && x.v !== null && x.v !== ""));
+const isNumber = (x) => !!x && (typeof x.v === "number" || x.f !== undefined);
+/** The numbers directly above a cell, such as A1:A3; "" without any. */
+export const numbersAbove = (v) => {
+  let r = v.sel.r;
+  while (r > 0 && isNumber(cellAt(v, r - 1, v.sel.c))) r--;
+  return r < v.sel.r ? `${cellOf(r, v.sel.c)}:${cellOf(v.sel.r - 1, v.sel.c)}` : "";
+};
 const formulas = (v) => Object.values(v?.sheet?.cells || {}).filter((x) => x?.f).length;
 const clips = (app) => app.sceneUI?.seqModel?.().clips || {};
 const radius = (n) => Math.max(0, ...(Array.isArray(n?.r) ? n.r : [n?.r || 0]));
@@ -39,7 +46,7 @@ export const GUIDES = [
     steps: [
       { control: "area:canvas", say: N_("Click the photo to select it."), done: (app) => picture(app.activeNode), keep: true },
       { control: "cmd:select.subject", say: N_("OpenFini finds the person or the thing in the photo and selects it."), done: (app) => !!app.state?.pixelMask || !!app.activeNode?.mask },
-      { control: "control:layer.mask", in: "layers", say: N_("Press this button. The mask hides everything else, and the photo itself stays complete."), done: (app) => !!app.activeNode?.mask },
+      { control: "control:layer.mask", in: "layers", say: N_("Press this button: the mask hides everything that is not selected. Is a part of the person not selected? First circle it with the Freehand Lasso while you hold Shift."), done: (app) => !!app.activeNode?.mask },
     ],
     after: N_("Correct the edge with the brush on the mask: black hides, white shows."),
   },
@@ -54,6 +61,7 @@ export const GUIDES = [
       { control: (app) => (hasRect(app) || app.tool?.id === "rect" ? "area:canvas" : "tool:rect"), say: (app) => (app.tool?.id === "rect" ? N_("Draw a rectangle: press the mouse button and drag.") : hasRect(app) ? N_("Click a rectangle to select it.") : N_("Choose the tool for rectangles.")), done: (app) => app.activeNode?.type === "rect", keep: true },
       { control: "field:Corner radius", in: "appearance", say: N_("Type a number, for example 24, and press Enter."), mark: (app) => radius(app.activeNode), done: (app, m) => radius(app.activeNode) !== m && radius(app.activeNode) > 0 },
     ],
+    after: N_("You can change the number at any time. 0 makes the corners sharp again."),
   },
   {
     id: "page-number",
@@ -75,9 +83,9 @@ export const GUIDES = [
     steps: [
       { control: "area:canvas", say: N_("Click the empty cell below your numbers."), done: (app) => {
         const v = sheet(app);
-        return !!v?.sel && v.sel.r > 0 && filled(cellAt(v, v.sel.r - 1, v.sel.c)) && !filled(cellAt(v, v.sel.r, v.sel.c));
-      } },
-      { control: "area:formula", say: N_("Type =SUM(B2:B6) with the first and the last cell of your numbers, and press Enter."), mark: (app) => formulas(sheet(app)), done: (app, m) => formulas(sheet(app)) > m },
+        return !!v?.sel && v.sel.r > 0 && !!numbersAbove(v) && !filled(cellAt(v, v.sel.r, v.sel.c));
+      }, keep: true },
+      { control: "area:formula", say: (app) => t("Type =SUM({range}) and press Enter.", { range: numbersAbove(sheet(app)) }), mark: (app) => formulas(sheet(app)), done: (app, m) => formulas(sheet(app)) > m },
     ],
     after: N_("The total changes by itself when you change a number."),
   },
@@ -96,6 +104,7 @@ export const GUIDES = [
       } },
       { control: "control:scene.split", say: N_("Cut the clip here."), mark: (app) => Object.keys(clips(app)).length, done: (app, m) => Object.keys(clips(app)).length > m },
     ],
+    after: N_("Both parts are clips of their own now: move, shorten or delete one of them."),
   },
 ];
 
